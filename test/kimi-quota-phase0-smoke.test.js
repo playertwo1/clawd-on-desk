@@ -28,17 +28,18 @@ function createFakeRequest({
       req.onTimeout = onTimeout;
     };
     req.destroy = (reason) => process.nextTick(() => req.emit("error", reason));
-    req.end = () => process.nextTick(() => {
-      if (hang) return;
-      if (error) {
-        req.emit("error", error);
-        return;
-      }
-      const res = Readable.from([Buffer.from(body)]);
-      res.statusCode = statusCode;
-      res.headers = headers;
-      callback(res);
-    });
+    req.end = () =>
+      process.nextTick(() => {
+        if (hang) return;
+        if (error) {
+          req.emit("error", error);
+          return;
+        }
+        const res = Readable.from([Buffer.from(body)]);
+        res.statusCode = statusCode;
+        res.headers = headers;
+        callback(res);
+      });
     return req;
   };
   return { calls, request };
@@ -69,11 +70,13 @@ describe("Kimi quota Phase 0 smoke helper", () => {
         resetTime: "2026-03-09T11:16:04.416717Z",
         accountEmail: secret,
       },
-      limits: [{
-        window: { duration: 300, timeUnit: "TIME_UNIT_MINUTE", identity: secret },
-        detail: { used: "1", limit: "100", resetTime: "2026-08-14T16:00:00Z" },
-        token: secret,
-      }],
+      limits: [
+        {
+          window: { duration: 300, timeUnit: "TIME_UNIT_MINUTE", identity: secret },
+          detail: { used: "1", limit: "100", resetTime: "2026-08-14T16:00:00Z" },
+          token: secret,
+        },
+      ],
       boosterWallet: { balance: secret },
       totalQuota: secret,
       account: secret,
@@ -105,7 +108,7 @@ describe("Kimi quota Phase 0 smoke helper", () => {
     const fake = createFakeRequest({ body: "x".repeat(128) });
     await assert.rejects(
       requestUsage({ apiKey: "test-secret", request: fake.request, maxBodyBytes: 32 }),
-      (error) => error && error.code === "ERR_BODY_TOO_LARGE",
+      (error) => error && error.code === "ERR_BODY_TOO_LARGE"
     );
   });
 
@@ -190,19 +193,24 @@ describe("Kimi quota Phase 0 smoke helper", () => {
   });
 
   it("requires bounded samples and intervals and exposes no key argument", () => {
-    assert.deepStrictEqual(parseArgs([
-      "--key-stdin",
-      "--quiet-window-confirmed",
-      "--samples", "2",
-      "--interval-seconds", "30",
-    ]), {
-      keyStdin: true,
-      quietWindowConfirmed: true,
-      samples: 2,
-      intervalSeconds: 30,
-      outputPath: "",
-      help: false,
-    });
+    assert.deepStrictEqual(
+      parseArgs([
+        "--key-stdin",
+        "--quiet-window-confirmed",
+        "--samples",
+        "2",
+        "--interval-seconds",
+        "30",
+      ]),
+      {
+        keyStdin: true,
+        quietWindowConfirmed: true,
+        samples: 2,
+        intervalSeconds: 30,
+        outputPath: "",
+        help: false,
+      }
+    );
     assert.throws(() => parseArgs(["--key", "secret"]), /Unknown option/);
     assert.throws(() => parseArgs(["--endpoint", "https:\/\/evil.invalid"]), /Unknown option/);
     assert.throws(() => parseArgs(["--samples", "4"]), /1 to 3/);

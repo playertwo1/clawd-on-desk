@@ -33,13 +33,17 @@ function createMockResponse() {
     writableEnded: false,
     destroyed: false,
     headersSent: false,
-    setHeader(key, value) { captured.headers[key] = value; },
+    setHeader(key, value) {
+      captured.headers[key] = value;
+    },
     writeHead(status, headers) {
       captured.statusCode = status;
       if (headers) Object.assign(captured.headers, headers);
       this.headersSent = true;
     },
-    write(chunk) { captured.body = (captured.body || "") + String(chunk); },
+    write(chunk) {
+      captured.body = (captured.body || "") + String(chunk);
+    },
     end(chunk) {
       if (chunk !== undefined) captured.body = (captured.body || "") + String(chunk);
       captured.ended = true;
@@ -49,7 +53,10 @@ function createMockResponse() {
       captured.destroyCalls++;
       this.destroyed = true;
     },
-    on(evt, fn) { (captured.listeners[evt] = captured.listeners[evt] || []).push(fn); },
+    on(evt, fn) {
+      if (!captured.listeners[evt]) captured.listeners[evt] = [];
+      captured.listeners[evt].push(fn);
+    },
     removeListener(evt, fn) {
       const arr = captured.listeners[evt] || [];
       const idx = arr.indexOf(fn);
@@ -61,7 +68,9 @@ function createMockResponse() {
 function makeCtx(overrides = {}) {
   return {
     focusTerminalCalls: [],
-    focusTerminalForSession(sessionId) { this.focusTerminalCalls.push(sessionId); },
+    focusTerminalForSession(sessionId) {
+      this.focusTerminalCalls.push(sessionId);
+    },
     getSettingsSnapshot: () => ({}),
     isAgentPermissionsEnabled: () => true,
     getBubblePolicy: () => ({ enabled: true, autoCloseMs: 0 }),
@@ -114,13 +123,19 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
   it("reports the normalized outcome without changing Claude's wire decision", () => {
     for (const behavior of ["allow", "deny", "no-decision"]) {
       const resolved = [];
-      const runtime = initPermission(makeCtx({ onPermissionResolved: (_, meta) => resolved.push(meta) }));
+      const runtime = initPermission(
+        makeCtx({ onPermissionResolved: (_, meta) => resolved.push(meta) })
+      );
       const entry = makePermEntry({ agentId: "claude-code" });
       runtime.pendingPermissions.push(entry);
       runtime.resolvePermissionEntry(entry, behavior);
       assert.equal(resolved[0].behavior, behavior);
       if (behavior === "no-decision") assert.equal(entry.res.captured.destroyCalls, 1);
-      else assert.equal(JSON.parse(entry.res.captured.body).hookSpecificOutput.decision.behavior, behavior);
+      else
+        assert.equal(
+          JSON.parse(entry.res.captured.body).hookSpecificOutput.decision.behavior,
+          behavior
+        );
     }
   });
   it("subtracts completed and active confirmation pauses from real elapsed time", () => {
@@ -129,16 +144,10 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
       autoClosePausedTotalMs: 1_500,
       autoClosePauseStartedAt: 7_000,
     };
-    assert.equal(
-      computePermissionAutoCloseRemainingMs(entry, 10_000, 9_000),
-      5_500
-    );
+    assert.equal(computePermissionAutoCloseRemainingMs(entry, 10_000, 9_000), 5_500);
     entry.autoClosePauseStartedAt = null;
     entry.autoClosePausedTotalMs = 3_500;
-    assert.equal(
-      computePermissionAutoCloseRemainingMs(entry, 10_000, 9_000),
-      5_500
-    );
+    assert.equal(computePermissionAutoCloseRemainingMs(entry, 10_000, 9_000), 5_500);
     assert.equal(
       computePermissionAutoCloseRemainingMs(entry, 4_000, 9_000),
       0,
@@ -220,7 +229,11 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
     api.refreshPermissionAutoCloseForPolicy();
 
     assert.ok(tool.autoCloseTimer, "ordinary tool keeps the configured permission timer");
-    assert.strictEqual(question.autoCloseTimer, null, "decision timer is cleared and never re-armed");
+    assert.strictEqual(
+      question.autoCloseTimer,
+      null,
+      "decision timer is cleared and never re-armed"
+    );
     api.cleanup();
   });
 
@@ -292,10 +305,12 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
     resolvePermissionEntry(permEntry, "allow");
 
     assert.deepEqual(changes, ["resolved"]);
-    assert.deepEqual(resolved, [{
-      entry: permEntry,
-      meta: { reason: "resolved", hasPendingForSession: false, behavior: "allow" },
-    }]);
+    assert.deepEqual(resolved, [
+      {
+        entry: permEntry,
+        meta: { reason: "resolved", hasPendingForSession: false, behavior: "allow" },
+      },
+    ]);
     assert.equal(pendingPermissions.indexOf(permEntry), -1);
   });
 
@@ -311,18 +326,22 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
 
     resolvePermissionEntry(first, "allow");
 
-    assert.deepEqual(resolved, [{
-      entry: first,
-      meta: { reason: "resolved", hasPendingForSession: true, behavior: "allow" },
-    }]);
+    assert.deepEqual(resolved, [
+      {
+        entry: first,
+        meta: { reason: "resolved", hasPendingForSession: true, behavior: "allow" },
+      },
+    ]);
     assert.deepEqual(pendingPermissions, [second]);
   });
 
   it("notifies when a permission enters the pending list through the runtime helper", () => {
     const changes = [];
-    const perm = initPermission(makeCtx({
-      onPermissionsChanged: (reason) => changes.push(reason),
-    }));
+    const perm = initPermission(
+      makeCtx({
+        onPermissionsChanged: (reason) => changes.push(reason),
+      })
+    );
     const permEntry = makePermEntry();
 
     assert.strictEqual(perm.addPendingPermission(permEntry), permEntry);
@@ -372,7 +391,11 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
 
     assert.equal(permEntry.res.captured.destroyCalls, 1, "elicitation socket destroyed");
     assert.equal(permEntry.res.captured.ended, false, "no Elicitation deny body should be sent");
-    assert.deepEqual(ctx.focusTerminalCalls, ["elicit-7"], "originating terminal should be focused");
+    assert.deepEqual(
+      ctx.focusTerminalCalls,
+      ["elicit-7"],
+      "originating terminal should be focused"
+    );
     assert.equal(pendingPermissions.indexOf(permEntry), -1);
   });
 
@@ -386,26 +409,38 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
     let dependentRepositions = 0;
     const ctx = makeCtx({
       onPermissionsChanged: (reason) => changes.push(reason),
-      repositionUpdateBubble: () => { dependentRepositions++; },
+      repositionUpdateBubble: () => {
+        dependentRepositions++;
+      },
     });
     const perm = initPermission(ctx);
     const { dismissInteractivePermissionBubbles, pendingPermissions } = perm;
     const permEntry = makePermEntry();
     let timerFired = false;
-    permEntry.autoCloseTimer = setTimeout(() => { timerFired = true; }, 999999);
+    permEntry.autoCloseTimer = setTimeout(() => {
+      timerFired = true;
+    }, 999999);
     pendingPermissions.push(permEntry);
 
     dismissInteractivePermissionBubbles();
 
-    assert.equal(permEntry.autoCloseTimer, null, "autoCloseTimer should be cleared on direct dismiss");
+    assert.equal(
+      permEntry.autoCloseTimer,
+      null,
+      "autoCloseTimer should be cleared on direct dismiss"
+    );
     assert.equal(pendingPermissions.indexOf(permEntry), -1, "entry should be spliced");
     assert.equal(timerFired, false, "timer must not have fired (clearTimeout effective)");
     assert.deepEqual(changes, ["dismissed"]);
-    assert.equal(dependentRepositions, 1, "update bubble should refill the cleared permission-stack gap");
+    assert.equal(
+      dependentRepositions,
+      1,
+      "update bubble should refill the cleared permission-stack gap"
+    );
   });
 
   it("opencode branch silently drops without bridge POST", () => {
-    let bridgeReplyCalls = 0;
+    let _bridgeReplyCalls = 0;
     const ctx = makeCtx();
     // opencode entries have res=null and route decisions through bridge.
     // For no-decision we want zero outbound traffic (silent drop) so the TUI
@@ -443,7 +478,11 @@ describe("permission autoclose: no-decision dismiss semantics", () => {
 
     api.cleanup();
 
-    assert.equal(claude.res.captured.destroyCalls, 1, "Claude should fall back through socket close");
+    assert.equal(
+      claude.res.captured.destroyCalls,
+      1,
+      "Claude should fall back through socket close"
+    );
     assert.equal(claude.res.captured.ended, false, "quit must not send an explicit denial");
     assert.equal(api.pendingPermissions.length, 0, "all quit-time entries should be removed");
   });

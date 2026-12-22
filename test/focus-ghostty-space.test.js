@@ -22,9 +22,18 @@ const { __test } = require("../src/focus")({});
 function assertReadOnlyProbe(script, label) {
   assert.ok(!/\bfocus \w+/.test(script), `${label}: probe must not focus\n${script}`);
   assert.ok(!/select tab/.test(script), `${label}: probe must not select tabs\n${script}`);
-  assert.ok(/return "direct:"/.test(script), `${label}: should report direct:<id> when tab is selected\n${script}`);
-  assert.ok(/"via:" &/.test(script), `${label}: should report the stepping-stone terminal id\n${script}`);
-  assert.ok(/selected tab of \w+/.test(script), `${label}: stepping stone comes from the window's selected tab\n${script}`);
+  assert.ok(
+    /return "direct:"/.test(script),
+    `${label}: should report direct:<id> when tab is selected\n${script}`
+  );
+  assert.ok(
+    /"via:" &/.test(script),
+    `${label}: should report the stepping-stone terminal id\n${script}`
+  );
+  assert.ok(
+    /selected tab of \w+/.test(script),
+    `${label}: stepping stone comes from the window's selected tab\n${script}`
+  );
 }
 
 describe("Ghostty probe scripts are read-only and report a stepping stone", () => {
@@ -45,7 +54,10 @@ describe("Ghostty focus scripts stay flat and atomic (legacy behaviour)", () => 
   it("id focus script uses the flat application-level terminals collection", () => {
     const script = __test.buildGhosttyIdFocusScript("term-42");
     assert.ok(script.includes("term-42"));
-    assert.ok(/repeat with \w+ in terminals\s*$/m.test(script), `should iterate flat terminals\n${script}`);
+    assert.ok(
+      /repeat with \w+ in terminals\s*$/m.test(script),
+      `should iterate flat terminals\n${script}`
+    );
     assert.ok(!/select tab/.test(script), `must not select tabs\n${script}`);
     assert.ok(/\bfocus \w+/.test(script), `should focus the matched terminal\n${script}`);
   });
@@ -53,7 +65,10 @@ describe("Ghostty focus scripts stay flat and atomic (legacy behaviour)", () => 
   it("cwd focus script uses the flat whose query", () => {
     const script = __test.buildGhosttyCwdFocusScript(["/some/cwd"]);
     assert.ok(script.includes("/some/cwd"));
-    assert.ok(/every terminal whose working directory/.test(script), `should use the flat whose query\n${script}`);
+    assert.ok(
+      /every terminal whose working directory/.test(script),
+      `should use the flat whose query\n${script}`
+    );
     assert.ok(!/select tab/.test(script), `must not select tabs\n${script}`);
   });
 });

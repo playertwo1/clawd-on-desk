@@ -21,7 +21,11 @@ function loadMenuWithElectron(fakeElectron) {
 describe("menu resizeWindow preview mode", () => {
   function buildCtx() {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -32,7 +36,9 @@ describe("menu resizeWindow preview mode", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
@@ -55,8 +61,13 @@ describe("menu resizeWindow preview mode", () => {
     const ctx = {
       win: { isDestroyed: () => false },
       sessions: new Map(),
-      get currentSize() { return currentSizeValue; },
-      set currentSize(value) { currentSizeWrites += 1; currentSizeValue = value; },
+      get currentSize() {
+        return currentSizeValue;
+      },
+      set currentSize(value) {
+        currentSizeWrites += 1;
+        currentSizeValue = value;
+      },
       doNotDisturb: false,
       lang: "en",
       showTray: true,
@@ -81,16 +92,24 @@ describe("menu resizeWindow preview mode", () => {
       exitMiniMode: () => {},
       miniHandleResize: () => false,
       getPetWindowBounds: () => ({ x: 10, y: 20, width: 120, height: 120 }),
-      applyPetWindowBounds: (bounds) => { appliedBounds = bounds; },
+      applyPetWindowBounds: (bounds) => {
+        appliedBounds = bounds;
+      },
       getCurrentPixelSize: () => ({ width: 200, height: 200 }),
       getPixelSizeFor: (sizeKey) => {
         sizeArg = sizeKey;
         return { width: 320, height: 320 };
       },
       isProportionalMode: () => true,
-      repositionBubbles: () => { bubbleCalls += 1; },
-      syncHitWin: () => { hitSyncCalls += 1; },
-      flushRuntimeStateToPrefs: () => { flushCalls += 1; },
+      repositionBubbles: () => {
+        bubbleCalls += 1;
+      },
+      syncHitWin: () => {
+        hitSyncCalls += 1;
+      },
+      flushRuntimeStateToPrefs: () => {
+        flushCalls += 1;
+      },
       reapplyMacVisibility: () => {},
       clampToScreenVisual: (x, y) => ({ x, y }),
     };
@@ -98,13 +117,27 @@ describe("menu resizeWindow preview mode", () => {
     return {
       menu: initMenu(ctx),
       ctx,
-      get currentSizeWrites() { return currentSizeWrites; },
-      get currentSizeValue() { return currentSizeValue; },
-      get sizeArg() { return sizeArg; },
-      get appliedBounds() { return appliedBounds; },
-      get flushCalls() { return flushCalls; },
-      get bubbleCalls() { return bubbleCalls; },
-      get hitSyncCalls() { return hitSyncCalls; },
+      get currentSizeWrites() {
+        return currentSizeWrites;
+      },
+      get currentSizeValue() {
+        return currentSizeValue;
+      },
+      get sizeArg() {
+        return sizeArg;
+      },
+      get appliedBounds() {
+        return appliedBounds;
+      },
+      get flushCalls() {
+        return flushCalls;
+      },
+      get bubbleCalls() {
+        return bubbleCalls;
+      },
+      get hitSyncCalls() {
+        return hitSyncCalls;
+      },
     };
   }
 
@@ -150,8 +183,12 @@ describe("menu resizeWindow preview mode", () => {
     harness.menu.resizeWindow("P:12");
 
     assert.deepStrictEqual(calls, [
-      "cancelRoam", "cancelGravityFall", "bounds",
-      "cancelRoam", "cancelGravityFall", "bounds",
+      "cancelRoam",
+      "cancelGravityFall",
+      "bounds",
+      "cancelRoam",
+      "cancelGravityFall",
+      "bounds",
     ]);
   });
 

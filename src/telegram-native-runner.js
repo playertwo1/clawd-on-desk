@@ -23,10 +23,7 @@ const {
 const { EVENTS } = require("./telegram-migration-state");
 const { createTranslator } = require("./i18n");
 const { redactSecrets } = require("./secret-redact");
-const {
-  MAX_ELICITATION_OPTION_LABEL,
-  clampPreviewText,
-} = require("./server-permission-utils");
+const { MAX_ELICITATION_OPTION_LABEL, clampPreviewText } = require("./server-permission-utils");
 const {
   buildSessionGrantRevokeAction,
   parseSessionGrantRevokeAction,
@@ -116,6 +113,7 @@ function compactMessageText(value, maxLen = MAX_MESSAGE_TEXT) {
   let text = typeof value === "string" ? value : String(value == null ? "" : value);
   text = text
     .replace(/\r\n?/g, "\n")
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
@@ -160,9 +158,9 @@ function parseApprovalCallbackData(data) {
 function normalizeApprovalDecision(decision) {
   if (!decision || typeof decision !== "object") return null;
   if (
-    decision.action === "session-trust"
-    && decision.cardHandle
-    && typeof decision.cardHandle === "object"
+    decision.action === "session-trust" &&
+    decision.cardHandle &&
+    typeof decision.cardHandle === "object"
   ) {
     return { action: "session-trust", cardHandle: decision.cardHandle };
   }
@@ -203,20 +201,20 @@ function normalizeElicitationPayload(payload) {
       if (!questionText) return null;
       const options = Array.isArray(question.options)
         ? question.options
-          .slice(0, MAX_ELICITATION_OPTIONS)
-          .map((option) => {
-            if (!option || typeof option !== "object") return null;
-            // Keep the canonical answer value byte-for-byte aligned with the
-            // server's normalization. Telegram-specific cleanup and the
-            // 32-character cap are presentation concerns handled later by
-            // buildElicitationKeyboard; applying compactMessageText here would
-            // rewrite CRLF, control characters, and whitespace in the value
-            // returned to the agent.
-            const label = clampPreviewText(option.label, MAX_ELICITATION_OPTION_LABEL);
-            if (!label) return null;
-            return { label };
-          })
-          .filter(Boolean)
+            .slice(0, MAX_ELICITATION_OPTIONS)
+            .map((option) => {
+              if (!option || typeof option !== "object") return null;
+              // Keep the canonical answer value byte-for-byte aligned with the
+              // server's normalization. Telegram-specific cleanup and the
+              // 32-character cap are presentation concerns handled later by
+              // buildElicitationKeyboard; applying compactMessageText here would
+              // rewrite CRLF, control characters, and whitespace in the value
+              // returned to the agent.
+              const label = clampPreviewText(option.label, MAX_ELICITATION_OPTION_LABEL);
+              if (!label) return null;
+              return { label };
+            })
+            .filter(Boolean)
         : [];
       return {
         index,
@@ -230,7 +228,8 @@ function normalizeElicitationPayload(payload) {
   if (!questions.length) return null;
   return {
     title,
-    detail: payload && payload.detail != null ? compactMessageText(payload.detail, MAX_MESSAGE_TEXT) : "",
+    detail:
+      payload && payload.detail != null ? compactMessageText(payload.detail, MAX_MESSAGE_TEXT) : "",
     agentId: compactMessageText(payload && payload.agentId, 80),
     folder: compactMessageText(payload && payload.folder, 80),
     questions,
@@ -255,7 +254,7 @@ function buildElicitationQuestionText(payload, questionIndex, t) {
   const progress = interpolate(
     interpolate(t("telegramElicitationProgress"), "{current}", String(questionIndex + 1)),
     "{total}",
-    String(total),
+    String(total)
   );
   const questionLines = [progress];
   // Redact secrets from the DISPLAYED question text only. Answers are keyed by
@@ -283,14 +282,33 @@ function buildElicitationKeyboard(payload, questionIndex, selectedSet, t) {
     // option.label (keyed by option index in the callback), so this is safe.
     const safeLabel = redactSecrets(option.label);
     const label = question.multiSelect ? `${checked ? "☑" : "☐"} ${safeLabel}` : safeLabel;
-    return [{ text: compactMessageText(label, MAX_BUTTON_TEXT), callback_data: `${callbackBase}:o${questionIndex}_${optionIndex}` }];
+    return [
+      {
+        text: compactMessageText(label, MAX_BUTTON_TEXT),
+        callback_data: `${callbackBase}:o${questionIndex}_${optionIndex}`,
+      },
+    ];
   });
-  rows.push([{ text: t("telegramElicitationOtherButton"), callback_data: `${callbackBase}:x${questionIndex}` }]);
+  rows.push([
+    {
+      text: t("telegramElicitationOtherButton"),
+      callback_data: `${callbackBase}:x${questionIndex}`,
+    },
+  ]);
   if (question.multiSelect) {
-    rows.push([{ text: t("telegramElicitationConfirmButton"), callback_data: `${callbackBase}:c${questionIndex}` }]);
+    rows.push([
+      {
+        text: t("telegramElicitationConfirmButton"),
+        callback_data: `${callbackBase}:c${questionIndex}`,
+      },
+    ]);
   }
   const navRow = [];
-  if (questionIndex > 0) navRow.push({ text: t("telegramElicitationBackButton"), callback_data: `${callbackBase}:b${questionIndex}` });
+  if (questionIndex > 0)
+    navRow.push({
+      text: t("telegramElicitationBackButton"),
+      callback_data: `${callbackBase}:b${questionIndex}`,
+    });
   navRow.push({ text: t("telegramElicitationTerminalButton"), callback_data: `${callbackBase}:t` });
   rows.push(navRow);
   return rows;
@@ -331,7 +349,9 @@ function parseElicitationCallbackData(data) {
 }
 
 function findNextUnansweredQuestionIndex(payload, answers) {
-  return payload.questions.findIndex((question) => !Object.prototype.hasOwnProperty.call(answers, String(question.index)));
+  return payload.questions.findIndex(
+    (question) => !Object.prototype.hasOwnProperty.call(answers, String(question.index))
+  );
 }
 
 // Shared fail-closed authorization for both remote approval and elicitation
@@ -369,11 +389,11 @@ function sameTelegramMessageId(left, right) {
 function createTelegramNativeRunner({
   tokenStore,
   transport,
-  getDispatch,        // () => migrationController.dispatch (lazy for cycle)
-  getChatId,          // () => "<chat id>" (number-string)
-  getAllowedUserId,   // () => "<user id>"
+  getDispatch, // () => migrationController.dispatch (lazy for cycle)
+  getChatId, // () => "<chat id>" (number-string)
+  getAllowedUserId, // () => "<user id>"
   getLang = () => "en", // () => current app language, for approval/elicitation card / button text
-  onCommand = null,   // async ({ command, args, chatId, fromId }) => text | { text }
+  onCommand = null, // async ({ command, args, chatId, fromId }) => text | { text }
   isCommandEnabled = () => true,
   onTextMessage = null, // async ({ text, messageId, replyToMessageId, chatId, fromId }) => text | { text }
   isTextMessageEnabled = () => true,
@@ -390,7 +410,11 @@ function createTelegramNativeRunner({
   onSessionAutomationRouteChange = null,
   sessionAutomationCardWorkRegistry = null,
   // Injectable so tests can drive 429 retry without real timers.
-  sleep = (ms) => new Promise((r) => { const t = setTimeout(r, ms); if (t && t.unref) t.unref(); }),
+  sleep = (ms) =>
+    new Promise((r) => {
+      const t = setTimeout(r, ms);
+      if (t && t.unref) t.unref();
+    }),
 }) {
   const client = new TelegramNativeClient({ tokenStore, transport });
   const t = createTranslator(getLang);
@@ -400,11 +424,13 @@ function createTelegramNativeRunner({
   let pendingTest = null; // { nonce, chatId, allowedUser, messageId }
   const pendingApprovals = new Map(); // id -> { resolve, chatId, allowedUser, messageId, text, timer, signal, onAbort, suggestionIndexes }
   const issuedSessionTrustCardHandles = new WeakSet();
-  const sessionTrustCardWork = sessionAutomationCardWorkRegistry
-    || createRemoteCardWorkRegistry({
-      log: (err) => safeLog("warn", "native session automation card update failed", {
-        error: err && err.message,
-      }),
+  const sessionTrustCardWork =
+    sessionAutomationCardWorkRegistry ||
+    createRemoteCardWorkRegistry({
+      log: (err) =>
+        safeLog("warn", "native session automation card update failed", {
+          error: err && err.message,
+        }),
     });
   // id -> { resolve, chatId, allowedUser, messageId, payload, activeQuestionIndex,
   //         answers, multiSelectSelections, awaitingOtherFor, timer, signal, onAbort }
@@ -429,15 +455,11 @@ function createTelegramNativeRunner({
   // while stopped makes an otherwise equal generation unusable after a stop;
   // the next start receives a fresh generation from invalidateRouteLifecycle.
   function getRouteGeneration() {
-    if (!polling
-      || pollingRouteGeneration !== botIdentityGeneration
-      || !pollingRouteContext) {
+    if (!polling || pollingRouteGeneration !== botIdentityGeneration || !pollingRouteContext) {
       return null;
     }
     try {
-      return isCurrentRouteContext(pollingRouteContext)
-        ? botIdentityGeneration
-        : null;
+      return isCurrentRouteContext(pollingRouteContext) ? botIdentityGeneration : null;
     } catch {
       return null;
     }
@@ -455,7 +477,9 @@ function createTelegramNativeRunner({
     invalidateRouteLifecycle();
     polling = false;
     if (abortController) {
-      try { abortController.abort(); } catch {}
+      try {
+        abortController.abort();
+      } catch {}
       abortController = null;
     }
     pollingRouteGeneration = null;
@@ -469,12 +493,14 @@ function createTelegramNativeRunner({
   }
 
   function ownsPollingSignal(signal) {
-    return !!signal
-      && polling
-      && !signal.aborted
-      && !!abortController
-      && abortController.signal === signal
-      && pollingRouteGeneration === botIdentityGeneration;
+    return (
+      !!signal &&
+      polling &&
+      !signal.aborted &&
+      !!abortController &&
+      abortController.signal === signal &&
+      pollingRouteGeneration === botIdentityGeneration
+    );
   }
 
   function invalidateRouteLifecycle() {
@@ -482,7 +508,9 @@ function createTelegramNativeRunner({
     botUsername = null;
     botUsernamePromise = null;
     for (const controller of routeRequestControllers) {
-      try { controller.abort(); } catch {}
+      try {
+        controller.abort();
+      } catch {}
     }
     routeRequestControllers.clear();
   }
@@ -507,8 +535,10 @@ function createTelegramNativeRunner({
     if (signal && !ownsPollingSignal(signal)) return false;
     const currentChat = getChatId();
     const currentUser = getAllowedUserId();
-    return String(currentChat == null ? "" : currentChat) === route.chatId
-      && String(currentUser == null ? "" : currentUser) === route.allowedUser;
+    return (
+      String(currentChat == null ? "" : currentChat) === route.chatId &&
+      String(currentUser == null ? "" : currentUser) === route.allowedUser
+    );
   }
 
   // A callback/render operation may need both the poll lifecycle signal and a
@@ -516,8 +546,13 @@ function createTelegramNativeRunner({
   // Electron runtime we support, so link them explicitly and tear the
   // listeners down when the operation settles.
   function linkAbortSignals(signals) {
-    const parents = [...new Set((Array.isArray(signals) ? signals : [])
-      .filter((signal) => signal && typeof signal.addEventListener === "function"))];
+    const parents = [
+      ...new Set(
+        (Array.isArray(signals) ? signals : []).filter(
+          (signal) => signal && typeof signal.addEventListener === "function"
+        )
+      ),
+    ];
     if (typeof AbortController !== "function") {
       return {
         signal: parents[0] || undefined,
@@ -527,7 +562,9 @@ function createTelegramNativeRunner({
     const controller = new AbortController();
     const listeners = [];
     const abort = () => {
-      try { controller.abort(); } catch {}
+      try {
+        controller.abort();
+      } catch {}
     };
     for (const parent of parents) {
       if (parent.aborted) {
@@ -543,7 +580,9 @@ function createTelegramNativeRunner({
       signal: controller.signal,
       cleanup: () => {
         for (const parent of listeners) {
-          try { parent.removeEventListener("abort", abort); } catch {}
+          try {
+            parent.removeEventListener("abort", abort);
+          } catch {}
         }
       },
     };
@@ -556,8 +595,7 @@ function createTelegramNativeRunner({
   }
 
   function callbackContextIsCurrent(context) {
-    return !!context
-      && isCurrentRouteContext(context.route, context.signal);
+    return !!context && isCurrentRouteContext(context.route, context.signal);
   }
 
   function callbackRequestOptions(context) {
@@ -567,10 +605,13 @@ function createTelegramNativeRunner({
   async function answerCallbackQuery(cb, context, extra = {}) {
     if (!callbackContextIsCurrent(context)) return false;
     try {
-      await client.answerCallbackQuery({
-        callback_query_id: cb && cb.id,
-        ...extra,
-      }, callbackRequestOptions(context));
+      await client.answerCallbackQuery(
+        {
+          callback_query_id: cb && cb.id,
+          ...extra,
+        },
+        callbackRequestOptions(context)
+      );
     } catch {}
     return callbackContextIsCurrent(context);
   }
@@ -578,10 +619,15 @@ function createTelegramNativeRunner({
   function answerCallbackQuerySoon(cb, context, extra = {}) {
     if (!callbackContextIsCurrent(context)) return;
     try {
-      Promise.resolve(client.answerCallbackQuery({
-        callback_query_id: cb && cb.id,
-        ...extra,
-      }, callbackRequestOptions(context))).catch(() => {});
+      Promise.resolve(
+        client.answerCallbackQuery(
+          {
+            callback_query_id: cb && cb.id,
+            ...extra,
+          },
+          callbackRequestOptions(context)
+        )
+      ).catch(() => {});
     } catch {}
   }
 
@@ -589,10 +635,12 @@ function createTelegramNativeRunner({
     if (!auth || !ownsPollingSignal(signal)) return false;
     const currentChat = getChatId();
     const currentUser = getAllowedUserId();
-    return !!currentChat
-      && !!currentUser
-      && String(currentChat) === auth.chatId
-      && String(currentUser) === auth.fromId;
+    return (
+      !!currentChat &&
+      !!currentUser &&
+      String(currentChat) === auth.chatId &&
+      String(currentUser) === auth.fromId
+    );
   }
 
   function isEnabled() {
@@ -617,7 +665,13 @@ function createTelegramNativeRunner({
     };
   }
 
-  async function deliverFormatted(method, basePayload, message, requestOptions = {}, deliveryOptions = {}) {
+  async function deliverFormatted(
+    method,
+    basePayload,
+    message,
+    requestOptions = {},
+    deliveryOptions = {}
+  ) {
     if (!isFormattedTelegramMessage(message)) {
       throw new Error("Telegram formatted message contract is required");
     }
@@ -629,8 +683,10 @@ function createTelegramNativeRunner({
         err.name = "AbortError";
         throw err;
       }
-      if (typeof deliveryOptions.isRouteCurrent === "function"
-        && deliveryOptions.isRouteCurrent() !== true) {
+      if (
+        typeof deliveryOptions.isRouteCurrent === "function" &&
+        deliveryOptions.isRouteCurrent() !== true
+      ) {
         throw createRouteInactiveError();
       }
     };
@@ -639,12 +695,17 @@ function createTelegramNativeRunner({
     const sendPlain = async () => {
       assertDeliveryActive();
       if (typeof deliveryOptions.onPlainAttempt === "function") {
-        try { deliveryOptions.onPlainAttempt(); } catch {}
+        try {
+          deliveryOptions.onPlainAttempt();
+        } catch {}
       }
-      const result = await client[method]({
-        ...plainBasePayload,
-        text: message.plainText,
-      }, requestOptions);
+      const result = await client[method](
+        {
+          ...plainBasePayload,
+          text: message.plainText,
+        },
+        requestOptions
+      );
       assertDeliveryActive();
       return result;
     };
@@ -653,11 +714,14 @@ function createTelegramNativeRunner({
     }
     try {
       assertDeliveryActive();
-      const result = await client[method]({
-        ...basePayload,
-        text: message.html,
-        parse_mode: "HTML",
-      }, requestOptions);
+      const result = await client[method](
+        {
+          ...basePayload,
+          text: message.html,
+          parse_mode: "HTML",
+        },
+        requestOptions
+      );
       assertDeliveryActive();
       return { result, usedPlain: false };
     } catch (err) {
@@ -675,7 +739,13 @@ function createTelegramNativeRunner({
   }
 
   async function editFormattedMessage(basePayload, message, requestOptions, deliveryOptions) {
-    return deliverFormatted("editMessageText", basePayload, message, requestOptions, deliveryOptions);
+    return deliverFormatted(
+      "editMessageText",
+      basePayload,
+      message,
+      requestOptions,
+      deliveryOptions
+    );
   }
 
   function resetPollRetryDelay() {
@@ -683,11 +753,13 @@ function createTelegramNativeRunner({
   }
 
   function isFatalPollError(errorClass) {
-    return errorClass === ERROR_CLASSES.UNAUTHORIZED
-      || errorClass === ERROR_CLASSES.FORBIDDEN
-      || errorClass === ERROR_CLASSES.BAD_REQUEST
-      || errorClass === ERROR_CLASSES.WEBHOOK_CONFLICT
-      || errorClass === ERROR_CLASSES.TOKEN_MISSING;
+    return (
+      errorClass === ERROR_CLASSES.UNAUTHORIZED ||
+      errorClass === ERROR_CLASSES.FORBIDDEN ||
+      errorClass === ERROR_CLASSES.BAD_REQUEST ||
+      errorClass === ERROR_CLASSES.WEBHOOK_CONFLICT ||
+      errorClass === ERROR_CLASSES.TOKEN_MISSING
+    );
   }
 
   function nextPollRetryDelay(err, errorClass) {
@@ -695,7 +767,7 @@ function createTelegramNativeRunner({
       const retryAfter = Number(err && err.parameters && err.parameters.retry_after);
       const delay = Math.min(
         Math.max(1, pollRetryMaxMs),
-        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : pollRetryDelayMs,
+        Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : pollRetryDelayMs
       );
       pollRetryDelayMs = Math.min(Math.max(1, pollRetryMaxMs), Math.max(delay + 1, delay * 2));
       return delay;
@@ -715,18 +787,20 @@ function createTelegramNativeRunner({
     pollingRouteGeneration = botIdentityGeneration;
     pollingRouteContext = route;
     // First poll uses retry to absorb 409 from a still-releasing bot consumer.
-    loopFirst(controller.signal).catch((err) => {
-      log("warn", "native polling stopped", { error: err && err.message });
-    }).finally(() => {
-      if (abortController === controller) {
-        // stop() clears abortController before its intentional abort reaches
-        // this finally block. Reaching here while still owning the controller
-        // therefore means polling died unexpectedly (for example invalid bot
-        // credentials or a webhook conflict). Tighten the route and settle all
-        // cards before a later start can expose the old generation again.
-        finalizeUnexpectedPolling(controller);
-      }
-    });
+    loopFirst(controller.signal)
+      .catch((err) => {
+        log("warn", "native polling stopped", { error: err && err.message });
+      })
+      .finally(() => {
+        if (abortController === controller) {
+          // stop() clears abortController before its intentional abort reaches
+          // this finally block. Reaching here while still owning the controller
+          // therefore means polling died unexpectedly (for example invalid bot
+          // credentials or a webhook conflict). Tighten the route and settle all
+          // cards before a later start can expose the old generation again.
+          finalizeUnexpectedPolling(controller);
+        }
+      });
   }
 
   function finalizeUnexpectedPolling(controller) {
@@ -740,7 +814,9 @@ function createTelegramNativeRunner({
     if (abortController !== controller) return;
     invalidateRouteLifecycle();
     polling = false;
-    try { controller.abort(); } catch {}
+    try {
+      controller.abort();
+    } catch {}
     abortController = null;
     pollingRouteGeneration = null;
     pollingRouteContext = null;
@@ -754,7 +830,9 @@ function createTelegramNativeRunner({
     invalidateRouteLifecycle();
     polling = false;
     if (abortController) {
-      try { abortController.abort(); } catch {}
+      try {
+        abortController.abort();
+      } catch {}
       abortController = null;
     }
     pollingRouteGeneration = null;
@@ -771,7 +849,7 @@ function createTelegramNativeRunner({
     try {
       const firstPoll = await pollWithConflictRetry(
         () => client.getUpdates({ timeout: 0, signal }),
-        { signal, sleep },
+        { signal, sleep }
       );
       updates = firstPoll && firstPoll.result;
     } catch (err) {
@@ -862,19 +940,18 @@ function createTelegramNativeRunner({
     const signal = abortController && abortController.signal;
     const generation = botIdentityGeneration;
     const timeoutController = typeof AbortController === "function" ? new AbortController() : null;
-    const linked = linkAbortSignals([
-      timeoutController && timeoutController.signal,
-      signal,
-    ]);
-    const timeoutMs = Number.isFinite(commandIdentityTimeoutMs)
-      && commandIdentityTimeoutMs > 0
-      ? commandIdentityTimeoutMs
-      : DEFAULT_COMMAND_IDENTITY_TIMEOUT_MS;
+    const linked = linkAbortSignals([timeoutController && timeoutController.signal, signal]);
+    const timeoutMs =
+      Number.isFinite(commandIdentityTimeoutMs) && commandIdentityTimeoutMs > 0
+        ? commandIdentityTimeoutMs
+        : DEFAULT_COMMAND_IDENTITY_TIMEOUT_MS;
     let timer = null;
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
         if (timeoutController) {
-          try { timeoutController.abort(); } catch {}
+          try {
+            timeoutController.abort();
+          } catch {}
         }
         const err = new Error("Telegram bot identity lookup deadline exceeded");
         err.name = "AbortError";
@@ -883,20 +960,23 @@ function createTelegramNativeRunner({
       if (timer && typeof timer.unref === "function") timer.unref();
     });
     const request = client.getMe(linked.signal ? { signal: linked.signal } : undefined);
-    const lookup = Promise.race([request, timeout]).then((me) => {
-      const username = me && typeof me.username === "string" ? me.username.trim() : "";
-      if (username && generation === botIdentityGeneration) botUsername = username;
-      return username || null;
-    }).catch((err) => {
-      const cls = classifyError(err);
-      noteError("command_identity", cls);
-      safeLog("warn", "native bot identity lookup failed", { errorClass: cls });
-      return null;
-    }).finally(() => {
-      if (timer) clearTimeout(timer);
-      linked.cleanup();
-      if (botUsernamePromise === lookup) botUsernamePromise = null;
-    });
+    const lookup = Promise.race([request, timeout])
+      .then((me) => {
+        const username = me && typeof me.username === "string" ? me.username.trim() : "";
+        if (username && generation === botIdentityGeneration) botUsername = username;
+        return username || null;
+      })
+      .catch((err) => {
+        const cls = classifyError(err);
+        noteError("command_identity", cls);
+        safeLog("warn", "native bot identity lookup failed", { errorClass: cls });
+        return null;
+      })
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+        linked.cleanup();
+        if (botUsernamePromise === lookup) botUsernamePromise = null;
+      });
     botUsernamePromise = lookup;
     return lookup;
   }
@@ -920,7 +1000,9 @@ function createTelegramNativeRunner({
   function responseText(response) {
     return typeof response === "string"
       ? response
-      : (response && typeof response.text === "string" ? response.text : "");
+      : response && typeof response.text === "string"
+        ? response.text
+        : "";
   }
 
   async function replyToMessage(chatId, response, scope, route, signal) {
@@ -980,8 +1062,9 @@ function createTelegramNativeRunner({
     // `/compact` reach the mapped terminal instead of being swallowed as an
     // unknown bot command. Elicitation "Other" replies keep priority above.
     const replyToMessageId = message.reply_to_message && message.reply_to_message.message_id;
-    const textMessageEnabled = typeof onTextMessage === "function"
-      && (typeof isTextMessageEnabled !== "function" || isTextMessageEnabled());
+    const textMessageEnabled =
+      typeof onTextMessage === "function" &&
+      (typeof isTextMessageEnabled !== "function" || isTextMessageEnabled());
     if (replyToMessageId && text.trim() && textMessageEnabled) {
       const auth = getAuthorizedMessageContext(message);
       if (!auth) return true;
@@ -994,7 +1077,7 @@ function createTelegramNativeRunner({
       if (typeof isCommandEnabled === "function" && !isCommandEnabled()) return true;
       const auth = getAuthorizedMessageContext(message);
       if (!auth) return true;
-      if (!await commandTargetsThisBot(parsed.username)) return false;
+      if (!(await commandTargetsThisBot(parsed.username))) return false;
       if (!isCurrentAuthorizedMessage(auth, signal)) return true;
       let response;
       try {
@@ -1053,38 +1136,40 @@ function createTelegramNativeRunner({
   function callbackMatchesApprovalCard(entry, cb, chatId) {
     const messageId = cb && cb.message && cb.message.message_id;
     return !!(
-      entry
-      && entry.messageId
-      && messageId
-      && String(entry.messageId) === String(messageId)
-      && String(entry.chatId) === String(chatId)
+      entry &&
+      entry.messageId &&
+      messageId &&
+      String(entry.messageId) === String(messageId) &&
+      String(entry.chatId) === String(chatId)
     );
   }
 
   function callbackMatchesElicitationCard(entry, cb, chatId) {
     const messageId = cb && cb.message && cb.message.message_id;
     return !!(
-      entry
-      && entry.messageId
-      && messageId
-      && String(entry.messageId) === String(messageId)
-      && String(entry.chatId) === String(chatId)
+      entry &&
+      entry.messageId &&
+      messageId &&
+      String(entry.messageId) === String(messageId) &&
+      String(entry.chatId) === String(chatId)
     );
   }
 
-  function sessionTrustKeyboard(id, t) {
+  function sessionTrustKeyboard(id, tr) {
     return {
-      inline_keyboard: [[
-        { text: t("telegramSessionTrustConfirmButton"), callback_data: `ct:${id}:yes` },
-        { text: t("telegramSessionTrustCancelButton"), callback_data: `ct:${id}:no` },
-      ]],
+      inline_keyboard: [
+        [
+          { text: tr("telegramSessionTrustConfirmButton"), callback_data: `ct:${id}:yes` },
+          { text: tr("telegramSessionTrustCancelButton"), callback_data: `ct:${id}:no` },
+        ],
+      ],
     };
   }
 
   async function editSessionTrustPrompt(
     basePayload,
     message,
-    { route = null, signal = null, allowInactive = false } = {},
+    { route = null, signal = null, allowInactive = false } = {}
   ) {
     if (!isOperationRouteCurrent(route, signal, allowInactive)) {
       throw createRouteInactiveError();
@@ -1094,15 +1179,17 @@ function createTelegramNativeRunner({
       timeoutController && timeoutController.signal,
       allowInactive ? null : signal,
     ]);
-    const timeoutMs = Number.isFinite(sessionAutomationEditTimeoutMs)
-      && sessionAutomationEditTimeoutMs > 0
-      ? sessionAutomationEditTimeoutMs
-      : DEFAULT_SESSION_AUTOMATION_EDIT_TIMEOUT_MS;
+    const timeoutMs =
+      Number.isFinite(sessionAutomationEditTimeoutMs) && sessionAutomationEditTimeoutMs > 0
+        ? sessionAutomationEditTimeoutMs
+        : DEFAULT_SESSION_AUTOMATION_EDIT_TIMEOUT_MS;
     let timer = null;
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
         if (timeoutController) {
-          try { timeoutController.abort(); } catch {}
+          try {
+            timeoutController.abort();
+          } catch {}
         }
         reject(new Error("Telegram session automation edit deadline exceeded"));
       }, timeoutMs);
@@ -1116,7 +1203,7 @@ function createTelegramNativeRunner({
           linked.signal ? { signal: linked.signal } : undefined,
           allowInactive
             ? undefined
-            : { isRouteCurrent: () => isOperationRouteCurrent(route, signal) },
+            : { isRouteCurrent: () => isOperationRouteCurrent(route, signal) }
         ).then((delivery) => delivery.result),
         timeout,
       ]);
@@ -1132,27 +1219,31 @@ function createTelegramNativeRunner({
 
   function buildApprovalKeyboard(id, entry) {
     const callbackBase = `cp:${id}`;
-    const inlineKeyboard = [[
-      { text: t("telegramApprovalButtonAllowOnce"), callback_data: `${callbackBase}:a` },
-      { text: t("telegramApprovalButtonDeny"), callback_data: `${callbackBase}:d` },
-    ]];
+    const inlineKeyboard = [
+      [
+        { text: t("telegramApprovalButtonAllowOnce"), callback_data: `${callbackBase}:a` },
+        { text: t("telegramApprovalButtonDeny"), callback_data: `${callbackBase}:d` },
+      ],
+    ];
     for (const suggestion of entry.suggestions || []) {
       inlineKeyboard.push([
         { text: suggestion.label, callback_data: `${callbackBase}:s${suggestion.index}` },
       ]);
     }
     if (entry.canOfferSessionTrust === true) {
-      inlineKeyboard.push([{
-        text: t("telegramSessionTrustButton"),
-        callback_data: `ct:${id}:open`,
-      }]);
+      inlineKeyboard.push([
+        {
+          text: t("telegramSessionTrustButton"),
+          callback_data: `ct:${id}:open`,
+        },
+      ]);
     }
     return { inline_keyboard: inlineKeyboard };
   }
 
   async function handleSessionTrustApprovalCallback(
     cb,
-    { fromId, chatId, route = null, signal = null } = {},
+    { fromId, chatId, route = null, signal = null } = {}
   ) {
     const context = { fromId, chatId, route, signal };
     const data = typeof cb.data === "string" ? cb.data : "";
@@ -1163,10 +1254,10 @@ function createTelegramNativeRunner({
     const action = match[2];
     const entry = pendingApprovals.get(id);
     if (
-      !entry
-      || entry.canOfferSessionTrust !== true
-      || !isCallerAuthorized(entry, fromId, chatId, getAllowedUserId(), getChatId())
-      || !callbackMatchesApprovalCard(entry, cb, chatId)
+      !entry ||
+      entry.canOfferSessionTrust !== true ||
+      !isCallerAuthorized(entry, fromId, chatId, getAllowedUserId(), getChatId()) ||
+      !callbackMatchesApprovalCard(entry, cb, chatId)
     ) {
       await answerCallbackQuery(cb, context, {
         text: entry ? t("telegramApprovalToastNotAllowed") : t("telegramApprovalToastExpired"),
@@ -1179,14 +1270,18 @@ function createTelegramNativeRunner({
       const confirmationMessage = appendTelegramStatus(
         entry.message,
         t("telegramSessionTrustConfirmText"),
-        { maxLength: MAX_MESSAGE_TEXT },
+        { maxLength: MAX_MESSAGE_TEXT }
       );
       try {
-        await editSessionTrustPrompt({
-          chat_id: entry.chatId,
-          message_id: entry.messageId,
-          reply_markup: sessionTrustKeyboard(id, t),
-        }, confirmationMessage, { route, signal });
+        await editSessionTrustPrompt(
+          {
+            chat_id: entry.chatId,
+            message_id: entry.messageId,
+            reply_markup: sessionTrustKeyboard(id, t),
+          },
+          confirmationMessage,
+          { route, signal }
+        );
         if (!callbackContextIsCurrent(context)) return true;
         await answerCallbackQuery(cb, context, {
           text: t("telegramSessionTrustConfirmToast"),
@@ -1203,11 +1298,15 @@ function createTelegramNativeRunner({
     if (action === "no") {
       if (!callbackContextIsCurrent(context)) return true;
       try {
-        await editSessionTrustPrompt({
-          chat_id: entry.chatId,
-          message_id: entry.messageId,
-          reply_markup: buildApprovalKeyboard(id, entry),
-        }, entry.message, { route, signal });
+        await editSessionTrustPrompt(
+          {
+            chat_id: entry.chatId,
+            message_id: entry.messageId,
+            reply_markup: buildApprovalKeyboard(id, entry),
+          },
+          entry.message,
+          { route, signal }
+        );
         if (!callbackContextIsCurrent(context)) return true;
         entry.trustConfirming = false;
       } catch (err) {
@@ -1238,11 +1337,15 @@ function createTelegramNativeRunner({
     });
     if (!cardWork) {
       try {
-        await editSessionTrustPrompt({
-          chat_id: entry.chatId,
-          message_id: entry.messageId,
-          reply_markup: buildApprovalKeyboard(id, entry),
-        }, entry.message, { route, signal });
+        await editSessionTrustPrompt(
+          {
+            chat_id: entry.chatId,
+            message_id: entry.messageId,
+            reply_markup: buildApprovalKeyboard(id, entry),
+          },
+          entry.message,
+          { route, signal }
+        );
         if (!callbackContextIsCurrent(context)) return true;
         entry.trustConfirming = false;
       } catch (err) {
@@ -1275,7 +1378,7 @@ function createTelegramNativeRunner({
 
   async function handleSessionGrantRevokeCallback(
     cb,
-    { fromId, chatId, route = null, signal = null } = {},
+    { fromId, chatId, route = null, signal = null } = {}
   ) {
     const grantId = parseSessionGrantRevokeAction(cb && cb.data);
     if (!grantId) return false;
@@ -1284,20 +1387,25 @@ function createTelegramNativeRunner({
     const messageId = cb && cb.message && cb.message.message_id;
     const currentUser = getAllowedUserId();
     const currentChat = getChatId();
-    const authorized = !!currentUser
-      && !!currentChat
-      && String(fromId) === String(currentUser)
-      && String(chatId) === String(currentChat);
-    const active = authorized && sessionTrustCardWork.hasCard(grantId, (ref) => (
-      ref
-      && String(ref.chatId) === String(chatId)
-      && String(ref.messageId) === String(messageId)
-      // Card-work may outlive a polling lifecycle while the coordinator is
-      // revoking or rebuilding grants. A callback replayed after restart must
-      // not revoke that old grant through the new route. Legacy injected card
-      // references without route metadata remain accepted for compatibility.
-      && (!ref.route || isOperationRouteCurrent(ref.route, ref.pollSignal))
-    ));
+    const authorized =
+      !!currentUser &&
+      !!currentChat &&
+      String(fromId) === String(currentUser) &&
+      String(chatId) === String(currentChat);
+    const active =
+      authorized &&
+      sessionTrustCardWork.hasCard(
+        grantId,
+        (ref) =>
+          ref &&
+          String(ref.chatId) === String(chatId) &&
+          String(ref.messageId) === String(messageId) &&
+          // Card-work may outlive a polling lifecycle while the coordinator is
+          // revoking or rebuilding grants. A callback replayed after restart must
+          // not revoke that old grant through the new route. Legacy injected card
+          // references without route metadata remain accepted for compatibility.
+          (!ref.route || isOperationRouteCurrent(ref.route, ref.pollSignal))
+      );
     if (!active || typeof onSessionGrantRevoke !== "function") {
       await answerCallbackQuery(cb, context, {
         text: authorized
@@ -1313,21 +1421,22 @@ function createTelegramNativeRunner({
       result = { status: "invalid" };
     }
     if (result && typeof result.then === "function") result = { status: "invalid" };
-    const revoked = result
-      && (result.status === "applied" || result.status === "candidate-cancelled");
+    const revoked =
+      result && (result.status === "applied" || result.status === "candidate-cancelled");
     if (!callbackContextIsCurrent(context)) return true;
     await answerCallbackQuery(cb, context, {
-      text: revoked
-        ? t("telegramSessionTrustRevokedToast")
-        : t("telegramSessionTrustStaleToast"),
+      text: revoked ? t("telegramSessionTrustRevokedToast") : t("telegramSessionTrustStaleToast"),
     });
     if (!callbackContextIsCurrent(context)) return true;
     if (!revoked) {
-      sessionTrustCardWork.deactivateGrant(grantId, (ref, _id, taskContext = {}) => renderSessionTrustTerminal(
-        ref,
-        t("telegramSessionTrustStaleStatus"),
-        { ...taskContext, route, pollSignal: signal, requireCurrentRoute: true },
-      ));
+      sessionTrustCardWork.deactivateGrant(grantId, (ref, _id, taskContext = {}) =>
+        renderSessionTrustTerminal(ref, t("telegramSessionTrustStaleStatus"), {
+          ...taskContext,
+          route,
+          pollSignal: signal,
+          requireCurrentRoute: true,
+        })
+      );
     }
     return true;
   }
@@ -1339,10 +1448,15 @@ function createTelegramNativeRunner({
     // any chat member mark a broken config as native-verified (codex finding 3).
     const currentUser = getAllowedUserId();
     const currentChat = getChatId();
-    const isAllowedUser = !!currentUser && fromId === String(currentUser)
-      && !!test.allowedUser && fromId === String(test.allowedUser);
-    const isExpectedChat = !!currentChat && chatId === String(currentChat)
-      && (!test.chatId || chatId === String(test.chatId));
+    const isAllowedUser =
+      !!currentUser &&
+      fromId === String(currentUser) &&
+      !!test.allowedUser &&
+      fromId === String(test.allowedUser);
+    const isExpectedChat =
+      !!currentChat &&
+      chatId === String(currentChat) &&
+      (!test.chatId || chatId === String(test.chatId));
     if (cb.data !== `clawd-test:${test.nonce}` || !isAllowedUser || !isExpectedChat) {
       if (typeof cb.data !== "string" || !cb.data.startsWith("clawd-test:")) return false;
       // Acknowledge stray callbacks so the Telegram client closes its spinner.
@@ -1364,10 +1478,12 @@ function createTelegramNativeRunner({
         signal ? { signal } : undefined
       );
     } catch {}
-    if (test.generation !== testLifecycleGeneration
-      || !ownsPollingSignal(signal)
-      || String(getAllowedUserId() || "") !== String(test.allowedUser || "")
-      || String(getChatId() || "") !== String(test.chatId || "")) {
+    if (
+      test.generation !== testLifecycleGeneration ||
+      !ownsPollingSignal(signal) ||
+      String(getAllowedUserId() || "") !== String(test.allowedUser || "") ||
+      String(getChatId() || "") !== String(test.chatId || "")
+    ) {
       return true;
     }
     try {
@@ -1380,10 +1496,12 @@ function createTelegramNativeRunner({
         signal ? { signal } : undefined
       );
     } catch {}
-    if (test.generation !== testLifecycleGeneration
-      || !ownsPollingSignal(signal)
-      || String(getAllowedUserId() || "") !== String(test.allowedUser || "")
-      || String(getChatId() || "") !== String(test.chatId || "")) {
+    if (
+      test.generation !== testLifecycleGeneration ||
+      !ownsPollingSignal(signal) ||
+      String(getAllowedUserId() || "") !== String(test.allowedUser || "") ||
+      String(getChatId() || "") !== String(test.chatId || "")
+    ) {
       return true;
     }
     const dispatch = getDispatch && getDispatch();
@@ -1391,10 +1509,7 @@ function createTelegramNativeRunner({
     return true;
   }
 
-  async function handleApprovalCallback(
-    cb,
-    { fromId, chatId, route = null, signal = null } = {},
-  ) {
+  async function handleApprovalCallback(cb, { fromId, chatId, route = null, signal = null } = {}) {
     const context = { fromId, chatId, route, signal };
     if (!callbackContextIsCurrent(context)) return true;
     if (await handleSessionTrustApprovalCallback(cb, context)) return true;
@@ -1430,9 +1545,12 @@ function createTelegramNativeRunner({
     // mid-flight and drop a real Allow/Deny. finishApproval resolves the
     // promise up front and fire-and-forgets the status-line rewrite.
     answerCallbackQuerySoon(cb, context, {
-      text: decision.action === "allow"
-        ? t("telegramApprovalToastAllowed")
-        : (decision.action === "deny" ? t("telegramApprovalToastDenied") : t("telegramApprovalToastApplied")),
+      text:
+        decision.action === "allow"
+          ? t("telegramApprovalToastAllowed")
+          : decision.action === "deny"
+            ? t("telegramApprovalToastDenied")
+            : t("telegramApprovalToastApplied"),
     });
     const messageId = entry.messageId || (cb.message && cb.message.message_id);
     finishApproval(parsed.id, decision, undefined, messageId);
@@ -1457,18 +1575,19 @@ function createTelegramNativeRunner({
   async function failTest(
     err,
     errorClass,
-    { defer = false, generation = null, route = null, pollSignal = null } = {},
+    { defer = false, generation = null, route = null, pollSignal = null } = {}
   ) {
-    const expectedGeneration = generation != null && Number.isSafeInteger(Number(generation))
-      ? Number(generation)
-      : (pendingTest && pendingTest.generation != null
-        && Number.isSafeInteger(Number(pendingTest.generation))
-        ? Number(pendingTest.generation)
-        : null);
-    const isCurrent = () => (
-      (expectedGeneration == null || expectedGeneration === testLifecycleGeneration)
-      && (!route || isOperationRouteCurrent(route, pollSignal))
-    );
+    const expectedGeneration =
+      generation != null && Number.isSafeInteger(Number(generation))
+        ? Number(generation)
+        : pendingTest &&
+            pendingTest.generation != null &&
+            Number.isSafeInteger(Number(pendingTest.generation))
+          ? Number(pendingTest.generation)
+          : null;
+    const isCurrent = () =>
+      (expectedGeneration == null || expectedGeneration === testLifecycleGeneration) &&
+      (!route || isOperationRouteCurrent(route, pollSignal));
     if (!isCurrent()) return false;
     noteError("polling", errorClass);
     pendingTest = null;
@@ -1494,7 +1613,7 @@ function createTelegramNativeRunner({
     if (!chatId) {
       dispatchEventSoon(
         { type: EVENTS.TEST_FAILED, errorClass: "no_chat" },
-        () => generation === testLifecycleGeneration,
+        () => generation === testLifecycleGeneration
       );
       return;
     }
@@ -1514,18 +1633,20 @@ function createTelegramNativeRunner({
       generation,
     };
 
-    const requestController = typeof AbortController === "function"
-      ? new AbortController()
-      : null;
+    const requestController = typeof AbortController === "function" ? new AbortController() : null;
     if (requestController) routeRequestControllers.add(requestController);
     let onPollAbort = null;
     if (requestController && pollSignal && typeof pollSignal.addEventListener === "function") {
       onPollAbort = () => {
-        try { requestController.abort(); } catch {}
+        try {
+          requestController.abort();
+        } catch {}
       };
       if (pollSignal.aborted) onPollAbort();
       else {
-        try { pollSignal.addEventListener("abort", onPollAbort, { once: true }); } catch {}
+        try {
+          pollSignal.addEventListener("abort", onPollAbort, { once: true });
+        } catch {}
       }
     }
     const requestOptions = requestController ? { signal: requestController.signal } : undefined;
@@ -1535,21 +1656,28 @@ function createTelegramNativeRunner({
       if (route && !isOperationRouteCurrent(route, pollSignal)) return false;
       const currentChatId = getChatId();
       const currentAllowedUser = getAllowedUserId();
-      return String(currentChatId == null ? "" : currentChatId) === String(chatId)
-        && String(currentAllowedUser == null ? "" : currentAllowedUser) === String(allowedUser);
+      return (
+        String(currentChatId == null ? "" : currentChatId) === String(chatId) &&
+        String(currentAllowedUser == null ? "" : currentAllowedUser) === String(allowedUser)
+      );
     };
     try {
       if (!isTestRouteCurrent()) {
         if (pendingTest && pendingTest.nonce === nonce) clearPendingTest();
         return;
       }
-      const msg = await client.sendMessage({
-        chat_id: chatId,
-        text: t("telegramTestMessage"),
-        reply_markup: {
-          inline_keyboard: [[{ text: t("telegramTestConfirmButton"), callback_data: `clawd-test:${nonce}` }]],
+      const msg = await client.sendMessage(
+        {
+          chat_id: chatId,
+          text: t("telegramTestMessage"),
+          reply_markup: {
+            inline_keyboard: [
+              [{ text: t("telegramTestConfirmButton"), callback_data: `clawd-test:${nonce}` }],
+            ],
+          },
         },
-      }, requestOptions);
+        requestOptions
+      );
       if (isTestRouteCurrent() && pendingTest && pendingTest.nonce === nonce) {
         pendingTest.messageId = msg && msg.message_id;
       } else if (pendingTest && pendingTest.nonce === nonce) {
@@ -1565,7 +1693,9 @@ function createTelegramNativeRunner({
       await failTest(err, cls, { defer: true, generation, route, pollSignal });
     } finally {
       if (pollSignal && onPollAbort && typeof pollSignal.removeEventListener === "function") {
-        try { pollSignal.removeEventListener("abort", onPollAbort); } catch {}
+        try {
+          pollSignal.removeEventListener("abort", onPollAbort);
+        } catch {}
       }
       if (requestController) routeRequestControllers.delete(requestController);
     }
@@ -1577,21 +1707,27 @@ function createTelegramNativeRunner({
   function stripApprovalKeyboard(
     chatId,
     messageId,
-    { route = null, signal = null, allowInactive = false } = {},
+    { route = null, signal = null, allowInactive = false } = {}
   ) {
     if (!chatId || !messageId || !isOperationRouteCurrent(route, signal, allowInactive)) {
       return Promise.resolve();
     }
     const requestOptions = !allowInactive && signal ? { signal } : undefined;
     const deliveryIsCurrent = () => isOperationRouteCurrent(route, signal, allowInactive);
-    return client.editMessageReplyMarkup({
-      chat_id: chatId,
-      message_id: messageId,
-      reply_markup: { inline_keyboard: [] },
-    }, requestOptions).then((result) => {
-      if (!deliveryIsCurrent()) return undefined;
-      return result;
-    }).catch(() => {});
+    return client
+      .editMessageReplyMarkup(
+        {
+          chat_id: chatId,
+          message_id: messageId,
+          reply_markup: { inline_keyboard: [] },
+        },
+        requestOptions
+      )
+      .then((result) => {
+        if (!deliveryIsCurrent()) return undefined;
+        return result;
+      })
+      .catch(() => {});
   }
 
   // Best-effort: rewrite an approval card's body with a status line appended so
@@ -1603,7 +1739,7 @@ function createTelegramNativeRunner({
     entry,
     status,
     messageId,
-    { route = entry && entry.route, signal = entry && entry.pollSignal, allowInactive = false } = {},
+    { route = entry && entry.route, signal = entry && entry.pollSignal, allowInactive = false } = {}
   ) {
     const chatId = entry && entry.chatId;
     if (!chatId || !messageId || !isOperationRouteCurrent(route, signal, allowInactive)) {
@@ -1617,16 +1753,23 @@ function createTelegramNativeRunner({
     const deliveryOptions = allowInactive
       ? undefined
       : { isRouteCurrent: () => isOperationRouteCurrent(route, signal) };
-    return editFormattedMessage({
-      chat_id: chatId,
-      message_id: messageId,
-    }, message, requestOptions, deliveryOptions).then((delivery) => {
-      if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
-      return delivery.result;
-    }).catch(() => {
-      if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
-      return stripApprovalKeyboard(chatId, messageId, { route, signal, allowInactive });
-    });
+    return editFormattedMessage(
+      {
+        chat_id: chatId,
+        message_id: messageId,
+      },
+      message,
+      requestOptions,
+      deliveryOptions
+    )
+      .then((delivery) => {
+        if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
+        return delivery.result;
+      })
+      .catch(() => {
+        if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
+        return stripApprovalKeyboard(chatId, messageId, { route, signal, allowInactive });
+      });
   }
 
   function renderSessionTrustCard(cardRef, status, grantId, options = {}) {
@@ -1636,40 +1779,52 @@ function createTelegramNativeRunner({
     const route = options.route !== undefined ? options.route : cardRef.route;
     const pollSignal = options.pollSignal !== undefined ? options.pollSignal : cardRef.pollSignal;
     const allowInactive = options.allowInactive === true;
-    const requireCurrentRoute = options.requireCurrentRoute === true
-      || !!(route || pollSignal);
+    const requireCurrentRoute = options.requireCurrentRoute === true || !!(route || pollSignal);
     if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive)) {
       return Promise.reject(createRouteInactiveError());
     }
-    const baseMessage = cardRef.message || plainTelegramText(cardRef.text || "", {
-      maxLength: MAX_MESSAGE_TEXT,
-      neutralizeMentions: true,
-    });
+    const baseMessage =
+      cardRef.message ||
+      plainTelegramText(cardRef.text || "", {
+        maxLength: MAX_MESSAGE_TEXT,
+        neutralizeMentions: true,
+      });
     const message = appendTelegramStatus(baseMessage, status, { maxLength: MAX_MESSAGE_TEXT });
     const linked = linkAbortSignals([
       options.signal,
       allowInactive || !requireCurrentRoute ? null : pollSignal,
     ]);
     const requestOptions = linked.signal ? { signal: linked.signal } : undefined;
-    const deliveryOptions = requireCurrentRoute && !allowInactive
-      ? { isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal) }
-      : undefined;
-    return editFormattedMessage({
-      chat_id: cardRef.chatId,
-      message_id: cardRef.messageId,
-      reply_markup: {
-        inline_keyboard: [[{
-          text: t("telegramSessionTrustRevokeButton"),
-          callback_data: buildSessionGrantRevokeAction(grantId),
-        }]],
+    const deliveryOptions =
+      requireCurrentRoute && !allowInactive
+        ? { isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal) }
+        : undefined;
+    return editFormattedMessage(
+      {
+        chat_id: cardRef.chatId,
+        message_id: cardRef.messageId,
+        reply_markup: {
+          inline_keyboard: [
+            [
+              {
+                text: t("telegramSessionTrustRevokeButton"),
+                callback_data: buildSessionGrantRevokeAction(grantId),
+              },
+            ],
+          ],
+        },
       },
-    }, message, requestOptions, deliveryOptions)
+      message,
+      requestOptions,
+      deliveryOptions
+    )
       .then((delivery) => {
         if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive)) {
           throw createRouteInactiveError();
         }
         return delivery.result;
-      }).finally(() => linked.cleanup());
+      })
+      .finally(() => linked.cleanup());
   }
 
   function renderSessionTrustTerminal(cardRef, status, options = {}) {
@@ -1681,32 +1836,44 @@ function createTelegramNativeRunner({
     if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive)) {
       return Promise.resolve();
     }
-    const baseMessage = cardRef.message || plainTelegramText(cardRef.text || "", {
-      maxLength: MAX_MESSAGE_TEXT,
-      neutralizeMentions: true,
-    });
+    const baseMessage =
+      cardRef.message ||
+      plainTelegramText(cardRef.text || "", {
+        maxLength: MAX_MESSAGE_TEXT,
+        neutralizeMentions: true,
+      });
     const message = appendTelegramStatus(baseMessage, status, { maxLength: MAX_MESSAGE_TEXT });
     const linked = linkAbortSignals([
       options.signal,
       allowInactive || !requireCurrentRoute ? null : pollSignal,
     ]);
     const requestOptions = linked.signal ? { signal: linked.signal } : undefined;
-    const deliveryOptions = requireCurrentRoute && !allowInactive
-      ? { isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal) }
-      : undefined;
-    return editFormattedMessage({
-      chat_id: cardRef.chatId,
-      message_id: cardRef.messageId,
-    }, message, requestOptions, deliveryOptions)
+    const deliveryOptions =
+      requireCurrentRoute && !allowInactive
+        ? { isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal) }
+        : undefined;
+    return editFormattedMessage(
+      {
+        chat_id: cardRef.chatId,
+        message_id: cardRef.messageId,
+      },
+      message,
+      requestOptions,
+      deliveryOptions
+    )
       .then((delivery) => {
-        if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive)) return undefined;
+        if (requireCurrentRoute && !isOperationRouteCurrent(route, pollSignal, allowInactive))
+          return undefined;
         return delivery.result;
-      }).finally(() => linked.cleanup());
+      })
+      .finally(() => linked.cleanup());
   }
 
   function notifySessionAutomationRouteChange() {
     if (typeof onSessionAutomationRouteChange !== "function") return;
-    try { onSessionAutomationRouteChange(api); } catch {}
+    try {
+      onSessionAutomationRouteChange(api);
+    } catch {}
   }
 
   function syncSessionAutomationRoute(route) {
@@ -1718,9 +1885,11 @@ function createTelegramNativeRunner({
   }
 
   function supportsSessionAutomation() {
-    return polling
-      && typeof onSessionGrantRevoke === "function"
-      && typeof client.editMessageText === "function";
+    return (
+      polling &&
+      typeof onSessionGrantRevoke === "function" &&
+      typeof client.editMessageText === "function"
+    );
   }
 
   function beginSessionTrustCandidate({ grantId, cardHandle } = {}) {
@@ -1728,23 +1897,24 @@ function createTelegramNativeRunner({
     issuedSessionTrustCardHandles.delete(cardHandle);
     const cardWork = cardHandle.cardWork;
     if (
-      !supportsSessionAutomation()
-      || cardHandle.routeSignature !== sessionAutomationRouteSignature
-      || (cardHandle.route
-        && !isOperationRouteCurrent(cardHandle.route, cardHandle.pollSignal))
-      || !sessionTrustCardWork.bindCandidateGrant(cardWork, grantId)
+      !supportsSessionAutomation() ||
+      cardHandle.routeSignature !== sessionAutomationRouteSignature ||
+      (cardHandle.route && !isOperationRouteCurrent(cardHandle.route, cardHandle.pollSignal)) ||
+      !sessionTrustCardWork.bindCandidateGrant(cardWork, grantId)
     ) {
       // The user already completed the two-step confirmation, so leaving the
       // old yes/no keyboard behind would invite a second click that can only be
       // reported as stale. Best-effort terminalize it through the same bounded
       // queue; even an obsolete credential cannot retain the slot past deadline.
-      sessionTrustCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-        renderSessionTrustTerminal(
-          cardRef,
-          t("telegramSessionTrustFailedStatus"),
-          { signal, allowInactive: true }
-        )
-      ), { terminal: true, outcome: "terminal" });
+      sessionTrustCardWork.enqueue(
+        cardWork,
+        (cardRef, { signal }) =>
+          renderSessionTrustTerminal(cardRef, t("telegramSessionTrustFailedStatus"), {
+            signal,
+            allowInactive: true,
+          }),
+        { terminal: true, outcome: "terminal" }
+      );
       return null;
     }
     return cardWork;
@@ -1754,29 +1924,31 @@ function createTelegramNativeRunner({
     if (!issuedSessionTrustCardHandles.has(cardHandle)) return false;
     issuedSessionTrustCardHandles.delete(cardHandle);
     const cardWork = cardHandle && cardHandle.cardWork;
-    const status = reason === "remote-revoke"
-      ? t("telegramSessionTrustRevokedStatus")
-      : t("telegramSessionTrustResolvedStatus");
-    sessionTrustCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      renderSessionTrustTerminal(cardRef, status, { signal, allowInactive: true })
-    ), { terminal: true, outcome: "terminal" });
+    const status =
+      reason === "remote-revoke"
+        ? t("telegramSessionTrustRevokedStatus")
+        : t("telegramSessionTrustResolvedStatus");
+    sessionTrustCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) =>
+        renderSessionTrustTerminal(cardRef, status, { signal, allowInactive: true }),
+      { terminal: true, outcome: "terminal" }
+    );
     return true;
   }
 
   function prepareSessionTrustCandidate(cardWork, { grantId } = {}) {
-    return sessionTrustCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      renderSessionTrustCard(
-        cardRef,
-        t("telegramSessionTrustPreparingStatus"),
-        grantId,
-        {
+    return sessionTrustCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) =>
+        renderSessionTrustCard(cardRef, t("telegramSessionTrustPreparingStatus"), grantId, {
           signal,
           route: cardRef.route,
           pollSignal: cardRef.pollSignal,
           requireCurrentRoute: true,
-        }
-      )
-    ), { outcome: "preparing" });
+        }),
+      { outcome: "preparing" }
+    );
   }
 
   function activateSessionTrustCandidate(cardWork, { grantId } = {}) {
@@ -1784,17 +1956,21 @@ function createTelegramNativeRunner({
   }
 
   function renderActiveSessionTrust(cardWork, { grantId, outcome } = {}) {
-    const status = outcome === "already-active"
-      ? t("telegramSessionTrustAlreadyActiveStatus")
-      : t("telegramSessionTrustActiveStatus");
-    return sessionTrustCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      renderSessionTrustCard(cardRef, status, grantId, {
-        signal,
-        route: cardRef.route,
-        pollSignal: cardRef.pollSignal,
-        requireCurrentRoute: true,
-      })
-    ), { outcome: "active" });
+    const status =
+      outcome === "already-active"
+        ? t("telegramSessionTrustAlreadyActiveStatus")
+        : t("telegramSessionTrustActiveStatus");
+    return sessionTrustCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) =>
+        renderSessionTrustCard(cardRef, status, grantId, {
+          signal,
+          route: cardRef.route,
+          pollSignal: cardRef.pollSignal,
+          requireCurrentRoute: true,
+        }),
+      { outcome: "active" }
+    );
   }
 
   function cancelSessionTrustCandidate(cardWork, { reason, activeGrantId } = {}) {
@@ -1805,14 +1981,18 @@ function createTelegramNativeRunner({
       });
       return true;
     }
-    const status = reason === "remote-revoke"
-      ? t("telegramSessionTrustRevokedStatus")
-      : (reason === "resolved" || reason === "permission-resolved")
-        ? t("telegramSessionTrustResolvedStatus")
-        : t("telegramSessionTrustFailedStatus");
-    sessionTrustCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      renderSessionTrustTerminal(cardRef, status, { signal, allowInactive: true })
-    ), { terminal: true, outcome: "terminal" });
+    const status =
+      reason === "remote-revoke"
+        ? t("telegramSessionTrustRevokedStatus")
+        : reason === "resolved" || reason === "permission-resolved"
+          ? t("telegramSessionTrustResolvedStatus")
+          : t("telegramSessionTrustFailedStatus");
+    sessionTrustCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) =>
+        renderSessionTrustTerminal(cardRef, status, { signal, allowInactive: true }),
+      { terminal: true, outcome: "terminal" }
+    );
     return true;
   }
 
@@ -1821,12 +2001,13 @@ function createTelegramNativeRunner({
       const previous = change && change.previous;
       const next = change && change.next;
       if (!previous || !previous.grantId || (next && next.grantId === previous.grantId)) continue;
-      const status = change.reason === "remote-revoke"
-        ? t("telegramSessionTrustRevokedStatus")
-        : t("telegramSessionTrustExpiredStatus");
-      sessionTrustCardWork.deactivateGrant(previous.grantId, (cardRef, _grantId, { signal }) => (
+      const status =
+        change.reason === "remote-revoke"
+          ? t("telegramSessionTrustRevokedStatus")
+          : t("telegramSessionTrustExpiredStatus");
+      sessionTrustCardWork.deactivateGrant(previous.grantId, (cardRef, _grantId, { signal }) =>
         renderSessionTrustTerminal(cardRef, status, { signal, allowInactive: true })
-      ));
+      );
     }
   }
 
@@ -1835,12 +2016,13 @@ function createTelegramNativeRunner({
   }
 
   function retireSessionAutomationGrant(grantId, options = {}) {
-    const status = options.reason === "stale"
-      ? t("telegramSessionTrustStaleStatus")
-      : t("telegramSessionTrustExpiredStatus");
-    return sessionTrustCardWork.deactivateGrant(grantId, (cardRef, _id, { signal }) => (
+    const status =
+      options.reason === "stale"
+        ? t("telegramSessionTrustStaleStatus")
+        : t("telegramSessionTrustExpiredStatus");
+    return sessionTrustCardWork.deactivateGrant(grantId, (cardRef, _id, { signal }) =>
       renderSessionTrustTerminal(cardRef, status, { signal, allowInactive: true })
-    ));
+    );
   }
 
   // Single resolution point for an approval, used by every exit: a Telegram
@@ -1861,7 +2043,9 @@ function createTelegramNativeRunner({
     pendingApprovals.delete(id);
     if (entry.timer) clearTimeout(entry.timer);
     if (entry.signal && entry.onAbort) {
-      try { entry.signal.removeEventListener("abort", entry.onAbort); } catch {}
+      try {
+        entry.signal.removeEventListener("abort", entry.onAbort);
+      } catch {}
     }
     const normalized = normalizeApprovalDecision(decision);
     entry.resolve(normalized);
@@ -1896,12 +2080,24 @@ function createTelegramNativeRunner({
     const signal = options && options.signal;
     const route = captureRouteContext();
     const pollSignal = abortController && abortController.signal;
-    const onDelivered = options && typeof options.onDelivered === "function"
-      ? options.onDelivered
-      : null;
-    if (!isCurrentRouteContext(route, pollSignal) || !chatId || !allowedUser || !text || (signal && signal.aborted)) {
-      const reason = !polling ? "not polling"
-        : (!chatId ? "missing chat" : (!allowedUser ? "missing allowed user" : (!text ? "missing text" : "aborted")));
+    const onDelivered =
+      options && typeof options.onDelivered === "function" ? options.onDelivered : null;
+    if (
+      !isCurrentRouteContext(route, pollSignal) ||
+      !chatId ||
+      !allowedUser ||
+      !text ||
+      (signal && signal.aborted)
+    ) {
+      const reason = !polling
+        ? "not polling"
+        : !chatId
+          ? "missing chat"
+          : !allowedUser
+            ? "missing allowed user"
+            : !text
+              ? "missing text"
+              : "aborted";
       log("debug", `native approval skipped: ${reason}`);
       return Promise.resolve(null);
     }
@@ -1928,7 +2124,10 @@ function createTelegramNativeRunner({
       };
       pendingApprovals.set(id, entry);
 
-      entry.timer = setTimeout(() => finishApproval(id, null, "timeout"), Math.max(1, approvalTimeoutMs));
+      entry.timer = setTimeout(
+        () => finishApproval(id, null, "timeout"),
+        Math.max(1, approvalTimeoutMs)
+      );
       if (entry.timer && typeof entry.timer.unref === "function") entry.timer.unref();
 
       if (signal) {
@@ -1937,36 +2136,52 @@ function createTelegramNativeRunner({
       }
 
       const cardSignalLink = linkAbortSignals([signal, pollSignal]);
-      sendFormattedMessage({
-        chat_id: chatId,
-        reply_markup: {
-          ...buildApprovalKeyboard(id, entry),
+      sendFormattedMessage(
+        {
+          chat_id: chatId,
+          reply_markup: {
+            ...buildApprovalKeyboard(id, entry),
+          },
         },
-      }, message, cardSignalLink.signal ? { signal: cardSignalLink.signal } : undefined, {
-        isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal),
-      }).then((delivery) => {
-        const msg = delivery.result;
-        const current = pendingApprovals.get(id);
-        if (!current || (signal && signal.aborted)
-          || !isOperationRouteCurrent(current.route, current.pollSignal)) return;
-        const messageId = msg && msg.message_id;
-        current.messageId = messageId;
-        if (messageId !== null && messageId !== undefined && messageId !== "" && onDelivered) {
-          try { onDelivered({ messageId }); } catch (err) {
-            safeLog("warn", "native approval delivery callback failed", { error: err && err.message });
+        message,
+        cardSignalLink.signal ? { signal: cardSignalLink.signal } : undefined,
+        {
+          isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal),
+        }
+      )
+        .then((delivery) => {
+          const msg = delivery.result;
+          const current = pendingApprovals.get(id);
+          if (
+            !current ||
+            (signal && signal.aborted) ||
+            !isOperationRouteCurrent(current.route, current.pollSignal)
+          )
+            return;
+          const messageId = msg && msg.message_id;
+          current.messageId = messageId;
+          if (messageId !== null && messageId !== undefined && messageId !== "" && onDelivered) {
+            try {
+              onDelivered({ messageId });
+            } catch (err) {
+              safeLog("warn", "native approval delivery callback failed", {
+                error: err && err.message,
+              });
+            }
           }
-        }
-        safeLog("debug", "native approval card sent");
-      }).catch((err) => {
-        if (cardSignalLink.signal && cardSignalLink.signal.aborted) {
-          safeLog("debug", "native approval send aborted");
+          safeLog("debug", "native approval card sent");
+        })
+        .catch((err) => {
+          if (cardSignalLink.signal && cardSignalLink.signal.aborted) {
+            safeLog("debug", "native approval send aborted");
+            finishApproval(id, null);
+            return;
+          }
+          safeLog("warn", "native approval send failed", { error: err && err.message });
+          noteError("approval", classifyError(err));
           finishApproval(id, null);
-          return;
-        }
-        safeLog("warn", "native approval send failed", { error: err && err.message });
-        noteError("approval", classifyError(err));
-        finishApproval(id, null);
-      }).finally(() => cardSignalLink.cleanup());
+        })
+        .finally(() => cardSignalLink.cleanup());
     });
   }
 
@@ -1978,9 +2193,13 @@ function createTelegramNativeRunner({
     entry,
     message,
     keyboard,
-    { route = entry && entry.route, signal = entry && entry.pollSignal, allowInactive = false } = {},
+    { route = entry && entry.route, signal = entry && entry.pollSignal, allowInactive = false } = {}
   ) {
-    if (!entry.chatId || !entry.messageId || !isOperationRouteCurrent(route, signal, allowInactive)) {
+    if (
+      !entry.chatId ||
+      !entry.messageId ||
+      !isOperationRouteCurrent(route, signal, allowInactive)
+    ) {
       return Promise.resolve();
     }
     const payload = { chat_id: entry.chatId, message_id: entry.messageId };
@@ -1993,11 +2212,16 @@ function createTelegramNativeRunner({
       .then((delivery) => {
         if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
         return delivery.result;
-      }).catch(() => {
-      if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
-      if (!keyboard) return undefined;
-      return stripApprovalKeyboard(entry.chatId, entry.messageId, { route, signal, allowInactive });
-    });
+      })
+      .catch(() => {
+        if (!isOperationRouteCurrent(route, signal, allowInactive)) return undefined;
+        if (!keyboard) return undefined;
+        return stripApprovalKeyboard(entry.chatId, entry.messageId, {
+          route,
+          signal,
+          allowInactive,
+        });
+      });
   }
 
   function renderElicitationQuestion(entry) {
@@ -2013,7 +2237,12 @@ function createTelegramNativeRunner({
       // something or giving up and bailing to the terminal, discarding every
       // answer already collected for the other questions.
       const keyboard = [
-        [{ text: t("telegramElicitationCancelOtherButton"), callback_data: `${callbackBase}:z${entry.awaitingOtherFor}` }],
+        [
+          {
+            text: t("telegramElicitationCancelOtherButton"),
+            callback_data: `${callbackBase}:z${entry.awaitingOtherFor}`,
+          },
+        ],
         [{ text: t("telegramElicitationTerminalButton"), callback_data: `${callbackBase}:t` }],
       ];
       return renderElicitationCard(entry, message, keyboard);
@@ -2023,7 +2252,12 @@ function createTelegramNativeRunner({
       maxLength: MAX_MESSAGE_TEXT,
       neutralizeMentions: true,
     });
-    const keyboard = buildElicitationKeyboard(entry.payload, entry.activeQuestionIndex, entry.multiSelectSelections, t);
+    const keyboard = buildElicitationKeyboard(
+      entry.payload,
+      entry.activeQuestionIndex,
+      entry.multiSelectSelections,
+      t
+    );
     return renderElicitationCard(entry, message, keyboard);
   }
 
@@ -2037,17 +2271,21 @@ function createTelegramNativeRunner({
     pendingElicitations.delete(id);
     if (entry.timer) clearTimeout(entry.timer);
     if (entry.signal && entry.onAbort) {
-      try { entry.signal.removeEventListener("abort", entry.onAbort); } catch {}
+      try {
+        entry.signal.removeEventListener("abort", entry.onAbort);
+      } catch {}
     }
     entry.resolve(decision);
-    const status = decision === "terminal"
-      ? t("telegramElicitationTerminalStatus")
-      : (decision && typeof decision === "object" && decision.type === "elicitation-submit")
-        ? t("telegramElicitationSubmittedStatus")
-        : approvalResolvedElsewhereStatusText(t, reason);
-    const baseText = entry.awaitingOtherFor != null
-      ? buildElicitationOtherPromptText(entry.payload, entry.awaitingOtherFor, t)
-      : buildElicitationQuestionText(entry.payload, entry.activeQuestionIndex, t);
+    const status =
+      decision === "terminal"
+        ? t("telegramElicitationTerminalStatus")
+        : decision && typeof decision === "object" && decision.type === "elicitation-submit"
+          ? t("telegramElicitationSubmittedStatus")
+          : approvalResolvedElsewhereStatusText(t, reason);
+    const baseText =
+      entry.awaitingOtherFor != null
+        ? buildElicitationOtherPromptText(entry.payload, entry.awaitingOtherFor, t)
+        : buildElicitationQuestionText(entry.payload, entry.activeQuestionIndex, t);
     if (!entry.chatId || !entry.messageId) return;
     const baseMessage = plainTelegramText(baseText, {
       maxLength: MAX_MESSAGE_TEXT,
@@ -2088,7 +2326,7 @@ function createTelegramNativeRunner({
 
   async function handleElicitationCallback(
     cb,
-    { fromId, chatId, route = null, signal = null } = {},
+    { fromId, chatId, route = null, signal = null } = {}
   ) {
     const context = { fromId, chatId, route, signal };
     const data = typeof cb.data === "string" ? cb.data : "";
@@ -2198,7 +2436,9 @@ function createTelegramNativeRunner({
         return true;
       }
       if (entry.multiSelectSelections.size === 0) {
-        await answerCallbackQuery(cb, context, { text: t("telegramElicitationToastPickAtLeastOne") });
+        await answerCallbackQuery(cb, context, {
+          text: t("telegramElicitationToastPickAtLeastOne"),
+        });
         return true;
       }
       answerCallbackQuerySoon(cb, context, { text: t("telegramElicitationToastAnswered") });
@@ -2224,9 +2464,11 @@ function createTelegramNativeRunner({
     if (!isOperationRouteCurrent(route, signal)) return true;
     let match = null;
     for (const [id, entry] of pendingElicitations) {
-      if (entry.awaitingOtherFor != null
-        && sameTelegramMessageId(entry.messageId, replyToMessageId)
-        && isOperationRouteCurrent(entry.route, entry.pollSignal)) {
+      if (
+        entry.awaitingOtherFor != null &&
+        sameTelegramMessageId(entry.messageId, replyToMessageId) &&
+        isOperationRouteCurrent(entry.route, entry.pollSignal)
+      ) {
         match = { id, entry };
         break;
       }
@@ -2241,16 +2483,22 @@ function createTelegramNativeRunner({
     // through to the generic Direct Send text pipeline instead of being
     // dropped here.
     if (!isCallerAuthorized(entry, fromId, chatId, getAllowedUserId(), getChatId())) return true;
-    if (!isOperationRouteCurrent(route, signal)
-      || !isOperationRouteCurrent(entry.route, entry.pollSignal)) return true;
+    if (
+      !isOperationRouteCurrent(route, signal) ||
+      !isOperationRouteCurrent(entry.route, entry.pollSignal)
+    )
+      return true;
     const question = entry.payload.questions[entry.awaitingOtherFor];
     const answer = compactMessageText(text, 500);
     if (!question || !answer) return true;
     // Authorization and normalization can yield to callers in future (and
     // direct tests may invoke this handler with a stale captured route). Re-
     // validate both lifecycles immediately before mutating the pending entry.
-    if (!isOperationRouteCurrent(route, signal)
-      || !isOperationRouteCurrent(entry.route, entry.pollSignal)) return true;
+    if (
+      !isOperationRouteCurrent(route, signal) ||
+      !isOperationRouteCurrent(entry.route, entry.pollSignal)
+    )
+      return true;
     entry.answers[question.index] = answer;
     advanceElicitation(id, entry);
     return true;
@@ -2263,12 +2511,24 @@ function createTelegramNativeRunner({
     const signal = options && options.signal;
     const route = captureRouteContext();
     const pollSignal = abortController && abortController.signal;
-    const onDelivered = options && typeof options.onDelivered === "function"
-      ? options.onDelivered
-      : null;
-    if (!isCurrentRouteContext(route, pollSignal) || !chatId || !allowedUser || !normalized || (signal && signal.aborted)) {
-      const reason = !polling ? "not polling"
-        : (!chatId ? "missing chat" : (!allowedUser ? "missing allowed user" : (!normalized ? "invalid payload" : "aborted")));
+    const onDelivered =
+      options && typeof options.onDelivered === "function" ? options.onDelivered : null;
+    if (
+      !isCurrentRouteContext(route, pollSignal) ||
+      !chatId ||
+      !allowedUser ||
+      !normalized ||
+      (signal && signal.aborted)
+    ) {
+      const reason = !polling
+        ? "not polling"
+        : !chatId
+          ? "missing chat"
+          : !allowedUser
+            ? "missing allowed user"
+            : !normalized
+              ? "invalid payload"
+              : "aborted";
       log("debug", `native elicitation skipped: ${reason}`);
       return Promise.resolve(null);
     }
@@ -2300,7 +2560,10 @@ function createTelegramNativeRunner({
       };
       pendingElicitations.set(id, entry);
 
-      entry.timer = setTimeout(() => finishElicitation(id, null, "timeout"), Math.max(1, elicitationTimeoutMs));
+      entry.timer = setTimeout(
+        () => finishElicitation(id, null, "timeout"),
+        Math.max(1, elicitationTimeoutMs)
+      );
       if (entry.timer && typeof entry.timer.unref === "function") entry.timer.unref();
 
       if (signal) {
@@ -2309,34 +2572,50 @@ function createTelegramNativeRunner({
       }
 
       const cardSignalLink = linkAbortSignals([signal, pollSignal]);
-      sendFormattedMessage({
-        chat_id: chatId,
-        reply_markup: { inline_keyboard: keyboard },
-      }, message, cardSignalLink.signal ? { signal: cardSignalLink.signal } : undefined, {
-        isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal),
-      }).then((delivery) => {
-        const msg = delivery.result;
-        const current = pendingElicitations.get(id);
-        if (!current || (signal && signal.aborted)
-          || !isOperationRouteCurrent(current.route, current.pollSignal)) return;
-        const messageId = msg && msg.message_id;
-        current.messageId = messageId;
-        if (messageId !== null && messageId !== undefined && messageId !== "" && onDelivered) {
-          try { onDelivered({ messageId }); } catch (err) {
-            safeLog("warn", "native elicitation delivery callback failed", { error: err && err.message });
+      sendFormattedMessage(
+        {
+          chat_id: chatId,
+          reply_markup: { inline_keyboard: keyboard },
+        },
+        message,
+        cardSignalLink.signal ? { signal: cardSignalLink.signal } : undefined,
+        {
+          isRouteCurrent: () => isOperationRouteCurrent(route, pollSignal),
+        }
+      )
+        .then((delivery) => {
+          const msg = delivery.result;
+          const current = pendingElicitations.get(id);
+          if (
+            !current ||
+            (signal && signal.aborted) ||
+            !isOperationRouteCurrent(current.route, current.pollSignal)
+          )
+            return;
+          const messageId = msg && msg.message_id;
+          current.messageId = messageId;
+          if (messageId !== null && messageId !== undefined && messageId !== "" && onDelivered) {
+            try {
+              onDelivered({ messageId });
+            } catch (err) {
+              safeLog("warn", "native elicitation delivery callback failed", {
+                error: err && err.message,
+              });
+            }
           }
-        }
-        safeLog("debug", "native elicitation card sent");
-      }).catch((err) => {
-        if (cardSignalLink.signal && cardSignalLink.signal.aborted) {
-          safeLog("debug", "native elicitation send aborted");
+          safeLog("debug", "native elicitation card sent");
+        })
+        .catch((err) => {
+          if (cardSignalLink.signal && cardSignalLink.signal.aborted) {
+            safeLog("debug", "native elicitation send aborted");
+            finishElicitation(id, null);
+            return;
+          }
+          safeLog("warn", "native elicitation send failed", { error: err && err.message });
+          noteError("elicitation", classifyError(err));
           finishElicitation(id, null);
-          return;
-        }
-        safeLog("warn", "native elicitation send failed", { error: err && err.message });
-        noteError("elicitation", classifyError(err));
-        finishElicitation(id, null);
-      }).finally(() => cardSignalLink.cleanup());
+        })
+        .finally(() => cardSignalLink.cleanup());
     });
   }
 
@@ -2348,7 +2627,9 @@ function createTelegramNativeRunner({
   // bad path / EACCES. Notifications are fire-and-forget on an async chain, so
   // a throwing log must not turn into an unhandled rejection.
   function safeLog(level, message, meta) {
-    try { log(level, message, meta); } catch {}
+    try {
+      log(level, message, meta);
+    } catch {}
   }
 
   function errorLogMeta(err, extra = {}) {
@@ -2363,15 +2644,20 @@ function createTelegramNativeRunner({
   async function sendBoundedMessage(chatId, text, route = null) {
     const controller = new AbortController();
     routeRequestControllers.add(controller);
-    const timer = setTimeout(() => {
-      try { controller.abort(); } catch {}
-    }, Math.max(1, notifyTimeoutMs));
+    const timer = setTimeout(
+      () => {
+        try {
+          controller.abort();
+        } catch {}
+      },
+      Math.max(1, notifyTimeoutMs)
+    );
     if (timer && typeof timer.unref === "function") timer.unref();
     try {
       if (route && !isCurrentRouteContext(route)) throw createRouteInactiveError();
       const sent = await client.sendMessage(
         { chat_id: chatId, text },
-        { signal: controller.signal },
+        { signal: controller.signal }
       );
       if (route && !isCurrentRouteContext(route)) throw createRouteInactiveError();
       return sent;
@@ -2387,9 +2673,14 @@ function createTelegramNativeRunner({
     }
     const controller = new AbortController();
     routeRequestControllers.add(controller);
-    const timer = setTimeout(() => {
-      try { controller.abort(); } catch {}
-    }, Math.max(1, notifyTimeoutMs));
+    const timer = setTimeout(
+      () => {
+        try {
+          controller.abort();
+        } catch {}
+      },
+      Math.max(1, notifyTimeoutMs)
+    );
     if (timer && typeof timer.unref === "function") timer.unref();
     try {
       if (!isCurrentRouteContext(route)) throw createRouteInactiveError();
@@ -2399,9 +2690,11 @@ function createTelegramNativeRunner({
         { signal: controller.signal },
         {
           preferPlain: deliveryState.preferPlain === true,
-          onPlainAttempt: () => { deliveryState.preferPlain = true; },
+          onPlainAttempt: () => {
+            deliveryState.preferPlain = true;
+          },
           isRouteCurrent: () => isCurrentRouteContext(route),
-        },
+        }
       );
       if (!isCurrentRouteContext(route)) throw createRouteInactiveError();
       return delivery.result;
@@ -2437,7 +2730,7 @@ function createTelegramNativeRunner({
         const retryAfter = Number(err && err.parameters && err.parameters.retry_after);
         const delayMs = Math.min(
           MAX_NOTIFY_RETRY_DELAY_MS,
-          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000,
+          Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 1000
         );
         safeLog("warn", "native notification rate limited, retrying once", { delayMs });
         try {
@@ -2447,21 +2740,31 @@ function createTelegramNativeRunner({
           // OR the target changed — re-firing a "done" ping at a different chat
           // than the one in flight is worse than dropping it.
           const retryChatId = getChatId();
-          if (!isCurrentRouteContext(route)
-            || !retryChatId
-            || String(retryChatId) !== route.chatId) {
+          if (
+            !isCurrentRouteContext(route) ||
+            !retryChatId ||
+            String(retryChatId) !== route.chatId
+          ) {
             return { ok: false, errorClass: "not_active" };
           }
           const sent = await sendBoundedNotification(retryChatId, body, deliveryState, route);
           if (!isCurrentRouteContext(route)) return { ok: false, errorClass: "not_active" };
-          return { ok: true, messageId: extractTelegramMessageId(sent), chatId: String(retryChatId) };
+          return {
+            ok: true,
+            messageId: extractTelegramMessageId(sent),
+            chatId: String(retryChatId),
+          };
         } catch (err2) {
           if (isRouteInactiveError(err2) || !isCurrentRouteContext(route)) {
             return { ok: false, errorClass: "not_active" };
           }
           const cls2 = classifyError(err2);
           noteError("notification", cls2);
-          safeLog("warn", "native notification send failed", errorLogMeta(err2, { errorClass: cls2 }));
+          safeLog(
+            "warn",
+            "native notification send failed",
+            errorLogMeta(err2, { errorClass: cls2 })
+          );
           return { ok: false, errorClass: cls2 };
         }
       }

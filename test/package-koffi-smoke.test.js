@@ -26,7 +26,7 @@ test("packaged smoke mode is opt-in and requires target/output", () => {
   assert.throws(() => parseSmokeArgs(["--clawd-package-smoke"]), /target.*required/i);
   assert.throws(
     () => parseSmokeArgs(["--clawd-package-smoke", "--clawd-package-smoke-target=windows-x64"]),
-    /output.*required/i,
+    /output.*required/i
   );
   const parsed = parseSmokeArgs([
     "--clawd-package-smoke",
@@ -38,7 +38,9 @@ test("packaged smoke mode is opt-in and requires target/output", () => {
 });
 
 test("physical addon evidence maps logical ASAR path to unpacked storage", () => {
-  const logical = path.resolve("dist/resources/app.asar/node_modules/koffi/build/koffi/win32_x64/koffi.node");
+  const logical = path.resolve(
+    "dist/resources/app.asar/node_modules/koffi/build/koffi/win32_x64/koffi.node"
+  );
   const physical = physicalAddonPath(logical).replace(/\\/g, "/");
   assert.match(physical, /resources\/app\.asar\.unpacked\/node_modules\/koffi/);
   assert.equal(physicalAddonPath(physicalAddonPath(logical)), physicalAddonPath(logical));
@@ -53,7 +55,9 @@ test("Windows extended-length dlopen paths compare inside normal resources paths
   assert.equal(isInside(resources, "\\\\?\\D:\\outside\\koffi.node"), false);
 });
 
-test("stable native call proves Koffi 2.16.3 works on the current Windows host", { skip: process.platform !== "win32" }, () => {
+test("stable native call proves Koffi 2.16.3 works on the current Windows host", {
+  skip: process.platform !== "win32",
+}, () => {
   const koffi = require("koffi");
   const result = callStableNativeFunction(koffi, "win32");
   assert.equal(result.symbol, "GetCurrentProcessId");
@@ -66,7 +70,7 @@ test("packaged smoke runner parser rejects incomplete invocations", () => {
   assert.throws(() => parseRunnerArgs(["--executable", "app.exe"]), /--target is required/);
   assert.throws(
     () => parseRunnerArgs(["--executable", "app.exe", "--target", "windows-x64"]),
-    /--output is required/,
+    /--output is required/
   );
 });
 
@@ -77,14 +81,14 @@ test("packaged smoke cleanup removes only its exact adjacent temporary profile",
   const profile = path.join(root, ".koffi-smoke-user-data-1234");
   fs.mkdirSync(profile);
   fs.writeFileSync(path.join(profile, "state"), "temporary");
-  assert.deepEqual(
-    cleanupSmokeUserData(output, { runtime: { userDataPath: profile } }),
-    { cleaned: true, reason: "removed" },
-  );
+  assert.deepEqual(cleanupSmokeUserData(output, { runtime: { userDataPath: profile } }), {
+    cleaned: true,
+    reason: "removed",
+  });
   assert.equal(fs.existsSync(profile), false);
   assert.throws(
     () => cleanupSmokeUserData(output, { runtime: { userDataPath: path.join(root, "unrelated") } }),
-    /unsafe smoke user-data cleanup path/i,
+    /unsafe smoke user-data cleanup path/i
   );
 });
 
@@ -105,7 +109,7 @@ test("packaged fullscreen identity decodes the HWND value from Electron's native
   assert.throws(() => nativeWindowHandleId({}), /no native handle/i);
   assert.throws(
     () => nativeWindowHandleId({ getNativeWindowHandle: () => Buffer.alloc(8) }),
-    /null native handle/i,
+    /null native handle/i
   );
 });
 
@@ -135,8 +139,12 @@ test("packaged fullscreen identity smoke requires distinct live HWNDs and reject
       handle.writeBigUInt64LE(BigInt(this.id));
       return handle;
     }
-    isFocused() { return this.focused; }
-    isDestroyed() { return this.destroyed; }
+    isFocused() {
+      return this.focused;
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
     destroy() {
       this.destroyed = true;
       this.focused = false;
@@ -147,7 +155,11 @@ test("packaged fullscreen identity smoke requires distinct live HWNDs and reject
   const fullscreenProbe = () => foregroundId || false;
   fullscreenProbe.isWindowIdAlive = (id) => {
     if (id === "18446744073709551615") {
-      assert.equal(liveIds.size, 2, "both identity HWNDs must still be live during the negative check");
+      assert.equal(
+        liveIds.size,
+        2,
+        "both identity HWNDs must still be live during the negative check"
+      );
       return false;
     }
     return liveIds.has(id);
@@ -195,9 +207,15 @@ test("packaged native HWND proof survives a runner that cannot foreground Browse
     setFullScreen() {}
     show() {}
     focus() {}
-    isFocused() { return false; }
-    isDestroyed() { return this.destroyed; }
-    destroy() { this.destroyed = true; }
+    isFocused() {
+      return false;
+    }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
   }
   const fullscreenProbe = () => false;
   fullscreenProbe.isWindowIdAlive = (id) => id !== "18446744073709551615";
@@ -229,17 +247,22 @@ test("packaged hit-window smoke preserves the style round trip and delivers both
     isFocusable: () => false,
     isWindowMessageHooked: () => true,
   };
-  const result = await runHitWindowNoActivateRoundTrip({
-    isNonActivating: () => nonActivating,
-    setFocusable: (_win, focusable) => {
-      calls.push(focusable);
-      nonActivating = !focusable;
-      return true;
+  const result = await runHitWindowNoActivateRoundTrip(
+    {
+      isNonActivating: () => nonActivating,
+      setFocusable: (_win, focusable) => {
+        calls.push(focusable);
+        nonActivating = !focusable;
+        return true;
+      },
     },
-  }, win, [], () => {
-    mouseActivateCalls += 1;
-    return { result: 3, ignorePropertyConsumed: true };
-  });
+    win,
+    [],
+    () => {
+      mouseActivateCalls += 1;
+      return { result: 3, ignorePropertyConsumed: true };
+    }
+  );
 
   assert.deepEqual(calls, [true, false, true]);
   assert.equal(mouseActivateCalls, 3);

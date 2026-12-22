@@ -36,10 +36,7 @@ function computeFinalDragBounds(bounds, size, clampPosition) {
 
 function needsFinalClampAdjustment(bounds, size, clampPosition) {
   const clamped = computeFinalDragBounds(bounds, size, clampPosition);
-  return !!(
-    clamped &&
-    (clamped.x !== bounds.x || clamped.y !== bounds.y)
-  );
+  return !!(clamped && (clamped.x !== bounds.x || clamped.y !== bounds.y));
 }
 
 // materializeVirtualBounds(virtualBounds, workArea, { leftBound, rightBound })
@@ -67,7 +64,11 @@ function needsFinalClampAdjustment(bounds, size, clampPosition) {
 // on leftBound and the right edge overflows past rightBound. The result
 // stays finite and deterministic; callers must not rely on the right edge
 // being contained in that case.
-function materializeVirtualBounds(virtualBounds, workArea, { leftBound = null, rightBound = null } = {}) {
+function materializeVirtualBounds(
+  virtualBounds,
+  workArea,
+  { leftBound = null, rightBound = null } = {}
+) {
   if (!virtualBounds) return null;
   const minY = workArea && Number.isFinite(workArea.y) ? workArea.y : -Infinity;
   const realY = Math.max(virtualBounds.y, minY);

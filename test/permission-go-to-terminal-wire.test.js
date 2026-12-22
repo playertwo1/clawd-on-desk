@@ -24,7 +24,10 @@ const Module = require("node:module");
 const __electronMock = {
   BrowserWindow: { fromWebContents: (sender) => (sender && sender.__win) || null },
   globalShortcut: {
-    register: () => {}, unregister: () => {}, unregisterAll: () => {}, isRegistered: () => false,
+    register: () => {},
+    unregister: () => {},
+    unregisterAll: () => {},
+    isRegistered: () => false,
   },
 };
 const __origModuleLoad = Module._load;
@@ -48,27 +51,34 @@ function createMockResponse() {
     writableEnded: false,
     destroyed: false,
     headersSent: false,
-    setHeader(key, value) { captured.headers[key] = value; },
+    setHeader(key, value) {
+      captured.headers[key] = value;
+    },
     writeHead(status, headers) {
       captured.statusCode = status;
       this.headersSent = true;
       if (headers) Object.assign(captured.headers, headers);
     },
-    write(chunk) { captured.body = (captured.body || "") + String(chunk); },
+    write(chunk) {
+      captured.body = (captured.body || "") + String(chunk);
+    },
     end(chunk) {
       if (chunk !== undefined) captured.body = (captured.body || "") + String(chunk);
       captured.ended = true;
       this.writableEnded = true;
     },
     on(evt, fn) {
-      (captured.listeners[evt] = captured.listeners[evt] || []).push(fn);
+      if (!captured.listeners[evt]) captured.listeners[evt] = [];
+      captured.listeners[evt].push(fn);
     },
     removeListener(evt, fn) {
       const arr = captured.listeners[evt] || [];
       const idx = arr.indexOf(fn);
       if (idx !== -1) arr.splice(idx, 1);
     },
-    destroy() { this.destroyed = true; },
+    destroy() {
+      this.destroyed = true;
+    },
   };
 }
 
@@ -211,9 +221,7 @@ describe("go-to-terminal wire semantics (issue #689)", () => {
     );
     assert.strictEqual(hermesPayload.isHermes, true);
 
-    const defaultPayload = perm.buildPermissionBubblePayload(
-      makePermEntry(createMockResponse())
-    );
+    const defaultPayload = perm.buildPermissionBubblePayload(makePermEntry(createMockResponse()));
     assert.strictEqual(defaultPayload.isHermes, false);
   });
 

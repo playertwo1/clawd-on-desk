@@ -6,7 +6,11 @@ const stateListeners = new Set();
 
 ipcRenderer.on("tutorial:state", (_event, state) => {
   for (const cb of stateListeners) {
-    try { cb(state); } catch (err) { console.warn("tutorial state listener threw:", err); }
+    try {
+      cb(state);
+    } catch (err) {
+      console.warn("tutorial state listener threw:", err);
+    }
   }
 });
 

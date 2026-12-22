@@ -15,11 +15,15 @@ if (!Number.isInteger(receiverPort) || receiverPort <= 0 || receiverPort > 65535
 }
 for (const method of ["get", "request"]) {
   const original = http[method];
-  http[method] = (options, callback) => original({
-    ...options,
-    hostname: "127.0.0.1",
-    port: receiverPort,
-  }, callback);
+  http[method] = (options, callback) =>
+    original(
+      {
+        ...options,
+        hostname: "127.0.0.1",
+        port: receiverPort,
+      },
+      callback
+    );
 }
 
 const hooks = path.resolve(__dirname, "..", "..", "hooks");

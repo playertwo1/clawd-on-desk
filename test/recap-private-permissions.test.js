@@ -5,7 +5,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { spawn, spawnSync } = require("node:child_process");
+const { spawnSync } = require("node:child_process");
 const {
   MAX_MANAGED_NODES,
   PRIVATE_DACL_SECURITY_INFORMATION,
@@ -47,13 +47,17 @@ function windowsAclSddl(filePath) {
   );
   const env = { ...process.env, CLAWD_RECAP_TEST_ACL_PATH: filePath };
   delete env.PSModulePath;
-  return runWindowsTool(powershell, [
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "(Get-Acl -LiteralPath $env:CLAWD_RECAP_TEST_ACL_PATH).Sddl",
-  ], env);
+  return runWindowsTool(
+    powershell,
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "(Get-Acl -LiteralPath $env:CLAWD_RECAP_TEST_ACL_PATH).Sddl",
+    ],
+    env
+  );
 }
 
 function currentWindowsUserSid() {
@@ -73,13 +77,17 @@ function canonicalWindowsOwnerPrincipal(userSid) {
   );
   const env = { ...process.env, CLAWD_RECAP_TEST_USER_SID: userSid };
   delete env.PSModulePath;
-  const ownerSddl = runWindowsTool(powershell, [
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "([System.Security.AccessControl.RawSecurityDescriptor]::new(\"O:$env:CLAWD_RECAP_TEST_USER_SID\")).GetSddlForm([System.Security.AccessControl.AccessControlSections]::Owner)",
-  ], env);
+  const ownerSddl = runWindowsTool(
+    powershell,
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      '([System.Security.AccessControl.RawSecurityDescriptor]::new("O:$env:CLAWD_RECAP_TEST_USER_SID")).GetSddlForm([System.Security.AccessControl.AccessControlSections]::Owner)',
+    ],
+    env
+  );
   const match = /^O:(.*?)(?=G:|D:|S:|$)/.exec(ownerSddl);
   assert.ok(match, "Windows must render the current user as an SDDL owner principal");
   return match[1];
@@ -102,10 +110,13 @@ function windowsDaclPrincipals(sddl) {
   return [...dacl.matchAll(/\([^)]*;;;([^)]+)\)/g)].map((match) => match[1]);
 }
 
-function waitForChildLine(child, expected, timeoutMs = 5000) {
+function _waitForChildLine(child, expected, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     let output = "";
-    const timer = setTimeout(() => reject(new Error(`timed out waiting for ${expected}`)), timeoutMs);
+    const timer = setTimeout(
+      () => reject(new Error(`timed out waiting for ${expected}`)),
+      timeoutMs
+    );
     child.stdout.on("data", (chunk) => {
       output += chunk;
       if (!output.includes(expected)) return;
@@ -124,7 +135,7 @@ function waitForChildLine(child, expected, timeoutMs = 5000) {
   });
 }
 
-function waitForChildExit(child) {
+function _waitForChildExit(child) {
   if (child.exitCode !== null) return Promise.resolve(child.exitCode);
   return new Promise((resolve) => child.once("exit", resolve));
 }
@@ -133,30 +144,44 @@ test("private ACL helper is a no-op outside Windows", () => {
   let calls = 0;
   const changed = hardenRecapPrivateDirectory("/tmp/recap", {
     platform: "linux",
-    api: { currentUserSid: () => { calls += 1; } },
+    api: {
+      currentUserSid: () => {
+        calls += 1;
+      },
+    },
   });
   assert.equal(changed, false);
   assert.equal(calls, 0);
 });
 
 test("private ACL path preflight fails closed for Windows remote storage", () => {
-  assert.throws(() => assertRecapPrivatePathSupported("Z:\\recap", {
-    api: { isRemotePath: () => true },
-    platform: "win32",
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "remote-root");
+  assert.throws(
+    () =>
+      assertRecapPrivatePathSupported("Z:\\recap", {
+        api: { isRemotePath: () => true },
+        platform: "win32",
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "remote-root"
+  );
 });
 
 test("private ACL hardening rejects a canonical UNC target before opening it", () => {
   let opened = false;
   const api = {
     isRemotePath: (nodePath) => nodePath.startsWith("\\\\server\\share"),
-    openNode: () => { opened = true; },
+    openNode: () => {
+      opened = true;
+    },
   };
-  assert.throws(() => hardenRecapPrivateDirectory("C:\\recap", {
-    api,
-    expectedCanonicalRoot: "\\\\server\\share\\recap",
-    platform: "win32",
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "remote-root");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory("C:\\recap", {
+        api,
+        expectedCanonicalRoot: "\\\\server\\share\\recap",
+        platform: "win32",
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "remote-root"
+  );
   assert.equal(opened, false);
 });
 
@@ -167,58 +192,47 @@ test("final Windows paths normalize device and UNC forms", () => {
 
 test("private DACL verification requires only the three exact full-control ACEs", () => {
   const sid = "S-1-5-21-1-2-3-4";
-  assert.equal(hasExactPrivateDacl(
-    `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${sid})`,
-    sid,
+  assert.equal(
+    hasExactPrivateDacl(`D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${sid})`, sid, true),
     true
-  ), true);
-  assert.equal(hasExactPrivateDacl(
-    `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})`,
-    sid,
-    false
-  ), true);
-  assert.equal(hasExactPrivateDacl(
-    `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})(A;;FR;;;WD)`,
-    sid,
-    false
-  ), false);
-  assert.equal(hasExactPrivateDacl(
-    `D:AI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${sid})`,
-    sid,
+  );
+  assert.equal(
+    hasExactPrivateDacl(`D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})`, sid, false),
     true
-  ), false);
+  );
+  assert.equal(
+    hasExactPrivateDacl(`D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})(A;;FR;;;WD)`, sid, false),
+    false
+  );
+  assert.equal(
+    hasExactPrivateDacl(`D:AI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${sid})`, sid, true),
+    false
+  );
   assert.equal(hasAllowedPrivateOwner(`O:${sid}G:S-1-5-21-9D:P`, sid), true);
   assert.equal(hasAllowedPrivateOwner("O:SYD:P", sid), true);
   assert.equal(hasAllowedPrivateOwner("O:S-1-5-21-9-9-9-9D:P", sid), false);
   const administratorSid = "S-1-5-21-1-2-3-500";
   const localAliases = { LA: administratorSid };
-  assert.equal(hasExactPrivateDacl(
-    "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)",
-    administratorSid,
+  assert.equal(
+    hasExactPrivateDacl("D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)", administratorSid, false),
     false
-  ), false);
-  assert.equal(hasExactPrivateDacl(
-    "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)",
-    administratorSid,
-    false,
-    localAliases
-  ), true);
+  );
+  assert.equal(
+    hasExactPrivateDacl(
+      "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)",
+      administratorSid,
+      false,
+      localAliases
+    ),
+    true
+  );
   assert.equal(hasAllowedPrivateOwner("O:LAG:S-1-5-21-9D:P", administratorSid), false);
-  assert.equal(hasAllowedPrivateOwner(
-    "O:LAG:S-1-5-21-9D:P",
-    administratorSid,
-    localAliases
-  ), true);
-  assert.equal(hasExactPrivateDacl(
-    "D:P(A;;FA;;;SY)(A;;FA;;;BA)",
-    "S-1-5-18",
-    false
-  ), true);
-  assert.equal(hasExactPrivateDacl(
-    `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})S:(AU;SA;FA;;;WD)`,
-    sid,
-    false
-  ), true);
+  assert.equal(hasAllowedPrivateOwner("O:LAG:S-1-5-21-9D:P", administratorSid, localAliases), true);
+  assert.equal(hasExactPrivateDacl("D:P(A;;FA;;;SY)(A;;FA;;;BA)", "S-1-5-18", false), true);
+  assert.equal(
+    hasExactPrivateDacl(`D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})S:(AU;SA;FA;;;WD)`, sid, false),
+    true
+  );
 });
 
 test("verified DACL writer rejects every readback mismatch", () => {
@@ -226,14 +240,13 @@ test("verified DACL writer rejects every readback mismatch", () => {
   const valid = `O:${sid}G:S-1-5-21-1D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;${sid})`;
   let written = null;
   const success = createVerifiedPrivateDaclApplier({
-    setPrivateDacl: (_handle, descriptor) => { written = descriptor; },
+    setPrivateDacl: (_handle, descriptor) => {
+      written = descriptor;
+    },
     readSecuritySddl: () => valid,
   });
   assert.doesNotThrow(() => success({}, sid, true));
-  assert.equal(
-    written,
-    `D:P(A;OICI;FA;;;${sid})(A;OICI;FA;;;S-1-5-18)(A;OICI;FA;;;S-1-5-32-544)`
-  );
+  assert.equal(written, `D:P(A;OICI;FA;;;${sid})(A;OICI;FA;;;S-1-5-18)(A;OICI;FA;;;S-1-5-32-544)`);
   for (const actual of [
     `O:${sid}D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})(A;;FR;;;WD)`,
     `O:${sid}D:AI(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;${sid})`,
@@ -243,15 +256,16 @@ test("verified DACL writer rejects every readback mismatch", () => {
       setPrivateDacl: () => {},
       readSecuritySddl: () => actual,
     });
-    assert.throws(() => writer({}, sid, false), (error) =>
-      error.code === PRIVATE_ACL_ERROR && error.stage === "verify");
+    assert.throws(
+      () => writer({}, sid, false),
+      (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "verify"
+    );
   }
 
   const administratorSid = "S-1-5-21-1-2-3-500";
   const aliased = createVerifiedPrivateDaclApplier({
-    accountAliasesForUser: (userSid) => userSid === administratorSid
-      ? { LA: administratorSid }
-      : {},
+    accountAliasesForUser: (userSid) =>
+      userSid === administratorSid ? { LA: administratorSid } : {},
     setPrivateDacl: () => {},
     readSecuritySddl: () => "O:LAD:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;LA)",
   });
@@ -278,12 +292,22 @@ test("Windows ACL API preserves the first native construction failure", () => {
     opaque: () => ({}),
     pointer: () => ({}),
     struct: () => ({}),
-    load: () => { throw nativeFailure; },
+    load: () => {
+      throw nativeFailure;
+    },
   };
   let first;
   let second;
-  try { createWindowsAclApi(fakeKoffi); } catch (error) { first = error; }
-  try { createWindowsAclApi(fakeKoffi); } catch (error) { second = error; }
+  try {
+    createWindowsAclApi(fakeKoffi);
+  } catch (error) {
+    first = error;
+  }
+  try {
+    createWindowsAclApi(fakeKoffi);
+  } catch (error) {
+    second = error;
+  }
   assert.ok(first);
   assert.equal(second, first);
   assert.equal(first.code, PRIVATE_ACL_ERROR);
@@ -322,7 +346,10 @@ test("Windows ACL opening retries a transient sharing violation", {
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(JSON.parse(result.stdout), {
-    hardened: true, retrySleeps: 1, firstOpenError: 32, openAttempts: 2,
+    hardened: true,
+    retrySleeps: 1,
+    firstOpenError: 32,
+    openAttempts: 2,
   });
 });
 
@@ -337,8 +364,10 @@ test("Windows ACL handles block rename until identity-bound mutation is done", {
   const api = createWindowsAclApi();
   const handle = api.openNode(original);
   try {
-    assert.throws(() => fs.renameSync(original, moved), (error) =>
-      error && ["EBUSY", "EPERM"].includes(error.code));
+    assert.throws(
+      () => fs.renameSync(original, moved),
+      (error) => error && ["EBUSY", "EPERM"].includes(error.code)
+    );
   } finally {
     api.close(handle);
   }
@@ -356,24 +385,28 @@ test("private ACL helper binds every mutation to the opened node identity", () =
     currentUserSid: () => "S-1-5-21-1-2-3-4",
     isRemotePath: () => false,
     openNode: (nodePath) => ({ nodePath }),
-    attributes: (handle) => entries.get(handle.nodePath) === null ? 0 : 0x10,
+    attributes: (handle) => (entries.get(handle.nodePath) === null ? 0 : 0x10),
     finalPath: (handle) => `\\\\?\\${handle.nodePath}`,
     identity: () => "1:2",
     linkCount: () => 1,
-    applyPrivateDacl: (handle, sid, isDirectory) => calls.push({ path: handle.nodePath, sid, isDirectory }),
+    applyPrivateDacl: (handle, sid, isDirectory) =>
+      calls.push({ path: handle.nodePath, sid, isDirectory }),
     close: () => {},
   };
   const fsImpl = {
     realpathSync: Object.assign((value) => value, { native: (value) => value }),
     readdirSync: (nodePath) => (entries.get(nodePath) || []).map((name) => ({ name })),
   };
-  assert.equal(hardenRecapPrivateDirectory("C:\\recap", {
-    api,
-    expectedCanonicalRoot: "C:\\recap",
-    expectedIdentity: "1:2",
-    fsImpl,
-    platform: "win32",
-  }), true);
+  assert.equal(
+    hardenRecapPrivateDirectory("C:\\recap", {
+      api,
+      expectedCanonicalRoot: "C:\\recap",
+      expectedIdentity: "1:2",
+      fsImpl,
+      platform: "win32",
+    }),
+    true
+  );
   assert.deepEqual(calls, [
     { path: "C:\\recap", sid: "S-1-5-21-1-2-3-4", isDirectory: true },
     { path: "C:\\recap\\meta.json", sid: "S-1-5-21-1-2-3-4", isDirectory: false },
@@ -390,14 +423,20 @@ test("private ACL helper rejects a swapped root before applying a DACL", () => {
     finalPath: () => "\\\\?\\C:\\outside",
     identity: () => "1:2",
     linkCount: () => 1,
-    applyPrivateDacl: () => { applied = true; },
+    applyPrivateDacl: () => {
+      applied = true;
+    },
     close: () => {},
   };
-  assert.throws(() => hardenRecapPrivateDirectory("C:\\recap", {
-    api,
-    expectedCanonicalRoot: "C:\\recap",
-    platform: "win32",
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "identity");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory("C:\\recap", {
+        api,
+        expectedCanonicalRoot: "C:\\recap",
+        platform: "win32",
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "identity"
+  );
   assert.equal(applied, false);
 });
 
@@ -413,32 +452,41 @@ test("private ACL helper rejects reparse points and bounded-tree overflow", () =
     applyPrivateDacl: () => assert.fail("must not apply"),
     close: () => {},
   };
-  assert.throws(() => hardenRecapPrivateDirectory("C:\\recap", {
-    api: reparseApi,
-    expectedCanonicalRoot: "C:\\recap",
-    platform: "win32",
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "reparse");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory("C:\\recap", {
+        api: reparseApi,
+        expectedCanonicalRoot: "C:\\recap",
+        platform: "win32",
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "reparse"
+  );
 
   const children = Array.from({ length: MAX_MANAGED_NODES }, (_, index) => ({ name: `f${index}` }));
   const boundedApi = {
     currentUserSid: () => "S-1-5-21-1-2-3-4",
     isRemotePath: () => false,
     openNode: (nodePath) => ({ nodePath }),
-    attributes: (handle) => handle.nodePath === "C:\\recap" || handle.nodePath === "C:\\recap\\events" ? 0x10 : 0,
+    attributes: (handle) =>
+      handle.nodePath === "C:\\recap" || handle.nodePath === "C:\\recap\\events" ? 0x10 : 0,
     finalPath: (handle) => `\\\\?\\${handle.nodePath}`,
     identity: () => "1:2",
     linkCount: () => 1,
     applyPrivateDacl: () => {},
     close: () => {},
   };
-  assert.throws(() => hardenRecapPrivateDirectory("C:\\recap", {
-    api: boundedApi,
-    expectedCanonicalRoot: "C:\\recap",
-    fsImpl: {
-      readdirSync: (nodePath) => nodePath === "C:\\recap" ? [{ name: "events" }] : children,
-    },
-    platform: "win32",
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "tree-limit");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory("C:\\recap", {
+        api: boundedApi,
+        expectedCanonicalRoot: "C:\\recap",
+        fsImpl: {
+          readdirSync: (nodePath) => (nodePath === "C:\\recap" ? [{ name: "events" }] : children),
+        },
+        platform: "win32",
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "tree-limit"
+  );
 });
 
 test("Windows ACL helper removes explicit foreign ACEs from an existing tree", {
@@ -497,7 +545,10 @@ test("new recap children inherit only the private directory ACEs", {
   fs.mkdirSync(newDir);
   const expectedPrincipals = new Set(windowsDaclPrincipals(windowsAclSddl(root)));
   assertWindowsPrivatePrincipals(expectedPrincipals);
-  for (const [target, directory] of [[newFile, false], [newDir, true]]) {
+  for (const [target, directory] of [
+    [newFile, false],
+    [newDir, true],
+  ]) {
     const sddl = windowsAclSddl(target);
     assert.deepEqual(new Set(windowsDaclPrincipals(sddl)), expectedPrincipals);
     const dacl = sddl.slice(sddl.indexOf("D:"));
@@ -540,10 +591,14 @@ test("Windows ACL helper does not mutate a junction target swapped in after pinn
     },
   };
 
-  assert.throws(() => hardenRecapPrivateDirectory(root, {
-    api: swappingApi,
-    expectedCanonicalRoot: root,
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "reparse");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory(root, {
+        api: swappingApi,
+        expectedCanonicalRoot: root,
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "reparse"
+  );
   assert.equal(swapped, true);
   assert.equal(windowsAclSddl(target), targetBefore);
 });
@@ -560,9 +615,13 @@ test("Windows ACL helper rejects an existing managed junction without mutating i
   t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
   const targetBefore = windowsAclSddl(target);
 
-  assert.throws(() => hardenRecapPrivateDirectory(root, {
-    expectedCanonicalRoot: fs.realpathSync.native(root),
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "reparse");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory(root, {
+        expectedCanonicalRoot: fs.realpathSync.native(root),
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "reparse"
+  );
   assert.equal(windowsAclSddl(target), targetBefore);
 });
 
@@ -579,9 +638,13 @@ test("Windows ACL helper rejects a managed hard link without mutating its outsid
   t.after(() => fs.rmSync(parent, { recursive: true, force: true }));
   const outsideBefore = windowsAclSddl(outside);
 
-  assert.throws(() => hardenRecapPrivateDirectory(root, {
-    expectedCanonicalRoot: fs.realpathSync.native(root),
-  }), (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "hardlink");
+  assert.throws(
+    () =>
+      hardenRecapPrivateDirectory(root, {
+        expectedCanonicalRoot: fs.realpathSync.native(root),
+      }),
+    (error) => error.code === PRIVATE_ACL_ERROR && error.stage === "hardlink"
+  );
   assert.equal(windowsAclSddl(outside), outsideBefore);
 });
 

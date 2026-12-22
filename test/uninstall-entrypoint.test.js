@@ -15,23 +15,29 @@ test("requiring the Claude uninstall entrypoint has no filesystem side effects",
   fs.mkdirSync(claudeHome, { recursive: true });
   const settings = {
     hooks: {
-      Stop: [{
-        matcher: "",
-        hooks: [{ type: "command", command: "node /tmp/clawd-hook.js" }],
-      }],
+      Stop: [
+        {
+          matcher: "",
+          hooks: [{ type: "command", command: "node /tmp/clawd-hook.js" }],
+        },
+      ],
     },
   };
   const before = `${JSON.stringify(settings, null, 2)}\n`;
   fs.writeFileSync(settingsPath, before, "utf8");
 
-  const result = spawnSync(process.execPath, [
-    "-e",
-    "const entry=require('./hooks/uninstall.js'); if(typeof entry.main!=='function') process.exit(2);",
-  ], {
-    cwd: path.join(__dirname, ".."),
-    env: { ...process.env, CLAUDE_CONFIG_DIR: claudeHome },
-    encoding: "utf8",
-  });
+  const result = spawnSync(
+    process.execPath,
+    [
+      "-e",
+      "const entry=require('./hooks/uninstall.js'); if(typeof entry.main!=='function') process.exit(2);",
+    ],
+    {
+      cwd: path.join(__dirname, ".."),
+      env: { ...process.env, CLAUDE_CONFIG_DIR: claudeHome },
+      encoding: "utf8",
+    }
+  );
 
   assert.strictEqual(result.status, 0, result.stderr || result.stdout);
   assert.strictEqual(result.stdout, "");

@@ -16,15 +16,19 @@ const {
   normalizeCodexProfileConfig,
 } = require("./codex-profiles");
 const { bareCodexSessionId } = require("../hooks/codex-session-index");
-const {
-  isCodexInternalThread,
-} = require("../hooks/codex-internal-worker");
+const { isCodexInternalThread } = require("../hooks/codex-internal-worker");
 const { digestCodexTurnId, normalizeCodexTurnId } = require("./codex-turn-id");
 const createCodexTurnFence = require("./codex-turn-fence");
 const createCodexOfficialActivity = require("./codex-official-activity");
 const { normalizeDelegatedThread } = require("../agents/codex-delegated-child");
-const { CODEX_LOCAL_WORKING_STALE_FLOOR_MS: CHILD_ACTIVITY_TTL_MS } = require("./state-stale-cleanup");
-const { createQoderSessionTitleTracker, normalizeQoderSessionId, QODER_TITLE_EVENTS } = require("./qoder-session-title");
+const {
+  CODEX_LOCAL_WORKING_STALE_FLOOR_MS: CHILD_ACTIVITY_TTL_MS,
+} = require("./state-stale-cleanup");
+const {
+  createQoderSessionTitleTracker,
+  normalizeQoderSessionId,
+  QODER_TITLE_EVENTS,
+} = require("./qoder-session-title");
 const { createQoderDesktopTitleTracker, isLocalQoderSession } = require("./qoder-desktop-sessions");
 const { createWorkBuddySessionTitleTracker } = require("./workbuddy-session-title");
 
@@ -68,8 +72,7 @@ const MAX_CODEX_SESSION_END_TOMBSTONES = 200;
 const MAX_CODEX_INTERNAL_THREAD_SESSIONS = 200;
 
 function createProfileScopedClassifier(classifier, profileId) {
-  const canonicalSessionId = (sessionId) =>
-    resolveSessionIdentity(sessionId, profileId).sessionId;
+  const canonicalSessionId = (sessionId) => resolveSessionIdentity(sessionId, profileId).sessionId;
   return {
     registerSession(sessionId, input) {
       return classifier && typeof classifier.registerSession === "function"
@@ -114,9 +117,10 @@ function createAgentRuntimeMain(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   const logWarn = typeof options.logWarn === "function" ? options.logWarn : console.warn;
   const debugLog = typeof options.debugLog === "function" ? options.debugLog : () => {};
-  const codexProfiles = Array.isArray(options.codexProfiles) && options.codexProfiles.length
-    ? options.codexProfiles
-    : normalizeCodexProfileConfig(null);
+  const codexProfiles =
+    Array.isArray(options.codexProfiles) && options.codexProfiles.length
+      ? options.codexProfiles
+      : normalizeCodexProfileConfig(null);
   const codexProfilesById = new Map(codexProfiles.map((profile) => [profile.id, profile]));
   const defaultCodexProfile = codexProfilesById.get(DEFAULT_CODEX_PROFILE_ID) || codexProfiles[0];
 
@@ -151,16 +155,26 @@ function createAgentRuntimeMain(options = {}) {
       },
     };
   }
-  const loadCodexLogMonitor = options.loadCodexLogMonitor || (() => require("../agents/codex-log-monitor"));
+  const loadCodexLogMonitor =
+    options.loadCodexLogMonitor || (() => require("../agents/codex-log-monitor"));
   const loadCodexAgent = options.loadCodexAgent || (() => require("../agents/codex"));
-  const codexSubagentClassifier = options.codexSubagentClassifier || new DefaultCodexSubagentClassifier();
-  const localCodexSubagentClassifier = createProfileScopedClassifier(codexSubagentClassifier, "local");
+  const codexSubagentClassifier =
+    options.codexSubagentClassifier || new DefaultCodexSubagentClassifier();
+  const localCodexSubagentClassifier = createProfileScopedClassifier(
+    codexSubagentClassifier,
+    "local"
+  );
   const getServer = options.getServer || (() => null);
   const getStateRuntime = options.getStateRuntime || (() => null);
   const getPermissionRuntime = options.getPermissionRuntime || (() => null);
   const isAgentEnabled = options.isAgentEnabled || (() => true);
   const updateSession = options.updateSession || (() => {});
-  const kiroDesktop = createKiroDesktopRuntime({ ...options, getStateRuntime, getPermissionRuntime, updateSession });
+  const kiroDesktop = createKiroDesktopRuntime({
+    ...options,
+    getStateRuntime,
+    getPermissionRuntime,
+    updateSession,
+  });
   const copilotTerminalWait = createCopilotTerminalWait({ now });
   copilotTerminalWait.onChange(() => getStateRuntime()?.refreshPendingAttention?.());
   // A startup scan may encounter a child before its already-active parent.
@@ -193,16 +207,23 @@ function createAgentRuntimeMain(options = {}) {
     prunePendingCodexChildren();
     const state = getStateRuntime();
     const parent = state?.sessions?.get(parentId);
-    if (!isAgentEnabled("codex") || loadCodexAgent().capabilities?.subagent !== true
-      || !isLocalCodexSessionRecord(parent) || parent.headless || parent.platform === "wsl"
-      || hasCodexSessionEndTombstone(parentId)) return;
+    if (
+      !isAgentEnabled("codex") ||
+      loadCodexAgent().capabilities?.subagent !== true ||
+      !isLocalCodexSessionRecord(parent) ||
+      parent.headless ||
+      parent.platform === "wsl" ||
+      hasCodexSessionEndTombstone(parentId)
+    )
+      return;
     const children = pendingCodexChildren.get(parentId);
     if (!children) return;
     pendingCodexChildren.delete(parentId);
     const profile = codexProfilesById.get(parent.codexProfileId || DEFAULT_CODEX_PROFILE_ID);
     if (!profile) return;
     for (const activity of children.values()) {
-      if (!dropClosedCodexChildActivity(activity, profile)) state.updateCodexSubagentActivity?.(parentId, activity);
+      if (!dropClosedCodexChildActivity(activity, profile))
+        state.updateCodexSubagentActivity?.(parentId, activity);
     }
   }
 
@@ -223,9 +244,10 @@ function createAgentRuntimeMain(options = {}) {
   // so a later event that omits them still resolves to the same scope.
   function workBuddyEventScope(sessionId, opts) {
     const state = getStateRuntime();
-    const session = state && state.sessions && typeof state.sessions.get === "function"
-      ? state.sessions.get(sessionId)
-      : null;
+    const session =
+      state && state.sessions && typeof state.sessions.get === "function"
+        ? state.sessions.get(sessionId)
+        : null;
     return {
       agentId: (opts && opts.agentId) || (session && session.agentId) || null,
       profileId: (opts && opts.profileId) || (session && session.profileId) || "local",
@@ -237,19 +259,22 @@ function createAgentRuntimeMain(options = {}) {
 
   function isLocalWorkBuddyScope(scope) {
     return !!(
-      scope
-      && scope.agentId === "workbuddy"
-      && (scope.profileId || "local") === "local"
-      && !scope.host
-      && !scope.wslDistro
-      && !scope.headless
+      scope &&
+      scope.agentId === "workbuddy" &&
+      (scope.profileId || "local") === "local" &&
+      !scope.host &&
+      !scope.wslDistro &&
+      !scope.headless
     );
   }
 
   function rememberRetiredWorkBuddy(rawSessionId, lifecycleHome) {
     if (typeof rawSessionId !== "string" || !rawSessionId) return;
     retiredWorkBuddySessions.delete(rawSessionId);
-    retiredWorkBuddySessions.set(rawSessionId, typeof lifecycleHome === "string" && lifecycleHome ? lifecycleHome : null);
+    retiredWorkBuddySessions.set(
+      rawSessionId,
+      typeof lifecycleHome === "string" && lifecycleHome ? lifecycleHome : null
+    );
     while (retiredWorkBuddySessions.size > MAX_RETIRED_WORKBUDDY_SESSIONS) {
       retiredWorkBuddySessions.delete(retiredWorkBuddySessions.keys().next().value);
     }
@@ -265,7 +290,9 @@ function createAgentRuntimeMain(options = {}) {
     if (state && typeof state.dismissSession === "function" && sessionId) {
       state.dismissSession(sessionId);
     }
-    debugLog(`workbuddy-archive retire sid=${String(rawSessionId || sessionId || "-").replace(/[\r\n]/g, "_")}`);
+    debugLog(
+      `workbuddy-archive retire sid=${String(rawSessionId || sessionId || "-").replace(/[\r\n]/g, "_")}`
+    );
   }
 
   function shouldSuppressRetiredWorkBuddy(sessionId, rawSessionId, opts) {
@@ -273,7 +300,10 @@ function createAgentRuntimeMain(options = {}) {
     const raw = typeof rawSessionId === "string" && rawSessionId ? rawSessionId : null;
     if (!raw || !retiredWorkBuddySessions.has(raw)) return false;
     let archived = null;
-    if (workBuddySessionTitleTracker && typeof workBuddySessionTitleTracker.readArchived === "function") {
+    if (
+      workBuddySessionTitleTracker &&
+      typeof workBuddySessionTitleTracker.readArchived === "function"
+    ) {
       try {
         archived = workBuddySessionTitleTracker.readArchived({
           rawSessionId: raw,
@@ -312,7 +342,12 @@ function createAgentRuntimeMain(options = {}) {
     if (!session) return;
     const { state: childState, updatedAt } = session;
     dismissQoderDesktopSession(state, sessionId, rawSessionId);
-    if (meta.delegated && !meta.archived && !meta.deleted && QODER_CHILD_ACTIVE_STATES.has(childState)) {
+    if (
+      meta.delegated &&
+      !meta.archived &&
+      !meta.deleted &&
+      QODER_CHILD_ACTIVE_STATES.has(childState)
+    ) {
       updateQoderParent(state, meta.parentSessionId, rawSessionId, "activity", updatedAt);
     }
   }
@@ -322,10 +357,16 @@ function createAgentRuntimeMain(options = {}) {
     const state = getStateRuntime();
     const session = state?.sessions?.get(sessionId);
     if (session && !isLocalQoderSession(session)) return null;
-    const rawSessionId = normalizeQoderSessionId(opts.rawSessionId || session?.rawSessionId || sessionId);
+    const rawSessionId = normalizeQoderSessionId(
+      opts.rawSessionId || session?.rawSessionId || sessionId
+    );
     if (!rawSessionId) return null;
     const active = QODER_CHILD_ACTIVE_STATES.has(hookState);
-    const { reading, parentSessionId } = qoderDesktopTitleTracker.readEventMeta(rawSessionId, event, active);
+    const { reading, parentSessionId } = qoderDesktopTitleTracker.readEventMeta(
+      rawSessionId,
+      event,
+      active
+    );
     const meta = reading?.meta;
     const retired = meta?.archived || meta?.deleted;
     const suppressed = !!(parentSessionId || meta?.delegated || retired);
@@ -343,8 +384,8 @@ function createAgentRuntimeMain(options = {}) {
     return { suppressed, rawSessionId, reading };
   }
 
-  const qoderSessionTitleTracker = options.qoderSessionTitleTracker
-    || createQoderSessionTitleTracker();
+  const qoderSessionTitleTracker =
+    options.qoderSessionTitleTracker || createQoderSessionTitleTracker();
   const { now: qoderDesktopNow, pollMs, readerOptions } = options.qoderDesktopTrackerOptions || {};
   const qoderDesktopTitleTracker = createQoderDesktopTitleTracker({
     now: qoderDesktopNow,
@@ -353,23 +394,32 @@ function createAgentRuntimeMain(options = {}) {
     getSession: localQoderSession,
     onRetired: handleQoderRetired,
     updateTitle(sessionId, title) {
-      getStateRuntime()?.updateSessionMetadata?.(sessionId, { sessionTitle: title, expectedAgentId: "qoder" });
+      getStateRuntime()?.updateSessionMetadata?.(sessionId, {
+        sessionTitle: title,
+        expectedAgentId: "qoder",
+      });
     },
     updateContextUsage(sessionId, contextUsage) {
       getStateRuntime()?.updateSessionMetadata?.(sessionId, {
-        contextUsage, contextUsageOrigin: "qoder-native", expectedAgentId: "qoder",
+        contextUsage,
+        contextUsageOrigin: "qoder-native",
+        expectedAgentId: "qoder",
       });
     },
   });
-  const workBuddySessionTitleTracker = options.workBuddySessionTitleTracker
-    || createWorkBuddySessionTitleTracker({
+  const workBuddySessionTitleTracker =
+    options.workBuddySessionTitleTracker ||
+    createWorkBuddySessionTitleTracker({
       ...options.workBuddySessionTitleOptions,
       getSession: localWorkBuddySession,
       onRetired: handleWorkBuddyRetired,
       updateTitle(sessionId, title) {
         const state = getStateRuntime();
         if (state && typeof state.updateSessionMetadata === "function") {
-          state.updateSessionMetadata(sessionId, { sessionTitle: title, expectedAgentId: "workbuddy" });
+          state.updateSessionMetadata(sessionId, {
+            sessionTitle: title,
+            expectedAgentId: "workbuddy",
+          });
         }
       },
       updateContextUsage(sessionId, contextUsage) {
@@ -378,12 +428,20 @@ function createAgentRuntimeMain(options = {}) {
         if (!session || !state || typeof state.updateSessionMetadata !== "function") return;
         if (contextUsage === null) {
           // Unknown native usage must not erase another telemetry source.
-          if (session.contextUsageOrigin !== "workbuddy-native"
-            || session.contextUsage?.source !== "workbuddy") return;
-          state.updateSessionMetadata(sessionId, { clearContextUsage: true, expectedAgentId: "workbuddy" });
+          if (
+            session.contextUsageOrigin !== "workbuddy-native" ||
+            session.contextUsage?.source !== "workbuddy"
+          )
+            return;
+          state.updateSessionMetadata(sessionId, {
+            clearContextUsage: true,
+            expectedAgentId: "workbuddy",
+          });
         } else {
           state.updateSessionMetadata(sessionId, {
-            contextUsage, contextUsageOrigin: "workbuddy-native", expectedAgentId: "workbuddy",
+            contextUsage,
+            contextUsageOrigin: "workbuddy-native",
+            expectedAgentId: "workbuddy",
           });
         }
       },
@@ -396,9 +454,10 @@ function createAgentRuntimeMain(options = {}) {
   // automation grant/candidate exactly like a real lifecycle end, without
   // faking SessionEnd into recap/completion. Wired by main.js to the session
   // automation coordinator.
-  const onCodexArchiveLifecycleEnd = typeof options.onCodexArchiveLifecycleEnd === "function"
-    ? options.onCodexArchiveLifecycleEnd
-    : null;
+  const onCodexArchiveLifecycleEnd =
+    typeof options.onCodexArchiveLifecycleEnd === "function"
+      ? options.onCodexArchiveLifecycleEnd
+      : null;
 
   const codexMonitors = new Map();
   let disposed = false;
@@ -458,8 +517,8 @@ function createAgentRuntimeMain(options = {}) {
     if (!CODEX_TURN_CAPTURE_EVENTS.has(event)) return;
     const digest = digestCodexTurnId(turnId);
     debugLog(
-      `codex-turn-id sid=${String(sessionId || "-").replace(/[\r\n]/g, "_")}`
-      + ` source=${source} event=${event} turn=${digest || "-"}`
+      `codex-turn-id sid=${String(sessionId || "-").replace(/[\r\n]/g, "_")}` +
+        ` source=${source} event=${event} turn=${digest || "-"}`
     );
   }
 
@@ -477,9 +536,8 @@ function createAgentRuntimeMain(options = {}) {
   // disappears (unarchive). Remote profiles, WSL and other agents are never
   // matched even when their raw id collides. The tracker is independent of the
   // JSONL monitor so official-hook-only sessions are covered too.
-  const loadCodexArchiveTracker = typeof options.loadCodexArchiveTracker === "function"
-    ? options.loadCodexArchiveTracker
-    : null;
+  const loadCodexArchiveTracker =
+    typeof options.loadCodexArchiveTracker === "function" ? options.loadCodexArchiveTracker : null;
   const codexArchiveTrackers = new Map();
   if (options.codexArchiveTracker && defaultCodexProfile) {
     codexArchiveTrackers.set(defaultCodexProfile.id, options.codexArchiveTracker);
@@ -497,12 +555,14 @@ function createAgentRuntimeMain(options = {}) {
 
   function isLocalCodexSessionRecord(session) {
     return !!(
-      session
-      && session.agentId === "codex"
-      && (session.profileId || "local") === "local"
-      && !session.host
-      && !session.wslDistro
-      && String(session.platform || "").trim().toLowerCase() !== "wsl"
+      session &&
+      session.agentId === "codex" &&
+      (session.profileId || "local") === "local" &&
+      !session.host &&
+      !session.wslDistro &&
+      String(session.platform || "")
+        .trim()
+        .toLowerCase() !== "wsl"
     );
   }
 
@@ -544,7 +604,9 @@ function createAgentRuntimeMain(options = {}) {
           reason: "codex-session-archived",
         });
       } catch (err) {
-        debugLog(`codex-archive automation-end failed sid=${sessionId} reason=${err && err.message}`);
+        debugLog(
+          `codex-archive automation-end failed sid=${sessionId} reason=${err && err.message}`
+        );
       }
     }
     // Owned passive cards are cleared; any owned interactive prompt is handed
@@ -603,8 +665,10 @@ function createAgentRuntimeMain(options = {}) {
     const bareArchiveId = bareCodexSessionId(rawArchiveId);
     if (bareArchiveId) {
       const localId = codexProfileIdentity(`codex:${bareArchiveId}`, profile).sessionId;
-      if (typeof state.forgetCodexProcessExit === "function"
-        && state.forgetCodexProcessExit(localId)) {
+      if (
+        typeof state.forgetCodexProcessExit === "function" &&
+        state.forgetCodexProcessExit(localId)
+      ) {
         clearCodexSessionTracking(localId);
         retired = true;
       }
@@ -619,10 +683,10 @@ function createAgentRuntimeMain(options = {}) {
     if (typeof loadCodexArchiveTracker !== "function") return null;
     try {
       const createTracker = loadCodexArchiveTracker();
-      const trackerOptions = options.codexArchiveOptions
-        && typeof options.codexArchiveOptions === "object"
-        ? options.codexArchiveOptions
-        : {};
+      const trackerOptions =
+        options.codexArchiveOptions && typeof options.codexArchiveOptions === "object"
+          ? options.codexArchiveOptions
+          : {};
       const tracker = createTracker({
         debugLog,
         now,
@@ -655,9 +719,8 @@ function createAgentRuntimeMain(options = {}) {
   }
 
   function shouldSuppressCodexArchive(rawSessionId, opts = {}) {
-    const profileId = typeof opts.codexProfileId === "string"
-      ? opts.codexProfileId
-      : DEFAULT_CODEX_PROFILE_ID;
+    const profileId =
+      typeof opts.codexProfileId === "string" ? opts.codexProfileId : DEFAULT_CODEX_PROFILE_ID;
     const tracker = codexArchiveTrackers.get(profileId);
     if (!tracker || typeof tracker.isArchived !== "function") return false;
     if (!opts || opts.agentId !== "codex") return false;
@@ -685,27 +748,34 @@ function createAgentRuntimeMain(options = {}) {
     const sessions = stateRuntime && stateRuntime.sessions;
     const session = sessions && typeof sessions.get === "function" ? sessions.get(sessionId) : null;
     if (!isLocalCodexSessionRecord(session) || (session.headless && state !== "idle")) return false;
-    return CODEX_WORKING_LIKE_STATES.has(session.state)
-      || (typeof stateRuntime.hasCodexCompactionHold === "function"
-        && stateRuntime.hasCodexCompactionHold(sessionId, {
-          turnId, occurredAt: extra && extra.recapOccurredAt,
-        }));
+    return (
+      CODEX_WORKING_LIKE_STATES.has(session.state) ||
+      (typeof stateRuntime.hasCodexCompactionHold === "function" &&
+        stateRuntime.hasCodexCompactionHold(sessionId, {
+          turnId,
+          occurredAt: extra && extra.recapOccurredAt,
+        }))
+    );
   }
 
   function shouldSuppressCodexLogEvent(sessionId, state, event, turnId = null, extra = null) {
     // Some Codex builds encode WebSearch as a generic function_call. Official
     // hooks do not expose that boundary, so keep this privacy-safe monitor bit
     // on the same fallback path as response_item:web_search_call.
-    if (event === "response_item:function_call" && extra && extra.recapIsWebSearch === true) return false;
+    if (event === "response_item:function_call" && extra && extra.recapIsWebSearch === true)
+      return false;
     if (!CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS.has(event)) return false;
     if (!hasRecentCodexOfficialHookSession(sessionId, turnId)) return false;
-    if (shouldAllowCodexJsonlCompletionFallback(sessionId, state, event, turnId, extra)) return false;
+    if (shouldAllowCodexJsonlCompletionFallback(sessionId, state, event, turnId, extra))
+      return false;
     return true;
   }
 
   function isCodexWebSearchLogBoundary(event, extra) {
-    return event === "response_item:web_search_call"
-      || (event === "response_item:function_call" && extra && extra.recapIsWebSearch === true);
+    return (
+      event === "response_item:web_search_call" ||
+      (event === "response_item:function_call" && extra && extra.recapIsWebSearch === true)
+    );
   }
 
   // Mirrors the turn fence's start rule: only an explicit task_started, or a
@@ -715,19 +785,20 @@ function createAgentRuntimeMain(options = {}) {
   function isCodexJsonlTurnStart(event, extra) {
     if (event === "event_msg:task_started") return true;
     return !!(
-      extra
-      && extra.syntheticBackfill === true
-      && extra.turnBoundaryOpen === true
-      && normalizeCodexTurnId(extra.turnId)
+      extra &&
+      extra.syntheticBackfill === true &&
+      extra.turnBoundaryOpen === true &&
+      normalizeCodexTurnId(extra.turnId)
     );
   }
 
   function recordCodexWebSearchRecapOnly(sessionIdentity, sessionOptions, event, extra) {
     if (
-      !isCodexWebSearchLogBoundary(event, extra)
-      || sessionOptions.recapSuppressed === true
-      || !Number.isSafeInteger(sessionOptions.recapOccurredAt)
-    ) return false;
+      !isCodexWebSearchLogBoundary(event, extra) ||
+      sessionOptions.recapSuppressed === true ||
+      !Number.isSafeInteger(sessionOptions.recapOccurredAt)
+    )
+      return false;
     const stateRuntime = getStateRuntime();
     if (!stateRuntime || typeof stateRuntime.recordRecapEventOnly !== "function") return false;
     return stateRuntime.recordRecapEventOnly({
@@ -757,47 +828,61 @@ function createAgentRuntimeMain(options = {}) {
     // Decision-bearing permission prompts never reach here for an archived
     // task: the /permission route returns no-decision before any bubble, state
     // or automation is created, so this gate is only a second line of defense.
-    if (shouldSuppressCodexArchive(opts && opts.rawSessionId ? opts.rawSessionId : sessionId, {
-      agentId: opts && opts.agentId,
-      profileId: opts && opts.profileId,
-      codexProfileId: opts && opts.codexProfileId,
-      host: opts && opts.host,
-      wslDistro: opts && opts.wslDistro,
-    })) {
+    if (
+      shouldSuppressCodexArchive(opts && opts.rawSessionId ? opts.rawSessionId : sessionId, {
+        agentId: opts && opts.agentId,
+        profileId: opts && opts.profileId,
+        codexProfileId: opts && opts.codexProfileId,
+        host: opts && opts.host,
+        wslDistro: opts && opts.wslDistro,
+      })
+    ) {
       return false;
     }
     // A locally archived/deleted WorkBuddy conversation emits no hook, but a
     // late one may still arrive; re-read workbuddy.db and only drop it while
     // the row is still archived/deleted.
-    if (shouldSuppressRetiredWorkBuddy(
-      sessionId,
-      opts && opts.rawSessionId ? opts.rawSessionId : sessionId,
-      opts,
-    )) {
+    if (
+      shouldSuppressRetiredWorkBuddy(
+        sessionId,
+        opts && opts.rawSessionId ? opts.rawSessionId : sessionId,
+        opts
+      )
+    ) {
       return false;
     }
     const qoderDesktop = inspectQoderDesktopEvent(sessionId, state, event, opts);
     if (qoderDesktop?.suppressed) {
       return false;
     }
-    const isLocalOfficialCodexEvent = !!(opts
-      && opts.agentId === "codex"
-      && opts.hookSource === "codex-official"
-      && opts.profileId === "local"
-      && !opts.host
-      && !opts.wslDistro
-      && String(opts.platform || "").trim().toLowerCase() !== "wsl");
+    const isLocalOfficialCodexEvent = !!(
+      opts &&
+      opts.agentId === "codex" &&
+      opts.hookSource === "codex-official" &&
+      opts.profileId === "local" &&
+      !opts.host &&
+      !opts.wslDistro &&
+      String(opts.platform || "")
+        .trim()
+        .toLowerCase() !== "wsl"
+    );
     const officialRawThreadId = normalizeDelegatedThread(opts.rawSessionId);
     const codexProfile = codexProfilesById.get(opts.codexProfileId || DEFAULT_CODEX_PROFILE_ID);
-    if (isLocalOfficialCodexEvent && officialRawThreadId
-      && codexProfileIdentity(officialRawThreadId, codexProfile).sessionId !== reportedSessionId) return false;
+    if (
+      isLocalOfficialCodexEvent &&
+      officialRawThreadId &&
+      codexProfileIdentity(officialRawThreadId, codexProfile).sessionId !== reportedSessionId
+    )
+      return false;
     if (isLocalOfficialCodexEvent) {
       if (isCodexInternalThread(opts.codexInternalThread)) {
         // Hidden built-in work: remember the sid so later official
         // events are dropped too, and retire any row opened before recognition.
         rememberCodexInternalThreadSession(sessionId);
         dismissCodexInternalThreadSession(sessionId);
-        debugLog(`codex-internal-thread recognize sid=${String(sessionId || "-").replace(/[\r\n]/g, "_")} kind=${opts.codexInternalThread}`);
+        debugLog(
+          `codex-internal-thread recognize sid=${String(sessionId || "-").replace(/[\r\n]/g, "_")} kind=${opts.codexInternalThread}`
+        );
         return false;
       }
       const internalThreadState = codexInternalThreadSessions.get(sessionId);
@@ -834,7 +919,8 @@ function createAgentRuntimeMain(options = {}) {
           if (fenceDecision.reason === "duplicate-terminal") {
             const stateRuntime = getStateRuntime();
             stateRuntime?.releaseCodexCompactionOnTerminal?.(sessionId, event, {
-              turnId: opts.turnId, occurredAt: now(),
+              turnId: opts.turnId,
+              occurredAt: now(),
             });
           }
           return false;
@@ -849,43 +935,59 @@ function createAgentRuntimeMain(options = {}) {
     }
     const stateRuntime = getStateRuntime();
     const sessions = stateRuntime && stateRuntime.sessions;
-    const officialChildTerminalId = isLocalOfficialCodexEvent && (event === "Stop" || event === "Interrupt")
-      ? normalizeDelegatedThread(opts.rawSessionId || sessions?.get(sessionId)?.rawSessionId)
-      : null;
-    const sessionBeforeUpdate = event === "SessionEnd" && sessions && typeof sessions.get === "function"
-      ? sessions.get(sessionId)
-      : null;
-    if (isLocalOfficialCodexEvent && event === "SessionStart" && state === "idle"
-      && shouldHoldRetiredCodexInitialization(sessionId, opts, stateRuntime)) {
+    const officialChildTerminalId =
+      isLocalOfficialCodexEvent && (event === "Stop" || event === "Interrupt")
+        ? normalizeDelegatedThread(opts.rawSessionId || sessions?.get(sessionId)?.rawSessionId)
+        : null;
+    const sessionBeforeUpdate =
+      event === "SessionEnd" && sessions && typeof sessions.get === "function"
+        ? sessions.get(sessionId)
+        : null;
+    if (
+      isLocalOfficialCodexEvent &&
+      event === "SessionStart" &&
+      state === "idle" &&
+      shouldHoldRetiredCodexInitialization(sessionId, opts, stateRuntime)
+    ) {
       // agent-exit retired the row but not this open turn. Initialization is
       // not new activity: stash its process/focus metadata on the recovery
       // record until real progress restores the row and reattaches it.
-      const heldTurnId = normalizeCodexTurnId(opts.turnId)
-        || codexTurnFence.getSnapshot(sessionId)?.currentTurnId;
+      const heldTurnId =
+        normalizeCodexTurnId(opts.turnId) || codexTurnFence.getSnapshot(sessionId)?.currentTurnId;
       stateRuntime.retainCodexInitializationForRecovery?.(sessionId, {
-        ...opts, turnId: heldTurnId,
+        ...opts,
+        turnId: heldTurnId,
       });
-      debugLog(`codex-initialization defer-retired sid=${String(sessionId).replace(/[\r\n]/g, "_")}`);
+      debugLog(
+        `codex-initialization defer-retired sid=${String(sessionId).replace(/[\r\n]/g, "_")}`
+      );
       return true;
     }
     // Initialization can arrive after the fallback already accepted this turn.
     // Keep its real phase/clock; valid initialization metadata still belongs to
     // the conversation. New/closed owners and compaction keep their lifecycle path.
-    const preserveCodexInitialization = isLocalOfficialCodexEvent
-      && event === "SessionStart" && state === "idle"
-      && shouldPreserveCodexInitialization(sessionId, opts, stateRuntime);
+    const preserveCodexInitialization =
+      isLocalOfficialCodexEvent &&
+      event === "SessionStart" &&
+      state === "idle" &&
+      shouldPreserveCodexInitialization(sessionId, opts, stateRuntime);
     // An Interrupt closes a turn without providing a completion to display.
     // Keep the fence and child cleanup, but do not create a card for a turn
     // that has no current session record.
-    const orphanCodexInterrupt = isLocalOfficialCodexEvent && event === "Interrupt" && state === "idle"
-      && typeof sessions?.has === "function" && !sessions.has(sessionId);
+    const orphanCodexInterrupt =
+      isLocalOfficialCodexEvent &&
+      event === "Interrupt" &&
+      state === "idle" &&
+      typeof sessions?.has === "function" &&
+      !sessions.has(sessionId);
     kiroDesktop.onHook(sessionId, event, opts);
     let result = false;
     if (orphanCodexInterrupt) {
       // The accepted event proves hooks are arriving, even without a row.
       stateRuntime.endStartupRecovery?.();
       stateRuntime.releaseCodexCompactionOnTerminal?.(sessionId, event, {
-        turnId: opts.turnId, occurredAt: now(),
+        turnId: opts.turnId,
+        occurredAt: now(),
       });
     } else if (preserveCodexInitialization) {
       result = stateRuntime.updateCodexInitializationMetadata(sessionId, opts);
@@ -893,8 +995,10 @@ function createAgentRuntimeMain(options = {}) {
       result = updateSession(sessionId, state, event, opts);
     }
     if (opts.agentId === "copilot-cli") copilotTerminalWait.onHook(sessionId, event, opts);
-    if (officialChildTerminalId
-      && codexProfileIdentity(officialChildTerminalId, codexProfile).sessionId === sessionId) {
+    if (
+      officialChildTerminalId &&
+      codexProfileIdentity(officialChildTerminalId, codexProfile).sessionId === sessionId
+    ) {
       // The official turn fence above has accepted this terminal. The monitor
       // also matches the child's own open turn before releasing its parent's
       // projection; a parent's ordinary Stop never ends its running children.
@@ -903,7 +1007,9 @@ function createAgentRuntimeMain(options = {}) {
     if (isLocalCodexSessionRecord(opts)) {
       if (event === "SessionEnd") {
         pendingCodexChildren.delete(sessionId);
-        const endedChildId = normalizeDelegatedThread(opts.rawSessionId || sessionBeforeUpdate?.rawSessionId);
+        const endedChildId = normalizeDelegatedThread(
+          opts.rawSessionId || sessionBeforeUpdate?.rawSessionId
+        );
         if (endedChildId) {
           const endedProfile = codexProfilesById.get(
             opts.codexProfileId || sessionBeforeUpdate?.codexProfileId || DEFAULT_CODEX_PROFILE_ID
@@ -919,18 +1025,17 @@ function createAgentRuntimeMain(options = {}) {
             }
           }
         }
-      }
-      else flushPendingCodexChildren(sessionId);
+      } else flushPendingCodexChildren(sessionId);
     }
     // Tombstone only a local Codex row this official SessionEnd actually
     // deleted. A row kept alive for a replyable completion mapping (state.js
     // treats that end as a no-op) must not be tombstoned.
     if (
-      event === "SessionEnd"
-      && isLocalCodexSessionRecord(sessionBeforeUpdate)
-      && sessions
-      && typeof sessions.get === "function"
-      && !sessions.get(sessionId)
+      event === "SessionEnd" &&
+      isLocalCodexSessionRecord(sessionBeforeUpdate) &&
+      sessions &&
+      typeof sessions.get === "function" &&
+      !sessions.get(sessionId)
     ) {
       rememberCodexSessionEndTombstone(sessionId);
     }
@@ -941,29 +1046,50 @@ function createAgentRuntimeMain(options = {}) {
   }
 
   function shouldHoldRetiredCodexInitialization(sessionId, opts, stateRuntime) {
-    if (!isAgentEnabled("codex") || !stateRuntime
-      || typeof stateRuntime.hasRecoverableCodexProcessExit !== "function"
-      || stateRuntime.sessions?.has(sessionId)
-      || opts.headless || opts.subagentId || opts.subagentType || opts.recapIsSubagent) return false;
+    if (
+      !isAgentEnabled("codex") ||
+      !stateRuntime ||
+      typeof stateRuntime.hasRecoverableCodexProcessExit !== "function" ||
+      stateRuntime.sessions?.has(sessionId) ||
+      opts.headless ||
+      opts.subagentId ||
+      opts.subagentType ||
+      opts.recapIsSubagent
+    )
+      return false;
     const owner = codexTurnFence.getSnapshot(sessionId);
     const turnId = normalizeCodexTurnId(opts.turnId) || owner?.currentTurnId;
-    return !!owner && !owner.terminalLatch && !!turnId && owner.currentTurnId === turnId
-      && stateRuntime.hasRecoverableCodexProcessExit(sessionId, {
-        turnId, transcriptPath: opts.transcriptPath, allowMissingInitializerPath: true,
-      });
+    return (
+      !!owner &&
+      !owner.terminalLatch &&
+      !!turnId &&
+      owner.currentTurnId === turnId &&
+      stateRuntime.hasRecoverableCodexProcessExit(sessionId, {
+        turnId,
+        transcriptPath: opts.transcriptPath,
+        allowMissingInitializerPath: true,
+      })
+    );
   }
 
   function shouldPreserveCodexInitialization(sessionId, opts, stateRuntime) {
-    if (!stateRuntime || typeof stateRuntime.updateCodexInitializationMetadata !== "function") return false;
+    if (!stateRuntime || typeof stateRuntime.updateCodexInitializationMetadata !== "function")
+      return false;
     const session = stateRuntime.sessions?.get(sessionId);
-    if (!isLocalCodexSessionRecord(session) || session.headless
-      || opts.headless || opts.subagentId || opts.subagentType || opts.recapIsSubagent
-      || !CODEX_WORKING_LIKE_STATES.has(session.state)
-      || session.requiresCompletionAck === true) return false;
+    if (
+      !isLocalCodexSessionRecord(session) ||
+      session.headless ||
+      opts.headless ||
+      opts.subagentId ||
+      opts.subagentType ||
+      opts.recapIsSubagent ||
+      !CODEX_WORKING_LIKE_STATES.has(session.state) ||
+      session.requiresCompletionAck === true
+    )
+      return false;
     const owner = codexTurnFence.getSnapshot(sessionId);
     const turnId = normalizeCodexTurnId(opts.turnId);
-    if (!owner || owner.terminalLatch
-      || (turnId && turnId !== owner.currentTurnId)) return false;
+    if (!owner || owner.terminalLatch || (turnId && turnId !== owner.currentTurnId)) return false;
     // SessionStart is an existing compaction finish signal. Do not bypass it
     // merely because the underlying turn remains open during the sweep.
     if (stateRuntime.hasCodexCompactionHold?.(sessionId)) return false;
@@ -974,13 +1100,25 @@ function createAgentRuntimeMain(options = {}) {
     if (disposed || !isAgentEnabled("workbuddy")) return null;
     const state = getStateRuntime();
     const session = state && state.sessions && state.sessions.get(sessionId);
-    return session && session.agentId === "workbuddy" && (session.profileId || "local") === "local"
-      && !session.host && !session.wslDistro && !session.headless ? session : null;
+    return session &&
+      session.agentId === "workbuddy" &&
+      (session.profileId || "local") === "local" &&
+      !session.host &&
+      !session.wslDistro &&
+      !session.headless
+      ? session
+      : null;
   }
 
   function enrichWorkBuddySessionTitle(sessionId, event, opts) {
-    if (opts.agentId !== "workbuddy" || (opts.profileId || "local") !== "local"
-      || opts.host || opts.wslDistro || opts.headless) return;
+    if (
+      opts.agentId !== "workbuddy" ||
+      (opts.profileId || "local") !== "local" ||
+      opts.host ||
+      opts.wslDistro ||
+      opts.headless
+    )
+      return;
     if (event === "SessionEnd") {
       workBuddySessionTitleTracker.clear(sessionId);
       return;
@@ -1020,8 +1158,11 @@ function createAgentRuntimeMain(options = {}) {
     sessionId = profileScope.sessionId;
     opts = profileScope.opts;
     const state = getStateRuntime();
-    const accepted = !!(state && typeof state.updateSessionMetadata === "function"
-      && state.updateSessionMetadata(sessionId, opts));
+    const accepted = !!(
+      state &&
+      typeof state.updateSessionMetadata === "function" &&
+      state.updateSessionMetadata(sessionId, opts)
+    );
     if (accepted) noteQoderExternalTitle(sessionId, opts.sessionTitle);
     return accepted;
   }
@@ -1029,7 +1170,9 @@ function createAgentRuntimeMain(options = {}) {
   function enrichQoderSessionTitle(sessionId, event, opts, { rawSessionId, reading }) {
     // A new lifecycle must invalidate work from an earlier --resume of this id.
     if (event === "SessionStart" || event === "SessionEnd") {
-      qoderSessionTitleTracker.clear(rawSessionId, { preserveExternalTitle: event === "SessionStart" });
+      qoderSessionTitleTracker.clear(rawSessionId, {
+        preserveExternalTitle: event === "SessionStart",
+      });
       qoderDesktopTitleTracker.clear(sessionId);
     }
     if (event === "SessionEnd") return;
@@ -1050,15 +1193,23 @@ function createAgentRuntimeMain(options = {}) {
     }
     if (!QODER_TITLE_EVENTS.has(event) || !session.transcriptPath) return;
     const transcriptPath = session.transcriptPath;
-    qoderSessionTitleTracker.resolve({ event, sessionId: rawSessionId, transcriptPath }).then((title) => {
-      const live = localQoderSession(sessionId);
-      if (!title || !live || live.transcriptPath !== transcriptPath
-        || qoderSessionTitleTracker.getTitle(rawSessionId) !== title) return;
-      const state = getStateRuntime();
-      if (state && typeof state.updateSessionMetadata === "function") {
-        state.updateSessionMetadata(sessionId, { sessionTitle: title });
-      }
-    }).catch(() => {});
+    qoderSessionTitleTracker
+      .resolve({ event, sessionId: rawSessionId, transcriptPath })
+      .then((title) => {
+        const live = localQoderSession(sessionId);
+        if (
+          !title ||
+          !live ||
+          live.transcriptPath !== transcriptPath ||
+          qoderSessionTitleTracker.getTitle(rawSessionId) !== title
+        )
+          return;
+        const state = getStateRuntime();
+        if (state && typeof state.updateSessionMetadata === "function") {
+          state.updateSessionMetadata(sessionId, { sessionTitle: title });
+        }
+      })
+      .catch(() => {});
   }
 
   function sweepQoderDesktopSessions() {
@@ -1068,7 +1219,11 @@ function createAgentRuntimeMain(options = {}) {
     const rows = [];
     for (const [sessionId, session] of state.sessions) {
       if (isLocalQoderSession(session)) {
-        rows.push({ sessionId, rawSessionId: session.rawSessionId, transcriptPath: session.transcriptPath });
+        rows.push({
+          sessionId,
+          rawSessionId: session.rawSessionId,
+          transcriptPath: session.transcriptPath,
+        });
       }
     }
     qoderDesktopTitleTracker.sweep(rows);
@@ -1076,7 +1231,8 @@ function createAgentRuntimeMain(options = {}) {
 
   function maybeCaptureGhosttyTerminalId(sessionId, event, opts = {}) {
     if (typeof captureGhosttyTerminalId !== "function") return false;
-    if (!sessionId || opts.host || opts.ghosttyTerminalId || !opts.sourcePid || !opts.cwd) return false;
+    if (!sessionId || opts.host || opts.ghosttyTerminalId || !opts.sourcePid || !opts.cwd)
+      return false;
     if (event !== "SessionStart" && event !== "UserPromptSubmit") return false;
     return captureGhosttyTerminalId({ sourcePid: opts.sourcePid, cwd: opts.cwd }, (terminalId) => {
       if (!terminalId) return;
@@ -1104,7 +1260,10 @@ function createAgentRuntimeMain(options = {}) {
   }
 
   function stopMonitorForAgent(agentId) {
-    if (agentId === "kiro-desktop") { kiroDesktop.stop(); return; }
+    if (agentId === "kiro-desktop") {
+      kiroDesktop.stop();
+      return;
+    }
     if (agentId !== "codex") return;
     for (const monitor of codexMonitors.values()) monitor.stop();
     pendingCodexChildren.clear();
@@ -1130,23 +1289,31 @@ function createAgentRuntimeMain(options = {}) {
   }
 
   function touchLocalCodexUserInputActivity(sessionId, activity) {
-    if (!activity || activity.userInputReplay === true
-      || !Number.isSafeInteger(activity.recapOccurredAt)
-      || activity.recapOccurredAt < 0 || activity.recapOccurredAt > now() + 1500) return false;
+    if (
+      !activity ||
+      activity.userInputReplay === true ||
+      !Number.isSafeInteger(activity.recapOccurredAt) ||
+      activity.recapOccurredAt < 0 ||
+      activity.recapOccurredAt > now() + 1500
+    )
+      return false;
     const snapshot = codexTurnFence.getSnapshot(sessionId);
     const turnId = normalizeCodexTurnId(activity.turnId);
     // An idless observer cannot prove it belongs to a known active turn.
     if (snapshot && snapshot.currentTurnId && !turnId) return false;
     const decision = codexTurnFence.observe({
-      sessionId, source: "jsonl", event: "CodexUserInputActivity", state: "working",
+      sessionId,
+      source: "jsonl",
+      event: "CodexUserInputActivity",
+      state: "working",
       turnId,
     });
     if (!decision.accept) return false;
     const state = getStateRuntime();
     return !!(
-      state
-      && typeof state.touchSessionActivity === "function"
-      && state.touchSessionActivity(sessionId, {
+      state &&
+      typeof state.touchSessionActivity === "function" &&
+      state.touchSessionActivity(sessionId, {
         agentId: "codex",
         profileId: "local",
         localOnly: true,
@@ -1156,56 +1323,92 @@ function createAgentRuntimeMain(options = {}) {
   }
 
   function touchLocalCodexProgress(sessionId, activityState, activity, event) {
-    if (!activity || activity.headless === true
-      || !CODEX_WORKING_LIKE_STATES.has(activityState)
-      || !Number.isSafeInteger(activity.recapOccurredAt)
-      || activity.recapOccurredAt < 0 || activity.recapOccurredAt > now() + 1500) return false;
+    if (
+      !activity ||
+      activity.headless === true ||
+      !CODEX_WORKING_LIKE_STATES.has(activityState) ||
+      !Number.isSafeInteger(activity.recapOccurredAt) ||
+      activity.recapOccurredAt < 0 ||
+      activity.recapOccurredAt > now() + 1500
+    )
+      return false;
     const state = getStateRuntime();
     const session = state?.sessions?.get(sessionId);
-    if (session && (!isLocalCodexSessionRecord(session) || session.headless
-      || (session.state === "idle" && !Number.isFinite(session.codexWorkingTimeoutAt)))) return false;
+    if (
+      session &&
+      (!isLocalCodexSessionRecord(session) ||
+        session.headless ||
+        (session.state === "idle" && !Number.isFinite(session.codexWorkingTimeoutAt)))
+    )
+      return false;
     if (session) {
-      const lastActivityAt = session.state === "idle"
-        ? session.codexWorkingTimeoutActivityAt : session.updatedAt;
-      if (!Number.isFinite(lastActivityAt) || activity.recapOccurredAt < lastActivityAt) return false;
+      const lastActivityAt =
+        session.state === "idle" ? session.codexWorkingTimeoutActivityAt : session.updatedAt;
+      if (!Number.isFinite(lastActivityAt) || activity.recapOccurredAt < lastActivityAt)
+        return false;
     }
     const snapshot = codexTurnFence.getSnapshot(sessionId);
     const turnId = normalizeCodexTurnId(activity.turnId);
     // Only the already accepted current turn can refresh/revive its row.
     // Never create an owner from a stray model record or a late closed turn.
-    if (!turnId || !snapshot || snapshot.terminalLatch
-      || snapshot.currentTurnId !== turnId) return false;
+    if (!turnId || !snapshot || snapshot.terminalLatch || snapshot.currentTurnId !== turnId)
+      return false;
     // Without a row this progress can only be a process-exit restore. Decide
     // that before observe(), whose LRU touch could otherwise evict another
     // session's closed-turn tombstone for a row that never comes back.
-    if (!session && (event === "event_msg:guardian_assessment"
-      || typeof state?.canRestoreCodexProcessExit !== "function"
-      || !state.canRestoreCodexProcessExit(sessionId, {
-        turnId, transcriptPath: activity.transcriptPath, activityState, now: activity.recapOccurredAt,
-      }))) return false;
+    if (
+      !session &&
+      (event === "event_msg:guardian_assessment" ||
+        typeof state?.canRestoreCodexProcessExit !== "function" ||
+        !state.canRestoreCodexProcessExit(sessionId, {
+          turnId,
+          transcriptPath: activity.transcriptPath,
+          activityState,
+          now: activity.recapOccurredAt,
+        }))
+    )
+      return false;
     const decision = codexTurnFence.observe({
-      sessionId, source: "jsonl", event: "CodexLiveProgress", state: activityState, turnId,
+      sessionId,
+      source: "jsonl",
+      event: "CodexLiveProgress",
+      state: activityState,
+      turnId,
     });
     if (!decision.accept) return false;
-    if (event !== "event_msg:guardian_assessment"
-      && typeof state?.acceptCodexLiveProcessProgress === "function"
-      && state.acceptCodexLiveProcessProgress(sessionId, {
-        turnId, transcriptPath: activity.transcriptPath, activityState, now: activity.recapOccurredAt,
-      })) {
+    if (
+      event !== "event_msg:guardian_assessment" &&
+      typeof state?.acceptCodexLiveProcessProgress === "function" &&
+      state.acceptCodexLiveProcessProgress(sessionId, {
+        turnId,
+        transcriptPath: activity.transcriptPath,
+        activityState,
+        now: activity.recapOccurredAt,
+      })
+    ) {
       const restored = state.sessions?.get(sessionId);
       // A process-exit restore also recreates presentation admission. Let an
       // optional delegated-child monitor re-declare only its own live children.
       if (!session && isLocalCodexSessionRecord(restored) && !restored.headless) {
-        codexMonitors.get(restored.codexProfileId || DEFAULT_CODEX_PROFILE_ID)
+        codexMonitors
+          .get(restored.codexProfileId || DEFAULT_CODEX_PROFILE_ID)
           ?.refreshSubagentsOfParent?.(restored.rawSessionId || sessionId);
       }
       return true;
     }
     if (!session) return false;
-    return typeof state.touchSessionActivity === "function" && state.touchSessionActivity(sessionId, {
-      agentId: "codex", profileId: "local", localOnly: true, reviveIdle: true,
-      activityState, onlyWorkingTimeout: true, now: activity.recapOccurredAt,
-    });
+    return (
+      typeof state.touchSessionActivity === "function" &&
+      state.touchSessionActivity(sessionId, {
+        agentId: "codex",
+        profileId: "local",
+        localOnly: true,
+        reviveIdle: true,
+        activityState,
+        onlyWorkingTimeout: true,
+        now: activity.recapOccurredAt,
+      })
+    );
   }
 
   function uninstallIntegrationForAgent(agentId) {
@@ -1231,17 +1434,26 @@ function createAgentRuntimeMain(options = {}) {
       : 0;
   }
 
-  function dismissPermissionsByAgent(agentId, options) {
+  function dismissPermissionsByAgent(agentId, dismissOptions) {
     const perm = getPermissionRuntime();
     const state = getStateRuntime();
-    const removed = perm && typeof perm.dismissPermissionsByAgent === "function"
-      ? perm.dismissPermissionsByAgent(agentId, options)
-      : 0;
+    const removed =
+      perm && typeof perm.dismissPermissionsByAgent === "function"
+        ? perm.dismissPermissionsByAgent(agentId, dismissOptions)
+        : 0;
     // Kimi keeps a state-side permission hold for passive notifications; when
     // an agent is disabled, dismissing the bubble must release that hold too.
-    if (agentId === "kimi-cli" && state && typeof state.disposeAllKimiPermissionState === "function") {
-      const disposed = state.disposeAllKimiPermissionState();
-      if (disposed && typeof state.resolveDisplayState === "function" && typeof state.setState === "function") {
+    if (
+      agentId === "kimi-cli" &&
+      state &&
+      typeof state.disposeAllKimiPermissionState === "function"
+    ) {
+      const kimiDisposed = state.disposeAllKimiPermissionState();
+      if (
+        kimiDisposed &&
+        typeof state.resolveDisplayState === "function" &&
+        typeof state.setState === "function"
+      ) {
         const resolved = state.resolveDisplayState();
         state.setState(resolved, state.getSvgOverride ? state.getSvgOverride(resolved) : undefined);
       }
@@ -1250,274 +1462,324 @@ function createAgentRuntimeMain(options = {}) {
   }
 
   function createCodexLogMonitor(profile) {
-    if (!profile || codexMonitors.has(profile.id)) return codexMonitors.get(profile && profile.id) || null;
+    if (!profile || codexMonitors.has(profile.id))
+      return codexMonitors.get(profile && profile.id) || null;
     try {
       const CodexLogMonitor = loadCodexLogMonitor();
       const originalCodexAgent = loadCodexAgent();
       const codexAgent = {
         ...originalCodexAgent,
         logConfig: {
-          ...(originalCodexAgent && originalCodexAgent.logConfig || {}),
+          ...((originalCodexAgent && originalCodexAgent.logConfig) || {}),
           sessionDir: path.join(profile.home, "sessions"),
         },
       };
-      const monitor = new CodexLogMonitor(codexAgent, (sid, state, event, extra) => {
-        const sessionIdentity = codexProfileIdentity(sid, profile);
-        const sessionId = sessionIdentity.sessionId;
-        // Subscription quota is account state, not session state: it goes
-        // to the session-independent per-source store (null host = this
-        // machine), never into updateSession opts — see state.js
-        // updateAccountQuota and src/state-account-quota.js.
-        const sessionOptions = {
-          ...buildCodexMonitorSessionOptions(extra, { includeHeadless: true, includeRecap: true }),
-          profileId: sessionIdentity.profileId,
-          rawSessionId: sessionIdentity.rawSessionId,
-          ...getCodexProfileSessionFields(profile),
-        };
-        const accountQuotas = normalizeCodexMonitorAccountQuotas(extra);
-        recordCodexTurnIdCapture(sessionId, "jsonl", event, extra && extra.turnId);
-        const annotateCodexAccountQuota = () => {
-          if (!accountQuotas) return;
-          const stateRuntime = getStateRuntime();
-          if (stateRuntime && typeof stateRuntime.updateAccountQuota === "function") {
-            stateRuntime.updateAccountQuota(profile.quotaSource, {
-              ...accountQuotas,
-              ...(!profile.isDefault ? { displayHost: profile.label } : {}),
-            });
-          }
-        };
-        const annotateCodexMetadata = ({ includePlanProgress = true } = {}) => {
-          let planProgressAllowed = includePlanProgress
-            && Object.prototype.hasOwnProperty.call(sessionOptions, "planProgress");
-          const planTurnId = normalizeCodexTurnId(sessionOptions.planProgressTurnId);
-          const fenceSnapshot = codexTurnFence.getSnapshot(sessionId);
-          // Stop clears currentTurnId but retains the just-closed turn in the
-          // terminal latch. Plan metadata may update that turn, never reopen it.
-          const ownerTurnId = fenceSnapshot
-            && (fenceSnapshot.currentTurnId || (fenceSnapshot.terminalLatch && fenceSnapshot.terminalLatch.turnId));
-          if (planProgressAllowed) {
-            if (!planTurnId || (fenceSnapshot && ownerTurnId !== planTurnId)) {
-              planProgressAllowed = false;
-            }
-          }
-          const stateRuntime = getStateRuntime();
-          // JSONL runs on this machine. Never annotate a WSL/remote Codex row
-          // that reused the same raw session ID as a local transcript.
-          const existing = stateRuntime?.sessions?.get(sessionId);
-          if (planProgressAllowed && existing && !isLocalCodexSessionRecord(existing)) {
-            planProgressAllowed = false;
-          }
-          if (!sessionOptions.contextUsage && !planProgressAllowed) return false;
-          if (!stateRuntime || typeof stateRuntime.updateSessionMetadata !== "function") return false;
-          return stateRuntime.updateSessionMetadata(sessionId, {
-            contextUsage: sessionOptions.contextUsage,
-            ...(planProgressAllowed
-              ? {
-                planProgress: sessionOptions.planProgress,
-                planProgressTurnId: planTurnId,
-                expectedAgentId: "codex",
-              }
-              : {}),
-          });
-        };
-        if (isCodexMonitorMetadataOnlyEvent(event, extra)) {
-          if (event === "session_index:title") {
-            const stateRuntime = getStateRuntime();
-            if (stateRuntime && typeof stateRuntime.updateSessionMetadata === "function") {
-              const existing = stateRuntime.sessions && stateRuntime.sessions.get(sessionId);
-              if (existing && (existing.host || existing.wslDistro)) return;
-              stateRuntime.updateSessionMetadata(sessionId, {
-                expectedAgentId: "codex",
-                sessionTitle: sessionOptions.sessionTitle,
-              });
-            }
-          } else {
-            annotateCodexMetadata();
-            annotateCodexAccountQuota();
-          }
-          return;
-        }
-        // Positive archive evidence: drop the lifecycle without recreating the
-        // card, but keep session-independent quota/context ingestion intact.
-        if (shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
-          agentId: "codex",
-          profileId: sessionIdentity.profileId,
-          codexProfileId: profile.id,
-        })) {
-          annotateCodexMetadata({ includePlanProgress: false });
-          annotateCodexAccountQuota();
-          return;
-        }
-        // Official SessionEnd already retired this local Codex row. A rollout
-        // poll that began before the teardown can still emit the tail of the
-        // old turn; drop anything but the start of a new turn so the row is not
-        // rebuilt. Quota/context are session-independent and stay ingested.
-        const tombstoned = hasCodexSessionEndTombstone(sessionId);
-        const tombstoneTurnStart = tombstoned && isCodexJsonlTurnStart(event, extra);
-        if (tombstoned && !tombstoneTurnStart) {
-          annotateCodexMetadata({ includePlanProgress: false });
-          annotateCodexAccountQuota();
-          return;
-        }
-        const fenceDecision = codexTurnFence.observe({
-          sessionId,
-          source: "jsonl",
-          event,
-          state,
-          turnId: extra && extra.turnId,
-          syntheticBackfill: extra && extra.syntheticBackfill === true,
-          turnBoundaryOpen: extra && extra.turnBoundaryOpen === true,
-        });
-        if (!fenceDecision.accept) {
-          if (fenceDecision.reason === "duplicate-terminal") {
-            const stateRuntime = getStateRuntime();
-            // The local rollout monitor must not release presentation owned
-            // by a remote/WSL session that happens to share its raw id.
-            if (isLocalCodexSessionRecord(stateRuntime?.sessions?.get(sessionId))) {
-              stateRuntime.releaseCodexCompactionOnTerminal?.(sessionId, event, {
-                turnId: extra && extra.turnId, occurredAt: extra && extra.recapOccurredAt,
-              });
-            }
-          }
-          if (
-            fenceDecision.reason === "closed-turn-id"
-            || fenceDecision.reason === "terminal-latch"
-          ) {
-            recordCodexWebSearchRecapOnly(sessionIdentity, sessionOptions, event, extra);
-          }
-          annotateCodexMetadata({
-            includePlanProgress: ["closed-turn-id", "terminal-latch", "duplicate-terminal"]
-              .includes(fenceDecision.reason),
-          });
-          annotateCodexAccountQuota();
-          return;
-        }
-        // Only a fence-accepted new turn releases the tombstone: a late start
-        // for an already-closed turn is rejected above and must keep it.
-        if (tombstoneTurnStart) clearCodexSessionEndTombstone(sessionId);
-        if (shouldSuppressCodexLogEvent(sessionId, state, event, extra && extra.turnId, extra)) {
-          annotateCodexMetadata();
-          annotateCodexAccountQuota();
-          return;
-        }
-        clearCodexNotifyBubbles(sessionId, `codex-state-transition:${state}`);
-        updateSession(sessionId, state, event, sessionOptions);
-        flushPendingCodexChildren(sessionId);
-        annotateCodexAccountQuota();
-      }, {
-        ...(profile.id === DEFAULT_CODEX_PROFILE_ID ? {} : { codexDir: profile.home }),
-        classifier: profile.id === DEFAULT_CODEX_PROFILE_ID
-          ? localCodexSubagentClassifier
-          : createCodexProfileScopedClassifier(codexSubagentClassifier, profile),
-        // Local production monitors share this host's boot boundary.
-        // Direct monitor fixtures can inject a deterministic value explicitly.
-        bootTimeMs: options.localCodexBootTimeMs,
-        onSubagentActivity: (rawParentId, activity) => {
-          const releasing = activity?.phase === "stop";
-          // Teardown must release its previously admitted evidence even after
-          // disable/dispose has closed the admission gate.
-          if (!releasing && (disposed || !isAgentEnabled("codex") || codexAgent.capabilities?.subagent !== true)) return;
-          if (!releasing && dropClosedCodexChildActivity(activity, profile)) return;
-          const parent = codexProfileIdentity(rawParentId, profile);
-          const childKey = codexProfileIdentity(activity.childId, profile).sessionId;
-          const state = getStateRuntime();
-          const session = state?.sessions?.get(parent.sessionId);
-          prunePendingCodexChildren();
-          const pending = pendingCodexChildren.get(parent.sessionId);
-          if (activity.phase === "stop") {
-            if (pending?.get(childKey)?.turnId === activity.turnId) pending.delete(childKey);
-            if (pending && !pending.size) pendingCodexChildren.delete(parent.sessionId);
-          }
-          if (!releasing && (hasCodexSessionEndTombstone(parent.sessionId)
-            || shouldSuppressCodexArchive(parent.rawSessionId, {
-              agentId: "codex", profileId: parent.profileId, codexProfileId: profile.id,
-            }))) return;
-          if (!session) {
-            const prior = pending?.get(childKey);
-            if (activity.phase === "start" || (activity.phase === "activity" && prior?.turnId === activity.turnId)) {
-              if ((!pending && pendingCodexChildren.size >= 200) || (pending?.size >= 200 && !prior)) return;
-              const children = pending || new Map();
-              // Preserve start semantics until the actual parent is admitted.
-              children.set(childKey, { ...activity, phase: "start" });
-              pendingCodexChildren.set(parent.sessionId, children);
-            }
-            return;
-          }
-          if (!isLocalCodexSessionRecord(session) || session.headless) return;
-          // This callback has already passed the monitor's child-own lifecycle
-          // fence. It must never observe the child's turn under the parent id,
-          // clear a parent bubble, or carry child plan/process/recap metadata.
-          state.updateCodexSubagentActivity?.(parent.sessionId, activity);
-        },
-        onActivity: (sid, activityState, event, activity) => {
-          if (disposed || !isAgentEnabled("codex")) return;
-          const sessionIdentity = codexProfileIdentity(sid, profile);
-          if (shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
-            agentId: "codex", profileId: sessionIdentity.profileId, codexProfileId: profile.id,
-          }) || hasCodexSessionEndTombstone(sessionIdentity.sessionId)
-            || isCodexInternalThreadSession(sessionIdentity.sessionId)) return;
-          touchLocalCodexProgress(sessionIdentity.sessionId, activityState, activity, event);
-        },
-        onUserInputRequest: (sid, request, extra) => {
+      const monitor = new CodexLogMonitor(
+        codexAgent,
+        (sid, state, event, extra) => {
           const sessionIdentity = codexProfileIdentity(sid, profile);
           const sessionId = sessionIdentity.sessionId;
-          if (shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
-            agentId: "codex",
-            profileId: sessionIdentity.profileId,
-            codexProfileId: profile.id,
-          })) return;
-          // A live blocking question proves the turn is still active even when
-          // the Desktop app has emitted no ordinary lifecycle hook during a
-          // long model/network-retry segment. Never creates a missing session.
-          touchLocalCodexUserInputActivity(sessionId, extra);
-          const shown = showCodexUserInputBubble({
-            sessionId,
-            callId: request.callId,
-            questions: request.questions,
-            autoResolutionMs: request.autoResolutionMs,
-            ...extra,
-            ...getCodexProfileSessionFields(profile),
-          });
-          if (!shown) return;
-          const userInputOptions = buildCodexMonitorSessionOptions(extra, { includeHeadless: true });
-          updateSession(sessionId, "notification", "CodexUserInputRequest", {
-            ...userInputOptions,
+          // Subscription quota is account state, not session state: it goes
+          // to the session-independent per-source store (null host = this
+          // machine), never into updateSession opts — see state.js
+          // updateAccountQuota and src/state-account-quota.js.
+          const sessionOptions = {
+            ...buildCodexMonitorSessionOptions(extra, {
+              includeHeadless: true,
+              includeRecap: true,
+            }),
             profileId: sessionIdentity.profileId,
             rawSessionId: sessionIdentity.rawSessionId,
             ...getCodexProfileSessionFields(profile),
-            transientPermissionEvent: true,
-            // Card/focus recovery is independent of accepted activity. Only
-            // the fenced touch above may extend the session's lifetime, and
-            // this UI event must never enter recap with receipt time.
-            recapSuppressed: true,
-          });
-          // On startup, replay's metadata-only snapshot arrives before the
-          // pending question creates a session. Apply its matching-turn plan
-          // only after the question card exists and is still a local row.
-          const questionTurnId = normalizeCodexTurnId(userInputOptions.turnId);
-          const stateRuntime = getStateRuntime();
-          if (questionTurnId && questionTurnId === normalizeCodexTurnId(userInputOptions.planProgressTurnId)
-            && Object.prototype.hasOwnProperty.call(userInputOptions, "planProgress")
-            && isLocalCodexSessionRecord(stateRuntime?.sessions?.get(sessionId))) {
-            stateRuntime.updateSessionMetadata?.(sessionId, {
-              expectedAgentId: "codex",
-              planProgress: userInputOptions.planProgress,
-              planProgressTurnId: questionTurnId,
+          };
+          const accountQuotas = normalizeCodexMonitorAccountQuotas(extra);
+          recordCodexTurnIdCapture(sessionId, "jsonl", event, extra && extra.turnId);
+          const annotateCodexAccountQuota = () => {
+            if (!accountQuotas) return;
+            const stateRuntime = getStateRuntime();
+            if (stateRuntime && typeof stateRuntime.updateAccountQuota === "function") {
+              stateRuntime.updateAccountQuota(profile.quotaSource, {
+                ...accountQuotas,
+                ...(!profile.isDefault ? { displayHost: profile.label } : {}),
+              });
+            }
+          };
+          const annotateCodexMetadata = ({ includePlanProgress = true } = {}) => {
+            let planProgressAllowed =
+              includePlanProgress &&
+              Object.prototype.hasOwnProperty.call(sessionOptions, "planProgress");
+            const planTurnId = normalizeCodexTurnId(sessionOptions.planProgressTurnId);
+            const fenceSnapshot = codexTurnFence.getSnapshot(sessionId);
+            // Stop clears currentTurnId but retains the just-closed turn in the
+            // terminal latch. Plan metadata may update that turn, never reopen it.
+            const ownerTurnId =
+              fenceSnapshot &&
+              (fenceSnapshot.currentTurnId ||
+                (fenceSnapshot.terminalLatch && fenceSnapshot.terminalLatch.turnId));
+            if (planProgressAllowed) {
+              if (!planTurnId || (fenceSnapshot && ownerTurnId !== planTurnId)) {
+                planProgressAllowed = false;
+              }
+            }
+            const stateRuntime = getStateRuntime();
+            // JSONL runs on this machine. Never annotate a WSL/remote Codex row
+            // that reused the same raw session ID as a local transcript.
+            const existing = stateRuntime?.sessions?.get(sessionId);
+            if (planProgressAllowed && existing && !isLocalCodexSessionRecord(existing)) {
+              planProgressAllowed = false;
+            }
+            if (!sessionOptions.contextUsage && !planProgressAllowed) return false;
+            if (!stateRuntime || typeof stateRuntime.updateSessionMetadata !== "function")
+              return false;
+            return stateRuntime.updateSessionMetadata(sessionId, {
+              contextUsage: sessionOptions.contextUsage,
+              ...(planProgressAllowed
+                ? {
+                    planProgress: sessionOptions.planProgress,
+                    planProgressTurnId: planTurnId,
+                    expectedAgentId: "codex",
+                  }
+                : {}),
             });
+          };
+          if (isCodexMonitorMetadataOnlyEvent(event, extra)) {
+            if (event === "session_index:title") {
+              const stateRuntime = getStateRuntime();
+              if (stateRuntime && typeof stateRuntime.updateSessionMetadata === "function") {
+                const existing = stateRuntime.sessions && stateRuntime.sessions.get(sessionId);
+                if (existing && (existing.host || existing.wslDistro)) return;
+                stateRuntime.updateSessionMetadata(sessionId, {
+                  expectedAgentId: "codex",
+                  sessionTitle: sessionOptions.sessionTitle,
+                });
+              }
+            } else {
+              annotateCodexMetadata();
+              annotateCodexAccountQuota();
+            }
+            return;
           }
-        },
-        onUserInputResolved: (sid, callId, resolution = null) => {
-          const sessionId = codexProfileIdentity(sid, profile).sessionId;
-          // The correlated function_call_output is also forward progress. It
-          // used to close only the card, leaving the stale clock untouched.
-          // Terminal cleanup (task_complete / turn_aborted) uses the same card
-          // callback but is not forward progress and must never revive work.
-          if (!resolution || resolution.source !== "turn-terminal") {
-            touchLocalCodexUserInputActivity(sessionId, resolution);
+          // Positive archive evidence: drop the lifecycle without recreating the
+          // card, but keep session-independent quota/context ingestion intact.
+          if (
+            shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
+              agentId: "codex",
+              profileId: sessionIdentity.profileId,
+              codexProfileId: profile.id,
+            })
+          ) {
+            annotateCodexMetadata({ includePlanProgress: false });
+            annotateCodexAccountQuota();
+            return;
           }
-          clearCodexUserInputBubbles(sessionId, callId, "codex-user-input-resolved");
+          // Official SessionEnd already retired this local Codex row. A rollout
+          // poll that began before the teardown can still emit the tail of the
+          // old turn; drop anything but the start of a new turn so the row is not
+          // rebuilt. Quota/context are session-independent and stay ingested.
+          const tombstoned = hasCodexSessionEndTombstone(sessionId);
+          const tombstoneTurnStart = tombstoned && isCodexJsonlTurnStart(event, extra);
+          if (tombstoned && !tombstoneTurnStart) {
+            annotateCodexMetadata({ includePlanProgress: false });
+            annotateCodexAccountQuota();
+            return;
+          }
+          const fenceDecision = codexTurnFence.observe({
+            sessionId,
+            source: "jsonl",
+            event,
+            state,
+            turnId: extra && extra.turnId,
+            syntheticBackfill: extra && extra.syntheticBackfill === true,
+            turnBoundaryOpen: extra && extra.turnBoundaryOpen === true,
+          });
+          if (!fenceDecision.accept) {
+            if (fenceDecision.reason === "duplicate-terminal") {
+              const stateRuntime = getStateRuntime();
+              // The local rollout monitor must not release presentation owned
+              // by a remote/WSL session that happens to share its raw id.
+              if (isLocalCodexSessionRecord(stateRuntime?.sessions?.get(sessionId))) {
+                stateRuntime.releaseCodexCompactionOnTerminal?.(sessionId, event, {
+                  turnId: extra && extra.turnId,
+                  occurredAt: extra && extra.recapOccurredAt,
+                });
+              }
+            }
+            if (
+              fenceDecision.reason === "closed-turn-id" ||
+              fenceDecision.reason === "terminal-latch"
+            ) {
+              recordCodexWebSearchRecapOnly(sessionIdentity, sessionOptions, event, extra);
+            }
+            annotateCodexMetadata({
+              includePlanProgress: [
+                "closed-turn-id",
+                "terminal-latch",
+                "duplicate-terminal",
+              ].includes(fenceDecision.reason),
+            });
+            annotateCodexAccountQuota();
+            return;
+          }
+          // Only a fence-accepted new turn releases the tombstone: a late start
+          // for an already-closed turn is rejected above and must keep it.
+          if (tombstoneTurnStart) clearCodexSessionEndTombstone(sessionId);
+          if (shouldSuppressCodexLogEvent(sessionId, state, event, extra && extra.turnId, extra)) {
+            annotateCodexMetadata();
+            annotateCodexAccountQuota();
+            return;
+          }
+          clearCodexNotifyBubbles(sessionId, `codex-state-transition:${state}`);
+          updateSession(sessionId, state, event, sessionOptions);
+          flushPendingCodexChildren(sessionId);
+          annotateCodexAccountQuota();
         },
-      });
+        {
+          ...(profile.id === DEFAULT_CODEX_PROFILE_ID ? {} : { codexDir: profile.home }),
+          classifier:
+            profile.id === DEFAULT_CODEX_PROFILE_ID
+              ? localCodexSubagentClassifier
+              : createCodexProfileScopedClassifier(codexSubagentClassifier, profile),
+          // Local production monitors share this host's boot boundary.
+          // Direct monitor fixtures can inject a deterministic value explicitly.
+          bootTimeMs: options.localCodexBootTimeMs,
+          onSubagentActivity: (rawParentId, activity) => {
+            const releasing = activity?.phase === "stop";
+            // Teardown must release its previously admitted evidence even after
+            // disable/dispose has closed the admission gate.
+            if (
+              !releasing &&
+              (disposed || !isAgentEnabled("codex") || codexAgent.capabilities?.subagent !== true)
+            )
+              return;
+            if (!releasing && dropClosedCodexChildActivity(activity, profile)) return;
+            const parent = codexProfileIdentity(rawParentId, profile);
+            const childKey = codexProfileIdentity(activity.childId, profile).sessionId;
+            const state = getStateRuntime();
+            const session = state?.sessions?.get(parent.sessionId);
+            prunePendingCodexChildren();
+            const pending = pendingCodexChildren.get(parent.sessionId);
+            if (activity.phase === "stop") {
+              if (pending?.get(childKey)?.turnId === activity.turnId) pending.delete(childKey);
+              if (pending && !pending.size) pendingCodexChildren.delete(parent.sessionId);
+            }
+            if (
+              !releasing &&
+              (hasCodexSessionEndTombstone(parent.sessionId) ||
+                shouldSuppressCodexArchive(parent.rawSessionId, {
+                  agentId: "codex",
+                  profileId: parent.profileId,
+                  codexProfileId: profile.id,
+                }))
+            )
+              return;
+            if (!session) {
+              const prior = pending?.get(childKey);
+              if (
+                activity.phase === "start" ||
+                (activity.phase === "activity" && prior?.turnId === activity.turnId)
+              ) {
+                if (
+                  (!pending && pendingCodexChildren.size >= 200) ||
+                  (pending?.size >= 200 && !prior)
+                )
+                  return;
+                const children = pending || new Map();
+                // Preserve start semantics until the actual parent is admitted.
+                children.set(childKey, { ...activity, phase: "start" });
+                pendingCodexChildren.set(parent.sessionId, children);
+              }
+              return;
+            }
+            if (!isLocalCodexSessionRecord(session) || session.headless) return;
+            // This callback has already passed the monitor's child-own lifecycle
+            // fence. It must never observe the child's turn under the parent id,
+            // clear a parent bubble, or carry child plan/process/recap metadata.
+            state.updateCodexSubagentActivity?.(parent.sessionId, activity);
+          },
+          onActivity: (sid, activityState, event, activity) => {
+            if (disposed || !isAgentEnabled("codex")) return;
+            const sessionIdentity = codexProfileIdentity(sid, profile);
+            if (
+              shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
+                agentId: "codex",
+                profileId: sessionIdentity.profileId,
+                codexProfileId: profile.id,
+              }) ||
+              hasCodexSessionEndTombstone(sessionIdentity.sessionId) ||
+              isCodexInternalThreadSession(sessionIdentity.sessionId)
+            )
+              return;
+            touchLocalCodexProgress(sessionIdentity.sessionId, activityState, activity, event);
+          },
+          onUserInputRequest: (sid, request, extra) => {
+            const sessionIdentity = codexProfileIdentity(sid, profile);
+            const sessionId = sessionIdentity.sessionId;
+            if (
+              shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
+                agentId: "codex",
+                profileId: sessionIdentity.profileId,
+                codexProfileId: profile.id,
+              })
+            )
+              return;
+            // A live blocking question proves the turn is still active even when
+            // the Desktop app has emitted no ordinary lifecycle hook during a
+            // long model/network-retry segment. Never creates a missing session.
+            touchLocalCodexUserInputActivity(sessionId, extra);
+            const shown = showCodexUserInputBubble({
+              sessionId,
+              callId: request.callId,
+              questions: request.questions,
+              autoResolutionMs: request.autoResolutionMs,
+              ...extra,
+              ...getCodexProfileSessionFields(profile),
+            });
+            if (!shown) return;
+            const userInputOptions = buildCodexMonitorSessionOptions(extra, {
+              includeHeadless: true,
+            });
+            updateSession(sessionId, "notification", "CodexUserInputRequest", {
+              ...userInputOptions,
+              profileId: sessionIdentity.profileId,
+              rawSessionId: sessionIdentity.rawSessionId,
+              ...getCodexProfileSessionFields(profile),
+              transientPermissionEvent: true,
+              // Card/focus recovery is independent of accepted activity. Only
+              // the fenced touch above may extend the session's lifetime, and
+              // this UI event must never enter recap with receipt time.
+              recapSuppressed: true,
+            });
+            // On startup, replay's metadata-only snapshot arrives before the
+            // pending question creates a session. Apply its matching-turn plan
+            // only after the question card exists and is still a local row.
+            const questionTurnId = normalizeCodexTurnId(userInputOptions.turnId);
+            const stateRuntime = getStateRuntime();
+            if (
+              questionTurnId &&
+              questionTurnId === normalizeCodexTurnId(userInputOptions.planProgressTurnId) &&
+              Object.prototype.hasOwnProperty.call(userInputOptions, "planProgress") &&
+              isLocalCodexSessionRecord(stateRuntime?.sessions?.get(sessionId))
+            ) {
+              stateRuntime.updateSessionMetadata?.(sessionId, {
+                expectedAgentId: "codex",
+                planProgress: userInputOptions.planProgress,
+                planProgressTurnId: questionTurnId,
+              });
+            }
+          },
+          onUserInputResolved: (sid, callId, resolution = null) => {
+            const sessionId = codexProfileIdentity(sid, profile).sessionId;
+            // The correlated function_call_output is also forward progress. It
+            // used to close only the card, leaving the stale clock untouched.
+            // Terminal cleanup (task_complete / turn_aborted) uses the same card
+            // callback but is not forward progress and must never revive work.
+            if (!resolution || resolution.source !== "turn-terminal") {
+              touchLocalCodexUserInputActivity(sessionId, resolution);
+            }
+            clearCodexUserInputBubbles(sessionId, callId, "codex-user-input-resolved");
+          },
+        }
+      );
       codexMonitors.set(profile.id, monitor);
       return monitor;
     } catch (err) {
@@ -1542,7 +1804,9 @@ function createAgentRuntimeMain(options = {}) {
     // The archive observer is independent of the JSONL monitor, so it still
     // starts when the monitor is unavailable.
     if (isAgentEnabled("codex")) startCodexArchiveTracker();
-    return codexMonitors.get(DEFAULT_CODEX_PROFILE_ID) || codexMonitors.values().next().value || null;
+    return (
+      codexMonitors.get(DEFAULT_CODEX_PROFILE_ID) || codexMonitors.values().next().value || null
+    );
   }
 
   function cleanup() {
@@ -1597,9 +1861,8 @@ function createAgentRuntimeMain(options = {}) {
     shouldSuppressCodexArchive,
     startCodexArchiveTracker,
     stopCodexArchiveTracker,
-    getCodexArchiveTracker: () => defaultCodexProfile
-      ? codexArchiveTrackers.get(defaultCodexProfile.id) || null
-      : null,
+    getCodexArchiveTracker: () =>
+      defaultCodexProfile ? codexArchiveTrackers.get(defaultCodexProfile.id) || null : null,
     getCodexArchiveTrackers: () => new Map(codexArchiveTrackers),
     getWorkBuddySessionTitleTracker: () => workBuddySessionTitleTracker,
     getQoderDesktopTitleTracker: () => qoderDesktopTitleTracker,
@@ -1611,7 +1874,8 @@ function createAgentRuntimeMain(options = {}) {
   };
 }
 
-createAgentRuntimeMain.CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS = CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS;
+createAgentRuntimeMain.CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS =
+  CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS;
 createAgentRuntimeMain.CODEX_OFFICIAL_LOG_SUPPRESS_TTL_MS = CODEX_OFFICIAL_LOG_SUPPRESS_TTL_MS;
 
 module.exports = createAgentRuntimeMain;

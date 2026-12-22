@@ -8,7 +8,9 @@ const createAgentRuntimeMain = require("../src/agent-runtime-main");
 describe("main Codex official hook JSONL suppression", () => {
   it("suppresses guardian_assessment for hook-active Codex sessions", () => {
     assert.ok(
-      createAgentRuntimeMain.CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS.has("event_msg:guardian_assessment"),
+      createAgentRuntimeMain.CODEX_LOG_EVENTS_COVERED_BY_OFFICIAL_HOOKS.has(
+        "event_msg:guardian_assessment"
+      ),
       "guardian_assessment should not re-drive hook-active Codex sessions from JSONL"
     );
   });
@@ -22,9 +24,9 @@ describe("main Codex official hook JSONL suppression", () => {
         "codex-1",
         "working",
         "response_item:function_call",
-        "turn-1",
+        "turn-1"
       ),
-      true,
+      true
     );
     assert.strictEqual(
       runtime.shouldSuppressCodexLogEvent(
@@ -32,27 +34,27 @@ describe("main Codex official hook JSONL suppression", () => {
         "working",
         "response_item:function_call",
         "turn-1",
-        { recapIsWebSearch: true },
+        { recapIsWebSearch: true }
       ),
-      false,
+      false
     );
     assert.strictEqual(
       runtime.shouldSuppressCodexLogEvent(
         "codex-1",
         "working",
         "response_item:custom_tool_call",
-        "turn-1",
+        "turn-1"
       ),
-      true,
+      true
     );
     assert.strictEqual(
       runtime.shouldSuppressCodexLogEvent(
         "codex-1",
         "working",
         "response_item:web_search_call",
-        "turn-1",
+        "turn-1"
       ),
-      false,
+      false
     );
   });
 });

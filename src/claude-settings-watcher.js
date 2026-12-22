@@ -4,7 +4,12 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { buildPermissionUrl } = require("../hooks/server-config");
-const { classifyManagedClaudeStateHookCommand, getClaudeHookCommand, claudeHookHasMarker, stripUtf8Bom } = require("../hooks/json-utils");
+const {
+  classifyManagedClaudeStateHookCommand,
+  getClaudeHookCommand,
+  claudeHookHasMarker,
+  stripUtf8Bom,
+} = require("../hooks/json-utils");
 const {
   getClaudeHookScriptPath,
   getClaudeAutoStartScriptPath,
@@ -21,11 +26,7 @@ const {
 
 const HOOK_MARKER = "clawd-hook.js";
 const SETTINGS_FILENAME = "settings.json";
-const MANAGED_COMMAND_MARKERS = Object.freeze([
-  HOOK_MARKER,
-  "auto-start.js",
-  "auto-start.sh",
-]);
+const MANAGED_COMMAND_MARKERS = Object.freeze([HOOK_MARKER, "auto-start.js", "auto-start.sh"]);
 
 const DEFAULT_HEALTH_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const DEFAULT_REPAIR_RETRY_DELAYS_MS = Object.freeze([5000, 30000]);
@@ -74,10 +75,13 @@ function settingsNeedClaudeHookResync(rawSettings, expectedPermissionUrl) {
   const hooks = parsed && typeof parsed === "object" ? parsed.hooks : null;
   if (!hooks || typeof hooks !== "object") return true;
 
-  const hasManagedCommandHook = Object.values(hooks).some((entries) => (
+  const hasManagedCommandHook = Object.values(hooks).some((entries) =>
     entriesContainCommandMarker(entries, HOOK_MARKER)
-  ));
-  const hasManagedPermissionHook = entriesContainHttpHookUrl(hooks.PermissionRequest, expectedPermissionUrl);
+  );
+  const hasManagedPermissionHook = entriesContainHttpHookUrl(
+    hooks.PermissionRequest,
+    expectedPermissionUrl
+  );
   return !hasManagedCommandHook || !hasManagedPermissionHook;
 }
 
@@ -92,20 +96,21 @@ function commandContainsMarkerToken(command, marker) {
 }
 
 function commandContainsAnyMarker(command, markers) {
-  return typeof command === "string"
-    && Array.isArray(markers)
-    && markers.some((marker) => commandContainsMarkerToken(command, marker));
+  return (
+    typeof command === "string" &&
+    Array.isArray(markers) &&
+    markers.some((marker) => commandContainsMarkerToken(command, marker))
+  );
 }
 
 function countCommandHooksInEntries(entries, options = {}) {
   if (!Array.isArray(entries)) return 0;
   const excludeMarkers = Array.isArray(options.excludeMarkers) ? options.excludeMarkers : null;
-  const isExcluded = (command) => commandContainsAnyMarker(command, excludeMarkers)
-    || (
-      options.settings
-      && typeof options.event === "string"
-      && classifyManagedClaudeStateHookCommand(command, options.settings, options.event) !== null
-    );
+  const isExcluded = (command) =>
+    commandContainsAnyMarker(command, excludeMarkers) ||
+    (options.settings &&
+      typeof options.event === "string" &&
+      classifyManagedClaudeStateHookCommand(command, options.settings, options.event) !== null);
   let count = 0;
   for (const entry of entries) {
     if (!entry || typeof entry !== "object") continue;
@@ -178,12 +183,16 @@ function isSuspiciousShrink(prev, curr, shrinkRatio, keyLossThreshold) {
   if (!prev || !curr) return false;
   const keyDrop = prev.keyCount - curr.keyCount;
   if (keyDrop >= keyLossThreshold) return true;
-  const prevThirdPartyHookCount = Number.isFinite(prev.thirdPartyHookCount) ? prev.thirdPartyHookCount : 0;
-  const currThirdPartyHookCount = Number.isFinite(curr.thirdPartyHookCount) ? curr.thirdPartyHookCount : 0;
+  const prevThirdPartyHookCount = Number.isFinite(prev.thirdPartyHookCount)
+    ? prev.thirdPartyHookCount
+    : 0;
+  const currThirdPartyHookCount = Number.isFinite(curr.thirdPartyHookCount)
+    ? curr.thirdPartyHookCount
+    : 0;
   if (prevThirdPartyHookCount <= 0) return false;
   const hookDrop = prevThirdPartyHookCount - currThirdPartyHookCount;
   if (hookDrop <= 0) return false;
-  return (hookDrop / prevThirdPartyHookCount) >= shrinkRatio;
+  return hookDrop / prevThirdPartyHookCount >= shrinkRatio;
 }
 
 function initialHealthStatus(nowFn) {
@@ -221,27 +230,37 @@ function createClaudeSettingsWatcher(ctx = {}) {
   const setTimeoutFn = ctx.setTimeout || setTimeout;
   const clearTimeoutFn = ctx.clearTimeout || clearTimeout;
   const nowFn = typeof ctx.now === "function" ? ctx.now : Date.now;
-  const settingsWatchDebounceMs = Number.isFinite(ctx.settingsWatchDebounceMs) ? ctx.settingsWatchDebounceMs : 1000;
-  const suspiciousShrinkRatio = Number.isFinite(ctx.suspiciousShrinkRatio) ? ctx.suspiciousShrinkRatio : 0.5;
-  const suspiciousKeyLossThreshold = Number.isFinite(ctx.suspiciousKeyLossThreshold) ? ctx.suspiciousKeyLossThreshold : 3;
-  const healthCheckIntervalMs = Number.isFinite(ctx.healthCheckIntervalMs) ? ctx.healthCheckIntervalMs : DEFAULT_HEALTH_CHECK_INTERVAL_MS;
-  const repairRetryDelaysMs = Array.isArray(ctx.repairRetryDelaysMs) && ctx.repairRetryDelaysMs.length
-    ? ctx.repairRetryDelaysMs
-    : DEFAULT_REPAIR_RETRY_DELAYS_MS;
-  const unstableRecheckMs = Number.isFinite(ctx.unstableRecheckMs) ? ctx.unstableRecheckMs : DEFAULT_UNSTABLE_RECHECK_MS;
-  const maxRepairAttempts = Number.isInteger(ctx.maxRepairAttempts) && ctx.maxRepairAttempts > 0
-    ? ctx.maxRepairAttempts
-    : DEFAULT_MAX_REPAIR_ATTEMPTS;
+  const settingsWatchDebounceMs = Number.isFinite(ctx.settingsWatchDebounceMs)
+    ? ctx.settingsWatchDebounceMs
+    : 1000;
+  const suspiciousShrinkRatio = Number.isFinite(ctx.suspiciousShrinkRatio)
+    ? ctx.suspiciousShrinkRatio
+    : 0.5;
+  const suspiciousKeyLossThreshold = Number.isFinite(ctx.suspiciousKeyLossThreshold)
+    ? ctx.suspiciousKeyLossThreshold
+    : 3;
+  const healthCheckIntervalMs = Number.isFinite(ctx.healthCheckIntervalMs)
+    ? ctx.healthCheckIntervalMs
+    : DEFAULT_HEALTH_CHECK_INTERVAL_MS;
+  const repairRetryDelaysMs =
+    Array.isArray(ctx.repairRetryDelaysMs) && ctx.repairRetryDelaysMs.length
+      ? ctx.repairRetryDelaysMs
+      : DEFAULT_REPAIR_RETRY_DELAYS_MS;
+  const unstableRecheckMs = Number.isFinite(ctx.unstableRecheckMs)
+    ? ctx.unstableRecheckMs
+    : DEFAULT_UNSTABLE_RECHECK_MS;
+  const maxRepairAttempts =
+    Number.isInteger(ctx.maxRepairAttempts) && ctx.maxRepairAttempts > 0
+      ? ctx.maxRepairAttempts
+      : DEFAULT_MAX_REPAIR_ATTEMPTS;
   // Explicit paths keep the historical/test-injected direct contract. In
   // production neither is supplied and every check resolves source/target
   // through the shared Claude resolver instead of a frozen zero-arg getter,
   // so a lazy AppImage generation (or its deletion) is tracked live.
-  const explicitHookScriptPath = typeof ctx.expectedHookScriptPath === "string"
-    ? ctx.expectedHookScriptPath
-    : null;
-  const explicitAutoStartScriptPath = typeof ctx.expectedAutoStartScriptPath === "string"
-    ? ctx.expectedAutoStartScriptPath
-    : null;
+  const explicitHookScriptPath =
+    typeof ctx.expectedHookScriptPath === "string" ? ctx.expectedHookScriptPath : null;
+  const explicitAutoStartScriptPath =
+    typeof ctx.expectedAutoStartScriptPath === "string" ? ctx.expectedAutoStartScriptPath : null;
   const hasExplicitPaths = explicitHookScriptPath !== null || explicitAutoStartScriptPath !== null;
   const resolverOptions = {
     platform: ctx.platform || process.platform,
@@ -252,9 +271,10 @@ function createClaudeSettingsWatcher(ctx = {}) {
     realpathSync: ctx.realpathSync,
     fs: fsApi,
   };
-  const resolvePaths = typeof ctx.resolveClaudeHookPaths === "function"
-    ? ctx.resolveClaudeHookPaths
-    : (options) => resolveClaudeHookPaths(options, { materialize: false });
+  const resolvePaths =
+    typeof ctx.resolveClaudeHookPaths === "function"
+      ? ctx.resolveClaudeHookPaths
+      : (options) => resolveClaudeHookPaths(options, { materialize: false });
   const coreEvents = Array.isArray(ctx.coreEvents) ? ctx.coreEvents : CLAUDE_CORE_HOOK_EVENTS;
   const platform = ctx.platform || process.platform;
 
@@ -299,9 +319,15 @@ function createClaudeSettingsWatcher(ctx = {}) {
   }
 
   function passesGates() {
-    if (typeof ctx.shouldManageClaudeHooks === "function" && !ctx.shouldManageClaudeHooks()) return false;
-    if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled("claude-code")) return false;
-    if (typeof ctx.shouldSyncAgentIntegration === "function" && !ctx.shouldSyncAgentIntegration("claude-code")) return false;
+    if (typeof ctx.shouldManageClaudeHooks === "function" && !ctx.shouldManageClaudeHooks())
+      return false;
+    if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled("claude-code"))
+      return false;
+    if (
+      typeof ctx.shouldSyncAgentIntegration === "function" &&
+      !ctx.shouldSyncAgentIntegration("claude-code")
+    )
+      return false;
     return true;
   }
 
@@ -385,10 +411,12 @@ function createClaudeSettingsWatcher(ctx = {}) {
       // A one-sided injection must fall back to the real getter for the other
       // entry. Leaving it null would make scriptPathMatchesExpected() treat the
       // event as "nothing to compare" and report a false healthy.
-      const state = explicitHookScriptPath !== null ? explicitHookScriptPath : getClaudeHookScriptPath();
-      const autoStart = explicitAutoStartScriptPath !== null
-        ? explicitAutoStartScriptPath
-        : getClaudeAutoStartScriptPath();
+      const state =
+        explicitHookScriptPath !== null ? explicitHookScriptPath : getClaudeHookScriptPath();
+      const autoStart =
+        explicitAutoStartScriptPath !== null
+          ? explicitAutoStartScriptPath
+          : getClaudeAutoStartScriptPath();
       return inspectClaudeHookHealth(raw, {
         ...common,
         expectedHookScriptPath: state,
@@ -472,7 +500,8 @@ function createClaudeSettingsWatcher(ctx = {}) {
         // stop() from the caller; this branch exists so a missed stop() can
         // never turn into a silently-immortal, fully-inert timer. No read or
         // write happens here.
-        if (tokenAtStart === lifecycleToken) scheduleHealthCheck(healthCheckIntervalMs, "periodic-health");
+        if (tokenAtStart === lifecycleToken)
+          scheduleHealthCheck(healthCheckIntervalMs, "periodic-health");
         return;
       }
 
@@ -492,11 +521,27 @@ function createClaudeSettingsWatcher(ctx = {}) {
       // Atomic replace can leave a transient ENOENT/parse-error window; a
       // single observation must not be treated as durable damage.
       if (unreadableStreak < 2) {
-        updateHealthStatus({ status: "degraded", degradedReason: "unreadable", lastCheckAt: nowFn(), source: reason, issueSignature: null, issues: [], message: "settings.json temporarily unreadable" });
+        updateHealthStatus({
+          status: "degraded",
+          degradedReason: "unreadable",
+          lastCheckAt: nowFn(),
+          source: reason,
+          issueSignature: null,
+          issues: [],
+          message: "settings.json temporarily unreadable",
+        });
         scheduleHealthCheck(unstableRecheckMs, "unreadable-recheck");
         return;
       }
-      updateHealthStatus({ status: "degraded", degradedReason: "unreadable", lastCheckAt: nowFn(), source: reason, issueSignature: null, issues: [], message: "settings.json is not readable/parseable" });
+      updateHealthStatus({
+        status: "degraded",
+        degradedReason: "unreadable",
+        lastCheckAt: nowFn(),
+        source: reason,
+        issueSignature: null,
+        issues: [],
+        message: "settings.json is not readable/parseable",
+      });
       scheduleHealthCheck(healthCheckIntervalMs, "periodic-health");
       return;
     }
@@ -510,7 +555,9 @@ function createClaudeSettingsWatcher(ctx = {}) {
       const reasonCode = report.degradedReason || "resolver-failed";
       const sourceMissing = reasonCode === "source-script-missing";
       if (sourceMissing && !sourceMissingLogged) {
-        console.warn("Clawd: the current Claude hook source script is missing — reinstall or re-extract Clawd to restore automatic hook repair");
+        console.warn(
+          "Clawd: the current Claude hook source script is missing — reinstall or re-extract Clawd to restore automatic hook repair"
+        );
         sourceMissingLogged = true;
       } else if (!sourceMissing) {
         sourceMissingLogged = false;
@@ -524,7 +571,7 @@ function createClaudeSettingsWatcher(ctx = {}) {
         issues: [],
         message: sourceMissing
           ? "Claude hook source script is missing; reinstall or re-extract Clawd"
-          : (report.message || "Claude hook path resolution failed; will retry"),
+          : report.message || "Claude hook path resolution failed; will retry",
       });
       scheduleHealthCheck(healthCheckIntervalMs, "periodic-health");
       return;
@@ -534,7 +581,9 @@ function createClaudeSettingsWatcher(ctx = {}) {
       // Rewriting settings.json here would only point it at a path that
       // still doesn't exist — reconcile is deliberately never attempted.
       if (!sourceMissingLogged) {
-        console.warn("Clawd: the current Claude hook source script is missing — reinstall or re-extract Clawd to restore automatic hook repair");
+        console.warn(
+          "Clawd: the current Claude hook source script is missing — reinstall or re-extract Clawd to restore automatic hook repair"
+        );
         sourceMissingLogged = true;
       }
       updateHealthStatus({
@@ -596,23 +645,47 @@ function createClaudeSettingsWatcher(ctx = {}) {
       // Stuck: same repair class that already exhausted its automatic
       // attempts. Keep patrolling read-only so an external fix (or a
       // restart) is still noticed — see §4.2 point 4.
-      updateHealthStatus({ status: "manual-fix-required", degradedReason: null, lastCheckAt: nowFn(), source: reason, issueSignature: signature, issues: report.issues });
+      updateHealthStatus({
+        status: "manual-fix-required",
+        degradedReason: null,
+        lastCheckAt: nowFn(),
+        source: reason,
+        issueSignature: signature,
+        issues: report.issues,
+      });
       scheduleHealthCheck(healthCheckIntervalMs, "periodic-health");
       return;
     }
 
     const currentSnapshot = takeSnapshot(raw);
-    if (isSuspiciousShrink(lastTrustedSnapshot, currentSnapshot, suspiciousShrinkRatio, suspiciousKeyLossThreshold)) {
+    if (
+      isSuspiciousShrink(
+        lastTrustedSnapshot,
+        currentSnapshot,
+        suspiciousShrinkRatio,
+        suspiciousKeyLossThreshold
+      )
+    ) {
       // Notify once per persisting shrink, not every periodic cycle — the
       // condition can stay guarded for many ticks while waiting on an
       // external fix, and re-popping the same notification every 5 minutes
       // would just be noise (#657 plan §4.6: "不得每轮重复弹通知").
       if (!shrinkNotified) {
-        console.warn("Clawd: settings.json shrank suspiciously — skipping auto-repair to preserve third-party hooks");
-        if (typeof ctx.notifySuspiciousShrink === "function") ctx.notifySuspiciousShrink(lastTrustedSnapshot, currentSnapshot);
+        console.warn(
+          "Clawd: settings.json shrank suspiciously — skipping auto-repair to preserve third-party hooks"
+        );
+        if (typeof ctx.notifySuspiciousShrink === "function")
+          ctx.notifySuspiciousShrink(lastTrustedSnapshot, currentSnapshot);
         shrinkNotified = true;
       }
-      updateHealthStatus({ status: "guarded", degradedReason: null, lastCheckAt: nowFn(), source: reason, issueSignature: signature, issues: report.issues });
+      updateHealthStatus({
+        status: "guarded",
+        degradedReason: null,
+        lastCheckAt: nowFn(),
+        source: reason,
+        issueSignature: signature,
+        issues: report.issues,
+      });
       scheduleHealthCheck(healthCheckIntervalMs, "periodic-health");
       return;
     }
@@ -622,14 +695,25 @@ function createClaudeSettingsWatcher(ctx = {}) {
     }
 
     const attemptNumber = repairState.attempts + 1;
-    updateHealthStatus({ status: "repairing", degradedReason: null, lastCheckAt: nowFn(), source: reason, attempt: attemptNumber, issueSignature: signature, issues: report.issues });
+    updateHealthStatus({
+      status: "repairing",
+      degradedReason: null,
+      lastCheckAt: nowFn(),
+      source: reason,
+      attempt: attemptNumber,
+      issueSignature: signature,
+      issues: report.issues,
+    });
 
     let repairResult;
     try {
       if (typeof ctx.syncClawdHooks !== "function") {
         repairResult = { status: "error", message: "syncClawdHooks is not wired" };
       } else {
-        repairResult = await ctx.syncClawdHooks({ source: repairSourceForReason(reason), automatic: true });
+        repairResult = await ctx.syncClawdHooks({
+          source: repairSourceForReason(reason),
+          automatic: true,
+        });
       }
     } catch (err) {
       repairResult = { status: "error", message: err && err.message };
@@ -681,7 +765,8 @@ function createClaudeSettingsWatcher(ctx = {}) {
       repairState = { signature: failureSignature, attempts: 1, manualFixRequired: false };
     }
 
-    const message = (repairResult && repairResult.message) || "Claude hook repair did not verify healthy";
+    const message =
+      (repairResult && repairResult.message) || "Claude hook repair did not verify healthy";
     if (repairState.attempts >= maxRepairAttempts) {
       repairState.manualFixRequired = true;
       updateHealthStatus({
@@ -706,7 +791,9 @@ function createClaudeSettingsWatcher(ctx = {}) {
         issues: verifyReport.issues,
         message,
       });
-      const delay = repairRetryDelaysMs[repairState.attempts - 1] ?? repairRetryDelaysMs[repairRetryDelaysMs.length - 1];
+      const delay =
+        repairRetryDelaysMs[repairState.attempts - 1] ??
+        repairRetryDelaysMs[repairRetryDelaysMs.length - 1];
       scheduleHealthCheck(delay, "repair-retry");
     }
   }
@@ -791,7 +878,9 @@ function createClaudeSettingsWatcher(ctx = {}) {
   function getHealthStatus() {
     return {
       ...healthStatus,
-      issues: Array.isArray(healthStatus.issues) ? healthStatus.issues.slice(0, MAX_EXPOSED_ISSUES) : [],
+      issues: Array.isArray(healthStatus.issues)
+        ? healthStatus.issues.slice(0, MAX_EXPOSED_ISSUES)
+        : [],
     };
   }
 

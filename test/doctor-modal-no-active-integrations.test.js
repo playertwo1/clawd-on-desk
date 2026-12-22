@@ -36,16 +36,16 @@ function loadModalTestHooks() {
   assert.ok(source.includes(anchor), "modal public API anchor not found");
   source = source.replace(
     anchor,
-    "  root.__doctorModalTestHooks = {\n"
-    + "    formatAgentIntegrationSummary,\n"
-    + "    connectionStatusClass,\n"
-    + "    connectionStatusLabel,\n"
-    + "    connectionDetailText,\n"
-    + "    renderModalBody,\n"
-    + "    overallClass,\n"
-    + "    setState: (patch) => Object.assign(state, patch),\n"
-    + "  };\n"
-    + anchor
+    "  root.__doctorModalTestHooks = {\n" +
+      "    formatAgentIntegrationSummary,\n" +
+      "    connectionStatusClass,\n" +
+      "    connectionStatusLabel,\n" +
+      "    connectionDetailText,\n" +
+      "    renderModalBody,\n" +
+      "    overallClass,\n" +
+      "    setState: (patch) => Object.assign(state, patch),\n" +
+      "  };\n" +
+      anchor
   );
   const context = {
     setTimeout: () => 0,
@@ -130,16 +130,29 @@ describe("doctor modal: no active integrations (#490 UI copy)", () => {
   it("connectionDetailText swaps the raw no-activity detail for actionable guidance", () => {
     for (const lang of SUPPORTED_LANGS) {
       const core = makeCore(STRINGS, lang);
-      const hint = HOOKS.connectionDetailText(core, { status: "no-activity", detail: "raw technical text" });
-      assert.strictEqual(hint, STRINGS[lang].doctorConnectionNoActivityHint, `${lang}: no-activity hint`);
+      const hint = HOOKS.connectionDetailText(core, {
+        status: "no-activity",
+        detail: "raw technical text",
+      });
+      assert.strictEqual(
+        hint,
+        STRINGS[lang].doctorConnectionNoActivityHint,
+        `${lang}: no-activity hint`
+      );
     }
     // Other statuses keep their original detail; no test falls back to instruction.
     const core = makeCore(STRINGS, "en");
     assert.strictEqual(
-      HOOKS.connectionDetailText(core, { status: "http-verified", detail: "HTTP path verified (1 accepted event)." }),
+      HOOKS.connectionDetailText(core, {
+        status: "http-verified",
+        detail: "HTTP path verified (1 accepted event).",
+      }),
       "HTTP path verified (1 accepted event)."
     );
-    assert.strictEqual(HOOKS.connectionDetailText(core, null), STRINGS.en.doctorConnectionInstruction);
+    assert.strictEqual(
+      HOOKS.connectionDetailText(core, null),
+      STRINGS.en.doctorConnectionInstruction
+    );
   });
 
   it("localizes the Codex hooks-need-review connection result in every language", () => {
@@ -175,7 +188,12 @@ describe("doctor modal: no active integrations (#490 UI copy)", () => {
     HOOKS.setState({
       checksLoading: false,
       connectionTesting: false,
-      connectionTest: { id: "hook-event-waterline", status: "no-activity", level: "warning", detail: "raw" },
+      connectionTest: {
+        id: "hook-event-waterline",
+        status: "no-activity",
+        level: "warning",
+        detail: "raw",
+      },
       modalOpen: true,
     });
     const result = {
@@ -190,7 +208,13 @@ describe("doctor modal: no active integrations (#490 UI copy)", () => {
     assert.ok(html.includes("doctor-overall pass"), "overall pill should be pass");
     assert.ok(!html.includes("doctor-overall critical"), "must not render critical");
     assert.ok(!html.includes(STRINGS.zh.doctorStatusCritical), "must not show the 严重 label");
-    assert.ok(html.includes(STRINGS.zh.doctorAgentSummaryNoneActive), "agent nudge missing from body");
-    assert.ok(html.includes(STRINGS.zh.doctorConnectionNoActivityHint), "no-activity hint missing from body");
+    assert.ok(
+      html.includes(STRINGS.zh.doctorAgentSummaryNoneActive),
+      "agent nudge missing from body"
+    );
+    assert.ok(
+      html.includes(STRINGS.zh.doctorConnectionNoActivityHint),
+      "no-activity hint missing from body"
+    );
   });
 });

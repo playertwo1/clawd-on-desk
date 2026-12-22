@@ -8,7 +8,9 @@ const HOOK_COMMAND_FRAGMENT_MAX = 128;
 const POWERSHELL_ENCODED_COMMAND_FLAGS = new Set(["-encodedcommand", "-enc", "-e"]);
 
 function stripCmdWrapper(command) {
-  const match = String(command || "").trim().match(/^cmd \/d \/s \/c "(.+)"$/i);
+  const match = String(command || "")
+    .trim()
+    .match(/^cmd \/d \/s \/c "(.+)"$/i);
   return match ? match[1] : String(command || "").trim();
 }
 
@@ -29,7 +31,9 @@ function stripPowerShellCallOperator(command) {
 
 function isPowerShellExecutable(token) {
   const name = path.basename(String(token || "").replace(/\\/g, "/")).toLowerCase();
-  return name === "powershell.exe" || name === "powershell" || name === "pwsh.exe" || name === "pwsh";
+  return (
+    name === "powershell.exe" || name === "powershell" || name === "pwsh.exe" || name === "pwsh"
+  );
 }
 
 function decodePowerShellEncodedArgument(value) {
@@ -60,10 +64,10 @@ function tokenizeCommand(command) {
       while (i < input.length) {
         const ch = input[i];
         if (
-          ch === "\\"
-          && quote === '"'
-          && i + 1 < input.length
-          && (input[i + 1] === '"' || input[i + 1] === "\\")
+          ch === "\\" &&
+          quote === '"' &&
+          i + 1 < input.length &&
+          (input[i + 1] === '"' || input[i + 1] === "\\")
         ) {
           token += input[i + 1];
           i += 2;
@@ -109,10 +113,9 @@ function looksLikePrimaryHookScriptToken(value) {
 function extractQuotedTokens(command) {
   const tokens = [];
   const quotedRe = /'((?:''|[^'])*)'|"((?:\\"|[^"])*)"/g;
-  let match;
-  while ((match = quotedRe.exec(String(command || "")))) {
+  for (const match of String(command || "").matchAll(quotedRe)) {
     if (match[1] !== undefined) tokens.push(unescapePowerShellSingleQuoted(match[1]));
-    else tokens.push(match[2].replace(/\\"/g, "\"").replace(/\\\\/g, "\\"));
+    else tokens.push(match[2].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
   }
   return tokens;
 }
@@ -122,14 +125,21 @@ function parseNodeScriptPairFromTokens(tokens) {
   const skip = new Set(["&", "=", "try", "{", "}", ";"]);
   // A token consumed by a preload flag (--require/--import/--loader X) is NOT
   // the hook script even when it ends in hook.js (e.g. a "pre-hook.js" preload).
-  const preloadFlags = new Set(["-r", "--require", "--import", "--loader", "--experimental-loader"]);
+  const preloadFlags = new Set([
+    "-r",
+    "--require",
+    "--import",
+    "--loader",
+    "--experimental-loader",
+  ]);
   const consumed = new Set();
   for (let k = 0; k < tokens.length - 1; k++) {
     if (preloadFlags.has(tokens[k])) consumed.add(k + 1);
   }
-  const pick = (pred) => tokens
-    .map((token, index) => ({ token, index }))
-    .filter(({ token, index }) => !consumed.has(index) && pred(token));
+  const pick = (pred) =>
+    tokens
+      .map((token, index) => ({ token, index }))
+      .filter(({ token, index }) => !consumed.has(index) && pred(token));
   let scriptIndexes = pick(looksLikePrimaryHookScriptToken);
   if (!scriptIndexes.length) scriptIndexes = pick(looksLikeHookScriptToken);
   // Prefer the LAST matching script: the real hook script is the final
@@ -216,7 +226,9 @@ function parseHookCommand(command, depth = 0) {
   // Reasonix's quote-free Windows form has a trailing ownership argument,
   // which is not the script. Decode cmd carets only for this exact generated
   // shape; other agents may use a shell where a caret is a literal character.
-  const directReasonix = normalized.match(/^([A-Za-z]:[\\/][A-Za-z0-9_.\\/~+-]+) ([A-Za-z]:[\\/](?:[A-Za-z0-9_.\\/~$'@#{}+-]|\^[\^&()])+) --clawd-reasonix-hook=reasonix-hook\.js$/);
+  const directReasonix = normalized.match(
+    /^([A-Za-z]:[\\/][A-Za-z0-9_.\\/~+-]+) ([A-Za-z]:[\\/](?:[A-Za-z0-9_.\\/~$'@#{}+-]|\^[\^&()])+) --clawd-reasonix-hook=reasonix-hook\.js$/
+  );
   if (directReasonix) {
     return {
       ok: true,

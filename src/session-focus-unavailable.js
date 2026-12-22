@@ -10,10 +10,11 @@
     if (session && session.codexProfileId && session.codexProfileId !== "default") {
       return "sessionFocusUnavailableCodexProfile";
     }
-    if (session && (
-      (session.sourceType && session.sourceType !== "local")
-      || (session.host && session.host !== "local")
-    )) {
+    if (
+      session &&
+      ((session.sourceType && session.sourceType !== "local") ||
+        (session.host && session.host !== "local"))
+    ) {
       return "sessionFocusUnavailableRemote";
     }
     if (session && session.focusUnavailableReason === "linux-wayland-window-raise") {
@@ -23,12 +24,14 @@
   }
 
   function canOfferLocalFolder(session) {
-    return !!session
-      && session.sourceType === "local"
-      && (!session.host || session.host === "local")
-      && session.platform !== "webui"
-      && typeof session.cwd === "string"
-      && session.cwd.length > 0;
+    return (
+      !!session &&
+      session.sourceType === "local" &&
+      (!session.host || session.host === "local") &&
+      session.platform !== "webui" &&
+      typeof session.cwd === "string" &&
+      session.cwd.length > 0
+    );
   }
 
   return { canOfferLocalFolder, focusUnavailableReasonKey };

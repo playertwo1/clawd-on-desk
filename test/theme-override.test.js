@@ -9,7 +9,7 @@
 
 "use strict";
 
-const { describe, it, beforeEach, afterEach } = require("node:test");
+const { describe, it, afterEach } = require("node:test");
 const assert = require("node:assert");
 const path = require("path");
 
@@ -17,10 +17,7 @@ const themeLoader = require("../src/theme-loader");
 themeLoader.init(path.join(__dirname, "..", "src"));
 const _defaultTheme = themeLoader.loadTheme("clawd");
 
-const {
-  commandRegistry,
-  ONESHOT_OVERRIDE_STATES,
-} = require("../src/settings-actions");
+const { commandRegistry, ONESHOT_OVERRIDE_STATES } = require("../src/settings-actions");
 const prefs = require("../src/prefs");
 
 // ── state.js gate tests ────────────────────────────────────────────────────
@@ -53,7 +50,11 @@ function makeCtx(overrides = {}) {
     resolvePermissionEntry: () => {},
     t: (k) => k,
     focusTerminalWindow: () => {},
-    processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+    processKill: () => {
+      const e = new Error("ESRCH");
+      e.code = "ESRCH";
+      throw e;
+    },
     getCursorScreenPoint: () => ({ x: 100, y: 100 }),
     isOneshotDisabled: () => false,
     ...overrides,
@@ -71,7 +72,10 @@ function disabledSet(set) {
 describe("state.js applyState() gate", () => {
   let api;
   let ctx;
-  afterEach(() => { if (api) api.cleanup(); api = null; });
+  afterEach(() => {
+    if (api) api.cleanup();
+    api = null;
+  });
 
   it("non-disabled oneshot: attention 正常播放", () => {
     ctx = makeCtx({ isOneshotDisabled: () => false });
@@ -148,9 +152,9 @@ describe("state.js applyState() gate", () => {
 
   it("全部 5 个 oneshot 禁用：applyState(attention) 回落到 idle（无 session）", () => {
     ctx = makeCtx({
-      isOneshotDisabled: disabledSet(new Set([
-        "attention", "error", "sweeping", "notification", "carrying",
-      ])),
+      isOneshotDisabled: disabledSet(
+        new Set(["attention", "error", "sweeping", "notification", "carrying"])
+      ),
     });
     api = require("../src/state")(ctx);
     ctx._stateChanges.length = 0;
@@ -194,7 +198,7 @@ describe("setThemeOverrideDisabled", () => {
   it("enable (disabled:true) 首次写入生成 {disabled:true}", () => {
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: true },
-      { snapshot: baseSnap() },
+      { snapshot: baseSnap() }
     );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.themeOverrides, {
@@ -207,7 +211,7 @@ describe("setThemeOverrideDisabled", () => {
     snap.themeOverrides = { clawd: { states: { attention: { disabled: true } } } };
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: true },
-      { snapshot: snap },
+      { snapshot: snap }
     );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(r.noop, true);
@@ -219,7 +223,7 @@ describe("setThemeOverrideDisabled", () => {
     snap.themeOverrides = { clawd: { states: { attention: { disabled: true } } } };
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: false },
-      { snapshot: snap },
+      { snapshot: snap }
     );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.themeOverrides, {});
@@ -231,13 +235,13 @@ describe("setThemeOverrideDisabled", () => {
       clawd: {
         states: {
           attention: { disabled: true },
-          sweeping:  { disabled: true },
+          sweeping: { disabled: true },
         },
       },
     };
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: false },
-      { snapshot: snap },
+      { snapshot: snap }
     );
     assert.deepStrictEqual(r.commit.themeOverrides, {
       clawd: { states: { sweeping: { disabled: true } } },
@@ -255,7 +259,7 @@ describe("setThemeOverrideDisabled", () => {
     };
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: false },
-      { snapshot: snap },
+      { snapshot: snap }
     );
     assert.deepStrictEqual(r.commit.themeOverrides, {
       clawd: { states: { attention: { sourceThemeId: "clawd", file: "clawd-happy.svg" } } },
@@ -267,11 +271,11 @@ describe("setThemeOverrideDisabled", () => {
     snap.themeOverrides = { calico: { states: { attention: { disabled: true } } } };
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: true },
-      { snapshot: snap },
+      { snapshot: snap }
     );
     assert.deepStrictEqual(r.commit.themeOverrides, {
       calico: { states: { attention: { disabled: true } } },
-      clawd:  { states: { attention: { disabled: true } } },
+      clawd: { states: { attention: { disabled: true } } },
     });
   });
 
@@ -279,7 +283,7 @@ describe("setThemeOverrideDisabled", () => {
     for (const badKey of ["idle", "working", "juggling", "thinking", "sleeping", "waking"]) {
       const r = action(
         { themeId: "clawd", stateKey: badKey, disabled: true },
-        { snapshot: baseSnap() },
+        { snapshot: baseSnap() }
       );
       assert.strictEqual(r.status, "error", `${badKey} 应该被拒绝`);
     }
@@ -289,7 +293,7 @@ describe("setThemeOverrideDisabled", () => {
     for (const key of ONESHOT_OVERRIDE_STATES) {
       const r = action(
         { themeId: "clawd", stateKey: key, disabled: true },
-        { snapshot: baseSnap() },
+        { snapshot: baseSnap() }
       );
       assert.strictEqual(r.status, "ok", `${key} 应该被接受`);
     }
@@ -298,7 +302,7 @@ describe("setThemeOverrideDisabled", () => {
   it("disabled 必须是 boolean", () => {
     const r = action(
       { themeId: "clawd", stateKey: "attention", disabled: "yes" },
-      { snapshot: baseSnap() },
+      { snapshot: baseSnap() }
     );
     assert.strictEqual(r.status, "error");
   });
@@ -306,11 +310,11 @@ describe("setThemeOverrideDisabled", () => {
   it("themeId 必须非空字符串", () => {
     const r1 = action(
       { themeId: "", stateKey: "attention", disabled: true },
-      { snapshot: baseSnap() },
+      { snapshot: baseSnap() }
     );
     const r2 = action(
       { themeId: null, stateKey: "attention", disabled: true },
-      { snapshot: baseSnap() },
+      { snapshot: baseSnap() }
     );
     assert.strictEqual(r1.status, "error");
     assert.strictEqual(r2.status, "error");
@@ -381,14 +385,16 @@ describe("resetThemeOverrides", () => {
         activateTheme: (themeId, variantId, overrideMap) => {
           calls.push({ themeId, variantId, overrideMap });
         },
-      },
+      }
     );
     assert.strictEqual(r.status, "ok");
-    assert.deepStrictEqual(calls, [{
-      themeId: "clawd",
-      variantId: null,
-      overrideMap: null,
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        themeId: "clawd",
+        variantId: null,
+        overrideMap: null,
+      },
+    ]);
     assert.deepStrictEqual(r.commit.themeOverrides, {});
   });
 
@@ -425,7 +431,7 @@ describe("setAnimationOverride", () => {
           calls.push({ themeId, variantId, overrides });
           return { themeId, variantId: "default" };
         },
-      },
+      }
     );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(calls.length, 1);
@@ -457,7 +463,7 @@ describe("setAnimationOverride", () => {
       {
         snapshot: baseSnap(),
         activateTheme: () => ({ themeId: "clawd", variantId: "default" }),
-      },
+      }
     );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.themeOverrides, {
@@ -487,7 +493,7 @@ describe("setAnimationOverride", () => {
       {
         snapshot: baseSnap(),
         activateTheme: () => ({ themeId: "clawd", variantId: "default" }),
-      },
+      }
     );
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(r.commit.themeOverrides, {
@@ -516,8 +522,10 @@ describe("setAnimationOverride", () => {
       },
       {
         snapshot: snap,
-        activateTheme: (...args) => { calls.push(args); },
-      },
+        activateTheme: (...args) => {
+          calls.push(args);
+        },
+      }
     );
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(calls.length, 0);
@@ -534,7 +542,7 @@ describe("setAnimationOverride", () => {
         stateKey: "attention",
         file: "x.svg",
       },
-      { snapshot: baseSnap() },
+      { snapshot: baseSnap() }
     );
     assert.strictEqual(r.status, "error");
     assert.match(r.message, /activateTheme/);

@@ -4,7 +4,11 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { createPermissionIngressHarness, postPermission, waitUntil } = require("./helpers/permission-ingress-harness");
+const {
+  createPermissionIngressHarness,
+  postPermission,
+  waitUntil,
+} = require("./helpers/permission-ingress-harness");
 
 test("Auto keeps automatic and human approval sockets independent", async (t) => {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "codex-routing-http-"));
@@ -16,18 +20,32 @@ test("Auto keeps automatic and human approval sockets independent", async (t) =>
   const turn = "01a119d7-24b5-7010-9da2-d8791ff8a1d1";
   function body(sid, reviewer) {
     const file = path.join(home, "sessions", "rollout-" + sid + ".jsonl");
-    fs.writeFileSync(file, [
-      JSON.stringify({ type: "session_meta", payload: { id: sid } }),
-      JSON.stringify({ type: "turn_context", payload: { turn_id: turn,
-        approvals_reviewer: reviewer, approval_policy: "on-request" } }),
-    ].join("\n") + "\n");
-    return { agent_id: "codex", hook_source: "codex-official", session_id: "codex:" + sid,
-      turn_id: turn, permission_mode: "default", transcript_path: file,
-      tool_name: "Bash", tool_input: { command: "echo harmless" } };
+    fs.writeFileSync(
+      file,
+      [
+        JSON.stringify({ type: "session_meta", payload: { id: sid } }),
+        JSON.stringify({
+          type: "turn_context",
+          payload: { turn_id: turn, approvals_reviewer: reviewer, approval_policy: "on-request" },
+        }),
+      ].join("\n") + "\n"
+    );
+    return {
+      agent_id: "codex",
+      hook_source: "codex-official",
+      session_id: "codex:" + sid,
+      turn_id: turn,
+      permission_mode: "default",
+      transcript_path: file,
+      tool_name: "Bash",
+      tool_input: { command: "echo harmless" },
+    };
   }
-  const h = await createPermissionIngressHarness({ ctxOverrides: {
-    getCodexPermissionMode: () => "auto",
-  } });
+  const h = await createPermissionIngressHarness({
+    ctxOverrides: {
+      getCodexPermissionMode: () => "auto",
+    },
+  });
   t.after(async () => {
     await h.close();
     if (prior === undefined) delete process.env.CODEX_HOME;
@@ -56,37 +74,55 @@ test("Auto keeps automatic and human approval sockets independent", async (t) =>
 // user's global auto-allow for them. Global automation now claims them again.
 test("Auto lets global automation allow a WSL Bash request", async (t) => {
   let mode = "auto-tools";
-  const h = await createPermissionIngressHarness({ render: true, ctxOverrides: {
-    getCodexPermissionMode: () => "auto",
-    getEffectivePermissionAutomationMode: () => mode,
-  } });
+  const h = await createPermissionIngressHarness({
+    render: true,
+    ctxOverrides: {
+      getCodexPermissionMode: () => "auto",
+      getEffectivePermissionAutomationMode: () => mode,
+    },
+  });
   t.after(() => h.close());
-  const body = (command) => ({ agent_id: "codex", hook_source: "codex-official",
-    session_id: "codex:01a119d3-1893-7f42-aadc-fa33ca4166a8", wsl_distro: "Ubuntu",
-    turn_id: "01a119d7-24b5-7010-9da2-d8791ff8a1d1", permission_mode: "default",
-    tool_name: "Bash", tool_input: { command } });
+  const body = (command) => ({
+    agent_id: "codex",
+    hook_source: "codex-official",
+    session_id: "codex:01a119d3-1893-7f42-aadc-fa33ca4166a8",
+    wsl_distro: "Ubuntu",
+    turn_id: "01a119d7-24b5-7010-9da2-d8791ff8a1d1",
+    permission_mode: "default",
+    tool_name: "Bash",
+    tool_input: { command },
+  });
 
   const allowed = await postPermission(h.port, body("ssh box uptime")).response;
   assert.equal(allowed.status, 200);
   assert.equal(JSON.parse(allowed.body).hookSpecificOutput.decision.behavior, "allow");
 
   // Ordinary remote/WSL MCP follows the same global auto-allow.
-  const mcp = await postPermission(h.port, { ...body("x"), tool_name: "mcp__github__get_issue",
-    tool_input: { number: 1 } }).response;
+  const mcp = await postPermission(h.port, {
+    ...body("x"),
+    tool_name: "mcp__github__get_issue",
+    tool_input: { number: 1 },
+  }).response;
   assert.equal(mcp.status, 200);
   assert.equal(JSON.parse(mcp.body).hookSpecificOutput.decision.behavior, "allow");
 
   // The app connector namespace stays native.
-  const app = await postPermission(h.port, { ...body("x"),
-    tool_name: "mcp__codex_apps__vercel__list_projects", tool_input: {} }).response;
+  const app = await postPermission(h.port, {
+    ...body("x"),
+    tool_name: "mcp__codex_apps__vercel__list_projects",
+    tool_input: {},
+  }).response;
   assert.equal(app.status, 204);
 
   // A local MCP request has no nonlocal marker and stays native too.
   const localMcp = await postPermission(h.port, {
-    agent_id: "codex", hook_source: "codex-official",
+    agent_id: "codex",
+    hook_source: "codex-official",
     session_id: "codex:01a119d3-1893-7f42-aadc-fa33ca4166a8",
-    turn_id: "01a119d7-24b5-7010-9da2-d8791ff8a1d1", permission_mode: "default",
-    tool_name: "mcp__github__get_issue", tool_input: { number: 1 },
+    turn_id: "01a119d7-24b5-7010-9da2-d8791ff8a1d1",
+    permission_mode: "default",
+    tool_name: "mcp__github__get_issue",
+    tool_input: { number: 1 },
   }).response;
   assert.equal(localMcp.status, 204);
 
@@ -102,8 +138,10 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
     {
       label: "mcp",
       body: {
-        agent_id: "codex", hook_source: "codex-official",
-        session_id: "codex:review-mcp", tool_name: "mcp__github__get_issue",
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:review-mcp",
+        tool_name: "mcp__github__get_issue",
         tool_input: { number: 1 },
       },
       expectedNotificationUpdates: 1,
@@ -111,9 +149,12 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
     {
       label: "bubble-gate",
       body: {
-        agent_id: "codex", hook_source: "codex-official",
-        session_id: "codex:review-bubble", wsl_distro: "Ubuntu",
-        tool_name: "Bash", tool_input: { command: "echo bubble" },
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:review-bubble",
+        wsl_distro: "Ubuntu",
+        tool_name: "Bash",
+        tool_input: { command: "echo bubble" },
       },
       ctxOverrides: {
         getBubblePolicy: () => ({ enabled: false, autoCloseMs: 0 }),
@@ -122,9 +163,12 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
     {
       label: "intercept-bubble-gate",
       body: {
-        agent_id: "codex", hook_source: "codex-official",
-        session_id: "codex:review-intercept-bubble", wsl_distro: "Ubuntu",
-        tool_name: "Bash", tool_input: { command: "echo intercept bubble" },
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:review-intercept-bubble",
+        wsl_distro: "Ubuntu",
+        tool_name: "Bash",
+        tool_input: { command: "echo intercept bubble" },
       },
       ctxOverrides: {
         getCodexPermissionMode: () => "intercept",
@@ -135,9 +179,12 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
     {
       label: "agent-gate",
       body: {
-        agent_id: "codex", hook_source: "codex-official",
-        session_id: "codex:review-agent-gate", wsl_distro: "Ubuntu",
-        tool_name: "Bash", tool_input: { command: "echo agent gate" },
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:review-agent-gate",
+        wsl_distro: "Ubuntu",
+        tool_name: "Bash",
+        tool_input: { command: "echo agent gate" },
       },
       ctxOverrides: {
         isAgentPermissionsEnabled: (id) => id !== "codex",
@@ -157,19 +204,31 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
   const localSession = "01a119d3-1893-7f42-aadc-fa33ca4166a8";
   const localTurn = "01a119d7-24b5-7010-9da2-d8791ff8a1d1";
   const localTranscript = path.join(localHome, "sessions", `rollout-${localSession}.jsonl`);
-  fs.writeFileSync(localTranscript, [
-    JSON.stringify({ type: "session_meta", payload: { id: localSession } }),
-    JSON.stringify({ type: "turn_context", payload: {
-      turn_id: localTurn, approvals_reviewer: "auto_review", approval_policy: "on-request",
-    } }),
-  ].join("\n") + "\n");
+  fs.writeFileSync(
+    localTranscript,
+    [
+      JSON.stringify({ type: "session_meta", payload: { id: localSession } }),
+      JSON.stringify({
+        type: "turn_context",
+        payload: {
+          turn_id: localTurn,
+          approvals_reviewer: "auto_review",
+          approval_policy: "on-request",
+        },
+      }),
+    ].join("\n") + "\n"
+  );
   cases.push({
     label: "local-reviewer",
     body: {
-      agent_id: "codex", hook_source: "codex-official",
-      session_id: `codex:${localSession}`, turn_id: localTurn,
-      transcript_path: localTranscript, permission_mode: "default",
-      tool_name: "Bash", tool_input: { command: "echo local" },
+      agent_id: "codex",
+      hook_source: "codex-official",
+      session_id: `codex:${localSession}`,
+      turn_id: localTurn,
+      transcript_path: localTranscript,
+      permission_mode: "default",
+      tool_name: "Bash",
+      tool_input: { command: "echo local" },
     },
     useHome: localHome,
   });
@@ -184,7 +243,11 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
         getCodexPermissionMode: () => "auto",
         getEffectivePermissionAutomationMode: () => "auto-tools",
         getPermissionReviewConfig: () => ({
-          command: [process.execPath, "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`],
+          command: [
+            process.execPath,
+            "-e",
+            `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`,
+          ],
           timeoutMs: 5000,
         }),
         ...(testCase.ctxOverrides || {}),
@@ -194,11 +257,16 @@ test("external review is skipped before Codex native fallbacks", async (t) => {
       const response = await postPermission(h.port, testCase.body).response;
       assert.equal(response.status, 204, testCase.label);
       assert.equal(response.body, "", testCase.label);
-      assert.equal(fs.existsSync(marker), false, `${testCase.label} must not spawn the review command`);
+      assert.equal(
+        fs.existsSync(marker),
+        false,
+        `${testCase.label} must not spawn the review command`
+      );
       assert.equal(h.permission.pendingPermissions.length, 0, testCase.label);
       if (typeof testCase.expectedNotificationUpdates === "number") {
         assert.equal(
-          h.updates.filter((args) => args[1] === "notification" && args[2] === "PermissionRequest").length,
+          h.updates.filter((args) => args[1] === "notification" && args[2] === "PermissionRequest")
+            .length,
           testCase.expectedNotificationUpdates,
           `${testCase.label} notification update count`
         );
@@ -221,15 +289,22 @@ test("external review can claim a WSL Bash request, but held/error results retur
   });
   process.env.CODEX_HOME = home;
   const body = {
-    agent_id: "codex", hook_source: "codex-official",
+    agent_id: "codex",
+    hook_source: "codex-official",
     session_id: "codex:01a119d3-1893-7f42-aadc-fa33ca4166a8",
-    wsl_distro: "Ubuntu", tool_name: "Bash", tool_input: { command: "echo reviewed" },
+    wsl_distro: "Ubuntu",
+    tool_name: "Bash",
+    tool_input: { command: "echo reviewed" },
   };
   const reviewCases = [
     {
       label: "allow",
       config: (marker) => ({
-        command: [process.execPath, "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`],
+        command: [
+          process.execPath,
+          "-e",
+          `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`,
+        ],
         timeoutMs: 5000,
       }),
       expected: 200,
@@ -237,7 +312,11 @@ test("external review can claim a WSL Bash request, but held/error results retur
     {
       label: "exit-1",
       config: (marker) => ({
-        command: [process.execPath, "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(1);`],
+        command: [
+          process.execPath,
+          "-e",
+          `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(1);`,
+        ],
         timeoutMs: 5000,
       }),
       expected: 204,
@@ -245,14 +324,20 @@ test("external review can claim a WSL Bash request, but held/error results retur
     {
       label: "timeout",
       config: (marker) => ({
-        command: [process.execPath, "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");setTimeout(() => {}, 10000);`],
+        command: [
+          process.execPath,
+          "-e",
+          `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");setTimeout(() => {}, 10000);`,
+        ],
         timeoutMs: 100,
       }),
       expected: 204,
     },
     {
       label: "settings-error",
-      config: () => { throw new Error("settings unavailable"); },
+      config: () => {
+        throw new Error("settings unavailable");
+      },
       expected: 204,
     },
   ];
@@ -295,24 +380,43 @@ test("Auto keeps a local automatic reviewer in charge even with global automatio
   const sid = "01a119d3-1893-7f42-aadc-fa33ca4166a8";
   const turn = "01a119d7-24b5-7010-9da2-d8791ff8a1d1";
   const file = path.join(home, "sessions", "rollout-" + sid + ".jsonl");
-  fs.writeFileSync(file, [
-    JSON.stringify({ type: "session_meta", payload: { id: sid } }),
-    JSON.stringify({ type: "turn_context", payload: { turn_id: turn,
-      approvals_reviewer: "auto_review", approval_policy: "on-request" } }),
-  ].join("\n") + "\n");
-  const h = await createPermissionIngressHarness({ render: true, ctxOverrides: {
-    getCodexPermissionMode: () => "auto",
-    getEffectivePermissionAutomationMode: () => "auto-tools",
-  } });
+  fs.writeFileSync(
+    file,
+    [
+      JSON.stringify({ type: "session_meta", payload: { id: sid } }),
+      JSON.stringify({
+        type: "turn_context",
+        payload: {
+          turn_id: turn,
+          approvals_reviewer: "auto_review",
+          approval_policy: "on-request",
+        },
+      }),
+    ].join("\n") + "\n"
+  );
+  const h = await createPermissionIngressHarness({
+    render: true,
+    ctxOverrides: {
+      getCodexPermissionMode: () => "auto",
+      getEffectivePermissionAutomationMode: () => "auto-tools",
+    },
+  });
   t.after(async () => {
     await h.close();
     if (prior === undefined) delete process.env.CODEX_HOME;
     else process.env.CODEX_HOME = prior;
     fs.rmSync(home, { recursive: true, force: true });
   });
-  const native = await postPermission(h.port, { agent_id: "codex", hook_source: "codex-official",
-    session_id: "codex:" + sid, turn_id: turn, permission_mode: "default", transcript_path: file,
-    tool_name: "Bash", tool_input: { command: "echo harmless" } }).response;
+  const native = await postPermission(h.port, {
+    agent_id: "codex",
+    hook_source: "codex-official",
+    session_id: "codex:" + sid,
+    turn_id: turn,
+    permission_mode: "default",
+    transcript_path: file,
+    tool_name: "Bash",
+    tool_input: { command: "echo harmless" },
+  }).response;
   assert.equal(native.status, 204);
   assert.equal(native.body, "");
   assert.equal(h.permission.pendingPermissions.length, 0);

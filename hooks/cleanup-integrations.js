@@ -7,7 +7,10 @@ const path = require("path");
 
 const { unregisterHooks: unregisterClaudeHooks, unregisterClaudeStatusline } = require("./install");
 const { unregisterGeminiHooks } = require("./gemini-install");
-const { unregisterAntigravityHooks, unregisterAntigravityStatusline } = require("./antigravity-install");
+const {
+  unregisterAntigravityHooks,
+  unregisterAntigravityStatusline,
+} = require("./antigravity-install");
 const { unregisterCursorHooks } = require("./cursor-install");
 const { unregisterCopilotHooks } = require("./copilot-install");
 const { unregisterCodeBuddyHooks } = require("./codebuddy-install");
@@ -114,7 +117,7 @@ function normalizeHomeDir(value) {
 }
 
 function buildTargetEnv(homeDir, options = {}) {
-  const env = { ...((options.env && typeof options.env === "object") ? options.env : process.env) };
+  const env = { ...(options.env && typeof options.env === "object" ? options.env : process.env) };
   env.HOME = homeDir;
   env.USERPROFILE = homeDir;
   if (typeof options.hermesHome === "string" && options.hermesHome.trim()) {
@@ -153,10 +156,12 @@ function resolveClawdUserDataDir(homeDir, env, options = {}) {
   if (platform === "win32") {
     return path.join(env.APPDATA || path.join(homeDir, "AppData", "Roaming"), "clawd-on-desk");
   }
-  if (platform === "darwin") return path.join(homeDir, "Library", "Application Support", "clawd-on-desk");
-  const xdg = typeof env.XDG_CONFIG_HOME === "string" && env.XDG_CONFIG_HOME.trim()
-    ? env.XDG_CONFIG_HOME.trim()
-    : path.join(homeDir, ".config");
+  if (platform === "darwin")
+    return path.join(homeDir, "Library", "Application Support", "clawd-on-desk");
+  const xdg =
+    typeof env.XDG_CONFIG_HOME === "string" && env.XDG_CONFIG_HOME.trim()
+      ? env.XDG_CONFIG_HOME.trim()
+      : path.join(homeDir, ".config");
   return path.join(xdg, "clawd-on-desk");
 }
 
@@ -167,7 +172,10 @@ function resolveExtraClaudeSettingsPaths(homeDir, env, primaryClaudeHome, option
   let entries = options.claudeConfigDirs;
   if (!Array.isArray(entries)) {
     try {
-      const prefsPath = path.join(resolveClawdUserDataDir(homeDir, env, options), "clawd-prefs.json");
+      const prefsPath = path.join(
+        resolveClawdUserDataDir(homeDir, env, options),
+        "clawd-prefs.json"
+      );
       const prefs = JSON.parse(fs.readFileSync(prefsPath, "utf8"));
       const claude = prefs && prefs.agents && prefs.agents["claude-code"];
       entries = claude && Array.isArray(claude.configDirs) ? claude.configDirs : [];
@@ -195,16 +203,20 @@ function resolveCopilotHomeForCleanup(homeDir, env, options = {}) {
 function buildCleanupOptionsForHome(homeDirInput, options = {}) {
   const explicitHomeDir = Boolean(homeDirInput || options.homeDir || options.userHome);
   const homeDir = normalizeHomeDir(homeDirInput || options.homeDir || options.userHome);
-  const explicitDshHome = typeof options.dshHome === "string" && options.dshHome.trim()
-    ? options.dshHome.trim()
-    : (options.env && typeof options.env.DSH_HOME === "string" && options.env.DSH_HOME.trim()
-      ? options.env.DSH_HOME.trim()
-      : null);
-  const explicitKiroCrewHome = typeof options.kirocrewHome === "string" && options.kirocrewHome.trim()
-    ? options.kirocrewHome.trim()
-    : (options.env && typeof options.env.KIROCREW_HOME === "string" && options.env.KIROCREW_HOME.trim()
-      ? options.env.KIROCREW_HOME.trim()
-      : null);
+  const explicitDshHome =
+    typeof options.dshHome === "string" && options.dshHome.trim()
+      ? options.dshHome.trim()
+      : options.env && typeof options.env.DSH_HOME === "string" && options.env.DSH_HOME.trim()
+        ? options.env.DSH_HOME.trim()
+        : null;
+  const explicitKiroCrewHome =
+    typeof options.kirocrewHome === "string" && options.kirocrewHome.trim()
+      ? options.kirocrewHome.trim()
+      : options.env &&
+          typeof options.env.KIROCREW_HOME === "string" &&
+          options.env.KIROCREW_HOME.trim()
+        ? options.env.KIROCREW_HOME.trim()
+        : null;
   const env = buildTargetEnv(homeDir, {
     ...options,
     dshHome: explicitDshHome,
@@ -217,46 +229,50 @@ function buildCleanupOptionsForHome(homeDirInput, options = {}) {
   const backup = options.backup !== false;
   const silent = options.silent !== false;
   const common = { backup, silent };
-  const explicitCodexHome = typeof options.codexDir === "string" && options.codexDir.trim()
-    ? options.codexDir.trim()
-    : (typeof options.codexHome === "string" && options.codexHome.trim()
-      ? options.codexHome.trim()
-      : (options.env && typeof options.env.CODEX_HOME === "string" && options.env.CODEX_HOME.trim()
-        ? options.env.CODEX_HOME.trim()
-        : null));
-  const inheritedCodexHome = !explicitHomeDir
-    && typeof env.CODEX_HOME === "string"
-    && env.CODEX_HOME.trim()
-    ? env.CODEX_HOME.trim()
-    : null;
+  const explicitCodexHome =
+    typeof options.codexDir === "string" && options.codexDir.trim()
+      ? options.codexDir.trim()
+      : typeof options.codexHome === "string" && options.codexHome.trim()
+        ? options.codexHome.trim()
+        : options.env && typeof options.env.CODEX_HOME === "string" && options.env.CODEX_HOME.trim()
+          ? options.env.CODEX_HOME.trim()
+          : null;
+  const inheritedCodexHome =
+    !explicitHomeDir && typeof env.CODEX_HOME === "string" && env.CODEX_HOME.trim()
+      ? env.CODEX_HOME.trim()
+      : null;
   const codexDir = explicitCodexHome || inheritedCodexHome || path.join(homeDir, ".codex");
   // Same explicit/inherited split as Codex: an explicit target home must not
   // pick up this process's CLAUDE_CONFIG_DIR, but an ambient cleanup removes
   // hooks from the profile the installer actually wrote.
-  const explicitClaudeHome = typeof options.claudeHome === "string" && options.claudeHome.trim()
-    ? options.claudeHome.trim()
-    : (options.env && typeof options.env.CLAUDE_CONFIG_DIR === "string" && options.env.CLAUDE_CONFIG_DIR.trim()
-      ? options.env.CLAUDE_CONFIG_DIR.trim()
-      : null);
-  const inheritedClaudeHome = !explicitHomeDir
-    && typeof env.CLAUDE_CONFIG_DIR === "string"
-    && env.CLAUDE_CONFIG_DIR.trim()
-    ? env.CLAUDE_CONFIG_DIR.trim()
-    : null;
+  const explicitClaudeHome =
+    typeof options.claudeHome === "string" && options.claudeHome.trim()
+      ? options.claudeHome.trim()
+      : options.env &&
+          typeof options.env.CLAUDE_CONFIG_DIR === "string" &&
+          options.env.CLAUDE_CONFIG_DIR.trim()
+        ? options.env.CLAUDE_CONFIG_DIR.trim()
+        : null;
+  const inheritedClaudeHome =
+    !explicitHomeDir && typeof env.CLAUDE_CONFIG_DIR === "string" && env.CLAUDE_CONFIG_DIR.trim()
+      ? env.CLAUDE_CONFIG_DIR.trim()
+      : null;
   const claudeHome = explicitClaudeHome || inheritedClaudeHome || path.join(homeDir, ".claude");
   const copilotHome = resolveCopilotHomeForCleanup(homeDir, env, options);
-  const openClawStateDir = options.openClawStateDir
-    || env.OPENCLAW_STATE_DIR
-    || path.join(homeDir, ".openclaw");
-  const openClawConfigPath = options.openClawConfigPath
-    || env.OPENCLAW_CONFIG_PATH
-    || path.join(openClawStateDir, "openclaw.json");
-  const hermesHome = options.hermesHome
-    || resolveHermesHome({ homeDir, env, platform: options.platform || process.platform });
+  const openClawStateDir =
+    options.openClawStateDir || env.OPENCLAW_STATE_DIR || path.join(homeDir, ".openclaw");
+  const openClawConfigPath =
+    options.openClawConfigPath ||
+    env.OPENCLAW_CONFIG_PATH ||
+    path.join(openClawStateDir, "openclaw.json");
+  const hermesHome =
+    options.hermesHome ||
+    resolveHermesHome({ homeDir, env, platform: options.platform || process.platform });
   const minimaxDataDir = resolveMinimaxDataDir(homeDir, env);
-  const kirocrewHome = env.KIROCREW_HOME && env.KIROCREW_HOME.trim()
-    ? env.KIROCREW_HOME.trim()
-    : path.join(homeDir, ".kiro", "crew");
+  const kirocrewHome =
+    env.KIROCREW_HOME && env.KIROCREW_HOME.trim()
+      ? env.KIROCREW_HOME.trim()
+      : path.join(homeDir, ".kiro", "crew");
 
   return {
     homeDir,
@@ -380,7 +396,7 @@ function buildCleanupOptionsForHome(homeDirInput, options = {}) {
         ...common,
         homeDir,
         // Explicit cleanup homes must not inherit a different user's overrides.
-        env: explicitHomeDir ? (options.env || {}) : env,
+        env: explicitHomeDir ? options.env || {} : env,
       },
       reasonix: {
         ...common,
@@ -449,15 +465,22 @@ function unregisterClaudeIntegration(options = {}) {
   const hooks = unregisterClaudeHooks(primaryOptions);
   const statusline = unregisterClaudeStatusline(primaryOptions);
   // Extra Claude config folders only ever receive the hook set.
-  const configDirs = (Array.isArray(extraSettingsPaths) ? extraSettingsPaths : []).map((settingsPath) => ({
-    settingsPath,
-    hooks: unregisterClaudeHooks({ ...primaryOptions, settingsPath }),
-  }));
+  const configDirs = (Array.isArray(extraSettingsPaths) ? extraSettingsPaths : []).map(
+    (settingsPath) => ({
+      settingsPath,
+      hooks: unregisterClaudeHooks({ ...primaryOptions, settingsPath }),
+    })
+  );
   const extraHooks = configDirs.map((entry) => entry.hooks);
   const out = {
-    removed: removedCountFromResult(hooks) + removedCountFromResult(statusline)
-      + extraHooks.reduce((sum, result) => sum + removedCountFromResult(result), 0),
-    changed: changedFromResult(hooks) || changedFromResult(statusline) || extraHooks.some(changedFromResult),
+    removed:
+      removedCountFromResult(hooks) +
+      removedCountFromResult(statusline) +
+      extraHooks.reduce((sum, result) => sum + removedCountFromResult(result), 0),
+    changed:
+      changedFromResult(hooks) ||
+      changedFromResult(statusline) ||
+      extraHooks.some(changedFromResult),
     backupPaths: [
       ...backupPathsFromResult(hooks),
       ...backupPathsFromResult(statusline),
@@ -587,7 +610,10 @@ async function cleanupIntegrations(options = {}) {
       // wrapper for #657) before this function runs. When that precomputed
       // result is provided, record it instead of unregistering Claude a
       // second time here, outside the queue.
-      if (agentId === "claude-code" && Object.prototype.hasOwnProperty.call(options, "claudeCleanupResult")) {
+      if (
+        agentId === "claude-code" &&
+        Object.prototype.hasOwnProperty.call(options, "claudeCleanupResult")
+      ) {
         const result = options.claudeCleanupResult;
         if (result && result.status === "error") {
           agent.status = "failed";
@@ -627,10 +653,20 @@ async function cleanupIntegrations(options = {}) {
         agent.warnings = warningsFromResult(agentId, result);
         agent.notes = notesFromResult(agentId, result);
         agent.result = result;
-        if (result && (result.registrationRemoved === true || result.registrationRemoved === false || result.registrationRemoved === null)) {
+        if (
+          result &&
+          (result.registrationRemoved === true ||
+            result.registrationRemoved === false ||
+            result.registrationRemoved === null)
+        ) {
           agent.registrationRemoved = result.registrationRemoved;
         }
-        if (result && (result.activeEntryRemaining === true || result.activeEntryRemaining === false || result.activeEntryRemaining === null)) {
+        if (
+          result &&
+          (result.activeEntryRemaining === true ||
+            result.activeEntryRemaining === false ||
+            result.activeEntryRemaining === null)
+        ) {
           agent.activeEntryRemaining = result.activeEntryRemaining;
         }
         if (result && typeof result.managedFilesRemoved === "boolean") {
@@ -638,18 +674,19 @@ async function cleanupIntegrations(options = {}) {
         }
         if (result && Array.isArray(result.residualPaths)) {
           for (const residualPath of result.residualPaths) {
-            if (typeof residualPath === "string" && residualPath) agent.residualPaths.push(residualPath);
+            if (typeof residualPath === "string" && residualPath)
+              agent.residualPaths.push(residualPath);
           }
         }
         // A buggy/legacy cleaner can return status "ok" while an active
         // registration remains (#1026 r1 P0). Those structured signals are
         // authoritative: the cleanup failed even if status says otherwise.
-        const registrationStillActive = result && (
-          result.registrationRemoved === false
-          || result.registrationRemoved === null
-          || result.activeEntryRemaining === true
-          || result.activeEntryRemaining === null
-        );
+        const registrationStillActive =
+          result &&
+          (result.registrationRemoved === false ||
+            result.registrationRemoved === null ||
+            result.activeEntryRemaining === true ||
+            result.activeEntryRemaining === null);
         if (result && result.status === "error") {
           agent.status = "failed";
           agent.error = result.message || `Failed to clean ${agent.displayName} integration`;
@@ -657,8 +694,9 @@ async function cleanupIntegrations(options = {}) {
           if (changed || removed > 0) agentsAffected++;
         } else if (registrationStillActive) {
           agent.status = "failed";
-          agent.error = result.message
-            || `Failed to clean ${agent.displayName} integration: an active registration remains`;
+          agent.error =
+            result.message ||
+            `Failed to clean ${agent.displayName} integration: an active registration remains`;
           failed++;
           if (changed || removed > 0) agentsAffected++;
         } else if (changed || removed > 0) {

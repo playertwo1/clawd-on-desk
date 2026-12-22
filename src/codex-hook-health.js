@@ -28,11 +28,11 @@ function classifyCodexHookDetail(detail) {
 
   // Codex (or its config dir) is absent / host-managed — not a fault we own.
   if (
-    status === "not-installed"
-    || status === "not-managed"
-    || status === "disabled"
-    || status === "manual-only"
-    || status === "manual-managed"
+    status === "not-installed" ||
+    status === "not-managed" ||
+    status === "disabled" ||
+    status === "manual-only" ||
+    status === "manual-managed"
   ) {
     return { signature: null, reasonKey: null, status };
   }
@@ -40,9 +40,8 @@ function classifyCodexHookDetail(detail) {
     return { signature: null, reasonKey: null, status };
   }
 
-  const supplementary = detail.supplementary && typeof detail.supplementary === "object"
-    ? detail.supplementary
-    : null;
+  const supplementary =
+    detail.supplementary && typeof detail.supplementary === "object" ? detail.supplementary : null;
   // Hook is registered in hooks.json but [features].hooks=false, so Codex will
   // never run it. applyCodexSupplementary maps this to not-connected + a
   // supplementary {key:"hooks", value:"disabled"} — check it before the bare
@@ -51,14 +50,21 @@ function classifyCodexHookDetail(detail) {
     return { signature: "feature-disabled", reasonKey: "codexHookHealthReasonDisabled", status };
   }
 
-  const trust = detail.codexHookTrust && typeof detail.codexHookTrust === "object"
-    ? detail.codexHookTrust
-    : null;
+  const trust =
+    detail.codexHookTrust && typeof detail.codexHookTrust === "object"
+      ? detail.codexHookTrust
+      : null;
   if (status === "needs-review" || (trust && trust.value === "needs-review")) {
-    const optional = trust && trust.value === "needs-review"
-      && Array.isArray(trust.missingEvents) && !trust.missingEvents.includes("PermissionRequest");
-    return { signature: optional ? "needs-review-optional" : "needs-review",
-      reasonKey: "codexHookHealthReasonNeedsReview", status };
+    const optional =
+      trust &&
+      trust.value === "needs-review" &&
+      Array.isArray(trust.missingEvents) &&
+      !trust.missingEvents.includes("PermissionRequest");
+    return {
+      signature: optional ? "needs-review-optional" : "needs-review",
+      reasonKey: "codexHookHealthReasonNeedsReview",
+      status,
+    };
   }
   // Remaining breakages (not registered / broken script path / any other non-ok
   // status) share one user-facing message — "the hook isn't active, repair it" —
@@ -69,7 +75,11 @@ function classifyCodexHookDetail(detail) {
   if (status === "broken-path") {
     return { signature: "broken-path", reasonKey: "codexHookHealthReasonInactive", status };
   }
-  return { signature: String(status || "unknown"), reasonKey: "codexHookHealthReasonInactive", status };
+  return {
+    signature: String(status || "unknown"),
+    reasonKey: "codexHookHealthReasonInactive",
+    status,
+  };
 }
 
 // Probe the Codex hook health. Pure-ish: fs/platform/prefs/descriptors are all
@@ -106,7 +116,15 @@ function getCodexHookHealth(options = {}) {
   });
 }
 
-function makeVerdict({ available, status, signature = null, reasonKey = null, detailText = "", fixAction = null, error = null }) {
+function makeVerdict({
+  available,
+  status,
+  signature = null,
+  reasonKey = null,
+  detailText = "",
+  fixAction = null,
+  error = null,
+}) {
   return {
     available: available !== false,
     healthy: !signature,

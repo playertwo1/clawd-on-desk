@@ -25,7 +25,12 @@ function emptyBinding() {
 }
 
 function sanitizeBinding(value) {
-  if (!value || typeof value !== "object" || Array.isArray(value) || value.version !== RUNTIME_VERSION) {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    value.version !== RUNTIME_VERSION
+  ) {
     return emptyBinding();
   }
   return {
@@ -89,7 +94,10 @@ function createKimiQuotaRuntime(options = {}) {
     commitLocalKimiQuota,
     clearLocalKimiQuota,
   })) {
-    if (!value || (name !== "credentialStore" && name !== "client" && typeof value !== "function")) {
+    if (
+      !value ||
+      (name !== "credentialStore" && name !== "client" && typeof value !== "function")
+    ) {
       throw new TypeError(`createKimiQuotaRuntime requires ${name}`);
     }
   }
@@ -113,7 +121,9 @@ function createKimiQuotaRuntime(options = {}) {
   function invalidateRequests() {
     generation += 1;
     if (activeController) {
-      try { activeController.abort(); } catch {}
+      try {
+        activeController.abort();
+      } catch {}
       activeController = null;
     }
     return generation;
@@ -212,7 +222,11 @@ function createKimiQuotaRuntime(options = {}) {
     const gate = settingsGate();
     if (!gate.ok) return gate;
     let current;
-    try { current = credentialStore.load(); } catch { return { ok: false, reason: "credential-unreadable" }; }
+    try {
+      current = credentialStore.load();
+    } catch {
+      return { ok: false, reason: "credential-unreadable" };
+    }
     if (!current || current.credentialId !== credentialId) {
       return { ok: false, reason: "credential-changed" };
     }
@@ -257,10 +271,14 @@ function createKimiQuotaRuntime(options = {}) {
       const gate = settingsGate();
       const credential = inspectCredentialMetadata();
       const binding = bindingStore.read();
-      const mismatched = binding.lastQuotaCredentialId !== null
-        && (!credential.configured
-          || binding.lastQuotaCredentialId !== credential.credentialId);
-      if (!gate.ok || mismatched || (binding.lastQuotaCredentialId === null && credential.configured)) {
+      const mismatched =
+        binding.lastQuotaCredentialId !== null &&
+        (!credential.configured || binding.lastQuotaCredentialId !== credential.credentialId);
+      if (
+        !gate.ok ||
+        mismatched ||
+        (binding.lastQuotaCredentialId === null && credential.configured)
+      ) {
         const cleared = clearQuotaAndBinding();
         if (cleared.status !== "ok") return cleared;
       }
@@ -276,19 +294,35 @@ function createKimiQuotaRuntime(options = {}) {
     const gate = settingsGate();
     if (!gate.ok) return { status: "error", reason: gate.reason };
     let credential;
-    try { credential = credentialStore.load(); } catch { return { status: "error", reason: "credential-unreadable" }; }
+    try {
+      credential = credentialStore.load();
+    } catch {
+      return { status: "error", reason: "credential-unreadable" };
+    }
     if (!credential) return { status: "error", reason: "credential-missing" };
     const expectedGeneration = invalidateRequests();
     const controller = new AbortController();
     activeController = controller;
     transient = { state: "refreshing", reason: null, lastAttemptAt: now() };
-    const { capturedAt, normalized } = await fetchAndNormalize(credential.apiKey, controller.signal);
+    const { capturedAt, normalized } = await fetchAndNormalize(
+      credential.apiKey,
+      controller.signal
+    );
     if (activeController === controller) activeController = null;
     if (normalized.status !== "ok") {
-      transient = { state: normalized.reason, reason: normalized.reason, lastAttemptAt: capturedAt };
+      transient = {
+        state: normalized.reason,
+        reason: normalized.reason,
+        lastAttemptAt: capturedAt,
+      };
       return normalized;
     }
-    return commitBoundQuota(normalized.quota, credential.credentialId, expectedGeneration, capturedAt);
+    return commitBoundQuota(
+      normalized.quota,
+      credential.credentialId,
+      expectedGeneration,
+      capturedAt
+    );
   }
 
   function refresh() {
@@ -302,11 +336,18 @@ function createKimiQuotaRuntime(options = {}) {
   function reconnect() {
     return queue(async () => {
       let credential;
-      try { credential = credentialStore.load(); } catch { return { status: "error", reason: "credential-unreadable" }; }
+      try {
+        credential = credentialStore.load();
+      } catch {
+        return { status: "error", reason: "credential-unreadable" };
+      }
       if (!credential) return { status: "error", reason: "credential-missing" };
       let enabledResult;
-      try { enabledResult = await setCollectionEnabled(true); }
-      catch { enabledResult = { status: "error" }; }
+      try {
+        enabledResult = await setCollectionEnabled(true);
+      } catch {
+        enabledResult = { status: "error" };
+      }
       if (!enabledResult || enabledResult.status !== "ok") {
         return { status: "error", reason: "enable-failed" };
       }
@@ -315,7 +356,11 @@ function createKimiQuotaRuntime(options = {}) {
       // error — the status line says what is missing.
       const gate = settingsGate();
       if (!gate.ok) {
-        transient = { state: gate.reason, reason: gate.reason, lastAttemptAt: transient.lastAttemptAt };
+        transient = {
+          state: gate.reason,
+          reason: gate.reason,
+          lastAttemptAt: transient.lastAttemptAt,
+        };
         return { status: "ok", configured: true, refreshed: false, reason: gate.reason };
       }
       return refreshLocked();
@@ -325,9 +370,16 @@ function createKimiQuotaRuntime(options = {}) {
   function connect(apiKey) {
     return queue(async () => {
       const candidateController = new AbortController();
-      const { capturedAt, normalized } = await fetchAndNormalize(apiKey, candidateController.signal);
+      const { capturedAt, normalized } = await fetchAndNormalize(
+        apiKey,
+        candidateController.signal
+      );
       if (normalized.status !== "ok") {
-        transient = { state: normalized.reason, reason: normalized.reason, lastAttemptAt: capturedAt };
+        transient = {
+          state: normalized.reason,
+          reason: normalized.reason,
+          lastAttemptAt: capturedAt,
+        };
         return normalized;
       }
 
@@ -339,9 +391,10 @@ function createKimiQuotaRuntime(options = {}) {
         saved = credentialStore.save(apiKey);
       } catch (error) {
         transient = {
-          state: error && error.code === "KIMI_QUOTA_STORAGE_UNAVAILABLE"
-            ? "secure-storage-unavailable"
-            : "credential-save-failed",
+          state:
+            error && error.code === "KIMI_QUOTA_STORAGE_UNAVAILABLE"
+              ? "secure-storage-unavailable"
+              : "credential-save-failed",
           reason: "credential-save-failed",
           lastAttemptAt: capturedAt,
         };
@@ -351,10 +404,17 @@ function createKimiQuotaRuntime(options = {}) {
       if (cleared.status !== "ok") return cleared;
 
       let enabledResult;
-      try { enabledResult = await setCollectionEnabled(true); }
-      catch { enabledResult = { status: "error" }; }
+      try {
+        enabledResult = await setCollectionEnabled(true);
+      } catch {
+        enabledResult = { status: "error" };
+      }
       if (!enabledResult || enabledResult.status !== "ok") {
-        transient = { state: "configured-disabled", reason: "enable-failed", lastAttemptAt: capturedAt };
+        transient = {
+          state: "configured-disabled",
+          reason: "enable-failed",
+          lastAttemptAt: capturedAt,
+        };
         return { status: "error", reason: "enable-failed", configured: true };
       }
 
@@ -379,12 +439,20 @@ function createKimiQuotaRuntime(options = {}) {
     return queue(async () => {
       invalidateRequests();
       let disabled;
-      try { disabled = await setCollectionEnabled(false); }
-      catch { disabled = { status: "error" }; }
-      if (!disabled || disabled.status !== "ok") return { status: "error", reason: "disable-failed" };
+      try {
+        disabled = await setCollectionEnabled(false);
+      } catch {
+        disabled = { status: "error" };
+      }
+      if (!disabled || disabled.status !== "ok")
+        return { status: "error", reason: "disable-failed" };
       const cleared = clearQuotaAndBinding();
       if (cleared.status !== "ok") return cleared;
-      transient = { state: "configured-disabled", reason: null, lastAttemptAt: transient.lastAttemptAt };
+      transient = {
+        state: "configured-disabled",
+        reason: null,
+        lastAttemptAt: transient.lastAttemptAt,
+      };
       return { status: "ok", configured: inspectCredential().configured === true };
     });
   }
@@ -414,7 +482,11 @@ function createKimiQuotaRuntime(options = {}) {
       invalidateRequests();
       const cleared = clearQuotaAndBinding();
       if (cleared.status !== "ok") return cleared;
-      transient = { state: inspectCredential().configured ? "configured-disabled" : "unconfigured", reason: null, lastAttemptAt: transient.lastAttemptAt };
+      transient = {
+        state: inspectCredential().configured ? "configured-disabled" : "unconfigured",
+        reason: null,
+        lastAttemptAt: transient.lastAttemptAt,
+      };
       return getStatus();
     });
   }

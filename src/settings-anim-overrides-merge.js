@@ -12,15 +12,17 @@ function buildSettingsAnimOverridesMergeExports() {
   }
 
   function isValidAnimationPreviewPosterPayload(payload) {
-    return isPlainObject(payload)
-      && typeof payload.themeId === "string"
-      && payload.themeId.length > 0
-      && typeof payload.filename === "string"
-      && payload.filename.length > 0
-      && typeof payload.previewImageUrl === "string"
-      && payload.previewImageUrl.length > 0
-      && typeof payload.previewPosterCacheKey === "string"
-      && payload.previewPosterCacheKey.length > 0;
+    return (
+      isPlainObject(payload) &&
+      typeof payload.themeId === "string" &&
+      payload.themeId.length > 0 &&
+      typeof payload.filename === "string" &&
+      payload.filename.length > 0 &&
+      typeof payload.previewImageUrl === "string" &&
+      payload.previewImageUrl.length > 0 &&
+      typeof payload.previewPosterCacheKey === "string" &&
+      payload.previewPosterCacheKey.length > 0
+    );
   }
 
   function rememberAnimationPreviewPoster(cache, payload, maxEntries = DEFAULT_POSTER_CACHE_MAX) {
@@ -54,7 +56,12 @@ function buildSettingsAnimOverridesMergeExports() {
 
   function patchAssetWithPoster(asset, themeId, cache) {
     if (!asset || typeof asset.name !== "string") return false;
-    const previewImageUrl = getCachedPosterFor(cache, themeId, asset.name, asset.previewPosterCacheKey);
+    const previewImageUrl = getCachedPosterFor(
+      cache,
+      themeId,
+      asset.name,
+      asset.previewPosterCacheKey
+    );
     if (!previewImageUrl) return false;
     asset.previewImageUrl = previewImageUrl;
     asset.previewPosterPending = false;
@@ -95,7 +102,9 @@ function buildSettingsAnimOverridesMergeExports() {
 
   function applyAnimationPosterPayload(runtime, payload, options = {}) {
     const warn = typeof options.warn === "function" ? options.warn : null;
-    const maxEntries = Number.isFinite(options.maxEntries) ? options.maxEntries : DEFAULT_POSTER_CACHE_MAX;
+    const maxEntries = Number.isFinite(options.maxEntries)
+      ? options.maxEntries
+      : DEFAULT_POSTER_CACHE_MAX;
     if (!isValidAnimationPreviewPosterPayload(payload)) {
       if (warn) warn("settings: invalid animation preview poster payload", payload);
       return { valid: false, stored: false, applied: false };
@@ -111,7 +120,9 @@ function buildSettingsAnimOverridesMergeExports() {
 
     let applied = false;
     if (Array.isArray(data.assets)) {
-      const asset = data.assets.find((candidate) => candidate && candidate.name === payload.filename);
+      const asset = data.assets.find(
+        (candidate) => candidate && candidate.name === payload.filename
+      );
       if (asset && asset.previewPosterCacheKey === payload.previewPosterCacheKey) {
         asset.previewImageUrl = payload.previewImageUrl;
         asset.previewPosterPending = false;
@@ -148,7 +159,9 @@ function buildSettingsAnimOverridesMergeExports() {
   function getCardPreviewUrl(card) {
     if (!card) return null;
     if (card.currentFilePreviewUrl) return card.currentFilePreviewUrl;
-    return (card.previewPosterPending || card.needsScriptedPreviewPoster) ? null : card.currentFileUrl || null;
+    return card.previewPosterPending || card.needsScriptedPreviewPoster
+      ? null
+      : card.currentFileUrl || null;
   }
 
   return {

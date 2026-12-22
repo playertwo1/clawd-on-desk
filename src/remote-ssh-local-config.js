@@ -12,10 +12,12 @@ const REMOTE_SSH_CONFIG_ENV = "CLAWD_REMOTE_SSH_CONFIG_FILE";
 function getRemoteSshConfigFile(env = process.env) {
   const value = env && env[REMOTE_SSH_CONFIG_ENV];
   if (value === undefined || value === null || value === "") return null;
-  if (typeof value !== "string"
-    || /[\0\r\n]/.test(value)
-    || value.startsWith("-")
-    || !path.isAbsolute(value)) {
+  if (
+    typeof value !== "string" ||
+    /[\0\r\n]/.test(value) ||
+    value.startsWith("-") ||
+    !path.isAbsolute(value)
+  ) {
     throw new Error(`${REMOTE_SSH_CONFIG_ENV} must be an absolute path without control characters`);
   }
   return value;

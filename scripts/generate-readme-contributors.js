@@ -68,7 +68,8 @@ function fetchAvatarUrl(url, login, redirectCount = 0) {
       clearTimeout(timeout);
       callback(value);
     };
-    const fail = (error) => finish(reject, error instanceof Error ? error : new Error(String(error)));
+    const fail = (error) =>
+      finish(reject, error instanceof Error ? error : new Error(String(error)));
     const succeed = (value) => finish(resolve, value);
     const request = https.get(url, (response) => {
       response.once("error", fail);
@@ -84,8 +85,10 @@ function fetchAvatarUrl(url, login, redirectCount = 0) {
           return;
         }
         clearTimeout(timeout);
-        fetchAvatarUrl(new URL(location, url).toString(), login, redirectCount + 1)
-          .then(succeed, fail);
+        fetchAvatarUrl(new URL(location, url).toString(), login, redirectCount + 1).then(
+          succeed,
+          fail
+        );
         return;
       }
       if (status < 200 || status >= 300) {
@@ -99,7 +102,11 @@ function fetchAvatarUrl(url, login, redirectCount = 0) {
         .toLowerCase();
       if (!contentType.startsWith("image/")) {
         response.resume();
-        fail(new Error(`GitHub avatar request for ${login} returned ${contentType || "no content type"}`));
+        fail(
+          new Error(
+            `GitHub avatar request for ${login} returned ${contentType || "no content type"}`
+          )
+        );
         return;
       }
       const chunks = [];
@@ -110,7 +117,9 @@ function fetchAvatarUrl(url, login, redirectCount = 0) {
       });
     });
     timeout = setTimeout(() => {
-      const error = new Error(`GitHub avatar request for ${login} timed out after ${AVATAR_REQUEST_TIMEOUT_MS}ms`);
+      const error = new Error(
+        `GitHub avatar request for ${login} timed out after ${AVATAR_REQUEST_TIMEOUT_MS}ms`
+      );
       request.destroy(error);
       fail(error);
     }, AVATAR_REQUEST_TIMEOUT_MS);
@@ -120,50 +129,54 @@ function fetchAvatarUrl(url, login, redirectCount = 0) {
 }
 
 function renderMaintainers(maintainers, imageHrefs) {
-  const blocks = maintainers.map((login, index) => {
-    const role = MAINTAINER_ROLES.get(login);
-    if (!role) {
-      throw new Error(`Missing maintainer role for ${login}`);
-    }
-    const href = imageHrefs.get(login);
-    if (!href) {
-      throw new Error(`Missing maintainer avatar for ${login}`);
-    }
-    const x = index * 220;
-    const clipId = `cp-${login}`;
-    return [
-      `  <g transform="translate(${x}, 6)" data-login="${escapeXml(login)}">`,
-      `    <defs><clipPath id="${escapeXml(clipId)}"><circle cx="110" cy="44" r="44"/></clipPath></defs>`,
-      `    <image x="66" y="0" width="88" height="88" href="${href}" clip-path="url(#${escapeXml(clipId)})"/>`,
-      `    <circle cx="110" cy="44" r="43.5" fill="none" stroke="#8b949e" stroke-opacity="0.35"/>`,
-      `    <text x="110" y="104" text-anchor="middle" font-size="13" fill="#8b949e" font-family="${FONT_FAMILY}" font-weight="600">${escapeXml(role[0])}</text>`,
-      `    <text x="110" y="119" text-anchor="middle" font-size="11" fill="#8b949e" font-family="${FONT_FAMILY}">${escapeXml(role[1])}</text>`,
-      "  </g>",
-    ].join("\n");
-  }).join("\n");
+  const blocks = maintainers
+    .map((login, index) => {
+      const role = MAINTAINER_ROLES.get(login);
+      if (!role) {
+        throw new Error(`Missing maintainer role for ${login}`);
+      }
+      const href = imageHrefs.get(login);
+      if (!href) {
+        throw new Error(`Missing maintainer avatar for ${login}`);
+      }
+      const x = index * 220;
+      const clipId = `cp-${login}`;
+      return [
+        `  <g transform="translate(${x}, 6)" data-login="${escapeXml(login)}">`,
+        `    <defs><clipPath id="${escapeXml(clipId)}"><circle cx="110" cy="44" r="44"/></clipPath></defs>`,
+        `    <image x="66" y="0" width="88" height="88" href="${href}" clip-path="url(#${escapeXml(clipId)})"/>`,
+        `    <circle cx="110" cy="44" r="43.5" fill="none" stroke="#8b949e" stroke-opacity="0.35"/>`,
+        `    <text x="110" y="104" text-anchor="middle" font-size="13" fill="#8b949e" font-family="${FONT_FAMILY}" font-weight="600">${escapeXml(role[0])}</text>`,
+        `    <text x="110" y="119" text-anchor="middle" font-size="11" fill="#8b949e" font-family="${FONT_FAMILY}">${escapeXml(role[1])}</text>`,
+        "  </g>",
+      ].join("\n");
+    })
+    .join("\n");
   const width = maintainers.length * 220;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="134" viewBox="0 0 ${width} 134" role="img" aria-label="Clawd on Desk maintainers">\n${blocks}\n</svg>\n`;
 }
 
 function renderContributors(contributors, imageHrefs) {
-  const blocks = contributors.map((login, index) => {
-    const href = imageHrefs.get(login);
-    if (!href) {
-      throw new Error(`Missing contributor avatar for ${login}`);
-    }
-    const x = (index % 10) * 90;
-    const y = Math.floor(index / 10) * 96 + 6;
-    const clipId = `cp-${login}`;
-    const label = login.length > 13 ? `${login.slice(0, 12)}…` : login;
-    return [
-      `  <g transform="translate(${x}, ${y})" data-login="${escapeXml(login)}">`,
-      `    <defs><clipPath id="${escapeXml(clipId)}"><circle cx="45" cy="28" r="28"/></clipPath></defs>`,
-      `    <image x="17" y="0" width="56" height="56" href="${href}" clip-path="url(#${escapeXml(clipId)})"/>`,
-      `    <circle cx="45" cy="28" r="27.5" fill="none" stroke="#8b949e" stroke-opacity="0.35"/>`,
-      `    <text x="45" y="72" text-anchor="middle" font-size="10" fill="#8b949e" font-family="${FONT_FAMILY}">${escapeXml(label)}</text>`,
-      "  </g>",
-    ].join("\n");
-  }).join("\n");
+  const blocks = contributors
+    .map((login, index) => {
+      const href = imageHrefs.get(login);
+      if (!href) {
+        throw new Error(`Missing contributor avatar for ${login}`);
+      }
+      const x = (index % 10) * 90;
+      const y = Math.floor(index / 10) * 96 + 6;
+      const clipId = `cp-${login}`;
+      const label = login.length > 13 ? `${login.slice(0, 12)}…` : login;
+      return [
+        `  <g transform="translate(${x}, ${y})" data-login="${escapeXml(login)}">`,
+        `    <defs><clipPath id="${escapeXml(clipId)}"><circle cx="45" cy="28" r="28"/></clipPath></defs>`,
+        `    <image x="17" y="0" width="56" height="56" href="${href}" clip-path="url(#${escapeXml(clipId)})"/>`,
+        `    <circle cx="45" cy="28" r="27.5" fill="none" stroke="#8b949e" stroke-opacity="0.35"/>`,
+        `    <text x="45" y="72" text-anchor="middle" font-size="10" fill="#8b949e" font-family="${FONT_FAMILY}">${escapeXml(label)}</text>`,
+        "  </g>",
+      ].join("\n");
+    })
+    .join("\n");
   const height = Math.ceil(contributors.length / 10) * 96 + 6;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="900" height="${height}" viewBox="0 0 900 ${height}" role="img" aria-label="Clawd on Desk contributors">\n${blocks}\n</svg>\n`;
 }

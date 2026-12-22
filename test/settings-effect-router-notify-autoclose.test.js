@@ -60,9 +60,7 @@ describe("settings effect router notification auto-close sync", () => {
 
     calls.length = 0;
     emit({ permissionBubblesEnabled: false });
-    assert.deepStrictEqual(calls, [
-      ["clearCodexRemote", "settings-policy-disabled"],
-    ]);
+    assert.deepStrictEqual(calls, [["clearCodexRemote", "settings-policy-disabled"]]);
   });
 
   it("hides 0-second update bubbles and refreshes visible update-bubble timers for positive values", () => {

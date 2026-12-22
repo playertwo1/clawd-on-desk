@@ -27,20 +27,32 @@ const AGENT_OPTS = {
 const LIVE_IDENTITY = { ok: true, reason: null, port: 23333, ownerPid: process.pid };
 
 function snapshotJson(procs) {
-  return JSON.stringify(procs.map((p) => ({
-    ProcessId: p.pid, Name: p.name, ParentProcessId: p.ppid,
-    CommandLine: typeof p.cmd === "string" ? p.cmd : null,
-  })));
+  return JSON.stringify(
+    procs.map((p) => ({
+      ProcessId: p.pid,
+      Name: p.name,
+      ParentProcessId: p.ppid,
+      CommandLine: typeof p.cmd === "string" ? p.cmd : null,
+    }))
+  );
 }
-const LIVE_TREE = () => snapshotJson([
-  { pid: 500, name: "node.exe", ppid: 600, cmd: "node C:/x/claude-code/cli.js" },
-  { pid: 600, name: "windowsterminal.exe", ppid: 0 },
-]);
+const LIVE_TREE = () =>
+  snapshotJson([
+    { pid: 500, name: "node.exe", ppid: 600, cmd: "node C:/x/claude-code/cli.js" },
+    { pid: 600, name: "windowsterminal.exe", ppid: 0 },
+  ]);
 
 // Builds a resolver over a mock-loaded shared-process and counts every
 // execFileSync. `identity` is what the injected gate reads; `env` drives
 // CLAWD_REMOTE. Nothing here reads the real ~/.clawd/runtime.json.
-function mk({ platform = "win32", identity = LIVE_IDENTITY, env = {}, snapshot, startPid = 500, alive } = {}) {
+function mk({
+  platform = "win32",
+  identity = LIVE_IDENTITY,
+  env = {},
+  snapshot,
+  startPid = 500,
+  alive,
+} = {}) {
   let spawns = 0;
   let identityReads = 0;
   const execFileSyncMock = (...args) => {
@@ -53,9 +65,12 @@ function mk({ platform = "win32", identity = LIVE_IDENTITY, env = {}, snapshot, 
     ...AGENT_OPTS,
     platformConfig: mod.getPlatformConfig(),
     startPid,
-    readRuntimeIdentity: () => { identityReads++; return identity; },
+    readRuntimeIdentity: () => {
+      identityReads++;
+      return identity;
+    },
     env,
-    ...(alive ? { } : {}),
+    ...(alive ? {} : {}),
   });
   return { mod, resolve, cleanup, spawns: () => spawns, identityReads: () => identityReads };
 }
@@ -67,14 +82,22 @@ function mk({ platform = "win32", identity = LIVE_IDENTITY, env = {}, snapshot, 
 describe("#681 offline gate — Windows resolver refuses to spawn when Clawd is gone", () => {
   // Each row is a distinct way "Clawd is not usefully running" presents on disk.
   const OFFLINE_IDENTITIES = [
-    ["runtime.json missing (the normal case — Quit deletes it)",
-      { ok: false, reason: "runtime-missing", port: null, ownerPid: null }],
-    ["app mismatch (some other tool's file at that path)",
-      { ok: false, reason: "runtime-app-mismatch", port: null, ownerPid: null }],
-    ["port outside the bindable range",
-      { ok: false, reason: "runtime-port-invalid", port: null, ownerPid: null }],
-    ["no ownerPid (a pre-#681 Clawd wrote it) — fail closed, do not guess",
-      { ok: false, reason: "runtime-owner-invalid", port: 23333, ownerPid: null }],
+    [
+      "runtime.json missing (the normal case — Quit deletes it)",
+      { ok: false, reason: "runtime-missing", port: null, ownerPid: null },
+    ],
+    [
+      "app mismatch (some other tool's file at that path)",
+      { ok: false, reason: "runtime-app-mismatch", port: null, ownerPid: null },
+    ],
+    [
+      "port outside the bindable range",
+      { ok: false, reason: "runtime-port-invalid", port: null, ownerPid: null },
+    ],
+    [
+      "no ownerPid (a pre-#681 Clawd wrote it) — fail closed, do not guess",
+      { ok: false, reason: "runtime-owner-invalid", port: 23333, ownerPid: null },
+    ],
   ];
 
   for (const [label, identity] of OFFLINE_IDENTITIES) {
@@ -82,7 +105,11 @@ describe("#681 offline gate — Windows resolver refuses to spawn when Clawd is 
       const h = mk({ identity });
       try {
         const r = h.resolve();
-        assert.strictEqual(h.spawns(), 0, "MUST NOT spawn PowerShell — this is the whole point of #681");
+        assert.strictEqual(
+          h.spawns(),
+          0,
+          "MUST NOT spawn PowerShell — this is the whole point of #681"
+        );
         assert.strictEqual(h.identityReads(), 1, "the gate reads the identity exactly once");
         assert.strictEqual(r.attempted, false, "we never tried");
         assert.strictEqual(r.skipReason, "clawd-offline");
@@ -96,7 +123,9 @@ describe("#681 offline gate — Windows resolver refuses to spawn when Clawd is 
         assert.strictEqual(r.foregroundWtHwnd, null);
         assert.strictEqual(r.tmuxSocket, null);
         assert.strictEqual(r.tmuxClient, null);
-      } finally { h.cleanup(); }
+      } finally {
+        h.cleanup();
+      }
     });
   }
 
@@ -107,11 +136,17 @@ describe("#681 offline gate — Windows resolver refuses to spawn when Clawd is 
     const h = mk({ identity: { ok: true, reason: null, port: 23333, ownerPid: deadPid } });
     try {
       const r = h.resolve();
-      assert.strictEqual(h.spawns(), 0, "a dead owner must not spawn — file presence is not liveness");
+      assert.strictEqual(
+        h.spawns(),
+        0,
+        "a dead owner must not spawn — file presence is not liveness"
+      );
       assert.strictEqual(r.skipReason, "clawd-offline");
       assert.strictEqual(r.attempted, false);
       assert.strictEqual(r.stablePid, null);
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 
   it("CLAWD_REMOTE never resolves the local tree, even when the local runtime is perfectly live", () => {
@@ -121,11 +156,17 @@ describe("#681 offline gate — Windows resolver refuses to spawn when Clawd is 
     try {
       const r = h.resolve();
       assert.strictEqual(h.spawns(), 0);
-      assert.strictEqual(r.skipReason, "clawd-remote", "distinct from clawd-offline: Clawd IS running, just not for us");
+      assert.strictEqual(
+        r.skipReason,
+        "clawd-remote",
+        "distinct from clawd-offline: Clawd IS running, just not for us"
+      );
       assert.strictEqual(r.attempted, false);
       assert.strictEqual(r.stablePid, null);
       assert.deepStrictEqual(r.pidChain, []);
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 
   it("CLAWD_REMOTE=0 / false are not remote (matches isRemoteHookMode)", () => {
@@ -135,19 +176,25 @@ describe("#681 offline gate — Windows resolver refuses to spawn when Clawd is 
         const r = h.resolve();
         assert.strictEqual(h.spawns(), 1, `CLAWD_REMOTE=${value} must NOT suppress the local walk`);
         assert.strictEqual(r.stablePid, 600);
-      } finally { h.cleanup(); }
+      } finally {
+        h.cleanup();
+      }
     }
   });
 
   it("the gate short-circuits: a failing gate never reads the identity twice, and memoizes", () => {
-    const h = mk({ identity: { ok: false, reason: "runtime-missing", port: null, ownerPid: null } });
+    const h = mk({
+      identity: { ok: false, reason: "runtime-missing", port: null, ownerPid: null },
+    });
     try {
       const r1 = h.resolve();
       const r2 = h.resolve();
       assert.strictEqual(r1, r2, "the unavailable result is memoized like any other");
       assert.strictEqual(h.spawns(), 0);
       assert.strictEqual(h.identityReads(), 1, "one hook process asks once");
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 });
 
@@ -167,7 +214,9 @@ describe("#681 gate — a live Clawd leaves the online success path exactly as i
       assert.strictEqual(r.agentPid, 500);
       assert.strictEqual(r.agentCommandLine, "node C:/x/claude-code/cli.js");
       assert.deepStrictEqual(r.pidChain, [500, 600]);
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 
   it("the online success shape stays the pre-#681 10 fields — no attempted/skipReason leak", () => {
@@ -177,10 +226,20 @@ describe("#681 gate — a live Clawd leaves the online success path exactly as i
     const h = mk({ identity: LIVE_IDENTITY });
     try {
       assert.deepStrictEqual(Object.keys(h.resolve()).sort(), [
-        "agentCommandLine", "agentPid", "detectedEditor", "foregroundWtHwnd", "pidChain",
-        "snapshotOk", "stablePid", "terminalPid", "tmuxClient", "tmuxSocket",
+        "agentCommandLine",
+        "agentPid",
+        "detectedEditor",
+        "foregroundWtHwnd",
+        "pidChain",
+        "snapshotOk",
+        "stablePid",
+        "terminalPid",
+        "tmuxClient",
+        "tmuxSocket",
       ]);
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 });
 
@@ -193,8 +252,18 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
     ["empty stdout", () => ""],
     ["whitespace-only stdout", () => "   \n  "],
     ["unparseable stdout", () => "Get-CimInstance : Access denied"],
-    ["execFileSync throws (spawn blocked)", () => { throw new Error("EPERM: spawn blocked"); }],
-    ["execFileSync times out", () => { throw Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT" }); }],
+    [
+      "execFileSync throws (spawn blocked)",
+      () => {
+        throw new Error("EPERM: spawn blocked");
+      },
+    ],
+    [
+      "execFileSync times out",
+      () => {
+        throw Object.assign(new Error("ETIMEDOUT"), { code: "ETIMEDOUT" });
+      },
+    ],
     ["valid JSON, but an empty process list", () => "[]"],
   ];
 
@@ -204,17 +273,27 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
       try {
         const r = h.resolve();
         assert.strictEqual(h.spawns(), 1, "we DID try — the gate let us through");
-        assert.strictEqual(r.attempted, true, "distinguishes 'tried and failed' from 'never tried'");
+        assert.strictEqual(
+          r.attempted,
+          true,
+          "distinguishes 'tried and failed' from 'never tried'"
+        );
         assert.strictEqual(r.skipReason, "snapshot-failed");
         assert.strictEqual(r.snapshotOk, false);
-        assert.strictEqual(r.stablePid, null, "must NOT be startPid — that is the per-event hook wrapper");
+        assert.strictEqual(
+          r.stablePid,
+          null,
+          "must NOT be startPid — that is the per-event hook wrapper"
+        );
         assert.notStrictEqual(r.stablePid, 4242);
         assert.notStrictEqual(r.stablePid, process.ppid);
         assert.strictEqual(r.terminalPid, null);
         assert.strictEqual(r.agentPid, null);
         assert.deepStrictEqual(r.pidChain, []);
         assert.strictEqual(r.foregroundWtHwnd, null);
-      } finally { h.cleanup(); }
+      } finally {
+        h.cleanup();
+      }
     });
   }
 
@@ -232,26 +311,39 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
     const h = mk({
       identity: LIVE_IDENTITY,
       startPid: 424242, // never appears in the snapshot below
-      snapshot: () => snapshotJson([
-        { pid: 1000, name: "explorer.exe", ppid: 0 },
-        { pid: 1001, name: "chrome.exe", ppid: 1000 },
-        { pid: 1002, name: "windowsterminal.exe", ppid: 1000 },
-      ]),
+      snapshot: () =>
+        snapshotJson([
+          { pid: 1000, name: "explorer.exe", ppid: 0 },
+          { pid: 1001, name: "chrome.exe", ppid: 1000 },
+          { pid: 1002, name: "windowsterminal.exe", ppid: 1000 },
+        ]),
     });
     try {
       const r = h.resolve();
-      assert.strictEqual(h.spawns(), 1, "the snapshot ran and succeeded — this is not the empty case");
+      assert.strictEqual(
+        h.spawns(),
+        1,
+        "the snapshot ran and succeeded — this is not the empty case"
+      );
       assert.strictEqual(r.stablePid, null, "must NOT echo back the unverified startPid");
       assert.notStrictEqual(r.stablePid, 424242);
       assert.strictEqual(r.attempted, true);
-      assert.strictEqual(r.skipReason, "snapshot-self-not-found",
-        "distinct from snapshot-failed: the snapshot worked, our process just was not in it");
+      assert.strictEqual(
+        r.skipReason,
+        "snapshot-self-not-found",
+        "distinct from snapshot-failed: the snapshot worked, our process just was not in it"
+      );
       assert.strictEqual(r.snapshotOk, false, "no usable data, whatever the raw row count was");
       assert.strictEqual(r.agentPid, null);
       assert.deepStrictEqual(r.pidChain, []);
-      assert.strictEqual(r.foregroundWtHwnd, null,
-        "with no located process there is no session to attach a foreground window to");
-    } finally { h.cleanup(); }
+      assert.strictEqual(
+        r.foregroundWtHwnd,
+        null,
+        "with no located process there is no session to attach a foreground window to"
+      );
+    } finally {
+      h.cleanup();
+    }
   });
 
   it("a foreground WT handle in an otherwise-unusable snapshot is dropped, not guessed onto a session", () => {
@@ -262,17 +354,22 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
     const h = mk({
       identity: LIVE_IDENTITY,
       startPid: 424242,
-      snapshot: () => JSON.stringify({
-        processes: [{ ProcessId: 1002, Name: "windowsterminal.exe", ParentProcessId: 0, CommandLine: null }],
-        foreground: { hwnd: "987654", pid: 1002, className: "CASCADIA_HOSTING_WINDOW_CLASS" },
-      }),
+      snapshot: () =>
+        JSON.stringify({
+          processes: [
+            { ProcessId: 1002, Name: "windowsterminal.exe", ParentProcessId: 0, CommandLine: null },
+          ],
+          foreground: { hwnd: "987654", pid: 1002, className: "CASCADIA_HOSTING_WINDOW_CLASS" },
+        }),
     });
     try {
       const r = h.resolve();
       assert.strictEqual(r.foregroundWtHwnd, null, "a real handle, deliberately discarded");
       assert.strictEqual(r.stablePid, null);
       assert.strictEqual(r.skipReason, "snapshot-self-not-found");
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 
   it("finding only ourselves is enough to report — one verified row is not a guess", () => {
@@ -282,7 +379,10 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
     const h = mk({
       identity: LIVE_IDENTITY,
       startPid: 500,
-      snapshot: () => snapshotJson([{ pid: 500, name: "node.exe", ppid: 0, cmd: "node C:/x/claude-code/cli.js" }]),
+      snapshot: () =>
+        snapshotJson([
+          { pid: 500, name: "node.exe", ppid: 0, cmd: "node C:/x/claude-code/cli.js" },
+        ]),
     });
     try {
       const r = h.resolve();
@@ -290,7 +390,9 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
       assert.deepStrictEqual(r.pidChain, [500]);
       assert.strictEqual(r.snapshotOk, true);
       assert.strictEqual(r.skipReason, undefined, "success keeps the pre-#681 10-field shape");
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 
   it("a walk that finds the tree but no terminal still reports the real ancestor (not a regression)", () => {
@@ -300,18 +402,25 @@ describe("#681 no-degraded — an attempted-but-failed snapshot reports nothing,
     const h = mk({
       identity: LIVE_IDENTITY,
       startPid: 500,
-      snapshot: () => snapshotJson([
-        { pid: 500, name: "node.exe", ppid: 600, cmd: "node C:/x/claude-code/cli.js" },
-        { pid: 600, name: "mystery-host.exe", ppid: 0 },
-      ]),
+      snapshot: () =>
+        snapshotJson([
+          { pid: 500, name: "node.exe", ppid: 600, cmd: "node C:/x/claude-code/cli.js" },
+          { pid: 600, name: "mystery-host.exe", ppid: 0 },
+        ]),
     });
     try {
       const r = h.resolve();
       assert.strictEqual(r.snapshotOk, true, "the snapshot worked — it just had no terminal in it");
       assert.strictEqual(r.terminalPid, null);
-      assert.strictEqual(r.stablePid, 600, "lastGoodPid is a REAL walked ancestor here, not startPid");
+      assert.strictEqual(
+        r.stablePid,
+        600,
+        "lastGoodPid is a REAL walked ancestor here, not startPid"
+      );
       assert.strictEqual(r.agentPid, 500);
-    } finally { h.cleanup(); }
+    } finally {
+      h.cleanup();
+    }
   });
 });
 
@@ -356,7 +465,9 @@ describe("#681 — POSIX never consults the runtime gate", () => {
         assert.deepStrictEqual(r.pidChain, [500, 600]);
         assert.strictEqual(r.attempted, undefined, "POSIX success keeps the pre-#681 shape");
         assert.strictEqual(r.skipReason, undefined);
-      } finally { cleanup(); }
+      } finally {
+        cleanup();
+      }
     });
   }
 });
@@ -379,15 +490,23 @@ describe("#681 — processAlive is the gate's liveness primitive (and only that)
     // proof: it does not show the PID is still Clawd (plan §14.1).
     const origKill = process.kill;
     try {
-      process.kill = () => { throw Object.assign(new Error("EPERM"), { code: "EPERM" }); };
+      process.kill = () => {
+        throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      };
       assert.strictEqual(processAlive(1234), true);
-    } finally { process.kill = origKill; }
+    } finally {
+      process.kill = origKill;
+    }
   });
 
   it("true for this very process; false for junk input", () => {
     assert.strictEqual(processAlive(process.pid), true);
     for (const junk of [0, -1, null, undefined, NaN, "abc", {}]) {
-      assert.strictEqual(processAlive(junk), false, `${JSON.stringify(junk)} must not read as alive`);
+      assert.strictEqual(
+        processAlive(junk),
+        false,
+        `${JSON.stringify(junk)} must not read as alive`
+      );
     }
   });
 });
@@ -416,9 +535,11 @@ describe("#681 — the gate structurally precedes child_process", () => {
     const requireMatch = body.match(CP_REQUIRE);
     assert.ok(gateAt > 0, "the gate must be called inside computeFreshSnapshot");
     assert.ok(requireMatch, "child_process must still be required lazily inside the function");
-    assert.ok(gateAt < requireMatch.index,
-      "the runtime gate MUST come before require(\"child_process\") — otherwise a clean offline "
-      + "is merely fast rather than structurally spawn-free (#681)");
+    assert.ok(
+      gateAt < requireMatch.index,
+      'the runtime gate MUST come before require("child_process") — otherwise a clean offline ' +
+        "is merely fast rather than structurally spawn-free (#681)"
+    );
   });
 
   it("the module never requires child_process at load time", () => {

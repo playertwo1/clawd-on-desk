@@ -20,21 +20,25 @@
 const SEAM_TOLERANCE_PX = 4;
 
 function isFiniteRect(rect) {
-  return !!rect
-    && Number.isFinite(rect.x)
-    && Number.isFinite(rect.y)
-    && Number.isFinite(rect.width)
-    && Number.isFinite(rect.height);
+  return (
+    !!rect &&
+    Number.isFinite(rect.x) &&
+    Number.isFinite(rect.y) &&
+    Number.isFinite(rect.width) &&
+    Number.isFinite(rect.height)
+  );
 }
 
 function isUsableDisplay(display) {
-  return !!display
-    && isFiniteRect(display.bounds)
-    && isFiniteRect(display.workArea)
-    && display.bounds.width > 0
-    && display.bounds.height > 0
-    && display.workArea.width > 0
-    && display.workArea.height > 0;
+  return (
+    !!display &&
+    isFiniteRect(display.bounds) &&
+    isFiniteRect(display.workArea) &&
+    display.bounds.width > 0 &&
+    display.bounds.height > 0 &&
+    display.workArea.width > 0 &&
+    display.workArea.height > 0
+  );
 }
 
 function overlapsVerticalBand(bounds, yMid) {
@@ -47,26 +51,29 @@ function overlapsVerticalBand(bounds, yMid) {
 function findLocalDisplay(displays, workArea) {
   const cx = workArea.x + workArea.width / 2;
   const cy = workArea.y + workArea.height / 2;
-  return displays.find((d) =>
-    cx >= d.workArea.x && cx <= d.workArea.x + d.workArea.width &&
-    cy >= d.workArea.y && cy <= d.workArea.y + d.workArea.height
-  ) || null;
+  return (
+    displays.find(
+      (d) =>
+        cx >= d.workArea.x &&
+        cx <= d.workArea.x + d.workArea.width &&
+        cy >= d.workArea.y &&
+        cy <= d.workArea.y + d.workArea.height
+    ) || null
+  );
 }
 
 function resolveSide(edge, workArea, localBounds, displays, local, yMid) {
-  const workAreaBoundary = edge === "right"
-    ? workArea.x + workArea.width
-    : workArea.x;
-  const physicalBoundary = edge === "right"
-    ? localBounds.x + localBounds.width
-    : localBounds.x;
+  const workAreaBoundary = edge === "right" ? workArea.x + workArea.width : workArea.x;
+  const physicalBoundary = edge === "right" ? localBounds.x + localBounds.width : localBounds.x;
 
   const yMidUsable = Number.isFinite(yMid);
-  const hasAdjacentDisplay = yMidUsable && displays.some((d) => {
-    if (d === local || !overlapsVerticalBand(d.bounds, yMid)) return false;
-    const neighbourEdge = edge === "right" ? d.bounds.x : d.bounds.x + d.bounds.width;
-    return Math.abs(neighbourEdge - physicalBoundary) <= SEAM_TOLERANCE_PX;
-  });
+  const hasAdjacentDisplay =
+    yMidUsable &&
+    displays.some((d) => {
+      if (d === local || !overlapsVerticalBand(d.bounds, yMid)) return false;
+      const neighbourEdge = edge === "right" ? d.bounds.x : d.bounds.x + d.bounds.width;
+      return Math.abs(neighbourEdge - physicalBoundary) <= SEAM_TOLERANCE_PX;
+    });
 
   // "Outer" is a pure topology question: is there another display to go to
   // past this edge? A side dock does NOT change that answer — its effect
@@ -104,9 +111,8 @@ function resolveHorizontalEdgeContext({ displays, workArea, yMid } = {}) {
   // bounds === workArea here: with no real display metadata we can't tell
   // physical bounds from workArea, so both edges collapse to the same
   // boundary (no dock, no neighbour).
-  const displaysForLookup = usableDisplays.length > 0
-    ? usableDisplays
-    : [{ bounds: wa, workArea: wa }];
+  const displaysForLookup =
+    usableDisplays.length > 0 ? usableDisplays : [{ bounds: wa, workArea: wa }];
 
   const local = findLocalDisplay(displaysForLookup, wa);
   const localBounds = local ? local.bounds : wa;

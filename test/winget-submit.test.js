@@ -35,20 +35,24 @@ function fixture() {
   const fileDigests = Object.fromEntries(
     expectedManifestPaths(plan).map((relativePath) => {
       const content = fs.readFileSync(
-        path.join(plan.generatedManifestDirectory, path.basename(relativePath)),
+        path.join(plan.generatedManifestDirectory, path.basename(relativePath))
       );
       return [relativePath, `sha256:${crypto.createHash("sha256").update(content).digest("hex")}`];
-    }),
+    })
   );
-  fs.writeFileSync(expectedDigests, JSON.stringify({
-    schemaVersion: 1,
-    packageIdentifier: "playertwo1.clawd-on-desk",
-    version: plan.version,
-    releaseTag: plan.releaseTag,
-    manifestDirectory: plan.manifestRelativePath,
-    fileDigests,
-    errors: [],
-  }), "utf8");
+  fs.writeFileSync(
+    expectedDigests,
+    JSON.stringify({
+      schemaVersion: 1,
+      packageIdentifier: "playertwo1.clawd-on-desk",
+      version: plan.version,
+      releaseTag: plan.releaseTag,
+      manifestDirectory: plan.manifestRelativePath,
+      fileDigests,
+      errors: [],
+    }),
+    "utf8"
+  );
   return { root, generatedRoot, expectedDigests, plan };
 }
 
@@ -64,7 +68,7 @@ function fakeExecutor(
     existingPullRequest = false,
     ownPullRequest = false,
     searchResponse = null,
-  } = {},
+  } = {}
 ) {
   const calls = [];
   const execute = (command, args, options = {}) => {
@@ -77,24 +81,29 @@ function fakeExecutor(
     if (command === "gh" && args.includes("search/issues")) {
       return {
         status: 0,
-        stdout: JSON.stringify(searchResponse || {
-          total_count: existingPullRequest ? 1 : 0,
-          incomplete_results: false,
-          items: existingPullRequest
-            ? [{ number: 42, html_url: "https://github.com/microsoft/winget-pkgs/pull/42" }]
-            : [],
-        }),
+        stdout: JSON.stringify(
+          searchResponse || {
+            total_count: existingPullRequest ? 1 : 0,
+            incomplete_results: false,
+            items: existingPullRequest
+              ? [{ number: 42, html_url: "https://github.com/microsoft/winget-pkgs/pull/42" }]
+              : [],
+          }
+        ),
         stderr: "",
       };
     }
-    if (command === "gh" && args.includes("repos/microsoft/winget-pkgs/pulls") &&
-        args.some((arg) => arg.startsWith("head="))) {
+    if (
+      command === "gh" &&
+      args.includes("repos/microsoft/winget-pkgs/pulls") &&
+      args.some((arg) => arg.startsWith("head="))
+    ) {
       return {
         status: 0,
         stdout: JSON.stringify(
           ownPullRequest
             ? [{ number: 41, html_url: "https://github.com/microsoft/winget-pkgs/pull/41" }]
-            : [],
+            : []
         ),
         stderr: "",
       };
@@ -102,9 +111,9 @@ function fakeExecutor(
     if (command === "gh" && args.some((arg) => /\/pulls\/(41|42)\/files/.test(arg))) {
       return {
         status: 0,
-        stdout: JSON.stringify([[
-          { filename: `${testFixture.plan.manifestRelativePath}/${MANIFEST_FILES.version}` },
-        ]]),
+        stdout: JSON.stringify([
+          [{ filename: `${testFixture.plan.manifestRelativePath}/${MANIFEST_FILES.version}` }],
+        ]),
         stderr: "",
       };
     }
@@ -158,10 +167,7 @@ describe("WinGet submit planner", () => {
     const plan = buildSubmissionPlan({ ...INPUT, generatedRoot: "/tmp/generated" });
     assert.equal(plan.version, "1.2.3");
     assert.equal(plan.branch, "automation/clawd-1.2.3");
-    assert.equal(
-      plan.manifestRelativePath,
-      "manifests/p/playertwo1/clawd-on-desk/1.2.3",
-    );
+    assert.equal(plan.manifestRelativePath, "manifests/p/playertwo1/clawd-on-desk/1.2.3");
     assert.equal(expectedManifestPaths(plan).length, 4);
   });
 
@@ -173,17 +179,18 @@ describe("WinGet submit planner", () => {
       { runAttempt: "$(echo)" },
       { sourceRepository: "owner/repo;echo" },
     ]) {
-      assert.throws(
-        () => buildSubmissionPlan({ ...INPUT, generatedRoot: "/tmp/generated", ...patch }),
+      assert.throws(() =>
+        buildSubmissionPlan({ ...INPUT, generatedRoot: "/tmp/generated", ...patch })
       );
     }
     assert.throws(
-      () => buildSubmissionPlan({
-        ...INPUT,
-        expectedDigests: "",
-        generatedRoot: "/tmp/generated",
-      }),
-      /expected digests report is required/,
+      () =>
+        buildSubmissionPlan({
+          ...INPUT,
+          expectedDigests: "",
+          generatedRoot: "/tmp/generated",
+        }),
+      /expected digests report is required/
     );
   });
 
@@ -199,14 +206,22 @@ describe("WinGet submit planner", () => {
   it("parses every CLI option and rejects unknown arguments", () => {
     assert.deepEqual(
       parseArgs([
-        "--fork-owner", "owner",
-        "--expected-digests", "digests.json",
-        "--generated-root", "generated",
-        "--output", "report.json",
-        "--release-tag", "v1.2.3",
-        "--run-attempt", "2",
-        "--run-id", "123",
-        "--source-repository", "owner/repo",
+        "--fork-owner",
+        "owner",
+        "--expected-digests",
+        "digests.json",
+        "--generated-root",
+        "generated",
+        "--output",
+        "report.json",
+        "--release-tag",
+        "v1.2.3",
+        "--run-attempt",
+        "2",
+        "--run-id",
+        "123",
+        "--source-repository",
+        "owner/repo",
       ]),
       {
         forkOwner: "owner",
@@ -217,7 +232,7 @@ describe("WinGet submit planner", () => {
         runAttempt: "2",
         runId: "123",
         sourceRepository: "owner/repo",
-      },
+      }
     );
     assert.throws(() => parseArgs(["--nope"]), /Unknown argument/);
   });
@@ -242,13 +257,10 @@ describe("WinGet submission transaction", () => {
           },
           execute: fake.execute,
           tempRoot: testFixture.root,
-        },
+        }
       );
       assert.equal(report.status, "submitted");
-      assert.equal(
-        report.pullRequestUrl,
-        "https://github.com/microsoft/winget-pkgs/pull/999999",
-      );
+      assert.equal(report.pullRequestUrl, "https://github.com/microsoft/winget-pkgs/pull/999999");
       assert.ok(fake.calls.some((call) => call.command === "git" && call.args[0] === "push"));
       assert.ok(fake.calls.some((call) => call.command === "gh" && call.args[0] === "pr"));
       for (const call of fake.calls) {
@@ -269,11 +281,14 @@ describe("WinGet submission transaction", () => {
           generatedRoot: testFixture.generatedRoot,
           expectedDigests: testFixture.expectedDigests,
         },
-        { env: { GH_TOKEN: "token" }, execute: fake.execute },
+        { env: { GH_TOKEN: "token" }, execute: fake.execute }
       );
       assert.equal(report.status, "skipped");
       assert.equal(report.reason, "already-published");
-      assert.equal(fake.calls.some((call) => call.command === "git"), false);
+      assert.equal(
+        fake.calls.some((call) => call.command === "git"),
+        false
+      );
     } finally {
       cleanup(testFixture);
     }
@@ -289,12 +304,15 @@ describe("WinGet submission transaction", () => {
           generatedRoot: testFixture.generatedRoot,
           expectedDigests: testFixture.expectedDigests,
         },
-        { env: { GH_TOKEN: "token" }, execute: fake.execute },
+        { env: { GH_TOKEN: "token" }, execute: fake.execute }
       );
       assert.equal(report.status, "skipped");
       assert.equal(report.reason, "open-pull-request");
       assert.equal(report.pullRequestUrl, "https://github.com/microsoft/winget-pkgs/pull/42");
-      assert.equal(fake.calls.some((call) => call.command === "git"), false);
+      assert.equal(
+        fake.calls.some((call) => call.command === "git"),
+        false
+      );
     } finally {
       cleanup(testFixture);
     }
@@ -310,12 +328,15 @@ describe("WinGet submission transaction", () => {
           generatedRoot: testFixture.generatedRoot,
           expectedDigests: testFixture.expectedDigests,
         },
-        { env: { GH_TOKEN: "token" }, execute: fake.execute },
+        { env: { GH_TOKEN: "token" }, execute: fake.execute }
       );
       assert.equal(report.status, "skipped");
       assert.equal(report.reason, "open-pull-request");
       assert.equal(report.pullRequestUrl, "https://github.com/microsoft/winget-pkgs/pull/41");
-      assert.equal(fake.calls.some((call) => call.command === "git"), false);
+      assert.equal(
+        fake.calls.some((call) => call.command === "git"),
+        false
+      );
     } finally {
       cleanup(testFixture);
     }
@@ -326,19 +347,20 @@ describe("WinGet submission transaction", () => {
     try {
       fs.appendFileSync(
         path.join(testFixture.plan.generatedManifestDirectory, MANIFEST_FILES.version),
-        "changed\n",
+        "changed\n"
       );
       const fake = fakeExecutor(testFixture);
       assert.throws(
-        () => runSubmission(
-          {
-            ...INPUT,
-            generatedRoot: testFixture.generatedRoot,
-            expectedDigests: testFixture.expectedDigests,
-          },
-          { env: { GH_TOKEN: "token" }, execute: fake.execute },
-        ),
-        /changed after validation/,
+        () =>
+          runSubmission(
+            {
+              ...INPUT,
+              generatedRoot: testFixture.generatedRoot,
+              expectedDigests: testFixture.expectedDigests,
+            },
+            { env: { GH_TOKEN: "token" }, execute: fake.execute }
+          ),
+        /changed after validation/
       );
       assert.equal(fake.calls.length, 0);
     } finally {
@@ -351,17 +373,21 @@ describe("WinGet submission transaction", () => {
     try {
       const fake = fakeExecutor(testFixture, { branchExists: true });
       assert.throws(
-        () => runSubmission(
-          {
-            ...INPUT,
-            generatedRoot: testFixture.generatedRoot,
-            expectedDigests: testFixture.expectedDigests,
-          },
-          { env: { GH_TOKEN: "token" }, execute: fake.execute },
-        ),
-        /exists without an open pull request/,
+        () =>
+          runSubmission(
+            {
+              ...INPUT,
+              generatedRoot: testFixture.generatedRoot,
+              expectedDigests: testFixture.expectedDigests,
+            },
+            { env: { GH_TOKEN: "token" }, execute: fake.execute }
+          ),
+        /exists without an open pull request/
       );
-      assert.equal(fake.calls.some((call) => call.command === "git"), false);
+      assert.equal(
+        fake.calls.some((call) => call.command === "git"),
+        false
+      );
     } finally {
       cleanup(testFixture);
     }
@@ -377,17 +403,21 @@ describe("WinGet submission transaction", () => {
       try {
         const fake = fakeExecutor(testFixture, { searchResponse });
         assert.throws(
-          () => runSubmission(
-            {
-              ...INPUT,
-              generatedRoot: testFixture.generatedRoot,
-              expectedDigests: testFixture.expectedDigests,
-            },
-            { env: { GH_TOKEN: "token" }, execute: fake.execute },
-          ),
-          /unexpected shape|incomplete/,
+          () =>
+            runSubmission(
+              {
+                ...INPUT,
+                generatedRoot: testFixture.generatedRoot,
+                expectedDigests: testFixture.expectedDigests,
+              },
+              { env: { GH_TOKEN: "token" }, execute: fake.execute }
+            ),
+          /unexpected shape|incomplete/
         );
-        assert.equal(fake.calls.some((call) => call.command === "git"), false);
+        assert.equal(
+          fake.calls.some((call) => call.command === "git"),
+          false
+        );
       } finally {
         cleanup(testFixture);
       }
@@ -399,15 +429,16 @@ describe("WinGet submission transaction", () => {
     try {
       const fake = fakeExecutor(testFixture);
       assert.throws(
-        () => runSubmission(
-          {
-            ...INPUT,
-            generatedRoot: testFixture.generatedRoot,
-            expectedDigests: testFixture.expectedDigests,
-          },
-          { env: {}, execute: fake.execute },
-        ),
-        /GH_TOKEN is required/,
+        () =>
+          runSubmission(
+            {
+              ...INPUT,
+              generatedRoot: testFixture.generatedRoot,
+              expectedDigests: testFixture.expectedDigests,
+            },
+            { env: {}, execute: fake.execute }
+          ),
+        /GH_TOKEN is required/
       );
       assert.equal(fake.calls.length, 0);
     } finally {

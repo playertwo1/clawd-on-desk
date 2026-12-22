@@ -43,15 +43,19 @@ function emptyDay() {
 }
 
 function validMinuteArray(value, max) {
-  return Array.isArray(value) && value.length === 24
-    && value.every((entry) => Number.isInteger(entry) && entry >= 0 && entry <= max);
+  return (
+    Array.isArray(value) &&
+    value.length === 24 &&
+    value.every((entry) => Number.isInteger(entry) && entry >= 0 && entry <= max)
+  );
 }
 
 function normalizeBucketDay(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   if (!validMinuteArray(value.coverageMinutes, 24 * 60)) return null;
   if (!validMinuteArray(value.hourCapacities, 24 * 60)) return null;
-  if (value.coverageMinutes.some((minutes, hour) => minutes > value.hourCapacities[hour])) return null;
+  if (value.coverageMinutes.some((minutes, hour) => minutes > value.hourCapacities[hour]))
+    return null;
   return {
     coverageMinutes: value.coverageMinutes.slice(),
     hourCapacities: value.hourCapacities.slice(),
@@ -104,10 +108,13 @@ function createRecapCoverage(options = {}) {
     return store.childPath(`coverage-${month}.json`);
   }
 
-  function openPath() { return store.childPath("coverage-open.json"); }
+  function openPath() {
+    return store.childPath("coverage-open.json");
+  }
 
   function ensureMonth(month) {
-    if (!months.has(month)) months.set(month, { schemaVersion: COVERAGE_SCHEMA_VERSION, month, days: {} });
+    if (!months.has(month))
+      months.set(month, { schemaVersion: COVERAGE_SCHEMA_VERSION, month, days: {} });
     return months.get(month);
   }
 
@@ -125,7 +132,9 @@ function createRecapCoverage(options = {}) {
   function persistMonth(monthName) {
     const month = ensureMonth(monthName);
     if (Object.keys(month.days).length === 0) {
-      try { fs.unlinkSync(monthPath(monthName)); } catch (err) {
+      try {
+        fs.unlinkSync(monthPath(monthName));
+      } catch (err) {
         if (!err || err.code !== "ENOENT") throw err;
       }
       return;
@@ -136,7 +145,9 @@ function createRecapCoverage(options = {}) {
 
   function persistOpen() {
     if (!open) {
-      try { fs.unlinkSync(openPath()); } catch (err) {
+      try {
+        fs.unlinkSync(openPath());
+      } catch (err) {
         if (!err || err.code !== "ENOENT") throw err;
       }
       return;
@@ -158,7 +169,8 @@ function createRecapCoverage(options = {}) {
     let cursor = startedAt;
     while (cursor < endedAt) {
       const local = getZonedDateTimeParts(cursor, timeZoneId);
-      const elapsedInWallHourMs = local.localMinute * 60000 + local.localSecond * 1000 + (cursor % 1000);
+      const elapsedInWallHourMs =
+        local.localMinute * 60000 + local.localSecond * 1000 + (cursor % 1000);
       const next = Math.min(endedAt, cursor + Math.max(1, 3600000 - elapsedInWallHourMs));
       const day = ensureDay(targetMonths, local.localDate);
       let capacities = capacityCache.get(local.localDate);
@@ -186,13 +198,17 @@ function createRecapCoverage(options = {}) {
   function readOpenHeartbeat() {
     const filePath = openPath();
     let stat;
-    try { stat = fs.lstatSync(filePath); } catch (err) {
+    try {
+      stat = fs.lstatSync(filePath);
+    } catch (err) {
       if (err && err.code === "ENOENT") return null;
       throw err;
     }
     const saved = stat.isFile() ? store.readJson(filePath) : null;
     if (!saved || saved.schemaVersion !== COVERAGE_SCHEMA_VERSION) {
-      try { store.quarantine(filePath, "invalid-open"); } catch (err) {
+      try {
+        store.quarantine(filePath, "invalid-open");
+      } catch (err) {
         if (!err || err.code !== "ENOENT") throw err;
       }
       warn("Clawd: discarded invalid recap coverage heartbeat");
@@ -200,14 +216,18 @@ function createRecapCoverage(options = {}) {
     }
     const duration = saved.lastHeartbeatAt - saved.startedAt;
     if (
-      !Number.isSafeInteger(saved.startedAt) || !Number.isSafeInteger(saved.lastHeartbeatAt)
-      || saved.startedAt < 0 || saved.lastHeartbeatAt < saved.startedAt
-      || !isValidTimeZone(saved.timeZoneId)
-      || duration > HEARTBEAT_MS
-      || saved.lastHeartbeatAt > now() + MAX_OPEN_FUTURE_SKEW_MS
+      !Number.isSafeInteger(saved.startedAt) ||
+      !Number.isSafeInteger(saved.lastHeartbeatAt) ||
+      saved.startedAt < 0 ||
+      saved.lastHeartbeatAt < saved.startedAt ||
+      !isValidTimeZone(saved.timeZoneId) ||
+      duration > HEARTBEAT_MS ||
+      saved.lastHeartbeatAt > now() + MAX_OPEN_FUTURE_SKEW_MS
     ) {
       warn("Clawd: discarded invalid recap coverage heartbeat");
-      try { fs.unlinkSync(filePath); } catch {}
+      try {
+        fs.unlinkSync(filePath);
+      } catch {}
       return null;
     }
     return saved;
@@ -224,7 +244,9 @@ function createRecapCoverage(options = {}) {
     months.clear();
     const savedOpen = readOpenHeartbeat();
     let names = [];
-    try { names = store.listDirectory(); } catch (err) {
+    try {
+      names = store.listDirectory();
+    } catch (err) {
       if (!err || err.code !== "ENOENT") throw err;
     }
     for (const name of names) {
@@ -233,10 +255,10 @@ function createRecapCoverage(options = {}) {
       const filePath = store.childPath(name);
       const parsed = store.readJson(filePath);
       if (
-        !parsed
-        || parsed.schemaVersion !== COVERAGE_SCHEMA_VERSION
-        || parsed.month !== match[1]
-        || !hasSafeCoverageFanout(parsed)
+        !parsed ||
+        parsed.schemaVersion !== COVERAGE_SCHEMA_VERSION ||
+        parsed.month !== match[1] ||
+        !hasSafeCoverageFanout(parsed)
       ) {
         store.quarantine(filePath, "invalid-coverage");
         warn("Clawd: quarantined invalid recap coverage file");
@@ -244,7 +266,11 @@ function createRecapCoverage(options = {}) {
       }
       const month = { schemaVersion: COVERAGE_SCHEMA_VERSION, month: match[1], days: {} };
       for (const [localDate, candidate] of Object.entries(parsed.days || {})) {
-        try { parseLocalDate(localDate); } catch { continue; }
+        try {
+          parseLocalDate(localDate);
+        } catch {
+          continue;
+        }
         if (!localDate.startsWith(`${match[1]}-`)) continue;
         const day = normalizeBucketDay(candidate);
         if (day) month.days[localDate] = day;
@@ -258,7 +284,11 @@ function createRecapCoverage(options = {}) {
     if (!open || heartbeatTimer) return;
     heartbeatTimer = setTimer(() => {
       heartbeatTimer = null;
-      try { tick(now()); } catch (err) { warn("Clawd: recap coverage heartbeat failed", err); }
+      try {
+        tick(now());
+      } catch (err) {
+        warn("Clawd: recap coverage heartbeat failed", err);
+      }
       scheduleHeartbeat();
     }, heartbeatMs);
     if (heartbeatTimer && typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
@@ -340,19 +370,30 @@ function createRecapCoverage(options = {}) {
     const projected = new Map();
     if (open) {
       const projectionMonths = new Map();
-      accumulateInterval(projectionMonths, open.startedAt, Math.max(open.startedAt, queryNow), open.timeZoneId);
+      accumulateInterval(
+        projectionMonths,
+        open.startedAt,
+        Math.max(open.startedAt, queryNow),
+        open.timeZoneId
+      );
       for (const month of projectionMonths.values()) {
         for (const [date, day] of Object.entries(month.days)) projected.set(date, day);
       }
     }
     const result = [];
-    for (let date = startDate; compareLocalDates(date, endDate) <= 0; date = addLocalDays(date, 1)) {
+    for (
+      let date = startDate;
+      compareLocalDates(date, endDate) <= 0;
+      date = addLocalDays(date, 1)
+    ) {
       const storedMonth = months.get(monthOf(date));
       const stored = storedMonth && storedMonth.days[date];
-      const day = stored ? {
-        coverageMinutes: stored.coverageMinutes.slice(),
-        hourCapacities: stored.hourCapacities.slice(),
-      } : emptyDay();
+      const day = stored
+        ? {
+            coverageMinutes: stored.coverageMinutes.slice(),
+            hourCapacities: stored.hourCapacities.slice(),
+          }
+        : emptyDay();
       const current = projected.get(date);
       if (current) {
         mergeCapacities(day.hourCapacities, current.hourCapacities);

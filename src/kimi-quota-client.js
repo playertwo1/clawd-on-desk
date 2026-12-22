@@ -46,8 +46,10 @@ function parseJsonObject(buffer) {
 
 function hasAccessTerminatedCode(value) {
   if (!isPlainObject(value)) return false;
-  return value.code === "access_terminated"
-    || (isPlainObject(value.error) && value.error.code === "access_terminated");
+  return (
+    value.code === "access_terminated" ||
+    (isPlainObject(value.error) && value.error.code === "access_terminated")
+  );
 }
 
 function classifyHttpResponse(statusCode, headers, body, nowMs) {
@@ -89,11 +91,13 @@ function createKimiQuotaClient(options = {}) {
   const userAgent = `Clawd/${appVersion} KimiQuota/experimental`;
 
   function fetchUsage(apiKey, fetchOptions = {}) {
-    if (typeof apiKey !== "string"
-        || !apiKey
-        || apiKey.length > MAX_API_KEY_LENGTH
-        || apiKey.trim() !== apiKey
-        || /[\r\n\0]/.test(apiKey)) {
+    if (
+      typeof apiKey !== "string" ||
+      !apiKey ||
+      apiKey.length > MAX_API_KEY_LENGTH ||
+      apiKey.trim() !== apiKey ||
+      /[\r\n\0]/.test(apiKey)
+    ) {
       return Promise.resolve({ kind: "invalid-credential-input", terminal: true });
     }
     const signal = fetchOptions.signal;
@@ -118,43 +122,44 @@ function createKimiQuotaClient(options = {}) {
       };
 
       try {
-        req = request(KIMI_USAGE_ENDPOINT, {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-            Authorization: `Bearer ${apiKey}`,
-            "User-Agent": userAgent,
+        req = request(
+          KIMI_USAGE_ENDPOINT,
+          {
+            method: "GET",
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${apiKey}`,
+              "User-Agent": userAgent,
+            },
+            agent: false,
           },
-          agent: false,
-        }, (res) => {
-          const chunks = [];
-          let size = 0;
-          res.on("data", (chunk) => {
-            if (settled) return;
-            const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
-            size += buffer.length;
-            if (size > maxBodyBytes) {
-              terminationKind = "response-too-large";
-              settle({ kind: "response-too-large", statusCode: Number(res.statusCode) || 0 });
-              req.destroy();
-              return;
-            }
-            chunks.push(buffer);
-          });
-          res.on("end", () => {
-            if (settled) return;
-            const statusCode = Number(res.statusCode) || 0;
-            settle(classifyHttpResponse(
-              statusCode,
-              res.headers || {},
-              Buffer.concat(chunks),
-              now(),
-            ));
-          });
-          res.on("error", () => {
-            settle({ kind: terminationKind || "network-error", code: "RESPONSE_ERROR" });
-          });
-        });
+          (res) => {
+            const chunks = [];
+            let size = 0;
+            res.on("data", (chunk) => {
+              if (settled) return;
+              const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+              size += buffer.length;
+              if (size > maxBodyBytes) {
+                terminationKind = "response-too-large";
+                settle({ kind: "response-too-large", statusCode: Number(res.statusCode) || 0 });
+                req.destroy();
+                return;
+              }
+              chunks.push(buffer);
+            });
+            res.on("end", () => {
+              if (settled) return;
+              const statusCode = Number(res.statusCode) || 0;
+              settle(
+                classifyHttpResponse(statusCode, res.headers || {}, Buffer.concat(chunks), now())
+              );
+            });
+            res.on("error", () => {
+              settle({ kind: terminationKind || "network-error", code: "RESPONSE_ERROR" });
+            });
+          }
+        );
         req.setTimeout(timeoutMs, () => {
           terminationKind = "timeout";
           req.destroy();

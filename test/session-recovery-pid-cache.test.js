@@ -43,10 +43,15 @@ describe("Windows recovery identity retention across PID cache hits", () => {
       env: { CLAWD_REMOTE: undefined, WSL_DISTRO_NAME: undefined },
       execFileSyncMock: () => {
         snapshots += 1;
-        return JSON.stringify([{
-          ProcessId: process.pid, ParentProcessId: 0, Name: "claude.exe",
-          CommandLine: "claude.exe", StartIdentity: startTicks,
-        }]);
+        return JSON.stringify([
+          {
+            ProcessId: process.pid,
+            ParentProcessId: 0,
+            Name: "claude.exe",
+            CommandLine: "claude.exe",
+            StartIdentity: startTicks,
+          },
+        ]);
       },
     });
     sharedProcess = loaded.mod;
@@ -73,7 +78,8 @@ describe("Windows recovery identity retention across PID cache hits", () => {
 
   function seedIdle(event = "SessionStart") {
     const started = updateRecoveryLeaseFromStateBody(body("SessionStart"), {
-      recoveryDir, eventAt: 1000,
+      recoveryDir,
+      eventAt: 1000,
     });
     assert.equal(started.written, true);
     assert.equal(started.record.processStartIdentity, identity);
@@ -91,36 +97,68 @@ describe("Windows recovery identity retention across PID cache hits", () => {
       it(`restores the next task after ${event} remains idle for ${idleMs}ms`, () => {
         const idle = seedIdle(event);
         const now = idle.eventAt + idleMs;
-        assert.deepEqual(loadActiveRecoveryLeases({ recoveryDir, now }), [],
-          "retained inactive evidence must not create a live session");
+        assert.deepEqual(
+          loadActiveRecoveryLeases({ recoveryDir, now }),
+          [],
+          "retained inactive evidence must not create a live session"
+        );
         const retained = readLeaseFile(getLeaseFilePath("claude-code", sessionId, { recoveryDir }));
-        assert.deepEqual(retained, idle, "keep identity evidence without refreshing or activating it");
+        assert.deepEqual(
+          retained,
+          idle,
+          "keep identity evidence without refreshing or activating it"
+        );
 
         const prompt = body("UserPromptSubmit");
-        assert.equal(prompt._agentProcessStartIdentity, undefined, "the v2 cache carries no private identity");
-        assert.equal(updateRecoveryLeaseFromStateBody(prompt, { recoveryDir, eventAt: now + 1 }).written, true);
-        assert.equal(updateRecoveryLeaseFromStateBody(body("PreToolUse"), {
-          recoveryDir, eventAt: now + 2,
-        }).written, true);
+        assert.equal(
+          prompt._agentProcessStartIdentity,
+          undefined,
+          "the v2 cache carries no private identity"
+        );
+        assert.equal(
+          updateRecoveryLeaseFromStateBody(prompt, { recoveryDir, eventAt: now + 1 }).written,
+          true
+        );
+        assert.equal(
+          updateRecoveryLeaseFromStateBody(body("PreToolUse"), {
+            recoveryDir,
+            eventAt: now + 2,
+          }).written,
+          true
+        );
 
         const restored = loadActiveRecoveryLeases({
-          recoveryDir, now: now + 3,
-          getProcessStartIdentities: pids => new Map(pids.map(pid => [pid, identity])),
+          recoveryDir,
+          now: now + 3,
+          getProcessStartIdentities: (pids) => new Map(pids.map((pid) => [pid, identity])),
         });
         assert.equal(restored.length, 1);
         assert.equal(restored[0].sessionId, sessionId);
         assert.equal(restored[0].state, "working");
         assert.equal(snapshots, 1, "cache-hit hooks and retention must not spawn another snapshot");
 
-        assert.deepEqual(loadActiveRecoveryLeases({
-          recoveryDir, now: now + 4,
-          getProcessStartIdentities: pids => new Map(pids.map(pid => [pid, "win32:639203668532454680"])),
-        }), [], "a reused PID must still fail the startup identity check");
+        assert.deepEqual(
+          loadActiveRecoveryLeases({
+            recoveryDir,
+            now: now + 4,
+            getProcessStartIdentities: (pids) =>
+              new Map(pids.map((pid) => [pid, "win32:639203668532454680"])),
+          }),
+          [],
+          "a reused PID must still fail the startup identity check"
+        );
       });
     }
   }
 
-  for (const cause of ["missing-cache", "different-agent-pid", "different-source-pid", "headless", "dead-pid", "missing-identity"]) {
+  for (const cause of [
+    "missing-cache",
+    "different-agent-pid",
+    "different-source-pid",
+    "headless",
+    "dead-pid",
+    "missing-identity",
+  ]) {
     it(`prunes expired inactive evidence with ${cause}`, () => {
       const idle = seedIdle();
       const leasePath = getLeaseFilePath("claude-code", sessionId, { recoveryDir });
@@ -134,11 +172,14 @@ describe("Windows recovery identity retention across PID cache hits", () => {
         // whose anchor still does not match, so only the mismatch can explain
         // the deletion.
         cache.stablePid += 2;
-        fs.writeFileSync(leasePath, JSON.stringify({
-          ...idle,
-          sourcePid: process.pid + 1,
-          sourceProcessStartIdentity: "win32:639203668532454671",
-        }));
+        fs.writeFileSync(
+          leasePath,
+          JSON.stringify({
+            ...idle,
+            sourcePid: process.pid + 1,
+            sourceProcessStartIdentity: "win32:639203668532454671",
+          })
+        );
         options.platform = "win32";
         options.processKill = () => true;
       }
@@ -146,8 +187,14 @@ describe("Windows recovery identity retention across PID cache hits", () => {
       if (["different-agent-pid", "different-source-pid", "headless"].includes(cause)) {
         pidCache.writePidCacheV2("claude-code", sessionId, cwd, cache);
       }
-      if (cause === "dead-pid") options.processKill = () => { const error = new Error("dead"); error.code = "ESRCH"; throw error; };
-      if (cause === "missing-identity") fs.writeFileSync(leasePath, JSON.stringify({ ...idle, processStartIdentity: null }));
+      if (cause === "dead-pid")
+        options.processKill = () => {
+          const error = new Error("dead");
+          error.code = "ESRCH";
+          throw error;
+        };
+      if (cause === "missing-identity")
+        fs.writeFileSync(leasePath, JSON.stringify({ ...idle, processStartIdentity: null }));
       pruneRecoveryLeaseFiles(recoveryDir, options);
       assert.equal(fs.existsSync(leasePath), false);
     });
@@ -169,14 +216,14 @@ describe("Windows recovery identity retention across PID cache hits", () => {
     assert.deepEqual(readLeaseFile(leasePath), idle);
   });
 
-  it("rechecks cache lifetime while holding the record lock before deleting", t => {
+  it("rechecks cache lifetime while holding the record lock before deleting", (t) => {
     const idle = seedIdle();
     const leasePath = getLeaseFilePath("claude-code", sessionId, { recoveryDir });
     const cache = pidCache.readPidCacheV2("claude-code", sessionId, cwd);
     pidCache.dropPidCacheV2("claude-code", sessionId, cwd);
     const rename = fs.renameSync;
     let cacheReplaced = false;
-    t.mock.method(fs, "renameSync", function(source, target) {
+    t.mock.method(fs, "renameSync", function (source, target) {
       if (target === `${leasePath}.lock`) {
         pidCache.writePidCacheV2("claude-code", sessionId, cwd, cache);
         cacheReplaced = true;
@@ -198,15 +245,26 @@ describe("Windows recovery identity retention across PID cache hits", () => {
     }
     const remaining = pruneRecoveryLeaseFiles(recoveryDir, { now });
     assert.equal(remaining.length, MAX_LEASE_FILES);
-    assert.deepEqual(readLeaseFile(getLeaseFilePath("claude-code", sessionId, { recoveryDir })), idle);
+    assert.deepEqual(
+      readLeaseFile(getLeaseFilePath("claude-code", sessionId, { recoveryDir })),
+      idle
+    );
   });
 
   it("does not enable durable lease recovery for any other registered agent", () => {
-    for (const agent of getAllAgents().filter(agent => agent.id !== "claude-code")) {
-      const result = updateRecoveryLeaseFromStateBody({
-        agent_id: agent.id, session_id: "other-agent", event: "UserPromptSubmit",
-        state: "thinking", agent_pid: process.pid, source_pid: process.pid, cwd,
-      }, { recoveryDir, eventAt: 1000 });
+    for (const agent of getAllAgents().filter((item) => item.id !== "claude-code")) {
+      const result = updateRecoveryLeaseFromStateBody(
+        {
+          agent_id: agent.id,
+          session_id: "other-agent",
+          event: "UserPromptSubmit",
+          state: "thinking",
+          agent_pid: process.pid,
+          source_pid: process.pid,
+          cwd,
+        },
+        { recoveryDir, eventAt: 1000 }
+      );
       assert.equal(result.reason, "unsupported", agent.id);
     }
   });

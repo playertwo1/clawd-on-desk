@@ -41,7 +41,10 @@ function resolveIdleVisualChoice(theme, idleVisualMap) {
 
 function humanizeIdleVisualLabel(file, themeId) {
   if (typeof file !== "string" || !file) return "";
-  let base = file.split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+  let base = file
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.[^.]+$/, "");
   if (typeof themeId === "string" && themeId) {
     const prefix = `${themeId.toLowerCase()}-`;
     if (base.toLowerCase().startsWith(prefix)) base = base.slice(prefix.length);

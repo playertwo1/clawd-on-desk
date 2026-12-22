@@ -103,9 +103,8 @@
     // "Merge across machines" only matters with more than one reporting source
     // (WSL / SSH remotes). Hidden by default so single-machine users never see
     // a confusing no-op switch; revealed once multiple sources are confirmed.
-    mergeRow.style.display = state.snapshot && state.snapshot.quotaMergeSources === true
-      ? ""
-      : "none";
+    mergeRow.style.display =
+      state.snapshot && state.snapshot.quotaMergeSources === true ? "" : "none";
     const alertsEnabledRow = helpers.buildSwitchRow({
       key: "quotaAlertsEnabled",
       labelKey: "quotaEnabled",
@@ -198,11 +197,14 @@
       for (const provider of providers) {
         const control = controls.get(provider.key);
         if (!control) continue;
-        const blocked = !isProviderChecked(provider)
-          && (selectedCount >= 3 || visibleCount + provider.coinCount > 3);
+        const blocked =
+          !isProviderChecked(provider) &&
+          (selectedCount >= 3 || visibleCount + provider.coinCount > 3);
         if (blocked) hasBlockedProvider = true;
-        const checked = pendingChange && pendingChange.key === provider.key
-          ? pendingChange.shown : isProviderChecked(provider);
+        const checked =
+          pendingChange && pendingChange.key === provider.key
+            ? pendingChange.shown
+            : isProviderChecked(provider);
         control.setState({
           checked,
           pending: !!pendingChange,
@@ -256,27 +258,35 @@
           .filter((entry) => entry.shown)
           .map((entry) => entry.key);
         const currentSelection = Array.isArray(selectedProviders)
-          ? selectedProviders : currentShownProviders;
+          ? selectedProviders
+          : currentShownProviders;
         const selected = currentSelection.filter((key) => key !== provider.key);
         if (shown) selected.push(provider.key);
         pendingChange = { key: provider.key, shown };
         syncControls();
         return Promise.resolve()
-          .then(() => window.settingsAPI.command("setQuotaRingProviderShown", {
-            key: provider.key,
-            shown,
-            currentShownProviders,
-          }))
+          .then(() =>
+            window.settingsAPI.command("setQuotaRingProviderShown", {
+              key: provider.key,
+              shown,
+              currentShownProviders,
+            })
+          )
           .then((result) => {
             if (!result || result.status !== "ok" || result.noop) {
               if (result && result.noop) return;
-              ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
+              ops.showToast(
+                t("toastSaveFailed") + ((result && result.message) || "unknown error"),
+                { error: true }
+              );
               return;
             }
             // A push must not suppress the successful command's selection.
             applyCommittedSelection(selected);
           })
-          .catch((err) => ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true }))
+          .catch((err) =>
+            ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true })
+          )
           .finally(() => {
             pendingChange = null;
             syncControls();
@@ -290,7 +300,8 @@
       // identical list. This query fence never controls save completion.
       queryGeneration += 1;
       const next = Array.isArray(list)
-        ? list.filter((provider) => provider && typeof provider.key === "string") : [];
+        ? list.filter((provider) => provider && typeof provider.key === "string")
+        : [];
       if (JSON.stringify(next) === JSON.stringify(providers)) return;
       providers = next;
       controls.clear();
@@ -359,7 +370,9 @@
           .then(() => window.settingsAPI.update("quotaRingDisplayMode", next))
           .then((result) => {
             if (result && result.status === "ok") return true;
-            ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
+            ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), {
+              error: true,
+            });
             return false;
           })
           .catch((err) => {
@@ -421,7 +434,8 @@
     }
 
     function customLabel(values) {
-      const list = [...values].sort((a, b) => b - a)
+      const list = [...values]
+        .sort((a, b) => b - a)
         .map((value) => `${value}%`)
         .join(t("quotaListSeparator"));
       return t("quotaPresetCustom").replace("{list}", list);
@@ -473,7 +487,8 @@
       if (control) control.setDisabled(true);
       try {
         const result = await window.settingsAPI.update("quotaAlertThresholds", preset.thresholds);
-        if (!result || result.status !== "ok") throw new Error((result && result.message) || "unknown error");
+        if (!result || result.status !== "ok")
+          throw new Error((result && result.message) || "unknown error");
         const values = result.snapshot ? result.snapshot.quotaAlertThresholds : preset.thresholds;
         const changes = { quotaAlertThresholds: values };
         ops.applyChanges({ changes, ...(result.snapshot ? { snapshot: result.snapshot } : {}) });
@@ -505,9 +520,12 @@
     label.textContent = t("notificationTest");
     const desc = document.createElement("span");
     desc.className = "row-desc";
-    const descKey = i18n && i18n.IS_MAC
-      ? "notificationTestDescMac"
-      : (i18n && i18n.IS_WIN ? "notificationTestDescWin" : "notificationTestDescLinux");
+    const descKey =
+      i18n && i18n.IS_MAC
+        ? "notificationTestDescMac"
+        : i18n && i18n.IS_WIN
+          ? "notificationTestDescWin"
+          : "notificationTestDescLinux";
     desc.textContent = t(descKey);
     text.append(label, desc);
     const control = document.createElement("div");
@@ -518,8 +536,10 @@
       helpers.setButtonState(button, { pending: true });
       try {
         const result = await window.settingsAPI.testQuotaNotification();
-        ops.showToast(t(result && result.ok === true ? "notificationTestSent" : "notificationTestFailed"),
-          { error: !(result && result.ok === true) });
+        ops.showToast(
+          t(result && result.ok === true ? "notificationTestSent" : "notificationTestFailed"),
+          { error: !(result && result.ok === true) }
+        );
       } catch {
         ops.showToast(t("notificationTestFailed"), { error: true });
       } finally {
@@ -530,7 +550,6 @@
     row.append(text, control);
     return row;
   }
-
 
   function buildOptionList(className, rows) {
     const list = document.createElement("div");
@@ -624,9 +643,8 @@
         descKey: "rowCodexStaleWorkingDesc",
         unitKey: "unitMinutes",
         toDisplay: (ms) => Math.round(ms / 60_000),
-        fromDisplay: (min) => min === 0
-          ? 0
-          : Math.max(30_000, Math.min(86_400_000, Math.round(min * 60_000))),
+        fromDisplay: (min) =>
+          min === 0 ? 0 : Math.max(30_000, Math.min(86_400_000, Math.round(min * 60_000))),
         min: 0,
         max: 1440,
         zeroLabelKey: "valueDisabled",
@@ -654,10 +672,9 @@
     resetButton.addEventListener("click", async () => {
       helpers.setButtonState(resetButton, { pending: true });
       try {
-        const result = await window.settingsAPI.command(
-          "sessionCleanup.setTriple",
-          { ...SESSION_CLEANUP_DEFAULTS }
-        );
+        const result = await window.settingsAPI.command("sessionCleanup.setTriple", {
+          ...SESSION_CLEANUP_DEFAULTS,
+        });
         if (!result || result.status !== "ok") {
           const msg = (result && result.message) || "unknown error";
           ops.showToast(t("toastSaveFailed") + msg, { error: true });
@@ -679,7 +696,6 @@
       children: [optionList, resetRow],
     });
   }
-
 
   function getMountedGeneralSwitch(key) {
     const meta = state.mountedControls.generalSwitches.get(key);
@@ -715,28 +731,25 @@
     parent.appendChild(helpers.buildSection("", [buildDashboardRow()]));
 
     const hudEnabled = !!(state.snapshot && state.snapshot.sessionHudEnabled);
-    parent.appendChild(helpers.buildSection(t("sectionSessionHud"), [
-      ...buildSessionHudOptionsList(hudEnabled),
-    ]));
-
-    const quotaSection = helpers.buildSection(
-      t("sectionQuotaRing"),
-      buildQuotaRingGroup(),
+    parent.appendChild(
+      helpers.buildSection(t("sectionSessionHud"), [...buildSessionHudOptionsList(hudEnabled)])
     );
+
+    const quotaSection = helpers.buildSection(t("sectionQuotaRing"), buildQuotaRingGroup());
     quotaSection.classList.add("quota-ring-section");
     parent.appendChild(quotaSection);
 
-    parent.appendChild(helpers.buildSection(t("sectionAdvanced"), [
-      buildSessionCleanupGroup(),
-    ]));
+    parent.appendChild(helpers.buildSection(t("sectionAdvanced"), [buildSessionCleanupGroup()]));
   }
 
   function patchInPlace(changes) {
     const keys = changes ? Object.keys(changes) : [];
     if (keys.length === 0) return false;
     if (!keys.every((key) => SESSIONS_IN_PLACE_KEYS.has(key))) return false;
-    if (keys.includes("sessionHudEnabled")
-      && !SESSION_HUD_CHILD_SWITCH_KEYS.every((key) => getMountedGeneralSwitch(key))) {
+    if (
+      keys.includes("sessionHudEnabled") &&
+      !SESSION_HUD_CHILD_SWITCH_KEYS.every((key) => getMountedGeneralSwitch(key))
+    ) {
       return false;
     }
     if (keys.includes("quotaRingDisplayMode")) {

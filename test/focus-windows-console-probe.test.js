@@ -155,8 +155,11 @@ test("Windows console probe runs only on the recovery paths", {
 }, async (t) => {
   const focus = require("../src/focus")({});
   const { makeFocusCmd, PS_FOCUS_ADDTYPE } = focus.__test;
-  const resultWriter = PS_FOCUS_ADDTYPE.slice(PS_FOCUS_ADDTYPE.indexOf("function Write-ClawdFocusResult"));
-  const scripts = cases.map((c, i) => `
+  const resultWriter = PS_FOCUS_ADDTYPE.slice(
+    PS_FOCUS_ADDTYPE.indexOf("function Write-ClawdFocusResult")
+  );
+  const scripts = cases.map(
+    (c, i) => `
 [WinFocus]::Focused.Clear()
 [WinFocus]::Probed.Clear()
 [WinFocus]::TitleWindows = ${c.titleWindows || "@()"}
@@ -173,15 +176,26 @@ ${makeFocusCmd(1234, c.cwd, null, null, `case-${i}`)}
     focused = @([WinFocus]::Focused.ToArray())
     probed = @([WinFocus]::Probed.ToArray())
 } | ConvertTo-Json -Compress
-`);
+`
+  );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-console-probe-"));
   const scriptPath = path.join(dir, "fixture.ps1");
   let output;
   try {
-    fs.writeFileSync(scriptPath, `\uFEFF${fixture}\n${resultWriter}\n${scripts.join("\n")}`, "utf8");
-    output = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath], {
-      encoding: "utf8", windowsHide: true, timeout: 30000,
-    });
+    fs.writeFileSync(
+      scriptPath,
+      `\uFEFF${fixture}\n${resultWriter}\n${scripts.join("\n")}`,
+      "utf8"
+    );
+    output = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
+      {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 30000,
+      }
+    );
   } finally {
     fs.unlinkSync(scriptPath);
     fs.rmdirSync(dir);

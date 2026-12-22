@@ -33,17 +33,22 @@ describe("hit geometry", () => {
   const bounds = { x: 0, y: 0, width: 200, height: 200 };
 
   it("keeps working eye-tracking fallback geometry unchanged during executing", () => {
-    const theme = { viewBox: { x: 0, y: 0, width: 100, height: 100 },
+    const theme = {
+      viewBox: { x: 0, y: 0, width: 100, height: 100 },
       states: { idle: ["idle.svg"], working: ["working.svg"] },
       eyeTracking: { enabled: true, states: ["working"] },
       objectScale: { widthRatio: 1, heightRatio: 1, imgWidthRatio: 0.5, imgBottom: 0.1 },
     };
     const hitBox = { x: 10, y: 20, w: 60, h: 50 };
     assert.equal(hitGeometry.usesObjectChannel(theme, "executing", "working.svg"), true);
-    assert.deepStrictEqual(hitGeometry.getAssetRectScreen(theme, bounds, "executing", "working.svg"),
-      hitGeometry.getAssetRectScreen(theme, bounds, "working", "working.svg"));
-    assert.deepStrictEqual(hitGeometry.getHitRectScreen(theme, bounds, "executing", "working.svg", hitBox),
-      hitGeometry.getHitRectScreen(theme, bounds, "working", "working.svg", hitBox));
+    assert.deepStrictEqual(
+      hitGeometry.getAssetRectScreen(theme, bounds, "executing", "working.svg"),
+      hitGeometry.getAssetRectScreen(theme, bounds, "working", "working.svg")
+    );
+    assert.deepStrictEqual(
+      hitGeometry.getHitRectScreen(theme, bounds, "executing", "working.svg", hitBox),
+      hitGeometry.getHitRectScreen(theme, bounds, "working", "working.svg", hitBox)
+    );
     theme.states.executing = ["own.svg"];
     assert.equal(hitGeometry.usesObjectChannel(theme, "executing", "own.svg"), false);
     theme.eyeTracking.states = ["executing"];
@@ -68,7 +73,12 @@ describe("hit geometry", () => {
       "idle",
       "calico-idle-follow.svg"
     );
-    const calicoArt = hitGeometry.getAssetRectScreen(calico, bounds, "idle", "calico-idle-follow.svg");
+    const calicoArt = hitGeometry.getAssetRectScreen(
+      calico,
+      bounds,
+      "idle",
+      "calico-idle-follow.svg"
+    );
     const baselineVisible = visibleContentRect(shiftedTheme, baselineArt);
     const calicoVisible = visibleContentRect(calico, calicoArt);
 
@@ -79,23 +89,21 @@ describe("hit geometry", () => {
   });
 
   it("keeps critical calico non-loop animations inside the window bottom edge", () => {
-    const files = [
-      "calico-react-drag.apng",
-      "calico-working-carrying.apng",
-      "calico-error.apng",
-    ];
+    const files = ["calico-react-drag.apng", "calico-working-carrying.apng", "calico-error.apng"];
 
     for (const file of files) {
       const rect = hitGeometry.getAssetRectScreen(calico, bounds, null, file);
-      assert.ok(
-        rect.y + rect.h <= bounds.height,
-        `${file} bottom overflowed: ${rect.y + rect.h}`
-      );
+      assert.ok(rect.y + rect.h <= bounds.height, `${file} bottom overflowed: ${rect.y + rect.h}`);
     }
   });
 
   it("matches APNG layout with file scale and offsets for calico mini idle", () => {
-    const rect = hitGeometry.getAssetRectScreen(calico, bounds, "mini-idle", "calico-mini-idle.apng");
+    const rect = hitGeometry.getAssetRectScreen(
+      calico,
+      bounds,
+      "mini-idle",
+      "calico-mini-idle.apng"
+    );
     approx(rect.x, 42);
     approx(rect.y, 21.24);
     approx(rect.w, 138);
@@ -104,7 +112,13 @@ describe("hit geometry", () => {
 
   it("expands mini hit rect with sticky hover padding", () => {
     const hitBox = calico.hitBoxes.default;
-    const base = hitGeometry.getHitRectScreen(calico, bounds, "mini-idle", "calico-mini-idle.apng", hitBox);
+    const base = hitGeometry.getHitRectScreen(
+      calico,
+      bounds,
+      "mini-idle",
+      "calico-mini-idle.apng",
+      hitBox
+    );
     const padded = hitGeometry.getHitRectScreen(
       calico,
       bounds,
@@ -154,8 +168,20 @@ describe("hit geometry", () => {
         approx(objectAsset[key], imageAsset[key], 1e-9, `${file} asset.${key}`);
       }
 
-      const objectHit = hitGeometry.getHitRectScreen(clawd, bounds, state, file, clawd.hitBoxes.default);
-      const imageHit = hitGeometry.getHitRectScreen(imageTheme, bounds, state, file, imageTheme.hitBoxes.default);
+      const objectHit = hitGeometry.getHitRectScreen(
+        clawd,
+        bounds,
+        state,
+        file,
+        clawd.hitBoxes.default
+      );
+      const imageHit = hitGeometry.getHitRectScreen(
+        imageTheme,
+        bounds,
+        state,
+        file,
+        imageTheme.hitBoxes.default
+      );
       for (const key of ["left", "top", "right", "bottom"]) {
         approx(objectHit[key], imageHit[key], 1e-9, `${file} hit.${key}`);
       }
@@ -289,10 +315,7 @@ describe("hit geometry", () => {
       rendering: { svgChannel: "auto" },
     };
 
-    assert.strictEqual(
-      hitGeometry.usesObjectChannel(theme, "idle", "ordinary-idle.svg"),
-      false
-    );
+    assert.strictEqual(hitGeometry.usesObjectChannel(theme, "idle", "ordinary-idle.svg"), false);
   });
 
   it("uses object-channel geometry for an explicitly listed SVG basename only", () => {
@@ -336,9 +359,12 @@ describe("hit geometry", () => {
     };
 
     assert.strictEqual(hitGeometry.usesObjectChannel(theme, "idle", "animated.svg"), false);
-    assert.strictEqual(hitGeometry.usesObjectChannel(theme, "idle", "animated.svg", {
-      accessoryPayloads: { mouth: { id: "cigarette" } },
-    }), true);
+    assert.strictEqual(
+      hitGeometry.usesObjectChannel(theme, "idle", "animated.svg", {
+        accessoryPayloads: { mouth: { id: "cigarette" } },
+      }),
+      true
+    );
   });
 
   it("uses object-channel geometry when a theme forces SVG object rendering", () => {
@@ -357,12 +383,7 @@ describe("hit geometry", () => {
       true
     );
 
-    const rect = hitGeometry.getAssetRectScreen(
-      theme,
-      bounds,
-      "idle",
-      "codex-pet-idle-loop.svg"
-    );
+    const rect = hitGeometry.getAssetRectScreen(theme, bounds, "idle", "codex-pet-idle-loop.svg");
 
     approx(rect.x, 7.69);
     approx(rect.y, 0);

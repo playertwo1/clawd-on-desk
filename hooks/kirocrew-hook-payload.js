@@ -16,9 +16,9 @@ function resolveEventName(payload, fallbackEvent = "") {
 
 function hasExplicitSubagentId(payload) {
   return !!(
-    payload
-    && ((typeof payload.subagent_id === "string" && payload.subagent_id.length > 0)
-      || (typeof payload.subagentId === "string" && payload.subagentId.length > 0))
+    payload &&
+    ((typeof payload.subagent_id === "string" && payload.subagent_id.length > 0) ||
+      (typeof payload.subagentId === "string" && payload.subagentId.length > 0))
   );
 }
 

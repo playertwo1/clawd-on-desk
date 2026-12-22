@@ -22,7 +22,7 @@ for (const [event, state] of Object.entries(hook.HOOK_MAP)) {
     });
     assert.equal(result.status, 0);
     assert.equal(result.stdout, "");
-    const post = result.attempts.find(attempt => attempt.kind === "request");
+    const post = result.attempts.find((attempt) => attempt.kind === "request");
     const body = JSON.parse(post.body);
     assert.equal(body.agent_id, "kiro-desktop");
     assert.equal(body.state, state);
@@ -63,7 +63,7 @@ test("kiro-desktop: source pid prefers IDE and non-Mac agent names stay empty", 
   assert.equal(hook.AGENT_NAMES.linux.size, 0);
   const body = hook.buildBody(
     { hook_event_name: "PreToolUse", session_id: "s" },
-    { stablePid: 10, agentPid: 42, pidChain: [42] },
+    { stablePid: 10, agentPid: 42, pidChain: [42] }
   );
   assert.deepEqual(body.pid_chain, [42]);
 });
@@ -75,25 +75,31 @@ test("kiro-desktop: prompt titles use first nonempty line and filter secrets", (
   assert.ok(hook.extractPromptTitle("修复".repeat(50)).length <= 40);
 });
 
-test("kiro-desktop: unexpected adapter exceptions still produce zero stdout bytes", t => {
+test("kiro-desktop: unexpected adapter exceptions still produce zero stdout bytes", (t) => {
   const fs = require("node:fs");
   const os = require("node:os");
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), "kiro-desktop-exception-"));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
   const preload = path.join(directory, "throw.cjs");
   const configPath = JSON.stringify(require.resolve("../hooks/server-config"));
-  fs.writeFileSync(preload, `
+  fs.writeFileSync(
+    preload,
+    `
 const config = require(${configPath});
 config.postStateToRunningServer = () => {
   throw new Error("injected");
 };
-`);
-  const result = runSpawnedHook({ script, preloads: [preload],
-    payload: { hook_event_name: "PreToolUse", session_id: "sess_one" }, httpContract: "expect-none" });
+`
+  );
+  const result = runSpawnedHook({
+    script,
+    preloads: [preload],
+    payload: { hook_event_name: "PreToolUse", session_id: "sess_one" },
+    httpContract: "expect-none",
+  });
   assert.equal(result.status, 0);
   assert.equal(result.stdout, "");
 });
-
 
 test("kiro-desktop: standalone hook states match the registered agent event map", () => {
   assert.deepEqual(hook.HOOK_MAP, require("../agents/kiro-desktop").eventMap);

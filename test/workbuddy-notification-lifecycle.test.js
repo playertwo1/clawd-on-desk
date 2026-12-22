@@ -31,32 +31,60 @@ function createFixture(t) {
   const harness = createSpawnedHookHarness({ prefix: "wb-notification-" });
   const sounds = [];
   const stateCtx = {
-    lang: "en", theme, doNotDisturb: false, miniTransitioning: false,
-    miniMode: false, mouseOverPet: false, idlePaused: false,
-    mouseStillSince: Date.now(), pendingPermissions: [],
+    lang: "en",
+    theme,
+    doNotDisturb: false,
+    miniTransitioning: false,
+    miniMode: false,
+    mouseOverPet: false,
+    idlePaused: false,
+    mouseStillSince: Date.now(),
+    pendingPermissions: [],
     playSound: (sound) => sounds.push(sound),
-    sendToRenderer: () => {}, syncHitWin: () => {}, sendToHitWin: () => {},
-    buildContextMenu: () => {}, buildTrayMenu: () => {},
-    processKill: () => { throw Object.assign(new Error("fixture has no PID"), { code: "ESRCH" }); },
+    sendToRenderer: () => {},
+    syncHitWin: () => {},
+    sendToHitWin: () => {},
+    buildContextMenu: () => {},
+    buildTrayMenu: () => {},
+    processKill: () => {
+      throw Object.assign(new Error("fixture has no PID"), { code: "ESRCH" });
+    },
     getCursorScreenPoint: () => ({ x: 0, y: 0 }),
     isAgentNotificationHookEnabled: () => true,
   };
   const api = initState(stateCtx);
-  t.after(() => { api.cleanup(); harness.cleanup(); });
+  t.after(() => {
+    api.cleanup();
+    harness.cleanup();
+  });
   const ctx = {
-    STATE_SVGS: Object.fromEntries(["idle", "thinking", "working", "attention", "notification", "sleeping", "sweeping"].map((state) => [state, "fixture.svg"])),
-    pendingPermissions: [], sessions: api.sessions,
+    STATE_SVGS: Object.fromEntries(
+      ["idle", "thinking", "working", "attention", "notification", "sleeping", "sweeping"].map(
+        (state) => [state, "fixture.svg"]
+      )
+    ),
+    pendingPermissions: [],
+    sessions: api.sessions,
     isAgentEnabled: () => true,
     updateSession: api.updateSession,
-    setState: () => {}, updateAccountQuota: () => {}, resolvePermissionEntry: () => {},
-    permLog: () => {}, handleTestResult: () => {},
+    setState: () => {},
+    updateAccountQuota: () => {},
+    resolvePermissionEntry: () => {},
+    permLog: () => {},
+    handleTestResult: () => {},
   };
 
   async function dispatch(hookName, fields = {}) {
-    const ignored = hookName === "Notification" && IGNORED_NOTIFICATION_TYPES.has(fields.notification_type);
+    const ignored =
+      hookName === "Notification" && IGNORED_NOTIFICATION_TYPES.has(fields.notification_type);
     const result = harness.run({
       script: HOOK,
-      payload: { hook_event_name: hookName, session_id: RAW_ID, cwd: "/fixture/workbuddy", ...fields },
+      payload: {
+        hook_event_name: hookName,
+        session_id: RAW_ID,
+        cwd: "/fixture/workbuddy",
+        ...fields,
+      },
       httpContract: ignored ? "expect-none" : "expect-attempt",
       env: { CLAWD_REMOTE: "1", CLAWD_POST_RECORDER_SUCCEED: "1" },
     });
@@ -69,12 +97,24 @@ function createFixture(t) {
       const req = new EventEmitter();
       req.headers = {};
       const response = new Promise((resolve) => {
-        const res = { writeHead(code) { this.status = code; }, end() { resolve(this.status); } };
+        const res = {
+          writeHead(code) {
+            this.status = code;
+          },
+          end() {
+            resolve(this.status);
+          },
+        };
         handleStatePost(req, res, {
-          ctx, codexOfficialTurns: new Map(), shouldDropForDnd: () => false,
+          ctx,
+          codexOfficialTurns: new Map(),
+          shouldDropForDnd: () => false,
           createRequestHookRecorder: () => ({
-            acceptedUnlessDnd() {}, droppedByDisabled() {}, droppedByDnd() {},
-            droppedInvalidAgent() {}, droppedUnsupported() {},
+            acceptedUnlessDnd() {},
+            droppedByDisabled() {},
+            droppedByDnd() {},
+            droppedInvalidAgent() {},
+            droppedUnsupported() {},
           }),
         });
         req.emit("data", Buffer.from(attempt.body));
@@ -83,7 +123,13 @@ function createFixture(t) {
       assert.equal(await response, 200);
     }
   }
-  return { harness, api, sounds, dispatch, snapshot: () => buildSessionSnapshotEntry(SID, api.sessions.get(SID)) };
+  return {
+    harness,
+    api,
+    sounds,
+    dispatch,
+    snapshot: () => buildSessionSnapshotEntry(SID, api.sessions.get(SID)),
+  };
 }
 
 describe("WorkBuddy native idle notifications", () => {
@@ -91,9 +137,15 @@ describe("WorkBuddy native idle notifications", () => {
     const { harness } = createFixture(t);
     for (const remote of [false, true]) {
       const result = harness.run({
-        script: HOOK, httpContract: "expect-none", probeProcessSpawns: true,
+        script: HOOK,
+        httpContract: "expect-none",
+        probeProcessSpawns: true,
         env: { CLAWD_RECORD_RUNTIME_READS: "1", ...(remote ? { CLAWD_REMOTE: "1" } : {}) },
-        payload: { hook_event_name: "Notification", session_id: RAW_ID, notification_type: "idle_prompt" },
+        payload: {
+          hook_event_name: "Notification",
+          session_id: RAW_ID,
+          notification_type: "idle_prompt",
+        },
       });
       assert.equal(result.status, 0, result.stderr);
       assert.equal(result.stdout, "{}\n");
@@ -113,12 +165,23 @@ describe("WorkBuddy native idle notifications", () => {
     assert.equal(f.snapshot().badge, "done");
     const before = { ...f.api.sessions.get(SID) };
     f.sounds.length = 0;
-    await f.dispatch("Notification", { notification_type: "idle_prompt", message: "CodeBuddy is waiting for your input" });
+    await f.dispatch("Notification", {
+      notification_type: "idle_prompt",
+      message: "CodeBuddy is waiting for your input",
+    });
     const after = f.api.sessions.get(SID);
     assert.equal(after.updatedAt, before.updatedAt, "the reminder must not count as new work");
-    assert.deepEqual(after.recentEvents, before.recentEvents, "Stop must remain the completion boundary");
+    assert.deepEqual(
+      after.recentEvents,
+      before.recentEvents,
+      "Stop must remain the completion boundary"
+    );
     assert.equal(f.snapshot().badge, "done");
-    assert.equal(f.snapshot().lastEvent.rawEvent, "Stop", "HUD must not show the Notification/Waiting chip");
+    assert.equal(
+      f.snapshot().lastEvent.rawEvent,
+      "Stop",
+      "HUD must not show the Notification/Waiting chip"
+    );
     assert.deepEqual(f.sounds, [], "there is no new wait alert");
     await f.dispatch("UserPromptSubmit");
     assert.equal(f.snapshot().badge, "running");
@@ -147,7 +210,11 @@ describe("WorkBuddy native idle notifications", () => {
     const after = f.api.sessions.get(SID);
     assert.equal(after.state, "thinking");
     assert.equal(after.updatedAt, before.updatedAt, "the login toast must not count as new work");
-    assert.deepEqual(after.recentEvents, before.recentEvents, "UserPromptSubmit must remain the boundary");
+    assert.deepEqual(
+      after.recentEvents,
+      before.recentEvents,
+      "UserPromptSubmit must remain the boundary"
+    );
     assert.deepEqual(f.sounds, [], "there is no new wait alert");
   });
 
@@ -159,10 +226,19 @@ describe("WorkBuddy native idle notifications", () => {
 
   it("still forwards native permission, elicitation, needs-input, and legacy notifications", async (t) => {
     const f = createFixture(t);
-    for (const notificationType of ["permission_prompt", "elicitation_dialog", "agent_needs_input", "future_type", undefined]) {
+    for (const notificationType of [
+      "permission_prompt",
+      "elicitation_dialog",
+      "agent_needs_input",
+      "future_type",
+      undefined,
+    ]) {
       await f.dispatch("Stop");
       f.sounds.length = 0;
-      await f.dispatch("Notification", notificationType ? { notification_type: notificationType } : {});
+      await f.dispatch(
+        "Notification",
+        notificationType ? { notification_type: notificationType } : {}
+      );
       assert.equal(f.snapshot().lastEvent.rawEvent, "Notification", String(notificationType));
       assert.notEqual(f.snapshot().badge, "done", "a real input request must remain visible");
       if (notificationType === "permission_prompt") {

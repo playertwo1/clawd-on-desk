@@ -24,11 +24,15 @@ const RUNTIME_CONFIG_PATH = path.join(TMP_HOME, ".clawd", "runtime.json");
 
 function writeLiveRuntimeIdentity() {
   fs.mkdirSync(path.dirname(RUNTIME_CONFIG_PATH), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(RUNTIME_CONFIG_PATH, JSON.stringify({
-    app: "clawd-on-desk",
-    port: 23333,
-    ownerPid: process.pid,
-  }), { mode: 0o600 });
+  fs.writeFileSync(
+    RUNTIME_CONFIG_PATH,
+    JSON.stringify({
+      app: "clawd-on-desk",
+      port: 23333,
+      ownerPid: process.pid,
+    }),
+    { mode: 0o600 }
+  );
   if (process.platform !== "win32") fs.chmodSync(RUNTIME_CONFIG_PATH, 0o600);
 }
 
@@ -70,11 +74,13 @@ async function flush(times = 30) {
 }
 
 const OC = Object.freeze({
-  agentId: "opencode", hookSource: "opencode-plugin",
-  logFileName: "opencode-plugin.log", sessionIdPrefix: "opencode:",
+  agentId: "opencode",
+  hookSource: "opencode-plugin",
+  logFileName: "opencode-plugin.log",
+  sessionIdPrefix: "opencode:",
 });
 
-function clientWithConfig({ baseUrl, getConfig } = {}) {
+function _clientWithConfig({ baseUrl, getConfig } = {}) {
   return {
     _client: {
       getConfig: getConfig || (() => ({ baseUrl })),
@@ -108,7 +114,11 @@ async function initInstance({ baseUrl, postResult, client } = {}) {
     },
   };
   const plugin = createOpencodeFamilyPlugin(OC);
-  const hooks = await plugin({ serverUrl: "http://127.0.0.1:1/", directory: "/tmp/proj", client: resolvedClient });
+  const hooks = await plugin({
+    serverUrl: "http://127.0.0.1:1/",
+    directory: "/tmp/proj",
+    client: resolvedClient,
+  });
   return { plugin, hooks, captured, sdkCalls };
 }
 
@@ -118,7 +128,7 @@ function bridgeRequest(plugin, { token, method = "POST", pathName = "/reply", bo
   return new Request(`${plugin.__test._bridgeUrl}${pathName}`, {
     method,
     headers,
-    body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body)),
+    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 
@@ -191,7 +201,13 @@ describe("issue #1065: loopback baseUrl rewrite", () => {
   });
 
   it("returns null when getConfig throws and never surfaces the error", () => {
-    const client = { _client: { getConfig: () => { throw new Error("boom"); } } };
+    const client = {
+      _client: {
+        getConfig: () => {
+          throw new Error("boom");
+        },
+      },
+    };
     assert.strictEqual(core.resolveLoopbackBaseUrl(client), null);
   });
 
@@ -204,10 +220,12 @@ describe("issue #1065: bridge reply target", () => {
   it("passes a loopback baseUrl override when the host listens on 0.0.0.0", async () => {
     const instance = await initInstance({ baseUrl: "http://0.0.0.0:4096" });
     await emitPermission(instance, "per_wild");
-    const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-      token: instance.plugin.__test._bridgeTokenHex,
-      body: { request_id: "per_wild", reply: "once" },
-    }));
+    const res = await instance.captured.fetch(
+      bridgeRequest(instance.plugin, {
+        token: instance.plugin.__test._bridgeTokenHex,
+        body: { request_id: "per_wild", reply: "once" },
+      })
+    );
     assert.strictEqual(res.status, 200);
     assert.deepStrictEqual(await res.json(), { ok: true });
     assert.strictEqual(instance.sdkCalls.length, 1);
@@ -218,10 +236,12 @@ describe("issue #1065: bridge reply target", () => {
     it(`does not pass baseUrl when the host listens on ${baseUrl}`, async () => {
       const instance = await initInstance({ baseUrl });
       await emitPermission(instance, "per_local");
-      const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-        token: instance.plugin.__test._bridgeTokenHex,
-        body: { request_id: "per_local", reply: "once" },
-      }));
+      const res = await instance.captured.fetch(
+        bridgeRequest(instance.plugin, {
+          token: instance.plugin.__test._bridgeTokenHex,
+          body: { request_id: "per_local", reply: "once" },
+        })
+      );
       assert.strictEqual(res.status, 200);
       assert.strictEqual(instance.sdkCalls.length, 1);
       assert.strictEqual(Object.hasOwn(instance.sdkCalls[0], "baseUrl"), false);
@@ -231,13 +251,18 @@ describe("issue #1065: bridge reply target", () => {
   it("logs only the target origin and its rewrite source, never the full URL", async () => {
     const instance = await initInstance({ baseUrl: "http://0.0.0.0:4096/secret-path?token=abc" });
     await emitPermission(instance, "per_origin");
-    await instance.captured.fetch(bridgeRequest(instance.plugin, {
-      token: instance.plugin.__test._bridgeTokenHex,
-      body: { request_id: "per_origin", reply: "once" },
-    }));
+    await instance.captured.fetch(
+      bridgeRequest(instance.plugin, {
+        token: instance.plugin.__test._bridgeTokenHex,
+        body: { request_id: "per_origin", reply: "once" },
+      })
+    );
     await instance.plugin.__test.flushDebugLog();
     const log = fs.readFileSync(instance.plugin.__test._debugLogPath, "utf8");
-    assert.match(log, /BRIDGE reply target=http:\/\/127\.0\.0\.1:4096 \(rewritten from http:\/\/0\.0\.0\.0:4096\)/);
+    assert.match(
+      log,
+      /BRIDGE reply target=http:\/\/127\.0\.0\.1:4096 \(rewritten from http:\/\/0\.0\.0\.0:4096\)/
+    );
     assert.doesNotMatch(log, /secret-path|token=abc/);
   });
 });
@@ -249,10 +274,12 @@ describe("issue #1065: bridge reply failure reporting", () => {
       postResult: typeof result === "function" ? result : () => result,
     });
     await emitPermission(instance, requestId);
-    const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-      token: instance.plugin.__test._bridgeTokenHex,
-      body: { request_id: requestId, reply: "once" },
-    }));
+    const res = await instance.captured.fetch(
+      bridgeRequest(instance.plugin, {
+        token: instance.plugin.__test._bridgeTokenHex,
+        body: { request_id: requestId, reply: "once" },
+      })
+    );
     await instance.plugin.__test.flushDebugLog();
     return { instance, status: res.status, body: await res.json() };
   }
@@ -262,7 +289,10 @@ describe("issue #1065: bridge reply failure reporting", () => {
   }
 
   it("reports the upstream status and a readable message for an empty 401 body", async () => {
-    const body = await replyWith({ error: {}, response: { status: 401, statusText: "Unauthorized" } });
+    const body = await replyWith({
+      error: {},
+      response: { status: 401, statusText: "Unauthorized" },
+    });
     assert.strictEqual(body.ok, false);
     assert.strictEqual(body.status, 401);
     assert.strictEqual(body.error, "HTTP 401 Unauthorized: empty response body");
@@ -286,11 +316,17 @@ describe("issue #1065: bridge reply failure reporting", () => {
 
   it("uses the top-level message when data has none, then _tag", async () => {
     assert.strictEqual(
-      (await replyWith({ error: { _tag: "PermissionNotFoundError", message: "gone" }, response: { status: 404 } })).error,
+      (
+        await replyWith({
+          error: { _tag: "PermissionNotFoundError", message: "gone" },
+          response: { status: 404 },
+        })
+      ).error,
       "HTTP 404: gone"
     );
     assert.strictEqual(
-      (await replyWith({ error: { _tag: "PermissionNotFoundError" }, response: { status: 404 } })).error,
+      (await replyWith({ error: { _tag: "PermissionNotFoundError" }, response: { status: 404 } }))
+        .error,
       "HTTP 404: PermissionNotFoundError"
     );
   });
@@ -327,6 +363,7 @@ describe("issue #1065: bridge reply failure reporting", () => {
       response: { status: 400, statusText: "Bad Request" },
     });
     assert.strictEqual(body.error, "HTTP 400 Bad Request: bad thing line here");
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     assert.doesNotMatch(body.error, /[\u0000-\u001F\u007F-\u009F]/);
   });
 
@@ -361,14 +398,19 @@ describe("issue #1065: bridge reply failure reporting", () => {
       const holder = { token: "" };
       const instance = await initInstance({
         baseUrl: "http://0.0.0.0:4096",
-        postResult: () => ({ error: `upstream echo Bearer ${holder.token}`, response: { status: 502 } }),
+        postResult: () => ({
+          error: `upstream echo Bearer ${holder.token}`,
+          response: { status: 502 },
+        }),
       });
       holder.token = instance.plugin.__test._bridgeTokenHex;
       await emitPermission(instance, "per_token");
-      const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-        token: holder.token,
-        body: { request_id: "per_token", reply: "once" },
-      }));
+      const res = await instance.captured.fetch(
+        bridgeRequest(instance.plugin, {
+          token: holder.token,
+          body: { request_id: "per_token", reply: "once" },
+        })
+      );
       const body = await res.json();
       await instance.plugin.__test.flushDebugLog();
       assert.strictEqual(body.error, "HTTP 502: upstream echo Bearer [redacted]");
@@ -385,10 +427,12 @@ describe("issue #1065: bridge reply failure reporting", () => {
       });
       holder.token = instance.plugin.__test._bridgeTokenHex;
       await emitPermission(instance, "per_token_plain");
-      const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-        token: holder.token,
-        body: { request_id: "per_token_plain", reply: "once" },
-      }));
+      const res = await instance.captured.fetch(
+        bridgeRequest(instance.plugin, {
+          token: holder.token,
+          body: { request_id: "per_token_plain", reply: "once" },
+        })
+      );
       const body = await res.json();
       await instance.plugin.__test.flushDebugLog();
       assert.strictEqual(body.error, "HTTP 502: echo [redacted] end");
@@ -466,9 +510,21 @@ describe("issue #1065: bridge reply failure reporting", () => {
 
   it("survives a throwing getter on result.error and still returns the structured 502 body", async () => {
     const bomb = {};
-    Object.defineProperty(bomb, "message", { get() { throw new Error("getter bomb"); }, enumerable: true });
-    Object.defineProperty(bomb, "name", { get() { throw new Error("getter bomb"); }, enumerable: true });
-    const { status, body } = await bridgeReply({ result: { error: bomb, response: { status: 502 } } });
+    Object.defineProperty(bomb, "message", {
+      get() {
+        throw new Error("getter bomb");
+      },
+      enumerable: true,
+    });
+    Object.defineProperty(bomb, "name", {
+      get() {
+        throw new Error("getter bomb");
+      },
+      enumerable: true,
+    });
+    const { status, body } = await bridgeReply({
+      result: { error: bomb, response: { status: 502 } },
+    });
     assert.strictEqual(status, 502);
     assert.strictEqual(body.ok, false);
     assert.strictEqual(body.status, 502);
@@ -477,10 +533,26 @@ describe("issue #1065: bridge reply failure reporting", () => {
 
   it("survives a throwing getter on the thrown error and returns status 0", async () => {
     const bomb = {};
-    Object.defineProperty(bomb, "message", { get() { throw new Error("getter bomb"); } });
-    Object.defineProperty(bomb, "name", { get() { throw new Error("getter bomb"); } });
-    Object.defineProperty(bomb, "code", { get() { throw new Error("getter bomb"); } });
-    const { status, body } = await bridgeReply({ result: () => { throw bomb; } });
+    Object.defineProperty(bomb, "message", {
+      get() {
+        throw new Error("getter bomb");
+      },
+    });
+    Object.defineProperty(bomb, "name", {
+      get() {
+        throw new Error("getter bomb");
+      },
+    });
+    Object.defineProperty(bomb, "code", {
+      get() {
+        throw new Error("getter bomb");
+      },
+    });
+    const { status, body } = await bridgeReply({
+      result: () => {
+        throw bomb;
+      },
+    });
     assert.strictEqual(status, 502);
     assert.strictEqual(body.ok, false);
     assert.strictEqual(body.status, 0);
@@ -489,9 +561,17 @@ describe("issue #1065: bridge reply failure reporting", () => {
 
   it("returns the fixed fallback when a thrown error property cannot be stringified", async () => {
     const bomb = {};
-    const toStringBomb = { toString() { throw new Error("stringify bomb"); } };
+    const toStringBomb = {
+      toString() {
+        throw new Error("stringify bomb");
+      },
+    };
     Object.defineProperty(bomb, "name", { get: () => toStringBomb, enumerable: true });
-    const { status, body } = await bridgeReply({ result: () => { throw bomb; } });
+    const { status, body } = await bridgeReply({
+      result: () => {
+        throw bomb;
+      },
+    });
     assert.strictEqual(status, 502);
     assert.strictEqual(body.status, 0);
     assert.strictEqual(body.error, "request failed: unreadable error");
@@ -506,14 +586,26 @@ describe("issue #1065: bridge reply failure reporting", () => {
   });
 
   it("falls back to a serializable label when Object.keys throws", async () => {
-    const proxy = new Proxy({}, { ownKeys() { throw new Error("keys bomb"); } });
-    const { status, body } = await bridgeReply({ result: { error: proxy, response: { status: 502 } } });
+    const proxy = new Proxy(
+      {},
+      {
+        ownKeys() {
+          throw new Error("keys bomb");
+        },
+      }
+    );
+    const { status, body } = await bridgeReply({
+      result: { error: proxy, response: { status: 502 } },
+    });
     assert.strictEqual(status, 502);
     assert.strictEqual(body.status, 502);
     assert.strictEqual(body.error, "HTTP 502: unserializable error body");
   });
 
-  for (const [label, unit] of [["question marks", "?"], ["host-like fragments", "a."]]) {
+  for (const [label, unit] of [
+    ["question marks", "?"],
+    ["host-like fragments", "a."],
+  ]) {
     it(`handles 200k ${label} within the time budget`, async () => {
       const text = unit.repeat(200000);
       const instance = await initInstance({
@@ -524,10 +616,12 @@ describe("issue #1065: bridge reply failure reporting", () => {
       // Time only the bridge handler: plugin init (which can snapshot processes
       // on Windows) and the log flush are unrelated to redaction cost.
       const started = Date.now();
-      const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-        token: instance.plugin.__test._bridgeTokenHex,
-        body: { request_id: "per_perf", reply: "once" },
-      }));
+      const res = await instance.captured.fetch(
+        bridgeRequest(instance.plugin, {
+          token: instance.plugin.__test._bridgeTokenHex,
+          body: { request_id: "per_perf", reply: "once" },
+        })
+      );
       const elapsed = Date.now() - started;
       const body = await res.json();
       assert.strictEqual(res.status, 502);
@@ -543,16 +637,18 @@ describe("issue #1065: bridge reply failure reporting", () => {
       baseUrl: "http://0.0.0.0:4096",
       postResult: () => {
         const prefix = `?k=${"v".repeat(900)} `;
-        const before = "z".repeat(Math.max(0, 1000 - prefix.length));
-        return { error: `${prefix}${before}${holder.token} tail`, response: { status: 502 } };
+        const pad = "z".repeat(Math.max(0, 1000 - prefix.length));
+        return { error: `${prefix}${pad}${holder.token} tail`, response: { status: 502 } };
       },
     });
     holder.token = instance.plugin.__test._bridgeTokenHex;
     await emitPermission(instance, "per_boundary");
-    const res = await instance.captured.fetch(bridgeRequest(instance.plugin, {
-      token: holder.token,
-      body: { request_id: "per_boundary", reply: "once" },
-    }));
+    const res = await instance.captured.fetch(
+      bridgeRequest(instance.plugin, {
+        token: holder.token,
+        body: { request_id: "per_boundary", reply: "once" },
+      })
+    );
     const body = await res.json();
     await instance.plugin.__test.flushDebugLog();
     const log = fs.readFileSync(instance.plugin.__test._debugLogPath, "utf8");
@@ -570,7 +666,9 @@ describe("issue #1065: bridge reply failure reporting", () => {
   it("logs a single bounded THROW line for a long multiline error", async () => {
     const message = `first line\n${"x".repeat(1000)}`;
     const { instance, status, body } = await bridgeReply({
-      result: () => { throw new Error(message); },
+      result: () => {
+        throw new Error(message);
+      },
     });
     assert.strictEqual(status, 502);
     assert.strictEqual(body.status, 0);
@@ -583,7 +681,10 @@ describe("issue #1065: bridge reply failure reporting", () => {
     const nextRecord = log.indexOf("\n[", start);
     let record = log.slice(start, nextRecord === -1 ? undefined : nextRecord);
     if (record.endsWith("\n")) record = record.slice(0, -1);
-    assert.ok(!record.includes("\n"), `THROW record spans multiple lines: ${JSON.stringify(record.slice(0, 80))}`);
+    assert.ok(
+      !record.includes("\n"),
+      `THROW record spans multiple lines: ${JSON.stringify(record.slice(0, 80))}`
+    );
     assert.ok(record.length <= 400, `THROW record too long: ${record.length}`);
   });
 });
@@ -595,10 +696,21 @@ describe("issue #1065: context SDK calls use loopback for wildcard hosts", () =>
     const messagesCalls = [];
     const client = {
       _client: { getConfig: () => ({ baseUrl }), post: async () => ({ data: {} }) },
-      provider: { list: async (...args) => { providerCalls.push(args); return { data: { all: [] } }; } },
+      provider: {
+        list: async (...args) => {
+          providerCalls.push(args);
+          return { data: { all: [] } };
+        },
+      },
       session: {
-        list: async (...args) => { listCalls.push(args); return { data: [] }; },
-        messages: async (...args) => { messagesCalls.push(args); return { data: [] }; },
+        list: async (...args) => {
+          listCalls.push(args);
+          return { data: [] };
+        },
+        messages: async (...args) => {
+          messagesCalls.push(args);
+          return { data: [] };
+        },
       },
     };
     const instance = await initInstance({ client });
@@ -613,7 +725,10 @@ describe("issue #1065: context SDK calls use loopback for wildcard hosts", () =>
     assert.strictEqual(h.listCalls[0][0].baseUrl, "http://127.0.0.1:4096");
 
     await h.hooks.event({
-      event: { type: "session.status", properties: { sessionID: "ses_ctx", status: { type: "busy" } } },
+      event: {
+        type: "session.status",
+        properties: { sessionID: "ses_ctx", status: { type: "busy" } },
+      },
     });
     await flush();
 
@@ -626,7 +741,12 @@ describe("issue #1065: context SDK calls use loopback for wildcard hosts", () =>
     await flush(5);
     const client = {
       _client: { getConfig: () => ({ baseUrl: "http://0.0.0.0:4096" }) },
-      provider: { list: async (...args) => { h.providerCalls.push(args); return { data: { all: [] } }; } },
+      provider: {
+        list: async (...args) => {
+          h.providerCalls.push(args);
+          return { data: { all: [] } };
+        },
+      },
     };
     await h.plugin.__test.resolveContextLimit("openai", "model", client);
     assert.strictEqual(h.providerCalls.length, 1);
@@ -641,7 +761,10 @@ describe("issue #1065: context SDK calls use loopback for wildcard hosts", () =>
     assert.strictEqual(Object.hasOwn(h.listCalls[0][0], "baseUrl"), false);
 
     await h.hooks.event({
-      event: { type: "session.status", properties: { sessionID: "ses_ctx2", status: { type: "busy" } } },
+      event: {
+        type: "session.status",
+        properties: { sessionID: "ses_ctx2", status: { type: "busy" } },
+      },
     });
     await flush();
     assert.ok(h.messagesCalls.length >= 1);
@@ -649,10 +772,19 @@ describe("issue #1065: context SDK calls use loopback for wildcard hosts", () =>
 
     const client = {
       _client: { getConfig: () => ({ baseUrl: "http://127.0.0.1:4096" }) },
-      provider: { list: async (...args) => { h.providerCalls.push(args); return { data: { all: [] } }; } },
+      provider: {
+        list: async (...args) => {
+          h.providerCalls.push(args);
+          return { data: { all: [] } };
+        },
+      },
     };
     await h.plugin.__test.resolveContextLimit("openai", "model", client);
     assert.strictEqual(h.providerCalls.length, 1);
-    assert.strictEqual(h.providerCalls[0].length, 0, "non-wildcard provider.list must be called with no arguments");
+    assert.strictEqual(
+      h.providerCalls[0].length,
+      0,
+      "non-wildcard provider.list must be called with no arguments"
+    );
   });
 });

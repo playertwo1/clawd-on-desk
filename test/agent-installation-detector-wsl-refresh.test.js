@@ -52,7 +52,9 @@ function stubHappyDistroProbes(depStdout = "DEPFILE 0\nDEPREG 0") {
 
 test("a failed newer scan does not discard a concurrent older scan's results", async () => {
   let releaseOlderScan;
-  const olderScanGate = new Promise((resolve) => { releaseOlderScan = resolve; });
+  const olderScanGate = new Promise((resolve) => {
+    releaseOlderScan = resolve;
+  });
   let listCalls = 0;
   wslUtils.getWslDistributions = async () => {
     listCalls += 1;
@@ -77,8 +79,11 @@ test("a failed newer scan does not discard a concurrent older scan's results", a
   const olderResult = await olderScan;
 
   assert.strictEqual(olderResult.wslError, undefined, "older scan succeeded");
-  assert.strictEqual(olderResult.wslAgents.length, 1,
-    "older successful scan must still commit after a newer scan failed");
+  assert.strictEqual(
+    olderResult.wslAgents.length,
+    1,
+    "older successful scan must still commit after a newer scan failed"
+  );
   assert.strictEqual(olderResult.wslAgents[0].distro, "TestUbuntu");
   assert.strictEqual(olderResult.wslAgents[0].agentId, "codex");
 
@@ -97,8 +102,11 @@ test("a failed newer scan does not clobber previously committed results", async 
   wslUtils.getWslDistributions = async () => null;
   const failedResult = await refreshWslDetection(scanOptions);
   assert.ok(failedResult.wslError, "failed scan reports wslError");
-  assert.strictEqual(failedResult.wslAgents.length, 1,
-    "failure must keep serving the previous committed results");
+  assert.strictEqual(
+    failedResult.wslAgents.length,
+    1,
+    "failure must keep serving the previous committed results"
+  );
   assert.strictEqual(failedResult.wslAgents[0].distro, "TestDebian");
 });
 
@@ -115,10 +123,12 @@ test("DEPFILE/DEPREG signals map to hooksFilesPresent and hooksDeployed", async 
   // pairing state. Unpair entry point must survive, badge must go dark.
   stubHappyDistroProbes("DEPFILE 1\nDEPREG 0");
   entry = (await refreshWslDetection(scanOptions)).wslAgents[0];
-  assert.strictEqual(entry.hooksFilesPresent, true,
-    "files on disk keep the unpair entry point");
-  assert.strictEqual(entry.hooksDeployed, false,
-    "registration gone means the deployed badge goes dark");
+  assert.strictEqual(entry.hooksFilesPresent, true, "files on disk keep the unpair entry point");
+  assert.strictEqual(
+    entry.hooksDeployed,
+    false,
+    "registration gone means the deployed badge goes dark"
+  );
 
   // Registration line without files (stale settings.json, files removed).
   stubHappyDistroProbes("DEPFILE 0\nDEPREG 1");
@@ -134,19 +144,25 @@ test("DEPFILE/DEPREG signals map to hooksFilesPresent and hooksDeployed", async 
 });
 
 test("Hermes uses its WSL-native home and per-agent plugin evidence", async () => {
-  const hermesDescriptors = [{
-    agentId: "hermes",
-    agentName: "Hermes Agent",
-    parentDir: path.join(homeDir, "AppData", "Local", "hermes"),
-    configPath: path.join(homeDir, "AppData", "Local", "hermes", "plugins", "clawd-on-desk"),
-  }];
+  const hermesDescriptors = [
+    {
+      agentId: "hermes",
+      agentName: "Hermes Agent",
+      parentDir: path.join(homeDir, "AppData", "Local", "hermes"),
+      configPath: path.join(homeDir, "AppData", "Local", "hermes", "plugins", "clawd-on-desk"),
+    },
+  ];
   const commands = [];
   wslUtils.getWslDistributions = async () => [{ name: "HermesUbuntu" }];
   wslUtils.getWslHomeDir = async () => "/home/tester";
   wslUtils.execInWsl = async (_distro, command) => {
     commands.push(command);
     if (command.includes("CLAWD_HERMES_HOME_V1=")) {
-      return { code: 0, stdout: "shell noise\nCLAWD_HERMES_HOME_V1=/home/tester/.hermes\n", stderr: "" };
+      return {
+        code: 0,
+        stdout: "shell noise\nCLAWD_HERMES_HOME_V1=/home/tester/.hermes\n",
+        stderr: "",
+      };
     }
     return { code: 0, stdout: "OK 0\nINTFILE 0 1\nDEPFILE 1\nDEPREG 1\n", stderr: "" };
   };
@@ -156,25 +172,31 @@ test("Hermes uses its WSL-native home and per-agent plugin evidence", async () =
     homeDir,
     skipDefaultIntegrations: false,
   });
-  const entry = result.wslAgents.find((item) => item.distro === "HermesUbuntu" && item.agentId === "hermes");
+  const entry = result.wslAgents.find(
+    (item) => item.distro === "HermesUbuntu" && item.agentId === "hermes"
+  );
 
   assert.ok(entry);
   assert.strictEqual(entry.detectedInstalled, true);
   assert.strictEqual(entry.wslParentDir, "/home/tester/.hermes");
   assert.strictEqual(entry.integrationFilesPresent, true);
   assert.strictEqual(entry.hermesHomeResolutionUnknown, false);
-  assert.ok(commands[0].includes("\\${HERMES_HOME:-\\$HOME/.hermes}"),
-    "the login shell, not wsl.exe's outer launcher shell, resolves Hermes home");
+  assert.ok(
+    commands[0].includes("\\${HERMES_HOME:-\\$HOME/.hermes}"),
+    "the login shell, not wsl.exe's outer launcher shell, resolves Hermes home"
+  );
   assert.ok(commands[1].includes("/home/tester/.hermes"));
   assert.ok(!commands[1].includes("AppData"));
 });
 
 test("Hermes honors custom WSL HERMES_HOME and falls back safely when resolution fails", async () => {
-  const descriptors = [{
-    agentId: "hermes",
-    agentName: "Hermes Agent",
-    parentDir: path.join(homeDir, ".hermes"),
-  }];
+  const hermesDescriptors = [
+    {
+      agentId: "hermes",
+      agentName: "Hermes Agent",
+      parentDir: path.join(homeDir, ".hermes"),
+    },
+  ];
   wslUtils.getWslHomeDir = async () => "/home/tester";
   let resolverSucceeds = true;
   wslUtils.getWslDistributions = async () => [{ name: "HermesCustom" }];
@@ -186,21 +208,27 @@ test("Hermes honors custom WSL HERMES_HOME and falls back safely when resolution
     }
     return { code: 0, stdout: "OK 0\nINTFILE 0 0\nDEPFILE 0\nDEPREG 0\n", stderr: "" };
   };
-  const options = { descriptors, homeDir, skipDefaultIntegrations: false };
+  const options = { descriptors: hermesDescriptors, homeDir, skipDefaultIntegrations: false };
 
-  let entry = (await refreshWslDetection(options)).wslAgents.find((item) => item.distro === "HermesCustom");
+  let entry = (await refreshWslDetection(options)).wslAgents.find(
+    (item) => item.distro === "HermesCustom"
+  );
   assert.strictEqual(entry.wslParentDir, "/srv/hermes-home");
   assert.strictEqual(entry.hermesHomeResolutionUnknown, false);
 
   resolverSucceeds = false;
-  entry = (await refreshWslDetection(options)).wslAgents.find((item) => item.distro === "HermesCustom");
+  entry = (await refreshWslDetection(options)).wslAgents.find(
+    (item) => item.distro === "HermesCustom"
+  );
   assert.strictEqual(entry.wslParentDir, "/home/tester/.hermes");
   assert.strictEqual(entry.hermesHomeResolutionUnknown, true);
 });
 
 test("incomplete Hermes evidence preserves the previous committed distro result", async () => {
-  const descriptors = [{ agentId: "hermes", agentName: "Hermes Agent", parentDir: path.join(homeDir, ".hermes") }];
-  const options = { descriptors, homeDir, skipDefaultIntegrations: false };
+  const hermesDescriptors = [
+    { agentId: "hermes", agentName: "Hermes Agent", parentDir: path.join(homeDir, ".hermes") },
+  ];
+  const options = { descriptors: hermesDescriptors, homeDir, skipDefaultIntegrations: false };
   wslUtils.getWslDistributions = async () => [{ name: "HermesMarkers" }];
   wslUtils.getWslHomeDir = async () => "/home/tester";
   let complete = true;
@@ -210,16 +238,22 @@ test("incomplete Hermes evidence preserves the previous committed distro result"
     }
     return {
       code: 0,
-      stdout: complete
-        ? "OK 0\nINTFILE 0 1\nDEPFILE 0\nDEPREG 0\n"
-        : "OK 0\nDEPFILE 0\nDEPREG 0\n",
+      stdout: complete ? "OK 0\nINTFILE 0 1\nDEPFILE 0\nDEPREG 0\n" : "OK 0\nDEPFILE 0\nDEPREG 0\n",
       stderr: "",
     };
   };
 
-  let entry = (await refreshWslDetection(options)).wslAgents.find((item) => item.distro === "HermesMarkers");
+  let entry = (await refreshWslDetection(options)).wslAgents.find(
+    (item) => item.distro === "HermesMarkers"
+  );
   assert.strictEqual(entry.integrationFilesPresent, true);
   complete = false;
-  entry = (await refreshWslDetection(options)).wslAgents.find((item) => item.distro === "HermesMarkers");
-  assert.strictEqual(entry.integrationFilesPresent, true, "ambiguous scan must keep the prior evidence");
+  entry = (await refreshWslDetection(options)).wslAgents.find(
+    (item) => item.distro === "HermesMarkers"
+  );
+  assert.strictEqual(
+    entry.integrationFilesPresent,
+    true,
+    "ambiguous scan must keep the prior evidence"
+  );
 });

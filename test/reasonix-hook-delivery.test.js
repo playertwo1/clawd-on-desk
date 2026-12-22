@@ -94,7 +94,9 @@ async function spawnHangingHook(event, { delayedStdin = false, windowsWrapper = 
   writeRuntimeIdentity(home);
   const record = path.join(home, "hanger.jsonl");
   const command = windowsWrapper
-    ? reasonixInstallTest.buildReasonixHookCommand(process.execPath, HOOK_PATH, { platform: "win32" })
+    ? reasonixInstallTest.buildReasonixHookCommand(process.execPath, HOOK_PATH, {
+        platform: "win32",
+      })
     : null;
   const startedAt = Date.now();
   const child = spawn(
@@ -115,17 +117,25 @@ async function spawnHangingHook(event, { delayedStdin = false, windowsWrapper = 
   let readyPoll;
   let stdinTimer;
   let stdinSentAt;
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
-  child.stdin.on("error", (error) => { stdinError = error.message; });
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
+  child.stdin.on("error", (error) => {
+    stdinError = error.message;
+  });
   const sendPayload = () => {
     stdinSentAt = Date.now();
-    child.stdin.end(JSON.stringify({
-      event,
-      sessionId: "hanging-http",
-      cwd: "D:/proj",
-      toolName: "bash",
-    }) + "\n");
+    child.stdin.end(
+      JSON.stringify({
+        event,
+        sessionId: "hanging-http",
+        cwd: "D:/proj",
+        toolName: "bash",
+      }) + "\n"
+    );
   };
 
   try {
@@ -165,25 +175,29 @@ function assertHangingHookExit(t, result, { delayedStdin = false, windowsWrapper
   const request = result.records.find((entry) => entry.kind === "request");
   const exited = result.records.find((entry) => entry.kind === "exit");
   const budget = windowsWrapper ? 5000 : delayedStdin ? 3000 : 2000;
-  const elapsedBetween = (end, start) => Number.isFinite(end) && Number.isFinite(start) ? end - start : null;
+  const elapsedBetween = (end, start) =>
+    Number.isFinite(end) && Number.isFinite(start) ? end - start : null;
   // Emit before assertions, including failures/missing receipts. Only elapsed
   // times and fixture labels are shared: no paths, payloads, PIDs or raw dates.
-  t.diagnostic("reasonix-hook-timing " + JSON.stringify({
-    event: result.event,
-    node: process.version,
-    platform: process.platform,
-    windowsWrapper,
-    delayedStdin,
-    budgetMs: budget,
-    totalMs: result.elapsed,
-    spawnToReadyMs: elapsedBetween(ready?.at, result.startedAt),
-    readyToRequestMs: elapsedBetween(request?.at, ready?.at),
-    stdinSentAfterReadyMs: elapsedBetween(result.stdinSentAt, ready?.at),
-    stdinSentToRequestMs: elapsedBetween(request?.at, result.stdinSentAt),
-    requestToNodeExitMs: elapsedBetween(exited?.at, request?.at),
-    readyToNodeExitMs: elapsedBetween(exited?.at, ready?.at),
-    nodeExitToCloseMs: elapsedBetween(result.closedAt, exited?.at),
-  }));
+  t.diagnostic(
+    "reasonix-hook-timing " +
+      JSON.stringify({
+        event: result.event,
+        node: process.version,
+        platform: process.platform,
+        windowsWrapper,
+        delayedStdin,
+        budgetMs: budget,
+        totalMs: result.elapsed,
+        spawnToReadyMs: elapsedBetween(ready?.at, result.startedAt),
+        readyToRequestMs: elapsedBetween(request?.at, ready?.at),
+        stdinSentAfterReadyMs: elapsedBetween(result.stdinSentAt, ready?.at),
+        stdinSentToRequestMs: elapsedBetween(request?.at, result.stdinSentAt),
+        requestToNodeExitMs: elapsedBetween(exited?.at, request?.at),
+        readyToNodeExitMs: elapsedBetween(exited?.at, ready?.at),
+        nodeExitToCloseMs: elapsedBetween(result.closedAt, exited?.at),
+      })
+  );
   assert.strictEqual(result.code, 0);
   assert.strictEqual(result.signal, null);
   assert.strictEqual(result.stdout, "");
@@ -199,7 +213,10 @@ function assertHangingHookExit(t, result, { delayedStdin = false, windowsWrapper
   // the old 0.7–1s wait after stdin that exhausted the reporter's 5s budget.
   const deliveryElapsed = exited.at - request.at;
   assert.ok(deliveryElapsed < 500, `blocking HTTP must fail open promptly (${deliveryElapsed}ms)`);
-  assert.ok(result.elapsed < budget, `hook must leave outer-wrapper headroom (${result.elapsed}ms, budget ${budget}ms)`);
+  assert.ok(
+    result.elapsed < budget,
+    `hook must leave outer-wrapper headroom (${result.elapsed}ms, budget ${budget}ms)`
+  );
 }
 
 describe("reasonix hook delivery", () => {
@@ -218,7 +235,8 @@ describe("reasonix hook delivery", () => {
     const code = await new Promise((resolve) => {
       setTimeout(() => {
         child.stdin.end(
-          JSON.stringify({ event: "UserPromptSubmit", sessionId: "s-1", cwd: "D:/proj", turn: 1 }) + "\n"
+          JSON.stringify({ event: "UserPromptSubmit", sessionId: "s-1", cwd: "D:/proj", turn: 1 }) +
+            "\n"
         );
       }, 1800);
       child.on("exit", resolve);
@@ -283,7 +301,9 @@ describe("reasonix hook delivery", () => {
     assert.strictEqual(body.session_id, "reasonix:legacy-session");
   });
 
-  it("posts a delayed blocking event without entering a cold synchronous WMI walk", { skip: process.platform !== "win32" }, async () => {
+  it("posts a delayed blocking event without entering a cold synchronous WMI walk", {
+    skip: process.platform !== "win32",
+  }, async () => {
     const home = makeTempDir();
     writeRuntimeIdentity(home);
     const httpRecord = path.join(home, "http.jsonl");
@@ -309,12 +329,14 @@ describe("reasonix hook delivery", () => {
 
     const code = await new Promise((resolve) => {
       setTimeout(() => {
-        child.stdin.end(JSON.stringify({
-          event: "PreToolUse",
-          sessionId: "native-blocking",
-          cwd: "D:/proj",
-          toolName: "bash",
-        }) + "\n");
+        child.stdin.end(
+          JSON.stringify({
+            event: "PreToolUse",
+            sessionId: "native-blocking",
+            cwd: "D:/proj",
+            toolName: "bash",
+          }) + "\n"
+        );
       }, 1800);
       child.on("exit", resolve);
     });
@@ -325,7 +347,11 @@ describe("reasonix hook delivery", () => {
     assert.strictEqual(stderr, "");
     assert.ok(elapsed >= 1800, `test must exercise delayed stdin (${elapsed}ms)`);
     assert.ok(elapsed < 4000, `blocking hook must leave wrapper headroom (${elapsed}ms)`);
-    assert.deepStrictEqual(readRecords(snapshotRecord), [], "blocking cache miss must not start WMI");
+    assert.deepStrictEqual(
+      readRecords(snapshotRecord),
+      [],
+      "blocking cache miss must not start WMI"
+    );
     const posts = readRecords(httpRecord).filter((entry) => entry.method === "POST");
     assert.strictEqual(posts.length, 1);
     const body = JSON.parse(posts[0].body);
@@ -333,7 +359,9 @@ describe("reasonix hook delivery", () => {
     assert.strictEqual(body.session_id, "reasonix:native-blocking");
   });
 
-  it("restores cached PID metadata for native camelCase blocking events without WMI", { skip: process.platform !== "win32" }, () => {
+  it("restores cached PID metadata for native camelCase blocking events without WMI", {
+    skip: process.platform !== "win32",
+  }, () => {
     const home = makeTempDir();
     const cacheDir = path.join(home, "tmp");
     fs.mkdirSync(cacheDir, { recursive: true });
@@ -345,12 +373,15 @@ describe("reasonix hook delivery", () => {
 
     pidCache.__setCacheDirForTests(cacheDir);
     try {
-      assert.strictEqual(pidCache.writePidCacheV2("reasonix", sessionId, cwd, {
-        stablePid: process.pid,
-        agentPid: process.pid,
-        headless: false,
-        detectedEditor: "vscode",
-      }), true);
+      assert.strictEqual(
+        pidCache.writePidCacheV2("reasonix", sessionId, cwd, {
+          stablePid: process.pid,
+          agentPid: process.pid,
+          headless: false,
+          detectedEditor: "vscode",
+        }),
+        true
+      );
 
       const result = spawnHook({
         preload: [RECORDER_PATH, SNAPSHOT_FAKE_PATH],
@@ -413,7 +444,10 @@ describe("reasonix hook delivery", () => {
         assert.strictEqual(result.status, 0);
         assert.strictEqual(result.stdout, "");
         assert.strictEqual(result.stderr, "");
-        assert.ok(Date.now() - startedAt < 2000, "healthy/offline HTTP must not wait for the safety deadline");
+        assert.ok(
+          Date.now() - startedAt < 2000,
+          "healthy/offline HTTP must not wait for the safety deadline"
+        );
         if (preload === RECORDER_PATH) {
           const posts = readRecords(record).filter((entry) => entry.method === "POST");
           assert.strictEqual(posts.length, 1);
@@ -445,7 +479,12 @@ describe("reasonix hook delivery", () => {
     const startedAt = Date.now();
     const result = spawnHook({
       preload: [SNAPSHOT_FAKE_PATH, HANGER_PATH],
-      payload: { event: "PostToolUse", sessionId: "slow-nonblocking", cwd: "D:/proj", toolName: "bash" },
+      payload: {
+        event: "PostToolUse",
+        sessionId: "slow-nonblocking",
+        cwd: "D:/proj",
+        toolName: "bash",
+      },
       env: {
         CLAWD_TEST_REASONIX_SNAPSHOT_DELAY_MS: "3000",
         CLAWD_TEST_HOOK_HANGER_RECORD: record,
@@ -461,7 +500,10 @@ describe("reasonix hook delivery", () => {
     const request = records.find((entry) => entry.kind === "request");
     assert.ok(ready && request, "non-blocking event must reach HTTP after its snapshot");
     assert.ok(request.at - ready.at >= 3000, "test must exercise the slow resolver");
-    assert.ok(elapsed >= 3300 && elapsed < 6000, `non-blocking hook must retain its longer budget (${elapsed}ms)`);
+    assert.ok(
+      elapsed >= 3300 && elapsed < 6000,
+      `non-blocking hook must retain its longer budget (${elapsed}ms)`
+    );
   });
 
   it("never starts a POSIX process walk from blocking events", () => {
@@ -488,7 +530,11 @@ describe("reasonix hook delivery", () => {
       assert.strictEqual(result.status, 0, `${platform} exit`);
       assert.strictEqual(result.stdout, "", `${platform} stdout`);
       assert.strictEqual(result.stderr, "", `${platform} stderr`);
-      assert.deepStrictEqual(JSON.parse(fs.readFileSync(spawnRecord, "utf8")), [], `${platform} sync spawns`);
+      assert.deepStrictEqual(
+        JSON.parse(fs.readFileSync(spawnRecord, "utf8")),
+        [],
+        `${platform} sync spawns`
+      );
       const posts = readRecords(httpRecord).filter((entry) => entry.method === "POST");
       assert.strictEqual(posts.length, 1, `${platform} POST`);
 
@@ -518,7 +564,9 @@ describe("reasonix hook delivery", () => {
       const nonBlockingSpawns = JSON.parse(fs.readFileSync(nonBlockingSpawnRecord, "utf8"));
       assert.strictEqual(nonBlockingSpawns.length, 1, `${platform} vacuity-guard spawn count`);
       assert.strictEqual(nonBlockingSpawns[0].file, "ps", `${platform} vacuity-guard executable`);
-      const nonBlockingPosts = readRecords(nonBlockingHttpRecord).filter((entry) => entry.method === "POST");
+      const nonBlockingPosts = readRecords(nonBlockingHttpRecord).filter(
+        (entry) => entry.method === "POST"
+      );
       assert.strictEqual(nonBlockingPosts.length, 1, `${platform} non-blocking POST`);
     }
   });

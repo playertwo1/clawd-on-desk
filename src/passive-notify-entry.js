@@ -6,13 +6,14 @@
 // target. Extracted so permission.js, main.js, and telegram-direct-send.js
 // can't drift by hand-rolling their own exclusion list per passive type.
 function isPassiveNotifyEntry(permEntry) {
-  return !!(permEntry && (
-    permEntry.isCodexNotify
-    || permEntry.isCodexUserInputNotify
-    || permEntry.isClaudeTurnAskNotify
-    || permEntry.isKimiNotify
-    || permEntry.isKiroDesktopNotify
-  ));
+  return !!(
+    permEntry &&
+    (permEntry.isCodexNotify ||
+      permEntry.isCodexUserInputNotify ||
+      permEntry.isClaudeTurnAskNotify ||
+      permEntry.isKimiNotify ||
+      permEntry.isKiroDesktopNotify)
+  );
 }
 
 // Read-only "native question" cards: the agent asked the user something, but
@@ -21,10 +22,7 @@ function isPassiveNotifyEntry(permEntry) {
 // box for mcp__ccd_turn__wrap_up). Clawd shows the question, never answers
 // it, and its only action is "dismiss + bring the agent's app forward".
 function isNativeQuestionNotify(permEntry) {
-  return !!(permEntry && (
-    permEntry.isCodexUserInputNotify
-    || permEntry.isClaudeTurnAskNotify
-  ));
+  return !!(permEntry && (permEntry.isCodexUserInputNotify || permEntry.isClaudeTurnAskNotify));
 }
 
 module.exports = { isPassiveNotifyEntry, isNativeQuestionNotify };

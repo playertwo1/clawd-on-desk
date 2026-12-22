@@ -12,29 +12,40 @@ const originalLoad = Module._load;
 let createPermissionIngressHarness, postPermission, waitUntil;
 try {
   Module._load = function (request) {
-    if (request === "electron") return {
-      BrowserWindow: { fromWebContents: () => null },
-      globalShortcut: { register: () => true, unregister() {}, isRegistered: () => false },
-    };
+    if (request === "electron")
+      return {
+        BrowserWindow: { fromWebContents: () => null },
+        globalShortcut: { register: () => true, unregister() {}, isRegistered: () => false },
+      };
     return originalLoad.apply(this, arguments);
   };
-  ({ createPermissionIngressHarness, postPermission, waitUntil } = require("./helpers/permission-ingress-harness"));
+  ({
+    createPermissionIngressHarness,
+    postPermission,
+    waitUntil,
+  } = require("./helpers/permission-ingress-harness"));
 } finally {
   Module._load = originalLoad;
 }
 
 function requestBody(overrides = {}) {
   return {
-    agent_id: "codex", hook_source: "codex-official",
-    session_id: "codex:cleanup", tool_name: "Bash",
-    tool_use_id: "call-pending", tool_input: { command: "echo cleanup" },
+    agent_id: "codex",
+    hook_source: "codex-official",
+    session_id: "codex:cleanup",
+    tool_name: "Bash",
+    tool_use_id: "call-pending",
+    tool_input: { command: "echo cleanup" },
     ...overrides,
   };
 }
 
 function stateBody(event, overrides = {}) {
   return {
-    agent_id: "codex", session_id: "codex:cleanup", state: "working", event,
+    agent_id: "codex",
+    session_id: "codex:cleanup",
+    state: "working",
+    event,
     ...(event === "Stop" ? {} : { tool_name: "Bash", tool_use_id: "call-pending" }),
     ...overrides,
   };
@@ -51,12 +62,29 @@ describe("Codex lifecycle cleanup over HTTP", () => {
       const controller = new AbortController();
       const outcomes = [];
       entry.remoteApprovalAbortControllers = [controller];
-      entry.remoteApprovalRequests = [{ name: "test-remote", signal: controller.signal,
-        client: { resolveApprovalExternally(signal, outcome) { outcomes.push(outcome); return true; } } }];
+      entry.remoteApprovalRequests = [
+        {
+          name: "test-remote",
+          signal: controller.signal,
+          client: {
+            resolveApprovalExternally(signal, outcome) {
+              outcomes.push(outcome);
+              return true;
+            },
+          },
+        },
+      ];
       let hidden = false;
       entry.bubble = {
-        isDestroyed: () => false, isVisible: () => true, destroy() {},
-        webContents: { isDestroyed: () => false, send(eventName) { if (eventName === "permission-hide") hidden = true; } },
+        isDestroyed: () => false,
+        isVisible: () => true,
+        destroy() {},
+        webContents: {
+          isDestroyed: () => false,
+          send(eventName) {
+            if (eventName === "permission-hide") hidden = true;
+          },
+        },
       };
 
       const state = await postPermission(harness.port, stateBody(event), {}, "/state").response;
@@ -68,7 +96,10 @@ describe("Codex lifecycle cleanup over HTTP", () => {
       assert.equal(harness.permission.pendingPermissions.length, 0);
       assert.equal(hidden, true);
       assert.equal(controller.signal.aborted, true);
-      assert.deepEqual(outcomes.map((outcome) => outcome.decision), ["no-decision"]);
+      assert.deepEqual(
+        outcomes.map((outcome) => outcome.decision),
+        ["no-decision"]
+      );
 
       // A duplicate event or late UI decision must not revive the request.
       await postPermission(harness.port, stateBody(event), {}, "/state").response;
@@ -89,7 +120,8 @@ describe("Codex lifecycle cleanup over HTTP", () => {
       t.after(() => harness.close());
       const hook = postPermission(harness.port, requestBody());
       await waitUntil(() => harness.shown.length === 1, "permission was not registered");
-      const response = await postPermission(harness.port, stateBody(event, overrides), {}, "/state").response;
+      const response = await postPermission(harness.port, stateBody(event, overrides), {}, "/state")
+        .response;
       assert.equal(response.status, 200);
       assert.equal(harness.permission.pendingPermissions.length, 1);
       assert.equal(hook.settled, false);

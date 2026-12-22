@@ -53,7 +53,10 @@ describe("settings-icons", () => {
         `${id} icon should use currentColor so it follows light/dark text color`
       );
       // No raw emoji/unicode glyphs left behind.
-      assert.ok(!/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(svg), `${id} should not contain emoji`);
+      assert.ok(
+        !/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(svg),
+        `${id} should not contain emoji`
+      );
     }
   });
 

@@ -7,7 +7,9 @@ const { EventEmitter } = require("node:events");
 
 function deferred() {
   let resolve;
-  const promise = new Promise((done) => { resolve = done; });
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -18,21 +20,25 @@ function loadFocusWithMock(options = {}) {
   const origFocus = require.cache[focusKey];
   const origPlatform = Object.getOwnPropertyDescriptor(process, "platform");
   const realCp = require("child_process");
-  const execFile = options.execFile || ((_cmd, _args, opts, cb) => {
-    if (typeof opts === "function") cb = opts;
-    if (cb) cb(null, "", "");
-  });
-  const spawn = options.spawn || (() => ({
-    pid: 4242,
-    stdin: {
-      writable: true,
-      write() {},
+  const execFile =
+    options.execFile ||
+    ((_cmd, _args, opts, cb) => {
+      if (typeof opts === "function") cb = opts;
+      if (cb) cb(null, "", "");
+    });
+  const spawn =
+    options.spawn ||
+    (() => ({
+      pid: 4242,
+      stdin: {
+        writable: true,
+        write() {},
+        on() {},
+      },
       on() {},
-    },
-    on() {},
-    unref() {},
-    kill() {},
-  }));
+      unref() {},
+      kill() {},
+    }));
 
   require.cache[cpKey] = {
     id: cpKey,
@@ -74,7 +80,10 @@ function editorFocusHarness() {
     spawn: () => ({
       pid: 9994,
       stdin: { writable: true, write: (chunk) => writes.push(String(chunk)), on() {} },
-      stdout, on() {}, unref() {}, kill() {},
+      stdout,
+      on() {},
+      unref() {},
+      kill() {},
     }),
   });
   const focus = loaded.initFocus({ focusLog: () => {} });
@@ -88,11 +97,22 @@ function editorFocusHarness() {
       assert.ok(writes[0].includes(`$reason = '${reason}'`));
       // The native helper can report foreground equality; Node must still
       // reject that as proof of an active composer/terminal input.
-      stdout.emit("data", `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
-        token, reason, targetHwnd: "101", foregroundHwnd: "101", confirmed: true, status: "confirmed",
-      })}\n`);
+      stdout.emit(
+        "data",
+        `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
+          token,
+          reason,
+          targetHwnd: "101",
+          foregroundHwnd: "101",
+          confirmed: true,
+          status: "confirmed",
+        })}\n`
+      );
     },
-    cleanup() { focus.cleanup(); loaded.cleanup(); },
+    cleanup() {
+      focus.cleanup();
+      loaded.cleanup();
+    },
   };
 }
 
@@ -104,7 +124,11 @@ describe("Windows terminal focus", () => {
         const harness = editorFocusHarness();
         try {
           const pending = harness.focus.focusTerminalWindow({
-            sourcePid: 1234, cwd, sessionId: "cursor-session", agentId: "cursor-agent", requestSource,
+            sourcePid: 1234,
+            cwd,
+            sessionId: "cursor-session",
+            agentId: "cursor-agent",
+            requestSource,
           });
           harness.finishRaise(reason);
           const result = await pending;
@@ -120,12 +144,21 @@ describe("Windows terminal focus", () => {
     }
 
     it(`Direct Send copies fallback after ${reason} without invoking paste`, async () => {
-      const { createTelegramDirectSend, createClipboardFallbackDeliveryAdapter } = require("../src/telegram-direct-send");
+      const {
+        createTelegramDirectSend,
+        createClipboardFallbackDeliveryAdapter,
+      } = require("../src/telegram-direct-send");
       const harness = editorFocusHarness();
       const focusEntered = deferred();
       const copied = [];
       const delivered = [];
-      const entry = { id: "cursor-session", agentId: "cursor-agent", sourcePid: 1234, state: "idle", badge: "done" };
+      const entry = {
+        id: "cursor-session",
+        agentId: "cursor-agent",
+        sourcePid: 1234,
+        state: "idle",
+        badge: "done",
+      };
       try {
         const direct = createTelegramDirectSend({
           isEnabled: () => true,
@@ -134,13 +167,26 @@ describe("Windows terminal focus", () => {
             assert.equal(sessionId, entry.id);
             assert.equal(options.requestSource, "telegram-direct-send");
             focusEntered.resolve();
-            return harness.focus.focusTerminalWindow({ ...entry, sessionId, cwd, requestSource: options.requestSource });
+            return harness.focus.focusTerminalWindow({
+              ...entry,
+              sessionId,
+              cwd,
+              requestSource: options.requestSource,
+            });
           },
-          deliveryAdapter: () => { delivered.push("paste"); return { status: "pasted", delivered: true }; },
-          fallbackAdapter: createClipboardFallbackDeliveryAdapter({ clipboard: { writeText: (text) => copied.push(text) } }),
+          deliveryAdapter: () => {
+            delivered.push("paste");
+            return { status: "pasted", delivered: true };
+          },
+          fallbackAdapter: createClipboardFallbackDeliveryAdapter({
+            clipboard: { writeText: (text) => copied.push(text) },
+          }),
           osPlatform: "win32",
         });
-        assert.equal(direct.registerCompletionNotification({ messageId: 806, sessionId: entry.id }), true);
+        assert.equal(
+          direct.registerCompletionNotification({ messageId: 806, sessionId: entry.id }),
+          true
+        );
         const pending = direct.handleTextMessage({ text: "continue", replyToMessageId: 806 });
         await focusEntered.promise;
         harness.finishRaise(reason);
@@ -294,7 +340,9 @@ describe("Windows terminal focus", () => {
       assert.match(cmd, /IsUsableWindowsTerminalWindow\(\$wtHwndFromHook\)/);
       assert.match(cmd, /Save-ClawdFocusCache \$wtHwndFromHook/);
       assert.match(cmd, /reason = 'wt-hwnd-from-hook'/);
-      assert.ok(cmd.indexOf("reason = 'wt-hwnd-from-hook'") < cmd.indexOf("for ($i = 0; $i -lt 8; $i++)"));
+      assert.ok(
+        cmd.indexOf("reason = 'wt-hwnd-from-hook'") < cmd.indexOf("for ($i = 0; $i -lt 8; $i++)")
+      );
     } finally {
       cleanup();
     }
@@ -358,16 +406,26 @@ describe("Windows terminal focus", () => {
       const cmd = focus.__test.makeFocusCmd(1234, ["repo"]);
       const walkAt = cmd.indexOf("for ($i = 0; $i -lt 8; $i++) {");
       const wtTitleAt = cmd.indexOf("$wtProcs = @()");
-      const gateAt = cmd.indexOf("if (-not $focused -and $consoleRecoveryReasons -contains $reason) {");
+      const gateAt = cmd.indexOf(
+        "if (-not $focused -and $consoleRecoveryReasons -contains $reason) {"
+      );
       const probeAt = cmd.indexOf("[WinFocus]::FindConsoleWindowForPid([uint32]$probePid)");
 
-      assert.ok(walkAt > 0 && wtTitleAt > walkAt && gateAt > wtTitleAt && probeAt > gateAt,
-        "the console probe must follow the walk and the WT title match, inside its reason gate");
-      assert.match(cmd, /if \(-not \$focused -and \$consoleRecoveryReasons -contains \$reason\) \{\r?\n    foreach \(\$probePid in \$consoleProbePids\) \{/,
-        "the console probe loop must be the first statement inside the reason gate");
+      assert.ok(
+        walkAt > 0 && wtTitleAt > walkAt && gateAt > wtTitleAt && probeAt > gateAt,
+        "the console probe must follow the walk and the WT title match, inside its reason gate"
+      );
+      assert.match(
+        cmd,
+        /if \(-not \$focused -and \$consoleRecoveryReasons -contains \$reason\) \{\r?\n    foreach \(\$probePid in \$consoleProbePids\) \{/,
+        "the console probe loop must be the first statement inside the reason gate"
+      );
       const walkBody = cmd.slice(walkAt, wtTitleAt);
-      assert.doesNotMatch(walkBody, /FindConsoleWindowForPid/,
-        "the walk must only record PIDs, never detach the helper's console");
+      assert.doesNotMatch(
+        walkBody,
+        /FindConsoleWindowForPid/,
+        "the walk must only record PIDs, never detach the helper's console"
+      );
       assert.match(walkBody, /\$consoleProbePids \+= \[int\]\$curPid/);
     } finally {
       cleanup();
@@ -430,7 +488,10 @@ describe("Windows terminal focus", () => {
       const focus = initFocus({});
       const cmd = focus.__test.makeFocusCmd(1234, ["repo"]);
 
-      assert.match(cmd, /Get-CimInstance Win32_Process -Filter "ProcessId=\$curPid" -OperationTimeoutSec 2/);
+      assert.match(
+        cmd,
+        /Get-CimInstance Win32_Process -Filter "ProcessId=\$curPid" -OperationTimeoutSec 2/
+      );
     } finally {
       cleanup();
     }
@@ -455,46 +516,76 @@ describe("Windows terminal focus", () => {
       const focus = initFocus({});
       const { confirmForeground } = focus.__test;
 
-      assert.equal(confirmForeground(
-        { reason: "parent-direct", targetHwnd: "1001", foregroundHwnd: "1001" },
-        { hwnd: "1001" }
-      ), true);
-      assert.equal(confirmForeground(
-        { reason: "editor-parent-title-match", targetHwnd: "1002", foregroundHwnd: "1002" },
-        { hwnd: "1002" }
-      ), true);
-      assert.equal(confirmForeground(
-        { reason: "parent-direct", targetHwnd: "1001", foregroundHwnd: "2002" },
-        { hwnd: "1001" }
-      ), false);
-      assert.equal(confirmForeground(
-        { reason: "wt-title-ambiguous", targetHwnd: "1001", foregroundHwnd: "1001" },
-        { hwnd: "1001" }
-      ), false);
-      assert.equal(confirmForeground(
-        { reason: "wt-hwnd-from-hook", targetHwnd: "3003", foregroundHwnd: "3003" },
-        { type: "windows-terminal", hwnd: "3003" }
-      ), false);
-      assert.equal(confirmForeground(
-        { reason: "wt-parent-pid-window", targetHwnd: "4004", foregroundHwnd: "4004" },
-        { type: "pid-window", hwnd: "4004" }
-      ), false);
-      assert.equal(confirmForeground(
-        { reason: "wt-title-match", targetHwnd: "5005", foregroundHwnd: "5005" },
-        { type: "windows-terminal", hwnd: "5005" }
-      ), true);
-      assert.equal(confirmForeground(
-        { reason: "wt-parent-title-match", targetHwnd: "6006", foregroundHwnd: "6006" },
-        { type: "windows-terminal", hwnd: "6006" }
-      ), true);
-      assert.equal(confirmForeground(
-        { reason: "parent-direct", targetHwnd: "7007", foregroundHwnd: null },
-        { hwnd: "7007" }
-      ), false);
-      assert.equal(confirmForeground(
-        { reason: "parent-direct", targetHwnd: null, foregroundHwnd: "8008" },
-        { hwnd: null }
-      ), false);
+      assert.equal(
+        confirmForeground(
+          { reason: "parent-direct", targetHwnd: "1001", foregroundHwnd: "1001" },
+          { hwnd: "1001" }
+        ),
+        true
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "editor-parent-title-match", targetHwnd: "1002", foregroundHwnd: "1002" },
+          { hwnd: "1002" }
+        ),
+        true
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "parent-direct", targetHwnd: "1001", foregroundHwnd: "2002" },
+          { hwnd: "1001" }
+        ),
+        false
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "wt-title-ambiguous", targetHwnd: "1001", foregroundHwnd: "1001" },
+          { hwnd: "1001" }
+        ),
+        false
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "wt-hwnd-from-hook", targetHwnd: "3003", foregroundHwnd: "3003" },
+          { type: "windows-terminal", hwnd: "3003" }
+        ),
+        false
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "wt-parent-pid-window", targetHwnd: "4004", foregroundHwnd: "4004" },
+          { type: "pid-window", hwnd: "4004" }
+        ),
+        false
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "wt-title-match", targetHwnd: "5005", foregroundHwnd: "5005" },
+          { type: "windows-terminal", hwnd: "5005" }
+        ),
+        true
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "wt-parent-title-match", targetHwnd: "6006", foregroundHwnd: "6006" },
+          { type: "windows-terminal", hwnd: "6006" }
+        ),
+        true
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "parent-direct", targetHwnd: "7007", foregroundHwnd: null },
+          { hwnd: "7007" }
+        ),
+        false
+      );
+      assert.equal(
+        confirmForeground(
+          { reason: "parent-direct", targetHwnd: null, foregroundHwnd: "8008" },
+          { hwnd: null }
+        ),
+        false
+      );
     } finally {
       cleanup();
     }
@@ -564,10 +655,16 @@ describe("Windows terminal focus", () => {
         calls.push({ cmd, args: [...(args || [])] });
         const joined = (args || []).join(" ");
         if (joined.startsWith("terminal list")) {
-          return cb(null, JSON.stringify({
-            ok: true,
-            result: { terminals: [{ handle: "term_remote", tabId: "tab-remote", leafId: "leaf-remote" }] },
-          }), "");
+          return cb(
+            null,
+            JSON.stringify({
+              ok: true,
+              result: {
+                terminals: [{ handle: "term_remote", tabId: "tab-remote", leafId: "leaf-remote" }],
+              },
+            }),
+            ""
+          );
         }
         if (joined.startsWith("terminal switch")) return cb(null, JSON.stringify({ ok: true }), "");
         return cb(null, "", "");
@@ -592,7 +689,9 @@ describe("Windows terminal focus", () => {
         agentId: "codex",
         orcaPaneKey: "tab-remote:leaf-remote",
       });
-      await new Promise((resolve) => setTimeout(resolve, focus.__test.ORCA_PANE_FOCUS_DELAY_MS + 250));
+      await new Promise((resolve) =>
+        setTimeout(resolve, focus.__test.ORCA_PANE_FOCUS_DELAY_MS + 250)
+      );
 
       assert.match(writes.join(""), /\$orcaHosted = \$true/);
       assert.match(writes.join(""), /\$focusCacheSourcePid = \[int64\]0/);
@@ -613,10 +712,18 @@ describe("Windows terminal focus", () => {
         calls.push({ cmd, args: [...(args || [])] });
         const joined = (args || []).join(" ");
         if (joined.startsWith("terminal list")) {
-          return cb(null, JSON.stringify({
-            ok: true,
-            result: { terminals: [{ handle: "term_live", tabId: "8ce1fff7-tab", leafId: "9813824b-leaf" }] },
-          }), "");
+          return cb(
+            null,
+            JSON.stringify({
+              ok: true,
+              result: {
+                terminals: [
+                  { handle: "term_live", tabId: "8ce1fff7-tab", leafId: "9813824b-leaf" },
+                ],
+              },
+            }),
+            ""
+          );
         }
         if (joined.startsWith("terminal switch")) return cb(null, JSON.stringify({ ok: true }), "");
         return cb(null, "", "");
@@ -649,7 +756,13 @@ describe("Windows terminal focus", () => {
 
       const switches = calls.filter((c) => c.args.join(" ").startsWith("terminal switch"));
       assert.equal(switches.length, 1);
-      assert.deepEqual(switches[0].args, ["terminal", "switch", "--terminal", "term_live", "--json"]);
+      assert.deepEqual(switches[0].args, [
+        "terminal",
+        "switch",
+        "--terminal",
+        "term_live",
+        "--json",
+      ]);
       // Windows raises inside the generated script, so Node must spawn no raise.
       assert.deepEqual(
         calls.filter((c) => ["/usr/bin/open", "wmctrl", "xdotool"].includes(c.cmd)),
@@ -674,10 +787,18 @@ describe("Windows terminal focus", () => {
         if (typeof opts === "function") cb = opts;
         const joined = (args || []).join(" ");
         if (joined.startsWith("terminal list")) {
-          return cb(null, JSON.stringify({
-            ok: true,
-            result: { terminals: [{ handle: "term_live", tabId: "8ce1fff7-tab", leafId: "9813824b-leaf" }] },
-          }), "");
+          return cb(
+            null,
+            JSON.stringify({
+              ok: true,
+              result: {
+                terminals: [
+                  { handle: "term_live", tabId: "8ce1fff7-tab", leafId: "9813824b-leaf" },
+                ],
+              },
+            }),
+            ""
+          );
         }
         // Held open so the raise can be confirmed first — the exact ordering the
         // race depends on.
@@ -711,10 +832,15 @@ describe("Windows terminal focus", () => {
         requestSource: "telegram-direct-send",
       });
       const token = writes[0].match(/\$focusToken = '([^']+)'/)[1];
-      stdout.emit("data", `__CLAWD_FOCUS_RESULT__ {"token":"${token}","reason":"orca-window","targetHwnd":"787468","foregroundHwnd":"787468","confirmed":true,"status":"confirmed"}\n`);
+      stdout.emit(
+        "data",
+        `__CLAWD_FOCUS_RESULT__ {"token":"${token}","reason":"orca-window","targetHwnd":"787468","foregroundHwnd":"787468","confirmed":true,"status":"confirmed"}\n`
+      );
 
       let settledEarly = false;
-      pending.then(() => { settledEarly = true; });
+      pending.then(() => {
+        settledEarly = true;
+      });
       await new Promise((r) => setTimeout(r, focus.__test.ORCA_PANE_FOCUS_DELAY_MS + 150));
       assert.equal(settledEarly, false, "the raise alone must not settle the focus result");
 
@@ -757,7 +883,10 @@ describe("Windows terminal focus", () => {
         requestSource: "telegram-direct-send",
       });
       const token = writes[0].match(/\$focusToken = '([^']+)'/)[1];
-      stdout.emit("data", `__CLAWD_FOCUS_RESULT__ {"token":"${token}","reason":"parent-direct","targetHwnd":"111","foregroundHwnd":"111","confirmed":true,"status":"confirmed"}\n`);
+      stdout.emit(
+        "data",
+        `__CLAWD_FOCUS_RESULT__ {"token":"${token}","reason":"parent-direct","targetHwnd":"111","foregroundHwnd":"111","confirmed":true,"status":"confirmed"}\n`
+      );
 
       const result = await pending;
       assert.equal(result.confirmed, true);
@@ -813,13 +942,19 @@ describe("Windows terminal focus", () => {
       const tokenB = writes[1].match(/\$focusToken = '([^']+)'/)[1];
       assert.notEqual(tokenA, tokenB);
 
-      stdout.emit("data", `__CLAWD_FOCUS_RESULT__ {"token":"${tokenB}","reason":"parent-direct","targetHwnd":"222","foregroundHwnd":"222","confirmed":true,"status":"confirmed"}\n`);
+      stdout.emit(
+        "data",
+        `__CLAWD_FOCUS_RESULT__ {"token":"${tokenB}","reason":"parent-direct","targetHwnd":"222","foregroundHwnd":"222","confirmed":true,"status":"confirmed"}\n`
+      );
       const secondResult = await second;
       assert.equal(secondResult.token, tokenB);
       assert.equal(secondResult.confirmed, true);
       assert.equal(secondResult.targetHwnd, "222");
 
-      stdout.emit("data", `__CLAWD_FOCUS_RESULT__ {"token":"${tokenA}","reason":"wt-title-ambiguous","targetHwnd":"111","foregroundHwnd":"111","confirmed":true,"status":"confirmed"}\n`);
+      stdout.emit(
+        "data",
+        `__CLAWD_FOCUS_RESULT__ {"token":"${tokenA}","reason":"wt-title-ambiguous","targetHwnd":"111","foregroundHwnd":"111","confirmed":true,"status":"confirmed"}\n`
+      );
       const firstResult = await first;
       assert.equal(firstResult.token, tokenA);
       assert.equal(firstResult.confirmed, false);
@@ -952,7 +1087,9 @@ describe("Windows terminal focus", () => {
 
       assert.strictEqual(execCalls.length, 1);
       assert.strictEqual(execCalls[0].cmd, "powershell.exe");
-      assert.ok(execCalls[0].args.some((arg) => typeof arg === "string" && arg.includes("$curPid = 2345")));
+      assert.ok(
+        execCalls[0].args.some((arg) => typeof arg === "string" && arg.includes("$curPid = 2345"))
+      );
     } finally {
       cleanup();
     }
@@ -1012,15 +1149,18 @@ function helperLifecycleHarness(options = {}) {
     helper.unref = () => {};
     helper.kill = () => {};
     helper.emitResult = (token, reason = "parent-direct", extra = {}) => {
-      helper.stdout.emit("data", `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
-        token,
-        reason,
-        targetHwnd: "101",
-        foregroundHwnd: "101",
-        confirmed: true,
-        status: "confirmed",
-        ...extra,
-      })}\n`);
+      helper.stdout.emit(
+        "data",
+        `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
+          token,
+          reason,
+          targetHwnd: "101",
+          foregroundHwnd: "101",
+          confirmed: true,
+          status: "confirmed",
+          ...extra,
+        })}\n`
+      );
     };
     helpers.push(helper);
     return helper;
@@ -1045,7 +1185,8 @@ function helperLifecycleHarness(options = {}) {
   focus.initFocusHelper();
 
   let requestCount = 0;
-  const commandWrites = (helper) => helper.writes.filter((write) => write.includes("$focusToken ="));
+  const commandWrites = (helper) =>
+    helper.writes.filter((write) => write.includes("$focusToken ="));
   const tokenOf = (write) => write.match(/\$focusToken = '([^']+)'/)[1];
 
   return {
@@ -1089,7 +1230,11 @@ describe("Windows focus helper lifecycle", () => {
       h1.emit("close", 0);
 
       assert.equal(harness.helpers.length, 2);
-      assert.equal(harness.helpers[1].writes.length, 2, "replacement receives both initialization writes");
+      assert.equal(
+        harness.helpers[1].writes.length,
+        2,
+        "replacement receives both initialization writes"
+      );
     } finally {
       harness.cleanup();
     }
@@ -1136,7 +1281,10 @@ describe("Windows focus helper lifecycle", () => {
       const tokenB = harness.tokenOf(writes[1]);
 
       const line = `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
-        token: tokenA, reason: "parent-direct", targetHwnd: "101", foregroundHwnd: "101",
+        token: tokenA,
+        reason: "parent-direct",
+        targetHwnd: "101",
+        foregroundHwnd: "101",
       })}\n`;
       const split = Math.floor(line.length / 2);
       h1.stdout.emit("data", line.slice(0, split));
@@ -1221,7 +1369,11 @@ describe("Windows focus helper lifecycle", () => {
       h1.emit("exit", 0);
       h1.emit("close", 0);
       assert.equal(harness.helpers.length, 1, "no replacement after an explicit stop");
-      assert.equal(harness.commandWrites(h1).length, writesBeforeStop, "no late write after an explicit stop");
+      assert.equal(
+        harness.commandWrites(h1).length,
+        writesBeforeStop,
+        "no late write after an explicit stop"
+      );
     } finally {
       harness.cleanup();
     }
@@ -1256,20 +1408,30 @@ describe("Windows focus helper lifecycle", () => {
       const h1 = harness.helpers[0];
       const tokenA = harness.tokenOf(harness.commandWrites(h1)[0]);
       const lineA = `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
-        token: tokenA, reason: "parent-direct", targetHwnd: "101", foregroundHwnd: "101",
+        token: tokenA,
+        reason: "parent-direct",
+        targetHwnd: "101",
+        foregroundHwnd: "101",
       })}\n`;
       const splitA = Math.floor(lineA.length / 2);
       h1.stdout.emit("data", lineA.slice(0, splitA));
       h1.emit("exit", 0);
 
       const second = harness.request();
-      assert.equal(harness.helpers.length, 2, "a request without a current helper starts one through the one-shot path");
+      assert.equal(
+        harness.helpers.length,
+        2,
+        "a request without a current helper starts one through the one-shot path"
+      );
       const h2 = harness.helpers[1];
 
       const third = harness.request();
       const tokenC = harness.tokenOf(harness.commandWrites(h2)[0]);
       const lineC = `__CLAWD_FOCUS_RESULT__ ${JSON.stringify({
-        token: tokenC, reason: "parent-direct", targetHwnd: "101", foregroundHwnd: "101",
+        token: tokenC,
+        reason: "parent-direct",
+        targetHwnd: "101",
+        foregroundHwnd: "101",
       })}\n`;
       const splitC = Math.floor(lineC.length / 2);
       h2.stdout.emit("data", lineC.slice(0, splitC));
@@ -1281,7 +1443,11 @@ describe("Windows focus helper lifecycle", () => {
 
       // close means stdout is drained; the old helper's late close arrives last.
       h1.emit("close", 0);
-      assert.equal(harness.helpers.length, 2, "the late close from the old helper must not start another helper");
+      assert.equal(
+        harness.helpers.length,
+        2,
+        "the late close from the old helper must not start another helper"
+      );
       void second;
     } finally {
       harness.cleanup();
@@ -1331,7 +1497,11 @@ describe("Windows focus helper lifecycle", () => {
       h1.emit("exit", 0);
 
       const third = harness.request();
-      assert.equal(harness.helpers.length, 2, "the newer request starts a helper through the one-shot path");
+      assert.equal(
+        harness.helpers.length,
+        2,
+        "the newer request starts a helper through the one-shot path"
+      );
       assert.equal(harness.execCalls.length, 1);
 
       h1.emit("close", 0);
@@ -1377,7 +1547,9 @@ describe("Windows focus helper lifecycle", () => {
 
       const second = harness.request();
       let completions = 0;
-      second.then(() => { completions += 1; });
+      second.then(() => {
+        completions += 1;
+      });
       t.mock.timers.tick(3000);
       assert.equal((await second).reason, "focus-result-timeout");
 
@@ -1411,7 +1583,9 @@ describe("Windows focus helper lifecycle", () => {
       assert.equal(harness.tokenOf(harness.commandWrites(h2)[0]), tokenB);
 
       let settledAt = null;
-      pending.then(() => { settledAt = Date.now(); });
+      pending.then(() => {
+        settledAt = Date.now();
+      });
 
       t.mock.timers.tick(1999);
       await Promise.resolve();
@@ -1419,7 +1593,11 @@ describe("Windows focus helper lifecycle", () => {
 
       t.mock.timers.tick(1);
       await Promise.resolve();
-      assert.equal(settledAt, startedAt + 3000, "the redispatch keeps the deadline from the original dispatch");
+      assert.equal(
+        settledAt,
+        startedAt + 3000,
+        "the redispatch keeps the deadline from the original dispatch"
+      );
       assert.equal((await pending).reason, "focus-result-timeout");
     } finally {
       harness.cleanup();
@@ -1432,7 +1610,13 @@ describe("Windows focus helper lifecycle", () => {
     const tabRequests = [];
     http.request = (options) => {
       tabRequests.push(options);
-      return { on() { return this; }, end() {}, destroy() {} };
+      return {
+        on() {
+          return this;
+        },
+        end() {},
+        destroy() {},
+      };
     };
     t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
     const harness = helperLifecycleHarness();
@@ -1455,8 +1639,13 @@ describe("Windows focus helper lifecycle", () => {
       const h2 = harness.helpers[1];
       assert.deepEqual(harness.allowCalls, [h1.pid, h2.pid]);
       const allowH2At = harness.events.findIndex((e) => e.type === "allow" && e.pid === h2.pid);
-      const writeBAt = harness.events.findIndex((e) => e.type === "write" && e.helper === h2.index && e.chunk.includes(tokenB));
-      assert.ok(allowH2At >= 0 && writeBAt > allowH2At, "the replacement is granted foreground before the write");
+      const writeBAt = harness.events.findIndex(
+        (e) => e.type === "write" && e.helper === h2.index && e.chunk.includes(tokenB)
+      );
+      assert.ok(
+        allowH2At >= 0 && writeBAt > allowH2At,
+        "the replacement is granted foreground before the write"
+      );
 
       t.mock.timers.tick(800);
       assert.equal(tabRequests.length, 5, "a redispatch must not repeat the tab switch");
@@ -1526,7 +1715,11 @@ describe("Windows focus helper lifecycle", () => {
       harness.focus.cleanup();
       h1.emit("close", 0);
 
-      assert.equal(harness.helpers.length, 1, "a helper that exited before the stop must not refill");
+      assert.equal(
+        harness.helpers.length,
+        1,
+        "a helper that exited before the stop must not refill"
+      );
     } finally {
       harness.cleanup();
     }
@@ -1542,12 +1735,20 @@ describe("Windows focus helper lifecycle", () => {
 
       h1.emit("exit", 0);
       const second = harness.request();
-      assert.equal(harness.helpers.length, 2, "the newer request starts a helper through the one-shot path");
+      assert.equal(
+        harness.helpers.length,
+        2,
+        "the newer request starts a helper through the one-shot path"
+      );
 
       harness.focus.cleanup();
       h1.emit("close", 0);
 
-      assert.equal(harness.helpers.length, 2, "stopping the newest helper must also cover the older one");
+      assert.equal(
+        harness.helpers.length,
+        2,
+        "stopping the newest helper must also cover the older one"
+      );
       assert.equal(harness.execCalls.length, 1);
       void second;
     } finally {
@@ -1574,9 +1775,17 @@ describe("Windows focus helper lifecycle", () => {
       h2.emit("exit", 0);
       h2.emit("close", 0);
 
-      assert.equal(harness.helpers.length, 3, "a replacement that answered something is still replaced");
+      assert.equal(
+        harness.helpers.length,
+        3,
+        "a replacement that answered something is still replaced"
+      );
       const h3 = harness.helpers[2];
-      assert.equal(harness.commandWrites(h3).length, 0, "an already redispatched request must not be resent");
+      assert.equal(
+        harness.commandWrites(h3).length,
+        0,
+        "an already redispatched request must not be resent"
+      );
       assert.equal((await second).reason, "focus-helper-exited");
     } finally {
       harness.cleanup();
@@ -1619,10 +1828,16 @@ describe("Windows focus helper lifecycle", () => {
       const h2 = harness.helpers[1];
       const tokenD = harness.tokenOf(harness.commandWrites(h2)[0]);
       let fourthSettled = false;
-      fourth.then(() => { fourthSettled = true; });
+      fourth.then(() => {
+        fourthSettled = true;
+      });
 
       h1.emit("close", 0);
-      assert.equal(harness.commandWrites(h2).length, 1, "another helper's request must not be resent");
+      assert.equal(
+        harness.commandWrites(h2).length,
+        1,
+        "another helper's request must not be resent"
+      );
       assert.equal(fourthSettled, false, "another helper's request must stay pending");
       assert.equal((await second).reason, "focus-helper-exited");
 
@@ -1639,10 +1854,14 @@ describe("Windows focus helper lifecycle", () => {
     try {
       const pending = harness.request();
       const h1 = harness.helpers[0];
-      h1.emitResult(harness.tokenOf(harness.commandWrites(h1)[0]), "wt-title-mismatch-no-pid-window", {
-        targetHwnd: null,
-        foregroundHwnd: null,
-      });
+      h1.emitResult(
+        harness.tokenOf(harness.commandWrites(h1)[0]),
+        "wt-title-mismatch-no-pid-window",
+        {
+          targetHwnd: null,
+          foregroundHwnd: null,
+        }
+      );
 
       const result = await pending;
       assert.equal(result.reason, "wt-title-mismatch-no-pid-window");
@@ -1650,7 +1869,11 @@ describe("Windows focus helper lifecycle", () => {
 
       h1.emit("exit", 0);
       h1.emit("close", 0);
-      assert.equal(harness.helpers.length, 2, "an unconfirmed result still proves the helper ran a command");
+      assert.equal(
+        harness.helpers.length,
+        2,
+        "an unconfirmed result still proves the helper ran a command"
+      );
     } finally {
       harness.cleanup();
     }

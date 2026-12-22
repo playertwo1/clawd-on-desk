@@ -7,7 +7,9 @@ const { app, BrowserWindow } = require("electron");
 const { applyZoomToWindow } = require("../../src/text-scale");
 
 const SRC = path.resolve(__dirname, "../../src");
-const css = ["settings.css", "language-picker.css"].map(file => fs.readFileSync(path.join(SRC, file), "utf8")).join("\n");
+const css = ["settings.css", "language-picker.css"]
+  .map((file) => fs.readFileSync(path.join(SRC, file), "utf8"))
+  .join("\n");
 const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}
   .language-picker-menu { transition: none !important; }
 </style></head><body><div class="app"><aside class="sidebar"><button id="outside">Outside</button></aside>
@@ -17,7 +19,9 @@ const html = `<!doctype html><html><head><meta charset="utf-8"><style>${css}
 <div style="height:1000px"></div></main></div></body></html>`;
 
 async function installPickers(win) {
-  await win.webContents.executeJavaScript(fs.readFileSync(path.join(SRC, "language-picker.js"), "utf8"));
+  await win.webContents.executeJavaScript(
+    fs.readFileSync(path.join(SRC, "language-picker.js"), "utf8")
+  );
   await win.webContents.executeJavaScript(`
     window.controls = {};
     window.settleLayout = () => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
@@ -62,13 +66,22 @@ function assertLayout(layout, zoom, context) {
   assert.ok(Math.abs(menu.left - trigger.left) < tolerance, `left alignment; ${detail}`);
   assert.ok(Math.abs(menu.width - trigger.width) < tolerance, `width alignment; ${detail}`);
   assert.ok(menu.left >= boundary.left + inset - tolerance, `left boundary; ${detail}`);
-  assert.ok(menu.right <= Math.min(boundary.right, viewport.width) - inset + tolerance, `right boundary; ${detail}`);
+  assert.ok(
+    menu.right <= Math.min(boundary.right, viewport.width) - inset + tolerance,
+    `right boundary; ${detail}`
+  );
   assert.ok(menu.top >= Math.max(boundary.top, 0) + inset - tolerance, `top boundary; ${detail}`);
-  assert.ok(menu.bottom <= Math.min(boundary.bottom, viewport.height) - inset + tolerance, `bottom boundary; ${detail}`);
+  assert.ok(
+    menu.bottom <= Math.min(boundary.bottom, viewport.height) - inset + tolerance,
+    `bottom boundary; ${detail}`
+  );
   assert.ok(menu.height > 0 && menu.height <= 240 * zoom + tolerance, `height limit; ${detail}`);
-  assert.ok(layout.openUp
-    ? Math.abs(menu.bottom - (trigger.top - 6 * zoom)) < tolerance
-    : Math.abs(menu.top - (trigger.bottom + 6 * zoom)) < tolerance, `trigger gap; ${detail}`);
+  assert.ok(
+    layout.openUp
+      ? Math.abs(menu.bottom - (trigger.top - 6 * zoom)) < tolerance
+      : Math.abs(menu.top - (trigger.bottom + 6 * zoom)) < tolerance,
+    `trigger gap; ${detail}`
+  );
   if (layout.menuContentHeight > layout.menuHeight + 1) {
     assert.equal(layout.overflow, "auto", `long menus must scroll internally; ${detail}`);
   }
@@ -80,7 +93,10 @@ async function main() {
   app.setPath("userData", profile);
   await app.whenReady();
   const win = new BrowserWindow({
-    show: false, width: 1000, height: 700, useContentSize: true,
+    show: false,
+    width: 1000,
+    height: 700,
+    useContentSize: true,
     webPreferences: { offscreen: true, backgroundThrottling: false },
   });
   try {
@@ -101,13 +117,21 @@ async function main() {
             return { ...measure("${direction}"), before };
           })()`);
           assertLayout(layout, zoom, `${zoom} / ${direction} / ${cycle}`);
-          assert.equal(layout.outerHeight, layout.before, "opening must not grow the outer scroller");
+          assert.equal(
+            layout.outerHeight,
+            layout.before,
+            "opening must not grow the outer scroller"
+          );
           const closed = await win.webContents.executeJavaScript(`(async () => {
             document.getElementById("outside").click();
             await new Promise(resolve => setTimeout(resolve, 200));
             return measure("${direction}");
           })()`);
-          assert.equal(closed.outerHeight, layout.before, "closing must not change the outer height");
+          assert.equal(
+            closed.outerHeight,
+            layout.before,
+            "closing must not change the outer height"
+          );
           assert.equal(closed.menu.height, 0, "closed menus must leave layout");
         }
       }
@@ -126,7 +150,10 @@ async function main() {
       return measure("down");
     })()`);
     assertLayout(wrapped, 1.6, "wrapped options");
-    assert.ok(wrapped.menuContentHeight > wrapped.menuHeight, "fixture must exercise internal overflow");
+    assert.ok(
+      wrapped.menuContentHeight > wrapped.menuHeight,
+      "fixture must exercise internal overflow"
+    );
     await win.webContents.executeJavaScript(`(async () => {
       document.getElementById("outside").click();
       await new Promise(resolve => setTimeout(resolve, 200));
@@ -144,7 +171,9 @@ async function main() {
   }
 }
 
-main().then(() => app.quit()).catch(error => {
-  console.error(error && error.stack || error);
-  app.exit(1);
-});
+main()
+  .then(() => app.quit())
+  .catch((error) => {
+    console.error((error && error.stack) || error);
+    app.exit(1);
+  });

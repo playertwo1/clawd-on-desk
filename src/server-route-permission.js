@@ -1,10 +1,7 @@
 "use strict";
 const { readCodexClientEphemeral } = require("./codex-session-persistence");
 
-const {
-  isNonlocalCodexRequest,
-  resolveCodexApprovalRoute,
-} = require("./codex-approval-routing");
+const { isNonlocalCodexRequest, resolveCodexApprovalRoute } = require("./codex-approval-routing");
 
 const {
   CLAWD_SERVER_HEADER,
@@ -24,10 +21,7 @@ const {
   CODEX_OFFICIAL_HOOK_SOURCE,
   CODEX_SESSION_ROLE_SUBAGENT,
 } = require("./server-codex-official-turns");
-const {
-  isCodexCliOriginator,
-  isCodexDesktopOriginator,
-} = require("../hooks/codex-originator");
+const { isCodexCliOriginator, isCodexDesktopOriginator } = require("../hooks/codex-originator");
 const {
   truncateDeep,
   preparePermissionDetail,
@@ -38,10 +32,7 @@ const {
   buildToolInputFingerprint,
 } = require("./server-permission-utils");
 const { preparePermissionReminder, NOT_INSPECTED_TAG } = require("./permission-reminder");
-const {
-  isPermissionReviewEnabled,
-  preparePermissionReview,
-} = require("./permission-review");
+const { isPermissionReviewEnabled, preparePermissionReview } = require("./permission-review");
 const { shouldScanIrreversibleCommand } = require("./bubble-format");
 const { resolveHookAgentId } = require("./server-agent-id");
 const { getAgent } = require("../agents/registry");
@@ -56,9 +47,7 @@ const {
 } = require("./opencode-family-permission-identity");
 const { resolveSessionIdentity } = require("./session-key");
 const { codexProfileIdentity, resolveExtraCodexHookProfile } = require("./codex-profiles");
-const {
-  assessSessionAutomationIdentity,
-} = require("./session-automation-identity");
+const { assessSessionAutomationIdentity } = require("./session-automation-identity");
 const {
   INTERACTION_INTENT,
   classifyPermissionInteraction,
@@ -88,8 +77,11 @@ function mapOpencodeV2ShellResource(toolName, rawInput) {
   if (typeof rawInput.resource === "string" && rawInput.resource) {
     return { ...rawInput, command: rawInput.resource };
   }
-  if (Array.isArray(rawInput.resources) && rawInput.resources.length > 0
-    && rawInput.resources.every((resource) => typeof resource === "string")) {
+  if (
+    Array.isArray(rawInput.resources) &&
+    rawInput.resources.length > 0 &&
+    rawInput.resources.every((resource) => typeof resource === "string")
+  ) {
     return { ...rawInput, command: rawInput.resources.join("\n") };
   }
   return rawInput;
@@ -169,13 +161,16 @@ function shouldInterceptCodexPermission(ctx, data, codexProfile) {
     const mode = ctx.getCodexPermissionMode();
     if (mode === "intercept") return true;
     if (mode !== "auto") return false;
-    const options = codexProfile && !codexProfile.isDefault ? { codexHome: codexProfile.home } : undefined;
+    const options =
+      codexProfile && !codexProfile.isDefault ? { codexHome: codexProfile.home } : undefined;
     return resolveCodexApprovalRoute(data, options).owner === "clawd";
   }
   // Old callers can still supply the explicit interception gate. With no
   // authoritative settings reader, preserve Codex ownership.
-  return typeof ctx.isCodexPermissionInterceptEnabled === "function"
-    && ctx.isCodexPermissionInterceptEnabled();
+  return (
+    typeof ctx.isCodexPermissionInterceptEnabled === "function" &&
+    ctx.isCodexPermissionInterceptEnabled()
+  );
 }
 
 // Auto hands remote and WSL requests back to Codex because their transcript is
@@ -202,8 +197,8 @@ function isCodexAutomationClaimTool(data) {
 
 function shouldClaimCodexPermissionForAutomation(ctx, data, probe) {
   if (!isCodexAutomationClaimTool(data)) return false;
-  if (typeof ctx.getCodexPermissionMode !== "function"
-    || ctx.getCodexPermissionMode() !== "auto") return false;
+  if (typeof ctx.getCodexPermissionMode !== "function" || ctx.getCodexPermissionMode() !== "auto")
+    return false;
   if (typeof ctx.wouldAutoAllowPermission !== "function") return false;
   if (shouldBypassCodexBubble(ctx)) return false;
   return ctx.wouldAutoAllowPermission(probe) === true;
@@ -211,10 +206,10 @@ function shouldClaimCodexPermissionForAutomation(ctx, data, probe) {
 
 function isCodexAutomationClaimShape(ctx, data) {
   return !!(
-    data
-    && isCodexAutomationClaimTool(data)
-    && typeof ctx.getCodexPermissionMode === "function"
-    && ctx.getCodexPermissionMode() === "auto"
+    data &&
+    isCodexAutomationClaimTool(data) &&
+    typeof ctx.getCodexPermissionMode === "function" &&
+    ctx.getCodexPermissionMode() === "auto"
   );
 }
 
@@ -224,19 +219,21 @@ function shouldMuteCodexNativeNotificationSound(ctx) {
 }
 
 function isOfficialCodexSubagentPermission(agentId, data) {
-  return !!(data
-    && agentId === "codex"
-    && data.hook_source === CODEX_OFFICIAL_HOOK_SOURCE
-    && data.codex_session_role === CODEX_SESSION_ROLE_SUBAGENT);
+  return !!(
+    data &&
+    agentId === "codex" &&
+    data.hook_source === CODEX_OFFICIAL_HOOK_SOURCE &&
+    data.codex_session_role === CODEX_SESSION_ROLE_SUBAGENT
+  );
 }
 
 function isInteractiveCodexSubagentPermission(agentId, data) {
-  return !!(isOfficialCodexSubagentPermission(agentId, data)
-    && (
-      isCodexCliOriginator(data.codex_originator)
-      || isCodexDesktopOriginator(data.codex_originator)
-    )
-    && data.headless !== true);
+  return !!(
+    isOfficialCodexSubagentPermission(agentId, data) &&
+    (isCodexCliOriginator(data.codex_originator) ||
+      isCodexDesktopOriginator(data.codex_originator)) &&
+    data.headless !== true
+  );
 }
 
 function isHeadlessPermissionRequest(ctx, sessionId, data, agentId) {
@@ -277,6 +274,7 @@ function normalizeString(value) {
 
 function boundedPermissionLogValue(value) {
   if (typeof value !== "string") return "(invalid)";
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   const clean = value.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim();
   if (!clean) return "(empty)";
   return clean.length > 120 ? `${clean.slice(0, 119)}…` : clean;
@@ -286,9 +284,7 @@ function normalizeOpencodeFamilySessionId(agentId, value) {
   const config = getFamilyConfig(agentId);
   if (!config || typeof value !== "string" || !value.trim()) return null;
   const raw = value.trim();
-  return raw.startsWith(config.sessionIdPrefix)
-    ? raw
-    : `${config.sessionIdPrefix}${raw}`;
+  return raw.startsWith(config.sessionIdPrefix) ? raw : `${config.sessionIdPrefix}${raw}`;
 }
 
 const DSH_REASON_MAX_CHARS = 500;
@@ -296,6 +292,7 @@ const DSH_REASON_MAX_CHARS = 500;
 function normalizeDshReason(value) {
   if (typeof value !== "string") return null;
   let text = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -358,8 +355,10 @@ function buildCodexPermissionSessionOptions(data, remoteProfile, wslSourced) {
     agentId: "codex",
     hookSource: CODEX_OFFICIAL_HOOK_SOURCE,
   };
-  const ephemeral = readCodexClientEphemeral(data,
-    data.hook_source === CODEX_OFFICIAL_HOOK_SOURCE && !remoteProfile && !wslSourced && !data.host);
+  const ephemeral = readCodexClientEphemeral(
+    data,
+    data.hook_source === CODEX_OFFICIAL_HOOK_SOURCE && !remoteProfile && !wslSourced && !data.host
+  );
   if (typeof ephemeral === "boolean") options.codexClientEphemeral = ephemeral;
   if (ephemeral === false) options.transcriptPath = data.transcript_path;
 
@@ -609,7 +608,9 @@ function tryRemoteOnlyApproval(ctx, fields) {
         return { handled: true, resolution: "session-automation" };
       }
     } catch (err) {
-      ctx.permLog(`session automation check failed (remote-only): ${err && err.message ? err.message : err}`);
+      ctx.permLog(
+        `session automation check failed (remote-only): ${err && err.message ? err.message : err}`
+      );
     }
   }
 
@@ -618,7 +619,9 @@ function tryRemoteOnlyApproval(ctx, fields) {
     try {
       started = !!ctx.maybeStartRemoteApproval(permEntry);
     } catch (err) {
-      ctx.permLog(`telegram remote approval start failed (remote-only): ${err && err.message ? err.message : err}`);
+      ctx.permLog(
+        `telegram remote approval start failed (remote-only): ${err && err.message ? err.message : err}`
+      );
       started = false;
     }
   }
@@ -654,17 +657,25 @@ function tryRemoteOnlyApproval(ctx, fields) {
         "Remote-only permission session update failed"
       );
     } catch (resolveErr) {
-      ctx.permLog(`remote-only rollback failed: ${resolveErr && resolveErr.message ? resolveErr.message : resolveErr}`);
+      ctx.permLog(
+        `remote-only rollback failed: ${resolveErr && resolveErr.message ? resolveErr.message : resolveErr}`
+      );
       removePendingPermission(ctx, permEntry, "remote-only-session-update-failed");
       res.removeListener("close", abortHandler);
-      try { res.destroy(); } catch {}
+      try {
+        res.destroy();
+      } catch {}
     }
     return { handled: true, resolution: "session-update-failed" };
   }
   if (typeof ctx.syncPermissionShortcuts === "function") {
-    try { ctx.syncPermissionShortcuts(); } catch {}
+    try {
+      ctx.syncPermissionShortcuts();
+    } catch {}
   }
-  ctx.permLog(`permission bubbles disabled, routed to Telegram-only approval: tool=${fields.toolName} session=${fields.sessionId}`);
+  ctx.permLog(
+    `permission bubbles disabled, routed to Telegram-only approval: tool=${fields.toolName} session=${fields.sessionId}`
+  );
   return { handled: true, resolution: "remote" };
 }
 
@@ -687,12 +698,13 @@ function markInFlightOpencodeFamilyReviewResolvedExternally(identity) {
   for (const record of inFlightOpencodeFamilyReviews) {
     const candidate = record.identity;
     if (
-      candidate.agentId !== normalized.agentId
-      || candidate.requestId !== normalized.requestId
-      || candidate.sessionId !== normalized.sessionId
-      || candidate.bridgeUrl !== normalized.bridgeUrl
-      || !opencodeFamilyBridgeTokensEqual(candidate.bridgeToken, normalized.bridgeToken)
-    ) continue;
+      candidate.agentId !== normalized.agentId ||
+      candidate.requestId !== normalized.requestId ||
+      candidate.sessionId !== normalized.sessionId ||
+      candidate.bridgeUrl !== normalized.bridgeUrl ||
+      !opencodeFamilyBridgeTokensEqual(candidate.bridgeToken, normalized.bridgeToken)
+    )
+      continue;
     record.resolvedExternally = true;
     marked++;
   }
@@ -727,7 +739,8 @@ function unregisterInFlightOpencodeFamilyReview(record) {
 function reviewAuthorizationChanged(ctx, agentId, branchAuthorizationChanged) {
   try {
     if (ctx.doNotDisturb) return "dnd";
-    if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled(agentId)) return "agent-disabled";
+    if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled(agentId))
+      return "agent-disabled";
   } catch (_err) {
     return "authorization-unreadable";
   }
@@ -743,12 +756,7 @@ function reviewAuthorizationChanged(ctx, agentId, branchAuthorizationChanged) {
 }
 
 async function settlePermissionReview(ctx, res, options = {}) {
-  const {
-    onCancelled,
-    authorizationChanged,
-    recordRequestHookEvent,
-    ...reviewOptions
-  } = options;
+  const { onCancelled, authorizationChanged, recordRequestHookEvent, ...reviewOptions } = options;
   const controller = new AbortController();
   const abortForClose = () => {
     if (!controller.signal.aborted) controller.abort("client-disconnected");
@@ -767,15 +775,20 @@ async function settlePermissionReview(ctx, res, options = {}) {
     // a surprise cannot leave the request unanswered.
     result = { permissionReview: null, cancelled: true, reason: "review-error" };
     if (typeof ctx.permLog === "function") {
-      ctx.permLog(`external review: unexpected failure (${err && err.message ? err.message : err}) tool=${options.toolName || "(missing)"} session=${options.sessionId}`);
+      ctx.permLog(
+        `external review: unexpected failure (${err && err.message ? err.message : err}) tool=${options.toolName || "(missing)"} session=${options.sessionId}`
+      );
     }
   } finally {
     if (watched) res.removeListener("close", abortForClose);
   }
 
-  let reason = result.cancelled === true
-    ? (result.reason || "cancelled")
-    : (controller.signal.aborted ? "client-disconnected" : null);
+  let reason =
+    result.cancelled === true
+      ? result.reason || "cancelled"
+      : controller.signal.aborted
+        ? "client-disconnected"
+        : null;
   if (!reason && res && res.destroyed === true) reason = "client-disconnected";
   const changed = reason
     ? null
@@ -784,14 +797,17 @@ async function settlePermissionReview(ctx, res, options = {}) {
 
   if (!reason) return result.permissionReview;
   if (typeof ctx.permLog === "function") {
-    ctx.permLog(`external review: request no longer actionable (${reason}) — discarding result tool=${options.toolName || "(missing)"} session=${options.sessionId} agent=${options.agentId || "unknown"}`);
+    ctx.permLog(
+      `external review: request no longer actionable (${reason}) — discarding result tool=${options.toolName || "(missing)"} session=${options.sessionId} agent=${options.agentId || "unknown"}`
+    );
   }
   if (recordRequestHookEvent && typeof recordRequestHookEvent === "object") {
-    const recordCancellation = reason === "dnd"
-      ? recordRequestHookEvent.droppedByDnd
-      : reason === "agent-disabled"
-        ? recordRequestHookEvent.droppedByDisabled
-        : recordRequestHookEvent.accepted;
+    const recordCancellation =
+      reason === "dnd"
+        ? recordRequestHookEvent.droppedByDnd
+        : reason === "agent-disabled"
+          ? recordRequestHookEvent.droppedByDisabled
+          : recordRequestHookEvent.accepted;
     if (typeof recordCancellation === "function") recordCancellation();
   }
   if (typeof onCancelled === "function") onCancelled(reason);
@@ -800,10 +816,11 @@ async function settlePermissionReview(ctx, res, options = {}) {
 
 function startRemoteApproval(ctx, permEntry) {
   if (
-    permEntry
-    && isDecisionInteraction(permEntry.interaction)
-    && permEntry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-  ) return;
+    permEntry &&
+    isDecisionInteraction(permEntry.interaction) &&
+    permEntry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
+  )
+    return;
   if (typeof ctx.maybeStartRemoteApproval !== "function") return;
   try {
     ctx.maybeStartRemoteApproval(permEntry);
@@ -820,7 +837,9 @@ function addPendingPermission(ctx, permEntry) {
   if (permEntry && permEntry.permissionReminder === undefined) {
     permEntry.permissionReminder = { hold: true, tag: NOT_INSPECTED_TAG };
     if (typeof ctx.permLog === "function") {
-      ctx.permLog(`destructive reminder: no view derived for tool=${permEntry.toolName || "(missing)"} agent=${permEntry.agentId || "unknown"} — treating as not inspected`);
+      ctx.permLog(
+        `destructive reminder: no view derived for tool=${permEntry.toolName || "(missing)"} agent=${permEntry.agentId || "unknown"} — treating as not inspected`
+      );
     }
   }
   // Same fail-closed net for the optional external review command (#995): a
@@ -837,7 +856,9 @@ function addPendingPermission(ctx, permEntry) {
       exitCode: null,
     };
     if (typeof ctx.permLog === "function") {
-      ctx.permLog(`external review: no verdict derived for tool=${permEntry.toolName || "(missing)"} agent=${permEntry.agentId || "unknown"} — treating as not reviewed`);
+      ctx.permLog(
+        `external review: no verdict derived for tool=${permEntry.toolName || "(missing)"} agent=${permEntry.agentId || "unknown"} — treating as not reviewed`
+      );
     }
   }
   if (typeof ctx.addPendingPermission === "function") {
@@ -871,7 +892,10 @@ function handlePermissionPost(req, res, options) {
   req.on("data", (chunk) => {
     if (tooLarge) return;
     bodySize += chunk.length;
-    if (bodySize > MAX_PERMISSION_BODY_BYTES) { tooLarge = true; return; }
+    if (bodySize > MAX_PERMISSION_BODY_BYTES) {
+      tooLarge = true;
+      return;
+    }
     body += chunk;
   });
   req.on("end", async () => {
@@ -882,7 +906,9 @@ function handlePermissionPost(req, res, options) {
       // Destroy the socket instead — CC/CodeBuddy fall back to their chat
       // prompt, qwen/zcode emit "{}" and their native permission flow runs.
       ctx.permLog("SKIPPED: permission payload too large -> connection closed, native fallback");
-      try { res.destroy(); } catch {}
+      try {
+        res.destroy();
+      } catch {}
       return;
     }
 
@@ -894,12 +920,11 @@ function handlePermissionPost(req, res, options) {
       res.end("bad json");
       return;
     }
-    const requestHeaders = req && req.headers && typeof req.headers === "object"
-      ? req.headers
-      : {};
-    const hasPermissionEventDiscriminator = !!data
-      && typeof data === "object"
-      && Object.prototype.hasOwnProperty.call(data, "permission_event");
+    const requestHeaders = req && req.headers && typeof req.headers === "object" ? req.headers : {};
+    const hasPermissionEventDiscriminator =
+      !!data &&
+      typeof data === "object" &&
+      Object.prototype.hasOwnProperty.call(data, "permission_event");
     const hookIdentity = resolveHookAgentId(data, {
       customAgentIds: typeof ctx.getCustomAgentIds === "function" ? ctx.getCustomAgentIds() : [],
     });
@@ -908,12 +933,12 @@ function handlePermissionPost(req, res, options) {
     // hook-event ring as user-facing permission activity.
     const recordRequestHookEvent = hasPermissionEventDiscriminator
       ? {
-        accepted() {},
-        droppedByDisabled() {},
-        droppedByDnd() {},
-        droppedInvalidAgent() {},
-        droppedUnsupported() {},
-      }
+          accepted() {},
+          droppedByDisabled() {},
+          droppedByDnd() {},
+          droppedInvalidAgent() {},
+          droppedUnsupported() {},
+        }
       : createRequestHookRecorder(hookIdentity, data, "permission");
     if (hookIdentity.rejected) {
       recordRequestHookEvent.droppedInvalidAgent();
@@ -932,16 +957,22 @@ function handlePermissionPost(req, res, options) {
       ctx.permLog(`permission lifecycle no-op: unsupported agent=${agentId || "unknown"}`);
       return;
     }
-    const trustedProfileId = remoteProfile && typeof remoteProfile.profileId === "string"
-      ? remoteProfile.profileId
-      : "local";
-    const trustedDisplayHost = remoteProfile && typeof remoteProfile.displayHost === "string"
-      ? remoteProfile.displayHost
-      : null;
+    const trustedProfileId =
+      remoteProfile && typeof remoteProfile.profileId === "string"
+        ? remoteProfile.profileId
+        : "local";
+    const trustedDisplayHost =
+      remoteProfile && typeof remoteProfile.displayHost === "string"
+        ? remoteProfile.displayHost
+        : null;
     // A WSL hook reports Linux PIDs that can alias live processes on this
     // Windows host, so they are stripped exactly like Remote SSH metadata.
     const wslSourced = isWslSourced({ wslDistro: data.wsl_distro, host: data.host });
-    const codexProfile = resolveExtraCodexHookProfile(ctx, data, { agentId, remoteProfile, wslSourced });
+    const codexProfile = resolveExtraCodexHookProfile(ctx, data, {
+      agentId,
+      remoteProfile,
+      wslSourced,
+    });
     // Intentional exception to the WSL PID strip: per-session automation
     // eligibility only strips Remote SSH, never WSL, to preserve the pre-fix
     // user-visible automation. Its trust therefore ends on session timeout,
@@ -963,16 +994,19 @@ function handlePermissionPost(req, res, options) {
       codexSource: data.codex_source,
       agentPid: automationAgentPid,
     });
-    const resolvePermissionSession = (value, fallback) => codexProfile
-      ? codexProfileIdentity(value, codexProfile, fallback)
-      : resolveSessionIdentity(value, trustedProfileId, fallback);
+    const resolvePermissionSession = (value, fallback) =>
+      codexProfile
+        ? codexProfileIdentity(value, codexProfile, fallback)
+        : resolveSessionIdentity(value, trustedProfileId, fallback);
     // The route owns this identity: callers cannot choose the profile, and the
     // raw id must survive canonical Map-key normalization on both local and
     // remote requests. The display host remains remote-only.
     const trustedSessionFields = (sessionIdentity) => ({
       profileId: sessionIdentity.profileId,
       rawSessionId: sessionIdentity.rawSessionId,
-      ...(codexProfile ? { codexProfileId: codexProfile.id, codexProfileLabel: codexProfile.label } : {}),
+      ...(codexProfile
+        ? { codexProfileId: codexProfile.id, codexProfileLabel: codexProfile.label }
+        : {}),
       ...(trustedProfileId !== "local" && trustedDisplayHost ? { host: trustedDisplayHost } : {}),
     });
 
@@ -1008,7 +1042,8 @@ function handlePermissionPost(req, res, options) {
             return;
           }
 
-          const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "unknown";
+          const toolName =
+            typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "unknown";
           const interaction = classifyPermissionInteraction({
             agentId,
             eventKind: "permission",
@@ -1017,12 +1052,15 @@ function handlePermissionPost(req, res, options) {
 
           if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled(agentId)) {
             recordRequestHookEvent.droppedByDisabled();
-            ctx.permLog(`${agentId} disabled -> no decision, native prompt fallback (tool=${toolName})`);
+            ctx.permLog(
+              `${agentId} disabled -> no decision, native prompt fallback (tool=${toolName})`
+            );
             sendOpencodeV2PermissionNoDecision(res);
             return;
           }
 
-          const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+          const rawInput =
+            data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
           const toolInput = truncateDeep(rawInput);
           const viewInput = mapOpencodeV2ShellResource(toolName, rawInput);
           const permissionDetail = preparePermissionDetail(toolName, viewInput);
@@ -1032,18 +1070,24 @@ function handlePermissionPost(req, res, options) {
           const requestId = typeof data.request_id === "string" ? data.request_id : null;
           const alwaysCandidates = Array.isArray(data.always) ? data.always : [];
 
-          ctx.permLog(`${agentId} v2 perm (blocking): tool=${toolName} session=${sessionId} req=${requestId} always=${alwaysCandidates.length}`);
+          ctx.permLog(
+            `${agentId} v2 perm (blocking): tool=${toolName} session=${sessionId} req=${requestId} always=${alwaysCandidates.length}`
+          );
 
           if (ctx.doNotDisturb) {
             recordRequestHookEvent.droppedByDnd();
-            ctx.permLog(`${agentId} v2 DND -> no decision, native prompt fallback — request=${requestId}`);
+            ctx.permLog(
+              `${agentId} v2 DND -> no decision, native prompt fallback — request=${requestId}`
+            );
             sendOpencodeV2PermissionNoDecision(res);
             return;
           }
 
           if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
             recordRequestHookEvent.accepted();
-            ctx.permLog(`${agentId} v2 headless session=${sessionId} -> no decision, native prompt fallback — request=${requestId}`);
+            ctx.permLog(
+              `${agentId} v2 headless session=${sessionId} -> no decision, native prompt fallback — request=${requestId}`
+            );
             sendOpencodeV2PermissionNoDecision(res);
             return;
           }
@@ -1053,7 +1097,9 @@ function handlePermissionPost(req, res, options) {
           const v2SubGateBypass = shouldBypassFamilyBubble(ctx, agentId);
           if (v2SubGateBypass) {
             recordRequestHookEvent.accepted();
-            ctx.permLog(`${agentId} v2 bubble hidden (subGateBypass) -> no decision, native prompt fallback (tool=${toolName})`);
+            ctx.permLog(
+              `${agentId} v2 bubble hidden (subGateBypass) -> no decision, native prompt fallback (tool=${toolName})`
+            );
             sendOpencodeV2PermissionNoDecision(res);
             return;
           }
@@ -1063,26 +1109,25 @@ function handlePermissionPost(req, res, options) {
           // being off keeps the handler synchronous.
           const permissionReview = isPermissionReviewEnabled(ctx)
             ? await settlePermissionReview(ctx, res, {
-              agentId,
-              recordRequestHookEvent,
-              sessionId,
-              sessionAutomationIdentity,
-              interaction,
-              toolName,
-              toolInput: rawInput,
-              cwd: typeof data.cwd === "string" ? data.cwd : "",
-              permissionReminder: permissionReminder.permissionReminder,
-              // A v2 permission request blocks on its response: a request
-              // whose authorization changed mid-review (DND, agent disabled)
-              // gets the same no-decision the pre-review gate would have sent.
-              // A disconnected client has nobody left to answer.
-              authorizationChanged: () => shouldBypassFamilyBubble(ctx, agentId)
-                ? "family-bubbles-disabled"
-                : null,
-              onCancelled: () => {
-                if (!res.headersSent && !res.destroyed) sendOpencodeV2PermissionNoDecision(res);
-              },
-            })
+                agentId,
+                recordRequestHookEvent,
+                sessionId,
+                sessionAutomationIdentity,
+                interaction,
+                toolName,
+                toolInput: rawInput,
+                cwd: typeof data.cwd === "string" ? data.cwd : "",
+                permissionReminder: permissionReminder.permissionReminder,
+                // A v2 permission request blocks on its response: a request
+                // whose authorization changed mid-review (DND, agent disabled)
+                // gets the same no-decision the pre-review gate would have sent.
+                // A disconnected client has nobody left to answer.
+                authorizationChanged: () =>
+                  shouldBypassFamilyBubble(ctx, agentId) ? "family-bubbles-disabled" : null,
+                onCancelled: () => {
+                  if (!res.headersSent && !res.destroyed) sendOpencodeV2PermissionNoDecision(res);
+                },
+              })
             : null;
           if (permissionReview === REVIEW_CANCELLED) {
             return;
@@ -1093,15 +1138,23 @@ function handlePermissionPost(req, res, options) {
           if (!arePermissionBubblesEnabled(ctx)) {
             recordRequestHookEvent.accepted();
             const remoteOnlyResult = tryRemoteOnlyApproval(ctx, {
-              res, sessionId, toolName, toolInput,
-              agentId, isOpencodeV2: true, interaction, sessionAutomationIdentity,
+              res,
+              sessionId,
+              toolName,
+              toolInput,
+              agentId,
+              isOpencodeV2: true,
+              interaction,
+              sessionAutomationIdentity,
               cwd: typeof data.cwd === "string" ? data.cwd : "",
               ...trustedSessionFields(sessionIdentity),
               ...permissionReminder,
               permissionReview,
             });
             if (remoteOnlyResult.handled) return;
-            ctx.permLog(`${agentId} v2 permission bubbles disabled, no remote approval -> no decision, native prompt fallback (tool=${toolName})`);
+            ctx.permLog(
+              `${agentId} v2 permission bubbles disabled, no remote approval -> no decision, native prompt fallback (tool=${toolName})`
+            );
             sendOpencodeV2PermissionNoDecision(res);
             return;
           }
@@ -1148,12 +1201,16 @@ function handlePermissionPost(req, res, options) {
             ...trustedSessionFields(sessionIdentity),
           });
 
-          ctx.permLog(`${agentId} v2 showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`);
+          ctx.permLog(
+            `${agentId} v2 showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`
+          );
           recordRequestHookEvent.accepted();
           try {
             ctx.showPermissionBubble(permEntry);
           } catch (bubbleErr) {
-            ctx.permLog(`${agentId} v2 bubble failed: ${bubbleErr && bubbleErr.message} -> no decision`);
+            ctx.permLog(
+              `${agentId} v2 bubble failed: ${bubbleErr && bubbleErr.message} -> no decision`
+            );
             removePendingPermission(ctx, permEntry, "opencode-v2-bubble-failed");
             if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
             sendOpencodeV2PermissionNoDecision(res);
@@ -1173,9 +1230,8 @@ function handlePermissionPost(req, res, options) {
           }
 
           const rawSessionId = normalizeOpencodeFamilySessionId(agentId, data.session_id);
-          const requestId = typeof data.request_id === "string" && data.request_id
-            ? data.request_id
-            : null;
+          const requestId =
+            typeof data.request_id === "string" && data.request_id ? data.request_id : null;
           const bridgeUrl = normalizeOpencodeFamilyBridgeUrl(data.lifecycle_bridge_url);
           const bridgeToken = isValidOpencodeFamilyBridgeToken(data.lifecycle_bridge_token)
             ? data.lifecycle_bridge_token
@@ -1193,31 +1249,38 @@ function handlePermissionPost(req, res, options) {
           }
 
           const sessionIdentity = resolvePermissionSession(rawSessionId, rawSessionId);
-          const dismissed = typeof ctx.dismissOpencodeFamilyPermissionResolvedExternally === "function"
-            ? ctx.dismissOpencodeFamilyPermissionResolvedExternally({
-              agentId,
-              requestId,
-              sessionId: sessionIdentity.sessionId,
-              bridgeUrl,
-              bridgeToken,
-            })
-            : 0;
-          const reviewMarked = dismissed === 0
-            && markInFlightOpencodeFamilyReviewResolvedExternally({
+          const dismissed =
+            typeof ctx.dismissOpencodeFamilyPermissionResolvedExternally === "function"
+              ? ctx.dismissOpencodeFamilyPermissionResolvedExternally({
+                  agentId,
+                  requestId,
+                  sessionId: sessionIdentity.sessionId,
+                  bridgeUrl,
+                  bridgeToken,
+                })
+              : 0;
+          const reviewMarked =
+            dismissed === 0 &&
+            markInFlightOpencodeFamilyReviewResolvedExternally({
               agentId,
               requestId,
               sessionId: sessionIdentity.sessionId,
               bridgeUrl,
               bridgeToken,
             }) > 0;
-          ctx.permLog(`${agentId} permission lifecycle replied: request=${boundedPermissionLogValue(requestId)} matched=${dismissed}`);
+          ctx.permLog(
+            `${agentId} permission lifecycle replied: request=${boundedPermissionLogValue(requestId)} matched=${dismissed}`
+          );
           if (reviewMarked) {
-            ctx.permLog(`${agentId} permission lifecycle replied during external review — request marked resolved; no stale bubble will be queued`);
+            ctx.permLog(
+              `${agentId} permission lifecycle replied during external review — request marked resolved; no stale bubble will be queued`
+            );
           }
           return;
         }
 
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "unknown";
         const interaction = classifyPermissionInteraction({
           agentId,
           eventKind: "permission",
@@ -1233,7 +1296,8 @@ function handlePermissionPost(req, res, options) {
           return;
         }
 
-        const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+        const rawInput =
+          data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
         const toolInput = truncateDeep(rawInput);
         const permissionDetail = preparePermissionDetail(toolName, rawInput);
         const permissionReminder = preparePermissionReminder(toolName, rawInput);
@@ -1247,14 +1311,20 @@ function handlePermissionPost(req, res, options) {
         const alwaysCandidates = Array.isArray(data.always) ? data.always : [];
         const patterns = Array.isArray(data.patterns) ? data.patterns : [];
 
-        ctx.permLog(`${agentId} perm: tool=${toolName} session=${sessionId} req=${requestId} bridge=${bridgeUrl} always=${alwaysCandidates.length}`);
+        ctx.permLog(
+          `${agentId} perm: tool=${toolName} session=${sessionId} req=${requestId} bridge=${bridgeUrl} always=${alwaysCandidates.length}`
+        );
 
         // bridge_url/bridge_token are required — this is the reverse
         // channel Clawd uses to send the decision back to the plugin,
         // which then calls the host's in-process Hono route. Without it
         // we have no way to resolve the pending permission.
         if (!requestId || !bridgeUrl || !bridgeToken) {
-          const missing = !requestId ? "request_id" : (!bridgeUrl ? "valid bridge_url" : "valid bridge_token");
+          const missing = !requestId
+            ? "request_id"
+            : !bridgeUrl
+              ? "valid bridge_url"
+              : "valid bridge_token";
           recordRequestHookEvent.accepted();
           ctx.permLog(`SKIPPED ${agentId} perm: missing ${missing}`);
           return;
@@ -1272,7 +1342,9 @@ function handlePermissionPost(req, res, options) {
 
         if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`${agentId} headless session=${sessionId} → silent drop, TUI fallback — request=${requestId}`);
+          ctx.permLog(
+            `${agentId} headless session=${sessionId} → silent drop, TUI fallback — request=${requestId}`
+          );
           return;
         }
 
@@ -1281,7 +1353,9 @@ function handlePermissionPost(req, res, options) {
         const familySubGateBypass = shouldBypassFamilyBubble(ctx, agentId);
         if (!arePermissionBubblesEnabled(ctx) || familySubGateBypass) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`${agentId} bubble hidden: tool=${toolName} — TUI fallback (permissionBubblesEnabled=${arePermissionBubblesEnabled(ctx)} subGateBypass=${familySubGateBypass})`);
+          ctx.permLog(
+            `${agentId} bubble hidden: tool=${toolName} — TUI fallback (permissionBubblesEnabled=${arePermissionBubblesEnabled(ctx)} subGateBypass=${familySubGateBypass})`
+          );
           return;
         }
 
@@ -1297,33 +1371,32 @@ function handlePermissionPost(req, res, options) {
         const reviewEnabled = isPermissionReviewEnabled(ctx);
         const reviewRegistration = reviewEnabled
           ? registerInFlightOpencodeFamilyReview({
-            agentId,
-            requestId,
-            sessionId,
-            bridgeUrl,
-            bridgeToken,
-          })
+              agentId,
+              requestId,
+              sessionId,
+              bridgeUrl,
+              bridgeToken,
+            })
           : null;
         let permissionReview = null;
         let resolvedExternally = false;
         try {
           permissionReview = reviewEnabled
             ? await settlePermissionReview(ctx, null, {
-              agentId,
-              recordRequestHookEvent,
-              sessionId,
-              sessionAutomationIdentity,
-              interaction,
-              toolName,
-              toolInput: rawInput,
-              cwd: typeof data.cwd === "string" ? data.cwd : "",
-              permissionReminder: permissionReminder.permissionReminder,
-              authorizationChanged: () => (
-                !arePermissionBubblesEnabled(ctx) || shouldBypassFamilyBubble(ctx, agentId)
-                  ? "family-bubbles-disabled"
-                  : null
-              ),
-            })
+                agentId,
+                recordRequestHookEvent,
+                sessionId,
+                sessionAutomationIdentity,
+                interaction,
+                toolName,
+                toolInput: rawInput,
+                cwd: typeof data.cwd === "string" ? data.cwd : "",
+                permissionReminder: permissionReminder.permissionReminder,
+                authorizationChanged: () =>
+                  !arePermissionBubblesEnabled(ctx) || shouldBypassFamilyBubble(ctx, agentId)
+                    ? "family-bubbles-disabled"
+                    : null,
+              })
             : null;
         } finally {
           resolvedExternally = !!(
@@ -1336,7 +1409,9 @@ function handlePermissionPost(req, res, options) {
         }
         if (resolvedExternally) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`${agentId} permission review ended after native resolve — skipping stale bubble request=${boundedPermissionLogValue(requestId)}`);
+          ctx.permLog(
+            `${agentId} permission review ended after native resolve — skipping stale bubble request=${boundedPermissionLogValue(requestId)}`
+          );
           return;
         }
 
@@ -1391,9 +1466,18 @@ function handlePermissionPost(req, res, options) {
           // until the host TUI hits its own timeout (minutes).
           // Pop the ghost entry and send an immediate reject so the
           // TUI unblocks and the user can re-answer in the terminal.
-          ctx.permLog(`${agentId} bubble failed: ${bubbleErr && bubbleErr.message} — reject via bridge`);
+          ctx.permLog(
+            `${agentId} bubble failed: ${bubbleErr && bubbleErr.message} — reject via bridge`
+          );
           removePendingPermission(ctx, permEntry, `${agentId}-bubble-failed`);
-          ctx.replyOpencodeFamilyPermission({ agentId, bridgeUrl, bridgeToken, requestId, reply: "reject", toolName });
+          ctx.replyOpencodeFamilyPermission({
+            agentId,
+            bridgeUrl,
+            bridgeToken,
+            requestId,
+            reply: "reject",
+            toolName,
+          });
         }
         return;
       }
@@ -1408,10 +1492,14 @@ function handlePermissionPost(req, res, options) {
       // a future Path C restoration (e.g. if agy ships a final-allow protocol
       // field) only needs to re-enable this entry point.
       if (agentId === "antigravity-cli") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
         if (ctx.doNotDisturb) {
           recordRequestHookEvent.droppedByDnd();
-        } else if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled("antigravity-cli")) {
+        } else if (
+          typeof ctx.isAgentEnabled === "function" &&
+          !ctx.isAgentEnabled("antigravity-cli")
+        ) {
           recordRequestHookEvent.droppedByDisabled();
         } else {
           recordRequestHookEvent.accepted();
@@ -1425,16 +1513,21 @@ function handlePermissionPost(req, res, options) {
       // The hook is blocking, but fallback must be no-decision rather than
       // Deny: Codex will then continue to its native approval prompt.
       if (agentId === "codex") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
         const interaction = classifyPermissionInteraction({
           agentId: "codex",
           eventKind: "permission",
           toolName,
         });
-        const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
-        const description = typeof data.tool_input_description === "string" && data.tool_input_description
-          ? data.tool_input_description
-          : (typeof rawInput.description === "string" ? rawInput.description : "");
+        const rawInput =
+          data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+        const description =
+          typeof data.tool_input_description === "string" && data.tool_input_description
+            ? data.tool_input_description
+            : typeof rawInput.description === "string"
+              ? rawInput.description
+              : "";
         const toolInput = normalizeCodexPermissionToolInput(rawInput, description);
         const permissionDetail = preparePermissionDetail(toolName, rawInput, { description });
         const permissionReminder = preparePermissionReminder(toolName, rawInput);
@@ -1445,25 +1538,30 @@ function handlePermissionPost(req, res, options) {
         // automation is created. Always no-decision, never allow/deny, and only
         // for the exact local codex/profile boundary (remote SSH and WSL are
         // excluded even on a raw-id collision).
-        if (typeof ctx.shouldSuppressCodexArchive === "function"
-          && ctx.shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
+        if (
+          typeof ctx.shouldSuppressCodexArchive === "function" &&
+          ctx.shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
             agentId: "codex",
             profileId: trustedProfileId,
             ...(codexProfile ? { codexProfileId: codexProfile.id } : {}),
             host: trustedDisplayHost || normalizeString(data.host),
             wslDistro: normalizeString(data.wsl_distro),
-          })) {
+          })
+        ) {
           recordRequestHookEvent.droppedUnsupported();
-          ctx.permLog(`codex archived session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `codex archived session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendCodexPermissionNoDecision(res);
           return;
         }
         const toolUseId = normalizeHookToolUseId(
           data.tool_use_id ?? data.toolUseId ?? data.toolUseID
         );
-        const toolInputFingerprint = typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
-          ? data.tool_input_fingerprint
-          : buildToolInputFingerprint(rawInput);
+        const toolInputFingerprint =
+          typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
+            ? data.tool_input_fingerprint
+            : buildToolInputFingerprint(rawInput);
         const legacyCodexSessionOptions = {
           ...buildCodexPermissionSessionOptions(data, remoteProfile, wslSourced),
           sessionAutomationIdentity,
@@ -1475,18 +1573,20 @@ function handlePermissionPost(req, res, options) {
         const resolveCodexSessionProcessMetadata = () => {
           if (codexProcessMetadataResolved) return codexSessionOptions;
           codexProcessMetadataResolved = true;
-          const existingSession = ctx.sessions && typeof ctx.sessions.get === "function"
-            ? ctx.sessions.get(sessionId)
-            : null;
-          const effectiveHost = legacyCodexSessionOptions.host
-            || (existingSession && existingSession.host)
-            || null;
-          const effectiveWslDistro = normalizeString(data.wsl_distro)
-            || (existingSession && existingSession.wslDistro)
-            || null;
-          const effectivePlatform = legacyCodexSessionOptions.platform
-            || (existingSession && existingSession.platform)
-            || null;
+          const existingSession =
+            ctx.sessions && typeof ctx.sessions.get === "function"
+              ? ctx.sessions.get(sessionId)
+              : null;
+          const effectiveHost =
+            legacyCodexSessionOptions.host || (existingSession && existingSession.host) || null;
+          const effectiveWslDistro =
+            normalizeString(data.wsl_distro) ||
+            (existingSession && existingSession.wslDistro) ||
+            null;
+          const effectivePlatform =
+            legacyCodexSessionOptions.platform ||
+            (existingSession && existingSession.platform) ||
+            null;
           const assessment = assessWindowsProcessChainRequest({
             agentId: "codex",
             runtime: windowsProcessChainRuntime,
@@ -1534,26 +1634,29 @@ function handlePermissionPost(req, res, options) {
               channel: "permission",
               agentId: "codex",
               event: "PermissionRequest",
-              status: result && result.status || "unavailable",
-              reason: result && result.reason || "resolver-unavailable",
-              comparisonClass: result && result.comparisonClass || null,
+              status: (result && result.status) || "unavailable",
+              reason: (result && result.reason) || "resolver-unavailable",
+              comparisonClass: (result && result.comparisonClass) || null,
               agentSeenBeforeFailure: result && result.agentSeenBeforeFailure === true,
-              failureStage: result && result.failureStage || null,
-              errorKind: result && result.errorKind || null,
-              depth: result && result.depth || 0,
-              durationMs: result && result.durationMs || 0,
+              failureStage: (result && result.failureStage) || null,
+              errorKind: (result && result.errorKind) || null,
+              depth: (result && result.depth) || 0,
+              durationMs: (result && result.durationMs) || 0,
               cacheSource: requestHeaders[CLAWD_LEGACY_PROCESS_CACHE_HEADER.toLowerCase()] || null,
-              rawEditor: result && result.rawEditor || null,
+              rawEditor: (result && result.rawEditor) || null,
               effectiveEditor: candidateMetadata.editor,
               legacyMetadata,
               candidateMetadata,
               comparison: buildShadowComparison(legacyMetadata, result),
             };
             if (typeof recordWindowsProcessChainShadow === "function") {
-              try { recordWindowsProcessChainShadow(record); } catch {}
+              try {
+                recordWindowsProcessChainShadow(record);
+              } catch {}
             } else if (typeof ctx.debugLog === "function") {
               const safeShadowRecord = sanitizeShadowRecord(record);
-              if (safeShadowRecord) ctx.debugLog(`win-chain-shadow ${JSON.stringify(safeShadowRecord)}`);
+              if (safeShadowRecord)
+                ctx.debugLog(`win-chain-shadow ${JSON.stringify(safeShadowRecord)}`);
             }
             return codexSessionOptions;
           }
@@ -1611,7 +1714,9 @@ function handlePermissionPost(req, res, options) {
 
         if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`codex headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `codex headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendCodexPermissionNoDecision(res);
           return;
         }
@@ -1625,7 +1730,10 @@ function handlePermissionPost(req, res, options) {
 
         const codexBubbleBypass = shouldBypassCodexBubble(ctx);
         const codexClaimShape = isCodexAutomationClaimShape(ctx, data);
-        if (!shouldInterceptCodexPermission(ctx, data, codexProfile) && (!codexClaimShape || codexBubbleBypass)) {
+        if (
+          !shouldInterceptCodexPermission(ctx, data, codexProfile) &&
+          (!codexClaimShape || codexBubbleBypass)
+        ) {
           sendCodexNativePermissionFallback("native permission mode");
           return;
         }
@@ -1644,31 +1752,32 @@ function handlePermissionPost(req, res, options) {
         // the frozen stamp and answers false, so Codex keeps its native prompt.
         const permissionReview = isPermissionReviewEnabled(ctx)
           ? await settlePermissionReview(ctx, res, {
-            agentId: "codex",
-            recordRequestHookEvent,
-            sessionId,
-            sessionAutomationIdentity,
-            interaction,
-            toolName,
-            toolInput: rawInput,
-            cwd: legacyCodexSessionOptions.cwd
-              || (ctx.sessions && typeof ctx.sessions.get === "function"
-                ? (ctx.sessions.get(sessionId) || {}).cwd
-                : "")
-              || (typeof data.cwd === "string" ? data.cwd : "")
-              || "",
-            permissionReminder: permissionReminder.permissionReminder,
-            // Codex's fallback is its own native prompt: hand it back the
-            // same way the pre-review DND/disabled gates do.
-            onCancelled: (cancelReason) => {
-              if (res.headersSent || res.destroyed) return;
-              // A client that already went away will not read the reminder; a
-              // normal cancellation still goes back to Codex and deserves it.
-              // DND/disabled are filtered by the manager's live gate.
-              if (cancelReason !== "client-disconnected") queueCodexRemoteFallbackNotice();
-              sendCodexPermissionNoDecision(res);
-            },
-          })
+              agentId: "codex",
+              recordRequestHookEvent,
+              sessionId,
+              sessionAutomationIdentity,
+              interaction,
+              toolName,
+              toolInput: rawInput,
+              cwd:
+                legacyCodexSessionOptions.cwd ||
+                (ctx.sessions && typeof ctx.sessions.get === "function"
+                  ? (ctx.sessions.get(sessionId) || {}).cwd
+                  : "") ||
+                (typeof data.cwd === "string" ? data.cwd : "") ||
+                "",
+              permissionReminder: permissionReminder.permissionReminder,
+              // Codex's fallback is its own native prompt: hand it back the
+              // same way the pre-review DND/disabled gates do.
+              onCancelled: (cancelReason) => {
+                if (res.headersSent || res.destroyed) return;
+                // A client that already went away will not read the reminder; a
+                // normal cancellation still goes back to Codex and deserves it.
+                // DND/disabled are filtered by the manager's live gate.
+                if (cancelReason !== "client-disconnected") queueCodexRemoteFallbackNotice();
+                sendCodexPermissionNoDecision(res);
+              },
+            })
           : null;
         if (permissionReview === REVIEW_CANCELLED) {
           return;
@@ -1690,7 +1799,9 @@ function handlePermissionPost(req, res, options) {
           headless: data.headless === true,
         });
         if (codexAutomationClaim) {
-          ctx.permLog(`codex auto mode: global automation claims delegated request (tool=${toolName})`);
+          ctx.permLog(
+            `codex auto mode: global automation claims delegated request (tool=${toolName})`
+          );
         } else if (!shouldInterceptCodexPermission(ctx, data, codexProfile)) {
           sendCodexNativePermissionFallback("native permission mode");
           return;
@@ -1729,8 +1840,9 @@ function handlePermissionPost(req, res, options) {
           sessionAutomationIdentity,
           agentId: "codex",
           isCodex: true,
-          codexAutoManual: typeof ctx.getCodexPermissionMode === "function"
-            && ctx.getCodexPermissionMode() === "auto",
+          codexAutoManual:
+            typeof ctx.getCodexPermissionMode === "function" &&
+            ctx.getCodexPermissionMode() === "auto",
           codexInteractiveSubagent: isCodexSubagent,
           codexAutomationClaim,
           codexTurnId: normalizeCodexTurnId(data.turn_id),
@@ -1742,7 +1854,9 @@ function handlePermissionPost(req, res, options) {
           codexParentThreadId: codexSessionOptions.codexParentThreadId || null,
           subagentId: isCodexSubagent ? sessionId : null,
           subagentType: isCodexSubagent
-            ? (codexSessionOptions.codexAgentNickname || codexSessionOptions.codexAgentRole || "Agent")
+            ? codexSessionOptions.codexAgentNickname ||
+              codexSessionOptions.codexAgentRole ||
+              "Agent"
             : null,
           sourcePid: codexSessionOptions.sourcePid || null,
           cwd: codexSessionOptions.cwd || "",
@@ -1757,12 +1871,18 @@ function handlePermissionPost(req, res, options) {
           codexOriginator: codexSessionOptions.codexOriginator || null,
           codexSource: codexSessionOptions.codexSource || null,
           ...(typeof codexSessionOptions.codexClientEphemeral === "boolean"
-            ? { codexClientEphemeral: codexSessionOptions.codexClientEphemeral } : {}),
+            ? { codexClientEphemeral: codexSessionOptions.codexClientEphemeral }
+            : {}),
         };
         const abortHandler = () => {
           if (res.writableFinished) return;
           ctx.permLog("abortHandler fired (codex)");
-          ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+          ctx.resolvePermissionEntry(
+            permEntry,
+            "no-decision",
+            "Client disconnected",
+            CLIENT_DISCONNECTED_OPTIONS
+          );
         };
         permEntry.abortHandler = abortHandler;
         res.on("close", abortHandler);
@@ -1770,7 +1890,9 @@ function handlePermissionPost(req, res, options) {
         addPendingPermission(ctx, permEntry);
         ctx.updateSession(sessionId, "notification", "PermissionRequest", codexSessionOptions);
 
-        ctx.permLog(`codex showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`);
+        ctx.permLog(
+          `codex showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`
+        );
         recordRequestHookEvent.accepted();
         try {
           ctx.showPermissionBubble(permEntry);
@@ -1791,13 +1913,15 @@ function handlePermissionPost(req, res, options) {
       // permission prompt". Keep every fallback as 204/no-decision so Clawd
       // never denies tools on cleanup or disabled bubble paths.
       if (agentId === "qwen-code") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
         const interaction = classifyPermissionInteraction({
           agentId: "qwen-code",
           eventKind: "permission",
           toolName,
         });
-        const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+        const rawInput =
+          data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
         const toolInput = truncateDeep(rawInput);
         const permissionDetail = preparePermissionDetail(toolName, rawInput);
         const permissionReminder = preparePermissionReminder(toolName, rawInput);
@@ -1806,9 +1930,10 @@ function handlePermissionPost(req, res, options) {
         const toolUseId = normalizeHookToolUseId(
           data.tool_use_id ?? data.toolUseId ?? data.toolUseID
         );
-        const toolInputFingerprint = typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
-          ? data.tool_input_fingerprint
-          : buildToolInputFingerprint(rawInput);
+        const toolInputFingerprint =
+          typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
+            ? data.tool_input_fingerprint
+            : buildToolInputFingerprint(rawInput);
         const qwenSessionOptions = {
           ...buildQwenCodePermissionSessionOptions(data, remoteProfile, wslSourced),
           sessionAutomationIdentity,
@@ -1824,7 +1949,9 @@ function handlePermissionPost(req, res, options) {
 
         if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`qwen headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `qwen headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendQwenCodePermissionNoDecision(res);
           return;
         }
@@ -1850,22 +1977,21 @@ function handlePermissionPost(req, res, options) {
         // path in showPermissionBubble().
         const permissionReview = isPermissionReviewEnabled(ctx)
           ? await settlePermissionReview(ctx, res, {
-            agentId: "qwen-code",
-            recordRequestHookEvent,
-            sessionId,
-            sessionAutomationIdentity,
-            interaction,
-            toolName,
-            toolInput: rawInput,
-            cwd: qwenSessionOptions.cwd || "",
-            permissionReminder: permissionReminder.permissionReminder,
-            authorizationChanged: () => shouldBypassQwenCodeBubble(ctx)
-              ? "qwen-bubbles-disabled"
-              : null,
-            onCancelled: () => {
-              if (!res.headersSent && !res.destroyed) sendQwenCodePermissionNoDecision(res);
-            },
-          })
+              agentId: "qwen-code",
+              recordRequestHookEvent,
+              sessionId,
+              sessionAutomationIdentity,
+              interaction,
+              toolName,
+              toolInput: rawInput,
+              cwd: qwenSessionOptions.cwd || "",
+              permissionReminder: permissionReminder.permissionReminder,
+              authorizationChanged: () =>
+                shouldBypassQwenCodeBubble(ctx) ? "qwen-bubbles-disabled" : null,
+              onCancelled: () => {
+                if (!res.headersSent && !res.destroyed) sendQwenCodePermissionNoDecision(res);
+              },
+            })
           : null;
         if (permissionReview === REVIEW_CANCELLED) return;
 
@@ -1904,7 +2030,12 @@ function handlePermissionPost(req, res, options) {
         const abortHandler = () => {
           if (res.writableFinished) return;
           ctx.permLog("abortHandler fired (qwen)");
-          ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+          ctx.resolvePermissionEntry(
+            permEntry,
+            "no-decision",
+            "Client disconnected",
+            CLIENT_DISCONNECTED_OPTIONS
+          );
         };
         permEntry.abortHandler = abortHandler;
         res.on("close", abortHandler);
@@ -1912,7 +2043,9 @@ function handlePermissionPost(req, res, options) {
         addPendingPermission(ctx, permEntry);
         ctx.updateSession(sessionId, "notification", "PermissionRequest", qwenSessionOptions);
 
-        ctx.permLog(`qwen showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`);
+        ctx.permLog(
+          `qwen showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`
+        );
         recordRequestHookEvent.accepted();
         try {
           ctx.showPermissionBubble(permEntry);
@@ -1935,13 +2068,15 @@ function handlePermissionPost(req, res, options) {
       // fallback 204/no-decision so Clawd never denies tools on cleanup or
       // disabled bubble paths (same contract as qwen).
       if (agentId === "zcode") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
         const interaction = classifyPermissionInteraction({
           agentId: "zcode",
           eventKind: "permission",
           toolName,
         });
-        const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+        const rawInput =
+          data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
         const toolInput = truncateDeep(rawInput);
         const permissionDetail = preparePermissionDetail(toolName, rawInput);
         const permissionReminder = preparePermissionReminder(toolName, rawInput);
@@ -1950,9 +2085,10 @@ function handlePermissionPost(req, res, options) {
         const toolUseId = normalizeHookToolUseId(
           data.tool_use_id ?? data.toolUseId ?? data.toolUseID
         );
-        const toolInputFingerprint = typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
-          ? data.tool_input_fingerprint
-          : buildToolInputFingerprint(rawInput);
+        const toolInputFingerprint =
+          typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
+            ? data.tool_input_fingerprint
+            : buildToolInputFingerprint(rawInput);
         const zcodeSessionOptions = {
           ...buildZcodePermissionSessionOptions(data, remoteProfile, wslSourced),
           sessionAutomationIdentity,
@@ -1968,7 +2104,9 @@ function handlePermissionPost(req, res, options) {
 
         if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`zcode headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `zcode headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendZcodePermissionNoDecision(res);
           return;
         }
@@ -1989,15 +2127,15 @@ function handlePermissionPost(req, res, options) {
         // path intentionally has no desktop window and otherwise relies on the
         // remote transport's broader legacy actionability predicate.
         if (
-          !isValidInteraction(interaction)
-          || (
-            interaction.capabilities.allowDeny !== true
-            && interaction.capabilities.answerQuestions !== true
-            && interaction.capabilities.planFeedback !== true
-          )
+          !isValidInteraction(interaction) ||
+          (interaction.capabilities.allowDeny !== true &&
+            interaction.capabilities.answerQuestions !== true &&
+            interaction.capabilities.planFeedback !== true)
         ) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`zcode no-capability interaction (${interaction.intent}) -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `zcode no-capability interaction (${interaction.intent}) -> no decision, native prompt fallback (tool=${toolName})`
+          );
           // #1264: the hook short-circuits before its /state POST on this
           // path, so without this flash the pet stays fully silent while
           // ZCode waits on its native prompt. Same transient PermissionRequest
@@ -2006,7 +2144,9 @@ function handlePermissionPost(req, res, options) {
           try {
             ctx.updateSession(sessionId, "notification", "PermissionRequest", zcodeSessionOptions);
           } catch (sessionErr) {
-            ctx.permLog(`zcode updateSession failed: ${sessionErr && sessionErr.message} -> no decision`);
+            ctx.permLog(
+              `zcode updateSession failed: ${sessionErr && sessionErr.message} -> no decision`
+            );
           }
           sendZcodePermissionNoDecision(res);
           return;
@@ -2017,11 +2157,14 @@ function handlePermissionPost(req, res, options) {
         // (same contract as the CC and DSH branches). "zcode bubbles disabled"
         // (the per-agent gate) is the stronger opt-out that keeps Clawd fully
         // out of ZCode's loop, including remote channels.
-        const agentGateOff = typeof ctx.isAgentPermissionsEnabled === "function"
-          && !ctx.isAgentPermissionsEnabled("zcode");
+        const agentGateOff =
+          typeof ctx.isAgentPermissionsEnabled === "function" &&
+          !ctx.isAgentPermissionsEnabled("zcode");
         if (agentGateOff) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`zcode bubbles disabled -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `zcode bubbles disabled -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendZcodePermissionNoDecision(res);
           return;
         }
@@ -2033,18 +2176,21 @@ function handlePermissionPost(req, res, options) {
         // Claude Code elicitation path implements. Validate the question shape
         // up front; unsupported shapes fall back to the native prompt with the
         // same pet flash as the no-capability drop (#1264).
-        const isZcodeElicitation = interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-          && interaction.capabilities.answerQuestions === true;
-        const zcodeElicitation = isZcodeElicitation
-          ? prepareElicitationToolInput(rawInput)
-          : null;
+        const isZcodeElicitation =
+          interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION &&
+          interaction.capabilities.answerQuestions === true;
+        const zcodeElicitation = isZcodeElicitation ? prepareElicitationToolInput(rawInput) : null;
         if (zcodeElicitation && !zcodeElicitation.canAnswer) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`zcode elicitation unsupported shape (${zcodeElicitation.reason}) -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `zcode elicitation unsupported shape (${zcodeElicitation.reason}) -> no decision, native prompt fallback (tool=${toolName})`
+          );
           try {
             ctx.updateSession(sessionId, "notification", "PermissionRequest", zcodeSessionOptions);
           } catch (sessionErr) {
-            ctx.permLog(`zcode updateSession failed: ${sessionErr && sessionErr.message} -> no decision`);
+            ctx.permLog(
+              `zcode updateSession failed: ${sessionErr && sessionErr.message} -> no decision`
+            );
           }
           sendZcodePermissionNoDecision(res);
           return;
@@ -2054,31 +2200,32 @@ function handlePermissionPost(req, res, options) {
         // remote-only or the local automatic-allow path can decide.
         const permissionReview = isPermissionReviewEnabled(ctx)
           ? await settlePermissionReview(ctx, res, {
-            agentId: "zcode",
-            recordRequestHookEvent,
-            sessionId,
-            sessionAutomationIdentity,
-            interaction,
-            toolName,
-            toolInput: rawInput,
-            cwd: zcodeSessionOptions.cwd || "",
-            permissionReminder: permissionReminder.permissionReminder,
-            authorizationChanged: () => (
-              typeof ctx.isAgentPermissionsEnabled === "function"
-              && !ctx.isAgentPermissionsEnabled("zcode")
-                ? "zcode-bubbles-disabled"
-                : null
-            ),
-            onCancelled: () => {
-              if (!res.headersSent && !res.destroyed) sendZcodePermissionNoDecision(res);
-            },
-          })
+              agentId: "zcode",
+              recordRequestHookEvent,
+              sessionId,
+              sessionAutomationIdentity,
+              interaction,
+              toolName,
+              toolInput: rawInput,
+              cwd: zcodeSessionOptions.cwd || "",
+              permissionReminder: permissionReminder.permissionReminder,
+              authorizationChanged: () =>
+                typeof ctx.isAgentPermissionsEnabled === "function" &&
+                !ctx.isAgentPermissionsEnabled("zcode")
+                  ? "zcode-bubbles-disabled"
+                  : null,
+              onCancelled: () => {
+                if (!res.headersSent && !res.destroyed) sendZcodePermissionNoDecision(res);
+              },
+            })
           : null;
         if (permissionReview === REVIEW_CANCELLED) return;
         if (!agentGateOff && !arePermissionBubblesEnabled(ctx)) {
           recordRequestHookEvent.accepted();
           const remoteOnlyResult = tryRemoteOnlyApproval(ctx, {
-            res, sessionId, toolName,
+            res,
+            sessionId,
+            toolName,
             // Answerable questions carry the same elicitation fields as the
             // local entry: the remote resolver keys submitted answers off
             // elicitationWireInput, so a truncated toolInput copy would
@@ -2092,8 +2239,12 @@ function handlePermissionPost(req, res, options) {
                   isElicitation: true,
                 }
               : { toolInput }),
-            toolUseId, toolInputFingerprint,
-            agentId: "zcode", isZcode: true, interaction, sessionAutomationIdentity,
+            toolUseId,
+            toolInputFingerprint,
+            agentId: "zcode",
+            isZcode: true,
+            interaction,
+            sessionAutomationIdentity,
             cwd: zcodeSessionOptions.cwd || "",
             host: zcodeSessionOptions.host || null,
             model: zcodeSessionOptions.model || null,
@@ -2102,7 +2253,9 @@ function handlePermissionPost(req, res, options) {
             permissionReview,
           });
           if (remoteOnlyResult.handled) return;
-          ctx.permLog(`permission bubbles disabled, no remote approval available -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `permission bubbles disabled, no remote approval available -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendZcodePermissionNoDecision(res);
           return;
         }
@@ -2164,10 +2317,14 @@ function handlePermissionPost(req, res, options) {
         const rollbackZcodePermission = (reason) => {
           removePendingPermission(ctx, permEntry, reason);
           if (permEntry.bubble) {
-            try { permEntry.bubble.destroy(); } catch {}
+            try {
+              permEntry.bubble.destroy();
+            } catch {}
           }
           if (permEntry.hideTimer) {
-            try { clearTimeout(permEntry.hideTimer); } catch {}
+            try {
+              clearTimeout(permEntry.hideTimer);
+            } catch {}
           }
           if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
         };
@@ -2175,14 +2332,18 @@ function handlePermissionPost(req, res, options) {
         try {
           ctx.updateSession(sessionId, "notification", "PermissionRequest", zcodeSessionOptions);
         } catch (sessionErr) {
-          ctx.permLog(`zcode updateSession failed: ${sessionErr && sessionErr.message} -> no decision`);
+          ctx.permLog(
+            `zcode updateSession failed: ${sessionErr && sessionErr.message} -> no decision`
+          );
           rollbackZcodePermission("zcode-update-session-failed");
           sendZcodePermissionNoDecision(res);
           return;
         }
         addPendingPermission(ctx, permEntry);
 
-        ctx.permLog(`zcode showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`);
+        ctx.permLog(
+          `zcode showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`
+        );
         recordRequestHookEvent.accepted();
         try {
           ctx.showPermissionBubble(permEntry);
@@ -2210,13 +2371,15 @@ function handlePermissionPost(req, res, options) {
       // tool-specific toolInput shapes (edit's full diff is the
       // worst-case carrier and shouldn't be telegrammed verbatim).
       if (agentId === "copilot-cli") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
         const interaction = classifyPermissionInteraction({
           agentId: "copilot-cli",
           eventKind: "permission",
           toolName,
         });
-        const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+        const rawInput =
+          data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
         const toolInput = truncateDeep(rawInput);
         const permissionDetail = preparePermissionDetail(toolName, rawInput);
         const permissionReminder = preparePermissionReminder(toolName, rawInput);
@@ -2225,9 +2388,10 @@ function handlePermissionPost(req, res, options) {
         const toolUseId = normalizeHookToolUseId(
           data.tool_use_id ?? data.toolUseId ?? data.toolUseID
         );
-        const toolInputFingerprint = typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
-          ? data.tool_input_fingerprint
-          : buildToolInputFingerprint(rawInput);
+        const toolInputFingerprint =
+          typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
+            ? data.tool_input_fingerprint
+            : buildToolInputFingerprint(rawInput);
         const copilotSessionOptions = {
           ...buildCopilotPermissionSessionOptions(data, remoteProfile, wslSourced),
           sessionAutomationIdentity,
@@ -2243,7 +2407,9 @@ function handlePermissionPost(req, res, options) {
 
         if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`copilot headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`);
+          ctx.permLog(
+            `copilot headless session=${sessionId} -> no decision, native prompt fallback (tool=${toolName})`
+          );
           sendCopilotPermissionNoDecision(res);
           return;
         }
@@ -2268,22 +2434,21 @@ function handlePermissionPost(req, res, options) {
         // Optional external review (#995).
         const permissionReview = isPermissionReviewEnabled(ctx)
           ? await settlePermissionReview(ctx, res, {
-            agentId: "copilot-cli",
-            recordRequestHookEvent,
-            sessionId,
-            sessionAutomationIdentity,
-            interaction,
-            toolName,
-            toolInput: rawInput,
-            cwd: copilotSessionOptions.cwd || "",
-            permissionReminder: permissionReminder.permissionReminder,
-            authorizationChanged: () => shouldBypassCopilotBubble(ctx)
-              ? "copilot-bubbles-disabled"
-              : null,
-            onCancelled: () => {
-              if (!res.headersSent && !res.destroyed) sendCopilotPermissionNoDecision(res);
-            },
-          })
+              agentId: "copilot-cli",
+              recordRequestHookEvent,
+              sessionId,
+              sessionAutomationIdentity,
+              interaction,
+              toolName,
+              toolInput: rawInput,
+              cwd: copilotSessionOptions.cwd || "",
+              permissionReminder: permissionReminder.permissionReminder,
+              authorizationChanged: () =>
+                shouldBypassCopilotBubble(ctx) ? "copilot-bubbles-disabled" : null,
+              onCancelled: () => {
+                if (!res.headersSent && !res.destroyed) sendCopilotPermissionNoDecision(res);
+              },
+            })
           : null;
         if (permissionReview === REVIEW_CANCELLED) return;
 
@@ -2324,7 +2489,12 @@ function handlePermissionPost(req, res, options) {
         const abortHandler = () => {
           if (res.writableFinished) return;
           ctx.permLog("abortHandler fired (copilot)");
-          ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+          ctx.resolvePermissionEntry(
+            permEntry,
+            "no-decision",
+            "Client disconnected",
+            CLIENT_DISCONNECTED_OPTIONS
+          );
         };
         permEntry.abortHandler = abortHandler;
         res.on("close", abortHandler);
@@ -2332,7 +2502,9 @@ function handlePermissionPost(req, res, options) {
         addPendingPermission(ctx, permEntry);
         ctx.updateSession(sessionId, "notification", "PermissionRequest", copilotSessionOptions);
 
-        ctx.permLog(`copilot showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`);
+        ctx.permLog(
+          `copilot showing bubble: tool=${toolName} session=${sessionId} stack=${ctx.pendingPermissions.length}`
+        );
         recordRequestHookEvent.accepted();
         try {
           ctx.showPermissionBubble(permEntry);
@@ -2354,7 +2526,8 @@ function handlePermissionPost(req, res, options) {
       // Pi process, so return "allow" to preserve Pi's native YOLO behavior
       // instead of turning Clawd fallback into a terminal confirmation prompt.
       if (agentId === "pi") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "unknown";
         if (ctx.doNotDisturb) {
           recordRequestHookEvent.droppedByDnd();
         } else if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled("pi")) {
@@ -2372,22 +2545,26 @@ function handlePermissionPost(req, res, options) {
       // approval/request. A 204 means no Clawd decision; the plugin calls
       // next() so DSH's downstream web answerer remains authoritative.
       if (agentId === "deepseek-harness") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name.trim()
-          ? data.tool_name.trim()
-          : "unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name.trim()
+            ? data.tool_name.trim()
+            : "unknown";
         const interaction = classifyPermissionInteraction({
           agentId: "deepseek-harness",
           eventKind: "permission",
           toolName,
         });
-        const sessionIdentity = resolvePermissionSession(data.session_id, "deepseek-harness:default");
+        const sessionIdentity = resolvePermissionSession(
+          data.session_id,
+          "deepseek-harness:default"
+        );
         const sessionId = sessionIdentity.sessionId;
 
         // ask_user_question is intentionally DSH-native. This guard is
         // defense-in-depth for stale/foreign bridge builds that still POST it.
         if (
-          interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-          || interaction.intent !== INTERACTION_INTENT.TOOL_APPROVAL
+          interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION ||
+          interaction.intent !== INTERACTION_INTENT.TOOL_APPROVAL
         ) {
           recordRequestHookEvent.droppedUnsupported();
           ctx.permLog(`dsh unsupported interaction -> native fallback (tool=${toolName})`);
@@ -2413,8 +2590,9 @@ function handlePermissionPost(req, res, options) {
           return;
         }
 
-        const agentGateOff = typeof ctx.isAgentPermissionsEnabled === "function"
-          && !ctx.isAgentPermissionsEnabled(agentId);
+        const agentGateOff =
+          typeof ctx.isAgentPermissionsEnabled === "function" &&
+          !ctx.isAgentPermissionsEnabled(agentId);
         // ApprovalRequest intentionally does not expose tool arguments. Ignore
         // any foreign/stale bridge payload that tries to supply them. The
         // public human-readable reason is bounded again at this trust boundary
@@ -2438,30 +2616,28 @@ function handlePermissionPost(req, res, options) {
         // Optional external review (#995). DSH's ApprovalRequest carries no
         // tool arguments, so the command receives an empty toolInput; that
         // limitation is documented with the setting.
-        const permissionReview = agentGateOff || !isPermissionReviewEnabled(ctx)
-          ? null
-          : await settlePermissionReview(ctx, res, {
-            agentId,
-            recordRequestHookEvent,
-            sessionId,
-            sessionAutomationIdentity,
-            interaction,
-            toolName,
-            toolInput: rawInput,
-            cwd: sessionOptions.cwd
-              || (typeof data.cwd === "string" ? data.cwd : "")
-              || "",
-            permissionReminder: permissionReminder.permissionReminder,
-            authorizationChanged: () => (
-              typeof ctx.isAgentPermissionsEnabled === "function"
-              && !ctx.isAgentPermissionsEnabled(agentId)
-                ? "dsh-bubbles-disabled"
-                : null
-            ),
-            onCancelled: () => {
-              if (!res.headersSent && !res.destroyed) sendDshPermissionNoDecision(res);
-            },
-          });
+        const permissionReview =
+          agentGateOff || !isPermissionReviewEnabled(ctx)
+            ? null
+            : await settlePermissionReview(ctx, res, {
+                agentId,
+                recordRequestHookEvent,
+                sessionId,
+                sessionAutomationIdentity,
+                interaction,
+                toolName,
+                toolInput: rawInput,
+                cwd: sessionOptions.cwd || (typeof data.cwd === "string" ? data.cwd : "") || "",
+                permissionReminder: permissionReminder.permissionReminder,
+                authorizationChanged: () =>
+                  typeof ctx.isAgentPermissionsEnabled === "function" &&
+                  !ctx.isAgentPermissionsEnabled(agentId)
+                    ? "dsh-bubbles-disabled"
+                    : null,
+                onCancelled: () => {
+                  if (!res.headersSent && !res.destroyed) sendDshPermissionNoDecision(res);
+                },
+              });
         if (permissionReview === REVIEW_CANCELLED) return;
 
         if (shouldBypassDshBubble(ctx)) {
@@ -2485,7 +2661,9 @@ function handlePermissionPost(req, res, options) {
             });
             if (remoteOnlyResult.handled) return;
           }
-          ctx.permLog(`dsh ${agentGateOff ? "agent gate" : "local bubble"} disabled -> native fallback`);
+          ctx.permLog(
+            `dsh ${agentGateOff ? "agent gate" : "local bubble"} disabled -> native fallback`
+          );
           sendDshPermissionNoDecision(res);
           return;
         }
@@ -2514,23 +2692,34 @@ function handlePermissionPost(req, res, options) {
         const abortHandler = () => {
           if (res.writableFinished) return;
           ctx.permLog("dsh abortHandler fired");
-          ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+          ctx.resolvePermissionEntry(
+            permEntry,
+            "no-decision",
+            "Client disconnected",
+            CLIENT_DISCONNECTED_OPTIONS
+          );
         };
         permEntry.abortHandler = abortHandler;
         res.on("close", abortHandler);
 
-        const rollbackDshPermission = (reason) => {
-          removePendingPermission(ctx, permEntry, reason);
+        const rollbackDshPermission = (rollbackReason) => {
+          removePendingPermission(ctx, permEntry, rollbackReason);
           if (permEntry.bubble && !permEntry.bubble.isDestroyed()) {
-            try { permEntry.bubble.destroy(); } catch {}
+            try {
+              permEntry.bubble.destroy();
+            } catch {}
           }
           permEntry.bubble = null;
           if (permEntry.autoCloseTimer) {
-            try { clearTimeout(permEntry.autoCloseTimer); } catch {}
+            try {
+              clearTimeout(permEntry.autoCloseTimer);
+            } catch {}
             permEntry.autoCloseTimer = null;
           }
           if (permEntry.hideTimer) {
-            try { clearTimeout(permEntry.hideTimer); } catch {}
+            try {
+              clearTimeout(permEntry.hideTimer);
+            } catch {}
             permEntry.hideTimer = null;
           }
           if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
@@ -2542,7 +2731,9 @@ function handlePermissionPost(req, res, options) {
         try {
           ctx.updateSession(sessionId, "notification", "PermissionRequest", sessionOptions);
         } catch (sessionErr) {
-          ctx.permLog(`dsh updateSession failed: ${sessionErr && sessionErr.message} -> native fallback`);
+          ctx.permLog(
+            `dsh updateSession failed: ${sessionErr && sessionErr.message} -> native fallback`
+          );
           rollbackDshPermission("dsh-update-session-failed");
           sendDshPermissionNoDecision(res);
           return;
@@ -2565,13 +2756,15 @@ function handlePermissionPost(req, res, options) {
       // Blocking HTTP. Fallback is 204 (no-decision) so the Hermes plugin
       // returns None and the tool executes via Hermes's native flow.
       if (data.agent_id === "hermes") {
-        const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
+        const toolName =
+          typeof data.tool_name === "string" && data.tool_name ? data.tool_name : "Unknown";
         const interaction = classifyPermissionInteraction({
           agentId: "hermes",
           eventKind: "permission",
           toolName,
         });
-        const rawInput = data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
+        const rawInput =
+          data.tool_input && typeof data.tool_input === "object" ? data.tool_input : {};
         const toolInput = truncateDeep(rawInput);
         const permissionDetail = preparePermissionDetail(toolName, rawInput);
         const permissionReminder = preparePermissionReminder(toolName, rawInput);
@@ -2591,7 +2784,9 @@ function handlePermissionPost(req, res, options) {
 
         if (isHeadlessPermissionRequest(ctx, sessionId, data, agentId)) {
           recordRequestHookEvent.accepted();
-          ctx.permLog(`hermes headless session=${sessionId} -> no decision, native fallback (tool=${toolName})`);
+          ctx.permLog(
+            `hermes headless session=${sessionId} -> no decision, native fallback (tool=${toolName})`
+          );
           sendHermesPermissionNoDecision(res);
           return;
         }
@@ -2619,7 +2814,9 @@ function handlePermissionPost(req, res, options) {
           const elicitation = prepareElicitationToolInput(rawInput);
           if (!elicitation.canAnswer) {
             recordRequestHookEvent.accepted();
-            ctx.permLog(`HERMES ELICITATION unsupported shape (${elicitation.reason}) -> native fallback`);
+            ctx.permLog(
+              `HERMES ELICITATION unsupported shape (${elicitation.reason}) -> native fallback`
+            );
             sendHermesPermissionNoDecision(res);
             return;
           }
@@ -2666,7 +2863,12 @@ function handlePermissionPost(req, res, options) {
           const abortHandler = () => {
             if (res.writableFinished) return;
             ctx.permLog("hermes abortHandler fired (elicitation)");
-            ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+            ctx.resolvePermissionEntry(
+              permEntry,
+              "no-decision",
+              "Client disconnected",
+              CLIENT_DISCONNECTED_OPTIONS
+            );
           };
           permEntry.abortHandler = abortHandler;
           res.on("close", abortHandler);
@@ -2675,13 +2877,23 @@ function handlePermissionPost(req, res, options) {
           try {
             ctx.showPermissionBubble(permEntry);
           } catch (bubbleErr) {
-            ctx.permLog(`hermes elicitation bubble failed: ${bubbleErr && bubbleErr.message} -> no decision`);
+            ctx.permLog(
+              `hermes elicitation bubble failed: ${bubbleErr && bubbleErr.message} -> no decision`
+            );
             removePendingPermission(ctx, permEntry, "hermes-elicitation-bubble-failed");
             if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
-            if (permEntry.autoCloseTimer) { clearTimeout(permEntry.autoCloseTimer); permEntry.autoCloseTimer = null; }
-            if (permEntry.hideTimer) { clearTimeout(permEntry.hideTimer); permEntry.hideTimer = null; }
+            if (permEntry.autoCloseTimer) {
+              clearTimeout(permEntry.autoCloseTimer);
+              permEntry.autoCloseTimer = null;
+            }
+            if (permEntry.hideTimer) {
+              clearTimeout(permEntry.hideTimer);
+              permEntry.hideTimer = null;
+            }
             if (permEntry.bubble && !permEntry.bubble.isDestroyed()) {
-              try { permEntry.bubble.destroy(); } catch {}
+              try {
+                permEntry.bubble.destroy();
+              } catch {}
             }
             permEntry.bubble = null;
             sendHermesPermissionNoDecision(res);
@@ -2703,22 +2915,21 @@ function handlePermissionPost(req, res, options) {
         // path in showPermissionBubble().
         const permissionReview = isPermissionReviewEnabled(ctx)
           ? await settlePermissionReview(ctx, res, {
-            agentId: "hermes",
-            recordRequestHookEvent,
-            sessionId,
-            sessionAutomationIdentity,
-            interaction,
-            toolName,
-            toolInput: rawInput,
-            cwd: hermesSessionOptions.cwd || "",
-            permissionReminder: permissionReminder.permissionReminder,
-            authorizationChanged: () => shouldBypassHermesBubble(ctx)
-              ? "hermes-bubbles-disabled"
-              : null,
-            onCancelled: () => {
-              if (!res.headersSent && !res.destroyed) sendHermesPermissionNoDecision(res);
-            },
-          })
+              agentId: "hermes",
+              recordRequestHookEvent,
+              sessionId,
+              sessionAutomationIdentity,
+              interaction,
+              toolName,
+              toolInput: rawInput,
+              cwd: hermesSessionOptions.cwd || "",
+              permissionReminder: permissionReminder.permissionReminder,
+              authorizationChanged: () =>
+                shouldBypassHermesBubble(ctx) ? "hermes-bubbles-disabled" : null,
+              onCancelled: () => {
+                if (!res.headersSent && !res.destroyed) sendHermesPermissionNoDecision(res);
+              },
+            })
           : null;
         if (permissionReview === REVIEW_CANCELLED) return;
         ctx.permLog(`HERMES PERMISSION: tool=${toolName} session=${sessionId}`);
@@ -2757,7 +2968,12 @@ function handlePermissionPost(req, res, options) {
         const abortHandler = () => {
           if (res.writableFinished) return;
           ctx.permLog("hermes abortHandler fired");
-          ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+          ctx.resolvePermissionEntry(
+            permEntry,
+            "no-decision",
+            "Client disconnected",
+            CLIENT_DISCONNECTED_OPTIONS
+          );
         };
         permEntry.abortHandler = abortHandler;
         res.on("close", abortHandler);
@@ -2769,10 +2985,18 @@ function handlePermissionPost(req, res, options) {
           ctx.permLog(`hermes bubble failed: ${bubbleErr && bubbleErr.message} -> no decision`);
           removePendingPermission(ctx, permEntry, "hermes-bubble-failed");
           if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
-          if (permEntry.autoCloseTimer) { clearTimeout(permEntry.autoCloseTimer); permEntry.autoCloseTimer = null; }
-          if (permEntry.hideTimer) { clearTimeout(permEntry.hideTimer); permEntry.hideTimer = null; }
+          if (permEntry.autoCloseTimer) {
+            clearTimeout(permEntry.autoCloseTimer);
+            permEntry.autoCloseTimer = null;
+          }
+          if (permEntry.hideTimer) {
+            clearTimeout(permEntry.hideTimer);
+            permEntry.hideTimer = null;
+          }
           if (permEntry.bubble && !permEntry.bubble.isDestroyed()) {
-            try { permEntry.bubble.destroy(); } catch {}
+            try {
+              permEntry.bubble.destroy();
+            } catch {}
           }
           permEntry.bubble = null;
           sendHermesPermissionNoDecision(res);
@@ -2787,9 +3011,11 @@ function handlePermissionPost(req, res, options) {
       // handled above because their stale-client compatibility responses are
       // agent-specific; every other non-approving agent gets a neutral 204.
       const registeredAgent = getAgent(agentId);
-      if (!registeredAgent
-        || !registeredAgent.capabilities
-        || registeredAgent.capabilities.permissionApproval !== true) {
+      if (
+        !registeredAgent ||
+        !registeredAgent.capabilities ||
+        registeredAgent.capabilities.permissionApproval !== true
+      ) {
         recordRequestHookEvent.droppedUnsupported();
         ctx.permLog(`${agentId} has no permission-approval capability -> no decision`);
         sendGenericPermissionNoDecision(res);
@@ -2827,19 +3053,20 @@ function handlePermissionPost(req, res, options) {
         return;
       }
 
-      const hasExactToolInput = data.tool_input !== null
-        && typeof data.tool_input === "object"
-        && !Array.isArray(data.tool_input);
+      const hasExactToolInput =
+        data.tool_input !== null &&
+        typeof data.tool_input === "object" &&
+        !Array.isArray(data.tool_input);
       const rawInput = hasExactToolInput ? data.tool_input : {};
       const toolInput = truncateDeep(rawInput);
       // Claude Code's PermissionRequest contract needs updatedInput when an
       // interactive built-in such as ExitPlanMode is allowed. Keep the exact
       // parsed request object separate from the truncated display copy so an
       // approval can never echo normalized, clipped, or otherwise unseen data.
-      const planReviewWireInput = interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-        && hasExactToolInput
-        ? rawInput
-        : null;
+      const planReviewWireInput =
+        interaction.intent === INTERACTION_INTENT.PLAN_REVIEW && hasExactToolInput
+          ? rawInput
+          : null;
       const permissionDetail = preparePermissionDetail(toolName, rawInput);
       const permissionReminder = preparePermissionReminder(toolName, rawInput);
       const toolUseId = normalizeHookToolUseId(
@@ -2859,7 +3086,9 @@ function handlePermissionPost(req, res, options) {
       // sub-gate flips off, without touching main-thread ones.
       const subagentId = hookIdentity.source === "subagent" ? hookIdentity.subagentId : null;
       const subagentType = hookIdentity.source === "subagent" ? hookIdentity.subagentType : null;
-      const rawSuggestions = Array.isArray(data.permission_suggestions) ? data.permission_suggestions : [];
+      const rawSuggestions = Array.isArray(data.permission_suggestions)
+        ? data.permission_suggestions
+        : [];
       const suggestions = normalizePermissionSuggestions(rawSuggestions);
 
       const existingSession = ctx.sessions.get(sessionId);
@@ -2879,7 +3108,9 @@ function handlePermissionPost(req, res, options) {
 
       if (shouldBypassCCSubagentBubble(ctx, interaction, permAgentId, hookIdentity)) {
         recordRequestHookEvent.accepted();
-        ctx.permLog(`${permAgentId} subagent bubbles disabled → destroy connection, chat fallback (tool=${toolName} subagent=${subagentType || subagentId})`);
+        ctx.permLog(
+          `${permAgentId} subagent bubbles disabled → destroy connection, chat fallback (tool=${toolName} subagent=${subagentType || subagentId})`
+        );
         res.destroy();
         return;
       }
@@ -2888,12 +3119,15 @@ function handlePermissionPost(req, res, options) {
       // global bubble switch is deliberately not folded in here: when it is
       // the only switch that is off, a configured remote-only reviewer still
       // needs the request and the review result.
-      const ccAgentGateOff = !isDecisionInteraction(interaction)
-        && typeof ctx.isAgentPermissionsEnabled === "function"
-        && !ctx.isAgentPermissionsEnabled(permAgentId);
+      const ccAgentGateOff =
+        !isDecisionInteraction(interaction) &&
+        typeof ctx.isAgentPermissionsEnabled === "function" &&
+        !ctx.isAgentPermissionsEnabled(permAgentId);
       if (ccAgentGateOff) {
         recordRequestHookEvent.accepted();
-        ctx.permLog(`${permAgentId} bubbles disabled → destroy connection, chat fallback before external review (tool=${toolName})`);
+        ctx.permLog(
+          `${permAgentId} bubbles disabled → destroy connection, chat fallback before external review (tool=${toolName})`
+        );
         res.destroy();
         return;
       }
@@ -2909,36 +3143,42 @@ function handlePermissionPost(req, res, options) {
       // client that disconnects while the gate runs.
       const permissionReview = isPermissionReviewEnabled(ctx)
         ? await settlePermissionReview(ctx, res, {
-          agentId: permAgentId,
-          recordRequestHookEvent,
-          sessionId,
-          sessionAutomationIdentity,
-          interaction,
-          toolName,
-          toolInput: rawInput,
-          cwd: existingSession && typeof existingSession.cwd === "string"
-            ? existingSession.cwd
-            : (typeof data.cwd === "string" ? data.cwd : ""),
-          permissionReminder: permissionReminder.permissionReminder,
-          authorizationChanged: () => {
-            if (
-              !isDecisionInteraction(interaction)
-              && typeof ctx.isAgentPermissionsEnabled === "function"
-              && !ctx.isAgentPermissionsEnabled(permAgentId)
-            ) return "agent-bubbles-disabled";
-            if (shouldBypassCCSubagentBubble(ctx, interaction, permAgentId, hookIdentity)) {
-              return "subagent-bubbles-disabled";
-            }
-            return null;
-          },
-          // The Claude/CodeBuddy fallback is the native chat prompt: destroy
-          // the connection so no decision is forged, then stop.
-          onCancelled: () => {
-            if (!res.headersSent && !res.destroyed) {
-              try { res.destroy(); } catch {}
-            }
-          },
-        })
+            agentId: permAgentId,
+            recordRequestHookEvent,
+            sessionId,
+            sessionAutomationIdentity,
+            interaction,
+            toolName,
+            toolInput: rawInput,
+            cwd:
+              existingSession && typeof existingSession.cwd === "string"
+                ? existingSession.cwd
+                : typeof data.cwd === "string"
+                  ? data.cwd
+                  : "",
+            permissionReminder: permissionReminder.permissionReminder,
+            authorizationChanged: () => {
+              if (
+                !isDecisionInteraction(interaction) &&
+                typeof ctx.isAgentPermissionsEnabled === "function" &&
+                !ctx.isAgentPermissionsEnabled(permAgentId)
+              )
+                return "agent-bubbles-disabled";
+              if (shouldBypassCCSubagentBubble(ctx, interaction, permAgentId, hookIdentity)) {
+                return "subagent-bubbles-disabled";
+              }
+              return null;
+            },
+            // The Claude/CodeBuddy fallback is the native chat prompt: destroy
+            // the connection so no decision is forged, then stop.
+            onCancelled: () => {
+              if (!res.headersSent && !res.destroyed) {
+                try {
+                  res.destroy();
+                } catch {}
+              }
+            },
+          })
         : null;
       if (permissionReview === REVIEW_CANCELLED) return;
 
@@ -2950,23 +3190,37 @@ function handlePermissionPost(req, res, options) {
         // a stronger opt-out that keeps Clawd fully out of that agent's loop —
         // including remote channels — so it is checked first and falls straight
         // back to the native chat prompt even when the global toggle is also off.
-        const agentGateOff = typeof ctx.isAgentPermissionsEnabled === "function"
-          && !ctx.isAgentPermissionsEnabled(permAgentId);
+        const agentGateOff =
+          typeof ctx.isAgentPermissionsEnabled === "function" &&
+          !ctx.isAgentPermissionsEnabled(permAgentId);
         if (!agentGateOff && !arePermissionBubblesEnabled(ctx)) {
           const remoteOnlyResult = tryRemoteOnlyApproval(ctx, {
-            res, sessionId, toolName, toolInput, toolUseId, toolInputFingerprint,
-            agentId: permAgentId, subagentId, subagentType, suggestions, interaction,
+            res,
+            sessionId,
+            toolName,
+            toolInput,
+            toolUseId,
+            toolInputFingerprint,
+            agentId: permAgentId,
+            subagentId,
+            subagentType,
+            suggestions,
+            interaction,
             sessionAutomationIdentity,
             ...trustedSessionFields(sessionIdentity),
             ...permissionReminder,
             permissionReview,
           });
           if (remoteOnlyResult.handled) return;
-          ctx.permLog(`permission bubbles disabled, no remote approval available → destroy connection, chat fallback (tool=${toolName})`);
+          ctx.permLog(
+            `permission bubbles disabled, no remote approval available → destroy connection, chat fallback (tool=${toolName})`
+          );
           res.destroy();
           return;
         }
-        const reason = agentGateOff ? `${permAgentId} bubbles disabled` : "permission bubbles disabled";
+        const reason = agentGateOff
+          ? `${permAgentId} bubbles disabled`
+          : "permission bubbles disabled";
         ctx.permLog(`${reason} → destroy connection, chat fallback (tool=${toolName})`);
         res.destroy();
         return;
@@ -2978,7 +3232,9 @@ function handlePermissionPost(req, res, options) {
       // primitive while keeping the new decision branch explicit.
       if (permAgentId === "codebuddy" && isDecisionInteraction(interaction)) {
         recordRequestHookEvent.accepted();
-        ctx.permLog(`codebuddy decision -> native fallback before entry (intent=${interaction.intent} tool=${toolName})`);
+        ctx.permLog(
+          `codebuddy decision -> native fallback before entry (intent=${interaction.intent} tool=${toolName})`
+        );
         res.destroy();
         return;
       }
@@ -3028,7 +3284,12 @@ function handlePermissionPost(req, res, options) {
         const abortHandler = () => {
           if (res.writableFinished) return;
           ctx.permLog("abortHandler fired (elicitation)");
-          ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+          ctx.resolvePermissionEntry(
+            permEntry,
+            "no-decision",
+            "Client disconnected",
+            CLIENT_DISCONNECTED_OPTIONS
+          );
         };
         permEntry.abortHandler = abortHandler;
         res.on("close", abortHandler);
@@ -3037,16 +3298,31 @@ function handlePermissionPost(req, res, options) {
         try {
           ctx.showPermissionBubble(permEntry);
         } catch (bubbleErr) {
-          ctx.permLog(`elicitation bubble failed: ${bubbleErr && bubbleErr.message} -> terminal fallback`);
+          ctx.permLog(
+            `elicitation bubble failed: ${bubbleErr && bubbleErr.message} -> terminal fallback`
+          );
           removePendingPermission(ctx, permEntry, "elicitation-bubble-failed");
           if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
-          if (permEntry.autoCloseTimer) { clearTimeout(permEntry.autoCloseTimer); permEntry.autoCloseTimer = null; }
-          if (permEntry.hideTimer) { clearTimeout(permEntry.hideTimer); permEntry.hideTimer = null; }
+          if (permEntry.autoCloseTimer) {
+            clearTimeout(permEntry.autoCloseTimer);
+            permEntry.autoCloseTimer = null;
+          }
+          if (permEntry.hideTimer) {
+            clearTimeout(permEntry.hideTimer);
+            permEntry.hideTimer = null;
+          }
           if (permEntry.bubble && !permEntry.bubble.isDestroyed()) {
-            try { permEntry.bubble.destroy(); } catch {}
+            try {
+              permEntry.bubble.destroy();
+            } catch {}
           }
           permEntry.bubble = null;
-          ctx.sendPermissionResponse(res, "deny", "Elicitation bubble unavailable; answer in terminal", "Elicitation");
+          ctx.sendPermissionResponse(
+            res,
+            "deny",
+            "Elicitation bubble unavailable; answer in terminal",
+            "Elicitation"
+          );
           return;
         }
         if (Array.isArray(elicitationInput.questions) && elicitationInput.questions.length > 0) {
@@ -3082,7 +3358,12 @@ function handlePermissionPost(req, res, options) {
       const abortHandler = () => {
         if (res.writableFinished) return;
         ctx.permLog("abortHandler fired");
-        ctx.resolvePermissionEntry(permEntry, "no-decision", "Client disconnected", CLIENT_DISCONNECTED_OPTIONS);
+        ctx.resolvePermissionEntry(
+          permEntry,
+          "no-decision",
+          "Client disconnected",
+          CLIENT_DISCONNECTED_OPTIONS
+        );
       };
       permEntry.abortHandler = abortHandler;
       res.on("close", abortHandler);
@@ -3100,7 +3381,9 @@ function handlePermissionPost(req, res, options) {
         ...trustedSessionFields(sessionIdentity),
       });
 
-      ctx.permLog(`showing bubble: tool=${toolName} session=${sessionId} suggestions=${suggestions.length} stack=${ctx.pendingPermissions.length}`);
+      ctx.permLog(
+        `showing bubble: tool=${toolName} session=${sessionId} suggestions=${suggestions.length} stack=${ctx.pendingPermissions.length}`
+      );
       recordRequestHookEvent.accepted();
       try {
         ctx.showPermissionBubble(permEntry);
@@ -3114,16 +3397,28 @@ function handlePermissionPost(req, res, options) {
         // permEntry.bubble before loadFile/showInactive/reposition, so a
         // throw after that point leaves a partially-constructed window —
         // tear it down along with any timers we've armed.
-        ctx.permLog(`bubble failed: ${bubbleErr && bubbleErr.message} -> drop connection, chat fallback`);
+        ctx.permLog(
+          `bubble failed: ${bubbleErr && bubbleErr.message} -> drop connection, chat fallback`
+        );
         removePendingPermission(ctx, permEntry, "bubble-failed");
         if (permEntry.abortHandler) res.removeListener("close", permEntry.abortHandler);
-        if (permEntry.autoCloseTimer) { clearTimeout(permEntry.autoCloseTimer); permEntry.autoCloseTimer = null; }
-        if (permEntry.hideTimer) { clearTimeout(permEntry.hideTimer); permEntry.hideTimer = null; }
+        if (permEntry.autoCloseTimer) {
+          clearTimeout(permEntry.autoCloseTimer);
+          permEntry.autoCloseTimer = null;
+        }
+        if (permEntry.hideTimer) {
+          clearTimeout(permEntry.hideTimer);
+          permEntry.hideTimer = null;
+        }
         if (permEntry.bubble && !permEntry.bubble.isDestroyed()) {
-          try { permEntry.bubble.destroy(); } catch {}
+          try {
+            permEntry.bubble.destroy();
+          } catch {}
         }
         permEntry.bubble = null;
-        try { res.destroy(); } catch {}
+        try {
+          res.destroy();
+        } catch {}
         return;
       }
       startRemoteApproval(ctx, permEntry);

@@ -26,7 +26,9 @@ function makeCtx(overrides = {}) {
 function makeOmp() {
   const handlers = new Map();
   return {
-    on(name, handler) { handlers.set(name, handler); },
+    on(name, handler) {
+      handlers.set(name, handler);
+    },
     handlers,
     fire(name, nativeEvent, ctx) {
       const handler = handlers.get(name);
@@ -43,7 +45,10 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 function attachRecorder(omp, options = {}) {
   const posted = [];
   const attached = core.attach(omp, {
-    postState: (payload) => { posted.push(payload); return true; },
+    postState: (payload) => {
+      posted.push(payload);
+      return true;
+    },
     ...options,
   });
   return { posted, attached };
@@ -159,13 +164,20 @@ describe("omp-extension-core", () => {
   });
 
   it("PR #1414 follow-up: shared runtime calls the selector and falls back for an older core", () => {
-    const runtimeSource = fs.readFileSync(path.join(__dirname, "../hooks/pi-family-extension-runtime.js"), "utf8");
-    assert.match(runtimeSource,
+    const runtimeSource = fs.readFileSync(
+      path.join(__dirname, "../hooks/pi-family-extension-runtime.js"),
+      "utf8"
+    );
+    assert.match(
+      runtimeSource,
       /typeof core\.pickSourcePid === "function"\s*\?\s*core\.pickSourcePid\(entries, process\.platform\)/,
-      "pi-family-extension-runtime.js");
-    assert.match(runtimeSource,
-      /:\s*entries\.find\(\(entry\) => entry\.isTerminal \|\| entry\.isEditor\)\?\.pid \?\? 0/,
-      "pi-family-extension-runtime.js");
+      "pi-family-extension-runtime.js"
+    );
+    assert.match(
+      runtimeSource,
+      /:\s*\(?entries\.find\(\(entry\) => entry\.isTerminal \|\| entry\.isEditor\)\?\.pid \?\? 0\)?/,
+      "pi-family-extension-runtime.js"
+    );
     for (const filename of ["pi-extension.ts", "omp-extension.ts"]) {
       const source = fs.readFileSync(path.join(__dirname, "../hooks", filename), "utf8");
       assert.match(source, /\.\/pi-family-extension-runtime\.js/, filename);
@@ -253,25 +265,36 @@ describe("omp-extension-core", () => {
       const payload = core.buildPayload({
         state: "idle",
         event: "SessionStart",
-        ctx: makeCtx({ sessionManager: {
-          getSessionId: () => "s1",
-          getSessionName: () => "  Rework the parser  ",
-        } }),
+        ctx: makeCtx({
+          sessionManager: {
+            getSessionId: () => "s1",
+            getSessionName: () => "  Rework the parser  ",
+          },
+        }),
         env: {},
       });
       assert.strictEqual(payload.session_title, "OMP · Rework the parser");
     });
 
     it("falls back to the working directory's basename", () => {
-      assert.strictEqual(core.readSessionTitle(makeCtx({ cwd: "/work/thunderstone" })), "OMP · thunderstone");
+      assert.strictEqual(
+        core.readSessionTitle(makeCtx({ cwd: "/work/thunderstone" })),
+        "OMP · thunderstone"
+      );
       assert.strictEqual(core.readSessionTitle({ cwd: "" }), "OMP");
     });
 
     it("survives a session manager that throws", () => {
-      const title = core.readSessionTitle(makeCtx({
-        cwd: "/work/proj",
-        sessionManager: { getSessionName: () => { throw new Error("nope"); } },
-      }));
+      const title = core.readSessionTitle(
+        makeCtx({
+          cwd: "/work/proj",
+          sessionManager: {
+            getSessionName: () => {
+              throw new Error("nope");
+            },
+          },
+        })
+      );
       assert.strictEqual(title, "OMP · proj");
     });
   });
@@ -317,7 +340,11 @@ describe("omp-extension-core", () => {
       assert.ok(omp.handlers.has("agent_end"));
 
       const firstStopResult = omp.fire("session_stop", {}, makeCtx());
-      assert.strictEqual(firstStopResult, undefined, "state reporting must not affect OMP's stop result union");
+      assert.strictEqual(
+        firstStopResult,
+        undefined,
+        "state reporting must not affect OMP's stop result union"
+      );
       assert.strictEqual(buildCount, 1, "session_stop builds the completion candidate once");
       await flush();
       assert.strictEqual(posted.length, 0, "pre-settle session_stop must not announce completion");
@@ -328,7 +355,11 @@ describe("omp-extension-core", () => {
 
       omp.fire("session_stop", {}, makeCtx());
       await omp.fire("agent_end", {}, makeCtx());
-      assert.strictEqual(buildCount, 2, "terminal agent_end reuses the second session_stop candidate");
+      assert.strictEqual(
+        buildCount,
+        2,
+        "terminal agent_end reuses the second session_stop candidate"
+      );
       assert.strictEqual(posted.length, 1);
       assert.strictEqual(posted[0].event, "Stop");
       assert.strictEqual(posted[0].state, "attention");
@@ -348,13 +379,21 @@ describe("omp-extension-core", () => {
       });
 
       await omp.fire("agent_end", {}, makeCtx({ hasUI: false }));
-      await omp.fire("agent_end", {}, makeCtx({
-        hasUI: true,
-        sessionManager: { getSessionId: () => "subagent-only" },
-      }));
+      await omp.fire(
+        "agent_end",
+        {},
+        makeCtx({
+          hasUI: true,
+          sessionManager: { getSessionId: () => "subagent-only" },
+        })
+      );
 
       assert.deepStrictEqual(posted, []);
-      assert.strictEqual(buildCount, 0, "candidate-free agent_end must not resolve process metadata");
+      assert.strictEqual(
+        buildCount,
+        0,
+        "candidate-free agent_end must not resolve process metadata"
+      );
     });
 
     it("clears only the shutting-down session's completion candidate", async () => {
@@ -370,7 +409,10 @@ describe("omp-extension-core", () => {
 
       assert.deepStrictEqual(
         posted.map((payload) => [payload.session_id, payload.event]),
-        [["omp:first", "SessionEnd"], ["omp:second", "Stop"]]
+        [
+          ["omp:first", "SessionEnd"],
+          ["omp:second", "Stop"],
+        ]
       );
     });
 
@@ -413,7 +455,11 @@ describe("omp-extension-core", () => {
 
     it("does not block OMP tools if state reporting fails", () => {
       const omp = makeOmp();
-      core.attach(omp, { postState: () => { throw new Error("clawd is down"); } });
+      core.attach(omp, {
+        postState: () => {
+          throw new Error("clawd is down");
+        },
+      });
       assert.doesNotThrow(() => omp.fire("tool_call", { toolName: "Bash" }, makeCtx()));
       assert.doesNotThrow(() => omp.fire("session_start", {}, makeCtx()));
     });
@@ -446,7 +492,10 @@ describe("omp-extension-core", () => {
       omp.fire("session_start", {}, makeCtx());
       omp.fire("before_agent_start", {}, makeCtx());
       await flush();
-      assert.deepStrictEqual(posted.map((p) => p.event), ["SessionStart", "UserPromptSubmit"]);
+      assert.deepStrictEqual(
+        posted.map((p) => p.event),
+        ["SessionStart", "UserPromptSubmit"]
+      );
     });
 
     it("drops a delayed completion candidate after switching to another session", async () => {
@@ -492,10 +541,14 @@ describe("omp-extension-core", () => {
       const omp = makeOmp();
       const order = [];
       core.attach(omp, {
-        postState: (payload) => new Promise((resolve) => {
-          const delay = payload.event === "UserPromptSubmit" ? 20 : 0;
-          setTimeout(() => { order.push(payload.event); resolve(true); }, delay);
-        }),
+        postState: (payload) =>
+          new Promise((resolve) => {
+            const delay = payload.event === "UserPromptSubmit" ? 20 : 0;
+            setTimeout(() => {
+              order.push(payload.event);
+              resolve(true);
+            }, delay);
+          }),
       });
       const ctx = makeCtx();
       omp.fire("before_agent_start", {}, ctx);
@@ -517,7 +570,10 @@ describe("omp-extension-core", () => {
         postState: (payload) => {
           if (payload.event === "SessionEnd" && payload.session_id === "omp:first") {
             return new Promise((resolve) => {
-              releaseRetirement = () => { order.push(payload.event); resolve(true); };
+              releaseRetirement = () => {
+                order.push(payload.event);
+                resolve(true);
+              };
             });
           }
           order.push(payload.event);
@@ -531,12 +587,22 @@ describe("omp-extension-core", () => {
       await flush();
       omp.fire("session_switch", {}, second);
       await flush();
-      assert.strictEqual(typeof releaseRetirement, "function", "the retirement must still be in flight");
+      assert.strictEqual(
+        typeof releaseRetirement,
+        "function",
+        "the retirement must still be in flight"
+      );
 
       let shutdownSettled = false;
-      const shutdown = omp.fire("session_shutdown", {}, second).then(() => { shutdownSettled = true; });
+      const shutdown = omp.fire("session_shutdown", {}, second).then(() => {
+        shutdownSettled = true;
+      });
       await flush();
-      assert.strictEqual(shutdownSettled, false, "shutdown must not resolve while another chain is still owed");
+      assert.strictEqual(
+        shutdownSettled,
+        false,
+        "shutdown must not resolve while another chain is still owed"
+      );
 
       releaseRetirement();
       await shutdown;

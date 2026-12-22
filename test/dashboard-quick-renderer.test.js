@@ -21,7 +21,9 @@ const RENDERER_SOURCE = fs.readFileSync(
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 // Let a few microtask/macrotask turns run without resolving a gated promise.
-const flushTicks = async () => { for (let i = 0; i < 4; i += 1) await flush(); };
+const flushTicks = async () => {
+  for (let i = 0; i < 4; i += 1) await flush();
+};
 
 // Payloads cross the vm realm boundary, so their prototypes differ from this
 // realm's Object. Re-hydrate before any deepStrictEqual.
@@ -42,16 +44,30 @@ function session(id, extra = {}) {
 }
 
 class ClassList {
-  constructor(el) { this.el = el; this.items = new Set(); }
-  add(...names) { for (const n of names) this.items.add(n); this.sync(); }
-  remove(...names) { for (const n of names) this.items.delete(n); this.sync(); }
-  toggle(name, force) {
-    const on = force === undefined ? !this.items.has(name) : !!force;
-    if (on) this.items.add(name); else this.items.delete(name);
+  constructor(el) {
+    this.el = el;
+    this.items = new Set();
+  }
+  add(...names) {
+    for (const n of names) this.items.add(n);
     this.sync();
   }
-  contains(name) { return this.items.has(name); }
-  sync() { this.el._className = [...this.items].join(" "); }
+  remove(...names) {
+    for (const n of names) this.items.delete(n);
+    this.sync();
+  }
+  toggle(name, force) {
+    const on = force === undefined ? !this.items.has(name) : !!force;
+    if (on) this.items.add(name);
+    else this.items.delete(name);
+    this.sync();
+  }
+  contains(name) {
+    return this.items.has(name);
+  }
+  sync() {
+    this.el._className = [...this.items].join(" ");
+  }
 }
 
 class Element {
@@ -67,21 +83,44 @@ class Element {
     this._className = "";
     this.classList = new ClassList(this);
   }
-  get className() { return this._className; }
+  get className() {
+    return this._className;
+  }
   set className(value) {
     this._className = value;
-    this.classList.items = new Set(String(value || "").split(/\s+/).filter(Boolean));
+    this.classList.items = new Set(
+      String(value || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
-  setAttribute(name, value) { this.attributes[name] = value; }
-  getAttribute(name) { return this.attributes[name] ?? null; }
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
   querySelector(selector) {
-    return selector.startsWith(".") ? this.descendants().find(el => el.classList?.contains(selector.slice(1))) || null : null;
+    return selector.startsWith(".")
+      ? this.descendants().find((el) => el.classList?.contains(selector.slice(1))) || null
+      : null;
   }
-  appendChild(child) { this.children.push(child); return child; }
-  replaceChildren(child) { this.children = child ? [...child.children] : []; }
-  addEventListener(name, fn) { this.listeners.set(name, fn); }
-  removeEventListener(name) { this.listeners.delete(name); }
-  contains(target) { return target === this || this.descendants().includes(target); }
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(child) {
+    this.children = child ? [...child.children] : [];
+  }
+  addEventListener(name, fn) {
+    this.listeners.set(name, fn);
+  }
+  removeEventListener(name) {
+    this.listeners.delete(name);
+  }
+  contains(target) {
+    return target === this || this.descendants().includes(target);
+  }
   focus() {}
   select() {}
   // Depth-first walk used by the assertions below.
@@ -135,8 +174,13 @@ async function renderer(options = {}) {
     createElement: (tag) => {
       const element = new Element(tag);
       if (options.modelFocus) {
-        element.focus = () => { document.activeElement = element; };
-        element.select = () => { element.selectionStart = 0; element.selectionEnd = element.value?.length || 0; };
+        element.focus = () => {
+          document.activeElement = element;
+        };
+        element.select = () => {
+          element.selectionStart = 0;
+          element.selectionEnd = element.value?.length || 0;
+        };
       }
       return element;
     },
@@ -159,13 +203,21 @@ async function renderer(options = {}) {
     getI18n: async () => ({ lang: "en", translations: i18n.en }),
     getKimiQuotaStatus: async () => null,
     refreshKimiQuota: async () => ({ status: "ok" }),
-    focusSession: () => { throw new Error("focusSession must not be used by the numeric path"); },
+    focusSession: () => {
+      throw new Error("focusSession must not be used by the numeric path");
+    },
     hideSession: async () => ({ status: "ok" }),
     openSessionFolder: async () => ({ status: "ok" }),
-    setSessionAlias: async (payload) => { calls.alias.push(plain(payload)); return { status: "ok" }; },
+    setSessionAlias: async (payload) => {
+      calls.alias.push(plain(payload));
+      return { status: "ok" };
+    },
     setSessionAutomationOverride: async () => ({ status: "applied" }),
     clearSessionAutomationGrant: async () => ({ status: "applied" }),
-    ackCompletion: async (id) => { calls.ack.push(plain(id)); return { status: "ok" }; },
+    ackCompletion: async (id) => {
+      calls.ack.push(plain(id));
+      return { status: "ok" };
+    },
     onSessionSnapshot: (fn) => quickListeners.set("snapshot", fn),
     onLangChange: (fn) => quickListeners.set("lang", fn),
     quickPending: async () => options.pending || { status: "ok", revision: 0 },
@@ -212,8 +264,14 @@ async function renderer(options = {}) {
       return id;
     },
     clearTimeout: (id) => timers.delete(id),
-    setInterval: (fn) => { intervalFn = fn; return 1; },
-    requestAnimationFrame: (fn) => { fn(); return 1; },
+    setInterval: (fn) => {
+      intervalFn = fn;
+      return 1;
+    },
+    requestAnimationFrame: (fn) => {
+      fn();
+      return 1;
+    },
     Intl,
     Date,
     console,
@@ -236,9 +294,19 @@ async function renderer(options = {}) {
     elements,
     calls,
     timers,
-    inspect: () => plain(vm.runInContext("({ activeEdit, composing, quick: { active: quick.active, capture: quick.capture, canDismissBorrow: quick.canDismissBorrow, revision: quick.revision } })", context)),
+    inspect: () =>
+      plain(
+        vm.runInContext(
+          "({ activeEdit, composing, quick: { active: quick.active, capture: quick.capture, canDismissBorrow: quick.canDismissBorrow, revision: quick.revision } })",
+          context
+        )
+      ),
     receive: (channel, payload) => {
-      const names = { "dashboard:quick-intent": "intent", "dashboard:quick-dismissed": "dismissed", "dashboard:quick-entries": "entries" };
+      const names = {
+        "dashboard:quick-intent": "intent",
+        "dashboard:quick-dismissed": "dismissed",
+        "dashboard:quick-entries": "entries",
+      };
       quickListeners.get(names[channel])?.(payload);
     },
     // A view transfer blurs the real renderer-created input in this model.
@@ -251,7 +319,9 @@ async function renderer(options = {}) {
     },
     content: () => document.getElementById("content"),
     banner: () => document.getElementById("quickBanner"),
-    tick: () => { if (intervalFn) intervalFn(); },
+    tick: () => {
+      if (intervalFn) intervalFn();
+    },
     snapshot: async (value) => {
       quickListeners.get("snapshot")(value);
       await flush();
@@ -287,8 +357,12 @@ async function renderer(options = {}) {
         target: document.activeElement,
         prevented: false,
         propagationStopped: false,
-        preventDefault() { this.prevented = true; },
-        stopPropagation() { this.propagationStopped = true; },
+        preventDefault() {
+          this.prevented = true;
+        },
+        stopPropagation() {
+          this.propagationStopped = true;
+        },
         ...extra,
       };
       const fn = documentListeners.get(type);
@@ -338,86 +412,151 @@ async function borrowedEditor(options = {}) {
       this.events = new Map();
       windows.push(this);
     }
-    isDestroyed() { return this.destroyed; }
-    isVisible() { return this.visible; }
-    isFocused() { return this.focused; }
-    isMinimized() { return false; }
-    getOpacity() { return this.opacity; }
-    setOpacity(value) { this.opacity = value; moves.push("opacity:" + value); }
-    setIgnoreMouseEvents(value) { moves.push("ignore:" + value); }
-    setBounds() { moves.push("bounds"); }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isVisible() {
+      return this.visible;
+    }
+    isFocused() {
+      return this.focused;
+    }
+    isMinimized() {
+      return false;
+    }
+    getOpacity() {
+      return this.opacity;
+    }
+    setOpacity(value) {
+      this.opacity = value;
+      moves.push("opacity:" + value);
+    }
+    setIgnoreMouseEvents(value) {
+      moves.push("ignore:" + value);
+    }
+    setBounds() {
+      moves.push("bounds");
+    }
     setMenuBarVisibility() {}
-    on(event, fn) { this.events.set(event, fn); }
-    emit(event) { this.events.get(event)?.(); }
-    show() { this.visible = true; moves.push("show:" + this.name); }
-    hide() { this.visible = false; moves.push("hide:" + this.name); }
+    on(event, fn) {
+      this.events.set(event, fn);
+    }
+    emit(event) {
+      this.events.get(event)?.();
+    }
+    show() {
+      this.visible = true;
+      moves.push("show:" + this.name);
+    }
+    hide() {
+      this.visible = false;
+      moves.push("hide:" + this.name);
+    }
     focus() {
       for (const win of windows) win.focused = win === this;
       foreground = this.name;
       moves.push("focus:" + this.name);
     }
-    destroy() { this.destroyed = true; this.visible = false; }
+    destroy() {
+      this.destroyed = true;
+      this.visible = false;
+    }
   }
   const normal = new Window("normal");
   hosted = normal;
-  const originFocus = createOriginFocus({ platform: "win32", bindings: {
-    foreground: () => foreground, hwndOf: win => win.name,
-    same: (a, b) => a === b, pid: () => 17, visible: () => true, minimized: () => false,
-    setForeground: name => { foreground = name; return true; },
-  } });
+  const originFocus = createOriginFocus({
+    platform: "win32",
+    bindings: {
+      foreground: () => foreground,
+      hwndOf: (win) => win.name,
+      same: (a, b) => a === b,
+      pid: () => 17,
+      visible: () => true,
+      minimized: () => false,
+      setForeground: (name) => {
+        foreground = name;
+        return true;
+      },
+    },
+  });
   const mode = createDashboardQuickMode({
-    platform: options.platform || "win32", electron: { BaseWindow: Window }, originFocus,
-    getNormalWindow: () => normal, ensurePage: () => ({}),
-    getWebContents: () => ({ isDestroyed: () => false, send: (channel, payload) => {
-      queueMicrotask(() => page.receive(channel, plain(payload)));
-    } }),
+    platform: options.platform || "win32",
+    electron: { BaseWindow: Window },
+    originFocus,
+    getNormalWindow: () => normal,
+    ensurePage: () => ({}),
+    getWebContents: () => ({
+      isDestroyed: () => false,
+      send: (channel, payload) => {
+        queueMicrotask(() => page.receive(channel, plain(payload)));
+      },
+    }),
     getSessionSnapshot: () => twoSessions,
     getQuickHostBounds: () => ({ x: 0, y: 0, width: 480, height: 600 }),
-    attachViewTo: win => {
+    attachViewTo: (win) => {
       moves.push("attach:" + win.name);
       if (hosted !== win) page?.blurEditable();
       hosted = win;
       return true;
     },
-    focusSession: id => { jumps.push(id); return { reason: "submitted" }; },
+    focusSession: (id) => {
+      jumps.push(id);
+      return { reason: "submitted" };
+    },
   });
   page = await renderer({
-    modelFocus: true, snapshot: twoSessions,
-    enter: payload => {
+    modelFocus: true,
+    snapshot: twoSessions,
+    enter: (payload) => {
       const result = mode.enter(payload);
       if (!heldEnter) return result;
       const gate = heldEnter;
       heldEnter = null;
       return gate.then(() => result);
     },
-    ready: payload => {
+    ready: (payload) => {
       const result = mode.ready(payload);
       if (!payload.busy || !heldBusyReady) return result;
       const gate = heldBusyReady;
       heldBusyReady = null;
       return gate.then(() => result);
     },
-    activate: payload => mode.activate(payload),
-    dismiss: payload => mode.dismissFromRenderer(payload),
+    activate: (payload) => mode.activate(payload),
+    dismiss: (payload) => mode.dismissFromRenderer(payload),
   });
   return {
-    page, mode, moves, jumps, normal,
+    page,
+    mode,
+    moves,
+    jumps,
+    normal,
     foreground: () => foreground,
     hosted: () => hosted,
     start: () => mode.show(),
-    async shortcut() { const result = mode.show(); await flushTicks(); return result; },
+    async shortcut() {
+      const result = mode.show();
+      await flushTicks();
+      return result;
+    },
     holdNextEnter() {
       let release;
-      heldEnter = new Promise(resolve => { release = resolve; });
+      heldEnter = new Promise((resolve) => {
+        release = resolve;
+      });
       return release;
     },
     holdNextBusyReady() {
       let release;
-      heldBusyReady = new Promise(resolve => { release = resolve; });
+      heldBusyReady = new Promise((resolve) => {
+        release = resolve;
+      });
       return release;
     },
     async edit(ime = false) {
-      const title = page.content().descendants().find(el => el.classList?.contains("session-title"));
+      const title = page
+        .content()
+        .descendants()
+        .find((el) => el.classList?.contains("session-title"));
       title.listeners.get("dblclick")({ stopPropagation() {} });
       const input = page.document.activeElement;
       assert.equal(input.tagName, "INPUT");
@@ -453,7 +592,11 @@ for (const platform of ["win32", "darwin"]) {
       await h.shortcut();
 
       assert.deepEqual(h.page.calls.alias, [], "busy must not submit a draft before refusing");
-      assert.equal(h.moves.length, beforeMoves, "no detach, hide, focus, scale or parking while busy");
+      assert.equal(
+        h.moves.length,
+        beforeMoves,
+        "no detach, hide, focus, scale or parking while busy"
+      );
       assert.equal(h.page.document.activeElement, input, "the same input keeps keyboard focus");
       assert.equal(h.page.inspect().activeEdit.draft, before.activeEdit.draft);
       assert.equal(h.page.inspect().composing, ime);
@@ -463,8 +606,15 @@ for (const platform of ["win32", "darwin"]) {
       assert.equal(h.mode.isReady(), false);
       assert.equal(h.mode.capturesDigits(), false);
       assert.equal(h.page.inspect().quick.capture, false);
-      assert.equal(h.page.content().classList.contains("is-quick-capture"), false, "old badge paint is disabled without rebuilding input");
-      assert.equal(h.mode.activate({ sessionId: "s1", revision: first.revision }).reason, "stale-revision");
+      assert.equal(
+        h.page.content().classList.contains("is-quick-capture"),
+        false,
+        "old badge paint is disabled without rebuilding input"
+      );
+      assert.equal(
+        h.mode.activate({ sessionId: "s1", revision: first.revision }).reason,
+        "stale-revision"
+      );
     });
   }
 }
@@ -533,7 +683,10 @@ test("F3: the main fence rejects the old digit before the renderer sees a new in
   await h.page.key("keydown", "1");
   await h.page.key("keyup", "1");
   h.start(); // deliberately do not deliver the queued intent yet
-  assert.equal(h.mode.activate({ sessionId: "s1", revision: first.revision }).reason, "stale-revision");
+  assert.equal(
+    h.mode.activate({ sessionId: "s1", revision: first.revision }).reason,
+    "stale-revision"
+  );
   await flushTicks();
   await h.page.runTimers();
   assert.deepEqual(h.jumps, []);
@@ -731,8 +884,8 @@ test("Escape cancels the round and a late timer cannot still fire", async () => 
 
   await r.key("keydown", "1");
   await r.key("keyup", "1");
-  const escape = await r.key("keydown", "Escape");
-  assert.equal(escape.prevented, true);
+  const escEvent = await r.key("keydown", "Escape");
+  assert.equal(escEvent.prevented, true);
   assert.deepEqual(r.calls.dismiss, [{ revision: 1 }]);
 
   await r.runTimers();
@@ -759,10 +912,7 @@ test("a vanished numbered session holds its slot and never renumbers", async () 
   // AND stay in slot 1 — the rows below must not shift up.
   await r.entries({
     revision: 1,
-    entries: [
-      { ...twoEntries[0], canFocus: false },
-      twoEntries[1],
-    ],
+    entries: [{ ...twoEntries[0], canFocus: false }, twoEntries[1]],
   });
   await r.snapshot({
     sessions: [session("s2"), session("s9")],
@@ -814,7 +964,8 @@ test("numbered sessions are not duplicated in the ordinary groups", async () => 
   const r = await renderer({ snapshot: twoSessions, entries: twoEntries });
   await r.intent(1);
 
-  const titles = r.content()
+  const titles = r
+    .content()
     .descendants()
     .filter((el) => el && el.classList && el.classList.contains("session-title"))
     .map((el) => el.textContent);
@@ -856,7 +1007,11 @@ test("entering the mode keeps the existing groups, order and unnumbered cards", 
   // The non-focusable l2 stays between l1 and l3 and gets no digit.
   assert.deepEqual(collectBadges(r.content()), ["1", "2", "3", "4"]);
   assert.deepEqual(cardTitles(r.content()), [
-    "Title l1", "Title l2", "Title l3", "Title r1", "Title r2",
+    "Title l1",
+    "Title l2",
+    "Title l3",
+    "Title r1",
+    "Title r2",
   ]);
 });
 
@@ -909,10 +1064,7 @@ test("a whole new group is appended after the frozen ones", async () => {
 
   await r.snapshot({
     sessions: [...mixedSessions.sessions, session("n1")],
-    groups: [
-      { host: "new-host", displayHost: "new-host", ids: ["n1"] },
-      ...mixedSessions.groups,
-    ],
+    groups: [{ host: "new-host", displayHost: "new-host", ids: ["n1"] }, ...mixedSessions.groups],
   });
 
   assert.deepEqual(groupTitles(r.content()), ["local", "build-box", "new-host"]);
@@ -936,7 +1088,11 @@ test("leaving the mode restores the snapshot's own ordering", async () => {
 
   assert.deepEqual(groupTitles(r.content()), ["build-box", "local"]);
   assert.deepEqual(cardTitles(r.content()), [
-    "Title r2", "Title r1", "Title l3", "Title l2", "Title l1",
+    "Title r2",
+    "Title r1",
+    "Title l3",
+    "Title l2",
+    "Title l1",
   ]);
   assert.deepEqual(collectBadges(r.content()), []);
 });
@@ -945,7 +1101,8 @@ test("numbered slot cards keep the full Dashboard controls", async () => {
   const r = await renderer({ snapshot: twoSessions, entries: twoEntries });
   await r.intent(1);
 
-  const buttons = r.content()
+  const buttons = r
+    .content()
     .descendants()
     .filter((el) => el && el.tagName === "BUTTON");
   // Jump + hide per live card at minimum: the mode must not strip management.
@@ -987,8 +1144,8 @@ test("an empty round is still bounded by Escape", async () => {
   const r = await renderer({ snapshot: { sessions: [], groups: [] }, entries: [] });
   await r.intent(1);
 
-  const escape = await r.key("keydown", "Escape");
-  assert.equal(escape.prevented, true);
+  const escEvent = await r.key("keydown", "Escape");
+  assert.equal(escEvent.prevented, true);
   assert.deepEqual(r.calls.dismiss, [{ revision: 1 }]);
 });
 
@@ -1009,7 +1166,9 @@ test("a rejected activation reports unavailable without acking", async () => {
 
 test("a dismissal during the enter round-trip cannot be revived by the reply", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const r = await renderer({
     snapshot: twoSessions,
     entries: twoEntries,
@@ -1034,7 +1193,9 @@ test("a dismissal during the enter round-trip cannot be revived by the reply", a
 
 test("editing that starts during the enter round-trip aborts before any transfer", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const r = await renderer({
     snapshot: twoSessions,
     entries: twoEntries,
@@ -1137,12 +1298,19 @@ test("a submitted jump reports submitted, never confirmed", async () => {
 
 test("open automation menus own Escape and digits in captured and empty quick rounds", async () => {
   for (const entries of [twoEntries, []]) {
-    const r = await renderer({ modelFocus: true, entries, snapshot: {
-      sessions: [session("s1", { canConfigureSessionAutomation: true })],
-      groups: [{ host: "local", ids: ["s1"] }],
-    } });
+    const r = await renderer({
+      modelFocus: true,
+      entries,
+      snapshot: {
+        sessions: [session("s1", { canConfigureSessionAutomation: true })],
+        groups: [{ host: "local", ids: ["s1"] }],
+      },
+    });
     await r.intent(1);
-    const picker = r.content().descendants().find(el => el.classList?.contains("session-automation-picker"));
+    const picker = r
+      .content()
+      .descendants()
+      .find((el) => el.classList?.contains("session-automation-picker"));
     const trigger = picker.querySelector(".language-picker-trigger");
     trigger.listeners.get("click")();
     assert.equal(picker.classList.contains("open"), true);
@@ -1152,14 +1320,18 @@ test("open automation menus own Escape and digits in captured and empty quick ro
     await r.key("keyup", "1");
     await r.runTimers();
     assert.deepEqual(r.calls.activate, []);
-    const escape = await r.key("keydown", "Escape");
-    assert.equal(escape.prevented, false);
-    assert.equal(escape.propagationStopped, false);
+    const escEvent = await r.key("keydown", "Escape");
+    assert.equal(escEvent.prevented, false);
+    assert.equal(escEvent.propagationStopped, false);
     assert.deepEqual(r.calls.dismiss, []);
-    option.listeners.get("keydown")(escape);
+    option.listeners.get("keydown")(escEvent);
     assert.equal(picker.classList.contains("open"), false);
     assert.equal(r.document.activeElement, trigger);
     await r.key("keydown", "Escape");
-    assert.deepEqual(r.calls.dismiss, [{ revision: 1 }], "a second Escape still cancels the page round");
+    assert.deepEqual(
+      r.calls.dismiss,
+      [{ revision: 1 }],
+      "a second Escape still cancels the page round"
+    );
   }
 });

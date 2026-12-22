@@ -15,11 +15,15 @@ process.env.USERPROFILE = TMP_HOME;
 const runtimeDir = path.join(TMP_HOME, ".clawd");
 fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
 const runtimePath = path.join(runtimeDir, "runtime.json");
-fs.writeFileSync(runtimePath, JSON.stringify({
-  app: "clawd-on-desk",
-  port: 23333,
-  ownerPid: process.pid,
-}), { mode: 0o600 });
+fs.writeFileSync(
+  runtimePath,
+  JSON.stringify({
+    app: "clawd-on-desk",
+    port: 23333,
+    ownerPid: process.pid,
+  }),
+  { mode: 0o600 }
+);
 if (process.platform !== "win32") fs.chmodSync(runtimePath, 0o600);
 
 const OPENCODE_CONFIG = Object.freeze({
@@ -190,7 +194,10 @@ describe("opencode-family session directory ownership (#796)", () => {
       },
     });
     await settlePosts();
-    assert.strictEqual(fetchCalls.some((call) => call.url.endsWith("/state")), false);
+    assert.strictEqual(
+      fetchCalls.some((call) => call.url.endsWith("/state")),
+      false
+    );
 
     await hooks.event({
       event: {
@@ -300,9 +307,9 @@ describe("opencode-family session directory ownership (#796)", () => {
       },
     });
     await settlePosts();
-    const endPost = fetchCalls.find((call) => (
-      call.url.endsWith("/state") && call.body.event === "SessionEnd"
-    ));
+    const endPost = fetchCalls.find(
+      (call) => call.url.endsWith("/state") && call.body.event === "SessionEnd"
+    );
     assert.ok(endPost);
     assert.strictEqual(endPost.body.cwd, "C:\\active-project");
     assert.strictEqual(plugin.__test._sessionDirectoryById.has("opencode:ses_delete"), false);
@@ -425,7 +432,9 @@ describe("opencode-family session title (#829)", () => {
     assert.strictEqual(plugin.__test._sessionTitleById.get("opencode:ses_t"), "New session - 2026");
 
     // The lifecycle POSTs from session.created carry the captured title.
-    const createdPost = fetchCalls.find((c) => c.url.endsWith("/state") && c.body && c.body.event === "SessionStart");
+    const createdPost = fetchCalls.find(
+      (c) => c.url.endsWith("/state") && c.body && c.body.event === "SessionStart"
+    );
     assert.ok(createdPost, "SessionStart POST missing");
     assert.strictEqual(createdPost.body.session_title, "New session - 2026");
 
@@ -443,13 +452,24 @@ describe("opencode-family session title (#829)", () => {
     await settlePosts();
 
     assert.strictEqual(plugin.__test._sessionTitleById.get("opencode:ses_t"), "轻松问候");
-    const metaPost = fetchCalls.find((c) => c.url.endsWith("/state") && c.body && c.body.metadata_only === true);
+    const metaPost = fetchCalls.find(
+      (c) => c.url.endsWith("/state") && c.body && c.body.metadata_only === true
+    );
     assert.ok(metaPost, "expected a metadata-only POST for the title change");
     // snapshotPost enriches every POST with process-tree fields. Split those
     // off and deepStrictEqual the rest against the EXACT title-push contract
     // so the complete metadata-only body is covered: a missing field or an
     // unexpected extra one both fail (#841 review).
-    const ENRICH_KEYS = ["agent_pid", "cwd", "source_pid", "pid_chain", "editor", "tmux_socket", "tmux_client", "orca_pane_key"];
+    const ENRICH_KEYS = [
+      "agent_pid",
+      "cwd",
+      "source_pid",
+      "pid_chain",
+      "editor",
+      "tmux_socket",
+      "tmux_client",
+      "orca_pane_key",
+    ];
     const enrichments = {};
     const contract = { ...metaPost.body };
     for (const key of ENRICH_KEYS) {
@@ -554,7 +574,9 @@ describe("opencode-family session title (#829)", () => {
       },
     });
     await settlePosts();
-    const metaPost = fetchCalls.find((c) => c.url.endsWith("/state") && c.body && c.body.metadata_only === true);
+    const metaPost = fetchCalls.find(
+      (c) => c.url.endsWith("/state") && c.body && c.body.metadata_only === true
+    );
     assert.ok(metaPost);
     assert.ok(metaPost.body.session_title.length <= 80);
     assert.ok(metaPost.body.session_title.endsWith("…"));
@@ -582,7 +604,10 @@ describe("opencode-family session title (#829)", () => {
     assert.ok(fetchCalls.length > 0);
     for (const call of fetchCalls) {
       if (call.body && call.body.session_title) {
-        assert.doesNotMatch(call.body.session_title, /[\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]/u);
+        assert.doesNotMatch(
+          call.body.session_title,
+          /[\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]/u
+        );
       }
     }
   });
@@ -624,7 +649,7 @@ describe("opencode-family session title (#829)", () => {
     await settlePosts();
     assert.strictEqual(
       plugin.__test._sessionTitleById.get("opencode:ses_unicode_boundary"),
-      "before�middle�after",
+      "before�middle�after"
     );
   });
 
@@ -647,7 +672,10 @@ describe("opencode-family session title (#829)", () => {
     const logPath = plugin.__test._debugLogPath;
     const logContent = fs.readFileSync(logPath, "utf8");
     assert.ok(!logContent.includes(secretTitle), "debug log must not contain the title text");
-    assert.ok(logContent.includes("SESSION_TITLE"), "debug log should record that a title event happened");
+    assert.ok(
+      logContent.includes("SESSION_TITLE"),
+      "debug log should record that a title event happened"
+    );
   });
 
   it("handles MiMo-style patch event shape where info lives at event.properties.info", async () => {
@@ -696,6 +724,10 @@ describe("opencode-family session title (#829)", () => {
       },
     });
     await settlePosts();
-    assert.strictEqual(plugin.__test._sessionTitleById.has("opencode:ses_c"), false, "title must be cleared on session.deleted");
+    assert.strictEqual(
+      plugin.__test._sessionTitleById.has("opencode:ses_c"),
+      false,
+      "title must be cleared on session.deleted"
+    );
   });
 });

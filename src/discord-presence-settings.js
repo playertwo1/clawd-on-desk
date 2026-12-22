@@ -31,7 +31,10 @@ function normalizeDiscordPresence(value) {
   base.enabled = value.enabled === true;
   base.applicationId =
     typeof value.applicationId === "string"
-      ? value.applicationId.trim().replace(/[^0-9]/g, "").slice(0, 32)
+      ? value.applicationId
+          .trim()
+          .replace(/[^0-9]/g, "")
+          .slice(0, 32)
       : "";
   base.privacyShowProject = value.privacyShowProject === true;
   base.mirrorPetAnimation = value.mirrorPetAnimation === true;

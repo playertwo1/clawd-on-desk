@@ -8,10 +8,9 @@ const test = require("node:test");
 const repoRoot = path.resolve(__dirname, "..");
 
 test("terminal-focus extension activates on startup and focuses terminal input", () => {
-  const manifest = JSON.parse(fs.readFileSync(
-    path.join(repoRoot, "extensions", "vscode", "package.json"),
-    "utf8"
-  ));
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "extensions", "vscode", "package.json"), "utf8")
+  );
   const source = fs.readFileSync(
     path.join(repoRoot, "extensions", "vscode", "extension.js"),
     "utf8"

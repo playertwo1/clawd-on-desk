@@ -299,7 +299,9 @@ const AGENT_DESCRIPTORS = Object.freeze([
     // reports "plugin entry verified" while opencode runs the .jsonc array.
     configJsonc: true,
     configCandidates: Object.freeze(
-      getFamilyConfig("opencode").configCandidates.map((name) => path.join(opencode.DEFAULT_PARENT_DIR, name))
+      getFamilyConfig("opencode").configCandidates.map((name) =>
+        path.join(opencode.DEFAULT_PARENT_DIR, name)
+      )
     ),
     marker: "opencode-plugin",
     detection: "opencode-plugin",
@@ -324,7 +326,9 @@ const AGENT_DESCRIPTORS = Object.freeze([
     // validate the MERGED effective plugin view rather than one fixed file.
     configJsonc: true,
     configCandidates: Object.freeze(
-      getFamilyConfig("mimocode").configCandidates.map((name) => path.join(mimocode.DEFAULT_PARENT_DIR, name))
+      getFamilyConfig("mimocode").configCandidates.map((name) =>
+        path.join(mimocode.DEFAULT_PARENT_DIR, name)
+      )
     ),
     // marker derives from the registry: it feeds the plugin-entry basename
     // match, so a drifted literal would report a healthy install as

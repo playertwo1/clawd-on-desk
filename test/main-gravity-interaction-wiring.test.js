@@ -29,6 +29,6 @@ it("gravity: the throw spin reaches the pet renderer", () => {
   const options = source.slice(start, source.indexOf("\n});", start));
   assert.ok(
     options.includes('setRotation: (degrees) => sendToRenderer("gravity-rotation", degrees),'),
-    "missing setRotation to the gravity-rotation channel",
+    "missing setRotation to the gravity-rotation channel"
   );
 });

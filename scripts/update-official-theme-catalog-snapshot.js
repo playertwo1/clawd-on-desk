@@ -64,12 +64,14 @@ async function main() {
   try {
     const result = await updateOfficialThemeCatalogSnapshot({ fetchImpl: defaultFetch });
     if (result.status === "written") {
-      console.log(`Wrote official theme catalog snapshot v${result.catalogVersion} (${result.bytes} bytes).`);
+      console.log(
+        `Wrote official theme catalog snapshot v${result.catalogVersion} (${result.bytes} bytes).`
+      );
       return;
     }
     if (result.status === "regression") {
       console.error(
-        `Refusing to write snapshot v${result.nextVersion}: current snapshot is v${result.currentVersion}.`,
+        `Refusing to write snapshot v${result.nextVersion}: current snapshot is v${result.currentVersion}.`
       );
       process.exitCode = 1;
       return;

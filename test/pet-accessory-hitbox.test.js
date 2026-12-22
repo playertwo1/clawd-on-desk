@@ -65,8 +65,14 @@ describe("accessory-aware hit boxes", () => {
         );
         assert.ok(resolved.x <= base.x + EPSILON, `${file}/${id} must preserve the base left edge`);
         assert.ok(resolved.y <= base.y + EPSILON, `${file}/${id} must preserve the base top edge`);
-        assert.ok(resolved.x + resolved.w + EPSILON >= base.x + base.w, `${file}/${id} must preserve the base right edge`);
-        assert.ok(resolved.y + resolved.h + EPSILON >= base.y + base.h, `${file}/${id} must preserve the base bottom edge`);
+        assert.ok(
+          resolved.x + resolved.w + EPSILON >= base.x + base.w,
+          `${file}/${id} must preserve the base right edge`
+        );
+        assert.ok(
+          resolved.y + resolved.h + EPSILON >= base.y + base.h,
+          `${file}/${id} must preserve the base bottom edge`
+        );
         tops.add(resolved.y);
         heights.add(resolved.h);
       }
@@ -90,12 +96,19 @@ describe("accessory-aware hit boxes", () => {
       shared.y > helmetTop,
       "guard: the shared default box is expected to miss the helmet, which is why this entry exists"
     );
-    assert.ok(box.y <= helmetTop, `building hit box top ${box.y} must reach the helmet at ${helmetTop}`);
+    assert.ok(
+      box.y <= helmetTop,
+      `building hit box top ${box.y} must reach the helmet at ${helmetTop}`
+    );
 
     // And it buys only that: same sides, same floor, taller by the helmet alone.
     assert.strictEqual(box.x, shared.x, "building hit box must not widen the shared default");
     assert.strictEqual(box.w, shared.w, "building hit box must not widen the shared default");
-    assert.strictEqual(box.y + box.h, shared.y + shared.h, "building hit box must not lower the floor");
+    assert.strictEqual(
+      box.y + box.h,
+      shared.y + shared.h,
+      "building hit box must not lower the floor"
+    );
   });
 
   it("keeps a motion envelope for every animated built-in descriptor, and none spare", () => {
@@ -158,8 +171,14 @@ describe("accessory-aware hit boxes", () => {
     const animated = Object.keys(files).filter((file) => files[file] && files[file].followTarget);
     const measured = BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING.clawd;
 
-    assert.deepStrictEqual(animated.filter((file) => !measured[file]), []);
-    assert.deepStrictEqual(Object.keys(measured).filter((file) => !animated.includes(file)), []);
+    assert.deepStrictEqual(
+      animated.filter((file) => !measured[file]),
+      []
+    );
+    assert.deepStrictEqual(
+      Object.keys(measured).filter((file) => !animated.includes(file)),
+      []
+    );
     assert.deepStrictEqual(PET_MOUTH_ACCESSORY_IDS, ["none", "cigarette"]);
   });
 
@@ -169,8 +188,14 @@ describe("accessory-aware hit boxes", () => {
     const base = baseHitBox(theme, file);
     const head = resolvePetAccessoryPayload("wizard-hat", theme);
     const mouth = buildPetMouthAccessoryPayload("cigarette", theme);
-    const headOnly = resolveAccessoryAwareHitBox(theme, "working", file, base, { head, mouth: null });
-    const mouthOnly = resolveAccessoryAwareHitBox(theme, "working", file, base, { head: null, mouth });
+    const headOnly = resolveAccessoryAwareHitBox(theme, "working", file, base, {
+      head,
+      mouth: null,
+    });
+    const mouthOnly = resolveAccessoryAwareHitBox(theme, "working", file, base, {
+      head: null,
+      mouth,
+    });
     const both = resolveAccessoryAwareHitBox(theme, "working", file, base, { head, mouth });
 
     for (const box of [headOnly, mouthOnly]) {
@@ -183,13 +208,7 @@ describe("accessory-aware hit boxes", () => {
     const hiddenFile = "clawd-working-building.svg";
     const hiddenBase = baseHitBox(theme, hiddenFile);
     assert.deepStrictEqual(
-      resolveAccessoryAwareHitBox(
-        theme,
-        "working",
-        hiddenFile,
-        hiddenBase,
-        { head: null, mouth }
-      ),
+      resolveAccessoryAwareHitBox(theme, "working", hiddenFile, hiddenBase, { head: null, mouth }),
       hiddenBase
     );
   });

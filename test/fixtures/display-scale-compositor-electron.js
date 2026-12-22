@@ -82,7 +82,9 @@ async function inspectGeometry(win) {
 }
 
 async function changePageZoom(win, factor) {
-  await win.webContents.executeJavaScript("globalThis.__displayScalePreviousObject = clawdEl; true;");
+  await win.webContents.executeJavaScript(
+    "globalThis.__displayScalePreviousObject = clawdEl; true;"
+  );
   // Page zoom changes the effective scale and resolution media query, unlike
   // a CDP device-metrics override, so this exercises the renderer's listener.
   win.webContents.setZoomFactor(factor);
@@ -107,7 +109,13 @@ async function main() {
     head: {
       supported: true,
       attachments: config.accessoryAttachments,
-      payload: { id: "cowboy-hat", assetFile: "cowboy-hat.svg", aspect: 16 / 7, widthScale: 1, offsetY: 0 },
+      payload: {
+        id: "cowboy-hat",
+        assetFile: "cowboy-hat.svg",
+        aspect: 16 / 7,
+        widthScale: 1,
+        offsetY: 0,
+      },
     },
     mouth: {
       supported: true,
@@ -136,7 +144,9 @@ async function main() {
     await win.loadFile(path.join(ROOT, "src", "index.html"));
     await waitForObject(win, FILE, { sampled: true });
     const snapshot = await inspectGeometry(win);
-    await win.webContents.executeJavaScript(`swapToFile(${JSON.stringify(UNLISTED_FILE)}, "working", true);`);
+    await win.webContents.executeJavaScript(
+      `swapToFile(${JSON.stringify(UNLISTED_FILE)}, "working", true);`
+    );
     const unlisted = await waitForObject(win, UNLISTED_FILE);
     const zoomChanges = [];
     const scale = Number(process.env.CLAWD_ELECTRON_AUDIT_SCALE);
@@ -146,7 +156,14 @@ async function main() {
       zoomChanges.push(await changePageZoom(win, 1.5));
       zoomChanges.push(await changePageZoom(win, 1));
     }
-    process.stdout.write(JSON.stringify({ displayScaleCompositor: true, ...snapshot, unlistedZoom: unlisted.zoom, zoomChanges }) + "\n");
+    process.stdout.write(
+      JSON.stringify({
+        displayScaleCompositor: true,
+        ...snapshot,
+        unlistedZoom: unlisted.zoom,
+        zoomChanges,
+      }) + "\n"
+    );
   } finally {
     if (!win.isDestroyed()) win.destroy();
   }
@@ -155,6 +172,6 @@ async function main() {
 main()
   .then(() => app.quit())
   .catch((error) => {
-    console.error(error && error.stack || error);
+    console.error((error && error.stack) || error);
     app.exit(1);
   });

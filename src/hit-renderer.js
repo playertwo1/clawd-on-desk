@@ -48,7 +48,12 @@ let isDragReacting = false;
 
 // Cancel signal from main (e.g. state change)
 window.hitAPI.onCancelReaction(() => {
-  if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; clickCount = 0; firstClickDir = null; }
+  if (clickTimer) {
+    clearTimeout(clickTimer);
+    clickTimer = null;
+    clickCount = 0;
+    firstClickDir = null;
+  }
   isReacting = false;
   isDragReacting = false;
   dragReactionDirection = null;
@@ -72,7 +77,10 @@ function clearQueuedDragMove() {
 // --- Pointer handlers ---
 area.addEventListener("pointerdown", (e) => {
   if (e.button === 0) {
-    if (miniMode) { didDrag = false; return; }
+    if (miniMode) {
+      didDrag = false;
+      return;
+    }
     area.setPointerCapture(e.pointerId);
     isDragging = true;
     didDrag = false;
@@ -103,7 +111,7 @@ document.addEventListener("pointermove", (e) => {
       const totalDy = e.clientY - mouseDownY;
       if (Math.abs(totalDx) > DRAG_THRESHOLD || Math.abs(totalDy) > DRAG_THRESHOLD) {
         didDrag = true;
-        startDragReaction(totalDx < 0 ? "left" : (totalDx > 0 ? "right" : null));
+        startDragReaction(totalDx < 0 ? "left" : totalDx > 0 ? "right" : null);
       }
     } else {
       const stepDx = e.clientX - lastDragClientX;
@@ -149,7 +157,7 @@ document.addEventListener("pointerup", (e) => {
   }
 
   // Dashboard shortcut: Cmd-click on mac, Ctrl-click elsewhere.
-  const isDashboardShortcut = isMac ? e.metaKey : (e.ctrlKey && !e.metaKey);
+  const isDashboardShortcut = isMac ? e.metaKey : e.ctrlKey && !e.metaKey;
   if (isDashboardShortcut) {
     resetClickAccumulator();
     window.hitAPI.showDashboard();
@@ -160,7 +168,9 @@ document.addEventListener("pointerup", (e) => {
 });
 
 area.addEventListener("pointercancel", () => stopDrag());
-area.addEventListener("lostpointercapture", () => { if (isDragging) stopDrag(); });
+area.addEventListener("lostpointercapture", () => {
+  if (isDragging) stopDrag();
+});
 window.addEventListener("blur", () => stopDrag());
 
 // Main released the lock because a user-invoked recovery ran (bring to
@@ -183,7 +193,10 @@ function _getReaction(name) {
 }
 
 function resetClickAccumulator() {
-  if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+  if (clickTimer) {
+    clearTimeout(clickTimer);
+    clickTimer = null;
+  }
   clickCount = 0;
   firstClickDir = null;
 }
@@ -209,7 +222,10 @@ function handleClick(clientX) {
     window.hitAPI.revealSessionHud();
   }
 
-  if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+  if (clickTimer) {
+    clearTimeout(clickTimer);
+    clickTimer = null;
+  }
 
   const doubleReact = _getReaction("double");
   const annoyedReact = _getReaction("annoyed");
@@ -251,7 +267,9 @@ function playReaction(svg, duration) {
   isReacting = true;
   window.hitAPI.playClickReaction(svg, duration);
   // Local timer to ungate input after duration
-  setTimeout(() => { isReacting = false; }, duration);
+  setTimeout(() => {
+    isReacting = false;
+  }, duration);
 }
 
 // --- Drag reaction ---
@@ -290,7 +308,9 @@ function endDragReaction(force = false) {
 function dragHasFiles(e) {
   const types = e.dataTransfer && e.dataTransfer.types;
   if (!types) return false;
-  for (const t of types) { if (t === "Files") return true; }
+  for (const t of types) {
+    if (t === "Files") return true;
+  }
   return false;
 }
 
@@ -328,7 +348,7 @@ if (!isMac) {
     }
     const left = _getReaction("clickLeft");
     const right = _getReaction("clickRight");
-    const poke = left && right ? (Math.random() < 0.5 ? left : right) : (left || right);
+    const poke = left && right ? (Math.random() < 0.5 ? left : right) : left || right;
     if (poke) playReaction(poke.file, poke.duration || 2500);
   });
 }

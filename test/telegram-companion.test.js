@@ -41,12 +41,22 @@ function makeClient() {
   return {
     sent,
     client: {
-      sendNotification: async (text) => { sent.push(text); return { ok: true }; },
+      sendNotification: async (text) => {
+        sent.push(text);
+        return { ok: true };
+      },
     },
   };
 }
 
-function makeCompanion({ enabled = true, client, getLang, getCompletionOutputMode, getNotifyOnComplete, formatText } = {}) {
+function makeCompanion({
+  enabled = true,
+  client,
+  getLang,
+  getCompletionOutputMode,
+  getNotifyOnComplete,
+  formatText,
+} = {}) {
   const sink = client || makeClient();
   const comp = createTelegramCompanion({
     getClient: () => sink.client,
@@ -74,10 +84,12 @@ test("factory defaults to no completion output", async () => {
   assert.deepEqual(sent, [], "default factory should not send a bare ping");
 
   comp.onSnapshot({
-    sessions: [doneEntry({
-      lastEvent: { rawEvent: "Stop", at: 2000 },
-      assistantLastOutput: "Implemented the fix.",
-    })],
+    sessions: [
+      doneEntry({
+        lastEvent: { rawEvent: "Stop", at: 2000 },
+        assistantLastOutput: "Implemented the fix.",
+      }),
+    ],
   });
   await tick();
   assert.deepEqual(sent, [], "default factory should not send assistant output");
@@ -87,9 +99,11 @@ test("factory sends assistant output only when full output is explicit", async (
   const { comp, sent } = makeCompanion({ getCompletionOutputMode: () => "full" });
   comp.onSnapshot({ sessions: [] });
   comp.onSnapshot({
-    sessions: [doneEntry({
-      assistantLastOutput: "Implemented the fix.",
-    })],
+    sessions: [
+      doneEntry({
+        assistantLastOutput: "Implemented the fix.",
+      }),
+    ],
   });
   await tick();
   assert.equal(sent.length, 1);
@@ -123,10 +137,11 @@ test("registers completion notification message ids after successful sends", asy
     getClient: () => sink.client,
     isEnabled: () => true,
     getNotifyOnComplete: () => true,
-    onNotificationSent: (payload) => registrations.push({
-      messageId: payload.messageId,
-      sessionId: payload.entry && payload.entry.id,
-    }),
+    onNotificationSent: (payload) =>
+      registrations.push({
+        messageId: payload.messageId,
+        sessionId: payload.entry && payload.entry.id,
+      }),
   });
 
   comp.onSnapshot({ sessions: [] });
@@ -152,11 +167,13 @@ test("includes the configured chat id with completion mapping callbacks", async 
   comp.onSnapshot({ sessions: [doneEntry({ id: "sess-chat-map" })] });
   await tick();
 
-  assert.deepEqual(registrations, [{
-    entry: doneEntry({ id: "sess-chat-map" }),
-    messageId: 4243,
-    chatId: "-1001234567890",
-  }]);
+  assert.deepEqual(registrations, [
+    {
+      entry: doneEntry({ id: "sess-chat-map" }),
+      messageId: 4243,
+      chatId: "-1001234567890",
+    },
+  ]);
 });
 
 test("captures notification context before an asynchronous send resolves", async () => {
@@ -165,7 +182,10 @@ test("captures notification context before an asynchronous send resolves", async
   const registrations = [];
   const comp = createTelegramCompanion({
     getClient: () => ({
-      sendNotification: () => new Promise((resolve) => { resolveSend = resolve; }),
+      sendNotification: () =>
+        new Promise((resolve) => {
+          resolveSend = resolve;
+        }),
     }),
     isEnabled: () => true,
     getNotifyOnComplete: () => true,
@@ -181,12 +201,14 @@ test("captures notification context before an asynchronous send resolves", async
   resolveSend({ ok: true, messageId: 4244, chatId: "123" });
   await tick();
 
-  assert.deepEqual(registrations, [{
-    entry: doneEntry({ id: "sess-context" }),
-    messageId: 4244,
-    chatId: "123",
-    notificationContext: { generation: 7, sessionId: "sess-context" },
-  }]);
+  assert.deepEqual(registrations, [
+    {
+      entry: doneEntry({ id: "sess-context" }),
+      messageId: 4244,
+      chatId: "123",
+      notificationContext: { generation: 7, sessionId: "sess-context" },
+    },
+  ]);
 });
 
 test("drops a queued notification when its route changes before send", async () => {
@@ -287,12 +309,14 @@ test("mapping-only invalidation keeps a queued completion but rejects its old re
     getNotificationContext: direct.createCompletionNotificationContext,
     isNotificationRouteCurrent: direct.isCompletionNotificationRouteCurrent,
     onNotificationSent: ({ entry, messageId, chatId, notificationContext }) => {
-      registrationResults.push(direct.registerCompletionNotification({
-        messageId,
-        chatId,
-        sessionId: entry.id,
-        notificationContext,
-      }));
+      registrationResults.push(
+        direct.registerCompletionNotification({
+          messageId,
+          chatId,
+          sessionId: entry.id,
+          notificationContext,
+        })
+      );
     },
   });
 
@@ -310,9 +334,10 @@ test("keeps concurrent notification registrations paired when sends resolve out 
   const pending = [];
   const registrations = [];
   const client = {
-    sendNotification: (text) => new Promise((resolve) => {
-      pending.push({ text, resolve });
-    }),
+    sendNotification: (text) =>
+      new Promise((resolve) => {
+        pending.push({ text, resolve });
+      }),
   };
   const comp = createTelegramCompanion({
     getClient: () => client,
@@ -410,7 +435,12 @@ test("notifies each completing session with identity fields", async () => {
   comp.onSnapshot({
     sessions: [
       doneEntry({ id: "sess-aaaaaa1", displayTitle: "task A", cwd: "/a/projA" }),
-      doneEntry({ id: "sess-bbbbbb2", displayTitle: "task B", cwd: "C:\\work\\projB", host: "laptop" }),
+      doneEntry({
+        id: "sess-bbbbbb2",
+        displayTitle: "task B",
+        cwd: "C:\\work\\projB",
+        host: "laptop",
+      }),
     ],
   });
   await tick();
@@ -427,12 +457,16 @@ test("completion respects an explicitly hidden snapshot displayFolder", async ()
   const opaque = "mqgw60jiigjsjcid";
   const { comp, sent } = makeCompanion({ getNotifyOnComplete: () => true });
   comp.onSnapshot({ sessions: [] });
-  comp.onSnapshot({ sessions: [doneEntry({
-    id: "qwenwork:hidden",
-    agentId: "qwenwork",
-    cwd: `/Users/me/.QwenWorkCN/workspace/${opaque}`,
-    displayFolder: "",
-  })] });
+  comp.onSnapshot({
+    sessions: [
+      doneEntry({
+        id: "qwenwork:hidden",
+        agentId: "qwenwork",
+        cwd: `/Users/me/.QwenWorkCN/workspace/${opaque}`,
+        displayFolder: "",
+      }),
+    ],
+  });
   await tick();
   assert.equal(sent.length, 1);
   assert.ok(!JSON.stringify(sent[0]).includes(opaque));
@@ -456,11 +490,15 @@ test("ignores non-completion badges and events", async () => {
 test("does not notify for headless subagent completions", async () => {
   const { comp, sent } = makeCompanion({ getNotifyOnComplete: () => true });
   comp.onSnapshot({ sessions: [] });
-  comp.onSnapshot({ sessions: [doneEntry({
-    id: "codex-subagent-replay",
-    headless: true,
-    lastEvent: { rawEvent: "event_msg:task_complete", at: 42 },
-  })] });
+  comp.onSnapshot({
+    sessions: [
+      doneEntry({
+        id: "codex-subagent-replay",
+        headless: true,
+        lastEvent: { rawEvent: "event_msg:task_complete", at: 42 },
+      }),
+    ],
+  });
   await tick();
   assert.deepEqual(sent, []);
 });
@@ -512,9 +550,11 @@ test("full output mode appends redacted assistant text", async () => {
   });
   comp.onSnapshot({ sessions: [] });
   comp.onSnapshot({
-    sessions: [doneEntry({
-      assistantLastOutput: `${"line ".repeat(600)}\nsecret=sk-1234567890abcdef\nTAIL`,
-    })],
+    sessions: [
+      doneEntry({
+        assistantLastOutput: `${"line ".repeat(600)}\nsecret=sk-1234567890abcdef\nTAIL`,
+      }),
+    ],
   });
   await tick();
   assert.equal(sent.length, 1);
@@ -536,10 +576,12 @@ test("full output mode with bare ping disabled skips completions with no assista
   assert.deepEqual(sent, [], "no assistant text means no default bare completion ping");
 
   comp.onSnapshot({
-    sessions: [doneEntry({
-      lastEvent: { rawEvent: "Stop", at: 2000 },
-      assistantLastOutput: "Implemented the fix.",
-    })],
+    sessions: [
+      doneEntry({
+        lastEvent: { rawEvent: "Stop", at: 2000 },
+        assistantLastOutput: "Implemented the fix.",
+      }),
+    ],
   });
   await tick();
   assert.equal(sent.length, 1);
@@ -579,10 +621,12 @@ test("full output mode appends assistant text and marks extractor truncation", a
   });
   comp.onSnapshot({ sessions: [] });
   comp.onSnapshot({
-    sessions: [doneEntry({
-      assistantLastOutput: "Implemented X.\nTests pass.",
-      assistantLastOutputTruncated: true,
-    })],
+    sessions: [
+      doneEntry({
+        assistantLastOutput: "Implemented X.\nTests pass.",
+        assistantLastOutputTruncated: true,
+      }),
+    ],
   });
   await tick();
   assert.equal(sent.length, 1);
@@ -647,16 +691,19 @@ test("formatted completion falls back to the session label and display tag when 
 });
 
 test("formatted completion parses only Assistant output and escapes metadata", () => {
-  const message = formatTelegramNotificationMessage(doneEntry({
-    displayTitle: "<b>title</b> @username",
-    agentId: "agent<script>",
-    cwd: "/tmp/folder<a>",
-    assistantLastOutput: "**safe bold** <redacted:token>",
-  }), {
-    completionOutputMode: "full",
-    includeBare: true,
-    lang: "en",
-  });
+  const message = formatTelegramNotificationMessage(
+    doneEntry({
+      displayTitle: "<b>title</b> @username",
+      agentId: "agent<script>",
+      cwd: "/tmp/folder<a>",
+      assistantLastOutput: "**safe bold** <redacted:token>",
+    }),
+    {
+      completionOutputMode: "full",
+      includeBare: true,
+      lang: "en",
+    }
+  );
 
   assert.match(message.html, /<b>&lt;b&gt;title&lt;\/b&gt; ＠username<\/b>/);
   assert.match(message.html, /agent&lt;script&gt;/);
@@ -672,13 +719,16 @@ test("formatted completion preserves the Assistant output budget and truncation 
   const source = horizontalRules + "word ".repeat(400).slice(0, 2599 - horizontalRules.length);
   assert.equal(source.length, 2599, "fixture must stay below the pre-Markdown 2600 limit");
 
-  const message = formatTelegramNotificationMessage(doneEntry({
-    assistantLastOutput: source,
-  }), {
-    completionOutputMode: "full",
-    includeBare: true,
-    lang: "en",
-  });
+  const message = formatTelegramNotificationMessage(
+    doneEntry({
+      assistantLastOutput: source,
+    }),
+    {
+      completionOutputMode: "full",
+      includeBare: true,
+      lang: "en",
+    }
+  );
 
   const label = "Assistant output (truncated):\n";
   const outputStart = message.plainText.indexOf(label);

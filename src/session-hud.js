@@ -49,16 +49,23 @@ function clampToWorkArea(value, min, max) {
 }
 
 function isScreenRect(rect) {
-  return !!rect
-    && Number.isFinite(rect.left)
-    && Number.isFinite(rect.top)
-    && Number.isFinite(rect.right)
-    && Number.isFinite(rect.bottom);
+  return (
+    !!rect &&
+    Number.isFinite(rect.left) &&
+    Number.isFinite(rect.top) &&
+    Number.isFinite(rect.right) &&
+    Number.isFinite(rect.bottom)
+  );
 }
 
 function isHudSession(session) {
-  return !!session && !session.headless && session.state !== "sleeping"
-    && !session.hiddenFromHud && !session.hudHiddenByPreference;
+  return (
+    !!session &&
+    !session.headless &&
+    session.state !== "sleeping" &&
+    !session.hiddenFromHud &&
+    !session.hudHiddenByPreference
+  );
 }
 
 function snapshotHasVisibleSessions(snapshot) {
@@ -85,20 +92,28 @@ function evaluateBaseEligible({
   // still be checked ("a remote's quota before starting work") even with the
   // Session HUD turned off.
   const hudEligible = sessionHudEnabled !== false && snapshotHasVisibleSessions(snapshot);
-  const ringEligible = countQuotaCoins(snapshot, showQuota, hiddenQuotaProviders, shownQuotaProviders) > 0;
+  const ringEligible =
+    countQuotaCoins(snapshot, showQuota, hiddenQuotaProviders, shownQuotaProviders) > 0;
   return hudEligible || ringEligible;
 }
 
 function pointInExpandedRect(point, rect, pad) {
   if (!point || !isScreenRect(rect)) return false;
   const p = Number.isFinite(pad) ? pad : 0;
-  return point.x >= rect.left - p
-    && point.x <= rect.right + p
-    && point.y >= rect.top - p
-    && point.y <= rect.bottom + p;
+  return (
+    point.x >= rect.left - p &&
+    point.x <= rect.right + p &&
+    point.y >= rect.top - p &&
+    point.y <= rect.bottom + p
+  );
 }
 
-function computeAutoHideHotZone({ petHitRect, expectedHudContentBounds, expectedRingContentBounds, pad }) {
+function computeAutoHideHotZone({
+  petHitRect,
+  expectedHudContentBounds,
+  expectedRingContentBounds,
+  pad,
+}) {
   const rects = [];
   if (isScreenRect(petHitRect)) rects.push(petHitRect);
   // Both the HUD (below the pet) and the quota ring (beside the pet) are part
@@ -106,9 +121,14 @@ function computeAutoHideHotZone({ petHitRect, expectedHudContentBounds, expected
   // the whole floating UI alive.
   for (const r of [expectedHudContentBounds, expectedRingContentBounds]) {
     if (!r) continue;
-    if (Number.isFinite(r.x) && Number.isFinite(r.y)
-        && Number.isFinite(r.width) && Number.isFinite(r.height)
-        && r.width > 0 && r.height > 0) {
+    if (
+      Number.isFinite(r.x) &&
+      Number.isFinite(r.y) &&
+      Number.isFinite(r.width) &&
+      Number.isFinite(r.height) &&
+      r.width > 0 &&
+      r.height > 0
+    ) {
       rects.push({ left: r.x, top: r.y, right: r.x + r.width, bottom: r.y + r.height });
     } else if (isScreenRect(r)) {
       rects.push(r);
@@ -171,12 +191,13 @@ function getHudMaxExpandedRows(showStateLabels = true) {
 }
 
 function computeHudLayout(snapshot, options = {}) {
-  const sessions = (snapshot && Array.isArray(snapshot.sessions)) ? snapshot.sessions : [];
+  const sessions = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
   if (sessions.length === 0) return { expanded: [], folded: [], rowCount: 0 };
   const byId = new Map(sessions.map((s) => [s.id, s]));
-  const orderedIds = (snapshot && Array.isArray(snapshot.orderedIds))
-    ? snapshot.orderedIds
-    : sessions.map((s) => s.id);
+  const orderedIds =
+    snapshot && Array.isArray(snapshot.orderedIds)
+      ? snapshot.orderedIds
+      : sessions.map((s) => s.id);
   const ordered = orderedIds.map((id) => byId.get(id)).filter(Boolean);
   const orderedSet = new Set(ordered.map((s) => s.id));
   const missing = sessions.filter((s) => !orderedSet.has(s.id));
@@ -230,12 +251,22 @@ function getHudWidthScale(scale, hasTaggedFallback = false) {
 function computeHudOuterWidth(width, scale, widthScale = scale) {
   const s = clampTextScale(scale);
   const ws = clampTextScale(widthScale);
-  return Math.round(width * ws)
-    + Math.round(HUD_WINDOW_SHELL.left * s)
-    + Math.round(HUD_WINDOW_SHELL.right * s);
+  return (
+    Math.round(width * ws) +
+    Math.round(HUD_WINDOW_SHELL.left * s) +
+    Math.round(HUD_WINDOW_SHELL.right * s)
+  );
 }
 
-function computeSessionHudBounds({ hitRect, anchorRect, workArea, width = HUD_WIDTH, height = HUD_HEIGHT, scale = 1, widthScale = scale }) {
+function computeSessionHudBounds({
+  hitRect,
+  anchorRect,
+  workArea,
+  width = HUD_WIDTH,
+  height = HUD_HEIGHT,
+  scale = 1,
+  widthScale = scale,
+}) {
   const followRect = isScreenRect(anchorRect) ? anchorRect : hitRect;
   if (!isScreenRect(followRect) || !workArea) return null;
   const followTop = Math.round(followRect.top);
@@ -302,10 +333,20 @@ function computeSessionHudBounds({ hitRect, anchorRect, workArea, width = HUD_WI
   };
 }
 
-function getHudWidth(showElapsed = true, showStateLabels = true, showContextUsage = false, hasTaggedFallback = false) {
-  const base = showStateLabels === false
-    ? (showElapsed === false ? HUD_WIDTH_COMPACT : HUD_WIDTH)
-    : (showElapsed === false ? HUD_WIDTH_LABELS_COMPACT : HUD_WIDTH_LABELS);
+function getHudWidth(
+  showElapsed = true,
+  showStateLabels = true,
+  showContextUsage = false,
+  hasTaggedFallback = false
+) {
+  const base =
+    showStateLabels === false
+      ? showElapsed === false
+        ? HUD_WIDTH_COMPACT
+        : HUD_WIDTH
+      : showElapsed === false
+        ? HUD_WIDTH_LABELS_COMPACT
+        : HUD_WIDTH_LABELS;
   let width;
   if (showStateLabels !== false && showContextUsage !== true) {
     width = Math.max(HUD_WIDTH_COMPACT, base - HUD_LABELS_ONLY_WIDTH_TRIM);
@@ -409,10 +450,12 @@ module.exports = function initSessionHud(ctx) {
     if (typeof ctx.getUpdateBubbleWindow === "function") {
       try {
         const updateWindow = ctx.getUpdateBubbleWindow();
-        if (updateWindow
-            && !updateWindow.isDestroyed()
-            && updateWindow.isVisible()
-            && typeof updateWindow.getBounds === "function") {
+        if (
+          updateWindow &&
+          !updateWindow.isDestroyed() &&
+          updateWindow.isVisible() &&
+          typeof updateWindow.getBounds === "function"
+        ) {
           rects.push(updateWindow.getBounds());
         }
       } catch {}
@@ -422,19 +465,21 @@ module.exports = function initSessionHud(ctx) {
 
   function computeExpectedHudContentBounds(snapshot, scale = getTextScale()) {
     if (!ctx.win || ctx.win.isDestroyed()) return null;
-    const petBounds = typeof ctx.getPetWindowBounds === "function" ? ctx.getPetWindowBounds() : null;
+    const petBounds =
+      typeof ctx.getPetWindowBounds === "function" ? ctx.getPetWindowBounds() : null;
     if (!petBounds) return null;
-    const hitRect = typeof ctx.getHitRectScreen === "function"
-      ? ctx.getHitRectScreen(petBounds)
-      : null;
-    const anchorRect = typeof ctx.getSessionHudAnchorRect === "function"
-      ? ctx.getSessionHudAnchorRect(petBounds)
-      : null;
+    const hitRect =
+      typeof ctx.getHitRectScreen === "function" ? ctx.getHitRectScreen(petBounds) : null;
+    const anchorRect =
+      typeof ctx.getSessionHudAnchorRect === "function"
+        ? ctx.getSessionHudAnchorRect(petBounds)
+        : null;
     const cx = petBounds.x + petBounds.width / 2;
     const cy = petBounds.y + petBounds.height / 2;
-    const workArea = typeof ctx.getNearestWorkArea === "function"
-      ? ctx.getNearestWorkArea(cx, cy)
-      : { x: 0, y: 0, width: 1280, height: 800 };
+    const workArea =
+      typeof ctx.getNearestWorkArea === "function"
+        ? ctx.getNearestWorkArea(cx, cy)
+        : { x: 0, y: 0, width: 1280, height: 800 };
     const hasTaggedFallback = layoutHasTaggedFallback(
       computeHudLayout(snapshot, { showStateLabels: ctx.sessionHudShowStateLabels !== false })
     );
@@ -452,22 +497,38 @@ module.exports = function initSessionHud(ctx) {
     const hasSessions = snapshotHasVisibleSessions(snapshot);
     let contentBounds = null;
     if (hudEnabled && hasSessions) {
-      const layout = computeHudLayout(snapshot, { showStateLabels: ctx.sessionHudShowStateLabels !== false });
+      const layout = computeHudLayout(snapshot, {
+        showStateLabels: ctx.sessionHudShowStateLabels !== false,
+      });
       const height = computeHudHeight(layout.rowCount);
-      const computed = computeSessionHudBounds({ hitRect, anchorRect, workArea, width, height, scale, widthScale });
-      contentBounds = computed && computed.contentBounds;
-    }
-    const coinCount = countQuotaCoins(snapshot, ctx.sessionHudShowQuota !== false, ctx.quotaRingHiddenProviders, ctx.quotaRingShownProviders);
-    const ring = coinCount > 0
-      ? ringGeom.computeQuotaRingBounds({
+      const computed = computeSessionHudBounds({
         hitRect,
         anchorRect,
         workArea,
-        coinCount,
+        width,
+        height,
         scale,
-        avoidRects: collectRingAvoidRects(contentBounds),
-      })
-      : null;
+        widthScale,
+      });
+      contentBounds = computed && computed.contentBounds;
+    }
+    const coinCount = countQuotaCoins(
+      snapshot,
+      ctx.sessionHudShowQuota !== false,
+      ctx.quotaRingHiddenProviders,
+      ctx.quotaRingShownProviders
+    );
+    const ring =
+      coinCount > 0
+        ? ringGeom.computeQuotaRingBounds({
+            hitRect,
+            anchorRect,
+            workArea,
+            coinCount,
+            scale,
+            avoidRects: collectRingAvoidRects(contentBounds),
+          })
+        : null;
     return { hitRect, contentBounds, ringContentBounds: ring && ring.contentBounds };
   }
 
@@ -606,14 +667,14 @@ module.exports = function initSessionHud(ctx) {
     // snapshot cannot resurrect a dead Orbit coin.
     latestSnapshot = getCurrentSnapshot();
     if (!baseEligible(latestSnapshot)) return;
-    if (ctx.sessionHudPinned === true) return;     // pinned already always-show
+    if (ctx.sessionHudPinned === true) return; // pinned already always-show
     if (clickRevealed) {
       // Already revealed — refresh grace as a click tolerance.
       visibleHoldUntil = Date.now() + HIDE_GRACE_MS;
       return;
     }
     clickRevealed = true;
-    visibleHoldUntil = Date.now() + HIDE_GRACE_MS;  // seed
+    visibleHoldUntil = Date.now() + HIDE_GRACE_MS; // seed
     syncSessionHud(latestSnapshot, { sendSnapshot: true });
     startAutoHidePoll();
   }
@@ -633,8 +694,8 @@ module.exports = function initSessionHud(ctx) {
     // already mirrored sessionHudPinned=false so shouldShow would return
     // false and cause the HUD to flash hidden).
     const wasVisible =
-      (hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible())
-      || (ringWindow && !ringWindow.isDestroyed() && ringWindow.isVisible());
+      (hudWindow && !hudWindow.isDestroyed() && hudWindow.isVisible()) ||
+      (ringWindow && !ringWindow.isDestroyed() && ringWindow.isVisible());
     if (wasVisible && baseEligible(latestSnapshot)) {
       // Seed revealed state so the HUD stays visible until the user moves
       // away (grace period), preserving the on-screen experience.
@@ -669,12 +730,22 @@ module.exports = function initSessionHud(ctx) {
   function sendI18n() {
     if (typeof ctx.getI18n !== "function") return;
     const payload = ctx.getI18n();
-    if (hudWindow && !hudWindow.isDestroyed() && didFinishLoad
-        && hudWindow.webContents && !hudWindow.webContents.isDestroyed()) {
+    if (
+      hudWindow &&
+      !hudWindow.isDestroyed() &&
+      didFinishLoad &&
+      hudWindow.webContents &&
+      !hudWindow.webContents.isDestroyed()
+    ) {
       hudWindow.webContents.send("session-hud:lang-change", payload);
     }
-    if (ringWindow && !ringWindow.isDestroyed() && ringDidFinishLoad
-        && ringWindow.webContents && !ringWindow.webContents.isDestroyed()) {
+    if (
+      ringWindow &&
+      !ringWindow.isDestroyed() &&
+      ringDidFinishLoad &&
+      ringWindow.webContents &&
+      !ringWindow.webContents.isDestroyed()
+    ) {
       ringWindow.webContents.send("quota-ring:lang-change", payload);
     }
   }
@@ -690,7 +761,9 @@ module.exports = function initSessionHud(ctx) {
       hiddenQuotaProviders: Array.isArray(ctx.quotaRingHiddenProviders)
         ? ctx.quotaRingHiddenProviders
         : [],
-      shownQuotaProviders: Array.isArray(ctx.quotaRingShownProviders) ? ctx.quotaRingShownProviders : null,
+      shownQuotaProviders: Array.isArray(ctx.quotaRingShownProviders)
+        ? ctx.quotaRingShownProviders
+        : null,
       side,
     });
   }
@@ -791,17 +864,28 @@ module.exports = function initSessionHud(ctx) {
 
   function computeRingBounds(snapshot, scale = getTextScale(), avoidRects = []) {
     if (!ctx.win || ctx.win.isDestroyed()) return null;
-    const coinCount = countQuotaCoins(snapshot, ctx.sessionHudShowQuota !== false, ctx.quotaRingHiddenProviders, ctx.quotaRingShownProviders);
+    const coinCount = countQuotaCoins(
+      snapshot,
+      ctx.sessionHudShowQuota !== false,
+      ctx.quotaRingHiddenProviders,
+      ctx.quotaRingShownProviders
+    );
     if (coinCount <= 0) return null;
-    const petBounds = typeof ctx.getPetWindowBounds === "function" ? ctx.getPetWindowBounds() : null;
+    const petBounds =
+      typeof ctx.getPetWindowBounds === "function" ? ctx.getPetWindowBounds() : null;
     if (!petBounds) return null;
-    const hitRect = typeof ctx.getHitRectScreen === "function" ? ctx.getHitRectScreen(petBounds) : null;
-    const anchorRect = typeof ctx.getSessionHudAnchorRect === "function" ? ctx.getSessionHudAnchorRect(petBounds) : null;
+    const hitRect =
+      typeof ctx.getHitRectScreen === "function" ? ctx.getHitRectScreen(petBounds) : null;
+    const anchorRect =
+      typeof ctx.getSessionHudAnchorRect === "function"
+        ? ctx.getSessionHudAnchorRect(petBounds)
+        : null;
     const cx = petBounds.x + petBounds.width / 2;
     const cy = petBounds.y + petBounds.height / 2;
-    const workArea = typeof ctx.getNearestWorkArea === "function"
-      ? ctx.getNearestWorkArea(cx, cy)
-      : { x: 0, y: 0, width: 1280, height: 800 };
+    const workArea =
+      typeof ctx.getNearestWorkArea === "function"
+        ? ctx.getNearestWorkArea(cx, cy)
+        : { x: 0, y: 0, width: 1280, height: 800 };
     return ringGeom.computeQuotaRingBounds({
       hitRect,
       anchorRect,
@@ -888,20 +972,24 @@ module.exports = function initSessionHud(ctx) {
 
   function computeBounds(snapshot, scale = getTextScale()) {
     if (!ctx.win || ctx.win.isDestroyed()) return null;
-    const petBounds = typeof ctx.getPetWindowBounds === "function" ? ctx.getPetWindowBounds() : null;
+    const petBounds =
+      typeof ctx.getPetWindowBounds === "function" ? ctx.getPetWindowBounds() : null;
     if (!petBounds) return null;
-    const hitRect = typeof ctx.getHitRectScreen === "function"
-      ? ctx.getHitRectScreen(petBounds)
-      : null;
-    const anchorRect = typeof ctx.getSessionHudAnchorRect === "function"
-      ? ctx.getSessionHudAnchorRect(petBounds)
-      : null;
+    const hitRect =
+      typeof ctx.getHitRectScreen === "function" ? ctx.getHitRectScreen(petBounds) : null;
+    const anchorRect =
+      typeof ctx.getSessionHudAnchorRect === "function"
+        ? ctx.getSessionHudAnchorRect(petBounds)
+        : null;
     const cx = petBounds.x + petBounds.width / 2;
     const cy = petBounds.y + petBounds.height / 2;
-    const workArea = typeof ctx.getNearestWorkArea === "function"
-      ? ctx.getNearestWorkArea(cx, cy)
-      : { x: 0, y: 0, width: 1280, height: 800 };
-    const layout = computeHudLayout(snapshot, { showStateLabels: ctx.sessionHudShowStateLabels !== false });
+    const workArea =
+      typeof ctx.getNearestWorkArea === "function"
+        ? ctx.getNearestWorkArea(cx, cy)
+        : { x: 0, y: 0, width: 1280, height: 800 };
+    const layout = computeHudLayout(snapshot, {
+      showStateLabels: ctx.sessionHudShowStateLabels !== false,
+    });
     const height = computeHudHeight(layout.rowCount);
     const hasTaggedFallback = layoutHasTaggedFallback(layout);
     const width = getHudWidth(
@@ -913,7 +1001,15 @@ module.exports = function initSessionHud(ctx) {
     const widthScale = getHudWidthScale(scale, hasTaggedFallback);
     lastHudHeight = height;
     lastHudLayout = layout;
-    return computeSessionHudBounds({ hitRect, anchorRect, workArea, width, height, scale, widthScale });
+    return computeSessionHudBounds({
+      hitRect,
+      anchorRect,
+      workArea,
+      width,
+      height,
+      scale,
+      widthScale,
+    });
   }
 
   function showSessionHud(win) {
@@ -996,11 +1092,12 @@ module.exports = function initSessionHud(ctx) {
   function repositionQuotaRing() {
     const snapshot = latestSnapshot || getCurrentSnapshot();
     const scale = getTextScale();
-    const hudComputed = shouldShow(snapshot)
-      && ctx.sessionHudEnabled !== false
-      && snapshotHasVisibleSessions(snapshot)
-      ? computeBounds(snapshot, scale)
-      : null;
+    const hudComputed =
+      shouldShow(snapshot) &&
+      ctx.sessionHudEnabled !== false &&
+      snapshotHasVisibleSessions(snapshot)
+        ? computeBounds(snapshot, scale)
+        : null;
     syncQuotaRing(snapshot, scale, hudComputed ? hudComputed.contentBounds : null, {
       sendSnapshot: false,
     });

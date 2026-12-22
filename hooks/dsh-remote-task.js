@@ -37,7 +37,7 @@ function isPlainObject(value) {
 function parseIntegrityLevel(whoamiGroupsOutput) {
   const text = String(whoamiGroupsOutput || "");
   const match = text.match(/S-1-16-(4096|8192|12288|16384)/i);
-  return match ? (INTEGRITY_SIDS[`S-1-16-${match[1]}`] || null) : null;
+  return match ? INTEGRITY_SIDS[`S-1-16-${match[1]}`] || null : null;
 }
 
 function parseUserSid(whoamiUserOutput) {
@@ -72,17 +72,27 @@ function currentIntegrityLevel(deps = {}) {
 
 function validateLease(lease) {
   if (!isPlainObject(lease) || lease.schemaVersion !== TASK_SCHEMA_VERSION) return false;
-  if (typeof lease.operationId !== "string" || !/^[a-f0-9]{32,64}$/.test(lease.operationId)) return false;
+  if (typeof lease.operationId !== "string" || !/^[a-f0-9]{32,64}$/.test(lease.operationId))
+    return false;
   if (typeof lease.taskName !== "string" || !lease.taskName) return false;
   if (typeof lease.leaseId !== "string" || !/^[a-f0-9]{32}$/.test(lease.leaseId)) return false;
   if (!Number.isFinite(lease.createdAt) || lease.createdAt <= 0) return false;
   if (!Number.isFinite(lease.startDeadline) || lease.startDeadline <= lease.createdAt) return false;
   if (typeof lease.expectedUserSid !== "string" || !lease.expectedUserSid) return false;
   if (typeof lease.dshHome !== "string" || !lease.dshHome) return false;
-  if (typeof lease.installScript !== "string" || !path.isAbsolute(lease.installScript)) return false;
-  if (!Array.isArray(lease.installArgv) || lease.installArgv.some((value) => typeof value !== "string")) return false;
-  if (!isPlainObject(lease.installEnv)
-    || Object.entries(lease.installEnv).some(([key, value]) => typeof key !== "string" || typeof value !== "string")) {
+  if (typeof lease.installScript !== "string" || !path.isAbsolute(lease.installScript))
+    return false;
+  if (
+    !Array.isArray(lease.installArgv) ||
+    lease.installArgv.some((value) => typeof value !== "string")
+  )
+    return false;
+  if (
+    !isPlainObject(lease.installEnv) ||
+    Object.entries(lease.installEnv).some(
+      ([key, value]) => typeof key !== "string" || typeof value !== "string"
+    )
+  ) {
     return false;
   }
   if (!Number.isInteger(lease.installerTimeoutMs) || lease.installerTimeoutMs <= 0) return false;
@@ -92,7 +102,7 @@ function validateLease(lease) {
 function readLease(leaseDir) {
   try {
     const raw = fs.readFileSync(path.join(leaseDir, LEASE_FILE), "utf8");
-    const parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    const parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
     return isPlainObject(parsed) ? parsed : null;
   } catch {
     return null;
@@ -107,7 +117,9 @@ function atomicWriteJson(filePath, value) {
   try {
     fs.renameSync(temp, filePath);
   } catch (err) {
-    try { fs.unlinkSync(temp); } catch {}
+    try {
+      fs.unlinkSync(temp);
+    } catch {}
     throw err;
   }
 }
@@ -122,7 +134,8 @@ function consumeOperation(leaseDir, operationId) {
     fs.renameSync(pending, consumed);
     return null;
   } catch (err) {
-    if (err && (err.code === "ENOENT" || err.code === "EEXIST")) return "operation-already-consumed";
+    if (err && (err.code === "ENOENT" || err.code === "EEXIST"))
+      return "operation-already-consumed";
     return "operation-token-unreadable";
   }
 }
@@ -155,13 +168,19 @@ function runRemoteTask(argv, deps = {}) {
   function refuse(reason, extra = {}) {
     const value = { ...base, ...(leaseIdentity || {}), ...extra, status: "refused", reason };
     if (leaseValid) {
-      try { writeResult(leaseDir, value); } catch {}
+      try {
+        writeResult(leaseDir, value);
+      } catch {}
     }
     return value;
   }
 
-  if (typeof leaseDir !== "string" || !path.isAbsolute(leaseDir)
-    || typeof operationId !== "string" || !operationId) {
+  if (
+    typeof leaseDir !== "string" ||
+    !path.isAbsolute(leaseDir) ||
+    typeof operationId !== "string" ||
+    !operationId
+  ) {
     return refuse("task_arguments_invalid");
   }
   const lease = readLease(leaseDir);
@@ -213,23 +232,31 @@ function runRemoteTask(argv, deps = {}) {
     timeout: lease.installerTimeoutMs,
   });
   const stdout = String((installer && installer.stdout) || "");
-  const stderr = String((installer && installer.stderr) || (installer && installer.error && installer.error.message) || "");
-  const launchError = installer && installer.error && installer.error.code !== "ETIMEDOUT"
-    ? installer.error
-    : null;
-  const installerUnknown = !installer
-    || Boolean(installer.signal)
-    || Boolean(installer.error && installer.error.code === "ETIMEDOUT");
+  const stderr = String(
+    (installer && installer.stderr) ||
+      (installer && installer.error && installer.error.message) ||
+      ""
+  );
+  const launchError =
+    installer && installer.error && installer.error.code !== "ETIMEDOUT" ? installer.error : null;
+  const installerUnknown =
+    !installer ||
+    Boolean(installer.signal) ||
+    Boolean(installer.error && installer.error.code === "ETIMEDOUT");
   const parsed = installerUnknown || launchError ? { ok: false } : parseDshInstallerResult(stdout);
   const result = {
     ...base,
     ...leaseIdentity,
-    status: launchError ? "refused" : (installerUnknown ? "unknown" : "completed"),
-    reason: launchError ? "installer_failed_to_start" : (installerUnknown ? "installer_result_unknown" : null),
+    status: launchError ? "refused" : installerUnknown ? "unknown" : "completed",
+    reason: launchError
+      ? "installer_failed_to_start"
+      : installerUnknown
+        ? "installer_result_unknown"
+        : null,
     installerExitCode: installer && Number.isInteger(installer.status) ? installer.status : null,
     installerSignal: installer && installer.signal ? installer.signal : null,
     installerResult: parsed.ok ? parsed.result : null,
-    installerResultError: parsed.ok ? null : (parsed.error || null),
+    installerResultError: parsed.ok ? null : parsed.error || null,
     installerStdoutTail: stdout.slice(-2000),
     installerStderrTail: stderr.slice(-2000),
   };

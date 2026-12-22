@@ -5,6 +5,7 @@ const { StringDecoder } = require("string_decoder");
 
 const TRANSCRIPT_TAIL_BYTES = 262144;
 const ASSISTANT_OUTPUT_MAX = 2200;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001F\u007F-\u009F]+/g;
 
 const SKIP_RESPONSE_ITEM_TYPES = new Set([
@@ -68,7 +69,10 @@ function textPartsFromContent(content) {
     if (!block || typeof block !== "object") continue;
     const type = typeof block.type === "string" ? block.type : "";
     if (SKIP_RESPONSE_ITEM_TYPES.has(type)) continue;
-    if ((type === "text" || type === "output_text" || type === "") && typeof block.text === "string") {
+    if (
+      (type === "text" || type === "output_text" || type === "") &&
+      typeof block.text === "string"
+    ) {
       parts.push(block.text);
     }
   }
@@ -130,9 +134,8 @@ function isTurnBoundaryRecord(record) {
 
 function extractLastAssistantTextFromRecords(records, options = {}) {
   if (!Array.isArray(records) || !records.length) return null;
-  const maxLen = Number.isInteger(options.maxLen) && options.maxLen > 0
-    ? options.maxLen
-    : ASSISTANT_OUTPUT_MAX;
+  const maxLen =
+    Number.isInteger(options.maxLen) && options.maxLen > 0 ? options.maxLen : ASSISTANT_OUTPUT_MAX;
   for (let i = records.length - 1; i >= 0; i--) {
     const text = extractAssistantTextFromRecord(records[i]);
     if (text) return clampAssistantOutputText(text, maxLen);
@@ -173,7 +176,9 @@ function readCodexTranscriptTailRecords(transcriptPath, maxBytes = TRANSCRIPT_TA
     return [];
   } finally {
     if (fd !== undefined) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
 }

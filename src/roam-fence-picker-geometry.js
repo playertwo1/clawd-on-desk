@@ -12,13 +12,15 @@
   }
 
   function isRect(value) {
-    return !!value
-      && Number.isFinite(value.x)
-      && Number.isFinite(value.y)
-      && Number.isFinite(value.width)
-      && Number.isFinite(value.height)
-      && value.width > 0
-      && value.height > 0;
+    return (
+      !!value &&
+      Number.isFinite(value.x) &&
+      Number.isFinite(value.y) &&
+      Number.isFinite(value.width) &&
+      Number.isFinite(value.height) &&
+      value.width > 0 &&
+      value.height > 0
+    );
   }
 
   function hitTestSelection(selection, point, threshold = DEFAULT_EDGE_THRESHOLD) {
@@ -38,12 +40,26 @@
     const nearRight = withinY && rightDistance <= t;
     const nearTop = withinX && topDistance <= t;
     const nearBottom = withinX && bottomDistance <= t;
-    const horizontalEdge = nearLeft && nearRight
-      ? (leftDistance <= rightDistance ? "w" : "e")
-      : nearLeft ? "w" : nearRight ? "e" : "";
-    const verticalEdge = nearTop && nearBottom
-      ? (topDistance <= bottomDistance ? "n" : "s")
-      : nearTop ? "n" : nearBottom ? "s" : "";
+    const horizontalEdge =
+      nearLeft && nearRight
+        ? leftDistance <= rightDistance
+          ? "w"
+          : "e"
+        : nearLeft
+          ? "w"
+          : nearRight
+            ? "e"
+            : "";
+    const verticalEdge =
+      nearTop && nearBottom
+        ? topDistance <= bottomDistance
+          ? "n"
+          : "s"
+        : nearTop
+          ? "n"
+          : nearBottom
+            ? "s"
+            : "";
 
     if (verticalEdge && horizontalEdge) return `${verticalEdge}${horizontalEdge}`;
     if (verticalEdge) return verticalEdge;

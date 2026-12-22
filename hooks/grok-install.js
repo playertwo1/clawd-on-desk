@@ -214,8 +214,10 @@ function groupHasMarker(group) {
 function groupMatcherIsEmpty(group) {
   // Upstream `MatcherGroup.matcher` is `Option<String>`: absent AND null both
   // mean "no matcher".
-  return isPlainObject(group)
-    && (group.matcher === undefined || group.matcher === null || group.matcher === "");
+  return (
+    isPlainObject(group) &&
+    (group.matcher === undefined || group.matcher === null || group.matcher === "")
+  );
 }
 
 function documentHasMarker(doc) {
@@ -302,11 +304,15 @@ function validateRawHandlerShape(handler, where) {
   if (handler.url !== undefined && typeof handler.url !== "string") {
     throw new Error(`Invalid Grok hook file: ${where}.url must be a string`);
   }
-  if (handler.timeout !== undefined
-    && (typeof handler.timeout !== "number"
-      || !Number.isSafeInteger(handler.timeout)
-      || handler.timeout < 0)) {
-    throw new Error(`Invalid Grok hook file: ${where}.timeout must be a non-negative safe integer (seconds)`);
+  if (
+    handler.timeout !== undefined &&
+    (typeof handler.timeout !== "number" ||
+      !Number.isSafeInteger(handler.timeout) ||
+      handler.timeout < 0)
+  ) {
+    throw new Error(
+      `Invalid Grok hook file: ${where}.timeout must be a non-negative safe integer (seconds)`
+    );
   }
   if (handler.env !== undefined && handler.env !== null) {
     if (!isPlainObject(handler.env)) {
@@ -461,7 +467,10 @@ function mergeManagedEvent(entries, desiredCommand, event) {
   for (let index = list.length - 1; index >= 0; index -= 1) {
     const group = list[index];
     if (!isPlainObject(group) || !Array.isArray(group.hooks)) continue;
-    if (group.hooks.length === 0 && !Object.keys(group).some((key) => key !== "hooks" && key !== "matcher")) {
+    if (
+      group.hooks.length === 0 &&
+      !Object.keys(group).some((key) => key !== "hooks" && key !== "matcher")
+    ) {
       list.splice(index, 1);
     }
   }
@@ -492,8 +501,8 @@ function previewWarnings(configPath, fsImpl) {
   if (path.resolve(previewPath) === path.resolve(configPath)) return [];
   if (!pathExists(fsImpl, previewPath)) return [];
   return [
-    `${previewPath} looks like a PR-preview duplicate from an unshipped Grok integration. `
-    + "Clawd will not modify or delete either file; inspect and remove the stale preview manually.",
+    `${previewPath} looks like a PR-preview duplicate from an unshipped Grok integration. ` +
+      "Clawd will not modify or delete either file; inspect and remove the stale preview manually.",
   ];
 }
 
@@ -544,8 +553,17 @@ function registerGrokHooks(options = {}) {
   const fsImpl = options.fs || fs;
 
   if (!options.configPath && !options.force && !fsImpl.existsSync(grokHome)) {
-    if (!options.silent) console.log("Clawd: Grok home directory not found — skipping hook registration");
-    return { status: "skipped", reason: "grok-home-missing", added: 0, skipped: 0, updated: 0, configPath, grokHome };
+    if (!options.silent)
+      console.log("Clawd: Grok home directory not found — skipping hook registration");
+    return {
+      status: "skipped",
+      reason: "grok-home-missing",
+      added: 0,
+      skipped: 0,
+      updated: 0,
+      configPath,
+      grokHome,
+    };
   }
 
   // A stale preview file next to the canonical path means two loadable Grok
@@ -632,13 +650,19 @@ function verifyManagedEntries(configPath, desiredCommand, fsImpl) {
   for (const event of GROK_HOOK_EVENTS) {
     const owned = collectOwnedHandlers({ hooks: { [event]: doc.hooks && doc.hooks[event] } });
     if (owned.length !== 1) {
-      throw new Error(`Failed to verify ${configPath}: hooks.${event} has ${owned.length} managed handlers`);
+      throw new Error(
+        `Failed to verify ${configPath}: hooks.${event} has ${owned.length} managed handlers`
+      );
     }
     if (!groupMatcherIsEmpty(owned[0].group)) {
-      throw new Error(`Failed to verify ${configPath}: hooks.${event} managed handler is under a non-empty matcher`);
+      throw new Error(
+        `Failed to verify ${configPath}: hooks.${event} managed handler is under a non-empty matcher`
+      );
     }
     if (!handlerMatchesDesired(owned[0].handler, desiredCommand, event)) {
-      throw new Error(`Failed to verify ${configPath}: hooks.${event} managed handler is not current`);
+      throw new Error(
+        `Failed to verify ${configPath}: hooks.${event} managed handler is not current`
+      );
     }
   }
 }
@@ -660,7 +684,9 @@ function removeOwnedFromEntries(entries) {
         return false;
       });
       if (kept.length !== group.hooks.length) {
-        const remainingKeys = Object.keys(group).filter((key) => key !== "hooks" && key !== "matcher");
+        const remainingKeys = Object.keys(group).filter(
+          (key) => key !== "hooks" && key !== "matcher"
+        );
         if (kept.length === 0 && remainingKeys.length === 0) {
           continue; // the group existed only for the managed handler
         }
@@ -772,8 +798,8 @@ function inspectGrokHookFile(options = {}) {
   if (path.resolve(previewPath) !== path.resolve(configPath) && pathExists(fsImpl, previewPath)) {
     result.stalePreview = true;
     result.warnings.push(
-      `${previewPath} looks like a PR-preview duplicate from an unshipped Grok integration; `
-      + "Clawd does not own or modify it. Inspect it manually."
+      `${previewPath} looks like a PR-preview duplicate from an unshipped Grok integration; ` +
+        "Clawd does not own or modify it. Inspect it manually."
     );
   }
 
@@ -826,8 +852,8 @@ function inspectGrokHookFile(options = {}) {
   if (legacyCommands.length > 0) {
     result.legacyCommandLookalikes = legacyCommands.length;
     result.warnings.push(
-      `${legacyCommands.length} handler command(s) reference ${COMMAND_MARKER} without the `
-      + `${MANAGED_MARKER_KEY} structured marker; they are diagnostic-only and never Clawd-owned.`
+      `${legacyCommands.length} handler command(s) reference ${COMMAND_MARKER} without the ` +
+        `${MANAGED_MARKER_KEY} structured marker; they are diagnostic-only and never Clawd-owned.`
     );
   }
 

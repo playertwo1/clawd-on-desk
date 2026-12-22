@@ -60,7 +60,10 @@ function packageNameForEntry(packagePath, entry) {
 
 function entriesFor(packageName) {
   return Object.entries(lock.packages)
-    .filter(([packagePath, entry]) => packagePath && packageNameForEntry(packagePath, entry) === packageName)
+    .filter(
+      ([packagePath, entry]) =>
+        packagePath && packageNameForEntry(packagePath, entry) === packageName
+    )
     .map(([packagePath, entry]) => ({ packagePath, entry }));
 }
 
@@ -80,12 +83,20 @@ test("direct Electron build dependencies stay on reviewed majors and security fl
 
     const manifestFloor = match[1];
     const manifestParts = assertAtLeast(manifestFloor, policy.floor, `${name} manifest floor`);
-    assert.strictEqual(manifestParts[0], policy.major, `${name} manifest must remain on major ${policy.major}`);
+    assert.strictEqual(
+      manifestParts[0],
+      policy.major,
+      `${name} manifest must remain on major ${policy.major}`
+    );
 
     const locked = lock.packages[`node_modules/${name}`];
     assert.ok(locked, `${name} must have a top-level lock entry`);
     const lockedParts = assertAtLeast(locked.version, manifestFloor, `${name} locked version`);
-    assert.strictEqual(lockedParts[0], policy.major, `${name} lock entry must remain on major ${policy.major}`);
+    assert.strictEqual(
+      lockedParts[0],
+      policy.major,
+      `${name} lock entry must remain on major ${policy.major}`
+    );
   }
 });
 
@@ -102,8 +113,14 @@ test("all reviewed transitive package copies stay above their per-major security
     }
   }
 
-  assert.ok(entriesFor("js-yaml").length > 0, "the runtime YAML parser must remain visible in the lockfile");
-  assert.ok(entriesFor("brace-expansion").length > 0, "brace-expansion copies must remain auditable");
+  assert.ok(
+    entriesFor("js-yaml").length > 0,
+    "the runtime YAML parser must remain visible in the lockfile"
+  );
+  assert.ok(
+    entriesFor("brace-expansion").length > 0,
+    "brace-expansion copies must remain auditable"
+  );
   assert.ok(entriesFor("undici").length > 0, "undici copies must remain auditable");
 });
 

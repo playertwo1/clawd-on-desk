@@ -5,11 +5,11 @@
 function getCodexLogEventKey(type, payload) {
   const subtype = payload && typeof payload === "object" ? payload.type || "" : "";
   if (
-    type === "event_msg"
-    && subtype === "item_completed"
-    && payload.item
-    && typeof payload.item === "object"
-    && payload.item.type === "ContextCompaction"
+    type === "event_msg" &&
+    subtype === "item_completed" &&
+    payload.item &&
+    typeof payload.item === "object" &&
+    payload.item.type === "ContextCompaction"
   ) {
     return "event_msg:context_compacted";
   }

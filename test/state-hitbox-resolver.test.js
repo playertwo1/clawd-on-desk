@@ -3,10 +3,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
-const {
-  createHitboxRuntime,
-  resolveHitBoxForSvg,
-} = require("../src/state-hitbox-resolver");
+const { createHitboxRuntime, resolveHitBoxForSvg } = require("../src/state-hitbox-resolver");
 
 describe("state hitbox resolver", () => {
   it("normalizes theme hitbox runtime inputs", () => {

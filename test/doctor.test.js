@@ -16,20 +16,14 @@ describe("doctor aggregate checks", () => {
 
   it("computes yellow overall when warnings exist without critical failures", () => {
     assert.deepStrictEqual(
-      computeOverall([
-        { status: "pass" },
-        { status: "fail", level: "warning" },
-      ]),
+      computeOverall([{ status: "pass" }, { status: "fail", level: "warning" }]),
       { status: "warning", level: "warning", issueCount: 1 }
     );
   });
 
   it("computes green overall when all checks pass or info", () => {
     assert.deepStrictEqual(
-      computeOverall([
-        { status: "pass" },
-        { status: "suppressed-by-dnd", level: "info" },
-      ]),
+      computeOverall([{ status: "pass" }, { status: "suppressed-by-dnd", level: "info" }]),
       { status: "pass", level: null, issueCount: 0 }
     );
   });
@@ -39,25 +33,42 @@ describe("doctor aggregate checks", () => {
       prefs: { theme: "clawd" },
       checkPrefsReadability: () => ({ id: "prefs-readability", status: "pass", level: null }),
       checkLocalServer: () => ({ id: "local-server", status: "pass", level: null }),
-      checkAgentIntegrations: () => ({ id: "agent-integrations", status: "pass", level: null, details: [] }),
-      checkPermissionBubblePolicy: () => ({ id: "permission-bubble-policy", status: "pass", level: null }),
+      checkAgentIntegrations: () => ({
+        id: "agent-integrations",
+        status: "pass",
+        level: null,
+        details: [],
+      }),
+      checkPermissionBubblePolicy: () => ({
+        id: "permission-bubble-policy",
+        status: "pass",
+        level: null,
+      }),
       checkFeishuApproval: () => ({ id: "feishu-approval", status: "pass", level: null }),
       checkThemeHealth: () => ({ id: "theme-health", status: "pass", level: null }),
-      checkRemoteSshIngress: () => ({ id: "remote-ssh-ingress", status: "pass", level: null, rejectedCount: 0 }),
+      checkRemoteSshIngress: () => ({
+        id: "remote-ssh-ingress",
+        status: "pass",
+        level: null,
+        rejectedCount: 0,
+      }),
       checkRemoteSshIsolation: () => ({ id: "remote-ssh-isolation", status: "pass", level: null }),
     });
 
     assert.strictEqual(result.overall.status, "pass");
-    assert.deepStrictEqual(result.checks.map((check) => check.id), [
-      "prefs-readability",
-      "local-server",
-      "agent-integrations",
-      "permission-bubble-policy",
-      "feishu-approval",
-      "theme-health",
-      "remote-ssh-ingress",
-      "remote-ssh-isolation",
-    ]);
+    assert.deepStrictEqual(
+      result.checks.map((check) => check.id),
+      [
+        "prefs-readability",
+        "local-server",
+        "agent-integrations",
+        "permission-bubble-policy",
+        "feishu-approval",
+        "theme-health",
+        "remote-ssh-ingress",
+        "remote-ssh-isolation",
+      ]
+    );
   });
 
   it("surfaces unreadable preferences as critical and legacy Feishu provenance as warning", () => {
@@ -135,12 +146,14 @@ describe("doctor aggregate checks", () => {
     const result = runDoctorChecks({
       prefs: {
         remoteSsh: {
-          profiles: [{
-            id: "p1",
-            runtimeMode: "profile-isolated",
-            isolatedActive: false,
-            runtimeModeTxn: { phase: "cleanup-done" },
-          }],
+          profiles: [
+            {
+              id: "p1",
+              runtimeMode: "profile-isolated",
+              isolatedActive: false,
+              runtimeModeTxn: { phase: "cleanup-done" },
+            },
+          ],
         },
       },
       checkLocalServer: () => ({ id: "local-server", status: "pass" }),

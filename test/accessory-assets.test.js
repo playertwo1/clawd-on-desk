@@ -17,15 +17,12 @@ const MAX_SMIL_DURATION_S = 10;
 const MAX_TRANSLATE_ABS = 16;
 
 function parseStrictXmlElements(source) {
-  const markup = source
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/<\?xml[\s\S]*?\?>/g, "");
+  const markup = source.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?xml[\s\S]*?\?>/g, "");
   const roots = [];
   const stack = [];
   const tagPattern = /<[^>]+>/g;
   let cursor = 0;
-  let match;
-  while ((match = tagPattern.exec(markup))) {
+  for (let match = tagPattern.exec(markup); match; match = tagPattern.exec(markup)) {
     assert.match(markup.slice(cursor, match.index), /^\s*$/, "XML text nodes are not allowed");
     cursor = tagPattern.lastIndex;
     const token = match[0];
@@ -48,8 +45,14 @@ function parseStrictXmlElements(source) {
       if (offset >= rawAttrs.length) break;
       attrPattern.lastIndex = offset;
       const attr = attrPattern.exec(rawAttrs);
-      assert.ok(attr, `${tag}: malformed, unquoted, or unsupported attribute near ${rawAttrs.slice(offset)}`);
-      assert.ok(!Object.prototype.hasOwnProperty.call(attrs, attr[1]), `${tag}: duplicate ${attr[1]}`);
+      assert.ok(
+        attr,
+        `${tag}: malformed, unquoted, or unsupported attribute near ${rawAttrs.slice(offset)}`
+      );
+      assert.ok(
+        !Object.prototype.hasOwnProperty.call(attrs, attr[1]),
+        `${tag}: duplicate ${attr[1]}`
+      );
       attrs[attr[1]] = attr[2];
       offset = attrPattern.lastIndex;
     }
@@ -77,17 +80,28 @@ function auditCigaretteSmil(source) {
     node.children.forEach(visit);
   };
   roots.forEach(visit);
-  const animations = nodes.filter((node) => node.tag === "animate" || node.tag === "animateTransform");
+  const animations = nodes.filter(
+    (node) => node.tag === "animate" || node.tag === "animateTransform"
+  );
   assert.ok(animations.length > 0);
   for (const node of animations) {
     const { tag, attrs, parent } = node;
     assert.strictEqual(parent && parent.tag, "rect", `${tag} must be a direct child of rect`);
     assert.strictEqual(node.children.length, 0, `${tag} must be empty`);
     const allowed = new Set([
-      "attributeName", "type", "values", "keyTimes", "dur", "begin",
-      "repeatCount", "calcMode",
+      "attributeName",
+      "type",
+      "values",
+      "keyTimes",
+      "dur",
+      "begin",
+      "repeatCount",
+      "calcMode",
     ]);
-    assert.ok(Object.keys(attrs).every((name) => allowed.has(name)), `${tag}: ${Object.keys(attrs)}`);
+    assert.ok(
+      Object.keys(attrs).every((name) => allowed.has(name)),
+      `${tag}: ${Object.keys(attrs)}`
+    );
     if (tag === "animateTransform") {
       assert.strictEqual(attrs.attributeName, "transform");
       assert.strictEqual(attrs.type, "translate");
@@ -108,26 +122,37 @@ function auditCigaretteSmil(source) {
     if (attrs.attributeName === "fill") {
       assert.ok(values.every((value) => /^#[0-9a-f]{6}$/i.test(value)));
     } else if (attrs.attributeName === "opacity") {
-      assert.ok(values.every((value) => {
-        const number = Number(value);
-        return Number.isFinite(number) && number >= 0 && number <= 1;
-      }), attrs.values);
+      assert.ok(
+        values.every((value) => {
+          const number = Number(value);
+          return Number.isFinite(number) && number >= 0 && number <= 1;
+        }),
+        attrs.values
+      );
     } else {
-      assert.ok(values.every((value) => {
-        const parts = value.trim().split(/\s+/).map(Number);
-        return parts.length === 2
-          && parts.every((part) => Number.isFinite(part) && Math.abs(part) <= MAX_TRANSLATE_ABS);
-      }), attrs.values);
+      assert.ok(
+        values.every((value) => {
+          const parts = value.trim().split(/\s+/).map(Number);
+          return (
+            parts.length === 2 &&
+            parts.every((part) => Number.isFinite(part) && Math.abs(part) <= MAX_TRANSLATE_ABS)
+          );
+        }),
+        attrs.values
+      );
     }
     if (attrs.keyTimes !== undefined) {
       const times = attrs.keyTimes.split(";").map(Number);
       assert.strictEqual(times.length, values.length);
-      assert.ok(times.every((value, index) => (
-        Number.isFinite(value)
-        && value >= 0
-        && value <= 1
-        && (index === 0 || value >= times[index - 1])
-      )));
+      assert.ok(
+        times.every(
+          (value, index) =>
+            Number.isFinite(value) &&
+            value >= 0 &&
+            value <= 1 &&
+            (index === 0 || value >= times[index - 1])
+        )
+      );
     }
   }
 }
@@ -143,10 +168,19 @@ describe("accessory asset audit", () => {
       const packets = [];
       const visit = (node) => {
         if (node.tag === "g" && (node.attrs.class || "").split(/\s+/).includes("packet")) {
-          assert.ok(node.children.length > 0 && node.children.every((child) => child.tag === "circle"), file);
-          packets.push(node.children.map(({ attrs: { cx, cy, r, fill, opacity } }) => (
-            { cx, cy, r, fill, opacity }
-          )));
+          assert.ok(
+            node.children.length > 0 && node.children.every((child) => child.tag === "circle"),
+            file
+          );
+          packets.push(
+            node.children.map(({ attrs: { cx, cy, r, fill, opacity } }) => ({
+              cx,
+              cy,
+              r,
+              fill,
+              opacity,
+            }))
+          );
         }
         node.children.forEach(visit);
       };
@@ -162,17 +196,21 @@ describe("accessory asset audit", () => {
   });
 
   it("ships exactly the head and mouth catalogs' local SVG assets with matching viewBoxes", () => {
-    const catalogEntries = [...PET_ACCESSORY_CATALOG, ...PET_MOUTH_ACCESSORY_CATALOG]
-      .filter((entry) => entry.id !== "none");
-    const catalogAssets = catalogEntries
-      .map((entry) => entry.file)
-      .sort();
-    const diskAssets = fs.readdirSync(ASSET_DIR)
+    const catalogEntries = [...PET_ACCESSORY_CATALOG, ...PET_MOUTH_ACCESSORY_CATALOG].filter(
+      (entry) => entry.id !== "none"
+    );
+    const catalogAssets = catalogEntries.map((entry) => entry.file).sort();
+    const diskAssets = fs
+      .readdirSync(ASSET_DIR)
       .filter((file) => file.endsWith(".svg"))
       .sort();
 
     assert.deepStrictEqual(diskAssets, catalogAssets);
-    assert.strictEqual(new Set(catalogAssets).size, catalogAssets.length, "catalog asset names must not collide");
+    assert.strictEqual(
+      new Set(catalogAssets).size,
+      catalogAssets.length,
+      "catalog asset names must not collide"
+    );
     assert.strictEqual(diskAssets.length, 9);
 
     for (const entry of catalogEntries) {
@@ -188,15 +226,19 @@ describe("accessory asset audit", () => {
   });
 
   it("contains only inert pixel-vector markup and literal colors", () => {
-    for (const file of PET_ACCESSORY_CATALOG.filter((entry) => entry.file).map((entry) => entry.file)) {
+    for (const file of PET_ACCESSORY_CATALOG.filter((entry) => entry.file).map(
+      (entry) => entry.file
+    )) {
       const source = fs.readFileSync(path.join(ASSET_DIR, file), "utf8");
-      const markup = source
-        .replace(/<!--[\s\S]*?-->/g, "")
-        .replace(/<\?xml[\s\S]*?\?>/g, "");
-      const tags = [...markup.matchAll(/<\s*\/?\s*([A-Za-z][A-Za-z0-9:-]*)/g)]
-        .map((match) => match[1].toLowerCase());
+      const markup = source.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?xml[\s\S]*?\?>/g, "");
+      const tags = [...markup.matchAll(/<\s*\/?\s*([A-Za-z][A-Za-z0-9:-]*)/g)].map((match) =>
+        match[1].toLowerCase()
+      );
 
-      assert.ok(tags.every((tag) => ["svg", "g", "rect", "ellipse", "path"].includes(tag)), `${file}: ${tags.join(",")}`);
+      assert.ok(
+        tags.every((tag) => ["svg", "g", "rect", "ellipse", "path"].includes(tag)),
+        `${file}: ${tags.join(",")}`
+      );
       assert.doesNotMatch(source, /<script|<foreignObject|<image|<use|<!DOCTYPE/i);
       assert.doesNotMatch(source, /\bon[a-z]+\s*=|\bhref\s*=|url\s*\(|data:/i);
       for (const paint of source.matchAll(/\b(fill|stroke)="([^"]+)"/g)) {
@@ -212,12 +254,14 @@ describe("accessory asset audit", () => {
   it("allows the cigarette's narrow, bounded SMIL grammar and no active references", () => {
     const file = "cigarette.svg";
     const source = fs.readFileSync(path.join(ASSET_DIR, file), "utf8");
-    const markup = source
-      .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/<\?xml[\s\S]*?\?>/g, "");
-    const tags = [...markup.matchAll(/<\s*\/?\s*([A-Za-z][A-Za-z0-9:-]*)/g)]
-      .map((match) => match[1]);
-    assert.ok(tags.every((tag) => ["svg", "g", "rect", "animate", "animateTransform"].includes(tag)), tags.join(","));
+    const markup = source.replace(/<!--[\s\S]*?-->/g, "").replace(/<\?xml[\s\S]*?\?>/g, "");
+    const tags = [...markup.matchAll(/<\s*\/?\s*([A-Za-z][A-Za-z0-9:-]*)/g)].map(
+      (match) => match[1]
+    );
+    assert.ok(
+      tags.every((tag) => ["svg", "g", "rect", "animate", "animateTransform"].includes(tag)),
+      tags.join(",")
+    );
     assert.doesNotMatch(source, /<script|<foreignObject|<image|<use|<!DOCTYPE/i);
     assert.doesNotMatch(source, /\bon[a-z]+\s*=|\bhref\s*=|url\s*\(|data:/i);
     assert.match(source, /shape-rendering="crispEdges"/);
@@ -232,10 +276,11 @@ describe("accessory asset audit", () => {
       path.join(__dirname, "..", "assets", "source", "outlaw-pr811", "cigarette-fragment.svg"),
       "utf8"
     );
-    const withoutComments = (value) => value
-      .replace(/<!--[^]*?-->/g, "")
-      .replace(/>\s+</g, "><")
-      .trim();
+    const withoutComments = (value) =>
+      value
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/>\s+</g, "><")
+        .trim();
     assert.strictEqual(withoutComments(archived), withoutComments(runtime));
   });
 
@@ -246,30 +291,35 @@ describe("accessory asset audit", () => {
       "utf8"
     );
     const existing = fs.readFileSync(path.join(ASSET_DIR, "cowboy-hat.svg"), "utf8");
-    const withoutComments = (value) => value
-      .replace(/<!--[^]*?-->/g, "")
-      .replace(/>\s+</g, "><")
-      .trim();
+    const withoutComments = (value) =>
+      value
+        .replace(/<!--[\s\S]*?-->/g, "")
+        .replace(/>\s+</g, "><")
+        .trim();
     assert.strictEqual(withoutComments(archived), withoutComments(runtime));
     assert.notStrictEqual(withoutComments(existing), withoutComments(runtime));
   });
 
   it("rejects malformed, detached, or unbounded cigarette SMIL", () => {
     const wrap = (animation) => `<svg><rect>${animation}</rect></svg>`;
-    const opacity = '<animate attributeName="opacity" values="0;1" dur="1s" repeatCount="indefinite"/>';
-    const translate = '<animateTransform attributeName="transform" type="translate" values="0 0;1 -2" dur="1s" repeatCount="indefinite"/>';
+    const opacity =
+      '<animate attributeName="opacity" values="0;1" dur="1s" repeatCount="indefinite"/>';
+    const translate =
+      '<animateTransform attributeName="transform" type="translate" values="0 0;1 -2" dur="1s" repeatCount="indefinite"/>';
     assert.doesNotThrow(() => auditCigaretteSmil(wrap(opacity + translate)));
     assert.throws(() => auditCigaretteSmil(`<svg><g>${opacity}</g></svg>`), /direct child/);
-    assert.throws(() => auditCigaretteSmil(wrap(opacity.replace('dur="1s"', "dur=1s"))), /unquoted/);
-    assert.throws(() => auditCigaretteSmil(wrap(opacity.replace('values="0;1"', 'values="0;1.1"'))));
-    assert.throws(() => auditCigaretteSmil(wrap(translate.replace('1 -2', '17 -2'))));
+    assert.throws(
+      () => auditCigaretteSmil(wrap(opacity.replace('dur="1s"', "dur=1s"))),
+      /unquoted/
+    );
+    assert.throws(() =>
+      auditCigaretteSmil(wrap(opacity.replace('values="0;1"', 'values="0;1.1"')))
+    );
+    assert.throws(() => auditCigaretteSmil(wrap(translate.replace("1 -2", "17 -2"))));
   });
 
   it("centers the Santa hat by its seating brim rather than its pompom silhouette", () => {
-    const source = fs.readFileSync(
-      path.join(ASSET_DIR, "santa-hat.svg"),
-      "utf8"
-    );
+    const source = fs.readFileSync(path.join(ASSET_DIR, "santa-hat.svg"), "utf8");
     const brim = source.match(
       /<rect x="([^"]+)" y="8" width="([^"]+)" height="1" fill="#e3e3e3"\/>/
     );

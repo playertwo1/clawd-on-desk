@@ -20,7 +20,8 @@ function resolvePluginDir(baseDir) {
 function resolveOpenClawPaths(options = {}) {
   const env = options.env || process.env;
   const stateDir = options.stateDir || env.OPENCLAW_STATE_DIR || DEFAULT_STATE_DIR;
-  const configPath = options.configPath || env.OPENCLAW_CONFIG_PATH || path.join(stateDir, "openclaw.json");
+  const configPath =
+    options.configPath || env.OPENCLAW_CONFIG_PATH || path.join(stateDir, "openclaw.json");
   return { stateDir, configPath };
 }
 
@@ -55,8 +56,10 @@ function commandExists(command, args, options = {}) {
 }
 
 function hasOpenClawCommand(options = {}) {
-  if (typeof options.openclawCommandAvailable === "boolean") return options.openclawCommandAvailable;
-  if (typeof options.openclawCommandAvailable === "function") return !!options.openclawCommandAvailable();
+  if (typeof options.openclawCommandAvailable === "boolean")
+    return options.openclawCommandAvailable;
+  if (typeof options.openclawCommandAvailable === "function")
+    return !!options.openclawCommandAvailable();
 
   const platform = options.platform || process.platform;
   const execFileSync = options.execFileSync || childProcess.execFileSync;
@@ -158,7 +161,8 @@ function installViaCli(options = {}) {
 }
 
 function withCliStatus(result, configPath) {
-  const ok = result && (result.installed || result.removed || result.reason === "already-installed");
+  const ok =
+    result && (result.installed || result.removed || result.reason === "already-installed");
   return { status: ok ? "ok" : "error", configPath, ...result };
 }
 
@@ -173,7 +177,12 @@ function uninstallViaCli(options = {}) {
   });
   const output = `${result.stdout || ""}\n${result.stderr || ""}`.trim();
   if (result.status === 0 || /not\s+found|not\s+installed/i.test(output)) {
-    return { removed: result.status === 0, skipped: result.status !== 0, usedCli: true, message: output };
+    return {
+      removed: result.status === 0,
+      skipped: result.status !== 0,
+      usedCli: true,
+      message: output,
+    };
   }
   return { removed: false, skipped: true, usedCli: true, reason: "cli-failed", message: output };
 }
@@ -192,7 +201,9 @@ function ensureOpenClawConfigLinked(config, pluginDir) {
 
   if (config.plugins.entries === undefined) config.plugins.entries = {};
   if (!isObject(config.plugins.entries)) return { reason: "plugins-entries-not-object" };
-  const currentEntry = isObject(config.plugins.entries[PLUGIN_ID]) ? config.plugins.entries[PLUGIN_ID] : {};
+  const currentEntry = isObject(config.plugins.entries[PLUGIN_ID])
+    ? config.plugins.entries[PLUGIN_ID]
+    : {};
 
   let updated = false;
   const index = findPluginPathIndex(config.plugins.load.paths, pluginDir);
@@ -233,7 +244,8 @@ function registerOpenClawPlugin(options = {}) {
   };
 
   if (!stateDirExists && !configFileExists && !getCommandAvailable()) {
-    if (!options.silent) console.log("Clawd: OpenClaw not found - skipping OpenClaw plugin registration");
+    if (!options.silent)
+      console.log("Clawd: OpenClaw not found - skipping OpenClaw plugin registration");
     return {
       installed: false,
       skipped: true,
@@ -297,7 +309,9 @@ function registerOpenClawPlugin(options = {}) {
   if (linked.updated) writeJsonAtomic(configPath, config);
   if (!options.silent) {
     console.log(`Clawd OpenClaw plugin -> ${configPath}`);
-    console.log(linked.updated ? `  Registered: ${pluginDir}` : `  Already registered: ${pluginDir}`);
+    console.log(
+      linked.updated ? `  Registered: ${pluginDir}` : `  Already registered: ${pluginDir}`
+    );
   }
   return {
     installed: true,
@@ -320,7 +334,13 @@ function unregisterOpenClawPlugin(options = {}) {
 
   if (!fileExists(configPath, fsImpl)) {
     if (options.useCliFallback && getCommandAvailable()) return uninstallViaCli(options);
-    return { removed: false, skipped: true, reason: "openclaw-config-missing", configPath, pluginDir };
+    return {
+      removed: false,
+      skipped: true,
+      reason: "openclaw-config-missing",
+      configPath,
+      pluginDir,
+    };
   }
 
   let config;
@@ -328,7 +348,13 @@ function unregisterOpenClawPlugin(options = {}) {
     config = JSON.parse(fsImpl.readFileSync(configPath, "utf8"));
   } catch {
     if (options.useCliFallback && getCommandAvailable()) return uninstallViaCli(options);
-    return { removed: false, skipped: true, reason: "openclaw-config-not-strict-json", configPath, pluginDir };
+    return {
+      removed: false,
+      skipped: true,
+      reason: "openclaw-config-not-strict-json",
+      configPath,
+      pluginDir,
+    };
   }
 
   if (!isObject(config) || hasIncludeDirective(config)) {

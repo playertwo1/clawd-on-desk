@@ -14,9 +14,8 @@
 // (syncClawdHooks, setClaudeAutoStart, uninstallClaudeHooks) built on top.
 
 function createClaudeHookOperations(options = {}) {
-  const shouldRunAutomatic = typeof options.shouldRunAutomatic === "function"
-    ? options.shouldRunAutomatic
-    : () => true;
+  const shouldRunAutomatic =
+    typeof options.shouldRunAutomatic === "function" ? options.shouldRunAutomatic : () => true;
 
   let tail = Promise.resolve();
   let disposed = false;
@@ -33,7 +32,11 @@ function createClaudeHookOperations(options = {}) {
     const automatic = info.automatic === true;
 
     if (disposed) {
-      return Promise.resolve({ status: "error", message: "Claude hook operation queue disposed", source });
+      return Promise.resolve({
+        status: "error",
+        message: "Claude hook operation queue disposed",
+        source,
+      });
     }
 
     const run = async () => {

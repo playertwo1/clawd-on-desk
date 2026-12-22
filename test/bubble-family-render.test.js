@@ -11,7 +11,10 @@ const path = require("node:path");
 const vm = require("node:vm");
 const { describe, it } = require("node:test");
 
-const RENDERER_SRC = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
+const RENDERER_SRC = fs.readFileSync(
+  path.join(__dirname, "..", "src", "bubble-renderer.js"),
+  "utf8"
+);
 const bubbleFormat = require("../src/bubble-format");
 
 function fakeEl(tag = "div") {
@@ -34,27 +37,58 @@ function fakeEl(tag = "div") {
       display: "",
       setProperty() {},
       removeProperty() {},
-      getPropertyValue() { return ""; },
+      getPropertyValue() {
+        return "";
+      },
     },
     classList: {
       _set: new Set(),
-      add(c) { this._set.add(c); },
-      remove(c) { this._set.delete(c); },
-      contains(c) { return this._set.has(c); },
-      toggle(c, force) { (force ?? !this._set.has(c)) ? this._set.add(c) : this._set.delete(c); },
+      add(c) {
+        this._set.add(c);
+      },
+      remove(c) {
+        this._set.delete(c);
+      },
+      contains(c) {
+        return this._set.has(c);
+      },
+      toggle(c, force) {
+        (force ?? !this._set.has(c)) ? this._set.add(c) : this._set.delete(c);
+      },
     },
-    setAttribute(k, v) { this.attributes[k] = String(v); },
-    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null; },
-    removeAttribute(k) { delete this.attributes[k]; },
-    addEventListener(type, fn) { this.listeners[type] = fn; },
-    removeEventListener(type) { delete this.listeners[type]; },
-    appendChild(child) { this.children.push(child); return child; },
-    querySelector() { return fakeEl(); },
-    querySelectorAll() { return []; },
+    setAttribute(k, v) {
+      this.attributes[k] = String(v);
+    },
+    getAttribute(k) {
+      return Object.prototype.hasOwnProperty.call(this.attributes, k) ? this.attributes[k] : null;
+    },
+    removeAttribute(k) {
+      delete this.attributes[k];
+    },
+    addEventListener(type, fn) {
+      this.listeners[type] = fn;
+    },
+    removeEventListener(type) {
+      delete this.listeners[type];
+    },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    querySelector() {
+      return fakeEl();
+    },
+    querySelectorAll() {
+      return [];
+    },
     focus() {},
     // Real DOM: a disabled button dispatches no click events.
-    click() { if (!this.disabled && this.listeners.click) this.listeners.click({ preventDefault() {} }); },
-    getBoundingClientRect() { return { width: 0, height: 0, top: 0, left: 0 }; },
+    click() {
+      if (!this.disabled && this.listeners.click) this.listeners.click({ preventDefault() {} });
+    },
+    getBoundingClientRect() {
+      return { width: 0, height: 0, top: 0, left: 0 };
+    },
   };
   return el;
 }
@@ -69,8 +103,12 @@ function makeRenderer() {
       if (!byId.has(id)) byId.set(id, fakeEl());
       return byId.get(id);
     },
-    querySelector() { return fakeEl(); },
-    createElement(tag) { return fakeEl(tag); },
+    querySelector() {
+      return fakeEl();
+    },
+    createElement(tag) {
+      return fakeEl(tag);
+    },
     body: fakeEl("body"),
     documentElement: fakeEl("html"),
     addEventListener() {},
@@ -79,30 +117,51 @@ function makeRenderer() {
   const windowStub = {
     ClawdBubbleFormat: bubbleFormat,
     bubbleAPI: {
-      onPermissionShow(fn) { captured.show = fn; },
-      onPermissionHide(fn) { captured.hide = fn; },
-      decide(behavior) { decideCalls.push(behavior); },
+      onPermissionShow(fn) {
+        captured.show = fn;
+      },
+      onPermissionHide(fn) {
+        captured.hide = fn;
+      },
+      decide(behavior) {
+        decideCalls.push(behavior);
+      },
       reportHeight() {},
       setImeEditing() {},
     },
     addEventListener() {},
-    getComputedStyle() { return { lineHeight: "16px", getPropertyValue: () => "" }; },
+    getComputedStyle() {
+      return { lineHeight: "16px", getPropertyValue: () => "" };
+    },
   };
 
   const sandbox = {
     window: windowStub,
     document: documentStub,
-    requestAnimationFrame(fn) { fn(); return 0; },
+    requestAnimationFrame(fn) {
+      fn();
+      return 0;
+    },
     cancelAnimationFrame() {},
     getComputedStyle: windowStub.getComputedStyle,
-    setTimeout, clearTimeout, setInterval, clearInterval,
+    setTimeout,
+    clearTimeout,
+    setInterval,
+    clearInterval,
     console,
-    ResizeObserver: class { observe() {} disconnect() {} },
+    ResizeObserver: class {
+      observe() {}
+      disconnect() {}
+    },
   };
   sandbox.globalThis = sandbox;
 
   vm.runInNewContext(RENDERER_SRC, sandbox, { filename: "bubble-renderer.js" });
-  assert.strictEqual(typeof captured.show, "function", "renderer did not register onPermissionShow");
+  assert.strictEqual(
+    typeof captured.show,
+    "function",
+    "renderer did not register onPermissionShow"
+  );
 
   return {
     show: captured.show,
@@ -142,16 +201,29 @@ describe("bubble-renderer family branch (executed)", () => {
     r.show(familyPayload({ toolName: "shell", toolInput: input, reminderTag: "file-delete" }));
     assert.strictEqual(r.el("irreversibleBadge").style.display, "");
     assert.strictEqual(r.el("irreversibleBadge").getAttribute("data-reason"), "file-delete");
-    assert.ok(r.el("irreversibleBadge").textContent.includes(bubbleFormat.formatReminderReason("file-delete", "en")));
-    assert.strictEqual(input.command, undefined, "display must not mutate the stored resource payload");
+    assert.ok(
+      r
+        .el("irreversibleBadge")
+        .textContent.includes(bubbleFormat.formatReminderReason("file-delete", "en"))
+    );
+    assert.strictEqual(
+      input.command,
+      undefined,
+      "display must not mutate the stored resource payload"
+    );
     const benign = makeRenderer();
-    benign.show(familyPayload({ toolName: "shell", toolInput: { resource: "npm test" }, reminderTag: null }));
+    benign.show(
+      familyPayload({ toolName: "shell", toolInput: { resource: "npm test" }, reminderTag: null })
+    );
     assert.strictEqual(benign.el("irreversibleBadge").style.display, "none");
     assert.strictEqual(benign.el("irreversibleBadge").getAttribute("data-reason"), null);
   });
 
   it("shows the display-only destructive hint for v1 and v2 when automation is off", () => {
-    for (const toolInput of [{ command: "rm -rf ./test-fixture" }, { resource: "rm -rf ./test-fixture" }]) {
+    for (const toolInput of [
+      { command: "rm -rf ./test-fixture" },
+      { resource: "rm -rf ./test-fixture" },
+    ]) {
       const r = makeRenderer();
       r.show(familyPayload({ toolName: "shell", toolInput, reminderTag: null }));
       assert.strictEqual(r.el("irreversibleBadge").style.display, "");
@@ -173,20 +245,22 @@ describe("bubble-renderer family branch (executed)", () => {
 
   it("keeps the family UI and Always action when a missing tool name is classified unknown", () => {
     const r = makeRenderer();
-    r.show(familyPayload({
-      toolName: "unknown",
-      toolInput: { command: "custom action" },
-      interaction: {
-        intent: "unknown",
-        automationEligibility: { autoTools: false, unattended: false },
-        capabilities: {
-          allowDeny: true,
-          answerQuestions: false,
-          planFeedback: false,
-          nativeFallback: true,
+    r.show(
+      familyPayload({
+        toolName: "unknown",
+        toolInput: { command: "custom action" },
+        interaction: {
+          intent: "unknown",
+          automationEligibility: { autoTools: false, unattended: false },
+          capabilities: {
+            allowDeny: true,
+            answerQuestions: false,
+            planFeedback: false,
+            nativeFallback: true,
+          },
         },
-      },
-    }));
+      })
+    );
 
     assert.strictEqual(r.el("toolPillText").textContent, "Unknown");
     assert.strictEqual(r.el("commandBlock").textContent, "custom action");
@@ -201,7 +275,9 @@ describe("bubble-renderer family branch (executed)", () => {
 
   it("renders the url as the FINAL detail for url-shaped input (e.g. webfetch)", () => {
     const r = makeRenderer();
-    r.show(familyPayload({ toolName: "webfetch", toolInput: { url: "https://example.com/private" } }));
+    r.show(
+      familyPayload({ toolName: "webfetch", toolInput: { url: "https://example.com/private" } })
+    );
     assert.strictEqual(r.el("toolPillText").textContent, "Webfetch");
     assert.strictEqual(r.el("commandBlock").textContent, "https://example.com/private");
   });
@@ -227,7 +303,11 @@ describe("bubble-renderer family branch (executed)", () => {
     const occurrences = btns[0].title.split("OpenCode").length - 1;
     assert.strictEqual(occurrences, 2, `tooltip must name the product twice: ${btns[0].title}`);
     assert.strictEqual(btns[0].title.includes("{agent}"), false);
-    assert.strictEqual(/opencode/.test(btns[0].title), false, "no lowercase internal id in user-facing text");
+    assert.strictEqual(
+      /opencode/.test(btns[0].title),
+      false,
+      "no lowercase internal id in user-facing text"
+    );
 
     const withoutAlways = makeRenderer();
     withoutAlways.show(familyPayload({ familyAlways: [] }));
@@ -244,8 +324,16 @@ describe("bubble-renderer family branch (executed)", () => {
     assert.deepStrictEqual(r.decideCalls, ["family-always"]);
     assert.strictEqual(r.el("btnAllow").disabled, true);
     assert.strictEqual(r.el("btnDeny").disabled, true);
-    assert.strictEqual(alwaysBtn.disabled, true, "the clicked Always button itself must be disabled");
-    assert.strictEqual(r.el("suggestions").children[1].disabled, true, "the terminal fallback must be disabled too");
+    assert.strictEqual(
+      alwaysBtn.disabled,
+      true,
+      "the clicked Always button itself must be disabled"
+    );
+    assert.strictEqual(
+      r.el("suggestions").children[1].disabled,
+      true,
+      "the terminal fallback must be disabled too"
+    );
     // Double-click through the now-disabled button must not fire a second decide.
     alwaysBtn.click();
     assert.deepStrictEqual(r.decideCalls, ["family-always"]);
@@ -265,10 +353,12 @@ describe("bubble-renderer Claude wrap_up options (executed)", () => {
       toolName: "ClaudeTurnAsk",
       isClaudeTurnAskNotify: true,
       toolInput: {
-        questions: [{
-          question: "Pick one",
-          options: [{ label: "A" }, { label: "B" }],
-        }],
+        questions: [
+          {
+            question: "Pick one",
+            options: [{ label: "A" }, { label: "B" }],
+          },
+        ],
       },
       suggestions: [],
       ...overrides,
@@ -286,10 +376,12 @@ describe("bubble-renderer Claude wrap_up options (executed)", () => {
       toolName: "CodexUserInput",
       isCodexUserInputNotify: true,
       toolInput: {
-        questions: [{
-          question: "Pick one",
-          options: [{ label: "C" }, { label: "D" }],
-        }],
+        questions: [
+          {
+            question: "Pick one",
+            options: [{ label: "C" }, { label: "D" }],
+          },
+        ],
       },
       suggestions: [],
     });

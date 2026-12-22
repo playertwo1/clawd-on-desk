@@ -13,9 +13,15 @@ function createFakeNet(onRequest) {
     request(options) {
       const req = new EventEmitter();
       req.options = options;
-      req.followRedirect = () => { req.followedRedirects = (req.followedRedirects || 0) + 1; };
-      req.end = () => { onRequest(req, options); };
-      req.abort = () => { req.aborted = true; };
+      req.followRedirect = () => {
+        req.followedRedirects = (req.followedRedirects || 0) + 1;
+      };
+      req.end = () => {
+        onRequest(req, options);
+      };
+      req.abort = () => {
+        req.aborted = true;
+      };
       requests.push(req);
       return req;
     },
@@ -28,9 +34,15 @@ function makeResponse(options = {}) {
   response.statusCode = options.statusCode === undefined ? 200 : options.statusCode;
   response.headers = options.headers || {};
   response.paused = false;
-  response.resume = () => { response.paused = false; };
-  response.pause = () => { response.paused = true; };
-  response.destroy = () => { response.destroyed = true; };
+  response.resume = () => {
+    response.paused = false;
+  };
+  response.pause = () => {
+    response.paused = true;
+  };
+  response.destroy = () => {
+    response.destroyed = true;
+  };
   return response;
 }
 

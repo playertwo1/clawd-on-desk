@@ -26,9 +26,22 @@ describe("codex turn fence", () => {
     fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" }));
     fence.observe(event({ turnId: "B" }));
     const before = fence.getSnapshot("codex:s1");
-    assert.equal(fence.observe(event({ event: "event_msg:context_compacted", state: "sweeping", source: "jsonl" })).reason, "closed-turn-id");
-    assert.equal(fence.observe(event({ event: "event_msg:context_compacted", state: "sweeping", turnId: "X" })).reason, "unexpected-distinct-work");
-    assert.equal(fence.observe(event({ event: "event_msg:context_compacted", state: "sweeping", turnId: "B" })).accept, true);
+    assert.equal(
+      fence.observe(
+        event({ event: "event_msg:context_compacted", state: "sweeping", source: "jsonl" })
+      ).reason,
+      "closed-turn-id"
+    );
+    assert.equal(
+      fence.observe(event({ event: "event_msg:context_compacted", state: "sweeping", turnId: "X" }))
+        .reason,
+      "unexpected-distinct-work"
+    );
+    assert.equal(
+      fence.observe(event({ event: "event_msg:context_compacted", state: "sweeping", turnId: "B" }))
+        .accept,
+      true
+    );
     assert.deepEqual(fence.getSnapshot("codex:s1"), before);
   });
   it("accepts manual compaction after Stop without reopening the completed turn", () => {
@@ -43,43 +56,63 @@ describe("codex turn fence", () => {
       }
     }
     assert.equal(fence.observe(event({ event: "PostToolUse" })).reason, "closed-turn-id");
-    assert.equal(fence.observe(event({ event: "PreToolUse", turnId: null })).reason, "terminal-latch");
+    assert.equal(
+      fence.observe(event({ event: "PreToolUse", turnId: null })).reason,
+      "terminal-latch"
+    );
   });
   it("drops a same-turn official work tail after Stop", () => {
     const fence = createCodexTurnFence();
-    assert.strictEqual(fence.observe(event({ event: "UserPromptSubmit", state: "thinking" })).accept, true);
+    assert.strictEqual(
+      fence.observe(event({ event: "UserPromptSubmit", state: "thinking" })).accept,
+      true
+    );
     assert.strictEqual(fence.observe(event()).accept, true);
     assert.strictEqual(fence.observe(event({ event: "Stop", state: "attention" })).accept, true);
-    assert.deepStrictEqual(
-      fence.observe(event({ event: "PostToolUse" })),
-      { accept: false, reason: "closed-turn-id" }
-    );
+    assert.deepStrictEqual(fence.observe(event({ event: "PostToolUse" })), {
+      accept: false,
+      reason: "closed-turn-id",
+    });
   });
 
   it("shares exact identity across JSONL terminal and official tail", () => {
     const fence = createCodexTurnFence();
     fence.observe(event({ event: "UserPromptSubmit", state: "thinking" }));
-    assert.strictEqual(fence.observe(event({
-      source: "jsonl",
-      event: "event_msg:turn_aborted",
-      state: "idle",
-    })).accept, true);
+    assert.strictEqual(
+      fence.observe(
+        event({
+          source: "jsonl",
+          event: "event_msg:turn_aborted",
+          state: "idle",
+        })
+      ).accept,
+      true
+    );
     assert.strictEqual(fence.observe(event({ event: "PostToolUse" })).reason, "closed-turn-id");
   });
 
   it("opens B explicitly while retaining A's tombstone", () => {
     const fence = createCodexTurnFence();
     fence.observe(event({ event: "Stop", state: "idle" }));
-    assert.strictEqual(fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" })).accept, true);
+    assert.strictEqual(
+      fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" })).accept,
+      true
+    );
     assert.strictEqual(fence.observe(event({ event: "PostToolUse", turnId: "B" })).accept, true);
-    assert.strictEqual(fence.observe(event({ event: "PostToolUse", turnId: "A" })).reason, "closed-turn-id");
+    assert.strictEqual(
+      fence.observe(event({ event: "PostToolUse", turnId: "A" })).reason,
+      "closed-turn-id"
+    );
     assert.deepStrictEqual(fence.getSnapshot("codex:s1").closedTurnIds, ["A"]);
   });
 
   it("does not let a stale terminal A close active B", () => {
     const fence = createCodexTurnFence();
     fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" }));
-    assert.strictEqual(fence.observe(event({ event: "Stop", state: "idle", turnId: "A" })).reason, "stale-terminal");
+    assert.strictEqual(
+      fence.observe(event({ event: "Stop", state: "idle", turnId: "A" })).reason,
+      "stale-terminal"
+    );
     assert.strictEqual(fence.getSnapshot("codex:s1").currentTurnId, "B");
     assert.strictEqual(fence.observe(event({ event: "PostToolUse", turnId: "B" })).accept, true);
   });
@@ -95,16 +128,26 @@ describe("codex turn fence", () => {
 
   it("uses an ID-less latch until an explicit start reopens it", () => {
     const fence = createCodexTurnFence();
-    fence.observe(event({ source: "jsonl", event: "event_msg:turn_aborted", state: "idle", turnId: null }));
+    fence.observe(
+      event({ source: "jsonl", event: "event_msg:turn_aborted", state: "idle", turnId: null })
+    );
     assert.strictEqual(fence.observe(event({ turnId: null })).reason, "terminal-latch");
     assert.strictEqual(fence.observe(event({ turnId: "B" })).reason, "terminal-latch");
-    assert.strictEqual(fence.observe(event({
-      source: "jsonl",
-      event: "event_msg:user_message",
-      state: "thinking",
-      turnId: "B",
-    })).reason, "terminal-latch");
-    assert.strictEqual(fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" })).accept, true);
+    assert.strictEqual(
+      fence.observe(
+        event({
+          source: "jsonl",
+          event: "event_msg:user_message",
+          state: "thinking",
+          turnId: "B",
+        })
+      ).reason,
+      "terminal-latch"
+    );
+    assert.strictEqual(
+      fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" })).accept,
+      true
+    );
     assert.strictEqual(fence.observe(event({ turnId: "B" })).accept, true);
   });
 
@@ -120,10 +163,19 @@ describe("codex turn fence", () => {
   it("does not tombstone an inferred B on a delayed ID-less terminal", () => {
     const fence = createCodexTurnFence();
     fence.observe(event({ event: "UserPromptSubmit", state: "thinking", turnId: "B" }));
-    assert.strictEqual(fence.observe(event({ event: "Stop", state: "idle", turnId: null })).accept, true);
+    assert.strictEqual(
+      fence.observe(event({ event: "Stop", state: "idle", turnId: null })).accept,
+      true
+    );
     assert.deepStrictEqual(fence.getSnapshot("codex:s1").closedTurnIds, []);
-    assert.strictEqual(fence.observe(event({ event: "Stop", state: "attention", turnId: "B" })).accept, true);
-    assert.strictEqual(fence.observe(event({ event: "Stop", state: "attention", turnId: "B" })).reason, "duplicate-terminal");
+    assert.strictEqual(
+      fence.observe(event({ event: "Stop", state: "attention", turnId: "B" })).accept,
+      true
+    );
+    assert.strictEqual(
+      fence.observe(event({ event: "Stop", state: "attention", turnId: "B" })).reason,
+      "duplicate-terminal"
+    );
   });
 
   it("does not let work replace a different known current turn", () => {
@@ -140,42 +192,68 @@ describe("codex turn fence", () => {
       fence.observe(event({ event: "Stop", state: "idle", turnId }));
     }
     for (const turnId of ["A", "B", "C"]) {
-      assert.strictEqual(fence.observe(event({ event: "PostToolUse", turnId })).reason, "closed-turn-id");
-      assert.strictEqual(fence.observe(event({ event: "Stop", state: "idle", turnId })).reason, "duplicate-terminal");
+      assert.strictEqual(
+        fence.observe(event({ event: "PostToolUse", turnId })).reason,
+        "closed-turn-id"
+      );
+      assert.strictEqual(
+        fence.observe(event({ event: "Stop", state: "idle", turnId })).reason,
+        "duplicate-terminal"
+      );
     }
   });
 
   it("handles synthetic backfill as an explicit boundary only when it recovered an open ID", () => {
     const fence = createCodexTurnFence();
-    assert.strictEqual(fence.observe(event({
-      source: "jsonl",
-      event: "response_item:function_call",
-      syntheticBackfill: true,
-      turnBoundaryOpen: true,
-      turnId: "A",
-    })).accept, true);
+    assert.strictEqual(
+      fence.observe(
+        event({
+          source: "jsonl",
+          event: "response_item:function_call",
+          syntheticBackfill: true,
+          turnBoundaryOpen: true,
+          turnId: "A",
+        })
+      ).accept,
+      true
+    );
     fence.observe(event({ event: "Stop", state: "idle", turnId: "A" }));
-    assert.strictEqual(fence.observe(event({
-      source: "jsonl",
-      event: "response_item:function_call",
-      syntheticBackfill: true,
-      turnBoundaryOpen: true,
-      turnId: "A",
-    })).reason, "closed-turn-id");
-    assert.strictEqual(fence.observe(event({
-      source: "jsonl",
-      event: "response_item:function_call",
-      syntheticBackfill: true,
-      turnBoundaryOpen: false,
-      turnId: null,
-    })).reason, "synthetic-ambiguous");
-    assert.strictEqual(fence.observe(event({
-      source: "jsonl",
-      event: "response_item:function_call",
-      syntheticBackfill: true,
-      turnBoundaryOpen: true,
-      turnId: "B",
-    })).accept, true);
+    assert.strictEqual(
+      fence.observe(
+        event({
+          source: "jsonl",
+          event: "response_item:function_call",
+          syntheticBackfill: true,
+          turnBoundaryOpen: true,
+          turnId: "A",
+        })
+      ).reason,
+      "closed-turn-id"
+    );
+    assert.strictEqual(
+      fence.observe(
+        event({
+          source: "jsonl",
+          event: "response_item:function_call",
+          syntheticBackfill: true,
+          turnBoundaryOpen: false,
+          turnId: null,
+        })
+      ).reason,
+      "synthetic-ambiguous"
+    );
+    assert.strictEqual(
+      fence.observe(
+        event({
+          source: "jsonl",
+          event: "response_item:function_call",
+          syntheticBackfill: true,
+          turnBoundaryOpen: true,
+          turnId: "B",
+        })
+      ).accept,
+      true
+    );
   });
 
   it("isolates sessions and clears all lifecycle state explicitly", () => {
@@ -194,7 +272,11 @@ describe("codex turn fence", () => {
       maxClosedTurns: 2,
       debugLog: (line) => logs.push(line),
     });
-    for (const [sessionId, turnId] of [["s1", "A"], ["s2", "B"], ["s3", "C"]]) {
+    for (const [sessionId, turnId] of [
+      ["s1", "A"],
+      ["s2", "B"],
+      ["s3", "C"],
+    ]) {
       fence.observe(event({ sessionId, event: "Stop", state: "idle", turnId }));
     }
     assert.strictEqual(fence.size, 2);
@@ -234,26 +316,36 @@ describe("codex turn fence", () => {
   it("fails open for a tail whose entire session record was capacity-evicted", () => {
     const fence = createCodexTurnFence({ maxSessions: 1 });
     fence.observe(event({ sessionId: "s1", event: "Stop", state: "attention", turnId: "A" }));
-    fence.observe(event({ sessionId: "s2", event: "UserPromptSubmit", state: "thinking", turnId: "B" }));
+    fence.observe(
+      event({ sessionId: "s2", event: "UserPromptSubmit", state: "thinking", turnId: "B" })
+    );
     assert.strictEqual(fence.getSnapshot("s1"), null);
     assert.deepStrictEqual(
-      fence.observe(event({ sessionId: "s1", event: "PostToolUse", state: "working", turnId: "A" })),
+      fence.observe(
+        event({ sessionId: "s1", event: "PostToolUse", state: "working", turnId: "A" })
+      ),
       { accept: true, reason: "work" }
     );
   });
 
   it("clears a single retired session without disturbing its siblings", () => {
     const fence = createCodexTurnFence();
-    fence.observe(event({ sessionId: "s1", event: "UserPromptSubmit", state: "thinking", turnId: "A" }));
+    fence.observe(
+      event({ sessionId: "s1", event: "UserPromptSubmit", state: "thinking", turnId: "A" })
+    );
     fence.observe(event({ sessionId: "s1", event: "Stop", state: "attention", turnId: "A" }));
-    fence.observe(event({ sessionId: "s2", event: "UserPromptSubmit", state: "thinking", turnId: "B" }));
+    fence.observe(
+      event({ sessionId: "s2", event: "UserPromptSubmit", state: "thinking", turnId: "B" })
+    );
 
     assert.strictEqual(fence.clearSession("s1"), true);
     assert.strictEqual(fence.getSnapshot("s1"), null);
     assert.deepStrictEqual(fence.getSnapshot("s2").currentTurnId, "B");
     // s1's tombstone is gone: a fresh start can reopen after unarchive.
     assert.deepStrictEqual(
-      fence.observe(event({ sessionId: "s1", event: "UserPromptSubmit", state: "thinking", turnId: "C" })),
+      fence.observe(
+        event({ sessionId: "s1", event: "UserPromptSubmit", state: "thinking", turnId: "C" })
+      ),
       { accept: true, reason: "start" }
     );
     assert.strictEqual(fence.clearSession("missing"), false);

@@ -19,13 +19,13 @@ const {
 
 // TraeCode hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
-  SessionStart:     { state: "idle",         event: "SessionStart" },
-  UserPromptSubmit: { state: "thinking",     event: "UserPromptSubmit" },
-  PreToolUse:       { state: "working",      event: "PreToolUse" },
-  PostToolUse:      { state: "working",      event: "PostToolUse" },
-  Stop:             { state: "attention",    event: "Stop" },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  UserPromptSubmit: { state: "thinking", event: "UserPromptSubmit" },
+  PreToolUse: { state: "working", event: "PreToolUse" },
+  PostToolUse: { state: "working", event: "PostToolUse" },
+  Stop: { state: "attention", event: "Stop" },
   // Notification: async, never blocks the main flow
-  Notification:     { state: "notification", event: "Notification" },
+  Notification: { state: "notification", event: "Notification" },
 };
 
 // #634: lifecycle for the shared resolver's cross-process pid cache. Stop is
@@ -42,6 +42,7 @@ const EVENT_TO_LIFECYCLE = {
 // the user's prompt, mirroring the claude-code hook's extractPromptTitle. The
 // server keeps the first successful title per session (state.js first-wins for
 // traecode), so follow-up prompts never overwrite it.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
 const SESSION_TITLE_MAX = 80;
 const PROMPT_TITLE_MAX = 40;
@@ -50,10 +51,7 @@ const PROMPT_TITLE_SECRET_RE =
 
 function normalizeTitle(value) {
   if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
   if (!collapsed) return null;
   return collapsed.length > SESSION_TITLE_MAX
     ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}…`
@@ -101,8 +99,8 @@ const config = getPlatformConfig({
   extraTerminals: { win: ["trae cn.exe", "traecn.exe"] },
   extraEditors: {
     win: { "trae cn.exe": "trae", "traecn.exe": "trae" },
-    mac: { "Trae": "trae", "trae": "trae" },
-    linux: { "trae": "trae", "Trae": "trae" },
+    mac: { Trae: "trae", trae: "trae" },
+    linux: { trae: "trae", Trae: "trae" },
   },
   extraEditorPathChecks: [["trae", "trae"]],
 });
@@ -111,7 +109,11 @@ let runtimeContext = Object.freeze({
   observation: null,
 });
 const resolve = createPidResolver({
-  agentNames: { win: new Set(["trae cn.exe", "traecn.exe"]), mac: new Set(["Trae", "trae"]), linux: new Set(["trae", "Trae"]) },
+  agentNames: {
+    win: new Set(["trae cn.exe", "traecn.exe"]),
+    mac: new Set(["Trae", "trae"]),
+    linux: new Set(["trae", "Trae"]),
+  },
   platformConfig: config,
   readRuntimeIdentity: () => runtimeContext.identity,
 });
@@ -193,18 +195,18 @@ function main(deps = {}) {
       }
       const runtimeObservation = runtimeContext.observation;
       const serverProcessChainEnabled = !!(
-        !remote
-        && process.platform === "win32"
-        && runtimeObservation
-        && runtimeObservation.agentMode !== "legacy"
-        && processAlive(runtimeObservation.ownerPid)
+        !remote &&
+        process.platform === "win32" &&
+        runtimeObservation &&
+        runtimeObservation.agentMode !== "legacy" &&
+        processAlive(runtimeObservation.ownerPid)
       );
-      const authoritativeProcessChain = serverProcessChainEnabled
-        && runtimeObservation.agentMode === "b1a-authoritative";
+      const authoritativeProcessChain =
+        serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
       if (hookName === "SessionStart" && !remote && !authoritativeProcessChain) resolve();
 
       const sessionId = normalizeSessionId(payload && payload.session_id);
-      const cwd = (payload && typeof payload.cwd === "string") ? payload.cwd : "";
+      const cwd = payload && typeof payload.cwd === "string" ? payload.cwd : "";
       // No session id means the event cannot be attributed to any session —
       // answer TraeCode immediately and skip the POST rather than collapsing
       // into a phantom "default" session on the server.
@@ -213,13 +215,15 @@ function main(deps = {}) {
         return;
       }
 
-      const pidMetadata = authoritativeProcessChain ? {} : resolve({
-          namespace: "traecode",
-          sessionId,
-          cacheCwd: cwd,
-          lifecycle: EVENT_TO_LIFECYCLE[hookName] || "event",
-          cacheable: !!cwd,
-        });
+      const pidMetadata = authoritativeProcessChain
+        ? {}
+        : resolve({
+            namespace: "traecode",
+            sessionId,
+            cacheCwd: cwd,
+            lifecycle: EVENT_TO_LIFECYCLE[hookName] || "event",
+            cacheable: !!cwd,
+          });
       const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = pidMetadata;
 
       const body = { state, session_id: sessionId, event };

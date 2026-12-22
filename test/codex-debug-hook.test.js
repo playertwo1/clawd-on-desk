@@ -4,11 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { runSpawnedHook } = require("./helpers/spawned-hook");
-const {
-  appendDebugEntry,
-  buildDebugEntry,
-  parsePayload,
-} = require("../hooks/codex-debug-hook");
+const { appendDebugEntry, buildDebugEntry, parsePayload } = require("../hooks/codex-debug-hook");
 
 const tempDirs = [];
 

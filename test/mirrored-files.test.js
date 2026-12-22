@@ -27,9 +27,18 @@ describe("getRightSideMirrorFiles", () => {
       ],
     };
     assert.deepStrictEqual(getRightSideMirrorFiles(withFollow), ["bubble.svg", "bubble-left.svg"]);
-    assert.strictEqual(isVisualMirrored(withFollow, "idle", { file: "idle.svg", petOnRightSide: true }), false);
-    assert.strictEqual(isVisualMirrored(withFollow, "idle", { file: "idle-left.svg", petOnRightSide: true }), false);
-    assert.strictEqual(isVisualMirrored(withFollow, "idle", { file: "bubble.svg", petOnRightSide: true }), true);
+    assert.strictEqual(
+      isVisualMirrored(withFollow, "idle", { file: "idle.svg", petOnRightSide: true }),
+      false
+    );
+    assert.strictEqual(
+      isVisualMirrored(withFollow, "idle", { file: "idle-left.svg", petOnRightSide: true }),
+      false
+    );
+    assert.strictEqual(
+      isVisualMirrored(withFollow, "idle", { file: "bubble.svg", petOnRightSide: true }),
+      true
+    );
   });
 
   it("ignores an opt-in entry whose mirrored variant is follow-idle", () => {
@@ -39,7 +48,10 @@ describe("getRightSideMirrorFiles", () => {
       idleAnimations: [{ file: "bubble.svg", duration: 5000, mirrorOnRightSide: true }],
     };
     assert.deepStrictEqual(getRightSideMirrorFiles(withFollowVariant), []);
-    assert.strictEqual(isVisualMirrored(withFollowVariant, "idle", { file: "bubble.svg", petOnRightSide: true }), false);
+    assert.strictEqual(
+      isVisualMirrored(withFollowVariant, "idle", { file: "bubble.svg", petOnRightSide: true }),
+      false
+    );
   });
 
   it("lists opted-in idle animations plus their pre-mirrored variants", () => {
@@ -52,7 +64,11 @@ describe("getRightSideMirrorFiles", () => {
         null,
       ],
     };
-    assert.deepStrictEqual(getRightSideMirrorFiles(withVariants), ["bubble.apng", "bubble-left.apng", "sparks.apng"]);
+    assert.deepStrictEqual(getRightSideMirrorFiles(withVariants), [
+      "bubble.apng",
+      "bubble-left.apng",
+      "sparks.apng",
+    ]);
     assert.deepStrictEqual(getRightSideMirrorFiles({}), []);
     assert.deepStrictEqual(getRightSideMirrorFiles(null), []);
   });
@@ -60,9 +76,18 @@ describe("getRightSideMirrorFiles", () => {
 
 describe("isVisualMirrored", () => {
   it("mirrors mini visuals only against the left edge", () => {
-    assert.strictEqual(isVisualMirrored(theme, "mini-happy", { miniMode: true, miniEdge: "left" }), true);
-    assert.strictEqual(isVisualMirrored(theme, "mini-happy", { miniMode: true, miniEdge: "right" }), false);
-    assert.strictEqual(isVisualMirrored(theme, "idle", { miniMode: false, miniEdge: "left" }), false);
+    assert.strictEqual(
+      isVisualMirrored(theme, "mini-happy", { miniMode: true, miniEdge: "left" }),
+      true
+    );
+    assert.strictEqual(
+      isVisualMirrored(theme, "mini-happy", { miniMode: true, miniEdge: "right" }),
+      false
+    );
+    assert.strictEqual(
+      isVisualMirrored(theme, "idle", { miniMode: false, miniEdge: "left" }),
+      false
+    );
     assert.strictEqual(isVisualMirrored(theme, "mini-happy"), false);
   });
 
@@ -74,21 +99,39 @@ describe("isVisualMirrored", () => {
         { file: "bubble.apng", duration: 5000, mirrorOnRightSide: true },
       ],
     };
-    assert.strictEqual(isVisualMirrored(bubbleTheme, "idle", { file: "bubble.apng", petOnRightSide: true }), true);
-    assert.strictEqual(isVisualMirrored(bubbleTheme, "idle", { file: "bubble.apng", petOnRightSide: false }), false);
-    assert.strictEqual(isVisualMirrored(bubbleTheme, "idle", { file: "look.apng", petOnRightSide: true }), false);
+    assert.strictEqual(
+      isVisualMirrored(bubbleTheme, "idle", { file: "bubble.apng", petOnRightSide: true }),
+      true
+    );
+    assert.strictEqual(
+      isVisualMirrored(bubbleTheme, "idle", { file: "bubble.apng", petOnRightSide: false }),
+      false
+    );
+    assert.strictEqual(
+      isVisualMirrored(bubbleTheme, "idle", { file: "look.apng", petOnRightSide: true }),
+      false
+    );
   });
 
   it("mirrors the pre-entry crabwalk toward the left edge before mini mode starts", () => {
-    assert.strictEqual(isVisualMirrored(theme, "mini-crabwalk", { miniMode: false, miniEdge: "left" }), true);
-    assert.strictEqual(isVisualMirrored(theme, "mini-crabwalk", { miniMode: false, miniEdge: "right" }), false);
+    assert.strictEqual(
+      isVisualMirrored(theme, "mini-crabwalk", { miniMode: false, miniEdge: "left" }),
+      true
+    );
+    assert.strictEqual(
+      isVisualMirrored(theme, "mini-crabwalk", { miniMode: false, miniEdge: "right" }),
+      false
+    );
   });
 
   it("mirrors a dedicated roam visual while the walk heads left", () => {
     assert.strictEqual(isVisualMirrored(theme, "roam", { roamHeadingLeft: true }), true);
     assert.strictEqual(isVisualMirrored(theme, "roam", { roamHeadingLeft: false }), false);
     // art drawn facing left mirrors on the rightward walk instead
-    assert.strictEqual(isVisualMirrored({ ...theme, roamFlipAssets: true }, "roam", { roamHeadingLeft: false }), true);
+    assert.strictEqual(
+      isVisualMirrored({ ...theme, roamFlipAssets: true }, "roam", { roamHeadingLeft: false }),
+      true
+    );
     // the synthetic idle fallback is never mirrored (it gets the walking bob)
     const synthetic = { states: { idle: ["idle.apng"], roam: ["idle.apng"] } };
     assert.strictEqual(isVisualMirrored(synthetic, "roam", { roamHeadingLeft: true }), false);
@@ -96,8 +139,14 @@ describe("isVisualMirrored", () => {
 
   it("follows miniMode.flipAssets for mini art drawn for the left edge", () => {
     const leftDrawn = { ...theme, miniMode: { flipAssets: true } };
-    assert.strictEqual(isVisualMirrored(leftDrawn, "mini-happy", { miniMode: true, miniEdge: "left" }), false);
-    assert.strictEqual(isVisualMirrored(leftDrawn, "mini-happy", { miniMode: true, miniEdge: "right" }), true);
+    assert.strictEqual(
+      isVisualMirrored(leftDrawn, "mini-happy", { miniMode: true, miniEdge: "left" }),
+      false
+    );
+    assert.strictEqual(
+      isVisualMirrored(leftDrawn, "mini-happy", { miniMode: true, miniEdge: "right" }),
+      true
+    );
   });
 });
 
@@ -119,17 +168,29 @@ describe("resolveMirroredFile", () => {
     const inherited = { mirroredFiles: Object.create({ "a.apng": "a-left.apng" }) };
     assert.strictEqual(resolveMirroredFile(inherited, "a.apng", true), "a.apng");
     assert.strictEqual(resolveMirroredFile(theme, "toString", true), "toString");
-    assert.strictEqual(resolveMirroredFile({ mirroredFiles: { "a.apng": 5 } }, "a.apng", true), "a.apng");
-    assert.strictEqual(resolveMirroredFile({ mirroredFiles: { "a.apng": "" } }, "a.apng", true), "a.apng");
+    assert.strictEqual(
+      resolveMirroredFile({ mirroredFiles: { "a.apng": 5 } }, "a.apng", true),
+      "a.apng"
+    );
+    assert.strictEqual(
+      resolveMirroredFile({ mirroredFiles: { "a.apng": "" } }, "a.apng", true),
+      "a.apng"
+    );
   });
 });
 
 describe("hasDedicatedRoamVisual", () => {
   it("treats only a non-idle roam binding as dedicated", () => {
     assert.strictEqual(hasDedicatedRoamVisual(theme), true);
-    assert.strictEqual(hasDedicatedRoamVisual({ states: { idle: ["i.apng"], roam: ["i.apng"] } }), false);
+    assert.strictEqual(
+      hasDedicatedRoamVisual({ states: { idle: ["i.apng"], roam: ["i.apng"] } }),
+      false
+    );
     assert.strictEqual(hasDedicatedRoamVisual({ states: { idle: ["i.apng"] } }), false);
-    assert.strictEqual(hasDedicatedRoamVisual({ states: { idle: ["i.apng"], roam: ["i.apng", "w.apng"] } }), true);
+    assert.strictEqual(
+      hasDedicatedRoamVisual({ states: { idle: ["i.apng"], roam: ["i.apng", "w.apng"] } }),
+      true
+    );
     assert.strictEqual(hasDedicatedRoamVisual(null), false);
   });
 });

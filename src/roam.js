@@ -53,27 +53,20 @@ module.exports = function initRoam(ctx) {
 
   function hasPermissionBubbleHold() {
     return !!(
-      typeof ctx.hasVisiblePermissionBubbles === "function"
-      && ctx.hasVisiblePermissionBubbles()
+      typeof ctx.hasVisiblePermissionBubbles === "function" && ctx.hasVisiblePermissionBubbles()
     );
   }
 
   // A gravity fall (src/gravity.js) moves the window until the pet lands;
   // roam holds still meanwhile, as during a drag.
   function isGravityFalling() {
-    return !!(
-      typeof ctx.isGravityFalling === "function"
-      && ctx.isGravityFalling()
-    );
+    return !!(typeof ctx.isGravityFalling === "function" && ctx.isGravityFalling());
   }
 
   // Gravity on: walks only go sideways, at the height of the floor the pet
   // stands on, so roam never lifts it into the air.
   function isGroundWalkOnly() {
-    return !!(
-      typeof ctx.isGravityEnabled === "function"
-      && ctx.isGravityEnabled()
-    );
+    return !!(typeof ctx.isGravityEnabled === "function" && ctx.isGravityEnabled());
   }
 
   // Issue #690 plan §4.3.10's roam protection-period release point. Roam's
@@ -84,8 +77,7 @@ module.exports = function initRoam(ctx) {
   // dirty" during the walk gets its one terminal pass. No-op when the
   // runtime hasn't wired this in (e.g. plain unit tests of roam.js alone).
   function notifyRoamProtectionReleased() {
-    if (typeof ctx.releaseReconcileProtection === "function")
-      ctx.releaseReconcileProtection();
+    if (typeof ctx.releaseReconcileProtection === "function") ctx.releaseReconcileProtection();
   }
 
   function isRoamAllowed() {
@@ -101,21 +93,13 @@ module.exports = function initRoam(ctx) {
     if (typeof ctx.hasActiveSessions === "function" && ctx.hasActiveSessions()) return false;
     if (ctx.miniTransitioning) return false;
     if (hasPermissionBubbleHold()) return false;
-    if (
-      typeof ctx.isSizePreviewActive === "function" &&
-      ctx.isSizePreviewActive()
-    )
-      return false;
+    if (typeof ctx.isSizePreviewActive === "function" && ctx.isSizePreviewActive()) return false;
     // #640: while the user is typing into a bubble's text field (macOS IME
     // editing), the pet must hold still — a wandering pet either drags the
     // bubble along (followPet anchoring) or walks over the box being typed
     // into. Checked per-frame like the state gate, so an editing start
     // cancels a walk mid-stride.
-    if (
-      typeof ctx.isImeEditingActive === "function" &&
-      ctx.isImeEditingActive()
-    )
-      return false;
+    if (typeof ctx.isImeEditingActive === "function" && ctx.isImeEditingActive()) return false;
     // #1282: precaution only — walking did not interrupt capture on the tested
     // machine. The latest cached probe result can lag the foreground by ~1s.
     if (
@@ -124,16 +108,9 @@ module.exports = function initRoam(ctx) {
     )
       return false;
     // Walking while hidden only relocates the pet and wastes window writes.
-    if (
-      typeof ctx.isPetHidden === "function" &&
-      ctx.isPetHidden()
-    )
-      return false;
+    if (typeof ctx.isPetHidden === "function" && ctx.isPetHidden()) return false;
     // An idle activity borrows the visual while the pet stays still.
-    if (
-      typeof ctx.isIdleActivityPlaying === "function" &&
-      ctx.isIdleActivityPlaying()
-    )
+    if (typeof ctx.isIdleActivityPlaying === "function" && ctx.isIdleActivityPlaying())
       return false;
     return true;
   }
@@ -141,13 +118,9 @@ module.exports = function initRoam(ctx) {
   function pickRandomTarget() {
     const bounds = ctx.getPetWindowBounds();
     if (!bounds) return null;
-    const wa = ctx.getNearestWorkArea(
-      bounds.x + bounds.width / 2,
-      bounds.y + bounds.height / 2,
-    );
+    const wa = ctx.getNearestWorkArea(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
     if (!wa) return null;
-    const hasFenceLoader =
-      ctx.roamFence && typeof ctx.roamFence.get === "function";
+    const hasFenceLoader = ctx.roamFence && typeof ctx.roamFence.get === "function";
     const fenceState = hasFenceLoader ? ctx.roamFence.get() : undefined;
     // UNKNOWN means a configured loader has not confirmed any status yet.
     // Hold before resolving the keep-size snapshot: a skipped round must not
@@ -166,15 +139,11 @@ module.exports = function initRoam(ctx) {
           ? ctx.getEffectiveCurrentPixelSize()
           : null;
       petW =
-        effectiveSize &&
-        Number.isFinite(effectiveSize.width) &&
-        effectiveSize.width > 0
+        effectiveSize && Number.isFinite(effectiveSize.width) && effectiveSize.width > 0
           ? effectiveSize.width
           : bounds.width;
       petH =
-        effectiveSize &&
-        Number.isFinite(effectiveSize.height) &&
-        effectiveSize.height > 0
+        effectiveSize && Number.isFinite(effectiveSize.height) && effectiveSize.height > 0
           ? effectiveSize.height
           : bounds.height;
       size = { width: petW, height: petH };
@@ -234,12 +203,8 @@ module.exports = function initRoam(ctx) {
         bounds.y + petH <= fenceRect.bottom;
       // Determine narrowing from the realized pixel rectangle, not the raw
       // fractions: a tiny non-zero edge may round back to the full work area.
-      const fenceNarrowsX =
-        fenceRect.left > wa.x ||
-        fenceRect.right < wa.x + Math.round(wa.width);
-      const fenceNarrowsY =
-        fenceRect.top > wa.y ||
-        fenceRect.bottom < wa.y + Math.round(wa.height);
+      const fenceNarrowsX = fenceRect.left > wa.x || fenceRect.right < wa.x + Math.round(wa.width);
+      const fenceNarrowsY = fenceRect.top > wa.y || fenceRect.bottom < wa.y + Math.round(wa.height);
       xMin = Math.max(bxMin, fxMin);
       xMax = Math.min(bxMax, fxMax);
       // During ordinary contained roaming, only an axis the explicit fence
@@ -283,12 +248,7 @@ module.exports = function initRoam(ctx) {
       : fenceShrinks
         ? Math.min(
             ROAM_MIN_DIST,
-            Math.max(
-              24,
-              Math.round(
-                (Math.max(0, xMax - xMin) + Math.max(0, yMax - yMin)) / 4,
-              ),
-            ),
+            Math.max(24, Math.round((Math.max(0, xMax - xMin) + Math.max(0, yMax - yMin)) / 4))
           )
         : ROAM_MIN_DIST;
     // Axis-constrained walks move along one axis only, so their reachable
@@ -321,10 +281,8 @@ module.exports = function initRoam(ctx) {
       let forcedAxis = null;
       let partialRecovery = false;
       if (fenceRect) {
-        const insideX =
-          bounds.x >= fenceRect.left && bounds.x + petW <= fenceRect.right;
-        const insideY =
-          bounds.y >= fenceRect.top && bounds.y + petH <= fenceRect.bottom;
+        const insideX = bounds.x >= fenceRect.left && bounds.x + petW <= fenceRect.right;
+        const insideY = bounds.y >= fenceRect.top && bounds.y + petH <= fenceRect.bottom;
         if (!insideX && !insideY) {
           // Round-4 review: both coordinates outside cannot be fixed by one
           // single-axis move, but returning no target forever froze the pet
@@ -360,10 +318,7 @@ module.exports = function initRoam(ctx) {
             }
           }
           // Fallback: farthest edge on X
-          const farX =
-            Math.abs(xMin - bounds.x) >= Math.abs(xMax - bounds.x)
-              ? xMin
-              : xMax;
+          const farX = Math.abs(xMin - bounds.x) >= Math.abs(xMax - bounds.x) ? xMin : xMax;
           if (Math.abs(farX - bounds.x) >= min) {
             return {
               x: farX,
@@ -394,10 +349,7 @@ module.exports = function initRoam(ctx) {
             }
           }
           // Fallback: farthest edge on Y
-          const farY =
-            Math.abs(yMin - bounds.y) >= Math.abs(yMax - bounds.y)
-              ? yMin
-              : yMax;
+          const farY = Math.abs(yMin - bounds.y) >= Math.abs(yMax - bounds.y) ? yMin : yMax;
           if (Math.abs(farY - bounds.y) >= min) {
             return {
               x: bounds.x,
@@ -443,8 +395,7 @@ module.exports = function initRoam(ctx) {
       const dx = targetX - bounds.x;
       const dy = targetY - bounds.y;
       const dist = Math.sqrt(dx * dx + dy * dy);
-      if (dist >= minDist)
-        return { x: targetX, y: targetY, size, fence: fenceRect };
+      if (dist >= minDist) return { x: targetX, y: targetY, size, fence: fenceRect };
     }
 
     const fallbackTargets = [
@@ -503,15 +454,11 @@ module.exports = function initRoam(ctx) {
         ? ctx.getEffectiveCurrentPixelSize()
         : null);
     const roamW =
-      effectiveSize &&
-      Number.isFinite(effectiveSize.width) &&
-      effectiveSize.width > 0
+      effectiveSize && Number.isFinite(effectiveSize.width) && effectiveSize.width > 0
         ? effectiveSize.width
         : startBounds.width;
     const roamH =
-      effectiveSize &&
-      Number.isFinite(effectiveSize.height) &&
-      effectiveSize.height > 0
+      effectiveSize && Number.isFinite(effectiveSize.height) && effectiveSize.height > 0
         ? effectiveSize.height
         : startBounds.height;
     let finalX = target.x;
@@ -547,9 +494,7 @@ module.exports = function initRoam(ctx) {
       // Round-4: a staged (partial) recovery only promises containment on
       // its moving axis — the stationary axis is still outside by design
       // and recovers next round. Everything else requires the full window.
-      const contained = target.partial
-        ? (axis === "horizontal" ? okX : okY)
-        : okX && okY;
+      const contained = target.partial ? (axis === "horizontal" ? okX : okY) : okX && okY;
       if (!contained) {
         scheduleNextRoam();
         return;
@@ -626,8 +571,7 @@ module.exports = function initRoam(ctx) {
       // Write the anchored size, never a re-read of live bounds (#569).
       ctx.applyPetWindowBounds({ x: vx, y: vy, width: roamW, height: roamH });
       if (typeof ctx.syncHitWin === "function") ctx.syncHitWin();
-      if (typeof ctx.repositionAnchoredSurfaces === "function")
-        ctx.repositionAnchoredSurfaces();
+      if (typeof ctx.repositionAnchoredSurfaces === "function") ctx.repositionAnchoredSurfaces();
       // Throttle bubble reposition to every 3rd frame (~20fps) — same as mini.js
       if (
         typeof ctx.repositionBubbles === "function" &&
@@ -680,18 +624,19 @@ module.exports = function initRoam(ctx) {
       roamPauseTimer = null;
       if (!isRoamAllowed()) return;
       if (
-        typeof ctx.getUnattendedMs === "function"
-        && typeof ctx.getSleepTimeoutMs === "function"
+        typeof ctx.getUnattendedMs === "function" &&
+        typeof ctx.getSleepTimeoutMs === "function"
       ) {
         const unattendedMs = ctx.getUnattendedMs();
         const sleepTimeoutMs = ctx.getSleepTimeoutMs();
         // The current walk is allowed to finish. Once the existing idle
         // clock reaches the theme's sleep threshold, do not start another.
         if (
-          Number.isFinite(unattendedMs)
-          && Number.isFinite(sleepTimeoutMs)
-          && unattendedMs >= sleepTimeoutMs
-        ) return;
+          Number.isFinite(unattendedMs) &&
+          Number.isFinite(sleepTimeoutMs) &&
+          unattendedMs >= sleepTimeoutMs
+        )
+          return;
       }
       const target = pickRandomTarget();
       if (!target) {
@@ -744,7 +689,8 @@ module.exports = function initRoam(ctx) {
     // timings.minDisplay.roam, but cancelling a walk must restore the current
     // presentation now so a delayed broadcast cannot overwrite a reaction.
     if (shouldRestoreIdle) {
-      const resolved = typeof ctx.resolveDisplayState === "function" ? ctx.resolveDisplayState() : "idle";
+      const resolved =
+        typeof ctx.resolveDisplayState === "function" ? ctx.resolveDisplayState() : "idle";
       ctx.setState(resolved, undefined, { bypassMinDisplay: true });
     }
   }

@@ -39,9 +39,17 @@ function makeReq(body) {
 
 function makeRes() {
   return {
-    statusCode: null, headers: {}, body: "",
-    writeHead(code, headers) { this.statusCode = code; if (headers) this.headers = headers; },
-    end(data) { if (data) this.body += String(data); if (this.resolve) this.resolve(this); },
+    statusCode: null,
+    headers: {},
+    body: "",
+    writeHead(code, headers) {
+      this.statusCode = code;
+      if (headers) this.headers = headers;
+    },
+    end(data) {
+      if (data) this.body += String(data);
+      if (this.resolve) this.resolve(this);
+    },
   };
 }
 
@@ -60,7 +68,10 @@ function postState(body) {
         updateSession: (...args) => updates.push(args),
         resolvePermissionEntry: () => {},
       },
-      createRequestHookRecorder: () => ({ acceptedUnlessDnd: () => {}, droppedByDisabled: () => {} }),
+      createRequestHookRecorder: () => ({
+        acceptedUnlessDnd: () => {},
+        droppedByDisabled: () => {},
+      }),
       shouldDropForDnd: () => false,
       codexOfficialTurns: new Map(),
     });
@@ -69,7 +80,12 @@ function postState(body) {
 }
 
 describe("#681 — /state normalizes an explicit source_pid:null exactly like an absent field", () => {
-  const base = { state: "working", session_id: "s-681", event: "PreToolUse", agent_id: "claude-code" };
+  const base = {
+    state: "working",
+    session_id: "s-681",
+    event: "PreToolUse",
+    agent_id: "claude-code",
+  };
 
   it("source_pid: null ⇒ updateSession receives sourcePid null", async () => {
     const res = await postState({ ...base, source_pid: null });
@@ -92,7 +108,11 @@ describe("#681 — /state normalizes an explicit source_pid:null exactly like an
   it("junk source_pid is rejected rather than forwarded", async () => {
     for (const junk of [0, -5, "1234", true, {}, [], NaN, Infinity]) {
       const res = await postState({ ...base, source_pid: junk });
-      assert.strictEqual(res.updates[0][3].sourcePid, null, `${JSON.stringify(junk)} must not become a pid`);
+      assert.strictEqual(
+        res.updates[0][3].sourcePid,
+        null,
+        `${JSON.stringify(junk)} must not become a pid`
+      );
     }
   });
 
@@ -150,32 +170,56 @@ function makeCtx() {
 
 describe("#681 — an already-known sourcePid survives a later source_pid:null", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   const sessionFor = (sid) => api.sessions.get(sid);
 
   it("SessionStart establishes 1234; an offline PreToolUse must NOT erase it", () => {
     // The exact #681 sequence: Clawd is up when the session starts, the user
     // quits Clawd (or a snapshot fails), and the next hook event ships nothing.
-    api.updateSession("s-681", "idle", "SessionStart", { sourcePid: 1234, agentId: "claude-code", cwd: "D:/repo" });
+    api.updateSession("s-681", "idle", "SessionStart", {
+      sourcePid: 1234,
+      agentId: "claude-code",
+      cwd: "D:/repo",
+    });
     assert.strictEqual(sessionFor("s-681").sourcePid, 1234, "precondition");
 
-    api.updateSession("s-681", "working", "PreToolUse", { sourcePid: null, agentId: "claude-code", cwd: "D:/repo" });
-    assert.strictEqual(sessionFor("s-681").sourcePid, 1234,
-      "a metadata-less event must MERGE, not clobber — otherwise click-to-focus dies for the rest of the session");
+    api.updateSession("s-681", "working", "PreToolUse", {
+      sourcePid: null,
+      agentId: "claude-code",
+      cwd: "D:/repo",
+    });
+    assert.strictEqual(
+      sessionFor("s-681").sourcePid,
+      1234,
+      "a metadata-less event must MERGE, not clobber — otherwise click-to-focus dies for the rest of the session"
+    );
   });
 
   it("an omitted sourcePid behaves identically to an explicit null", () => {
-    api.updateSession("s-681-b", "idle", "SessionStart", { sourcePid: 1234, agentId: "claude-code" });
+    api.updateSession("s-681-b", "idle", "SessionStart", {
+      sourcePid: 1234,
+      agentId: "claude-code",
+    });
     api.updateSession("s-681-b", "working", "PreToolUse", { agentId: "claude-code" });
     assert.strictEqual(sessionFor("s-681-b").sourcePid, 1234);
   });
 
   it("repeated metadata-less events never erode it", () => {
-    api.updateSession("s-681-c", "idle", "SessionStart", { sourcePid: 1234, agentId: "claude-code" });
+    api.updateSession("s-681-c", "idle", "SessionStart", {
+      sourcePid: 1234,
+      agentId: "claude-code",
+    });
     for (let i = 0; i < 20; i++) {
-      api.updateSession("s-681-c", "working", "PostToolUse", { sourcePid: null, agentId: "claude-code" });
+      api.updateSession("s-681-c", "working", "PostToolUse", {
+        sourcePid: null,
+        agentId: "claude-code",
+      });
     }
     assert.strictEqual(sessionFor("s-681-c").sourcePid, 1234);
   });
@@ -183,13 +227,22 @@ describe("#681 — an already-known sourcePid survives a later source_pid:null",
   it("a REAL later pid still wins — merge must not freeze the first value forever", () => {
     // Guard against over-correcting: a session that legitimately moves terminals
     // (or whose first walk was wrong) must still be updatable.
-    api.updateSession("s-681-d", "idle", "SessionStart", { sourcePid: 1234, agentId: "claude-code" });
-    api.updateSession("s-681-d", "working", "PreToolUse", { sourcePid: 5678, agentId: "claude-code" });
+    api.updateSession("s-681-d", "idle", "SessionStart", {
+      sourcePid: 1234,
+      agentId: "claude-code",
+    });
+    api.updateSession("s-681-d", "working", "PreToolUse", {
+      sourcePid: 5678,
+      agentId: "claude-code",
+    });
     assert.strictEqual(sessionFor("s-681-d").sourcePid, 5678);
   });
 
   it("a session that never had one stays null rather than inventing a pid", () => {
-    api.updateSession("s-681-e", "working", "PreToolUse", { sourcePid: null, agentId: "claude-code" });
+    api.updateSession("s-681-e", "working", "PreToolUse", {
+      sourcePid: null,
+      agentId: "claude-code",
+    });
     assert.strictEqual(sessionFor("s-681-e").sourcePid, null);
   });
 });

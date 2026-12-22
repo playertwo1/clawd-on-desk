@@ -14,7 +14,9 @@ function fakeClock() {
   const timers = [];
   return {
     now: () => nowMs,
-    get pendingTimers() { return timers.length; },
+    get pendingTimers() {
+      return timers.length;
+    },
     setTimeout(fn, ms) {
       const timer = { id: ++nextId, at: nowMs + ms, fn };
       timers.push(timer);
@@ -27,9 +29,7 @@ function fakeClock() {
     advance(ms) {
       const target = nowMs + ms;
       for (;;) {
-        const due = timers
-          .filter((timer) => timer.at <= target)
-          .sort((a, b) => a.at - b.at)[0];
+        const due = timers.filter((timer) => timer.at <= target).sort((a, b) => a.at - b.at)[0];
         if (!due) break;
         timers.splice(timers.indexOf(due), 1);
         nowMs = due.at;
@@ -102,10 +102,18 @@ function harness(overrides = {}) {
         ...settlement,
       });
     },
-    setCurrentGeneration: (value) => { currentGeneration = value; },
-    setState: (value) => { state = value; },
-    setTheme: (value) => { theme = value; },
-    setCanPlay: (value) => { canPlay = value; },
+    setCurrentGeneration: (value) => {
+      currentGeneration = value;
+    },
+    setState: (value) => {
+      state = value;
+    },
+    setTheme: (value) => {
+      theme = value;
+    },
+    setCanPlay: (value) => {
+      canPlay = value;
+    },
   };
 }
 
@@ -121,9 +129,18 @@ test("frequency and duration inputs are normalized and bounded", () => {
   assert.equal(normalizeFrequency(undefined), "medium");
   assert.ok(pickDuration(THEME, "sweeping", () => 0) <= 8000);
   assert.ok(pickDuration(THEME, "sweeping", () => 0) >= 2000);
-  assert.equal(pickDuration(THEME, "thinking", () => 0), 2550);
-  assert.equal(pickDuration(THEME, "attention", () => 0), 3400);
-  assert.equal(pickDuration({ timings: { autoReturn: { attention: 100 } } }, "attention", () => 0), 2000);
+  assert.equal(
+    pickDuration(THEME, "thinking", () => 0),
+    2550
+  );
+  assert.equal(
+    pickDuration(THEME, "attention", () => 0),
+    3400
+  );
+  assert.equal(
+    pickDuration({ timings: { autoReturn: { attention: 100 } } }, "attention", () => 0),
+    2000
+  );
 });
 
 test("disabled mode never plays and never schedules", () => {
@@ -245,7 +262,10 @@ test("an expired deadline only plays after the logical state returns to idle", (
   assert.equal(h.sent.length, 1);
 });
 
-for (const [frequency, delay] of [["high", 12000], ["low", 30000]]) {
+for (const [frequency, delay] of [
+  ["high", 12000],
+  ["low", 30000],
+]) {
   test(`${frequency} frequency uses its first delay and re-times an existing idle deadline`, () => {
     const h = harness();
     h.controller.setEnabled(true);
@@ -263,7 +283,10 @@ for (const [frequency, delay] of [["high", 12000], ["low", 30000]]) {
   });
 }
 
-for (const [frequency, repeat] of [["high", 30000], ["low", 120000]]) {
+for (const [frequency, repeat] of [
+  ["high", 30000],
+  ["low", 120000],
+]) {
   test(`changing to ${frequency} during playback preserves the beat and uses the new repeat interval`, () => {
     const h = harness();
     startBeat(h);
@@ -325,9 +348,11 @@ for (const [reason, settlement, prepare] of [
   ["non-idle state", {}, (h) => h.setState("working")],
 ]) {
   test(`committed settlement with ${reason} abandons without restoring`, () => {
-    const h = harness(reason === "invalid generation" || reason === "missing generation"
-      ? { isVisualGenerationCurrent: () => true }
-      : {});
+    const h = harness(
+      reason === "invalid generation" || reason === "missing generation"
+        ? { isVisualGenerationCurrent: () => true }
+        : {}
+    );
     startBeat(h);
     prepare(h);
     h.settle(settlement);

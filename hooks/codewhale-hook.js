@@ -42,11 +42,15 @@ function readCachedSessionId(cachePath = SESSION_CACHE) {
 }
 
 function writeCachedSessionId(id, cachePath = SESSION_CACHE) {
-  try { fs.writeFileSync(cachePath, String(id), "utf8"); } catch {}
+  try {
+    fs.writeFileSync(cachePath, String(id), "utf8");
+  } catch {}
 }
 
 function clearCachedSessionId(cachePath = SESSION_CACHE) {
-  try { fs.unlinkSync(cachePath); } catch {}
+  try {
+    fs.unlinkSync(cachePath);
+  } catch {}
 }
 
 // ── Event Translation ────────────────────────────────────────────────────────
@@ -84,7 +88,8 @@ function buildPayload(codewhaleEventName, env, options = {}) {
   if (!mapping) return null;
   const cachePath = options.sessionCachePath || SESSION_CACHE;
   const readSession = options.readCachedSessionId || (() => readCachedSessionId(cachePath));
-  const writeSession = options.writeCachedSessionId || ((id) => writeCachedSessionId(id, cachePath));
+  const writeSession =
+    options.writeCachedSessionId || ((id) => writeCachedSessionId(id, cachePath));
 
   // Stable session id: use DEEPSEEK_SESSION_ID when available, fall back to
   // cached value so events like mode_change (which may lack the env var) still

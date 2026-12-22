@@ -19,7 +19,9 @@ before(() => {
 });
 after(() => {
   pc.__setCacheDirForTests(null);
-  try { fs.rmSync(ISO_DIR, { recursive: true, force: true }); } catch {}
+  try {
+    fs.rmSync(ISO_DIR, { recursive: true, force: true });
+  } catch {}
 });
 
 const CWD = "/repo/pidcache-under-test";
@@ -129,9 +131,15 @@ describe("pid-cache read/write/drop", () => {
     const file = pc.cacheFilePath(sid, CWD);
     fs.writeFileSync(file, JSON.stringify({ stablePid: 1234, cwd: CWD, ts: Date.now() }));
     assert.strictEqual(pc.readPidCache(sid, CWD), null, "missing agentPid → null");
-    fs.writeFileSync(file, JSON.stringify({ stablePid: 1234, agentPid: 0, cwd: CWD, ts: Date.now() }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ stablePid: 1234, agentPid: 0, cwd: CWD, ts: Date.now() })
+    );
     assert.strictEqual(pc.readPidCache(sid, CWD), null, "agentPid 0 → null");
-    fs.writeFileSync(file, JSON.stringify({ stablePid: 1234, agentPid: -5, cwd: CWD, ts: Date.now() }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ stablePid: 1234, agentPid: -5, cwd: CWD, ts: Date.now() })
+    );
     assert.strictEqual(pc.readPidCache(sid, CWD), null, "negative agentPid → null");
   });
 });
@@ -184,13 +192,19 @@ describe("pid-cache lease semantics (#627 residual §4.4): reads consult NO cloc
     const file = pc.cacheFilePath(sid, CWD);
     const ancient = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000); // 30 days
     fs.utimesSync(file, ancient, ancient);
-    assert.ok(pc.readPidCache(sid, CWD), "mtime age must never expire a read under the lease model");
+    assert.ok(
+      pc.readPidCache(sid, CWD),
+      "mtime age must never expire a read under the lease model"
+    );
   });
 
   it("an ancient ts does not expire the read (ts is debug-only, not a validity clock)", () => {
     const sid = freshSid();
     const file = pc.cacheFilePath(sid, CWD);
-    fs.writeFileSync(file, JSON.stringify({ ...SUBSET, cwd: CWD, ts: Date.now() - 30 * 24 * 60 * 60 * 1000 }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ ...SUBSET, cwd: CWD, ts: Date.now() - 30 * 24 * 60 * 60 * 1000 })
+    );
     assert.ok(pc.readPidCache(sid, CWD), "ts age must never expire a read under the lease model");
   });
 
@@ -217,7 +231,11 @@ describe("pid-cache lease semantics (#627 residual §4.4): reads consult NO cloc
     const mtimeAged = fs.statSync(file).mtimeMs;
     pc.touchPidCache(sid, CWD);
     assert.ok(fs.statSync(file).mtimeMs > mtimeAged, "touch must move mtime forward");
-    assert.strictEqual(JSON.parse(fs.readFileSync(file, "utf8")).ts, tsBefore, "touch must NOT change ts");
+    assert.strictEqual(
+      JSON.parse(fs.readFileSync(file, "utf8")).ts,
+      tsBefore,
+      "touch must NOT change ts"
+    );
   });
 
   it("touchPidCache does not create a missing file (SessionEnd drop race)", () => {
@@ -240,17 +258,34 @@ describe("pid-cache lease semantics (#627 residual §4.4): reads consult NO cloc
 });
 
 describe("pid-cache sweepStalePidCaches() — age floor + injected liveness (§4.4)", () => {
-  function alwaysAlive() { return true; }
-  function neverAlive() { return false; }
+  function alwaysAlive() {
+    return true;
+  }
+  function neverAlive() {
+    return false;
+  }
 
   it("young file (mtime within SWEEP_AGE_MS) is skipped without even consulting liveness", () => {
     const sid = freshSid();
     const file = pc.cacheFilePath(sid, CWD);
     pc.writePidCache(sid, CWD, SUBSET); // fresh mtime
     let livenessCalls = 0;
-    pc.sweepStalePidCaches({ isProcessAlive: () => { livenessCalls++; return false; } });
-    assert.strictEqual(fs.existsSync(file), true, "young file must be skipped regardless of liveness");
-    assert.strictEqual(livenessCalls, 0, "the age floor must short-circuit before liveness is ever checked");
+    pc.sweepStalePidCaches({
+      isProcessAlive: () => {
+        livenessCalls++;
+        return false;
+      },
+    });
+    assert.strictEqual(
+      fs.existsSync(file),
+      true,
+      "young file must be skipped regardless of liveness"
+    );
+    assert.strictEqual(
+      livenessCalls,
+      0,
+      "the age floor must short-circuit before liveness is ever checked"
+    );
   });
 
   it("old + both PIDs alive → kept", () => {
@@ -262,7 +297,11 @@ describe("pid-cache sweepStalePidCaches() — age floor + injected liveness (§4
 
     pc.sweepStalePidCaches({ isProcessAlive: alwaysAlive });
 
-    assert.strictEqual(fs.existsSync(file), true, "old-but-alive file must survive — age alone never deletes");
+    assert.strictEqual(
+      fs.existsSync(file),
+      true,
+      "old-but-alive file must survive — age alone never deletes"
+    );
   });
 
   it("old + either PID dead → deleted", () => {
@@ -300,7 +339,11 @@ describe("pid-cache sweepStalePidCaches() — age floor + injected liveness (§4
 
     pc.sweepStalePidCaches({ isProcessAlive: alwaysAlive });
 
-    assert.strictEqual(fs.existsSync(file), false, "corrupt shape is always treated as dead, even if isProcessAlive would say alive");
+    assert.strictEqual(
+      fs.existsSync(file),
+      false,
+      "corrupt shape is always treated as dead, even if isProcessAlive would say alive"
+    );
   });
 
   it("P2 race: a file replaced between the death verdict and the unlink survives", () => {
@@ -325,8 +368,15 @@ describe("pid-cache sweepStalePidCaches() — age floor + injected liveness (§4
       },
     });
 
-    assert.strictEqual(fs.existsSync(file), true, "the replacement written mid-sweep must survive the unlink");
-    assert.ok(pc.readPidCache(sid, CWD), "the new cache entry must still be readable after the sweep");
+    assert.strictEqual(
+      fs.existsSync(file),
+      true,
+      "the replacement written mid-sweep must survive the unlink"
+    );
+    assert.ok(
+      pc.readPidCache(sid, CWD),
+      "the new cache entry must still be readable after the sweep"
+    );
   });
 
   it("defaults isProcessAlive to always-alive when not injected (never deletes purely on age)", () => {
@@ -338,7 +388,11 @@ describe("pid-cache sweepStalePidCaches() — age floor + injected liveness (§4
 
     pc.sweepStalePidCaches({}); // no isProcessAlive passed
 
-    assert.strictEqual(fs.existsSync(file), true, "without injected liveness, age-only can never delete a shape-valid file");
+    assert.strictEqual(
+      fs.existsSync(file),
+      true,
+      "without injected liveness, age-only can never delete a shape-valid file"
+    );
   });
 
   it("ignores files outside our prefix", () => {
@@ -349,9 +403,15 @@ describe("pid-cache sweepStalePidCaches() — age floor + injected liveness (§4
     fs.utimesSync(foreignFile, old, old);
     try {
       pc.sweepStalePidCaches({ isProcessAlive: neverAlive });
-      assert.strictEqual(fs.existsSync(foreignFile), true, "sweep must not touch files outside its own prefix");
+      assert.strictEqual(
+        fs.existsSync(foreignFile),
+        true,
+        "sweep must not touch files outside its own prefix"
+      );
     } finally {
-      try { fs.unlinkSync(foreignFile); } catch {}
+      try {
+        fs.unlinkSync(foreignFile);
+      } catch {}
     }
   });
 
@@ -435,9 +495,15 @@ describe("pid-cache v2 — path + key (§5.2)", () => {
 
   it("the key varies with version+namespace+sessionId+cacheCwd (NUL-separated, no cross-field collision)", () => {
     // namespace is in the key: two agents that share a sid+cwd never collide.
-    assert.notStrictEqual(pc.cacheFilePathV2("gemini", "sid", CWD), pc.cacheFilePathV2("qoder", "sid", CWD));
+    assert.notStrictEqual(
+      pc.cacheFilePathV2("gemini", "sid", CWD),
+      pc.cacheFilePathV2("qoder", "sid", CWD)
+    );
     // sessionId and cacheCwd both participate.
-    assert.notStrictEqual(pc.cacheFilePathV2(NS, "sid-A", CWD), pc.cacheFilePathV2(NS, "sid-B", CWD));
+    assert.notStrictEqual(
+      pc.cacheFilePathV2(NS, "sid-A", CWD),
+      pc.cacheFilePathV2(NS, "sid-B", CWD)
+    );
     assert.notStrictEqual(pc.cacheFilePathV2(NS, "sid", "/a"), pc.cacheFilePathV2(NS, "sid", "/b"));
     // NUL separators mean "a"+"bc" and "ab"+"c" cannot alias.
     assert.notStrictEqual(pc.cacheFilePathV2(NS, "a", "bc"), pc.cacheFilePathV2(NS, "ab", "c"));
@@ -490,16 +556,34 @@ describe("pid-cache v2 — read/write/shape", () => {
     fs.writeFileSync(file, JSON.stringify({ ...base, version: 2, stablePid: -1 }));
     assert.strictEqual(pc.readPidCacheV2(NS, sid, CWD), null, "negative stablePid → null");
     fs.writeFileSync(file, JSON.stringify({ ...base, version: 2, ts: "not-a-number" }));
-    assert.strictEqual(pc.readPidCacheV2(NS, sid, CWD), null, "non-number ts → null (mirrors v1 shape guard)");
+    assert.strictEqual(
+      pc.readPidCacheV2(NS, sid, CWD),
+      null,
+      "non-number ts → null (mirrors v1 shape guard)"
+    );
   });
 
   it("v2 read consults NO clock (ancient mtime + ts is still a hit)", () => {
     const sid = freshSidV2();
     const file = pc.cacheFilePathV2(NS, sid, CWD);
-    fs.writeFileSync(file, JSON.stringify({ version: 2, namespace: NS, cwd: CWD, stablePid: 1, agentPid: 2, headless: false, ts: Date.now() - 365 * 24 * 60 * 60 * 1000 }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({
+        version: 2,
+        namespace: NS,
+        cwd: CWD,
+        stablePid: 1,
+        agentPid: 2,
+        headless: false,
+        ts: Date.now() - 365 * 24 * 60 * 60 * 1000,
+      })
+    );
     const ancient = new Date(Date.now() - 365 * 24 * 60 * 60 * 1000);
     fs.utimesSync(file, ancient, ancient);
-    assert.ok(pc.readPidCacheV2(NS, sid, CWD), "age must never expire a v2 read under the lease model");
+    assert.ok(
+      pc.readPidCacheV2(NS, sid, CWD),
+      "age must never expire a v2 read under the lease model"
+    );
   });
 
   it("touch/drop v2 behave like v1 (touch bumps mtime, never creates; drop removes)", () => {
@@ -529,7 +613,10 @@ describe("pid-cache v2 — writePidCacheV2IfAbsent (no-clobber promotion, §5.5/
     const sid = freshSidV2();
     pc.writePidCacheV2(NS, sid, CWD, SUBSET_V2); // pre-existing (the 'fresh' one)
     const result = pc.writePidCacheV2IfAbsent(NS, sid, CWD, {
-      stablePid: 111, agentPid: 222, headless: false, detectedEditor: "vim",
+      stablePid: 111,
+      agentPid: 222,
+      headless: false,
+      detectedEditor: "vim",
     });
     assert.strictEqual(result, "exists", "must report the file already exists");
     const got = pc.readPidCacheV2(NS, sid, CWD);
@@ -553,8 +640,12 @@ describe("pid-cache v2 — writePidCacheV2IfAbsent (no-clobber promotion, §5.5/
 });
 
 describe("pid-cache sweep — dual prefix v1 + v2 (§5.4)", () => {
-  function neverAlive() { return false; }
-  function alwaysAlive() { return true; }
+  function neverAlive() {
+    return false;
+  }
+  function alwaysAlive() {
+    return true;
+  }
 
   it("sweeps an old dead v2 file", () => {
     const sid = freshSidV2();
@@ -595,27 +686,38 @@ describe("pid-cache sweep — dual prefix v1 + v2 (§5.4)", () => {
     const sid = freshSidV2();
     const file = pc.cacheFilePathV2(NS, sid, CWD);
     // shape looks alive but lacks the v2 version tag → corrupt for a v2 file.
-    fs.writeFileSync(file, JSON.stringify({ namespace: NS, cwd: CWD, stablePid: 1, agentPid: 2, ts: Date.now() }));
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ namespace: NS, cwd: CWD, stablePid: 1, agentPid: 2, ts: Date.now() })
+    );
     const old = new Date(Date.now() - (pc.SWEEP_AGE_MS + 60_000));
     fs.utimesSync(file, old, old);
     pc.sweepStalePidCaches({ isProcessAlive: alwaysAlive });
-    assert.strictEqual(fs.existsSync(file), false, "a v2 file without version:2 is treated as dead");
+    assert.strictEqual(
+      fs.existsSync(file),
+      false,
+      "a v2 file without version:2 is treated as dead"
+    );
   });
 
   it("a v2 file with a malformed namespace/cwd/ts is corrupt → swept when old (full v2 shape)", () => {
     const old = new Date(Date.now() - (pc.SWEEP_AGE_MS + 60_000));
     for (const bad of [
-      { version: 2, cwd: CWD, stablePid: 1, agentPid: 2, ts: Date.now() },              // missing namespace
-      { version: 2, namespace: NS, stablePid: 1, agentPid: 2, ts: Date.now() },          // missing cwd
-      { version: 2, namespace: NS, cwd: CWD, stablePid: 1, agentPid: 2 },                // missing ts
-      { version: 2, namespace: "", cwd: CWD, stablePid: 1, agentPid: 2, ts: Date.now() },// empty namespace
+      { version: 2, cwd: CWD, stablePid: 1, agentPid: 2, ts: Date.now() }, // missing namespace
+      { version: 2, namespace: NS, stablePid: 1, agentPid: 2, ts: Date.now() }, // missing cwd
+      { version: 2, namespace: NS, cwd: CWD, stablePid: 1, agentPid: 2 }, // missing ts
+      { version: 2, namespace: "", cwd: CWD, stablePid: 1, agentPid: 2, ts: Date.now() }, // empty namespace
     ]) {
       const sid = freshSidV2();
       const file = pc.cacheFilePathV2(NS, sid, CWD);
       fs.writeFileSync(file, JSON.stringify(bad));
       fs.utimesSync(file, old, old);
       pc.sweepStalePidCaches({ isProcessAlive: alwaysAlive });
-      assert.strictEqual(fs.existsSync(file), false, `malformed v2 shape must be swept: ${JSON.stringify(bad)}`);
+      assert.strictEqual(
+        fs.existsSync(file),
+        false,
+        `malformed v2 shape must be swept: ${JSON.stringify(bad)}`
+      );
     }
   });
 });
@@ -683,7 +785,17 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     assert.ok(!path.basename(p3000).startsWith(pc.CACHE_PREFIX));
     assert.ok(!path.basename(p3000).startsWith(pc.CACHE_PREFIX_V2));
 
-    for (const bad of [0, -100, 1.5, NaN, 1e21, Number.MAX_SAFE_INTEGER + 1, "3000", null, undefined]) {
+    for (const bad of [
+      0,
+      -100,
+      1.5,
+      NaN,
+      1e21,
+      Number.MAX_SAFE_INTEGER + 1,
+      "3000",
+      null,
+      undefined,
+    ]) {
       assert.strictEqual(pc.snapshotBackoffFilePath(bad), null);
       assert.strictEqual(pc.writeSnapshotBackoff(bad), false);
       assert.strictEqual(pc.readSnapshotBackoff(bad), null);
@@ -697,7 +809,12 @@ describe("Windows snapshot failure backoff (#1432)", () => {
 
     const file = pc.snapshotBackoffFilePath(3000);
     const raw = JSON.parse(fs.readFileSync(file, "utf8"));
-    assert.deepStrictEqual(Object.keys(raw).sort(), ["expiresAtMs", "failedAtMs", "timeoutMs", "version"]);
+    assert.deepStrictEqual(Object.keys(raw).sort(), [
+      "expiresAtMs",
+      "failedAtMs",
+      "timeoutMs",
+      "version",
+    ]);
     assert.strictEqual(raw.version, pc.SNAPSHOT_BACKOFF_VERSION);
     assert.strictEqual(raw.timeoutMs, 3000);
     assert.strictEqual(raw.failedAtMs, t0);
@@ -709,9 +826,17 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     assert.strictEqual(hit1.expiresAtMs, t0 + 5000);
     assert.strictEqual(hit2.expiresAtMs, t0 + 5000, "reads must not renew TTL");
     assert.strictEqual(fs.statSync(file).mtimeMs, mtimeBefore, "reads must not touch mtime");
-    assert.strictEqual(pc.readSnapshotBackoff(5000, { nowMs: t0 + 100 }), null, "5000ms tier is independent");
+    assert.strictEqual(
+      pc.readSnapshotBackoff(5000, { nowMs: t0 + 100 }),
+      null,
+      "5000ms tier is independent"
+    );
 
-    assert.strictEqual(pc.readSnapshotBackoff(3000, { nowMs: t0 + 5000 }), null, "exact boundary is expired");
+    assert.strictEqual(
+      pc.readSnapshotBackoff(3000, { nowMs: t0 + 5000 }),
+      null,
+      "exact boundary is expired"
+    );
     assert.strictEqual(pc.readSnapshotBackoff(3000, { nowMs: t0 + 5001 }), null);
   });
 
@@ -723,11 +848,26 @@ describe("Windows snapshot failure backoff (#1432)", () => {
       JSON.stringify({ version: 99, timeoutMs: 3000, failedAtMs: t0, expiresAtMs: t0 + 5000 }),
       JSON.stringify({ version: 1, timeoutMs: 5000, failedAtMs: t0, expiresAtMs: t0 + 5000 }),
       JSON.stringify({ version: 1, timeoutMs: 3000, failedAtMs: t0, expiresAtMs: t0 }),
-      JSON.stringify({ version: 1, timeoutMs: 3000, failedAtMs: t0, expiresAtMs: t0 + pc.MAX_SNAPSHOT_BACKOFF_TTL_MS + 1 }),
-      JSON.stringify({ version: 1, timeoutMs: 3000, failedAtMs: t0 + pc.MAX_SNAPSHOT_BACKOFF_TTL_MS + 1000, expiresAtMs: t0 + pc.MAX_SNAPSHOT_BACKOFF_TTL_MS + 6000 }),
+      JSON.stringify({
+        version: 1,
+        timeoutMs: 3000,
+        failedAtMs: t0,
+        expiresAtMs: t0 + pc.MAX_SNAPSHOT_BACKOFF_TTL_MS + 1,
+      }),
+      JSON.stringify({
+        version: 1,
+        timeoutMs: 3000,
+        failedAtMs: t0 + pc.MAX_SNAPSHOT_BACKOFF_TTL_MS + 1000,
+        expiresAtMs: t0 + pc.MAX_SNAPSHOT_BACKOFF_TTL_MS + 6000,
+      }),
       // Backward clock jump where failedAtMs is within +60s and TTL <= 60s,
       // but remaining suppression (expiresAtMs - now) exceeds MAX_SNAPSHOT_BACKOFF_TTL_MS (60s).
-      JSON.stringify({ version: 1, timeoutMs: 3000, failedAtMs: t0 + 50_000, expiresAtMs: t0 + 90_000 }),
+      JSON.stringify({
+        version: 1,
+        timeoutMs: 3000,
+        failedAtMs: t0 + 50_000,
+        expiresAtMs: t0 + 90_000,
+      }),
       // Oversized payload (> 4096 bytes) must be rejected before JSON.parse.
       `${JSON.stringify({ version: 1, timeoutMs: 3000, failedAtMs: t0, expiresAtMs: t0 + 5000 })}${" ".repeat(4200)}`,
     ]) {
@@ -763,14 +903,30 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     }
     try {
       if (symlinkCreated) {
-        assert.strictEqual(pc.readSnapshotBackoff(4000, { nowMs: t0 + 100 }), null, "must not follow backoff symlink");
+        assert.strictEqual(
+          pc.readSnapshotBackoff(4000, { nowMs: t0 + 100 }),
+          null,
+          "must not follow backoff symlink"
+        );
         pc.sweepStalePidCaches({ nowMs: t0 + 100, isProcessAlive: () => true });
-        assert.strictEqual(fs.existsSync(oversized), false, "symlinked backoff entry must be swept");
-        assert.strictEqual(fs.existsSync(target), true, "symlink target itself must not be removed");
+        assert.strictEqual(
+          fs.existsSync(oversized),
+          false,
+          "symlinked backoff entry must be swept"
+        );
+        assert.strictEqual(
+          fs.existsSync(target),
+          true,
+          "symlink target itself must not be removed"
+        );
       }
     } finally {
-      try { fs.unlinkSync(oversized); } catch {}
-      try { fs.unlinkSync(target); } catch {}
+      try {
+        fs.unlinkSync(oversized);
+      } catch {}
+      try {
+        fs.unlinkSync(target);
+      } catch {}
     }
   });
 
@@ -782,8 +938,16 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     fs.writeFileSync(corruptFile, "bad-json", "utf8");
 
     pc.sweepStalePidCaches({ nowMs: t0 + 2500, isProcessAlive: () => true });
-    assert.strictEqual(fs.existsSync(pc.snapshotBackoffFilePath(3000)), true, "active 3000ms backoff must survive sweep");
-    assert.strictEqual(fs.existsSync(pc.snapshotBackoffFilePath(5000)), false, "expired 5000ms backoff is swept");
+    assert.strictEqual(
+      fs.existsSync(pc.snapshotBackoffFilePath(3000)),
+      true,
+      "active 3000ms backoff must survive sweep"
+    );
+    assert.strictEqual(
+      fs.existsSync(pc.snapshotBackoffFilePath(5000)),
+      false,
+      "expired 5000ms backoff is swept"
+    );
     assert.strictEqual(fs.existsSync(corruptFile), false, "corrupt backoff file is swept");
 
     pc.clearSnapshotBackoff(3000);
@@ -792,8 +956,14 @@ describe("Windows snapshot failure backoff (#1432)", () => {
 
   it("PR #1442 follow-up: preserves fresher backoff under out-of-order writes", () => {
     // Fresher write (6.5s -> 11.5s) followed by late older write (3.0s -> 8.0s at 7.4s)
-    assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base + 6500, currentNowMs: base + 6500 }), true);
-    assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base + 3000, currentNowMs: base + 7400 }), true);
+    assert.strictEqual(
+      pc.writeSnapshotBackoff(3000, { nowMs: base + 6500, currentNowMs: base + 6500 }),
+      true
+    );
+    assert.strictEqual(
+      pc.writeSnapshotBackoff(3000, { nowMs: base + 3000, currentNowMs: base + 7400 }),
+      true
+    );
     const kept = pc.readSnapshotBackoff(3000, { nowMs: base + 8050 });
     assert.ok(kept);
     assert.strictEqual(kept.failedAtMs, base + 6500);
@@ -802,26 +972,45 @@ describe("Windows snapshot failure backoff (#1432)", () => {
 
   it("PR #1442 follow-up: rejects already-expired writes", () => {
     assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base + 6500 }), true);
-    assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base + 1000, currentNowMs: base + 7000 }), false);
-    assert.strictEqual(pc.readSnapshotBackoff(3000, { nowMs: base + 8050 }).expiresAtMs, base + 11500);
+    assert.strictEqual(
+      pc.writeSnapshotBackoff(3000, { nowMs: base + 1000, currentNowMs: base + 7000 }),
+      false
+    );
+    assert.strictEqual(
+      pc.readSnapshotBackoff(3000, { nowMs: base + 8050 }).expiresAtMs,
+      base + 11500
+    );
   });
 
   it("PR #1442 follow-up: replaces a corrupt record on write", () => {
     fs.writeFileSync(pc.snapshotBackoffFilePath(3000), "{corrupt", "utf8");
-    assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base + 9000, currentNowMs: base + 9000 }), true);
-    assert.strictEqual(pc.readSnapshotBackoff(3000, { nowMs: base + 9100 }).expiresAtMs, base + 14000);
+    assert.strictEqual(
+      pc.writeSnapshotBackoff(3000, { nowMs: base + 9000, currentNowMs: base + 9000 }),
+      true
+    );
+    assert.strictEqual(
+      pc.readSnapshotBackoff(3000, { nowMs: base + 9100 }).expiresAtMs,
+      base + 14000
+    );
   });
 
   it("PR #1442 follow-up: recovers a dead owner lock after ESRCH", (t) => {
     const deadPid = 2147483640;
     const kill = process.kill;
     t.mock.method(process, "kill", (pid, signal) => {
-      if (pid === deadPid && signal === 0) throw Object.assign(new Error("ESRCH"), { code: "ESRCH" });
+      if (pid === deadPid && signal === 0)
+        throw Object.assign(new Error("ESRCH"), { code: "ESRCH" });
       return kill(pid, signal);
     });
     writeLockOwner(deadPid);
-    assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base + 12000, currentNowMs: base + 12000 }), true);
-    assert.strictEqual(pc.readSnapshotBackoff(3000, { nowMs: base + 12100 }).expiresAtMs, base + 17000);
+    assert.strictEqual(
+      pc.writeSnapshotBackoff(3000, { nowMs: base + 12000, currentNowMs: base + 12000 }),
+      true
+    );
+    assert.strictEqual(
+      pc.readSnapshotBackoff(3000, { nowMs: base + 12100 }).expiresAtMs,
+      base + 17000
+    );
     assert.strictEqual(fs.existsSync(lockPath()), false, "recovered lock must be released cleanly");
   });
 
@@ -837,17 +1026,22 @@ describe("Windows snapshot failure backoff (#1432)", () => {
       "const ok = pc.writeSnapshotBackoff(3000, { nowMs: failedAt, currentNowMs: currentNow });",
       "if (!ok) process.exit(2);",
     ].join("\n");
-    const runWorker = (failedAt, currentNow) => new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, ["-e", workerCode, String(failedAt), String(currentNow)], {
-        stdio: "ignore",
-        windowsHide: true,
+    const runWorker = (failedAt, currentNow) =>
+      new Promise((resolve, reject) => {
+        const child = spawn(
+          process.execPath,
+          ["-e", workerCode, String(failedAt), String(currentNow)],
+          {
+            stdio: "ignore",
+            windowsHide: true,
+          }
+        );
+        child.once("error", reject);
+        child.once("exit", (code) => {
+          if (code === 0 || code === 2) resolve(code === 0);
+          else reject(new Error(`worker exit ${code}`));
+        });
       });
-      child.once("error", reject);
-      child.once("exit", (code) => {
-        if (code === 0 || code === 2) resolve(code === 0);
-        else reject(new Error(`worker exit ${code}`));
-      });
-    });
     const [olderSucceeded, newerSucceeded] = await Promise.all([
       runWorker(base + 3000, base + 7400),
       runWorker(base + 6500, base + 6500),
@@ -857,7 +1051,11 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     assert.ok(finalRec);
     assert.strictEqual(finalRec.failedAtMs, base + (newerSucceeded ? 6500 : 3000));
     assert.strictEqual(finalRec.expiresAtMs, base + (newerSucceeded ? 11500 : 8000));
-    assert.strictEqual(fs.existsSync(lockPath()), false, "no leftover lock directory after concurrent writes");
+    assert.strictEqual(
+      fs.existsSync(lockPath()),
+      false,
+      "no leftover lock directory after concurrent writes"
+    );
   });
 
   it("PR #1442 follow-up: a live lock blocks both writes and clears", () => {
@@ -990,7 +1188,11 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     setLockMtime(reclaimPath, -11_000);
     waits.length = 0;
     assert.strictEqual(pc.writeSnapshotBackoff(3000, { nowMs: base }), true);
-    assert.deepStrictEqual(waits, [5], "clearing a stale reclaim lock defers recovery to the next attempt");
+    assert.deepStrictEqual(
+      waits,
+      [5],
+      "clearing a stale reclaim lock defers recovery to the next attempt"
+    );
     assert.strictEqual(fs.existsSync(reclaimPath), false);
     assert.strictEqual(fs.existsSync(lockPath()), false);
   });
@@ -1066,7 +1268,8 @@ describe("Windows snapshot failure backoff (#1432)", () => {
     const renameSync = fs.renameSync;
     let publications = 0;
     t.mock.method(fs, "renameSync", (from, to) => {
-      if (to === lockPath() && ++publications === 1) throw Object.assign(new Error("EPERM"), { code: "EPERM" });
+      if (to === lockPath() && ++publications === 1)
+        throw Object.assign(new Error("EPERM"), { code: "EPERM" });
       return renameSync(from, to);
     });
     const waits = mockBackoffWait();
@@ -1146,7 +1349,9 @@ describe("Windows snapshot failure backoff (#1432)", () => {
   });
 
   it("PR #1442 follow-up: timed clear tolerates a missing record and releases its lock", () => {
-    assert.doesNotThrow(() => pc.clearSnapshotBackoff(3000, { succeededAtMs: base, currentNowMs: base }));
+    assert.doesNotThrow(() =>
+      pc.clearSnapshotBackoff(3000, { succeededAtMs: base, currentNowMs: base })
+    );
     assert.strictEqual(fs.existsSync(lockPath()), false);
   });
 

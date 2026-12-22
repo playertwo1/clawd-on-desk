@@ -20,13 +20,16 @@ describe("taskbar helpers", () => {
     for (const platform of ["win32", "linux", "darwin"]) {
       let callCount = 0;
       let lastValue = null;
-      __test.keepOutOfTaskbarForPlatform({
-        isDestroyed: () => false,
-        setSkipTaskbar(value) {
-          callCount += 1;
-          lastValue = value;
+      __test.keepOutOfTaskbarForPlatform(
+        {
+          isDestroyed: () => false,
+          setSkipTaskbar(value) {
+            callCount += 1;
+            lastValue = value;
+          },
         },
-      }, platform);
+        platform
+      );
 
       assert.strictEqual(callCount, __test.shouldKeepOutOfTaskbar(platform) ? 1 : 0);
       if (callCount) assert.strictEqual(lastValue, true);

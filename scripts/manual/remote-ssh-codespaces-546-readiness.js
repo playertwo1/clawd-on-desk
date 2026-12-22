@@ -10,10 +10,7 @@ const childProcess = require("node:child_process");
 const crypto = require("node:crypto");
 const http = require("node:http");
 const path = require("node:path");
-const {
-  buildPersistentReadinessCommand,
-  buildSshArgs,
-} = require("../../src/remote-ssh-runtime");
+const { buildPersistentReadinessCommand, buildSshArgs } = require("../../src/remote-ssh-runtime");
 const { resolveRemoteRuntimeLayout } = require("../../src/remote-ssh-layout");
 const { quoteForPosixShellArg } = require("../../src/remote-ssh-quote");
 
@@ -34,6 +31,7 @@ function parseArgs(argv) {
   if (!out["ssh-config"] || !path.isAbsolute(out["ssh-config"])) {
     throw new Error("--ssh-config must be an absolute path");
   }
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (!out.host || /[\x00-\x1f\x7f]/.test(out.host)) {
     throw new Error("--host is required");
   }
@@ -50,13 +48,16 @@ function isExpectedWrongNonce(received, identityNonce, expectedNonce) {
   return received === identityNonce && received !== expectedNonce;
 }
 
-function spawnToClose(args, {
-  input,
-  keepStdinOpen = false,
-  timeoutMs = SSH_OPERATION_TIMEOUT_MS,
-  drainTimeoutMs = SSH_DRAIN_TIMEOUT_MS,
-  spawnFn = childProcess.spawn,
-} = {}) {
+function spawnToClose(
+  args,
+  {
+    input,
+    keepStdinOpen = false,
+    timeoutMs = SSH_OPERATION_TIMEOUT_MS,
+    drainTimeoutMs = SSH_DRAIN_TIMEOUT_MS,
+    spawnFn = childProcess.spawn,
+  } = {}
+) {
   return new Promise((resolve, reject) => {
     const child = spawnFn("ssh", args, {
       env: { ...process.env, LANG: "C", LC_ALL: "C" },
@@ -79,15 +80,21 @@ function spawnToClose(args, {
       fn(value);
     };
     const timeoutError = (drainVerified) => {
-      const err = new Error(drainVerified
-        ? "SSH operation exceeded its deadline"
-        : "SSH operation exceeded its deadline and did not reach close");
+      const err = new Error(
+        drainVerified
+          ? "SSH operation exceeded its deadline"
+          : "SSH operation exceeded its deadline and did not reach close"
+      );
       err.code = drainVerified ? "operation_timeout" : "transport_drain_timeout";
       err.drainVerified = drainVerified;
       return err;
     };
-    child.stdout.on("data", (chunk) => { stdout = appendBounded(stdout, chunk); });
-    child.stderr.on("data", (chunk) => { stderr = appendBounded(stderr, chunk); });
+    child.stdout.on("data", (chunk) => {
+      stdout = appendBounded(stdout, chunk);
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr = appendBounded(stderr, chunk);
+    });
     child.once("error", (err) => {
       err.drainVerified = true;
       settle(reject, err);
@@ -111,16 +118,26 @@ function spawnToClose(args, {
     operationTimer = setTimeout(() => {
       timedOut = true;
       if (child.stdin && !child.stdin.writableEnded && !child.stdin.destroyed) {
-        try { child.stdin.end(); } catch {}
+        try {
+          child.stdin.end();
+        } catch {}
       }
       drainTimer = setTimeout(() => {
         // A killed outer ssh.exe would not prove that its nested gh stdio
         // proxy drained. Detach local handles, report the unverified drain,
         // and never start cleanup or other SSH work from this helper run.
-        try { child.stdin.destroy(); } catch {}
-        try { child.stdout.destroy(); } catch {}
-        try { child.stderr.destroy(); } catch {}
-        try { child.unref(); } catch {}
+        try {
+          child.stdin.destroy();
+        } catch {}
+        try {
+          child.stdout.destroy();
+        } catch {}
+        try {
+          child.stderr.destroy();
+        } catch {}
+        try {
+          child.unref();
+        } catch {}
         settle(reject, timeoutError(false));
       }, drainTimeoutMs);
     }, timeoutMs);
@@ -162,16 +179,19 @@ async function main() {
     layoutVersion: 1,
   };
   const layout = resolveRemoteRuntimeLayout(profile);
-  const identity = Buffer.from(JSON.stringify({
-    version: 2,
-    installId: profile.installId,
-    profileId: profile.id,
-    runtimeKey: profile.runtimeKey,
-    layoutVersion: profile.layoutVersion,
-    remotePort,
-    deployedAt: Date.now(),
-    routingNonce: identityNonce,
-  }), "utf8").toString("base64");
+  const identity = Buffer.from(
+    JSON.stringify({
+      version: 2,
+      installId: profile.installId,
+      profileId: profile.id,
+      runtimeKey: profile.runtimeKey,
+      layoutVersion: profile.layoutVersion,
+      remotePort,
+      deployedAt: Date.now(),
+      routingNonce: identityNonce,
+    }),
+    "utf8"
+  ).toString("base64");
   const identityDir = path.posix.dirname(layout.identityFile);
   const setupCommand = [
     "umask 077",
@@ -201,16 +221,14 @@ async function main() {
   let resultPayload = null;
   try {
     setupAttempted = true;
-    const setup = await spawnToClose(
-      buildSshArgs(profile).concat([setupCommand]),
-      { input: identity },
-    );
+    const setup = await spawnToClose(buildSshArgs(profile).concat([setupCommand]), {
+      input: identity,
+    });
     if (setup.code !== 0) throw new Error(`setup SSH exited ${String(setup.code)}`);
 
-    const nodeResult = await spawnToClose(
-      buildSshArgs(profile).concat(["command -v node"]),
-    );
+    const nodeResult = await spawnToClose(buildSshArgs(profile).concat(["command -v node"]));
     const nodeBin = nodeResult.stdout.toString("utf8").trim();
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     if (nodeResult.code !== 0 || !nodeBin.startsWith("/") || /[\r\n\x00]/.test(nodeBin)) {
       throw new Error("could not resolve an absolute remote Node path");
     }
@@ -222,20 +240,25 @@ async function main() {
       probeWindowMs: 12000,
     });
     const forward = `127.0.0.1:${remotePort}:127.0.0.1:${localPort}`;
-    const result = await spawnToClose(buildSshArgs(profile, {
-      extraOpts: [
-        "-v",
-        "-R", forward,
-        "-o", "ExitOnForwardFailure=yes",
-        "-o", "ServerAliveInterval=5",
-        "-o", "ServerAliveCountMax=2",
-      ],
-    }).concat([command]), { keepStdinOpen: true });
+    const result = await spawnToClose(
+      buildSshArgs(profile, {
+        extraOpts: [
+          "-v",
+          "-R",
+          forward,
+          "-o",
+          "ExitOnForwardFailure=yes",
+          "-o",
+          "ServerAliveInterval=5",
+          "-o",
+          "ServerAliveCountMax=2",
+        ],
+      }).concat([command]),
+      { keepStdinOpen: true }
+    );
     const markerSeen = result.stdout.includes(Buffer.from(`__CLAWD_REMOTE_READY__:${challenge}`));
-    const ok = result.code === 3
-      && markerSeen === false
-      && requestCount === 1
-      && wrongNonceRejected;
+    const ok =
+      result.code === 3 && markerSeen === false && requestCount === 1 && wrongNonceRejected;
     resultPayload = {
       version: 1,
       scenario: "V10",
@@ -255,13 +278,19 @@ async function main() {
     if (setupAttempted && cleanupAllowed) {
       try {
         const cleanup = await spawnToClose(buildSshArgs(profile).concat([cleanupCommand]));
-        if (cleanup.code !== 0) throw new Error(`cleanup SSH exited ${String(cleanup.code)}`);
+        if (cleanup.code !== 0) {
+          cleanupWarning = "exact test-root cleanup did not complete";
+          if (!primaryError) {
+            primaryError = new Error(`cleanup SSH exited ${String(cleanup.code)}`);
+          }
+        }
       } catch (err) {
         cleanupWarning = "exact test-root cleanup did not complete";
         if (!primaryError) primaryError = err;
       }
     } else if (setupAttempted) {
-      cleanupWarning = "exact test-root cleanup was skipped because transport drain was not verified";
+      cleanupWarning =
+        "exact test-root cleanup was skipped because transport drain was not verified";
     }
   }
   if (resultPayload) process.stdout.write(`${JSON.stringify(resultPayload)}\n`);
@@ -274,7 +303,9 @@ async function main() {
 if (require.main === module) {
   main().catch((err) => {
     const warning = err && err.cleanupWarning ? `; ${err.cleanupWarning}` : "";
-    process.stderr.write(`V10 readiness harness failed: ${String(err && err.message || err).slice(0, 240)}${warning}\n`);
+    process.stderr.write(
+      `V10 readiness harness failed: ${String((err && err.message) || err).slice(0, 240)}${warning}\n`
+    );
     process.exitCode = 1;
   });
 }

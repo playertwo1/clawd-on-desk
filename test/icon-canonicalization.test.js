@@ -29,7 +29,7 @@ test("ordinary tray and README callers use the canonical application icon", () =
   assert.strictEqual(
     fs.existsSync(RETIRED_TRAY_ICON),
     false,
-    "the byte-identical assets/tray-icon.png copy must stay retired",
+    "the byte-identical assets/tray-icon.png copy must stay retired"
   );
 
   for (const relativePath of ["src/main.js", "src/menu.js"]) {
@@ -37,12 +37,12 @@ test("ordinary tray and README callers use the canonical application icon", () =
     assert.match(
       source,
       /iconPath: path\.join\(__dirname, "\.\.\/assets\/icon\.png"\)/,
-      `${relativePath} should load the canonical icon for Windows/Linux trays`,
+      `${relativePath} should load the canonical icon for Windows/Linux trays`
     );
     assert.doesNotMatch(
       source,
       /assets\/tray-icon\.png/,
-      `${relativePath} must not restore the retired ordinary tray icon`,
+      `${relativePath} must not restore the retired ordinary tray icon`
     );
   }
 
@@ -62,14 +62,14 @@ test("canonical and tray-specific icons remain packaged", () => {
   for (const relativePath of PACKAGED_ICON_ASSETS) {
     assert.ok(
       pkg.build.files.some((pattern) => minimatch(relativePath, pattern)),
-      `${relativePath} must remain matched by build.files`,
+      `${relativePath} must remain matched by build.files`
     );
   }
 });
 
 test("asset policy owns only the canonical ordinary application icon", () => {
   const policy = JSON.parse(
-    fs.readFileSync(path.join(ROOT, "tools", "repository-asset-policy.json"), "utf8"),
+    fs.readFileSync(path.join(ROOT, "tools", "repository-asset-policy.json"), "utf8")
   );
   const entries = Array.isArray(policy.entries) ? policy.entries : [];
   const canonical = entries.find((entry) => entry.path === "assets/icon.png");
@@ -80,6 +80,6 @@ test("asset policy owns only the canonical ordinary application icon", () => {
   assert.strictEqual(
     entries.some((entry) => entry.path === "assets/tray-icon.png"),
     false,
-    "asset policy must not retain a stale entry for the retired duplicate",
+    "asset policy must not retain a stale entry for the retired duplicate"
   );
 });

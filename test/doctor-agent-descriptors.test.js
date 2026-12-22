@@ -24,7 +24,7 @@ describe("doctor agent descriptors", () => {
         "grok-build",
         "kiro-cli",
         "kirocrew",
-      "kiro-desktop",
+        "kiro-desktop",
         "kimi-cli",
         "qwen-code",
         "zcode",
@@ -71,11 +71,20 @@ describe("doctor agent descriptors", () => {
 
     assert.strictEqual(getAgentDescriptor("codex").parentDir, codex.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("codex").configPath, codex.DEFAULT_CONFIG_PATH);
-    assert.strictEqual(getAgentDescriptor("codex").supplementary.configPath, codex.DEFAULT_FEATURES_CONFIG);
+    assert.strictEqual(
+      getAgentDescriptor("codex").supplementary.configPath,
+      codex.DEFAULT_FEATURES_CONFIG
+    );
 
     assert.strictEqual(getAgentDescriptor("copilot-cli").parentDir, copilot.resolveCopilotHome());
-    assert.strictEqual(getAgentDescriptor("copilot-cli").configPath, copilot.resolveCopilotHooksPath());
-    assert.strictEqual(getAgentDescriptor("copilot-cli").settingsPath, copilot.resolveCopilotSettingsPath());
+    assert.strictEqual(
+      getAgentDescriptor("copilot-cli").configPath,
+      copilot.resolveCopilotHooksPath()
+    );
+    assert.strictEqual(
+      getAgentDescriptor("copilot-cli").settingsPath,
+      copilot.resolveCopilotSettingsPath()
+    );
 
     assert.strictEqual(getAgentDescriptor("cursor-agent").parentDir, cursor.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("cursor-agent").configPath, cursor.DEFAULT_CONFIG_PATH);
@@ -83,8 +92,14 @@ describe("doctor agent descriptors", () => {
     assert.strictEqual(getAgentDescriptor("gemini-cli").parentDir, gemini.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("gemini-cli").configPath, gemini.DEFAULT_CONFIG_PATH);
 
-    assert.strictEqual(getAgentDescriptor("antigravity-cli").parentDir, antigravity.DEFAULT_PARENT_DIR);
-    assert.strictEqual(getAgentDescriptor("antigravity-cli").configPath, antigravity.DEFAULT_CONFIG_PATH);
+    assert.strictEqual(
+      getAgentDescriptor("antigravity-cli").parentDir,
+      antigravity.DEFAULT_PARENT_DIR
+    );
+    assert.strictEqual(
+      getAgentDescriptor("antigravity-cli").configPath,
+      antigravity.DEFAULT_CONFIG_PATH
+    );
 
     assert.strictEqual(getAgentDescriptor("codebuddy").parentDir, codebuddy.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("codebuddy").configPath, codebuddy.DEFAULT_CONFIG_PATH);
@@ -106,7 +121,10 @@ describe("doctor agent descriptors", () => {
     assert.strictEqual(getAgentDescriptor("kiro-cli").configPath, kiro.DEFAULT_AGENTS_DIR);
     assert.strictEqual(getAgentDescriptor("kirocrew").parentDir, kirocrew.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("kirocrew").configPath, kirocrew.DEFAULT_HOOKS_PATH);
-    assert.deepStrictEqual(getAgentDescriptor("kirocrew").hookEvents, kirocrew.KIROCREW_HOOK_EVENTS);
+    assert.deepStrictEqual(
+      getAgentDescriptor("kirocrew").hookEvents,
+      kirocrew.KIROCREW_HOOK_EVENTS
+    );
     assert.strictEqual(getAgentDescriptor("kirocrew").flatArrayHookEvents, true);
 
     assert.strictEqual(getAgentDescriptor("kimi-cli").parentDir, kimi.DEFAULT_PARENT_DIR);
@@ -123,10 +141,19 @@ describe("doctor agent descriptors", () => {
     assert.strictEqual(getAgentDescriptor("zcode").hookExecutorShape, "zcode-process");
     assert.deepStrictEqual(getAgentDescriptor("zcode").hookEvents, zcode.ZCODE_HOOK_EVENTS);
 
-    assert.strictEqual(getAgentDescriptor("codewhale").parentDir, path.dirname(codewhale.resolveCodewhaleConfigPath()));
-    assert.strictEqual(getAgentDescriptor("codewhale").configPath, codewhale.resolveCodewhaleConfigPath());
+    assert.strictEqual(
+      getAgentDescriptor("codewhale").parentDir,
+      path.dirname(codewhale.resolveCodewhaleConfigPath())
+    );
+    assert.strictEqual(
+      getAgentDescriptor("codewhale").configPath,
+      codewhale.resolveCodewhaleConfigPath()
+    );
     assert.strictEqual(getAgentDescriptor("codewhale").marker, "managed by clawd-on-desk");
-    assert.deepStrictEqual(getAgentDescriptor("codewhale").hookEvents, codewhale.HOOK_ENTRIES.map((entry) => entry[0]));
+    assert.deepStrictEqual(
+      getAgentDescriptor("codewhale").hookEvents,
+      codewhale.HOOK_ENTRIES.map((entry) => entry[0])
+    );
 
     assert.strictEqual(getAgentDescriptor("opencode").parentDir, opencode.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("opencode").configPath, opencode.DEFAULT_CONFIG_PATH);
@@ -156,28 +183,43 @@ describe("doctor agent descriptors", () => {
     const reasonix = require("../hooks/reasonix-install");
     assert.strictEqual(getAgentDescriptor("reasonix").parentDir, reasonix.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("reasonix").configPath, reasonix.DEFAULT_CONFIG_PATH);
-    assert.deepStrictEqual(getAgentDescriptor("reasonix").configTargets, reasonix.DEFAULT_CONFIG_TARGETS);
+    assert.deepStrictEqual(
+      getAgentDescriptor("reasonix").configTargets,
+      reasonix.DEFAULT_CONFIG_TARGETS
+    );
     assert.strictEqual(getAgentDescriptor("reasonix").preferExistingConfigFile, true);
     assert.strictEqual(getAgentDescriptor("reasonix").marker, reasonix.MARKER);
-    assert.deepStrictEqual(getAgentDescriptor("reasonix").hookEvents, reasonix.REASONIX_HOOK_EVENTS);
+    assert.deepStrictEqual(
+      getAgentDescriptor("reasonix").hookEvents,
+      reasonix.REASONIX_HOOK_EVENTS
+    );
 
     const qoderwork = require("../hooks/qoderwork-install");
     assert.strictEqual(getAgentDescriptor("qoderwork").parentDir, qoderwork.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("qoderwork").configPath, qoderwork.DEFAULT_CONFIG_PATH);
     assert.strictEqual(getAgentDescriptor("qoderwork").marker, qoderwork.MARKER);
-    assert.deepStrictEqual(getAgentDescriptor("qoderwork").hookEvents, qoderwork.QODERWORK_HOOK_EVENTS);
+    assert.deepStrictEqual(
+      getAgentDescriptor("qoderwork").hookEvents,
+      qoderwork.QODERWORK_HOOK_EVENTS
+    );
 
     const traecode = require("../hooks/traecode-install");
     assert.strictEqual(getAgentDescriptor("traecode").parentDir, traecode.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("traecode").configPath, traecode.DEFAULT_CONFIG_PATH);
     assert.strictEqual(getAgentDescriptor("traecode").marker, traecode.MARKER);
-    assert.deepStrictEqual(getAgentDescriptor("traecode").hookEvents, traecode.TRAECODE_HOOK_EVENTS);
+    assert.deepStrictEqual(
+      getAgentDescriptor("traecode").hookEvents,
+      traecode.TRAECODE_HOOK_EVENTS
+    );
 
     const qwenwork = require("../hooks/qwenwork-install");
     assert.strictEqual(getAgentDescriptor("qwenwork").parentDir, qwenwork.DEFAULT_PARENT_DIR);
     assert.strictEqual(getAgentDescriptor("qwenwork").configPath, qwenwork.DEFAULT_CONFIG_PATH);
     assert.strictEqual(getAgentDescriptor("qwenwork").marker, qwenwork.MARKER);
-    assert.deepStrictEqual(getAgentDescriptor("qwenwork").hookEvents, qwenwork.QWENWORK_HOOK_EVENTS);
+    assert.deepStrictEqual(
+      getAgentDescriptor("qwenwork").hookEvents,
+      qwenwork.QWENWORK_HOOK_EVENTS
+    );
 
     const dsh = require("../hooks/dsh-install");
     assert.strictEqual(getAgentDescriptor("deepseek-harness").parentDir, dsh.resolveDshHome());
@@ -245,7 +287,10 @@ describe("doctor agent descriptors", () => {
     assert.strictEqual(descriptor.marker, "managed by clawd-on-desk");
     assert.strictEqual(descriptor.commandMarker, "codewhale-hook.js");
     assert.strictEqual(descriptor.nested, true);
-    assert.deepStrictEqual(descriptor.hookEvents, codewhale.HOOK_ENTRIES.map((entry) => entry[0]));
+    assert.deepStrictEqual(
+      descriptor.hookEvents,
+      codewhale.HOOK_ENTRIES.map((entry) => entry[0])
+    );
   });
 
   it("CodeWhale descriptor honors CODEWHALE_CONFIG_PATH at module-load time", () => {
@@ -279,11 +324,11 @@ describe("doctor agent descriptors", () => {
     // COPILOT_HOME, blow the require cache for both the descriptor module
     // and the installer it depends on, then re-require and verify all three
     // path fields reflect the env.
-    const path = require("node:path");
+    const nodePath = require("node:path");
     const os = require("node:os");
     const fs = require("node:fs");
 
-    const tempHome = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-copilot-env-desc-"));
+    const tempHome = fs.mkdtempSync(nodePath.join(os.tmpdir(), "clawd-copilot-env-desc-"));
     const prevEnv = process.env.COPILOT_HOME;
     process.env.COPILOT_HOME = tempHome;
 
@@ -298,10 +343,13 @@ describe("doctor agent descriptors", () => {
       const { getAgentDescriptor: getFresh } = require("../src/doctor-detectors/agent-descriptors");
       const desc = getFresh("copilot-cli");
 
-      assert.strictEqual(desc.parentDir, tempHome,
-        "descriptor.parentDir should resolve to $COPILOT_HOME, not ~/.copilot");
-      assert.strictEqual(desc.configPath, path.join(tempHome, "hooks", "hooks.json"));
-      assert.strictEqual(desc.settingsPath, path.join(tempHome, "settings.json"));
+      assert.strictEqual(
+        desc.parentDir,
+        tempHome,
+        "descriptor.parentDir should resolve to $COPILOT_HOME, not ~/.copilot"
+      );
+      assert.strictEqual(desc.configPath, nodePath.join(tempHome, "hooks", "hooks.json"));
+      assert.strictEqual(desc.settingsPath, nodePath.join(tempHome, "settings.json"));
     } finally {
       // Restore cache + env so downstream tests see the original module.
       if (prevInstallerCache) require.cache[installerPath] = prevInstallerCache;
@@ -332,11 +380,11 @@ describe("doctor agent descriptors", () => {
     // PI_CONFIG_DIR / PI_CODING_AGENT_DIR / OMP_PROFILE move. A descriptor
     // frozen to the default would have Doctor judge — and the installation
     // detector look in — a directory OMP never reads.
-    const path = require("node:path");
+    const nodePath = require("node:path");
     const os = require("node:os");
     const fs = require("node:fs");
 
-    const tempAgentDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-omp-agent-dir-"));
+    const tempAgentDir = fs.mkdtempSync(nodePath.join(os.tmpdir(), "clawd-omp-agent-dir-"));
     const prevEnv = {
       PI_CODING_AGENT_DIR: process.env.PI_CODING_AGENT_DIR,
       OMP_PROFILE: process.env.OMP_PROFILE,
@@ -354,9 +402,14 @@ describe("doctor agent descriptors", () => {
     delete require.cache[descriptorsPath];
 
     try {
-      const descriptor = require("../src/doctor-detectors/agent-descriptors").getAgentDescriptor("omp");
-      assert.strictEqual(descriptor.parentDir, tempAgentDir,
-        "descriptor.parentDir should follow PI_CODING_AGENT_DIR");
+      const descriptor = require("../src/doctor-detectors/agent-descriptors").getAgentDescriptor(
+        "omp"
+      );
+      assert.strictEqual(
+        descriptor.parentDir,
+        tempAgentDir,
+        "descriptor.parentDir should follow PI_CODING_AGENT_DIR"
+      );
       assert.strictEqual(
         descriptor.configPath,
         path.join(tempAgentDir, "extensions", "clawd-on-desk")

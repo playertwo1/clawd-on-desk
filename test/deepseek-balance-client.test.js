@@ -13,15 +13,21 @@ function mockRequest(route) {
     request(endpoint, options, callback) {
       const req = new EventEmitter();
       calls.push({ endpoint, options, req });
-      req.setTimeout = (ms, fn) => { req.timeoutMs = ms; req.timeout = fn; };
-      req.destroy = () => { req.destroyed = true; };
-      req.end = () => process.nextTick(() => {
-        if (route.hang) return;
-        if (route.error) return req.emit("error", new Error("sk-private-reflected"));
-        const res = Readable.from([Buffer.from(route.body ?? "{}")]);
-        res.statusCode = route.statusCode ?? 200;
-        callback(res);
-      });
+      req.setTimeout = (ms, fn) => {
+        req.timeoutMs = ms;
+        req.timeout = fn;
+      };
+      req.destroy = () => {
+        req.destroyed = true;
+      };
+      req.end = () =>
+        process.nextTick(() => {
+          if (route.hang) return;
+          if (route.error) return req.emit("error", new Error("sk-private-reflected"));
+          const res = Readable.from([Buffer.from(route.body ?? "{}")]);
+          res.statusCode = route.statusCode ?? 200;
+          callback(res);
+        });
       return req;
     },
   };
@@ -36,16 +42,25 @@ test("DeepSeek client uses the official fixed endpoint without redirects", async
   assert.equal(m.calls[0].options.headers.Authorization, "Bearer sk-private");
   assert.equal(m.calls[0].options.headers.Accept, "application/json");
   const redirect = mockRequest({ statusCode: 302 });
-  assert.equal((await createDeepseekBalanceClient({ request: redirect.request })
-    .fetchBalance("key")).kind, "http-error");
+  assert.equal(
+    (await createDeepseekBalanceClient({ request: redirect.request }).fetchBalance("key")).kind,
+    "http-error"
+  );
   assert.equal(redirect.calls.length, 1);
 });
 
-for (const [statusCode, kind] of [[401, "credential-rejected"], [402, "payment-required"],
-  [429, "rate-limited"], [500, "server-error"], [503, "server-error"]]) {
+for (const [statusCode, kind] of [
+  [401, "credential-rejected"],
+  [402, "payment-required"],
+  [429, "rate-limited"],
+  [500, "server-error"],
+  [503, "server-error"],
+]) {
   test(`DeepSeek client classifies HTTP ${statusCode} without response secrets`, async () => {
     const m = mockRequest({ statusCode, body: "sk-private-reflected" });
-    const result = await createDeepseekBalanceClient({ request: m.request }).fetchBalance("sk-private");
+    const result = await createDeepseekBalanceClient({ request: m.request }).fetchBalance(
+      "sk-private"
+    );
     assert.equal(result.kind, kind);
     assert.doesNotMatch(JSON.stringify(result), /sk-private/);
   });
@@ -58,10 +73,14 @@ test("DeepSeek client bounds time and response size and sanitizes network failur
   m.calls[0].req.timeout();
   assert.equal((await pending).kind, "timeout");
   const big = mockRequest({ body: "x".repeat(65537) });
-  assert.equal((await createDeepseekBalanceClient({ request: big.request })
-    .fetchBalance("key")).kind, "response-too-large");
+  assert.equal(
+    (await createDeepseekBalanceClient({ request: big.request }).fetchBalance("key")).kind,
+    "response-too-large"
+  );
   for (const route of [{ body: "not JSON" }, { body: "[]" }, { error: true }]) {
-    const result = await createDeepseekBalanceClient({ request: mockRequest(route).request }).fetchBalance("key");
+    const result = await createDeepseekBalanceClient({
+      request: mockRequest(route).request,
+    }).fetchBalance("key");
     assert.equal(result.kind, route.error ? "network-error" : "malformed-response");
     assert.doesNotMatch(JSON.stringify(result), /sk-private/);
   }

@@ -40,7 +40,11 @@ function makeRuntime(options = {}) {
     dismissPermissionsForDnd: () => {},
     focusTerminalWindow: () => {},
     focusHostPlatform: "darwin",
-    processKill: () => { const error = new Error("ESRCH"); error.code = "ESRCH"; throw error; },
+    processKill: () => {
+      const error = new Error("ESRCH");
+      error.code = "ESRCH";
+      throw error;
+    },
     getCursorScreenPoint: () => ({ x: 0, y: 0 }),
     recapSink: sink,
     isAgentEnabled: options.isAgentEnabled || (() => true),
@@ -79,15 +83,30 @@ describe("recap accepted ingress", () => {
     try {
       send(api, "SessionStart", "idle", { sessionStartSource: "startup", recapOccurredAt: 1001 });
       send(api, "PreToolUse", "working", { toolUseId: "tool-secret", recapOccurredAt: 1002 });
-      send(api, "Stop", "attention", { assistantLastOutput: "private answer", recapOccurredAt: 1003 });
-      send(api, "Stop", "attention", { assistantLastOutput: "private answer", recapOccurredAt: 1004 });
-      assert.deepStrictEqual(sink.snapshot().map((event) => event.metrics), [
-        ["activity", "session-start"],
-        ["activity", "tool-call"],
-        ["activity", "turn-complete"],
-      ]);
+      send(api, "Stop", "attention", {
+        assistantLastOutput: "private answer",
+        recapOccurredAt: 1003,
+      });
+      send(api, "Stop", "attention", {
+        assistantLastOutput: "private answer",
+        recapOccurredAt: 1004,
+      });
+      assert.deepStrictEqual(
+        sink.snapshot().map((event) => event.metrics),
+        [
+          ["activity", "session-start"],
+          ["activity", "tool-call"],
+          ["activity", "turn-complete"],
+        ]
+      );
       const serialized = JSON.stringify(sink.snapshot());
-      for (const forbidden of ["raw-session-1", "tool-secret", "private answer", "cwd", "toolName"]) {
+      for (const forbidden of [
+        "raw-session-1",
+        "tool-secret",
+        "private answer",
+        "cwd",
+        "toolName",
+      ]) {
         assert.strictEqual(serialized.includes(forbidden), false);
       }
     } finally {
@@ -117,14 +136,20 @@ describe("recap accepted ingress", () => {
         rawSessionId: "resume-real",
         recapOccurredAt: 5003,
       });
-      assert.deepStrictEqual(sink.snapshot().map((event) => ({
-        occurredAt: event.occurredAt,
-        metrics: event.metrics,
-      })), [
-        { occurredAt: 5001, metrics: ["activity", "session-start"] },
-        { occurredAt: 5003, metrics: ["activity"] },
-      ]);
-      assert.equal(sink.snapshot().some((event) => event.occurredAt === 5002), false);
+      assert.deepStrictEqual(
+        sink.snapshot().map((event) => ({
+          occurredAt: event.occurredAt,
+          metrics: event.metrics,
+        })),
+        [
+          { occurredAt: 5001, metrics: ["activity", "session-start"] },
+          { occurredAt: 5003, metrics: ["activity"] },
+        ]
+      );
+      assert.equal(
+        sink.snapshot().some((event) => event.occurredAt === 5002),
+        false
+      );
     } finally {
       api.cleanup();
     }
@@ -150,13 +175,16 @@ describe("recap accepted ingress", () => {
         rawSessionId: "delayed-real",
         recapOccurredAt: 6002,
       });
-      assert.deepStrictEqual(sink.snapshot().map((event) => ({
-        occurredAt: event.occurredAt,
-        metrics: event.metrics,
-      })), [
-        { occurredAt: 6001, metrics: ["activity", "session-start"] },
-        { occurredAt: 6002, metrics: ["activity"] },
-      ]);
+      assert.deepStrictEqual(
+        sink.snapshot().map((event) => ({
+          occurredAt: event.occurredAt,
+          metrics: event.metrics,
+        })),
+        [
+          { occurredAt: 6001, metrics: ["activity", "session-start"] },
+          { occurredAt: 6002, metrics: ["activity"] },
+        ]
+      );
     } finally {
       Date.now = originalNow;
       api.cleanup();
@@ -219,10 +247,13 @@ describe("recap accepted ingress", () => {
         recapDedupeId: "remote-turn-1",
         hookSource: "codex-official",
       });
-      assert.deepStrictEqual(sink.snapshot().map((event) => event.metrics), [
-        ["activity", "tool-call"],
-        ["activity", "turn-complete"],
-      ]);
+      assert.deepStrictEqual(
+        sink.snapshot().map((event) => event.metrics),
+        [
+          ["activity", "tool-call"],
+          ["activity", "turn-complete"],
+        ]
+      );
       assert.ok(sink.snapshot().every((event) => event.scope === "remote"));
     } finally {
       api.cleanup();
@@ -236,7 +267,10 @@ describe("recap accepted ingress", () => {
         agentId: "deepseek-harness",
         recapIsSubagent: true,
       });
-      assert.deepStrictEqual(sink.snapshot().map((event) => event.metrics), [["activity"]]);
+      assert.deepStrictEqual(
+        sink.snapshot().map((event) => event.metrics),
+        [["activity"]]
+      );
     } finally {
       api.cleanup();
     }
@@ -315,13 +349,18 @@ describe("recap accepted ingress", () => {
         host: "wsl:Ubuntu",
         wslDistro: "Ubuntu",
       });
-      assert.deepStrictEqual(wslCodex.sink.snapshot().map((event) => ({
-        scope: event.scope,
-        metrics: event.metrics,
-      })), [{
-        scope: "wsl",
-        metrics: ["activity", "tool-call"],
-      }]);
+      assert.deepStrictEqual(
+        wslCodex.sink.snapshot().map((event) => ({
+          scope: event.scope,
+          metrics: event.metrics,
+        })),
+        [
+          {
+            scope: "wsl",
+            metrics: ["activity", "tool-call"],
+          },
+        ]
+      );
     } finally {
       wslCodex.api.cleanup();
     }
@@ -351,12 +390,14 @@ describe("recap accepted ingress", () => {
         recapOccurredAt: 345678,
         toolUseId: "call-1",
       });
-      assert.deepStrictEqual(sink.snapshot(), [{
-        occurredAt: 345678,
-        agentId: "codex",
-        scope: "local",
-        metrics: ["activity", "tool-call"],
-      }]);
+      assert.deepStrictEqual(sink.snapshot(), [
+        {
+          occurredAt: 345678,
+          agentId: "codex",
+          scope: "local",
+          metrics: ["activity", "tool-call"],
+        },
+      ]);
 
       sink.clear();
       send(api, "response_item:function_call", "working", {
@@ -374,25 +415,33 @@ describe("recap accepted ingress", () => {
     const { api, sink } = makeRuntime();
     try {
       assert.equal(api.sessions.size, 0);
-      assert.equal(api.recordRecapEventOnly({
-        occurredAt: 3101,
-        sessionId: "codex:late",
-        rawSessionId: "late",
-        agentId: "codex",
-        profileId: "local",
-        event: "response_item:web_search_call",
-        toolUseId: "search-late",
-        hookSource: "codex-jsonl",
-      }), true);
+      assert.equal(
+        api.recordRecapEventOnly({
+          occurredAt: 3101,
+          sessionId: "codex:late",
+          rawSessionId: "late",
+          agentId: "codex",
+          profileId: "local",
+          event: "response_item:web_search_call",
+          toolUseId: "search-late",
+          hookSource: "codex-jsonl",
+        }),
+        true
+      );
       assert.equal(api.sessions.size, 0);
-      assert.deepStrictEqual(sink.snapshot().map((event) => event.metrics), [
-        ["activity", "tool-call"],
-      ]);
-      assert.equal(api.recordRecapEventOnly({
-        sessionId: "codex:late",
-        agentId: "codex",
-        event: "response_item:web_search_call",
-      }), false, "receipt time is never invented on the recap-only path");
+      assert.deepStrictEqual(
+        sink.snapshot().map((event) => event.metrics),
+        [["activity", "tool-call"]]
+      );
+      assert.equal(
+        api.recordRecapEventOnly({
+          sessionId: "codex:late",
+          agentId: "codex",
+          event: "response_item:web_search_call",
+        }),
+        false,
+        "receipt time is never invented on the recap-only path"
+      );
     } finally {
       api.cleanup();
     }
@@ -471,13 +520,16 @@ describe("recap accepted ingress", () => {
         recapOccurredAt: 4004,
       });
 
-      assert.deepStrictEqual(sink.identitySnapshot().map((identity) => identity.dedupeId), [
-        "session-start:raw-start",
-        undefined,
-        "tool-call:tool-1",
-        undefined,
-        "turn-complete:turn-1",
-      ]);
+      assert.deepStrictEqual(
+        sink.identitySnapshot().map((identity) => identity.dedupeId),
+        [
+          "session-start:raw-start",
+          undefined,
+          "tool-call:tool-1",
+          undefined,
+          "turn-complete:turn-1",
+        ]
+      );
     } finally {
       api.cleanup();
     }
@@ -493,13 +545,19 @@ describe("recap accepted ingress", () => {
         assistantLastOutput: "candidate",
       });
       send(api, "PreToolUse", "working", { headless: true });
-      assert.strictEqual(sink.snapshot().some((event) => event.metrics.includes("turn-complete")), false);
+      assert.strictEqual(
+        sink.snapshot().some((event) => event.metrics.includes("turn-complete")),
+        false
+      );
 
       sink.clear();
       send(api, "SubagentStart", "juggling", { subagentId: "child-1" });
       sink.clear();
       send(api, "SubagentStop", "working", { subagentId: "child-1" });
-      assert.strictEqual(sink.snapshot().some((event) => event.metrics.includes("turn-complete")), false);
+      assert.strictEqual(
+        sink.snapshot().some((event) => event.metrics.includes("turn-complete")),
+        false
+      );
     } finally {
       api.cleanup();
     }

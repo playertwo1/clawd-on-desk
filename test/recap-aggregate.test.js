@@ -26,12 +26,15 @@ function fixture(t) {
 }
 
 function record(journal, agentId, metrics, hour, identity = {}) {
-  return journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 29, hour),
-    agentId,
-    scope: identity.scope || "local",
-    metrics,
-  }, identity);
+  return journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 29, hour),
+      agentId,
+      scope: identity.scope || "local",
+      metrics,
+    },
+    identity
+  );
 }
 
 test("aggregate preserves unsupported null separately from supported zero", (t) => {
@@ -53,15 +56,19 @@ test("aggregate preserves unsupported null separately from supported zero", (t) 
 
 test("aggregate keeps same agent scopes separate and marks reusable session starts partial", (t) => {
   const { aggregate, journal } = fixture(t);
-  aggregate.apply(record(journal, "claude-code", ["activity"], 1, {
-    sessionId: "default",
-    sessionStartPartial: true,
-  }));
-  aggregate.apply(record(journal, "claude-code", ["activity", "session-start"], 2, {
-    scope: "remote",
-    scopeId: "server-one",
-    sessionId: "fresh",
-  }));
+  aggregate.apply(
+    record(journal, "claude-code", ["activity"], 1, {
+      sessionId: "default",
+      sessionStartPartial: true,
+    })
+  );
+  aggregate.apply(
+    record(journal, "claude-code", ["activity", "session-start"], 2, {
+      scope: "remote",
+      scopeId: "server-one",
+      sessionId: "fresh",
+    })
+  );
   const rows = aggregate.query("2026-08-29", "2026-08-29")[0].rows;
   assert.equal(rows.length, 2);
   const local = rows.find((row) => row.scope === "local");
@@ -123,7 +130,12 @@ test("duplicate serialized row keys merge into the broad agent scope", () => {
     scope: "remote",
     scopeKeyHash: hash,
     support: { sessionsStarted: false, turnsCompleted: true, toolCalls: true },
-    metrics: { sessionsStarted: null, turnsCompleted: count, toolCalls: count, activityEvents: count },
+    metrics: {
+      sessionsStarted: null,
+      turnsCompleted: count,
+      toolCalls: count,
+      activityEvents: count,
+    },
     sessionsStartedPartial: true,
     hours: Array(24).fill(count),
   });
@@ -144,22 +156,29 @@ test("duplicate serialized row keys merge into the broad agent scope", () => {
 test("unreleased daily aggregate schemas are quarantined without migration", (t) => {
   const { store } = fixture(t);
   const filePath = store.childPath("daily-2026-04.json");
-  fs.writeFileSync(filePath, JSON.stringify({
-    schemaVersion: 1,
-    month: "2026-04",
-    days: {
-      "2026-04-05": {
-        rows: {},
-        hourKindsByTimeZone: { "Australia/Lord_Howe": Array(24).fill("normal") },
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify({
+      schemaVersion: 1,
+      month: "2026-04",
+      days: {
+        "2026-04-05": {
+          rows: {},
+          hourKindsByTimeZone: { "Australia/Lord_Howe": Array(24).fill("normal") },
+        },
       },
-    },
-  }));
+    })
+  );
 
   const aggregate = createRecapAggregate({ store, flushDelayMs: 100000 });
   aggregate.load();
   assert.equal(aggregate.query("2026-04-05", "2026-04-05")[0].hourCapacities[1], 0);
   assert.equal(fs.existsSync(filePath), false);
-  assert.ok(fs.readdirSync(store.childPath("quarantine")).some((name) => name.startsWith("daily-2026-04.json.")));
+  assert.ok(
+    fs
+      .readdirSync(store.childPath("quarantine"))
+      .some((name) => name.startsWith("daily-2026-04.json."))
+  );
 });
 
 test("a day with mixed supported and unsupported policy segments stays honestly null", (t) => {
@@ -182,37 +201,50 @@ test("invalid managed monthly files are recoverably quarantined", (t) => {
   const aggregate = createRecapAggregate({ store, flushDelayMs: 100000 });
   aggregate.load();
   assert.equal(fs.existsSync(filePath), false);
-  assert.ok(fs.readdirSync(store.childPath("quarantine")).some((name) => name.startsWith("daily-2020-01.json.")));
+  assert.ok(
+    fs
+      .readdirSync(store.childPath("quarantine"))
+      .some((name) => name.startsWith("daily-2020-01.json."))
+  );
 });
 
 test("aggregate rejects bounded-size schema fan-out before normalizing rows", (t) => {
   const { store } = fixture(t);
   const filePath = store.childPath("daily-2026-08.json");
-  const rows = Object.fromEntries(Array.from(
-    { length: MAX_AGGREGATE_ROWS_PER_DAY + 1 },
-    (_, index) => [`row-${index}`, null]
-  ));
-  fs.writeFileSync(filePath, JSON.stringify({
-    schemaVersion: 2,
-    month: "2026-08",
-    days: { "2026-08-29": { rows, hourCapacities: Array(24).fill(60) } },
-  }));
+  const rows = Object.fromEntries(
+    Array.from({ length: MAX_AGGREGATE_ROWS_PER_DAY + 1 }, (_, index) => [`row-${index}`, null])
+  );
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify({
+      schemaVersion: 2,
+      month: "2026-08",
+      days: { "2026-08-29": { rows, hourCapacities: Array(24).fill(60) } },
+    })
+  );
   const aggregate = createRecapAggregate({ store, flushDelayMs: 100000, logWarn: () => {} });
   const started = performance.now();
   aggregate.load();
   assert.ok(performance.now() - started < 500);
   assert.equal(fs.existsSync(filePath), false);
-  assert.ok(fs.readdirSync(store.childPath("quarantine")).some((name) => name.startsWith("daily-2026-08.json.")));
+  assert.ok(
+    fs
+      .readdirSync(store.childPath("quarantine"))
+      .some((name) => name.startsWith("daily-2026-08.json."))
+  );
 });
 
 function onDate(journal, localDate, hour, agentId, metrics, identity = {}) {
   const [year, month, day] = localDate.split("-").map(Number);
-  return journal.buildRecord({
-    occurredAt: Date.UTC(year, month - 1, day, hour),
-    agentId,
-    scope: identity.scope || "local",
-    metrics,
-  }, identity);
+  return journal.buildRecord(
+    {
+      occurredAt: Date.UTC(year, month - 1, day, hour),
+      agentId,
+      scope: identity.scope || "local",
+      metrics,
+    },
+    identity
+  );
 }
 
 test("issue #1141: projection plus replaceDays matches a direct record replay", (t) => {
@@ -222,10 +254,17 @@ test("issue #1141: projection plus replaceDays matches a direct record replay", 
 
   const records = [
     onDate(first.journal, "2026-08-30", 8, "codex", ["activity", "tool-call"]),
-    onDate(first.journal, "2026-08-30", 9, "codex", ["activity", "turn-complete", "session-start"], {
-      scope: "remote",
-      scopeId: "server-one",
-    }),
+    onDate(
+      first.journal,
+      "2026-08-30",
+      9,
+      "codex",
+      ["activity", "turn-complete", "session-start"],
+      {
+        scope: "remote",
+        scopeId: "server-one",
+      }
+    ),
     onDate(first.journal, "2026-08-30", 10, "claude-code", ["activity"], {
       sessionId: "default",
       sessionStartPartial: true,
@@ -239,13 +278,17 @@ test("issue #1141: projection plus replaceDays matches a direct record replay", 
   // Seed the same pre-existing shape on both sides: the projected day 08-29 has
   // no input record and must end up deleted; 09-01 is outside dates and stays.
   for (const f of [first, second]) {
-    f.aggregate.replaceDates(["2026-08-29"], [
-      onDate(f.journal, "2026-08-29", 2, "codex", ["activity", "tool-call"]),
-      onDate(f.journal, "2026-08-29", 5, "claude-code", ["activity"], { sessionId: "seeded" }),
-    ]);
-    f.aggregate.replaceDates(["2026-09-01"], [
-      onDate(f.journal, "2026-09-01", 7, "codex", ["activity", "turn-complete"]),
-    ]);
+    f.aggregate.replaceDates(
+      ["2026-08-29"],
+      [
+        onDate(f.journal, "2026-08-29", 2, "codex", ["activity", "tool-call"]),
+        onDate(f.journal, "2026-08-29", 5, "claude-code", ["activity"], { sessionId: "seeded" }),
+      ]
+    );
+    f.aggregate.replaceDates(
+      ["2026-09-01"],
+      [onDate(f.journal, "2026-09-01", 7, "codex", ["activity", "turn-complete"])]
+    );
   }
 
   first.aggregate.replaceDates(dates, records);

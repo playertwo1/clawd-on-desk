@@ -85,7 +85,7 @@ function basePolicy() {
       "source-of-truth": "source",
       "docs-marketing": "docs",
       "tests-fixtures": "tests",
-      "legal": "legal",
+      legal: "legal",
     },
     thresholds: {
       trackedMediaWarningBytes: 100,
@@ -140,9 +140,8 @@ function fatMachoBuffer({ magic, endian, recordBytes }) {
   const architectures = [0x01000007, 0x0100000c];
   const buffer = Buffer.alloc(8 + architectures.length * recordBytes);
   buffer.writeUInt32BE(magic, 0);
-  const writeUInt32 = endian === "be"
-    ? buffer.writeUInt32BE.bind(buffer)
-    : buffer.writeUInt32LE.bind(buffer);
+  const writeUInt32 =
+    endian === "be" ? buffer.writeUInt32BE.bind(buffer) : buffer.writeUInt32LE.bind(buffer);
   writeUInt32(architectures.length, 4);
   architectures.forEach((cpuType, index) => {
     writeUInt32(cpuType, 8 + index * recordBytes);
@@ -158,26 +157,14 @@ describe("repository asset audit", () => {
   });
 
   it("fails closed on glob syntax the audit engine does not implement", () => {
-    assert.throws(
-      () => matchesGlob("src/x.map", "!**/*.map"),
-      /unsupported glob negation/,
-    );
-    assert.throws(
-      () => matchesGlob("a.png", "*.{png,gif}"),
-      /unsupported glob brace/,
-    );
+    assert.throws(() => matchesGlob("src/x.map", "!**/*.map"), /unsupported glob negation/);
+    assert.throws(() => matchesGlob("a.png", "*.{png,gif}"), /unsupported glob brace/);
     assert.throws(
       () => matchesGlob("a.png", "*.[pj]ng"),
-      /unsupported glob brace or character-class/,
+      /unsupported glob brace or character-class/
     );
-    assert.throws(
-      () => matchesGlob("a.png", "+(a|b).png"),
-      /unsupported glob extglob/,
-    );
-    assert.throws(
-      () => matchesGlob("foo.png", "foo?(x).png"),
-      /unsupported glob extglob/,
-    );
+    assert.throws(() => matchesGlob("a.png", "+(a|b).png"), /unsupported glob extglob/);
+    assert.throws(() => matchesGlob("foo.png", "foo?(x).png"), /unsupported glob extglob/);
   });
 
   it("requires all policy categories and permanent assets/LICENSE retention", () => {
@@ -193,9 +180,9 @@ describe("repository asset audit", () => {
       owner: "design",
       packaged: false,
     });
-    assert.ok(validatePolicy(unsupportedGlob).some((message) => (
-      message.includes("unsupported glob brace")
-    )));
+    assert.ok(
+      validatePolicy(unsupportedGlob).some((message) => message.includes("unsupported glob brace"))
+    );
   });
 
   it("requires finite positive media thresholds ordered warning < hard", () => {
@@ -203,21 +190,19 @@ describe("repository asset audit", () => {
 
     const missingHard = basePolicy();
     delete missingHard.thresholds.trackedMediaHardBytes;
-    assert.ok(validatePolicy(missingHard).some((message) => (
-      message.includes("trackedMediaHardBytes")
-    )));
+    assert.ok(
+      validatePolicy(missingHard).some((message) => message.includes("trackedMediaHardBytes"))
+    );
 
     const missingWarning = basePolicy();
     delete missingWarning.thresholds.trackedMediaWarningBytes;
-    assert.ok(validatePolicy(missingWarning).some((message) => (
-      message.includes("trackedMediaWarningBytes")
-    )));
+    assert.ok(
+      validatePolicy(missingWarning).some((message) => message.includes("trackedMediaWarningBytes"))
+    );
 
     const reversed = basePolicy();
     reversed.thresholds.trackedMediaWarningBytes = 200;
-    assert.ok(validatePolicy(reversed).some((message) => (
-      message.includes("must be less than")
-    )));
+    assert.ok(validatePolicy(reversed).some((message) => message.includes("must be less than")));
 
     for (const key of [
       "trackedMediaHardBytes",
@@ -229,7 +214,7 @@ describe("repository asset audit", () => {
         invalid.thresholds[key] = value;
         assert.ok(
           validatePolicy(invalid).some((message) => message.includes(key)),
-          `${key}=${value} must be rejected`,
+          `${key}=${value} must be rejected`
         );
       }
     }
@@ -262,9 +247,11 @@ describe("repository asset audit", () => {
       manifest: manifest([]),
       policy: basePolicy(),
     });
-    assert.ok(report.findings.some((finding) => (
-      finding.level === "error" && finding.rule === "tracked-media-hard-budget"
-    )));
+    assert.ok(
+      report.findings.some(
+        (finding) => finding.level === "error" && finding.rule === "tracked-media-hard-budget"
+      )
+    );
     assert.ok(!report.findings.some((finding) => finding.rule === "tracked-media-warning-budget"));
   });
 
@@ -274,7 +261,9 @@ describe("repository asset audit", () => {
       manifest: manifest([]),
       policy: basePolicy(),
     });
-    const warning = report.findings.find((finding) => finding.rule === "tracked-media-warning-budget");
+    const warning = report.findings.find(
+      (finding) => finding.rule === "tracked-media-warning-budget"
+    );
     assert.strictEqual(warning.level, "warning");
     assert.ok(!report.findings.some((finding) => finding.rule === "tracked-media-hard-budget"));
     assert.strictEqual(report.tracked.mediaBytes, 150);
@@ -288,7 +277,9 @@ describe("repository asset audit", () => {
       policy: basePolicy(),
     });
     assert.ok(!report.findings.some((finding) => finding.rule === "tracked-media-hard-budget"));
-    const warning = report.findings.find((finding) => finding.rule === "tracked-media-warning-budget");
+    const warning = report.findings.find(
+      (finding) => finding.rule === "tracked-media-warning-budget"
+    );
     assert.strictEqual(warning.level, "warning");
   });
 
@@ -312,17 +303,21 @@ describe("repository asset audit", () => {
     ];
     const report = analyzeAudit({
       trackedFiles,
-      manifest: manifest([{
-        sourcePath: "assets/source/raw.png",
-        packagePath: "app/assets/source/raw.png",
-        origin: "build.files",
-        asarUnpack: false,
-        bytes: 20,
-        sha256: "one",
-      }]),
+      manifest: manifest([
+        {
+          sourcePath: "assets/source/raw.png",
+          packagePath: "app/assets/source/raw.png",
+          origin: "build.files",
+          asarUnpack: false,
+          bytes: 20,
+          sha256: "one",
+        },
+      ]),
       policy,
     });
-    const rules = report.findings.filter((finding) => finding.level === "error").map((finding) => finding.rule);
+    const rules = report.findings
+      .filter((finding) => finding.level === "error")
+      .map((finding) => finding.rule);
     assert.ok(rules.includes("source-assets-not-packaged"));
     assert.ok(rules.includes("policy-excluded-file-not-packaged"));
     assert.ok(rules.includes("large-tracked-file-owned"));
@@ -330,14 +325,13 @@ describe("repository asset audit", () => {
 
   it("hard-fails when a packaged=true policy category is missing from source inputs", () => {
     const report = analyzeAudit({
-      trackedFiles: [
-        tracked("assets/LICENSE", 5),
-        tracked("themes/clawd/theme.json", 5),
-      ],
+      trackedFiles: [tracked("assets/LICENSE", 5), tracked("themes/clawd/theme.json", 5)],
       manifest: manifest([]),
       policy: basePolicy(),
     });
-    const missing = report.findings.find((finding) => finding.rule === "policy-required-file-packaged");
+    const missing = report.findings.find(
+      (finding) => finding.rule === "policy-required-file-packaged"
+    );
     assert.strictEqual(missing.level, "error");
     assert.strictEqual(missing.path, "themes/clawd/theme.json");
   });
@@ -351,7 +345,9 @@ describe("repository asset audit", () => {
       manifest: manifest([]),
       policy: basePolicy(),
     });
-    const executable = report.findings.find((finding) => finding.rule === "sidecar-executable-untracked");
+    const executable = report.findings.find(
+      (finding) => finding.rule === "sidecar-executable-untracked"
+    );
     assert.strictEqual(executable.level, "error");
   });
 
@@ -365,9 +361,11 @@ describe("repository asset audit", () => {
       ]),
       policy,
     });
-    assert.ok(report.findings.some((finding) => (
-      finding.level === "warning" && finding.rule === "duplicate-packaged-payload"
-    )));
+    assert.ok(
+      report.findings.some(
+        (finding) => finding.level === "warning" && finding.rule === "duplicate-packaged-payload"
+      )
+    );
   });
 
   it("warns on package growth without turning the initial budget into a hard failure", () => {
@@ -408,7 +406,11 @@ describe("repository asset audit", () => {
     const macho = Buffer.alloc(32);
     macho.writeUInt32BE(0xfeedfacf, 0);
     macho.writeUInt32BE(0x0100000c, 4);
-    assert.deepStrictEqual(inspectNativeBuffer(macho), { os: "darwin", arch: "arm64", format: "mach-o" });
+    assert.deepStrictEqual(inspectNativeBuffer(macho), {
+      os: "darwin",
+      arch: "arm64",
+      format: "mach-o",
+    });
 
     for (const fat of [
       { magic: 0xcafebabe, endian: "be", recordBytes: 20 },
@@ -457,7 +459,7 @@ describe("repository asset audit", () => {
         "sidecars",
         "cc-connect-clawd",
         "windows-arm64",
-        "cc-connect-clawd.exe",
+        "cc-connect-clawd.exe"
       );
       const executable = path.join(root, relative);
       fs.mkdirSync(path.dirname(executable), { recursive: true });
@@ -501,11 +503,13 @@ describe("repository asset audit", () => {
       });
       const foreign = report.findings.find((finding) => finding.rule === "foreign-target-native");
       assert.strictEqual(foreign.level, "error");
-      assert.deepStrictEqual(report.package.foreignNativeFiles, [{
-        packagePath: "Electron Framework",
-        detectedTargets: ["darwin-arm64"],
-        expectedTarget: "windows-x64",
-      }]);
+      assert.deepStrictEqual(report.package.foreignNativeFiles, [
+        {
+          packagePath: "Electron Framework",
+          detectedTargets: ["darwin-arm64"],
+          expectedTarget: "windows-x64",
+        },
+      ]);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -529,14 +533,18 @@ describe("repository asset audit", () => {
         policy: basePolicy(),
         packageRoot: root,
       });
-      assert.deepStrictEqual(report.package.foreignNativeFiles, [{
-        packagePath: "Clawd",
-        detectedTargets: ["darwin-arm64", "darwin-x64"],
-        expectedTarget: "darwin-x64",
-      }]);
-      assert.ok(report.findings.some((finding) => (
-        finding.level === "error" && finding.rule === "foreign-target-native"
-      )));
+      assert.deepStrictEqual(report.package.foreignNativeFiles, [
+        {
+          packagePath: "Clawd",
+          detectedTargets: ["darwin-arm64", "darwin-x64"],
+          expectedTarget: "darwin-x64",
+        },
+      ]);
+      assert.ok(
+        report.findings.some(
+          (finding) => finding.level === "error" && finding.rule === "foreign-target-native"
+        )
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -560,7 +568,7 @@ describe("repository asset audit", () => {
       assert.strictEqual(stableJson(first), stableJson(second));
       assert.deepStrictEqual(
         first.files.map((file) => file.packagePath),
-        ["app/package.json", "app/runtime/a.txt", "resources/runtime-copy/a.txt"],
+        ["app/package.json", "app/runtime/a.txt", "resources/runtime-copy/a.txt"]
       );
       assert.strictEqual(first.files[1].asarUnpack, true);
     } finally {
@@ -573,7 +581,7 @@ describe("repository asset audit", () => {
     try {
       assert.throws(
         () => buildSourcePackageManifest(root, { files: ["!**/*.map"] }, "abc"),
-        /unsupported glob negation/,
+        /unsupported glob negation/
       );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -583,7 +591,7 @@ describe("repository asset audit", () => {
   it("requires an explicit target when auditing an extracted package", () => {
     assert.throws(
       () => parseArgs(["--package-root", "dist/unpacked"]),
-      /--package-root requires --target/,
+      /--package-root requires --target/
     );
   });
 
@@ -593,16 +601,17 @@ describe("repository asset audit", () => {
       const policyPath = path.join(root, "policy.json");
       fs.writeFileSync(policyPath, "{ invalid", "utf8");
       assert.throws(
-        () => runAudit({
-          repoRoot: root,
-          output: path.join(root, "output"),
-          policyPath,
-          revision: "abc",
-          trackedFiles: [],
-          build: {},
-          manifest: manifest([]),
-        }),
-        /JSON/,
+        () =>
+          runAudit({
+            repoRoot: root,
+            output: path.join(root, "output"),
+            policyPath,
+            revision: "abc",
+            trackedFiles: [],
+            build: {},
+            manifest: manifest([]),
+          }),
+        /JSON/
       );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
@@ -629,8 +638,8 @@ describe("repository asset audit", () => {
     // The hard-budget gate must judge the tree that would actually be committed.
     assert.ok(
       headroom >= 0,
-      `prospective tracked media ${mediaBytes} bytes exceeds hard budget `
-      + `${policy.thresholds.trackedMediaHardBytes} bytes by ${-headroom}`
+      `prospective tracked media ${mediaBytes} bytes exceeds hard budget ` +
+        `${policy.thresholds.trackedMediaHardBytes} bytes by ${-headroom}`
     );
   });
 
@@ -642,7 +651,7 @@ describe("repository asset audit", () => {
       assert.strictEqual(report.prospective, true);
       assert.deepStrictEqual(
         report.findings.filter((finding) => finding.level === "error"),
-        [],
+        []
       );
     } finally {
       fs.rmSync(output, { recursive: true, force: true });
@@ -678,13 +687,20 @@ describe("repository asset audit", () => {
   it("rejects a malformed ls-files record instead of dropping it", () => {
     assert.throws(() => parseIndexRecords("garbage\0"), /Unexpected git ls-files/);
     assert.throws(() => parseIndexRecords("100644 nothex 0\tpath\0"), /Unexpected git ls-files/);
-    assert.throws(() => parseIndexRecords("100644 1111111111111111111111111111111111111111 0\t\0"), /Unexpected/);
+    assert.throws(
+      () => parseIndexRecords("100644 1111111111111111111111111111111111111111 0\t\0"),
+      /Unexpected/
+    );
   });
 
   it("parses well-formed NUL-delimited index records", () => {
-    const raw = "100644 1111111111111111111111111111111111111111 0\ta.txt\0"
-      + "100755 2222222222222222222222222222222222222222 0\tdir/b.txt\0";
-    assert.deepStrictEqual(parseIndexRecords(raw).map((record) => record.path), ["a.txt", "dir/b.txt"]);
+    const raw =
+      "100644 1111111111111111111111111111111111111111 0\ta.txt\0" +
+      "100755 2222222222222222222222222222222222222222 0\tdir/b.txt\0";
+    assert.deepStrictEqual(
+      parseIndexRecords(raw).map((record) => record.path),
+      ["a.txt", "dir/b.txt"]
+    );
   });
 
   it("evaluates every working-tree change without dropping a tracked node_modules path", () => {
@@ -696,15 +712,26 @@ describe("repository asset audit", () => {
     fs.writeFileSync(excludesFile, "");
     try {
       withIsolatedGitEnv(repo, () => {
-        const git = (...args) => execFileSync("git", [
-          "-c", "commit.gpgsign=false",
-          "-c", "commit.gpgSign=false",
-          "-c", `core.hooksPath=${hooksDir}`,
-          "-c", `core.excludesfile=${excludesFile}`,
-          "-c", "core.autocrlf=false",
-          "-c", "core.safecrlf=false",
-          ...args,
-        ], { cwd: repo, stdio: "ignore" });
+        const git = (...args) =>
+          execFileSync(
+            "git",
+            [
+              "-c",
+              "commit.gpgsign=false",
+              "-c",
+              "commit.gpgSign=false",
+              "-c",
+              `core.hooksPath=${hooksDir}`,
+              "-c",
+              `core.excludesfile=${excludesFile}`,
+              "-c",
+              "core.autocrlf=false",
+              "-c",
+              "core.safecrlf=false",
+              ...args,
+            ],
+            { cwd: repo, stdio: "ignore" }
+          );
         git("init", "-q");
         git("config", "user.email", "test@example.com");
         git("config", "user.name", "test");
@@ -721,15 +748,21 @@ describe("repository asset audit", () => {
         fs.writeFileSync(path.join(repo, "added.txt"), "new file\n");
 
         const committed = new Map(readTrackedTree(repo).map((file) => [file.path, file]));
-        const prospective = new Map(readProspectiveTrackedTree(repo).map((file) => [file.path, file]));
-        assert.deepStrictEqual(
-          [...committed.keys()].sort(),
-          ["delete.txt", "edit.txt", "node_modules", "old.txt"]
+        const prospective = new Map(
+          readProspectiveTrackedTree(repo).map((file) => [file.path, file])
         );
-        assert.deepStrictEqual(
-          [...prospective.keys()].sort(),
-          ["added.txt", "edit.txt", "new.txt", "node_modules"]
-        );
+        assert.deepStrictEqual([...committed.keys()].sort(), [
+          "delete.txt",
+          "edit.txt",
+          "node_modules",
+          "old.txt",
+        ]);
+        assert.deepStrictEqual([...prospective.keys()].sort(), [
+          "added.txt",
+          "edit.txt",
+          "new.txt",
+          "node_modules",
+        ]);
         assert.strictEqual(committed.get("edit.txt").bytes, Buffer.byteLength("before\n"));
         assert.strictEqual(prospective.get("edit.txt").bytes, Buffer.byteLength("after edit\n"));
       });
@@ -745,10 +778,10 @@ describe("repository asset audit", () => {
     const secondOutput = fs.mkdtempSync(path.join(os.tmpdir(), "asset-audit-second-"));
     try {
       const first = runAudit({ repoRoot: root, output: firstOutput });
-      const second = runAudit({ repoRoot: root, output: secondOutput });
+      const _second = runAudit({ repoRoot: root, output: secondOutput });
       assert.deepStrictEqual(
         first.report.findings.filter((finding) => finding.level === "error"),
-        [],
+        []
       );
       for (const fileName of [
         "audit-report.json",
@@ -758,7 +791,7 @@ describe("repository asset audit", () => {
         assert.strictEqual(
           fs.readFileSync(path.join(firstOutput, fileName), "utf8"),
           fs.readFileSync(path.join(secondOutput, fileName), "utf8"),
-          `${fileName} changed between identical audit runs`,
+          `${fileName} changed between identical audit runs`
         );
       }
     } finally {

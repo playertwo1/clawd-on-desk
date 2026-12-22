@@ -11,7 +11,12 @@ const { PassThrough } = require("node:stream");
 const ROOT = path.join(__dirname, "..");
 const SCRIPT = path.join(ROOT, "scripts", "manual", "remote-ssh-codespaces-546.ps1");
 const OBSERVER = path.join(ROOT, "scripts", "manual", "remote-ssh-codespaces-546-observe.ps1");
-const PORT_HOLDER = path.join(ROOT, "scripts", "manual", "remote-ssh-codespaces-546-port-holder.js");
+const PORT_HOLDER = path.join(
+  ROOT,
+  "scripts",
+  "manual",
+  "remote-ssh-codespaces-546-port-holder.js"
+);
 const READINESS = path.join(ROOT, "scripts", "manual", "remote-ssh-codespaces-546-readiness.js");
 const README = path.join(ROOT, "scripts", "manual", "README.md");
 
@@ -73,7 +78,8 @@ test("#546 V9 port holder closes setup before the app attempt and cleans up afte
 
 test("#546 V9 cleanup command is valid shell and removes only its exact test root", (t) => {
   const { buildCleanupCommand } = require(PORT_HOLDER);
-  const token = `${process.pid.toString(16).padStart(8, "0")}${Date.now().toString(16).slice(-8)}`.slice(0, 16);
+  const token =
+    `${process.pid.toString(16).padStart(8, "0")}${Date.now().toString(16).slice(-8)}`.slice(0, 16);
   const remoteRoot = `/tmp/clawd-546-v9-${token}`;
   const command = [
     "set -eu",
@@ -82,7 +88,12 @@ test("#546 V9 cleanup command is valid shell and removes only its exact test roo
     buildCleanupCommand(remoteRoot),
     `test ! -e '${remoteRoot}'`,
   ].join("\n");
-  const windowsGitBash = path.join(process.env.ProgramFiles || "C:\\Program Files", "Git", "bin", "bash.exe");
+  const windowsGitBash = path.join(
+    process.env.ProgramFiles || "C:\\Program Files",
+    "Git",
+    "bin",
+    "bash.exe"
+  );
   if (process.platform === "win32" && !fs.existsSync(windowsGitBash)) {
     t.skip("Git Bash is unavailable");
     return;
@@ -98,30 +109,44 @@ test("#546 V9 cleanup command is valid shell and removes only its exact test roo
 
 test("#546 V9 cleanup starts only after a verified setup or explicit post-app confirmation", () => {
   const { shouldStartCleanup } = require(PORT_HOLDER);
-  assert.equal(shouldStartCleanup({
-    setupAttempted: true,
-    holderReady: true,
-    cleanupConfirmed: false,
-    drainVerified: true,
-  }), false, "SIGINT/non-TTY must not start a second SSH");
-  assert.equal(shouldStartCleanup({
-    setupAttempted: true,
-    holderReady: true,
-    cleanupConfirmed: true,
-    drainVerified: true,
-  }), true);
-  assert.equal(shouldStartCleanup({
-    setupAttempted: true,
-    holderReady: false,
-    cleanupConfirmed: false,
-    drainVerified: true,
-  }), true, "a verified-close partial setup is safe to clean before the app attempt");
-  assert.equal(shouldStartCleanup({
-    setupAttempted: true,
-    holderReady: true,
-    cleanupConfirmed: true,
-    drainVerified: false,
-  }), false);
+  assert.equal(
+    shouldStartCleanup({
+      setupAttempted: true,
+      holderReady: true,
+      cleanupConfirmed: false,
+      drainVerified: true,
+    }),
+    false,
+    "SIGINT/non-TTY must not start a second SSH"
+  );
+  assert.equal(
+    shouldStartCleanup({
+      setupAttempted: true,
+      holderReady: true,
+      cleanupConfirmed: true,
+      drainVerified: true,
+    }),
+    true
+  );
+  assert.equal(
+    shouldStartCleanup({
+      setupAttempted: true,
+      holderReady: false,
+      cleanupConfirmed: false,
+      drainVerified: true,
+    }),
+    true,
+    "a verified-close partial setup is safe to clean before the app attempt"
+  );
+  assert.equal(
+    shouldStartCleanup({
+      setupAttempted: true,
+      holderReady: true,
+      cleanupConfirmed: true,
+      drainVerified: false,
+    }),
+    false
+  );
 });
 
 test("#546 V10 SSH helper times out without treating an unclosed child as drained", async () => {
@@ -131,7 +156,9 @@ test("#546 V10 SSH helper times out without treating an unclosed child as draine
   child.stdout = new PassThrough();
   child.stderr = new PassThrough();
   let unrefCalls = 0;
-  child.unref = () => { unrefCalls += 1; };
+  child.unref = () => {
+    unrefCalls += 1;
+  };
 
   let failure = null;
   try {
@@ -166,7 +193,9 @@ test("production composition has no harness import or packaged failure-injection
     "remote-ssh-ipc.js",
     "remote-ssh-runtime.js",
     "remote-ssh-transport-coordinator.js",
-  ].map((name) => fs.readFileSync(path.join(ROOT, "src", name), "utf8")).join("\n");
+  ]
+    .map((name) => fs.readFileSync(path.join(ROOT, "src", name), "utf8"))
+    .join("\n");
   assert.doesNotMatch(production, /remote-ssh-codespaces-546|scripts[\\/]manual/i);
   assert.doesNotMatch(production, /CLAWD_.*(?:FAIL|INJECT).*SSH/i);
 });

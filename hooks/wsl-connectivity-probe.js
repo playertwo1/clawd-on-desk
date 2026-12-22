@@ -25,18 +25,15 @@ function finish(reachable, port) {
 }
 
 for (const port of SERVER_PORTS) {
-  const req = http.get(
-    { host: "127.0.0.1", port, path: "/state", timeout: TIMEOUT_MS },
-    (res) => {
-      res.resume();
-      if (res.headers[CLAWD_SERVER_HEADER] === CLAWD_SERVER_ID) {
-        finish(true, port);
-        return;
-      }
-      // A response without our header is some other service on that port.
-      if (--remaining === 0) finish(false);
+  const req = http.get({ host: "127.0.0.1", port, path: "/state", timeout: TIMEOUT_MS }, (res) => {
+    res.resume();
+    if (res.headers[CLAWD_SERVER_HEADER] === CLAWD_SERVER_ID) {
+      finish(true, port);
+      return;
     }
-  );
+    // A response without our header is some other service on that port.
+    if (--remaining === 0) finish(false);
+  });
   // destroy() surfaces as an 'error' event, which does the accounting —
   // decrementing here too would double-count the port.
   req.on("timeout", () => req.destroy());

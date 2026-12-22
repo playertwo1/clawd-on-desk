@@ -37,19 +37,25 @@ test("roam fence settings normalize finite ordered fractions only", () => {
     { left: 0.5, top: 0, right: 0.5, bottom: 1 },
     { left: -0.1, top: 0, right: 1, bottom: 1 },
     { left: 0, top: 0, right: 1.1, bottom: 1 },
-  ]) assert.strictEqual(normalizeFence(invalid), null);
+  ])
+    assert.strictEqual(normalizeFence(invalid), null);
 });
 
 test("roam fence settings exposes only public active, inactive, and unknown state", () => {
   assert.deepStrictEqual(publicStatus(null), { status: "unknown", active: null, fence: null });
   assert.deepStrictEqual(publicStatus({ active: false, left: 0, top: 0, right: 1, bottom: 1 }), {
-    status: "ok", active: false, fence: null,
-  });
-  assert.deepStrictEqual(publicStatus({ active: true, left: 0.2, top: 0.3, right: 0.8, bottom: 0.9 }), {
     status: "ok",
-    active: true,
-    fence: { left: 0.2, top: 0.3, right: 0.8, bottom: 0.9 },
+    active: false,
+    fence: null,
   });
+  assert.deepStrictEqual(
+    publicStatus({ active: true, left: 0.2, top: 0.3, right: 0.8, bottom: 0.9 }),
+    {
+      status: "ok",
+      active: true,
+      fence: { left: 0.2, top: 0.3, right: 0.8, bottom: 0.9 },
+    }
+  );
 });
 
 test("visual selection is atomically saved and immediately accepted by the live loader", async (t) => {
@@ -77,7 +83,7 @@ test("visual selection is atomically saved and immediately accepted by the live 
   assert.strictEqual(harness.loader.get().active, true);
   assert.deepStrictEqual(
     fs.readdirSync(path.dirname(harness.filePath)).filter((name) => name.endsWith(".tmp")),
-    [],
+    []
   );
   if (process.platform !== "win32") {
     assert.strictEqual(fs.statSync(harness.filePath).mode & 0o777, 0o600);
@@ -90,7 +96,9 @@ test("reset writes enabled false and becomes inactive after one refresh", async 
   await harness.runtime.saveFence({ left: 0.1, top: 0.1, right: 0.9, bottom: 0.9 });
 
   assert.deepStrictEqual(await harness.runtime.clearFence(), {
-    status: "ok", active: false, fence: null,
+    status: "ok",
+    active: false,
+    fence: null,
   });
   assert.deepStrictEqual(JSON.parse(fs.readFileSync(harness.filePath, "utf8")), { enabled: false });
   assert.strictEqual(harness.loader.get().active, false);
@@ -116,8 +124,12 @@ test("concurrent Settings writes are serialized and the last request wins", asyn
   let renameCalls = 0;
   let signalFirstRename;
   let releaseFirstRename;
-  const firstRenameStarted = new Promise((resolve) => { signalFirstRename = resolve; });
-  const firstRenameGate = new Promise((resolve) => { releaseFirstRename = resolve; });
+  const firstRenameStarted = new Promise((resolve) => {
+    signalFirstRename = resolve;
+  });
+  const firstRenameGate = new Promise((resolve) => {
+    releaseFirstRename = resolve;
+  });
   const controlledFs = {
     promises: {
       mkdir: (...args) => fs.promises.mkdir(...args),
@@ -164,10 +176,13 @@ test("save reports an error when the live loader does not accept the written fen
   };
   const runtime = createRoamFenceSettings({ filePath, loader });
 
-  assert.deepStrictEqual(await runtime.saveFence({ left: 0.1, top: 0.2, right: 0.8, bottom: 0.9 }), {
-    status: "error",
-    message: "saved roam fence was not accepted",
-  });
+  assert.deepStrictEqual(
+    await runtime.saveFence({ left: 0.1, top: 0.2, right: 0.8, bottom: 0.9 }),
+    {
+      status: "error",
+      message: "saved roam fence was not accepted",
+    }
+  );
 });
 
 test("save reports an error when the loader keeps a different last-known-good fence", async (t) => {
@@ -181,8 +196,11 @@ test("save reports an error when the loader keeps a different last-known-good fe
   };
   const runtime = createRoamFenceSettings({ filePath, loader });
 
-  assert.deepStrictEqual(await runtime.saveFence({ left: 0.1, top: 0.2, right: 0.8, bottom: 0.9 }), {
-    status: "error",
-    message: "saved roam fence was not accepted",
-  });
+  assert.deepStrictEqual(
+    await runtime.saveFence({ left: 0.1, top: 0.2, right: 0.8, bottom: 0.9 }),
+    {
+      status: "error",
+      message: "saved roam fence was not accepted",
+    }
+  );
 });

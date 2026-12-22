@@ -16,7 +16,7 @@ const {
 test("release contributor audit selects the newest tag below the package version", () => {
   assert.strictEqual(
     previousReleaseTag("0.16.0", ["v0.14.0", "v0.15.0", "v0.16.0", "not-a-release"]),
-    "v0.15.0",
+    "v0.15.0"
   );
 });
 
@@ -28,7 +28,7 @@ test("release contributor audit maps noreply, direct-email, and co-author identi
   const identities = parseReleaseIdentities(records);
   assert.deepStrictEqual(
     identities.map((identity) => githubHandleForIdentity(identity.name, identity.email)),
-    ["Cobb04", null, "Zamaniego"],
+    ["Cobb04", null, "Zamaniego"]
   );
 });
 
@@ -45,10 +45,13 @@ test("a recognized contributor still requires shared About credit and unknown id
   });
   fs.mkdirSync(path.join(root, "src"));
   const settingsPath = path.join(root, "src", "settings-i18n.js");
-  const setCredits = (handles) => fs.writeFileSync(settingsPath,
-    `globalThis.ClawdSettingsI18n = { CONTRIBUTORS: ${JSON.stringify(handles)} };`);
+  const setCredits = (handles) =>
+    fs.writeFileSync(
+      settingsPath,
+      `globalThis.ClawdSettingsI18n = { CONTRIBUTORS: ${JSON.stringify(handles)} };`
+    );
   let record = "123+Aminorsh@users.noreply.github.com\x00Aminorsh\x00feature\x1e";
-  const runGit = (args) => args[0] === "tag" ? "v1.3.0\n" : record;
+  const runGit = (args) => (args[0] === "tag" ? "v1.3.0\n" : record);
   const verify = () => verifyReleaseContributors({ root, version: "1.4.0", runGit });
   setCredits([]);
   assert.equal(verify().ok, false);
@@ -85,5 +88,8 @@ test("v1.1 contributor email identities map to their reviewed pull request autho
 test("reviewed release identities map to their credited GitHub handles", () => {
   assert.strictEqual(githubHandleForIdentity("Aminorsh", "aminorsh@gmail.com"), "Aminorsh");
   assert.strictEqual(githubHandleForIdentity("Jingxuan Dai", "daijx66@gmail.com"), "daijx-ai");
-  assert.strictEqual(githubHandleForIdentity("XYZliang", "59312540+XYZliang@users.noreply.github.com"), "XYZliang");
+  assert.strictEqual(
+    githubHandleForIdentity("XYZliang", "59312540+XYZliang@users.noreply.github.com"),
+    "XYZliang"
+  );
 });

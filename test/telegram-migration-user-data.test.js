@@ -24,8 +24,12 @@ function nativeStub() {
   let polling = false;
   return {
     isPolling: () => polling,
-    start: async () => { polling = true; },
-    stop: async () => { polling = false; },
+    start: async () => {
+      polling = true;
+    },
+    stop: async () => {
+      polling = false;
+    },
     sendTestCard: async () => {},
   };
 }
@@ -38,7 +42,7 @@ test("legacy-to-native verification changes only migration prefs and preserves u
   const bridgeFile = path.join(bridgeDir, "clawd-bridge.toml");
   fs.mkdirSync(bridgeDir, { recursive: true });
   fs.writeFileSync(tokenFile, "CLAWD_TG_BOT_TOKEN=123456:abcdefghijklmnopqrstuvwxyz_ABCDEFGH\n");
-  fs.writeFileSync(bridgeFile, "listen = \"127.0.0.1:0\"\n");
+  fs.writeFileSync(bridgeFile, 'listen = "127.0.0.1:0"\n');
 
   const beforeToken = fingerprint(tokenFile);
   const beforeBridge = fingerprint(bridgeFile);
@@ -64,8 +68,14 @@ test("legacy-to-native verification changes only migration prefs and preserves u
   });
 
   assert.equal(await controller.init(), STATES.NATIVE_MIGRATION_REQUIRED);
-  assert.equal((await controller.dispatch({ type: EVENTS.USER_TEST_NATIVE })).state, STATES.TESTING_NATIVE);
-  assert.equal((await controller.dispatch({ type: EVENTS.TEST_SUCCESS, at: 4242 })).state, STATES.NATIVE_ACTIVE);
+  assert.equal(
+    (await controller.dispatch({ type: EVENTS.USER_TEST_NATIVE })).state,
+    STATES.TESTING_NATIVE
+  );
+  assert.equal(
+    (await controller.dispatch({ type: EVENTS.TEST_SUCCESS, at: 4242 })).state,
+    STATES.NATIVE_ACTIVE
+  );
 
   assert.deepEqual(writes, [{ transport: "native", nativeVerifiedAt: 4242 }]);
   assert.equal(JSON.stringify(recipient), recipientBefore);

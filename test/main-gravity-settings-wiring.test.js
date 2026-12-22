@@ -10,13 +10,13 @@ const source = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "ut
 it("gravity: starts from the gravity pref", () => {
   assert.match(
     source,
-    /require\("\.\/gravity"\)\(_roamCtx,\s*\{\s*enabled:\s*_settingsController\.get\("gravity"\) === true,/,
+    /require\("\.\/gravity"\)\(_roamCtx,\s*\{\s*enabled:\s*_settingsController\.get\("gravity"\) === true,/
   );
 });
 
 it("gravity: follows later changes of the gravity pref, like Free roam", () => {
   assert.match(
     source,
-    /subscribeKey\("gravity",\s*\(value\) => \{\s*_gravity\.setEnabled\(value === true\);\s*\}\)/,
+    /subscribeKey\("gravity",\s*\(value\) => \{\s*_gravity\.setEnabled\(value === true\);\s*\}\)/
   );
 });

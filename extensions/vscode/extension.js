@@ -8,7 +8,7 @@ const PORT_BASE = 23456;
 const PORT_RANGE = 5; // support up to 5 concurrent editor windows
 
 let server = null;
-let boundPort = null;
+let _boundPort = null;
 
 async function focusTerminalByPids(pids) {
   for (const terminal of vscode.window.terminals) {
@@ -30,7 +30,9 @@ function tryListen(port, maxPort) {
   server = http.createServer((req, res) => {
     if (req.method === "POST" && req.url === "/focus-tab") {
       let body = "";
-      req.on("data", (chunk) => { body += chunk; });
+      req.on("data", (chunk) => {
+        body += chunk;
+      });
       req.on("end", () => {
         try {
           const data = JSON.parse(body);
@@ -63,7 +65,7 @@ function tryListen(port, maxPort) {
   });
 
   server.listen(port, "127.0.0.1", () => {
-    boundPort = port;
+    _boundPort = port;
     console.log(`Clawd terminal-focus: listening on 127.0.0.1:${port}`);
   });
 }

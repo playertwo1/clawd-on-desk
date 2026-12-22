@@ -25,8 +25,11 @@ Module._load = originalLoad;
 
 function interaction(capabilities = {}) {
   return {
-    intent: capabilities.answerQuestions ? "human-question"
-      : (capabilities.planFeedback ? "plan-review" : "tool-approval"),
+    intent: capabilities.answerQuestions
+      ? "human-question"
+      : capabilities.planFeedback
+        ? "plan-review"
+        : "tool-approval",
     automationEligibility: { autoTools: false, unattended: false },
     capabilities: {
       allowDeny: true,
@@ -68,8 +71,12 @@ function makeBubble() {
       insertCSS: () => undefined,
       setZoomFactor() {},
     },
-    focus() { this.focusCount += 1; },
-    setBounds(bounds) { this.bounds = bounds; },
+    focus() {
+      this.focusCount += 1;
+    },
+    setBounds(bounds) {
+      this.bounds = bounds;
+    },
   };
 }
 
@@ -99,16 +106,23 @@ describe("permission expanded presentation owner", () => {
     assert.strictEqual(permission.handleBubbleExpanded(eventFor(planBubble), true), true);
     assert.strictEqual(plan.expanded, true);
     assert.strictEqual(planBubble.focusCount, 1);
-    assert.ok(planBubble.sends.some(([channel]) => (
-      channel === "permission-restore-active-control"
-    )), "explicit local expansion restores the active control after focusing the window");
+    assert.ok(
+      planBubble.sends.some(([channel]) => channel === "permission-restore-active-control"),
+      "explicit local expansion restores the active control after focusing the window"
+    );
 
     assert.strictEqual(permission.handleBubbleExpanded(eventFor(planBubble), true), true);
-    assert.strictEqual(planBubble.focusCount, 2,
-      "an equal-state explicit expand still carries focus intent");
-    assert.strictEqual(planBubble.sends.filter(([channel]) => (
-      channel === "permission-restore-active-control"
-    )).length, 2, "the equal-state ACK must not swallow control restoration");
+    assert.strictEqual(
+      planBubble.focusCount,
+      2,
+      "an equal-state explicit expand still carries focus intent"
+    );
+    assert.strictEqual(
+      planBubble.sends.filter(([channel]) => channel === "permission-restore-active-control")
+        .length,
+      2,
+      "the equal-state ACK must not swallow control restoration"
+    );
 
     permission.handleCompositionActive(eventFor(planBubble), true);
     assert.strictEqual(permission.handleBubbleExpanded(eventFor(ordinaryBubble), true), false);
@@ -120,9 +134,11 @@ describe("permission expanded presentation owner", () => {
     assert.strictEqual(plan.expanded, false);
     assert.strictEqual(ordinary.expanded, true);
     assert.strictEqual(ordinaryBubble.focusCount, 0);
-    assert.ok(planBubble.sends.some(([channel, payload]) =>
-      channel === "permission-presentation" && payload.expanded === false
-    ));
+    assert.ok(
+      planBubble.sends.some(
+        ([channel, payload]) => channel === "permission-presentation" && payload.expanded === false
+      )
+    );
   });
 
   it("rejects stale height acknowledgements from the previous presentation epoch", () => {
@@ -158,10 +174,12 @@ describe("permission expanded presentation owner", () => {
 
   it("replaces the 620px expansion fallback with a shorter reported natural height", () => {
     const owner = { isDestroyed: () => false };
-    const permission = initPermission(makeCtx({
-      win: owner,
-      getTextScale: () => 1,
-    }));
+    const permission = initPermission(
+      makeCtx({
+        win: owner,
+        getTextScale: () => 1,
+      })
+    );
     const bubble = makeBubble();
     const entry = {
       bubble,
@@ -183,6 +201,10 @@ describe("permission expanded presentation owner", () => {
     });
 
     assert.strictEqual(entry.expandedMeasuredHeight, 360);
-    assert.strictEqual(bubble.bounds.height, 360, "accepted natural height must immediately resize the window");
+    assert.strictEqual(
+      bubble.bounds.height,
+      360,
+      "accepted natural height must immediately resize the window"
+    );
   });
 });

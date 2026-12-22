@@ -4,9 +4,21 @@
 // Reads stdin JSON (snake_case, identical shape across both generations) for
 // session_id, cwd, tool_name, etc.
 
-const { postStateToRunningServer, readHostPrefix, applyWslSourceFields } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
-const { KIMI_PROCESS_NAMES: kimiProcessNames, isKimiAgentCommandLine } = require("./kimi-process-names");
+const {
+  postStateToRunningServer,
+  readHostPrefix,
+  applyWslSourceFields,
+} = require("./server-config");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
+const {
+  KIMI_PROCESS_NAMES: kimiProcessNames,
+  isKimiAgentCommandLine,
+} = require("./kimi-process-names");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
@@ -46,20 +58,13 @@ const EVENT_TO_STATE = {
 // ships native PermissionRequest/PermissionResult events, so this heuristic
 // list is legacy-only by design — the kimi-code install never sets a
 // permission mode and classifyPreTool stays "none" there.
-const DEFAULT_PERMISSION_TOOLS = [
-  "shell",
-  "writefile",
-  "strreplacefile",
-  "background",
-];
+const DEFAULT_PERMISSION_TOOLS = ["shell", "writefile", "strreplacefile", "background"];
 const MODE_EXPLICIT = "explicit";
 const MODE_SUSPECT = "suspect";
 const DEFAULT_HOOK_DEBUG_MAX_BYTES = 5 * 1024 * 1024;
 
 function normalizeToolName(name) {
-  return typeof name === "string"
-    ? name.toLowerCase().replace(/_/g, "")
-    : "";
+  return typeof name === "string" ? name.toLowerCase().replace(/_/g, "") : "";
 }
 
 function resolvePermissionTools() {
@@ -157,33 +162,42 @@ function isTruthySignal(value) {
 function isWaitingApprovalStatus(value) {
   if (typeof value !== "string") return false;
   const normalized = value.trim().toLowerCase().replace(/\s+/g, "_");
-  return normalized === "waiting_for_approval"
-    || normalized === "awaiting_approval"
-    || normalized === "requires_approval"
-    || normalized === "approval_required"
-    || normalized === "permission_required"
-    || normalized === "needs_approval";
+  return (
+    normalized === "waiting_for_approval" ||
+    normalized === "awaiting_approval" ||
+    normalized === "requires_approval" ||
+    normalized === "approval_required" ||
+    normalized === "permission_required" ||
+    normalized === "needs_approval"
+  );
 }
 
 function isPermissionKeyword(key) {
   if (typeof key !== "string" || !key) return false;
-  const normalized = key.trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
-  return normalized.includes("permission")
-    || normalized.includes("approval")
-    || normalized.includes("authorize")
-    || normalized.includes("consent");
+  const normalized = key
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_");
+  return (
+    normalized.includes("permission") ||
+    normalized.includes("approval") ||
+    normalized.includes("authorize") ||
+    normalized.includes("consent")
+  );
 }
 
 function isPermissionPendingLike(value) {
   if (isTruthySignal(value)) return true;
   if (typeof value !== "string") return false;
   const normalized = value.trim().toLowerCase().replace(/\s+/g, "_");
-  return normalized.includes("wait")
-    || normalized.includes("pend")
-    || normalized.includes("request")
-    || normalized.includes("require")
-    || normalized.includes("need_approval")
-    || normalized === "ask";
+  return (
+    normalized.includes("wait") ||
+    normalized.includes("pend") ||
+    normalized.includes("request") ||
+    normalized.includes("require") ||
+    normalized.includes("need_approval") ||
+    normalized === "ask"
+  );
 }
 
 function hasKeywordPermissionSignal(payload, depth = 0) {
@@ -207,8 +221,9 @@ function readHookDebugMaxBytes() {
 
 function appendHookDebug(entry) {
   if (process.env.CLAWD_KIMI_HOOK_DEBUG !== "1") return;
-  const debugPath = process.env.CLAWD_KIMI_HOOK_DEBUG_PATH
-    || path.join(os.homedir(), ".clawd", "kimi-hook-debug.jsonl");
+  const debugPath =
+    process.env.CLAWD_KIMI_HOOK_DEBUG_PATH ||
+    path.join(os.homedir(), ".clawd", "kimi-hook-debug.jsonl");
   try {
     const line = `${JSON.stringify(entry)}\n`;
     const maxBytes = readHookDebugMaxBytes();
@@ -231,7 +246,8 @@ function readToolName(payload) {
   if (typeof payload.tool === "string" && payload.tool) return payload.tool;
   if (payload.tool && typeof payload.tool === "object") {
     if (typeof payload.tool.name === "string" && payload.tool.name) return payload.tool.name;
-    if (typeof payload.tool.tool_name === "string" && payload.tool.tool_name) return payload.tool.tool_name;
+    if (typeof payload.tool.tool_name === "string" && payload.tool.tool_name)
+      return payload.tool.tool_name;
   }
   return "";
 }
@@ -314,7 +330,11 @@ function isExplicitPermissionSignal(payload) {
     payload.needsApproval,
   ];
   if (topLevelFlags.some(isTruthySignal)) return true;
-  if (isWaitingApprovalStatus(payload.permission_status) || isWaitingApprovalStatus(payload.approval_status)) return true;
+  if (
+    isWaitingApprovalStatus(payload.permission_status) ||
+    isWaitingApprovalStatus(payload.approval_status)
+  )
+    return true;
 
   const nestedObjects = [payload.permission, payload.approval, payload.permission_request];
   for (const nested of nestedObjects) {
@@ -331,7 +351,8 @@ function isExplicitPermissionSignal(payload) {
       nested.needsApproval,
     ];
     if (nestedFlags.some(isTruthySignal)) return true;
-    if (isWaitingApprovalStatus(nested.status) || isWaitingApprovalStatus(nested.state)) return true;
+    if (isWaitingApprovalStatus(nested.status) || isWaitingApprovalStatus(nested.state))
+      return true;
   }
   // Compatibility fallback for field-shape drift across Kimi versions.
   // Keep explicit-only semantics: only promote when payload itself carries
@@ -399,10 +420,13 @@ function buildStateBody(event, payload, resolve) {
   // Kimi currently emits string session_ids; we still coerce defensively so a
   // future payload shape drift (e.g. numeric ids) doesn't throw from
   // `.startsWith` and get silently swallowed by main()'s .catch.
-  const rawSessionId = payload.session_id != null && payload.session_id !== ""
-    ? String(payload.session_id)
-    : "default";
-  const sessionId = rawSessionId.startsWith("kimi-cli:") ? rawSessionId : `kimi-cli:${rawSessionId}`;
+  const rawSessionId =
+    payload.session_id != null && payload.session_id !== ""
+      ? String(payload.session_id)
+      : "default";
+  const sessionId = rawSessionId.startsWith("kimi-cli:")
+    ? rawSessionId
+    : `kimi-cli:${rawSessionId}`;
   const cwd = typeof payload.cwd === "string" ? payload.cwd : "";
 
   let resolvedState = state;
@@ -474,15 +498,21 @@ function buildStateBody(event, payload, resolve) {
   // fitStateBodyToByteBudget instead, but that helper only sacrifices
   // assistant_last_output, which this body never has, so deterministic
   // clamps are the fit here.
-  if (event === "PermissionRequest" || event === "PermissionResult" || classification === "suspect") {
+  if (
+    event === "PermissionRequest" ||
+    event === "PermissionResult" ||
+    classification === "suspect"
+  ) {
     const toolName = readToolName(payload).trim();
     if (toolName) body.tool_name = toolName.slice(0, 200);
     if (typeof payload.action === "string" && payload.action.trim()) {
       body.permission_action = payload.action.trim().slice(0, 300);
     }
     if (
-      payload.display && typeof payload.display === "object"
-      && typeof payload.display.command === "string" && payload.display.command.trim()
+      payload.display &&
+      typeof payload.display === "object" &&
+      typeof payload.display.command === "string" &&
+      payload.display.command.trim()
     ) {
       body.permission_command = payload.display.command.trim().slice(0, 500);
     }
@@ -564,35 +594,33 @@ function main() {
 
   const resolve = createPidResolver(buildResolverOptions(getPlatformConfig()));
 
-  readStdinJson().then((payload) => {
-    // Kimi CLI passes event via stdin JSON (not argv), so resolve it here.
-    // Field name is "hook_event_name" (not "event").
-    const event = eventFromArgv || (payload && (payload.hook_event_name || payload.event)) || "";
-    if (!EVENT_TO_STATE[event]) process.exit(0);
+  readStdinJson()
+    .then((payload) => {
+      // Kimi CLI passes event via stdin JSON (not argv), so resolve it here.
+      // Field name is "hook_event_name" (not "event").
+      const event = eventFromArgv || (payload && (payload.hook_event_name || payload.event)) || "";
+      if (!EVENT_TO_STATE[event]) process.exit(0);
 
-    // Pre-resolve on SessionStart (runs during stdin buffering, not after)
-    if (event === "SessionStart" && !process.env.CLAWD_REMOTE) resolve();
+      // Pre-resolve on SessionStart (runs during stdin buffering, not after)
+      if (event === "SessionStart" && !process.env.CLAWD_REMOTE) resolve();
 
-    const safePayload = payload || {};
-    const classification = classifyPreTool(event, safePayload);
-    const body = buildStateBody(event, safePayload, resolve);
-    appendHookDebug({
-      at: new Date().toISOString(),
-      event,
-      session_id: safePayload.session_id || null,
-      tool_name: readToolName(safePayload) || null,
-      classification,
-      body_event: body && body.event,
-      body_state: body && body.state,
-      payload: safePayload,
-    });
-    if (!body) process.exit(0);
-    postStateToRunningServer(
-      JSON.stringify(body),
-      { timeoutMs: 100 },
-      () => process.exit(0)
-    );
-  }).catch(() => process.exit(0));
+      const safePayload = payload || {};
+      const classification = classifyPreTool(event, safePayload);
+      const body = buildStateBody(event, safePayload, resolve);
+      appendHookDebug({
+        at: new Date().toISOString(),
+        event,
+        session_id: safePayload.session_id || null,
+        tool_name: readToolName(safePayload) || null,
+        classification,
+        body_event: body && body.event,
+        body_state: body && body.state,
+        payload: safePayload,
+      });
+      if (!body) process.exit(0);
+      postStateToRunningServer(JSON.stringify(body), { timeoutMs: 100 }, () => process.exit(0));
+    })
+    .catch(() => process.exit(0));
 }
 
 if (require.main === module) main();

@@ -18,8 +18,16 @@ function harness(options = {}) {
   let pageAlive = true;
   const events = [];
   const windows = [];
-  const contents = { isDestroyed: () => !pageAlive, send: (channel, payload) => events.push([channel, payload]) };
-  const view = { webContents: contents, documentToken: {}, draft: "unchanged draft", scrollTop: 217 };
+  const contents = {
+    isDestroyed: () => !pageAlive,
+    send: (channel, payload) => events.push([channel, payload]),
+  };
+  const view = {
+    webContents: contents,
+    documentToken: {},
+    draft: "unchanged draft",
+    scrollTop: 217,
+  };
   let quick;
   class Window extends EventEmitter {
     constructor(opts = {}) {
@@ -36,11 +44,22 @@ function harness(options = {}) {
       this.contentView = { children: [] };
       windows.push(this);
     }
-    isDestroyed() { return this.destroyed; }
-    isVisible() { return this.visible; }
-    isFocused() { return this.focused; }
-    isMinimized() { return this.minimized; }
-    show() { this.visible = true; this.showCalls += 1; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isVisible() {
+      return this.visible;
+    }
+    isFocused() {
+      return this.focused;
+    }
+    isMinimized() {
+      return this.minimized;
+    }
+    show() {
+      this.visible = true;
+      this.showCalls += 1;
+    }
     focus() {
       this.focusCalls += 1;
       events.push(["focus-window", this]);
@@ -57,7 +76,11 @@ function harness(options = {}) {
     }
     destroy() {
       this.destroyCalls += 1;
-      assert.equal(this.contentView.children.length, 0, "never destroy a shell still containing a view");
+      assert.equal(
+        this.contentView.children.length,
+        0,
+        "never destroy a shell still containing a view"
+      );
       events.push(["destroy", this]);
       if (options.destroyThrows) throw Error("native destroy failed");
       assert.equal(quick.isSelfFocusing(), true, "native teardown callbacks are self-induced");
@@ -68,8 +91,12 @@ function harness(options = {}) {
     }
     setMenuBarVisibility() {}
     setBounds() {}
-    getOpacity() { return this.opacity; }
-    setOpacity(value) { this.opacity = value; }
+    getOpacity() {
+      return this.opacity;
+    }
+    setOpacity(value) {
+      this.opacity = value;
+    }
     setIgnoreMouseEvents() {}
   }
   const normal = new Window();
@@ -82,7 +109,11 @@ function harness(options = {}) {
     pid: () => 73,
     visible: () => true,
     minimized: (hwnd) => hwnd === "source" && sourceMinimized,
-    setForeground: (hwnd) => { foreground = hwnd; events.push(["restore", hwnd]); return true; },
+    setForeground: (hwnd) => {
+      foreground = hwnd;
+      events.push(["restore", hwnd]);
+      return true;
+    },
   };
   quick = createDashboardQuickMode({
     platform: options.platform || "win32",
@@ -91,18 +122,25 @@ function harness(options = {}) {
     isAppQuitting: () => quitting,
     ensurePage: () => view,
     getNormalWindow: () => normal,
-    getWebContents: () => pageAlive ? contents : null,
-    isPageDestroyed: Object.hasOwn(options, "isPageDestroyed") ? options.isPageDestroyed : () => !pageAlive,
+    getWebContents: () => (pageAlive ? contents : null),
+    isPageDestroyed: Object.hasOwn(options, "isPageDestroyed")
+      ? options.isPageDestroyed
+      : () => !pageAlive,
     getSessionSnapshot: () => ({ sessions: [{ id: "s1", canFocus: true }], orderedIds: ["s1"] }),
     attachViewTo: (win) => {
-      if (!pageAlive) { events.push(["return-dead-page", win]); return false; }
+      if (!pageAlive) {
+        events.push(["return-dead-page", win]);
+        return false;
+      }
       if (win === normal && returnFails) {
         if (options.emptyOnFailedReturn) {
-          for (const w of windows) w.contentView.children = w.contentView.children.filter(v => v !== view);
+          for (const w of windows)
+            w.contentView.children = w.contentView.children.filter((v) => v !== view);
         }
         return false;
       }
-      for (const w of windows) w.contentView.children = w.contentView.children.filter(v => v !== view);
+      for (const w of windows)
+        w.contentView.children = w.contentView.children.filter((v) => v !== view);
       win.contentView.children.push(view);
       events.push(["attach", win]);
       return true;
@@ -112,16 +150,29 @@ function harness(options = {}) {
     focusSession: () => ({ reason: "submitted" }),
   });
   return {
-    quick, normal, view, windows, events,
+    quick,
+    normal,
+    view,
+    windows,
+    events,
     foreground: () => foreground,
-    setForeground: (value) => { foreground = value; },
-    minimizeSource: () => { sourceMinimized = true; },
-    quit: () => { quitting = true; },
-    failReturn: () => { returnFails = true; },
+    setForeground: (value) => {
+      foreground = value;
+    },
+    minimizeSource: () => {
+      sourceMinimized = true;
+    },
+    quit: () => {
+      quitting = true;
+    },
+    failReturn: () => {
+      returnFails = true;
+    },
     killPage: () => {
       pageAlive = false;
       // Native page destruction removes its view; it cannot be re-parented.
-      for (const w of windows) w.contentView.children = w.contentView.children.filter(v => v !== view);
+      for (const w of windows)
+        w.contentView.children = w.contentView.children.filter((v) => v !== view);
     },
     borrow() {
       const offer = quick.show();
@@ -140,8 +191,10 @@ for (const reason of ["cancel", "close", "navigation", "load-failed", "page-gone
     h.minimizeSource();
     if (reason === "cancel") h.quick.dismissFromRenderer({ revision });
     else if (reason === "close") shell.emit("close", { preventDefault() {} });
-    else if (reason === "page-gone") { h.killPage(); h.quick.handlePageGone(); }
-    else h.quick.invalidateRound(reason);
+    else if (reason === "page-gone") {
+      h.killPage();
+      h.quick.handlePageGone();
+    } else h.quick.invalidateRound(reason);
     assert.equal(shell.destroyCalls, 1);
     assert.equal(h.quick.getQuickWindow(), null);
     assert.notEqual(h.foreground(), shell);
@@ -152,10 +205,15 @@ for (const reason of ["cancel", "close", "navigation", "load-failed", "page-gone
     assert.equal(h.quick.isActive(), false);
     assert.equal(h.quick.isShown(), false);
     assert.equal(h.quick.isSelfFocusing(), false);
-    const returned = h.events.findIndex(e => e[0] === (reason === "page-gone" ? "return-dead-page" : "attach") && e[1] === h.normal);
-    const destroyed = h.events.findIndex(e => e[0] === "destroy");
+    const returned = h.events.findIndex(
+      (e) => e[0] === (reason === "page-gone" ? "return-dead-page" : "attach") && e[1] === h.normal
+    );
+    const destroyed = h.events.findIndex((e) => e[0] === "destroy");
     assert.ok(returned >= 0 && returned < destroyed);
-    assert.equal(h.events.filter(e => e[0] === "dashboard:quick-dismissed").length, reason === "page-gone" ? 0 : 1);
+    assert.equal(
+      h.events.filter((e) => e[0] === "dashboard:quick-dismissed").length,
+      reason === "page-gone" ? 0 : 1
+    );
   });
 }
 
@@ -168,15 +226,31 @@ test("a live page that failed return is not disposable even when the shell is em
   h.quick.dismissFromRenderer({ revision });
   assert.deepEqual(shell.contentView.children, []);
   assert.equal(h.view.webContents.isDestroyed(), false);
-  assert.equal(shell.destroyCalls, 0, "empty alone does not prove the live page was returned safely");
+  assert.equal(
+    shell.destroyCalls,
+    0,
+    "empty alone does not prove the live page was returned safely"
+  );
   assert.equal(h.quick.getQuickWindow(), shell);
 });
 
-for (const guard of ["missing-death-proof", "throwing-death-proof", "nonboolean-death-proof", "nonempty-shell", "hide-failed", "foreground-lost", "quit", "macOS"]) {
+for (const guard of [
+  "missing-death-proof",
+  "throwing-death-proof",
+  "nonboolean-death-proof",
+  "nonempty-shell",
+  "hide-failed",
+  "foreground-lost",
+  "quit",
+  "macOS",
+]) {
   test(`destroyed page, ${guard}: keep the existing retirement safety gate`, () => {
     const options = { platform: guard === "macOS" ? "darwin" : "win32" };
     if (guard === "missing-death-proof") options.isPageDestroyed = undefined;
-    if (guard === "throwing-death-proof") options.isPageDestroyed = () => { throw Error("unavailable"); };
+    if (guard === "throwing-death-proof")
+      options.isPageDestroyed = () => {
+        throw Error("unavailable");
+      };
     if (guard === "nonboolean-death-proof") options.isPageDestroyed = () => "true";
     const h = harness(options);
     h.borrow();
@@ -184,7 +258,10 @@ for (const guard of ["missing-death-proof", "throwing-death-proof", "nonboolean-
     h.minimizeSource();
     h.killPage();
     if (guard === "nonempty-shell") shell.contentView.children.push({ unrelatedOwnedView: true });
-    if (guard === "hide-failed") shell.hide = () => { throw Error("hide failed"); };
+    if (guard === "hide-failed")
+      shell.hide = () => {
+        throw Error("hide failed");
+      };
     if (guard === "foreground-lost") h.setForeground("external");
     if (guard === "quit") h.quit();
     h.quick.handlePageGone();
@@ -208,7 +285,8 @@ test("the next shortcut recreates only the shell and old callbacks/replies canno
   assert.deepEqual(current.contentView.children, [h.view]);
   assert.equal(h.view.draft, "unchanged draft");
   assert.equal(h.view.scrollTop, 217);
-  for (const event of ["blur", "closed", "close", "move", "resize"]) old.emit(event, { preventDefault() {} });
+  for (const event of ["blur", "closed", "close", "move", "resize"])
+    old.emit(event, { preventDefault() {} });
   assert.equal(h.quick.getQuickWindow(), current);
   assert.equal(h.quick.getRevision(), next);
   assert.equal(h.quick.ready({ revision: first }).status, "stale");
@@ -248,24 +326,56 @@ test("a minimized ordinary host remains minimized while the empty shell retires"
 
 for (const selectedOrdinary of [true, false]) {
   test(`after retirement, page compensation requires the OS to select the ordinary host: ${selectedOrdinary}`, () => {
-    const h = harness({ normalVisible: true, ordinaryFocusDenied: true, normalAfterDestroy: selectedOrdinary });
+    const h = harness({
+      normalVisible: true,
+      ordinaryFocusDenied: true,
+      normalAfterDestroy: selectedOrdinary,
+    });
     const revision = h.borrow();
     const shell = h.quick.getQuickWindow();
     h.minimizeSource();
     h.quick.dismissFromRenderer({ revision });
     assert.equal(shell.destroyCalls, 1);
     assert.equal(h.normal.isFocused(), false, "Electron's bit is independent of native selection");
-    const afterDestroy = h.events.slice(h.events.findIndex(e => e[0] === "destroy") + 1);
-    assert.equal(afterDestroy.filter(e => e[0] === "focus-returned-page").length, selectedOrdinary ? 1 : 0);
-    assert.equal(afterDestroy.filter(e => e[0] === "focus-window").length, 0, "compensation never raises a window");
-    if (selectedOrdinary) assert.deepEqual(afterDestroy.find(e => e[0] === "focus-returned-page"), ["focus-returned-page", h.normal]);
+    const afterDestroy = h.events.slice(h.events.findIndex((e) => e[0] === "destroy") + 1);
+    assert.equal(
+      afterDestroy.filter((e) => e[0] === "focus-returned-page").length,
+      selectedOrdinary ? 1 : 0
+    );
+    assert.equal(
+      afterDestroy.filter((e) => e[0] === "focus-window").length,
+      0,
+      "compensation never raises a window"
+    );
+    if (selectedOrdinary)
+      assert.deepEqual(
+        afterDestroy.find((e) => e[0] === "focus-returned-page"),
+        ["focus-returned-page", h.normal]
+      );
     assert.deepEqual(h.normal.contentView.children, [h.view]);
   });
 }
 
-for (const guard of ["source-returned", "ordinary-returned", "external-on-hide", "external-before-exit", "blur", "submitted", "ordinary-open", "quit", "macOS", "failed-return", "nonempty-shell", "hide-failed"]) {
+for (const guard of [
+  "source-returned",
+  "ordinary-returned",
+  "external-on-hide",
+  "external-before-exit",
+  "blur",
+  "submitted",
+  "ordinary-open",
+  "quit",
+  "macOS",
+  "failed-return",
+  "nonempty-shell",
+  "hide-failed",
+]) {
   test(`${guard}: do not retire or take a new foreground`, () => {
-    const h = harness({ normalVisible: guard === "ordinary-returned", externalOnHide: guard === "external-on-hide", platform: guard === "macOS" ? "darwin" : "win32" });
+    const h = harness({
+      normalVisible: guard === "ordinary-returned",
+      externalOnHide: guard === "external-on-hide",
+      platform: guard === "macOS" ? "darwin" : "win32",
+    });
     const revision = h.borrow();
     const shell = h.quick.getQuickWindow();
     if (guard !== "source-returned") h.minimizeSource();
@@ -273,8 +383,12 @@ for (const guard of ["source-returned", "ordinary-returned", "external-on-hide",
     if (guard === "quit") h.quit();
     if (guard === "failed-return") h.failReturn();
     if (guard === "nonempty-shell") shell.contentView.children.push({ unrelatedOwnedView: true });
-    if (guard === "hide-failed") shell.hide = () => { throw Error("hide failed"); };
-    if (guard === "submitted") assert.equal(h.quick.activate({ revision, sessionId: "s1" }).status, "submitted");
+    if (guard === "hide-failed")
+      shell.hide = () => {
+        throw Error("hide failed");
+      };
+    if (guard === "submitted")
+      assert.equal(h.quick.activate({ revision, sessionId: "s1" }).status, "submitted");
     if (guard === "ordinary-open") h.quick.endForOrdinaryOpen();
     else if (guard === "blur") shell.emit("blur");
     else h.quick.dismissFromRenderer({ revision });

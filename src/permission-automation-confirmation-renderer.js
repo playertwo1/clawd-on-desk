@@ -29,9 +29,9 @@ bridge.onState((state = {}) => {
   message.hidden = !state.message;
   detail.textContent = state.detail || "";
   checkboxLabel.textContent = state.checkboxLabel || "";
-  confirmButton.textContent = isError ? (state.dismissLabel || "OK") : (state.confirmLabel || "OK");
+  confirmButton.textContent = isError ? state.dismissLabel || "OK" : state.confirmLabel || "OK";
   cancelButton.textContent = state.cancelLabel || "Cancel";
-  closeButton.title = isError ? (state.dismissLabel || "Close") : (state.cancelLabel || "Cancel");
+  closeButton.title = isError ? state.dismissLabel || "Close" : state.cancelLabel || "Cancel";
   closeButton.setAttribute("aria-label", closeButton.title);
   checkboxRow.hidden = isError || !state.checkboxLabel;
   cancelButton.hidden = isError;

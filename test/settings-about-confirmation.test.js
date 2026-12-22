@@ -61,7 +61,8 @@ function loadCleanupActionForTest({ showModal, command }) {
     aboutCleanupButton: "Remove Clawd integrations",
     aboutCleanupRunning: "Removing integrations",
     aboutCleanupFailed: "Integration cleanup failed",
-    aboutCleanupSuccess: "Removed {removed} item(s) from {affected} integration(s). Failed: {failed}.",
+    aboutCleanupSuccess:
+      "Removed {removed} item(s) from {affected} integration(s). Failed: {failed}.",
     aboutCleanupConfirmTitle: "Remove Clawd integrations?",
     aboutCleanupConfirmDetail: "This removes Clawd hooks/plugins from local agents.",
     aboutCleanupConfirmAction: "Remove integrations",
@@ -82,10 +83,12 @@ function loadCleanupActionForTest({ showModal, command }) {
   context.window = context;
   context.globalThis = context;
   vm.createContext(context);
-  const source = fs.readFileSync(ABOUT_SOURCE, "utf8").replace(
-    "root.ClawdSettingsTabAbout = { init };",
-    "root.ClawdSettingsTabAbout = { init, __test: { createCleanupFooterAction } };"
-  );
+  const source = fs
+    .readFileSync(ABOUT_SOURCE, "utf8")
+    .replace(
+      "root.ClawdSettingsTabAbout = { init };",
+      "root.ClawdSettingsTabAbout = { init, __test: { createCleanupFooterAction } };"
+    );
   vm.runInContext(source, context);
 
   const core = {

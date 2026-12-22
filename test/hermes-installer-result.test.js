@@ -54,18 +54,19 @@ test("exactly one sentinel line is required", () => {
 });
 
 test("surrounding installer chatter never breaks the single-sentinel rule", () => {
-  const stdout = [
-    "warning: hermes CLI is slow",
-    sentinelLine(okResult()).trimEnd(),
-    "done",
-  ].join("\r\n");
+  const stdout = ["warning: hermes CLI is slow", sentinelLine(okResult()).trimEnd(), "done"].join(
+    "\r\n"
+  );
   const parsed = parseHermesInstallerResult(stdout, "install");
   assert.equal(parsed.ok, true);
   assert.equal(parsed.result.message, "installed");
 });
 
 test("invalid JSON, wrong schema, wrong status and wrong operation all fail closed", () => {
-  const badJson = parseHermesInstallerResult(`${HERMES_RESULT_SENTINEL}{"schemaVersion":\n`, "install");
+  const badJson = parseHermesInstallerResult(
+    `${HERMES_RESULT_SENTINEL}{"schemaVersion":\n`,
+    "install"
+  );
   assert.equal(badJson.ok, false);
   assert.match(badJson.error, /invalid JSON/);
 
@@ -83,7 +84,7 @@ test("invalid JSON, wrong schema, wrong status and wrong operation all fail clos
 
   const wrongOperation = parseHermesInstallerResult(
     sentinelLine(okResult({ operation: "uninstall" })),
-    "install",
+    "install"
   );
   assert.equal(wrongOperation.ok, false);
   assert.match(wrongOperation.error, /wrong operation/);
@@ -91,7 +92,7 @@ test("invalid JSON, wrong schema, wrong status and wrong operation all fail clos
   // No expected operation → the operation field is not checked.
   assert.equal(
     parseHermesInstallerResult(sentinelLine(okResult({ operation: "uninstall" })), null).ok,
-    true,
+    true
   );
 });
 
@@ -147,7 +148,11 @@ test("additive remote fields pass through untouched", () => {
 });
 
 test("uninstall results use the same contract", () => {
-  const wire = okResult({ operation: "uninstall", status: "warning", message: "removed with warnings" });
+  const wire = okResult({
+    operation: "uninstall",
+    status: "warning",
+    message: "removed with warnings",
+  });
   const parsed = parseHermesInstallerResult(sentinelLine(wire), "uninstall");
   assert.equal(parsed.ok, true);
   assert.equal(parsed.result.operation, "uninstall");

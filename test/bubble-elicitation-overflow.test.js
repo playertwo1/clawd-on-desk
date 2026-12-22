@@ -4,7 +4,10 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const bubbleCss = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.css"), "utf8");
-const bubbleRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
+const bubbleRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "bubble-renderer.js"),
+  "utf8"
+);
 const bubbleHtml = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.html"), "utf8");
 
 function functionBody(name) {
@@ -54,7 +57,10 @@ describe("AskUserQuestion bubble overflow", () => {
     const suggestions = bubbleHtml.indexOf('id="suggestions"');
 
     assert.ok(detailStart >= 0 && detailEnd > detailStart);
-    assert.ok(suggestions > detailEnd, "suggestions must remain visible when compact detail is hidden");
+    assert.ok(
+      suggestions > detailEnd,
+      "suggestions must remain visible when compact detail is hidden"
+    );
     assert.match(bubbleCss, /\.footer-secondary\.visible\s*\{\s*display:\s*flex;/);
     assert.doesNotMatch(bubbleCss, /\.card\.expanded\s+\.footer-secondary\.visible/);
   });

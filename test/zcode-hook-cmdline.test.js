@@ -21,13 +21,9 @@ describe("isZcodeAgentCommandLine", () => {
   });
 
   it("matches the Windows ZCode.exe + zcode.cjs working process", () => {
-    assert.ok(isZcodeAgentCommandLine(
-      "ZCode.exe resources/glm/zcode.cjs app-server --stdio"
-    ));
+    assert.ok(isZcodeAgentCommandLine("ZCode.exe resources/glm/zcode.cjs app-server --stdio"));
     // Backslash Windows paths normalize too.
-    assert.ok(isZcodeAgentCommandLine(
-      "ZCode.exe resources\\glm\\zcode.cjs app-server --stdio"
-    ));
+    assert.ok(isZcodeAgentCommandLine("ZCode.exe resources\\glm\\zcode.cjs app-server --stdio"));
     assert.ok(isZcodeAgentCommandLine("node zcode.cjs app-server"));
   });
 
@@ -63,9 +59,9 @@ describe("isZcodeAgentCommandLine", () => {
   });
 
   it("matches a node launcher referencing the zcode hook script", () => {
-    assert.ok(isZcodeAgentCommandLine(
-      '"/usr/local/bin/node" "/app/hooks/zcode-hook.js" SessionStart'
-    ));
+    assert.ok(
+      isZcodeAgentCommandLine('"/usr/local/bin/node" "/app/hooks/zcode-hook.js" SessionStart')
+    );
   });
 
   it("rejects unrelated commands", () => {
@@ -100,18 +96,27 @@ describe("ZCode PID resolver integration", () => {
   });
 
   it("only caches a real raw session_id plus cwd", () => {
-    assert.strictEqual(getZcodePidResolverContext("PreToolUse", {
-      session_id: "sid-1",
-      cwd: "D:/repo",
-    }).cacheable, true);
-    for (const sessionId of [undefined, "", "default", "zcode:default"]) {
-      assert.strictEqual(getZcodePidResolverContext("PreToolUse", {
-        session_id: sessionId,
+    assert.strictEqual(
+      getZcodePidResolverContext("PreToolUse", {
+        session_id: "sid-1",
         cwd: "D:/repo",
-      }).cacheable, false);
+      }).cacheable,
+      true
+    );
+    for (const sessionId of [undefined, "", "default", "zcode:default"]) {
+      assert.strictEqual(
+        getZcodePidResolverContext("PreToolUse", {
+          session_id: sessionId,
+          cwd: "D:/repo",
+        }).cacheable,
+        false
+      );
     }
-    assert.strictEqual(getZcodePidResolverContext("PreToolUse", {
-      session_id: "sid-1",
-    }).cacheable, false);
+    assert.strictEqual(
+      getZcodePidResolverContext("PreToolUse", {
+        session_id: "sid-1",
+      }).cacheable,
+      false
+    );
   });
 });

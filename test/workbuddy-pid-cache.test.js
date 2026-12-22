@@ -27,9 +27,15 @@ describe("#634 WorkBuddy cross-process PID cache", () => {
   });
 
   function seed(sessionId = sid, cacheCwd = cwd, namespace = "workbuddy", editor = "seeded") {
-    assert.equal(pc.writePidCacheV2(namespace, sessionId, cacheCwd, {
-      stablePid: process.pid, agentPid: process.pid, headless: false, detectedEditor: editor,
-    }), true);
+    assert.equal(
+      pc.writePidCacheV2(namespace, sessionId, cacheCwd, {
+        stablePid: process.pid,
+        agentPid: process.pid,
+        headless: false,
+        detectedEditor: editor,
+      }),
+      true
+    );
     return pc.cacheFilePathV2(namespace, sessionId, cacheCwd);
   }
 
@@ -41,12 +47,23 @@ describe("#634 WorkBuddy cross-process PID cache", () => {
       runtimeJson: { app: "clawd-on-desk", port: 23333, ownerPid: process.pid },
       preloads: [path.join(__dirname, "helpers", "workbuddy-pid-cache-probe.js")],
       httpContract,
-      env: { TEMP: temp, TMP: temp, CLAWD_WB_SNAPSHOTS: snapshotFile, CLAWD_POST_RECORDER_SUCCEED: "1", ...env },
+      env: {
+        TEMP: temp,
+        TMP: temp,
+        CLAWD_WB_SNAPSHOTS: snapshotFile,
+        CLAWD_POST_RECORDER_SUCCEED: "1",
+        ...env,
+      },
     });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "{}\n", "state-only stdout stays exactly one empty object");
     assert.equal(result.stderr, "");
-    const snapshots = fs.readFileSync(snapshotFile, "utf8").trim().split("\n").filter(Boolean).map(JSON.parse);
+    const snapshots = fs
+      .readFileSync(snapshotFile, "utf8")
+      .trim()
+      .split("\n")
+      .filter(Boolean)
+      .map(JSON.parse);
     const posts = result.attempts.filter((entry) => entry.kind === "request");
     assert.equal(posts.length, httpContract === "expect-none" ? 0 : 1);
     return { snapshots, body: posts.length ? JSON.parse(posts[0].body) : null };
@@ -61,7 +78,14 @@ describe("#634 WorkBuddy cross-process PID cache", () => {
     const cacheFile = pc.cacheFilePathV2("workbuddy", sid, cwd);
     assert.equal(pc.readPidCacheV2("workbuddy", sid, cwd).detectedEditor, "workbuddy");
 
-    for (const event of ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Notification", "PreCompact", "Stop"]) {
+    for (const event of [
+      "UserPromptSubmit",
+      "PreToolUse",
+      "PostToolUse",
+      "Notification",
+      "PreCompact",
+      "Stop",
+    ]) {
       const result = run(event);
       assert.deepEqual(result.snapshots, [], event);
       assert.equal(result.body.source_pid, process.pid, event);
@@ -105,13 +129,24 @@ describe("#634 WorkBuddy cross-process PID cache", () => {
     });
   }
 
-  for (const payload of [{ session_id: "default" }, { session_id: " default " }, { cwd: "" }, { cwd: "  " }, { cwd: null }, { cwd: { path: cwd } }]) {
+  for (const payload of [
+    { session_id: "default" },
+    { session_id: " default " },
+    { cwd: "" },
+    { cwd: "  " },
+    { cwd: null },
+    { cwd: { path: cwd } },
+  ]) {
     it(`does not cache ambiguous identity ${JSON.stringify(payload)}`, () => {
       const defaultFile = seed("default");
       const before = fs.readFileSync(defaultFile, "utf8");
       assert.deepEqual(run("UserPromptSubmit", payload).snapshots, []);
       assert.equal(run("PreToolUse", payload).snapshots.length, 1);
-      assert.equal(run("PostToolUse", payload).snapshots.length, 1, "non-cacheable events keep fresh fallback");
+      assert.equal(
+        run("PostToolUse", payload).snapshots.length,
+        1,
+        "non-cacheable events keep fresh fallback"
+      );
       assert.deepEqual(run("SessionEnd", payload).snapshots, []);
       assert.equal(fs.readFileSync(defaultFile, "utf8"), before);
       assert.equal(pc.readPidCacheV2("workbuddy", sid, cwd), null);
@@ -128,10 +163,16 @@ describe("#634 WorkBuddy cross-process PID cache", () => {
 
   it("rejects either dead cached PID and repairs it on the next ordinary event", () => {
     for (const field of ["stablePid", "agentPid"]) {
-      assert.equal(pc.writePidCacheV2("workbuddy", sid, cwd, {
-        stablePid: process.pid, agentPid: process.pid, headless: false, detectedEditor: "stale",
-        [field]: 2147483647,
-      }), true);
+      assert.equal(
+        pc.writePidCacheV2("workbuddy", sid, cwd, {
+          stablePid: process.pid,
+          agentPid: process.pid,
+          headless: false,
+          detectedEditor: "stale",
+          [field]: 2147483647,
+        }),
+        true
+      );
       const prompt = run("UserPromptSubmit");
       assert.deepEqual(prompt.snapshots, []);
       assert.equal(prompt.body.agent_pid, undefined, `${field} must be live`);

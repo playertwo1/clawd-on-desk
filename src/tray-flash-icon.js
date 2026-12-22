@@ -14,103 +14,23 @@ const zlib = require("node:zlib");
 const TRAY_PIXEL_SIZE = 32; // Windows / Linux trays work in pixels
 
 const DIGIT_FONT_5X7 = Object.freeze({
-  "1": [
-    "00100",
-    "01100",
-    "00100",
-    "00100",
-    "00100",
-    "00100",
-    "01110",
-  ],
-  "2": [
-    "01110",
-    "10001",
-    "00001",
-    "00110",
-    "01000",
-    "10000",
-    "11111",
-  ],
-  "3": [
-    "11110",
-    "00001",
-    "00001",
-    "01110",
-    "00001",
-    "00001",
-    "11110",
-  ],
-  "4": [
-    "00010",
-    "00110",
-    "01010",
-    "10010",
-    "11111",
-    "00010",
-    "00010",
-  ],
-  "5": [
-    "11111",
-    "10000",
-    "11110",
-    "00001",
-    "00001",
-    "10001",
-    "01110",
-  ],
-  "6": [
-    "01110",
-    "10000",
-    "10000",
-    "11110",
-    "10001",
-    "10001",
-    "01110",
-  ],
-  "7": [
-    "11111",
-    "00001",
-    "00010",
-    "00100",
-    "01000",
-    "01000",
-    "01000",
-  ],
-  "8": [
-    "01110",
-    "10001",
-    "10001",
-    "01110",
-    "10001",
-    "10001",
-    "01110",
-  ],
-  "9": [
-    "01110",
-    "10001",
-    "10001",
-    "01111",
-    "00001",
-    "00001",
-    "01110",
-  ],
-  "+": [
-    "00000",
-    "00100",
-    "00100",
-    "11111",
-    "00100",
-    "00100",
-    "00000",
-  ],
+  1: ["00100", "01100", "00100", "00100", "00100", "00100", "01110"],
+  2: ["01110", "10001", "00001", "00110", "01000", "10000", "11111"],
+  3: ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
+  4: ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
+  5: ["11111", "10000", "11110", "00001", "00001", "10001", "01110"],
+  6: ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
+  7: ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
+  8: ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
+  9: ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
+  "+": ["00000", "00100", "00100", "11111", "00100", "00100", "00000"],
 });
 
 const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
     let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
   }
   return table;
@@ -191,8 +111,8 @@ function renderWaitingIconRgba(count, size = TRAY_PIXEL_SIZE) {
     const by = maxY - inset;
     if (x < lx || x > rx || y < ty || y > by) return false;
     const r = Math.max(1, radius - inset);
-    const cx = x < lx + r ? lx + r : (x > rx - r ? rx - r : x);
-    const cy = y < ty + r ? ty + r : (y > by - r ? by - r : y);
+    const cx = x < lx + r ? lx + r : x > rx - r ? rx - r : x;
+    const cy = y < ty + r ? ty + r : y > by - r ? by - r : y;
     const dx = x - cx;
     const dy = y - cy;
     return dx * dx + dy * dy <= r * r;
@@ -211,9 +131,12 @@ function renderWaitingIconRgba(count, size = TRAY_PIXEL_SIZE) {
     }
   }
 
-  const chars = Array.from(label).map((ch) => DIGIT_FONT_5X7[ch]).filter(Boolean);
+  const chars = Array.from(label)
+    .map((ch) => DIGIT_FONT_5X7[ch])
+    .filter(Boolean);
   if (!chars.length) return rgba;
-  const scale = chars.length === 1 ? Math.max(1, Math.floor(size / 10)) : Math.max(1, Math.floor(size / 14));
+  const scale =
+    chars.length === 1 ? Math.max(1, Math.floor(size / 10)) : Math.max(1, Math.floor(size / 14));
   const glyphWidth = 5 * scale;
   const glyphHeight = 7 * scale;
   const gap = chars.length > 1 ? Math.max(1, scale) : 0;
@@ -228,7 +151,16 @@ function renderWaitingIconRgba(count, size = TRAY_PIXEL_SIZE) {
         if (bitmap[row][col] !== "1") continue;
         for (let dy = 0; dy < scale; dy += 1) {
           for (let dx = 0; dx < scale; dx += 1) {
-            setPixel(rgba, size, ox + col * scale + dx, startY + row * scale + dy, 255, 255, 255, 255);
+            setPixel(
+              rgba,
+              size,
+              ox + col * scale + dx,
+              startY + row * scale + dy,
+              255,
+              255,
+              255,
+              255
+            );
           }
         }
       }

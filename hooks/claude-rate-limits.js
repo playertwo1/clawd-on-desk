@@ -34,7 +34,8 @@ function convertClaudeRateLimitsPayload(rateLimits) {
 }
 
 function resolveClaudeRateLimitQuota(payload) {
-  const rateLimits = payload && typeof payload.rate_limits === "object" ? payload.rate_limits : null;
+  const rateLimits =
+    payload && typeof payload.rate_limits === "object" ? payload.rate_limits : null;
   if (!rateLimits) return null;
   return normalizeQuotaGroup(convertClaudeRateLimitsPayload(rateLimits), CLAUDE_QUOTA_FIELDS);
 }

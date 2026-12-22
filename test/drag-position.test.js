@@ -114,10 +114,7 @@ describe("materializeVirtualBounds", () => {
   });
 
   it("falls back to raw virtual bounds when no workArea exists", () => {
-    const result = materializeVirtualBounds(
-      { x: 50, y: -20, width: 100, height: 100 },
-      null
-    );
+    const result = materializeVirtualBounds({ x: 50, y: -20, width: 100, height: 100 }, null);
 
     assert.deepStrictEqual(result, {
       bounds: { x: 50, y: -20, width: 100, height: 100 },
@@ -234,7 +231,8 @@ describe("materializeVirtualBounds", () => {
     assert.equal(result.bounds.x, 0);
     assert.equal(result.viewportOffsetX, 100);
     assert.equal(
-      result.bounds.x + result.bounds.width, 2000,
+      result.bounds.x + result.bounds.width,
+      2000,
       "right edge is allowed to overflow past rightBound in the unsatisfiable case"
     );
   });

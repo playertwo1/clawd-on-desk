@@ -20,7 +20,9 @@ class FakeArea {
     this.offsetWidth = 200;
     this.listeners = new Map();
   }
-  addEventListener(event, cb) { this.listeners.set(event, cb); }
+  addEventListener(event, cb) {
+    this.listeners.set(event, cb);
+  }
   setPointerCapture() {}
 }
 
@@ -31,7 +33,9 @@ function createHarness({ isMac = false, sendState = {} } = {}) {
   const area = new FakeArea();
 
   const fakeDocument = {
-    getElementById(id) { return id === "hit-area" ? area : null; },
+    getElementById(id) {
+      return id === "hit-area" ? area : null;
+    },
     addEventListener(event, cb) {
       if (!fakeDocument._listeners) fakeDocument._listeners = new Map();
       fakeDocument._listeners.set(event, cb);
@@ -48,14 +52,18 @@ function createHarness({ isMac = false, sendState = {} } = {}) {
     document: fakeDocument,
     window: {
       hitPlatform: { isMac, platform: isMac ? "darwin" : "win32" },
-      hitThemeConfig: { reactions: {
-        double: { file: "flail.svg", duration: 3500 },
-        annoyed: { file: "annoyed.svg", duration: 3500 },
-        clickLeft: { file: "left.svg", duration: 2500 },
-        clickRight: { file: "right.svg", duration: 2500 },
-      } },
+      hitThemeConfig: {
+        reactions: {
+          double: { file: "flail.svg", duration: 3500 },
+          annoyed: { file: "annoyed.svg", duration: 3500 },
+          clickLeft: { file: "left.svg", duration: 2500 },
+          clickRight: { file: "right.svg", duration: 2500 },
+        },
+      },
       hitAPI: {
-        onThemeConfig: (cb) => { apiHandlers.themeConfig = cb; },
+        onThemeConfig: (cb) => {
+          apiHandlers.themeConfig = cb;
+        },
         dragLock: (v) => apiCalls.push(["dragLock", v]),
         dragMove: () => apiCalls.push(["dragMove"]),
         dragEnd: (intentional) => apiCalls.push(["dragEnd", intentional]),
@@ -67,23 +75,35 @@ function createHarness({ isMac = false, sendState = {} } = {}) {
         startDragReaction: (direction) => apiCalls.push(["startDragReaction", direction]),
         endDragReaction: () => apiCalls.push(["endDragReaction"]),
         playClickReaction: (svg, d) => apiCalls.push(["playClickReaction", svg, d]),
-        onStateSync: (cb) => { apiHandlers.stateSync = cb; },
-        onCancelReaction: (cb) => { apiHandlers.cancelReaction = cb; },
-        onForceDragRelease: (cb) => { apiHandlers.forceDragRelease = cb; },
+        onStateSync: (cb) => {
+          apiHandlers.stateSync = cb;
+        },
+        onCancelReaction: (cb) => {
+          apiHandlers.cancelReaction = cb;
+        },
+        onForceDragRelease: (cb) => {
+          apiHandlers.forceDragRelease = cb;
+        },
         // Drop bridge (#459): fake files carry .path; "" mimics webUtils
         // returning nothing for non-filesystem Files.
         getPathForFile: (file) => (file && file.path) || "",
         dropPaths: (paths) => apiCalls.push(["dropPaths", paths]),
-        onDropAccepted: (cb) => { apiHandlers.dropAccepted = cb; },
+        onDropAccepted: (cb) => {
+          apiHandlers.dropAccepted = cb;
+        },
       },
-      addEventListener: (event, cb) => { windowListeners.set(event, cb); },
+      addEventListener: (event, cb) => {
+        windowListeners.set(event, cb);
+      },
     },
     setTimeout: (cb, ms) => {
       const t = { id: ++timerId, cb, ms, cleared: false };
       timers.push(t);
       return t;
     },
-    clearTimeout: (t) => { if (t) t.cleared = true; },
+    clearTimeout: (t) => {
+      if (t) t.cleared = true;
+    },
     requestAnimationFrame: (cb) => context.setTimeout(cb, 16),
     cancelAnimationFrame: (t) => context.clearTimeout(t),
     console: { warn() {} },
@@ -121,7 +141,18 @@ function createHarness({ isMac = false, sendState = {} } = {}) {
     return true;
   }
 
-  return { apiCalls, apiHandlers, pointerdown, pointermove, pointerup, fireTimer, timers, area, context, windowListeners };
+  return {
+    apiCalls,
+    apiHandlers,
+    pointerdown,
+    pointermove,
+    pointerup,
+    fireTimer,
+    timers,
+    area,
+    context,
+    windowListeners,
+  };
 }
 
 describe("hit-renderer input layer", () => {
@@ -198,27 +229,32 @@ describe("hit-renderer input layer", () => {
 
   it("Ctrl+click resets click accumulator (no stale double-click)", () => {
     const h = createHarness({ isMac: false });
-    h.pointerup({});            // plain click 1 — accumulates
+    h.pointerup({}); // plain click 1 — accumulates
     h.pointerup({ ctrlKey: true }); // Ctrl+click should reset
-    h.pointerup({});            // plain click 2 — must be a fresh first click
+    h.pointerup({}); // plain click 2 — must be a fresh first click
     // Fire the reset timer (single-click path schedules 400ms reset)
     h.fireTimer((t) => t.ms === 400);
     const names = h.apiCalls.map((c) => c[0]);
     // No double-click reaction should fire from "1 + reset + 1"
-    assert.ok(!names.includes("playClickReaction"),
-      "Ctrl+click between plain clicks should not produce a double-click reaction");
+    assert.ok(
+      !names.includes("playClickReaction"),
+      "Ctrl+click between plain clicks should not produce a double-click reaction"
+    );
   });
 
   it("cancel-reaction clears reactionTimer + accumulator", () => {
     const h = createHarness();
     h.pointerup({});
-    h.pointerup({});  // clickCount=2, sets reactionTimer
+    h.pointerup({}); // clickCount=2, sets reactionTimer
     h.apiHandlers.cancelReaction();
     // Subsequent timer fire should be no-op (cleared)
     const before = h.apiCalls.length;
     h.fireTimer((t) => t.ms === 400);
-    assert.strictEqual(h.apiCalls.length, before,
-      "after cancelReaction, no new reaction should fire");
+    assert.strictEqual(
+      h.apiCalls.length,
+      before,
+      "after cancelReaction, no new reaction should fire"
+    );
   });
 
   it("updates the drag reaction when horizontal direction changes", () => {
@@ -273,7 +309,9 @@ describe("hit-renderer OS file drop (#459)", () => {
   function makeDragEvent({ types = ["Files"], files = [] } = {}) {
     return {
       prevented: false,
-      preventDefault() { this.prevented = true; },
+      preventDefault() {
+        this.prevented = true;
+      },
       dataTransfer: { types, files, dropEffect: "" },
     };
   }
@@ -294,7 +332,9 @@ describe("hit-renderer OS file drop (#459)", () => {
   });
 
   it("dragover gives no affordance in mini mode or for non-file drags", () => {
-    const mini = createHarness({ sendState: { currentState: "idle", miniMode: true, dndEnabled: false } });
+    const mini = createHarness({
+      sendState: { currentState: "idle", miniMode: true, dndEnabled: false },
+    });
     const miniEvt = makeDragEvent();
     mini.area.listeners.get("dragover")(miniEvt);
     assert.strictEqual(miniEvt.prevented, false);
@@ -323,14 +363,22 @@ describe("hit-renderer OS file drop (#459)", () => {
     const h = createHarness();
     const evt = makeDragEvent({ files: [{ path: "" }] });
     h.area.listeners.get("drop")(evt);
-    assert.deepStrictEqual(h.apiCalls.filter((c) => c[0] === "dropPaths"), []);
+    assert.deepStrictEqual(
+      h.apiCalls.filter((c) => c[0] === "dropPaths"),
+      []
+    );
   });
 
   it("drop is inert in mini mode even if the event slips through", () => {
-    const h = createHarness({ sendState: { currentState: "idle", miniMode: true, dndEnabled: false } });
+    const h = createHarness({
+      sendState: { currentState: "idle", miniMode: true, dndEnabled: false },
+    });
     const evt = makeDragEvent({ files: [{ path: "/proj" }] });
     h.area.listeners.get("drop")(evt);
-    assert.deepStrictEqual(h.apiCalls.filter((c) => c[0] === "dropPaths"), []);
+    assert.deepStrictEqual(
+      h.apiCalls.filter((c) => c[0] === "dropPaths"),
+      []
+    );
   });
 
   it("accepted drop plays the double reaction through the local isReacting gate", () => {
@@ -347,11 +395,13 @@ describe("hit-renderer OS file drop (#459)", () => {
 
   it("accepted drop falls back to the click poke for double-less themes (Calico)", () => {
     const h = createHarness();
-    h.apiHandlers.themeConfig({ reactions: {
-      clickLeft: { file: "left.svg", duration: 2500 },
-      clickRight: { file: "right.svg", duration: 2500 },
-      drag: { file: "drag.svg" },
-    } });
+    h.apiHandlers.themeConfig({
+      reactions: {
+        clickLeft: { file: "left.svg", duration: 2500 },
+        clickRight: { file: "right.svg", duration: 2500 },
+        drag: { file: "drag.svg" },
+      },
+    });
     h.apiHandlers.dropAccepted();
     const plays = h.apiCalls.filter((c) => c[0] === "playClickReaction");
     assert.strictEqual(plays.length, 1);
@@ -363,11 +413,19 @@ describe("hit-renderer OS file drop (#459)", () => {
     const noReact = createHarness();
     noReact.apiHandlers.themeConfig({ reactions: { drag: { file: "drag.svg" } } });
     noReact.apiHandlers.dropAccepted();
-    assert.deepStrictEqual(noReact.apiCalls.filter((c) => c[0] === "playClickReaction"), []);
+    assert.deepStrictEqual(
+      noReact.apiCalls.filter((c) => c[0] === "playClickReaction"),
+      []
+    );
 
-    const busy = createHarness({ sendState: { currentState: "working", miniMode: false, dndEnabled: false } });
+    const busy = createHarness({
+      sendState: { currentState: "working", miniMode: false, dndEnabled: false },
+    });
     busy.apiHandlers.dropAccepted();
-    assert.deepStrictEqual(busy.apiCalls.filter((c) => c[0] === "playClickReaction"), []);
+    assert.deepStrictEqual(
+      busy.apiCalls.filter((c) => c[0] === "playClickReaction"),
+      []
+    );
   });
 });
 
@@ -379,7 +437,7 @@ describe("hit-renderer stranded drag release", () => {
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
       [true],
-      "a held move must keep the lock",
+      "a held move must keep the lock"
     );
 
     // The physical button is up but pointerup was swallowed; the hover move
@@ -389,7 +447,7 @@ describe("hit-renderer stranded drag release", () => {
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
       [true, false],
-      "buttons=0 during a drag must release the lock",
+      "buttons=0 during a drag must release the lock"
     );
   });
 
@@ -401,12 +459,12 @@ describe("hit-renderer stranded drag release", () => {
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
       [true],
-      "a still long press must stay locked",
+      "a still long press must stay locked"
     );
     h.pointerup({});
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
-      [true, false],
+      [true, false]
     );
   });
 
@@ -419,14 +477,14 @@ describe("hit-renderer stranded drag release", () => {
     assert.strictEqual(
       h.apiCalls.filter((c) => c[0] === "dragEnd").length,
       1,
-      "a real move followed by a lost pointerup must still close the drag",
+      "a real move followed by a lost pointerup must still close the drag"
     );
     // The later real pointerup must not double-report.
     h.pointerup({ clientX: 150 });
     assert.strictEqual(
       h.apiCalls.filter((c) => c[0] === "dragEnd").length,
       1,
-      "drag end must not be reported twice",
+      "drag end must not be reported twice"
     );
   });
 
@@ -438,22 +496,27 @@ describe("hit-renderer stranded drag release", () => {
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
       [true, false],
-      "force release should run the normal stop path",
+      "force release should run the normal stop path"
     );
     // A later pointerup must not re-send drag-lock(false): isDragging was
     // already dropped, so the next real gesture starts clean.
     h.pointerup({});
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
-      [true, false],
+      [true, false]
     );
   });
 
   it("does not start a drag in mini mode, so buttons=0 has nothing to release", () => {
-    const h = createHarness({ sendState: { currentState: "idle", miniMode: true, dndEnabled: false } });
+    const h = createHarness({
+      sendState: { currentState: "idle", miniMode: true, dndEnabled: false },
+    });
     h.pointerdown({});
     h.pointermove({ clientX: 140, clientY: 140, buttons: 0 });
-    assert.deepStrictEqual(h.apiCalls.filter((c) => c[0] === "dragLock"), []);
+    assert.deepStrictEqual(
+      h.apiCalls.filter((c) => c[0] === "dragLock"),
+      []
+    );
   });
 });
 
@@ -473,11 +536,11 @@ describe("hit-renderer context menu during drag (#1260)", () => {
     assert.ok(menuAt >= 0, "the context menu request must still go out");
     assert.ok(
       menuAt > names.lastIndexOf("dragLock") && menuAt > names.lastIndexOf("dragEnd"),
-      "release + drag end must precede the menu request",
+      "release + drag end must precede the menu request"
     );
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
-      [true, false],
+      [true, false]
     );
     assert.strictEqual(names.filter((n) => n === "dragEnd").length, 1);
 
@@ -488,12 +551,12 @@ describe("hit-renderer context menu during drag (#1260)", () => {
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
       [true, false],
-      "the strand must not reappear after the menu",
+      "the strand must not reappear after the menu"
     );
     assert.strictEqual(
       h.apiCalls.filter((c) => c[0] === "dragEnd").length,
       1,
-      "drag end must not be reported twice",
+      "drag end must not be reported twice"
     );
   });
 
@@ -504,7 +567,7 @@ describe("hit-renderer context menu during drag (#1260)", () => {
 
     assert.deepStrictEqual(
       h.apiCalls.filter((c) => c[0] === "dragLock").map((c) => c[1]),
-      [true, false],
+      [true, false]
     );
     const names = h.apiCalls.map((c) => c[0]);
     assert.ok(!names.includes("dragEnd"), "no movement means no drag end");
@@ -540,7 +603,8 @@ describe("hit-renderer drag end: intentional release vs interruption", () => {
     "a window blur": (h) => h.windowListeners.get("blur")({ type: "blur" }),
     "lost pointer capture": (h) => h.area.listeners.get("lostpointercapture")({}),
     "a pointer cancel": (h) => h.area.listeners.get("pointercancel")({}),
-    "a move with no button (swallowed pointerup)": (h) => h.pointermove({ clientX: 170, clientY: 120, buttons: 0 }),
+    "a move with no button (swallowed pointerup)": (h) =>
+      h.pointermove({ clientX: 170, clientY: 120, buttons: 0 }),
     "a force-drag-release from main": (h) => h.apiHandlers.forceDragRelease(),
   };
   for (const [name, interrupt] of Object.entries(interruptions)) {

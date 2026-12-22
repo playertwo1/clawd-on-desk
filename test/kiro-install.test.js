@@ -38,24 +38,24 @@ describe("Kiro hook installer", () => {
       syncClawdAgent(filePath) {
         fs.writeFileSync(
           filePath,
-          JSON.stringify({
-            name: "clawd",
-            description: "Default agent",
-            prompt: "# Kiro CLI Default Agent",
-            mcpServers: {},
-            tools: ["*"],
-            toolAliases: {},
-            allowedTools: [],
-            resources: [
-              "file://AmazonQ.md",
-              "file://AGENTS.md",
-              "file://README.md",
-            ],
-            hooks: {},
-            toolsSettings: {},
-            includeMcpJson: true,
-            model: null,
-          }, null, 2),
+          JSON.stringify(
+            {
+              name: "clawd",
+              description: "Default agent",
+              prompt: "# Kiro CLI Default Agent",
+              mcpServers: {},
+              tools: ["*"],
+              toolAliases: {},
+              allowedTools: [],
+              resources: ["file://AmazonQ.md", "file://AGENTS.md", "file://README.md"],
+              hooks: {},
+              toolsSettings: {},
+              includeMcpJson: true,
+              model: null,
+            },
+            null,
+            2
+          ),
           "utf8"
         );
       },
@@ -122,13 +122,17 @@ describe("Kiro hook installer", () => {
     const clawdPath = path.join(agentsDir, "clawd.json");
     fs.writeFileSync(
       clawdPath,
-      JSON.stringify({
-        name: "clawd",
-        description: "Clawd desktop pet hook integration",
-        hooks: {
-          stop: [{ command: "\"/old/node\" \"/old/path/kiro-hook.js\"" }],
+      JSON.stringify(
+        {
+          name: "clawd",
+          description: "Clawd desktop pet hook integration",
+          hooks: {
+            stop: [{ command: '"/old/node" "/old/path/kiro-hook.js"' }],
+          },
         },
-      }, null, 2),
+        null,
+        2
+      ),
       "utf8"
     );
 
@@ -139,16 +143,20 @@ describe("Kiro hook installer", () => {
       syncClawdAgent(filePath) {
         fs.writeFileSync(
           filePath,
-          JSON.stringify({
-            name: "clawd",
-            description: "Default agent",
-            prompt: "# Kiro CLI Default Agent",
-            tools: ["*"],
-            resources: ["file://README.md"],
-            hooks: {},
-            includeMcpJson: true,
-            model: null,
-          }, null, 2),
+          JSON.stringify(
+            {
+              name: "clawd",
+              description: "Default agent",
+              prompt: "# Kiro CLI Default Agent",
+              tools: ["*"],
+              resources: ["file://README.md"],
+              hooks: {},
+              includeMcpJson: true,
+              model: null,
+            },
+            null,
+            2
+          ),
           "utf8"
         );
       },
@@ -169,16 +177,18 @@ describe("Kiro hook installer", () => {
     const clawdPath = path.join(agentsDir, "clawd.json");
     fs.writeFileSync(
       clawdPath,
-      JSON.stringify({
-        name: "clawd",
-        description: "Clawd desktop pet hook integration",
-        hooks: {
-          stop: [{ command: "\"/old/node\" \"/old/path/kiro-hook.js\"" }],
-          preToolUse: [
-            { command: "\"/old/node\" \"/old/path/kiro-hook.js\"" },
-          ],
+      JSON.stringify(
+        {
+          name: "clawd",
+          description: "Clawd desktop pet hook integration",
+          hooks: {
+            stop: [{ command: '"/old/node" "/old/path/kiro-hook.js"' }],
+            preToolUse: [{ command: '"/old/node" "/old/path/kiro-hook.js"' }],
+          },
         },
-      }, null, 2),
+        null,
+        2
+      ),
       "utf8"
     );
 
@@ -189,7 +199,7 @@ describe("Kiro hook installer", () => {
       nodeBin: "/usr/local/bin/node",
       syncClawdAgent(filePath) {
         // Preserve existing content — sync is not the focus of this test
-        const current = readJson(filePath);
+        const _current = readJson(filePath);
         return { synced: true, changed: false };
       },
     });
@@ -207,18 +217,22 @@ describe("Kiro hook installer", () => {
     const clawdPath = path.join(agentsDir, "clawd.json");
     fs.writeFileSync(
       clawdPath,
-      JSON.stringify({
-        name: "clawd",
-        description: "Old default agent",
-        prompt: "outdated",
-        tools: ["old-tool"],
-        resources: ["file://OLD.md"],
-        hooks: {
-          stop: [{ command: "\"/usr/local/bin/node\" \"/tmp/kiro-hook.js\"" }],
+      JSON.stringify(
+        {
+          name: "clawd",
+          description: "Old default agent",
+          prompt: "outdated",
+          tools: ["old-tool"],
+          resources: ["file://OLD.md"],
+          hooks: {
+            stop: [{ command: '"/usr/local/bin/node" "/tmp/kiro-hook.js"' }],
+          },
+          includeMcpJson: false,
+          model: "old-model",
         },
-        includeMcpJson: false,
-        model: "old-model",
-      }, null, 2),
+        null,
+        2
+      ),
       "utf8"
     );
 
@@ -230,16 +244,20 @@ describe("Kiro hook installer", () => {
         const current = readJson(filePath);
         fs.writeFileSync(
           filePath,
-          JSON.stringify({
-            name: "clawd",
-            description: "Default agent",
-            prompt: "# Kiro CLI Default Agent",
-            tools: ["*"],
-            resources: ["file://README.md"],
-            hooks: current.hooks || {},
-            includeMcpJson: true,
-            model: null,
-          }, null, 2),
+          JSON.stringify(
+            {
+              name: "clawd",
+              description: "Default agent",
+              prompt: "# Kiro CLI Default Agent",
+              tools: ["*"],
+              resources: ["file://README.md"],
+              hooks: current.hooks || {},
+              includeMcpJson: true,
+              model: null,
+            },
+            null,
+            2
+          ),
           "utf8"
         );
         return { synced: true, changed: true };
@@ -279,7 +297,9 @@ describe("Kiro hook installer", () => {
       hooks: {},
     };
     // Fake script: on "agent create", write template JSON to the specified directory
-    fs.writeFileSync(fakeBin, `#!/bin/sh
+    fs.writeFileSync(
+      fakeBin,
+      `#!/bin/sh
 if [ "$1" = "agent" ] && [ "$2" = "create" ]; then
   name="$3"
   shift 3
@@ -294,7 +314,9 @@ if [ "$1" = "agent" ] && [ "$2" = "create" ]; then
 ${JSON.stringify(templateData, null, 2)}
 TEMPLATE
 fi
-`, "utf8");
+`,
+      "utf8"
+    );
     fs.chmodSync(fakeBin, 0o755);
 
     const { __test } = require("../hooks/kiro-install");
@@ -316,10 +338,16 @@ fi
     assert.deepStrictEqual(agent.resources, ["file://README.md"]);
     assert.deepStrictEqual(agent.mcpServers, { foo: { command: "bar" } });
     // EXCLUDED_KEYS must NOT appear
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(agent, "model"), false,
-      "model should be excluded");
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(agent, "includeMcpJson"), false,
-      "includeMcpJson should be excluded");
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(agent, "model"),
+      false,
+      "model should be excluded"
+    );
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(agent, "includeMcpJson"),
+      false,
+      "includeMcpJson should be excluded"
+    );
     assert.strictEqual(agent.description, "Clawd desktop pet hook integration");
     assert.deepStrictEqual(agent.hooks, {});
   });
@@ -371,11 +399,10 @@ fi
     const { __test } = require("../hooks/kiro-install");
     const { getKiroCliCandidates } = __test;
 
-    const winCandidates = getKiroCliCandidates(
-      "C:\\Users\\test",
-      "win32",
-      { LOCALAPPDATA: "C:\\Users\\test\\AppData\\Local", ProgramFiles: "C:\\Program Files" }
-    );
+    const winCandidates = getKiroCliCandidates("C:\\Users\\test", "win32", {
+      LOCALAPPDATA: "C:\\Users\\test\\AppData\\Local",
+      ProgramFiles: "C:\\Program Files",
+    });
     assert.ok(
       winCandidates.includes("C:\\Users\\test\\AppData\\Local\\Kiro-Cli\\kiro-cli.exe"),
       "must include LOCALAPPDATA install path (default install location)"
@@ -422,7 +449,7 @@ fi
     skip: process.platform === "win32" ? "fake kiro-cli uses POSIX shell" : false,
   }, () => {
     const { agentsDir } = makeTempKiroHome();
-    const clawdPath = path.join(agentsDir, "clawd.json");
+    const _clawdPath = path.join(agentsDir, "clawd.json");
 
     // Fake kiro-cli: write the file, then exit 1 (simulates EDITOR mis-fire on Windows)
     const fakeBin = path.join(agentsDir, "fake-kiro-cli-failexit");
@@ -434,7 +461,9 @@ fi
       resources: ["file://README.md"],
       hooks: {},
     };
-    fs.writeFileSync(fakeBin, `#!/bin/sh
+    fs.writeFileSync(
+      fakeBin,
+      `#!/bin/sh
 if [ "$1" = "agent" ] && [ "$2" = "create" ]; then
   name="$3"
   shift 3
@@ -450,7 +479,9 @@ ${JSON.stringify(templateData, null, 2)}
 TEMPLATE
 fi
 exit 1
-`, "utf8");
+`,
+      "utf8"
+    );
     fs.chmodSync(fakeBin, 0o755);
 
     const { __test } = require("../hooks/kiro-install");

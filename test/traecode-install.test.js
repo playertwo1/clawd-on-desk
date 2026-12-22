@@ -13,7 +13,9 @@ const { decodeWindowsEncodedCommand } = require("../hooks/json-utils");
 
 const MARKER = "traecode-hook.js";
 const tempDirs = [];
-const windowsOnly = { skip: process.platform !== "win32" ? "requires Windows PowerShell 5.1" : false };
+const windowsOnly = {
+  skip: process.platform !== "win32" ? "requires Windows PowerShell 5.1" : false,
+};
 
 function makeTempConfigFile(initial = {}) {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-traecode-"));
@@ -52,10 +54,20 @@ afterEach(() => {
 describe("TraeCode hook installer", () => {
   it("migrates an owned flat command without losing nested foreign hooks or user fields", () => {
     const foreign = { type: "command", command: "echo foreign", timeout: 42 };
-    const configPath = makeTempConfigFile({ hooks: { PreToolUse: [{
-      matcher: "Bash", userNote: "keep", shell: "old-shell", type: "command",
-      command: '"/old/node" "/old/path/traecode-hook.js"', hooks: [foreign],
-    }] } });
+    const configPath = makeTempConfigFile({
+      hooks: {
+        PreToolUse: [
+          {
+            matcher: "Bash",
+            userNote: "keep",
+            shell: "old-shell",
+            type: "command",
+            command: '"/old/node" "/old/path/traecode-hook.js"',
+            hooks: [foreign],
+          },
+        ],
+      },
+    });
     registerTraeCodeHooks({ silent: true, hooksPath: configPath, nodeBin: "/usr/local/bin/node" });
     const entry = readJson(configPath).hooks.PreToolUse[0];
     assert.strictEqual(entry.matcher, "Bash");
@@ -99,7 +111,11 @@ describe("TraeCode hook installer", () => {
     registerTraeCodeHooks({ silent: true, hooksPath: configPath, nodeBin: "/usr/local/bin/node" });
     const contentBefore = fs.readFileSync(configPath, "utf8");
 
-    const result = registerTraeCodeHooks({ silent: true, hooksPath: configPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerTraeCodeHooks({
+      silent: true,
+      hooksPath: configPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -109,10 +125,12 @@ describe("TraeCode hook installer", () => {
   it("updates stale hook paths in nested format", () => {
     const configPath = makeTempConfigFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/old/node" "/old/path/traecode-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"/old/node" "/old/path/traecode-hook.js"' }],
+          },
+        ],
       },
     });
 
@@ -153,17 +171,29 @@ describe("TraeCode hook installer", () => {
   it("preserves existing node path from nested format when detection fails", () => {
     const configPath = makeTempConfigFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/traecode-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command:
+                  '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/traecode-hook.js"',
+              },
+            ],
+          },
+        ],
       },
     });
 
     registerTraeCodeHooks({ silent: true, hooksPath: configPath, nodeBin: null });
 
     const settings = readJson(configPath);
-    assert.ok(commandText(settings.hooks.Stop[0].hooks[0].command).includes("/home/user/.nvm/versions/node/v20/bin/node"));
+    assert.ok(
+      commandText(settings.hooks.Stop[0].hooks[0].command).includes(
+        "/home/user/.nvm/versions/node/v20/bin/node"
+      )
+    );
   });
 
   it("encodes quoted Windows paths so Trae sandbox receives one command-line argument", () => {
@@ -180,7 +210,10 @@ describe("TraeCode hook installer", () => {
 
     const settings = readJson(configPath);
     const command = settings.hooks.SessionStart[0].hooks[0].command;
-    assert.match(command, /^[^\s"']*powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$/i);
+    assert.match(
+      command,
+      /^[^\s"']*powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$/i
+    );
     assert.ok(!command.includes('"'), "outer command must not contain double quotes");
     assert.ok(!command.includes("'"), "outer command must not contain single quotes");
     const decoded = decodeWindowsEncodedCommand(command);
@@ -199,7 +232,10 @@ describe("TraeCode hook installer", () => {
     assert.strictEqual(result.added, 6);
     const settings = readJson(configPath);
     const command = settings.hooks.SessionStart[0].hooks[0].command;
-    assert.ok(command.startsWith('"/usr/local/bin/node"'), `expected quoted command without &, got: ${command}`);
+    assert.ok(
+      command.startsWith('"/usr/local/bin/node"'),
+      `expected quoted command without &, got: ${command}`
+    );
     assert.ok(!command.startsWith("&"), "POSIX command must not carry the PowerShell & operator");
   });
 
@@ -231,7 +267,9 @@ describe("TraeCode hook installer", () => {
         SessionStart: [
           {
             matcher: "",
-            hooks: [{ type: "command", command: '"/usr/local/bin/node" "/some/path/traecode-hook.js"' }],
+            hooks: [
+              { type: "command", command: '"/usr/local/bin/node" "/some/path/traecode-hook.js"' },
+            ],
           },
         ],
       },
@@ -249,7 +287,9 @@ describe("TraeCode hook installer", () => {
   it("unregister with no managed hooks leaves file unchanged", () => {
     const configPath = makeTempConfigFile({
       hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: "node /home/u/third-party.js" }] }],
+        Stop: [
+          { matcher: "", hooks: [{ type: "command", command: "node /home/u/third-party.js" }] },
+        ],
       },
     });
 
@@ -263,7 +303,14 @@ describe("TraeCode hook installer", () => {
   it("unregister creates a backup file when changes are made", () => {
     const configPath = makeTempConfigFile({
       hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: '"/usr/local/bin/node" "/some/path/traecode-hook.js"' }] }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "command", command: '"/usr/local/bin/node" "/some/path/traecode-hook.js"' },
+            ],
+          },
+        ],
       },
     });
 
@@ -292,9 +339,18 @@ describe("TraeCode hook installer (Windows)", () => {
     const settings = readJson(configPath);
     for (const event of TRAECODE_HOOK_EVENTS) {
       const hook = settings.hooks[event][0].hooks[0];
-      assert.match(hook.command, /^[^\s"']*powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$/i);
-      assert.ok(!hook.command.includes('"'), `${event}: outer command must not contain double quotes`);
-      assert.ok(!hook.command.includes("'"), `${event}: outer command must not contain single quotes`);
+      assert.match(
+        hook.command,
+        /^[^\s"']*powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand [A-Za-z0-9+/=]+$/i
+      );
+      assert.ok(
+        !hook.command.includes('"'),
+        `${event}: outer command must not contain double quotes`
+      );
+      assert.ok(
+        !hook.command.includes("'"),
+        `${event}: outer command must not contain single quotes`
+      );
       const decoded = decodeWindowsEncodedCommand(hook.command);
       assert.strictEqual(decoded, expectedWindowsPayload("C:\\Program Files\\nodejs\\node.exe"));
       // The `shell` field is undocumented by Trae and must not be written.
@@ -314,7 +370,10 @@ describe("TraeCode hook installer (Windows)", () => {
     });
 
     const command = readJson(configPath).hooks.SessionStart[0].hooks[0].command;
-    assert.match(command, /^[^\s"']*powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand /i);
+    assert.match(
+      command,
+      /^[^\s"']*powershell\.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand /i
+    );
     assert.ok(!command.includes("evil dir"));
     assert.ok(!command.includes("Weird Root"));
   });
@@ -379,7 +438,11 @@ describe("TraeCode hook installer (Windows)", () => {
     assert.strictEqual(result.changed, true);
     const settings = readJson(configPath);
     for (const event of TRAECODE_HOOK_EVENTS) {
-      assert.strictEqual(settings.hooks[event], undefined, `${event}: encoded hook must be removed`);
+      assert.strictEqual(
+        settings.hooks[event],
+        undefined,
+        `${event}: encoded hook must be removed`
+      );
     }
   });
 
@@ -421,12 +484,11 @@ describe("TraeCode hook installer (Windows)", () => {
       quotePowerShell(command),
     ].join(" ");
     const outerEncoded = Buffer.from(outer, "utf16le").toString("base64");
-    const probe = spawnSync(powerShell, [
-      "-NoProfile",
-      "-NonInteractive",
-      "-EncodedCommand",
-      outerEncoded,
-    ], { encoding: "utf8", timeout: 10000 });
+    const probe = spawnSync(
+      powerShell,
+      ["-NoProfile", "-NonInteractive", "-EncodedCommand", outerEncoded],
+      { encoding: "utf8", timeout: 10000 }
+    );
 
     assert.strictEqual(probe.status, 0, `probe stderr=${probe.stderr}`);
     assert.strictEqual(probe.stdout, command);
@@ -435,14 +497,18 @@ describe("TraeCode hook installer (Windows)", () => {
   it("migrates a legacy bare-quoted command to EncodedCommand on Windows", () => {
     const configPath = makeTempConfigFile({
       hooks: {
-        SessionStart: [{
-          matcher: "",
-          hooks: [{
-            type: "command",
-            // Legacy format: no & prefix, no shell field — fails in PowerShell
-            command: '"C:\\Program Files\\nodejs\\node.exe" "D:/old/path/traecode-hook.js"',
-          }],
-        }],
+        SessionStart: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                // Legacy format: no & prefix, no shell field — fails in PowerShell
+                command: '"C:\\Program Files\\nodejs\\node.exe" "D:/old/path/traecode-hook.js"',
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -457,21 +523,28 @@ describe("TraeCode hook installer (Windows)", () => {
     const settings = readJson(configPath);
     assert.strictEqual(settings.hooks.SessionStart.length, 1);
     const hook = settings.hooks.SessionStart[0].hooks[0];
-    assert.ok(decodeWindowsEncodedCommand(hook.command)?.includes(MARKER), "migrated command must be encoded");
+    assert.ok(
+      decodeWindowsEncodedCommand(hook.command)?.includes(MARKER),
+      "migrated command must be encoded"
+    );
     assert.strictEqual(hook.shell, undefined, "migrated command must not carry a shell field");
   });
 
   it("drops a legacy shell: powershell field on migration", () => {
     const configPath = makeTempConfigFile({
       hooks: {
-        SessionStart: [{
-          matcher: "",
-          hooks: [{
-            type: "command",
-            command: '& "C:\\Program Files\\nodejs\\node.exe" "D:/path/traecode-hook.js"',
-            shell: "powershell",
-          }],
-        }],
+        SessionStart: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command: '& "C:\\Program Files\\nodejs\\node.exe" "D:/path/traecode-hook.js"',
+                shell: "powershell",
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -513,11 +586,15 @@ describe("TraeCode hook installer (hardening)", () => {
       });
       const contentBefore = fs.readFileSync(configPath, "utf8");
 
-      assert.throws(() => registerTraeCodeHooks({
-        silent: true,
-        hooksPath: configPath,
-        nodeBin: "/usr/local/bin/node",
-      }), /unsupported "version"/);
+      assert.throws(
+        () =>
+          registerTraeCodeHooks({
+            silent: true,
+            hooksPath: configPath,
+            nodeBin: "/usr/local/bin/node",
+          }),
+        /unsupported "version"/
+      );
       assert.strictEqual(fs.readFileSync(configPath, "utf8"), contentBefore);
     }
   });
@@ -546,28 +623,40 @@ describe("TraeCode hook installer (hardening)", () => {
 
   it("fails closed when the root is not an object", () => {
     const configPath = makeTempConfigFile([]);
-    assert.throws(() => registerTraeCodeHooks({
-      silent: true,
-      hooksPath: configPath,
-      nodeBin: "/usr/local/bin/node",
-    }), /not a JSON object/);
+    assert.throws(
+      () =>
+        registerTraeCodeHooks({
+          silent: true,
+          hooksPath: configPath,
+          nodeBin: "/usr/local/bin/node",
+        }),
+      /not a JSON object/
+    );
   });
 
   it("fails closed when hooks is not an object", () => {
     const configPath = makeTempConfigFile({ hooks: [] });
-    assert.throws(() => registerTraeCodeHooks({
-      silent: true,
-      hooksPath: configPath,
-      nodeBin: "/usr/local/bin/node",
-    }), /"hooks" is not an object/);
+    assert.throws(
+      () =>
+        registerTraeCodeHooks({
+          silent: true,
+          hooksPath: configPath,
+          nodeBin: "/usr/local/bin/node",
+        }),
+      /"hooks" is not an object/
+    );
   });
 
   it("fails closed when a hook event is not an array", () => {
     const configPath = makeTempConfigFile({ hooks: { SessionStart: {} } });
-    assert.throws(() => registerTraeCodeHooks({
-      silent: true,
-      hooksPath: configPath,
-      nodeBin: "/usr/local/bin/node",
-    }), /"SessionStart" is not an array/);
+    assert.throws(
+      () =>
+        registerTraeCodeHooks({
+          silent: true,
+          hooksPath: configPath,
+          nodeBin: "/usr/local/bin/node",
+        }),
+      /"SessionStart" is not an array/
+    );
   });
 });

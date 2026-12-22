@@ -14,10 +14,15 @@ const SOCKET = "/Users/me/.config/herdr/herdr.sock";
 function mockHerdrCli({ missing = [], result = { err: null }, psComm = null } = {}) {
   const calls = [];
   const mock = function (cmd, args, options, cb) {
-    if (typeof options === "function") { cb = options; options = {}; }
+    if (typeof options === "function") {
+      cb = options;
+      options = {};
+    }
     calls.push({ cmd, args: [...args], options });
     if (cmd === "ps" && psComm && args[1] === "pid=,comm=") {
-      const pids = String(args[3] || "").split(",").filter(Boolean);
+      const pids = String(args[3] || "")
+        .split(",")
+        .filter(Boolean);
       if (cb) cb(null, pids.map((pid) => `${pid} ${psComm}`).join("\n"), "");
       return;
     }
@@ -50,7 +55,12 @@ function withFocus(cli, fn, platform = "darwin") {
 describe("herdrPaneFromEnv (hook side)", () => {
   it("captures the pane id and socket inside a herdr pane", () => {
     assert.deepStrictEqual(
-      herdrPaneFromEnv({ HERDR_ENV: "1", HERDR_PANE_ID: PANE_ID, HERDR_SOCKET_PATH: SOCKET, TERM_PROGRAM: "ghostty" }),
+      herdrPaneFromEnv({
+        HERDR_ENV: "1",
+        HERDR_PANE_ID: PANE_ID,
+        HERDR_SOCKET_PATH: SOCKET,
+        TERM_PROGRAM: "ghostty",
+      }),
       { paneId: PANE_ID, socket: SOCKET }
     );
   });
@@ -80,14 +90,26 @@ describe("herdrPaneFromEnv (hook side)", () => {
 
   it("never ships from a remote hook", () => {
     assert.strictEqual(
-      herdrPaneFromEnv({ HERDR_ENV: "1", HERDR_PANE_ID: PANE_ID, CLAWD_REMOTE: "1", CLAWD_SSH_REMOTE: "1" }),
+      herdrPaneFromEnv({
+        HERDR_ENV: "1",
+        HERDR_PANE_ID: PANE_ID,
+        CLAWD_REMOTE: "1",
+        CLAWD_SSH_REMOTE: "1",
+      }),
       null
     );
   });
 
   it("applyOrcaPaneKey adds herdr fields to the body and leaves others alone", () => {
-    const body = applyOrcaPaneKey({ state: "working" }, { HERDR_ENV: "1", HERDR_PANE_ID: PANE_ID, HERDR_SOCKET_PATH: SOCKET });
-    assert.deepStrictEqual(body, { state: "working", herdr_pane_id: PANE_ID, herdr_socket: SOCKET });
+    const body = applyOrcaPaneKey(
+      { state: "working" },
+      { HERDR_ENV: "1", HERDR_PANE_ID: PANE_ID, HERDR_SOCKET_PATH: SOCKET }
+    );
+    assert.deepStrictEqual(body, {
+      state: "working",
+      herdr_pane_id: PANE_ID,
+      herdr_socket: SOCKET,
+    });
     assert.deepStrictEqual(applyOrcaPaneKey({ state: "idle" }, {}), { state: "idle" });
   });
 });
@@ -101,7 +123,10 @@ describe("scheduleHerdrPaneFocus (focus side)", () => {
       const call = cli.calls.find((c) => c.cmd === "herdr");
       assert.deepStrictEqual(call.args, ["agent", "focus", PANE_ID]);
       assert.strictEqual(call.options.env.HERDR_SOCKET_PATH, SOCKET);
-      assert.ok(logs.some((l) => l.includes("branch=herdr reason=herdr-pane-focused")), JSON.stringify(logs));
+      assert.ok(
+        logs.some((l) => l.includes("branch=herdr reason=herdr-pane-focused")),
+        JSON.stringify(logs)
+      );
     });
   });
 
@@ -128,10 +153,16 @@ describe("scheduleHerdrPaneFocus (focus side)", () => {
     });
 
     const failed = Object.assign(new Error("exit 1"), { code: 1 });
-    await withFocus(mockHerdrCli({ result: { err: failed, stderr: "agent_not_found\n" } }), async (t, logs) => {
-      assert.strictEqual((await t.scheduleHerdrPaneFocus(PANE_ID)).reason, "herdr-focus-failed");
-      assert.ok(logs.some((l) => l.includes("reason=herdr-focus-failed code=1 detail=agent_not_found")), JSON.stringify(logs));
-    });
+    await withFocus(
+      mockHerdrCli({ result: { err: failed, stderr: "agent_not_found\n" } }),
+      async (t, logs) => {
+        assert.strictEqual((await t.scheduleHerdrPaneFocus(PANE_ID)).reason, "herdr-focus-failed");
+        assert.ok(
+          logs.some((l) => l.includes("reason=herdr-focus-failed code=1 detail=agent_not_found")),
+          JSON.stringify(logs)
+        );
+      }
+    );
   });
 
   it("does nothing without a valid pane id, and refuses one that reads as a flag", async () => {
@@ -156,10 +187,19 @@ describe("scheduleHerdrPaneFocus (focus side)", () => {
         agentId: "claude-code",
       });
       await new Promise((r) => setTimeout(r, 50));
-      assert.ok(cli.calls.some((c) => c.cmd === "herdr" && c.args.join(" ") === `agent focus ${PANE_ID}`));
-      assert.ok(cli.calls.some((c) => c.cmd === "/usr/bin/open" && c.args[0] === "/Applications/Ghostty.app"),
-        "the raise is not suppressed the way Orca's is");
-      assert.ok(logs.some((l) => l.includes(`herdrPane=`) && !l.includes("herdrPane=-")), JSON.stringify(logs));
+      assert.ok(
+        cli.calls.some((c) => c.cmd === "herdr" && c.args.join(" ") === `agent focus ${PANE_ID}`)
+      );
+      assert.ok(
+        cli.calls.some(
+          (c) => c.cmd === "/usr/bin/open" && c.args[0] === "/Applications/Ghostty.app"
+        ),
+        "the raise is not suppressed the way Orca's is"
+      );
+      assert.ok(
+        logs.some((l) => l.includes(`herdrPane=`) && !l.includes("herdrPane=-")),
+        JSON.stringify(logs)
+      );
     });
   });
 });

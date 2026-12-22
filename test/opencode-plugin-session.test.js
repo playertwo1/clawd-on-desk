@@ -7,7 +7,13 @@ async function loadSessionIdModule() {
   // session-ids moved into the shared family core (plan §3.2). Merge the
   // prefix-independent module exports with the opencode-prefixed helper set so
   // the assertions below keep their original call shape.
-  const modulePath = path.join(__dirname, "..", "hooks", "opencode-family-plugin", "session-ids.mjs");
+  const modulePath = path.join(
+    __dirname,
+    "..",
+    "hooks",
+    "opencode-family-plugin",
+    "session-ids.mjs"
+  );
   const mod = await import(pathToFileURL(modulePath).href);
   return { ...mod, ...mod.createSessionIdHelpers("opencode:") };
 }
@@ -38,7 +44,10 @@ describe("opencode plugin session ids", () => {
   it("extracts hybrid, legacy, top-level, and info-only session ids", async () => {
     const mod = await loadSessionIdModule();
 
-    assert.strictEqual(mod.getEventSessionId({ properties: { sessionID: " ses_abc " } }), "ses_abc");
+    assert.strictEqual(
+      mod.getEventSessionId({ properties: { sessionID: " ses_abc " } }),
+      "ses_abc"
+    );
     assert.strictEqual(mod.getEventSessionId({ sessionID: " top_level " }), "top_level");
     assert.strictEqual(
       mod.getEventSessionId({ properties: { info: { id: " info_only " } } }),
@@ -180,7 +189,11 @@ describe("opencode plugin session ids", () => {
 
     const startMapped = mod.default.__test.translateEvent(start);
     const endMapped = mod.default.__test.translateEvent(end);
-    const startBody = mod.default.__test.buildStateBody(startMapped.state, startMapped.event, "ses_same");
+    const startBody = mod.default.__test.buildStateBody(
+      startMapped.state,
+      startMapped.event,
+      "ses_same"
+    );
     const endBody = mod.default.__test.buildStateBody(endMapped.state, endMapped.event, "ses_same");
 
     assert.strictEqual(startBody.session_id, "opencode:ses_same");
@@ -200,7 +213,10 @@ describe("opencode plugin module shape (#413 regression guard)", () => {
     // function (mod.default.__test), never as a separate module export.
     assert.deepStrictEqual(Object.keys(mod), ["default"]);
     assert.strictEqual(typeof mod.default, "function");
-    assert.deepStrictEqual(Object.values(mod).map((v) => typeof v), ["function"]);
+    assert.deepStrictEqual(
+      Object.values(mod).map((v) => typeof v),
+      ["function"]
+    );
   });
 });
 
@@ -300,7 +316,11 @@ describe("opencode plugin headless (parentID-based child detection)", () => {
     assert.strictEqual(bodyRaw.session_id, "opencode:ses_child");
 
     // Prefixed id passed to buildStateBody → isChildSessionId normalizes → match
-    const bodyPrefixed = pluginMod.default.__test.buildStateBody("working", "PreToolUse", "opencode:ses_child");
+    const bodyPrefixed = pluginMod.default.__test.buildStateBody(
+      "working",
+      "PreToolUse",
+      "opencode:ses_child"
+    );
     assert.strictEqual(bodyPrefixed.headless, true);
     assert.strictEqual(bodyPrefixed.session_id, "opencode:ses_child");
   });

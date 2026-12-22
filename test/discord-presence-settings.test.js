@@ -15,17 +15,21 @@ test("normalizeDiscordPresence coerces types and strips non-digits from the App 
   assert.deepStrictEqual(normalizeDiscordPresence("nonsense"), { ...DEFAULT_DISCORD_PRESENCE });
 
   const n = normalizeDiscordPresence({
-    enabled: 1,                                 // only strict true enables
+    enabled: 1, // only strict true enables
     applicationId: " 123-456-789-012-345-678 ", // digits only
-    privacyShowProject: "yes",                  // only strict true
-    mirrorPetAnimation: "yes",                  // only strict true
+    privacyShowProject: "yes", // only strict true
+    mirrorPetAnimation: "yes", // only strict true
   });
   assert.strictEqual(n.enabled, false);
   assert.strictEqual(n.applicationId, "123456789012345678");
   assert.strictEqual(n.privacyShowProject, false);
   assert.strictEqual(n.mirrorPetAnimation, false);
 
-  const on = normalizeDiscordPresence({ enabled: true, privacyShowProject: true, mirrorPetAnimation: true });
+  const on = normalizeDiscordPresence({
+    enabled: true,
+    privacyShowProject: true,
+    mirrorPetAnimation: true,
+  });
   assert.strictEqual(on.enabled, true);
   assert.strictEqual(on.privacyShowProject, true);
   assert.strictEqual(on.mirrorPetAnimation, true);
@@ -41,7 +45,10 @@ test("validateDiscordPresence accepts empty or a 17-20 digit snowflake, rejects 
   assert.strictEqual(validateDiscordPresence({ applicationId: "123456789012345678" }).status, "ok");
   assert.strictEqual(validateDiscordPresence({ applicationId: "12345" }).status, "error");
   // Over-length input is rejected rather than silently truncated to a wrong ID.
-  assert.strictEqual(validateDiscordPresence({ applicationId: "123456789012345678901234" }).status, "error");
+  assert.strictEqual(
+    validateDiscordPresence({ applicationId: "123456789012345678901234" }).status,
+    "error"
+  );
 });
 
 test("readiness gates on enabled + an effective App ID", () => {
@@ -61,7 +68,11 @@ test("readiness gates on enabled + an effective App ID", () => {
 });
 
 test("shipped default App ID makes an empty config ready out of the box (#215)", () => {
-  assert.match(DEFAULT_CLAWD_DISCORD_APP_ID, /^[0-9]{17,20}$/, "shipped default must be a valid snowflake");
+  assert.match(
+    DEFAULT_CLAWD_DISCORD_APP_ID,
+    /^[0-9]{17,20}$/,
+    "shipped default must be a valid snowflake"
+  );
   const r = readiness({ enabled: true, applicationId: "" });
   assert.strictEqual(r.ready, true);
   assert.strictEqual(r.appId, DEFAULT_CLAWD_DISCORD_APP_ID);
@@ -76,6 +87,9 @@ test("readiness honors an injected default App ID (the BYO handoff seam)", () =>
   assert.strictEqual(fromDefault.ready, true);
   assert.strictEqual(fromDefault.appId, "999999999999999999");
   // A user-saved ID still wins over the default.
-  const saved = readiness({ enabled: true, applicationId: "111111111111111111" }, "999999999999999999");
+  const saved = readiness(
+    { enabled: true, applicationId: "111111111111111111" },
+    "999999999999999999"
+  );
   assert.strictEqual(saved.appId, "111111111111111111");
 });

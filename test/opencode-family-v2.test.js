@@ -47,7 +47,11 @@ const V2_PARAMS = Object.freeze({
 // Fake fetch: records every call, answers as a Clawd-identity server.
 function stubFetch(t) {
   const calls = [];
-  let responder = () => ({ status: 200, headers: { get: () => CLAWD_ID }, text: async () => '{"decision":"allow"}' });
+  let responder = () => ({
+    status: 200,
+    headers: { get: () => CLAWD_ID },
+    text: async () => '{"decision":"allow"}',
+  });
   const CLAWD_ID = "clawd-on-desk";
   const fake = async (url, options) => {
     calls.push({ url, options, body: JSON.parse(options.body) });
@@ -55,10 +59,14 @@ function stubFetch(t) {
   };
   const original = globalThis.fetch;
   globalThis.fetch = fake;
-  t.after(() => { globalThis.fetch = original; });
+  t.after(() => {
+    globalThis.fetch = original;
+  });
   return {
     calls,
-    respondWith(fn) { responder = fn; },
+    respondWith(fn) {
+      responder = fn;
+    },
   };
 }
 
@@ -73,12 +81,20 @@ function writeRuntimeFile(t) {
   const clawdDir = path.join(TEMP_HOME, ".clawd");
   fs.mkdirSync(clawdDir, { recursive: true });
   const file = path.join(clawdDir, "runtime.json");
-  fs.writeFileSync(file, JSON.stringify({
-    app: "clawd-on-desk",
-    port: 23334,
-    ownerPid: process.pid,
-  }), { mode: 0o600 });
-  t.after(() => { try { fs.rmSync(file); } catch {} });
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      app: "clawd-on-desk",
+      port: 23334,
+      ownerPid: process.pid,
+    }),
+    { mode: 0o600 }
+  );
+  t.after(() => {
+    try {
+      fs.rmSync(file);
+    } catch {}
+  });
   return file;
 }
 
@@ -111,25 +127,68 @@ describe("opencode v2 event translation", () => {
     const { def } = await makeDefinition();
     const t = def.__test.translateV2Event;
     assert.deepStrictEqual(t("session.created", {}), { state: "idle", event: "SessionStart" });
-    assert.deepStrictEqual(t("session.step.started", {}), { state: "thinking", event: "UserPromptSubmit" });
-    assert.deepStrictEqual(t("session.reasoning.started", {}), { state: "thinking", event: "UserPromptSubmit" });
-    assert.deepStrictEqual(t("session.text.started", {}), { state: "thinking", event: "UserPromptSubmit" });
-    assert.deepStrictEqual(t("session.status", { status: { type: "busy" } }), { state: "thinking", event: "UserPromptSubmit" });
-    assert.deepStrictEqual(t("session.status", { status: { type: "idle" } }), { state: "attention", event: "Stop" });
-    assert.deepStrictEqual(t("session.tool.called", {}), { state: "working", event: "PreToolUse", identity: null });
-    assert.deepStrictEqual(t("session.tool.called", { id: "call_a" }), {
-      state: "working", event: "PreToolUse", identity: "call_a\u0000running",
+    assert.deepStrictEqual(t("session.step.started", {}), {
+      state: "thinking",
+      event: "UserPromptSubmit",
     });
-    assert.deepStrictEqual(t("session.tool.success", {}), { state: "working", event: "PostToolUse", identity: null });
-    assert.deepStrictEqual(t("session.tool.error", {}), { state: "error", event: "PostToolUseFailure", identity: null });
+    assert.deepStrictEqual(t("session.reasoning.started", {}), {
+      state: "thinking",
+      event: "UserPromptSubmit",
+    });
+    assert.deepStrictEqual(t("session.text.started", {}), {
+      state: "thinking",
+      event: "UserPromptSubmit",
+    });
+    assert.deepStrictEqual(t("session.status", { status: { type: "busy" } }), {
+      state: "thinking",
+      event: "UserPromptSubmit",
+    });
+    assert.deepStrictEqual(t("session.status", { status: { type: "idle" } }), {
+      state: "attention",
+      event: "Stop",
+    });
+    assert.deepStrictEqual(t("session.tool.called", {}), {
+      state: "working",
+      event: "PreToolUse",
+      identity: null,
+    });
+    assert.deepStrictEqual(t("session.tool.called", { id: "call_a" }), {
+      state: "working",
+      event: "PreToolUse",
+      identity: "call_a\u0000running",
+    });
+    assert.deepStrictEqual(t("session.tool.success", {}), {
+      state: "working",
+      event: "PostToolUse",
+      identity: null,
+    });
+    assert.deepStrictEqual(t("session.tool.error", {}), {
+      state: "error",
+      event: "PostToolUseFailure",
+      identity: null,
+    });
     assert.deepStrictEqual(t("session.tool.failed", { id: "call_b" }), {
-      state: "error", event: "PostToolUseFailure", identity: "call_b\u0000error",
+      state: "error",
+      event: "PostToolUseFailure",
+      identity: "call_b\u0000error",
     });
     assert.deepStrictEqual(t("session.step.ended", { finish: "tool-calls" }), null);
-    assert.deepStrictEqual(t("session.step.ended", { finish: "stop" }), { state: "attention", event: "Stop" });
-    assert.deepStrictEqual(t("session.execution.succeeded", {}), { state: "attention", event: "Stop" });
-    assert.deepStrictEqual(t("session.execution.interrupted", { reason: "user" }), { state: "error", event: "StopFailure" });
-    assert.deepStrictEqual(t("session.execution.failed", {}), { state: "error", event: "StopFailure" });
+    assert.deepStrictEqual(t("session.step.ended", { finish: "stop" }), {
+      state: "attention",
+      event: "Stop",
+    });
+    assert.deepStrictEqual(t("session.execution.succeeded", {}), {
+      state: "attention",
+      event: "Stop",
+    });
+    assert.deepStrictEqual(t("session.execution.interrupted", { reason: "user" }), {
+      state: "error",
+      event: "StopFailure",
+    });
+    assert.deepStrictEqual(t("session.execution.failed", {}), {
+      state: "error",
+      event: "StopFailure",
+    });
     assert.deepStrictEqual(t("session.error", {}), { state: "error", event: "StopFailure" });
     assert.deepStrictEqual(t("session.deleted", {}), { state: "sleeping", event: "SessionEnd" });
     // v1-era and unknown events must never map.
@@ -154,15 +213,32 @@ describe("opencode v2 event handler", () => {
       location: { directory: "/tmp/proj" },
     });
     await tick();
-    def.__test.handleV2Event({ type: "session.step.started", data: { sessionID: sid }, location: { directory: "/tmp/proj" } });
+    def.__test.handleV2Event({
+      type: "session.step.started",
+      data: { sessionID: sid },
+      location: { directory: "/tmp/proj" },
+    });
     await tick();
     def.__test.handleV2Event({ type: "session.text.delta", data: { sessionID: sid, delta: "hi" } });
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_1", input: { command: "ls" } }, location: { directory: "/tmp/proj" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_1", input: { command: "ls" } },
+      location: { directory: "/tmp/proj" },
+    });
     await tick();
-    def.__test.handleV2Event({ type: "session.step.ended", data: { sessionID: sid, finish: "tool-calls" } });
-    def.__test.handleV2Event({ type: "session.tool.success", data: { sessionID: sid, id: "call_1" } });
+    def.__test.handleV2Event({
+      type: "session.step.ended",
+      data: { sessionID: sid, finish: "tool-calls" },
+    });
+    def.__test.handleV2Event({
+      type: "session.tool.success",
+      data: { sessionID: sid, id: "call_1" },
+    });
     await tick();
-    def.__test.handleV2Event({ type: "session.step.ended", data: { sessionID: sid, finish: "stop" } });
+    def.__test.handleV2Event({
+      type: "session.step.ended",
+      data: { sessionID: sid, finish: "stop" },
+    });
     await tick();
     def.__test.handleV2Event({ type: "session.execution.succeeded", data: { sessionID: sid } });
     await tick();
@@ -195,7 +271,10 @@ describe("opencode v2 event handler", () => {
     const { def } = await makeDefinition();
     const sid = "ses_v2meta";
 
-    def.__test.handleV2Event({ type: "session.renamed", data: { sessionID: sid, title: "Fix the flux" } });
+    def.__test.handleV2Event({
+      type: "session.renamed",
+      data: { sessionID: sid, title: "Fix the flux" },
+    });
     def.__test.handleV2Event({
       type: "session.step.ended",
       data: {
@@ -206,18 +285,26 @@ describe("opencode v2 event handler", () => {
     });
     await tick();
 
-    const metas = fetchStub.calls
-      .filter((c) => c.url.endsWith("/state") && c.body.metadata_only === true);
+    const metas = fetchStub.calls.filter(
+      (c) => c.url.endsWith("/state") && c.body.metadata_only === true
+    );
     assert.strictEqual(metas.length, 2);
     assert.strictEqual(metas[0].body.session_title, "Fix the flux");
     assert.strictEqual(metas[0].body.event, "SessionUpdate");
-    assert.deepStrictEqual(metas[1].body.context_usage, { used: 120, limit: null, source: "opencode" });
+    assert.deepStrictEqual(metas[1].body.context_usage, {
+      used: 120,
+      limit: null,
+      source: "opencode",
+    });
   });
 
   it("omits cwd when the envelope has no location (fail-closed)", async (t) => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
-    def.__test.handleV2Event({ type: "session.execution.succeeded", data: { sessionID: "ses_v2nocwd" } });
+    def.__test.handleV2Event({
+      type: "session.execution.succeeded",
+      data: { sessionID: "ses_v2nocwd" },
+    });
     await tick();
     const [call] = fetchStub.calls;
     assert.ok(call, "state delivered");
@@ -242,7 +329,9 @@ describe("opencode v2 permission evaluate hook", () => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
     const pending = [];
-    t.after(() => { for (const item of pending) item.reject(new Error("test cleanup")); });
+    t.after(() => {
+      for (const item of pending) item.reject(new Error("test cleanup"));
+    });
     fetchStub.respondWith((_, call) => {
       if (!call.url.endsWith("/permission")) {
         return { status: 204, headers: { get: () => "clawd-on-desk" }, text: async () => "" };
@@ -250,13 +339,23 @@ describe("opencode v2 permission evaluate hook", () => {
       return new Promise((resolve, reject) => {
         const item = { signal: call.options.signal, body: call.body, reject };
         pending.push(item);
-        call.options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+        call.options.signal.addEventListener("abort", () => reject(new Error("aborted")), {
+          once: true,
+        });
       });
     });
-    for (const terminal of ["session.execution.interrupted", "session.execution.failed", "session.execution.succeeded", "session.deleted"]) {
+    for (const terminal of [
+      "session.execution.interrupted",
+      "session.execution.failed",
+      "session.execution.succeeded",
+      "session.deleted",
+    ]) {
       const sid = `ses_${terminal.replaceAll(".", "_")}`;
       const affected = evaluation({ sessionID: sid, source: { type: "tool", id: sid } });
-      const other = evaluation({ sessionID: `${sid}_other`, source: { type: "tool", id: `${sid}_other` } });
+      const other = evaluation({
+        sessionID: `${sid}_other`,
+        source: { type: "tool", id: `${sid}_other` },
+      });
       const first = def.__test.handleV2PermissionEvaluate(affected);
       const second = def.__test.handleV2PermissionEvaluate(other);
       await tick(10);
@@ -278,17 +377,27 @@ describe("opencode v2 permission evaluate hook", () => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
     let answer;
-    fetchStub.respondWith((_, call) => call.url.endsWith("/permission")
-      ? new Promise((resolve) => { answer = () => resolve({
-        status: 200, headers: { get: () => "clawd-on-desk" }, text: async () => '{"decision":"allow"}',
-      }); })
-      : { status: 204, headers: { get: () => "clawd-on-desk" }, text: async () => "" });
+    fetchStub.respondWith((_, reqCall) =>
+      reqCall.url.endsWith("/permission")
+        ? new Promise((resolve) => {
+            answer = () =>
+              resolve({
+                status: 200,
+                headers: { get: () => "clawd-on-desk" },
+                text: async () => '{"decision":"allow"}',
+              });
+          })
+        : { status: 204, headers: { get: () => "clawd-on-desk" }, text: async () => "" }
+    );
     const event = evaluation({ sessionID: "ses_late" });
     const awaiting = def.__test.handleV2PermissionEvaluate(event);
     await tick(10);
     const call = fetchStub.calls.find((item) => item.url.endsWith("/permission"));
     assert.ok(call && answer);
-    def.__test.handleV2Event({ type: "session.execution.interrupted", data: { sessionID: "ses_late" } });
+    def.__test.handleV2Event({
+      type: "session.execution.interrupted",
+      data: { sessionID: "ses_late" },
+    });
     assert.strictEqual(call.options.signal.aborted, true);
     answer();
     await awaiting;
@@ -341,7 +450,11 @@ describe("opencode v2 permission evaluate hook", () => {
     const second = evaluation({ resources: ["rm -rf /"] });
     await def.__test.handleV2PermissionEvaluate(second);
     assert.strictEqual(second.effect, "allow");
-    assert.strictEqual(fetchStub.calls.length, postsAfterFirst, "in-memory always must not re-POST");
+    assert.strictEqual(
+      fetchStub.calls.length,
+      postsAfterFirst,
+      "in-memory always must not re-POST"
+    );
   });
 
   it("applies deny with the message from Clawd", async (t) => {
@@ -364,7 +477,11 @@ describe("opencode v2 permission evaluate hook", () => {
     for (const responder of [
       () => ({ status: 204, headers: { get: () => "clawd-on-desk" }, text: async () => "" }),
       () => ({ status: 200, headers: { get: () => "clawd-on-desk" }, text: async () => "ok" }),
-      () => ({ status: 200, headers: { get: () => null }, text: async () => '{"decision":"allow"}' }),
+      () => ({
+        status: 200,
+        headers: { get: () => null },
+        text: async () => '{"decision":"allow"}',
+      }),
     ]) {
       const fetchStub = stubFetch(t);
       fetchStub.respondWith(responder);
@@ -399,14 +516,20 @@ describe("opencode v2 permission evaluate hook", () => {
     const big = { resource: "y".repeat(5000) };
     const body = def.__test.buildV2PermissionBody(evaluation({ resources: [big] }), "v2:call_obj");
     assert.deepStrictEqual(body.tool_input, { resource: JSON.stringify(big) });
-    assert.ok(body.tool_input.resource.length > 4096, "the object must not be truncated at 4096 chars");
+    assert.ok(
+      body.tool_input.resource.length > 4096,
+      "the object must not be truncated at 4096 chars"
+    );
   });
 
   it("PR #1045 follow-up: a non-200 response is never a decision", async (t) => {
     writeRuntimeFile(t);
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
-    for (const [status, decision] of [[403, "allow"], [500, "deny"]]) {
+    for (const [status, decision] of [
+      [403, "allow"],
+      [500, "deny"],
+    ]) {
       fetchStub.calls.length = 0;
       fetchStub.respondWith(() => ({
         status,
@@ -444,7 +567,10 @@ describe("opencode v2 permission evaluate hook", () => {
     await def.__test.handleV2PermissionEvaluate(second);
     assert.strictEqual(first.effect, "allow");
     assert.strictEqual(second.effect, "allow");
-    assert.deepStrictEqual(fetchStub.calls.map((c) => c.body.tool_name), ["external_directory", "edit"]);
+    assert.deepStrictEqual(
+      fetchStub.calls.map((c) => c.body.tool_name),
+      ["external_directory", "edit"]
+    );
   });
 
   it("does not record an always rule for a distinct ask the user never saw", async (t) => {
@@ -456,16 +582,20 @@ describe("opencode v2 permission evaluate hook", () => {
       headers: { get: () => "clawd-on-desk" },
       text: async () => JSON.stringify({ decision: n === 1 ? "always" : "allow" }),
     }));
-    await def.__test.handleV2PermissionEvaluate(evaluation({
-      action: "external_directory",
-      resources: ["/outside/dir/*"],
-      source: { type: "tool", id: "call_same" },
-    }));
-    await def.__test.handleV2PermissionEvaluate(evaluation({
-      action: "edit",
-      resources: ["/outside/dir/file.txt"],
-      source: { type: "tool", id: "call_same" },
-    }));
+    await def.__test.handleV2PermissionEvaluate(
+      evaluation({
+        action: "external_directory",
+        resources: ["/outside/dir/*"],
+        source: { type: "tool", id: "call_same" },
+      })
+    );
+    await def.__test.handleV2PermissionEvaluate(
+      evaluation({
+        action: "edit",
+        resources: ["/outside/dir/file.txt"],
+        source: { type: "tool", id: "call_same" },
+      })
+    );
     assert.strictEqual(
       def.__test._alwaysAllowedBySessionAction.has("opencode:ses_v2perm\u0000edit"),
       false,
@@ -479,16 +609,20 @@ describe("opencode v2 permission evaluate hook", () => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
     // Same session, tool-call id and action — only the resources differ.
-    await def.__test.handleV2PermissionEvaluate(evaluation({
-      action: "external_directory",
-      resources: ["/outside/one/*"],
-      source: { type: "tool", id: "call_res" },
-    }));
-    await def.__test.handleV2PermissionEvaluate(evaluation({
-      action: "external_directory",
-      resources: ["/outside/two/*"],
-      source: { type: "tool", id: "call_res" },
-    }));
+    await def.__test.handleV2PermissionEvaluate(
+      evaluation({
+        action: "external_directory",
+        resources: ["/outside/one/*"],
+        source: { type: "tool", id: "call_res" },
+      })
+    );
+    await def.__test.handleV2PermissionEvaluate(
+      evaluation({
+        action: "external_directory",
+        resources: ["/outside/two/*"],
+        source: { type: "tool", id: "call_res" },
+      })
+    );
     assert.strictEqual(fetchStub.calls.length, 2, "each distinct resource set is its own ask");
   });
 
@@ -496,16 +630,20 @@ describe("opencode v2 permission evaluate hook", () => {
     writeRuntimeFile(t);
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
-    await def.__test.handleV2PermissionEvaluate(evaluation({
-      action: "external_directory",
-      resources: ["/outside/dir/*"],
-      source: { type: "tool", id: "call_action" },
-    }));
-    await def.__test.handleV2PermissionEvaluate(evaluation({
-      action: "edit",
-      resources: ["/outside/dir/*"],
-      source: { type: "tool", id: "call_action" },
-    }));
+    await def.__test.handleV2PermissionEvaluate(
+      evaluation({
+        action: "external_directory",
+        resources: ["/outside/dir/*"],
+        source: { type: "tool", id: "call_action" },
+      })
+    );
+    await def.__test.handleV2PermissionEvaluate(
+      evaluation({
+        action: "edit",
+        resources: ["/outside/dir/*"],
+        source: { type: "tool", id: "call_action" },
+      })
+    );
     assert.strictEqual(fetchStub.calls.length, 2, "action is part of the ask identity");
   });
 
@@ -545,10 +683,7 @@ describe("opencode v2 permission evaluate hook", () => {
 
 describe("opencode v2 entry drift locks", () => {
   it("entry literals match the family registry's v2 fields", async () => {
-    const source = fs.readFileSync(
-      path.join(HOOKS_DIR, "opencode-plugin-v2", "index.mjs"),
-      "utf8"
-    );
+    const source = fs.readFileSync(path.join(HOOKS_DIR, "opencode-plugin-v2", "index.mjs"), "utf8");
     const family = require("../agents/opencode-family.js");
     const cfg = family.getFamilyConfig("opencode");
     assert.ok(source.includes('agentId: "opencode"'), "agentId literal");
@@ -593,7 +728,9 @@ function v2Ctx(overrides = {}) {
               return {
                 async next() {
                   while (queue.length === 0) {
-                    await new Promise((resolve) => { notify = resolve; });
+                    await new Promise((resolve) => {
+                      notify = resolve;
+                    });
                   }
                   return { value: queue.shift(), done: false };
                 },
@@ -642,7 +779,11 @@ describe("opencode v2 review follow-ups", () => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
     const { ctx } = v2Ctx({
-      model: { list: async () => ({ data: [{ id: "gpt", providerID: "prov", limit: { context: 100000 } }] }) },
+      model: {
+        list: async () => ({
+          data: [{ id: "gpt", providerID: "prov", limit: { context: 100000 } }],
+        }),
+      },
     });
     const cleanup = await def.setup(ctx);
     t.after(cleanup);
@@ -655,11 +796,17 @@ describe("opencode v2 review follow-ups", () => {
     });
     def.__test.handleV2Event({
       type: "session.step.ended",
-      data: { sessionID: sid, finish: "stop", tokens: { input: 5, output: 4, reasoning: 3, cache: { read: 2, write: 1 } } },
+      data: {
+        sessionID: sid,
+        finish: "stop",
+        tokens: { input: 5, output: 4, reasoning: 3, cache: { read: 2, write: 1 } },
+      },
     });
     await tick(80);
 
-    const usages = fetchStub.calls.filter((c) => c.body && c.body.context_usage && c.body.session_id === `opencode:${sid}`);
+    const usages = fetchStub.calls.filter(
+      (c) => c.body && c.body.context_usage && c.body.session_id === `opencode:${sid}`
+    );
     assert.ok(usages.length >= 1, "context usage POST");
     assert.deepStrictEqual(usages[usages.length - 1].body.context_usage, {
       used: 15,
@@ -672,11 +819,14 @@ describe("opencode v2 review follow-ups", () => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
     const { ctx } = v2Ctx({
-      model: { list: async () => ({ data: [{ id: "gpt", providerID: "prov", limit: { context: 100000 } }] }) },
+      model: {
+        list: async () => ({
+          data: [{ id: "gpt", providerID: "prov", limit: { context: 100000 } }],
+        }),
+      },
       session: {
-        get: async (input) => (input.sessionID === "ses_firstseen"
-          ? { model: { id: "gpt", providerID: "prov" } }
-          : {}),
+        get: async (input) =>
+          input.sessionID === "ses_firstseen" ? { model: { id: "gpt", providerID: "prov" } } : {},
       },
     });
     const cleanup = await def.setup(ctx);
@@ -689,21 +839,35 @@ describe("opencode v2 review follow-ups", () => {
     });
     def.__test.handleV2Event({
       type: "session.step.ended",
-      data: { sessionID: "ses_default", finish: "stop", tokens: { input: 10, output: 5, reasoning: 0, cache: { read: 0, write: 0 } } },
+      data: {
+        sessionID: "ses_default",
+        finish: "stop",
+        tokens: { input: 10, output: 5, reasoning: 0, cache: { read: 0, write: 0 } },
+      },
     });
 
     // First-observed sample: only a step end exists; the identity hydration
     // supplies the model and the sample is re-pushed with the limit.
     def.__test.handleV2Event({
       type: "session.step.ended",
-      data: { sessionID: "ses_firstseen", finish: "stop", tokens: { input: 7, output: 3, reasoning: 0, cache: { read: 0, write: 0 } } },
+      data: {
+        sessionID: "ses_firstseen",
+        finish: "stop",
+        tokens: { input: 7, output: 3, reasoning: 0, cache: { read: 0, write: 0 } },
+      },
     });
     await tick(100);
 
     for (const sid of ["ses_default", "ses_firstseen"]) {
-      const usages = fetchStub.calls.filter((c) => c.body && c.body.context_usage && c.body.session_id === `opencode:${sid}`);
+      const usages = fetchStub.calls.filter(
+        (c) => c.body && c.body.context_usage && c.body.session_id === `opencode:${sid}`
+      );
       assert.ok(usages.length >= 1, `context usage POST for ${sid}`);
-      assert.strictEqual(usages[usages.length - 1].body.context_usage.limit, 100000, `${sid} resolves its limit`);
+      assert.strictEqual(
+        usages[usages.length - 1].body.context_usage.limit,
+        100000,
+        `${sid} resolves its limit`
+      );
     }
   });
 
@@ -711,7 +875,9 @@ describe("opencode v2 review follow-ups", () => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
     let release;
-    const gate = new Promise((resolve) => { release = resolve; });
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
     const { ctx } = v2Ctx({
       session: {
         get: async () => {
@@ -726,8 +892,14 @@ describe("opencode v2 review follow-ups", () => {
     // Both tool calls arrive while the lookup is still pending: they must be
     // staged rather than reported as root (the old test slept between them,
     // which hid this race).
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_child", id: "call_c1" } });
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_child", id: "call_c2" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_child", id: "call_c1" },
+    });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_child", id: "call_c2" },
+    });
     await tick(20);
     assert.strictEqual(
       fetchStub.calls.filter((c) => c.body && c.body.session_id === "opencode:ses_child").length,
@@ -738,7 +910,10 @@ describe("opencode v2 review follow-ups", () => {
     release();
     await tick(40);
     // A turn end after hydration still carries the recovered child classification.
-    def.__test.handleV2Event({ type: "session.execution.succeeded", data: { sessionID: "ses_child" } });
+    def.__test.handleV2Event({
+      type: "session.execution.succeeded",
+      data: { sessionID: "ses_child" },
+    });
     await tick(40);
 
     const posted = fetchStub.calls
@@ -750,10 +925,14 @@ describe("opencode v2 review follow-ups", () => {
       ["PreToolUse", "PreToolUse", "SessionEnd"],
       "each staged tool call replays exactly once; child completion is a SessionEnd"
     );
-    for (const body of lifecycle) assert.strictEqual(body.headless, true, "every child report stays headless");
+    for (const body of lifecycle)
+      assert.strictEqual(body.headless, true, "every child report stays headless");
     assert.ok(!lifecycle.some((b) => b.event === "Stop"), "child completion is never a root Stop");
     assert.ok(!lifecycle.some((b) => b.event === "SessionStart"), "hydration invents no lifecycle");
-    assert.ok(posted.some((b) => b.event === "SessionUpdate" && b.session_title === "Child"), "hydrated title reaches metadata");
+    assert.ok(
+      posted.some((b) => b.event === "SessionUpdate" && b.session_title === "Child"),
+      "hydrated title reaches metadata"
+    );
   });
 
   it("keeps other sessions flowing while one identity lookup hangs", async (t) => {
@@ -761,16 +940,21 @@ describe("opencode v2 review follow-ups", () => {
     const { def } = await makeDefinition();
     const { ctx } = v2Ctx({
       session: {
-        get: (input) => (input.sessionID === "ses_hung"
-          ? new Promise(() => {})
-          : Promise.resolve({})),
+        get: (input) =>
+          input.sessionID === "ses_hung" ? new Promise(() => {}) : Promise.resolve({}),
       },
     });
     const cleanup = await def.setup(ctx);
     t.after(cleanup);
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_hung", id: "call_h1" } });
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_fast", id: "call_f1" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_hung", id: "call_h1" },
+    });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_fast", id: "call_f1" },
+    });
     await tick(60);
 
     const fast = fetchStub.calls.filter((c) => c.body && c.body.session_id === "opencode:ses_fast");
@@ -792,7 +976,10 @@ describe("opencode v2 review follow-ups", () => {
     t.after(cleanup);
 
     for (let i = 0; i < 3; i += 1) {
-      def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_fail", id: `call_f${i}` } });
+      def.__test.handleV2Event({
+        type: "session.tool.called",
+        data: { sessionID: "ses_fail", id: `call_f${i}` },
+      });
     }
     await tick(60);
     assert.strictEqual(calls, 1, "a failed lookup is attempted once");
@@ -801,7 +988,10 @@ describe("opencode v2 review follow-ups", () => {
   it("an interruption clears state without counting a completed turn", async (t) => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_int", id: "call_int" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_int", id: "call_int" },
+    });
     def.__test.handleV2Event({
       type: "session.execution.interrupted",
       data: { sessionID: "ses_int", reason: "user" },
@@ -826,13 +1016,21 @@ describe("opencode v2 review follow-ups", () => {
   it("delivers each tool lifecycle identity exactly once", async (t) => {
     const fetchStub = stubFetch(t);
     const { def } = await makeDefinition();
-    const duplicate = { type: "session.tool.called", data: { sessionID: "ses_tool", id: "call_dup", input: {} } };
+    const duplicate = {
+      type: "session.tool.called",
+      data: { sessionID: "ses_tool", id: "call_dup", input: {} },
+    };
     def.__test.handleV2Event(duplicate);
     def.__test.handleV2Event(duplicate);
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_tool", id: "call_dup2", input: {} } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_tool", id: "call_dup2", input: {} },
+    });
     await tick(60);
 
-    const pres = fetchStub.calls.filter((c) => c.body && c.body.event === "PreToolUse" && c.body.session_id === "opencode:ses_tool");
+    const pres = fetchStub.calls.filter(
+      (c) => c.body && c.body.event === "PreToolUse" && c.body.session_id === "opencode:ses_tool"
+    );
     assert.strictEqual(pres.length, 2, "one PreToolUse per call identity");
   });
 
@@ -849,7 +1047,11 @@ describe("opencode v2 review follow-ups", () => {
         subscribe() {
           return {
             [Symbol.asyncIterator]() {
-              return { next: async () => { throw new Error("stream broke"); } };
+              return {
+                next: async () => {
+                  throw new Error("stream broke");
+                },
+              };
             },
           };
         },
@@ -873,9 +1075,12 @@ describe("opencode v2 review follow-ups", () => {
           return {
             [Symbol.asyncIterator]() {
               return {
-                next: () => new Promise((_, reject) => {
-                  signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })));
-                }),
+                next: () =>
+                  new Promise((_, reject) => {
+                    signal.addEventListener("abort", () =>
+                      reject(Object.assign(new Error("aborted"), { name: "AbortError" }))
+                    );
+                  }),
               };
             },
           };
@@ -904,7 +1109,10 @@ describe("opencode v2 review follow-ups", () => {
 function deferredLookup() {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
 
@@ -918,7 +1126,10 @@ describe("opencode v2 recovered-child identity race", () => {
     t.after(cleanup);
     const sid = "ses_race";
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_race" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_race" },
+    });
     def.__test.handleV2Event({ type: "session.execution.succeeded", data: { sessionID: sid } });
     await tick(20);
     assert.strictEqual(
@@ -927,7 +1138,11 @@ describe("opencode v2 recovered-child identity race", () => {
       "nothing is posted for the session before hydration resolves"
     );
 
-    gate.resolve({ parentID: "ses_root", title: "Recovered", location: { directory: "/tmp/child" } });
+    gate.resolve({
+      parentID: "ses_root",
+      title: "Recovered",
+      location: { directory: "/tmp/child" },
+    });
     await tick(40);
 
     const posted = fetchStub.calls
@@ -938,7 +1153,11 @@ describe("opencode v2 recovered-child identity race", () => {
     assert.strictEqual(pres[0].headless, true);
     assert.strictEqual(pres[0].cwd, "/tmp/child", "hydrated cwd reaches the replayed event");
     assert.strictEqual(posted.filter((b) => b.event === "Stop").length, 0, "no root Stop");
-    assert.strictEqual(posted.filter((b) => b.event === "SessionEnd").length, 1, "exactly one SessionEnd");
+    assert.strictEqual(
+      posted.filter((b) => b.event === "SessionEnd").length,
+      1,
+      "exactly one SessionEnd"
+    );
     const end = posted.find((b) => b.event === "SessionEnd");
     assert.strictEqual(end.headless, true);
     assert.strictEqual(end.state, "sleeping");
@@ -952,16 +1171,30 @@ describe("opencode v2 recovered-child identity race", () => {
     t.after(cleanup);
 
     // The lookup resolves on its own but never before this synchronous event.
-    def.__test.handleV2Event({ type: "session.execution.succeeded", data: { sessionID: "ses_immediate" } });
-    def.__test.handleV2Event({ type: "session.step.ended", data: { sessionID: "ses_step", finish: "stop" } });
+    def.__test.handleV2Event({
+      type: "session.execution.succeeded",
+      data: { sessionID: "ses_immediate" },
+    });
+    def.__test.handleV2Event({
+      type: "session.step.ended",
+      data: { sessionID: "ses_step", finish: "stop" },
+    });
     await tick(40);
 
     for (const sid of ["ses_immediate", "ses_step"]) {
       const posted = fetchStub.calls
         .filter((c) => c.body && c.body.session_id === `opencode:${sid}`)
         .map((c) => c.body);
-      assert.strictEqual(posted.filter((b) => b.event === "Stop").length, 0, `${sid}: never a root Stop`);
-      assert.strictEqual(posted.filter((b) => b.event === "SessionEnd").length, 1, `${sid}: one SessionEnd`);
+      assert.strictEqual(
+        posted.filter((b) => b.event === "Stop").length,
+        0,
+        `${sid}: never a root Stop`
+      );
+      assert.strictEqual(
+        posted.filter((b) => b.event === "SessionEnd").length,
+        1,
+        `${sid}: one SessionEnd`
+      );
     }
   });
 
@@ -974,8 +1207,14 @@ describe("opencode v2 recovered-child identity race", () => {
     t.after(cleanup);
     const sid = "ses_failopen";
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_fo" } });
-    def.__test.handleV2Event({ type: "session.tool.success", data: { sessionID: sid, id: "call_fo" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_fo" },
+    });
+    def.__test.handleV2Event({
+      type: "session.tool.success",
+      data: { sessionID: sid, id: "call_fo" },
+    });
     def.__test.handleV2Event({ type: "session.execution.succeeded", data: { sessionID: sid } });
     gate.reject(new Error("lookup down"));
     await tick(40);
@@ -983,8 +1222,12 @@ describe("opencode v2 recovered-child identity race", () => {
     const posted = fetchStub.calls
       .filter((c) => c.body && c.body.session_id === `opencode:${sid}`)
       .map((c) => c.body);
-    assert.deepStrictEqual(posted.map((b) => b.event), ["PreToolUse", "PostToolUse", "Stop"]);
-    for (const body of posted) assert.notStrictEqual(body.headless, true, "failed lookup fails open as root");
+    assert.deepStrictEqual(
+      posted.map((b) => b.event),
+      ["PreToolUse", "PostToolUse", "Stop"]
+    );
+    for (const body of posted)
+      assert.notStrictEqual(body.headless, true, "failed lookup fails open as root");
   });
 
   it("does not let a hung child lookup delay another session", async (t) => {
@@ -997,11 +1240,19 @@ describe("opencode v2 recovered-child identity race", () => {
     const cleanup = await def.setup(ctx);
     t.after(cleanup);
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_hung2", id: "call_h2" } });
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_free2", id: "call_f2" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_hung2", id: "call_h2" },
+    });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_free2", id: "call_f2" },
+    });
     await tick(40);
 
-    const free = fetchStub.calls.filter((c) => c.body && c.body.session_id === "opencode:ses_free2");
+    const free = fetchStub.calls.filter(
+      (c) => c.body && c.body.session_id === "opencode:ses_free2"
+    );
     assert.strictEqual(free.length, 1, "the unrelated session is not held back");
     assert.strictEqual(free[0].body.event, "PreToolUse");
     assert.strictEqual(
@@ -1022,15 +1273,26 @@ describe("opencode v2 recovered-child identity race", () => {
     const cap = def.__test._identityPendingMax;
 
     for (let i = 0; i < cap + 5; i += 1) {
-      def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: `call_cap_${i}` } });
+      def.__test.handleV2Event({
+        type: "session.tool.called",
+        data: { sessionID: sid, id: `call_cap_${i}` },
+      });
     }
     const staged = def.__test._pendingIdentityBySession.get(`opencode:${sid}`);
     assert.strictEqual(staged.length, cap, "staged queue is hard-bounded");
-    assert.strictEqual(staged[0].mapped.identity, "call_cap_5\u0000running", "overflow drops the oldest");
+    assert.strictEqual(
+      staged[0].mapped.identity,
+      "call_cap_5\u0000running",
+      "overflow drops the oldest"
+    );
 
     gate.resolve({});
     await tick(60);
-    assert.strictEqual(def.__test._pendingIdentityBySession.has(`opencode:${sid}`), false, "staging drains");
+    assert.strictEqual(
+      def.__test._pendingIdentityBySession.has(`opencode:${sid}`),
+      false,
+      "staging drains"
+    );
     assert.ok(fetchStub.calls.some((c) => c.body && c.body.session_id === `opencode:${sid}`));
   });
 
@@ -1043,11 +1305,16 @@ describe("opencode v2 recovered-child identity race", () => {
     t.after(cleanup);
     const sid = "ses_live";
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_live" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_live" },
+    });
     // Live creation arrives before the stale lookup resolves: it is authoritative.
     def.__test.handleV2Event({ type: "session.created", data: { sessionID: sid } });
     await tick(20);
-    const pre = fetchStub.calls.filter((c) => c.body && c.body.session_id === `opencode:${sid}` && c.body.event === "PreToolUse");
+    const pre = fetchStub.calls.filter(
+      (c) => c.body && c.body.session_id === `opencode:${sid}` && c.body.event === "PreToolUse"
+    );
     assert.strictEqual(pre.length, 1);
     assert.notStrictEqual(pre[0].body.headless, true, "flushed with the live root classification");
 
@@ -1093,45 +1360,74 @@ describe("opencode v2 recovered-child identity race", () => {
 
     // Dispose must clear the pending state even though the queue is empty.
     await cleanup1();
-    assert.strictEqual(def.__test._hydrationState.has(`opencode:${sid}`), false, "pending state is cleared");
-    assert.strictEqual(def.__test._pendingIdentityBySession.has(`opencode:${sid}`), false, "empty gate is cleared");
+    assert.strictEqual(
+      def.__test._hydrationState.has(`opencode:${sid}`),
+      false,
+      "pending state is cleared"
+    );
+    assert.strictEqual(
+      def.__test._pendingIdentityBySession.has(`opencode:${sid}`),
+      false,
+      "empty gate is cleared"
+    );
 
     // Re-setup with a working lookup must hydrate the same session from scratch.
-    const cleanup2 = await def.setup({ app: {}, session: { get: async () => ({ parentID: "ses_parent" }) } });
+    const cleanup2 = await def.setup({
+      app: {},
+      session: { get: async () => ({ parentID: "ses_parent" }) },
+    });
     t.after(cleanup2);
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_rehydrate" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_rehydrate" },
+    });
     await tick(40);
 
     const posts = fetchStub.calls.filter((c) => c.body && c.body.session_id === `opencode:${sid}`);
     assert.strictEqual(posts.length, 1, "the event is not left permanently staged");
     assert.strictEqual(posts[0].body.event, "PreToolUse");
-    assert.strictEqual(posts[0].body.headless, true, "rehydrated with the recovered child identity");
+    assert.strictEqual(
+      posts[0].body.headless,
+      true,
+      "rehydrated with the recovered child identity"
+    );
   });
 
   it("does not let a mid-replay terminal coalesce a staged event", async (t) => {
     const calls = [];
     let releaseFirst;
-    const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+    const firstGate = new Promise((resolve) => {
+      releaseFirst = resolve;
+    });
     const original = globalThis.fetch;
     globalThis.fetch = async (_url, options = {}) => {
       calls.push(JSON.parse(options.body));
       if (calls.length === 1) await firstGate;
       return {
         status: 200,
-        headers: { get: (name) => (name.toLowerCase() === "x-clawd-server" ? "clawd-on-desk" : null) },
+        headers: {
+          get: (name) => (name.toLowerCase() === "x-clawd-server" ? "clawd-on-desk" : null),
+        },
         text: async () => "",
       };
     };
-    t.after(() => { globalThis.fetch = original; });
+    t.after(() => {
+      globalThis.fetch = original;
+    });
 
     const { def } = await makeDefinition();
     let resolveIdentity;
-    const identityGate = new Promise((resolve) => { resolveIdentity = resolve; });
+    const identityGate = new Promise((resolve) => {
+      resolveIdentity = resolve;
+    });
     const cleanup = await def.setup({ app: {}, session: { get: () => identityGate } });
     t.after(cleanup);
     const sid = "ses_midflush";
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_mid" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_mid" },
+    });
     resolveIdentity({ parentID: "ses_root", title: "Child" });
     // Wait until the hydration title POST is in flight: it is blocking the
     // serial per-session FIFO while the staged PreToolUse waits to drain.
@@ -1161,7 +1457,10 @@ describe("opencode v2 recovered-child identity race", () => {
     t.after(cleanup);
     const sid = "ses_created_order";
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_co" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_co" },
+    });
     // Live creation arrives with no parent: it supersedes the lookup and must
     // be delivered after the already-staged tool event, not raced with it.
     def.__test.handleV2Event({ type: "session.created", data: { sessionID: sid } });
@@ -1179,10 +1478,14 @@ describe("opencode v2 recovered-child identity race", () => {
       false,
       "a stale lookup must not set a parent after a live creation"
     );
-    const after = fetchStub.calls
+    const eventsAfter = fetchStub.calls
       .filter((c) => c.body && c.body.session_id === `opencode:${sid}`)
       .map((c) => c.body.event);
-    assert.deepStrictEqual(after, ["PreToolUse", "SessionStart"], "no late duplicate or loss");
+    assert.deepStrictEqual(
+      eventsAfter,
+      ["PreToolUse", "SessionStart"],
+      "no late duplicate or loss"
+    );
   });
 
   it("stages a session.deleted turn end until a recovered child resolves", async (t) => {
@@ -1220,9 +1523,16 @@ describe("opencode v2 recovered-child identity race", () => {
     const cleanup = await def.setup(ctx);
     const sid = "ses_dispose";
 
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: sid, id: "call_dispose" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: sid, id: "call_dispose" },
+    });
     await cleanup();
-    assert.strictEqual(def.__test._pendingIdentityBySession.size, 0, "staging is discarded on dispose");
+    assert.strictEqual(
+      def.__test._pendingIdentityBySession.size,
+      0,
+      "staging is discarded on dispose"
+    );
     gate.resolve({ parentID: "ses_parent" });
     await tick(40);
     assert.strictEqual(
@@ -1235,9 +1545,17 @@ describe("opencode v2 recovered-child identity race", () => {
 
 describe("opencode v2 activation and ownership gates", () => {
   it("keeps exactly one V2-valid implementation across the dual entries", async () => {
-    const v1 = await import(pathToFileURL(path.join(HOOKS_DIR, "opencode-plugin", "index.mjs")).href);
-    const v2 = await import(pathToFileURL(path.join(HOOKS_DIR, "opencode-plugin-v2", "index.mjs")).href);
-    assert.strictEqual(typeof v1.default, "function", "the v1 entry stays a function (the v2 loader rejects it)");
+    const v1 = await import(
+      pathToFileURL(path.join(HOOKS_DIR, "opencode-plugin", "index.mjs")).href
+    );
+    const v2 = await import(
+      pathToFileURL(path.join(HOOKS_DIR, "opencode-plugin-v2", "index.mjs")).href
+    );
+    assert.strictEqual(
+      typeof v1.default,
+      "function",
+      "the v1 entry stays a function (the v2 loader rejects it)"
+    );
     assert.strictEqual(typeof v2.default, "object");
     assert.strictEqual(v2.default.id, "clawd-on-desk-opencode");
   });
@@ -1249,10 +1567,20 @@ describe("opencode v2 activation and ownership gates", () => {
     const liveCleanup = await live.def.setup(liveCtx.ctx);
     t.after(liveCleanup);
 
-    const genDir = path.join(TEMP_HOME, "homes", "cfg", "generations", "a".repeat(64), "opencode-family-plugin");
+    const genDir = path.join(
+      TEMP_HOME,
+      "homes",
+      "cfg",
+      "generations",
+      "a".repeat(64),
+      "opencode-family-plugin"
+    );
     fs.mkdirSync(genDir, { recursive: true });
     for (const name of ["core.mjs", "session-ids.mjs"]) {
-      fs.copyFileSync(path.join(HOOKS_DIR, "opencode-family-plugin", name), path.join(genDir, name));
+      fs.copyFileSync(
+        path.join(HOOKS_DIR, "opencode-family-plugin", name),
+        path.join(genDir, name)
+      );
     }
     const orphanCore = await import(pathToFileURL(path.join(genDir, "core.mjs")).href);
     const orphan = orphanCore.createOpencodeFamilyPluginV2(V2_PARAMS);
@@ -1302,18 +1630,24 @@ function v2SetupCtx(overrides = {}) {
             return {
               next() {
                 if (signal && signal.aborted) {
-                  return Promise.reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+                  return Promise.reject(
+                    Object.assign(new Error("aborted"), { name: "AbortError" })
+                  );
                 }
                 if (queue.length) return Promise.resolve({ value: queue.shift(), done: false });
                 return new Promise((resolve, reject) => {
                   const waiter = { resolve };
                   waiters.push(waiter);
                   if (signal) {
-                    signal.addEventListener("abort", () => {
-                      const idx = waiters.indexOf(waiter);
-                      if (idx >= 0) waiters.splice(idx, 1);
-                      reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-                    }, { once: true });
+                    signal.addEventListener(
+                      "abort",
+                      () => {
+                        const idx = waiters.indexOf(waiter);
+                        if (idx >= 0) waiters.splice(idx, 1);
+                        reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+                      },
+                      { once: true }
+                    );
                   }
                 });
               },
@@ -1343,11 +1677,21 @@ function v2SetupCtx(overrides = {}) {
   return {
     ctx,
     handlers,
-    get active() { return [...registrations]; },
-    get disposedCount() { return disposedCount; },
-    get subscribed() { return subscribedCount; },
-    setHookPlan(fn) { hookPlan = fn; },
-    setDisposePlan(fn) { disposePlan = fn; },
+    get active() {
+      return [...registrations];
+    },
+    get disposedCount() {
+      return disposedCount;
+    },
+    get subscribed() {
+      return subscribedCount;
+    },
+    setHookPlan(fn) {
+      hookPlan = fn;
+    },
+    setDisposePlan(fn) {
+      disposePlan = fn;
+    },
     // Mirror upstream hooks.ts trigger(): snapshot the live callback list at
     // dispatch start, then await each callback in sequence with the SAME event.
     async dispatch(event) {
@@ -1381,7 +1725,10 @@ function settlesWithin(promise, ms, label) {
   return Promise.race([
     promise,
     new Promise((_, reject) => {
-      const timer = setTimeout(() => reject(new Error(`${label} did not settle within ${ms}ms`)), ms);
+      const timer = setTimeout(
+        () => reject(new Error(`${label} did not settle within ${ms}ms`)),
+        ms
+      );
       if (timer && typeof timer.unref === "function") timer.unref();
     }),
   ]);
@@ -1397,7 +1744,11 @@ function v2HookHost() {
     app: { name: "opencode", version: "2.0.15" },
     event: {
       subscribe() {
-        return { [Symbol.asyncIterator]() { return { next: () => new Promise(() => {}) }; } };
+        return {
+          [Symbol.asyncIterator]() {
+            return { next: () => new Promise(() => {}) };
+          },
+        };
       },
     },
     permission: {
@@ -1420,9 +1771,15 @@ function v2HookHost() {
   });
   return {
     ctxFor,
-    activeCount() { return entries.filter((entry) => !entry.disposed).length; },
-    handlers() { return entries.filter((entry) => !entry.disposed).map((entry) => entry.handler); },
-    setDisposePlan(fn) { disposePlan = fn; },
+    activeCount() {
+      return entries.filter((entry) => !entry.disposed).length;
+    },
+    handlers() {
+      return entries.filter((entry) => !entry.disposed).map((entry) => entry.handler);
+    },
+    setDisposePlan(fn) {
+      disposePlan = fn;
+    },
     // Upstream trigger(): snapshot the live list, await each callback in order,
     // same mutable event.
     async dispatch(event) {
@@ -1465,7 +1822,10 @@ describe("opencode v2 reload / dispose ownership", () => {
 
     // Open a pending identity lookup on the CURRENT instance, then fire the
     // superseded generation's cleanup.
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_guard", id: "call_g" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_guard", id: "call_g" },
+    });
     await tick(20);
     assert.strictEqual(def.__test._hydrationState.get("opencode:ses_guard"), "pending");
     await cleanup1();
@@ -1474,7 +1834,10 @@ describe("opencode v2 reload / dispose ownership", () => {
       "pending",
       "the current instance's identity recovery must stay pending"
     );
-    assert.ok(def.__test._pendingIdentityBySession.has("opencode:ses_guard"), "staged events stay staged");
+    assert.ok(
+      def.__test._pendingIdentityBySession.has("opencode:ses_guard"),
+      "staged events stay staged"
+    );
     assert.strictEqual(fetchStub.calls.length, 0, "nothing is posted for the hung session");
   });
 
@@ -1534,7 +1897,9 @@ describe("opencode v2 reload / dispose ownership", () => {
       app: { name: "opencode", version: "2.0.15" },
       permission: {
         hook() {
-          return () => { unregistered += 1; };
+          return () => {
+            unregistered += 1;
+          };
         },
       },
     });
@@ -1565,13 +1930,19 @@ describe("opencode v2 reload / dispose ownership", () => {
       fetchStub.calls.some((c) => c.body && c.body.session_id === "opencode:ses_reject"),
       "event subscription must continue without a hook"
     );
-    assert.deepStrictEqual(rejections, [], "a rejected registration must not leak an unhandled rejection");
+    assert.deepStrictEqual(
+      rejections,
+      [],
+      "a rejected registration must not leak an unhandled rejection"
+    );
   });
 
   it("disposes a registration that resolves after the instance was retired", async (t) => {
     const { def } = await makeDefinition();
     let releaseRegistration;
-    const gate = new Promise((resolve) => { releaseRegistration = resolve; });
+    const gate = new Promise((resolve) => {
+      releaseRegistration = resolve;
+    });
     const first = v2SetupCtx();
     first.setHookPlan(() => gate);
     const firstSetup = def.setup(first.ctx); // parks on the pending registration
@@ -1588,7 +1959,11 @@ describe("opencode v2 reload / dispose ownership", () => {
     await firstSetup;
     await tick(20);
     assert.strictEqual(first.disposedCount, 1, "the late registration was disposed immediately");
-    assert.strictEqual(first.active.length, 0, "no live registration leaks from the retired instance");
+    assert.strictEqual(
+      first.active.length,
+      0,
+      "no live registration leaks from the retired instance"
+    );
   });
 
   // Robustness: setup must never wedge on the host. A never-settling previous
@@ -1642,7 +2017,10 @@ describe("opencode v2 reload / dispose ownership", () => {
     t.after(cleanup2);
 
     // Stage a pending identity lookup on the CURRENT instance.
-    def.__test.handleV2Event({ type: "session.tool.called", data: { sessionID: "ses_slow", id: "call_slow" } });
+    def.__test.handleV2Event({
+      type: "session.tool.called",
+      data: { sessionID: "ses_slow", id: "call_slow" },
+    });
     await tick(20);
     assert.strictEqual(def.__test._hydrationState.get("opencode:ses_slow"), "pending");
 
@@ -1655,7 +2033,10 @@ describe("opencode v2 reload / dispose ownership", () => {
       "pending",
       "the new instance's identity recovery must survive a slow previous dispose"
     );
-    assert.ok(def.__test._pendingIdentityBySession.has("opencode:ses_slow"), "staged events stay staged");
+    assert.ok(
+      def.__test._pendingIdentityBySession.has("opencode:ses_slow"),
+      "staged events stay staged"
+    );
   });
 
   // opencode upstream v2.0.15 (packages/core/src/plugin/hooks.ts) trigger()

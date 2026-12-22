@@ -46,10 +46,12 @@ const HOST_BARE_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 const HOST_USER_RE = /^[a-zA-Z0-9][a-zA-Z0-9._-]*@[a-zA-Z0-9][a-zA-Z0-9._-]*$/;
 
 // Control chars (0x00-0x1F + DEL 0x7F) — covers \n, \r, \t, NUL, etc.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
 // hostPrefix: control chars + shell metacharacters that can break out of
 // quoting on the remote even with our ssh-stdin write. Single quote, double
 // quote, backtick, dollar, backslash, exclamation.
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const HOST_PREFIX_FORBIDDEN_RE = /[\x00-\x1f\x7f'"`$\\!]/;
 const MAX_MANAGED_DEPLOY_TARGETS = 8;
 const SSH_TRANSPORT_MODES = new Set(["auto", "serialized"]);
@@ -70,11 +72,7 @@ const REMOTE_IDENTITY_STEP_NAMES = Object.freeze([
   "codexMonitor",
 ]);
 const REMOTE_IDENTITY_STEP_STATUSES = new Set(["pending", "done", "not-applicable", "failed"]);
-const REMOTE_RUNTIME_MODE_TXN_PHASES = new Set([
-  "prepared",
-  "cleanup-done",
-  "bootstrap-done",
-]);
+const REMOTE_RUNTIME_MODE_TXN_PHASES = new Set(["prepared", "cleanup-done", "bootstrap-done"]);
 
 function isValidRoutingNonce(value) {
   return typeof value === "string" && ROUTING_NONCE_RE.test(value);
@@ -85,8 +83,9 @@ function isValidInstallId(value) {
 }
 
 function isValidRuntimeMode(value) {
-  return value === REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT
-    || value === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED;
+  return (
+    value === REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT || value === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
+  );
 }
 
 function isValidRuntimeKey(value, runtimeMode) {
@@ -106,11 +105,13 @@ function isValidSshTransportMode(value) {
 
 function sanitizeSshTransportHint(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  if (raw.version !== 1
-    || raw.mode !== "serialized"
-    || !SSH_TRANSPORT_HINT_KINDS.has(raw.kind)
-    || typeof raw.keyId !== "string"
-    || raw.keyId.length > 160) {
+  if (
+    raw.version !== 1 ||
+    raw.mode !== "serialized" ||
+    !SSH_TRANSPORT_HINT_KINDS.has(raw.kind) ||
+    typeof raw.keyId !== "string" ||
+    raw.keyId.length > 160
+  ) {
     return null;
   }
   if (raw.kind === "codespaces-stdio" && !CODESPACE_TRANSPORT_KEY_RE.test(raw.keyId)) {
@@ -129,15 +130,17 @@ function sanitizeSshTransportHint(raw) {
 
 function sanitizeRuntimeModeTxn(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  if (!isValidRuntimeMode(raw.fromMode)
-    || !isValidRuntimeKey(raw.fromKey, raw.fromMode)
-    || !isValidRuntimeMode(raw.toMode)
-    || !isValidRuntimeKey(raw.toKey, raw.toMode)
-    || raw.fromMode === raw.toMode
-    || raw.layoutVersion !== REMOTE_LAYOUT_VERSION
-    || !REMOTE_RUNTIME_MODE_TXN_PHASES.has(raw.phase)
-    || !Number.isFinite(raw.startedAt)
-    || raw.startedAt <= 0) {
+  if (
+    !isValidRuntimeMode(raw.fromMode) ||
+    !isValidRuntimeKey(raw.fromKey, raw.fromMode) ||
+    !isValidRuntimeMode(raw.toMode) ||
+    !isValidRuntimeKey(raw.toKey, raw.toMode) ||
+    raw.fromMode === raw.toMode ||
+    raw.layoutVersion !== REMOTE_LAYOUT_VERSION ||
+    !REMOTE_RUNTIME_MODE_TXN_PHASES.has(raw.phase) ||
+    !Number.isFinite(raw.startedAt) ||
+    raw.startedAt <= 0
+  ) {
     return null;
   }
   return {
@@ -152,9 +155,7 @@ function sanitizeRuntimeModeTxn(raw) {
 }
 
 function sanitizeIdentityStep(raw) {
-  const status = typeof raw === "string"
-    ? raw
-    : (raw && typeof raw === "object" ? raw.status : null);
+  const status = typeof raw === "string" ? raw : raw && typeof raw === "object" ? raw.status : null;
   if (!REMOTE_IDENTITY_STEP_STATUSES.has(status)) return null;
   const out = { status };
   if (raw && typeof raw === "object" && typeof raw.evidence === "string") {
@@ -175,19 +176,23 @@ function sanitizeIdentityTxn(raw, expected = {}) {
   const layoutVersion = Number.isInteger(raw.layoutVersion)
     ? raw.layoutVersion
     : expected.layoutVersion;
-  if (!isValidRuntimeKey(runtimeKey, runtimeMode)
-    || layoutVersion !== REMOTE_LAYOUT_VERSION
-    || !REMOTE_IDENTITY_TXN_PHASES.has(raw.phase)
-    || !Number.isFinite(raw.startedAt)
-    || raw.startedAt <= 0
-    || !Number.isFinite(raw.previousExpiresAt)
-    || raw.previousExpiresAt <= raw.startedAt
-    || (raw.fromNonce !== null && raw.fromNonce !== undefined && !isValidRoutingNonce(raw.fromNonce))
-    || !isValidRoutingNonce(raw.toNonce)
-    || (raw.fromNonce && raw.fromNonce === raw.toNonce)
-    || !raw.steps
-    || typeof raw.steps !== "object"
-    || Array.isArray(raw.steps)) {
+  if (
+    !isValidRuntimeKey(runtimeKey, runtimeMode) ||
+    layoutVersion !== REMOTE_LAYOUT_VERSION ||
+    !REMOTE_IDENTITY_TXN_PHASES.has(raw.phase) ||
+    !Number.isFinite(raw.startedAt) ||
+    raw.startedAt <= 0 ||
+    !Number.isFinite(raw.previousExpiresAt) ||
+    raw.previousExpiresAt <= raw.startedAt ||
+    (raw.fromNonce !== null &&
+      raw.fromNonce !== undefined &&
+      !isValidRoutingNonce(raw.fromNonce)) ||
+    !isValidRoutingNonce(raw.toNonce) ||
+    (raw.fromNonce && raw.fromNonce === raw.toNonce) ||
+    !raw.steps ||
+    typeof raw.steps !== "object" ||
+    Array.isArray(raw.steps)
+  ) {
     return null;
   }
   const steps = {};
@@ -215,51 +220,63 @@ function isValidRemotePlatform(value) {
 
 function isValidDetectedRemoteNodeBin(value, platform = "posix") {
   if (platform === "win32") return isWindowsAbsolutePath(value);
-  return typeof value === "string"
-    && platform === "posix"
-    && value.startsWith("/")
-    && !CONTROL_CHARS_RE.test(value);
+  return (
+    typeof value === "string" &&
+    platform === "posix" &&
+    value.startsWith("/") &&
+    !CONTROL_CHARS_RE.test(value)
+  );
 }
 
 function isValidRemoteHome(value, platform = "posix") {
   if (platform === "win32") {
-    return isWindowsAbsolutePath(value)
-      && path.win32.normalize(value) === value
-      && value !== path.win32.parse(value).root;
+    return (
+      isWindowsAbsolutePath(value) &&
+      path.win32.normalize(value) === value &&
+      value !== path.win32.parse(value).root
+    );
   }
-  return typeof value === "string"
-    && platform === "posix"
-    && value !== "/"
-    && value.startsWith("/")
-    && path.posix.normalize(value) === value
-    && !CONTROL_CHARS_RE.test(value);
+  return (
+    typeof value === "string" &&
+    platform === "posix" &&
+    value !== "/" &&
+    value.startsWith("/") &&
+    path.posix.normalize(value) === value &&
+    !CONTROL_CHARS_RE.test(value)
+  );
 }
 
 function isValidDetectedRemoteNodeVersion(value) {
-  return typeof value === "string"
-    && value.length <= 50
-    && /^v\d+/i.test(value)
-    && !CONTROL_CHARS_RE.test(value);
+  return (
+    typeof value === "string" &&
+    value.length <= 50 &&
+    /^v\d+/i.test(value) &&
+    !CONTROL_CHARS_RE.test(value)
+  );
 }
 
 function isValidDetectedRemoteNodeSource(value) {
-  return typeof value === "string"
-    && value.length > 0
-    && value.length <= 120
-    && !CONTROL_CHARS_RE.test(value);
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 120 &&
+    !CONTROL_CHARS_RE.test(value)
+  );
 }
 
 function sanitizeIsolatedRuntime(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  if (!isValidRemoteHome(raw.runtimeRoot)
-    || !isValidRemoteHome(raw.binDir)
-    || !raw.binDir.startsWith(`${raw.runtimeRoot}/`)
-    || typeof raw.active !== "boolean"
-    || !Number.isFinite(raw.verifiedAt)
-    || raw.verifiedAt <= 0
-    || !raw.capabilities
-    || typeof raw.capabilities !== "object"
-    || Array.isArray(raw.capabilities)) {
+  if (
+    !isValidRemoteHome(raw.runtimeRoot) ||
+    !isValidRemoteHome(raw.binDir) ||
+    !raw.binDir.startsWith(`${raw.runtimeRoot}/`) ||
+    typeof raw.active !== "boolean" ||
+    !Number.isFinite(raw.verifiedAt) ||
+    raw.verifiedAt <= 0 ||
+    !raw.capabilities ||
+    typeof raw.capabilities !== "object" ||
+    Array.isArray(raw.capabilities)
+  ) {
     return null;
   }
   const capabilities = {};
@@ -273,12 +290,14 @@ function sanitizeIsolatedRuntime(raw) {
       wrapperInvoked: entry.wrapperInvoked === true,
     };
     if (clean.present) {
-      if (!isValidDetectedRemoteNodeBin(entry.executablePath)
-        || !isValidDetectedRemoteNodeBin(entry.wrapperPath)
-        || !entry.wrapperPath.startsWith(`${raw.binDir}/`)
-        || typeof entry.version !== "string"
-        || entry.version.length > 160
-        || CONTROL_CHARS_RE.test(entry.version)) {
+      if (
+        !isValidDetectedRemoteNodeBin(entry.executablePath) ||
+        !isValidDetectedRemoteNodeBin(entry.wrapperPath) ||
+        !entry.wrapperPath.startsWith(`${raw.binDir}/`) ||
+        typeof entry.version !== "string" ||
+        entry.version.length > 160 ||
+        CONTROL_CHARS_RE.test(entry.version)
+      ) {
         return null;
       }
       clean.executablePath = entry.executablePath;
@@ -288,14 +307,16 @@ function sanitizeIsolatedRuntime(raw) {
     capabilities[name] = clean;
   }
   const applicable = Object.values(capabilities).filter((entry) => entry.present);
-  const active = raw.active === true
-    && applicable.length > 0
-    && applicable.every((entry) => (
-      entry.versionVerified
-      && entry.artifactVerified
-      && entry.wrapperInvoked
-      && typeof entry.wrapperPath === "string"
-    ));
+  const active =
+    raw.active === true &&
+    applicable.length > 0 &&
+    applicable.every(
+      (entry) =>
+        entry.versionVerified &&
+        entry.artifactVerified &&
+        entry.wrapperInvoked &&
+        typeof entry.wrapperPath === "string"
+    );
   return {
     runtimeRoot: raw.runtimeRoot,
     binDir: raw.binDir,
@@ -347,9 +368,11 @@ function isValidLabel(value) {
 }
 
 function isValidId(value) {
-  return typeof value === "string"
-    && value !== LOCAL_SESSION_PROFILE_ID
-    && /^[a-zA-Z0-9_-]{1,64}$/.test(value);
+  return (
+    typeof value === "string" &&
+    value !== LOCAL_SESSION_PROFILE_ID &&
+    /^[a-zA-Z0-9_-]{1,64}$/.test(value)
+  );
 }
 
 function sanitizeManagedDeployTarget(raw) {
@@ -358,13 +381,13 @@ function sanitizeManagedDeployTarget(raw) {
   const target = {
     host: typeof raw.host === "string" ? raw.host.trim() : "",
     port: Number.isInteger(raw.port) && raw.port !== 22 ? raw.port : undefined,
-    identityFile: typeof raw.identityFile === "string" && raw.identityFile.length > 0
-      ? raw.identityFile
-      : undefined,
+    identityFile:
+      typeof raw.identityFile === "string" && raw.identityFile.length > 0
+        ? raw.identityFile
+        : undefined,
     remoteForwardPort: Number.isInteger(raw.remoteForwardPort) ? raw.remoteForwardPort : 23333,
-    hostPrefix: typeof raw.hostPrefix === "string" && raw.hostPrefix.length > 0
-      ? raw.hostPrefix
-      : undefined,
+    hostPrefix:
+      typeof raw.hostPrefix === "string" && raw.hostPrefix.length > 0 ? raw.hostPrefix : undefined,
     chainStatusline: raw.chainStatusline === true,
     tunnelMode: raw.tunnelMode === "stdio" ? "stdio" : "reverse",
     deployedAt: Number(raw.deployedAt),
@@ -379,26 +402,25 @@ function sanitizeManagedDeployTarget(raw) {
   };
   const sshTransportHint = sanitizeSshTransportHint(raw.sshTransportHint);
   if (sshTransportHint) target.sshTransportHint = sshTransportHint;
-  const hasOwnershipFields = [
-    target.profileId,
-    target.installId,
-    target.remoteHome,
-  ].some((value) => value !== undefined);
-  if (!isValidHost(target.host)
-    || (target.port !== undefined && !isValidPort(target.port))
-    || (target.identityFile !== undefined && !isValidIdentityFile(target.identityFile))
-    || !isValidRemoteForwardPort(target.remoteForwardPort)
-    || (target.hostPrefix !== undefined && !isValidHostPrefix(target.hostPrefix))
-    || !Number.isFinite(target.deployedAt)
-    || target.deployedAt <= 0
-    || (hasOwnershipFields && (
-      !isValidId(target.profileId)
-      || !isValidInstallId(target.installId)
-      || !isValidRuntimeMode(target.runtimeMode)
-      || !isValidRuntimeKey(target.runtimeKey, target.runtimeMode)
-      || target.layoutVersion !== REMOTE_LAYOUT_VERSION
-      || !isValidRemoteHome(target.remoteHome, target.remotePlatform || "posix")
-    ))) {
+  const hasOwnershipFields = [target.profileId, target.installId, target.remoteHome].some(
+    (value) => value !== undefined
+  );
+  if (
+    !isValidHost(target.host) ||
+    (target.port !== undefined && !isValidPort(target.port)) ||
+    (target.identityFile !== undefined && !isValidIdentityFile(target.identityFile)) ||
+    !isValidRemoteForwardPort(target.remoteForwardPort) ||
+    (target.hostPrefix !== undefined && !isValidHostPrefix(target.hostPrefix)) ||
+    !Number.isFinite(target.deployedAt) ||
+    target.deployedAt <= 0 ||
+    (hasOwnershipFields &&
+      (!isValidId(target.profileId) ||
+        !isValidInstallId(target.installId) ||
+        !isValidRuntimeMode(target.runtimeMode) ||
+        !isValidRuntimeKey(target.runtimeKey, target.runtimeMode) ||
+        target.layoutVersion !== REMOTE_LAYOUT_VERSION ||
+        !isValidRemoteHome(target.remoteHome, target.remotePlatform || "posix")))
+  ) {
     return null;
   }
   if (!hasOwnershipFields) {
@@ -442,9 +464,10 @@ function remoteOwnershipDomainKey(profile) {
   const runtimeKey = isValidRuntimeKey(candidateKey, runtimeMode)
     ? candidateKey
     : ACCOUNT_DEFAULT_RUNTIME_KEY;
-  const layoutVersion = profile && profile.layoutVersion === REMOTE_LAYOUT_VERSION
-    ? profile.layoutVersion
-    : REMOTE_LAYOUT_VERSION;
+  const layoutVersion =
+    profile && profile.layoutVersion === REMOTE_LAYOUT_VERSION
+      ? profile.layoutVersion
+      : REMOTE_LAYOUT_VERSION;
   return `${remoteAccountKey(profile)}\n${runtimeMode}\n${runtimeKey}\n${layoutVersion}`;
 }
 
@@ -478,12 +501,16 @@ function validateProfile(profile) {
     return { status: "error", message: "profile.id must be 1-64 chars [a-zA-Z0-9_-]" };
   }
   if (!isValidLabel(profile.label)) {
-    return { status: "error", message: "profile.label must be 1-100 chars and contain no control characters" };
+    return {
+      status: "error",
+      message: "profile.label must be 1-100 chars and contain no control characters",
+    };
   }
   if (!isValidHost(profile.host)) {
     return {
       status: "error",
-      message: "profile.host must be a hostname or user@hostname (ASCII alnum, . _ -; no leading -; at most one @)",
+      message:
+        "profile.host must be a hostname or user@hostname (ASCII alnum, . _ -; no leading -; at most one @)",
     };
   }
   if (profile.port !== undefined && profile.port !== null) {
@@ -491,11 +518,16 @@ function validateProfile(profile) {
       return { status: "error", message: "profile.port must be an integer in [1, 65535]" };
     }
   }
-  if (profile.identityFile !== undefined && profile.identityFile !== null && profile.identityFile !== "") {
+  if (
+    profile.identityFile !== undefined &&
+    profile.identityFile !== null &&
+    profile.identityFile !== ""
+  ) {
     if (!isValidIdentityFile(profile.identityFile)) {
       return {
         status: "error",
-        message: "profile.identityFile must be an absolute path with no control chars and not starting with '-'",
+        message:
+          "profile.identityFile must be an absolute path with no control chars and not starting with '-'",
       };
     }
   }
@@ -514,14 +546,18 @@ function validateProfile(profile) {
   const runtimeMode = profile.runtimeMode || REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT;
   const runtimeKey = profile.runtimeKey || ACCOUNT_DEFAULT_RUNTIME_KEY;
   if (!isValidRuntimeMode(runtimeMode)) {
-    return { status: "error", message: "profile.runtimeMode must be account-default or profile-isolated" };
+    return {
+      status: "error",
+      message: "profile.runtimeMode must be account-default or profile-isolated",
+    };
   }
   if (!isValidRuntimeKey(runtimeKey, runtimeMode)) {
     return {
       status: "error",
-      message: runtimeMode === REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT
-        ? `profile.runtimeKey must be ${ACCOUNT_DEFAULT_RUNTIME_KEY} in account-default mode`
-        : "profile.runtimeKey must be a non-reserved opaque id with 1-64 chars [a-zA-Z0-9_-]",
+      message:
+        runtimeMode === REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT
+          ? `profile.runtimeKey must be ${ACCOUNT_DEFAULT_RUNTIME_KEY} in account-default mode`
+          : "profile.runtimeKey must be a non-reserved opaque id with 1-64 chars [a-zA-Z0-9_-]",
     };
   }
   if ((profile.layoutVersion ?? REMOTE_LAYOUT_VERSION) !== REMOTE_LAYOUT_VERSION) {
@@ -531,17 +567,26 @@ function validateProfile(profile) {
     };
   }
   if (profile.routingNonce !== undefined && !isValidRoutingNonce(profile.routingNonce)) {
-    return { status: "error", message: "profile.routingNonce must be a 128-bit lowercase hex value" };
+    return {
+      status: "error",
+      message: "profile.routingNonce must be a 128-bit lowercase hex value",
+    };
   }
   if (profile.previousNonce !== undefined && !isValidRoutingNonce(profile.previousNonce)) {
-    return { status: "error", message: "profile.previousNonce must be a 128-bit lowercase hex value" };
+    return {
+      status: "error",
+      message: "profile.previousNonce must be a 128-bit lowercase hex value",
+    };
   }
   if (profile.previousNonce !== undefined) {
     if (profile.previousNonce === profile.routingNonce) {
       return { status: "error", message: "profile.previousNonce must differ from routingNonce" };
     }
     if (!Number.isFinite(profile.previousExpiresAt) || profile.previousExpiresAt <= 0) {
-      return { status: "error", message: "profile.previousExpiresAt is required with previousNonce" };
+      return {
+        status: "error",
+        message: "profile.previousExpiresAt is required with previousNonce",
+      };
     }
   } else if (profile.previousExpiresAt !== undefined) {
     return { status: "error", message: "profile.previousExpiresAt requires previousNonce" };
@@ -552,17 +597,20 @@ function validateProfile(profile) {
       runtimeKey,
       layoutVersion: profile.layoutVersion ?? REMOTE_LAYOUT_VERSION,
     });
-    if (!txn
-      || txn.runtimeKey !== runtimeKey
-      || txn.layoutVersion !== (profile.layoutVersion ?? REMOTE_LAYOUT_VERSION)) {
-      return { status: "error", message: "profile.identityTxn is invalid or bound to another runtime layout" };
+    if (
+      !txn ||
+      txn.runtimeKey !== runtimeKey ||
+      txn.layoutVersion !== (profile.layoutVersion ?? REMOTE_LAYOUT_VERSION)
+    ) {
+      return {
+        status: "error",
+        message: "profile.identityTxn is invalid or bound to another runtime layout",
+      };
     }
   }
   if (profile.runtimeModeTxn !== undefined) {
     const txn = sanitizeRuntimeModeTxn(profile.runtimeModeTxn);
-    if (!txn
-      || txn.fromMode !== runtimeMode
-      || txn.fromKey !== runtimeKey) {
+    if (!txn || txn.fromMode !== runtimeMode || txn.fromKey !== runtimeKey) {
       return {
         status: "error",
         message: "profile.runtimeModeTxn is invalid or is not bound to the current runtime layout",
@@ -578,7 +626,11 @@ function validateProfile(profile) {
   if (profile.runtimeKeyConflict !== undefined && typeof profile.runtimeKeyConflict !== "boolean") {
     return { status: "error", message: "profile.runtimeKeyConflict must be a boolean" };
   }
-  if (profile.hostPrefix !== undefined && profile.hostPrefix !== null && profile.hostPrefix !== "") {
+  if (
+    profile.hostPrefix !== undefined &&
+    profile.hostPrefix !== null &&
+    profile.hostPrefix !== ""
+  ) {
     if (!isValidHostPrefix(profile.hostPrefix)) {
       return {
         status: "error",
@@ -607,13 +659,18 @@ function validateProfile(profile) {
   // tunnel that has no hooks on the other end.
   if (profile.lastDeployedAt !== undefined && profile.lastDeployedAt !== null) {
     if (!Number.isFinite(profile.lastDeployedAt) || profile.lastDeployedAt <= 0) {
-      return { status: "error", message: "profile.lastDeployedAt must be a positive finite number" };
+      return {
+        status: "error",
+        message: "profile.lastDeployedAt must be a positive finite number",
+      };
     }
   }
   if (profile.managedDeployTargets !== undefined) {
-    if (!Array.isArray(profile.managedDeployTargets)
-      || profile.managedDeployTargets.length > MAX_MANAGED_DEPLOY_TARGETS
-      || profile.managedDeployTargets.some((target) => !sanitizeManagedDeployTarget(target))) {
+    if (
+      !Array.isArray(profile.managedDeployTargets) ||
+      profile.managedDeployTargets.length > MAX_MANAGED_DEPLOY_TARGETS ||
+      profile.managedDeployTargets.some((target) => !sanitizeManagedDeployTarget(target))
+    ) {
       return {
         status: "error",
         message: `profile.managedDeployTargets must contain at most ${MAX_MANAGED_DEPLOY_TARGETS} valid owned targets`,
@@ -621,27 +678,54 @@ function validateProfile(profile) {
     }
   }
   if (profile.detectedRemoteNodeBin !== undefined && profile.detectedRemoteNodeBin !== null) {
-    if (!isValidDetectedRemoteNodeBin(profile.detectedRemoteNodeBin, profile.remotePlatform || "posix")) {
-      return { status: "error", message: `profile.detectedRemoteNodeBin must be an absolute ${profile.remotePlatform === "win32" ? "Windows" : "POSIX"} path with no control characters` };
+    if (
+      !isValidDetectedRemoteNodeBin(
+        profile.detectedRemoteNodeBin,
+        profile.remotePlatform || "posix"
+      )
+    ) {
+      return {
+        status: "error",
+        message: `profile.detectedRemoteNodeBin must be an absolute ${profile.remotePlatform === "win32" ? "Windows" : "POSIX"} path with no control characters`,
+      };
     }
   }
-  if (profile.detectedRemoteNodeVersion !== undefined && profile.detectedRemoteNodeVersion !== null) {
+  if (
+    profile.detectedRemoteNodeVersion !== undefined &&
+    profile.detectedRemoteNodeVersion !== null
+  ) {
     if (!isValidDetectedRemoteNodeVersion(profile.detectedRemoteNodeVersion)) {
-      return { status: "error", message: "profile.detectedRemoteNodeVersion must be a Node.js version string like v20.10.0" };
+      return {
+        status: "error",
+        message: "profile.detectedRemoteNodeVersion must be a Node.js version string like v20.10.0",
+      };
     }
   }
   if (profile.detectedRemoteNodeSource !== undefined && profile.detectedRemoteNodeSource !== null) {
     if (!isValidDetectedRemoteNodeSource(profile.detectedRemoteNodeSource)) {
-      return { status: "error", message: "profile.detectedRemoteNodeSource must be a short string with no control characters" };
+      return {
+        status: "error",
+        message:
+          "profile.detectedRemoteNodeSource must be a short string with no control characters",
+      };
     }
   }
   if (profile.detectedRemoteNodeAt !== undefined && profile.detectedRemoteNodeAt !== null) {
     if (!Number.isFinite(profile.detectedRemoteNodeAt) || profile.detectedRemoteNodeAt <= 0) {
-      return { status: "error", message: "profile.detectedRemoteNodeAt must be a positive finite number" };
+      return {
+        status: "error",
+        message: "profile.detectedRemoteNodeAt must be a positive finite number",
+      };
     }
   }
-  if (profile.remoteHome !== undefined && !isValidRemoteHome(profile.remoteHome, profile.remotePlatform || "posix")) {
-    return { status: "error", message: `profile.remoteHome must be a normalized absolute ${profile.remotePlatform === "win32" ? "Windows" : "POSIX"} home path` };
+  if (
+    profile.remoteHome !== undefined &&
+    !isValidRemoteHome(profile.remoteHome, profile.remotePlatform || "posix")
+  ) {
+    return {
+      status: "error",
+      message: `profile.remoteHome must be a normalized absolute ${profile.remotePlatform === "win32" ? "Windows" : "POSIX"} home path`,
+    };
   }
   return { status: "ok" };
 }
@@ -665,17 +749,17 @@ function sanitizeProfile(raw) {
     label: typeof raw.label === "string" ? raw.label : "",
     host: typeof raw.host === "string" ? raw.host.trim() : "",
     port: Number.isInteger(raw.port) ? raw.port : undefined,
-    identityFile: typeof raw.identityFile === "string" && raw.identityFile.length > 0
-      ? raw.identityFile
-      : undefined,
+    identityFile:
+      typeof raw.identityFile === "string" && raw.identityFile.length > 0
+        ? raw.identityFile
+        : undefined,
     remoteForwardPort: Number.isInteger(raw.remoteForwardPort) ? raw.remoteForwardPort : 23333,
     tunnelMode: raw.tunnelMode === "stdio" ? "stdio" : "reverse",
     runtimeMode: runtimeIdentity.runtimeMode,
     runtimeKey: runtimeIdentity.runtimeKey,
     layoutVersion: REMOTE_LAYOUT_VERSION,
-    hostPrefix: typeof raw.hostPrefix === "string" && raw.hostPrefix.length > 0
-      ? raw.hostPrefix
-      : undefined,
+    hostPrefix:
+      typeof raw.hostPrefix === "string" && raw.hostPrefix.length > 0 ? raw.hostPrefix : undefined,
     autoStartCodexMonitor: raw.autoStartCodexMonitor === true,
     sshTransportMode: raw.sshTransportMode === "serialized" ? "serialized" : "auto",
     // Opt-in: on deploy, wrap a pre-existing third-party statusline on the
@@ -683,33 +767,40 @@ function sanitizeProfile(raw) {
     chainStatusline: raw.chainStatusline === true,
     connectOnLaunch: raw.connectOnLaunch === true,
     createdAt: Number.isFinite(raw.createdAt) ? raw.createdAt : Date.now(),
-    lastDeployedAt: Number.isFinite(raw.lastDeployedAt) && raw.lastDeployedAt > 0
-      ? raw.lastDeployedAt
-      : undefined,
+    lastDeployedAt:
+      Number.isFinite(raw.lastDeployedAt) && raw.lastDeployedAt > 0
+        ? raw.lastDeployedAt
+        : undefined,
     routingNonce: isValidRoutingNonce(raw.routingNonce) ? raw.routingNonce : undefined,
     previousNonce: isValidRoutingNonce(raw.previousNonce) ? raw.previousNonce : undefined,
-    previousExpiresAt: Number.isFinite(raw.previousExpiresAt) && raw.previousExpiresAt > 0
-      ? raw.previousExpiresAt
-      : undefined,
+    previousExpiresAt:
+      Number.isFinite(raw.previousExpiresAt) && raw.previousExpiresAt > 0
+        ? raw.previousExpiresAt
+        : undefined,
     isolatedActive: false,
     runtimeKeyConflict: raw.runtimeKeyConflict === true,
     ...(raw.remotePlatform !== undefined ? { remotePlatform: raw.remotePlatform } : {}),
-    remoteHome: isValidRemoteHome(raw.remoteHome, raw.remotePlatform || "posix") ? raw.remoteHome : undefined,
+    remoteHome: isValidRemoteHome(raw.remoteHome, raw.remotePlatform || "posix")
+      ? raw.remoteHome
+      : undefined,
   };
   const isolatedRuntime = sanitizeIsolatedRuntime(raw.isolatedRuntime);
   if (isolatedRuntime) {
     out.isolatedRuntime = isolatedRuntime;
-    if (out.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-      && out.remoteHome
-      && isolatedRuntime.active === true) {
+    if (
+      out.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED &&
+      out.remoteHome &&
+      isolatedRuntime.active === true
+    ) {
       try {
         const layout = resolveRemoteRuntimeLayout({
           runtimeMode: out.runtimeMode,
           runtimeKey: out.runtimeKey,
           remoteHome: out.remoteHome,
         });
-        out.isolatedActive = isolatedRuntime.runtimeRoot === layout.runtimeRoot
-          && isolatedRuntime.binDir === layout.binDir;
+        out.isolatedActive =
+          isolatedRuntime.runtimeRoot === layout.runtimeRoot &&
+          isolatedRuntime.binDir === layout.binDir;
       } catch {
         out.isolatedActive = false;
       }
@@ -727,9 +818,11 @@ function sanitizeProfile(raw) {
   });
   if (identityTxn) out.identityTxn = identityTxn;
   const runtimeModeTxn = sanitizeRuntimeModeTxn(raw.runtimeModeTxn);
-  if (runtimeModeTxn
-    && runtimeModeTxn.fromMode === out.runtimeMode
-    && runtimeModeTxn.fromKey === out.runtimeKey) {
+  if (
+    runtimeModeTxn &&
+    runtimeModeTxn.fromMode === out.runtimeMode &&
+    runtimeModeTxn.fromKey === out.runtimeKey
+  ) {
     out.runtimeModeTxn = runtimeModeTxn;
   }
   const managedDeployTargets = normalizeManagedDeployTargets(raw.managedDeployTargets);
@@ -807,15 +900,15 @@ function getDefaults() {
 // strings (identityFile, hostPrefix): "" and undefined are equivalent.
 function deployTargetFingerprint(profile) {
   if (!profile || typeof profile !== "object") return null;
-  const port = Number.isInteger(profile.port) && profile.port !== 22
-    ? profile.port
-    : undefined;
-  const identityFile = typeof profile.identityFile === "string" && profile.identityFile.length > 0
-    ? profile.identityFile
-    : undefined;
-  const hostPrefix = typeof profile.hostPrefix === "string" && profile.hostPrefix.length > 0
-    ? profile.hostPrefix
-    : undefined;
+  const port = Number.isInteger(profile.port) && profile.port !== 22 ? profile.port : undefined;
+  const identityFile =
+    typeof profile.identityFile === "string" && profile.identityFile.length > 0
+      ? profile.identityFile
+      : undefined;
+  const hostPrefix =
+    typeof profile.hostPrefix === "string" && profile.hostPrefix.length > 0
+      ? profile.hostPrefix
+      : undefined;
   // false and absent are equivalent: profiles stored before the field
   // existed lack it, and both mean "deploy without statusline chaining".
   const chainStatusline = profile.chainStatusline === true ? true : undefined;
@@ -823,15 +916,18 @@ function deployTargetFingerprint(profile) {
     host: typeof profile.host === "string" && profile.host.length > 0 ? profile.host : undefined,
     port,
     identityFile,
-    remoteForwardPort: Number.isInteger(profile.remoteForwardPort) ? profile.remoteForwardPort : undefined,
+    remoteForwardPort: Number.isInteger(profile.remoteForwardPort)
+      ? profile.remoteForwardPort
+      : undefined,
     hostPrefix,
     chainStatusline,
     tunnelMode: profile.tunnelMode === "stdio" ? "stdio" : undefined,
     dshInstalled: profile.dshInstalled === true ? true : undefined,
     runtimeMode: profile.runtimeMode || REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT,
-    runtimeKey: profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
-      ? profile.runtimeKey
-      : ACCOUNT_DEFAULT_RUNTIME_KEY,
+    runtimeKey:
+      profile.runtimeMode === REMOTE_RUNTIME_MODE_PROFILE_ISOLATED
+        ? profile.runtimeKey
+        : ACCOUNT_DEFAULT_RUNTIME_KEY,
     layoutVersion: Number.isInteger(profile.layoutVersion)
       ? profile.layoutVersion
       : REMOTE_LAYOUT_VERSION,

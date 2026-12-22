@@ -33,20 +33,29 @@ test("session automation store uses exact identity CAS and immutable copies", ()
   assert.equal(Object.isFrozen(batches[0]), true);
   assert.equal(Object.isFrozen(batches[0][0]), true);
 
-  assert.equal(store.compareAndSet(identity(), "auto-tools", {
-    expectedGrantId: "wrong",
-    nextGrantId: "grant-2",
-  }).status, "equivalent");
+  assert.equal(
+    store.compareAndSet(identity(), "auto-tools", {
+      expectedGrantId: "wrong",
+      nextGrantId: "grant-2",
+    }).status,
+    "equivalent"
+  );
   assert.equal(store.get(identity()).grantId, "grant-1");
 
-  assert.equal(store.compareAndSet(identity(), "off", {
-    expectedGrantId: "wrong",
-    nextGrantId: "grant-2",
-  }).status, "stale");
-  assert.equal(store.compareAndSet(identity(), "off", {
-    expectedGrantId: "grant-1",
-    nextGrantId: "grant-2",
-  }).status, "applied");
+  assert.equal(
+    store.compareAndSet(identity(), "off", {
+      expectedGrantId: "wrong",
+      nextGrantId: "grant-2",
+    }).status,
+    "stale"
+  );
+  assert.equal(
+    store.compareAndSet(identity(), "off", {
+      expectedGrantId: "grant-1",
+      nextGrantId: "grant-2",
+    }).status,
+    "applied"
+  );
   assert.equal(store.get(identity()).mode, "off");
   assert.equal(batches.length, 2);
 });
@@ -58,11 +67,17 @@ test("store enforces capacity without eviction and batches clearAgent", () => {
     onChange: (changes) => batches.push(changes),
   });
   store.compareAndSet(identity("a", "1"), "off", { expectedGrantId: null, nextGrantId: "g1" });
-  store.compareAndSet(identity("a", "2"), "auto-tools", { expectedGrantId: null, nextGrantId: "g2" });
-  assert.equal(store.compareAndSet(identity("b", "3"), "off", {
+  store.compareAndSet(identity("a", "2"), "auto-tools", {
     expectedGrantId: null,
-    nextGrantId: "g3",
-  }).status, "full");
+    nextGrantId: "g2",
+  });
+  assert.equal(
+    store.compareAndSet(identity("b", "3"), "off", {
+      expectedGrantId: null,
+      nextGrantId: "g3",
+    }).status,
+    "full"
+  );
   const cleared = store.clearAgent("a");
   assert.equal(cleared.length, 2);
   assert.equal(store.list().length, 0);
@@ -78,11 +93,13 @@ test("store isolates identical raw-looking ids across agents and sessions", () =
     ["claude-code", "other", "g-other"],
   ];
   for (const [agentId, sessionId, grantId] of records) {
-    assert.equal(store.compareAndSet(
-      identity(agentId, sessionId),
-      "auto-tools",
-      { expectedGrantId: null, nextGrantId: grantId }
-    ).status, "applied");
+    assert.equal(
+      store.compareAndSet(identity(agentId, sessionId), "auto-tools", {
+        expectedGrantId: null,
+        nextGrantId: grantId,
+      }).status,
+      "applied"
+    );
   }
   assert.equal(store.get(identity("claude-code", "same")).grantId, "g-claude");
   assert.equal(store.get(identity("qwen-code", "same")).grantId, "g-qwen");
@@ -126,14 +143,20 @@ test("an old remote card cannot revoke a newer grant for the same session", () =
 
 test("store rejects invalid inputs and sanitizes orphan labels", () => {
   const store = createSessionAutomationStore();
-  assert.equal(store.compareAndSet({}, "off", {
-    expectedGrantId: null,
-    nextGrantId: "g",
-  }).status, "invalid");
-  assert.equal(store.compareAndSet(identity(), "always", {
-    expectedGrantId: null,
-    nextGrantId: "g",
-  }).status, "invalid");
+  assert.equal(
+    store.compareAndSet({}, "off", {
+      expectedGrantId: null,
+      nextGrantId: "g",
+    }).status,
+    "invalid"
+  );
+  assert.equal(
+    store.compareAndSet(identity(), "always", {
+      expectedGrantId: null,
+      nextGrantId: "g",
+    }).status,
+    "invalid"
+  );
   assert.equal(sanitizeDisplayLabel(" a\u0000 \n b "), "a b");
   assert.equal(sanitizeDisplayLabel("x".repeat(200)).length, 80);
   assert.equal(sanitizeDisplayLabel("x".repeat(200)).endsWith("\u2026"), true);

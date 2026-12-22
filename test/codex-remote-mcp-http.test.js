@@ -80,7 +80,10 @@ test("Codex remote MCP: global automation off returns no-decision and queues a r
   assert.equal(h.shown.length, 0);
   assert.equal(h.permission.pendingPermissions.length, 0);
   assert.equal(notices.length, 1);
-  assert.equal(notices[0].sessionId, makeSessionKey({ profileId: "win-box", rawSessionId: `codex:${UUID}` }));
+  assert.equal(
+    notices[0].sessionId,
+    makeSessionKey({ profileId: "win-box", rawSessionId: `codex:${UUID}` })
+  );
   assert.equal(notices[0].rawSessionId, `codex:${UUID}`);
   assert.equal(notices[0].profileId, "win-box");
   assert.equal(notices[0].host, "ruller-win");
@@ -145,16 +148,18 @@ test("Codex remote MCP: a claimed request whose automation stopped still returns
       // The route asks once (claim succeeds), then the live bubble asks again
       // and finds automation off. The request must go native, not open a card.
       getEffectivePermissionAutomationMode: () => (modeCalls++ === 0 ? "auto-tools" : "off"),
-      getRemoteApprovalClients: () => [{
-        name: "fake",
-        client: {
-          isEnabled: () => true,
-          requestApproval() {
-            remoteApprovalRequests.push("requested");
-            return new Promise(() => {});
+      getRemoteApprovalClients: () => [
+        {
+          name: "fake",
+          client: {
+            isEnabled: () => true,
+            requestApproval() {
+              remoteApprovalRequests.push("requested");
+              return new Promise(() => {});
+            },
           },
         },
-      }],
+      ],
       notifyCodexRemoteFallback: (payload) => notices.push(payload),
     },
   });
@@ -211,11 +216,8 @@ test("Codex remote MCP: session overrides, holds and interactive subagents still
       },
     });
     try {
-      const response = await postPermission(
-        h.remotePort,
-        codexBody(testCase.body),
-        remoteHeaders()
-      ).response;
+      const response = await postPermission(h.remotePort, codexBody(testCase.body), remoteHeaders())
+        .response;
       assert.equal(response.status, 204, testCase.name);
       assert.equal(h.permission.pendingPermissions.length, 0, testCase.name);
       assert.equal(notices.length, 1, testCase.name);
@@ -256,7 +258,6 @@ test("Codex remote MCP: a request claimed by automation is not shown as pending"
   await waitUntil(() => h.permission.pendingPermissions.length === 0, "claim left a pending entry");
 });
 
-
 test("Codex remote MCP: a WSL request without Remote SSH ingress queues no notice", async (t) => {
   const notices = [];
   const h = await createPermissionIngressHarness({
@@ -269,10 +270,14 @@ test("Codex remote MCP: a WSL request without Remote SSH ingress queues no notic
   });
   t.after(() => h.close());
 
-  const response = await postPermission(h.port, codexBody({
-    host: undefined,
-    wsl_distro: "Ubuntu",
-  }), {}).response;
+  const response = await postPermission(
+    h.port,
+    codexBody({
+      host: undefined,
+      wsl_distro: "Ubuntu",
+    }),
+    {}
+  ).response;
   assert.equal(response.status, 204);
   assert.equal(h.permission.pendingPermissions.length, 0);
   assert.equal(notices.length, 0);
@@ -307,8 +312,11 @@ test("Codex remote MCP: a normally cancelled external review queues a notice", a
     mode: "auto-tools",
     ctxOverrides: {
       getPermissionReviewConfig: () => ({
-        command: [process.execPath, "-e",
-          `require("fs").writeFileSync(${JSON.stringify(marker)}, "1");setTimeout(() => {}, 60000);`],
+        command: [
+          process.execPath,
+          "-e",
+          `require("fs").writeFileSync(${JSON.stringify(marker)}, "1");setTimeout(() => {}, 60000);`,
+        ],
         timeoutMs: 60000,
       }),
       notifyCodexRemoteFallback: (payload) => {
@@ -341,8 +349,11 @@ test("Codex remote MCP: a client-disconnected review queues no notice", async (t
     mode: "auto-tools",
     ctxOverrides: {
       getPermissionReviewConfig: () => ({
-        command: [process.execPath, "-e",
-          `require("fs").writeFileSync(${JSON.stringify(marker)}, "1");setTimeout(() => {}, 60000);`],
+        command: [
+          process.execPath,
+          "-e",
+          `require("fs").writeFileSync(${JSON.stringify(marker)}, "1");setTimeout(() => {}, 60000);`,
+        ],
         timeoutMs: 60000,
       }),
       notifyCodexRemoteFallback: (payload) => {
@@ -364,4 +375,3 @@ test("Codex remote MCP: a client-disconnected review queues no notice", async (t
 
   assert.equal(queued.length, 0);
 });
-

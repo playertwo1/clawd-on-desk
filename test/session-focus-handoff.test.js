@@ -16,12 +16,17 @@ const {
 } = require("../src/session-focus-handoff");
 const { discoverDshDesktopSync } = require("../hooks/dsh-install");
 const { makeSessionKey } = require("../src/session-key");
-const { getSessionFocusTarget, getSessionFocusWtHwnd, getTerminalFocusSourcePid, mergeSessionFocusEntry } = require("../src/session-focus");
+const {
+  getSessionFocusTarget,
+  getSessionFocusWtHwnd,
+  getTerminalFocusSourcePid,
+  mergeSessionFocusEntry,
+} = require("../src/session-focus");
 const { buildPermissionFocusEntry } = require("../src/permission").__test;
 
 const DSH_PLIST = [
-  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
-  "<plist version=\"1.0\"><dict>",
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<plist version="1.0"><dict>',
   "<key>CFBundleIdentifier</key><string>com.deepseek.dsh</string>",
   "<key>CFBundleShortVersionString</key><string>0.2.0-rc.2</string>",
   "</dict></plist>",
@@ -109,9 +114,11 @@ describe("session focus handoff", () => {
     });
 
     assert.deepStrictEqual(terminalCalls, [[focusEntry, "codex:thread", "hud"]]);
-    assert.ok(logs.some((line) =>
-      line.includes("reason=open-failed") && line.includes("protocol failed with tab")
-    ));
+    assert.ok(
+      logs.some(
+        (line) => line.includes("reason=open-failed") && line.includes("protocol failed with tab")
+      )
+    );
     assert.ok(!logs.some((line) => line.includes("codex-thread-fallback-no-source-pid")));
   });
 
@@ -139,20 +146,24 @@ describe("session focus handoff", () => {
 
   it("does not reject when terminal fallback fails", async () => {
     for (const fail of [
-      () => { throw new Error("sync fallback failure"); },
+      () => {
+        throw new Error("sync fallback failure");
+      },
       () => Promise.reject(new Error("async fallback failure")),
     ]) {
       const logs = [];
-      await assert.doesNotReject(() => focusCodexThreadTarget({
-        shell: {
-          openExternal: () => Promise.reject(new Error("protocol unavailable")),
-        },
-        focusEntry: { id: "codex:thread", agentId: "codex", sourcePid: 123 },
-        sessionId: "codex:thread",
-        url: "codex://threads/thread",
-        focusLog: (line) => logs.push(line),
-        focusTerminalSession: fail,
-      }));
+      await assert.doesNotReject(() =>
+        focusCodexThreadTarget({
+          shell: {
+            openExternal: () => Promise.reject(new Error("protocol unavailable")),
+          },
+          focusEntry: { id: "codex:thread", agentId: "codex", sourcePid: 123 },
+          sessionId: "codex:thread",
+          url: "codex://threads/thread",
+          focusLog: (line) => logs.push(line),
+          focusTerminalSession: fail,
+        })
+      );
       assert.ok(logs.some((line) => line.includes("reason=codex-thread-fallback-failed")));
     }
   });
@@ -211,7 +222,10 @@ describe("session focus handoff", () => {
       url: "dsh://open",
       publishDshFocus: (target) => calls.push(["publish", target]),
     });
-    assert.deepStrictEqual(calls, [["publish", "session-clicked"], ["open", "dsh://open"]]);
+    assert.deepStrictEqual(calls, [
+      ["publish", "session-clicked"],
+      ["open", "dsh://open"],
+    ]);
   });
 
   it("still opens the desktop URL when publishing throws synchronously", async () => {
@@ -227,7 +241,10 @@ describe("session focus handoff", () => {
       },
       focusLog: (line) => logs.push(line),
     });
-    assert.deepStrictEqual(calls, [["publish", "session-clicked"], ["open", "dsh://open"]]);
+    assert.deepStrictEqual(calls, [
+      ["publish", "session-clicked"],
+      ["open", "dsh://open"],
+    ]);
     assert.ok(logs.some((line) => line.includes("reason=opened")));
     assert.ok(!logs.some((line) => line.includes("reason=open-failed")));
   });
@@ -238,8 +255,12 @@ describe("session focus handoff", () => {
       await focusDshDesktopTarget({
         shell: { openExternal: async (url) => calls.push(["open", url]) },
         focusEntry: {
-          id: makeSessionKey({ profileId: "local", rawSessionId: rawSessionId || "deepseek-harness:session-old" }),
-          agentId: "deepseek-harness", rawSessionId,
+          id: makeSessionKey({
+            profileId: "local",
+            rawSessionId: rawSessionId || "deepseek-harness:session-old",
+          }),
+          agentId: "deepseek-harness",
+          rawSessionId,
         },
         url: "dsh://open",
         publishDshFocus: (target) => calls.push(["publish", target]),
@@ -257,13 +278,18 @@ describe("session focus handoff", () => {
     const rawSessionId = "deepseek-harness:session-approval";
     const sessionId = makeSessionKey({ profileId: "local", rawSessionId });
     const fallbackEntry = buildPermissionFocusEntry({
-      sessionId, rawSessionId, agentId: "deepseek-harness", dshCarrier: "desktop",
+      sessionId,
+      rawSessionId,
+      agentId: "deepseek-harness",
+      dshCarrier: "desktop",
     });
     const main = fs.readFileSync(path.join(__dirname, "../src/main.js"), "utf8");
     const begin = main.indexOf("function focusDashboardSession(");
     const end = main.indexOf("function hideDashboardSession(", begin);
-    assert.ok(begin >= 0 && end > begin,
-      "focusDashboardSession or hideDashboardSession moved or was renamed; update this test's source boundaries");
+    assert.ok(
+      begin >= 0 && end > begin,
+      "focusDashboardSession or hideDashboardSession moved or was renamed; update this test's source boundaries"
+    );
     const calls = [];
     const pending = [];
     const publishDshFocus = (id) => calls.push(["publish", id]);
@@ -286,30 +312,43 @@ describe("session focus handoff", () => {
     assert.strictEqual(context.sessions.size, 0);
     assert.strictEqual(pending.length, 1);
     await Promise.all(pending);
-    assert.deepStrictEqual(calls, [["publish", "session-approval"], ["open", "dsh://open"]]);
+    assert.deepStrictEqual(calls, [
+      ["publish", "session-approval"],
+      ["open", "dsh://open"],
+    ]);
   });
 
   it("PR #1196 follow-up: main blocks Codex focus from an extra profile's pending card alone", () => {
     const main = fs.readFileSync(path.join(__dirname, "../src/main.js"), "utf8");
-    const pendingFocus = main.match(/^function getPendingPermissionFocusEntry\([\s\S]*?^}/m);
-    const dashboardFocus = main.match(/^function focusDashboardSession\([\s\S]*?^}/m);
+    const pendingFocus = main.match(/^  function getPendingPermissionFocusEntry\([\s\S]*?^  }/m);
+    const dashboardFocus = main.match(/^  function focusDashboardSession\([\s\S]*?^  }/m);
     assert.ok(pendingFocus && dashboardFocus);
     const pendingPermissions = ["company", undefined].map((codexProfileId) => ({
-      sessionId: makeSessionKey({ rawSessionId: codexProfileId
-        ? "codex-profile:company:codex:fixture" : "codex:fixture" }),
-      agentId: "codex", sourcePid: 731, codexProfileId,
+      sessionId: makeSessionKey({
+        rawSessionId: codexProfileId ? "codex-profile:company:codex:fixture" : "codex:fixture",
+      }),
+      agentId: "codex",
+      sourcePid: 731,
+      codexProfileId,
     }));
     const focused = [];
     const context = vm.createContext({
-      sessions: new Map(), pendingPermissions, process: { platform: "darwin" },
-      mergeSessionFocusEntry, getSessionFocusTarget,
+      sessions: new Map(),
+      pendingPermissions,
+      process: { platform: "darwin" },
+      mergeSessionFocusEntry,
+      getSessionFocusTarget,
       focusLog: () => {},
-      focusTerminalSession: (_entry, id) => { focused.push(id); return true; },
+      focusTerminalSession: (_entry, id) => {
+        focused.push(id);
+        return true;
+      },
     });
     vm.runInContext(pendingFocus[0] + "\n" + dashboardFocus[0], context);
-    const focusFromCard = (sessionId) => context.focusDashboardSession(sessionId, {
-      fallbackEntry: context.getPendingPermissionFocusEntry(sessionId),
-    });
+    const focusFromCard = (sessionId) =>
+      context.focusDashboardSession(sessionId, {
+        fallbackEntry: context.getPendingPermissionFocusEntry(sessionId),
+      });
     assert.strictEqual(focusFromCard(pendingPermissions[0].sessionId), false);
     assert.strictEqual(focusFromCard(pendingPermissions[1].sessionId), true);
     assert.deepStrictEqual(focused, [pendingPermissions[1].sessionId]);
@@ -321,25 +360,54 @@ describe("session focus handoff", () => {
     const main = fs.readFileSync(path.join(__dirname, "../src/main.js"), "utf8");
     const begin = main.indexOf("function focusTerminalSession(");
     const end = main.indexOf("function focusDashboardSession(", begin);
-    assert.ok(begin >= 0 && end > begin,
-      "focusTerminalSession or focusDashboardSession moved or was renamed; update this test's source boundaries");
+    assert.ok(
+      begin >= 0 && end > begin,
+      "focusTerminalSession or focusDashboardSession moved or was renamed; update this test's source boundaries"
+    );
     const calls = [];
     const context = {
-      focusTerminalWindow: (request) => { calls.push(request); return true; },
-      getSessionFocusWtHwnd, getTerminalFocusSourcePid,
+      focusTerminalWindow: (request) => {
+        calls.push(request);
+        return true;
+      },
+      getSessionFocusWtHwnd,
+      getTerminalFocusSourcePid,
     };
     vm.createContext(context);
     vm.runInContext(main.slice(begin, end), context);
 
-    assert.strictEqual(context.focusTerminalSession({
-      sourcePid: 101, agentPid: 201, claudeEntrypoint: "claude-desktop", wtHwnd: "81", cwd: "C:/work",
-    }, "desktop-session", "hud"), true);
-    assert.strictEqual(context.focusTerminalSession({
-      sourcePid: 102, wtHwnd: "81", cwd: "C:/work",
-    }, "terminal-session", "dashboard"), true);
+    assert.strictEqual(
+      context.focusTerminalSession(
+        {
+          sourcePid: 101,
+          agentPid: 201,
+          claudeEntrypoint: "claude-desktop",
+          wtHwnd: "81",
+          cwd: "C:/work",
+        },
+        "desktop-session",
+        "hud"
+      ),
+      true
+    );
+    assert.strictEqual(
+      context.focusTerminalSession(
+        {
+          sourcePid: 102,
+          wtHwnd: "81",
+          cwd: "C:/work",
+        },
+        "terminal-session",
+        "dashboard"
+      ),
+      true
+    );
 
-    assert.strictEqual(calls[0].wtHwnd, null,
-      "a Claude Desktop row must not raise whatever WT window it stored");
+    assert.strictEqual(
+      calls[0].wtHwnd,
+      null,
+      "a Claude Desktop row must not raise whatever WT window it stored"
+    );
     assert.strictEqual(calls[0].sourcePid, 201, "Claude Desktop uses the agent PID");
     assert.strictEqual(calls[1].wtHwnd, "81", "ordinary terminal sessions keep their handle");
   });
@@ -378,14 +446,21 @@ describe("session focus handoff", () => {
     const spawnImpl = (command, args, options) => {
       const child = eventedChild();
       const unref = child.unref;
-      child.unref = () => { child.unrefed = true; unref(); };
+      child.unref = () => {
+        child.unrefed = true;
+        unref();
+      };
       spawned.push({ command, args, options, child });
       setImmediate(() => child.emit("exit", 0));
       return child;
     };
 
     await focusDshDesktopTarget({
-      shell: { openExternal: async () => { throw new Error("no protocol handler"); } },
+      shell: {
+        openExternal: async () => {
+          throw new Error("no protocol handler");
+        },
+      },
       focusEntry: { id: "deepseek-harness:s1", agentId: "deepseek-harness" },
       sessionId: "deepseek-harness:s1",
       requestSource: "hud",
@@ -412,7 +487,10 @@ describe("session focus handoff", () => {
     setImmediate(() => child.emit("spawn"));
     const result = await launchDshDesktopApp({
       osPlatform: "win32",
-      discoverDesktop: () => ({ status: "found", appRoot: "C:\\Users\\me\\AppData\\Local\\Programs\\DeepSeek Harness" }),
+      discoverDesktop: () => ({
+        status: "found",
+        appRoot: "C:\\Users\\me\\AppData\\Local\\Programs\\DeepSeek Harness",
+      }),
       spawnImpl: (command, args, options) => {
         spawned.push({ command, args, options });
         return child;
@@ -440,7 +518,9 @@ describe("session focus handoff", () => {
 
   it("reports an asynchronous child error without leaking it", async () => {
     const child = eventedChild();
-    setImmediate(() => child.emit("error", Object.assign(new Error("spawn EACCES"), { code: "EACCES" })));
+    setImmediate(() =>
+      child.emit("error", Object.assign(new Error("spawn EACCES"), { code: "EACCES" }))
+    );
 
     const result = await launchDshDesktopApp({
       osPlatform: "darwin",
@@ -457,7 +537,10 @@ describe("session focus handoff", () => {
     });
   });
 
-  for (const [code, reason] of [[0, "launched"], [1, "launch-failed"]]) {
+  for (const [code, reason] of [
+    [0, "launched"],
+    [1, "launch-failed"],
+  ]) {
     it(`settles macOS open exit code ${code} as ${reason}`, async () => {
       const child = eventedChild();
       setImmediate(() => child.emit("exit", code));
@@ -509,34 +592,66 @@ describe("session focus handoff", () => {
 
   it("does not launch anything when no single desktop install is verified", async () => {
     const spawned = [];
-    const spawnImpl = () => { spawned.push(1); return eventedChild(); };
+    const spawnImpl = () => {
+      spawned.push(1);
+      return eventedChild();
+    };
 
     assert.strictEqual(
-      (await launchDshDesktopApp({ osPlatform: "darwin", discoverDesktop: () => ({ status: "not-found" }), spawnImpl })).reason,
+      (
+        await launchDshDesktopApp({
+          osPlatform: "darwin",
+          discoverDesktop: () => ({ status: "not-found" }),
+          spawnImpl,
+        })
+      ).reason,
       "desktop-not-found"
     );
     assert.strictEqual(
-      (await launchDshDesktopApp({ osPlatform: "darwin", discoverDesktop: () => ({ status: "ambiguous" }), spawnImpl })).reason,
+      (
+        await launchDshDesktopApp({
+          osPlatform: "darwin",
+          discoverDesktop: () => ({ status: "ambiguous" }),
+          spawnImpl,
+        })
+      ).reason,
       "desktop-ambiguous"
     );
     assert.strictEqual(
-      (await launchDshDesktopApp({
-        osPlatform: "darwin",
-        discoverDesktop: () => { throw new Error("registry read failed"); },
-        spawnImpl,
-      })).reason,
+      (
+        await launchDshDesktopApp({
+          osPlatform: "darwin",
+          discoverDesktop: () => {
+            throw new Error("registry read failed");
+          },
+          spawnImpl,
+        })
+      ).reason,
       "desktop-not-found"
     );
     assert.strictEqual(
-      (await launchDshDesktopApp({ osPlatform: "linux", discoverDesktop: () => ({ status: "found", appRoot: "/opt/dsh" }), spawnImpl })).reason,
+      (
+        await launchDshDesktopApp({
+          osPlatform: "linux",
+          discoverDesktop: () => ({ status: "found", appRoot: "/opt/dsh" }),
+          spawnImpl,
+        })
+      ).reason,
       "desktop-not-found"
     );
     assert.strictEqual(
-      (await launchDshDesktopApp({
-        osPlatform: "darwin",
-        discoverDesktop: () => ({ status: "found", appRoot: "/Applications/DeepSeek Harness.app" }),
-        spawnImpl: () => { throw new Error("spawn refused"); },
-      })).reason,
+      (
+        await launchDshDesktopApp({
+          osPlatform: "darwin",
+          discoverDesktop: () => ({
+            status: "found",
+            appRoot: "/Applications/DeepSeek Harness.app",
+          }),
+          spawnImpl: () => {
+            throw new Error("spawn refused");
+          },
+        })
+      ).reason,
       "launch-failed"
     );
     assert.deepStrictEqual(spawned, []);
@@ -549,19 +664,27 @@ describe("session focus handoff", () => {
     const logs = [];
 
     await focusDshDesktopTarget({
-      shell: { openExternal: async () => { throw new Error("no protocol handler"); } },
+      shell: {
+        openExternal: async () => {
+          throw new Error("no protocol handler");
+        },
+      },
       focusEntry: { id: "deepseek-harness:s1", agentId: "deepseek-harness" },
       sessionId: "deepseek-harness:s1",
       url: "dsh://open",
       focusLog: (line) => logs.push(line),
       // The real discovery function, not a pre-built ambiguous result.
-      discoverDesktop: (options) => discoverDshDesktopSync({
-        ...options,
-        fs: macFs([first, second]),
-        desktopAppPaths: [first, second],
-      }),
+      discoverDesktop: (options) =>
+        discoverDshDesktopSync({
+          ...options,
+          fs: macFs([first, second]),
+          desktopAppPaths: [first, second],
+        }),
       osPlatform: "darwin",
-      spawnImpl: () => { spawned.push(1); return eventedChild(); },
+      spawnImpl: () => {
+        spawned.push(1);
+        return eventedChild();
+      },
       env: {},
     });
 
@@ -586,7 +709,7 @@ describe("session focus handoff", () => {
       err.code = code;
       return err;
     };
-    const fs = {
+    const fakeFs = {
       statSync(filePath) {
         const key = path.resolve(String(filePath));
         if (dirs.has(key)) return { isDirectory: () => true, isFile: () => false };
@@ -604,18 +727,26 @@ describe("session focus handoff", () => {
     const spawned = [];
     const logs = [];
     await focusDshDesktopTarget({
-      shell: { openExternal: async () => { throw new Error("no protocol handler"); } },
+      shell: {
+        openExternal: async () => {
+          throw new Error("no protocol handler");
+        },
+      },
       focusEntry: { id: "deepseek-harness:s1", agentId: "deepseek-harness" },
       sessionId: "deepseek-harness:s1",
       url: "dsh://open",
       focusLog: (line) => logs.push(line),
-      discoverDesktop: (options) => discoverDshDesktopSync({
-        ...options,
-        fs,
-        desktopAppPaths: [first, second],
-      }),
+      discoverDesktop: (options) =>
+        discoverDshDesktopSync({
+          ...options,
+          fs: fakeFs,
+          desktopAppPaths: [first, second],
+        }),
       osPlatform: "darwin",
-      spawnImpl: () => { spawned.push(1); return eventedChild(); },
+      spawnImpl: () => {
+        spawned.push(1);
+        return eventedChild();
+      },
       env: {},
     });
 
@@ -626,11 +757,17 @@ describe("session focus handoff", () => {
 
   it("logs a launch failure with the child error code", async () => {
     const child = eventedChild();
-    setImmediate(() => child.emit("error", Object.assign(new Error("spawn EACCES"), { code: "EACCES" })));
+    setImmediate(() =>
+      child.emit("error", Object.assign(new Error("spawn EACCES"), { code: "EACCES" }))
+    );
     const logs = [];
 
     await focusDshDesktopTarget({
-      shell: { openExternal: async () => { throw new Error("no protocol handler"); } },
+      shell: {
+        openExternal: async () => {
+          throw new Error("no protocol handler");
+        },
+      },
       focusEntry: { id: "deepseek-harness:s1", agentId: "deepseek-harness" },
       sessionId: "deepseek-harness:s1",
       url: "dsh://open",
@@ -641,31 +778,42 @@ describe("session focus handoff", () => {
       env: {},
     });
 
-    assert.ok(logs.some((line) => line.includes("reason=launch-failed") && line.includes("code=EACCES")));
+    assert.ok(
+      logs.some((line) => line.includes("reason=launch-failed") && line.includes("code=EACCES"))
+    );
     assert.ok(!logs.some((line) => line.includes("reason=opened")));
   });
 
   it("logs the fallback reason when the URL handler and the app launch both fail", async () => {
     const logs = [];
     await focusDshDesktopTarget({
-      shell: { openExternal: async () => { throw new Error("no handler"); } },
+      shell: {
+        openExternal: async () => {
+          throw new Error("no handler");
+        },
+      },
       focusEntry: { id: "deepseek-harness:s1", agentId: "deepseek-harness" },
       sessionId: "deepseek-harness:s1",
       url: "dsh://open",
       focusLog: (line) => logs.push(line),
       discoverDesktop: () => ({ status: "ambiguous" }),
       osPlatform: "darwin",
-      spawnImpl: () => { throw new Error("must not spawn"); },
+      spawnImpl: () => {
+        throw new Error("must not spawn");
+      },
     });
     assert.ok(logs.some((line) => line.includes("reason=desktop-ambiguous")));
   });
 
   it("strips Electron and Node environment keys case-insensitively", () => {
-    assert.deepStrictEqual(stripElectronLaunchEnv({
-      Electron_Run_As_Node: "1",
-      NODE_OPTIONS: "x",
-      node_options: "y",
-      HOME: "/home/me",
-    }), { HOME: "/home/me" });
+    assert.deepStrictEqual(
+      stripElectronLaunchEnv({
+        Electron_Run_As_Node: "1",
+        NODE_OPTIONS: "x",
+        node_options: "y",
+        HOME: "/home/me",
+      }),
+      { HOME: "/home/me" }
+    );
   });
 });

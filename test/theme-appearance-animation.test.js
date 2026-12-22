@@ -18,11 +18,15 @@ function makeFixture() {
   const darkDir = path.join(root, "assets-dark");
   fs.mkdirSync(lightDir, { recursive: true });
   fs.mkdirSync(darkDir, { recursive: true });
-  fs.writeFileSync(path.join(lightDir, "idle.svg"), "<svg viewBox=\"0 0 100 100\"></svg>", "utf8");
+  fs.writeFileSync(path.join(lightDir, "idle.svg"), '<svg viewBox="0 0 100 100"></svg>', "utf8");
   fs.writeFileSync(path.join(lightDir, "shared.png"), "png", "utf8");
-  fs.writeFileSync(path.join(darkDir, "idle.svg"), "<svg viewBox=\"0 0 100 100\"></svg>", "utf8");
+  fs.writeFileSync(path.join(darkDir, "idle.svg"), '<svg viewBox="0 0 100 100"></svg>', "utf8");
   fs.writeFileSync(path.join(darkDir, "shared.png"), "png", "utf8");
-  fs.writeFileSync(path.join(darkDir, "dark-only.svg"), "<svg viewBox=\"0 0 100 100\"></svg>", "utf8");
+  fs.writeFileSync(
+    path.join(darkDir, "dark-only.svg"),
+    '<svg viewBox="0 0 100 100"></svg>',
+    "utf8"
+  );
   return { root, lightDir, darkDir };
 }
 
@@ -49,7 +53,10 @@ function createRuntime(fixture, theme) {
   return createSettingsAnimationOverridesMain({
     app: { isPackaged: false, getVersion: () => "1.2.3" },
     BrowserWindow: { fromWebContents: () => null },
-    dialog: { showSaveDialog: async () => ({ canceled: true }), showOpenDialog: async () => ({ canceled: true }) },
+    dialog: {
+      showSaveDialog: async () => ({ canceled: true }),
+      showOpenDialog: async () => ({ canceled: true }),
+    },
     shell: { openPath: async () => "" },
     fs,
     path,
@@ -63,7 +70,10 @@ function createRuntime(fixture, theme) {
       getThemeMetadata: (themeId) => ({ name: `Theme ${themeId}` }),
     },
     animationCycle: { probeAssetCycle: () => ({ ms: null, status: "unavailable", source: null }) },
-    settingsController: { getSnapshot: () => ({ themeOverrides: {} }), applyCommand: async () => ({ status: "ok" }) },
+    settingsController: {
+      getSnapshot: () => ({ themeOverrides: {} }),
+      applyCommand: async () => ({ status: "ok" }),
+    },
     getActiveTheme: () => theme,
     getSettingsWindow: () => null,
     getLang: () => "en",

@@ -32,7 +32,7 @@ function setWindowOpacity(win, value) {
 
 function easeInOut(t) {
   const x = Math.max(0, Math.min(1, t));
-  return x < 0.5 ? 2 * x * x : 1 - ((-2 * x + 2) ** 2) / 2;
+  return x < 0.5 ? 2 * x * x : 1 - (-2 * x + 2) ** 2 / 2;
 }
 
 function isCancelled(signal) {
@@ -46,7 +46,8 @@ function animateWindowOpacity(win, targetOpacity, options = {}) {
   const frameMs = Math.max(1, Number(options.frameMs) || 16);
   const now = typeof options.now === "function" ? options.now : Date.now;
   const setTimer = typeof options.setTimeout === "function" ? options.setTimeout : setTimeout;
-  const clearTimer = typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
+  const clearTimer =
+    typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
   const cancelSignal = options.cancelSignal || null;
   const from = getWindowOpacity(win);
   const to = clampOpacity(targetOpacity);

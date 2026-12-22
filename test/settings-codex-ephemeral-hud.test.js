@@ -33,7 +33,10 @@ test("active collapse defaults off for older completion-only preferences and val
     assert.equal(restored.get(KEY), true);
   }
   for (const value of [undefined, "true", 1, null, {}, []]) {
-    assert.equal(prefs.validate({ ...prefs.getDefaults(), [ACTIVE_KEY]: value })[ACTIVE_KEY], false);
+    assert.equal(
+      prefs.validate({ ...prefs.getDefaults(), [ACTIVE_KEY]: value })[ACTIVE_KEY],
+      false
+    );
     assert.equal((await controller.applyUpdate(ACTIVE_KEY, value)).status, "error");
   }
 });
@@ -81,7 +84,9 @@ class Element {
     this.children.push(child);
     return child;
   }
-  contains(child) { return child === this || this.children.some((node) => node.contains(child)); }
+  contains(child) {
+    return child === this || this.children.some((node) => node.contains(child));
+  }
   addEventListener() {}
   setAttribute() {}
 }
@@ -99,7 +104,12 @@ function createSessionsHarness(hudEnabled) {
     },
     transientUiState: { generalSwitches: new Map() },
   };
-  const makeControl = () => ({ element: new Element(), setValue() {}, setDisabled() {}, dispose() {} });
+  const makeControl = () => ({
+    element: new Element(),
+    setValue() {},
+    setDisabled() {},
+    dispose() {},
+  });
   const helpers = {
     t: (key) => key,
     buildSwitchRow(config) {
@@ -107,7 +117,9 @@ function createSessionsHarness(hudEnabled) {
       const visual = { disabled: !!config.disabled, checked: !!state.snapshot[config.key] };
       configs.set(config.key, config);
       state.mountedControls.generalSwitches.set(config.key, {
-        element, visual, control: { setState: (next) => Object.assign(visual, next) },
+        element,
+        visual,
+        control: { setState: (next) => Object.assign(visual, next) },
       });
       return element;
     },
@@ -124,11 +136,21 @@ function createSessionsHarness(hudEnabled) {
     },
   };
   const core = {
-    state, helpers, ops: {}, tabs: {}, i18n: {},
+    state,
+    helpers,
+    ops: {},
+    tabs: {},
+    i18n: {},
     readers: { readGeneralSwitchVisual: (key) => state.snapshot[key] === true },
   };
-  const context = vm.createContext({ document: { body, createElement: () => new Element() }, window: {} });
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/settings-tab-sessions.js"), "utf8"), context);
+  const context = vm.createContext({
+    document: { body, createElement: () => new Element() },
+    window: {},
+  });
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "../src/settings-tab-sessions.js"), "utf8"),
+    context
+  );
   context.ClawdSettingsTabSessions.init(core);
   core.tabs.sessions.render(body);
   return { core, body, sections, configs };
@@ -170,7 +192,10 @@ test("unmounted temporary Codex switch requests a full rerender rather than a pa
 
 test("all seven settings locales disclose the completed side-chat tradeoff and Dashboard access", () => {
   const context = vm.createContext({});
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/settings-i18n.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "../src/settings-i18n.js"), "utf8"),
+    context
+  );
   const strings = context.ClawdSettingsI18n.STRINGS;
   const phrases = {
     en: ["ordinary side chats", "Dashboard"],
@@ -185,14 +210,20 @@ test("all seven settings locales disclose the completed side-chat tradeoff and D
   for (const [lang, required] of Object.entries(phrases)) {
     assert.equal(typeof strings[lang][LABEL], "string", lang);
     assert.ok(strings[lang][LABEL].length > 0, lang);
-    for (const phrase of required) assert.ok(strings[lang][DESC].includes(phrase), `${lang}: ${phrase}`);
+    for (const phrase of required)
+      assert.ok(strings[lang][DESC].includes(phrase), `${lang}: ${phrase}`);
   }
 });
 
 test("active collapse switch mounts, disables with HUD and patches independently", () => {
   const { core, sections, configs } = createSessionsHarness(false);
   const meta = core.state.mountedControls.generalSwitches.get(ACTIVE_KEY);
-  assert.equal(sections.find(section => section.title === "sectionSessionHud").element.contains(meta.element), true);
+  assert.equal(
+    sections
+      .find((section) => section.title === "sectionSessionHud")
+      .element.contains(meta.element),
+    true
+  );
   assert.equal(configs.get(ACTIVE_KEY).labelKey, ACTIVE_LABEL);
   assert.equal(configs.get(ACTIVE_KEY).descKey, ACTIVE_DESC);
   assert.equal(meta.visual.disabled, true);
@@ -211,7 +242,10 @@ test("active collapse switch mounts, disables with HUD and patches independently
 
 test("seven active-collapse locales disclose active side chats, continuing tasks and Dashboard access", () => {
   const context = vm.createContext({});
-  vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/settings-i18n.js"), "utf8"), context);
+  vm.runInContext(
+    fs.readFileSync(path.join(__dirname, "../src/settings-i18n.js"), "utf8"),
+    context
+  );
   const phrases = {
     en: ["active side chats", "does not end tasks", "Dashboard"],
     zh: ["活动侧边聊天", "不结束任务", "会话面板"],
@@ -223,6 +257,10 @@ test("seven active-collapse locales disclose active side chats, continuing tasks
   };
   for (const [lang, required] of Object.entries(phrases)) {
     assert.ok(context.ClawdSettingsI18n.STRINGS[lang][ACTIVE_LABEL].length > 0, lang);
-    for (const phrase of required) assert.ok(context.ClawdSettingsI18n.STRINGS[lang][ACTIVE_DESC].includes(phrase), `${lang}: ${phrase}`);
+    for (const phrase of required)
+      assert.ok(
+        context.ClawdSettingsI18n.STRINGS[lang][ACTIVE_DESC].includes(phrase),
+        `${lang}: ${phrase}`
+      );
   }
 });

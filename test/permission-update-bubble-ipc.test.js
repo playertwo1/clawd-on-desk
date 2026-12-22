@@ -43,11 +43,19 @@ function loadModuleWithElectron(modulePath, fakeElectron) {
 
 test("permission IPC registers owned channels, delegates, and disposes", () => {
   const initPermission = loadModuleWithElectron(PERMISSION_MODULE_PATH, {
-    BrowserWindow: Object.assign(class {}, { fromWebContents() { return null; } }),
+    BrowserWindow: Object.assign(class {}, {
+      fromWebContents() {
+        return null;
+      },
+    }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   });
   const ipcMain = new FakeIpcMain();

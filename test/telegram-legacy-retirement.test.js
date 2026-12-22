@@ -32,7 +32,11 @@ function read(relativePath) {
 
 test("retired Telegram runtime modules are absent and have no production importer", () => {
   for (const relativePath of RETIRED_SOURCE_PATHS) {
-    assert.equal(fs.existsSync(path.join(ROOT, relativePath)), false, `${relativePath} must stay retired`);
+    assert.equal(
+      fs.existsSync(path.join(ROOT, relativePath)),
+      false,
+      `${relativePath} must stay retired`
+    );
   }
 
   const productionSources = [
@@ -43,14 +47,16 @@ test("retired Telegram runtime modules are absent and have no production importe
     "src/telegram-approval-settings.js",
     "src/telegram-migration-controller.js",
     "src/telegram-migration-state.js",
-  ].map((relativePath) => `${relativePath}\n${read(relativePath)}`).join("\n");
+  ]
+    .map((relativePath) => `${relativePath}\n${read(relativePath)}`)
+    .join("\n");
 
   for (const relativePath of RETIRED_SOURCE_PATHS) {
     const moduleName = path.basename(relativePath, ".js");
     assert.equal(
       productionSources.includes(moduleName),
       false,
-      `production source must not import ${moduleName}`,
+      `production source must not import ${moduleName}`
     );
   }
 });
@@ -69,13 +75,16 @@ test("production migration vocabulary has no legacy runtime transition", () => {
 test("main publishes the native/off decision only after disabling the retired flag", () => {
   const main = read("src/main.js");
   const start = main.indexOf("async function persistTelegramMigrationPatch(patch) {");
-  const end = main.indexOf("\n// Canonical paths only", start);
+  const end = main.indexOf("// Canonical paths only", start);
   assert.ok(start >= 0 && end > start, "main must keep a single migration persistence boundary");
   const body = main.slice(start, end);
   const disableIndex = body.indexOf("await setTelegramApprovalEnabledForMigration(false)");
   const migrationWriteIndex = body.indexOf('await applySettingsUpdateOrThrow("tgMigration"');
   assert.ok(disableIndex >= 0);
-  assert.ok(migrationWriteIndex > disableIndex, "partial writes must not publish native before legacy is disabled");
+  assert.ok(
+    migrationWriteIndex > disableIndex,
+    "partial writes must not publish native before legacy is disabled"
+  );
   assert.doesNotMatch(body, /deleteToken|unlink|rmSync|remove/);
 });
 
@@ -107,7 +116,7 @@ test("the permanent package assertion is present in all build workflows", () => 
     assert.match(
       workflow,
       /scripts\/assert-no-retired-telegram-sidecar\.js/,
-      `${name} workflow must inspect real package resources`,
+      `${name} workflow must inspect real package resources`
     );
   }
 });

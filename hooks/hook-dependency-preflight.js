@@ -42,10 +42,7 @@ function findMissingHookDependencies(entryNames, options = {}) {
     }
 
     for (const spec of scanRelativeRequires(content)) {
-      const target = path.resolve(
-        path.dirname(absPath),
-        path.extname(spec) ? spec : `${spec}.js`
-      );
+      const target = path.resolve(path.dirname(absPath), path.extname(spec) ? spec : `${spec}.js`);
       const relative = path.relative(hooksDir, target).split(path.sep).join("/");
       queue.push({ name: relative, from: name });
     }
@@ -55,10 +52,7 @@ function findMissingHookDependencies(entryNames, options = {}) {
 }
 
 function formatMissingHookDependencies(missing) {
-  const lines = [
-    "Clawd: refusing to install — required hook files are unavailable.",
-    "",
-  ];
+  const lines = ["Clawd: refusing to install — required hook files are unavailable.", ""];
   for (const { name, from, code } of missing) {
     lines.push(`  ${name} [${code}]${from ? `  (required by ${from})` : ""}`);
   }

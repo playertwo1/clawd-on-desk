@@ -24,7 +24,9 @@ async function runHook(t, options = {}) {
       return;
     }
     let body = "";
-    req.on("data", (chunk) => { body += chunk; });
+    req.on("data", (chunk) => {
+      body += chunk;
+    });
     req.on("end", () => {
       if (req.method === "POST") posts.push(JSON.parse(body));
       const respond = () => {
@@ -51,9 +53,13 @@ async function runHook(t, options = {}) {
 
   const env = { ...process.env };
   for (const key of Object.keys(env)) if (key.startsWith("CLAWD_")) delete env[key];
-  for (const key of ["NODE_OPTIONS", "GROK_HOOK_EVENT", "TMUX", "TMUX_PANE", "ORCA_PANE_KEY"]) delete env[key];
+  for (const key of ["NODE_OPTIONS", "GROK_HOOK_EVENT", "TMUX", "TMUX_PANE", "ORCA_PANE_KEY"])
+    delete env[key];
   Object.assign(env, {
-    HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home,
+    HOME: home,
+    USERPROFILE: home,
+    APPDATA: home,
+    LOCALAPPDATA: home,
     CLAWD_DELIVERY_HOME: home,
     CLAWD_DELIVERY_PORT: String(server.address().port),
     CLAWD_DELIVERY_METADATA_DELAY: String(options.metadataDelayMs || 0),
@@ -61,7 +67,9 @@ async function runHook(t, options = {}) {
     CLAWD_DELIVERY_THROW: options.throwDelivery ? "1" : "0",
   });
   const child = spawn(process.execPath, ["--require", PRELOAD, HOOK, "--clawd-cursor-hook=v1"], {
-    env, windowsHide: true, stdio: ["pipe", "pipe", "pipe"],
+    env,
+    windowsHide: true,
+    stdio: ["pipe", "pipe", "pipe"],
   });
   let stdout = "";
   let stderr = "";
@@ -69,10 +77,15 @@ async function runHook(t, options = {}) {
     if (!replySent) stdoutBeforeReply = true;
     stdout += chunk;
   });
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
   // A failure must only terminate this test-owned child, never a user's app.
   const watchdog = setTimeout(() => child.kill(), 7000);
-  t.after(() => { clearTimeout(watchdog); if (child.exitCode === null) child.kill(); });
+  t.after(() => {
+    clearTimeout(watchdog);
+    if (child.exitCode === null) child.kill();
+  });
   child.stdin.on("error", () => {}); // The no-EOF case intentionally outlives the hook.
   const closed = new Promise((resolve, reject) => {
     child.once("error", reject);
@@ -81,8 +94,10 @@ async function runHook(t, options = {}) {
   if (!options.keepStdinOpen) {
     const payload = {
       hook_event_name: options.event || "beforeSubmitPrompt",
-      conversation_id: "cursor-delivery-test", workspace_roots: ["D:/test"],
-      status: "completed", prompt: "test",
+      conversation_id: "cursor-delivery-test",
+      workspace_roots: ["D:/test"],
+      status: "completed",
+      prompt: "test",
       ...options.payload,
     };
     child.stdin.end(options.input !== undefined ? options.input : JSON.stringify(payload));
@@ -149,7 +164,11 @@ describe("Cursor hook delivery lifecycle", () => {
   });
 
   for (const [name, payload, expected] of [
-    ["prefers model_id over the legacy slug", { model: "legacy-slug", model_id: "claude-4.5-sonnet" }, "claude-4.5-sonnet"],
+    [
+      "prefers model_id over the legacy slug",
+      { model: "legacy-slug", model_id: "claude-4.5-sonnet" },
+      "claude-4.5-sonnet",
+    ],
     ["falls back to the legacy slug", { model: "gpt-5" }, "gpt-5"],
     ["falls back when model_id is unusable", { model: "gpt-5", model_id: "bad\nid" }, "gpt-5"],
     ["omits a blank model", { model: "   " }, undefined],

@@ -19,9 +19,11 @@ function runMinimaxHook(payload, options = {}) {
 }
 
 function postedBody(result) {
-  const post = result.attempts && result.attempts.find(
-    (attempt) => attempt.kind === "request" && typeof attempt.body === "string"
-  );
+  const post =
+    result.attempts &&
+    result.attempts.find(
+      (attempt) => attempt.kind === "request" && typeof attempt.body === "string"
+    );
   assert.ok(post, `expected a recorded POST attempt; attempts=${JSON.stringify(result.attempts)}`);
   return JSON.parse(post.body);
 }
@@ -61,7 +63,10 @@ describe("minimax hook title derivation", () => {
 
   it("refuses secret-looking prompts instead of leaking them as titles", () => {
     assert.strictEqual(
-      resolveSessionTitle({ prompt: "我的 api_key 是 sk-abcdefghijklmnopqrstuvwxyz" }, "UserPromptSubmit"),
+      resolveSessionTitle(
+        { prompt: "我的 api_key 是 sk-abcdefghijklmnopqrstuvwxyz" },
+        "UserPromptSubmit"
+      ),
       null
     );
   });
@@ -105,7 +110,11 @@ describe("minimax hook lifecycle", () => {
   });
 
   it("settles a manual compaction to idle and keeps an automatic one busy", () => {
-    for (const [trigger, state] of [["manual", "idle"], ["auto", "thinking"], [undefined, "thinking"]]) {
+    for (const [trigger, state] of [
+      ["manual", "idle"],
+      ["auto", "thinking"],
+      [undefined, "thinking"],
+    ]) {
       const result = runMinimaxHook({
         session_id: `sess-compact-${trigger}`,
         cwd: "/tmp/project",
@@ -133,11 +142,14 @@ describe("minimax hook lifecycle", () => {
   });
 
   it("does not register PermissionRequest (unmapped events answer {} without a POST)", () => {
-    const result = runMinimaxHook({
-      session_id: "sess-permreq",
-      cwd: "/tmp/project",
-      hook_event_name: "PermissionRequest",
-    }, { httpContract: "expect-none" });
+    const result = runMinimaxHook(
+      {
+        session_id: "sess-permreq",
+        cwd: "/tmp/project",
+        hook_event_name: "PermissionRequest",
+      },
+      { httpContract: "expect-none" }
+    );
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout.trim(), "{}");
     assert.ok(!result.attempts.some((attempt) => attempt.kind === "request"));
@@ -161,12 +173,15 @@ describe("minimax hook lifecycle", () => {
 
   it("skips the POST entirely when the session id is missing or blank", () => {
     for (const missing of [undefined, "", "   ", "default"]) {
-      const result = runMinimaxHook({
-        session_id: missing,
-        cwd: "/tmp/project",
-        hook_event_name: "UserPromptSubmit",
-        prompt: "没有 session 的事件",
-      }, { httpContract: "expect-none" });
+      const result = runMinimaxHook(
+        {
+          session_id: missing,
+          cwd: "/tmp/project",
+          hook_event_name: "UserPromptSubmit",
+          prompt: "没有 session 的事件",
+        },
+        { httpContract: "expect-none" }
+      );
 
       assert.strictEqual(result.status, 0, `session_id=${JSON.stringify(missing)}`);
       assert.strictEqual(result.stdout.trim(), "{}", `session_id=${JSON.stringify(missing)}`);
@@ -174,11 +189,14 @@ describe("minimax hook lifecycle", () => {
   });
 
   it("answers MiniMax immediately even when the POST is blocked (offline)", () => {
-    const result = runMinimaxHook({
-      session_id: "sess-abc-4",
-      cwd: "/tmp/project",
-      hook_event_name: "PreToolUse",
-    }, { httpContract: "block" });
+    const result = runMinimaxHook(
+      {
+        session_id: "sess-abc-4",
+        cwd: "/tmp/project",
+        hook_event_name: "PreToolUse",
+      },
+      { httpContract: "block" }
+    );
 
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout.trim(), "{}");
@@ -193,7 +211,10 @@ describe("minimax hook agent process detection", () => {
     // covers node / node.exe and, on Linux, the names newer Node gives its
     // main thread (MainThread / node-MainThread). A list of its own would
     // replace that default and go stale.
-    assert.ok(!("agentCmdlineNames" in RESOLVER_OPTIONS), "MiniMax must use the shared default names");
+    assert.ok(
+      !("agentCmdlineNames" in RESOLVER_OPTIONS),
+      "MiniMax must use the shared default names"
+    );
     assert.strictEqual(RESOLVER_OPTIONS.agentCmdlineCheck, isMinimaxAgentCommandLine);
   });
 
@@ -203,11 +224,23 @@ describe("minimax hook agent process detection", () => {
         assert.strictEqual(name, name.toLowerCase(), `${platform}: ${name} can never match`);
       }
     }
-    assert.ok(AGENT_NAMES.mac.includes("minimax code"), "the desktop app must be recognizable on macOS");
-    assert.ok(AGENT_NAMES.win.includes("minimax code.exe"), "the desktop app must be recognizable on Windows");
+    assert.ok(
+      AGENT_NAMES.mac.includes("minimax code"),
+      "the desktop app must be recognizable on macOS"
+    );
+    assert.ok(
+      AGENT_NAMES.win.includes("minimax code.exe"),
+      "the desktop app must be recognizable on Windows"
+    );
     // The CLI sets process.title = "minimax-code" at startup (mcode 0.5.4).
-    assert.ok(AGENT_NAMES.mac.includes("minimax-code"), "the retitled CLI must be recognizable on macOS");
-    assert.ok(AGENT_NAMES.linux.includes("minimax-code"), "the retitled CLI must be recognizable on Linux");
+    assert.ok(
+      AGENT_NAMES.mac.includes("minimax-code"),
+      "the retitled CLI must be recognizable on macOS"
+    );
+    assert.ok(
+      AGENT_NAMES.linux.includes("minimax-code"),
+      "the retitled CLI must be recognizable on Linux"
+    );
     // The NodeService helper that spawns the hooks can restart while the app
     // keeps running; matching it would retire live desktop sessions. The walk
     // must reach the long-lived main app instead.
@@ -254,7 +287,8 @@ describe("minimax hook agent process detection", () => {
       undefined,
     ];
     for (const cmd of matches) assert.strictEqual(isMinimaxAgentCommandLine(cmd), true, cmd);
-    for (const cmd of misses) assert.strictEqual(isMinimaxAgentCommandLine(cmd), false, String(cmd));
+    for (const cmd of misses)
+      assert.strictEqual(isMinimaxAgentCommandLine(cmd), false, String(cmd));
   });
 
   // Stands in for the real CLI and spawns the hook the way MiniMax's plugin
@@ -269,27 +303,34 @@ describe("minimax hook agent process detection", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-minimax-launcher-"));
     const launcher = path.join(dir, "bin", "mcode");
     fs.mkdirSync(path.dirname(launcher), { recursive: true });
-    fs.writeFileSync(launcher, [
-      retitle ? `process.title = ${JSON.stringify(retitle)};` : "",
-      "const fs = require(\"node:fs\");",
-      "const { spawnSync } = require(\"node:child_process\");",
-      "const out = process.env.CLAWD_POST_OUT;",
-      "const hookOut = `${out}.hook.json`;",
-      `const child = spawnSync(process.execPath, [...process.execArgv, ${JSON.stringify(HOOK_PATH)}], {`,
-      "  input: fs.readFileSync(0),",
-      "  stdio: [\"pipe\", \"inherit\", \"inherit\"],",
-      "  env: { ...process.env, CLAWD_POST_OUT: hookOut },",
-      "});",
-      "process.on(\"exit\", () => { try { fs.copyFileSync(hookOut, out); } catch {} });",
-      "process.exit(child.status == null ? 1 : child.status);",
-    ].join("\n"), "utf8");
+    fs.writeFileSync(
+      launcher,
+      [
+        retitle ? `process.title = ${JSON.stringify(retitle)};` : "",
+        'const fs = require("node:fs");',
+        'const { spawnSync } = require("node:child_process");',
+        "const out = process.env.CLAWD_POST_OUT;",
+        "const hookOut = `${out}.hook.json`;",
+        `const child = spawnSync(process.execPath, [...process.execArgv, ${JSON.stringify(HOOK_PATH)}], {`,
+        "  input: fs.readFileSync(0),",
+        '  stdio: ["pipe", "inherit", "inherit"],',
+        "  env: { ...process.env, CLAWD_POST_OUT: hookOut },",
+        "});",
+        'process.on("exit", () => { try { fs.copyFileSync(hookOut, out); } catch {} });',
+        "process.exit(child.status == null ? 1 : child.status);",
+      ].join("\n"),
+      "utf8"
+    );
     try {
-      const result = runMinimaxHook({
-        session_id: `sess-agent-pid-${retitle || "cmdline"}`,
-        cwd: "/tmp/project",
-        hook_event_name: "UserPromptSubmit",
-        prompt: "hi",
-      }, { script: launcher });
+      const result = runMinimaxHook(
+        {
+          session_id: `sess-agent-pid-${retitle || "cmdline"}`,
+          cwd: "/tmp/project",
+          hook_event_name: "UserPromptSubmit",
+          prompt: "hi",
+        },
+        { script: launcher }
+      );
       assert.strictEqual(result.status, 0, result.stderr);
       return postedBody(result);
     } finally {
@@ -305,7 +346,10 @@ describe("minimax hook agent process detection", () => {
     // mcode 0.5.4 sets process.title = "minimax-code" at startup; on macOS and
     // Linux that is the process name ps reports, so the name list must match.
     const body = postedBodyUnderLauncher({ retitle: "minimax-code" });
-    assert.ok(Number.isInteger(body.agent_pid) && body.agent_pid > 1, `agent_pid missing: ${JSON.stringify(body)}`);
+    assert.ok(
+      Number.isInteger(body.agent_pid) && body.agent_pid > 1,
+      `agent_pid missing: ${JSON.stringify(body)}`
+    );
   });
 
   it("reports a node-named mcode process as the agent pid by its command line", {
@@ -314,7 +358,10 @@ describe("minimax hook agent process detection", () => {
     // A node process whose command line is `node …/bin/mcode` (the shape the
     // CLI keeps on Windows) is only identifiable through the command line.
     const body = postedBodyUnderLauncher({ retitle: null });
-    assert.ok(Number.isInteger(body.agent_pid) && body.agent_pid > 1, `agent_pid missing: ${JSON.stringify(body)}`);
+    assert.ok(
+      Number.isInteger(body.agent_pid) && body.agent_pid > 1,
+      `agent_pid missing: ${JSON.stringify(body)}`
+    );
   });
 });
 

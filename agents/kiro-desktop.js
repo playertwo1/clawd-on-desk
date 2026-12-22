@@ -14,11 +14,11 @@ module.exports = {
   },
   eventSource: "hook",
   eventMap: {
-    SessionStart:     "idle",
+    SessionStart: "idle",
     UserPromptSubmit: "thinking",
-    PreToolUse:       "working",
-    PostToolUse:      "working",
-    Stop:             "attention",
+    PreToolUse: "working",
+    PostToolUse: "working",
+    Stop: "attention",
   },
   capabilities: {
     httpHook: false,

@@ -14,14 +14,27 @@ const _defaultTheme = themeLoader.loadTheme("clawd");
 // Instantiate state.js to get the authoritative STATE_PRIORITY
 const state = require("../src/state.js")({
   theme: _defaultTheme,
-  doNotDisturb: false, miniTransitioning: false, miniMode: false,
-  mouseOverPet: false, idlePaused: false, forceEyeResend: false,
-  eyePauseUntil: 0, mouseStillSince: Date.now(), miniSleepPeeked: false,
-  playSound: () => {}, sendToRenderer: () => {}, syncHitWin: () => {},
-  sendToHitWin: () => {}, miniPeekIn: () => {}, miniPeekOut: () => {},
-  buildContextMenu: () => {}, buildTrayMenu: () => {},
-  pendingPermissions: [], resolvePermissionEntry: () => {},
-  t: (k) => k, focusTerminalWindow: () => {},
+  doNotDisturb: false,
+  miniTransitioning: false,
+  miniMode: false,
+  mouseOverPet: false,
+  idlePaused: false,
+  forceEyeResend: false,
+  eyePauseUntil: 0,
+  mouseStillSince: Date.now(),
+  miniSleepPeeked: false,
+  playSound: () => {},
+  sendToRenderer: () => {},
+  syncHitWin: () => {},
+  sendToHitWin: () => {},
+  miniPeekIn: () => {},
+  miniPeekOut: () => {},
+  buildContextMenu: () => {},
+  buildTrayMenu: () => {},
+  pendingPermissions: [],
+  resolvePermissionEntry: () => {},
+  t: (k) => k,
+  focusTerminalWindow: () => {},
 });
 
 const VALID_STATES = new Set(Object.keys(state.STATE_PRIORITY));
@@ -39,12 +52,10 @@ const REQUIRED_CAPABILITIES = [
 const agents = registry.getAllAgents();
 
 describe("Agent config modules — data integrity", () => {
-
   // ── Required fields ───────────────────────────────────────────────────────
 
   for (const agent of agents) {
     describe(agent.id, () => {
-
       it("has required top-level fields", () => {
         assert.ok(agent.id, "missing id");
         assert.ok(agent.name, "missing name");
@@ -62,7 +73,7 @@ describe("Agent config modules — data integrity", () => {
             assert.ok(
               VALID_STATES.has(target) || SPECIAL_VALUES.has(target),
               `${agent.id}.eventMap["${event}"] = "${target}" is not a valid state. ` +
-              `Valid: [${[...VALID_STATES, ...SPECIAL_VALUES].join(", ")}]`
+                `Valid: [${[...VALID_STATES, ...SPECIAL_VALUES].join(", ")}]`
             );
           }
         });
@@ -75,15 +86,16 @@ describe("Agent config modules — data integrity", () => {
             assert.ok(
               VALID_STATES.has(target) || SPECIAL_VALUES.has(target),
               `${agent.id}.logEventMap["${event}"] = "${target}" is not a valid state. ` +
-              `Valid: [${[...VALID_STATES, ...SPECIAL_VALUES].join(", ")}]`
+                `Valid: [${[...VALID_STATES, ...SPECIAL_VALUES].join(", ")}]`
             );
           }
         });
       }
 
       it("has at least one event map (eventMap or logEventMap)", () => {
-        const hasEvents = (agent.eventMap && Object.keys(agent.eventMap).length > 0) ||
-                          (agent.logEventMap && Object.keys(agent.logEventMap).length > 0);
+        const hasEvents =
+          (agent.eventMap && Object.keys(agent.eventMap).length > 0) ||
+          (agent.logEventMap && Object.keys(agent.logEventMap).length > 0);
         assert.ok(hasEvents, `${agent.id} has no event mappings`);
       });
 
@@ -91,20 +103,29 @@ describe("Agent config modules — data integrity", () => {
 
       it("win processNames all end with .exe", () => {
         for (const name of agent.processNames.win) {
-          assert.ok(name.endsWith(".exe"), `${agent.id} win processName "${name}" should end with .exe`);
+          assert.ok(
+            name.endsWith(".exe"),
+            `${agent.id} win processName "${name}" should end with .exe`
+          );
         }
       });
 
       it("mac processNames do not end with .exe", () => {
         for (const name of agent.processNames.mac) {
-          assert.ok(!name.endsWith(".exe"), `${agent.id} mac processName "${name}" should not end with .exe`);
+          assert.ok(
+            !name.endsWith(".exe"),
+            `${agent.id} mac processName "${name}" should not end with .exe`
+          );
         }
       });
 
       if (agent.processNames.linux) {
         it("linux processNames do not end with .exe", () => {
           for (const name of agent.processNames.linux) {
-            assert.ok(!name.endsWith(".exe"), `${agent.id} linux processName "${name}" should not end with .exe`);
+            assert.ok(
+              !name.endsWith(".exe"),
+              `${agent.id} linux processName "${name}" should not end with .exe`
+            );
           }
         });
       }
@@ -114,12 +135,12 @@ describe("Agent config modules — data integrity", () => {
       it("capabilities has all required boolean fields", () => {
         for (const cap of REQUIRED_CAPABILITIES) {
           assert.strictEqual(
-            typeof agent.capabilities[cap], "boolean",
+            typeof agent.capabilities[cap],
+            "boolean",
             `${agent.id}.capabilities.${cap} should be boolean, got ${typeof agent.capabilities[cap]}`
           );
         }
       });
-
     });
   }
 
@@ -128,7 +149,11 @@ describe("Agent config modules — data integrity", () => {
   it("all agent IDs are unique", () => {
     const ids = agents.map((a) => a.id);
     const unique = new Set(ids);
-    assert.strictEqual(ids.length, unique.size, `Duplicate IDs: ${ids.filter((id, i) => ids.indexOf(id) !== i)}`);
+    assert.strictEqual(
+      ids.length,
+      unique.size,
+      `Duplicate IDs: ${ids.filter((id, i) => ids.indexOf(id) !== i)}`
+    );
   });
 
   it("mobile permission observation is explicit and limited to audited adapters", () => {
@@ -136,13 +161,7 @@ describe("Agent config modules — data integrity", () => {
       .filter((agent) => agent.capabilities.mobilePermissionObservation === true)
       .map((agent) => agent.id)
       .sort();
-    assert.deepStrictEqual(enabled, [
-      "claude-code",
-      "codebuddy",
-      "codex",
-      "hermes",
-      "qwen-code",
-    ]);
+    assert.deepStrictEqual(enabled, ["claude-code", "codebuddy", "codex", "hermes", "qwen-code"]);
   });
 
   it("codex has interactiveBubble=true so settings UI renders its bubble sub-toggle", () => {
@@ -176,5 +195,4 @@ describe("Agent config modules — data integrity", () => {
     assert.strictEqual(codewhale.capabilities.interactiveBubble, false);
     assert.strictEqual(codewhale.capabilities.notificationHook, true);
   });
-
 });

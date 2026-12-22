@@ -13,9 +13,10 @@ const DEFAULT_CAPACITY = 100;
 
 class CodexSubagentClassifier {
   constructor(options = {}) {
-    this._capacity = Number.isInteger(options.capacity) && options.capacity > 0
-      ? options.capacity
-      : DEFAULT_CAPACITY;
+    this._capacity =
+      Number.isInteger(options.capacity) && options.capacity > 0
+        ? options.capacity
+        : DEFAULT_CAPACITY;
     this._entries = new Map();
   }
 

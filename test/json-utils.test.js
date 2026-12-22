@@ -3,7 +3,19 @@ const assert = require("node:assert");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { asarUnpackedPath, buildPortableStatuslineCommand, extractExistingNodeBin, extractExistingNodeBinFromCommands, formatNodeHookCommand, writeJsonAtomicAsync, createBackup, writeJsonAtomicWithBackup, writeJsonAtomicWithBackupAsync, pruneOldBackups, pruneOldBackupsAsync, DEFAULT_BACKUP_KEEP } = require("../hooks/json-utils");
+const {
+  asarUnpackedPath,
+  buildPortableStatuslineCommand,
+  extractExistingNodeBin,
+  extractExistingNodeBinFromCommands,
+  formatNodeHookCommand,
+  writeJsonAtomicAsync,
+  createBackup,
+  writeJsonAtomicWithBackup,
+  writeJsonAtomicWithBackupAsync,
+  pruneOldBackups,
+  DEFAULT_BACKUP_KEEP,
+} = require("../hooks/json-utils");
 
 // Hook command format depends on real-environment WSL signals; clear them so
 // assertions stay deterministic when the suite itself runs inside WSL.
@@ -42,19 +54,20 @@ describe("extractExistingNodeBin", () => {
         stop: [{ command: '"/usr/local/bin/node" "/path/to/cursor-hook.js"' }],
       },
     };
-    assert.strictEqual(
-      extractExistingNodeBin(settings, "cursor-hook.js"),
-      "/usr/local/bin/node"
-    );
+    assert.strictEqual(extractExistingNodeBin(settings, "cursor-hook.js"), "/usr/local/bin/node");
   });
 
   it("extracts node path from nested format with { nested: true }", () => {
     const settings = {
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/opt/homebrew/bin/node" "/path/to/codebuddy-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "command", command: '"/opt/homebrew/bin/node" "/path/to/codebuddy-hook.js"' },
+            ],
+          },
+        ],
       },
     };
     assert.strictEqual(
@@ -66,16 +79,17 @@ describe("extractExistingNodeBin", () => {
   it("returns null for nested format without { nested: true }", () => {
     const settings = {
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/opt/homebrew/bin/node" "/path/to/codebuddy-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "command", command: '"/opt/homebrew/bin/node" "/path/to/codebuddy-hook.js"' },
+            ],
+          },
+        ],
       },
     };
-    assert.strictEqual(
-      extractExistingNodeBin(settings, "codebuddy-hook.js"),
-      null
-    );
+    assert.strictEqual(extractExistingNodeBin(settings, "codebuddy-hook.js"), null);
   });
 
   it("returns null for empty or missing settings", () => {
@@ -105,9 +119,12 @@ describe("extractExistingNodeBin", () => {
   it("extracts node path from Windows cmd wrapper format", () => {
     const settings = {
       hooks: {
-        stop: [{
-          command: 'cmd /d /s /c ""C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/cursor-hook.js""',
-        }],
+        stop: [
+          {
+            command:
+              'cmd /d /s /c ""C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/cursor-hook.js""',
+          },
+        ],
       },
     };
     assert.strictEqual(
@@ -119,7 +136,9 @@ describe("extractExistingNodeBin", () => {
   it("extracts node path with forward-slash Windows mixed style", () => {
     const settings = {
       hooks: {
-        stop: [{ command: '"C:/Program Files/nodejs/node.exe" "D:/animation/hooks/cursor-hook.js"' }],
+        stop: [
+          { command: '"C:/Program Files/nodejs/node.exe" "D:/animation/hooks/cursor-hook.js"' },
+        ],
       },
     };
     assert.strictEqual(
@@ -131,7 +150,9 @@ describe("extractExistingNodeBin", () => {
   it("extracts node path from a UNC share", () => {
     const settings = {
       hooks: {
-        stop: [{ command: '"\\\\fileserver\\tools\\nodejs\\node.exe" "C:\\Clawd\\cursor-hook.js"' }],
+        stop: [
+          { command: '"\\\\fileserver\\tools\\nodejs\\node.exe" "C:\\Clawd\\cursor-hook.js"' },
+        ],
       },
     };
     assert.strictEqual(
@@ -144,11 +165,16 @@ describe("extractExistingNodeBin", () => {
 describe("extractExistingNodeBinFromCommands", () => {
   it("extracts the first absolute path that is not the hook script", () => {
     const commands = ['"/usr/local/bin/node" "/path/to/kimi-hook.js"'];
-    assert.strictEqual(extractExistingNodeBinFromCommands(commands, "kimi-hook.js"), "/usr/local/bin/node");
+    assert.strictEqual(
+      extractExistingNodeBinFromCommands(commands, "kimi-hook.js"),
+      "/usr/local/bin/node"
+    );
   });
 
   it("returns Windows drive paths verbatim", () => {
-    const commands = ['"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\u\\.kimi\\hooks\\kimi-hook.js"'];
+    const commands = [
+      '"C:\\Program Files\\nodejs\\node.exe" "C:\\Users\\u\\.kimi\\hooks\\kimi-hook.js"',
+    ];
     assert.strictEqual(
       extractExistingNodeBinFromCommands(commands, "kimi-hook.js"),
       "C:\\Program Files\\nodejs\\node.exe"
@@ -182,11 +208,11 @@ describe("extractExistingNodeBinFromCommands", () => {
   });
 
   it("walks past commands that begin with the marker itself", () => {
-    const commands = [
-      '"/path/to/kimi-hook.js"',
-      '"/usr/bin/node" "/path/to/kimi-hook.js"',
-    ];
-    assert.strictEqual(extractExistingNodeBinFromCommands(commands, "kimi-hook.js"), "/usr/bin/node");
+    const commands = ['"/path/to/kimi-hook.js"', '"/usr/bin/node" "/path/to/kimi-hook.js"'];
+    assert.strictEqual(
+      extractExistingNodeBinFromCommands(commands, "kimi-hook.js"),
+      "/usr/bin/node"
+    );
   });
 
   it("returns null for non-array or missing inputs", () => {
@@ -197,7 +223,10 @@ describe("extractExistingNodeBinFromCommands", () => {
 
   it("ignores non-string entries in the commands array", () => {
     const commands = [null, 42, '"/usr/bin/node" "/hooks/kimi-hook.js"'];
-    assert.strictEqual(extractExistingNodeBinFromCommands(commands, "kimi-hook.js"), "/usr/bin/node");
+    assert.strictEqual(
+      extractExistingNodeBinFromCommands(commands, "kimi-hook.js"),
+      "/usr/bin/node"
+    );
   });
 });
 
@@ -248,10 +277,14 @@ describe("formatNodeHookCommand", () => {
 
   it("formats Windows cmd-wrapped commands", () => {
     assert.strictEqual(
-      formatNodeHookCommand("C:\\Program Files\\nodejs\\node.exe", "D:/app/hooks/codex-debug-hook.js", {
-        platform: "win32",
-        windowsWrapper: "cmd",
-      }),
+      formatNodeHookCommand(
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:/app/hooks/codex-debug-hook.js",
+        {
+          platform: "win32",
+          windowsWrapper: "cmd",
+        }
+      ),
       'cmd /d /s /c ""C:\\Program Files\\nodejs\\node.exe" "D:/app/hooks/codex-debug-hook.js""'
     );
   });
@@ -261,11 +294,15 @@ describe("formatNodeHookCommand", () => {
   // forward-slash interpreter token, double-quoted args, zero backslashes.
   it("formats the portable Windows form with bare node when the path has spaces", () => {
     assert.strictEqual(
-      formatNodeHookCommand("C:\\Program Files\\nodejs\\node.exe", "D:\\app\\hooks\\qoder-hook.js", {
-        platform: "win32",
-        windowsWrapper: "portable",
-        args: ["PermissionRequest"],
-      }),
+      formatNodeHookCommand(
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:\\app\\hooks\\qoder-hook.js",
+        {
+          platform: "win32",
+          windowsWrapper: "portable",
+          args: ["PermissionRequest"],
+        }
+      ),
       'node "D:/app/hooks/qoder-hook.js" "PermissionRequest"'
     );
   });
@@ -300,41 +337,67 @@ describe("formatNodeHookCommand", () => {
 describe("buildPortableStatuslineCommand", () => {
   it("falls back to bare node when the node path contains spaces (default Program Files install)", () => {
     assert.strictEqual(
-      buildPortableStatuslineCommand("C:\\Program Files\\nodejs\\node.exe", "D:/app/hooks/claude-statusline.js", {
-        platform: "win32",
-      }),
+      buildPortableStatuslineCommand(
+        "C:\\Program Files\\nodejs\\node.exe",
+        "D:/app/hooks/claude-statusline.js",
+        {
+          platform: "win32",
+        }
+      ),
       'node "D:/app/hooks/claude-statusline.js"'
     );
   });
 
   it("uses an unquoted forward-slash absolute path when it needs no quoting (nvm/portable installs)", () => {
     assert.strictEqual(
-      buildPortableStatuslineCommand("C:\\nvm\\v20.11.0\\node.exe", "D:/app/hooks/claude-statusline.js", {
-        platform: "win32",
-      }),
+      buildPortableStatuslineCommand(
+        "C:\\nvm\\v20.11.0\\node.exe",
+        "D:/app/hooks/claude-statusline.js",
+        {
+          platform: "win32",
+        }
+      ),
       'C:/nvm/v20.11.0/node.exe "D:/app/hooks/claude-statusline.js"'
     );
   });
 
   it("keeps the script path double-quoted with forward slashes", () => {
     assert.strictEqual(
-      buildPortableStatuslineCommand("node", "C:\\Users\\My Name\\app\\hooks\\claude-statusline.js", {
-        platform: "win32",
-      }),
+      buildPortableStatuslineCommand(
+        "node",
+        "C:\\Users\\My Name\\app\\hooks\\claude-statusline.js",
+        {
+          platform: "win32",
+        }
+      ),
       'node "C:/Users/My Name/app/hooks/claude-statusline.js"'
     );
   });
 
   it("falls back to bare node for null nodeBin and for paths with shell-special characters", () => {
-    for (const nodeBin of [null, "", "C:\\tools (x86)\\node.exe", "C:\\nvm&stuff\\node.exe", "C:\\it's\\node.exe"]) {
-      const command = buildPortableStatuslineCommand(nodeBin, "D:/app/hooks/claude-statusline.js", { platform: "win32" });
-      assert.strictEqual(command, 'node "D:/app/hooks/claude-statusline.js"', `nodeBin=${JSON.stringify(nodeBin)}`);
+    for (const nodeBin of [
+      null,
+      "",
+      "C:\\tools (x86)\\node.exe",
+      "C:\\nvm&stuff\\node.exe",
+      "C:\\it's\\node.exe",
+    ]) {
+      const command = buildPortableStatuslineCommand(nodeBin, "D:/app/hooks/claude-statusline.js", {
+        platform: "win32",
+      });
+      assert.strictEqual(
+        command,
+        'node "D:/app/hooks/claude-statusline.js"',
+        `nodeBin=${JSON.stringify(nodeBin)}`
+      );
     }
   });
 
   it("never emits a PowerShell call operator or a quoted command token on win32", () => {
     for (const nodeBin of ["C:\\Program Files\\nodejs\\node.exe", "C:\\nvm\\node.exe", null]) {
-      const command = buildPortableStatuslineCommand(nodeBin, "D:/app/hooks/claude-statusline.js", { platform: "win32" });
+      const command = buildPortableStatuslineCommand(nodeBin, "D:/app/hooks/claude-statusline.js", {
+        platform: "win32",
+      });
       assert.ok(!command.startsWith("& "), command);
       assert.ok(!command.startsWith('"'), command);
     }
@@ -382,15 +445,26 @@ describe("backup pruning", () => {
     return name;
   }
   function bakNames(dir) {
-    return fs.readdirSync(dir).filter((n) => n.startsWith(PREFIX) && n.endsWith(".bak")).sort();
+    return fs
+      .readdirSync(dir)
+      .filter((n) => n.startsWith(PREFIX) && n.endsWith(".bak"))
+      .sort();
   }
   function withTmp(fn) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-prune-"));
-    try { return fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    try {
+      return fn(dir);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
   async function withTmpAsync(fn) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-prune-"));
-    try { return await fn(dir); } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    try {
+      return await fn(dir);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   }
 
   it("keeps the oldest (original) snapshot plus the most recent N-1", () => {
@@ -399,7 +473,11 @@ describe("backup pruning", () => {
       for (let i = 1; i <= 8; i++) seedBak(dir, stampAt(i));
       pruneOldBackups(settingsPath, { backupKeep: 3 });
       // oldest (1) kept as the original snapshot, plus the two most recent (7, 8)
-      assert.deepStrictEqual(bakNames(dir), [bakOf(stampAt(1)), bakOf(stampAt(7)), bakOf(stampAt(8))]);
+      assert.deepStrictEqual(bakNames(dir), [
+        bakOf(stampAt(1)),
+        bakOf(stampAt(7)),
+        bakOf(stampAt(8)),
+      ]);
     });
   });
 
@@ -410,7 +488,11 @@ describe("backup pruning", () => {
       // the newest mtime. A mtime-based prune would keep the wrong set.
       for (let i = 1; i <= 6; i++) seedBak(dir, stampAt(i), { mtimeSec: 1_700_000_000 + (6 - i) });
       pruneOldBackups(settingsPath, { backupKeep: 3 });
-      assert.deepStrictEqual(bakNames(dir), [bakOf(stampAt(1)), bakOf(stampAt(5)), bakOf(stampAt(6))]);
+      assert.deepStrictEqual(bakNames(dir), [
+        bakOf(stampAt(1)),
+        bakOf(stampAt(5)),
+        bakOf(stampAt(6)),
+      ]);
     });
   });
 
@@ -425,7 +507,11 @@ describe("backup pruning", () => {
       fs.utimesSync(settingsPath, weekAgo, weekAgo); // source looks old
       // 5 pre-existing backups that look "newer" by mtime
       for (let i = 1; i <= 5; i++) seedBak(dir, stampAt(i), { mtimeSec: 1_800_000_000 + i });
-      const created = writeJsonAtomicWithBackup(settingsPath, { user: "config", clawd: true }, { backup: true, backupKeep: 5 });
+      const created = writeJsonAtomicWithBackup(
+        settingsPath,
+        { user: "config", clawd: true },
+        { backup: true, backupKeep: 5 }
+      );
       assert.ok(created, "should return a backup path");
       assert.ok(fs.existsSync(created), "the just-written backup must NOT be pruned away");
       assert.ok(bakNames(dir).includes(path.basename(created)), "new backup is among survivors");
@@ -436,13 +522,17 @@ describe("backup pruning", () => {
   it("orders same-stamp collisions by suffix (bare .bak is older than .1.bak)", () => {
     withTmp((dir) => {
       const settingsPath = path.join(dir, "settings.json");
-      seedBak(dir, stampAt(1));                 // oldest overall
-      seedBak(dir, stampAt(5));                  // bare: first within stamp5
-      seedBak(dir, stampAt(5), { suffix: 1 });    // .1: next
-      seedBak(dir, stampAt(5), { suffix: 2 });    // .2: newest
+      seedBak(dir, stampAt(1)); // oldest overall
+      seedBak(dir, stampAt(5)); // bare: first within stamp5
+      seedBak(dir, stampAt(5), { suffix: 1 }); // .1: next
+      seedBak(dir, stampAt(5), { suffix: 2 }); // .2: newest
       pruneOldBackups(settingsPath, { backupKeep: 3 });
       // oldest(1) + the two most recent of the collision group (.1, .2); bare stamp5 dropped
-      assert.deepStrictEqual(bakNames(dir), [bakOf(stampAt(1)), bakOf(stampAt(5), 1), bakOf(stampAt(5), 2)]);
+      assert.deepStrictEqual(bakNames(dir), [
+        bakOf(stampAt(1)),
+        bakOf(stampAt(5), 1),
+        bakOf(stampAt(5), 2),
+      ]);
     });
   });
 
@@ -461,7 +551,11 @@ describe("backup pruning", () => {
         const settingsPath = path.join(dir, "settings.json");
         for (let i = 1; i <= 9; i++) seedBak(dir, stampAt(i));
         pruneOldBackups(settingsPath, { backupKeep: bad });
-        assert.strictEqual(bakNames(dir).length, DEFAULT_BACKUP_KEEP, `backupKeep=${String(bad)} should fall back to default`);
+        assert.strictEqual(
+          bakNames(dir).length,
+          DEFAULT_BACKUP_KEEP,
+          `backupKeep=${String(bad)} should fall back to default`
+        );
       });
     }
   });
@@ -505,8 +599,15 @@ describe("backup pruning", () => {
       fs.writeFileSync(settingsPath, JSON.stringify({ a: 1 }), "utf8");
       fs.utimesSync(settingsPath, 1_700_000_000, 1_700_000_000); // old source mtime
       for (let i = 1; i <= 5; i++) seedBak(dir, stampAt(i), { mtimeSec: 1_800_000_000 + i });
-      const created = await writeJsonAtomicWithBackupAsync(settingsPath, { a: 2 }, { backup: true, backupKeep: 4 });
-      assert.ok(created && fs.existsSync(created), "async: the fresh backup survives its own prune");
+      const created = await writeJsonAtomicWithBackupAsync(
+        settingsPath,
+        { a: 2 },
+        { backup: true, backupKeep: 4 }
+      );
+      assert.ok(
+        created && fs.existsSync(created),
+        "async: the fresh backup survives its own prune"
+      );
       assert.strictEqual(bakNames(dir).length, 4, "async: capped at keep");
     });
   });
@@ -521,7 +622,11 @@ describe("backup pruning", () => {
       fs.writeFileSync(path.join(dir, firstName), "SENTINEL", "utf8");
       const created = createBackup(settingsPath, { backup: true, now });
       assert.notStrictEqual(path.basename(created), firstName, "must not reuse the occupied name");
-      assert.strictEqual(fs.readFileSync(path.join(dir, firstName), "utf8"), "SENTINEL", "the occupied backup is left intact");
+      assert.strictEqual(
+        fs.readFileSync(path.join(dir, firstName), "utf8"),
+        "SENTINEL",
+        "the occupied backup is left intact"
+      );
       assert.ok(fs.existsSync(created), "a fresh backup is written under a different name");
     });
   });
@@ -534,16 +639,36 @@ describe("issue #1316: literal PowerShell env command parser", () => {
     const command = `$env:CLAWD_REMOTE='1'; $env:CLAWD_REMOTE_IDENTITY_PATH=${quotePowerShellSingleArg(identity)}; & "C:\\Program Files\\node.exe" "C:/Users/O'Connell/hooks/clawd-hook.js" "Stop" "--clawd-ssh-remote"`;
     assert.deepStrictEqual(parsePowerShellEnvCommand(command), {
       env: { CLAWD_REMOTE: "1", CLAWD_REMOTE_IDENTITY_PATH: identity },
-      args: ["C:\\Program Files\\node.exe", "C:/Users/O'Connell/hooks/clawd-hook.js", "Stop", "--clawd-ssh-remote"],
+      args: [
+        "C:\\Program Files\\node.exe",
+        "C:/Users/O'Connell/hooks/clawd-hook.js",
+        "Stop",
+        "--clawd-ssh-remote",
+      ],
     });
-    assert.deepStrictEqual(parsePowerShellEnvCommand('& "node" "hook" "Stop"').args, ["node", "hook", "Stop"]);
+    assert.deepStrictEqual(parsePowerShellEnvCommand('& "node" "hook" "Stop"').args, [
+      "node",
+      "hook",
+      "Stop",
+    ]);
   });
   it("issue #1316: rejects malformed assignments, interpolation and composed invocations", () => {
-    for (const command of [null, "", '$env:X="1"; & "node" "hook"', "$env:X='bad';whoami; & \"node\" \"hook\"",
-      "$env:X='unclosed; & \"node\" \"hook\"", '& node "hook"', '& "node" "hook"; whoami',
-      '& "node" "hook" | other', '& "node" "$script"', '& "node" "`script"', '& "node" "hook"\n',
-      "$env:X='O'Connell'; & \"node\" \"hook\"", "$env:X='O’Connell'; & \"node\" \"hook\"",
-    ]) assert.strictEqual(parsePowerShellEnvCommand(command), null, String(command));
+    for (const command of [
+      null,
+      "",
+      '$env:X="1"; & "node" "hook"',
+      '$env:X=\'bad\';whoami; & "node" "hook"',
+      '$env:X=\'unclosed; & "node" "hook"',
+      '& node "hook"',
+      '& "node" "hook"; whoami',
+      '& "node" "hook" | other',
+      '& "node" "$script"',
+      '& "node" "`script"',
+      '& "node" "hook"\n',
+      '$env:X=\'O\'Connell\'; & "node" "hook"',
+      '$env:X=\'O’Connell\'; & "node" "hook"',
+    ])
+      assert.strictEqual(parsePowerShellEnvCommand(command), null, String(command));
   });
 });
 
@@ -561,24 +686,44 @@ it("issue #1316: PowerShell smart single quotes require canonical env escaping",
   const { parsePowerShellEnvCommand, quotePowerShellSingleArg } = require("../hooks/json-utils");
   const value = "C:/Users/O’Connell/hooks";
   const invoke = '& "node" "C:/remote/clawd-hook.js" "Stop" "--clawd-ssh-remote"';
-  assert.strictEqual(parsePowerShellEnvCommand(`$env:CLAWD_HOST_PREFIX_PATH='${value}'; ${invoke}`), null);
-  assert.deepStrictEqual(parsePowerShellEnvCommand(`$env:CLAWD_HOST_PREFIX_PATH=${quotePowerShellSingleArg(value)}; ${invoke}`).env,
-    { CLAWD_HOST_PREFIX_PATH: value });
+  assert.strictEqual(
+    parsePowerShellEnvCommand(`$env:CLAWD_HOST_PREFIX_PATH='${value}'; ${invoke}`),
+    null
+  );
+  assert.deepStrictEqual(
+    parsePowerShellEnvCommand(
+      `$env:CLAWD_HOST_PREFIX_PATH=${quotePowerShellSingleArg(value)}; ${invoke}`
+    ).env,
+    { CLAWD_HOST_PREFIX_PATH: value }
+  );
 });
 
 it("issue #1316: CLI option values reject absent values and following options", () => {
   const { getCliOptionValue } = require("../hooks/json-utils");
-  for (const args of [[], ["--hooks-dir"], ["--hooks-dir", ""], ["--hooks-dir", "--routing-nonce", "a".repeat(32)]]) {
+  for (const args of [
+    [],
+    ["--hooks-dir"],
+    ["--hooks-dir", ""],
+    ["--hooks-dir", "--routing-nonce", "a".repeat(32)],
+  ]) {
     assert.strictEqual(getCliOptionValue(args, "--hooks-dir"), undefined);
   }
-  assert.strictEqual(getCliOptionValue(["--hooks-dir", "C:/Remote User/hooks"], "--hooks-dir"), "C:/Remote User/hooks");
+  assert.strictEqual(
+    getCliOptionValue(["--hooks-dir", "C:/Remote User/hooks"], "--hooks-dir"),
+    "C:/Remote User/hooks"
+  );
 });
 
 it("issue #1316: remote script keys trim separators and respect platform case rules", () => {
   const { remoteHookScriptKey } = require("../hooks/json-utils");
   for (const suffix of ["", "/", "\\"]) {
-    assert.strictEqual(remoteHookScriptKey(`C:\\Remote User\\Hooks${suffix}`, "copilot-hook.js", "win32"), "c:/remote user/hooks/copilot-hook.js");
+    assert.strictEqual(
+      remoteHookScriptKey(`C:\\Remote User\\Hooks${suffix}`, "copilot-hook.js", "win32"),
+      "c:/remote user/hooks/copilot-hook.js"
+    );
   }
-  assert.notStrictEqual(remoteHookScriptKey("/Remote/Hooks", "copilot-hook.js", "linux"),
-    remoteHookScriptKey("/remote/hooks", "copilot-hook.js", "linux"));
+  assert.notStrictEqual(
+    remoteHookScriptKey("/Remote/Hooks", "copilot-hook.js", "linux"),
+    remoteHookScriptKey("/remote/hooks", "copilot-hook.js", "linux")
+  );
 });

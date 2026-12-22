@@ -66,9 +66,14 @@ require.cache[childProcessKey] = {
 Object.defineProperty(fs, "promises", {
   configurable: true,
   value: {
-    readFile: async (filePath) => String(filePath).endsWith("product.json")
-      ? JSON.stringify({ urlProtocol: "codebuddycn", nameShort: "CodeBuddy CN", applicationName: "buddycn" })
-      : "x/conversation/open/y",
+    readFile: async (filePath) =>
+      String(filePath).endsWith("product.json")
+        ? JSON.stringify({
+            urlProtocol: "codebuddycn",
+            nameShort: "CodeBuddy CN",
+            applicationName: "buddycn",
+          })
+        : "x/conversation/open/y",
     stat: async () => ({ mtimeMs: 1 }),
   },
 });
@@ -76,9 +81,12 @@ Object.defineProperty(fs, "promises", {
 const initFocus = require(path.join(__dirname, "..", "..", "src", "focus"));
 const focus = initFocus({});
 
-focus.findCodeBuddyWindowsApp([4242]).then((result) => {
-  process.stdout.write(JSON.stringify({ result, execCalls: execCalls.length, closeCalls }));
-}).catch((error) => {
-  process.stdout.write(JSON.stringify({ error: error && error.message }));
-  process.exitCode = 1;
-});
+focus
+  .findCodeBuddyWindowsApp([4242])
+  .then((result) => {
+    process.stdout.write(JSON.stringify({ result, execCalls: execCalls.length, closeCalls }));
+  })
+  .catch((error) => {
+    process.stdout.write(JSON.stringify({ error: error && error.message }));
+    process.exitCode = 1;
+  });

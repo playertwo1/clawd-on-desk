@@ -23,7 +23,11 @@ test("roam fence picker preload exposes only scoped ready/result/state operation
     require(name) {
       if (name === "electron") {
         return {
-          contextBridge: { exposeInMainWorld: (_name, value) => { exposed = value; } },
+          contextBridge: {
+            exposeInMainWorld: (_name, value) => {
+              exposed = value;
+            },
+          },
           ipcRenderer,
         };
       }
@@ -33,7 +37,13 @@ test("roam fence picker preload exposes only scoped ready/result/state operation
   vm.createContext(context);
   vm.runInContext(fs.readFileSync(PRELOAD, "utf8"), context, { filename: PRELOAD });
 
-  assert.deepStrictEqual(Object.keys(exposed).sort(), ["applied", "cancel", "confirm", "onState", "ready"]);
+  assert.deepStrictEqual(Object.keys(exposed).sort(), [
+    "applied",
+    "cancel",
+    "confirm",
+    "onState",
+    "ready",
+  ]);
   const received = [];
   const unsubscribe = exposed.onState((payload) => received.push(payload));
   const stateListener = listeners.get("roam-fence-picker:state");
@@ -50,10 +60,13 @@ test("roam fence picker preload exposes only scoped ready/result/state operation
   assert.strictEqual(calls[0][1], undefined);
   assert.strictEqual(calls[1][0], "roam-fence-picker:state-applied");
   assert.deepStrictEqual(JSON.parse(JSON.stringify(calls.slice(2))), [
-    ["roam-fence-picker:result", {
-      action: "confirm",
-      selection: { x: 1, y: 2, width: 3, height: 4 },
-    }],
+    [
+      "roam-fence-picker:result",
+      {
+        action: "confirm",
+        selection: { x: 1, y: 2, width: 3, height: 4 },
+      },
+    ],
     ["roam-fence-picker:result", { action: "cancel" }],
   ]);
 });

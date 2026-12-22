@@ -10,7 +10,16 @@ const themeLoader = require("../src/theme-loader");
 const themeMetadata = require("../src/theme-metadata");
 
 const SRC_DIR = path.join(__dirname, "..", "src");
-const REQUIRED_STATES = ["idle", "yawning", "dozing", "collapsing", "thinking", "working", "sleeping", "waking"];
+const REQUIRED_STATES = [
+  "idle",
+  "yawning",
+  "dozing",
+  "collapsing",
+  "thinking",
+  "working",
+  "sleeping",
+  "waking",
+];
 
 function validThemeJson() {
   return {
@@ -66,7 +75,10 @@ describe("dotted theme directories are never themes", () => {
     assert.ok(!ids.some((id) => id.startsWith(".")));
 
     const direct = themeMetadata.listThemesWithMetadata({ userThemesDir, assetsSvgDir: null });
-    assert.deepStrictEqual(direct.map((theme) => theme.id), ["normal"]);
+    assert.deepStrictEqual(
+      direct.map((theme) => theme.id),
+      ["normal"]
+    );
   });
 
   it("uses one shared direct-child predicate", () => {

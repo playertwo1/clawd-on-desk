@@ -36,7 +36,10 @@ function comparablePath(value) {
 
 function isInside(parent, candidate) {
   const relative = path.relative(comparablePath(parent), comparablePath(candidate));
-  return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative));
+  return (
+    relative === "" ||
+    (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))
+  );
 }
 
 function parseSmokeArgs(argv) {
@@ -114,10 +117,9 @@ function nativeWindowHandleId(win) {
   if (!Buffer.isBuffer(handle) || handle.length < 4) {
     throw new Error("Packaged fullscreen identity window returned an invalid native handle buffer");
   }
-  const value = handle.length >= 8
-    ? handle.readBigUInt64LE(0)
-    : BigInt(handle.readUInt32LE(0));
-  if (value <= 0n) throw new Error("Packaged fullscreen identity window returned a null native handle");
+  const value = handle.length >= 8 ? handle.readBigUInt64LE(0) : BigInt(handle.readUInt32LE(0));
+  if (value <= 0n)
+    throw new Error("Packaged fullscreen identity window returned a null native handle");
   return String(value);
 }
 
@@ -141,15 +143,16 @@ async function waitForFullscreenIdentity({
     if (typeof win.isFocused === "function" && !win.isFocused()) win.focus();
     lastValue = assertFullscreenProbeValue(fullscreenProbe());
     if (
-      typeof lastValue === "string"
-      && lastValue.length > 0
-      && (expectedId == null || lastValue === expectedId)
-    ) return lastValue;
+      typeof lastValue === "string" &&
+      lastValue.length > 0 &&
+      (expectedId == null || lastValue === expectedId)
+    )
+      return lastValue;
     await sleep(100);
   }
   const expected = expectedId == null ? "" : `, expected=${expectedId}`;
   throw new Error(
-    `Packaged fullscreen probe did not return the requested window identity (last=${String(lastValue)}${expected})`,
+    `Packaged fullscreen probe did not return the requested window identity (last=${String(lastValue)}${expected})`
   );
 }
 
@@ -166,9 +169,9 @@ async function runWindowsFullscreenIdentityProbe({
   if (!koffi || typeof koffi.address !== "function" || typeof koffi.load !== "function") {
     throw new Error("Packaged fullscreen identity probe has no Koffi pointer support");
   }
-  const GetAncestor = koffi.load("user32.dll").func(
-    "void* __stdcall GetAncestor(void* hWnd, uint32 gaFlags)",
-  );
+  const GetAncestor = koffi
+    .load("user32.dll")
+    .func("void* __stdcall GetAncestor(void* hWnd, uint32 gaFlags)");
   const ids = [];
   const windows = [];
   let foregroundControllable = false;
@@ -185,7 +188,9 @@ async function runWindowsFullscreenIdentityProbe({
       if (!hwnd) throw new Error(`GetAncestor rejected packaged HWND ${expectedId}`);
       const id = String(koffi.address(hwnd));
       if (id !== expectedId) {
-        throw new Error(`Packaged Koffi HWND identity mismatch: expected=${expectedId}, actual=${id}`);
+        throw new Error(
+          `Packaged Koffi HWND identity mismatch: expected=${expectedId}, actual=${id}`
+        );
       }
       if (fullscreenProbe.isWindowIdAlive(id) !== true) {
         throw new Error(`IsWindow rejected live packaged fullscreen HWND ${id}`);
@@ -222,7 +227,8 @@ async function runWindowsFullscreenIdentityProbe({
       });
       foregroundControllable = true;
     } catch (err) {
-      if (!/did not return the requested window identity/.test(String(err && err.message))) throw err;
+      if (!/did not return the requested window identity/.test(String(err && err.message)))
+        throw err;
     }
   } finally {
     for (const win of windows) {
@@ -258,7 +264,8 @@ async function runWindowsFullscreenAutoHideRuntimeProbe({
   timeoutMs = 8_000,
 } = {}) {
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-  const createPetWindow = (x, backgroundColor, focusable) => new BrowserWindow({
+  const createPetWindow = (x, backgroundColor, focusable) =>
+    new BrowserWindow({
       show: false,
       x,
       y: 40,
@@ -310,7 +317,12 @@ async function runWindowsFullscreenAutoHideRuntimeProbe({
     });
     topmostRuntime.startFocusablePoll();
 
-    const firstFullscreen = new BrowserWindow({ show: false, width: 320, height: 240, skipTaskbar: true });
+    const firstFullscreen = new BrowserWindow({
+      show: false,
+      width: 320,
+      height: 240,
+      skipTaskbar: true,
+    });
     fullscreenWindows.push(firstFullscreen);
     const firstId = await waitForFullscreenIdentity({
       win: firstFullscreen,
@@ -318,21 +330,28 @@ async function runWindowsFullscreenAutoHideRuntimeProbe({
       timeoutMs,
     });
     await waitForSmokeCondition(
-      () => petWindowRuntime.isFullscreenAutoHidden() && !renderWin.isVisible() && !hitWin.isVisible(),
+      () =>
+        petWindowRuntime.isFullscreenAutoHidden() && !renderWin.isVisible() && !hitWin.isVisible(),
       "pet windows to auto-hide over first fullscreen HWND",
-      { timeoutMs },
+      { timeoutMs }
     );
 
     // Model a tray/Alt-Tab excursion that outlasts the old 15-tick arming
     // window. The original fullscreen HWND stays alive in the background.
-    const excursionWindow = new BrowserWindow({ show: false, width: 420, height: 280, skipTaskbar: true });
+    const excursionWindow = new BrowserWindow({
+      show: false,
+      width: 420,
+      height: 280,
+      skipTaskbar: true,
+    });
     fullscreenWindows.push(excursionWindow);
     excursionWindow.show();
     excursionWindow.focus();
     await waitForSmokeCondition(
-      () => !petWindowRuntime.isFullscreenAutoHidden() && renderWin.isVisible() && hitWin.isVisible(),
+      () =>
+        !petWindowRuntime.isFullscreenAutoHidden() && renderWin.isVisible() && hitWin.isVisible(),
       "pet windows to restore during a foreground excursion",
-      { timeoutMs },
+      { timeoutMs }
     );
     await sleep(createTopmostRuntime.FSAUTOHIDE_OVERRIDE_GRACE_TICKS * 1_000 + 1_500);
 
@@ -345,32 +364,45 @@ async function runWindowsFullscreenAutoHideRuntimeProbe({
       fullscreenProbe,
       timeoutMs,
     });
-    if (returnedId !== firstId) throw new Error("Original fullscreen HWND identity changed across excursion");
+    if (returnedId !== firstId)
+      throw new Error("Original fullscreen HWND identity changed across excursion");
     await sleep(2_500);
-    if (petWindowRuntime.isFullscreenAutoHidden() || !renderWin.isVisible() || !hitWin.isVisible()) {
+    if (
+      petWindowRuntime.isFullscreenAutoHidden() ||
+      !renderWin.isVisible() ||
+      !hitWin.isVisible()
+    ) {
       throw new Error("Long foreground excursion expired the original fullscreen Show override");
     }
 
-    const secondFullscreen = new BrowserWindow({ show: false, width: 360, height: 260, skipTaskbar: true });
+    const secondFullscreen = new BrowserWindow({
+      show: false,
+      width: 360,
+      height: 260,
+      skipTaskbar: true,
+    });
     fullscreenWindows.push(secondFullscreen);
     const secondId = await waitForFullscreenIdentity({
       win: secondFullscreen,
       fullscreenProbe,
       timeoutMs,
     });
-    if (secondId === firstId) throw new Error("Second fullscreen app reused the first active HWND identity");
+    if (secondId === firstId)
+      throw new Error("Second fullscreen app reused the first active HWND identity");
     await waitForSmokeCondition(
-      () => petWindowRuntime.isFullscreenAutoHidden() && !renderWin.isVisible() && !hitWin.isVisible(),
+      () =>
+        petWindowRuntime.isFullscreenAutoHidden() && !renderWin.isVisible() && !hitWin.isVisible(),
       "different fullscreen HWND to end the manual Show override",
-      { timeoutMs },
+      { timeoutMs }
     );
 
     secondFullscreen.destroy();
     firstFullscreen.destroy();
     await waitForSmokeCondition(
-      () => !petWindowRuntime.isFullscreenAutoHidden() && renderWin.isVisible() && hitWin.isVisible(),
+      () =>
+        !petWindowRuntime.isFullscreenAutoHidden() && renderWin.isVisible() && hitWin.isVisible(),
       "pet windows to restore after fullscreen exit",
-      { timeoutMs },
+      { timeoutMs }
     );
     if (!renderWin.isAlwaysOnTop() || !hitWin.isAlwaysOnTop()) {
       throw new Error("Restored packaged pet windows did not immediately regain topmost");
@@ -381,7 +413,12 @@ async function runWindowsFullscreenAutoHideRuntimeProbe({
     // after that grace expires, a new fullscreen HWND must hide normally.
     petWindowRuntime.setPetHidden(false);
     await sleep(createTopmostRuntime.FSAUTOHIDE_OVERRIDE_GRACE_TICKS * 1_000 + 1_500);
-    const thirdFullscreen = new BrowserWindow({ show: false, width: 400, height: 300, skipTaskbar: true });
+    const thirdFullscreen = new BrowserWindow({
+      show: false,
+      width: 400,
+      height: 300,
+      skipTaskbar: true,
+    });
     fullscreenWindows.push(thirdFullscreen);
     await waitForFullscreenIdentity({
       win: thirdFullscreen,
@@ -389,15 +426,17 @@ async function runWindowsFullscreenAutoHideRuntimeProbe({
       timeoutMs,
     });
     await waitForSmokeCondition(
-      () => petWindowRuntime.isFullscreenAutoHidden() && !renderWin.isVisible() && !hitWin.isVisible(),
+      () =>
+        petWindowRuntime.isFullscreenAutoHidden() && !renderWin.isVisible() && !hitWin.isVisible(),
       "new fullscreen HWND to hide after dead-episode grace expired",
-      { timeoutMs },
+      { timeoutMs }
     );
     thirdFullscreen.destroy();
     await waitForSmokeCondition(
-      () => !petWindowRuntime.isFullscreenAutoHidden() && renderWin.isVisible() && hitWin.isVisible(),
+      () =>
+        !petWindowRuntime.isFullscreenAutoHidden() && renderWin.isVisible() && hitWin.isVisible(),
       "pet windows to restore after dead-episode regression check",
-      { timeoutMs },
+      { timeoutMs }
     );
 
     return {
@@ -424,33 +463,47 @@ function createWindowsMouseActivateProbe(options = {}) {
   const execFile = options.execFile || require("node:child_process").execFile;
   const executable = options.executable || process.execPath;
   const koffiPath = options.koffiPath || require.resolve("koffi");
-  return (win) => new Promise((resolve, reject) => {
-    const hwnd = nativeWindowHandleId(win);
-    execFile(
-      executable,
-      ["-e", WINDOWS_MOUSE_ACTIVATE_PROBE_SOURCE, koffiPath, hwnd, MOUSE_ACTIVATE_PROP],
-      {
-        encoding: "utf8",
-        env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
-        timeout: 5_000,
-        windowsHide: true,
-      },
-      (error, stdout, stderr) => {
-        if (error) {
-          reject(new Error(`Packaged external WM_MOUSEACTIVATE probe failed: ${stderr || error.message}`));
-          return;
+  return (win) =>
+    new Promise((resolve, reject) => {
+      const hwnd = nativeWindowHandleId(win);
+      execFile(
+        executable,
+        ["-e", WINDOWS_MOUSE_ACTIVATE_PROBE_SOURCE, koffiPath, hwnd, MOUSE_ACTIVATE_PROP],
+        {
+          encoding: "utf8",
+          env: { ...process.env, ELECTRON_RUN_AS_NODE: "1" },
+          timeout: 5_000,
+          windowsHide: true,
+        },
+        (error, stdout, stderr) => {
+          if (error) {
+            reject(
+              new Error(
+                `Packaged external WM_MOUSEACTIVATE probe failed: ${stderr || error.message}`
+              )
+            );
+            return;
+          }
+          try {
+            resolve(JSON.parse(stdout));
+          } catch (parseError) {
+            reject(
+              new Error(
+                `Packaged external WM_MOUSEACTIVATE probe returned invalid JSON: ${parseError.message}`
+              )
+            );
+          }
         }
-        try {
-          resolve(JSON.parse(stdout));
-        } catch (parseError) {
-          reject(new Error(`Packaged external WM_MOUSEACTIVATE probe returned invalid JSON: ${parseError.message}`));
-        }
-      },
-    );
-  });
+      );
+    });
 }
 
-async function runHitWindowNoActivateRoundTrip(hitActivation, win, errors = [], probeMouseActivate) {
+async function runHitWindowNoActivateRoundTrip(
+  hitActivation,
+  win,
+  errors = [],
+  probeMouseActivate
+) {
   const describeErrors = () => errors.join(" | ");
   const initialNonActivating = hitActivation.isNonActivating(win);
   if (initialNonActivating !== true || win.isFocusable() !== false) {
@@ -463,10 +516,13 @@ async function runHitWindowNoActivateRoundTrip(hitActivation, win, errors = [], 
     throw new Error(`Packaged WS_EX_NOACTIVATE initial clear failed: ${describeErrors()}`);
   }
   const desktopMouseActivate = await probeMouseActivate();
-  if (desktopMouseActivate.result !== MA_NOACTIVATE || !desktopMouseActivate.ignorePropertyConsumed) {
+  if (
+    desktopMouseActivate.result !== MA_NOACTIVATE ||
+    !desktopMouseActivate.ignorePropertyConsumed
+  ) {
     throw new Error(
       `Packaged desktop WM_MOUSEACTIVATE returned ${desktopMouseActivate.result}, ` +
-      `propertyConsumed=${desktopMouseActivate.ignorePropertyConsumed}`,
+        `propertyConsumed=${desktopMouseActivate.ignorePropertyConsumed}`
     );
   }
   if (!hitActivation.setFocusable(win, false) || hitActivation.isNonActivating(win) !== true) {
@@ -476,10 +532,13 @@ async function runHitWindowNoActivateRoundTrip(hitActivation, win, errors = [], 
     throw new Error("Packaged WM_MOUSEACTIVATE guard was not installed");
   }
   const fullscreenMouseActivate = await probeMouseActivate();
-  if (fullscreenMouseActivate.result !== MA_NOACTIVATE || !fullscreenMouseActivate.ignorePropertyConsumed) {
+  if (
+    fullscreenMouseActivate.result !== MA_NOACTIVATE ||
+    !fullscreenMouseActivate.ignorePropertyConsumed
+  ) {
     throw new Error(
       `Packaged fullscreen-request WM_MOUSEACTIVATE returned ${fullscreenMouseActivate.result}, ` +
-      `propertyConsumed=${fullscreenMouseActivate.ignorePropertyConsumed}`,
+        `propertyConsumed=${fullscreenMouseActivate.ignorePropertyConsumed}`
     );
   }
   if (!hitActivation.setFocusable(win, true) || hitActivation.isNonActivating(win) !== false) {
@@ -489,10 +548,13 @@ async function runHitWindowNoActivateRoundTrip(hitActivation, win, errors = [], 
     throw new Error("Packaged restored WM_MOUSEACTIVATE guard was removed");
   }
   const restoredMouseActivate = await probeMouseActivate();
-  if (restoredMouseActivate.result !== MA_NOACTIVATE || !restoredMouseActivate.ignorePropertyConsumed) {
+  if (
+    restoredMouseActivate.result !== MA_NOACTIVATE ||
+    !restoredMouseActivate.ignorePropertyConsumed
+  ) {
     throw new Error(
       `Packaged restored WM_MOUSEACTIVATE returned ${restoredMouseActivate.result}, ` +
-      `propertyConsumed=${restoredMouseActivate.ignorePropertyConsumed}`,
+        `propertyConsumed=${restoredMouseActivate.ignorePropertyConsumed}`
     );
   }
   return {
@@ -517,7 +579,9 @@ async function runPlatformProbe({ BrowserWindow, target, koffi }) {
       onError: (err) => hitActivationErrors.push(err && err.message ? err.message : String(err)),
     });
     if (!hitActivation.available) {
-      throw new Error(`Hit-window activation controller unavailable: ${hitActivationErrors.join(" | ")}`);
+      throw new Error(
+        `Hit-window activation controller unavailable: ${hitActivationErrors.join(" | ")}`
+      );
     }
     const win = new BrowserWindow({
       show: false,
@@ -528,7 +592,9 @@ async function runPlatformProbe({ BrowserWindow, target, koffi }) {
     });
     try {
       if (!hitActivation.prepare(win)) {
-        throw new Error(`Hit-window activation preparation failed: ${hitActivationErrors.join(" | ")}`);
+        throw new Error(
+          `Hit-window activation preparation failed: ${hitActivationErrors.join(" | ")}`
+        );
       }
       win.showInactive();
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -559,19 +625,19 @@ async function runPlatformProbe({ BrowserWindow, target, koffi }) {
           hitActivation,
           win,
           hitActivationErrors,
-          createWindowsMouseActivateProbe().bind(null, win),
+          createWindowsMouseActivateProbe().bind(null, win)
         );
         const fullscreenAutoHideRuntime = fullscreenIdentity.foregroundControllable
           ? await runWindowsFullscreenAutoHideRuntimeProbe({
-            BrowserWindow,
-            fullscreenProbe,
-            hitActivation,
-          })
+              BrowserWindow,
+              fullscreenProbe,
+              hitActivation,
+            })
           : {
-            skipped: true,
-            reason: "packaged-runner-cannot-focus-browser-windows",
-            nativeIdentityAndLivenessPassed: true,
-          };
+              skipped: true,
+              reason: "packaged-runner-cannot-focus-browser-windows",
+              nativeIdentityAndLivenessPassed: true,
+            };
         if (fullscreenErrors.length) {
           throw new Error(`Fullscreen identity probe failed: ${fullscreenErrors.join(" | ")}`);
         }
@@ -582,7 +648,9 @@ async function runPlatformProbe({ BrowserWindow, target, koffi }) {
           onCallError: (err) => terminalErrors.push(`call: ${err.message}`),
         })();
         if (terminalErrors.length) {
-          throw new Error(`Foreground Windows Terminal probe failed: ${terminalErrors.join(" | ")}`);
+          throw new Error(
+            `Foreground Windows Terminal probe failed: ${terminalErrors.join(" | ")}`
+          );
         }
         if (foregroundTerminalHwnd !== null && !/^[1-9]\d*$/.test(foregroundTerminalHwnd)) {
           throw new Error(`Foreground Windows Terminal probe returned ${foregroundTerminalHwnd}`);
@@ -591,7 +659,7 @@ async function runPlatformProbe({ BrowserWindow, target, koffi }) {
         if (typeof onCurrentDesktop !== "boolean") {
           throw new Error(
             `Cloak inspector returned ${onCurrentDesktop} for a real packaged BrowserWindow ` +
-            `(visible=${win.isVisible()} logs=${logs.join(" | ") || "none"})`
+              `(visible=${win.isVisible()} logs=${logs.join(" | ") || "none"})`
           );
         }
         return {
@@ -629,11 +697,18 @@ async function runPlatformProbe({ BrowserWindow, target, koffi }) {
   return { windowProbe: "not-required" };
 }
 
-async function runPackageKoffiSmoke({ targetId, resourcesPath, BrowserWindow, userDataPath = "" } = {}) {
+async function runPackageKoffiSmoke({
+  targetId,
+  resourcesPath,
+  BrowserWindow,
+  userDataPath = "",
+} = {}) {
   const target = getReleaseTarget(targetId);
   const runtimeTarget = resolveRuntimeTarget();
   if (runtimeTarget.id !== target.id) {
-    throw new Error(`Packaged runtime target mismatch: expected ${target.id}, got ${runtimeTarget.id}`);
+    throw new Error(
+      `Packaged runtime target mismatch: expected ${target.id}, got ${runtimeTarget.id}`
+    );
   }
   if (!resourcesPath) throw new Error("Electron resourcesPath is unavailable");
 
@@ -647,7 +722,11 @@ async function runPackageKoffiSmoke({ targetId, resourcesPath, BrowserWindow, us
     throw new Error(`Koffi addon loaded outside packaged resources: ${physicalPath}`);
   }
   const normalized = physicalPath.replace(/\\/g, "/");
-  if (!normalized.includes(`/app.asar.unpacked/node_modules/koffi/build/koffi/${target.koffiTriplet}/koffi.node`)) {
+  if (
+    !normalized.includes(
+      `/app.asar.unpacked/node_modules/koffi/build/koffi/${target.koffiTriplet}/koffi.node`
+    )
+  ) {
     throw new Error(`Koffi addon path does not match ${target.koffiTriplet}: ${physicalPath}`);
   }
   const version = require("koffi/package.json").version;
@@ -695,7 +774,7 @@ function maybeRunPackageKoffiSmoke({ app, BrowserWindow, argv = process.argv.sli
 
   const smokeUserData = path.join(
     path.dirname(options.outputPath),
-    `.koffi-smoke-user-data-${process.pid}`,
+    `.koffi-smoke-user-data-${process.pid}`
   );
   fs.mkdirSync(smokeUserData, { recursive: true });
   app.setPath("userData", smokeUserData);

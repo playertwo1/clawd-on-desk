@@ -112,24 +112,30 @@ function session(state, overrides = {}) {
 }
 
 describe("Claude profile labels in session snapshots (#1250)", () => {
-  const os = require("os");
-  const path = require("path");
   const { effectiveClaudeConfigDirs } = require("../hooks/claude-config-dirs");
   const defaultDir = path.join(os.homedir(), ".claude");
   const workDir = path.join(os.homedir(), ".claude-work");
-  const twoFolders = effectiveClaudeConfigDirs([{ dir: workDir, label: "Job" }], { primaryDir: defaultDir });
+  const twoFolders = effectiveClaudeConfigDirs([{ dir: workDir, label: "Job" }], {
+    primaryDir: defaultDir,
+  });
 
   function snapshotWith(sessions, claudeConfigDirs) {
-    return buildSessionSnapshot(new Map(sessions), { statePriority: STATE_PRIORITY, claudeConfigDirs });
+    return buildSessionSnapshot(new Map(sessions), {
+      statePriority: STATE_PRIORITY,
+      claudeConfigDirs,
+    });
   }
 
   it("labels local Claude sessions by folder once two folders are managed", () => {
-    const snap = snapshotWith([
-      ["work", session("working", { claudeConfigDir: workDir })],
-      ["home", session("working")],
-      ["codex", session("working", { agentId: "codex", claudeConfigDir: workDir })],
-      ["remote", session("working", { claudeConfigDir: workDir, host: "devbox" })],
-    ], twoFolders);
+    const snap = snapshotWith(
+      [
+        ["work", session("working", { claudeConfigDir: workDir })],
+        ["home", session("working")],
+        ["codex", session("working", { agentId: "codex", claudeConfigDir: workDir })],
+        ["remote", session("working", { claudeConfigDir: workDir, host: "devbox" })],
+      ],
+      twoFolders
+    );
     const byId = Object.fromEntries(snap.sessions.map((entry) => [entry.id, entry]));
     assert.strictEqual(byId.work.claudeProfileLabel, "Job");
     assert.strictEqual(byId.work.claudeConfigDir, workDir);
@@ -139,22 +145,29 @@ describe("Claude profile labels in session snapshots (#1250)", () => {
   });
 
   it("shows no label with a single folder, and relabels through the signature", () => {
-    const single = snapshotWith([["work", session("working", { claudeConfigDir: workDir })]],
-      effectiveClaudeConfigDirs([], { primaryDir: defaultDir }));
+    const single = snapshotWith(
+      [["work", session("working", { claudeConfigDir: workDir })]],
+      effectiveClaudeConfigDirs([], { primaryDir: defaultDir })
+    );
     assert.strictEqual(single.sessions[0].claudeProfileLabel, "");
-    const labelled = snapshotWith([["work", session("working", { claudeConfigDir: workDir })]], twoFolders);
+    const labelled = snapshotWith(
+      [["work", session("working", { claudeConfigDir: workDir })]],
+      twoFolders
+    );
     assert.notStrictEqual(sessionSnapshotSignature(single), sessionSnapshotSignature(labelled));
   });
 });
 
 describe("startup-recovered session snapshots", () => {
   it("exposes the marker, disables focus, and includes marker changes in the signature", () => {
-    const recovered = buildSessionSnapshot(new Map([
-      ["real-session", session("working", { sourcePid: 123, startupRecovered: true })],
-    ]), { statePriority: STATE_PRIORITY });
-    const live = buildSessionSnapshot(new Map([
-      ["real-session", session("working", { sourcePid: 123 })],
-    ]), { statePriority: STATE_PRIORITY });
+    const recovered = buildSessionSnapshot(
+      new Map([["real-session", session("working", { sourcePid: 123, startupRecovered: true })]]),
+      { statePriority: STATE_PRIORITY }
+    );
+    const live = buildSessionSnapshot(
+      new Map([["real-session", session("working", { sourcePid: 123 })]]),
+      { statePriority: STATE_PRIORITY }
+    );
 
     assert.strictEqual(recovered.sessions[0].startupRecovered, true);
     assert.strictEqual(recovered.sessions[0].canFocus, false);
@@ -164,12 +177,18 @@ describe("startup-recovered session snapshots", () => {
   });
 
   it("does not expose the internal prompt-derived title flag (#1125)", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["real-session", session("working", {
-        sessionTitle: "Prompt line",
-        sessionTitleFromPrompt: true,
-      })],
-    ]), { statePriority: STATE_PRIORITY });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "real-session",
+          session("working", {
+            sessionTitle: "Prompt line",
+            sessionTitleFromPrompt: true,
+          }),
+        ],
+      ]),
+      { statePriority: STATE_PRIORITY }
+    );
 
     assert.strictEqual(snapshot.sessions[0].sessionTitle, "Prompt line");
     assert.ok(!("sessionTitleFromPrompt" in snapshot.sessions[0]));
@@ -191,32 +210,41 @@ describe("remote profile action ids", () => {
         updatedAt: 1000,
       },
     };
-    const snapshot = buildSessionSnapshot(new Map([
-      [aId, session("working", {
-        profileId: "profile-a",
-        rawSessionId,
-        host: "shared-host",
-        agentId: "codex",
-      })],
-      [bId, session("thinking", {
-        profileId: "profile-b",
-        rawSessionId,
-        host: "shared-host",
-        agentId: "codex",
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      sessionAliases: aliases,
-    });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          aId,
+          session("working", {
+            profileId: "profile-a",
+            rawSessionId,
+            host: "shared-host",
+            agentId: "codex",
+          }),
+        ],
+        [
+          bId,
+          session("thinking", {
+            profileId: "profile-b",
+            rawSessionId,
+            host: "shared-host",
+            agentId: "codex",
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        sessionAliases: aliases,
+      }
+    );
 
     assert.deepStrictEqual(snapshot.sessions.map((entry) => entry.id).sort(), [aId, bId].sort());
-    assert.deepStrictEqual(snapshot.sessions.map((entry) => entry.rawSessionId), [
-      rawSessionId,
-      rawSessionId,
-    ]);
+    assert.deepStrictEqual(
+      snapshot.sessions.map((entry) => entry.rawSessionId),
+      [rawSessionId, rawSessionId]
+    );
     assert.deepStrictEqual(
       Object.fromEntries(snapshot.sessions.map((entry) => [entry.profileId, entry.displayTitle])),
-      { "profile-a": "Alpha", "profile-b": "Beta" },
+      { "profile-a": "Alpha", "profile-b": "Beta" }
     );
   });
 });
@@ -263,10 +291,16 @@ describe("display session tags", () => {
   });
 
   it("snapshot entries expose a tag derived only from the canonical id", () => {
-    const id = makeSessionKey({ profileId: "local", rawSessionId: "codex:019e115a-4df2-7ed0-b90e-8e6345aca777" });
-    const withRaw = buildSessionSnapshotEntry(id, session("working", {
+    const id = makeSessionKey({
+      profileId: "local",
       rawSessionId: "codex:019e115a-4df2-7ed0-b90e-8e6345aca777",
-    }));
+    });
+    const withRaw = buildSessionSnapshotEntry(
+      id,
+      session("working", {
+        rawSessionId: "codex:019e115a-4df2-7ed0-b90e-8e6345aca777",
+      })
+    );
     const withoutRaw = buildSessionSnapshotEntry(id, session("working"));
 
     assert.strictEqual(withRaw.displaySessionTag, "732d7659d7");
@@ -277,9 +311,9 @@ describe("display session tags", () => {
   });
 
   it("snapshot signature tracks the visible display session tag field", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["tagged", session("working")],
-    ]), { statePriority: STATE_PRIORITY });
+    const snapshot = buildSessionSnapshot(new Map([["tagged", session("working")]]), {
+      statePriority: STATE_PRIORITY,
+    });
     const changed = JSON.parse(JSON.stringify(snapshot));
     changed.sessions[0].displaySessionTag = "deadbeef00";
 
@@ -287,15 +321,21 @@ describe("display session tags", () => {
   });
 
   it("exposes validated Codex plan progress and broadcasts changes", () => {
-    const build = (planProgress, agentId = "codex") => buildSessionSnapshot(new Map([
-      ["plan-session", session("working", { agentId, planProgress })],
-    ]), { statePriority: STATE_PRIORITY });
+    const build = (planProgress, agentId = "codex") =>
+      buildSessionSnapshot(
+        new Map([["plan-session", session("working", { agentId, planProgress })]]),
+        { statePriority: STATE_PRIORITY }
+      );
     const current = build({ completed: 1, total: 3, percent: 33 });
     const advanced = build({ completed: 2, total: 3, percent: 67 });
     const invalid = build({ completed: 4, total: 3, percent: 133 });
     const otherAgent = build({ completed: 1, total: 3, percent: 33 }, "claude-code");
 
-    assert.deepStrictEqual(current.sessions[0].planProgress, { completed: 1, total: 3, percent: 33 });
+    assert.deepStrictEqual(current.sessions[0].planProgress, {
+      completed: 1,
+      total: 3,
+      percent: 33,
+    });
     assert.notStrictEqual(sessionSnapshotSignature(current), sessionSnapshotSignature(advanced));
     assert.equal("planProgress" in invalid.sessions[0], false);
     assert.equal("planProgress" in otherAgent.sessions[0], false);
@@ -340,36 +380,55 @@ describe("sessionDisplayTitle cwd fallback", () => {
     );
 
     const cwd = "/work/project";
-    const snapshot = buildSessionSnapshot(new Map([
-      ["claude:abc123", session("working", { cwd })],
-    ]), { statePriority: STATE_PRIORITY });
+    const snapshot = buildSessionSnapshot(
+      new Map([["claude:abc123", session("working", { cwd })]]),
+      { statePriority: STATE_PRIORITY }
+    );
     assert.strictEqual(snapshot.sessions[0].displayFolder, "project");
     assert.strictEqual(snapshot.sessions[0].cwd, cwd, "focus/open-folder keeps the full cwd");
   });
 
   it("derives normal project basenames independent of the host platform", () => {
     assert.strictEqual(
-      sessionDisplayTitle("qoderwork:abc123", session("working", { cwd: "/home/me/projects/myapp" })),
+      sessionDisplayTitle(
+        "qoderwork:abc123",
+        session("working", { cwd: "/home/me/projects/myapp" })
+      ),
       "myapp"
     );
     assert.strictEqual(
-      sessionDisplayTitle("claude:abc123", session("working", { cwd: "C:\\Users\\me\\projects\\myapp" })),
+      sessionDisplayTitle(
+        "claude:abc123",
+        session("working", { cwd: "C:\\Users\\me\\projects\\myapp" })
+      ),
       "myapp"
     );
     assert.strictEqual(
-      sessionDisplayTitle("claude:abc123", session("working", { cwd: "\\\\server\\share\\projects\\myapp" })),
+      sessionDisplayTitle(
+        "claude:abc123",
+        session("working", { cwd: "\\\\server\\share\\projects\\myapp" })
+      ),
       "myapp"
     );
     assert.strictEqual(
-      sessionDisplayTitle("claude:abc123", session("working", { cwd: "C:/Users/me/projects\\myapp" })),
+      sessionDisplayTitle(
+        "claude:abc123",
+        session("working", { cwd: "C:/Users/me/projects\\myapp" })
+      ),
       "myapp"
     );
     assert.strictEqual(
-      sessionDisplayTitle("claude:abc123", session("working", { cwd: "//server/share/projects\\myapp" })),
+      sessionDisplayTitle(
+        "claude:abc123",
+        session("working", { cwd: "//server/share/projects\\myapp" })
+      ),
       "myapp"
     );
     assert.strictEqual(
-      sessionDisplayTitle("claude:abc123", session("working", { cwd: "//?/C:/Users/me/projects\\myapp" })),
+      sessionDisplayTitle(
+        "claude:abc123",
+        session("working", { cwd: "//?/C:/Users/me/projects\\myapp" })
+      ),
       "myapp"
     );
   });
@@ -388,7 +447,10 @@ describe("sessionDisplayTitle cwd fallback", () => {
   it("falls back to the session id for filesystem roots", () => {
     for (const cwd of ["/", "C:\\"]) {
       assert.strictEqual(
-        sessionDisplayTitle("claude:canonical", session("working", { cwd, rawSessionId: "root42" })),
+        sessionDisplayTitle(
+          "claude:canonical",
+          session("working", { cwd, rawSessionId: "root42" })
+        ),
         "root42"
       );
     }
@@ -396,33 +458,69 @@ describe("sessionDisplayTitle cwd fallback", () => {
 
   it("skips QoderWork internal workspace cwds so the HUD never shows a raw workspace id", () => {
     assert.strictEqual(
-      sessionDisplayTitle("qoderwork:abc123", session("working", { agentId: "qoderwork", cwd: "/Users/me/.qoderwork/workspace/mqgw60jiigjsjcid" })),
+      sessionDisplayTitle(
+        "qoderwork:abc123",
+        session("working", {
+          agentId: "qoderwork",
+          cwd: "/Users/me/.qoderwork/workspace/mqgw60jiigjsjcid",
+        })
+      ),
       "abc123"
     );
     assert.strictEqual(
-      sessionDisplayTitle("qoderwork:abc123", session("working", { agentId: "qoderwork", cwd: "C:\\Users\\me\\.qoderwork\\workspace\\abc123" })),
+      sessionDisplayTitle(
+        "qoderwork:abc123",
+        session("working", {
+          agentId: "qoderwork",
+          cwd: "C:\\Users\\me\\.qoderwork\\workspace\\abc123",
+        })
+      ),
       "abc123"
     );
     assert.strictEqual(
-      sessionDisplayFolder("qoderwork:abc123", session("working", { agentId: "qoderwork", cwd: "/Users/me/.qoderwork/workspace/mqgw60jiigjsjcid" })),
+      sessionDisplayFolder(
+        "qoderwork:abc123",
+        session("working", {
+          agentId: "qoderwork",
+          cwd: "/Users/me/.qoderwork/workspace/mqgw60jiigjsjcid",
+        })
+      ),
       ""
     );
   });
 
   it("skips QoderWork internal workspace cwds with trailing separators", () => {
     assert.strictEqual(
-      sessionDisplayTitle("qoderwork:abc123", session("working", { agentId: "qoderwork", cwd: "/Users/me/.qoderwork/workspace/opaque-id///" })),
+      sessionDisplayTitle(
+        "qoderwork:abc123",
+        session("working", {
+          agentId: "qoderwork",
+          cwd: "/Users/me/.qoderwork/workspace/opaque-id///",
+        })
+      ),
       "abc123"
     );
     assert.strictEqual(
-      sessionDisplayTitle("qoderwork:abc123", session("working", { agentId: "qoderwork", cwd: "C:\\Users\\me\\.qoderwork\\workspace\\opaque-id\\" })),
+      sessionDisplayTitle(
+        "qoderwork:abc123",
+        session("working", {
+          agentId: "qoderwork",
+          cwd: "C:\\Users\\me\\.qoderwork\\workspace\\opaque-id\\",
+        })
+      ),
       "abc123"
     );
   });
 
   it("keeps the cwd basename for non-QoderWork agents even inside a QoderWork workspace dir", () => {
     assert.strictEqual(
-      sessionDisplayTitle("claude:xyz789", session("working", { agentId: "claude-code", cwd: "/Users/me/.qoderwork/workspace/mqgw60jiigjsjcid" })),
+      sessionDisplayTitle(
+        "claude:xyz789",
+        session("working", {
+          agentId: "claude-code",
+          cwd: "/Users/me/.qoderwork/workspace/mqgw60jiigjsjcid",
+        })
+      ),
       "mqgw60jiigjsjcid"
     );
   });
@@ -437,18 +535,27 @@ describe("sessionDisplayTitle cwd fallback", () => {
 
     it("skips the basename for macOS/POSIX workspace cwds", () => {
       assert.strictEqual(
-        sessionDisplayTitle("qwenwork:abc123", qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })),
+        sessionDisplayTitle(
+          "qwenwork:abc123",
+          qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })
+        ),
         "abc123"
       );
       assert.strictEqual(
-        sessionDisplayFolder("qwenwork:abc123", qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })),
+        sessionDisplayFolder(
+          "qwenwork:abc123",
+          qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })
+        ),
         ""
       );
     });
 
     it("skips the basename for Windows backslash workspace cwds", () => {
       assert.strictEqual(
-        sessionDisplayTitle("qwenwork:abc123", qwen({ cwd: "C:\\Users\\me\\.QwenWorkCN\\workspace\\mqgw60jiigjsjcid" })),
+        sessionDisplayTitle(
+          "qwenwork:abc123",
+          qwen({ cwd: "C:\\Users\\me\\.QwenWorkCN\\workspace\\mqgw60jiigjsjcid" })
+        ),
         "abc123"
       );
     });
@@ -458,7 +565,10 @@ describe("sessionDisplayTitle cwd fallback", () => {
       // arrive in any spelling of the case-preserving on-disk directory.
       for (const dir of [".QwenWorkCN", ".qwenworkcn", ".QWENWORKCN", ".QwenWorkCn"]) {
         assert.strictEqual(
-          sessionDisplayTitle("qwenwork:abc123", qwen({ cwd: `/Users/me/${dir}/workspace/mqgw60jiigjsjcid` })),
+          sessionDisplayTitle(
+            "qwenwork:abc123",
+            qwen({ cwd: `/Users/me/${dir}/workspace/mqgw60jiigjsjcid` })
+          ),
           "abc123",
           dir
         );
@@ -479,8 +589,14 @@ describe("sessionDisplayTitle cwd fallback", () => {
 
     it("strips the namespace before shortening so concurrent fallback titles remain distinct", () => {
       const cwd = "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid";
-      const first = sessionDisplayTitle("canonical-a", qwen({ rawSessionId: "qwenwork:abc123456789", cwd }));
-      const second = sessionDisplayTitle("canonical-b", qwen({ rawSessionId: "qwenwork:xyz999456789", cwd }));
+      const first = sessionDisplayTitle(
+        "canonical-a",
+        qwen({ rawSessionId: "qwenwork:abc123456789", cwd })
+      );
+      const second = sessionDisplayTitle(
+        "canonical-b",
+        qwen({ rawSessionId: "qwenwork:xyz999456789", cwd })
+      );
 
       assert.strictEqual(first, "abc123..");
       assert.strictEqual(second, "xyz999..");
@@ -501,11 +617,17 @@ describe("sessionDisplayTitle cwd fallback", () => {
 
     it("suppresses workspace ids when cwd has trailing POSIX or Windows separators", () => {
       assert.strictEqual(
-        sessionDisplayTitle("qwenwork:abc123", qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/opaque-id///" })),
+        sessionDisplayTitle(
+          "qwenwork:abc123",
+          qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/opaque-id///" })
+        ),
         "abc123"
       );
       assert.strictEqual(
-        sessionDisplayTitle("qwenwork:abc123", qwen({ cwd: "C:\\Users\\me\\.QwenWorkCN\\workspace\\opaque-id\\" })),
+        sessionDisplayTitle(
+          "qwenwork:abc123",
+          qwen({ cwd: "C:\\Users\\me\\.QwenWorkCN\\workspace\\opaque-id\\" })
+        ),
         "abc123"
       );
     });
@@ -517,7 +639,10 @@ describe("sessionDisplayTitle cwd fallback", () => {
       assert.strictEqual(
         sessionDisplayTitle(
           "qwenwork:abc123",
-          session("working", { agentId: "claude-code", cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })
+          session("working", {
+            agentId: "claude-code",
+            cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid",
+          })
         ),
         "mqgw60jiigjsjcid"
       );
@@ -537,14 +662,20 @@ describe("sessionDisplayTitle cwd fallback", () => {
       assert.strictEqual(
         sessionDisplayTitle(
           "claude:xyz789",
-          session("working", { agentId: "claude-code", cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })
+          session("working", {
+            agentId: "claude-code",
+            cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid",
+          })
         ),
         "mqgw60jiigjsjcid"
       );
       assert.strictEqual(
         sessionDisplayTitle(
           "qoderwork:xyz789",
-          session("working", { agentId: "qoderwork", cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid" })
+          session("working", {
+            agentId: "qoderwork",
+            cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid",
+          })
         ),
         "mqgw60jiigjsjcid",
         "QoderWork must not inherit QwenWork's path rule"
@@ -558,7 +689,10 @@ describe("sessionDisplayTitle cwd fallback", () => {
       );
       // A path that merely lives under .QwenWorkCN but is not a workspace leaf.
       assert.strictEqual(
-        sessionDisplayTitle("qwenwork:abc123", qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/abc/src" })),
+        sessionDisplayTitle(
+          "qwenwork:abc123",
+          qwen({ cwd: "/Users/me/.QwenWorkCN/workspace/abc/src" })
+        ),
         "src"
       );
       assert.strictEqual(
@@ -569,24 +703,31 @@ describe("sessionDisplayTitle cwd fallback", () => {
 
     it("still prefers a real session title over the id shortening", () => {
       assert.strictEqual(
-        sessionDisplayTitle("qwenwork:abc123", qwen({
-          cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid",
-          sessionTitle: "Refactor auth module",
-        })),
+        sessionDisplayTitle(
+          "qwenwork:abc123",
+          qwen({
+            cwd: "/Users/me/.QwenWorkCN/workspace/mqgw60jiigjsjcid",
+            sessionTitle: "Refactor auth module",
+          })
+        ),
         "Refactor auth module"
       );
     });
   });
 
   it("declares the internal-workspace suppression as an explicit agent/path pairing", () => {
-    assert.deepStrictEqual(
-      INTERNAL_WORKSPACE_AGENTS.map((entry) => entry.agentId).sort(),
-      ["qoderwork", "qwenwork"]
-    );
+    assert.deepStrictEqual(INTERNAL_WORKSPACE_AGENTS.map((entry) => entry.agentId).sort(), [
+      "qoderwork",
+      "qwenwork",
+    ]);
     for (const entry of INTERNAL_WORKSPACE_AGENTS) {
       assert.strictEqual(entry.sessionPrefix, `${entry.agentId}:`);
       assert.ok(entry.cwdPattern instanceof RegExp);
-      assert.strictEqual(entry.cwdPattern.global, false, "a global regex would carry lastIndex between calls");
+      assert.strictEqual(
+        entry.cwdPattern.global,
+        false,
+        "a global regex would carry lastIndex between calls"
+      );
     }
   });
 });
@@ -595,25 +736,55 @@ describe("state-session-snapshot badges", () => {
   it("derives running, done, interrupted, and idle badges", () => {
     assert.strictEqual(deriveSessionBadge(session("working")), "running");
     assert.strictEqual(deriveSessionBadge(session("sleeping")), "idle");
-    assert.strictEqual(deriveSessionBadge(session("idle", {
-      recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
-    })), "done");
-    assert.strictEqual(deriveSessionBadge(session("idle", {
-      recentEvents: [{ event: "event_msg:task_complete", state: "attention", at: 1 }],
-    })), "done");
-    assert.strictEqual(deriveSessionBadge(session("idle", {
-      requiresCompletionAck: true,
-      recentEvents: [{ event: "stale-cleanup", state: "sleeping", at: 1 }],
-    })), "done");
-    assert.strictEqual(deriveSessionBadge(session("idle", {
-      recentEvents: [{ event: "PostToolUseFailure", state: "idle", at: 1 }],
-    })), "interrupted");
-    assert.strictEqual(deriveSessionBadge(session("idle", {
-      recentEvents: [{ event: "StopFailure", state: "idle", at: 1 }],
-    })), "interrupted");
-    assert.strictEqual(deriveSessionBadge(session("idle", {
-      recentEvents: [{ event: "ApiError", state: "idle", at: 1 }],
-    })), "interrupted");
+    assert.strictEqual(
+      deriveSessionBadge(
+        session("idle", {
+          recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
+        })
+      ),
+      "done"
+    );
+    assert.strictEqual(
+      deriveSessionBadge(
+        session("idle", {
+          recentEvents: [{ event: "event_msg:task_complete", state: "attention", at: 1 }],
+        })
+      ),
+      "done"
+    );
+    assert.strictEqual(
+      deriveSessionBadge(
+        session("idle", {
+          requiresCompletionAck: true,
+          recentEvents: [{ event: "stale-cleanup", state: "sleeping", at: 1 }],
+        })
+      ),
+      "done"
+    );
+    assert.strictEqual(
+      deriveSessionBadge(
+        session("idle", {
+          recentEvents: [{ event: "PostToolUseFailure", state: "idle", at: 1 }],
+        })
+      ),
+      "interrupted"
+    );
+    assert.strictEqual(
+      deriveSessionBadge(
+        session("idle", {
+          recentEvents: [{ event: "StopFailure", state: "idle", at: 1 }],
+        })
+      ),
+      "interrupted"
+    );
+    assert.strictEqual(
+      deriveSessionBadge(
+        session("idle", {
+          recentEvents: [{ event: "ApiError", state: "idle", at: 1 }],
+        })
+      ),
+      "interrupted"
+    );
     assert.strictEqual(deriveSessionBadge(null), "idle");
   });
 });
@@ -646,33 +817,45 @@ describe("state-session-snapshot builder", () => {
         createdAt: 30,
       },
     ];
-    const snapshot = buildSessionSnapshot(new Map([
-      ["eligible", session("working", {
-        agentId: "claude-code",
-        sessionAutomationIdentity: { eligible: true, reason: "verified" },
-      })],
-      ["blocked", session("working", {
-        agentId: "opencode",
-        sessionAutomationIdentity: { eligible: false, reason: "association-unverified" },
-      })],
-    ]), {
-      permissionAutomationMode: "off",
-      sessionAutomationRecords: records,
-    });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "eligible",
+          session("working", {
+            agentId: "claude-code",
+            sessionAutomationIdentity: { eligible: true, reason: "verified" },
+          }),
+        ],
+        [
+          "blocked",
+          session("working", {
+            agentId: "opencode",
+            sessionAutomationIdentity: { eligible: false, reason: "association-unverified" },
+          }),
+        ],
+      ]),
+      {
+        permissionAutomationMode: "off",
+        sessionAutomationRecords: records,
+      }
+    );
     const byId = new Map(snapshot.sessions.map((entry) => [entry.id, entry]));
-    assert.deepStrictEqual({
-      mode: byId.get("eligible").sessionAutomationMode,
-      grantId: byId.get("eligible").sessionAutomationGrantId,
-      effective: byId.get("eligible").sessionAutomationEffectiveMode,
-      canConfigure: byId.get("eligible").canConfigureSessionAutomation,
-      disabledReason: byId.get("eligible").sessionAutomationDisabledReason,
-    }, {
-      mode: "auto-tools",
-      grantId: "g-current",
-      effective: "auto-tools",
-      canConfigure: true,
-      disabledReason: null,
-    });
+    assert.deepStrictEqual(
+      {
+        mode: byId.get("eligible").sessionAutomationMode,
+        grantId: byId.get("eligible").sessionAutomationGrantId,
+        effective: byId.get("eligible").sessionAutomationEffectiveMode,
+        canConfigure: byId.get("eligible").canConfigureSessionAutomation,
+        disabledReason: byId.get("eligible").sessionAutomationDisabledReason,
+      },
+      {
+        mode: "auto-tools",
+        grantId: "g-current",
+        effective: "auto-tools",
+        canConfigure: true,
+        disabledReason: null,
+      }
+    );
     assert.equal(byId.get("blocked").canConfigureSessionAutomation, false);
     assert.equal(byId.get("blocked").sessionAutomationDisabledReason, "association-unverified");
     assert.equal(
@@ -680,51 +863,66 @@ describe("state-session-snapshot builder", () => {
       "off",
       "an existing record remains the displayed effective mode even if the identity later becomes ineligible"
     );
-    assert.deepStrictEqual(snapshot.sessionAutomationOrphans, [{
-      agentId: "claude-code",
-      sessionId: "hidden",
-      mode: "off",
-      sessionAutomationGrantId: "g-orphan",
-      displayLabel: "hidden project",
-      createdAt: 20,
-    }]);
+    assert.deepStrictEqual(snapshot.sessionAutomationOrphans, [
+      {
+        agentId: "claude-code",
+        sessionId: "hidden",
+        mode: "off",
+        sessionAutomationGrantId: "g-orphan",
+        displayLabel: "hidden project",
+        createdAt: 20,
+      },
+    ]);
     assert.match(sessionSnapshotSignature(snapshot), /g-orphan/);
   });
 
   it("builds ordered dashboard/menu groups and HUD summary with injected deps", () => {
     const sessions = new Map([
-      ["old-working", session("working", {
-        updatedAt: 1000,
-        cwd: "/tmp/old-project",
-        sessionTitle: "Fix login",
-        editor: "code",
-        platform: "webui",
-        model: "gpt-5.4",
-        provider: "openai",
-        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      })],
-      ["latest-remote", session("idle", {
-        updatedAt: 3000,
-        cwd: "/tmp/latest-project",
-        agentId: "codex",
-        host: "remote-box",
-        headless: true,
-        recentEvents: [{ event: "MysteryEvent", state: "idle", at: 2900 }],
-      })],
-      ["error-local", session("error", {
-        updatedAt: 2000,
-        cwd: "/tmp/error-project",
-        agentId: "missing-agent",
-      })],
+      [
+        "old-working",
+        session("working", {
+          updatedAt: 1000,
+          cwd: "/tmp/old-project",
+          sessionTitle: "Fix login",
+          editor: "code",
+          platform: "webui",
+          model: "gpt-5.4",
+          provider: "openai",
+          recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+        }),
+      ],
+      [
+        "latest-remote",
+        session("idle", {
+          updatedAt: 3000,
+          cwd: "/tmp/latest-project",
+          agentId: "codex",
+          host: "remote-box",
+          headless: true,
+          recentEvents: [{ event: "MysteryEvent", state: "idle", at: 2900 }],
+        }),
+      ],
+      [
+        "error-local",
+        session("error", {
+          updatedAt: 2000,
+          cwd: "/tmp/error-project",
+          agentId: "missing-agent",
+        }),
+      ],
     ]);
 
     const snapshot = buildSessionSnapshot(sessions, {
       statePriority: STATE_PRIORITY,
-      getAgentIconUrl: (agentId) => agentId === "missing-agent" ? null : `icon:${agentId}`,
+      getAgentIconUrl: (agentId) => (agentId === "missing-agent" ? null : `icon:${agentId}`),
     });
 
     assert.deepStrictEqual(snapshot.orderedIds, ["latest-remote", "error-local", "old-working"]);
-    assert.deepStrictEqual(snapshot.menuOrderedIds, ["error-local", "old-working", "latest-remote"]);
+    assert.deepStrictEqual(snapshot.menuOrderedIds, [
+      "error-local",
+      "old-working",
+      "latest-remote",
+    ]);
     assert.deepStrictEqual(snapshot.groups, [
       { host: "", ids: ["error-local", "old-working"], displayHost: "" },
       { host: "remote-box", ids: ["latest-remote"], displayHost: "remote-box" },
@@ -750,38 +948,56 @@ describe("state-session-snapshot builder", () => {
       at: 900,
     });
 
-    const taskCompleteSnapshot = buildSessionSnapshot(new Map([
-      ["remote-complete", session("idle", {
-        agentId: "codex",
-        host: "remote-box",
-        recentEvents: [{ event: "event_msg:task_complete", state: "attention", at: 3300 }],
-      })],
-      ["local-complete", session("idle", {
-        agentId: "codex",
-        host: null,
-        recentEvents: [{ event: "event_msg:task_complete", state: "attention", at: 3400 }],
-      })],
-      ["remote-stale-complete", session("idle", {
-        agentId: "codex",
-        host: "remote-box",
-        requiresCompletionAck: true,
-        recentEvents: [
-          { event: "event_msg:task_complete", state: "attention", at: 3500 },
-          { event: "stale-cleanup", state: "sleeping", at: 3600 },
+    const taskCompleteSnapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "remote-complete",
+          session("idle", {
+            agentId: "codex",
+            host: "remote-box",
+            recentEvents: [{ event: "event_msg:task_complete", state: "attention", at: 3300 }],
+          }),
         ],
-      })],
-    ]), { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
-    const taskComplete = taskCompleteSnapshot.sessions.find((entry) => entry.id === "remote-complete");
+        [
+          "local-complete",
+          session("idle", {
+            agentId: "codex",
+            host: null,
+            recentEvents: [{ event: "event_msg:task_complete", state: "attention", at: 3400 }],
+          }),
+        ],
+        [
+          "remote-stale-complete",
+          session("idle", {
+            agentId: "codex",
+            host: "remote-box",
+            requiresCompletionAck: true,
+            recentEvents: [
+              { event: "event_msg:task_complete", state: "attention", at: 3500 },
+              { event: "stale-cleanup", state: "sleeping", at: 3600 },
+            ],
+          }),
+        ],
+      ]),
+      { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null }
+    );
+    const taskComplete = taskCompleteSnapshot.sessions.find(
+      (entry) => entry.id === "remote-complete"
+    );
     assert.strictEqual(taskComplete.badge, "done");
     assert.deepStrictEqual(taskComplete.lastEvent, {
       labelKey: "eventLabelStop",
       rawEvent: "event_msg:task_complete",
       at: 3300,
     });
-    const localComplete = taskCompleteSnapshot.sessions.find((entry) => entry.id === "local-complete");
+    const localComplete = taskCompleteSnapshot.sessions.find(
+      (entry) => entry.id === "local-complete"
+    );
     assert.strictEqual(localComplete.badge, "done");
     assert.strictEqual(localComplete.requiresCompletionAck, false);
-    const staleComplete = taskCompleteSnapshot.sessions.find((entry) => entry.id === "remote-stale-complete");
+    const staleComplete = taskCompleteSnapshot.sessions.find(
+      (entry) => entry.id === "remote-stale-complete"
+    );
     assert.strictEqual(staleComplete.badge, "done");
     assert.deepStrictEqual(staleComplete.lastEvent, {
       labelKey: "eventLabelStop",
@@ -800,12 +1016,18 @@ describe("state-session-snapshot builder", () => {
   });
 
   it("gives prompt expansion the translated user-prompt label", () => {
-    const entry = buildSessionSnapshotEntry("design", session("thinking", {
-      agentId: "claude-code",
-      recentEvents: [{ event: "UserPromptExpansion", state: "thinking", at: 1234 }],
-    }), { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
+    const entry = buildSessionSnapshotEntry(
+      "design",
+      session("thinking", {
+        agentId: "claude-code",
+        recentEvents: [{ event: "UserPromptExpansion", state: "thinking", at: 1234 }],
+      }),
+      { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null }
+    );
     assert.deepStrictEqual(entry.lastEvent, {
-      labelKey: "eventLabelUserPromptSubmit", rawEvent: "UserPromptExpansion", at: 1234,
+      labelKey: "eventLabelUserPromptSubmit",
+      rawEvent: "UserPromptExpansion",
+      at: 1234,
     });
   });
 
@@ -815,20 +1037,29 @@ describe("state-session-snapshot builder", () => {
       profileId: "local",
       rawSessionId: rawCodexSessionId,
     });
-    const snapshot = buildSessionSnapshot(new Map([
-      ["terminal", session("working", { sourcePid: 123 })],
-      ["webui", session("working", { sourcePid: 456, platform: "webui" })],
-      ["remote-orca", session("working", {
-        host: "remote-box",
-        orcaPaneKey: "tab-remote:leaf-remote",
-      })],
-      [scopedCodexSessionId, session("working", {
-        agentId: "codex",
-        rawSessionId: rawCodexSessionId,
-        codexOriginator: "codex_work_desktop",
-        codexSource: "vscode",
-      })],
-    ]), { focusHostPlatform: "darwin" });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        ["terminal", session("working", { sourcePid: 123 })],
+        ["webui", session("working", { sourcePid: 456, platform: "webui" })],
+        [
+          "remote-orca",
+          session("working", {
+            host: "remote-box",
+            orcaPaneKey: "tab-remote:leaf-remote",
+          }),
+        ],
+        [
+          scopedCodexSessionId,
+          session("working", {
+            agentId: "codex",
+            rawSessionId: rawCodexSessionId,
+            codexOriginator: "codex_work_desktop",
+            codexSource: "vscode",
+          }),
+        ],
+      ]),
+      { focusHostPlatform: "darwin" }
+    );
 
     const byId = new Map(snapshot.sessions.map((entry) => [entry.id, entry]));
     assert.strictEqual(byId.get("terminal").canFocus, true);
@@ -852,39 +1083,64 @@ describe("state-session-snapshot builder", () => {
       profileId: "local",
       rawSessionId: `codex-profile:company:${rawSessionId}`,
     });
-    const snapshot = buildSessionSnapshot(new Map([
-      [personalId, session("working", { agentId: "codex", rawSessionId, sourcePid: 123 })],
-      [companyId, session("working", {
-        agentId: "codex",
-        rawSessionId,
-        codexProfileId: "company",
-        codexProfileLabel: "Company",
-        codexOriginator: "codex_work_desktop",
-        sourcePid: 123,
-      })],
-    ]), { focusHostPlatform: "darwin" });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [personalId, session("working", { agentId: "codex", rawSessionId, sourcePid: 123 })],
+        [
+          companyId,
+          session("working", {
+            agentId: "codex",
+            rawSessionId,
+            codexProfileId: "company",
+            codexProfileLabel: "Company",
+            codexOriginator: "codex_work_desktop",
+            sourcePid: 123,
+          }),
+        ],
+      ]),
+      { focusHostPlatform: "darwin" }
+    );
     const byId = new Map(snapshot.sessions.map((entry) => [entry.id, entry]));
 
     assert.equal(byId.get(personalId).canFocus, true);
     assert.equal(byId.get(companyId).codexProfileLabel, "Company");
     assert.equal(byId.get(companyId).canFocus, false);
     assert.equal(byId.get(companyId).focusTarget, null);
-    assert.notEqual(sessionSnapshotSignature(snapshot), sessionSnapshotSignature(buildSessionSnapshot(new Map([
-      [personalId, session("working", { agentId: "codex", rawSessionId, sourcePid: 123 })],
-      [companyId, session("working", {
-        agentId: "codex", rawSessionId, codexProfileId: "company", codexProfileLabel: "Work", sourcePid: 123,
-      })],
-    ]), { focusHostPlatform: "darwin" })));
+    assert.notEqual(
+      sessionSnapshotSignature(snapshot),
+      sessionSnapshotSignature(
+        buildSessionSnapshot(
+          new Map([
+            [personalId, session("working", { agentId: "codex", rawSessionId, sourcePid: 123 })],
+            [
+              companyId,
+              session("working", {
+                agentId: "codex",
+                rawSessionId,
+                codexProfileId: "company",
+                codexProfileLabel: "Work",
+                sourcePid: 123,
+              }),
+            ],
+          ]),
+          { focusHostPlatform: "darwin" }
+        )
+      )
+    );
   });
 
   it("passes the reason a Linux terminal cannot be focused on to the renderers", () => {
-    const saved = { XDG_SESSION_TYPE: process.env.XDG_SESSION_TYPE, XDG_CURRENT_DESKTOP: process.env.XDG_CURRENT_DESKTOP };
+    const saved = {
+      XDG_SESSION_TYPE: process.env.XDG_SESSION_TYPE,
+      XDG_CURRENT_DESKTOP: process.env.XDG_CURRENT_DESKTOP,
+    };
     process.env.XDG_SESSION_TYPE = "wayland";
     process.env.XDG_CURRENT_DESKTOP = "GNOME";
     try {
-      const snapshot = buildSessionSnapshot(new Map([
-        ["terminal", session("working", { sourcePid: 123 })],
-      ]), { focusHostPlatform: "linux" });
+      const snapshot = buildSessionSnapshot(
+        new Map([["terminal", session("working", { sourcePid: 123 })]]),
+        { focusHostPlatform: "linux" }
+      );
       assert.strictEqual(snapshot.sessions[0].canFocus, false);
       assert.strictEqual(snapshot.sessions[0].focusUnavailableReason, "linux-wayland-window-raise");
     } finally {
@@ -896,27 +1152,47 @@ describe("state-session-snapshot builder", () => {
   });
 
   it("issue #1001: keeps pane targets focusable after a Wayland session snapshot", () => {
-    const saved = { XDG_SESSION_TYPE: process.env.XDG_SESSION_TYPE, XDG_CURRENT_DESKTOP: process.env.XDG_CURRENT_DESKTOP };
+    const saved = {
+      XDG_SESSION_TYPE: process.env.XDG_SESSION_TYPE,
+      XDG_CURRENT_DESKTOP: process.env.XDG_CURRENT_DESKTOP,
+    };
     process.env.XDG_SESSION_TYPE = "wayland";
     process.env.XDG_CURRENT_DESKTOP = "GNOME";
     try {
       const sessions = new Map([
-        ["tmux-socket", session("working", { sourcePid: 123, tmuxSocket: "/tmp/tmux-1000/default" })],
+        [
+          "tmux-socket",
+          session("working", { sourcePid: 123, tmuxSocket: "/tmp/tmux-1000/default" }),
+        ],
         ["tmux-client", session("working", { sourcePid: 124, tmuxClient: "/dev/pts/1" })],
         ["herdr", session("working", { sourcePid: 125, herdrPaneId: "w1:p1" })],
         ["editor", session("working", { sourcePid: 126, editor: "code" })],
         ["plain", session("working", { sourcePid: 127 })],
         ["bad-herdr", session("working", { sourcePid: 128, herdrPaneId: "--help:x" })],
-        ["remote", session("working", { sourcePid: 129, tmuxSocket: "/tmp/remote-tmux", host: "remote-box" })],
+        [
+          "remote",
+          session("working", {
+            sourcePid: 129,
+            tmuxSocket: "/tmp/remote-tmux",
+            host: "remote-box",
+          }),
+        ],
         ["no-pid", session("working", { tmuxSocket: "/tmp/no-pid-tmux" })],
-        ["headless", session("working", { sourcePid: 130, tmuxClient: "/dev/pts/2", headless: true })],
+        [
+          "headless",
+          session("working", { sourcePid: 130, tmuxClient: "/dev/pts/2", headless: true }),
+        ],
         ["sleeping", session("sleeping", { sourcePid: 131, herdrPaneId: "w1:p2" })],
       ]);
-      for (const options of [{ focusHostPlatform: "linux", osPlatform: "win32" }, { osPlatform: "linux" }]) {
+      for (const options of [
+        { focusHostPlatform: "linux", osPlatform: "win32" },
+        { osPlatform: "linux" },
+      ]) {
         const snapshot = buildSessionSnapshot(sessions, options);
-        assert.deepStrictEqual(getFocusableLocalHudSessionIds(snapshot, { osPlatform: "linux" }).sort(), [
-          "editor", "herdr", "tmux-client", "tmux-socket",
-        ]);
+        assert.deepStrictEqual(
+          getFocusableLocalHudSessionIds(snapshot, { osPlatform: "linux" }).sort(),
+          ["editor", "herdr", "tmux-client", "tmux-socket"]
+        );
         const byId = new Map(snapshot.sessions.map((entry) => [entry.id, entry]));
         for (const id of ["tmux-socket", "tmux-client", "herdr", "editor"]) {
           assert.strictEqual(byId.get(id).canFocus, true, id);
@@ -941,15 +1217,21 @@ describe("state-session-snapshot builder", () => {
   });
 
   it("offers the terminal jump for a herdr-hosted session with a Desktop originator (#1139)", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["codex:019e115a-4df2-7ed0-b90e-8e6345aca777", session("working", {
-        agentId: "codex",
-        codexOriginator: "codex_work_desktop",
-        sourcePid: 900,
-        herdrPaneId: "w1:p1",
-        herdrSocket: "/tmp/herdr.sock",
-      })],
-    ]), { focusHostPlatform: "darwin" });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "codex:019e115a-4df2-7ed0-b90e-8e6345aca777",
+          session("working", {
+            agentId: "codex",
+            codexOriginator: "codex_work_desktop",
+            sourcePid: 900,
+            herdrPaneId: "w1:p1",
+            herdrSocket: "/tmp/herdr.sock",
+          }),
+        ],
+      ]),
+      { focusHostPlatform: "darwin" }
+    );
 
     const [entry] = snapshot.sessions;
     assert.strictEqual(entry.canFocus, true);
@@ -971,42 +1253,64 @@ describe("state-session-snapshot builder", () => {
     assert.strictEqual(entry.canFocus, true);
     assert.deepStrictEqual(entry.focusTarget, { type: "dsh-desktop", url: "dsh://open" });
 
-    const withoutCarrier = buildSessionSnapshot(new Map([[
-      "dsh",
-      session("working", { agentId: "deepseek-harness" }),
-    ]]), { focusHostPlatform: "darwin" });
+    const withoutCarrier = buildSessionSnapshot(
+      new Map([["dsh", session("working", { agentId: "deepseek-harness" })]]),
+      { focusHostPlatform: "darwin" }
+    );
     assert.strictEqual(withoutCarrier.sessions[0].dshCarrier, null);
     assert.strictEqual(withoutCarrier.sessions[0].canFocus, false);
-    assert.notStrictEqual(sessionSnapshotSignature(snapshot), sessionSnapshotSignature(withoutCarrier));
+    assert.notStrictEqual(
+      sessionSnapshotSignature(snapshot),
+      sessionSnapshotSignature(withoutCarrier)
+    );
   });
 
   it("moves the snapshot signature when only the DSH carrier differs", () => {
     // On Linux the carrier grants no focus target, so canFocus and focusTarget
     // are identical in both snapshots; only the raw dshCarrier field differs.
-    const withCarrier = buildSessionSnapshot(new Map([
-      ["dsh", session("working", { agentId: "deepseek-harness", dshCarrier: "desktop" })],
-    ]), { focusHostPlatform: "linux" });
-    const withoutCarrier = buildSessionSnapshot(new Map([
-      ["dsh", session("working", { agentId: "deepseek-harness" })],
-    ]), { focusHostPlatform: "linux" });
+    const withCarrier = buildSessionSnapshot(
+      new Map([
+        ["dsh", session("working", { agentId: "deepseek-harness", dshCarrier: "desktop" })],
+      ]),
+      { focusHostPlatform: "linux" }
+    );
+    const withoutCarrier = buildSessionSnapshot(
+      new Map([["dsh", session("working", { agentId: "deepseek-harness" })]]),
+      { focusHostPlatform: "linux" }
+    );
 
     assert.strictEqual(withCarrier.sessions[0].canFocus, withoutCarrier.sessions[0].canFocus);
-    assert.deepStrictEqual(withCarrier.sessions[0].focusTarget, withoutCarrier.sessions[0].focusTarget);
-    assert.notStrictEqual(sessionSnapshotSignature(withCarrier), sessionSnapshotSignature(withoutCarrier));
+    assert.deepStrictEqual(
+      withCarrier.sessions[0].focusTarget,
+      withoutCarrier.sessions[0].focusTarget
+    );
+    assert.notStrictEqual(
+      sessionSnapshotSignature(withCarrier),
+      sessionSnapshotSignature(withoutCarrier)
+    );
   });
 
   it("exposes Codex Desktop thread focus targets on Windows snapshots", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["codex:019e115a-4df2-7ed0-b90e-8e6345aca777", session("working", {
-        agentId: "codex",
-        codexOriginator: "codex_work_desktop",
-        sourcePid: 123,
-      })],
-      ["codex:019e115b-4df2-7ed0-b90e-8e6345aca777", session("working", {
-        agentId: "codex",
-        codexOriginator: "Codex Desktop",
-      })],
-    ]), { focusHostPlatform: "win32" });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "codex:019e115a-4df2-7ed0-b90e-8e6345aca777",
+          session("working", {
+            agentId: "codex",
+            codexOriginator: "codex_work_desktop",
+            sourcePid: 123,
+          }),
+        ],
+        [
+          "codex:019e115b-4df2-7ed0-b90e-8e6345aca777",
+          session("working", {
+            agentId: "codex",
+            codexOriginator: "Codex Desktop",
+          }),
+        ],
+      ]),
+      { focusHostPlatform: "win32" }
+    );
 
     const byId = new Map(snapshot.sessions.map((entry) => [entry.id, entry]));
     assert.strictEqual(byId.get("codex:019e115a-4df2-7ed0-b90e-8e6345aca777").canFocus, true);
@@ -1020,12 +1324,18 @@ describe("state-session-snapshot builder", () => {
       url: "codex://threads/019e115b-4df2-7ed0-b90e-8e6345aca777",
     });
 
-    const nonWindowsSnapshot = buildSessionSnapshot(new Map([
-      ["codex:019e115b-4df2-7ed0-b90e-8e6345aca777", session("working", {
-        agentId: "codex",
-        codexOriginator: "Codex Desktop",
-      })],
-    ]), { focusHostPlatform: "darwin" });
+    const nonWindowsSnapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "codex:019e115b-4df2-7ed0-b90e-8e6345aca777",
+          session("working", {
+            agentId: "codex",
+            codexOriginator: "Codex Desktop",
+          }),
+        ],
+      ]),
+      { focusHostPlatform: "darwin" }
+    );
     assert.deepStrictEqual(nonWindowsSnapshot.sessions[0].focusTarget, {
       type: "codex-thread",
       url: "codex://threads/019e115b-4df2-7ed0-b90e-8e6345aca777",
@@ -1033,13 +1343,18 @@ describe("state-session-snapshot builder", () => {
   });
 
   it("exposes assistant last output for completion companion consumers", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["done", session("idle", {
-        assistantLastOutput: "Final assistant text",
-        assistantLastOutputTruncated: true,
-        recentEvents: [{ event: "Stop", state: "attention", at: 1 }],
-      })],
-    ]));
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "done",
+          session("idle", {
+            assistantLastOutput: "Final assistant text",
+            assistantLastOutputTruncated: true,
+            recentEvents: [{ event: "Stop", state: "attention", at: 1 }],
+          }),
+        ],
+      ])
+    );
     const entry = snapshot.sessions.find((s) => s.id === "done");
     assert.strictEqual(entry.assistantLastOutput, "Final assistant text");
     assert.strictEqual(entry.assistantLastOutputTruncated, true);
@@ -1052,26 +1367,35 @@ describe("state-session-snapshot builder", () => {
       agentPid: null,
       recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
     });
-    const snapshot = buildSessionSnapshot(new Map([
-      ["headless", session("working", { sourcePid: 123, headless: true })],
-      ["sleeping", session("sleeping", { sourcePid: 123 })],
-      ["remote", session("working", { sourcePid: 123, host: "remote-box" })],
-      ["hidden", hiddenEndedSession],
-      ["codex:019e115a-4df2-7ed0-b90e-8e6345aca777", session("working", {
-        agentId: "codex",
-        codexOriginator: "Codex Desktop",
-        headless: true,
-      })],
-    ]), {
-      sessionHudCleanupDetached: true,
-      isProcessAlive: () => false,
-    });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        ["headless", session("working", { sourcePid: 123, headless: true })],
+        ["sleeping", session("sleeping", { sourcePid: 123 })],
+        ["remote", session("working", { sourcePid: 123, host: "remote-box" })],
+        ["hidden", hiddenEndedSession],
+        [
+          "codex:019e115a-4df2-7ed0-b90e-8e6345aca777",
+          session("working", {
+            agentId: "codex",
+            codexOriginator: "Codex Desktop",
+            headless: true,
+          }),
+        ],
+      ]),
+      {
+        sessionHudCleanupDetached: true,
+        isProcessAlive: () => false,
+      }
+    );
 
     for (const entry of snapshot.sessions) {
       assert.strictEqual(entry.canFocus, false, entry.id);
       assert.strictEqual(entry.focusTarget, null, entry.id);
     }
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "hidden").hiddenFromHud, true);
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "hidden").hiddenFromHud,
+      true
+    );
   });
 
   it("issue #1103: batches local Codex titles per snapshot", () => {
@@ -1081,7 +1405,9 @@ describe("state-session-snapshot builder", () => {
     const originalOpenSync = fs.openSync;
     let indexOpens = 0;
     const localSessions = ["one", "two", "three"].map((name, i) => [
-      i === 2 ? `codex:${name}` : makeSessionKey({ profileId: "local", rawSessionId: `codex:${name}` }),
+      i === 2
+        ? `codex:${name}`
+        : makeSessionKey({ profileId: "local", rawSessionId: `codex:${name}` }),
       session("working", {
         agentId: "codex",
         ...(i === 2 ? {} : { rawSessionId: `codex:${name}` }),
@@ -1089,30 +1415,39 @@ describe("state-session-snapshot builder", () => {
       }),
     ]);
     const otherSessions = [
-      ["remote", session("working", {
-        agentId: "codex", rawSessionId: "codex:remote", host: "devbox", sessionTitle: "Remote title",
-      })],
+      [
+        "remote",
+        session("working", {
+          agentId: "codex",
+          rawSessionId: "codex:remote",
+          host: "devbox",
+          sessionTitle: "Remote title",
+        }),
+      ],
       ["claude", session("working", { rawSessionId: "codex:one", sessionTitle: "Claude title" })],
     ];
     try {
       process.env.CODEX_HOME = codexDir;
-      fs.writeFileSync(indexFile, ["one", "two", "three", "remote"].map((name) =>
-        JSON.stringify({ id: name, thread_name: `Index ${name}` })
-      ).join("\n") + "\n");
-      fs.openSync = function(file, ...args) {
+      fs.writeFileSync(
+        indexFile,
+        ["one", "two", "three", "remote"]
+          .map((name) => JSON.stringify({ id: name, thread_name: `Index ${name}` }))
+          .join("\n") + "\n"
+      );
+      fs.openSync = function (file, ...args) {
         if (file === indexFile) indexOpens++;
         return originalOpenSync.call(this, file, ...args);
       };
       const snapshot = buildSessionSnapshot(new Map([...localSessions, ...otherSessions]));
       assert.strictEqual(indexOpens, 1);
       for (const [i, [id]] of localSessions.entries()) {
-        const entry = snapshot.sessions.find((entry) => entry.id === id);
+        const entry = snapshot.sessions.find((item) => item.id === id);
         const title = `Index ${["one", "two", "three"][i]}`;
         assert.strictEqual(entry.sessionTitle, title);
         assert.strictEqual(entry.displayTitle, title);
       }
       for (const [id, stored] of otherSessions) {
-        const entry = snapshot.sessions.find((entry) => entry.id === id);
+        const entry = snapshot.sessions.find((item) => item.id === id);
         assert.strictEqual(entry.sessionTitle, stored.sessionTitle);
         assert.strictEqual(entry.displayTitle, stored.sessionTitle);
       }
@@ -1132,29 +1467,38 @@ describe("state-session-snapshot builder", () => {
     const codexId = makeSessionKey({ profileId: "local", rawSessionId: "codex:abc" });
     const kiroId = makeSessionKey({ profileId: "local", rawSessionId: "default" });
     const sessions = new Map([
-      [claudeId, session("working", {
-        updatedAt: 3000,
-        cwd: "/repo/a",
-        agentId: "claude-code",
-        profileId: "local",
-        rawSessionId: "claude-local",
-        sessionTitle: "Raw title",
-      })],
-      [codexId, session("thinking", {
-        updatedAt: 2000,
-        cwd: "/repo/b",
-        agentId: "codex",
-        profileId: "local",
-        rawSessionId: "codex:abc",
-        sessionTitle: "Auto Summary",
-      })],
-      [kiroId, session("working", {
-        updatedAt: 1000,
-        cwd: "/repo/c",
-        agentId: "kiro-cli",
-        profileId: "local",
-        rawSessionId: "default",
-      })],
+      [
+        claudeId,
+        session("working", {
+          updatedAt: 3000,
+          cwd: "/repo/a",
+          agentId: "claude-code",
+          profileId: "local",
+          rawSessionId: "claude-local",
+          sessionTitle: "Raw title",
+        }),
+      ],
+      [
+        codexId,
+        session("thinking", {
+          updatedAt: 2000,
+          cwd: "/repo/b",
+          agentId: "codex",
+          profileId: "local",
+          rawSessionId: "codex:abc",
+          sessionTitle: "Auto Summary",
+        }),
+      ],
+      [
+        kiroId,
+        session("working", {
+          updatedAt: 1000,
+          cwd: "/repo/c",
+          agentId: "kiro-cli",
+          profileId: "local",
+          rawSessionId: "default",
+        }),
+      ],
     ]);
 
     const snapshot = buildSessionSnapshot(sessions, {
@@ -1164,14 +1508,20 @@ describe("state-session-snapshot builder", () => {
         "local|kiro-cli|default": { title: "Legacy Kiro", updatedAt: 100 },
         "local|kiro-cli|default|cwd:%2Frepo%2Fc": { title: "Kiro repo C", updatedAt: 200 },
       },
-      readCodexThreadName: (id) => id === "codex:abc" ? "Thread name" : null,
+      readCodexThreadName: (id) => (id === "codex:abc" ? "Thread name" : null),
     });
 
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === claudeId).displayTitle, "Claude review");
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === claudeId).displayTitle,
+      "Claude review"
+    );
     const codex = snapshot.sessions.find((entry) => entry.id === codexId);
     assert.strictEqual(codex.sessionTitle, "Thread name");
     assert.strictEqual(codex.displayTitle, "Thread name");
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === kiroId).displayTitle, "Kiro repo C");
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === kiroId).displayTitle,
+      "Kiro repo C"
+    );
 
     assert.deepStrictEqual(
       [...getActiveSessionAliasKeys(sessions)].sort(),
@@ -1184,16 +1534,22 @@ describe("state-session-snapshot builder", () => {
   });
 
   it("includes contextUsage in snapshot entries", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        contextUsage: {
-          used: 1000,
-          limit: 200000,
-          percent: 1,
-          source: "claude",
-        },
-      })],
-    ]), { statePriority: STATE_PRIORITY });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            contextUsage: {
+              used: 1000,
+              limit: 200000,
+              percent: 1,
+              source: "claude",
+            },
+          }),
+        ],
+      ]),
+      { statePriority: STATE_PRIORITY }
+    );
 
     assert.deepStrictEqual(snapshot.sessions[0].contextUsage, {
       used: 1000,
@@ -1204,21 +1560,27 @@ describe("state-session-snapshot builder", () => {
     assert.strictEqual(
       Object.prototype.hasOwnProperty.call(snapshot.sessions[0], "contextUsageOrigin"),
       false,
-      "source authority is internal state, not renderer-facing data",
+      "source authority is internal state, not renderer-facing data"
     );
   });
 
   it("carries the opencode source through snapshot entries (#830)", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["opencode:s1", session("working", {
-        contextUsage: {
-          used: 32000,
-          limit: 128000,
-          percent: 25,
-          source: "opencode",
-        },
-      })],
-    ]), { statePriority: STATE_PRIORITY });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "opencode:s1",
+          session("working", {
+            contextUsage: {
+              used: 32000,
+              limit: 128000,
+              percent: 25,
+              source: "opencode",
+            },
+          }),
+        ],
+      ]),
+      { statePriority: STATE_PRIORITY }
+    );
 
     assert.deepStrictEqual(snapshot.sessions[0].contextUsage, {
       used: 32000,
@@ -1230,18 +1592,30 @@ describe("state-session-snapshot builder", () => {
 
   it("ignores internal context authority when computing the renderer snapshot signature", () => {
     const opts = { statePriority: STATE_PRIORITY };
-    const transcript = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        contextUsage: { used: 1000, limit: 200000, percent: 1, source: "claude" },
-        contextUsageOrigin: "claude-transcript",
-      })],
-    ]), opts);
-    const statusline = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        contextUsage: { used: 1000, limit: 200000, percent: 1, source: "claude" },
-        contextUsageOrigin: "claude-statusline",
-      })],
-    ]), opts);
+    const transcript = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            contextUsage: { used: 1000, limit: 200000, percent: 1, source: "claude" },
+            contextUsageOrigin: "claude-transcript",
+          }),
+        ],
+      ]),
+      opts
+    );
+    const statusline = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            contextUsage: { used: 1000, limit: 200000, percent: 1, source: "claude" },
+            contextUsageOrigin: "claude-statusline",
+          }),
+        ],
+      ]),
+      opts
+    );
 
     assert.strictEqual(sessionSnapshotSignature(transcript), sessionSnapshotSignature(statusline));
   });
@@ -1250,14 +1624,19 @@ describe("state-session-snapshot builder", () => {
   // enters the snapshot as a top-level list injected by the caller, never
   // as a per-session field.
   it("passes the injected accountQuota through and defaults it to empty", () => {
-    const accountQuota = [{
-      host: null,
-      claudeQuota: {
-        group: { claudeWeekly: { usedPercent: 41, resetAt: 1738831180000 } },
-        updatedAt: 1738000000000,
+    const accountQuota = [
+      {
+        host: null,
+        claudeQuota: {
+          group: { claudeWeekly: { usedPercent: 41, resetAt: 1738831180000 } },
+          updatedAt: 1738000000000,
+        },
       },
-    }];
-    const withQuota = buildSessionSnapshot(new Map(), { statePriority: STATE_PRIORITY, accountQuota });
+    ];
+    const withQuota = buildSessionSnapshot(new Map(), {
+      statePriority: STATE_PRIORITY,
+      accountQuota,
+    });
     const withoutQuota = buildSessionSnapshot(new Map(), { statePriority: STATE_PRIORITY });
 
     assert.deepStrictEqual(withQuota.accountQuota, accountQuota);
@@ -1281,7 +1660,16 @@ describe("state-session-snapshot builder", () => {
     });
     const changedGroup = buildSessionSnapshot(new Map(), {
       ...base,
-      accountQuota: [{ host: "pi", claudeQuota: { group: { claudeWeekly: { usedPercent: 55 } }, updatedAt: 2, lastSeenAt: 60000 } }],
+      accountQuota: [
+        {
+          host: "pi",
+          claudeQuota: {
+            group: { claudeWeekly: { usedPercent: 55 } },
+            updatedAt: 2,
+            lastSeenAt: 60000,
+          },
+        },
+      ],
     });
     const newerSeen = buildSessionSnapshot(new Map(), {
       ...base,
@@ -1301,60 +1689,87 @@ describe("state-session-snapshot builder", () => {
 
   it("snapshot signature tracks Spark group and lastSeenAt changes", () => {
     const base = { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null };
-    const build = (usedPercent, updatedAt, lastSeenAt) => buildSessionSnapshot(new Map(), {
-      ...base,
-      accountQuota: [{
-        host: null,
-        codexSparkQuota: {
-          group: { codexWeekly: { usedPercent, windowMinutes: 10080 } },
-          updatedAt,
-          lastSeenAt,
-        },
-      }],
-    });
+    const build = (usedPercent, updatedAt, lastSeenAt) =>
+      buildSessionSnapshot(new Map(), {
+        ...base,
+        accountQuota: [
+          {
+            host: null,
+            codexSparkQuota: {
+              group: { codexWeekly: { usedPercent, windowMinutes: 10080 } },
+              updatedAt,
+              lastSeenAt,
+            },
+          },
+        ],
+      });
     const original = build(7, 1, 60000);
     const stampOnly = build(7, 2, 60000);
     const changedValue = build(9, 2, 60000);
     const changedSeen = build(7, 1, 120000);
 
     assert.strictEqual(sessionSnapshotSignature(original), sessionSnapshotSignature(stampOnly));
-    assert.notStrictEqual(sessionSnapshotSignature(original), sessionSnapshotSignature(changedValue));
-    assert.notStrictEqual(sessionSnapshotSignature(original), sessionSnapshotSignature(changedSeen));
+    assert.notStrictEqual(
+      sessionSnapshotSignature(original),
+      sessionSnapshotSignature(changedValue)
+    );
+    assert.notStrictEqual(
+      sessionSnapshotSignature(original),
+      sessionSnapshotSignature(changedSeen)
+    );
   });
 
   it("snapshot signature tracks Kimi group and lastSeenAt changes", () => {
     const base = { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null };
-    const build = (usedPercent, updatedAt, lastSeenAt) => buildSessionSnapshot(new Map(), {
-      ...base,
-      accountQuota: [{
-        host: null,
-        kimiQuota: {
-          group: { kimiWeekly: { usedPercent, windowMinutes: 10080 } },
-          updatedAt,
-          lastSeenAt,
-        },
-      }],
-    });
+    const build = (usedPercent, updatedAt, lastSeenAt) =>
+      buildSessionSnapshot(new Map(), {
+        ...base,
+        accountQuota: [
+          {
+            host: null,
+            kimiQuota: {
+              group: { kimiWeekly: { usedPercent, windowMinutes: 10080 } },
+              updatedAt,
+              lastSeenAt,
+            },
+          },
+        ],
+      });
     const original = build(0, 1, 60000);
-    assert.strictEqual(sessionSnapshotSignature(original), sessionSnapshotSignature(build(0, 2, 60000)));
-    assert.notStrictEqual(sessionSnapshotSignature(original), sessionSnapshotSignature(build(1, 2, 60000)));
-    assert.notStrictEqual(sessionSnapshotSignature(original), sessionSnapshotSignature(build(0, 1, 120000)));
+    assert.strictEqual(
+      sessionSnapshotSignature(original),
+      sessionSnapshotSignature(build(0, 2, 60000))
+    );
+    assert.notStrictEqual(
+      sessionSnapshotSignature(original),
+      sessionSnapshotSignature(build(1, 2, 60000))
+    );
+    assert.notStrictEqual(
+      sessionSnapshotSignature(original),
+      sessionSnapshotSignature(build(0, 1, 120000))
+    );
   });
 
   it("marks detached ended idle sessions hidden from HUD only when cleanup is enabled and pid is dead", () => {
     const sessions = new Map([
-      ["done-local", session("idle", {
-        updatedAt: 3000,
-        sourcePid: 9999,
-        pidReachable: true,
-        recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
-      })],
-      ["idle-local", session("idle", {
-        updatedAt: 2000,
-        sourcePid: 9998,
-        pidReachable: true,
-        recentEvents: [{ event: "AfterAgent", state: "idle", at: 1900 }],
-      })],
+      [
+        "done-local",
+        session("idle", {
+          updatedAt: 3000,
+          sourcePid: 9999,
+          pidReachable: true,
+          recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
+        }),
+      ],
+      [
+        "idle-local",
+        session("idle", {
+          updatedAt: 2000,
+          sourcePid: 9998,
+          pidReachable: true,
+          recentEvents: [{ event: "AfterAgent", state: "idle", at: 1900 }],
+        }),
+      ],
     ]);
 
     const snapshot = buildSessionSnapshot(sessions, {
@@ -1363,108 +1778,173 @@ describe("state-session-snapshot builder", () => {
       isProcessAlive: () => false,
     });
 
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "done-local").hiddenFromHud, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "idle-local").hiddenFromHud, false);
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "done-local").hiddenFromHud,
+      true
+    );
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "idle-local").hiddenFromHud,
+      false
+    );
     assert.strictEqual(snapshot.hudTotalNonIdle, 1);
     assert.strictEqual(snapshot.hudLastSessionId, "idle-local");
   });
 
   it("hides older local Codex sessions that share one agent process from HUD", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["codex:old", session("working", {
-        agentId: "codex",
-        agentPid: 4242,
-        updatedAt: 1000,
-        cwd: "/repo/old",
-      })],
-      ["codex:new", session("idle", {
-        agentId: "codex",
-        agentPid: 4242,
-        updatedAt: 2000,
-        cwd: "/repo/new",
-        recentEvents: [{ event: "Stop", state: "attention", at: 1900 }],
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      getAgentIconUrl: () => null,
-    });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "codex:old",
+          session("working", {
+            agentId: "codex",
+            agentPid: 4242,
+            updatedAt: 1000,
+            cwd: "/repo/old",
+          }),
+        ],
+        [
+          "codex:new",
+          session("idle", {
+            agentId: "codex",
+            agentPid: 4242,
+            updatedAt: 2000,
+            cwd: "/repo/new",
+            recentEvents: [{ event: "Stop", state: "attention", at: 1900 }],
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        getAgentIconUrl: () => null,
+      }
+    );
 
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex:old").hiddenFromHud, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex:new").hiddenFromHud, false);
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "codex:old").hiddenFromHud,
+      true
+    );
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "codex:new").hiddenFromHud,
+      false
+    );
     assert.strictEqual(snapshot.hudTotalNonIdle, 1);
     assert.strictEqual(snapshot.hudLastSessionId, "codex:new");
     assert.deepStrictEqual(snapshot.orderedIds, ["codex:new", "codex:old"]);
-    assert.deepStrictEqual(snapshot.groups, [{ host: "", ids: ["codex:new", "codex:old"], displayHost: "" }]);
+    assert.deepStrictEqual(snapshot.groups, [
+      { host: "", ids: ["codex:new", "codex:old"], displayHost: "" },
+    ]);
   });
 
   it("keeps Codex Desktop sessions that share one agent process visible in HUD", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["codex:desktop-a", session("working", {
-        agentId: "codex",
-        agentPid: 4242,
-        codexOriginator: "codex_work_desktop",
-        updatedAt: 1000,
-        cwd: "/repo/a",
-      })],
-      ["codex:desktop-b", session("thinking", {
-        agentId: "codex",
-        agentPid: 4242,
-        codexOriginator: "codex_work_desktop",
-        updatedAt: 2000,
-        cwd: "/repo/b",
-      })],
-      ["codex:guardian", session("working", {
-        agentId: "codex",
-        agentPid: 4242,
-        codexOriginator: "codex_work_desktop",
-        headless: true,
-        updatedAt: 3000,
-        cwd: "/repo/b",
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      getAgentIconUrl: () => null,
-    });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "codex:desktop-a",
+          session("working", {
+            agentId: "codex",
+            agentPid: 4242,
+            codexOriginator: "codex_work_desktop",
+            updatedAt: 1000,
+            cwd: "/repo/a",
+          }),
+        ],
+        [
+          "codex:desktop-b",
+          session("thinking", {
+            agentId: "codex",
+            agentPid: 4242,
+            codexOriginator: "codex_work_desktop",
+            updatedAt: 2000,
+            cwd: "/repo/b",
+          }),
+        ],
+        [
+          "codex:guardian",
+          session("working", {
+            agentId: "codex",
+            agentPid: 4242,
+            codexOriginator: "codex_work_desktop",
+            headless: true,
+            updatedAt: 3000,
+            cwd: "/repo/b",
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        getAgentIconUrl: () => null,
+      }
+    );
 
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex:desktop-a").hiddenFromHud, false);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex:desktop-b").hiddenFromHud, false);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex:guardian").headless, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex:guardian").hiddenFromHud, false);
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "codex:desktop-a").hiddenFromHud,
+      false
+    );
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "codex:desktop-b").hiddenFromHud,
+      false
+    );
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "codex:guardian").headless,
+      true
+    );
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "codex:guardian").hiddenFromHud,
+      false
+    );
     assert.strictEqual(snapshot.hudTotalNonIdle, 2);
     assert.strictEqual(snapshot.hudLastSessionId, "codex:desktop-b");
   });
 
   it("snapshot signatures include visible fields but ignore icon URL churn", () => {
-    const base = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        updatedAt: 1000,
-        sessionTitle: "Title",
-        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      getAgentIconUrl: () => "icon:a",
-    });
-    const sameExceptIcon = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        updatedAt: 1000,
-        sessionTitle: "Title",
-        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      getAgentIconUrl: () => "icon:b",
-    });
-    const differentTitle = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        updatedAt: 1000,
-        sessionTitle: "Other title",
-        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      getAgentIconUrl: () => "icon:a",
-    });
+    const base = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            updatedAt: 1000,
+            sessionTitle: "Title",
+            recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        getAgentIconUrl: () => "icon:a",
+      }
+    );
+    const sameExceptIcon = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            updatedAt: 1000,
+            sessionTitle: "Title",
+            recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        getAgentIconUrl: () => "icon:b",
+      }
+    );
+    const differentTitle = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            updatedAt: 1000,
+            sessionTitle: "Other title",
+            recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        getAgentIconUrl: () => "icon:a",
+      }
+    );
 
     assert.strictEqual(sessionSnapshotSignature(base), sessionSnapshotSignature(sameExceptIcon));
     assert.notStrictEqual(sessionSnapshotSignature(base), sessionSnapshotSignature(differentTitle));
@@ -1475,20 +1955,32 @@ describe("state-session-snapshot builder", () => {
   // updatedAt), so stamping it can never re-trigger a broadcast by itself.
   it("entry carries metadataUpdatedAt but the signature ignores it", () => {
     const opts = { statePriority: STATE_PRIORITY, getAgentIconUrl: () => "icon:a" };
-    const stamped = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        updatedAt: 1000,
-        metadataUpdatedAt: 5000,
-        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      })],
-    ]), opts);
-    const restamped = buildSessionSnapshot(new Map([
-      ["s1", session("working", {
-        updatedAt: 1000,
-        metadataUpdatedAt: 9000,
-        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      })],
-    ]), opts);
+    const stamped = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            updatedAt: 1000,
+            metadataUpdatedAt: 5000,
+            recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+          }),
+        ],
+      ]),
+      opts
+    );
+    const restamped = buildSessionSnapshot(
+      new Map([
+        [
+          "s1",
+          session("working", {
+            updatedAt: 1000,
+            metadataUpdatedAt: 9000,
+            recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+          }),
+        ],
+      ]),
+      opts
+    );
 
     assert.strictEqual(stamped.sessions[0].metadataUpdatedAt, 5000);
     assert.strictEqual(sessionSnapshotSignature(stamped), sessionSnapshotSignature(restamped));
@@ -1496,28 +1988,38 @@ describe("state-session-snapshot builder", () => {
 
   // ── PR2: requiresCompletionAck exposure ──
   it("entry includes requiresCompletionAck=false for normal sessions", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["a", session("idle", { recentEvents: [{ event: "PreToolUse", state: "idle", at: 1 }] })],
-    ]), { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        ["a", session("idle", { recentEvents: [{ event: "PreToolUse", state: "idle", at: 1 }] })],
+      ]),
+      { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null }
+    );
     const entry = snapshot.sessions.find((s) => s.id === "a");
     assert.strictEqual(entry.requiresCompletionAck, false);
   });
 
   it("entry includes requiresCompletionAck=true when the session flag is set", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["a", session("idle", {
-        requiresCompletionAck: true,
-        recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
-      })],
-    ]), { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "a",
+          session("idle", {
+            requiresCompletionAck: true,
+            recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
+          }),
+        ],
+      ]),
+      { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null }
+    );
     const entry = snapshot.sessions.find((s) => s.id === "a");
     assert.strictEqual(entry.requiresCompletionAck, true);
   });
 
   it("ackedAt stays internal — does NOT appear in the snapshot entry", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["a", session("idle", { ackedAt: 12345, requiresCompletionAck: false })],
-    ]), { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
+    const snapshot = buildSessionSnapshot(
+      new Map([["a", session("idle", { ackedAt: 12345, requiresCompletionAck: false })]]),
+      { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null }
+    );
     const entry = snapshot.sessions.find((s) => s.id === "a");
     assert.strictEqual(Object.prototype.hasOwnProperty.call(entry, "ackedAt"), false);
   });
@@ -1527,13 +2029,22 @@ describe("state-session-snapshot builder", () => {
       ["a", session("idle", { recentEvents: [{ event: "Stop", state: "idle", at: 1 }] })],
     ]);
     const flaggedSessions = new Map([
-      ["a", session("idle", {
-        requiresCompletionAck: true,
-        recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
-      })],
+      [
+        "a",
+        session("idle", {
+          requiresCompletionAck: true,
+          recentEvents: [{ event: "Stop", state: "idle", at: 1 }],
+        }),
+      ],
     ]);
-    const base = buildSessionSnapshot(baseSessions, { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
-    const flagged = buildSessionSnapshot(flaggedSessions, { statePriority: STATE_PRIORITY, getAgentIconUrl: () => null });
+    const base = buildSessionSnapshot(baseSessions, {
+      statePriority: STATE_PRIORITY,
+      getAgentIconUrl: () => null,
+    });
+    const flagged = buildSessionSnapshot(flaggedSessions, {
+      statePriority: STATE_PRIORITY,
+      getAgentIconUrl: () => null,
+    });
     assert.notStrictEqual(sessionSnapshotSignature(base), sessionSnapshotSignature(flagged));
   });
 
@@ -1572,7 +2083,10 @@ describe("shouldAutoClearDetachedSession WSL guard", () => {
         "done",
         {
           sessionHudCleanupDetached: true,
-          isProcessAlive: () => { probes += 1; return false; },
+          isProcessAlive: () => {
+            probes += 1;
+            return false;
+          },
         }
       );
       assert.strictEqual(hidden, false);
@@ -1592,7 +2106,10 @@ describe("shouldAutoClearDetachedSession WSL guard", () => {
       "done",
       {
         sessionHudCleanupDetached: true,
-        isProcessAlive: () => { probes += 1; return false; },
+        isProcessAlive: () => {
+          probes += 1;
+          return false;
+        },
       }
     );
     assert.strictEqual(hidden, true);
@@ -1602,72 +2119,112 @@ describe("shouldAutoClearDetachedSession WSL guard", () => {
 
 describe("awaiting-activity rows", () => {
   it("counts only the conversation the user has touched as a pet-body jump target", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["dsh-active", session("working", {
-        agentId: "deepseek-harness",
-        dshCarrier: "desktop",
-        awaitingActivity: false,
-        sourcePid: 999,
-      })],
-      ["dsh-fresh", session("idle", {
-        agentId: "deepseek-harness",
-        dshCarrier: "desktop",
-        awaitingActivity: true,
-        sourcePid: 998,
-      })],
-      ["kimi-active", session("working", {
-        agentId: "kimi-cli",
-        awaitingActivity: false,
-        sourcePid: 997,
-      })],
-      ["kimi-fresh", session("idle", {
-        agentId: "kimi-cli",
-        awaitingActivity: true,
-        sourcePid: 996,
-      })],
-      ["copilot-active", session("working", {
-        agentId: "copilot-cli",
-        awaitingActivity: false,
-        sourcePid: 995,
-      })],
-      // Copilot sends a sessionStart when a conversation is opened or restored.
-      // A PID can own more than one row; only the touched one may reach the HUD.
-      ["copilot-fresh", session("idle", {
-        agentId: "copilot-cli",
-        awaitingActivity: true,
-        sourcePid: 995,
-      })],
-    ]), { statePriority: STATE_PRIORITY, focusHostPlatform: "darwin" });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "dsh-active",
+          session("working", {
+            agentId: "deepseek-harness",
+            dshCarrier: "desktop",
+            awaitingActivity: false,
+            sourcePid: 999,
+          }),
+        ],
+        [
+          "dsh-fresh",
+          session("idle", {
+            agentId: "deepseek-harness",
+            dshCarrier: "desktop",
+            awaitingActivity: true,
+            sourcePid: 998,
+          }),
+        ],
+        [
+          "kimi-active",
+          session("working", {
+            agentId: "kimi-cli",
+            awaitingActivity: false,
+            sourcePid: 997,
+          }),
+        ],
+        [
+          "kimi-fresh",
+          session("idle", {
+            agentId: "kimi-cli",
+            awaitingActivity: true,
+            sourcePid: 996,
+          }),
+        ],
+        [
+          "copilot-active",
+          session("working", {
+            agentId: "copilot-cli",
+            awaitingActivity: false,
+            sourcePid: 995,
+          }),
+        ],
+        // Copilot sends a sessionStart when a conversation is opened or restored.
+        // A PID can own more than one row; only the touched one may reach the HUD.
+        [
+          "copilot-fresh",
+          session("idle", {
+            agentId: "copilot-cli",
+            awaitingActivity: true,
+            sourcePid: 995,
+          }),
+        ],
+      ]),
+      { statePriority: STATE_PRIORITY, focusHostPlatform: "darwin" }
+    );
 
     assert.deepStrictEqual(
       snapshot.sessions.map((entry) => entry.id).sort(),
       ["copilot-active", "copilot-fresh", "dsh-active", "dsh-fresh", "kimi-active", "kimi-fresh"],
       "the Dashboard still lists both conversations"
     );
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "dsh-fresh").hiddenFromHud, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "dsh-fresh").canFocus, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "kimi-fresh").hiddenFromHud, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "kimi-fresh").canFocus, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "copilot-fresh").hiddenFromHud, true);
-    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "copilot-fresh").canFocus, true);
-    assert.deepStrictEqual(
-      getFocusableLocalHudSessionIds(snapshot, { osPlatform: "darwin" }),
-      ["dsh-active", "kimi-active", "copilot-active"]
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "dsh-fresh").hiddenFromHud,
+      true
     );
+    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "dsh-fresh").canFocus, true);
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "kimi-fresh").hiddenFromHud,
+      true
+    );
+    assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "kimi-fresh").canFocus, true);
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "copilot-fresh").hiddenFromHud,
+      true
+    );
+    assert.strictEqual(
+      snapshot.sessions.find((entry) => entry.id === "copilot-fresh").canFocus,
+      true
+    );
+    assert.deepStrictEqual(getFocusableLocalHudSessionIds(snapshot, { osPlatform: "darwin" }), [
+      "dsh-active",
+      "kimi-active",
+      "copilot-active",
+    ]);
   });
 
   it("keeps a conversation with a pending question in the HUD", () => {
-    const snapshot = buildSessionSnapshot(new Map([
-      ["copilot-pending", session("idle", {
-        agentId: "copilot-cli",
-        awaitingActivity: true,
-        sourcePid: 994,
-      })],
-    ]), {
-      statePriority: STATE_PRIORITY,
-      focusHostPlatform: "darwin",
-      getSessionPresentation: () => ({ pendingAttention: true }),
-    });
+    const snapshot = buildSessionSnapshot(
+      new Map([
+        [
+          "copilot-pending",
+          session("idle", {
+            agentId: "copilot-cli",
+            awaitingActivity: true,
+            sourcePid: 994,
+          }),
+        ],
+      ]),
+      {
+        statePriority: STATE_PRIORITY,
+        focusHostPlatform: "darwin",
+        getSessionPresentation: () => ({ pendingAttention: true }),
+      }
+    );
 
     assert.strictEqual(
       snapshot.sessions.find((entry) => entry.id === "copilot-pending").hiddenFromHud,
@@ -1679,13 +2236,19 @@ describe("awaiting-activity rows", () => {
   it("hides an awaiting-activity conversation only while it stays idle", () => {
     for (const stateName of ["working", "juggling"]) {
       const id = `copilot-${stateName}`;
-      const snapshot = buildSessionSnapshot(new Map([
-        [id, session(stateName, {
-          agentId: "copilot-cli",
-          awaitingActivity: true,
-          sourcePid: 993,
-        })],
-      ]), { statePriority: STATE_PRIORITY, focusHostPlatform: "darwin" });
+      const snapshot = buildSessionSnapshot(
+        new Map([
+          [
+            id,
+            session(stateName, {
+              agentId: "copilot-cli",
+              awaitingActivity: true,
+              sourcePid: 993,
+            }),
+          ],
+        ]),
+        { statePriority: STATE_PRIORITY, focusHostPlatform: "darwin" }
+      );
 
       assert.strictEqual(
         snapshot.sessions.find((entry) => entry.id === id).hiddenFromHud,
@@ -1696,15 +2259,27 @@ describe("awaiting-activity rows", () => {
   });
 });
 
-
 describe("DeepSeek balance snapshots", () => {
   it("changes the signature when only the amount changes and resolves the existing agent icon", () => {
-    const make = (amount) => buildSessionSnapshot(new Map(), {
-      accountQuota: [{ host: null, deepseekQuota: { lastSeenAt: 1000,
-        group: { deepseekBalance: { amount, baseline: 100, currency: "CNY", usedPercent: 55 } } } }],
-      getAgentIconUrl: (id) => `icon:${id}`,
-    });
-    assert.notStrictEqual(sessionSnapshotSignature(make(45.20)), sessionSnapshotSignature(make(45.21)));
+    const make = (amount) =>
+      buildSessionSnapshot(new Map(), {
+        accountQuota: [
+          {
+            host: null,
+            deepseekQuota: {
+              lastSeenAt: 1000,
+              group: {
+                deepseekBalance: { amount, baseline: 100, currency: "CNY", usedPercent: 55 },
+              },
+            },
+          },
+        ],
+        getAgentIconUrl: (id) => `icon:${id}`,
+      });
+    assert.notStrictEqual(
+      sessionSnapshotSignature(make(45.2)),
+      sessionSnapshotSignature(make(45.21))
+    );
     assert.strictEqual(make(45).quotaAgentIcons.deepseekQuota, "icon:deepseek-harness");
   });
 });

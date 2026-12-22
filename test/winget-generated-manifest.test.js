@@ -21,8 +21,7 @@ const {
 // Installer fixture follows the actual generated-installer-1.3.0.yaml prepare output.
 const VERSION = "1.3.0";
 const TAG = `v${VERSION}`;
-const BASE_URL =
-  `https://github.com/playertwo1/clawd-on-desk/releases/download/${TAG}`;
+const BASE_URL = `https://github.com/playertwo1/clawd-on-desk/releases/download/${TAG}`;
 const DIGESTS = {
   x64: "sha256:a3b1a03e9c4fed681ebe6792da6cd99253e0a226a5c3cbebad501b980aae38d3",
   arm64: "sha256:2798c52d0ca11c0d746bf14ba83004543197bdc274fe8775d2b4c77819625dea",
@@ -59,7 +58,7 @@ function fixture({ mutateContract, mutateDocuments, extraFile = "" } = {}) {
     "p",
     "playertwo1",
     "clawd-on-desk",
-    VERSION,
+    VERSION
   );
   fs.mkdirSync(manifestDirectory, { recursive: true });
 
@@ -150,7 +149,7 @@ function fixture({ mutateContract, mutateDocuments, extraFile = "" } = {}) {
     fs.writeFileSync(
       path.join(manifestDirectory, filename),
       manifestSource(type, documents[type]),
-      "utf8",
+      "utf8"
     );
   }
   if (extraFile) {
@@ -172,7 +171,7 @@ function fixture({ mutateContract, mutateDocuments, extraFile = "" } = {}) {
 function readManifest(testFixture, type) {
   return yaml.load(
     fs.readFileSync(path.join(testFixture.manifestDirectory, MANIFEST_FILES[type]), "utf8"),
-    { schema: yaml.JSON_SCHEMA },
+    { schema: yaml.JSON_SCHEMA }
   );
 }
 
@@ -195,7 +194,9 @@ describe("generated WinGet manifest gate", () => {
       assert.equal(report.summary.files, 4);
       assert.equal(report.summary.installers, 4);
       assert.equal(report.normalizedFiles.length, 2);
-      assert.ok(!report.normalizedFiles.includes(path.relative(testFixture.generatedRoot, installerPath)));
+      assert.ok(
+        !report.normalizedFiles.includes(path.relative(testFixture.generatedRoot, installerPath))
+      );
       assert.deepEqual(fs.readFileSync(installerPath), before);
       assert.equal(Object.keys(report.fileDigests).length, 4);
 
@@ -204,11 +205,11 @@ describe("generated WinGet manifest gate", () => {
         assert.equal(value.License, LICENSE);
         assert.equal(
           value.LicenseUrl,
-          `https://github.com/playertwo1/clawd-on-desk/blob/${TAG}/LICENSE`,
+          `https://github.com/playertwo1/clawd-on-desk/blob/${TAG}/LICENSE`
         );
         assert.equal(
           value.ReleaseNotesUrl,
-          `https://github.com/playertwo1/clawd-on-desk/releases/tag/${TAG}`,
+          `https://github.com/playertwo1/clawd-on-desk/releases/tag/${TAG}`
         );
       }
     } finally {
@@ -234,17 +235,19 @@ describe("generated WinGet manifest gate", () => {
       assert.deepEqual(report.errors, [], report.errors.join("\n"));
       const written = fs.readFileSync(installerPath);
       assert.notDeepEqual(written, before);
-      assert.deepEqual(readManifest(testFixture, "installer").InstallerSwitches, { Upgrade: "--updated" });
+      assert.deepEqual(readManifest(testFixture, "installer").InstallerSwitches, {
+        Upgrade: "--updated",
+      });
       assert.match(
         written.toString("utf8"),
-        /InstallerType: nullsoft\nInstallerSwitches:\n  Upgrade: '--updated'\nUpgradeBehavior: install\n/,
+        /InstallerType: nullsoft\nInstallerSwitches:\n  Upgrade: '--updated'\nUpgradeBehavior: install\n/
       );
       assert.ok(written.toString("utf8").startsWith("# Created with komac v2.16.0\n"));
       const relative = path.relative(testFixture.generatedRoot, installerPath);
       assert.ok(report.normalizedFiles.includes(relative));
       assert.equal(
         report.fileDigests[relative],
-        `sha256:${crypto.createHash("sha256").update(written).digest("hex")}`,
+        `sha256:${crypto.createHash("sha256").update(written).digest("hex")}`
       );
       const second = normalizeAndVerifyGeneratedManifest(input);
       assert.deepEqual(second.errors, []);
@@ -269,10 +272,17 @@ describe("generated WinGet manifest gate", () => {
         releaseTag: TAG,
       });
       assert.deepEqual(report.errors, [], report.errors.join("\n"));
-      assert.deepEqual(readManifest(testFixture, "installer").InstallerSwitches, { Upgrade: "--updated" });
-      assert.ok(report.normalizedFiles.includes(
-        path.relative(testFixture.generatedRoot, path.join(testFixture.manifestDirectory, MANIFEST_FILES.installer)),
-      ));
+      assert.deepEqual(readManifest(testFixture, "installer").InstallerSwitches, {
+        Upgrade: "--updated",
+      });
+      assert.ok(
+        report.normalizedFiles.includes(
+          path.relative(
+            testFixture.generatedRoot,
+            path.join(testFixture.manifestDirectory, MANIFEST_FILES.installer)
+          )
+        )
+      );
     } finally {
       cleanup(testFixture);
     }
@@ -280,8 +290,16 @@ describe("generated WinGet manifest gate", () => {
 
   for (const [label, switches, error] of [
     ["wrong Upgrade", { Upgrade: "--something-else" }, "installer upgrade switch"],
-    ["unknown switch without Upgrade", { Silent: "/S" }, "installer.InstallerSwitches contains unsupported keys: Silent"],
-    ["unknown switch beside Upgrade", { Upgrade: "--updated", Silent: "/S" }, "installer.InstallerSwitches contains unsupported keys: Silent"],
+    [
+      "unknown switch without Upgrade",
+      { Silent: "/S" },
+      "installer.InstallerSwitches contains unsupported keys: Silent",
+    ],
+    [
+      "unknown switch beside Upgrade",
+      { Upgrade: "--updated", Silent: "/S" },
+      "installer.InstallerSwitches contains unsupported keys: Silent",
+    ],
     ["null switches", null, "installer.InstallerSwitches must be an object"],
     ["array switches", [], "installer.InstallerSwitches must be an object"],
     ["string switches", "--updated", "installer.InstallerSwitches must be an object"],
@@ -300,7 +318,10 @@ describe("generated WinGet manifest gate", () => {
           generatedRoot: testFixture.generatedRoot,
           releaseTag: TAG,
         });
-        assert.ok(report.errors.some((entry) => entry.includes(error)), report.errors.join("\n"));
+        assert.ok(
+          report.errors.some((entry) => entry.includes(error)),
+          report.errors.join("\n")
+        );
         assert.deepEqual(fs.readFileSync(installerPath), before);
         assert.deepEqual(report.normalizedFiles, []);
         assert.deepEqual(report.fileDigests, {});
@@ -323,13 +344,13 @@ describe("generated WinGet manifest gate", () => {
         Object.entries(MANIFEST_FILES).map(([type, filename]) => [
           type,
           fs.readFileSync(path.join(testFixture.manifestDirectory, filename)),
-        ]),
+        ])
       );
       assert.deepEqual(normalizeAndVerifyGeneratedManifest(input).errors, []);
       for (const [type, filename] of Object.entries(MANIFEST_FILES)) {
         assert.deepEqual(
           fs.readFileSync(path.join(testFixture.manifestDirectory, filename)),
-          first[type],
+          first[type]
         );
       }
     } finally {
@@ -349,7 +370,7 @@ describe("generated WinGet manifest gate", () => {
       const installerBefore = fs.readFileSync(installerPath);
       const before = fs.readFileSync(
         path.join(testFixture.manifestDirectory, MANIFEST_FILES.defaultLocale),
-        "utf8",
+        "utf8"
       );
       const report = normalizeAndVerifyGeneratedManifest({
         architectureContract: testFixture.contractPath,
@@ -363,9 +384,9 @@ describe("generated WinGet manifest gate", () => {
       assert.equal(
         fs.readFileSync(
           path.join(testFixture.manifestDirectory, MANIFEST_FILES.defaultLocale),
-          "utf8",
+          "utf8"
         ),
-        before,
+        before
       );
     } finally {
       cleanup(testFixture);
@@ -435,11 +456,15 @@ describe("generated WinGet manifest gate", () => {
         generatedRoot: testFixture.generatedRoot,
         releaseTag: TAG,
       });
-      assert.ok(report.errors.some((error) => error.includes("installer contains unsupported keys: Commands")));
       assert.ok(
         report.errors.some((error) =>
-          error.includes("installer.Installers[0] contains unsupported keys: InstallerType"),
-        ),
+          error.includes("installer contains unsupported keys: Commands")
+        )
+      );
+      assert.ok(
+        report.errors.some((error) =>
+          error.includes("installer.Installers[0] contains unsupported keys: InstallerType")
+        )
       );
     } finally {
       cleanup(testFixture);
@@ -462,8 +487,8 @@ describe("generated WinGet manifest gate", () => {
       assert.ok(report.errors.some((error) => error.includes("locale contains unsupported keys")));
       assert.ok(
         report.errors.some((error) =>
-          error.includes("installer.Installers[1].InstallerSwitches contains unsupported keys"),
-        ),
+          error.includes("installer.Installers[1].InstallerSwitches contains unsupported keys")
+        )
       );
     } finally {
       cleanup(testFixture);
@@ -494,17 +519,21 @@ describe("generated WinGet manifest CLI", () => {
   it("parses every supported option and rejects unknown arguments", () => {
     assert.deepEqual(
       parseArgs([
-        "--architecture-contract", "contract.json",
-        "--generated-root", "generated",
-        "--output", "report.json",
-        "--release-tag", TAG,
+        "--architecture-contract",
+        "contract.json",
+        "--generated-root",
+        "generated",
+        "--output",
+        "report.json",
+        "--release-tag",
+        TAG,
       ]),
       {
         architectureContract: "contract.json",
         generatedRoot: "generated",
         output: "report.json",
         releaseTag: TAG,
-      },
+      }
     );
     assert.throws(() => parseArgs(["--nope"]), /Unknown argument/);
   });
@@ -514,10 +543,14 @@ describe("generated WinGet manifest CLI", () => {
     try {
       const output = path.join(testFixture.root, "report.json");
       const code = runCli([
-        "--architecture-contract", testFixture.contractPath,
-        "--generated-root", testFixture.generatedRoot,
-        "--release-tag", TAG,
-        "--output", output,
+        "--architecture-contract",
+        testFixture.contractPath,
+        "--generated-root",
+        testFixture.generatedRoot,
+        "--release-tag",
+        TAG,
+        "--output",
+        output,
       ]);
       assert.equal(code, 0);
       const report = JSON.parse(fs.readFileSync(output, "utf8"));

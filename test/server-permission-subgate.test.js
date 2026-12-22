@@ -3,10 +3,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
-const {
-  shouldBypassCCBubble,
-  shouldBypassFamilyBubble,
-} = require("../src/server").__test;
+const { shouldBypassCCBubble, shouldBypassFamilyBubble } = require("../src/server").__test;
 const { classifyPermissionInteraction } = require("../src/permission-automation-policy");
 
 function ccInteraction(toolName, agentId = "claude-code") {
@@ -17,37 +14,44 @@ function makeCtx({ enabled = true, hideBubbles = false, permissionBubblesEnabled
   return {
     isAgentPermissionsEnabled: () => enabled,
     hideBubbles,
-    getBubblePolicy: (kind) => (
+    getBubblePolicy: (kind) =>
       kind === "permission"
         ? { enabled: permissionBubblesEnabled && !hideBubbles, autoCloseMs: null }
-        : { enabled: !hideBubbles, autoCloseMs: 1000 }
-    ),
+        : { enabled: !hideBubbles, autoCloseMs: 1000 },
   };
 }
 
 describe("shouldBypassCCBubble", () => {
   it("does not bypass when the sub-gate is on", () => {
-    assert.strictEqual(shouldBypassCCBubble(
-      makeCtx({ enabled: true }),
-      ccInteraction("Bash"),
-      "claude-code"
-    ), false);
+    assert.strictEqual(
+      shouldBypassCCBubble(makeCtx({ enabled: true }), ccInteraction("Bash"), "claude-code"),
+      false
+    );
   });
 
   it("bypasses when the sub-gate is off for a normal permission tool", () => {
     const ctx = makeCtx({ enabled: false });
     assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("Bash"), "claude-code"), true);
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("Edit", "codebuddy"), "codebuddy"), true);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("Edit", "codebuddy"), "codebuddy"),
+      true
+    );
   });
 
   it("never bypasses ExitPlanMode — Plan Review would break", () => {
     const ctx = makeCtx({ enabled: false });
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("ExitPlanMode"), "claude-code"), false);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("ExitPlanMode"), "claude-code"),
+      false
+    );
   });
 
   it("never bypasses AskUserQuestion — elicitations would hang CC", () => {
     const ctx = makeCtx({ enabled: false });
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("AskUserQuestion"), "claude-code"), false);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("AskUserQuestion"), "claude-code"),
+      false
+    );
   });
 
   it("missing isAgentPermissionsEnabled → fail-open (don't suppress)", () => {
@@ -57,33 +61,50 @@ describe("shouldBypassCCBubble", () => {
   it("bypasses when hideBubbles is on, even if the per-agent gate is on", () => {
     const ctx = makeCtx({ enabled: true, hideBubbles: true });
     assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("Bash"), "claude-code"), true);
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("Edit", "codebuddy"), "codebuddy"), true);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("Edit", "codebuddy"), "codebuddy"),
+      true
+    );
   });
 
   it("bypasses normal permission tools when the split permission category is off", () => {
     const ctx = makeCtx({ enabled: true, permissionBubblesEnabled: false });
     assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("Bash"), "claude-code"), true);
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("Edit", "codebuddy"), "codebuddy"), true);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("Edit", "codebuddy"), "codebuddy"),
+      true
+    );
   });
 
   it("hideBubbles does NOT bypass ExitPlanMode or AskUserQuestion — those would hang CC", () => {
     const ctx = makeCtx({ enabled: true, hideBubbles: true });
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("ExitPlanMode"), "claude-code"), false);
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("AskUserQuestion"), "claude-code"), false);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("ExitPlanMode"), "claude-code"),
+      false
+    );
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("AskUserQuestion"), "claude-code"),
+      false
+    );
   });
 
   it("split permission category does NOT bypass ExitPlanMode or AskUserQuestion", () => {
     const ctx = makeCtx({ enabled: true, permissionBubblesEnabled: false });
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("ExitPlanMode"), "claude-code"), false);
-    assert.strictEqual(shouldBypassCCBubble(ctx, ccInteraction("AskUserQuestion"), "claude-code"), false);
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("ExitPlanMode"), "claude-code"),
+      false
+    );
+    assert.strictEqual(
+      shouldBypassCCBubble(ctx, ccInteraction("AskUserQuestion"), "claude-code"),
+      false
+    );
   });
 
   it("hideBubbles works without isAgentPermissionsEnabled helper present", () => {
-    assert.strictEqual(shouldBypassCCBubble(
-      { hideBubbles: true },
-      ccInteraction("Bash"),
-      "claude-code"
-    ), true);
+    assert.strictEqual(
+      shouldBypassCCBubble({ hideBubbles: true }, ccInteraction("Bash"), "claude-code"),
+      true
+    );
   });
 });
 

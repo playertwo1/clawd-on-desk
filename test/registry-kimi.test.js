@@ -19,6 +19,9 @@ describe("Agent Registry (Kimi extension)", () => {
     const kimi = registry.getAgent("kimi-cli");
     const hookNames = require("../hooks/kimi-process-names");
     assert.strictEqual(kimi.processNames, hookNames.KIMI_PROCESS_NAMES);
-    assert.strictEqual(kimi.startupRecoveryProcessNames, hookNames.KIMI_STARTUP_RECOVERY_PROCESS_NAMES);
+    assert.strictEqual(
+      kimi.startupRecoveryProcessNames,
+      hookNames.KIMI_STARTUP_RECOVERY_PROCESS_NAMES
+    );
   });
 });

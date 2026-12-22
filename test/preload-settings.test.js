@@ -67,9 +67,18 @@ test("settings preload keeps every Feishu approver operation on the generic comm
     assert.deepEqual(await settingsAPI.command(action, payload), { status: "ok" });
   }
   assert.deepEqual(JSON.parse(JSON.stringify(invokes)), [
-    ["settings:command", { action: "feishuApproval.saveApproverByEmail", payload: { email: "person@example.com" } }],
+    [
+      "settings:command",
+      { action: "feishuApproval.saveApproverByEmail", payload: { email: "person@example.com" } },
+    ],
     ["settings:command", { action: "feishuApproval.cancelApproverLookup" }],
-    ["settings:command", { action: "feishuApproval.saveManualApprover", payload: { idType: "open_id", approverId: "ou_manual" } }],
+    [
+      "settings:command",
+      {
+        action: "feishuApproval.saveManualApprover",
+        payload: { idType: "open_id", approverId: "ou_manual" },
+      },
+    ],
   ]);
   assert.equal(typeof settingsAPI.feishuApprovalSaveApproverByEmail, "undefined");
 });
@@ -161,12 +170,13 @@ test("settings preload forwards Telegram status revisions and unsubscribe is exa
   assert.equal(received.length, 1, "unsubscribe must remove only the registered callback");
 });
 
-
 test("settings preload forwards quota provider changes and uses the existing command channel", async () => {
   const { exposed, ipcHandlers, invokes } = loadPreload();
   const api = exposed.get("settingsAPI");
   const received = [];
-  const unsubscribe = api.onQuotaRingProvidersChanged(providers => received.push(providers));
+  const unsubscribe = api.onQuotaRingProvidersChanged((nextProviders) =>
+    received.push(nextProviders)
+  );
   const providers = [{ key: "kimiQuota", shown: false, coinCount: 1, shownCoinCount: 0 }];
   ipcHandlers.get("settings:quota-ring-providers-changed")({}, providers);
   assert.deepEqual(received, [providers]);
@@ -175,9 +185,10 @@ test("settings preload forwards quota provider changes and uses the existing com
   assert.deepEqual(received, [providers]);
   const payload = { key: "kimiQuota", shown: true, currentShownProviders: [] };
   await api.command("setQuotaRingProviderShown", payload);
-  assert.deepEqual(JSON.parse(JSON.stringify(invokes)), [["settings:command", { action: "setQuotaRingProviderShown", payload }]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(invokes)), [
+    ["settings:command", { action: "setQuotaRingProviderShown", payload }],
+  ]);
 });
-
 
 test("DeepSeek key actions use dedicated IPC without reading credentials back", async () => {
   const { exposed, invokes } = loadPreload();
@@ -189,17 +200,18 @@ test("DeepSeek key actions use dedicated IPC without reading credentials back", 
   await api.forgetDeepseekBalanceCredential();
   assert.deepEqual(JSON.parse(JSON.stringify(invokes)), [
     ["settings:deepseek-balance-connect", { apiKey: "sk-private" }],
-    ["settings:deepseek-balance-status"], ["settings:deepseek-balance-reconnect"],
-    ["settings:deepseek-balance-disconnect"], ["settings:deepseek-balance-forget"],
+    ["settings:deepseek-balance-status"],
+    ["settings:deepseek-balance-reconnect"],
+    ["settings:deepseek-balance-disconnect"],
+    ["settings:deepseek-balance-forget"],
   ]);
 });
-
 
 test("settings preload forwards sanitized DeepSeek status until unsubscribed", () => {
   const { exposed, ipcHandlers } = loadPreload();
   const api = exposed.get("settingsAPI");
   const received = [];
-  const unsubscribe = api.onDeepseekBalanceStatusChanged((status) => received.push(status));
+  const unsubscribe = api.onDeepseekBalanceStatusChanged((nextStatus) => received.push(nextStatus));
   const status = { status: "ok", state: "credential-rejected", configured: true };
   ipcHandlers.get("settings:deepseek-balance-status-changed")({}, status);
   assert.deepEqual(received, [status]);

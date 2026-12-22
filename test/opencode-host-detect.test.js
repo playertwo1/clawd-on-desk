@@ -22,30 +22,69 @@ function failingExecFile(message = "spawn ENOENT") {
 describe("opencode host detection", () => {
   it("parses the first x.y.z token out of noisy version output", () => {
     assert.deepStrictEqual(parseOpencodeVersion("opencode v2.0.15\n"), {
-      major: 2, minor: 0, patch: "15", raw: "2.0.15",
+      major: 2,
+      minor: 0,
+      patch: "15",
+      raw: "2.0.15",
     });
     assert.strictEqual(parseOpencodeVersion("1.18.32").major, 1);
-    assert.strictEqual(parseOpencodeVersion("opencode 2.1.0-beta.1 (channel: latest)").raw, "2.1.0-beta.1");
+    assert.strictEqual(
+      parseOpencodeVersion("opencode 2.1.0-beta.1 (channel: latest)").raw,
+      "2.1.0-beta.1"
+    );
     assert.strictEqual(parseOpencodeVersion("no version here"), null);
     assert.strictEqual(parseOpencodeVersion(""), null);
     assert.strictEqual(parseOpencodeVersion(null), null);
   });
 
   it("maps parsed majors onto the v1/v2/unknown tri-state", () => {
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeVersion: "opencode v2.0.15" }), "v2");
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeVersion: "2.1.0-beta.1" }), "v2");
+    assert.strictEqual(
+      detectOpencodeHost({ platform: "linux", opencodeVersion: "opencode v2.0.15" }),
+      "v2"
+    );
+    assert.strictEqual(
+      detectOpencodeHost({ platform: "linux", opencodeVersion: "2.1.0-beta.1" }),
+      "v2"
+    );
     assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeVersion: "1.18.15" }), "v1");
     assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeVersion: "1.99.0" }), "v1");
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeVersion: "garbage" }), "unknown");
+    assert.strictEqual(
+      detectOpencodeHost({ platform: "linux", opencodeVersion: "garbage" }),
+      "unknown"
+    );
     assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeVersion: "" }), "unknown");
   });
 
   it("an explicit opencodeHostDetection verdict wins over any probe", () => {
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeHostDetection: "v1", opencodeVersion: "9.9.9" }), "v1");
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeHostDetection: "v2", opencodeVersion: "0.1.0" }), "v2");
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeHostDetection: "unknown" }), "unknown");
+    assert.strictEqual(
+      detectOpencodeHost({
+        platform: "linux",
+        opencodeHostDetection: "v1",
+        opencodeVersion: "9.9.9",
+      }),
+      "v1"
+    );
+    assert.strictEqual(
+      detectOpencodeHost({
+        platform: "linux",
+        opencodeHostDetection: "v2",
+        opencodeVersion: "0.1.0",
+      }),
+      "v2"
+    );
+    assert.strictEqual(
+      detectOpencodeHost({ platform: "linux", opencodeHostDetection: "unknown" }),
+      "unknown"
+    );
     // An unrecognized override is ignored, not trusted.
-    assert.strictEqual(detectOpencodeHost({ platform: "linux", opencodeHostDetection: "yes", opencodeVersion: "2.0.0" }), "v2");
+    assert.strictEqual(
+      detectOpencodeHost({
+        platform: "linux",
+        opencodeHostDetection: "yes",
+        opencodeVersion: "2.0.0",
+      }),
+      "v2"
+    );
   });
 
   it("probes the bare command first, then login shells, on posix", () => {
@@ -66,7 +105,10 @@ describe("opencode host detection", () => {
   });
 
   it("reports unknown when every probe fails", () => {
-    assert.strictEqual(detectOpencodeHost({ execFile: failingExecFile(), platform: "linux" }), "unknown");
+    assert.strictEqual(
+      detectOpencodeHost({ execFile: failingExecFile(), platform: "linux" }),
+      "unknown"
+    );
   });
 
   it("a version printed on a failed probe's stderr still counts", () => {
@@ -89,11 +131,21 @@ describe("opencode host detection", () => {
       if (command === "cmd.exe") return "opencode v2.0.15\n";
       throw new Error("unexpected probe");
     };
-    const fs = { statSync(candidate) {
-      if (candidate !== bin) throw new Error("ENOENT");
-      return { isFile: () => true };
-    } };
-    assert.strictEqual(detectOpencodeHost({ execFile, platform: "win32", env: { Path: "C:\\Users\\张三\\npm" }, fs }), "v2");
+    const fs = {
+      statSync(candidate) {
+        if (candidate !== bin) throw new Error("ENOENT");
+        return { isFile: () => true };
+      },
+    };
+    assert.strictEqual(
+      detectOpencodeHost({
+        execFile,
+        platform: "win32",
+        env: { Path: "C:\\Users\\张三\\npm" },
+        fs,
+      }),
+      "v2"
+    );
     assert.deepStrictEqual(calls, [["cmd.exe", `/d /v:off /s /c ""${bin}" --version"`]]);
   });
 
@@ -105,26 +157,48 @@ describe("opencode host detection", () => {
       assert.strictEqual(options.windowsVerbatimArguments, undefined);
       return "1.18.32\n";
     };
-    const fs = { statSync(candidate) {
-      if ([bin, "C:\\tools\\opencode.cmd"].includes(candidate)) return { isFile: () => true };
-      throw new Error("ENOENT");
-    } };
-    assert.strictEqual(detectOpencodeHost({ execFile, platform: "win32", env: { PATH: "C:\\tools", PATHEXT: ".EXE;.CMD" }, fs }), "v1");
+    const fs = {
+      statSync(candidate) {
+        if ([bin, "C:\\tools\\opencode.cmd"].includes(candidate)) return { isFile: () => true };
+        throw new Error("ENOENT");
+      },
+    };
+    assert.strictEqual(
+      detectOpencodeHost({
+        execFile,
+        platform: "win32",
+        env: { PATH: "C:\\tools", PATHEXT: ".EXE;.CMD" },
+        fs,
+      }),
+      "v1"
+    );
   });
 
   it("PR #1045 follow-up: Windows skips non-executable PATHEXT entries", () => {
     const bin = "C:\\tools\\opencode.cmd";
     const calls = [];
-    const fs = { statSync(candidate) {
-      if (["C:\\tools\\opencode.js", bin].includes(candidate)) return { isFile: () => true };
-      throw new Error("ENOENT");
-    } };
+    const fs = {
+      statSync(candidate) {
+        if (["C:\\tools\\opencode.js", bin].includes(candidate)) return { isFile: () => true };
+        throw new Error("ENOENT");
+      },
+    };
     const execFile = (command, args) => {
       calls.push([command, args]);
       return command === "cmd.exe" ? "opencode v2.0.15\n" : "";
     };
-    assert.strictEqual(detectOpencodeHost({ execFile, platform: "win32", env: { PATH: "C:\\tools", PATHEXT: ".JS;.CMD" }, fs }), "v2");
-    assert.deepStrictEqual(calls, [["cmd.exe", ["/d", "/v:off", "/s", "/c", `""${bin}" --version"`]]]);
+    assert.strictEqual(
+      detectOpencodeHost({
+        execFile,
+        platform: "win32",
+        env: { PATH: "C:\\tools", PATHEXT: ".JS;.CMD" },
+        fs,
+      }),
+      "v2"
+    );
+    assert.deepStrictEqual(calls, [
+      ["cmd.exe", ["/d", "/v:off", "/s", "/c", `""${bin}" --version"`]],
+    ]);
   });
 
   it("PR #1045 follow-up: Windows permits percent in an exe path but protects cmd launchers", () => {
@@ -136,35 +210,67 @@ describe("opencode host detection", () => {
       calls.push([command, args]);
       return "opencode v2.0.15\n";
     };
-    const fs = { statSync(candidate) {
-      if ([exe, cmd].includes(candidate)) return { isFile: () => true };
-      throw new Error("ENOENT");
-    } };
-    assert.strictEqual(detectOpencodeHost({ execFile, platform: "win32", env: { PATH: dir, PATHEXT: ".EXE;.CMD" }, fs }), "v2");
+    const fs = {
+      statSync(candidate) {
+        if ([exe, cmd].includes(candidate)) return { isFile: () => true };
+        throw new Error("ENOENT");
+      },
+    };
+    assert.strictEqual(
+      detectOpencodeHost({
+        execFile,
+        platform: "win32",
+        env: { PATH: dir, PATHEXT: ".EXE;.CMD" },
+        fs,
+      }),
+      "v2"
+    );
     assert.deepStrictEqual(calls, [[exe, ["--version"]]]);
     calls.length = 0;
-    assert.strictEqual(detectOpencodeHost({ execFile, platform: "win32", env: { PATH: dir, PATHEXT: ".CMD" }, fs }), "unknown");
+    assert.strictEqual(
+      detectOpencodeHost({ execFile, platform: "win32", env: { PATH: dir, PATHEXT: ".CMD" }, fs }),
+      "unknown"
+    );
     assert.deepStrictEqual(calls, []);
   });
 
   it("does not interpolate expandable Windows launcher paths", () => {
     let calls = 0;
-    const execFile = () => { calls++; return "2.0.15\n"; };
+    const execFile = () => {
+      calls++;
+      return "2.0.15\n";
+    };
     const fs = { statSync: () => ({ isFile: () => true }) };
-    assert.strictEqual(detectOpencodeHost({ execFile, platform: "win32", env: { PATH: "C:\\%UNTRUSTED%", PATHEXT: ".CMD" }, fs }), "unknown");
+    assert.strictEqual(
+      detectOpencodeHost({
+        execFile,
+        platform: "win32",
+        env: { PATH: "C:\\%UNTRUSTED%", PATHEXT: ".CMD" },
+        fs,
+      }),
+      "unknown"
+    );
     assert.strictEqual(calls, 0);
   });
 
   it("PR #1045 follow-up: Windows reports unknown when PATH has no executable", () => {
-    assert.strictEqual(detectOpencodeHost({ platform: "win32", env: { PATH: "C:\\empty" },
-      fs: { statSync: () => { throw new Error("ENOENT"); } }, execFile: failingExecFile() }), "unknown");
+    assert.strictEqual(
+      detectOpencodeHost({
+        platform: "win32",
+        env: { PATH: "C:\\empty" },
+        fs: {
+          statSync: () => {
+            throw new Error("ENOENT");
+          },
+        },
+        execFile: failingExecFile(),
+      }),
+      "unknown"
+    );
   });
 
   it("probeVersionText returns unparseable output as-is and empty when nothing answers", () => {
-    assert.strictEqual(
-      __test.probeVersionText(failingExecFile(), "linux"),
-      ""
-    );
+    assert.strictEqual(__test.probeVersionText(failingExecFile(), "linux"), "");
     assert.strictEqual(
       __test.probeVersionText(() => "v2.0.15", "linux"),
       "v2.0.15"

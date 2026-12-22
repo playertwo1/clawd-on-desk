@@ -16,17 +16,20 @@ test("remote SSH config override is absent by default and validates explicit pat
   assert.equal(getRemoteSshConfigFile({}), null);
   assert.throws(
     () => getRemoteSshConfigFile({ [REMOTE_SSH_CONFIG_ENV]: "relative/config" }),
-    /absolute path/,
+    /absolute path/
   );
   assert.throws(
     () => getRemoteSshConfigFile({ [REMOTE_SSH_CONFIG_ENV]: "-oProxyCommand=evil" }),
-    /absolute path/,
+    /absolute path/
   );
   const absolute = path.resolve("tmp", "isolated-ssh-config");
   assert.equal(getRemoteSshConfigFile({ [REMOTE_SSH_CONFIG_ENV]: absolute }), absolute);
-  assert.deepEqual(appendRemoteSshConfigArgs(["-G"], {
-    [REMOTE_SSH_CONFIG_ENV]: absolute,
-  }), ["-G", "-F", absolute]);
+  assert.deepEqual(
+    appendRemoteSshConfigArgs(["-G"], {
+      [REMOTE_SSH_CONFIG_ENV]: absolute,
+    }),
+    ["-G", "-F", absolute]
+  );
 });
 
 test("one process-local override reaches ssh, scp, and effective transport inspection", () => {

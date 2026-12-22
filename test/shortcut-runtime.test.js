@@ -52,7 +52,14 @@ class FakeWebContents {
     const listener = this.listeners.get("before-input-event");
     assert.strictEqual(typeof listener, "function", "missing before-input-event listener");
     let prevented = false;
-    listener({ preventDefault: () => { prevented = true; } }, input);
+    listener(
+      {
+        preventDefault: () => {
+          prevented = true;
+        },
+      },
+      input
+    );
     return prevented;
   }
 }
@@ -96,9 +103,8 @@ function createGlobalShortcut(options = {}) {
 
 function createRuntime(options = {}) {
   const ipcMain = new FakeIpcMain();
-  const settingsWindow = options.settingsWindow === undefined
-    ? new FakeSettingsWindow()
-    : options.settingsWindow;
+  const settingsWindow =
+    options.settingsWindow === undefined ? new FakeSettingsWindow() : options.settingsWindow;
   const snapshot = options.snapshot || {
     shortcuts: { togglePet: "CommandOrControl+Shift+Alt+C" },
   };
@@ -129,10 +135,9 @@ test("shortcut runtime owns settings shortcut IPC channels and disposes them", a
   assert.deepStrictEqual(await ipcMain.invoke("settings:getShortcutFailures"), {});
 
   globalShortcut.registered.set("CommandOrControl+Shift+Alt+C", () => {});
-  assert.deepStrictEqual(
-    await ipcMain.invoke("settings:enterShortcutRecording", "togglePet"),
-    { status: "ok" }
-  );
+  assert.deepStrictEqual(await ipcMain.invoke("settings:enterShortcutRecording", "togglePet"), {
+    status: "ok",
+  });
   assert.deepStrictEqual(globalShortcut.calls.slice(-2), [
     ["isRegistered", "CommandOrControl+Shift+Alt+C"],
     ["unregister", "CommandOrControl+Shift+Alt+C"],
@@ -148,18 +153,20 @@ test("shortcut runtime owns settings shortcut IPC channels and disposes them", a
     shift: true,
   });
   assert.strictEqual(prevented, true);
-  assert.deepStrictEqual(settingsWindow.webContents.sent, [[
-    "shortcut-record-key",
-    {
-      actionId: "togglePet",
-      key: "K",
-      code: "KeyK",
-      altKey: true,
-      ctrlKey: true,
-      metaKey: false,
-      shiftKey: true,
-    },
-  ]]);
+  assert.deepStrictEqual(settingsWindow.webContents.sent, [
+    [
+      "shortcut-record-key",
+      {
+        actionId: "togglePet",
+        key: "K",
+        code: "KeyK",
+        altKey: true,
+        ctrlKey: true,
+        metaKey: false,
+        shiftKey: true,
+      },
+    ],
+  ]);
 
   assert.deepStrictEqual(await ipcMain.invoke("settings:exitShortcutRecording"), { status: "ok" });
   assert.deepStrictEqual(globalShortcut.calls.slice(-1), [
@@ -190,10 +197,9 @@ test("shortcut runtime broadcasts persistent registration failures and clears th
   assert.deepStrictEqual(warnings, [
     "Clawd: failed to register shortcut togglePet: CommandOrControl+Shift+Alt+C",
   ]);
-  assert.deepStrictEqual(settingsWindow.webContents.sent, [[
-    "shortcut-failures-changed",
-    { togglePet: "system conflict" },
-  ]]);
+  assert.deepStrictEqual(settingsWindow.webContents.sent, [
+    ["shortcut-failures-changed", { togglePet: "system conflict" }],
+  ]);
 
   globalShortcut.calls.length = 0;
   globalShortcut.register = (accelerator, handler) => {
@@ -204,10 +210,9 @@ test("shortcut runtime broadcasts persistent registration failures and clears th
   runtime.registerPersistentShortcutsFromSettings();
 
   assert.deepStrictEqual(runtime.getFailures(), {});
-  assert.deepStrictEqual(settingsWindow.webContents.sent.slice(-1), [[
-    "shortcut-failures-changed",
-    {},
-  ]]);
+  assert.deepStrictEqual(settingsWindow.webContents.sent.slice(-1), [
+    ["shortcut-failures-changed", {}],
+  ]);
 });
 
 test("shortcut runtime restores a persisted macOS Control accelerator on startup", () => {
@@ -217,9 +222,7 @@ test("shortcut runtime restores a persisted macOS Control accelerator on startup
 
   runtime.registerPersistentShortcutsFromSettings();
 
-  assert.deepStrictEqual(globalShortcut.calls, [
-    ["register", "Control+Shift+1"],
-  ]);
+  assert.deepStrictEqual(globalShortcut.calls, [["register", "Control+Shift+1"]]);
   assert.ok(globalShortcut.registered.has("Control+Shift+1"));
 });
 
@@ -233,10 +236,9 @@ test("shortcut runtime deduplicates failure broadcasts and ignores empty clears"
   runtime.reportFailure("togglePet", "system conflict");
 
   assert.deepStrictEqual(runtime.getFailures(), { togglePet: "system conflict" });
-  assert.deepStrictEqual(settingsWindow.webContents.sent, [[
-    "shortcut-failures-changed",
-    { togglePet: "system conflict" },
-  ]]);
+  assert.deepStrictEqual(settingsWindow.webContents.sent, [
+    ["shortcut-failures-changed", { togglePet: "system conflict" }],
+  ]);
 });
 
 test("shortcut runtime treats thrown globalShortcut registration as a system conflict", () => {
@@ -254,10 +256,9 @@ test("shortcut runtime treats thrown globalShortcut registration as a system con
   }
 
   assert.deepStrictEqual(runtime.getFailures(), { togglePet: "system conflict" });
-  assert.deepStrictEqual(settingsWindow.webContents.sent, [[
-    "shortcut-failures-changed",
-    { togglePet: "system conflict" },
-  ]]);
+  assert.deepStrictEqual(settingsWindow.webContents.sent, [
+    ["shortcut-failures-changed", { togglePet: "system conflict" }],
+  ]);
 });
 
 test("shortcut runtime clears stale failures when a persistent shortcut has no accelerator", () => {
@@ -279,18 +280,13 @@ test("shortcut runtime clears stale failures when a persistent shortcut has no a
 test("shortcut runtime does not restore an accelerator when recording had no temp unregister", async () => {
   const { globalShortcut, ipcMain } = createRuntime();
 
-  assert.deepStrictEqual(
-    await ipcMain.invoke("settings:enterShortcutRecording", "togglePet"),
-    { status: "ok" }
-  );
-  assert.deepStrictEqual(globalShortcut.calls, [
-    ["isRegistered", "CommandOrControl+Shift+Alt+C"],
-  ]);
+  assert.deepStrictEqual(await ipcMain.invoke("settings:enterShortcutRecording", "togglePet"), {
+    status: "ok",
+  });
+  assert.deepStrictEqual(globalShortcut.calls, [["isRegistered", "CommandOrControl+Shift+Alt+C"]]);
 
   assert.deepStrictEqual(await ipcMain.invoke("settings:exitShortcutRecording"), { status: "ok" });
-  assert.deepStrictEqual(globalShortcut.calls, [
-    ["isRegistered", "CommandOrControl+Shift+Alt+C"],
-  ]);
+  assert.deepStrictEqual(globalShortcut.calls, [["isRegistered", "CommandOrControl+Shift+Alt+C"]]);
 });
 
 test("shortcut recording temporarily unregisters and restores every persistent shortcut", async () => {

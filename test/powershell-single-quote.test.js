@@ -25,11 +25,13 @@ const { __test: antigravityTest } = require("../hooks/antigravity-install");
 const { parseHookCommand } = require("../src/doctor-detectors/agent-node-bin-parser");
 const { __test: focusTest } = loadFocus();
 
-const CURLY_SINGLE_QUOTES = [0x2018, 0x2019, 0x201A, 0x201B].map((code) => String.fromCodePoint(code));
+const CURLY_SINGLE_QUOTES = [0x2018, 0x2019, 0x201a, 0x201b].map((code) =>
+  String.fromCodePoint(code)
+);
 const SINGLE_QUOTES = ["'", ...CURLY_SINGLE_QUOTES];
 const [LEFT, RIGHT] = CURLY_SINGLE_QUOTES;
 // U+201C/U+201D are double quotes and U+2032 is a prime: not single quotes.
-const NOT_SINGLE_QUOTES = [0x201C, 0x201D, 0x2032].map((code) => String.fromCodePoint(code));
+const NOT_SINGLE_QUOTES = [0x201c, 0x201d, 0x2032].map((code) => String.fromCodePoint(code));
 
 // Values that end a naive literal early or smuggle in a second statement.
 const AWKWARD_VALUES = [
@@ -69,8 +71,11 @@ function scanSingleQuoted(text, start) {
 // Every single-quoted literal in a command, in order.
 function singleQuotedLiterals(command) {
   const literals = [];
-  for (let i = 0; i < command.length;) {
-    if (!SINGLE_QUOTES.includes(command[i])) { i++; continue; }
+  for (let i = 0; i < command.length; ) {
+    if (!SINGLE_QUOTES.includes(command[i])) {
+      i++;
+      continue;
+    }
     const { value, end } = scanSingleQuoted(command, i);
     literals.push(value);
     i = end;
@@ -94,7 +99,10 @@ describe("quotePowerShellSingleArg", () => {
   });
 
   it("leaves ordinary paths and look-alike characters byte for byte", () => {
-    assert.strictEqual(quotePowerShellSingleArg("C:\\Program Files\\nodejs\\node.exe"), "'C:\\Program Files\\nodejs\\node.exe'");
+    assert.strictEqual(
+      quotePowerShellSingleArg("C:\\Program Files\\nodejs\\node.exe"),
+      "'C:\\Program Files\\nodejs\\node.exe'"
+    );
     assert.strictEqual(quotePowerShellSingleArg("/usr/bin/node"), "'/usr/bin/node'");
     assert.strictEqual(quotePowerShellSingleArg(""), "''");
     assert.strictEqual(quotePowerShellSingleArg(42), "'42'");
@@ -136,7 +144,10 @@ describe("extractFirstQuotedToken", () => {
   });
 
   it("still reads ASCII-doubled tokens", () => {
-    assert.strictEqual(extractFirstQuotedToken("'C:\\O''Brien\\node.exe' 'x'"), "C:\\O'Brien\\node.exe");
+    assert.strictEqual(
+      extractFirstQuotedToken("'C:\\O''Brien\\node.exe' 'x'"),
+      "C:\\O'Brien\\node.exe"
+    );
   });
 });
 
@@ -163,21 +174,32 @@ describe("PowerShell command writers", () => {
       const command = withCommandEnv("node hook.js", { CLAWD_X: value }, "win32");
       assert.deepStrictEqual(singleQuotedLiterals(command), [value]);
     }
-    assert.strictEqual(withCommandEnv("node hook.js", { A: "b" }, "win32"), "$env:A='b'; node hook.js");
+    assert.strictEqual(
+      withCommandEnv("node hook.js", { A: "b" }, "win32"),
+      "$env:A='b'; node hook.js"
+    );
 
     const launcherPath = `C:/Users/O${RIGHT}Brien/.codex/hooks/codex-hook.js.windows.run`;
     const command = buildStableCodexHookCommand(launcherPath, "win32");
     assert.ok(singleQuotedLiterals(command).includes(launcherPath));
     const inspected = inspectStableCodexHookCommand(command, {
       platform: "win32",
-      fs: { readFileSync() { throw new Error("ENOENT"); } },
+      fs: {
+        readFileSync() {
+          throw new Error("ENOENT");
+        },
+      },
     });
     assert.strictEqual(inspected.launcherPath, launcherPath);
   });
 
   it("Codex stable launcher for an ordinary path is unchanged", () => {
     const launcherPath = "C:/Users/me/.codex/hooks/codex-hook.js.windows.run";
-    assert.ok(buildStableCodexHookCommand(launcherPath, "win32").includes(`ReadAllLines('${launcherPath}',$u)`));
+    assert.ok(
+      buildStableCodexHookCommand(launcherPath, "win32").includes(
+        `ReadAllLines('${launcherPath}',$u)`
+      )
+    );
   });
 
   it("DSH manual command", () => {
@@ -185,7 +207,12 @@ describe("PowerShell command writers", () => {
       platform: "win32",
       dshHome: `C:\\Users\\O${RIGHT}Brien\\.dsh`,
     });
-    assert.deepStrictEqual(singleQuotedLiterals(command), [`C:\\Users\\O${RIGHT}Brien\\.dsh`, "npx", "--yes", `pkg${RIGHT}x`]);
+    assert.deepStrictEqual(singleQuotedLiterals(command), [
+      `C:\\Users\\O${RIGHT}Brien\\.dsh`,
+      "npx",
+      "--yes",
+      `pkg${RIGHT}x`,
+    ]);
   });
 
   it("Copilot remote environment values", () => {
@@ -202,13 +229,21 @@ describe("PowerShell command writers", () => {
   it("encoded node hook command keeps the node and script paths as separate literals", () => {
     const command = buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, ["event"]);
     const decoded = decodeWindowsEncodedCommand(command);
-    assert.strictEqual(decoded, `& ${quotePowerShellSingleArg(nodeBin)} ${quotePowerShellSingleArg(scriptPath)} 'event'`);
+    assert.strictEqual(
+      decoded,
+      `& ${quotePowerShellSingleArg(nodeBin)} ${quotePowerShellSingleArg(scriptPath)} 'event'`
+    );
     assert.deepStrictEqual(singleQuotedLiterals(decoded), [nodeBin, scriptPath, "event"]);
   });
 
   it("Antigravity fail-open wrapper", () => {
     const antigravityScript = `C:\\Users\\O${RIGHT}Brien\\hooks\\antigravity-hook.js`;
-    const command = antigravityTest.buildAntigravityHookCommand(nodeBin, antigravityScript, "PostInvocation", { platform: "win32" });
+    const command = antigravityTest.buildAntigravityHookCommand(
+      nodeBin,
+      antigravityScript,
+      "PostInvocation",
+      { platform: "win32" }
+    );
     const decoded = decodeWindowsEncodedCommand(command);
     assert.ok(singleQuotedLiterals(decoded).includes(nodeBin));
     assert.strictEqual(antigravityTest.extractNodeBinFromCommand(command), nodeBin);
@@ -220,14 +255,18 @@ describe("Doctor hook command parser with curly quotes", () => {
   const scriptPath = `C:\\Users\\O${RIGHT}Brien\\hooks\\copilot-hook.js`;
 
   it("recovers both paths from the encoded node hook form", () => {
-    const parsed = parseHookCommand(buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, ["event"]));
+    const parsed = parseHookCommand(
+      buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, ["event"])
+    );
     assert.strictEqual(parsed.ok, true);
     assert.strictEqual(parsed.nodeBin, nodeBin);
     assert.strictEqual(parsed.scriptPath, scriptPath);
   });
 
   it("recovers both paths from a plain call-operator command", () => {
-    const parsed = parseHookCommand(`& ${quotePowerShellSingleArg(nodeBin)} ${quotePowerShellSingleArg(scriptPath)} 'event'`);
+    const parsed = parseHookCommand(
+      `& ${quotePowerShellSingleArg(nodeBin)} ${quotePowerShellSingleArg(scriptPath)} 'event'`
+    );
     assert.strictEqual(parsed.ok, true);
     assert.strictEqual(parsed.nodeBin, nodeBin);
     assert.strictEqual(parsed.scriptPath, scriptPath);
@@ -235,7 +274,12 @@ describe("Doctor hook command parser with curly quotes", () => {
 
   it("recovers both paths from the Antigravity ProcessStartInfo form", () => {
     const antigravityScript = `C:\\Users\\O${RIGHT}Brien\\hooks\\antigravity-hook.js`;
-    const command = antigravityTest.buildAntigravityHookCommand(nodeBin, antigravityScript, "PostInvocation", { platform: "win32" });
+    const command = antigravityTest.buildAntigravityHookCommand(
+      nodeBin,
+      antigravityScript,
+      "PostInvocation",
+      { platform: "win32" }
+    );
     const parsed = parseHookCommand(command);
     assert.strictEqual(parsed.ok, true);
     assert.strictEqual(parsed.nodeBin, nodeBin);
@@ -243,7 +287,9 @@ describe("Doctor hook command parser with curly quotes", () => {
   });
 
   it("keeps reading ASCII-doubled paths", () => {
-    const parsed = parseHookCommand("& 'C:\\O''Brien\\node.exe' 'C:\\O''Brien\\hooks\\copilot-hook.js' 'event'");
+    const parsed = parseHookCommand(
+      "& 'C:\\O''Brien\\node.exe' 'C:\\O''Brien\\hooks\\copilot-hook.js' 'event'"
+    );
     assert.strictEqual(parsed.nodeBin, "C:\\O'Brien\\node.exe");
     assert.strictEqual(parsed.scriptPath, "C:\\O'Brien\\hooks\\copilot-hook.js");
   });

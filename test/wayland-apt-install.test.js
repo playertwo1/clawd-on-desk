@@ -262,9 +262,9 @@ function runScript(harness, args, overrides = {}) {
 }
 
 function workDirectory(harness) {
-  const entries = fs.readdirSync(harness.workRoot).filter((name) =>
-    name.startsWith("wayland-apt-")
-  );
+  const entries = fs
+    .readdirSync(harness.workRoot)
+    .filter((name) => name.startsWith("wayland-apt-"));
   assert.equal(entries.length, 1, `expected one work directory, got ${entries.join(", ")}`);
   return path.join(harness.workRoot, entries[0]);
 }
@@ -293,9 +293,7 @@ function assertNetworkCommandsUseSudoTimeout(log) {
   }
   assert.ok(!log.some((line) => line.startsWith("sudo apt-get update")));
   assert.ok(
-    !log.some(
-      (line) => line.startsWith("sudo apt-get install") && line.includes("--download-only")
-    )
+    !log.some((line) => line.startsWith("sudo apt-get install") && line.includes("--download-only"))
   );
   assert.ok(!log.some((line) => line.startsWith("sudo dpkg --configure")));
 }
@@ -333,7 +331,10 @@ test("Wayland smoke jobs restore the cache and install from the script", () => {
     assert.equal(restore.if, "steps.apt-key.outputs.skip != 'true'");
     assert.ok(install, `${jobName} must install the Wayland stack`);
     assert.equal(install["timeout-minutes"], 10);
-    assert.match(install.run, /ci\/install-wayland-deps\.sh install "\$HOME\/\.cache\/wayland-apt-debs"/);
+    assert.match(
+      install.run,
+      /ci\/install-wayland-deps\.sh install "\$HOME\/\.cache\/wayland-apt-debs"/
+    );
     assert.ok(!steps.some((step) => step.uses === "actions/cache/save@v4"));
   }
 });
@@ -360,10 +361,7 @@ test("Wayland cache warm-up only saves after a successful publish", () => {
 });
 
 test("Wayland apt package list matches the smoke stack", () => {
-  const packages = fs
-    .readFileSync(PACKAGES_FILE, "utf8")
-    .split(/\r?\n/)
-    .filter(Boolean);
+  const packages = fs.readFileSync(PACKAGES_FILE, "utf8").split(/\r?\n/).filter(Boolean);
   assert.deepEqual(packages, [
     "dbus-x11",
     "weston",
@@ -394,29 +392,21 @@ test(
   }
 );
 
-test(
-  "Wayland apt install uses the cache without touching the network",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    addCachedDeb(harness);
+test("Wayland apt install uses the cache without touching the network", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  addCachedDeb(harness);
 
-    const result = runScript(harness, ["install", harness.cacheDir]);
-    assert.equal(result.status, 0, result.output);
+  const result = runScript(harness, ["install", harness.cacheDir]);
+  assert.equal(result.status, 0, result.output);
 
-    const apt = result.log.filter((line) => line.startsWith("apt-get "));
-    assert.ok(apt.some((line) => line.includes(harness.cacheDir) && line.includes("--no-download")));
-    assert.ok(
-      apt.some((line) =>
-        line.includes(`Dir::Cache::archives=${harness.cacheDir}`)
-      )
-    );
-    assert.ok(apt.some((line) => line.includes(" check")));
-    assert.ok(!apt.some((line) => line.includes(" update")));
-    assert.ok(!apt.some((line) => line.includes("--download-only")));
-    assert.match(result.output, /cache hit/);
-  }
-);
+  const apt = result.log.filter((line) => line.startsWith("apt-get "));
+  assert.ok(apt.some((line) => line.includes(harness.cacheDir) && line.includes("--no-download")));
+  assert.ok(apt.some((line) => line.includes(`Dir::Cache::archives=${harness.cacheDir}`)));
+  assert.ok(apt.some((line) => line.includes(" check")));
+  assert.ok(!apt.some((line) => line.includes(" update")));
+  assert.ok(!apt.some((line) => line.includes("--download-only")));
+  assert.match(result.output, /cache hit/);
+});
 
 test(
   "Wayland apt install falls back to a download after a failed cache install",
@@ -435,12 +425,8 @@ test(
       (line) => line.startsWith("apt-get install") && !line.includes("--download-only")
     );
     assert.equal(installs.length, 2);
-    assert.ok(
-      installs[0].includes(`Dir::Cache::archives=${harness.cacheDir}`)
-    );
-    assert.ok(
-      installs[1].includes(`Dir::Cache::archives=${workDirectory(harness)}/archives`)
-    );
+    assert.ok(installs[0].includes(`Dir::Cache::archives=${harness.cacheDir}`));
+    assert.ok(installs[1].includes(`Dir::Cache::archives=${workDirectory(harness)}/archives`));
     assert.ok(result.log.some((line) => line.startsWith("apt-get update")));
     assert.ok(result.log.some((line) => line.includes("--download-only")));
     assert.ok(!result.log.some((line) => line === "dpkg --configure -a"));
@@ -448,111 +434,87 @@ test(
   }
 );
 
-test(
-  "Wayland apt install repairs interrupted dpkg state before downloading",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    addCachedDeb(harness);
+test("Wayland apt install repairs interrupted dpkg state before downloading", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  addCachedDeb(harness);
 
-    const result = runScript(harness, ["install", harness.cacheDir], {
-      FAKE_APT_INSTALL_RC_SEQUENCE: "1,0",
-      FAKE_DPKG_AUDIT_OUTPUT: "iU  weston  amd64",
-    });
-    assert.equal(result.status, 0, result.output);
-    assert.ok(result.log.includes("dpkg --audit"));
-    assert.ok(result.log.includes("dpkg --configure -a"));
-    assertNetworkCommandsUseSudoTimeout(result.log);
-  }
-);
+  const result = runScript(harness, ["install", harness.cacheDir], {
+    FAKE_APT_INSTALL_RC_SEQUENCE: "1,0",
+    FAKE_DPKG_AUDIT_OUTPUT: "iU  weston  amd64",
+  });
+  assert.equal(result.status, 0, result.output);
+  assert.ok(result.log.includes("dpkg --audit"));
+  assert.ok(result.log.includes("dpkg --configure -a"));
+  assertNetworkCommandsUseSudoTimeout(result.log);
+});
 
-test(
-  "Wayland apt install switches to the fallback mirror after a timeout",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
+test("Wayland apt install switches to the fallback mirror after a timeout", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
 
-    const result = runScript(harness, ["install", harness.cacheDir], {
-      FAKE_TIMEOUT_RC_SEQUENCE: "0,124",
-    });
-    assert.equal(result.status, 0, result.output);
+  const result = runScript(harness, ["install", harness.cacheDir], {
+    FAKE_TIMEOUT_RC_SEQUENCE: "0,124",
+  });
+  assert.equal(result.status, 0, result.output);
 
-    const timeouts = result.log.filter((line) => line.startsWith("timeout "));
-    assert.equal(timeouts.length, 4);
-    assert.match(timeouts[0], /apt-get update/);
-    assert.match(timeouts[1], /--download-only/);
-    assert.match(timeouts[2], /apt-get update/);
-    assert.match(timeouts[3], /--download-only/);
+  const timeouts = result.log.filter((line) => line.startsWith("timeout "));
+  assert.equal(timeouts.length, 4);
+  assert.match(timeouts[0], /apt-get update/);
+  assert.match(timeouts[1], /--download-only/);
+  assert.match(timeouts[2], /apt-get update/);
+  assert.match(timeouts[3], /--download-only/);
 
-    const sources = generatedSources(harness);
-    assert.match(sources, /^URIs: http:\/\/archive\.ubuntu\.com\/ubuntu\/$/m);
-    assert.doesNotMatch(sources, /azure\.archive\.ubuntu\.com/);
-    assertNetworkCommandsUseSudoTimeout(result.log);
-  }
-);
+  const sources = generatedSources(harness);
+  assert.match(sources, /^URIs: http:\/\/archive\.ubuntu\.com\/ubuntu\/$/m);
+  assert.doesNotMatch(sources, /azure\.archive\.ubuntu\.com/);
+  assertNetworkCommandsUseSudoTimeout(result.log);
+});
 
-test(
-  "Wayland apt install fails when VERSION_CODENAME is missing",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    fs.writeFileSync(harness.osReleaseFile, 'NAME="Ubuntu"\n');
+test("Wayland apt install fails when VERSION_CODENAME is missing", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  fs.writeFileSync(harness.osReleaseFile, 'NAME="Ubuntu"\n');
 
-    const result = runScript(harness, ["install", harness.cacheDir]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /cannot read VERSION_CODENAME/);
-    assert.ok(!result.log.some((line) => line.startsWith("apt-get update")));
-  }
-);
+  const result = runScript(harness, ["install", harness.cacheDir]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /cannot read VERSION_CODENAME/);
+  assert.ok(!result.log.some((line) => line.startsWith("apt-get update")));
+});
 
-test(
-  "Wayland apt install fails when the Ubuntu archive keyring is missing",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    fs.rmSync(harness.keyringFile);
+test("Wayland apt install fails when the Ubuntu archive keyring is missing", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  fs.rmSync(harness.keyringFile);
 
-    const result = runScript(harness, ["install", harness.cacheDir]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /Ubuntu archive keyring not found/);
-    assert.ok(!result.log.some((line) => line.startsWith("apt-get update")));
-  }
-);
+  const result = runScript(harness, ["install", harness.cacheDir]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /Ubuntu archive keyring not found/);
+  assert.ok(!result.log.some((line) => line.startsWith("apt-get update")));
+});
 
-test(
-  "Wayland apt install fails when both download rounds fail",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
+test("Wayland apt install fails when both download rounds fail", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
 
-    const result = runScript(harness, ["install", harness.cacheDir], {
-      FAKE_APT_DOWNLOAD_RC_SEQUENCE: "1,1",
-    });
-    assert.notEqual(result.status, 0);
-    const downloads = result.log.filter(
-      (line) => line.startsWith("apt-get ") && line.includes("--download-only")
-    );
-    assert.equal(downloads.length, 2, "both rounds must attempt a download");
-    assert.match(result.output, /round 2 download from archive\.ubuntu\.com failed/);
-    assertNetworkCommandsUseSudoTimeout(result.log);
-  }
-);
+  const result = runScript(harness, ["install", harness.cacheDir], {
+    FAKE_APT_DOWNLOAD_RC_SEQUENCE: "1,1",
+  });
+  assert.notEqual(result.status, 0);
+  const downloads = result.log.filter(
+    (line) => line.startsWith("apt-get ") && line.includes("--download-only")
+  );
+  assert.equal(downloads.length, 2, "both rounds must attempt a download");
+  assert.match(result.output, /round 2 download from archive\.ubuntu\.com failed/);
+  assertNetworkCommandsUseSudoTimeout(result.log);
+});
 
-test(
-  "Wayland apt publish leaves the cache empty when validation fails",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    fs.mkdirSync(harness.cacheDir, { recursive: true });
+test("Wayland apt publish leaves the cache empty when validation fails", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  fs.mkdirSync(harness.cacheDir, { recursive: true });
 
-    const result = runScript(harness, ["publish", harness.cacheDir], {
-      FAKE_APT_INSTALL_RC_SEQUENCE: "1",
-    });
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /publish validation failed/);
-    assert.deepEqual(fs.readdirSync(harness.cacheDir), []);
-  }
-);
+  const result = runScript(harness, ["publish", harness.cacheDir], {
+    FAKE_APT_INSTALL_RC_SEQUENCE: "1",
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /publish validation failed/);
+  assert.deepEqual(fs.readdirSync(harness.cacheDir), []);
+});
 
 test(
   "Wayland apt publish copies only verified .deb files into an empty cache",
@@ -568,54 +530,42 @@ test(
   }
 );
 
-test(
-  "Wayland apt publish refuses a cache path with the wrong basename",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    const badDir = path.join(harness.root, "not-the-cache");
-    fs.mkdirSync(badDir);
-    fs.writeFileSync(path.join(badDir, "keep.txt"), "keep");
+test("Wayland apt publish refuses a cache path with the wrong basename", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  const badDir = path.join(harness.root, "not-the-cache");
+  fs.mkdirSync(badDir);
+  fs.writeFileSync(path.join(badDir, "keep.txt"), "keep");
 
-    const result = runScript(harness, ["publish", badDir]);
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /must end with wayland-apt-debs/);
-    assert.deepEqual(fs.readdirSync(badDir), ["keep.txt"]);
-    assert.ok(!result.log.some((line) => line.startsWith("apt-get update")));
-  }
-);
+  const result = runScript(harness, ["publish", badDir]);
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /must end with wayland-apt-debs/);
+  assert.deepEqual(fs.readdirSync(badDir), ["keep.txt"]);
+  assert.ok(!result.log.some((line) => line.startsWith("apt-get update")));
+});
 
-test(
-  "Wayland apt install rejects a package that is not fully installed",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    addCachedDeb(harness);
+test("Wayland apt install rejects a package that is not fully installed", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  addCachedDeb(harness);
 
-    const result = runScript(harness, ["install", harness.cacheDir], {
-      FAKE_DPKG_QUERY_FAIL_PACKAGE: "weston",
-    });
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /package weston is not installed/);
-    assert.ok(!result.log.some((line) => line.startsWith("apt-get check")));
-  }
-);
+  const result = runScript(harness, ["install", harness.cacheDir], {
+    FAKE_DPKG_QUERY_FAIL_PACKAGE: "weston",
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /package weston is not installed/);
+  assert.ok(!result.log.some((line) => line.startsWith("apt-get check")));
+});
 
-test(
-  "Wayland apt install fails when apt-get check fails",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
-    addCachedDeb(harness);
+test("Wayland apt install fails when apt-get check fails", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
+  addCachedDeb(harness);
 
-    const result = runScript(harness, ["install", harness.cacheDir], {
-      FAKE_APT_CHECK_RC_SEQUENCE: "1",
-    });
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /apt-get check failed/);
-    assert.ok(result.log.some((line) => line.startsWith("apt-get check")));
-  }
-);
+  const result = runScript(harness, ["install", harness.cacheDir], {
+    FAKE_APT_CHECK_RC_SEQUENCE: "1",
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /apt-get check failed/);
+  assert.ok(result.log.some((line) => line.startsWith("apt-get check")));
+});
 
 test(
   "Wayland apt install does not start a network command when the reserve leaves too little",
@@ -634,29 +584,24 @@ test(
   }
 );
 
-test(
-  "Wayland apt install does not start round two when the budget is spent",
-  SHIM_OPTIONS,
-  (t) => {
-    const harness = createHarness(t);
+test("Wayland apt install does not start round two when the budget is spent", SHIM_OPTIONS, (t) => {
+  const harness = createHarness(t);
 
-    const result = runScript(harness, ["install", harness.cacheDir], {
-      FAKE_APT_DOWNLOAD_RC_SEQUENCE: "1",
-      FAKE_TIMEOUT_ADVANCE: "300",
-      WAYLAND_APT_TOTAL_BUDGET: "540",
-    });
-    assert.notEqual(result.status, 0);
-    assert.match(result.output, /network time budget exhausted after round 1/);
-    assert.equal(result.log.filter((line) => line.startsWith("apt-get update")).length, 1);
-    assert.equal(
-      result.log.filter(
-        (line) => line.startsWith("apt-get ") && line.includes("--download-only")
-      ).length,
-      1
-    );
+  const result = runScript(harness, ["install", harness.cacheDir], {
+    FAKE_APT_DOWNLOAD_RC_SEQUENCE: "1",
+    FAKE_TIMEOUT_ADVANCE: "300",
+    WAYLAND_APT_TOTAL_BUDGET: "540",
+  });
+  assert.notEqual(result.status, 0);
+  assert.match(result.output, /network time budget exhausted after round 1/);
+  assert.equal(result.log.filter((line) => line.startsWith("apt-get update")).length, 1);
+  assert.equal(
+    result.log.filter((line) => line.startsWith("apt-get ") && line.includes("--download-only"))
+      .length,
+    1
+  );
 
-    const sources = generatedSources(harness);
-    assert.match(sources, /^URIs: http:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/$/m);
-    assertNetworkCommandsUseSudoTimeout(result.log);
-  }
-);
+  const sources = generatedSources(harness);
+  assert.match(sources, /^URIs: http:\/\/azure\.archive\.ubuntu\.com\/ubuntu\/$/m);
+  assertNetworkCommandsUseSudoTimeout(result.log);
+});

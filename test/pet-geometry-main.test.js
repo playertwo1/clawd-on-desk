@@ -18,7 +18,9 @@ function createHarness(overrides = {}) {
   const hitGeometry = {
     getAssetRectScreen: (...args) => {
       calls.push(["getAssetRectScreen", ...args]);
-      return overrides.assetRect === undefined ? { x: 11, y: 22, w: 33, h: 44 } : overrides.assetRect;
+      return overrides.assetRect === undefined
+        ? { x: 11, y: 22, w: 33, h: 44 }
+        : overrides.assetRect;
     },
     getAssetPointerPayload: (...args) => {
       calls.push(["getAssetPointerPayload", ...args]);
@@ -33,7 +35,9 @@ function createHarness(overrides = {}) {
   };
   const getThemeMarginBox = (theme) => {
     calls.push(["getThemeMarginBox", theme]);
-    return overrides.marginBox === undefined ? { x: 1, y: 2, width: 3, height: 4 } : overrides.marginBox;
+    return overrides.marginBox === undefined
+      ? { x: 1, y: 2, width: 3, height: 4 }
+      : overrides.marginBox;
   };
   const computeThemeAnchorRect = (...args) => {
     calls.push(["computeThemeAnchorRect", ...args]);
@@ -48,10 +52,10 @@ function createHarness(overrides = {}) {
     hitGeometry,
     getThemeMarginBox,
     computeThemeAnchorRect,
-    getActiveTheme: () => overrides.theme === undefined ? THEME : overrides.theme,
+    getActiveTheme: () => (overrides.theme === undefined ? THEME : overrides.theme),
     getDisplayedVisual: () => overrides.displayedVisual || null,
     getCurrentState: () => overrides.state || "thinking",
-    getCurrentSvg: () => overrides.svg === undefined ? "thinking.svg" : overrides.svg,
+    getCurrentSvg: () => (overrides.svg === undefined ? "thinking.svg" : overrides.svg),
     getCurrentHitBox: () => overrides.hitBox || { left: 1, top: 2, right: 3, bottom: 4 },
     getCurrentAccessoryPayload: () => overrides.accessoryPayload || null,
     getMiniMode: () => !!overrides.miniMode,
@@ -91,7 +95,11 @@ test("getObjRect falls back from missing current SVG to idle and tolerates malfo
     "idle.svg",
   ]);
 
-  const malformedIdle = createHarness({ theme: { _id: "broken", states: {} }, svg: null, assetRect: null });
+  const malformedIdle = createHarness({
+    theme: { _id: "broken", states: {} },
+    svg: null,
+    assetRect: null,
+  });
   assert.deepStrictEqual(malformedIdle.runtime.getObjRect(BOUNDS), {
     x: 10,
     y: 20,
@@ -104,7 +112,10 @@ test("getObjRect falls back from missing current SVG to idle and tolerates malfo
 test("getAssetPointerPayload delegates with current file and returns null without a theme", () => {
   const point = { x: 50, y: 60 };
   const delegated = createHarness();
-  assert.deepStrictEqual(delegated.runtime.getAssetPointerPayload(BOUNDS, point), { x: 0.4, y: 0.6 });
+  assert.deepStrictEqual(delegated.runtime.getAssetPointerPayload(BOUNDS, point), {
+    x: 0.4,
+    y: 0.6,
+  });
   assert.deepStrictEqual(delegated.calls[0], [
     "getAssetPointerPayload",
     THEME,
@@ -215,7 +226,11 @@ test("getHitRectScreen expands only for the currently selected accessory", () =>
     theme,
     hitBox: { x: 0, y: 5, w: 16, h: 12 },
     accessoryPayload: {
-      id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0,
+      id: "none",
+      assetFile: null,
+      aspect: 1,
+      widthScale: 1,
+      offsetY: 0,
     },
   });
   none.runtime.getHitRectScreen(BOUNDS);
@@ -230,15 +245,10 @@ test("getUpdateBubbleAnchorRect prefers stable anchors, then current-file anchor
     right: 80,
     bottom: 90,
   });
-  assert.deepStrictEqual(stable.calls, [
-    ["computeThemeAnchorRect", THEME, BOUNDS],
-  ]);
+  assert.deepStrictEqual(stable.calls, [["computeThemeAnchorRect", THEME, BOUNDS]]);
 
   const currentFile = createHarness({
-    anchorResults: [
-      null,
-      { left: 30, top: 40, right: 90, bottom: 100 },
-    ],
+    anchorResults: [null, { left: 30, top: 40, right: 90, bottom: 100 }],
   });
   assert.deepStrictEqual(currentFile.runtime.getUpdateBubbleAnchorRect(BOUNDS), {
     left: 30,

@@ -10,7 +10,10 @@ test("redactSecrets masks high-confidence secret shapes", () => {
   assert.match(sk, /<redacted:token>/);
   assert.doesNotMatch(sk, /sk-abcdefghijklmnop1234/);
 
-  assert.match(redactSecrets("bot 123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"), /<redacted:telegram-token>/);
+  assert.match(
+    redactSecrets("bot 123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef"),
+    /<redacted:telegram-token>/
+  );
   assert.match(redactSecrets("chat 1234567890"), /<redacted:id>/);
 
   // Provider token prefixes (high confidence).
@@ -25,21 +28,21 @@ test("redactSecrets masks env-var, JSON-quoted, single-quoted, and Authorization
     "AWS_SECRET_ACCESS_KEY=supersecretvalue1234",
     "OPENAI_API_KEY=supersecretvalue1234",
     "GITHUB_TOKEN=supersecretvalue1234",
-    "ANTHROPIC_API_KEY='shh-value1234'",           // single-quoted value
-    '"api_key": "supersecretvalue1234"',            // JSON double-quoted
+    "ANTHROPIC_API_KEY='shh-value1234'", // single-quoted value
+    '"api_key": "supersecretvalue1234"', // JSON double-quoted
     "password: hunter2secretpass",
     "client_secret=supersecretvalue1234",
-    "Authorization: Basic dXNlcjpwYXNzd29yZA==",    // scheme redacted only inside the header
+    "Authorization: Basic dXNlcjpwYXNzd29yZA==", // scheme redacted only inside the header
     "Authorization: Bearer abcdef1234567890token",
     'Authorization: Digest username="Mufasa", realm="r", response="RESPSECRET1234"', // multi-param header
-    '{"api_key":"abc\\"TAILSECRET1234"}',           // JSON value with an escaped quote
+    '{"api_key":"abc\\"TAILSECRET1234"}', // JSON value with an escaped quote
   ];
   for (const c of cases) {
     const r = redactSecrets(c);
     assert.doesNotMatch(
       r,
       /supersecretvalue1234|hunter2secretpass|shh-value1234|dXNlcjpwYXNzd29yZA|abcdef1234567890token|RESPSECRET1234|TAILSECRET1234/,
-      `leaked: ${c} -> ${r}`,
+      `leaked: ${c} -> ${r}`
     );
     assert.match(r, /redacted/i, `not redacted: ${c} -> ${r}`);
   }
@@ -48,7 +51,10 @@ test("redactSecrets masks env-var, JSON-quoted, single-quoted, and Authorization
 test("redactSecrets does not over-redact ordinary prose or key=value text", () => {
   // There is NO bare Bearer/Basic rule (only inside an Authorization header), so
   // ordinary prose containing those words must survive verbatim.
-  assert.equal(redactSecrets("Use basic authentication for the API"), "Use basic authentication for the API");
+  assert.equal(
+    redactSecrets("Use basic authentication for the API"),
+    "Use basic authentication for the API"
+  );
   assert.equal(redactSecrets("The bearer carries documents"), "The bearer carries documents");
   // Non-secret keys survive so summaries stay legible — including keys that only
   // *end* with a secret-ish word (no arbitrary-prefix redaction).
@@ -79,8 +85,10 @@ test("redactSecrets masks Slack webhook URLs", () => {
 
   // Also the workflow variant Slack issues for Workflow Builder.
   assert.match(
-    redactSecrets("https://hooks.slack.com/workflows/T00000000/A00000000/1234567890/abcdefghijklmnop"),
-    /<redacted:slack-webhook>/,
+    redactSecrets(
+      "https://hooks.slack.com/workflows/T00000000/A00000000/1234567890/abcdefghijklmnop"
+    ),
+    /<redacted:slack-webhook>/
   );
 
   // Do not encode today's two documented path families into the safety net:

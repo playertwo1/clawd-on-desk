@@ -58,16 +58,20 @@ describe("Qoder hook runtime (Phase 1 state-only)", () => {
   });
 
   it("builds a state body with agent_id, namespaced session, and safe metadata", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/work",
-      tool_name: "Edit",
-      tool_use_id: "tu1",
-      model: "qoder-model",
-      permission_mode: "default",
-      transcript_path: "/t.jsonl",
-      tool_input: { file: "a.js" },
-    }, { pidMeta: { stablePid: 123 } });
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/work",
+        tool_name: "Edit",
+        tool_use_id: "tu1",
+        model: "qoder-model",
+        permission_mode: "default",
+        transcript_path: "/t.jsonl",
+        tool_input: { file: "a.js" },
+      },
+      { pidMeta: { stablePid: 123 } }
+    );
 
     assert.strictEqual(body.agent_id, "qoder");
     assert.strictEqual(body.state, "working");
@@ -79,26 +83,36 @@ describe("Qoder hook runtime (Phase 1 state-only)", () => {
     assert.strictEqual(body.model, "qoder-model");
     assert.strictEqual(body.permission_mode, "default");
     assert.strictEqual(body.transcript_path, "/t.jsonl");
-    assert.ok(typeof body.tool_input_fingerprint === "string" && body.tool_input_fingerprint.length > 0);
+    assert.ok(
+      typeof body.tool_input_fingerprint === "string" && body.tool_input_fingerprint.length > 0
+    );
     assert.strictEqual(body.source_pid, 123);
   });
 
   it("forwards transcript metadata without reading it in the command hook", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/work",
-      transcript_path: "/path/that/does/not/exist.jsonl",
-    }, { pidMeta: {} });
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/work",
+        transcript_path: "/path/that/does/not/exist.jsonl",
+      },
+      { pidMeta: {} }
+    );
     assert.strictEqual(body.transcript_path, "/path/that/does/not/exist.jsonl");
     assert.strictEqual(body.session_title, undefined);
   });
 
   it("keeps the explicit-title fast path independent of transcript availability", () => {
-    const body = buildStateBody("Stop", {
-      session_id: "s1",
-      session_title: "Explicit title",
-      transcript_path: "/path/that/does/not/exist.jsonl",
-    }, { pidMeta: {} });
+    const body = buildStateBody(
+      "Stop",
+      {
+        session_id: "s1",
+        session_title: "Explicit title",
+        transcript_path: "/path/that/does/not/exist.jsonl",
+      },
+      { pidMeta: {} }
+    );
     assert.strictEqual(body.session_title, "Explicit title");
   });
 
@@ -123,15 +137,14 @@ describe("Qoder hook runtime (Phase 1 state-only)", () => {
 
   it("sendHookEvent always writes {} and posts the mapped Stop body", async () => {
     const posted = [];
-    const result = await sendHookEvent(
-      { hook_event_name: "Stop", session_id: "s1" },
-      undefined,
-      {
-        env: {},
-        resolvePid: () => ({ stablePid: 7 }),
-        postState: (bodyStr, _opts, cb) => { posted.push(JSON.parse(bodyStr)); cb(true, 23333); },
-      }
-    );
+    const result = await sendHookEvent({ hook_event_name: "Stop", session_id: "s1" }, undefined, {
+      env: {},
+      resolvePid: () => ({ stablePid: 7 }),
+      postState: (bodyStr, _opts, cb) => {
+        posted.push(JSON.parse(bodyStr));
+        cb(true, 23333);
+      },
+    });
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(result.posted, true);
     assert.strictEqual(posted.length, 1);
@@ -142,11 +155,12 @@ describe("Qoder hook runtime (Phase 1 state-only)", () => {
 
   it("sendHookEvent returns {} and does not post for unmapped events", async () => {
     let postedCount = 0;
-    const result = await sendHookEvent(
-      { hook_event_name: "InstructionsLoaded" },
-      undefined,
-      { env: {}, postState: () => { postedCount++; } }
-    );
+    const result = await sendHookEvent({ hook_event_name: "InstructionsLoaded" }, undefined, {
+      env: {},
+      postState: () => {
+        postedCount++;
+      },
+    });
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(result.posted, false);
     assert.strictEqual(postedCount, 0);
@@ -158,14 +172,27 @@ describe("Qoder hook runtime (Phase 1 state-only)", () => {
       const result = await sendHookEvent(
         { hook_event_name: ev, session_id: "s1", tool_name: "Bash" },
         undefined,
-        { env: {}, resolvePid: () => ({}), postState: (b, _o, cb) => { posted.push(JSON.parse(b)); cb(true); } }
+        {
+          env: {},
+          resolvePid: () => ({}),
+          postState: (b, _o, cb) => {
+            posted.push(JSON.parse(b));
+            cb(true);
+          },
+        }
       );
       assert.strictEqual(result.stdout, "{}");
     }
-    assert.deepStrictEqual(posted.map((b) => b.state), ["notification", "notification"]);
+    assert.deepStrictEqual(
+      posted.map((b) => b.state),
+      ["notification", "notification"]
+    );
     // P1-b: posted as Clawd Notification events (not PermissionRequest/Denied)
     // so the wait-for-input mute toggle and notification gate take effect.
-    assert.deepStrictEqual(posted.map((b) => b.event), ["Notification", "Notification"]);
+    assert.deepStrictEqual(
+      posted.map((b) => b.event),
+      ["Notification", "Notification"]
+    );
   });
 
   it("narrows command-line detection to the qoder executable token", () => {

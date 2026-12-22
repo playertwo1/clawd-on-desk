@@ -8,7 +8,7 @@ const CURSOR_HOOK_SENTINEL = "--clawd-cursor-hook=v1";
 
 function stripUtf8Bom(text) {
   const value = String(text || "");
-  return value.charCodeAt(0) === 0xFEFF ? value.slice(1) : value;
+  return value.charCodeAt(0) === 0xfeff ? value.slice(1) : value;
 }
 
 function readTextFileStripBom(filePath, encoding = "utf-8") {
@@ -48,7 +48,9 @@ function writeJsonAtomic(filePath, data) {
     fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), "utf-8");
     fs.renameSync(tmpPath, filePath);
   } catch (err) {
-    try { fs.unlinkSync(tmpPath); } catch {}
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
     throw err;
   }
 }
@@ -62,7 +64,9 @@ async function writeJsonAtomicAsync(filePath, data) {
     await fs.promises.writeFile(tmpPath, JSON.stringify(data, null, 2), "utf-8");
     await fs.promises.rename(tmpPath, filePath);
   } catch (err) {
-    try { await fs.promises.unlink(tmpPath); } catch {}
+    try {
+      await fs.promises.unlink(tmpPath);
+    } catch {}
     throw err;
   }
 }
@@ -70,9 +74,13 @@ async function writeJsonAtomicAsync(filePath, data) {
 function cleanupBackupPath(filePath, options = {}) {
   if (typeof options.backupPath === "string" && options.backupPath) return options.backupPath;
   const now = typeof options.now === "function" ? options.now() : new Date();
-  const stamp = now instanceof Date && !Number.isNaN(now.getTime())
-    ? now.toISOString().replace(/[-:TZ.]/g, "").slice(0, 17)
-    : String(Date.now());
+  const stamp =
+    now instanceof Date && !Number.isNaN(now.getTime())
+      ? now
+          .toISOString()
+          .replace(/[-:TZ.]/g, "")
+          .slice(0, 17)
+      : String(Date.now());
   return `${filePath}.clawd-cleanup-${stamp}.bak`;
 }
 
@@ -182,7 +190,9 @@ function pruneOldBackups(filePath, options = {}, keepPath = null) {
   const survivors = backupSurvivors(ordered, keep, keepPath);
   for (const name of ordered) {
     if (survivors.has(name)) continue;
-    try { fs.unlinkSync(path.join(dir, name)); } catch {}
+    try {
+      fs.unlinkSync(path.join(dir, name));
+    } catch {}
   }
 }
 
@@ -202,7 +212,9 @@ async function pruneOldBackupsAsync(filePath, options = {}, keepPath = null) {
   const survivors = backupSurvivors(ordered, keep, keepPath);
   for (const name of ordered) {
     if (survivors.has(name)) continue;
-    try { await fs.promises.unlink(path.join(dir, name)); } catch {}
+    try {
+      await fs.promises.unlink(path.join(dir, name));
+    } catch {}
   }
 }
 
@@ -216,7 +228,9 @@ function createBackup(filePath, options = {}) {
   if (typeof options.backupPath === "string" && options.backupPath) {
     const backupPath = uniqueBackupPath(filePath, options);
     fs.copyFileSync(filePath, backupPath);
-    try { fs.chmodSync(backupPath, 0o600); } catch {}
+    try {
+      fs.chmodSync(backupPath, 0o600);
+    } catch {}
     return backupPath;
   }
   // Auto-named path: COPYFILE_EXCL makes the copy fail if the destination
@@ -228,7 +242,9 @@ function createBackup(filePath, options = {}) {
     const backupPath = uniqueBackupPath(filePath, options);
     try {
       fs.copyFileSync(filePath, backupPath, fs.constants.COPYFILE_EXCL);
-      try { fs.chmodSync(backupPath, 0o600); } catch {}
+      try {
+        fs.chmodSync(backupPath, 0o600);
+      } catch {}
       return backupPath;
     } catch (err) {
       lastErr = err;
@@ -244,7 +260,9 @@ async function createBackupAsync(filePath, options = {}) {
   if (typeof options.backupPath === "string" && options.backupPath) {
     const backupPath = uniqueBackupPath(filePath, options);
     await fs.promises.copyFile(filePath, backupPath);
-    try { await fs.promises.chmod(backupPath, 0o600); } catch {}
+    try {
+      await fs.promises.chmod(backupPath, 0o600);
+    } catch {}
     return backupPath;
   }
   let lastErr;
@@ -252,7 +270,9 @@ async function createBackupAsync(filePath, options = {}) {
     const backupPath = uniqueBackupPath(filePath, options);
     try {
       await fs.promises.copyFile(filePath, backupPath, fs.constants.COPYFILE_EXCL);
-      try { await fs.promises.chmod(backupPath, 0o600); } catch {}
+      try {
+        await fs.promises.chmod(backupPath, 0o600);
+      } catch {}
       return backupPath;
     } catch (err) {
       lastErr = err;
@@ -285,14 +305,21 @@ async function writeJsonAtomicWithBackupAsync(filePath, data, options = {}) {
 // the rename-into-place pattern otherwise replaces them with a fresh
 // umask-default 0644 file — a silent permission widening.
 function writeTextAtomic(filePath, text, encodingOrOptions = "utf-8") {
-  const opts = typeof encodingOrOptions === "string" ? { encoding: encodingOrOptions } : (encodingOrOptions || {});
+  const opts =
+    typeof encodingOrOptions === "string"
+      ? { encoding: encodingOrOptions }
+      : encodingOrOptions || {};
   const encoding = opts.encoding || "utf-8";
   const dir = path.dirname(filePath);
   const base = path.basename(filePath);
   const tmpPath = path.join(dir, `.${base}.${process.pid}.${Date.now()}.tmp`);
   fs.mkdirSync(dir, { recursive: true });
   try {
-    fs.writeFileSync(tmpPath, text, opts.mode === undefined ? encoding : { encoding, mode: opts.mode });
+    fs.writeFileSync(
+      tmpPath,
+      text,
+      opts.mode === undefined ? encoding : { encoding, mode: opts.mode }
+    );
     // open()'s mode is masked by the process umask (022 turns 0664 into
     // 0644), so writeFileSync alone only "preserves" bits the umask happens
     // to allow. chmod is umask-immune — apply the exact bits before the
@@ -300,7 +327,9 @@ function writeTextAtomic(filePath, text, encodingOrOptions = "utf-8") {
     if (opts.mode !== undefined) fs.chmodSync(tmpPath, opts.mode);
     fs.renameSync(tmpPath, filePath);
   } catch (err) {
-    try { fs.unlinkSync(tmpPath); } catch {}
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
     throw err;
   }
 }
@@ -425,7 +454,9 @@ function buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, args, options =
 }
 
 function decodeWindowsEncodedCommand(command) {
-  const match = String(command || "").match(/(?:^|\s)-(?:EncodedCommand|enc|e)\s+([A-Za-z0-9+/=]+)/i);
+  const match = String(command || "").match(
+    /(?:^|\s)-(?:EncodedCommand|enc|e)\s+([A-Za-z0-9+/=]+)/i
+  );
   if (!match) return null;
   try {
     const decoded = Buffer.from(match[1], "base64").toString("utf16le").trim();
@@ -436,11 +467,13 @@ function decodeWindowsEncodedCommand(command) {
 }
 
 function extractFirstQuotedToken(command) {
-  const text = String(command || "").trim().replace(/^&\s+/, "");
+  const text = String(command || "")
+    .trim()
+    .replace(/^&\s+/, "");
   const single = text.match(/^'((?:''|[^'])*)'/);
   if (single) return unescapePowerShellSingleQuoted(single[1]);
   const double = text.match(/^"((?:\\"|[^"])*)"/);
-  if (double) return double[1].replace(/\\"/g, "\"").replace(/\\\\/g, "\\");
+  if (double) return double[1].replace(/\\"/g, '"').replace(/\\\\/g, "\\");
   const bare = text.match(/^(\S+)/);
   return bare ? bare[1] : null;
 }
@@ -487,7 +520,9 @@ function formatNodeHookCommand(nodeBin, scriptPath, options = {}) {
     return buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, args, options);
   }
   if (platform === "win32" && options.windowsWrapper === "portable") {
-    const rest = [String(scriptPath).replace(/\\/g, "/"), ...args].map(quoteHookCommandArg).join(" ");
+    const rest = [String(scriptPath).replace(/\\/g, "/"), ...args]
+      .map(quoteHookCommandArg)
+      .join(" ");
     return `${portableWindowsNodeToken(nodeBin)} ${rest}`;
   }
   // WSL: plain (unquoted) form. A quoted command without a shell field breaks
@@ -605,14 +640,16 @@ function extractExistingNodeBin(settings, marker, options) {
     for (const entries of Object.values(settings.hooks)) {
       if (!Array.isArray(entries)) continue;
       for (const entry of entries) {
-        const hooks = options.nested && entry && Array.isArray(entry.hooks)
-          ? [entry, ...entry.hooks]
-          : [entry];
+        const hooks =
+          options.nested && entry && Array.isArray(entry.hooks) ? [entry, ...entry.hooks] : [entry];
         for (const hook of hooks) {
           if (
-            hook && Array.isArray(hook.args) && getClaudeHookCommand(hook, marker) !== null
-            && isAbsoluteCommandToken(hook.command)
-          ) return hook.command;
+            hook &&
+            Array.isArray(hook.args) &&
+            getClaudeHookCommand(hook, marker) !== null &&
+            isAbsoluteCommandToken(hook.command)
+          )
+            return hook.command;
         }
       }
     }
@@ -639,7 +676,11 @@ function commandMatchesMarker(command, marker) {
 }
 
 const CLAUDE_STATE_HOOK_MARKER = "clawd-hook.js";
-const CLAUDE_COMMAND_MARKERS = new Set([CLAUDE_STATE_HOOK_MARKER, "auto-start.js", "auto-start.sh"]);
+const CLAUDE_COMMAND_MARKERS = new Set([
+  CLAUDE_STATE_HOOK_MARKER,
+  "auto-start.js",
+  "auto-start.sh",
+]);
 
 // Read-only command text for Claude's shell and exec forms. Exec ownership is
 // proved by the script basename in args[0], never a marker in later arguments.
@@ -648,28 +689,26 @@ function getClaudeHookCommand(hook, marker) {
   if (!hook || typeof hook.command !== "string") return null;
   if (!Object.prototype.hasOwnProperty.call(hook, "args")) return hook.command;
   if (
-    !Array.isArray(hook.args) || !hook.args.length
-    || !hook.args.every((arg) => typeof arg === "string")
-  ) return null;
+    !Array.isArray(hook.args) ||
+    !hook.args.length ||
+    !hook.args.every((arg) => typeof arg === "string")
+  )
+    return null;
   const basename = hook.args[0].split(/[\\/]/).pop();
   if (marker ? basename !== marker : !CLAUDE_COMMAND_MARKERS.has(basename)) return null;
   // The path parser consumes double-quoted backslash escapes; escape them so
   // UNC prefixes survive the round trip as well as ordinary Windows paths.
-  return [hook.command, ...hook.args].map((arg) => quoteHookCommandArg(arg.replace(/\\/g, "\\\\"))).join(" ");
+  return [hook.command, ...hook.args]
+    .map((arg) => quoteHookCommandArg(arg.replace(/\\/g, "\\\\")))
+    .join(" ");
 }
 
 function claudeHookHasMarker(hook, marker) {
   return (getClaudeHookCommand(hook, marker) || "").includes(marker);
 }
 
-const CLAUDE_HOOK_PATH_VAR_TOKENS = new Set([
-  "$CLAWD_HOOK_PATH",
-  "${CLAWD_HOOK_PATH}",
-]);
-const CLAUDE_NODE_BIN_VAR_TOKENS = new Set([
-  "$CLAWD_NODE_BIN",
-  "${CLAWD_NODE_BIN}",
-]);
+const CLAUDE_HOOK_PATH_VAR_TOKENS = new Set(["$CLAWD_HOOK_PATH", "${CLAWD_HOOK_PATH}"]);
+const CLAUDE_NODE_BIN_VAR_TOKENS = new Set(["$CLAWD_NODE_BIN", "${CLAWD_NODE_BIN}"]);
 
 // Parse exactly one whitespace-delimited command whose only quoting form is
 // double quotes. This is intentionally much narrower than a shell parser: the
@@ -721,12 +760,14 @@ function isDirectAbsoluteNodePath(value, options = {}) {
 }
 
 function isSafeNodeExecutableCandidate(value) {
-  return isDirectAbsoluteNodePath(value, { quoted: true })
-    && !/["';&|<>()\[\]{}*?!%\r\n\0$`]/.test(value)
+  return (
+    isDirectAbsoluteNodePath(value, { quoted: true }) &&
+    !/["';&|<>()\[\]{}*?!%\r\n\0$`]/.test(value) &&
     // POSIX double-quoted command serialization consumes selected backslash
     // escapes. Windows drive/UNC paths need backslashes, but a POSIX absolute
     // candidate containing one would no longer name the access-checked file.
-    && !(path.posix.isAbsolute(value) && value.includes("\\"));
+    !(path.posix.isAbsolute(value) && value.includes("\\"))
+  );
 }
 
 function nodeCandidateDedupeKey(value) {
@@ -781,9 +822,10 @@ function classifyManagedClaudeStateHookCommand(command, settings, event) {
   // a raw filename marker to arbitrary decoded payloads.
   if (typeof command === "string" && command.includes(CLAUDE_STATE_HOOK_MARKER)) return "literal";
   if (!parseClaudeEnvStateHookCommand(command, event)) return null;
-  const env = settings && typeof settings.env === "object" && !Array.isArray(settings.env)
-    ? settings.env
-    : null;
+  const env =
+    settings && typeof settings.env === "object" && !Array.isArray(settings.env)
+      ? settings.env
+      : null;
   if (!env || !Object.prototype.hasOwnProperty.call(env, "CLAWD_HOOK_PATH")) return null;
   return isDirectClawdHookPath(env.CLAWD_HOOK_PATH) ? "env" : null;
 }
@@ -802,9 +844,10 @@ function getClaudeEnvNodeBinCandidates(settings, parsedCommand = null) {
   if (parsedCommand && parsedCommand.interpreterKind === "absolute") {
     append(parsedCommand.interpreter);
   }
-  const env = settings && typeof settings.env === "object" && !Array.isArray(settings.env)
-    ? settings.env
-    : null;
+  const env =
+    settings && typeof settings.env === "object" && !Array.isArray(settings.env)
+      ? settings.env
+      : null;
   if (env && Object.prototype.hasOwnProperty.call(env, "CLAWD_NODE_BIN")) {
     append(typeof env.CLAWD_NODE_BIN === "string" ? env.CLAWD_NODE_BIN.trim() : "");
   }
@@ -920,7 +963,8 @@ function removeMatchingHttpHooks(entries, predicate) {
       continue;
     }
 
-    if (nextHooks.length === 0 && typeof entry.command !== "string" && entry.type !== "http") continue;
+    if (nextHooks.length === 0 && typeof entry.command !== "string" && entry.type !== "http")
+      continue;
     nextEntries.push({ ...entry, hooks: nextHooks });
   }
 
@@ -932,7 +976,8 @@ function findHookCommands(settings, marker, options) {
   const nested = options && options.nested;
   const flatArray = options && options.flatArray;
   const commands = [];
-  const commandText = (hook) => options && options.claude ? getClaudeHookCommand(hook, marker) : hook.command;
+  const commandText = (hook) =>
+    options && options.claude ? getClaudeHookCommand(hook, marker) : hook.command;
 
   // KiroCrew's hooks.json stores `hooks` as a FLAT array of hook objects
   // ({ event, command, ... }), not the Claude-style object of per-event

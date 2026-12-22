@@ -105,7 +105,9 @@ function buildAggregateHideCommit(hidden, snapshot = {}) {
 
 function buildCategoryEnabledCommit(snapshot = {}, category, enabled) {
   if (!isValidBubbleKind(category)) {
-    return { error: `setBubbleCategoryEnabled.category must be one of: ${BUBBLE_KINDS.join(", ")}` };
+    return {
+      error: `setBubbleCategoryEnabled.category must be one of: ${BUBBLE_KINDS.join(", ")}`,
+    };
   }
   if (typeof enabled !== "boolean") {
     return { error: "setBubbleCategoryEnabled.enabled must be a boolean" };
@@ -127,15 +129,15 @@ function buildCategoryEnabledCommit(snapshot = {}, category, enabled) {
     next.permissionBubblesEnabled = enabled;
   } else if (category === "notification") {
     next.notificationBubbleAutoCloseSeconds = enabled
-      ? (next.notificationBubbleAutoCloseSeconds > 0
-          ? next.notificationBubbleAutoCloseSeconds
-          : NOTIFICATION_DEFAULT_SECONDS)
+      ? next.notificationBubbleAutoCloseSeconds > 0
+        ? next.notificationBubbleAutoCloseSeconds
+        : NOTIFICATION_DEFAULT_SECONDS
       : 0;
   } else {
     next.updateBubbleAutoCloseSeconds = enabled
-      ? (next.updateBubbleAutoCloseSeconds > 0
-          ? next.updateBubbleAutoCloseSeconds
-          : UPDATE_DEFAULT_SECONDS)
+      ? next.updateBubbleAutoCloseSeconds > 0
+        ? next.updateBubbleAutoCloseSeconds
+        : UPDATE_DEFAULT_SECONDS
       : 0;
   }
 

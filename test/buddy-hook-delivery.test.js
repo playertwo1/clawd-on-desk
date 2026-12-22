@@ -83,7 +83,11 @@ async function runBuddyHook(t, options) {
         // Wait for close whenever the child was spawned, even if exitCode is
         // already set but stdio has not closed yet.
         if (child.exitCode === null && child.signalCode === null) {
-          try { child.kill(); } catch { /* the close wait below decides */ }
+          try {
+            child.kill();
+          } catch {
+            /* the close wait below decides */
+          }
         }
         reaped = await Promise.race([
           childClosed.then(() => true),
@@ -103,7 +107,12 @@ async function runBuddyHook(t, options) {
       } finally {
         // Only then remove HOME. Async rm actually waits between retries;
         // fs.rmSync retryDelay does not reliably block on Windows.
-        await fs.promises.rm(home, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+        await fs.promises.rm(home, {
+          recursive: true,
+          force: true,
+          maxRetries: 3,
+          retryDelay: 100,
+        });
       }
     }
     if (!reaped) throw new Error("test-owned hook child did not close within 5s");
@@ -111,7 +120,9 @@ async function runBuddyHook(t, options) {
 
   server = http.createServer((req, res) => {
     let body = "";
-    req.on("data", (chunk) => { body += chunk; });
+    req.on("data", (chunk) => {
+      body += chunk;
+    });
     req.on("end", () => {
       if (req.method === "POST") posts.push(JSON.parse(body));
       res.setHeader("x-clawd-server", "clawd-on-desk");
@@ -163,8 +174,12 @@ async function runBuddyHook(t, options) {
   });
   let stdout = "";
   let stderr = "";
-  child.stdout.on("data", (chunk) => { stdout += chunk; });
-  child.stderr.on("data", (chunk) => { stderr += chunk; });
+  child.stdout.on("data", (chunk) => {
+    stdout += chunk;
+  });
+  child.stderr.on("data", (chunk) => {
+    stderr += chunk;
+  });
   // A failure must only terminate this test-owned child, never a user's app.
   watchdog = setTimeout(() => child.kill(), options.watchdogMs || 8000);
   child.stdin.on("error", () => {}); // The no-EOF case intentionally outlives the hook.
@@ -178,13 +193,14 @@ async function runBuddyHook(t, options) {
   });
 
   if (!options.keepStdinOpen) {
-    const payload = options.payload !== undefined
-      ? options.payload
-      : {
-          hook_event_name: options.event || "PreToolUse",
-          session_id: options.sessionId || "buddy-delivery-test",
-          cwd: "D:/test",
-        };
+    const payload =
+      options.payload !== undefined
+        ? options.payload
+        : {
+            hook_event_name: options.event || "PreToolUse",
+            session_id: options.sessionId || "buddy-delivery-test",
+            cwd: "D:/test",
+          };
     child.stdin.end(options.input !== undefined ? options.input : JSON.stringify(payload));
   }
 
@@ -227,7 +243,7 @@ for (const target of TARGETS) {
         const { marks, order } = result.timeline;
         assert.ok(
           marks.walk_end - marks.walk_start >= 1200,
-          `expected a >1.2s blocking walk, got ${JSON.stringify(marks)}`,
+          `expected a >1.2s blocking walk, got ${JSON.stringify(marks)}`
         );
         // The critical order is decided INSIDE the child: all timeline lines
         // are appended synchronously by one process, so the order cannot be
@@ -239,7 +255,7 @@ for (const target of TARGETS) {
         assert.ok(walkAt !== -1, `walk_start must be recorded: ${order.join(",")}`);
         assert.ok(
           stdoutAt < walkAt,
-          `stdout write must precede walk_start, got order [${order.join(",")}]`,
+          `stdout write must precede walk_start, got order [${order.join(",")}]`
         );
       });
     }
@@ -260,7 +276,7 @@ for (const target of TARGETS) {
       assert.ok(Number.isFinite(exit), "the hook must record its exit");
       assert.ok(
         exit - sendStart >= target.backstopMs - 1000,
-        `a stalled POST must survive the old 800ms timer (send_start=${sendStart}, exit=${exit})`,
+        `a stalled POST must survive the old 800ms timer (send_start=${sendStart}, exit=${exit})`
       );
     });
 
@@ -286,7 +302,7 @@ for (const target of TARGETS) {
       assert.ok(Number.isFinite(exit), "the hook must record its exit");
       assert.ok(
         exit - stdinStart < 5000,
-        `must not wait for stdin indefinitely (stdin_start=${stdinStart}, exit=${exit})`,
+        `must not wait for stdin indefinitely (stdin_start=${stdinStart}, exit=${exit})`
       );
     });
 
@@ -324,7 +340,11 @@ describe("WorkBuddy Windows snapshot deadline delivery", () => {
       forceWindows: true,
     });
     assertCleanEmptyJson(result);
-    assert.equal(result.posts.length, 1, "the real receiver must get the event after the long walk");
+    assert.equal(
+      result.posts.length,
+      1,
+      "the real receiver must get the event after the long walk"
+    );
     assert.equal(result.posts[0].event, "Stop");
     assert.equal(result.posts[0].agent_id, "workbuddy");
     const { order } = result.timeline;

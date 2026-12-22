@@ -10,7 +10,9 @@ const { spawnSync } = require("node:child_process");
 // Plain Node resolves libc.so.6 free() and the process-wide free() to the same
 // glibc function, so only Electron, with Chromium's allocator shim, can tell a
 // mismatched free() from the right one.
-test("a refused WM_HINTS write frees the X error without crashing Electron", { timeout: 35000 }, (t) => {
+test("a refused WM_HINTS write frees the X error without crashing Electron", {
+  timeout: 35000,
+}, (t) => {
   if (process.platform !== "linux") return t.skip("Linux only");
   if (!process.env.DISPLAY) return t.skip("needs an X11 display");
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-x11-input-hint-"));
@@ -25,8 +27,12 @@ test("a refused WM_HINTS write frees the X error without crashing Electron", { t
     // Chromium setuid helper cannot satisfy the sandbox ownership contract.
     "--no-sandbox",
   ];
-  const result = spawnSync(require("electron"), args,
-    { env, encoding: "utf8", timeout: 30000, windowsHide: true });
+  const result = spawnSync(require("electron"), args, {
+    env,
+    encoding: "utf8",
+    timeout: 30000,
+    windowsHide: true,
+  });
   assert.ifError(result.error);
   if (/LINUX_X11_INPUT_HINT_UNAVAILABLE/.test(result.stdout)) {
     return t.skip(`libxcb unavailable: ${result.stdout.trim()}`);

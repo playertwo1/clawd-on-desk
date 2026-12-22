@@ -5,7 +5,7 @@ const { describe, it } = require("node:test");
 
 const MENU_MODULE_PATH = require.resolve("../src/menu");
 
-function loadMenuWithElectron(fakeElectron, fakeTaskbar = null, platform = null) {
+function loadMenuWithElectron(electronStub, fakeTaskbar = null, platform = null) {
   delete require.cache[MENU_MODULE_PATH];
   const originalLoad = Module._load;
   const originalPlatform = Object.getOwnPropertyDescriptor(process, "platform");
@@ -13,7 +13,7 @@ function loadMenuWithElectron(fakeElectron, fakeTaskbar = null, platform = null)
     Object.defineProperty(process, "platform", { ...originalPlatform, value: platform });
   }
   Module._load = function patchedLoad(request, parent, isMain) {
-    if (request === "electron") return fakeElectron;
+    if (request === "electron") return electronStub;
     if (fakeTaskbar && request === "./taskbar") return fakeTaskbar;
     return originalLoad.apply(this, arguments);
   };
@@ -27,7 +27,11 @@ function loadMenuWithElectron(fakeElectron, fakeTaskbar = null, platform = null)
 
 function fakeElectron() {
   return {
-    app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+    app: {
+      quit: () => {},
+      setActivationPolicy: () => {},
+      dock: { show: () => {}, hide: () => {} },
+    },
     BrowserWindow: function BrowserWindow() {},
     Menu: {
       buildFromTemplate(template) {
@@ -38,13 +42,21 @@ function fakeElectron() {
     nativeImage: {
       createFromPath() {
         return {
-          resize() { return this; },
+          resize() {
+            return this;
+          },
           setTemplateImage() {},
         };
       },
     },
     screen: {
-      getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+      getAllDisplays: () => [
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+          workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+        },
+      ],
       getCursorScreenPoint: () => ({ x: 0, y: 0 }),
       getDisplayNearestPoint: () => ({ id: 1 }),
     },
@@ -156,7 +168,9 @@ describe("context menu hide pet action (#460)", () => {
     const ctx = buildBaseCtx({
       win: {
         isDestroyed: () => false,
-        showInactive: () => { restoredPet = true; },
+        showInactive: () => {
+          restoredPet = true;
+        },
         setAlwaysOnTop: () => {},
       },
     });
@@ -178,10 +192,18 @@ describe("menu grouping invariants", () => {
   function assertNoStraySeparators(template, label) {
     assert.ok(template.length > 0, `${label}: template not empty`);
     assert.notStrictEqual(template[0].type, "separator", `${label}: no leading separator`);
-    assert.notStrictEqual(template[template.length - 1].type, "separator", `${label}: no trailing separator`);
+    assert.notStrictEqual(
+      template[template.length - 1].type,
+      "separator",
+      `${label}: no trailing separator`
+    );
     for (let i = 1; i < template.length; i += 1) {
       if (template[i].type === "separator") {
-        assert.notStrictEqual(template[i - 1].type, "separator", `${label}: no doubled separator at index ${i}`);
+        assert.notStrictEqual(
+          template[i - 1].type,
+          "separator",
+          `${label}: no doubled separator at index ${i}`
+        );
       }
     }
   }
@@ -198,7 +220,11 @@ describe("menu grouping invariants", () => {
     const initMenu = loadMenuWithElectron(fakeElectron());
     let trayTemplate = null;
     const ctx = buildBaseCtx({
-      tray: { setContextMenu(menuObj) { trayTemplate = menuObj.template; } },
+      tray: {
+        setContextMenu(menuObj) {
+          trayTemplate = menuObj.template;
+        },
+      },
     });
     const menu = initMenu(ctx);
     menu.buildTrayMenu();
@@ -211,7 +237,11 @@ describe("pet color menu placement", () => {
     const initMenu = loadMenuWithElectron(fakeElectron());
     let trayTemplate = null;
     const ctx = buildBaseCtx({
-      tray: { setContextMenu(menuObj) { trayTemplate = menuObj.template; } },
+      tray: {
+        setContextMenu(menuObj) {
+          trayTemplate = menuObj.template;
+        },
+      },
     });
     const menu = initMenu(ctx);
 
@@ -231,7 +261,11 @@ describe("macOS visibility toggles live in the tray, not the right-click menu", 
     const initMenu = loadMenuWithElectron(fakeElectron());
     let trayTemplate = null;
     const ctx = buildBaseCtx({
-      tray: { setContextMenu(menuObj) { trayTemplate = menuObj.template; } },
+      tray: {
+        setContextMenu(menuObj) {
+          trayTemplate = menuObj.template;
+        },
+      },
     });
     const menu = initMenu(ctx);
     menu.buildContextMenu();
@@ -251,17 +285,28 @@ describe("macOS runtime Dock visibility", () => {
     const electron = fakeElectron();
     electron.app = {
       quit() {},
-      setActivationPolicy(policy) { calls.push(["activation", policy]); },
+      setActivationPolicy(policy) {
+        calls.push(["activation", policy]);
+      },
       dock: {
-        setIcon(iconPath) { calls.push(["setIcon", iconPath]); },
-        show() { calls.push(["show"]); return Promise.resolve(); },
-        hide() { calls.push(["hide"]); },
+        setIcon(iconPath) {
+          calls.push(["setIcon", iconPath]);
+        },
+        show() {
+          calls.push(["show"]);
+          return Promise.resolve();
+        },
+        hide() {
+          calls.push(["hide"]);
+        },
       },
     };
     const initMenu = loadMenuWithElectron(electron, null, "darwin");
     const ctx = buildBaseCtx({
       showDock: true,
-      reapplyMacVisibility() { calls.push(["reapplyMacVisibility"]); },
+      reapplyMacVisibility() {
+        calls.push(["reapplyMacVisibility"]);
+      },
     });
 
     await initMenu(ctx).applyDockVisibility();
@@ -279,25 +324,32 @@ describe("macOS runtime Dock visibility", () => {
     const electron = fakeElectron();
     electron.app = {
       quit() {},
-      setActivationPolicy(policy) { calls.push(["activation", policy]); },
+      setActivationPolicy(policy) {
+        calls.push(["activation", policy]);
+      },
       dock: {
-        setIcon(iconPath) { calls.push(["setIcon", iconPath]); },
-        show() { calls.push(["show"]); },
-        hide() { calls.push(["hide"]); },
+        setIcon(iconPath) {
+          calls.push(["setIcon", iconPath]);
+        },
+        show() {
+          calls.push(["show"]);
+        },
+        hide() {
+          calls.push(["hide"]);
+        },
       },
     };
     const initMenu = loadMenuWithElectron(electron, null, "darwin");
     const ctx = buildBaseCtx({
       showDock: false,
-      reapplyMacVisibility() { calls.push(["reapplyMacVisibility"]); },
+      reapplyMacVisibility() {
+        calls.push(["reapplyMacVisibility"]);
+      },
     });
 
     await initMenu(ctx).applyDockVisibility();
 
-    assert.deepStrictEqual(calls, [
-      ["activation", "accessory"],
-      ["reapplyMacVisibility"],
-    ]);
+    assert.deepStrictEqual(calls, [["activation", "accessory"], ["reapplyMacVisibility"]]);
   });
 
   it("lets packaged Tahoe render the bundle icon during Dock promotion", async () => {
@@ -306,24 +358,27 @@ describe("macOS runtime Dock visibility", () => {
     electron.app = {
       isPackaged: true,
       quit() {},
-      setActivationPolicy(policy) { calls.push(["activation", policy]); },
+      setActivationPolicy(policy) {
+        calls.push(["activation", policy]);
+      },
       dock: {
-        setIcon(iconPath) { calls.push(["setIcon", iconPath]); },
+        setIcon(iconPath) {
+          calls.push(["setIcon", iconPath]);
+        },
       },
     };
     const initMenu = loadMenuWithElectron(electron, null, "darwin");
     const ctx = buildBaseCtx({
       showDock: true,
       getSystemVersion: () => "26.5.2",
-      reapplyMacVisibility() { calls.push(["reapplyMacVisibility"]); },
+      reapplyMacVisibility() {
+        calls.push(["reapplyMacVisibility"]);
+      },
     });
 
     await initMenu(ctx).applyDockVisibility();
 
-    assert.deepStrictEqual(calls, [
-      ["activation", "regular"],
-      ["reapplyMacVisibility"],
-    ]);
+    assert.deepStrictEqual(calls, [["activation", "regular"], ["reapplyMacVisibility"]]);
   });
 
   it("retains the padded icon for packaged pre-Tahoe Dock promotion", async () => {
@@ -332,16 +387,22 @@ describe("macOS runtime Dock visibility", () => {
     electron.app = {
       isPackaged: true,
       quit() {},
-      setActivationPolicy(policy) { calls.push(["activation", policy]); },
+      setActivationPolicy(policy) {
+        calls.push(["activation", policy]);
+      },
       dock: {
-        setIcon(iconPath) { calls.push(["setIcon", iconPath]); },
+        setIcon(iconPath) {
+          calls.push(["setIcon", iconPath]);
+        },
       },
     };
     const initMenu = loadMenuWithElectron(electron, null, "darwin");
     const ctx = buildBaseCtx({
       showDock: true,
       getSystemVersion: () => "25.9",
-      reapplyMacVisibility() { calls.push(["reapplyMacVisibility"]); },
+      reapplyMacVisibility() {
+        calls.push(["reapplyMacVisibility"]);
+      },
     });
 
     await initMenu(ctx).applyDockVisibility();
@@ -391,7 +452,11 @@ describe("show/hide pet intent is captured at menu build time", () => {
     const ctx = buildBaseCtx({
       petHidden: true,
       setPetVisibility: (visible) => visCalls.push(visible),
-      tray: { setContextMenu(menuObj) { trayTemplate = menuObj.template; } },
+      tray: {
+        setContextMenu(menuObj) {
+          trayTemplate = menuObj.template;
+        },
+      },
     });
 
     initMenu(ctx).buildTrayMenu();
@@ -429,7 +494,12 @@ describe("#1275: Windows menu close respects pet topmost", () => {
       electron.BrowserWindow = function BrowserWindow() {
         return {
           isDestroyed: () => false,
-          loadURL() {}, on() {}, setBounds() {}, show() {}, focus() {}, hide() {},
+          loadURL() {},
+          on() {},
+          setBounds() {},
+          show() {},
+          focus() {},
+          hide() {},
         };
       };
       const initMenu = loadMenuWithElectron(electron, { keepOutOfTaskbar() {} }, "win32");
@@ -444,9 +514,10 @@ describe("#1275: Windows menu close respects pet topmost", () => {
         },
       });
       initMenu(ctx).popupMenuAt({ popup: ({ callback }) => callback() });
-      assert.deepStrictEqual(calls, pref === false
-        ? [["show"], ["raise"]]
-        : [["show"], ["topmost", true, "pop-up-menu"]]);
+      assert.deepStrictEqual(
+        calls,
+        pref === false ? [["show"], ["raise"]] : [["show"], ["topmost", true, "pop-up-menu"]]
+      );
     });
   }
 });
@@ -456,8 +527,12 @@ describe("meeting mode menu items (#1382)", () => {
     const tray = { template: null, tooltip: null };
     const ctx = buildBaseCtx({
       tray: {
-        setContextMenu(menuObj) { tray.template = menuObj.template; },
-        setToolTip(text) { tray.tooltip = text; },
+        setContextMenu(menuObj) {
+          tray.template = menuObj.template;
+        },
+        setToolTip(text) {
+          tray.tooltip = text;
+        },
       },
       ...overrides,
     });
@@ -478,11 +553,15 @@ describe("meeting mode menu items (#1382)", () => {
         menu.buildTrayMenu();
         menu.buildContextMenu();
         for (const template of [tray.template, ctx.contextMenu.template]) {
-          const item = template.find((entry) => active
-            ? /^End Meeting Mode /.test(entry.label || "")
-            : entry.label === "Meeting Mode");
+          const item = template.find((entry) =>
+            active ? /^End Meeting Mode /.test(entry.label || "") : entry.label === "Meeting Mode"
+          );
           assert.ok(item);
-          assert.strictEqual(item.enabled, !transitioning, `active=${active}, transitioning=${transitioning}`);
+          assert.strictEqual(
+            item.enabled,
+            !transitioning,
+            `active=${active}, transitioning=${transitioning}`
+          );
         }
       }
     }
@@ -502,8 +581,10 @@ describe("meeting mode menu items (#1382)", () => {
     for (const template of [tray.template, ctx.contextMenu.template]) {
       const item = template.find((entry) => entry.label === "Meeting Mode");
       assert.ok(item, "meeting mode submenu present");
-      assert.deepStrictEqual(item.submenu.map((entry) => entry.label),
-        ["Hide for 30 Minutes", "Hide for 1 Hour", "Hide for 2 Hours"]);
+      assert.deepStrictEqual(
+        item.submenu.map((entry) => entry.label),
+        ["Hide for 30 Minutes", "Hide for 1 Hour", "Hide for 2 Hours"]
+      );
       item.submenu[1].click();
     }
     assert.deepStrictEqual(started, [60, 60]);
@@ -517,11 +598,15 @@ describe("meeting mode menu items (#1382)", () => {
     const { ctx, tray } = trayCtx({
       getMeetingMode: () => ({ active: true, endsAt }),
       startMeetingMode: () => {},
-      endMeetingMode: () => { ended += 1; },
+      endMeetingMode: () => {
+        ended += 1;
+      },
     });
     const menu = initMenu(ctx);
     menu.buildTrayMenu();
-    const item = tray.template.find((entry) => /^End Meeting Mode \(until .+\)$/.test(entry.label || ""));
+    const item = tray.template.find((entry) =>
+      /^End Meeting Mode \(until .+\)$/.test(entry.label || "")
+    );
     assert.ok(item, "end item present");
     assert.match(item.label, /2:30|14:30/);
     assert.ok(!tray.template.some((entry) => entry.label === "Meeting Mode"));

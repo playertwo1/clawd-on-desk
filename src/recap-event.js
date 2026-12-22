@@ -1,11 +1,6 @@
 "use strict";
 
-const METRIC_ORDER = Object.freeze([
-  "activity",
-  "session-start",
-  "turn-complete",
-  "tool-call",
-]);
+const METRIC_ORDER = Object.freeze(["activity", "session-start", "turn-complete", "tool-call"]);
 const METRICS = new Set(METRIC_ORDER);
 const SCOPES = new Set(["local", "wsl", "remote"]);
 const MAX_CANONICAL_EVENT_BYTES = 512;

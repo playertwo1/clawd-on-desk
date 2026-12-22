@@ -65,9 +65,8 @@ function normalizeOmpProfileName(value) {
 
 function resolveOmpEnvironment(options = {}) {
   const env = options.env && typeof options.env === "object" ? options.env : process.env;
-  const homeDir = typeof options.homeDir === "string" && options.homeDir
-    ? options.homeDir
-    : os.homedir();
+  const homeDir =
+    typeof options.homeDir === "string" && options.homeDir ? options.homeDir : os.homedir();
   const configuredRoot = typeof env.PI_CONFIG_DIR === "string" ? env.PI_CONFIG_DIR : "";
   // OMP always joins the name under the home directory, even when the value
   // looks absolute, so an absolute-looking value must not escape it here.
@@ -91,9 +90,7 @@ function resolveOmpAgentDir(options = {}) {
   // An active profile owns its directory outright: OMP ignores
   // PI_CODING_AGENT_DIR while one is set.
   if (profile) return defaultAgentDir;
-  let override = typeof env.PI_CODING_AGENT_DIR === "string"
-    ? env.PI_CODING_AGENT_DIR
-    : "";
+  let override = typeof env.PI_CODING_AGENT_DIR === "string" ? env.PI_CODING_AGENT_DIR : "";
   // setProfile("work") exports PI_PROFILE=work together with the derived
   // PI_CODING_AGENT_DIR. A child can explicitly select the default profile via
   // OMP_PROFILE=default/empty while inheriting both legacy values. OMP detects
@@ -181,8 +178,8 @@ const installer = makePiFamilyInstaller({
     // bridge owns the same lifecycle events, so leaving Clawd's copy in place
     // makes OMP load BOTH and report every event twice. Retire only the copy
     // this installer verifiably wrote; a foreign directory stays untouched.
-    const oursHere = dirExists(extensionDir, fsImpl)
-      && isManagedMarker(readJsonIfPresent(markerPath, fsImpl));
+    const oursHere =
+      dirExists(extensionDir, fsImpl) && isManagedMarker(readJsonIfPresent(markerPath, fsImpl));
     let removedOwnCopy = false;
     if (oursHere) {
       fsImpl.rmSync(extensionDir, { recursive: true, force: true });
@@ -191,7 +188,9 @@ const installer = makePiFamilyInstaller({
     if (!options.silent) {
       console.log(`Clawd: ${standaloneBridge} already bridges OMP - skipping`);
       if (removedOwnCopy) {
-        console.log(`  Removed Clawd's own copy at ${extensionDir} so OMP does not report every event twice`);
+        console.log(
+          `  Removed Clawd's own copy at ${extensionDir} so OMP does not report every event twice`
+        );
       }
       console.log("  Remove it first if you want Clawd to manage the integration instead.");
     }

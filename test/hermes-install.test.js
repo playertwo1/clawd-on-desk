@@ -44,11 +44,7 @@ function makeSourcePlugin() {
 function makeRemoteSourcePlugin() {
   const dir = makeTempDir("clawd-hermes-remote-source-");
   fs.writeFileSync(path.join(dir, "plugin.yaml"), "name: clawd-on-desk\n", "utf8");
-  fs.writeFileSync(
-    path.join(dir, "__init__.py"),
-    'CLAWD_SERVER_ID = "clawd-on-desk"\n',
-    "utf8"
-  );
+  fs.writeFileSync(path.join(dir, "__init__.py"), 'CLAWD_SERVER_ID = "clawd-on-desk"\n', "utf8");
   return dir;
 }
 
@@ -66,11 +62,9 @@ function writeRemotePlugin(home, sourcePluginDir, options = {}) {
     fs.writeFileSync(path.join(pluginDir, name), content);
   }
   if (options.marker) {
-    fs.writeFileSync(
-      path.join(pluginDir, SSH_SECURE_MARKER_FILENAME),
-      SSH_SECURE_MARKER_CONTENT,
-      { mode: 0o600 }
-    );
+    fs.writeFileSync(path.join(pluginDir, SSH_SECURE_MARKER_FILENAME), SSH_SECURE_MARKER_CONTENT, {
+      mode: 0o600,
+    });
   }
   return pluginDir;
 }
@@ -80,11 +74,14 @@ function remoteSpawn(options = {}) {
   const fn = (command, args, spawnOptions) => {
     calls.push({ command, args, options: spawnOptions });
     if (command === "systemctl") {
-      return options.systemctl || {
-        status: 0,
-        stdout: "hermes-gateway.service loaded active running Hermes gateway\nhermes-old.service loaded inactive dead Old\n",
-        stderr: "",
-      };
+      return (
+        options.systemctl || {
+          status: 0,
+          stdout:
+            "hermes-gateway.service loaded active running Hermes gateway\nhermes-old.service loaded inactive dead Old\n",
+          stderr: "",
+        }
+      );
     }
     if (args[0] === "plugins" && args[1] === "list") {
       if (options.unavailable) {
@@ -92,11 +89,13 @@ function remoteSpawn(options = {}) {
         error.code = "ENOENT";
         return { error };
       }
-      return options.list || {
-        status: 0,
-        stdout: JSON.stringify([{ name: PLUGIN_ID, status: "enabled" }]),
-        stderr: "",
-      };
+      return (
+        options.list || {
+          status: 0,
+          stdout: JSON.stringify([{ name: PLUGIN_ID, status: "enabled" }]),
+          stderr: "",
+        }
+      );
     }
     if (args[0] === "plugins" && args[1] === "enable") {
       if (options.enableFailureHome === spawnOptions.env.HERMES_HOME) {
@@ -175,9 +174,10 @@ describe("Hermes plugin installer", () => {
     assert.strictEqual(result.installed, MANAGED_PLUGIN_FILES.length);
     assert.strictEqual(result.updated, 0);
     assert.strictEqual(result.pluginDir, path.join(hermesHome, "plugins", PLUGIN_ID));
-    assert.deepStrictEqual(spawnSync.calls.map((call) => call.args), [
-      ["plugins", "enable", PLUGIN_ID],
-    ]);
+    assert.deepStrictEqual(
+      spawnSync.calls.map((call) => call.args),
+      [["plugins", "enable", PLUGIN_ID]]
+    );
     assert.strictEqual(spawnSync.calls[0].options.env.HERMES_HOME, hermesHome);
     assert.strictEqual(
       fs.readFileSync(path.join(result.pluginDir, "plugin.yaml"), "utf8"),
@@ -194,8 +194,16 @@ describe("Hermes plugin installer", () => {
     fs.mkdirSync(opsHome, { recursive: true });
     fs.mkdirSync(browserHome, { recursive: true });
     fs.mkdirSync(ignoredHome, { recursive: true });
-    fs.writeFileSync(path.join(opsHome, "config.yaml"), "plugins:\n  desktop_notify:\n    bell: true\n", "utf8");
-    fs.writeFileSync(path.join(browserHome, "config.yaml"), "plugins:\n  enabled:\n  - other\n", "utf8");
+    fs.writeFileSync(
+      path.join(opsHome, "config.yaml"),
+      "plugins:\n  desktop_notify:\n    bell: true\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(browserHome, "config.yaml"),
+      "plugins:\n  enabled:\n  - other\n",
+      "utf8"
+    );
     const spawnSync = makeSpawn();
 
     const result = registerHermesPlugin({
@@ -210,7 +218,10 @@ describe("Hermes plugin installer", () => {
     assert.strictEqual(result.status, "ok");
     assert.deepStrictEqual(hermesHomesForSync({ hermesHome }), [hermesHome, browserHome, opsHome]);
     assert.deepStrictEqual(
-      spawnSync.calls.map((call) => ({ args: call.args, hermesHome: call.options.env.HERMES_HOME })),
+      spawnSync.calls.map((call) => ({
+        args: call.args,
+        hermesHome: call.options.env.HERMES_HOME,
+      })),
       [hermesHome, browserHome, opsHome].map((home) => ({
         args: ["plugins", "enable", PLUGIN_ID],
         hermesHome: home,
@@ -256,10 +267,17 @@ describe("Hermes plugin installer", () => {
     assert.strictEqual(result.profileStatus, "partial");
     assert.strictEqual(result.profileErrorCount, 1);
     assert.match(result.profileWarning, /profile enable failed/);
-    assert.deepStrictEqual(calls.map((call) => call.options.env.HERMES_HOME), [hermesHome, browserHome, opsHome]);
+    assert.deepStrictEqual(
+      calls.map((call) => call.options.env.HERMES_HOME),
+      [hermesHome, browserHome, opsHome]
+    );
     assert.deepStrictEqual(
       result.profileResults.map((entry) => [entry.hermesHome, entry.status]),
-      [[hermesHome, "ok"], [browserHome, "ok"], [opsHome, "error"]]
+      [
+        [hermesHome, "ok"],
+        [browserHome, "ok"],
+        [opsHome, "error"],
+      ]
     );
   });
 
@@ -282,7 +300,10 @@ describe("Hermes plugin installer", () => {
     });
 
     assert.strictEqual(result.status, "ok");
-    assert.deepStrictEqual(spawnSync.calls.map((call) => call.options.env.HERMES_HOME), [hermesHome]);
+    assert.deepStrictEqual(
+      spawnSync.calls.map((call) => call.options.env.HERMES_HOME),
+      [hermesHome]
+    );
     assert.strictEqual(fs.existsSync(path.join(opsHome, "plugins", PLUGIN_ID)), false);
   });
 
@@ -406,7 +427,14 @@ describe("Hermes plugin installer", () => {
 
   it("detects Hermes from LOCALAPPDATA venv command without config.yaml", () => {
     const localAppData = makeTempDir();
-    const command = path.join(localAppData, "hermes", "hermes-agent", "venv", "Scripts", "hermes.exe");
+    const command = path.join(
+      localAppData,
+      "hermes",
+      "hermes-agent",
+      "venv",
+      "Scripts",
+      "hermes.exe"
+    );
     fs.mkdirSync(path.dirname(command), { recursive: true });
     fs.writeFileSync(command, "", "utf8");
 
@@ -488,9 +516,10 @@ describe("Hermes plugin installer", () => {
 
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.removed, true);
-    assert.deepStrictEqual(spawnSync.calls.map((call) => call.args), [
-      ["plugins", "disable", PLUGIN_ID],
-    ]);
+    assert.deepStrictEqual(
+      spawnSync.calls.map((call) => call.args),
+      [["plugins", "disable", PLUGIN_ID]]
+    );
     assert.strictEqual(fs.existsSync(pluginDir), false);
     assert.strictEqual(fs.existsSync(siblingDir), true);
   });
@@ -505,8 +534,16 @@ describe("Hermes plugin installer", () => {
     fs.writeFileSync(path.join(hermesHome, "config.yaml"), "plugins: {}\n", "utf8");
     fs.writeFileSync(path.join(configured, "config.yaml"), "plugins: {}\n", "utf8");
     fs.writeFileSync(path.join(hermesHome, "plugins", PLUGIN_ID, "plugin.yaml"), "root\n", "utf8");
-    fs.writeFileSync(path.join(configured, "plugins", PLUGIN_ID, "__init__.py"), "# configured\n", "utf8");
-    fs.writeFileSync(path.join(residual, "plugins", PLUGIN_ID, "plugin.yaml"), "residual\n", "utf8");
+    fs.writeFileSync(
+      path.join(configured, "plugins", PLUGIN_ID, "__init__.py"),
+      "# configured\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(residual, "plugins", PLUGIN_ID, "plugin.yaml"),
+      "residual\n",
+      "utf8"
+    );
     const spawnSync = makeSpawn();
 
     const result = unregisterHermesPlugin({
@@ -536,7 +573,11 @@ describe("Hermes plugin installer", () => {
     for (const targetHome of [hermesHome, profileHome]) {
       fs.mkdirSync(path.join(targetHome, "plugins", PLUGIN_ID), { recursive: true });
       fs.writeFileSync(path.join(targetHome, "config.yaml"), "plugins: {}\n", "utf8");
-      fs.writeFileSync(path.join(targetHome, "plugins", PLUGIN_ID, "plugin.yaml"), "managed\n", "utf8");
+      fs.writeFileSync(
+        path.join(targetHome, "plugins", PLUGIN_ID, "plugin.yaml"),
+        "managed\n",
+        "utf8"
+      );
     }
     const calls = [];
     const spawnSync = (command, args, options) => {
@@ -546,7 +587,13 @@ describe("Hermes plugin installer", () => {
         : { status: 0, stdout: "", stderr: "" };
     };
 
-    const result = unregisterHermesPlugin({ silent: true, hermesHome, hermesCommand: "hermes", spawnSync, env: {} });
+    const result = unregisterHermesPlugin({
+      silent: true,
+      hermesHome,
+      hermesCommand: "hermes",
+      spawnSync,
+      env: {},
+    });
 
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.warnings.length, 1);
@@ -565,7 +612,9 @@ describe("Hermes plugin installer", () => {
       hermesHome,
       hermesCommand: "hermes",
       spawnSync: makeSpawn(),
-      rmSync: () => { throw new Error("locked"); },
+      rmSync: () => {
+        throw new Error("locked");
+      },
       env: {},
     });
     assert.strictEqual(result.status, "error");
@@ -580,11 +629,17 @@ describe("Hermes plugin installer", () => {
     const dest = path.join(pluginDir, "plugin.yaml");
     fs.writeFileSync(dest, "old\n", "utf8");
 
-    assert.throws(() => copyManagedPluginFiles({
-      sourcePluginDir,
-      pluginDir,
-      renameSync: () => { throw new Error("rename failed"); },
-    }), /rename failed/);
+    assert.throws(
+      () =>
+        copyManagedPluginFiles({
+          sourcePluginDir,
+          pluginDir,
+          renameSync: () => {
+            throw new Error("rename failed");
+          },
+        }),
+      /rename failed/
+    );
     assert.strictEqual(fs.readFileSync(dest, "utf8"), "old\n");
     assert.deepStrictEqual(
       fs.readdirSync(pluginDir).filter((name) => name.includes(".clawd-") && name.endsWith(".tmp")),
@@ -603,38 +658,60 @@ describe("Hermes plugin installer", () => {
       profileWarningCount: 0,
       profileErrorCount: 0,
     });
-    const warning = toHermesCliResult({
-      status: "ok",
-      profileStatus: "partial",
-      profileErrorCount: 2,
-      message: "partial",
-    }, "install");
+    const warning = toHermesCliResult(
+      {
+        status: "ok",
+        profileStatus: "partial",
+        profileErrorCount: 2,
+        message: "partial",
+      },
+      "install"
+    );
     assert.strictEqual(warning.status, "warning");
     assert.strictEqual(warning.profileWarningCount, 2);
     assert.strictEqual(warning.warning, null);
-    assert.match(toHermesCliResult({
-      status: "ok",
-      warnings: ["profile disable failed"],
-      message: "removed with warnings",
-    }, "uninstall").warning, /profile disable failed/);
-    assert.strictEqual(toHermesCliResult({ status: "error", reason: "bad", message: "failed" }, "uninstall").status, "error");
+    assert.match(
+      toHermesCliResult(
+        {
+          status: "ok",
+          warnings: ["profile disable failed"],
+          message: "removed with warnings",
+        },
+        "uninstall"
+      ).warning,
+      /profile disable failed/
+    );
+    assert.strictEqual(
+      toHermesCliResult({ status: "error", reason: "bad", message: "failed" }, "uninstall").status,
+      "error"
+    );
   });
 
   it("prints one structured error sentinel when JSON-mode installation throws", () => {
     const hermesHome = makeTempDir();
     const pluginsDir = path.join(hermesHome, "plugins");
     fs.mkdirSync(pluginsDir, { recursive: true });
-    fs.writeFileSync(path.join(pluginsDir, PLUGIN_ID), "blocks plugin directory creation\n", "utf8");
+    fs.writeFileSync(
+      path.join(pluginsDir, PLUGIN_ID),
+      "blocks plugin directory creation\n",
+      "utf8"
+    );
 
-    const run = spawnProcessSync(process.execPath, [path.join(__dirname, "..", "hooks", "hermes-install.js"), "--json"], {
-      encoding: "utf8",
-      env: { ...process.env, HERMES_HOME: hermesHome },
-      timeout: 10000,
-      windowsHide: true,
-    });
+    const run = spawnProcessSync(
+      process.execPath,
+      [path.join(__dirname, "..", "hooks", "hermes-install.js"), "--json"],
+      {
+        encoding: "utf8",
+        env: { ...process.env, HERMES_HOME: hermesHome },
+        timeout: 10000,
+        windowsHide: true,
+      }
+    );
 
     assert.strictEqual(run.status, 1);
-    const sentinelLines = run.stdout.split(/\r?\n/).filter((line) => line.startsWith("CLAWD_HERMES_RESULT_V1="));
+    const sentinelLines = run.stdout
+      .split(/\r?\n/)
+      .filter((line) => line.startsWith("CLAWD_HERMES_RESULT_V1="));
     assert.strictEqual(sentinelLines.length, 1);
     const result = JSON.parse(sentinelLines[0].slice("CLAWD_HERMES_RESULT_V1=".length));
     assert.strictEqual(result.status, "error");
@@ -644,39 +721,60 @@ describe("Hermes plugin installer", () => {
 
 describe("remote mode", () => {
   it("parses every remote CLI flag and rejects invalid arguments", () => {
-    assert.deepStrictEqual(parseHermesCliArgs([
-      "--remote",
-      "--json",
-      "--uninstall",
-      "--source-dir",
-      "/tmp/source",
-      "--target-home",
-      "/home/u/.hermes",
-      "--target-home",
-      "/home/u/.hermes/profiles/z",
-      "--target-home",
-      "/home/u/.hermes/profiles/a",
-      "--cli-timeout-ms",
-      "17000",
-    ]), {
-      uninstall: true,
-      jsonMode: true,
-      remote: true,
-      sourceDir: "/tmp/source",
-      targetHomes: [
+    assert.deepStrictEqual(
+      parseHermesCliArgs([
+        "--remote",
+        "--json",
+        "--uninstall",
+        "--source-dir",
+        "/tmp/source",
+        "--target-home",
         "/home/u/.hermes",
-        "/home/u/.hermes/profiles/a",
+        "--target-home",
         "/home/u/.hermes/profiles/z",
-      ],
-      cliTimeoutMs: 17000,
-      errors: [],
-    });
+        "--target-home",
+        "/home/u/.hermes/profiles/a",
+        "--cli-timeout-ms",
+        "17000",
+      ]),
+      {
+        uninstall: true,
+        jsonMode: true,
+        remote: true,
+        sourceDir: "/tmp/source",
+        targetHomes: [
+          "/home/u/.hermes",
+          "/home/u/.hermes/profiles/a",
+          "/home/u/.hermes/profiles/z",
+        ],
+        cliTimeoutMs: 17000,
+        errors: [],
+      }
+    );
     assert.ok(parseHermesCliArgs(["--remote"]).errors.some((error) => error.includes("--json")));
-    assert.ok(parseHermesCliArgs(["--remote", "--json", "--source-dir", "relative", "--target-home", "/x"])
-      .errors.some((error) => error.includes("absolute POSIX")));
-    assert.ok(parseHermesCliArgs(["--remote", "--json", "--source-dir", "/x", "--target-home", "relative"])
-      .errors.some((error) => error.includes("absolute POSIX")));
-    assert.ok(parseHermesCliArgs(["--unknown"]).errors.some((error) => error.includes("Unknown argument")));
+    assert.ok(
+      parseHermesCliArgs([
+        "--remote",
+        "--json",
+        "--source-dir",
+        "relative",
+        "--target-home",
+        "/x",
+      ]).errors.some((error) => error.includes("absolute POSIX"))
+    );
+    assert.ok(
+      parseHermesCliArgs([
+        "--remote",
+        "--json",
+        "--source-dir",
+        "/x",
+        "--target-home",
+        "relative",
+      ]).errors.some((error) => error.includes("absolute POSIX"))
+    );
+    assert.ok(
+      parseHermesCliArgs(["--unknown"]).errors.some((error) => error.includes("Unknown argument"))
+    );
   });
 
   it("classifies absent, managed, legacy, and foreign plugin directories", () => {
@@ -711,7 +809,10 @@ describe("remote mode", () => {
   });
 
   it("classifies symlinked plugin directories and managed leaves", {
-    skip: process.platform === "win32" ? "Windows symlink creation requires elevated privileges" : false,
+    skip:
+      process.platform === "win32"
+        ? "Windows symlink creation requires elevated privileges"
+        : false,
   }, () => {
     const sourcePluginDir = makeRemoteSourcePlugin();
     const symlinkHome = makeTempDir();
@@ -725,7 +826,11 @@ describe("remote mode", () => {
     const leafPlugin = pluginDirFor(leafSymlinkHome);
     fs.mkdirSync(leafPlugin, { recursive: true });
     fs.writeFileSync(path.join(leafPlugin, "plugin.yaml"), "name: clawd-on-desk\n", "utf8");
-    fs.symlinkSync(path.join(sourcePluginDir, "__init__.py"), path.join(leafPlugin, "__init__.py"), "file");
+    fs.symlinkSync(
+      path.join(sourcePluginDir, "__init__.py"),
+      path.join(leafPlugin, "__init__.py"),
+      "file"
+    );
     assert.strictEqual(classifyManagedPluginDir(leafPlugin), "symlink");
   });
 
@@ -736,13 +841,22 @@ describe("remote mode", () => {
     const venvCommand = path.join(rootHome, "hermes-agent", "venv", "bin", "hermes");
     fs.mkdirSync(path.dirname(localCommand), { recursive: true });
     fs.writeFileSync(localCommand, "", "utf8");
-    assert.strictEqual(resolveHermesCommand({ hermesHome: rootHome, env: {}, platform: "linux", remote: true }), localCommand);
+    assert.strictEqual(
+      resolveHermesCommand({ hermesHome: rootHome, env: {}, platform: "linux", remote: true }),
+      localCommand
+    );
     fs.mkdirSync(path.dirname(venvCommand), { recursive: true });
     fs.writeFileSync(venvCommand, "", "utf8");
-    assert.strictEqual(resolveHermesCommand({ hermesHome: rootHome, env: {}, platform: "linux", remote: true }), venvCommand);
+    assert.strictEqual(
+      resolveHermesCommand({ hermesHome: rootHome, env: {}, platform: "linux", remote: true }),
+      venvCommand
+    );
     fs.unlinkSync(venvCommand);
     fs.unlinkSync(localCommand);
-    assert.strictEqual(resolveHermesCommand({ hermesHome: rootHome, env: {}, platform: "linux", remote: true }), "hermes");
+    assert.strictEqual(
+      resolveHermesCommand({ hermesHome: rootHome, env: {}, platform: "linux", remote: true }),
+      "hermes"
+    );
   });
 
   it("installs, verifies, marks, hashes, and diagnoses every frozen target", () => {
@@ -773,25 +887,37 @@ describe("remote mode", () => {
     assert.strictEqual(result.remote, true);
     assert.strictEqual(result.cliCommand, "hermes");
     assert.deepStrictEqual(result.activeGatewayUnits, ["hermes-gateway.service"]);
-    assert.deepStrictEqual(result.targets.map((target) => [target.plugin, target.action, target.activation]), [
-      ["absent", "installed", "next-session"],
-      ["legacy", "updated", "restart-required"],
-      ["managed", "unchanged", "unchanged"],
-    ]);
-    const expectedHashes = Object.fromEntries(MANAGED_PLUGIN_FILES.map((name) => [
-      name,
-      crypto.createHash("sha256").update(fs.readFileSync(path.join(sourcePluginDir, name))).digest("hex"),
-    ]));
+    assert.deepStrictEqual(
+      result.targets.map((target) => [target.plugin, target.action, target.activation]),
+      [
+        ["absent", "installed", "next-session"],
+        ["legacy", "updated", "restart-required"],
+        ["managed", "unchanged", "unchanged"],
+      ]
+    );
+    const expectedHashes = Object.fromEntries(
+      MANAGED_PLUGIN_FILES.map((name) => [
+        name,
+        crypto
+          .createHash("sha256")
+          .update(fs.readFileSync(path.join(sourcePluginDir, name)))
+          .digest("hex"),
+      ])
+    );
     for (const target of result.targets) {
       assert.deepStrictEqual(target.hashes, expectedHashes);
       assert.strictEqual(target.enabled, true);
       assert.strictEqual(target.marker, true);
       const markerPath = path.join(pluginDirFor(target.home), SSH_SECURE_MARKER_FILENAME);
       assert.strictEqual(fs.readFileSync(markerPath, "utf8"), SSH_SECURE_MARKER_CONTENT);
-      if (process.platform !== "win32") assert.strictEqual(fs.statSync(markerPath).mode & 0o777, 0o600);
+      if (process.platform !== "win32")
+        assert.strictEqual(fs.statSync(markerPath).mode & 0o777, 0o600);
     }
-    assert.ok(spawnSync.calls.filter((call) => call.args[1] === "enable")
-      .every((call) => call.options.timeout === 16000));
+    assert.ok(
+      spawnSync.calls
+        .filter((call) => call.args[1] === "enable")
+        .every((call) => call.options.timeout === 16000)
+    );
     const wire = toHermesCliResult(result, "install");
     assert.strictEqual(wire.remote, true);
     assert.deepStrictEqual(wire.targets, result.targets);
@@ -800,11 +926,18 @@ describe("remote mode", () => {
   it("retries a first install after a second-asset write failure without claiming foreign content", () => {
     const sourcePluginDir = makeRemoteSourcePlugin();
     const rootHome = makeTempDir();
-    const options = { sourcePluginDir, targetHomes: [rootHome], hermesCommand: "hermes", spawnSync: remoteSpawn(), env: {} };
+    const options = {
+      sourcePluginDir,
+      targetHomes: [rootHome],
+      hermesCommand: "hermes",
+      spawnSync: remoteSpawn(),
+      env: {},
+    };
     const failed = registerHermesPluginRemote({
       ...options,
       renameSync: (from, to) => {
-        if (path.basename(to) === "__init__.py") throw Object.assign(new Error("injected write failure"), { code: "EIO" });
+        if (path.basename(to) === "__init__.py")
+          throw Object.assign(new Error("injected write failure"), { code: "EIO" });
         fs.renameSync(from, to);
       },
     });
@@ -822,7 +955,11 @@ describe("remote mode", () => {
     const rootHome = makeTempDir();
     let stageDir;
     const failed = registerHermesPluginRemote({
-      sourcePluginDir, targetHomes: [rootHome], hermesCommand: "hermes", spawnSync: remoteSpawn(), env: {},
+      sourcePluginDir,
+      targetHomes: [rootHome],
+      hermesCommand: "hermes",
+      spawnSync: remoteSpawn(),
+      env: {},
       renameSync: (from, to) => {
         if (path.basename(to) === "__init__.py") {
           stageDir = path.dirname(to);
@@ -854,8 +991,14 @@ describe("remote mode", () => {
     assert.strictEqual(result.status, "error");
     assert.strictEqual(result.targets[0].status, "ok");
     assert.strictEqual(result.targets[1].reason, "hermes-cli-enable-failed");
-    assert.strictEqual(fs.existsSync(path.join(pluginDirFor(rootHome), SSH_SECURE_MARKER_FILENAME)), true);
-    assert.strictEqual(fs.existsSync(path.join(pluginDirFor(profileHome), SSH_SECURE_MARKER_FILENAME)), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(pluginDirFor(rootHome), SSH_SECURE_MARKER_FILENAME)),
+      true
+    );
+    assert.strictEqual(
+      fs.existsSync(path.join(pluginDirFor(profileHome), SSH_SECURE_MARKER_FILENAME)),
+      false
+    );
   });
 
   it("leaves an ownership conflict byte-identical while processing other targets", () => {
@@ -891,7 +1034,10 @@ describe("remote mode", () => {
       env: {},
     });
     assert.strictEqual(unverified.targets[0].reason, "hermes-enable-not-verified");
-    assert.strictEqual(fs.existsSync(path.join(pluginDirFor(unverifiedHome), SSH_SECURE_MARKER_FILENAME)), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(pluginDirFor(unverifiedHome), SSH_SECURE_MARKER_FILENAME)),
+      false
+    );
 
     const corruptHome = makeTempDir();
     const corrupt = registerHermesPluginRemote({
@@ -908,7 +1054,10 @@ describe("remote mode", () => {
       },
     });
     assert.strictEqual(corrupt.targets[0].reason, "hermes-readback-mismatch");
-    assert.strictEqual(fs.existsSync(path.join(pluginDirFor(corruptHome), SSH_SECURE_MARKER_FILENAME)), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(pluginDirFor(corruptHome), SSH_SECURE_MARKER_FILENAME)),
+      false
+    );
   });
 
   it("fails every target without mutation when the remote CLI is unavailable", () => {
@@ -953,30 +1102,39 @@ describe("remote mode", () => {
     });
 
     assert.strictEqual(result.status, "warning");
-    assert.deepStrictEqual(result.targets.map((target) => target.action), ["removed", "skipped", "removed"]);
+    assert.deepStrictEqual(
+      result.targets.map((target) => target.action),
+      ["removed", "skipped", "removed"]
+    );
     assert.strictEqual(result.targets[1].reason, "hermes-plugin-ownership-conflict");
     assert.strictEqual(fs.existsSync(rootPlugin), false);
     assert.strictEqual(fs.existsSync(pluginDirFor(residualHome)), false);
     assert.deepStrictEqual(snapshotTree(foreignHome), foreignBefore);
     assert.deepStrictEqual(
-      spawnSync.calls.filter((call) => call.args[1] === "disable").map((call) => call.options.env.HERMES_HOME),
+      spawnSync.calls
+        .filter((call) => call.args[1] === "disable")
+        .map((call) => call.options.env.HERMES_HOME),
       [rootHome]
     );
   });
 
   it("prints one invalid-argument sentinel and exits non-zero for a malformed remote CLI", () => {
-    const run = spawnProcessSync(process.execPath, [
-      path.join(__dirname, "..", "hooks", "hermes-install.js"),
-      "--remote",
-      "--source-dir",
-      "/tmp/source",
-      "--target-home",
-      "/home/u/.hermes",
-    ], {
-      encoding: "utf8",
-      timeout: 10000,
-      windowsHide: true,
-    });
+    const run = spawnProcessSync(
+      process.execPath,
+      [
+        path.join(__dirname, "..", "hooks", "hermes-install.js"),
+        "--remote",
+        "--source-dir",
+        "/tmp/source",
+        "--target-home",
+        "/home/u/.hermes",
+      ],
+      {
+        encoding: "utf8",
+        timeout: 10000,
+        windowsHide: true,
+      }
+    );
     assert.strictEqual(run.status, 1);
     const lines = run.stdout.trim().split(/\r?\n/);
     assert.strictEqual(lines.length, 1);
@@ -988,9 +1146,8 @@ describe("remote mode", () => {
   });
 });
 
-
 for (const replace of [true, false]) {
-  it(`S7: staging collision ${replace ? "retains replacement directory" : "cleans unchanged directory"}`, t => {
+  it(`S7: staging collision ${replace ? "retains replacement directory" : "cleans unchanged directory"}`, (t) => {
     const { collidingFileIds } = require("./helpers/colliding-file-ids");
     const ids = collidingFileIds(t);
     const sourcePluginDir = makeRemoteSourcePlugin();
@@ -998,7 +1155,11 @@ for (const replace of [true, false]) {
     const probe = makeTempDir("hermes-identity-probe-");
     let stageDir;
     const failed = registerHermesPluginRemote({
-      sourcePluginDir, targetHomes: [rootHome], hermesCommand: "hermes", spawnSync: remoteSpawn(), env: {},
+      sourcePluginDir,
+      targetHomes: [rootHome],
+      hermesCommand: "hermes",
+      spawnSync: remoteSpawn(),
+      env: {},
       renameSync: (from, to) => {
         if (path.basename(to) === "__init__.py") {
           stageDir = path.dirname(to);
@@ -1009,7 +1170,10 @@ for (const replace of [true, false]) {
             fs.mkdirSync(stageDir);
             // Only expected, unchanged managed content: identity is the sole
             // reason to retain this replacement rather than clean it up.
-            fs.copyFileSync(path.join(sourcePluginDir, "plugin.yaml"), path.join(stageDir, "plugin.yaml"));
+            fs.copyFileSync(
+              path.join(sourcePluginDir, "plugin.yaml"),
+              path.join(stageDir, "plugin.yaml")
+            );
             ids.assertCollision(before, ids.snapshot(stageDir));
           }
           throw new Error("injected second-asset failure");

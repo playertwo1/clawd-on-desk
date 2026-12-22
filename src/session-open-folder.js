@@ -6,8 +6,10 @@ const path = require("node:path");
 function createSessionFolderOpener(options = {}) {
   const getSession = options.getSession;
   const openPath = options.openPath;
-  if (typeof getSession !== "function") throw new Error("createSessionFolderOpener requires getSession");
-  if (typeof openPath !== "function") throw new Error("createSessionFolderOpener requires openPath");
+  if (typeof getSession !== "function")
+    throw new Error("createSessionFolderOpener requires getSession");
+  if (typeof openPath !== "function")
+    throw new Error("createSessionFolderOpener requires openPath");
 
   return async function openSessionFolder(sessionId) {
     if (typeof sessionId !== "string" || !sessionId) {

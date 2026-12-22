@@ -8,9 +8,7 @@ const nodeFs = require("fs");
 // touches settings.json, never calls the installer — callers decide whether
 // and how to repair based on the report this module returns.
 
-const {
-  validateHookCommand,
-} = require("./doctor-detectors/agent-node-bin-parser");
+const { validateHookCommand } = require("./doctor-detectors/agent-node-bin-parser");
 const {
   classifyManagedClaudeStateHookCommand,
   commandMatchesMarker,
@@ -75,7 +73,9 @@ function scriptPathMatchesExpected(actual, expected, platform) {
   // Nothing to compare against (caller didn't pass an expected path) — don't
   // manufacture a stale-path issue out of an unknown expectation.
   if (typeof expected !== "string" || !expected) return true;
-  return normalizePathForComparison(actual, platform) === normalizePathForComparison(expected, platform);
+  return (
+    normalizePathForComparison(actual, platform) === normalizePathForComparison(expected, platform)
+  );
 }
 
 function findMarkerCommandsForEvent(hooks, eventName, marker) {
@@ -213,11 +213,22 @@ const AUTO_START_COMMAND_ISSUE_CODES = Object.freeze({
 // already-healthy command for the same event must still surface as an issue.
 // Stopping at the first healthy match would silently hide exactly the kind
 // of leftover the #657 supervisor exists to find.
-function inspectEventCommands(commands, event, marker, expectedScriptPath, validateOptions, issues, issueCodes) {
+function inspectEventCommands(
+  commands,
+  event,
+  marker,
+  expectedScriptPath,
+  validateOptions,
+  issues,
+  issueCodes
+) {
   const results = commands.map((command) => validateHookCommand(command, validateOptions));
 
   for (const result of results) {
-    if (result.ok && scriptPathMatchesExpected(result.scriptPath, expectedScriptPath, validateOptions.platform)) {
+    if (
+      result.ok &&
+      scriptPathMatchesExpected(result.scriptPath, expectedScriptPath, validateOptions.platform)
+    ) {
       continue;
     }
     if (result.ok) {
@@ -249,8 +260,8 @@ function inspectEventCommands(commands, event, marker, expectedScriptPath, valid
       // "generation present but corrupt", so the 3-strike counter does not
       // reset just because the same repair deletes then recreates files.
       if (
-        validateOptions.suppressTargetGenerationConsequences === true
-        && scriptPathMatchesExpected(result.scriptPath, expectedScriptPath, validateOptions.platform)
+        validateOptions.suppressTargetGenerationConsequences === true &&
+        scriptPathMatchesExpected(result.scriptPath, expectedScriptPath, validateOptions.platform)
       ) {
         continue;
       }
@@ -315,7 +326,8 @@ function inspectClaudeHookHealth(rawSettings, options = {}) {
   // point AT. They differ only in AppImage mode. Callers that don't split them
   // keep the historical behavior (source === target).
   const sourceHookScriptPath = options.sourceHookScriptPath || expectedHookScriptPath;
-  const sourceAutoStartScriptPath = options.sourceAutoStartScriptPath || expectedAutoStartScriptPath;
+  const sourceAutoStartScriptPath =
+    options.sourceAutoStartScriptPath || expectedAutoStartScriptPath;
   const targetGeneration = options.targetGeneration || null;
   const requireAutoStart = !!options.requireAutoStart;
   const validateOptions = {
@@ -361,11 +373,23 @@ function inspectClaudeHookHealth(rawSettings, options = {}) {
       snapshot: null,
     };
   }
-  if (fsImpl && requireAutoStart && sourceAutoStartScriptPath && !fsImpl.existsSync(sourceAutoStartScriptPath)) {
+  if (
+    fsImpl &&
+    requireAutoStart &&
+    sourceAutoStartScriptPath &&
+    !fsImpl.existsSync(sourceAutoStartScriptPath)
+  ) {
     return {
       status: "source-script-missing",
       repairable: false,
-      issues: [{ code: "source-script-missing", event: "SessionStart", marker: AUTO_START_MARKER, automaticRepairable: false }],
+      issues: [
+        {
+          code: "source-script-missing",
+          event: "SessionStart",
+          marker: AUTO_START_MARKER,
+          automaticRepairable: false,
+        },
+      ],
       commandCount: 0,
       managedCoreEventCount: 0,
       snapshot: null,
@@ -411,7 +435,7 @@ function inspectClaudeHookHealth(rawSettings, options = {}) {
   for (const event of coreEvents) {
     const records = findManagedStateCommandRecords(parsed, event);
     commandCount += records.managed.length;
-    for (const record of records.unverified) {
+    for (const _record of records.unverified) {
       hasUnverifiedEnvIndirection = true;
       pushIssue(issues, {
         code: "env-indirection-unverified",
@@ -468,8 +492,15 @@ function inspectClaudeHookHealth(rawSettings, options = {}) {
     }
   }
 
-  if (expectedPermissionUrl && !entriesContainHttpHookUrl(hooks.PermissionRequest, expectedPermissionUrl)) {
-    pushIssue(issues, { code: "permission-url-mismatch", event: "PermissionRequest", automaticRepairable: true });
+  if (
+    expectedPermissionUrl &&
+    !entriesContainHttpHookUrl(hooks.PermissionRequest, expectedPermissionUrl)
+  ) {
+    pushIssue(issues, {
+      code: "permission-url-mismatch",
+      event: "PermissionRequest",
+      automaticRepairable: true,
+    });
   }
 
   if (requireAutoStart) {
@@ -570,7 +601,11 @@ function hasNoAutomaticRepairWork(report) {
  * the issue-code check.
  */
 function reportHasUnparseableCommand(report) {
-  return !!(report && Array.isArray(report.issues) && report.issues.some((issue) => issue && issue.code === "command-unparseable"));
+  return !!(
+    report &&
+    Array.isArray(report.issues) &&
+    report.issues.some((issue) => issue && issue.code === "command-unparseable")
+  );
 }
 
 const DEGRADED_DIAGNOSTICS = Object.freeze({
@@ -580,7 +615,8 @@ const DEGRADED_DIAGNOSTICS = Object.freeze({
   }),
   "env-hook-node-unresolved": Object.freeze({
     reason: "env-hook-node-unresolved",
-    message: "an env-indirected Clawd hook was preserved because its absolute Node path could not be verified",
+    message:
+      "an env-indirected Clawd hook was preserved because its absolute Node path could not be verified",
   }),
   "env-indirection-unverified": Object.freeze({
     reason: "env-indirection-unverified",

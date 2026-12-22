@@ -1,5 +1,5 @@
-import http from "k6/http";
 import { check, sleep } from "k6";
+import http from "k6/http";
 import { Rate, Trend } from "k6/metrics";
 
 const successRate = new Rate("business_success");
@@ -59,7 +59,8 @@ function buildHeaders() {
 function pickPrompt() {
   const r = Math.random();
   if (r < SHORT_RATIO) return SHORT_PROMPTS[Math.floor(Math.random() * SHORT_PROMPTS.length)];
-  if (r < SHORT_RATIO + MID_RATIO) return MID_PROMPTS[Math.floor(Math.random() * MID_PROMPTS.length)];
+  if (r < SHORT_RATIO + MID_RATIO)
+    return MID_PROMPTS[Math.floor(Math.random() * MID_PROMPTS.length)];
   return LONG_PROMPTS[Math.floor(Math.random() * LONG_PROMPTS.length)];
 }
 
@@ -160,19 +161,20 @@ export default function () {
   const payload = buildPayload();
   const headers = buildHeaders();
 
-  const response = METHOD === "GET"
-    ? http.get(url, { headers, tags: { suite: SUITE } })
-    : http.request(METHOD, url, JSON.stringify(payload), { headers, tags: { suite: SUITE } });
+  const response =
+    METHOD === "GET"
+      ? http.get(url, { headers, tags: { suite: SUITE } })
+      : http.request(METHOD, url, JSON.stringify(payload), { headers, tags: { suite: SUITE } });
 
   const ok = STATE_MODE
     ? check(response, {
-      "status is 2xx": (r) => r.status >= 200 && r.status < 300,
-      "state endpoint returns ok": (r) => typeof r.body === "string" && r.body.includes("ok"),
-    })
+        "status is 2xx": (r) => r.status >= 200 && r.status < 300,
+        "state endpoint returns ok": (r) => typeof r.body === "string" && r.body.includes("ok"),
+      })
     : check(response, {
-      "status is 2xx": (r) => r.status >= 200 && r.status < 300,
-      "has response body": (r) => typeof r.body === "string" && r.body.length > 0,
-    });
+        "status is 2xx": (r) => r.status >= 200 && r.status < 300,
+        "has response body": (r) => typeof r.body === "string" && r.body.length > 0,
+      });
   successRate.add(ok);
 
   let parsed = null;

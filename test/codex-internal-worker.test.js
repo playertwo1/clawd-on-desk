@@ -60,7 +60,10 @@ describe("issue #1073: Codex internal memory worker detection", () => {
       const codexHome = path.join(home, "codex-home");
       const payload = { cwd: path.join(codexHome, "memories") };
       assert.strictEqual(
-        isCodexMemoryWorkerPayload(payload, { env: { CODEX_HOME: `  ${codexHome}  ` }, homedir: home }),
+        isCodexMemoryWorkerPayload(payload, {
+          env: { CODEX_HOME: `  ${codexHome}  ` },
+          homedir: home,
+        }),
         false
       );
     });
@@ -89,10 +92,7 @@ describe("issue #1073: Codex internal memory worker detection", () => {
         throw new Error("ENOENT");
       },
     };
-    assert.strictEqual(
-      isCodexMemoryWorkerPayload({ cwd: "C:\\other\\memories" }, options),
-      true
-    );
+    assert.strictEqual(isCodexMemoryWorkerPayload({ cwd: "C:\\other\\memories" }, options), true);
   });
 
   it("strips the \\\\?\\UNC\\ prefix from win32 realpath output", () => {
@@ -108,10 +108,7 @@ describe("issue #1073: Codex internal memory worker detection", () => {
         throw new Error("ENOENT");
       },
     };
-    assert.strictEqual(
-      isCodexMemoryWorkerPayload({ cwd: "\\\\other\\memories" }, options),
-      true
-    );
+    assert.strictEqual(isCodexMemoryWorkerPayload({ cwd: "\\\\other\\memories" }, options), true);
   });
 
   it("never matches a relative CODEX_HOME", () => {
@@ -216,10 +213,7 @@ describe("issue #1073: Codex internal memory worker detection", () => {
   it("does not match a cwd containing a parent segment", () => {
     withTempDir("codex-worker-", (home) => {
       const cwd = `${path.join(home, ".codex", "x")}${path.sep}..${path.sep}memories`;
-      assert.strictEqual(
-        isCodexMemoryWorkerPayload({ cwd }, { env: {}, homedir: home }),
-        false
-      );
+      assert.strictEqual(isCodexMemoryWorkerPayload({ cwd }, { env: {}, homedir: home }), false);
     });
   });
 
@@ -256,7 +250,11 @@ describe("issue #1073: Codex internal memory worker detection", () => {
     assert.strictEqual(
       isCodexMemoryWorkerPayload(
         { cwd: "\\\\server\\share\\.codex\\memories" },
-        { platform: "win32", env: { CODEX_HOME: "\\\\server\\share\\.codex" }, homedir: "\\\\server\\share" }
+        {
+          platform: "win32",
+          env: { CODEX_HOME: "\\\\server\\share\\.codex" },
+          homedir: "\\\\server\\share",
+        }
       ),
       true
     );
@@ -266,14 +264,22 @@ describe("issue #1073: Codex internal memory worker detection", () => {
     assert.strictEqual(
       isCodexMemoryWorkerPayload(
         { cwd: "\\\\?\\C:\\Users\\Tester\\.codex\\memories" },
-        { platform: "win32", env: { CODEX_HOME: "C:\\Users\\Tester\\.codex" }, homedir: "C:\\Users\\Tester" }
+        {
+          platform: "win32",
+          env: { CODEX_HOME: "C:\\Users\\Tester\\.codex" },
+          homedir: "C:\\Users\\Tester",
+        }
       ),
       true
     );
     assert.strictEqual(
       isCodexMemoryWorkerPayload(
         { cwd: "\\\\?\\UNC\\server\\share\\.codex\\memories" },
-        { platform: "win32", env: { CODEX_HOME: "\\\\server\\share\\.codex" }, homedir: "\\\\server\\share" }
+        {
+          platform: "win32",
+          env: { CODEX_HOME: "\\\\server\\share\\.codex" },
+          homedir: "\\\\server\\share",
+        }
       ),
       true
     );
@@ -298,11 +304,17 @@ describe("issue #1073: Codex internal memory worker detection", () => {
       fs.mkdirSync(path.join(withoutSpace, "memories"), { recursive: true });
       const env = { CODEX_HOME: withSpace };
       assert.strictEqual(
-        isCodexMemoryWorkerPayload({ cwd: path.join(withSpace, "memories") }, { env, homedir: base }),
+        isCodexMemoryWorkerPayload(
+          { cwd: path.join(withSpace, "memories") },
+          { env, homedir: base }
+        ),
         true
       );
       assert.strictEqual(
-        isCodexMemoryWorkerPayload({ cwd: path.join(withoutSpace, "memories") }, { env, homedir: base }),
+        isCodexMemoryWorkerPayload(
+          { cwd: path.join(withoutSpace, "memories") },
+          { env, homedir: base }
+        ),
         false
       );
     });
@@ -316,7 +328,10 @@ describe("issue #1073: Codex internal memory worker detection", () => {
         fs.symlinkSync(realHome, linkHome, process.platform === "win32" ? "junction" : "dir");
         const payload = { cwd: path.join(fs.realpathSync(realHome), "memories") };
         assert.strictEqual(
-          isCodexMemoryWorkerPayload(payload, { env: { CODEX_HOME: linkHome }, homedir: linkParent }),
+          isCodexMemoryWorkerPayload(payload, {
+            env: { CODEX_HOME: linkHome },
+            homedir: linkParent,
+          }),
           true
         );
       });
@@ -340,7 +355,8 @@ describe("issue #1073: Codex internal memory worker detection", () => {
     withTempDir("codex-worker-", (home) => {
       const payload = {
         cwd: path.join(home, ".codex", "memories"),
-        transcript_path: "/tmp/rollout-2026-03-25T15-10-51-019d23d4-f1a9-7633-b9c7-758327137228.jsonl",
+        transcript_path:
+          "/tmp/rollout-2026-03-25T15-10-51-019d23d4-f1a9-7633-b9c7-758327137228.jsonl",
       };
       assert.strictEqual(isCodexMemoryWorkerPayload(payload, { env: {}, homedir: home }), false);
     });
@@ -394,13 +410,19 @@ describe("issue #1073: Codex internal memory worker detection", () => {
 
   it("does not match a missing or non-string cwd", () => {
     for (const payload of [{}, { cwd: null }, { cwd: 42 }, { cwd: "" }, { cwd: "   " }]) {
-      assert.strictEqual(isCodexMemoryWorkerPayload(payload, { env: {}, homedir: "/home/u" }), false);
+      assert.strictEqual(
+        isCodexMemoryWorkerPayload(payload, { env: {}, homedir: "/home/u" }),
+        false
+      );
     }
   });
 
   it("does not match a non-object payload", () => {
     for (const payload of [null, undefined, "cwd", 7, true, []]) {
-      assert.strictEqual(isCodexMemoryWorkerPayload(payload, { env: {}, homedir: "/home/u" }), false);
+      assert.strictEqual(
+        isCodexMemoryWorkerPayload(payload, { env: {}, homedir: "/home/u" }),
+        false
+      );
     }
   });
 
@@ -441,7 +463,10 @@ describe("issue #1073 follow-up: Codex client ephemeral event detection", () => 
   it("keeps a payload whose transcript is a non-empty string", () => {
     assert.strictEqual(
       isCodexClientEphemeralPayload(
-        { transcript_path: "/tmp/rollout-2026-03-25T15-10-51-019d23d4-f1a9-7633-b9c7-758327137228.jsonl" },
+        {
+          transcript_path:
+            "/tmp/rollout-2026-03-25T15-10-51-019d23d4-f1a9-7633-b9c7-758327137228.jsonl",
+        },
         { env: CLIENT_ENV }
       ),
       false
@@ -478,8 +503,10 @@ describe("issue #1073 follow-up: Codex client ephemeral event detection", () => 
 });
 
 describe("issue #1073 follow-up: ambient suggestion prompt detection", () => {
-  const GENERATION_PROMPT = "# Overview\n\nGenerate 0 to 3 hyperpersonalized suggestions for what this user can do with Codex in this local project: /repo";
-  const SAFETY_PROMPT = "You are an expert at upholding safety and compliance standards for Codex ambient suggestions";
+  const GENERATION_PROMPT =
+    "# Overview\n\nGenerate 0 to 3 hyperpersonalized suggestions for what this user can do with Codex in this local project: /repo";
+  const SAFETY_PROMPT =
+    "You are an expert at upholding safety and compliance standards for Codex ambient suggestions";
 
   it("matches both fixed prompt prefixes", () => {
     assert.strictEqual(isCodexAmbientSuggestionPrompt(GENERATION_PROMPT), true);
@@ -488,11 +515,15 @@ describe("issue #1073 follow-up: ambient suggestion prompt detection", () => {
 
   it("matches the generation prompt variants", () => {
     assert.strictEqual(
-      isCodexAmbientSuggestionPrompt("# Overview\n\nGenerate 0 to 3 hyperpersonalized suggestions for what this user can do with Codex in this Projectless task"),
+      isCodexAmbientSuggestionPrompt(
+        "# Overview\n\nGenerate 0 to 3 hyperpersonalized suggestions for what this user can do with Codex in this Projectless task"
+      ),
       true
     );
     assert.strictEqual(
-      isCodexAmbientSuggestionPrompt("# Overview\n\nGenerate 0 to 3 hyperpersonalized suggestions for what this user can do with Codex in this local project: /Users/x/proj"),
+      isCodexAmbientSuggestionPrompt(
+        "# Overview\n\nGenerate 0 to 3 hyperpersonalized suggestions for what this user can do with Codex in this local project: /Users/x/proj"
+      ),
       true
     );
   });

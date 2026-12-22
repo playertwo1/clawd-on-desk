@@ -23,7 +23,8 @@ function numberValue(value) {
 
 function timeMs(stats, name) {
   return typeof stats[`${name}Ns`] === "bigint"
-    ? msFromNs(stats[`${name}Ns`]) : numberValue(stats[`${name}Ms`]);
+    ? msFromNs(stats[`${name}Ns`])
+    : numberValue(stats[`${name}Ms`]);
 }
 
 function fileIdentity(stats) {
@@ -46,12 +47,21 @@ function fileIdentity(stats) {
 // four *Ms fields and type-check methods, without Date, nlink or uid.
 // The exact identity is saved separately.
 function toNumberStats(stats) {
-  if (stats == null || !Object.values(stats).some(value => typeof value === "bigint")) return stats;
+  if (stats == null || !Object.values(stats).some((value) => typeof value === "bigint"))
+    return stats;
   const result = {};
   for (const name of ["dev", "ino", "mode", "size"]) result[name] = numberValue(stats[name]);
-  for (const name of ["atime", "mtime", "ctime", "birthtime"]) result[`${name}Ms`] = timeMs(stats, name);
-  for (const name of ["isFile", "isDirectory", "isSymbolicLink", "isBlockDevice",
-    "isCharacterDevice", "isFIFO", "isSocket"]) {
+  for (const name of ["atime", "mtime", "ctime", "birthtime"])
+    result[`${name}Ms`] = timeMs(stats, name);
+  for (const name of [
+    "isFile",
+    "isDirectory",
+    "isSymbolicLink",
+    "isBlockDevice",
+    "isCharacterDevice",
+    "isFIFO",
+    "isSocket",
+  ]) {
     if (typeof stats[name] === "function") result[name] = () => stats[name]();
   }
   Object.defineProperty(result, IDENTITY, { value: fileIdentity(stats), enumerable: false });

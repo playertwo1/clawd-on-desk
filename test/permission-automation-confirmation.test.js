@@ -19,7 +19,9 @@ function createHarness(overrides = {}) {
   const windows = [];
   const timers = [];
   const ipcMain = {
-    on(channel, listener) { listeners.set(channel, listener); },
+    on(channel, listener) {
+      listeners.set(channel, listener);
+    },
     removeListener(channel, listener) {
       if (listeners.get(channel) === listener) listeners.delete(channel);
     },
@@ -42,20 +44,30 @@ function createHarness(overrides = {}) {
       };
       windows.push(this);
     }
-    isDestroyed() { return this.destroyed; }
-    isMinimized() { return false; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isMinimized() {
+      return false;
+    }
     setMenuBarVisibility() {}
     loadFile(file) {
       this.loadedFile = file;
       return overrides.loadReject ? Promise.reject(new Error("load failed")) : Promise.resolve();
     }
-    once(name, listener) { this.events.set(name, listener); }
-    on(name, listener) { this.events.set(name, listener); }
+    once(name, listener) {
+      this.events.set(name, listener);
+    }
+    on(name, listener) {
+      this.events.set(name, listener);
+    }
     show() {
       if (overrides.showThrows) throw new Error("show unavailable");
       this.shown = true;
     }
-    focus() { this.focusCount += 1; }
+    focus() {
+      this.focusCount += 1;
+    }
     close() {
       this.destroyed = true;
       const listener = this.events.get("closed");
@@ -78,7 +90,10 @@ function createHarness(overrides = {}) {
     getDisplayNearestPoint: () => nearestDisplay,
     getPrimaryDisplay: () => primaryDisplay,
   };
-  if (overrides.screenThrows) screen.getCursorScreenPoint = () => { throw new Error("unavailable"); };
+  if (overrides.screenThrows)
+    screen.getCursorScreenPoint = () => {
+      throw new Error("unavailable");
+    };
 
   const runtime = createRuntime({
     BrowserWindow: FakeBrowserWindow,
@@ -93,7 +108,9 @@ function createHarness(overrides = {}) {
       timers.push(timer);
       return timer;
     },
-    clearTimeout(timer) { timer.cleared = true; },
+    clearTimeout(timer) {
+      timer.cleared = true;
+    },
   });
 
   return { runtime, listeners, windows, timers };
@@ -123,17 +140,25 @@ function confirmPayload() {
 
 describe("permission automation confirmation runtime", () => {
   it("centers on the cursor display and falls back to primary display", () => {
-    const nearest = computeCenteredBounds({
-      getCursorScreenPoint: () => ({ x: 2000, y: 10 }),
-      getDisplayNearestPoint: () => ({ workArea: { x: 1920, y: 40, width: 1600, height: 900 } }),
-      getPrimaryDisplay: () => null,
-    }, 350);
+    const nearest = computeCenteredBounds(
+      {
+        getCursorScreenPoint: () => ({ x: 2000, y: 10 }),
+        getDisplayNearestPoint: () => ({ workArea: { x: 1920, y: 40, width: 1600, height: 900 } }),
+        getPrimaryDisplay: () => null,
+      },
+      350
+    );
     assert.deepStrictEqual(nearest, { x: 2460, y: 315, width: 520, height: 350 });
 
-    const primary = computeCenteredBounds({
-      getCursorScreenPoint: () => { throw new Error("no cursor"); },
-      getPrimaryDisplay: () => ({ workArea: { x: -1280, y: 0, width: 1280, height: 720 } }),
-    }, 350);
+    const primary = computeCenteredBounds(
+      {
+        getCursorScreenPoint: () => {
+          throw new Error("no cursor");
+        },
+        getPrimaryDisplay: () => ({ workArea: { x: -1280, y: 0, width: 1280, height: 720 } }),
+      },
+      350
+    );
     assert.deepStrictEqual(primary, { x: -900, y: 185, width: 520, height: 350 });
   });
 
@@ -166,10 +191,13 @@ describe("permission automation confirmation runtime", () => {
       cancelLabel: "Cancel",
       dismissLabel: "",
     });
-    harness.listeners.get(RESULT_CHANNEL)({ sender: win.webContents }, {
-      action: "confirm",
-      suppressFutureConfirmation: true,
-    });
+    harness.listeners.get(RESULT_CHANNEL)(
+      { sender: win.webContents },
+      {
+        action: "confirm",
+        suppressFutureConfirmation: true,
+      }
+    );
     assert.deepStrictEqual(await promise, { confirmed: true, suppressFutureConfirmation: true });
   });
 
@@ -198,7 +226,9 @@ describe("permission automation confirmation runtime", () => {
     const promise = harness.runtime.confirmPermissionAutomation(confirmPayload());
     const win = harness.windows[0];
     let settled = false;
-    promise.then(() => { settled = true; });
+    promise.then(() => {
+      settled = true;
+    });
     harness.listeners.get(RESULT_CHANNEL)({ sender: {} }, { action: "confirm" });
     await new Promise((resolve) => setTimeout(resolve, 0));
     assert.strictEqual(settled, false);
@@ -223,20 +253,23 @@ describe("permission automation confirmation runtime", () => {
     assert.strictEqual(harness.windows.length, 1);
     assert.strictEqual(harness.windows[0].shown, false);
     assert.strictEqual(harness.windows[0].focusCount, 0);
-    assert.deepStrictEqual(
-      await duplicateDuringStartup,
-      { confirmed: false, suppressFutureConfirmation: false }
-    );
+    assert.deepStrictEqual(await duplicateDuringStartup, {
+      confirmed: false,
+      suppressFutureConfirmation: false,
+    });
     showReadyWindow(harness, harness.windows[0]);
     assert.strictEqual(harness.windows[0].shown, true);
     assert.strictEqual(harness.windows[0].focusCount, 1);
     const duplicateAfterShow = harness.runtime.confirmPermissionAutomation(confirmPayload());
     assert.strictEqual(harness.windows[0].focusCount, 2);
-    assert.deepStrictEqual(
-      await duplicateAfterShow,
-      { confirmed: false, suppressFutureConfirmation: false }
+    assert.deepStrictEqual(await duplicateAfterShow, {
+      confirmed: false,
+      suppressFutureConfirmation: false,
+    });
+    harness.listeners.get(RESULT_CHANNEL)(
+      { sender: harness.windows[0].webContents },
+      { action: "cancel" }
     );
-    harness.listeners.get(RESULT_CHANNEL)({ sender: harness.windows[0].webContents }, { action: "cancel" });
     await first;
   });
 
@@ -318,14 +351,17 @@ describe("permission automation confirmation runtime", () => {
       detail: "read only",
       dismissLabel: "Dismiss",
     });
-    assert.deepStrictEqual(
-      await confirmation,
-      { confirmed: false, suppressFutureConfirmation: false }
-    );
+    assert.deepStrictEqual(await confirmation, {
+      confirmed: false,
+      suppressFutureConfirmation: false,
+    });
     assert.strictEqual(harness.windows.length, 2);
     const errorWindow = harness.windows[1];
     showReadyWindow(harness, errorWindow);
-    harness.listeners.get(RESULT_CHANNEL)({ sender: errorWindow.webContents }, { action: "dismiss" });
+    harness.listeners.get(RESULT_CHANNEL)(
+      { sender: errorWindow.webContents },
+      { action: "dismiss" }
+    );
     assert.strictEqual(await error, undefined);
   });
 
@@ -351,7 +387,10 @@ describe("permission automation confirmation document", () => {
     assert.doesNotMatch(html, /<main\b[^>]*role="dialog"/);
     assert.match(html, /<svg class="warning-glyph"/);
     assert.match(html, /img-src 'self'/);
-    assert.match(html, /<img class="brand-icon" src="\.\.\/assets\/icons\/64x64\.png" alt="" aria-hidden="true">/);
+    assert.match(
+      html,
+      /<img class="brand-icon" src="\.\.\/assets\/icons\/64x64\.png" alt="" aria-hidden="true">/
+    );
     assert.strictEqual(
       fs.existsSync(path.join(__dirname, "../assets/icons/64x64.png")),
       true,
@@ -389,11 +428,28 @@ describe("permission automation confirmation renderer", () => {
       dataset: {},
       listeners: new Map(),
       classList: { toggle() {} },
-      addEventListener(name, listener) { this.listeners.set(name, listener); },
-      setAttribute(name, value) { this[name] = value; },
-      focus() { this.focused = true; },
+      addEventListener(name, listener) {
+        this.listeners.set(name, listener);
+      },
+      setAttribute(name, value) {
+        this[name] = value;
+      },
+      focus() {
+        this.focused = true;
+      },
     });
-    for (const id of ["dialog", "title", "message", "detail", "checkbox-row", "suppress", "checkbox-label", "confirm", "cancel", "close"]) {
+    for (const id of [
+      "dialog",
+      "title",
+      "message",
+      "detail",
+      "checkbox-row",
+      "suppress",
+      "checkbox-label",
+      "confirm",
+      "cancel",
+      "close",
+    ]) {
       elements.set(id, makeElement());
     }
     const documentListeners = new Map();
@@ -405,10 +461,18 @@ describe("permission automation confirmation renderer", () => {
     const sandbox = {
       window: {
         permissionAutomationConfirmation: {
-          onState(listener) { stateListener = listener; },
-          ready() { readyCount += 1; },
-          stateApplied() { stateAppliedCount += 1; },
-          submit(payload) { submissions.push(payload); },
+          onState(listener) {
+            stateListener = listener;
+          },
+          ready() {
+            readyCount += 1;
+          },
+          stateApplied() {
+            stateAppliedCount += 1;
+          },
+          submit(payload) {
+            submissions.push(payload);
+          },
         },
       },
       document: {
@@ -430,8 +494,12 @@ describe("permission automation confirmation renderer", () => {
       stateListener,
       readyCount,
       documentElement,
-      get documentTitle() { return sandbox.document.title; },
-      get stateAppliedCount() { return stateAppliedCount; },
+      get documentTitle() {
+        return sandbox.document.title;
+      },
+      get stateAppliedCount() {
+        return stateAppliedCount;
+      },
     };
   }
 
@@ -500,13 +568,14 @@ describe("permission automation confirmation renderer", () => {
     let prevented = false;
     harness.documentListeners.get("keydown")({
       key: "Escape",
-      preventDefault() { prevented = true; },
+      preventDefault() {
+        prevented = true;
+      },
     });
     assert.strictEqual(prevented, true);
-    assert.deepStrictEqual(harness.submissions.map((entry) => entry.action), [
-      "cancel",
-      "cancel",
-      "cancel",
-    ]);
+    assert.deepStrictEqual(
+      harness.submissions.map((entry) => entry.action),
+      ["cancel", "cancel", "cancel"]
+    );
   });
 });

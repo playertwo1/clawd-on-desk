@@ -26,27 +26,29 @@ describe("settings size slider controller", () => {
     const controller = createSizeSliderController({
       readSnapshotUi: () => 10,
       settingsAPI: {
-        beginSizePreview: async () => { calls.push(["begin"]); },
-        previewSize: async (value) => { calls.push(["preview", value]); },
-        endSizePreview: async (value) => { calls.push(["end", value]); return { status: "ok" }; },
+        beginSizePreview: async () => {
+          calls.push(["begin"]);
+        },
+        previewSize: async (value) => {
+          calls.push(["preview", value]);
+        },
+        endSizePreview: async (value) => {
+          calls.push(["end", value]);
+          return { status: "ok" };
+        },
       },
       onLocalValue: (value) => localValues.push(value),
       onDraggingChange: (dragging, pending) => dragStates.push([dragging, pending]),
-      onError: (message) => { throw new Error(`unexpected error: ${message}`); },
+      onError: (message) => {
+        throw new Error(`unexpected error: ${message}`);
+      },
     });
 
     await controller.pointerDown();
     await controller.input(40);
-    await Promise.all([
-      controller.pointerUp(),
-      controller.change(40),
-    ]);
+    await Promise.all([controller.pointerUp(), controller.change(40)]);
 
-    assert.deepStrictEqual(calls, [
-      ["begin"],
-      ["preview", "P:12"],
-      ["end", "P:12"],
-    ]);
+    assert.deepStrictEqual(calls, [["begin"], ["preview", "P:12"], ["end", "P:12"]]);
     assert.deepStrictEqual(localValues, [40, 40]);
     assert.deepStrictEqual(dragStates, [
       [true, false],
@@ -60,24 +62,29 @@ describe("settings size slider controller", () => {
     const controller = createSizeSliderController({
       readSnapshotUi: () => 20,
       settingsAPI: {
-        beginSizePreview: async () => { calls.push(["begin"]); },
-        previewSize: async (value) => { calls.push(["preview", value]); },
-        endSizePreview: async (value) => { calls.push(["end", value]); return { status: "ok" }; },
+        beginSizePreview: async () => {
+          calls.push(["begin"]);
+        },
+        previewSize: async (value) => {
+          calls.push(["preview", value]);
+        },
+        endSizePreview: async (value) => {
+          calls.push(["end", value]);
+          return { status: "ok" };
+        },
       },
       onLocalValue: () => {},
       onDraggingChange: () => {},
-      onError: (message) => { throw new Error(`unexpected error: ${message}`); },
+      onError: (message) => {
+        throw new Error(`unexpected error: ${message}`);
+      },
     });
 
     await controller.pointerDown();
     await controller.input(55);
     await controller.blur();
 
-    assert.deepStrictEqual(calls, [
-      ["begin"],
-      ["preview", "P:16.5"],
-      ["end", "P:16.5"],
-    ]);
+    assert.deepStrictEqual(calls, [["begin"], ["preview", "P:16.5"], ["end", "P:16.5"]]);
   });
 });
 
@@ -102,7 +109,7 @@ describe("settings size slider geometry", () => {
         sliderWidth: 200,
         thumbDiameter: SIZE_SLIDER_THUMB_DIAMETER,
       }),
-      200 - (SIZE_SLIDER_THUMB_DIAMETER / 2)
+      200 - SIZE_SLIDER_THUMB_DIAMETER / 2
     );
 
     assert.strictEqual(

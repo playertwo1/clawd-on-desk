@@ -42,9 +42,10 @@ function spawnAndWait(spawn, command, args, opts = {}) {
       windowsHide: true,
     };
     try {
-      child = runtime && typeof runtime.spawnManagedTransportChild === "function"
-        ? runtime.spawnManagedTransportChild({ role, tool: command, args, options: childOptions })
-        : spawn(command, args, childOptions);
+      child =
+        runtime && typeof runtime.spawnManagedTransportChild === "function"
+          ? runtime.spawnManagedTransportChild({ role, tool: command, args, options: childOptions })
+          : spawn(command, args, childOptions);
     } catch (err) {
       reject(err);
       return;
@@ -65,7 +66,9 @@ function spawnAndWait(spawn, command, args, opts = {}) {
       if (done) return;
       timedOut = true;
       if (!managed) {
-        try { child.kill(); } catch {}
+        try {
+          child.kill();
+        } catch {}
       }
       drainTimer = setTimeout(() => {
         if (done) return;
@@ -77,11 +80,20 @@ function spawnAndWait(spawn, command, args, opts = {}) {
           role,
         });
         if (managed && runtime && typeof runtime.invalidateManagedOperation === "function") {
-          try { runtime.invalidateManagedOperation(err); } catch {}
+          try {
+            runtime.invalidateManagedOperation(err);
+          } catch {}
           reject(err);
           return;
         }
-        resolve({ code: exitCode, signal: exitSignal, stdout: "", stderr: err.message, timedOut: true, drainVerified: false });
+        resolve({
+          code: exitCode,
+          signal: exitSignal,
+          stdout: "",
+          stderr: err.message,
+          timedOut: true,
+          drainVerified: false,
+        });
       }, 5000);
     }, timeoutMs);
     function finish(payload) {
@@ -94,10 +106,22 @@ function spawnAndWait(spawn, command, args, opts = {}) {
       }
       resolve(payload);
     }
-    if (child.stdout) child.stdout.on("data", (d) => { stdoutChunks.push(d); });
-    if (child.stderr) child.stderr.on("data", (d) => { stderrChunks.push(d); });
-    if (child.stdin) { try { child.stdin.end(); } catch {} }
-    child.on("error", (err) => { processError = err; });
+    if (child.stdout)
+      child.stdout.on("data", (d) => {
+        stdoutChunks.push(d);
+      });
+    if (child.stderr)
+      child.stderr.on("data", (d) => {
+        stderrChunks.push(d);
+      });
+    if (child.stdin) {
+      try {
+        child.stdin.end();
+      } catch {}
+    }
+    child.on("error", (err) => {
+      processError = err;
+    });
     child.on("exit", (code, signal) => {
       exitCode = code;
       exitSignal = signal;
@@ -115,7 +139,9 @@ function spawnAndWait(spawn, command, args, opts = {}) {
           role,
         });
         if (runtime && typeof runtime.settleManagedTimeoutAfterClose === "function") {
-          try { runtime.settleManagedTimeoutAfterClose(err); } catch {}
+          try {
+            runtime.settleManagedTimeoutAfterClose(err);
+          } catch {}
         }
         reject(err);
         return;
@@ -146,11 +172,13 @@ async function detectRemoteShell({ profile, spawn, buildSshArgs, runtime, deps =
   if (typeof buildSshArgs !== "function") {
     throw new Error("detectRemoteShell: buildSshArgs required");
   }
-  const spawnFn = spawn || (deps.spawn || childProcess.spawn);
+  const spawnFn = spawn || deps.spawn || childProcess.spawn;
   const managed = runtime && typeof runtime.spawnManagedTransportChild === "function";
   const timeoutMs = Number.isFinite(deps.timeoutMs)
     ? deps.timeoutMs
-    : (managed ? MANAGED_PROBE_TIMEOUT_MS : PROBE_TIMEOUT_MS);
+    : managed
+      ? MANAGED_PROBE_TIMEOUT_MS
+      : PROBE_TIMEOUT_MS;
 
   // POSIX probe — `uname -s` is the canonical "what kernel are you" check
   // and exists on every POSIX system Clawd targets. cmd.exe responds with
@@ -159,7 +187,10 @@ async function detectRemoteShell({ profile, spawn, buildSshArgs, runtime, deps =
   const posixArgs = buildSshArgs(profile).concat(["uname -s"]);
   const posix = await spawnAndWait(spawnFn, "ssh", posixArgs, { runtime, timeoutMs });
   if (posix.code === 0) {
-    const firstLine = String(posix.stdout || "").trim().split(/\r?\n/)[0] || "";
+    const firstLine =
+      String(posix.stdout || "")
+        .trim()
+        .split(/\r?\n/)[0] || "";
     if (POSIX_OS_RX.test(firstLine)) {
       return { ok: true, shell: "posix", os: firstLine };
     }

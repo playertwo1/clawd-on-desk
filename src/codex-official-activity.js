@@ -9,13 +9,16 @@ const DEFAULT_MAX_EXACT_MARKS = 8;
 function createCodexOfficialActivity(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   const debugLog = typeof options.debugLog === "function" ? options.debugLog : () => {};
-  const ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs >= 0 ? options.ttlMs : DEFAULT_TTL_MS;
-  const maxSessions = Number.isInteger(options.maxSessions) && options.maxSessions > 0
-    ? options.maxSessions
-    : DEFAULT_MAX_SESSIONS;
-  const maxExactMarks = Number.isInteger(options.maxExactMarks) && options.maxExactMarks > 0
-    ? options.maxExactMarks
-    : DEFAULT_MAX_EXACT_MARKS;
+  const ttlMs =
+    Number.isFinite(options.ttlMs) && options.ttlMs >= 0 ? options.ttlMs : DEFAULT_TTL_MS;
+  const maxSessions =
+    Number.isInteger(options.maxSessions) && options.maxSessions > 0
+      ? options.maxSessions
+      : DEFAULT_MAX_SESSIONS;
+  const maxExactMarks =
+    Number.isInteger(options.maxExactMarks) && options.maxExactMarks > 0
+      ? options.maxExactMarks
+      : DEFAULT_MAX_EXACT_MARKS;
   const sessions = new Map();
 
   function isRecent(timestamp) {
@@ -31,9 +34,11 @@ function createCodexOfficialActivity(options = {}) {
   }
 
   function hasMarks(record) {
-    return record.lastAnyOfficialAt !== null
-      || record.lastIdlessOfficialAt !== null
-      || record.exact.size > 0;
+    return (
+      record.lastAnyOfficialAt !== null ||
+      record.lastIdlessOfficialAt !== null ||
+      record.exact.size > 0
+    );
   }
 
   function touch(sessionId, record) {
@@ -59,7 +64,8 @@ function createCodexOfficialActivity(options = {}) {
     if (turnId) {
       record.exact.delete(turnId);
       record.exact.set(turnId, timestamp);
-      while (record.exact.size > maxExactMarks) record.exact.delete(record.exact.keys().next().value);
+      while (record.exact.size > maxExactMarks)
+        record.exact.delete(record.exact.keys().next().value);
     } else {
       record.lastIdlessOfficialAt = timestamp;
     }
@@ -68,7 +74,9 @@ function createCodexOfficialActivity(options = {}) {
     while (sessions.size > maxSessions) {
       const evicted = sessions.keys().next().value;
       sessions.delete(evicted);
-      debugLog(`codex-official-activity evict sid=${String(evicted).replace(/[\r\n]/g, "_")} reason=session-capacity`);
+      debugLog(
+        `codex-official-activity evict sid=${String(evicted).replace(/[\r\n]/g, "_")} reason=session-capacity`
+      );
     }
   }
 
@@ -114,7 +122,9 @@ function createCodexOfficialActivity(options = {}) {
     clear,
     clearSession,
     getSnapshot,
-    get size() { return sessions.size; },
+    get size() {
+      return sessions.size;
+    },
   };
 }
 

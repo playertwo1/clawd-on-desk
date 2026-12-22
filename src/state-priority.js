@@ -57,11 +57,15 @@ function resolveDominantSessionState(sessions, options = {}) {
   for (const [id, session] of normalizeSessionsIterable(sessions)) {
     hasSession = true;
     if (session && session.headless) continue;
-    if (isSupersededLocalCodexProcessSession(id, session, latestLocalCodexProcessIds)
-      && !isVerifiedChildProjection(session)) continue;
+    if (
+      isSupersededLocalCodexProcessSession(id, session, latestLocalCodexProcessIds) &&
+      !isVerifiedChildProjection(session)
+    )
+      continue;
     hasNonHeadless = true;
     const state = session && session.state;
-    if (getStatePriority(state, statePriority) > getStatePriority(best, statePriority)) best = state;
+    if (getStatePriority(state, statePriority) > getStatePriority(best, statePriority))
+      best = state;
   }
 
   if (!hasSession || !hasNonHeadless) return "idle";
@@ -72,7 +76,10 @@ function resolveDisplayStateFromSessions(sessions, options = {}) {
   const statePriority = options.statePriority || STATE_PRIORITY;
   let best = resolveDominantSessionState(sessions, { statePriority });
 
-  if (options.compacting === true && getStatePriority(best, statePriority) < getStatePriority("thinking", statePriority)) {
+  if (
+    options.compacting === true &&
+    getStatePriority(best, statePriority) < getStatePriority("thinking", statePriority)
+  ) {
     best = "sweeping";
   }
 
@@ -82,7 +89,8 @@ function resolveDisplayStateFromSessions(sessions, options = {}) {
 
   const updateVisualState = options.updateVisualState || null;
   if (updateVisualState) {
-    const updateVisualPriority = options.updateVisualPriority || getStatePriority(updateVisualState, statePriority);
+    const updateVisualPriority =
+      options.updateVisualPriority || getStatePriority(updateVisualState, statePriority);
     if (updateVisualPriority > getStatePriority(best, statePriority)) {
       return updateVisualState;
     }

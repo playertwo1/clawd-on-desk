@@ -18,6 +18,7 @@
     "build:remote-ssh-bridge": "node scripts/build-remote-ssh-stdio-bridge.js",
     "verify:electron": "node scripts/verify-electron-install.js",
     "postinstall": "node scripts/verify-electron-install.js --context postinstall",
+    "prepare": "node scripts/setup-git-hooks.js",
     "test": "node test/run-tests.js",
     "test:a11y": "node --test test/a11y-audit.test.js",
     "lint": "biome lint .",

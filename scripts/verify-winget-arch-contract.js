@@ -235,7 +235,7 @@ function verifyWingetArchContract({
     if (releaseTag !== expectedTag) {
       errors.push(
         `Release tag ${releaseTag} does not match package.json version ` +
-          `(${build.version}, expected tag ${expectedTag}).`,
+          `(${build.version}, expected tag ${expectedTag}).`
       );
     }
   }
@@ -244,7 +244,7 @@ function verifyWingetArchContract({
     errors.push("build.win.artifactName is missing; WinGet cannot resolve an architecture.");
   } else if (!build.artifactName.includes("${arch}")) {
     errors.push(
-      `build.win.artifactName must contain the \${arch} token, got: ${build.artifactName}`,
+      `build.win.artifactName must contain the \${arch} token, got: ${build.artifactName}`
     );
   }
   if (!build.owner || !build.repo) {
@@ -255,7 +255,7 @@ function verifyWingetArchContract({
   }
   for (const name of build.implicitArchTargets) {
     errors.push(
-      `build.win.target "${name}" leaves arch implicit; WinGet needs it in the filename.`,
+      `build.win.target "${name}" leaves arch implicit; WinGet needs it in the filename.`
     );
   }
 
@@ -265,14 +265,14 @@ function verifyWingetArchContract({
     const extension = TARGET_EXTENSION[entry.target];
     if (!extension) {
       errors.push(
-        `Unmapped Windows target "${entry.target}"; add it to TARGET_EXTENSION before shipping.`,
+        `Unmapped Windows target "${entry.target}"; add it to TARGET_EXTENSION before shipping.`
       );
       continue;
     }
     const expected = BUILDER_ARCH_TO_WINGET[entry.arch];
     if (!expected) {
       errors.push(
-        `Unmapped electron-builder arch "${entry.arch}"; add it to BUILDER_ARCH_TO_WINGET.`,
+        `Unmapped electron-builder arch "${entry.arch}"; add it to BUILDER_ARCH_TO_WINGET.`
       );
       continue;
     }
@@ -294,20 +294,20 @@ function verifyWingetArchContract({
     if (resolved.architecture === null) {
       errors.push(
         `No delimited architecture token in ${filename}; WinGet would fall back to PE-header ` +
-          `detection, which reports x86 for every electron-builder NSIS stub.`,
+          `detection, which reports x86 for every electron-builder NSIS stub.`
       );
     } else if (resolved.architecture !== expected) {
       errors.push(
         `${filename} resolves to WinGet architecture "${resolved.architecture}" ` +
           `(matched token "${resolved.matched}") but was built for electron-builder ` +
-          `arch "${entry.arch}", which must publish as "${expected}".`,
+          `arch "${entry.arch}", which must publish as "${expected}".`
       );
     }
 
     if (matcher && !matcher.test(filename)) {
       errors.push(
         `${filename} does not match the WinGet installers-regex ` +
-          `${installersRegex}; the submission would not pick it up.`,
+          `${installersRegex}; the submission would not pick it up.`
       );
     }
 
@@ -329,7 +329,7 @@ function verifyWingetArchContract({
   if (installers.length > 1 && new Set(resolvedArchitectures).size !== installers.length) {
     errors.push(
       `Windows installers do not resolve to distinct architectures: ` +
-        `${installers.map((entry) => `${entry.filename}=${entry.resolvedArchitecture}`).join(", ")}`,
+        `${installers.map((entry) => `${entry.filename}=${entry.resolvedArchitecture}`).join(", ")}`
     );
   }
 
@@ -343,7 +343,7 @@ function verifyWingetArchContract({
     if (required.join(",") !== actual.join(",")) {
       errors.push(
         `Published architectures must be exactly [${required.join(", ")}], got ` +
-          `[${actual.join(", ") || "none"}].`,
+          `[${actual.join(", ") || "none"}].`
       );
     }
   }
@@ -364,7 +364,7 @@ function verifyWingetArchContract({
       } else if (!DIGEST_PATTERN.test(asset.digest)) {
         errors.push(
           `Release asset ${entry.filename} has an unrecognized digest "${asset.digest}"; ` +
-            `expected sha256:<64 hex>.`,
+            `expected sha256:<64 hex>.`
         );
       }
     }
@@ -373,7 +373,7 @@ function verifyWingetArchContract({
       if (expectedNames.has(asset.name)) continue;
       if (matcher ? matcher.test(asset.name) : asset.name.endsWith(".exe")) {
         errors.push(
-          `Unexpected asset "${asset.name}" would also match the WinGet installer regex.`,
+          `Unexpected asset "${asset.name}" would also match the WinGet installer regex.`
         );
       }
     }
@@ -391,7 +391,7 @@ function verifyWingetArchContract({
     if (digests.length > 1 && new Set(digests).size !== digests.length) {
       errors.push(
         `Installers share a digest; the same binary is published under more than one ` +
-          `architecture: ${installers.map((e) => `${e.filename}=${e.digest}`).join(", ")}`,
+          `architecture: ${installers.map((e) => `${e.filename}=${e.digest}`).join(", ")}`
       );
     }
   }
@@ -463,7 +463,10 @@ function runCli(argv = process.argv.slice(2)) {
     assets,
     installersRegex: options.installersRegex || null,
     requiredArchitectures: options.requireArchitectures
-      ? options.requireArchitectures.split(",").map((value) => value.trim()).filter(Boolean)
+      ? options.requireArchitectures
+          .split(",")
+          .map((value) => value.trim())
+          .filter(Boolean)
       : null,
     releaseTag: options.releaseTag || null,
   });
@@ -479,13 +482,13 @@ function runCli(argv = process.argv.slice(2)) {
 
   if (report.errors.length) {
     process.stderr.write(
-      `WinGet architecture contract failed: ${report.errors.length} error(s).\n`,
+      `WinGet architecture contract failed: ${report.errors.length} error(s).\n`
     );
     for (const error of report.errors) process.stderr.write(`  - ${error}\n`);
     return 1;
   }
   process.stderr.write(
-    `WinGet architecture contract passed for ${report.installers.length} installer(s).\n`,
+    `WinGet architecture contract passed for ${report.installers.length} installer(s).\n`
   );
   return 0;
 }

@@ -20,12 +20,14 @@ function createFloatingWindowRuntime(options = {}) {
   const repositionQuotaRing = options.repositionQuotaRing || noop;
   const syncSessionHudVisibility = options.syncSessionHudVisibility || noop;
   const syncUpdateBubbleVisibility = options.syncUpdateBubbleVisibility || noop;
-  const suspendUpdateBubbleForPet = options.suspendUpdateBubbleForPet || options.hideUpdateBubble || noop;
+  const suspendUpdateBubbleForPet =
+    options.suspendUpdateBubbleForPet || options.hideUpdateBubble || noop;
   const suspendUpdateBubbleForFullscreen = options.suspendUpdateBubbleForFullscreen || noop;
   const resumeUpdateBubbleFromFullscreen = options.resumeUpdateBubbleFromFullscreen || noop;
   const showPermissionSurfacesForPet = options.showPermissionSurfacesForPet || null;
   const hidePermissionSurfacesForPet = options.hidePermissionSurfacesForPet || null;
-  const setPermissionSurfacesFullscreenSuppressed = options.setPermissionSurfacesFullscreenSuppressed || noop;
+  const setPermissionSurfacesFullscreenSuppressed =
+    options.setPermissionSurfacesFullscreenSuppressed || noop;
 
   function repositionFloatingBubbles() {
     if (getPendingList(getPendingPermissions).length) repositionPermissionBubbles();

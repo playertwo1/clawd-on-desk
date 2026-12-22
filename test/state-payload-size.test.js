@@ -46,7 +46,12 @@ describe("state-payload-size truncateToUtf8Bytes", () => {
 
 describe("state-payload-size fitStateBodyToByteBudget", () => {
   it("passes a small body through untouched (same reference)", () => {
-    const body = { state: "attention", session_id: "sid", event: "Stop", assistant_last_output: "Done." };
+    const body = {
+      state: "attention",
+      session_id: "sid",
+      event: "Stop",
+      assistant_last_output: "Done.",
+    };
     const r = fitStateBodyToByteBudget(body);
     assert.strictEqual(r.fitted, true);
     assert.strictEqual(r.assistantTruncated, false);
@@ -173,7 +178,11 @@ describe("state-payload-size stdin_diag interaction (#583)", () => {
     const fitted = fitStateBodyToByteBudget(body);
     assert.ok(fitted.bytes <= DEFAULT_TARGET_BYTES);
     assert.ok(fitted.assistantTruncated || fitted.assistantDropped);
-    assert.deepStrictEqual(fitted.body.stdin_diag, { bytes: 0, timed_out: true, duration_ms: 2001 });
+    assert.deepStrictEqual(fitted.body.stdin_diag, {
+      bytes: 0,
+      timed_out: true,
+      duration_ms: 2001,
+    });
   });
 });
 

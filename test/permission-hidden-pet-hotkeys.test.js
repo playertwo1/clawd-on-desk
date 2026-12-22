@@ -80,12 +80,24 @@ function createFakeBubble({ visible }) {
   return {
     destroyed: false,
     visible,
-    isDestroyed() { return this.destroyed; },
-    isVisible() { return this.visible; },
-    getBounds() { return { x: 100, y: 100, width: 340, height: 150 }; },
-    hide() { this.visible = false; },
-    showInactive() { this.visible = true; },
-    destroy() { this.destroyed = true; },
+    isDestroyed() {
+      return this.destroyed;
+    },
+    isVisible() {
+      return this.visible;
+    },
+    getBounds() {
+      return { x: 100, y: 100, width: 340, height: 150 };
+    },
+    hide() {
+      this.visible = false;
+    },
+    showInactive() {
+      this.visible = true;
+    },
+    destroy() {
+      this.destroyed = true;
+    },
     webContents: { send() {} },
   };
 }
@@ -119,7 +131,11 @@ function loadPermission() {
   const globalShortcut = createGlobalShortcut();
   const initPermission = loadPermissionWithMocks({
     electron: {
-      BrowserWindow: Object.assign(class {}, { fromWebContents() { return null; } }),
+      BrowserWindow: Object.assign(class {}, {
+        fromWebContents() {
+          return null;
+        },
+      }),
       globalShortcut,
     },
   });

@@ -6,10 +6,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
-const {
-  parseDistroList,
-  EXCLUDED_DISTROS,
-} = require("../src/wsl-utils");
+const { parseDistroList, EXCLUDED_DISTROS } = require("../src/wsl-utils");
 
 describe("wsl-utils", () => {
   describe("parseDistroList", () => {
@@ -18,24 +15,22 @@ describe("wsl-utils", () => {
     });
 
     it("parses multiple distros", () => {
-      assert.deepStrictEqual(
-        parseDistroList("Ubuntu\r\nDebian\r\nAlpine"),
-        ["Ubuntu", "Debian", "Alpine"]
-      );
+      assert.deepStrictEqual(parseDistroList("Ubuntu\r\nDebian\r\nAlpine"), [
+        "Ubuntu",
+        "Debian",
+        "Alpine",
+      ]);
     });
 
     it("trims whitespace and filters empty lines", () => {
-      assert.deepStrictEqual(
-        parseDistroList("  Ubuntu  \r\n\r\nDebian\r\n  "),
-        ["Ubuntu", "Debian"]
-      );
+      assert.deepStrictEqual(parseDistroList("  Ubuntu  \r\n\r\nDebian\r\n  "), [
+        "Ubuntu",
+        "Debian",
+      ]);
     });
 
     it("handles null-byte characters from wsl.exe output", () => {
-      assert.deepStrictEqual(
-        parseDistroList("Ubuntu\0Debian"),
-        ["UbuntuDebian"]
-      );
+      assert.deepStrictEqual(parseDistroList("Ubuntu\0Debian"), ["UbuntuDebian"]);
     });
 
     it("returns empty array for empty input", () => {

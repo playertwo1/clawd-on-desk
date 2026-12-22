@@ -89,7 +89,7 @@ The built-in IDs (`clawd`, `calico`, `cloudling`), official downloadable IDs (`h
 
 1. Fork the repository and create a branch from `main`.
 2. Keep one PR to one responsibility. A fix and an unrelated refactor should be two PRs.
-3. Run `npm test` locally and make sure it passes.
+3. Run `npm test` and `npm run lint:changed` locally and make sure both pass.
 4. Fill in the PR template. Its four sections are what reviewers read first:
    - **Summary** — the problem and the resulting behavior; link the issue (`Closes #123`).
    - **What changed** — grouped by responsibility, not file by file.

@@ -19,7 +19,9 @@ it("wires menu resize and roaming to the shared size preview state", () => {
   const roam = section("const _roamCtx = {", 'const _roam = require("./roam")');
   assert.ok(menu.includes("cancelRoam: () => _roam.cancelRoam(),"));
   assert.ok(menu.includes("resetKeepSizeFrozen: () => resetKeepSizeFrozen(),"));
-  assert.ok(roam.includes("isSizePreviewActive: () => petWindowRuntime.isSettingsSizePreviewActive(),"));
+  assert.ok(
+    roam.includes("isSizePreviewActive: () => petWindowRuntime.isSettingsSizePreviewActive(),")
+  );
 });
 
 it("cleans up the size preview when the Settings renderer is reset", () => {
@@ -27,9 +29,10 @@ it("cleans up the size preview when the Settings renderer is reset", () => {
     "const settingsWindowRuntime = createSettingsWindowRuntime({",
     "  onBeforeClosed: () => {"
   );
-  assert.ok(settings.includes(
-    "onRendererReset: () => { void settingsSizePreviewSession.cleanup(); },"
-  ));
+  assert.match(
+    settings,
+    /onRendererReset:\s*\(\)\s*=>\s*\{\s*void settingsSizePreviewSession\.cleanup\(\);\s*\},/
+  );
 });
 
 it("passes the effective pet size to Settings and notifies after display reflow", () => {
@@ -39,17 +42,35 @@ it("passes the effective pet size to Settings and notifies after display reflow"
   assert.match(context, /getEffectiveCurrentPixelSize\(\)/);
   assert.match(context, /getNearestWorkArea\(x \+ width \/ 2, y \+ height \/ 2\)/);
   assert.match(context, /keepSizeAcrossDisplaysCached && isProportionalMode\(\)/);
-  const events = section("const reapplyDisplayGeometryAfterMetricsChange = () => {", "// Read primary display safely");
-  assert.match(events, /petWindowRuntime\.handleDisplayMetricsChanged\(\);\s*settingsWindowRuntime\.notifySizeContextChanged\(\);/);
-  assert.match(events, /petWindowRuntime\.handleDisplayRemoved\(\);\s*settingsWindowRuntime\.notifySizeContextChanged\(\);/);
-  assert.match(events, /petWindowRuntime\.handleDisplayAdded\(\);\s*settingsWindowRuntime\.notifySizeContextChanged\(\);/);
+  const events = section(
+    "const reapplyDisplayGeometryAfterMetricsChange = () => {",
+    "// Read primary display safely"
+  );
+  assert.match(
+    events,
+    /petWindowRuntime\.handleDisplayMetricsChanged\(\);\s*settingsWindowRuntime\.notifySizeContextChanged\(\);/
+  );
+  assert.match(
+    events,
+    /petWindowRuntime\.handleDisplayRemoved\(\);\s*settingsWindowRuntime\.notifySizeContextChanged\(\);/
+  );
+  assert.match(
+    events,
+    /petWindowRuntime\.handleDisplayAdded\(\);\s*settingsWindowRuntime\.notifySizeContextChanged\(\);/
+  );
 });
 
 it("rebases the size from the current slider context before disabling keep-size", () => {
-  const rebase = section("function rebaseSizeToRealizedPixels() {", "function getCurrentPixelSize(");
+  const rebase = section(
+    "function rebaseSizeToRealizedPixels() {",
+    "function getCurrentPixelSize("
+  );
   assert.match(rebase, /const context = getSizeSliderContext\(\);/);
   assert.match(rebase, /if \(!context \|\| context\.synced\) return;/);
   assert.match(rebase, /_deferredResizePet\(formatSizeKey\(context\.ui\)\);/);
   const injectedDeps = section("injectedDeps: {", "_settingsController.subscribeKey(");
-  assert.match(injectedDeps, /rebaseSizeToRealizedPixels:\s*\(\)\s*=>\s*rebaseSizeToRealizedPixels\(\),/);
+  assert.match(
+    injectedDeps,
+    /rebaseSizeToRealizedPixels:\s*\(\)\s*=>\s*rebaseSizeToRealizedPixels\(\),/
+  );
 });

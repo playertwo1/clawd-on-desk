@@ -2,33 +2,48 @@
 // Clawd — Gemini CLI hook (stdin JSON with hook_event_name; stdout JSON for gating hooks)
 // Registered in ~/.gemini/settings.json by hooks/gemini-install.js
 
-const { postStateToRunningServer, readHostPrefix, applyWslSourceFields } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  postStateToRunningServer,
+  readHostPrefix,
+  applyWslSourceFields,
+} = require("./server-config");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
 
 // Gemini hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
-  SessionStart:  { state: "idle",         event: "SessionStart" },
-  SessionEnd:    { state: "sleeping",     event: "SessionEnd" },
-  BeforeAgent:   { state: "thinking",     event: "UserPromptSubmit" },
-  BeforeTool:    { state: "working",      event: "PreToolUse" },
-  AfterTool:     { state: "working",      event: "PostToolUse" },
-  AfterAgent:    { state: "idle",         event: "AfterAgent" },
-  Notification:  { state: "notification", event: "Notification" },
-  PreCompress:   { state: "idle",         event: "PreCompress", preserveState: true },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  SessionEnd: { state: "sleeping", event: "SessionEnd" },
+  BeforeAgent: { state: "thinking", event: "UserPromptSubmit" },
+  BeforeTool: { state: "working", event: "PreToolUse" },
+  AfterTool: { state: "working", event: "PostToolUse" },
+  AfterAgent: { state: "idle", event: "AfterAgent" },
+  Notification: { state: "notification", event: "Notification" },
+  PreCompress: { state: "idle", event: "PreCompress", preserveState: true },
 };
 
 const config = getPlatformConfig();
 function isGeminiAgentCommandLine(cmd) {
   if (typeof cmd !== "string") return false;
   const normalized = cmd.toLowerCase().replace(/\\/g, "/");
-  return normalized.includes("@google/gemini-cli")
-    || normalized.includes("gemini-cli")
-    || normalized.includes("/node_modules/.bin/gemini")
-    || /(^|[\s"'/])gemini(\.js)?($|[\s"'/])/.test(normalized);
+  return (
+    normalized.includes("@google/gemini-cli") ||
+    normalized.includes("gemini-cli") ||
+    normalized.includes("/node_modules/.bin/gemini") ||
+    /(^|[\s"'/])gemini(\.js)?($|[\s"'/])/.test(normalized)
+  );
 }
 
 const resolve = createPidResolver({
-  agentNames: { win: new Set(["gemini.exe"]), mac: new Set(["gemini"]), linux: new Set(["gemini"]) },
+  agentNames: {
+    win: new Set(["gemini.exe"]),
+    mac: new Set(["gemini"]),
+    linux: new Set(["gemini"]),
+  },
   agentCmdlineCheck: isGeminiAgentCommandLine,
   platformConfig: config,
 });
@@ -130,9 +145,11 @@ function buildStateBody(hookName, payload, options = {}) {
 
   const pidMeta = options.pidMeta;
   if (!pidMeta || typeof pidMeta !== "object") return body;
-  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0) body.source_pid = Math.floor(pidMeta.stablePid);
+  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0)
+    body.source_pid = Math.floor(pidMeta.stablePid);
   if (pidMeta.detectedEditor) body.editor = pidMeta.detectedEditor;
-  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0) body.agent_pid = Math.floor(pidMeta.agentPid);
+  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0)
+    body.agent_pid = Math.floor(pidMeta.agentPid);
   if (Array.isArray(pidMeta.pidChain) && pidMeta.pidChain.length) body.pid_chain = pidMeta.pidChain;
   if (pidMeta.tmuxSocket) body.tmux_socket = pidMeta.tmuxSocket;
   if (pidMeta.tmuxClient) body.tmux_client = pidMeta.tmuxClient;
@@ -149,7 +166,9 @@ function sendHookEvent(payload, argvEvent, deps = {}) {
     host: remote && deps.readHostPrefix ? deps.readHostPrefix() : undefined,
     env,
     pidMeta: shouldResolvePid(hookName, env)
-      ? (deps.resolvePid ? deps.resolvePid(pidCacheContext(hookName, payload)) : undefined)
+      ? deps.resolvePid
+        ? deps.resolvePid(pidCacheContext(hookName, payload))
+        : undefined
       : undefined,
   });
 
@@ -189,9 +208,8 @@ function finish(outLine) {
 }
 
 async function main(argvEvent = process.argv[2], deps = {}) {
-  const payload = deps.payload !== undefined
-    ? deps.payload
-    : await (deps.readStdinJson || readStdinJson)();
+  const payload =
+    deps.payload !== undefined ? deps.payload : await (deps.readStdinJson || readStdinJson)();
   const hookName = resolveHookName(payload, argvEvent);
   const outLine = stdoutForEvent(hookName);
 

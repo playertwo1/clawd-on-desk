@@ -29,10 +29,22 @@ function makeTempDir() {
 
 function makeSourceDir() {
   const dir = makeTempDir();
-  fs.writeFileSync(path.join(dir, "pi-extension.ts"), "export default function clawdPiExtension() {}\n", "utf8");
+  fs.writeFileSync(
+    path.join(dir, "pi-extension.ts"),
+    "export default function clawdPiExtension() {}\n",
+    "utf8"
+  );
   fs.writeFileSync(path.join(dir, CORE_FILE), "module.exports = { attach() {} };\n", "utf8");
-  fs.writeFileSync(path.join(dir, RUNTIME_FILE), "module.exports = { attachExtension() {} };\n", "utf8");
-  fs.writeFileSync(path.join(dir, FAMILY_CORE_FILE), "module.exports = { buildBasePayload() {} };\n", "utf8");
+  fs.writeFileSync(
+    path.join(dir, RUNTIME_FILE),
+    "module.exports = { attachExtension() {} };\n",
+    "utf8"
+  );
+  fs.writeFileSync(
+    path.join(dir, FAMILY_CORE_FILE),
+    "module.exports = { buildBasePayload() {} };\n",
+    "utf8"
+  );
   return dir;
 }
 
@@ -50,40 +62,49 @@ describe("pi-install", () => {
     fs.writeFileSync(nodeBin, "", "utf8");
     fs.writeFileSync(piCmd, "", "utf8");
 
-    assert.strictEqual(hasPiCommand({
-      platform: "win32",
-      nodeBin,
-      accessSync: fs.accessSync,
-      execFileSync: () => {
-        throw new Error("where should not be needed");
-      },
-    }), true);
+    assert.strictEqual(
+      hasPiCommand({
+        platform: "win32",
+        nodeBin,
+        accessSync: fs.accessSync,
+        execFileSync: () => {
+          throw new Error("where should not be needed");
+        },
+      }),
+      true
+    );
   });
 
   it("falls back to `where pi` on Windows", () => {
-    assert.strictEqual(hasPiCommand({
-      platform: "win32",
-      nodeBin: "node",
-      execFileSync: (command, args) => {
-        assert.strictEqual(command, "where");
-        assert.deepStrictEqual(args, ["pi"]);
-        return "C:\\Users\\Tester\\AppData\\Roaming\\npm\\pi.cmd\n";
-      },
-    }), true);
+    assert.strictEqual(
+      hasPiCommand({
+        platform: "win32",
+        nodeBin: "node",
+        execFileSync: (command, args) => {
+          assert.strictEqual(command, "where");
+          assert.deepStrictEqual(args, ["pi"]);
+          return "C:\\Users\\Tester\\AppData\\Roaming\\npm\\pi.cmd\n";
+        },
+      }),
+      true
+    );
   });
 
   it("uses short POSIX shell probes when Pi is only available in a login shell", () => {
     const timeouts = [];
 
-    assert.strictEqual(hasPiCommand({
-      platform: "linux",
-      nodeBin: "node",
-      execFileSync: (command, args, options) => {
-        timeouts.push(options.timeout);
-        if (command === "sh") return "/usr/local/bin/pi\n";
-        return "";
-      },
-    }), true);
+    assert.strictEqual(
+      hasPiCommand({
+        platform: "linux",
+        nodeBin: "node",
+        execFileSync: (command, args, options) => {
+          timeouts.push(options.timeout);
+          if (command === "sh") return "/usr/local/bin/pi\n";
+          return "";
+        },
+      }),
+      true
+    );
     assert.deepStrictEqual(timeouts, [1500, 1500, 1500]);
   });
 
@@ -133,9 +154,18 @@ describe("pi-install", () => {
     assert.strictEqual(fs.existsSync(path.join(first.extensionDir, EXTENSION_FILE)), true);
     assert.strictEqual(fs.existsSync(path.join(first.extensionDir, CORE_FILE)), true);
     for (const sharedFile of SHARED_FILES) {
-      assert.strictEqual(fs.existsSync(path.join(first.extensionDir, sharedFile)), true, sharedFile);
+      assert.strictEqual(
+        fs.existsSync(path.join(first.extensionDir, sharedFile)),
+        true,
+        sharedFile
+      );
     }
-    assert.strictEqual(isManagedMarker(JSON.parse(fs.readFileSync(path.join(first.extensionDir, MARKER_FILE), "utf8"))), true);
+    assert.strictEqual(
+      isManagedMarker(
+        JSON.parse(fs.readFileSync(path.join(first.extensionDir, MARKER_FILE), "utf8"))
+      ),
+      true
+    );
 
     // Updating a staged shared sibling file must be detected and refreshed.
     fs.writeFileSync(path.join(first.extensionDir, RUNTIME_FILE), "// stale runtime\n", "utf8");
@@ -169,7 +199,10 @@ describe("pi-install", () => {
 
     assert.strictEqual(result.skipped, true);
     assert.strictEqual(result.reason, "unmanaged-existing-extension");
-    assert.strictEqual(fs.readFileSync(path.join(extensionDir, EXTENSION_FILE), "utf8"), "user extension\n");
+    assert.strictEqual(
+      fs.readFileSync(path.join(extensionDir, EXTENSION_FILE), "utf8"),
+      "user extension\n"
+    );
   });
 
   it("uninstalls only a Clawd-managed Pi extension directory", () => {

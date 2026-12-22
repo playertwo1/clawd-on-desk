@@ -59,8 +59,10 @@ function loadGeneration(t, { home = null, manifest = undefined } = {}) {
       return await import(url);
     } finally {
       if (home) {
-        if (previousHome === undefined) delete process.env.HOME; else process.env.HOME = previousHome;
-        if (previousProfile === undefined) delete process.env.USERPROFILE; else process.env.USERPROFILE = previousProfile;
+        if (previousHome === undefined) delete process.env.HOME;
+        else process.env.HOME = previousHome;
+        if (previousProfile === undefined) delete process.env.USERPROFILE;
+        else process.env.USERPROFILE = previousProfile;
       }
     }
   };
@@ -158,20 +160,26 @@ test("DSH remote: local generation keeps the existing runtime.json discovery and
     port: recorder.server.address().port,
     ownerPid: process.pid,
   });
-  const loaded = loadGeneration(t, { home, manifest: { owner: "clawd-on-desk", schemaVersion: 1 } });
+  const loaded = loadGeneration(t, {
+    home,
+    manifest: { owner: "clawd-on-desk", schemaVersion: 1 },
+  });
   const client = await loaded.importClient();
-  const sent = await client.postState({ agent_id: "deepseek-harness", session_id: "deepseek-harness:s1" });
+  const sent = await client.postState({
+    agent_id: "deepseek-harness",
+    session_id: "deepseek-harness:s1",
+  });
   assert.strictEqual(sent.ok, true);
   assert.deepStrictEqual(await client.requestPermission({ hook_event_name: "PermissionRequest" }), {
     kind: "decision",
     decision: "allow",
   });
-  assert.deepStrictEqual(recorder.requests.map((entry) => `${entry.method} ${entry.url}`), [
-    "GET /state",
-    "POST /state",
-    "POST /permission",
-  ]);
-  for (const entry of recorder.requests) assert.strictEqual(entry.headers["x-clawd-routing-nonce"], undefined);
+  assert.deepStrictEqual(
+    recorder.requests.map((entry) => `${entry.method} ${entry.url}`),
+    ["GET /state", "POST /state", "POST /permission"]
+  );
+  for (const entry of recorder.requests)
+    assert.strictEqual(entry.headers["x-clawd-routing-nonce"], undefined);
 });
 
 test("DSH remote: bridge reads the deployment identity on every request and never discovers locally", async (t) => {
@@ -199,21 +207,33 @@ test("DSH remote: bridge reads the deployment identity on every request and neve
   });
   writeJson(identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
 
   assert.strictEqual((await client.postState({ agent_id: "deepseek-harness" })).ok, true);
   assert.strictEqual(real.requests.length, 1);
   assert.strictEqual(real.requests[0].url, "/state");
   assert.strictEqual(real.requests[0].headers["x-clawd-routing-nonce"], NONCE);
-  assert.strictEqual(decoy.requests.length, 0, "remote mode must not read runtime.json or scan local ports");
+  assert.strictEqual(
+    decoy.requests.length,
+    0,
+    "remote mode must not read runtime.json or scan local ports"
+  );
 
   // A new deployment rotates the nonce; the identity is re-read per request.
-  writeJson(identityPath, remoteIdentity(real.server.address().port, { routingNonce: "d".repeat(32) }));
+  writeJson(
+    identityPath,
+    remoteIdentity(real.server.address().port, { routingNonce: "d".repeat(32) })
+  );
   assert.strictEqual((await client.postState({ agent_id: "deepseek-harness" })).ok, true);
   assert.strictEqual(real.requests[1].headers["x-clawd-routing-nonce"], "d".repeat(32));
 
   // An identity for another installation is not an identity.
-  writeJson(identityPath, remoteIdentity(real.server.address().port, { installId: "b".repeat(64) }));
+  writeJson(
+    identityPath,
+    remoteIdentity(real.server.address().port, { installId: "b".repeat(64) })
+  );
   const rejected = await client.postState({ agent_id: "deepseek-harness" });
   assert.strictEqual(rejected.ok, false);
   assert.strictEqual(rejected.reason, "identity-unavailable");
@@ -229,7 +249,9 @@ test("DSH remote: bridge caches the transport mode for the process lifetime", as
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   assert.strictEqual((await client.postState({ agent_id: "deepseek-harness" })).ok, true);
   // A later unreadable manifest must not demote the process to local discovery.
   fs.rmSync(path.join(loaded.generation, "clawd-manifest.json"));
@@ -249,16 +271,19 @@ test("DSH remote: approval probes first and then uses a nonce-protected POST", a
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   assert.deepStrictEqual(await client.requestPermission({ hook_event_name: "PermissionRequest" }), {
     kind: "decision",
     decision: "allow",
   });
-  assert.deepStrictEqual(real.requests.map((entry) => `${entry.method} ${entry.url}`), [
-    "GET /state",
-    "POST /permission",
-  ]);
-  for (const entry of real.requests) assert.strictEqual(entry.headers["x-clawd-routing-nonce"], NONCE);
+  assert.deepStrictEqual(
+    real.requests.map((entry) => `${entry.method} ${entry.url}`),
+    ["GET /state", "POST /permission"]
+  );
+  for (const entry of real.requests)
+    assert.strictEqual(entry.headers["x-clawd-routing-nonce"], NONCE);
 });
 
 test("DSH remote: approval returns no decision when the pre-probe fails", async (t) => {
@@ -280,7 +305,9 @@ test("DSH remote: approval returns no decision when the pre-probe fails", async 
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   assert.deepStrictEqual(await client.requestPermission({}), { kind: "no-decision" });
   assert.strictEqual(real.requests.filter((entry) => entry.method === "POST").length, 0);
 });
@@ -291,7 +318,10 @@ test("DSH remote: approval aborts after two failed liveness probes and never rep
     if (req.method === "GET") {
       getCount += 1;
       if (getCount === 1) {
-        res.writeHead(200, { "x-clawd-server": "clawd-on-desk", "content-type": "application/json" });
+        res.writeHead(200, {
+          "x-clawd-server": "clawd-on-desk",
+          "content-type": "application/json",
+        });
         res.end(JSON.stringify({ ok: true, app: "clawd-on-desk" }));
         return;
       }
@@ -310,17 +340,26 @@ test("DSH remote: approval aborts after two failed liveness probes and never rep
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   const startedAt = Date.now();
-  const answer = await client.requestPermission({}, {
-    timeoutMs: 5000,
-    livenessIntervalMs: 20,
-    livenessProbeTimeoutMs: 50,
-  });
+  const answer = await client.requestPermission(
+    {},
+    {
+      timeoutMs: 5000,
+      livenessIntervalMs: 20,
+      livenessProbeTimeoutMs: 50,
+    }
+  );
   const elapsed = Date.now() - startedAt;
   assert.deepStrictEqual(answer, { kind: "no-decision" });
   assert.ok(elapsed < 2000, `liveness abort must return quickly, took ${elapsed}ms`);
-  assert.strictEqual(real.requests.filter((entry) => entry.method === "POST").length, 1, "must not replay approval");
+  assert.strictEqual(
+    real.requests.filter((entry) => entry.method === "POST").length,
+    1,
+    "must not replay approval"
+  );
   assert.ok(getCount >= 3, `expected pre-probe plus two liveness probes, got ${getCount}`);
 });
 
@@ -328,7 +367,10 @@ test("DSH remote: approval does not POST when the identity changes after the pre
   let loaded;
   const real = await createRecorder(t, (entry, req, res) => {
     if (req.method === "GET") {
-      writeJson(loaded.identityPath, remoteIdentity(real.server.address().port, { routingNonce: "e".repeat(32) }));
+      writeJson(
+        loaded.identityPath,
+        remoteIdentity(real.server.address().port, { routingNonce: "e".repeat(32) })
+      );
       res.writeHead(200, { "x-clawd-server": "clawd-on-desk", "content-type": "application/json" });
       res.end(JSON.stringify({ ok: true, app: "clawd-on-desk" }));
       return;
@@ -337,13 +379,17 @@ test("DSH remote: approval does not POST when the identity changes after the pre
     res.end(JSON.stringify({ decision: "allow" }));
   });
   t.after(() => close(real.server));
-  loaded = loadGeneration(t, { manifest: { deployment: remoteDeployment("__IDENTITY__", "__HOST__") } });
+  loaded = loadGeneration(t, {
+    manifest: { deployment: remoteDeployment("__IDENTITY__", "__HOST__") },
+  });
   writeJson(path.join(loaded.generation, "clawd-manifest.json"), {
     deployment: remoteDeployment(loaded.identityPath, loaded.hostPrefixPath),
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   assert.deepStrictEqual(await client.requestPermission({}), { kind: "no-decision" });
   assert.strictEqual(real.requests.filter((entry) => entry.method === "POST").length, 0);
 });
@@ -356,23 +402,33 @@ test("DSH remote: approval aborts when the identity changes while waiting", asyn
       res.end(JSON.stringify({ ok: true, app: "clawd-on-desk" }));
       return;
     }
-    writeJson(loaded.identityPath, remoteIdentity(real.server.address().port, { routingNonce: "e".repeat(32) }));
+    writeJson(
+      loaded.identityPath,
+      remoteIdentity(real.server.address().port, { routingNonce: "e".repeat(32) })
+    );
     // Keep the approval pending until the bridge aborts it.
   });
   t.after(() => close(real.server));
-  loaded = loadGeneration(t, { manifest: { deployment: remoteDeployment("__IDENTITY__", "__HOST__") } });
+  loaded = loadGeneration(t, {
+    manifest: { deployment: remoteDeployment("__IDENTITY__", "__HOST__") },
+  });
   writeJson(path.join(loaded.generation, "clawd-manifest.json"), {
     deployment: remoteDeployment(loaded.identityPath, loaded.hostPrefixPath),
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   const startedAt = Date.now();
-  const answer = await client.requestPermission({}, {
-    timeoutMs: 5000,
-    livenessIntervalMs: 20,
-    livenessProbeTimeoutMs: 50,
-  });
+  const answer = await client.requestPermission(
+    {},
+    {
+      timeoutMs: 5000,
+      livenessIntervalMs: 20,
+      livenessProbeTimeoutMs: 50,
+    }
+  );
   const elapsed = Date.now() - startedAt;
   assert.deepStrictEqual(answer, { kind: "no-decision" });
   assert.ok(elapsed < 1000, `identity change must abort immediately, took ${elapsed}ms`);
@@ -383,7 +439,11 @@ test("DSH remote: probe has a hard wall-clock deadline against a slow trickle", 
   const timers = [];
   const real = await listen((req, res) => {
     res.writeHead(200, { "x-clawd-server": "clawd-on-desk" });
-    const timer = setInterval(() => { try { res.write(" "); } catch {} }, 25);
+    const timer = setInterval(() => {
+      try {
+        res.write(" ");
+      } catch {}
+    }, 25);
     timers.push(timer);
     req.on("close", () => clearInterval(timer));
   });
@@ -394,13 +454,19 @@ test("DSH remote: probe has a hard wall-clock deadline against a slow trickle", 
   const loaded = loadGeneration(t, {});
   const client = await loaded.importClient();
   const startedAt = Date.now();
-  const alive = await client.__test.remoteProbe({
-    remotePort: real.address().port,
-    routingNonce: NONCE,
-  }, { timeoutMs: 200 });
+  const alive = await client.__test.remoteProbe(
+    {
+      remotePort: real.address().port,
+      routingNonce: NONCE,
+    },
+    { timeoutMs: 200 }
+  );
   const elapsed = Date.now() - startedAt;
   assert.strictEqual(alive, false);
-  assert.ok(elapsed < 1000, `absolute probe deadline must not wait for idle socket timeout, took ${elapsed}ms`);
+  assert.ok(
+    elapsed < 1000,
+    `absolute probe deadline must not wait for idle socket timeout, took ${elapsed}ms`
+  );
 });
 
 test("DSH remote: state failures never trigger a local rediscovery", async (t) => {
@@ -417,7 +483,9 @@ test("DSH remote: state failures never trigger a local rediscovery", async (t) =
   });
   writeJson(loaded.identityPath, remoteIdentity(real.server.address().port));
   const client = await loaded.importClient();
-  client.__test.setRemotePortValidatorForTest((port) => Number.isInteger(port) && port > 0 && port < 65536);
+  client.__test.setRemotePortValidatorForTest(
+    (port) => Number.isInteger(port) && port > 0 && port < 65536
+  );
   assert.strictEqual((await client.postState({})).ok, false);
   assert.strictEqual((await client.postState({})).ok, false);
   assert.strictEqual(real.requests.length, 2);

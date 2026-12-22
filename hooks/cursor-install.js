@@ -44,7 +44,9 @@ function resolveCursorHookScript() {
 }
 
 function isPosixPathInside(rootDir, target) {
-  const root = String(rootDir || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const root = String(rootDir || "")
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "");
   const child = String(target || "").replace(/\\/g, "/");
   return !!root && !!child && (child === root || child.startsWith(`${root}/`));
 }
@@ -62,7 +64,8 @@ function evaluateCursorAppImage(options, sourceScript) {
       materialize: false,
       error: {
         reason: "invalid-appimage-path",
-        message: "APPIMAGE is set but is not an absolute POSIX path; refusing to materialize Cursor hooks",
+        message:
+          "APPIMAGE is set but is not an absolute POSIX path; refusing to materialize Cursor hooks",
       },
     };
   }
@@ -83,8 +86,9 @@ function resolveCursorHookRuntime(options = {}, config = {}) {
       mode: "direct",
       source,
       target: source,
-      materializedRoot: options.materializedRoot
-        || path.join(options.homeDir || os.homedir(), ".clawd", "appimage-hooks"),
+      materializedRoot:
+        options.materializedRoot ||
+        path.join(options.homeDir || os.homedir(), ".clawd", "appimage-hooks"),
       targetGeneration: null,
     };
   }
@@ -100,7 +104,12 @@ function resolveCursorHookRuntime(options = {}, config = {}) {
     });
     if (config.materialize === true) materializeAppImageHookBundle(plan, { fs: options.fs });
     const target = plan.entryTargets.get(source);
-    if (!target) return { ok: false, reason: "appimage-plan-incomplete", message: "Cursor hook target was not planned" };
+    if (!target)
+      return {
+        ok: false,
+        reason: "appimage-plan-incomplete",
+        message: "Cursor hook target was not planned",
+      };
     return {
       ok: true,
       mode: "appimage-materialized",
@@ -183,14 +192,21 @@ function unwrapCursorCommand(command) {
   const encodedTokens = parseSimpleCommandTokens(raw);
   if (encodedTokens && encodedTokens.length >= 3) {
     const executable = encodedTokens[0].replace(/\\/g, "/").split("/").pop().toLowerCase();
-    const encodedIndex = encodedTokens.findIndex((token) => /^-(?:encodedcommand|enc|e)$/i.test(token));
+    const encodedIndex = encodedTokens.findIndex((token) =>
+      /^-(?:encodedcommand|enc|e)$/i.test(token)
+    );
     const allowedPrefix = encodedTokens.slice(1, encodedIndex);
-    const allowedSwitches = new Set(["-noprofile", "-noninteractive", "-executionpolicy", "bypass"]);
+    const allowedSwitches = new Set([
+      "-noprofile",
+      "-noninteractive",
+      "-executionpolicy",
+      "bypass",
+    ]);
     if (
-      (executable === "powershell" || executable === "powershell.exe")
-      && encodedIndex > 0
-      && encodedIndex === encodedTokens.length - 2
-      && allowedPrefix.every((token) => allowedSwitches.has(token.toLowerCase()))
+      (executable === "powershell" || executable === "powershell.exe") &&
+      encodedIndex > 0 &&
+      encodedIndex === encodedTokens.length - 2 &&
+      allowedPrefix.every((token) => allowedSwitches.has(token.toLowerCase()))
     ) {
       const decoded = decodeWindowsEncodedCommand(raw);
       if (decoded) return decoded;
@@ -203,7 +219,10 @@ function unwrapCursorCommand(command) {
 }
 
 function canonicalCommandPath(value, platform = process.platform) {
-  let normalized = String(value || "").trim().replace(/\\/g, "/").replace(/\/+$/, "");
+  let normalized = String(value || "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "");
   if (platform === "win32" || /^[A-Za-z]:\//.test(normalized) || normalized.startsWith("//")) {
     normalized = normalized.toLowerCase();
   }
@@ -211,18 +230,30 @@ function canonicalCommandPath(value, platform = process.platform) {
 }
 
 function looksLikeNodeCommand(value) {
-  const basename = String(value || "").replace(/\\/g, "/").split("/").pop().toLowerCase();
+  const basename = String(value || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()
+    .toLowerCase();
   return basename === "node" || basename === "node.exe";
 }
 
 function isAbsoluteCommandPath(value) {
   const normalized = String(value || "").replace(/\\/g, "/");
-  return normalized.startsWith("/") || normalized.startsWith("//") || /^[A-Za-z]:\//.test(normalized);
+  return (
+    normalized.startsWith("/") || normalized.startsWith("//") || /^[A-Za-z]:\//.test(normalized)
+  );
 }
 
-function classifyCursorHookCommand(command, expectedScript, platform = process.platform, options = {}) {
+function classifyCursorHookCommand(
+  command,
+  expectedScript,
+  platform = process.platform,
+  options = {}
+) {
   const raw = typeof command === "string" ? command : "";
-  const broadMarker = raw.includes(MARKER) || Boolean((decodeWindowsEncodedCommand(raw) || "").includes(MARKER));
+  const broadMarker =
+    raw.includes(MARKER) || Boolean((decodeWindowsEncodedCommand(raw) || "").includes(MARKER));
   let unwrapped = unwrapCursorCommand(raw);
   if (!unwrapped) return { classification: broadMarker ? "ambiguous" : "foreign", command: raw };
   unwrapped = unwrapped.trim();
@@ -232,11 +263,14 @@ function classifyCursorHookCommand(command, expectedScript, platform = process.p
     return { classification: broadMarker ? "ambiguous" : "foreign", command: raw };
   }
   const [nodeBin, scriptPath, sentinel] = tokens;
-  const exactScript = canonicalCommandPath(scriptPath, platform) === canonicalCommandPath(expectedScript, platform);
+  const exactScript =
+    canonicalCommandPath(scriptPath, platform) === canonicalCommandPath(expectedScript, platform);
   const exactSentinel = tokens.length === 3 && sentinel === CURSOR_HOOK_SENTINEL;
   const legacyAppImage = platform === "linux" && isLegacyAppImageHookPath(scriptPath, MARKER);
-  const managedAppImage = platform === "linux" && exactSentinel
-    && isManagedAppImageHookTarget(scriptPath, MARKER, options);
+  const managedAppImage =
+    platform === "linux" &&
+    exactSentinel &&
+    isManagedAppImageHookTarget(scriptPath, MARKER, options);
   const scriptOwned = exactScript || legacyAppImage || managedAppImage;
   if (looksLikeNodeCommand(nodeBin) && scriptOwned && (tokens.length === 2 || exactSentinel)) {
     return {
@@ -259,7 +293,12 @@ function collectCursorCommandClassifications(settings, hookScript, platform, opt
     if (!Array.isArray(entries)) continue;
     entries.forEach((entry, index) => {
       if (!entry || typeof entry !== "object" || typeof entry.command !== "string") return;
-      records.push({ event, index, entry, ...classifyCursorHookCommand(entry.command, hookScript, platform, options) });
+      records.push({
+        event,
+        index,
+        entry,
+        ...classifyCursorHookCommand(entry.command, hookScript, platform, options),
+      });
     });
   }
   return records;
@@ -301,9 +340,12 @@ function registerCursorHooks(options = {}) {
   if (!options.hooksPath) {
     const cursorDir = path.dirname(hooksPath);
     let exists = false;
-    try { exists = fs.statSync(cursorDir).isDirectory(); } catch {}
+    try {
+      exists = fs.statSync(cursorDir).isDirectory();
+    } catch {}
     if (!exists) {
-      if (!options.silent) console.log("Cursor not installed (~/.cursor/ not found) — skipping hook registration.");
+      if (!options.silent)
+        console.log("Cursor not installed (~/.cursor/ not found) — skipping hook registration.");
       return { added: 0, skipped: 0, updated: 0 };
     }
   }
@@ -336,7 +378,12 @@ function registerCursorHooks(options = {}) {
 
   const platform = options.platform || process.platform;
   const ownershipOptions = { homeDir, materializedRoot: runtime.materializedRoot };
-  const classifications = collectCursorCommandClassifications(settings, hookScript, platform, ownershipOptions);
+  const classifications = collectCursorCommandClassifications(
+    settings,
+    hookScript,
+    platform,
+    ownershipOptions
+  );
   const conflicts = classifications
     .filter((record) => record.classification === "ambiguous")
     .map(({ event, index, command }) => ({ event, index, command }));
@@ -373,17 +420,11 @@ function registerCursorHooks(options = {}) {
 
   // Resolve node path; if detection fails, preserve existing absolute path
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const existingOwnedNode = classifications.find((record) => (
-    record.classification === "owned" && isAbsoluteCommandPath(record.nodeBin)
-  ));
-  const nodeBin = resolved
-    || (existingOwnedNode && existingOwnedNode.nodeBin)
-    || "node";
-  const desiredCommand = buildCursorHookCommand(
-    nodeBin,
-    hookScript,
-    platform
+  const existingOwnedNode = classifications.find(
+    (record) => record.classification === "owned" && isAbsoluteCommandPath(record.nodeBin)
   );
+  const nodeBin = resolved || (existingOwnedNode && existingOwnedNode.nodeBin) || "node";
+  const desiredCommand = buildCursorHookCommand(nodeBin, hookScript, platform);
 
   if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
   if (typeof settings.version !== "number") settings.version = 1;
@@ -404,9 +445,10 @@ function registerCursorHooks(options = {}) {
     let needsUpdate = false;
     const kept = [];
     for (const entry of arr) {
-      const classification = entry && typeof entry === "object"
-        ? classifyCursorHookCommand(entry.command, hookScript, platform, ownershipOptions)
-        : { classification: "foreign" };
+      const classification =
+        entry && typeof entry === "object"
+          ? classifyCursorHookCommand(entry.command, hookScript, platform, ownershipOptions)
+          : { classification: "foreign" };
       if (classification.classification !== "owned") {
         kept.push(entry);
         continue;
@@ -445,7 +487,8 @@ function registerCursorHooks(options = {}) {
     if (!cursorHooksSourceMatches(hooksPath, hooksFileExists, originalText)) {
       return cursorHooksChangedResult(hooksPath, { added: 0, skipped: 0, updated: 0 });
     }
-    if (hooksFileExists) writeJsonAtomicWithBackup(hooksPath, settings, { ...options, backup: true });
+    if (hooksFileExists)
+      writeJsonAtomicWithBackup(hooksPath, settings, { ...options, backup: true });
     else writeJsonAtomic(hooksPath, settings);
   }
 
@@ -489,7 +532,12 @@ function unregisterCursorHooks(options = {}) {
   const hookScript = runtime.target;
   const platform = options.platform || process.platform;
   const ownershipOptions = { homeDir, materializedRoot: runtime.materializedRoot };
-  const classifications = collectCursorCommandClassifications(settings, hookScript, platform, ownershipOptions);
+  const classifications = collectCursorCommandClassifications(
+    settings,
+    hookScript,
+    platform,
+    ownershipOptions
+  );
   const conflicts = classifications
     .filter((record) => record.classification === "ambiguous")
     .map(({ event, index, command }) => ({ event, index, command }));
@@ -511,9 +559,10 @@ function unregisterCursorHooks(options = {}) {
     const entries = settings.hooks[event];
     if (!Array.isArray(entries)) continue;
     const kept = entries.filter((entry) => {
-      const classification = entry && typeof entry === "object"
-        ? classifyCursorHookCommand(entry.command, hookScript, platform, ownershipOptions)
-        : { classification: "foreign" };
+      const classification =
+        entry && typeof entry === "object"
+          ? classifyCursorHookCommand(entry.command, hookScript, platform, ownershipOptions)
+          : { classification: "foreign" };
       if (classification.classification !== "owned") return true;
       removed++;
       return false;

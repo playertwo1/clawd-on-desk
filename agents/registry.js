@@ -69,10 +69,10 @@ function namesForPlatform(agent, field) {
   const isWin = process.platform === "win32";
   const isLinux = process.platform === "linux";
   return isWin
-    ? (namesByPlatform.win || [])
+    ? namesByPlatform.win || []
     : isLinux
-      ? (namesByPlatform.linux || namesByPlatform.mac || [])
-      : (namesByPlatform.mac || []);
+      ? namesByPlatform.linux || namesByPlatform.mac || []
+      : namesByPlatform.mac || [];
 }
 
 function collectProcessNames(field) {

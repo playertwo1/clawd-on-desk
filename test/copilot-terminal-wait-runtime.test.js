@@ -24,41 +24,85 @@ function harness(t, { remote = false, wsl = false, headless = false, miniMode = 
   let alive = true;
   const noop = () => {};
   const ctx = {
-    lang: "en", theme, miniMode, doNotDisturb: false, pendingPermissions: [],
+    lang: "en",
+    theme,
+    miniMode,
+    doNotDisturb: false,
+    pendingPermissions: [],
     isAgentNotificationHookEnabled: () => true,
-    sendToRenderer: (...args) => renderer.push(args), syncHitWin: noop, sendToHitWin: noop,
-    miniPeekIn: noop, miniPeekOut: noop, buildContextMenu: noop, buildTrayMenu: noop,
-    playSound: name => sounds.push(name), broadcastSessionSnapshot: value => snapshots.push(value),
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }), t: key => key,
+    sendToRenderer: (...args) => renderer.push(args),
+    syncHitWin: noop,
+    sendToHitWin: noop,
+    miniPeekIn: noop,
+    miniPeekOut: noop,
+    buildContextMenu: noop,
+    buildTrayMenu: noop,
+    playSound: (name) => sounds.push(name),
+    broadcastSessionSnapshot: (value) => snapshots.push(value),
+    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+    t: (key) => key,
     processKill() {
-      if (!alive) { const error = new Error("exited"); error.code = "ESRCH"; throw error; }
+      if (!alive) {
+        const error = new Error("exited");
+        error.code = "ESRCH";
+        throw error;
+      }
     },
     getKiroDesktopPendingSessionIds: () => kiroPending,
-    getCopilotTerminalWaitSessionIds: () => runtime?.getCopilotTerminalWaitSessionIds() || new Set(),
+    getCopilotTerminalWaitSessionIds: () =>
+      runtime?.getCopilotTerminalWaitSessionIds() || new Set(),
     onSessionDeleted(id) {
       runtime?.clearKiroDesktopSession(id);
       runtime?.clearCopilotTerminalWaitSession(id);
     },
   };
   const state = require("../src/state")(ctx);
-  runtime = createAgentRuntime({ getStateRuntime: () => state, updateSession: (...args) => state.updateSession(...args) });
-  t.after(() => { runtime.cleanup(); state.cleanup(); });
+  runtime = createAgentRuntime({
+    getStateRuntime: () => state,
+    updateSession: (...args) => state.updateSession(...args),
+  });
+  t.after(() => {
+    runtime.cleanup();
+    state.cleanup();
+  });
   const profileId = remote ? "ssh-box" : "local";
   const sessionId = resolveSessionIdentity("copilot-session", profileId).sessionId;
   const routeCtx = {
-    STATE_SVGS: { idle: "x.svg", working: "x.svg", thinking: "x.svg", notification: "x.svg", error: "x.svg", attention: "x.svg", sleeping: "x.svg", juggling: "x.svg", sweeping: "x.svg" },
-    sessions: state.sessions, pendingPermissions: ctx.pendingPermissions, isAgentEnabled: () => true,
+    STATE_SVGS: {
+      idle: "x.svg",
+      working: "x.svg",
+      thinking: "x.svg",
+      notification: "x.svg",
+      error: "x.svg",
+      attention: "x.svg",
+      sleeping: "x.svg",
+      juggling: "x.svg",
+      sweeping: "x.svg",
+    },
+    sessions: state.sessions,
+    pendingPermissions: ctx.pendingPermissions,
+    isAgentEnabled: () => true,
     setState: (...args) => state.setState(...args),
     updateSession: (...args) => runtime.updateSessionFromServer(...args),
     resolvePermissionEntry: () => assert.fail("terminal wait must not decide a permission"),
   };
   function send(event, payload = {}) {
-    const body = buildStateBody(event, {
-      sessionId: "copilot-session", sessionTitle: "Copilot", timestamp: 100,
-      notificationType: "permission_prompt", ...payload,
-    }, () => ({ stablePid: 42, agentPid: 42, pidChain: [42] }));
+    const body = buildStateBody(
+      event,
+      {
+        sessionId: "copilot-session",
+        sessionTitle: "Copilot",
+        timestamp: 100,
+        notificationType: "permission_prompt",
+        ...payload,
+      },
+      () => ({ stablePid: 42, agentPid: 42, pidChain: [42] })
+    );
     if (remote) body.host = "windows-box";
-    if (wsl) { body.platform = "wsl"; body.wsl_distro = "Ubuntu"; }
+    if (wsl) {
+      body.platform = "wsl";
+      body.wsl_distro = "Ubuntu";
+    }
     if (headless) body.headless = true;
     post(body);
   }
@@ -66,29 +110,65 @@ function harness(t, { remote = false, wsl = false, headless = false, miniMode = 
     const req = new EventEmitter();
     req.headers = {};
     let status;
-    handleStatePost(req, { writeHead(code) { status = code; }, end: noop }, {
-      ctx: routeCtx, shouldDropForDnd: () => ctx.doNotDisturb, codexOfficialTurns: new Map(),
-      createRequestHookRecorder: () => ({ acceptedUnlessDnd: noop, droppedInvalidAgent: noop, droppedByDisabled: noop, droppedByDnd: noop, droppedUnsupported: noop }),
-      ...(remote ? { remoteProfile: { profileId, displayHost: "windows-box" } } : {}),
-    });
+    handleStatePost(
+      req,
+      {
+        writeHead(code) {
+          status = code;
+        },
+        end: noop,
+      },
+      {
+        ctx: routeCtx,
+        shouldDropForDnd: () => ctx.doNotDisturb,
+        codexOfficialTurns: new Map(),
+        createRequestHookRecorder: () => ({
+          acceptedUnlessDnd: noop,
+          droppedInvalidAgent: noop,
+          droppedByDisabled: noop,
+          droppedByDnd: noop,
+          droppedUnsupported: noop,
+        }),
+        ...(remote ? { remoteProfile: { profileId, displayHost: "windows-box" } } : {}),
+      }
+    );
     req.emit("data", Buffer.from(JSON.stringify(body)));
     req.emit("end");
     assert.equal(status, 200);
   }
   return {
-    state, runtime, ctx, theme, sounds, renderer, snapshots, sessionId, send, post, kiroPending,
-    snapshot: () => state.buildSessionSnapshot().sessions.find(entry => entry.id === sessionId),
+    state,
+    runtime,
+    ctx,
+    theme,
+    sounds,
+    renderer,
+    snapshots,
+    sessionId,
+    send,
+    post,
+    kiroPending,
+    snapshot: () => state.buildSessionSnapshot().sessions.find((entry) => entry.id === sessionId),
     waiting: () => runtime.getCopilotTerminalWaitSessionIds().has(sessionId),
-    tick: ms => t.mock.timers.tick(ms),
-    exit() { alive = false; },
+    tick: (ms) => t.mock.timers.tick(ms),
+    exit() {
+      alive = false;
+    },
   };
 }
 
-const pathPrompt = (name = "a.png", timestamp = 100) => ({ message: `Path permission needed: D:\\images\\${name}`, timestamp });
-const viewResult = (name = "a.png", timestamp = 200) => ({ toolName: "view", toolArgs: { path: `D:\\images\\${name}` }, timestamp });
+const pathPrompt = (name = "a.png", timestamp = 100) => ({
+  message: `Path permission needed: D:\\images\\${name}`,
+  timestamp,
+});
+const viewResult = (name = "a.png", timestamp = 200) => ({
+  toolName: "view",
+  toolArgs: { path: `D:\\images\\${name}` },
+  timestamp,
+});
 
 for (const event of ["postToolUse", "postToolUseFailure"]) {
-  test(`copilot: unrelated tools keep waiting until matching ${event} restores working`, t => {
+  test(`copilot: unrelated tools keep waiting until matching ${event} restores working`, (t) => {
     const h = harness(t);
     h.send("notification", pathPrompt());
     assert.equal(h.state.getCurrentState(), "notification");
@@ -103,12 +183,15 @@ for (const event of ["postToolUse", "postToolUseFailure"]) {
     assert.equal(h.snapshot().pendingAttention, false);
     h.tick(h.theme.timings.minDisplay.notification + 1);
     assert.equal(h.state.getCurrentState(), "working");
-    assert.equal(h.renderer.some(([channel, value]) => channel === "state-change" && value === "idle"), false);
+    assert.equal(
+      h.renderer.some(([channel, value]) => channel === "state-change" && value === "idle"),
+      false
+    );
     assert.equal(h.runtime.getKiroDesktopPendingSessionIds().size, 0);
   });
 }
 
-test("copilot: same-key requests resolve one at a time", t => {
+test("copilot: same-key requests resolve one at a time", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt("a.png", 100));
   h.send("notification", pathPrompt("a.png", 300));
@@ -118,7 +201,7 @@ test("copilot: same-key requests resolve one at a time", t => {
   assert.equal(h.waiting(), false);
 });
 
-test("copilot: an early completion consumes its late notification only once", t => {
+test("copilot: an early completion consumes its late notification only once", (t) => {
   const h = harness(t);
   h.send("postToolUse", viewResult("a.png", 200));
   h.send("notification", pathPrompt("a.png", 100));
@@ -127,7 +210,7 @@ test("copilot: an early completion consumes its late notification only once", t 
   assert.equal(h.waiting(), true);
 });
 
-test("copilot: late notices behind the latest prompt boundary cannot reopen waiting", t => {
+test("copilot: late notices behind the latest prompt boundary cannot reopen waiting", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
   h.send("userPromptSubmitted", { timestamp: 300 });
@@ -138,7 +221,7 @@ test("copilot: late notices behind the latest prompt boundary cannot reopen wait
   assert.equal(h.waiting(), true);
 });
 
-test("copilot: recoverable errors retain pending attention and the waiting pose", t => {
+test("copilot: recoverable errors retain pending attention and the waiting pose", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
   h.tick(h.theme.timings.autoReturn.notification + 1);
@@ -152,9 +235,12 @@ test("copilot: recoverable errors retain pending attention and the waiting pose"
 });
 
 for (const options of [{}, { remote: true }, { wsl: true }]) {
-  test(`copilot: terminal wait projects a visible HUD approval for ${JSON.stringify(options)}`, t => {
+  test(`copilot: terminal wait projects a visible HUD approval for ${JSON.stringify(options)}`, (t) => {
     const h = harness(t, options);
-    h.send("notification", { message: "Information requested", notificationType: "elicitation_dialog" });
+    h.send("notification", {
+      message: "Information requested",
+      notificationType: "elicitation_dialog",
+    });
     assert.equal(h.state.sessions.get(h.sessionId).state, "idle");
     assert.equal(h.snapshot().effectiveState, "notification");
     assert.equal(h.snapshot().pendingAttention, true);
@@ -166,7 +252,7 @@ for (const options of [{}, { remote: true }, { wsl: true }]) {
   });
 }
 
-test("copilot: headless sessions do not project waiting or a HUD approval", t => {
+test("copilot: headless sessions do not project waiting or a HUD approval", (t) => {
   const h = harness(t, { headless: true });
   h.send("notification", pathPrompt());
   assert.equal(h.waiting(), true);
@@ -174,50 +260,83 @@ test("copilot: headless sessions do not project waiting or a HUD approval", t =>
   assert.notEqual(h.state.resolveDisplayState(), "notification");
 });
 
-test("copilot: remote Kiro and Codex retain local-only presentation boundaries", t => {
+test("copilot: remote Kiro and Codex retain local-only presentation boundaries", (t) => {
   const h = harness(t);
   for (const agentId of ["kiro-desktop", "codex"]) {
     const id = resolveSessionIdentity(agentId, "ssh-box").sessionId;
-    const session = { agentId, host: "box", profileId: "ssh-box", state: "working", updatedAt: Date.now() };
+    const session = {
+      agentId,
+      host: "box",
+      profileId: "ssh-box",
+      state: "working",
+      updatedAt: Date.now(),
+    };
     h.state.sessions.set(id, session);
     h.kiroPending.add(id);
-    h.ctx.pendingPermissions.push({ agentId: "codex", sessionId: id, isCodexNotify: true, host: "box", profileId: "ssh-box" });
-    assert.equal(h.state.resolveDisplayState(), "working");
-    const entry = buildSessionSnapshotEntry(id, session, {}, {
-      getSessionPresentation: () => ({ pendingAttention: true, activeSubagentCount: 5, effectiveState: "juggling" }),
+    h.ctx.pendingPermissions.push({
+      agentId: "codex",
+      sessionId: id,
+      isCodexNotify: true,
+      host: "box",
+      profileId: "ssh-box",
     });
+    assert.equal(h.state.resolveDisplayState(), "working");
+    const entry = buildSessionSnapshotEntry(
+      id,
+      session,
+      {},
+      {
+        getSessionPresentation: () => ({
+          pendingAttention: true,
+          activeSubagentCount: 5,
+          effectiveState: "juggling",
+        }),
+      }
+    );
     assert.equal("pendingAttention" in entry, false);
     assert.equal("effectiveState" in entry, false);
     assert.equal("activeSubagentCount" in entry, false);
   }
 });
 
-test("copilot: committed notification switch hides and restores a wait without losing it to stale cleanup", async t => {
+test("copilot: committed notification switch hides and restores a wait without losing it to stale cleanup", async (t) => {
   const h = harness(t, { remote: true });
   const { createSettingsController } = require("../src/settings-controller");
   const createRouter = require("../src/settings-effect-router");
   const snapshot = require("../src/prefs").getDefaults();
   Object.assign(snapshot.agents["copilot-cli"], { enabled: true, integrationInstalled: true });
   const controller = createSettingsController({ loadResult: { snapshot, locked: false } });
-  h.ctx.isAgentNotificationHookEnabled = id => controller.getSnapshot().agents[id].notificationHookEnabled;
-  const router = createRouter({ settingsController: controller, refreshPendingAttention: () => h.state.refreshPendingAttention() });
+  h.ctx.isAgentNotificationHookEnabled = (id) =>
+    controller.getSnapshot().agents[id].notificationHookEnabled;
+  const router = createRouter({
+    settingsController: controller,
+    refreshPendingAttention: () => h.state.refreshPendingAttention(),
+  });
   router.start();
   t.after(() => router.dispose());
   h.send("notification", pathPrompt());
   h.tick(h.theme.timings.minDisplay.notification + 1);
-  await controller.applyCommand("setAgentFlag", { agentId: "copilot-cli", flag: "notificationHookEnabled", value: false });
+  await controller.applyCommand("setAgentFlag", {
+    agentId: "copilot-cli",
+    flag: "notificationHookEnabled",
+    value: false,
+  });
   assert.equal(h.snapshot().pendingAttention, false);
   assert.equal(h.state.resolveDisplayState(), "idle");
   h.tick(15 * 60 * 1000);
   h.state.cleanStaleSessions();
   assert.equal(h.state.sessions.has(h.sessionId), true);
   assert.equal(h.waiting(), true);
-  await controller.applyCommand("setAgentFlag", { agentId: "copilot-cli", flag: "notificationHookEnabled", value: true });
+  await controller.applyCommand("setAgentFlag", {
+    agentId: "copilot-cli",
+    flag: "notificationHookEnabled",
+    value: true,
+  });
   assert.equal(h.snapshot().pendingAttention, true);
   assert.equal(h.state.getCurrentState(), "notification");
 });
 
-test("copilot: a notification received while alerts are disabled is recorded for restoration", t => {
+test("copilot: a notification received while alerts are disabled is recorded for restoration", (t) => {
   const h = harness(t);
   h.ctx.isAgentNotificationHookEnabled = () => false;
   h.send("notification", pathPrompt());
@@ -231,7 +350,7 @@ test("copilot: a notification received while alerts are disabled is recorded for
 });
 
 for (const miniMode of [false, true]) {
-  test(`copilot: sustained waiting does not ring on animation reselection with mini mode ${miniMode}`, t => {
+  test(`copilot: sustained waiting does not ring on animation reselection with mini mode ${miniMode}`, (t) => {
     const h = harness(t, { miniMode });
     h.send("notification", pathPrompt());
     const autoReturn = h.theme.timings.autoReturn[miniMode ? "mini-alert" : "notification"];
@@ -251,7 +370,7 @@ for (const miniMode of [false, true]) {
 }
 
 for (const miniMode of [false, true]) {
-  test(`copilot: DND suppresses the pose and restores waiting with mini mode ${miniMode}`, t => {
+  test(`copilot: DND suppresses the pose and restores waiting with mini mode ${miniMode}`, (t) => {
     const h = harness(t, { miniMode });
     h.send("notification", pathPrompt());
     h.state.enableDoNotDisturb();
@@ -265,7 +384,7 @@ for (const miniMode of [false, true]) {
   });
 }
 
-test("copilot: two-hour expiry resumes ordinary stale cleanup", t => {
+test("copilot: two-hour expiry resumes ordinary stale cleanup", (t) => {
   const h = harness(t, { remote: true });
   h.send("notification", pathPrompt());
   t.mock.timers.setTime(Date.now() + MAX_PENDING_AGE_MS);
@@ -279,17 +398,20 @@ test("copilot: two-hour expiry resumes ordinary stale cleanup", t => {
 });
 
 for (const deletion of ["process-exit", "clear-agent", "cleanup"]) {
-  test(`copilot: ${deletion} clears the ledger`, t => {
+  test(`copilot: ${deletion} clears the ledger`, (t) => {
     const h = harness(t);
     h.send("notification", pathPrompt());
-    if (deletion === "process-exit") { h.exit(); h.state.cleanStaleSessions(); }
+    if (deletion === "process-exit") {
+      h.exit();
+      h.state.cleanStaleSessions();
+    }
     if (deletion === "clear-agent") h.state.clearSessionsByAgent("copilot-cli");
     if (deletion === "cleanup") h.runtime.cleanup();
     assert.equal(h.waiting(), false);
   });
 }
 
-test("copilot: command approvals retain the one-shot notification behavior", t => {
+test("copilot: command approvals retain the one-shot notification behavior", (t) => {
   const h = harness(t);
   h.send("notification", { message: "Run command: sleep 3600" });
   assert.equal(h.state.getCurrentState(), "notification");
@@ -300,11 +422,12 @@ test("copilot: command approvals retain the one-shot notification behavior", t =
   assert.deepEqual(h.sounds, ["confirm"]);
 });
 
-test("copilot: seven-image replay retains the two unanswered paths after five sibling completions", t => {
+test("copilot: seven-image replay retains the two unanswered paths after five sibling completions", (t) => {
   const h = harness(t, { remote: true });
   h.send("userPromptSubmitted", { timestamp: 1793951680000 });
   h.tick(h.theme.timings.minDisplay.thinking + 1);
-  for (const name of ["six.png", "seven.png"]) h.send("notification", pathPrompt(name, 1793951681385));
+  for (const name of ["six.png", "seven.png"])
+    h.send("notification", pathPrompt(name, 1793951681385));
   for (const name of ["one.png", "two.png", "three.png", "four.png", "five.png"]) {
     h.send("postToolUse", viewResult(name, 1793951682000));
     assert.equal(h.waiting(), true);
@@ -319,7 +442,7 @@ test("copilot: seven-image replay retains the two unanswered paths after five si
   assert.equal(h.state.getCurrentState(), "working");
 });
 
-test("copilot: rejection replay keeps waiting through a silent abort until the next prompt", t => {
+test("copilot: rejection replay keeps waiting through a silent abort until the next prompt", (t) => {
   const h = harness(t, { remote: true });
   h.send("notification", pathPrompt("rejected.png", 1793951681385));
   // permission.completed, tool.execution_complete, assistant.turn_end and abort
@@ -336,7 +459,7 @@ test("copilot: rejection replay keeps waiting through a silent abort until the n
   assert.equal(h.state.getCurrentState(), "thinking");
 });
 
-test("copilot: compaction cannot replace an unresolved terminal wait", t => {
+test("copilot: compaction cannot replace an unresolved terminal wait", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
   h.tick(h.theme.timings.autoReturn.notification + 1);
@@ -346,17 +469,21 @@ test("copilot: compaction cannot replace an unresolved terminal wait", t => {
   assert.equal(h.waiting(), true);
 });
 
-test("copilot: a pending terminal wait preserves real permission notification sound", t => {
+test("copilot: a pending terminal wait preserves real permission notification sound", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
-  h.state.updateSession("claude-session", "notification", "PermissionRequest", { agentId: "claude-code" });
+  h.state.updateSession("claude-session", "notification", "PermissionRequest", {
+    agentId: "claude-code",
+  });
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
 });
 
-test("copilot: a pending terminal wait preserves Claude elicitation notification sound", t => {
+test("copilot: a pending terminal wait preserves Claude elicitation notification sound", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
-  h.state.updateSession("claude-session", "notification", "Elicitation", { agentId: "claude-code" });
+  h.state.updateSession("claude-session", "notification", "Elicitation", {
+    agentId: "claude-code",
+  });
   assert.equal(h.waiting(), true);
   assert.equal(h.state.getCurrentState(), "notification");
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
@@ -364,21 +491,35 @@ test("copilot: a pending terminal wait preserves Claude elicitation notification
 
 test("copilot: main forwards wait getters, combined deletion cleanup and committed refresh", () => {
   const main = require("node:fs").readFileSync(path.resolve(__dirname, "../src/main.js"), "utf8");
-  assert.match(main, /getCopilotTerminalWaitSessionIds: \(\) => agentRuntime\?\.getCopilotTerminalWaitSessionIds\(\)/);
-  assert.match(main, /onSessionDeleted: \(sessionId\) => \{\s*agentRuntime\?\.clearKiroDesktopSession\(sessionId\);\s*agentRuntime\?\.clearCopilotTerminalWaitSession\(sessionId\);\s*(?:claudeTurnAskReminder\.resolve\(sessionId\);\s*)?\}/);
+  assert.match(
+    main,
+    /getCopilotTerminalWaitSessionIds: \(\) =>\s*agentRuntime\?\.getCopilotTerminalWaitSessionIds\(\)/
+  );
+  assert.match(
+    main,
+    /onSessionDeleted: \(sessionId\) => \{\s*agentRuntime\?\.clearKiroDesktopSession\(sessionId\);\s*agentRuntime\?\.clearCopilotTerminalWaitSession\(sessionId\);\s*(?:claudeTurnAskReminder\.resolve\(sessionId\);\s*)?\}/
+  );
   assert.match(main, /refreshPendingAttention: \(\) => _state\.refreshPendingAttention\(\)/);
-  assert.match(main, /hasPendingReminderAttention: \(\) => _state\.hasPendingReminderAttention\(\)/);
-  assert.match(main, /getReminderReselectionOptions: \(state\) => _state\.getReminderReselectionOptions\(state\)/);
+  assert.match(
+    main,
+    /hasPendingReminderAttention: \(\) => _state\.hasPendingReminderAttention\(\)/
+  );
+  assert.match(
+    main,
+    /getReminderReselectionOptions: \(state\) => _state\.getReminderReselectionOptions\(state\)/
+  );
 });
-
 
 for (const miniMode of [false, true]) {
   for (const sameSession of [false, true]) {
-    test(`copilot: another notification rings once without restarting the waiting pose with mini mode ${miniMode} and same session ${sameSession}`, t => {
+    test(`copilot: another notification rings once without restarting the waiting pose with mini mode ${miniMode} and same session ${sameSession}`, (t) => {
       const h = harness(t, { miniMode });
       h.send("notification", pathPrompt());
       const revision = h.state.getDisplayRevision();
-      h.send("notification", { ...pathPrompt("b.png", 300), ...(sameSession ? {} : { sessionId: "another-copilot" }) });
+      h.send("notification", {
+        ...pathPrompt("b.png", 300),
+        ...(sameSession ? {} : { sessionId: "another-copilot" }),
+      });
       assert.equal(h.waiting(), true);
       assert.equal(h.state.getDisplayRevision(), revision);
       assert.deepEqual(h.sounds, ["confirm", "confirm"]);
@@ -388,20 +529,30 @@ for (const miniMode of [false, true]) {
   }
 }
 
-test("copilot: a Claude notification with SVG rings once through the state route during a terminal wait", t => {
+test("copilot: a Claude notification with SVG rings once through the state route during a terminal wait", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
-  h.post({ agent_id: "claude-code", session_id: "claude-svg", state: "notification", event: "Notification", svg: h.state.getCurrentSvg() });
+  h.post({
+    agent_id: "claude-code",
+    session_id: "claude-svg",
+    state: "notification",
+    event: "Notification",
+    svg: h.state.getCurrentSvg(),
+  });
   assert.equal(h.waiting(), true);
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
   h.tick(h.theme.timings.autoReturn.notification + 1);
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
 });
 
-test("copilot: newly pending Codex attention rings once during a terminal wait", t => {
+test("copilot: newly pending Codex attention rings once during a terminal wait", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
-  h.ctx.pendingPermissions.push({ agentId: "codex", sessionId: "codex-session", isCodexNotify: true });
+  h.ctx.pendingPermissions.push({
+    agentId: "codex",
+    sessionId: "codex-session",
+    isCodexNotify: true,
+  });
   h.state.refreshPendingAttention();
   assert.equal(h.waiting(), true);
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
@@ -410,7 +561,7 @@ test("copilot: newly pending Codex attention rings once during a terminal wait",
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
 });
 
-test("copilot: a quick mini-mode answer resumes working without replaying the old alert", t => {
+test("copilot: a quick mini-mode answer resumes working without replaying the old alert", (t) => {
   const h = harness(t, { miniMode: true });
   h.send("notification", pathPrompt());
   h.tick(1000);
@@ -425,7 +576,7 @@ test("copilot: a quick mini-mode answer resumes working without replaying the ol
 });
 
 for (const event of ["postToolUse", "errorOccurred", "preCompact"]) {
-  test(`copilot: queued notification keeps its first bell after unrelated ${event}`, t => {
+  test(`copilot: queued notification keeps its first bell after unrelated ${event}`, (t) => {
     const h = harness(t);
     h.send("preToolUse");
     h.send("notification", pathPrompt());
@@ -440,7 +591,7 @@ for (const event of ["postToolUse", "errorOccurred", "preCompact"]) {
   });
 }
 
-test("copilot: a late old stop preserves a wait from the newer prompt", t => {
+test("copilot: a late old stop preserves a wait from the newer prompt", (t) => {
   const h = harness(t);
   h.send("userPromptSubmitted", { timestamp: 300 });
   h.send("notification", pathPrompt("new.png", 400));
@@ -449,14 +600,22 @@ test("copilot: a late old stop preserves a wait from the newer prompt", t => {
   assert.equal(h.snapshot().pendingAttention, true);
 });
 
-test("copilot: entering and leaving mini mode restores the waiting pose without another bell", t => {
+test("copilot: entering and leaving mini mode restores the waiting pose without another bell", (t) => {
   const h = harness(t);
   const electronPath = require.resolve("electron");
   const miniPath = require.resolve("../src/mini");
   const previousElectron = require.cache[electronPath];
   const previousMini = require.cache[miniPath];
-  const display = { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } };
-  require.cache[electronPath] = { id: electronPath, filename: electronPath, loaded: true, exports: { screen: { getAllDisplays: () => [display] } } };
+  const display = {
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+    workArea: { x: 0, y: 0, width: 800, height: 600 },
+  };
+  require.cache[electronPath] = {
+    id: electronPath,
+    filename: electronPath,
+    loaded: true,
+    exports: { screen: { getAllDisplays: () => [display] } },
+  };
   delete require.cache[miniPath];
   const initMini = require("../src/mini");
   if (previousElectron) require.cache[electronPath] = previousElectron;
@@ -466,25 +625,37 @@ test("copilot: entering and leaving mini mode restores the waiting pose without 
   const bounds = { x: 600, y: 180, width: 120, height: 120 };
   const noop = () => {};
   const { probeAssetCycle } = require("../src/animation-cycle");
-  const cycle = file => probeAssetCycle(path.resolve(__dirname, "../assets/svg", file)).ms;
+  const cycle = (file) => probeAssetCycle(path.resolve(__dirname, "../assets/svg", file)).ms;
   const mini = initMini({
     theme: h.theme,
-    get currentState() { return h.state.getCurrentState(); },
-    get doNotDisturb() { return h.ctx.doNotDisturb; },
+    get currentState() {
+      return h.state.getCurrentState();
+    },
+    get doNotDisturb() {
+      return h.ctx.doNotDisturb;
+    },
     win: { isDestroyed: () => false },
-    currentSize: "m", SIZES: { m: { width: 120, height: 120 } },
+    currentSize: "m",
+    SIZES: { m: { width: 120, height: 120 } },
     getCurrentPixelSize: () => ({ width: 120, height: 120 }),
     getPetWindowBounds: () => ({ ...bounds }),
-    applyPetWindowBounds(next) { Object.assign(bounds, next); return { ...bounds }; },
-    stopWakePoll: noop, sendToRenderer: noop, sendToHitWin: noop,
-    buildContextMenu: noop, buildTrayMenu: noop, syncHitWin: noop,
+    applyPetWindowBounds(next) {
+      Object.assign(bounds, next);
+      return { ...bounds };
+    },
+    stopWakePoll: noop,
+    sendToRenderer: noop,
+    sendToHitWin: noop,
+    buildContextMenu: noop,
+    buildTrayMenu: noop,
+    syncHitWin: noop,
     getAnimationAssetCycleMs: cycle,
     resolveDisplayState: () => h.state.resolveDisplayState(),
-    getSvgOverride: state => h.state.getSvgOverride(state),
+    getSvgOverride: (state) => h.state.getSvgOverride(state),
     clampToScreenVisual: (x, y) => ({ x, y }),
     getNearestWorkArea: () => display.workArea,
     hasPendingReminderAttention: () => h.state.hasPendingReminderAttention?.() === true,
-    getReminderReselectionOptions: state => h.state.getReminderReselectionOptions?.(state) || {},
+    getReminderReselectionOptions: (state) => h.state.getReminderReselectionOptions?.(state) || {},
     applyState: (...args) => h.state.applyState(...args),
   });
   Object.defineProperties(h.ctx, {
@@ -511,24 +682,30 @@ test("copilot: entering and leaving mini mode restores the waiting pose without 
   assert.deepEqual(h.sounds, ["confirm"]);
 });
 
-
 for (const miniMode of [false, true]) {
-  test(`copilot: same-pose cues retain sound suppression with mini mode ${miniMode}`, t => {
+  test(`copilot: same-pose cues retain sound suppression with mini mode ${miniMode}`, (t) => {
     const h = harness(t, { miniMode });
     h.send("notification", pathPrompt());
-    h.state.updateSession("codex-session", "notification", "PermissionRequest", { agentId: "codex", muteNotificationSound: true });
+    h.state.updateSession("codex-session", "notification", "PermissionRequest", {
+      agentId: "codex",
+      muteNotificationSound: true,
+    });
     assert.deepEqual(h.sounds, ["confirm"]);
     h.ctx.doNotDisturb = true;
-    h.state.updateSession("claude-session", "notification", "Elicitation", { agentId: "claude-code" });
+    h.state.updateSession("claude-session", "notification", "Elicitation", {
+      agentId: "claude-code",
+    });
     assert.deepEqual(h.sounds, ["confirm"]);
     h.ctx.doNotDisturb = false;
-    h.ctx.isOneshotDisabled = state => state === "notification";
-    h.state.updateSession("claude-session", "notification", "Elicitation", { agentId: "claude-code" });
+    h.ctx.isOneshotDisabled = (state) => state === "notification";
+    h.state.updateSession("claude-session", "notification", "Elicitation", {
+      agentId: "claude-code",
+    });
     assert.deepEqual(h.sounds, ["confirm"]);
   });
 }
 
-test("copilot: a Kimi heuristic promotion rings once during a terminal wait", t => {
+test("copilot: a Kimi heuristic promotion rings once during a terminal wait", (t) => {
   const previous = process.env.CLAWD_KIMI_PERMISSION_SUSPECT_MS;
   process.env.CLAWD_KIMI_PERMISSION_SUSPECT_MS = "1500";
   t.after(() => {
@@ -537,7 +714,10 @@ test("copilot: a Kimi heuristic promotion rings once during a terminal wait", t 
   });
   const h = harness(t);
   h.send("notification", pathPrompt());
-  h.state.updateSession("kimi-session", "working", "PreToolUse", { agentId: "kimi-cli", permissionSuspect: true });
+  h.state.updateSession("kimi-session", "working", "PreToolUse", {
+    agentId: "kimi-cli",
+    permissionSuspect: true,
+  });
   h.tick(1501);
   assert.equal(h.waiting(), true);
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
@@ -545,12 +725,13 @@ test("copilot: a Kimi heuristic promotion rings once during a terminal wait", t 
   assert.deepEqual(h.sounds, ["confirm", "confirm"]);
 });
 
-
 for (const miniMode of [false, true]) {
-  test(`copilot: resolving a Claude permission keeps the existing wait quiet with mini mode ${miniMode}`, t => {
+  test(`copilot: resolving a Claude permission keeps the existing wait quiet with mini mode ${miniMode}`, (t) => {
     const h = harness(t, { miniMode });
     h.send("notification", pathPrompt());
-    h.state.updateSession("claude-session", "notification", "PermissionRequest", { agentId: "claude-code" });
+    h.state.updateSession("claude-session", "notification", "PermissionRequest", {
+      agentId: "claude-code",
+    });
     assert.deepEqual(h.sounds, ["confirm", "confirm"]);
     h.state.clearPermissionNotification("claude-session", { behavior: "deny" });
     assert.equal(h.waiting(), true);
@@ -561,13 +742,15 @@ for (const miniMode of [false, true]) {
   });
 }
 
-test("copilot: a Kimi cue during a terminal wait still rearms the permission animation timer", t => {
+test("copilot: a Kimi cue during a terminal wait still rearms the permission animation timer", (t) => {
   const h = harness(t);
   h.send("notification", pathPrompt());
   for (const permissionGateId of ["gate-one", "gate-two"]) {
     h.tick(1000);
     h.state.updateSession("kimi-session", "notification", "PermissionRequest", {
-      agentId: "kimi-cli", permissionGateOpen: true, permissionGateId,
+      agentId: "kimi-cli",
+      permissionGateOpen: true,
+      permissionGateId,
     });
   }
   assert.deepEqual(h.sounds, ["confirm", "confirm", "confirm"]);

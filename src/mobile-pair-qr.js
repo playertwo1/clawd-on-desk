@@ -25,9 +25,10 @@ function safeColor(value, fallback) {
 }
 
 function renderQrSvg(url, opts) {
-  const quietZone = Number.isInteger(opts && opts.quietZone) && opts.quietZone >= 0
-    ? opts.quietZone
-    : DEFAULT_QUIET_ZONE;
+  const quietZone =
+    Number.isInteger(opts && opts.quietZone) && opts.quietZone >= 0
+      ? opts.quietZone
+      : DEFAULT_QUIET_ZONE;
   const dark = safeColor(opts && opts.dark, "#000000");
   const light = safeColor(opts && opts.light, "#ffffff");
 
@@ -46,11 +47,13 @@ function renderQrSvg(url, opts) {
     }
   }
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"`
-    + ` shape-rendering="crispEdges" aria-hidden="true">`
-    + `<rect width="${size}" height="${size}" fill="${light}"/>`
-    + `<path d="${modules.join("")}" fill="${dark}"/>`
-    + `</svg>`;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}"` +
+    ` shape-rendering="crispEdges" aria-hidden="true">` +
+    `<rect width="${size}" height="${size}" fill="${light}"/>` +
+    `<path d="${modules.join("")}" fill="${dark}"/>` +
+    `</svg>`
+  );
 }
 
 function buildPairQrSvg(url, opts) {

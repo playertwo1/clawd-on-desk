@@ -73,7 +73,9 @@ function makeFakeMux() {
   mux.destroyed = false;
   mux.pipe = (destination) => destination;
   mux.end = () => {};
-  mux.destroy = () => { mux.destroyed = true; };
+  mux.destroy = () => {
+    mux.destroyed = true;
+  };
   mux.createStream = () => new PassThrough();
   return mux;
 }
@@ -152,7 +154,10 @@ test("PR #1366 follow-up: stdio transport sends heartbeat data and one shutdown 
       const mux = new PassThrough();
       mux.destroyed = false;
       const end = mux.end.bind(mux);
-      mux.end = () => { muxEnds++; return end(); };
+      mux.end = () => {
+        muxEnds++;
+        return end();
+      };
       mux.createStream = (id) => {
         const stream = new PassThrough();
         const chunks = [];
@@ -186,7 +191,7 @@ test("PR #1366 follow-up: stdio transport sends heartbeat data and one shutdown 
   assert.equal(cleared !== null, true);
   assert.deepEqual(
     controls.map((entry) => entry.id),
-    [STDIO_HEARTBEAT_STREAM, STDIO_SHUTDOWN_STREAM],
+    [STDIO_HEARTBEAT_STREAM, STDIO_SHUTDOWN_STREAM]
   );
   assert.deepEqual(controls[0].value, Buffer.from([0]));
   assert.equal(controls[1].value.toString(), "b".repeat(32));
@@ -198,10 +203,11 @@ test("PR #1366 follow-up: stdio transport sends heartbeat data and one shutdown 
 
 test("PR #1366 follow-up: bundled bridge rejects invalid challenges before writing stdout", () => {
   for (const challenge of ["", "A".repeat(32), "a".repeat(31)]) {
-    const result = childProcess.spawnSync(process.execPath, [
-      path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"),
-      "45001", challenge,
-    ], { timeout: 5000 });
+    const result = childProcess.spawnSync(
+      process.execPath,
+      [path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"), "45001", challenge],
+      { timeout: 5000 }
+    );
     assert.ifError(result.error);
     assert.equal(result.status, 64, `challenge: ${JSON.stringify(challenge)}`);
     assert.equal(result.stdout.length, 0, `challenge: ${JSON.stringify(challenge)}`);
@@ -222,13 +228,17 @@ test("bundled bridge multiplexes concurrent HTTP requests over stdio", async () 
   const localPort = await listen(localServer);
   const bridgePort = await reservePort();
   const challenge = "c".repeat(32);
-  const child = childProcess.spawn(process.execPath, [
-    path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"),
-    String(bridgePort),
-    challenge,
-  ], {
-    stdio: ["pipe", "pipe", "pipe"],
-  });
+  const child = childProcess.spawn(
+    process.execPath,
+    [
+      path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"),
+      String(bridgePort),
+      challenge,
+    ],
+    {
+      stdio: ["pipe", "pipe", "pipe"],
+    }
+  );
 
   let resolveReady;
   const ready = new Promise((resolve) => {
@@ -251,43 +261,55 @@ test("bundled bridge multiplexes concurrent HTTP requests over stdio", async () 
   clearTimeout(readyTimer);
 
   const body = "x".repeat(32768);
-  const requests = Array.from({ length: 8 }, (_unused, index) => new Promise((resolve, reject) => {
-    const req = http.request({
-      hostname: "127.0.0.1",
-      port: bridgePort,
-      path: `/state?i=${index}`,
-      method: "POST",
-      agent: false,
-      headers: {
-        "content-type": "application/json",
-        "content-length": Buffer.byteLength(body),
-      },
-    }, (res) => {
-      let value = "";
-      res.on("data", (chunk) => {
-        value += chunk;
-      });
-      res.on("end", () => resolve({
-        status: res.statusCode,
-        value,
-        expected: `POST:/state?i=${index}:32768`,
-      }));
-    });
-    req.on("error", reject);
-    req.end(body);
-  }));
+  const requests = Array.from(
+    { length: 8 },
+    (_unused, index) =>
+      new Promise((resolve, reject) => {
+        const req = http.request(
+          {
+            hostname: "127.0.0.1",
+            port: bridgePort,
+            path: `/state?i=${index}`,
+            method: "POST",
+            agent: false,
+            headers: {
+              "content-type": "application/json",
+              "content-length": Buffer.byteLength(body),
+            },
+          },
+          (res) => {
+            let value = "";
+            res.on("data", (chunk) => {
+              value += chunk;
+            });
+            res.on("end", () =>
+              resolve({
+                status: res.statusCode,
+                value,
+                expected: `POST:/state?i=${index}:32768`,
+              })
+            );
+          }
+        );
+        req.on("error", reject);
+        req.end(body);
+      })
+  );
 
   const results = await Promise.all(requests);
-  assert.ok(results.every((entry) =>
-    entry.status === 200 && entry.value === entry.expected));
+  assert.ok(results.every((entry) => entry.status === 200 && entry.value === entry.expected));
 
-  const conflictingBridge = childProcess.spawn(process.execPath, [
-    path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"),
-    String(bridgePort),
-    "d".repeat(32),
-  ], {
-    stdio: ["ignore", "ignore", "ignore"],
-  });
+  const conflictingBridge = childProcess.spawn(
+    process.execPath,
+    [
+      path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"),
+      String(bridgePort),
+      "d".repeat(32),
+    ],
+    {
+      stdio: ["ignore", "ignore", "ignore"],
+    }
+  );
   assert.equal(await waitForExit(conflictingBridge), 98);
 
   transport.close({ cooperative: true });
@@ -297,16 +319,30 @@ test("bundled bridge multiplexes concurrent HTTP requests over stdio", async () 
 });
 
 test("PR #1366 follow-up: challenge rejects wrong, fragmented and oversized values and becomes ready once", () => {
-  for (const chunks of [["d".repeat(32)], ["c".repeat(16)], ["x".repeat(257), "c".repeat(32)], ["c".repeat(16), "c".repeat(16), "c".repeat(32)]]) {
+  for (const chunks of [
+    ["d".repeat(32)],
+    ["c".repeat(16)],
+    ["x".repeat(257), "c".repeat(32)],
+    ["c".repeat(16), "c".repeat(16), "c".repeat(32)],
+  ]) {
     const child = makeFakeChild();
     let streamHandler;
     let calls = 0;
     const mux = new PassThrough();
     mux.createStream = () => new PassThrough();
     const transport = createRemoteSshStdioTransport({
-      child, localPort: 45001, challenge: "c".repeat(32),
-      createMultiplex(_options, handler) { streamHandler = handler; return mux; },
-      onReady() { calls++; }, setIntervalFn: () => ({ unref() {} }), clearIntervalFn() {},
+      child,
+      localPort: 45001,
+      challenge: "c".repeat(32),
+      createMultiplex(_options, handler) {
+        streamHandler = handler;
+        return mux;
+      },
+      onReady() {
+        calls++;
+      },
+      setIntervalFn: () => ({ unref() {} }),
+      clearIntervalFn() {},
     });
     const stream = new PassThrough();
     streamHandler(stream, STDIO_READY_STREAM);
@@ -327,19 +363,31 @@ test("PR #1366 follow-up: bundled bridge skips startup banners and proxies HTTP 
   t.after(() => closeServer(localServer));
   const bridgePort = await reservePort();
   const challenge = "e".repeat(32);
-  const child = childProcess.spawn(process.execPath, [
-    path.join(__dirname, "fixtures", "remote-ssh-stdio-startup-banner.js"),
-    String(bridgePort), challenge,
-  ], { stdio: ["pipe", "pipe", "pipe"] });
-  t.after(() => { if (child.exitCode === null) child.kill("SIGKILL"); });
+  const child = childProcess.spawn(
+    process.execPath,
+    [
+      path.join(__dirname, "fixtures", "remote-ssh-stdio-startup-banner.js"),
+      String(bridgePort),
+      challenge,
+    ],
+    { stdio: ["pipe", "pipe", "pipe"] }
+  );
+  t.after(() => {
+    if (child.exitCode === null) child.kill("SIGKILL");
+  });
   let readyCalls = 0;
   let readyTimer;
   const ready = new Promise((resolve, reject) => {
     readyTimer = setTimeout(() => reject(new Error("bridge ready timeout")), 3000);
     child.once("error", reject);
     const transport = createRemoteSshStdioTransport({
-      child, localPort, challenge,
-      onReady() { readyCalls++; resolve(transport); },
+      child,
+      localPort,
+      challenge,
+      onReady() {
+        readyCalls++;
+        resolve(transport);
+      },
       onError: reject,
     });
     t.after(() => transport.close({ cooperative: false }));
@@ -348,12 +396,17 @@ test("PR #1366 follow-up: bundled bridge skips startup banners and proxies HTTP 
   const transport = await ready;
   clearTimeout(readyTimer);
   const response = await new Promise((resolve, reject) => {
-    const req = http.get({ hostname: "127.0.0.1", port: bridgePort, path: "/state", agent: false }, (res) => {
-      let value = "";
-      res.setEncoding("utf8");
-      res.on("data", (chunk) => { value += chunk; });
-      res.on("end", () => resolve({ status: res.statusCode, value }));
-    });
+    const req = http.get(
+      { hostname: "127.0.0.1", port: bridgePort, path: "/state", agent: false },
+      (res) => {
+        let value = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          value += chunk;
+        });
+        res.on("end", () => resolve({ status: res.statusCode, value }));
+      }
+    );
     req.on("error", reject);
   });
   assert.deepEqual(response, { status: 200, value: "received:/state" });
@@ -380,18 +433,27 @@ async function encodeRemoteFrames(challenge, payload) {
   return frames;
 }
 
-for (const layout of ["bytewise", "single chunk", "marker tail with frames then another chunk", "partial prefix", "marker in payload"]) {
+for (const layout of [
+  "bytewise",
+  "single chunk",
+  "marker tail with frames then another chunk",
+  "partial prefix",
+  "marker in payload",
+]) {
   test(`PR #1366 follow-up: startup scanner preserves real multiplex frames (${layout})`, async (t) => {
     const child = makeFakeChild();
     const challenge = "1".repeat(32);
     const marker = startupMarker(challenge);
     const banner = Buffer.concat([
-      Buffer.from("banner:你好\n"), Buffer.from([0xff, 0x80]), startupMarker("2".repeat(32)),
+      Buffer.from("banner:你好\n"),
+      Buffer.from([0xff, 0x80]),
+      startupMarker("2".repeat(32)),
     ]);
     const payload = Buffer.concat([
       Buffer.from("POST /state\r\n\r\nbefore"),
       layout === "marker in payload" ? marker : Buffer.alloc(0),
-      Buffer.from([0xff, 0, 0x80]), Buffer.from("after"),
+      Buffer.from([0xff, 0, 0x80]),
+      Buffer.from("after"),
     ]);
     const frames = await encodeRemoteFrames(challenge, payload);
     const received = [];
@@ -400,18 +462,30 @@ for (const layout of ["bytewise", "single chunk", "marker tail with frames then 
     let connections = 0;
     let localMux;
     const transport = createRemoteSshStdioTransport({
-      child, localPort: 45001, challenge,
-      createMultiplex(options, handler) { localMux = multiplex(options, handler); return localMux; },
+      child,
+      localPort: 45001,
+      challenge,
+      createMultiplex(options, handler) {
+        localMux = multiplex(options, handler);
+        return localMux;
+      },
       connect(options) {
         assert.deepEqual(options, { host: "127.0.0.1", port: 45001 });
         connections++;
         return new Duplex({
           read() {},
-          write(chunk, _encoding, callback) { received.push(Buffer.from(chunk)); callback(); },
+          write(chunk, _encoding, callback) {
+            received.push(Buffer.from(chunk));
+            callback();
+          },
         });
       },
-      onReady() { readyCalls++; }, onError: (err) => errors.push(err),
-      setIntervalFn: () => ({ unref() {} }), clearIntervalFn() {},
+      onReady() {
+        readyCalls++;
+      },
+      onError: (err) => errors.push(err),
+      setIntervalFn: () => ({ unref() {} }),
+      clearIntervalFn() {},
     });
     t.after(() => transport.close({ cooperative: false }));
     const prefix = layout === "partial prefix" ? marker.subarray(0, 17) : Buffer.alloc(0);
@@ -450,7 +524,10 @@ test("PR #1366 follow-up: startup scanner retains only a marker-sized tail witho
   const frames = [];
   mux.on("data", (chunk) => frames.push(chunk));
   const transport = createRemoteSshStdioTransport({
-    child, localPort: 45001, challenge, createMultiplex: () => mux,
+    child,
+    localPort: 45001,
+    challenge,
+    createMultiplex: () => mux,
     onReady: () => assert.fail("startup text is not ready"),
     setIntervalFn: () => assert.fail("no timer before ready"),
   });
@@ -474,11 +551,17 @@ for (const cooperative of [true, false]) {
     const controls = [];
     let pipes = 0;
     const pipe = child.stdout.pipe.bind(child.stdout);
-    child.stdout.pipe = (destination) => { pipes++; return pipe(destination); };
+    child.stdout.pipe = (destination) => {
+      pipes++;
+      return pipe(destination);
+    };
     mux.on("data", (chunk) => writes.push(chunk));
     mux.createStream = (id) => ({ end: (value) => controls.push({ id, value }) });
     const transport = createRemoteSshStdioTransport({
-      child, localPort: 45001, challenge, createMultiplex: () => mux,
+      child,
+      localPort: 45001,
+      challenge,
+      createMultiplex: () => mux,
       setIntervalFn: () => assert.fail("no timer before ready"),
     });
     child.stdout.write(startupMarker(challenge).subarray(0, 12));
@@ -489,7 +572,10 @@ for (const cooperative of [true, false]) {
     assert.equal(transport.getStatus().startupBufferedBytes, 0);
     assert.equal(pipes, 0);
     assert.deepEqual(writes, []);
-    assert.deepEqual(controls, cooperative ? [{ id: STDIO_SHUTDOWN_STREAM, value: challenge }] : []);
+    assert.deepEqual(
+      controls,
+      cooperative ? [{ id: STDIO_SHUTDOWN_STREAM, value: challenge }] : []
+    );
   });
 }
 
@@ -518,10 +604,22 @@ test("PR #1366 follow-up: heartbeat waits for ready, reuses one channel and boun
   };
   const timer = { unref() {} };
   const transport = createRemoteSshStdioTransport({
-    child, localPort: 45001, challenge: "5".repeat(32),
-    createMultiplex(_options, handler) { streamHandler = handler; return mux; },
-    setIntervalFn(fn, ms) { assert.equal(ms, 8000); tick = fn; return timer; },
-    clearIntervalFn(value) { assert.equal(value, timer); cleared++; },
+    child,
+    localPort: 45001,
+    challenge: "5".repeat(32),
+    createMultiplex(_options, handler) {
+      streamHandler = handler;
+      return mux;
+    },
+    setIntervalFn(fn, ms) {
+      assert.equal(ms, 8000);
+      tick = fn;
+      return timer;
+    },
+    clearIntervalFn(value) {
+      assert.equal(value, timer);
+      cleared++;
+    },
   });
   for (let i = 0; i < 10; i++) tick?.();
   assert.equal(tick, undefined);
@@ -565,16 +663,29 @@ for (const cooperative of [true, false]) {
     const remote = multiplex({ chunked: true, halfOpen: true }, (stream, id) => {
       const entry = { id, bytes: 0, value: "" };
       controls.push(entry);
-      stream.on("data", (chunk) => { entry.bytes += chunk.length; entry.value += chunk; });
+      stream.on("data", (chunk) => {
+        entry.bytes += chunk.length;
+        entry.value += chunk;
+      });
       stream.on("error", () => {});
     });
     remote.pipe(child.stdout);
     child.stdin.pipe(remote);
     const transport = createRemoteSshStdioTransport({
-      child, localPort: 45001, challenge,
-      createMultiplex(options, handler) { localMux = multiplex(options, handler); return localMux; },
-      setIntervalFn(fn) { tick = fn; return { unref() {} }; },
-      clearIntervalFn() { cleared++; },
+      child,
+      localPort: 45001,
+      challenge,
+      createMultiplex(options, handler) {
+        localMux = multiplex(options, handler);
+        return localMux;
+      },
+      setIntervalFn(fn) {
+        tick = fn;
+        return { unref() {} };
+      },
+      clearIntervalFn() {
+        cleared++;
+      },
     });
     child.stdout.write(startupMarker(challenge));
     remote.createStream(STDIO_READY_STREAM).end(challenge);
@@ -606,7 +717,9 @@ test("PR #1366 follow-up: onReady can close synchronously without restoring the 
   let tick;
   let clears = 0;
   const transport = createRemoteSshStdioTransport({
-    child, localPort: 45001, challenge,
+    child,
+    localPort: 45001,
+    challenge,
     connect: () => assert.fail("closed transport must not connect"),
     createMultiplex(_options, handler) {
       const mux = makeFakeMux();
@@ -620,9 +733,16 @@ test("PR #1366 follow-up: onReady can close synchronously without restoring the 
       };
       return mux;
     },
-    onReady() { transport.close({ cooperative: false }); },
-    setIntervalFn(fn) { tick = fn; return { unref() {} }; },
-    clearIntervalFn() { clears++; },
+    onReady() {
+      transport.close({ cooperative: false });
+    },
+    setIntervalFn(fn) {
+      tick = fn;
+      return { unref() {} };
+    },
+    clearIntervalFn() {
+      clears++;
+    },
   });
   child.stdout.write(Buffer.concat([startupMarker(challenge), frames]));
   tick();
@@ -648,28 +768,42 @@ function runBridgeWithClock() {
   };
   server.close = () => {};
   const fakeProcess = {
-    argv: ["node", "bridge", "45001", challenge], stdin, stdout,
-    exitCode: undefined, exit: (code) => exits.push(code),
+    argv: ["node", "bridge", "45001", challenge],
+    stdin,
+    stdout,
+    exitCode: undefined,
+    exit: (code) => exits.push(code),
   };
   function schedule(fn, delay, repeat = false) {
     const timer = { fn, due: now + delay, delay, repeat };
     timers.add(timer);
     return timer;
   }
-  vm.runInNewContext(fs.readFileSync(path.join(__dirname, "..", "scripts", "remote-ssh-stdio-bridge-entry.js"), "utf8"), {
-    require(id) {
-      if (id === "net") return { createServer: () => server };
-      if (id === "multiplex") return multiplex;
-      throw new Error(`Unexpected bridge dependency: ${id}`);
-    },
-    process: fakeProcess,
-    Date: { now: () => now },
-    setInterval: (fn, delay) => schedule(fn, delay, true),
-    clearInterval: (timer) => timers.delete(timer),
-    setTimeout: (fn, delay) => schedule(fn, delay),
-  });
+  vm.runInNewContext(
+    fs.readFileSync(
+      path.join(__dirname, "..", "scripts", "remote-ssh-stdio-bridge-entry.js"),
+      "utf8"
+    ),
+    {
+      require(id) {
+        if (id === "net") return { createServer: () => server };
+        if (id === "multiplex") return multiplex;
+        throw new Error(`Unexpected bridge dependency: ${id}`);
+      },
+      process: fakeProcess,
+      Date: { now: () => now },
+      setInterval: (fn, delay) => schedule(fn, delay, true),
+      clearInterval: (timer) => timers.delete(timer),
+      setTimeout: (fn, delay) => schedule(fn, delay),
+    }
+  );
   return {
-    challenge, stdin, stdout, output, exits, fakeProcess,
+    challenge,
+    stdin,
+    stdout,
+    output,
+    exits,
+    fakeProcess,
     advance(ms) {
       const target = now + ms;
       while (true) {
@@ -691,7 +825,11 @@ test("PR #1366 follow-up: bridge heartbeat data keeps one channel alive and sile
   local.pipe(bridge.stdin);
   const heartbeat = local.createStream(STDIO_HEARTBEAT_STREAM);
   await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(Buffer.concat(bridge.output).subarray(0, startupMarker(bridge.challenge).length).equals(startupMarker(bridge.challenge)));
+  assert.ok(
+    Buffer.concat(bridge.output)
+      .subarray(0, startupMarker(bridge.challenge).length)
+      .equals(startupMarker(bridge.challenge))
+  );
   for (let seconds = 5; seconds <= 40; seconds += 5) {
     bridge.advance(5000);
     heartbeat.write(Buffer.from([0]));
@@ -718,7 +856,8 @@ test("PR #1366 follow-up: bridge stdout errors shut down with exit code 74", () 
 test("PR #1366 follow-up: bundled bridge matches the shared esbuild configuration", async () => {
   const { buildRemoteSshBridge } = require("../scripts/build-remote-ssh-stdio-bridge");
   const output = await buildRemoteSshBridge({ write: false, logLevel: "silent" });
-  const actual = fs.readFileSync(path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"), "utf8")
+  const actual = fs
+    .readFileSync(path.join(__dirname, "..", "hooks", "remote-ssh-stdio-bridge.js"), "utf8")
     .replace(/\r\n/g, "\n");
   const expected = output.text.replace(/\r\n/g, "\n");
   assert.equal(actual, expected);

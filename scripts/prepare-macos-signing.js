@@ -19,15 +19,23 @@ function sha256(source) {
 function patchSigningSource(source) {
   if (sha256(source) === PATCHED_SHA256) return source;
   if (sha256(source) !== ORIGINAL_SHA256) {
-    throw new Error("Unrecognized app-builder-lib macOS signing source; review the keychain workaround before building.");
+    throw new Error(
+      "Unrecognized app-builder-lib macOS signing source; review the keychain workaround before building."
+    );
   }
   const patched = source
-    .replace("importCerts(keychainFile, certPaths, cscPasswords)",
-      "importCerts(keychainFile, certPaths, cscPasswords, keychainPassword)")
-    .replace("async function importCerts(keychainFile, paths, keyPasswords)",
-      "async function importCerts(keychainFile, paths, keyPasswords, keychainPassword)")
-    .replace('["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", password, keychainFile]',
-      '["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", keychainPassword, keychainFile]');
+    .replace(
+      "importCerts(keychainFile, certPaths, cscPasswords)",
+      "importCerts(keychainFile, certPaths, cscPasswords, keychainPassword)"
+    )
+    .replace(
+      "async function importCerts(keychainFile, paths, keyPasswords)",
+      "async function importCerts(keychainFile, paths, keyPasswords, keychainPassword)"
+    )
+    .replace(
+      '["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", password, keychainFile]',
+      '["set-key-partition-list", "-S", "apple-tool:,apple:", "-s", "-k", keychainPassword, keychainFile]'
+    );
   if (sha256(patched) !== PATCHED_SHA256) {
     throw new Error("macOS signing workaround did not produce the reviewed source.");
   }
@@ -41,7 +49,9 @@ function prepareMacSigning({
   if (platform !== "darwin") throw new Error("The signing workaround is macOS-only.");
   const pkg = JSON.parse(fs.readFileSync(path.join(builderRoot, "package.json"), "utf8"));
   if (pkg.version !== VERSION) {
-    throw new Error("Unexpected app-builder-lib version; review the macOS signing workaround before building.");
+    throw new Error(
+      "Unexpected app-builder-lib version; review the macOS signing workaround before building."
+    );
   }
   const filename = path.join(builderRoot, "out", "codeSign", "macCodeSign.js");
   const source = fs.readFileSync(filename, "utf8");
@@ -53,9 +63,11 @@ function prepareMacSigning({
 
 if (require.main === module) {
   try {
-    console.log(prepareMacSigning()
-      ? "Applied app-builder-lib 26.15.7 macOS keychain password workaround."
-      : "app-builder-lib 26.15.7 macOS keychain password workaround already applied.");
+    console.log(
+      prepareMacSigning()
+        ? "Applied app-builder-lib 26.15.7 macOS keychain password workaround."
+        : "app-builder-lib 26.15.7 macOS keychain password workaround already applied."
+    );
   } catch (error) {
     console.error(error.message);
     process.exitCode = 1;

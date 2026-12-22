@@ -25,7 +25,11 @@ const REPORT_DESTINATION = "${{ runner.temp }}/node-test-report.tap";
 
 test("CI test report: no override keeps the default invocation untouched", () => {
   for (const env of [{}, { [REPORT_VAR]: "" }, { [REPORT_VAR]: "   " }, { [REPORT_VAR]: "\t\n" }]) {
-    assert.deepStrictEqual(resolveReporterArgs(env), [], `env ${JSON.stringify(env)} must not add reporters`);
+    assert.deepStrictEqual(
+      resolveReporterArgs(env),
+      [],
+      `env ${JSON.stringify(env)} must not add reporters`
+    );
     assert.deepStrictEqual(resolveTestRunnerInvocation(env).args, [
       "--test",
       `--test-timeout=${DEFAULT_TEST_TIMEOUT_MS}`,
@@ -43,7 +47,9 @@ test("CI test report: a configured path tees spec plus a resolved TAP file", () 
     "--test-reporter=tap",
     `--test-reporter-destination=${path.join(ROOT, "reports", "ci", "r.tap")}`,
   ]);
-  assert.ok(path.isAbsolute(relative[relative.length - 1].slice("--test-reporter-destination=".length)));
+  assert.ok(
+    path.isAbsolute(relative[relative.length - 1].slice("--test-reporter-destination=".length))
+  );
 
   const absolutePath = path.join(ROOT, "tmp", "absolute.tap");
   assert.deepStrictEqual(resolveReporterArgs({ [REPORT_VAR]: absolutePath }), [
@@ -79,14 +85,20 @@ function unwrapExpression(value) {
 }
 
 test("CI test report: workflow uploads the TAP report only on failure", () => {
-  const workflow = yaml.load(fs.readFileSync(path.join(ROOT, ".github", "workflows", "test.yml"), "utf8"));
+  const workflow = yaml.load(
+    fs.readFileSync(path.join(ROOT, ".github", "workflows", "test.yml"), "utf8")
+  );
   const steps = workflow.jobs.test.steps;
 
   // Identify by the command actually run, not by the step's display name.
   const fullSuiteSteps = steps.filter(
-    (step) => step.run === "npm test" || step.run === "xvfb-run -a npm test",
+    (step) => step.run === "npm test" || step.run === "xvfb-run -a npm test"
   );
-  assert.strictEqual(fullSuiteSteps.length, 2, "both Linux and non-Linux full-suite steps must exist");
+  assert.strictEqual(
+    fullSuiteSteps.length,
+    2,
+    "both Linux and non-Linux full-suite steps must exist"
+  );
   for (const step of fullSuiteSteps) {
     assert.strictEqual(step.env?.[REPORT_VAR], REPORT_DESTINATION);
   }
@@ -101,7 +113,7 @@ test("CI test report: workflow uploads the TAP report only on failure", () => {
   assert.strictEqual(uploadStep.with?.["if-no-files-found"], "ignore");
   assert.ok(
     steps.indexOf(uploadStep) > steps.indexOf(fullSuiteSteps[fullSuiteSteps.length - 1]),
-    "upload must follow the full-suite steps",
+    "upload must follow the full-suite steps"
   );
 });
 
@@ -167,14 +179,17 @@ test("CI test report: startup script writes a nested report when a file exits ea
   const harness = runRunner(
     t,
     { "a-pass.test.js": PASS_FIXTURE, "b-exit.test.js": EXIT_FIXTURE },
-    path.join("out", "nested", "report.tap"),
+    path.join("out", "nested", "report.tap")
   );
   const result = harness.result;
   assert.strictEqual(result.status, 1, result.stderr);
   assert.match(result.stdout, /✖/, "console must stay on the spec reporter");
   assert.match(result.stdout, /b-exit\.test\.js/);
   assert.doesNotMatch(result.stdout, /TAP version 13/);
-  assert.ok(fs.existsSync(harness.reportFile), "the runner must create the nested report path itself");
+  assert.ok(
+    fs.existsSync(harness.reportFile),
+    "the runner must create the nested report path itself"
+  );
   const tap = fs.readFileSync(harness.reportFile, "utf8");
   assert.match(tap, /exitCode: 3/);
   assert.match(tap, /# fail 1/);
@@ -194,6 +209,6 @@ test("CI test report: startup script writes no report when the override is unset
   assert.equal(
     fs.existsSync(path.join(harness.root, "out", "report.tap")),
     false,
-    "no report may be created without the override",
+    "no report may be created without the override"
   );
 });

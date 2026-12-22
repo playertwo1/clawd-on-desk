@@ -36,9 +36,10 @@ const { getCodexLogEventKey } = require("./codex-log-event");
 
 function resolveCodexSessionDir(options = {}) {
   const env = options.env || process.env;
-  const codexHome = typeof env.CODEX_HOME === "string" && env.CODEX_HOME.trim()
-    ? env.CODEX_HOME.trim()
-    : path.join(options.homeDir || os.homedir(), ".codex");
+  const codexHome =
+    typeof env.CODEX_HOME === "string" && env.CODEX_HOME.trim()
+      ? env.CODEX_HOME.trim()
+      : path.join(options.homeDir || os.homedir(), ".codex");
   return path.join(codexHome, "sessions");
 }
 const POLL_INTERVAL_MS = 1500;
@@ -65,9 +66,10 @@ const RECOVERY_MAX_READ_ATTEMPTS = 8;
 function createDeliveryWatchdog(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   const exit = typeof options.exit === "function" ? options.exit : () => process.exit(0);
-  const thresholdMs = Number.isFinite(options.thresholdMs) && options.thresholdMs > 0
-    ? options.thresholdMs
-    : DELIVERY_FAILURE_EXIT_MS;
+  const thresholdMs =
+    Number.isFinite(options.thresholdMs) && options.thresholdMs > 0
+      ? options.thresholdMs
+      : DELIVERY_FAILURE_EXIT_MS;
   let lastSuccessAt = now();
   let exitTriggered = false;
   return {
@@ -121,9 +123,11 @@ const RECOVERY_SWEEP_MAX_TOTAL_BYTES = 20 * 1024 * 1024;
 function recoveryReadBudgetCost(size) {
   const safeSize = Number.isFinite(Number(size)) ? Math.max(0, Number(size)) : 0;
   // Head and tail are separate bounded reads and can overlap for small files.
-  return Math.min(safeSize, RECOVERY_HEAD_LINE_MAX_BYTES)
-    + Math.min(safeSize, RECOVERY_TAIL_SCAN_BYTES)
-    + (safeSize > RECOVERY_TAIL_SCAN_BYTES ? 1 : 0);
+  return (
+    Math.min(safeSize, RECOVERY_HEAD_LINE_MAX_BYTES) +
+    Math.min(safeSize, RECOVERY_TAIL_SCAN_BYTES) +
+    (safeSize > RECOVERY_TAIL_SCAN_BYTES ? 1 : 0)
+  );
 }
 
 function recoverySnapshotStatus(before, after) {
@@ -142,9 +146,17 @@ function emitRecoveredPendingUserInputs(entry, filePath, options = {}) {
   }
   const postStateFn = typeof options.postState === "function" ? options.postState : postState;
   for (const request of entry.pendingUserInputs.values()) {
-    sendTrackedState(entry, postStateFn, "notification", "CodexUserInputRequest", entry.cwd, false, {
-      codexUserInput: request,
-    });
+    sendTrackedState(
+      entry,
+      postStateFn,
+      "notification",
+      "CodexUserInputRequest",
+      entry.cwd,
+      false,
+      {
+        codexUserInput: request,
+      }
+    );
   }
 }
 
@@ -153,7 +165,7 @@ function emitRecoveredPendingUserInputs(entry, filePath, options = {}) {
 // and does not carry the full local monitor's turn-end/approval heuristics.
 // Keep shared Codex JSONL event additions in sync where they affect both paths.
 const LOG_EVENT_MAP = {
-  "session_meta": "idle",
+  session_meta: "idle",
   "event_msg:task_started": "thinking",
   "event_msg:user_message": "thinking",
   "event_msg:agent_message": "working",
@@ -268,14 +280,10 @@ function buildPostStateBody(sessionId, state, event, cwd, isSubagent, host, extr
 function postState(sessionId, state, event, cwd, isSubagent, extra = null) {
   const body = buildPostStateBody(sessionId, state, event, cwd, isSubagent, undefined, extra);
   return new Promise((resolve) => {
-    postStateToRunningServer(
-      body,
-      { timeoutMs: 100, preferredPort, remote: true },
-      (ok) => {
-        deliveryWatchdog.record(ok);
-        resolve(ok);
-      }
-    );
+    postStateToRunningServer(body, { timeoutMs: 100, preferredPort, remote: true }, (ok) => {
+      deliveryWatchdog.record(ok);
+      resolve(ok);
+    });
   });
 }
 
@@ -283,12 +291,15 @@ function sendTrackedState(entry, postStateFn, state, event, cwd, isSubagent, ext
   const delivery = postStateFn(entry.sessionId, state, event, cwd, isSubagent, extra);
   if (delivery && typeof delivery.then === "function") {
     entry.deliveryPending = (entry.deliveryPending || 0) + 1;
-    Promise.resolve(delivery).then((ok) => {
-      if (ok === true) entry.reported = true;
-      entry.deliveryPending -= 1;
-    }, () => {
-      entry.deliveryPending -= 1;
-    });
+    Promise.resolve(delivery).then(
+      (ok) => {
+        if (ok === true) entry.reported = true;
+        entry.deliveryPending -= 1;
+      },
+      () => {
+        entry.deliveryPending -= 1;
+      }
+    );
   } else if (delivery !== false) {
     // Synchronous test transports treat a non-false return as delivery.
     entry.reported = true;
@@ -301,11 +312,12 @@ function sendTrackedState(entry, postStateFn, state, event, cwd, isSubagent, ext
 // create/resurrect a session or touch its recentEvents/updatedAt. Keep the
 // normal session_id namespace for the shared metadata-only transport contract.
 function buildPostQuotaBody(sessionId, quotaReport, host) {
-  const wireField = quotaReport && quotaReport.providerKey === CODEX_MAIN_QUOTA_PROVIDER
-    ? "codex_quota"
-    : (quotaReport && quotaReport.providerKey === CODEX_SPARK_QUOTA_PROVIDER
-      ? "codex_spark_quota"
-      : null);
+  const wireField =
+    quotaReport && quotaReport.providerKey === CODEX_MAIN_QUOTA_PROVIDER
+      ? "codex_quota"
+      : quotaReport && quotaReport.providerKey === CODEX_SPARK_QUOTA_PROVIDER
+        ? "codex_spark_quota"
+        : null;
   if (!wireField || !quotaReport.quota) return null;
   return JSON.stringify({
     state: "idle",
@@ -321,10 +333,8 @@ function buildPostQuotaBody(sessionId, quotaReport, host) {
 function postQuota(sessionId, quotaReport) {
   const body = buildPostQuotaBody(sessionId, quotaReport, undefined);
   if (!body) return;
-  postStateToRunningServer(
-    body,
-    { timeoutMs: 100, preferredPort, remote: true },
-    (ok) => deliveryWatchdog.record(ok)
+  postStateToRunningServer(body, { timeoutMs: 100, preferredPort, remote: true }, (ok) =>
+    deliveryWatchdog.record(ok)
   );
 }
 
@@ -376,9 +386,17 @@ function processLine(line, entry, options = {}) {
       entry.lastState = "notification";
       if (!entry.isSubagent && !entry.initializing) {
         setSessionStale(entry.sessionId, false);
-        sendTrackedState(entry, postStateFn, "notification", "CodexUserInputRequest", entry.cwd, false, {
-          codexUserInput: userInputRecord,
-        });
+        sendTrackedState(
+          entry,
+          postStateFn,
+          "notification",
+          "CodexUserInputRequest",
+          entry.cwd,
+          false,
+          {
+            codexUserInput: userInputRecord,
+          }
+        );
       }
       return;
     }
@@ -401,10 +419,11 @@ function processLine(line, entry, options = {}) {
   if (typeof obj.timestamp === "string") {
     const occurredAt = Date.parse(obj.timestamp);
     if (
-      !entry.backfilling
-      && Number.isFinite(occurredAt)
-      && occurredAt < monitorStartedAtMs - REPLAY_LINE_GRACE_MS
-    ) return;
+      !entry.backfilling &&
+      Number.isFinite(occurredAt) &&
+      occurredAt < monitorStartedAtMs - REPLAY_LINE_GRACE_MS
+    )
+      return;
   }
 
   const assistantText = extractAssistantTextFromRecord(obj);
@@ -425,9 +444,9 @@ function processLine(line, entry, options = {}) {
     // store order this report by observation time, not tunnel arrival time.
     const quotaReport = isFreshCodexQuotaTimestamp(obj.timestamp)
       ? resolveCodexRateLimitReport(payload, {
-        capturedAt: Date.parse(obj.timestamp),
-        providerHint: entry.codexQuotaProviderHint,
-      })
+          capturedAt: Date.parse(obj.timestamp),
+          providerHint: entry.codexQuotaProviderHint,
+        })
       : null;
     if (quotaReport) {
       const postQuotaFn = typeof options.postQuota === "function" ? options.postQuota : postQuota;
@@ -460,9 +479,9 @@ function processLine(line, entry, options = {}) {
   // question still open for it is moot, Codex will not consume an answer
   // after this. Mirrors agents/codex-log-monitor.js's local-monitor fix.
   if (
-    (key === "event_msg:task_complete" || key === "event_msg:turn_aborted")
-    && entry.pendingUserInputs instanceof Map
-    && entry.pendingUserInputs.size > 0
+    (key === "event_msg:task_complete" || key === "event_msg:turn_aborted") &&
+    entry.pendingUserInputs instanceof Map &&
+    entry.pendingUserInputs.size > 0
   ) {
     const abandonedCallIds = [...entry.pendingUserInputs.keys()];
     entry.pendingUserInputs.clear();
@@ -484,12 +503,13 @@ function processLine(line, entry, options = {}) {
   // the rollout file that happened to carry it.
   setSessionStale(entry.sessionId, false);
 
-  const extra = key === "event_msg:task_complete" && entry.assistantLastOutput
-    ? {
-      assistantLastOutput: entry.assistantLastOutput,
-      assistantLastOutputTruncated: entry.assistantLastOutputTruncated === true,
-    }
-    : null;
+  const extra =
+    key === "event_msg:task_complete" && entry.assistantLastOutput
+      ? {
+          assistantLastOutput: entry.assistantLastOutput,
+          assistantLastOutputTruncated: entry.assistantLastOutputTruncated === true,
+        }
+      : null;
   sendTrackedState(entry, postStateFn, finalState, key, entry.cwd, entry.isSubagent, extra);
 }
 
@@ -530,7 +550,9 @@ function readByteRange(filePath, start, length) {
     return { text: "", bytesRead: 0, buf: Buffer.alloc(0) };
   } finally {
     if (fd !== undefined) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
 }
@@ -631,7 +653,11 @@ function recoverStalePendingUserInputEntry(filePath, fileName, options = {}) {
   } catch {
     return null;
   }
-  if (sessionMeta.type !== "session_meta" || !sessionMeta.payload || typeof sessionMeta.payload !== "object") {
+  if (
+    sessionMeta.type !== "session_meta" ||
+    !sessionMeta.payload ||
+    typeof sessionMeta.payload !== "object"
+  ) {
     return null;
   }
   const cwd = sessionMeta.payload.cwd || "";
@@ -649,9 +675,10 @@ function recoverStalePendingUserInputEntry(filePath, fileName, options = {}) {
   // A non-zero tailStart can still be an exact record boundary. Inspect the
   // preceding byte before deciding whether the first scanned line is only a
   // fragment; otherwise a request starting exactly 1 MiB from EOF is lost.
-  const preceding = tailStart === 0
-    ? { buf: Buffer.from([0x0a]), complete: true }
-    : readExactRange(filePath, tailStart - 1, 1);
+  const preceding =
+    tailStart === 0
+      ? { buf: Buffer.from([0x0a]), complete: true }
+      : readExactRange(filePath, tailStart - 1, 1);
   if (!preceding.complete) return null;
   const tailStartsOnRecordBoundary = tailStart === 0 || preceding.buf[0] === 0x0a;
   const tailRead = readExactRange(filePath, tailStart, tailLen);
@@ -710,7 +737,10 @@ function recoverStalePendingUserInputEntry(filePath, fileName, options = {}) {
   // timestamp where we have one; a stale question must not survive just
   // because something else touched the file.
   const knownTimestamps = [...pendingTimestampMs.values()].filter((ts) => ts !== null);
-  if (knownTimestamps.length > 0 && Date.now() - Math.min(...knownTimestamps) > RECOVERY_MAX_AGE_MS) {
+  if (
+    knownTimestamps.length > 0 &&
+    Date.now() - Math.min(...knownTimestamps) > RECOVERY_MAX_AGE_MS
+  ) {
     return null;
   }
 
@@ -741,9 +771,9 @@ function pollFile(filePath, fileName, options = {}) {
   const now = typeof options.now === "function" ? options.now() : Date.now();
   const existingEntry = tracked.get(filePath) || null;
   if (
-    existingEntry
-    && Number.isFinite(existingEntry.readBackoffUntil)
-    && now < existingEntry.readBackoffUntil
+    existingEntry &&
+    Number.isFinite(existingEntry.readBackoffUntil) &&
+    now < existingEntry.readBackoffUntil
   ) {
     return { kind: "backoff", requestedBytes: 0, bytesRead: 0 };
   }
@@ -772,9 +802,7 @@ function pollFile(filePath, fileName, options = {}) {
       codexQuotaProviderHint: null,
       pendingUserInputs: new Map(),
       initializing: true,
-      backfilling:
-        stat.size > 0
-        && stat.mtimeMs < monitorStartedAtMs - BACKFILL_GRACE_MS,
+      backfilling: stat.size > 0 && stat.mtimeMs < monitorStartedAtMs - BACKFILL_GRACE_MS,
       stale: false,
       reported: false,
     };
@@ -806,9 +834,7 @@ function pollFile(filePath, fileName, options = {}) {
     if (entry.pendingUserInputs instanceof Map) entry.pendingUserInputs.clear();
     entry.offset = 0;
     entry.initializing = true;
-    entry.backfilling =
-      stat.size > 0
-      && stat.mtimeMs < monitorStartedAtMs - BACKFILL_GRACE_MS;
+    entry.backfilling = stat.size > 0 && stat.mtimeMs < monitorStartedAtMs - BACKFILL_GRACE_MS;
     replayWork.delete(filePath);
     if (!admitRemoteReplay(filePath, fileName, entry, stat)) {
       tracked.delete(filePath);
@@ -834,9 +860,9 @@ function pollFile(filePath, fileName, options = {}) {
     fd = fs.openSync(filePath, "r");
     readLen = Math.min(stat.size - entry.offset, MAX_POLL_READ_BYTES);
     if (
-      options.pollContext
-      && Number.isFinite(options.pollContext.remainingRequestBytes)
-      && options.pollContext.remainingRequestBytes < readLen
+      options.pollContext &&
+      Number.isFinite(options.pollContext.remainingRequestBytes) &&
+      options.pollContext.remainingRequestBytes < readLen
     ) {
       return { kind: "budget", requestedBytes: 0, bytesRead: 0 };
     }
@@ -850,7 +876,9 @@ function pollFile(filePath, fileName, options = {}) {
     return { kind: "error", requestedBytes: readLen, bytesRead: 0 };
   } finally {
     if (fd !== null) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
   if (!Number.isFinite(bytesRead) || bytesRead <= 0) {
@@ -862,9 +890,10 @@ function pollFile(filePath, fileName, options = {}) {
   const lastNewline = buf.lastIndexOf(0x0a);
   if (lastNewline < 0) {
     const fullRead = bytesRead === readLen;
-    const mayDiscard = buf.length > MAX_PARTIAL_BYTES
-      && fullRead
-      && (readLen === MAX_POLL_READ_BYTES || scannedToSnapshotEnd);
+    const mayDiscard =
+      buf.length > MAX_PARTIAL_BYTES &&
+      fullRead &&
+      (readLen === MAX_POLL_READ_BYTES || scannedToSnapshotEnd);
     if (mayDiscard) {
       entry.offset += bytesRead;
       markRemoteReplayProgress(filePath, entry);
@@ -903,8 +932,8 @@ function admitRemoteReplay(filePath, fileName, entry, stat) {
     if (item.lane === "background") backgroundCount += 1;
   }
   if (
-    replayWork.size >= MAX_REPLAY_WORK_ITEMS
-    || (lane === "background" && backgroundCount >= MAX_BACKGROUND_REPLAY_WORK_ITEMS)
+    replayWork.size >= MAX_REPLAY_WORK_ITEMS ||
+    (lane === "background" && backgroundCount >= MAX_BACKGROUND_REPLAY_WORK_ITEMS)
   ) {
     enqueueRemoteDeferred(filePath, fileName, stat, lane);
     return false;
@@ -946,7 +975,7 @@ function backoffRemoteDeferredStatFailure(entry, options = {}) {
   const retryLevel = Math.min(5, Math.max(0, Number(entry.retryLevel) || 0) + 1);
   const backoffMs = Math.min(
     REPLAY_RETRY_MAX_BACKOFF_MS,
-    REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (retryLevel - 1))
+    REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (retryLevel - 1)
   );
   const now = typeof options.now === "function" ? options.now() : Date.now();
   entry.retryLevel = retryLevel;
@@ -983,16 +1012,17 @@ function markRemoteReplayNoProgress(filePath, entry, options = {}) {
   item.consecutiveNoProgress += 1;
   const now = typeof options.now === "function" ? options.now() : Date.now();
   if (
-    item.consecutiveNoProgress < MAX_REPLAY_NO_PROGRESS_ATTEMPTS
-    || now - item.lastProgressAt < REPLAY_NO_PROGRESS_TIMEOUT_MS
-  ) return;
+    item.consecutiveNoProgress < MAX_REPLAY_NO_PROGRESS_ATTEMPTS ||
+    now - item.lastProgressAt < REPLAY_NO_PROGRESS_TIMEOUT_MS
+  )
+    return;
   const retryLevel = Math.min(
     5,
     Math.max(Number(entry.readBackoffLevel) || 0, Number(item.retryLevel) || 0) + 1
   );
   const backoffMs = Math.min(
     REPLAY_RETRY_MAX_BACKOFF_MS,
-    REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (retryLevel - 1))
+    REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (retryLevel - 1)
   );
   if (!item.hasValidatedSnapshot) {
     if (entry.pendingUserInputs instanceof Map) entry.pendingUserInputs.clear();
@@ -1020,7 +1050,7 @@ function scheduleRemotePostBaselineReadBackoff(entry, options = {}) {
   const retryLevel = Math.min(5, Number(entry.readBackoffLevel) + 1);
   const backoffMs = Math.min(
     REPLAY_RETRY_MAX_BACKOFF_MS,
-    REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (retryLevel - 1))
+    REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (retryLevel - 1)
   );
   entry.readBackoffUntil = now + backoffMs;
   entry.readBackoffLevel = retryLevel;
@@ -1038,7 +1068,9 @@ function hasNewerSiblingRollout(filePath, sessionId) {
   const dirs = new Set([path.dirname(filePath), ...getSessionDirs()]);
   for (const dir of dirs) {
     let names;
-    try { names = fs.readdirSync(dir); } catch (err) {
+    try {
+      names = fs.readdirSync(dir);
+    } catch (err) {
       if (err && err.code === "ENOENT") continue;
       return true;
     }
@@ -1066,25 +1098,33 @@ function finalizeRemoteReplay(filePath, entry, options = {}) {
     return;
   }
   const postStateFn = typeof options.postState === "function" ? options.postState : postState;
-  const hasRootPendingInput = !entry.isSubagent
-    && entry.pendingUserInputs instanceof Map
-    && entry.pendingUserInputs.size > 0;
-  const superseded = (hasRootPendingInput || (wasBackfilling && SUSTAINED_ACTIVE_STATES.has(entry.lastState)))
-    && hasNewerSiblingRollout(filePath, entry.sessionId.slice("codex:".length));
+  const hasRootPendingInput =
+    !entry.isSubagent && entry.pendingUserInputs instanceof Map && entry.pendingUserInputs.size > 0;
+  const superseded =
+    (hasRootPendingInput || (wasBackfilling && SUSTAINED_ACTIVE_STATES.has(entry.lastState))) &&
+    hasNewerSiblingRollout(filePath, entry.sessionId.slice("codex:".length));
   if (superseded && hasRootPendingInput) entry.pendingUserInputs.clear();
   if (!entry.isSubagent && entry.pendingUserInputs instanceof Map) {
     for (const request of entry.pendingUserInputs.values()) {
       setSessionStale(entry.sessionId, false);
-      sendTrackedState(entry, postStateFn, "notification", "CodexUserInputRequest", entry.cwd, false, {
-        codexUserInput: request,
-      });
+      sendTrackedState(
+        entry,
+        postStateFn,
+        "notification",
+        "CodexUserInputRequest",
+        entry.cwd,
+        false,
+        {
+          codexUserInput: request,
+        }
+      );
     }
   }
   if (
-    wasBackfilling
-    && !hasRootPendingInput
-    && SUSTAINED_ACTIVE_STATES.has(entry.lastState)
-    && !superseded
+    wasBackfilling &&
+    !hasRootPendingInput &&
+    SUSTAINED_ACTIVE_STATES.has(entry.lastState) &&
+    !superseded
   ) {
     setSessionStale(entry.sessionId, false);
     sendTrackedState(
@@ -1140,10 +1180,13 @@ function cleanStaleFiles(options = {}) {
 // (e.g. once the day rolls over). Directory membership is race-free, unlike a
 // readdir listing, so an in-window file is never wrongly pruned mid-flight.
 function pruneTrackedOutOfWindow(options = {}) {
-  const dirs = (typeof options.getSessionDirs === "function" ? options.getSessionDirs : getSessionDirs)();
+  const dirs = (
+    typeof options.getSessionDirs === "function" ? options.getSessionDirs : getSessionDirs
+  )();
   const inWindow = new Set(dirs);
   for (const filePath of Array.from(tracked.keys())) {
-    if (!inWindow.has(path.dirname(filePath)) && !replayWork.has(filePath)) tracked.delete(filePath);
+    if (!inWindow.has(path.dirname(filePath)) && !replayWork.has(filePath))
+      tracked.delete(filePath);
   }
 }
 
@@ -1187,15 +1230,17 @@ function runRecoverySweep(candidates, options = {}) {
 function collectRemoteDeferredCandidates() {
   const out = [];
   const now = Date.now();
-  const recent = [...deferredRecent.values()]
-    .filter((entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now);
-  const background = [...deferredBackground.values()]
-    .filter((entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now);
+  const recent = [...deferredRecent.values()].filter(
+    (entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now
+  );
+  const background = [...deferredBackground.values()].filter(
+    (entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now
+  );
   let recentIndex = 0;
   let backgroundIndex = 0;
   while (
-    out.length < MAX_REPLAY_WORK_ITEMS
-    && (recentIndex < recent.length || backgroundIndex < background.length)
+    out.length < MAX_REPLAY_WORK_ITEMS &&
+    (recentIndex < recent.length || backgroundIndex < background.length)
   ) {
     for (let i = 0; i < 3 && recentIndex < recent.length; i += 1) {
       out.push(recent[recentIndex]);
@@ -1238,16 +1283,17 @@ function walkRemoteStartupRecoveryDiscovery(dirs, context) {
   const observed = new Map();
   let operations = 0;
   while (
-    walker.dirIndex < walker.dirs.length
-    && operations < MAX_STARTUP_RECOVERY_DISCOVERY_OPERATIONS_PER_POLL
-    && context.remainingAttempts > 0
+    walker.dirIndex < walker.dirs.length &&
+    operations < MAX_STARTUP_RECOVERY_DISCOVERY_OPERATIONS_PER_POLL &&
+    context.remainingAttempts > 0
   ) {
     const dir = walker.dirs[walker.dirIndex];
     if (!walker.files) {
       operations += 1;
       try {
-        walker.files = fs.readdirSync(dir)
-          .filter((file) => file.startsWith("rollout-") && file.endsWith(".jsonl"));
+        walker.files = fs
+          .readdirSync(dir)
+          .filter((name) => name.startsWith("rollout-") && name.endsWith(".jsonl"));
       } catch {
         walker.files = [];
       }
@@ -1271,10 +1317,10 @@ function walkRemoteStartupRecoveryDiscovery(dirs, context) {
     observed.set(filePath, stat);
     const deferred = deferredRecent.get(filePath) || deferredBackground.get(filePath);
     if (
-      stat
-      && !tracked.has(filePath)
-      && !(deferred && Date.now() < deferred.notBefore)
-      && Date.now() - stat.mtimeMs > 120000
+      stat &&
+      !tracked.has(filePath) &&
+      !(deferred && Date.now() < deferred.notBefore) &&
+      Date.now() - stat.mtimeMs > 120000
     ) {
       insertRemoteRecoveryCandidate({
         filePath,
@@ -1292,8 +1338,7 @@ function walkRemoteStartupRecoveryDiscovery(dirs, context) {
 }
 
 function runReadyRemoteRecovery(context) {
-  const candidates = [...startupRecoveryCandidates.values()]
-    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  const candidates = [...startupRecoveryCandidates.values()].sort((a, b) => b.mtimeMs - a.mtimeMs);
   let pausedForAttempts = false;
   for (const candidate of candidates) {
     if (startupRecoveryFilesScanned >= RECOVERY_SWEEP_MAX_FILES) break;
@@ -1302,7 +1347,8 @@ function runReadyRemoteRecovery(context) {
       break;
     }
     context.remainingAttempts -= 1;
-    const deferred = deferredRecent.get(candidate.filePath) || deferredBackground.get(candidate.filePath);
+    const deferred =
+      deferredRecent.get(candidate.filePath) || deferredBackground.get(candidate.filePath);
     let stat = null;
     try {
       stat = fs.statSync(candidate.filePath);
@@ -1311,11 +1357,11 @@ function runReadyRemoteRecovery(context) {
     // attached or deferred the path while discovery was paused across polls;
     // never replace that newer state or emit its pending request twice.
     if (
-      !stat
-      || tracked.has(candidate.filePath)
-      || replayWork.has(candidate.filePath)
-      || deferred
-      || Date.now() - stat.mtimeMs <= 120000
+      !stat ||
+      tracked.has(candidate.filePath) ||
+      replayWork.has(candidate.filePath) ||
+      deferred ||
+      Date.now() - stat.mtimeMs <= 120000
     ) {
       startupRecoveryCandidates.delete(candidate.filePath);
       continue;
@@ -1365,9 +1411,8 @@ function runReadyRemoteRecovery(context) {
 }
 
 function poll(options = {}) {
-  const getDirs = typeof options.getSessionDirs === "function"
-    ? options.getSessionDirs
-    : getSessionDirs;
+  const getDirs =
+    typeof options.getSessionDirs === "function" ? options.getSessionDirs : getSessionDirs;
   const dirs = getDirs();
   const inWindow = new Set(dirs);
   const context = {
@@ -1375,9 +1420,10 @@ function poll(options = {}) {
     remainingRequestBytes: MAX_POLL_TOTAL_REQUEST_BYTES,
     options,
   };
-  const startupObserved = !didInitialRecoveryScan && !startupRecoveryReady
-    ? walkRemoteStartupRecoveryDiscovery(dirs, context)
-    : new Map();
+  const startupObserved =
+    !didInitialRecoveryScan && !startupRecoveryReady
+      ? walkRemoteStartupRecoveryDiscovery(dirs, context)
+      : new Map();
   if (startupRecoveryReady && !didInitialRecoveryScan) runReadyRemoteRecovery(context);
   const candidates = [];
   for (const deferred of collectRemoteDeferredCandidates()) {
@@ -1413,7 +1459,8 @@ function poll(options = {}) {
     let processed = 0;
     for (const candidate of ordered) {
       if (context.remainingAttempts <= 0) break;
-      const deferred = deferredRecent.get(candidate.filePath) || deferredBackground.get(candidate.filePath);
+      const deferred =
+        deferredRecent.get(candidate.filePath) || deferredBackground.get(candidate.filePath);
       if (deferred && Date.now() < deferred.notBefore) {
         processed += 1;
         continue;
@@ -1438,9 +1485,9 @@ function poll(options = {}) {
         continue;
       }
       if (
-        candidate.source === "normal"
-        && !tracked.has(candidate.filePath)
-        && Date.now() - stat.mtimeMs > 120000
+        candidate.source === "normal" &&
+        !tracked.has(candidate.filePath) &&
+        Date.now() - stat.mtimeMs > 120000
       ) {
         processed += 1;
         continue;
@@ -1500,9 +1547,7 @@ function resetMonitorStateForTests(options = {}) {
   pollCursor = 0;
   startupRecoveryFilesScanned = 0;
   startupRecoveryBytesScanned = 0;
-  monitorStartedAtMs = Number.isFinite(options.startedAtMs)
-    ? options.startedAtMs
-    : Date.now();
+  monitorStartedAtMs = Number.isFinite(options.startedAtMs) ? options.startedAtMs : Date.now();
 }
 
 if (require.main === module) main();

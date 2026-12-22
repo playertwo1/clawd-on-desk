@@ -19,11 +19,26 @@
 const { parseDocument } = require("htmlparser2");
 
 const RULES = Object.freeze({
-  R1: Object.freeze({ id: "keyframes-property", hint: "Only animate transform or opacity inside @keyframes. Chromium does not composite the independent translate, rotate, or scale properties on SVG targets. filter/backdrop-filter stay disallowed by project policy (stricter than Chromium). For a color flash, stack two layers and animate only the top layer's opacity. Replace visibility with opacity plus steps()." }),
-  R2: Object.freeze({ id: "use-translation-transform", hint: "Keep the animated <g> outside and put the offset on an inner static <g transform=\"translate(x,y)\">: outer animated <g> -> inner <g transform> -> content. Do not animate transform on a <use> that also carries x/y, whether x/y comes from attributes or CSS." }),
-  R3: Object.freeze({ id: "animated-use-target", hint: "Move the animation onto the <use> element itself (then R2 applies) or inline-clone the referenced content instead of animating the definition." }),
-  R4: Object.freeze({ id: "smil-animation", hint: "Replace SMIL with CSS @keyframes that only animate transform/opacity so the compositor can take over." }),
-  R5: Object.freeze({ id: "nested-svg", hint: "Flatten the inner <svg> into a <g> with a transform so the root document owns a single animation tree." }),
+  R1: Object.freeze({
+    id: "keyframes-property",
+    hint: "Only animate transform or opacity inside @keyframes. Chromium does not composite the independent translate, rotate, or scale properties on SVG targets. filter/backdrop-filter stay disallowed by project policy (stricter than Chromium). For a color flash, stack two layers and animate only the top layer's opacity. Replace visibility with opacity plus steps().",
+  }),
+  R2: Object.freeze({
+    id: "use-translation-transform",
+    hint: 'Keep the animated <g> outside and put the offset on an inner static <g transform="translate(x,y)">: outer animated <g> -> inner <g transform> -> content. Do not animate transform on a <use> that also carries x/y, whether x/y comes from attributes or CSS.',
+  }),
+  R3: Object.freeze({
+    id: "animated-use-target",
+    hint: "Move the animation onto the <use> element itself (then R2 applies) or inline-clone the referenced content instead of animating the definition.",
+  }),
+  R4: Object.freeze({
+    id: "smil-animation",
+    hint: "Replace SMIL with CSS @keyframes that only animate transform/opacity so the compositor can take over.",
+  }),
+  R5: Object.freeze({
+    id: "nested-svg",
+    hint: "Flatten the inner <svg> into a <g> with a transform so the root document owns a single animation tree.",
+  }),
 });
 
 // Chromium 146 compositor_animations.cc treats SVG targets with independent
@@ -106,7 +121,7 @@ function stripCssComments(css) {
       continue;
     }
 
-    if (ch === "\"" || ch === "'") {
+    if (ch === '"' || ch === "'") {
       quote = ch;
       out += ch;
       continue;
@@ -142,7 +157,7 @@ function splitTopLevel(value, delimiter) {
       }
       continue;
     }
-    if (ch === "\"" || ch === "'") {
+    if (ch === '"' || ch === "'") {
       quote = ch;
       buffer += ch;
     } else if (ch === "(") {
@@ -181,7 +196,7 @@ function splitTokens(value) {
       }
       continue;
     }
-    if (ch === "\"" || ch === "'") {
+    if (ch === '"' || ch === "'") {
       quote = ch;
       buffer += ch;
     } else if (ch === "(") {
@@ -210,7 +225,8 @@ function parseDeclarations(block) {
     if (colon < 0) continue;
     const rawProperty = chunk.slice(0, colon).trim().toLowerCase();
     const property = PROPERTY_ALIASES.get(rawProperty) || rawProperty;
-    const value = chunk.slice(colon + 1)
+    const value = chunk
+      .slice(colon + 1)
       .replace(/\s*!\s*important\s*$/i, "")
       .trim();
     if (!property || !value) continue;
@@ -221,8 +237,10 @@ function parseDeclarations(block) {
 
 function unquote(value) {
   const trimmed = value.trim();
-  if ((trimmed.startsWith("\"") && trimmed.endsWith("\""))
-    || (trimmed.startsWith("'") && trimmed.endsWith("'"))) {
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'"))
+  ) {
     return trimmed.slice(1, -1);
   }
   return trimmed;
@@ -288,7 +306,7 @@ function findMatchingBrace(text, openIndex) {
       else if (ch === quote) quote = "";
       continue;
     }
-    if (ch === "\"" || ch === "'") {
+    if (ch === '"' || ch === "'") {
       quote = ch;
     } else if (ch === "{") {
       depth += 1;
@@ -346,7 +364,7 @@ function containsBraceOutsideQuotes(text) {
       else if (ch === quote) quote = "";
       continue;
     }
-    if (ch === "\"" || ch === "'") quote = ch;
+    if (ch === '"' || ch === "'") quote = ch;
     else if (ch === "{") return true;
   }
   return false;
@@ -451,7 +469,10 @@ function parseSelectorSubject(rawSelector) {
   const selector = rawSelector.trim().replace(/\s*>\s*/g, ">");
   if (!selector) return { ok: false, reason: "empty selector" };
   if (/[\[\]:+~*|\\]/.test(selector)) {
-    return { ok: false, reason: "pseudo-class, attribute, sibling, or unsupported selector syntax" };
+    return {
+      ok: false,
+      reason: "pseudo-class, attribute, sibling, or unsupported selector syntax",
+    };
   }
 
   const parts = selector.split(/[>\s]+/).filter(Boolean);
@@ -558,7 +579,8 @@ function collectAnimationsByElement(elements, rules, keyframes, notes) {
       addNote(element, selector, {
         type: "unsupported-animation-value",
         value: unsupportedValue,
-        reason: "CSS-wide keywords may inherit an animation from an ancestor; inheritance is not modeled.",
+        reason:
+          "CSS-wide keywords may inherit an animation from an ancestor; inheritance is not modeled.",
         hint: "Use an explicit animation or animation-name list on the element.",
       });
     }
@@ -573,9 +595,10 @@ function collectAnimationsByElement(elements, rules, keyframes, notes) {
   };
 
   for (const rule of rules) {
-    const animated = rule.declarations.filter((declaration) => (
-      declaration.property === "animation" || declaration.property === "animation-name"
-    ));
+    const animated = rule.declarations.filter(
+      (declaration) =>
+        declaration.property === "animation" || declaration.property === "animation-name"
+    );
     if (!animated.length) continue;
 
     for (const element of elements) {
@@ -654,9 +677,9 @@ function addElementCompositionViolations(elements, rules, violations) {
   };
 
   for (const rule of rules) {
-    const compositions = rule.declarations.filter((declaration) => (
-      declaration.property === COMPOSITION_PROPERTY
-    ));
+    const compositions = rule.declarations.filter(
+      (declaration) => declaration.property === COMPOSITION_PROPERTY
+    );
     if (!compositions.length) continue;
     for (const element of elements) {
       if (!rule.subjects.some((subject) => matchesSubject(element, subject))) continue;
@@ -734,7 +757,13 @@ function addUseTranslationViolations(elements, rules, animationsByElement, keyfr
   }
 }
 
-function addAnimatedUseTargetViolations(elements, animationsByElement, keyframes, violations, notes) {
+function addAnimatedUseTargetViolations(
+  elements,
+  animationsByElement,
+  keyframes,
+  violations,
+  notes
+) {
   const byId = new Map();
   const byNode = new Map();
   for (const element of elements) {
@@ -868,7 +897,12 @@ function auditSvgCompositing(markup) {
   const document = parseDocument(normalized, { xmlMode: true });
   const elements = collectElements(document);
   const css = parseCss(collectStyleText(elements));
-  const animationsByElement = collectAnimationsByElement(elements, css.rules, css.keyframes, css.unsupported);
+  const animationsByElement = collectAnimationsByElement(
+    elements,
+    css.rules,
+    css.keyframes,
+    css.unsupported
+  );
 
   const animations = [];
   for (const [element, names] of animationsByElement) {
@@ -885,7 +919,13 @@ function auditSvgCompositing(markup) {
   addKeyframeViolations(css.keyframes, animationsByElement, violations);
   addElementCompositionViolations(elements, css.rules, violations);
   addUseTranslationViolations(elements, css.rules, animationsByElement, css.keyframes, violations);
-  addAnimatedUseTargetViolations(elements, animationsByElement, css.keyframes, violations, css.unsupported);
+  addAnimatedUseTargetViolations(
+    elements,
+    animationsByElement,
+    css.keyframes,
+    violations,
+    css.unsupported
+  );
   addSmilViolations(elements, violations);
   addNestedSvgViolations(document, violations);
 

@@ -18,11 +18,11 @@ const {
 
 // Kiro CLI hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
-  agentSpawn:       { state: "idle",      event: "agentSpawn" },
-  userPromptSubmit: { state: "thinking",  event: "userPromptSubmit" },
-  preToolUse:       { state: "working",   event: "preToolUse" },
-  postToolUse:      { state: "working",   event: "postToolUse" },
-  stop:             { state: "attention", event: "stop" },
+  agentSpawn: { state: "idle", event: "agentSpawn" },
+  userPromptSubmit: { state: "thinking", event: "userPromptSubmit" },
+  preToolUse: { state: "working", event: "preToolUse" },
+  postToolUse: { state: "working", event: "postToolUse" },
+  stop: { state: "attention", event: "stop" },
 };
 
 const config = getPlatformConfig();
@@ -31,7 +31,11 @@ let runtimeContext = Object.freeze({
   observation: null,
 });
 const resolve = createPidResolver({
-  agentNames: { win: new Set(["kiro-cli.exe"]), mac: new Set(["kiro-cli"]), linux: new Set(["kiro-cli"]) },
+  agentNames: {
+    win: new Set(["kiro-cli.exe"]),
+    mac: new Set(["kiro-cli"]),
+    linux: new Set(["kiro-cli"]),
+  },
   platformConfig: config,
   readRuntimeIdentity: () => runtimeContext.identity,
 });
@@ -52,14 +56,14 @@ readStdinJson()
     }
     const runtimeObservation = runtimeContext.observation;
     const serverProcessChainEnabled = !!(
-      !remote
-      && process.platform === "win32"
-      && runtimeObservation
-      && runtimeObservation.agentMode !== "legacy"
-      && processAlive(runtimeObservation.ownerPid)
+      !remote &&
+      process.platform === "win32" &&
+      runtimeObservation &&
+      runtimeObservation.agentMode !== "legacy" &&
+      processAlive(runtimeObservation.ownerPid)
     );
-    const authoritativeProcessChain = serverProcessChainEnabled
-      && runtimeObservation.agentMode === "b1a-authoritative";
+    const authoritativeProcessChain =
+      serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
     if (hookName === "agentSpawn" && !remote && !authoritativeProcessChain) resolve();
 
     // Kiro CLI stdin has no session_id — use "default" (all sessions merged)
@@ -72,13 +76,15 @@ readStdinJson()
     // per-event fresh snapshot ships real ones). agentSpawn→"start" still
     // reuses the existing in-process prewarm; with cacheable:false it does no
     // disk sweep/write/drop. Everything else stays a plain fresh snapshot.
-    const pidMetadata = authoritativeProcessChain ? {} : resolve({
-        namespace: "kiro-cli",
-        sessionId,
-        cacheCwd: cwd,
-        lifecycle: hookName === "agentSpawn" ? "start" : "event",
-        cacheable: false,
-      });
+    const pidMetadata = authoritativeProcessChain
+      ? {}
+      : resolve({
+          namespace: "kiro-cli",
+          sessionId,
+          cacheCwd: cwd,
+          lifecycle: hookName === "agentSpawn" ? "start" : "event",
+          cacheable: false,
+        });
     const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = pidMetadata;
 
     const body = { state, session_id: sessionId, event };

@@ -66,12 +66,14 @@ function buildQwenCodeHookCommand(nodeBin, hookScript, event, options = {}) {
 function buildQwenCodeHookEntry(command, event) {
   const matcher = matcherForQwenCodeEvent(event);
   const entry = {
-    hooks: [{
-      name: "clawd",
-      type: "command",
-      command,
-      timeout: timeoutForQwenCodeEvent(event),
-    }],
+    hooks: [
+      {
+        name: "clawd",
+        type: "command",
+        command,
+        timeout: timeoutForQwenCodeEvent(event),
+      },
+    ],
   };
   if (matcher !== null) entry.matcher = matcher;
   return entry;
@@ -91,13 +93,13 @@ function isDesiredQwenCodeHookEntry(entry, desiredCommand, event) {
     return false;
   }
   return !!(
-    Array.isArray(entry.hooks)
-    && entry.hooks.length === 1
-    && entry.hooks[0]
-    && entry.hooks[0].name === "clawd"
-    && entry.hooks[0].type === "command"
-    && entry.hooks[0].command === desiredCommand
-    && entry.hooks[0].timeout === timeoutForQwenCodeEvent(event)
+    Array.isArray(entry.hooks) &&
+    entry.hooks.length === 1 &&
+    entry.hooks[0] &&
+    entry.hooks[0].name === "clawd" &&
+    entry.hooks[0].type === "command" &&
+    entry.hooks[0].command === desiredCommand &&
+    entry.hooks[0].timeout === timeoutForQwenCodeEvent(event)
   );
 }
 
@@ -193,14 +195,14 @@ function registerQwenCodeHooks(options = {}) {
   const settings = readSettings(settingsPath);
   const warnings = [];
   if (settings && settings.disableAllHooks === true) {
-    warnings.push("settings.json has disableAllHooks=true; Clawd Qwen hooks will not fire until that flag is removed.");
+    warnings.push(
+      "settings.json has disableAllHooks=true; Clawd Qwen hooks will not fire until that flag is removed."
+    );
   }
 
   const hookScript = asarUnpackedPath(path.resolve(__dirname, MARKER).replace(/\\/g, "/"));
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER, { nested: true }) || "node";
 
   if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
 
@@ -210,12 +212,9 @@ function registerQwenCodeHooks(options = {}) {
   let changed = false;
 
   for (const event of QWEN_CODE_HOOK_EVENTS) {
-    const desiredCommand = buildQwenCodeHookCommand(
-      nodeBin,
-      hookScript,
-      event,
-      { platform: options.platform || process.platform }
-    );
+    const desiredCommand = buildQwenCodeHookCommand(nodeBin, hookScript, event, {
+      platform: options.platform || process.platform,
+    });
 
     if (!Array.isArray(settings.hooks[event])) {
       settings.hooks[event] = [];

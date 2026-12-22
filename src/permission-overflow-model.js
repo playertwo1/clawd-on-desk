@@ -30,16 +30,11 @@ function groupPermissionEntries(entries) {
 }
 
 function selectOverflowRepresentatives(entries, options = {}) {
-  const selectedBySession = options.selectedBySession instanceof Map
-    ? options.selectedBySession
-    : new Map();
+  const selectedBySession =
+    options.selectedBySession instanceof Map ? options.selectedBySession : new Map();
   const selectedGlobalEntryId = options.selectedGlobalEntryId || null;
-  const isProtected = typeof options.isProtected === "function"
-    ? options.isProtected
-    : (() => false);
-  const canFit = typeof options.canFit === "function"
-    ? options.canFit
-    : (() => true);
+  const isProtected = typeof options.isProtected === "function" ? options.isProtected : () => false;
+  const canFit = typeof options.canFit === "function" ? options.canFit : () => true;
   const groups = groupPermissionEntries(entries);
 
   const representatives = groups.map((group) => {
@@ -54,9 +49,11 @@ function selectOverflowRepresentatives(entries, options = {}) {
   // have more than one protected card (for example, an old explicit selection
   // plus a different request expanded after overflow exited). Never let the
   // preferred one-per-session representative hide either one.
-  const protectedEntries = sortByOrdinal((entries || []).filter((entry) => (
-    entry.uiEntryId === selectedGlobalEntryId || isProtected(entry)
-  )));
+  const protectedEntries = sortByOrdinal(
+    (entries || []).filter(
+      (entry) => entry.uiEntryId === selectedGlobalEntryId || isProtected(entry)
+    )
+  );
   const chosen = [];
   const chosenIds = new Set();
   for (const entry of protectedEntries) {
@@ -67,7 +64,7 @@ function selectOverflowRepresentatives(entries, options = {}) {
 
   for (let index = 0; index < groups.length; index += 1) {
     const group = groups[index];
-    if (group.entries.some((entry) => chosenIds.has(entry.uiEntryId))) continue;
+    if (group.entries.some((item) => chosenIds.has(item.uiEntryId))) continue;
     const entry = representatives[index];
     if (chosenIds.has(entry.uiEntryId)) continue;
     const candidate = [...chosen, entry];
@@ -91,7 +88,9 @@ function selectOverflowRepresentatives(entries, options = {}) {
   }
 
   const visibleEntries = sortByOrdinal(chosen);
-  const hiddenEntries = sortByOrdinal((entries || []).filter((entry) => !chosenIds.has(entry.uiEntryId)));
+  const hiddenEntries = sortByOrdinal(
+    (entries || []).filter((entry) => !chosenIds.has(entry.uiEntryId))
+  );
   return { groups, visibleEntries, hiddenEntries };
 }
 

@@ -72,7 +72,7 @@ test("profile-isolated layout keeps every live path inside its runtime root", ()
     assert.equal(
       item === layout.runtimeRoot || item.startsWith(`${layout.runtimeRoot}/`),
       true,
-      `${item} escaped ${layout.runtimeRoot}`,
+      `${item} escaped ${layout.runtimeRoot}`
     );
   }
 });
@@ -90,7 +90,10 @@ test("different isolated runtime keys have disjoint live path sets", () => {
   });
   const aPaths = collectRemoteLayoutPathSet(a);
   const bPaths = collectRemoteLayoutPathSet(b);
-  assert.deepEqual([...aPaths].filter((item) => bPaths.has(item)), []);
+  assert.deepEqual(
+    [...aPaths].filter((item) => bPaths.has(item)),
+    []
+  );
 });
 
 test("layout rejects path escape and malformed runtime inputs", () => {
@@ -102,10 +105,12 @@ test("layout rejects path escape and malformed runtime inputs", () => {
     "/home//alice",
     "/home/alice\nroot",
   ]) {
-    assert.throws(() => resolveRemoteRuntimeLayout({
-      runtimeMode: REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT,
-      remoteHome,
-    }));
+    assert.throws(() =>
+      resolveRemoteRuntimeLayout({
+        runtimeMode: REMOTE_RUNTIME_MODE_ACCOUNT_DEFAULT,
+        remoteHome,
+      })
+    );
   }
   for (const runtimeKey of [
     "",
@@ -115,17 +120,21 @@ test("layout rejects path escape and malformed runtime inputs", () => {
     "host.example.com",
     "x".repeat(65),
   ]) {
-    assert.throws(() => resolveRemoteRuntimeLayout({
-      runtimeMode: REMOTE_RUNTIME_MODE_PROFILE_ISOLATED,
-      runtimeKey,
-      remoteHome: "/home/alice",
-    }));
+    assert.throws(() =>
+      resolveRemoteRuntimeLayout({
+        runtimeMode: REMOTE_RUNTIME_MODE_PROFILE_ISOLATED,
+        runtimeKey,
+        remoteHome: "/home/alice",
+      })
+    );
   }
-  assert.throws(() => resolveRemoteRuntimeLayout({
-    runtimeMode: "future-mode",
-    runtimeKey: "safe",
-    remoteHome: "/home/alice",
-  }));
+  assert.throws(() =>
+    resolveRemoteRuntimeLayout({
+      runtimeMode: "future-mode",
+      runtimeKey: "safe",
+      remoteHome: "/home/alice",
+    })
+  );
 });
 
 test("runtime identity defaults old profiles to account-default", () => {

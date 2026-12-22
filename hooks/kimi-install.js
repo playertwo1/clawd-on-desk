@@ -81,9 +81,7 @@ const COMMAND_WITH_MARKER_REGEX = new RegExp(
 const COMMAND_LINE_REGEX = /command\s*=\s*(?:"((?:\\.|[^"\\])*)"|'([^']*)')/g;
 
 function unescapeTomlDoubleQuotedCommand(value) {
-  return String(value)
-    .replace(/\\"/g, '"')
-    .replace(/\\\\/g, "\\");
+  return String(value).replace(/\\"/g, '"').replace(/\\\\/g, "\\");
 }
 
 function normalizePermissionMode(value) {
@@ -114,10 +112,13 @@ function extractExistingPermissionMode(content) {
   // suspect-mode prefix on startup auto-sync.
   let match;
   COMMAND_LINE_REGEX.lastIndex = 0;
-  while ((match = COMMAND_LINE_REGEX.exec(content)) !== null) {
-    const value = match[1] !== undefined
-      ? unescapeTomlDoubleQuotedCommand(match[1])
-      : (match[2] || "");
+  for (
+    match = COMMAND_LINE_REGEX.exec(content);
+    match !== null;
+    match = COMMAND_LINE_REGEX.exec(content)
+  ) {
+    const value =
+      match[1] !== undefined ? unescapeTomlDoubleQuotedCommand(match[1]) : match[2] || "";
     if (!value.includes(MARKER)) continue;
     const argvMatch = value.match(/--permission-mode=([A-Za-z]+)/);
     if (argvMatch) {
@@ -140,10 +141,13 @@ function findKimiHookCommands(content, marker = MARKER) {
   const commands = [];
   let match;
   COMMAND_LINE_REGEX.lastIndex = 0;
-  while ((match = COMMAND_LINE_REGEX.exec(content)) !== null) {
-    const value = match[1] !== undefined
-      ? unescapeTomlDoubleQuotedCommand(match[1])
-      : (match[2] || "");
+  for (
+    match = COMMAND_LINE_REGEX.exec(content);
+    match !== null;
+    match = COMMAND_LINE_REGEX.exec(content)
+  ) {
+    const value =
+      match[1] !== undefined ? unescapeTomlDoubleQuotedCommand(match[1]) : match[2] || "";
     if (value.includes(marker)) commands.push(value);
   }
   return commands;
@@ -221,12 +225,16 @@ function stripClawdKimiHookBlocks(content) {
 }
 
 function buildHookBlocks(events, command) {
-  return events.map((event) => `[[hooks]]
+  return events
+    .map(
+      (event) => `[[hooks]]
 event = "${event}"
 command = '${command}'
 matcher = ""
 timeout = ${HOOK_TIMEOUT_SECONDS}
-`).join("\n");
+`
+    )
+    .join("\n");
 }
 
 // Guard for the kimi-code target: parse the blocks we are ABOUT to write and
@@ -252,7 +260,9 @@ function validateKimiCodeHookBlocks(blocksText, allowedEvents) {
     }
     for (const key of keys.keys()) {
       if (!KIMI_CODE_ALLOWED_HOOK_KEYS.has(key)) {
-        throw new Error(`kimi-code hook validation: illegal key "${key}" (strict schema would drop the whole hooks section)`);
+        throw new Error(
+          `kimi-code hook validation: illegal key "${key}" (strict schema would drop the whole hooks section)`
+        );
       }
     }
     // Upstream treats matcher/timeout as optional, but our generator always
@@ -268,9 +278,9 @@ function validateKimiCodeHookBlocks(blocksText, allowedEvents) {
     }
     const timeoutValue = Number(keys.get("timeout"));
     if (
-      !Number.isInteger(timeoutValue)
-      || timeoutValue < KIMI_CODE_TIMEOUT_MIN
-      || timeoutValue > KIMI_CODE_TIMEOUT_MAX
+      !Number.isInteger(timeoutValue) ||
+      timeoutValue < KIMI_CODE_TIMEOUT_MIN ||
+      timeoutValue > KIMI_CODE_TIMEOUT_MAX
     ) {
       throw new Error(`kimi-code hook validation: timeout out of range: ${keys.get("timeout")}`);
     }
@@ -318,8 +328,16 @@ function registerKimiHooksAtTarget(target, options = {}) {
   // CLI is not installed, or a custom path points to a non-existent home).
   const kimiDir = target.parentDir;
   if (!fs.existsSync(kimiDir)) {
-    if (!options.silent) console.log(`Clawd: ${kimiDir} not found — skipping Kimi hook registration`);
-    return { added: 0, skipped: 0, updated: 0, flavor: target.flavor, settingsPath, present: false };
+    if (!options.silent)
+      console.log(`Clawd: ${kimiDir} not found — skipping Kimi hook registration`);
+    return {
+      added: 0,
+      skipped: 0,
+      updated: 0,
+      flavor: target.flavor,
+      settingsPath,
+      present: false,
+    };
   }
 
   const hookScript = asarUnpackedPath(path.resolve(__dirname, "kimi-hook.js").replace(/\\/g, "/"));
@@ -340,9 +358,10 @@ function registerKimiHooksAtTarget(target, options = {}) {
   // a working `C:\Program Files\nodejs\node.exe` back to bare `"node"` — the
   // same regression mode #317 reported for Claude's settings.json.
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBinFromCommands(findKimiHookCommands(content, MARKER), MARKER)
-    || "node";
+  const nodeBin =
+    resolved ||
+    extractExistingNodeBinFromCommands(findKimiHookCommands(content, MARKER), MARKER) ||
+    "node";
 
   // Priority: explicit caller option → env var → mode already persisted in
   // the existing config.toml hook command (either the current argv form or
@@ -361,9 +380,7 @@ function registerKimiHooksAtTarget(target, options = {}) {
         ? options.permissionMode
         : process.env.CLAWD_KIMI_PERMISSION_MODE
     );
-    const configuredMode = providedMode
-      || extractExistingPermissionMode(content)
-      || MODE_SUSPECT;
+    const configuredMode = providedMode || extractExistingPermissionMode(content) || MODE_SUSPECT;
     // argv suffix, never a POSIX env prefix: both Kimi generations execute
     // hooks through a real shell on Windows (create_subprocess_shell /
     // %COMSPEC%), where `VAR=x cmd` silently does not execute. Any legacy
@@ -404,7 +421,9 @@ function registerKimiHooksAtTarget(target, options = {}) {
       if (updated > 0) {
         console.log(`  Updated: normalized ${existingMatches.length} existing hook command(s)`);
         if (stripped.removed > target.events.length) {
-          console.log(`  Deduped: removed ${stripped.removed - target.events.length} duplicate block(s)`);
+          console.log(
+            `  Deduped: removed ${stripped.removed - target.events.length} duplicate block(s)`
+          );
         }
       } else {
         console.log("  Skipped: already registered");
@@ -427,7 +446,14 @@ function registerKimiHooksAtTarget(target, options = {}) {
     console.log(`  Added: ${target.events.length} hooks`);
   }
 
-  return { added: target.events.length, skipped: 0, updated: 0, flavor: target.flavor, settingsPath, present: true };
+  return {
+    added: target.events.length,
+    skipped: 0,
+    updated: 0,
+    flavor: target.flavor,
+    settingsPath,
+    present: true,
+  };
 }
 
 /**
@@ -459,10 +485,7 @@ function registerKimiHooks(options = {}) {
     return { ...result, targets: [result] };
   }
 
-  const targets = [
-    targetDefinition(FLAVOR_LEGACY),
-    targetDefinition(FLAVOR_KIMI_CODE),
-  ];
+  const targets = [targetDefinition(FLAVOR_LEGACY), targetDefinition(FLAVOR_KIMI_CODE)];
   const results = [];
   const errors = [];
   for (const target of targets) {
@@ -471,11 +494,16 @@ function registerKimiHooks(options = {}) {
     } catch (err) {
       errors.push(err);
       results.push({
-        added: 0, skipped: 0, updated: 0,
-        flavor: target.flavor, settingsPath: target.settingsPath, present: false,
+        added: 0,
+        skipped: 0,
+        updated: 0,
+        flavor: target.flavor,
+        settingsPath: target.settingsPath,
+        present: false,
         error: err && err.message ? err.message : String(err),
       });
-      if (!options.silent) console.warn(`Clawd: Kimi hook sync failed for ${target.settingsPath}: ${err.message}`);
+      if (!options.silent)
+        console.warn(`Clawd: Kimi hook sync failed for ${target.settingsPath}: ${err.message}`);
     }
   }
   return aggregateRegisterResults(results, errors);
@@ -529,11 +557,12 @@ function unregisterKimiHooksAtPath(settingsPath, options = {}) {
  * options.settingsPaths (array) or options.settingsPath (string) narrows it.
  */
 function unregisterKimiHooks(options = {}) {
-  const paths = Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
-    ? options.settingsPaths
-    : options.settingsPath
-      ? [options.settingsPath]
-      : [DEFAULT_CONFIG_PATH, KIMI_CODE_CONFIG_PATH];
+  const paths =
+    Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
+      ? options.settingsPaths
+      : options.settingsPath
+        ? [options.settingsPath]
+        : [DEFAULT_CONFIG_PATH, KIMI_CODE_CONFIG_PATH];
 
   const results = paths.map((settingsPath) => unregisterKimiHooksAtPath(settingsPath, options));
   const removed = results.reduce((sum, r) => sum + (r.removed || 0), 0);
@@ -546,9 +575,7 @@ function unregisterKimiHooks(options = {}) {
     settingsPath: primary ? primary.settingsPath : paths[0],
     results,
   };
-  const backupPaths = results
-    .map((r) => r.backupPath)
-    .filter((p) => typeof p === "string" && p);
+  const backupPaths = results.map((r) => r.backupPath).filter((p) => typeof p === "string" && p);
   if (options.backup === true) {
     aggregate.backupPaths = backupPaths;
     aggregate.backupPath = backupPaths[0] || null;

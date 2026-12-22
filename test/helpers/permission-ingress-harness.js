@@ -25,8 +25,13 @@ async function createPermissionIngressHarness({
   const debugLogs = [];
   const requests = [];
   const ctx = {
-    lang: "en", sessions: new Map(), doNotDisturb: false, hideBubbles: false,
-    petHidden: false, win: null, bubbleFollowPet: false,
+    lang: "en",
+    sessions: new Map(),
+    doNotDisturb: false,
+    hideBubbles: false,
+    petHidden: false,
+    win: null,
+    bubbleFollowPet: false,
     STATE_SVGS: { working: "working.svg" },
     isAgentEnabled: () => true,
     isAgentPermissionsEnabled: () => true,
@@ -38,9 +43,12 @@ async function createPermissionIngressHarness({
     getNearestWorkArea: () => ({ x: 0, y: 0, width: 1280, height: 900 }),
     getHitRectScreen: () => null,
     getHudReservedOffset: () => 0,
-    guardAlwaysOnTop() {}, reapplyMacVisibility() {}, repositionUpdateBubble() {},
+    guardAlwaysOnTop() {},
+    reapplyMacVisibility() {},
+    repositionUpdateBubble() {},
     subscribeShortcuts: () => () => {},
-    reportShortcutFailure() {}, clearShortcutFailure() {},
+    reportShortcutFailure() {},
+    clearShortcutFailure() {},
     maybeStartRemoteApproval: () => false,
     updateSession: (...args) => updates.push(args),
     permLog: (message) => logs.push(message),
@@ -48,10 +56,19 @@ async function createPermissionIngressHarness({
     ...ctxOverrides,
   };
   const permission = initPermission(ctx);
-  for (const key of ["pendingPermissions", "PASSTHROUGH_TOOLS", "addPendingPermission",
-    "removePendingPermission", "resolvePermissionEntry", "sendPermissionResponse", "syncPermissionBubbleContent",
-    "wouldAutoAllowPermission", "queueCodexRemoteFallbackForEntry",
-    "syncPermissionShortcuts"]) ctx[key] = permission[key];
+  for (const key of [
+    "pendingPermissions",
+    "PASSTHROUGH_TOOLS",
+    "addPendingPermission",
+    "removePendingPermission",
+    "resolvePermissionEntry",
+    "sendPermissionResponse",
+    "syncPermissionBubbleContent",
+    "wouldAutoAllowPermission",
+    "queueCodexRemoteFallbackForEntry",
+    "syncPermissionShortcuts",
+  ])
+    ctx[key] = permission[key];
   ctx.showPermissionBubble = (entry) => {
     if (showPermissionBubbleThrows) throw new Error("test bubble creation failure");
     if (render) permission.showPermissionBubble(entry);
@@ -62,10 +79,17 @@ async function createPermissionIngressHarness({
     ...ctx,
     createHttpServer(handler) {
       server = http.createServer((req, res) => {
-        const observed = { method: req.method, path: req.url, origin: req.headers.origin,
-          contentType: req.headers["content-type"], status: null };
+        const observed = {
+          method: req.method,
+          path: req.url,
+          origin: req.headers.origin,
+          contentType: req.headers["content-type"],
+          status: null,
+        };
         requests.push(observed);
-        res.once("finish", () => { observed.status = res.statusCode; });
+        res.once("finish", () => {
+          observed.status = res.statusCode;
+        });
         handler(req, res);
       });
       return server;
@@ -92,7 +116,15 @@ async function createPermissionIngressHarness({
     remotePort = await ingress.start();
   }
   return {
-    ctx, api, permission, shown, updates, logs, debugLogs, requests, port,
+    ctx,
+    api,
+    permission,
+    shown,
+    updates,
+    logs,
+    debugLogs,
+    requests,
+    port,
     remotePort,
     async close() {
       if (ingress) ingress.close();
@@ -113,18 +145,41 @@ function postPermission(port, payload, headers = {}, path = "/permission", metho
   let request;
   let settled = false;
   const response = new Promise((resolve) => {
-    request = http.request({ hostname: "127.0.0.1", port, path, method, setHost: false,
-      headers: { Host: `127.0.0.1:${port}`, "Content-Type": "application/json", ...headers } }, (res) => {
-      let data = "";
-      res.setEncoding("utf8");
-      res.on("data", (chunk) => { data += chunk; });
-      res.on("end", () => { settled = true; resolve({ status: res.statusCode, body: data, headers: res.headers }); });
+    request = http.request(
+      {
+        hostname: "127.0.0.1",
+        port,
+        path,
+        method,
+        setHost: false,
+        headers: { Host: `127.0.0.1:${port}`, "Content-Type": "application/json", ...headers },
+      },
+      (res) => {
+        let data = "";
+        res.setEncoding("utf8");
+        res.on("data", (chunk) => {
+          data += chunk;
+        });
+        res.on("end", () => {
+          settled = true;
+          resolve({ status: res.statusCode, body: data, headers: res.headers });
+        });
+      }
+    );
+    request.on("error", (error) => {
+      settled = true;
+      resolve({ error: error.code });
     });
-    request.on("error", (error) => { settled = true; resolve({ error: error.code }); });
     request.setTimeout(10000, () => request.destroy(new Error("test request timeout")));
     request.end(body);
   });
-  return { request, response, get settled() { return settled; } };
+  return {
+    request,
+    response,
+    get settled() {
+      return settled;
+    },
+  };
 }
 
 async function waitUntil(predicate, message, timeout = 5000) {
@@ -136,8 +191,13 @@ async function waitUntil(predicate, message, timeout = 5000) {
 }
 
 function dummyPermission(label, extra = {}) {
-  return { agent_id: "claude-code", session_id: "issue-976-dummy-session",
-    tool_name: "Read", tool_input: { file_path: `issue-976-${label}.txt` }, ...extra };
+  return {
+    agent_id: "claude-code",
+    session_id: "issue-976-dummy-session",
+    tool_name: "Read",
+    tool_input: { file_path: `issue-976-${label}.txt` },
+    ...extra,
+  };
 }
 
 module.exports = { createPermissionIngressHarness, postPermission, waitUntil, dummyPermission };

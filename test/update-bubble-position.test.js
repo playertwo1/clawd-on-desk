@@ -69,7 +69,9 @@ describe("update bubble follow-pet positioning", () => {
   });
 
   it("uses above-pet placement with the same fixed gap before side fallback", () => {
-    assert.ok(updateBubble.__test && typeof updateBubble.__test.computeUpdateBubbleBounds === "function");
+    assert.ok(
+      updateBubble.__test && typeof updateBubble.__test.computeUpdateBubbleBounds === "function"
+    );
 
     const bounds = updateBubble.__test.computeUpdateBubbleBounds({
       bubbleFollowPet: true,
@@ -183,14 +185,20 @@ describe("update bubble follow-pet positioning", () => {
       petBounds: { x: 600, y: 260, width: 160, height: 160 },
       anchorRect: { left: 620, top: 290, right: 740, bottom: 390 },
     };
-    assert.strictEqual(updateBubble.__test.computeUpdateBubbleBounds({
-      ...common,
-      followPreference: "left",
-    }).x, 274);
-    assert.strictEqual(updateBubble.__test.computeUpdateBubbleBounds({
-      ...common,
-      followPreference: "right",
-    }).x, 746);
+    assert.strictEqual(
+      updateBubble.__test.computeUpdateBubbleBounds({
+        ...common,
+        followPreference: "left",
+      }).x,
+      274
+    );
+    assert.strictEqual(
+      updateBubble.__test.computeUpdateBubbleBounds({
+        ...common,
+        followPreference: "right",
+      }).x,
+      746
+    );
   });
 
   it("uses real permission bounds to continue down the same below-pet lane", () => {
@@ -217,16 +225,19 @@ describe("update bubble follow-pet positioning", () => {
       "bottom-right": { x: 852, y: 642, width: 340, height: 150 },
     };
     for (const [fixedCorner, value] of Object.entries(expected)) {
-      assert.deepStrictEqual(updateBubble.__test.computeUpdateBubbleBounds({
-        bubbleFollowPet: false,
-        fixedCorner,
-        width: 340,
-        edgeMargin: 8,
-        gap: 6,
-        height: 150,
-        reservedHeight: 0,
-        workArea: { x: 0, y: 0, width: 1200, height: 800 },
-      }), value);
+      assert.deepStrictEqual(
+        updateBubble.__test.computeUpdateBubbleBounds({
+          bubbleFollowPet: false,
+          fixedCorner,
+          width: 340,
+          edgeMargin: 8,
+          gap: 6,
+          height: 150,
+          reservedHeight: 0,
+          workArea: { x: 0, y: 0, width: 1200, height: 800 },
+        }),
+        value
+      );
     }
   });
 

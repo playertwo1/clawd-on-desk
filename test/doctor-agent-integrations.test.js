@@ -11,15 +11,15 @@ const {
 } = require("../src/doctor-detectors/agent-integrations");
 const { getAgentDescriptor } = require("../src/doctor-detectors/agent-descriptors");
 const { GEMINI_HOOK_EVENTS } = require("../hooks/gemini-install");
-const { ANTIGRAVITY_HOOK_EVENTS, __test: antigravityInstallTest } = require("../hooks/antigravity-install");
+const {
+  ANTIGRAVITY_HOOK_EVENTS,
+  __test: antigravityInstallTest,
+} = require("../hooks/antigravity-install");
 const { QWEN_CODE_HOOK_EVENTS, buildQwenCodeHookCommand } = require("../hooks/qwen-code-install");
 const { HOOK_ENTRIES: CODEWHALE_HOOK_ENTRIES } = require("../hooks/codewhale-install");
 const { QODER_HOOK_EVENTS, buildQoderHookCommand } = require("../hooks/qoder-install");
 const { KIMI_HOOK_EVENTS } = require("../hooks/kimi-install");
-const {
-  buildCursorHookCommand,
-  resolveCursorHookScript,
-} = require("../hooks/cursor-install");
+const { buildCursorHookCommand, resolveCursorHookScript } = require("../hooks/cursor-install");
 const {
   CODEX_WINDOWS_STABLE_ARG,
   buildCodexHookCommand,
@@ -30,7 +30,10 @@ const {
   computeCodexHookTrustedHash,
   findCodexHookTrustPositions,
 } = require("../src/doctor-detectors/codex-features-check");
-const { validateHookCommand, validateHookTarget } = require("../src/doctor-detectors/agent-node-bin-parser");
+const {
+  validateHookCommand,
+  validateHookTarget,
+} = require("../src/doctor-detectors/agent-node-bin-parser");
 const {
   ZCODE_HOOK_EVENTS,
   buildZcodeHookCommand,
@@ -59,15 +62,22 @@ const NO_DSH_DESKTOP = Object.freeze({
 
 // Complete healthy legacy Kimi config: every event registered, every command
 // carrying the canonical argv mode flag.
-function kimiLegacyToml({ events = KIMI_HOOK_EVENTS, command = '"node" "/app/hooks/kimi-hook.js" --permission-mode=suspect' } = {}) {
-  return events.map((event) => [
-    "[[hooks]]",
-    `event = "${event}"`,
-    `command = '${command}'`,
-    'matcher = ""',
-    "timeout = 30",
-    "",
-  ].join("\n")).join("\n");
+function kimiLegacyToml({
+  events = KIMI_HOOK_EVENTS,
+  command = '"node" "/app/hooks/kimi-hook.js" --permission-mode=suspect',
+} = {}) {
+  return events
+    .map((event) =>
+      [
+        "[[hooks]]",
+        `event = "${event}"`,
+        `command = '${command}'`,
+        'matcher = ""',
+        "timeout = 30",
+        "",
+      ].join("\n")
+    )
+    .join("\n");
 }
 
 const tempDirs = [];
@@ -115,25 +125,31 @@ function runOne(descriptor, options = {}) {
     prefs: options.prefs || {},
     descriptors: [descriptor],
     server: options.server || null,
-    validateCommand: options.validateCommand || (() => ({
-      ok: true,
-      nodeBin: "/node",
-      scriptPath: "/app/hooks/test-hook.js",
-    })),
-    validateTarget: options.validateTarget || ((target) => ({
-      ok: true,
-      nodeBin: target.nodeBin,
-      scriptPath: target.scriptPath,
-    })),
-    dshInstallRoot: options.dshInstallRoot === undefined && descriptor.agentId === "deepseek-harness"
-      ? null
-      : options.dshInstallRoot,
+    validateCommand:
+      options.validateCommand ||
+      (() => ({
+        ok: true,
+        nodeBin: "/node",
+        scriptPath: "/app/hooks/test-hook.js",
+      })),
+    validateTarget:
+      options.validateTarget ||
+      ((target) => ({
+        ok: true,
+        nodeBin: target.nodeBin,
+        scriptPath: target.scriptPath,
+      })),
+    dshInstallRoot:
+      options.dshInstallRoot === undefined && descriptor.agentId === "deepseek-harness"
+        ? null
+        : options.dshInstallRoot,
     dshManagedRoot: options.dshManagedRoot || descriptor.dshManagedRoot,
     // Tests never read the real /Applications; the DSH descriptor defaults to
     // "no desktop app found" unless a test injects its own discovery.
-    dshDesktopDiscovery: options.dshDesktopDiscovery === undefined && descriptor.agentId === "deepseek-harness"
-      ? NO_DSH_DESKTOP
-      : options.dshDesktopDiscovery,
+    dshDesktopDiscovery:
+      options.dshDesktopDiscovery === undefined && descriptor.agentId === "deepseek-harness"
+        ? NO_DSH_DESKTOP
+        : options.dshDesktopDiscovery,
   }).details[0];
 }
 
@@ -148,13 +164,17 @@ function suspiciousShrinkGuardServer() {
   };
 }
 
-function geminiHooksConfig(commandForEvent = (event) => `"/node" "/app/hooks/gemini-hook.js" ${event}`) {
+function geminiHooksConfig(
+  commandForEvent = (event) => `"/node" "/app/hooks/gemini-hook.js" ${event}`
+) {
   const hooks = {};
   for (const event of GEMINI_HOOK_EVENTS) {
-    hooks[event] = [{
-      matcher: "*",
-      hooks: [{ name: "clawd", type: "command", command: commandForEvent(event) }],
-    }];
+    hooks[event] = [
+      {
+        matcher: "*",
+        hooks: [{ name: "clawd", type: "command", command: commandForEvent(event) }],
+      },
+    ];
   }
   return hooks;
 }
@@ -173,15 +193,19 @@ function antigravityDescriptor() {
   });
 }
 
-function antigravityHooksConfig(commandForEvent = (event) => `"/node" "/app/hooks/antigravity-hook.js" ${event}`) {
+function antigravityHooksConfig(
+  commandForEvent = (event) => `"/node" "/app/hooks/antigravity-hook.js" ${event}`
+) {
   // D2: state-only — no PreToolUse.
   return {
     clawd: {
       PreInvocation: [{ type: "command", command: commandForEvent("PreInvocation") }],
-      PostToolUse: [{
-        matcher: "*",
-        hooks: [{ type: "command", command: commandForEvent("PostToolUse") }],
-      }],
+      PostToolUse: [
+        {
+          matcher: "*",
+          hooks: [{ type: "command", command: commandForEvent("PostToolUse") }],
+        },
+      ],
       PostInvocation: [{ type: "command", command: commandForEvent("PostInvocation") }],
       Stop: [{ type: "command", command: commandForEvent("Stop") }],
     },
@@ -220,18 +244,25 @@ function managedFileDescriptor(agentId, dirName) {
 function qoderDescriptor() {
   const descriptor = managedFileDescriptor("qoder", ".qoder");
   descriptor.configTargets = require("../hooks/qoder-install").resolveQoderConfigTargets({
-    homeDir: path.dirname(descriptor.parentDir), env: {},
+    homeDir: path.dirname(descriptor.parentDir),
+    env: {},
   });
   return descriptor;
 }
 
-function nestedHooksConfig(events, marker, commandForEvent = (event) => `"/node" "/app/hooks/${marker}" ${event}`) {
+function nestedHooksConfig(
+  events,
+  marker,
+  commandForEvent = (event) => `"/node" "/app/hooks/${marker}" ${event}`
+) {
   const hooks = {};
   for (const event of events) {
-    hooks[event] = [{
-      matcher: "*",
-      hooks: [{ name: "clawd", type: "command", command: commandForEvent(event) }],
-    }];
+    hooks[event] = [
+      {
+        matcher: "*",
+        hooks: [{ name: "clawd", type: "command", command: commandForEvent(event) }],
+      },
+    ];
   }
   return hooks;
 }
@@ -244,10 +275,14 @@ describe("Qoder CN Doctor coverage", () => {
   it("offers CN repair even when international hooks were deliberately disabled", () => {
     const descriptor = qoderDescriptor();
     writeJson(descriptor.configPath, {
-      hooks: qoderHooksConfig(), hooksConfig: { disabled: ["clawd"] },
+      hooks: qoderHooksConfig(),
+      hooksConfig: { disabled: ["clawd"] },
     });
     writeJson(descriptor.configTargets[1].configPath, { language: "zh-CN" });
-    assert.deepStrictEqual(runOne(descriptor).fixAction, { type: "agent-integration", agentId: "qoder" });
+    assert.deepStrictEqual(runOne(descriptor).fixAction, {
+      type: "agent-integration",
+      agentId: "qoder",
+    });
   });
 
   it("does not let healthy international hooks hide missing CN hooks", () => {
@@ -260,7 +295,10 @@ describe("Qoder CN Doctor coverage", () => {
 
     assert.strictEqual(detail.status, "not-connected");
     assert.strictEqual(detail.configPath, cnPath);
-    assert.deepStrictEqual(detail.configTargets.map((target) => target.status), ["ok", "not-connected"]);
+    assert.deepStrictEqual(
+      detail.configTargets.map((target) => target.status),
+      ["ok", "not-connected"]
+    );
     assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "qoder" });
   });
 
@@ -278,7 +316,8 @@ describe("Qoder CN Doctor coverage", () => {
     const descriptor = qoderDescriptor();
     writeJson(descriptor.configPath, { hooks: qoderHooksConfig() });
     writeJson(descriptor.configTargets[1].configPath, {
-      hooks: qoderHooksConfig(), hooksConfig: { disabled: ["clawd"] },
+      hooks: qoderHooksConfig(),
+      hooksConfig: { disabled: ["clawd"] },
     });
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "not-connected");
@@ -291,11 +330,13 @@ function reasonixDescriptor() {
   const descriptor = managedFileDescriptor("reasonix", ".reasonix");
   return {
     ...descriptor,
-    configTargets: [{
-      label: "current",
-      parentDir: descriptor.parentDir,
-      configPath: descriptor.configPath,
-    }],
+    configTargets: [
+      {
+        label: "current",
+        parentDir: descriptor.parentDir,
+        configPath: descriptor.configPath,
+      },
+    ],
     preferExistingConfigFile: true,
   };
 }
@@ -308,19 +349,23 @@ function workBuddyDescriptor() {
   const descriptor = managedFileDescriptor("workbuddy", ".workbuddy-ai");
   return {
     ...descriptor,
-    configTargets: [{
-      label: "workbuddy-ai",
-      parentDir: descriptor.parentDir,
-      configPath: descriptor.configPath,
-    }],
+    configTargets: [
+      {
+        label: "workbuddy-ai",
+        parentDir: descriptor.parentDir,
+        configPath: descriptor.configPath,
+      },
+    ],
   };
 }
 
 function flatHooksConfig(events, marker) {
-  return Object.fromEntries(events.map((event) => [
-    event,
-    [{ match: "*", command: `"/node" "/app/hooks/${marker}" ${event}` }],
-  ]));
+  return Object.fromEntries(
+    events.map((event) => [
+      event,
+      [{ match: "*", command: `"/node" "/app/hooks/${marker}" ${event}` }],
+    ])
+  );
 }
 
 function codewhaleDescriptor() {
@@ -338,7 +383,10 @@ function codewhaleDescriptor() {
   });
 }
 
-function codewhaleToml(events = CODEWHALE_HOOK_ENTRIES.map((entry) => entry[0]), commandForEvent = (event) => `"/node" "/app/hooks/codewhale-hook.js" "${event}"`) {
+function codewhaleToml(
+  events = CODEWHALE_HOOK_ENTRIES.map((entry) => entry[0]),
+  commandForEvent = (event) => `"/node" "/app/hooks/codewhale-hook.js" "${event}"`
+) {
   return [
     "[hooks]",
     "enabled = true",
@@ -354,13 +402,17 @@ function codewhaleToml(events = CODEWHALE_HOOK_ENTRIES.map((entry) => entry[0]),
   ].join("\n");
 }
 
-function qwenHooksConfig(commandForEvent = (event) => `"/node" "/app/hooks/qwen-code-hook.js" ${event}`) {
+function qwenHooksConfig(
+  commandForEvent = (event) => `"/node" "/app/hooks/qwen-code-hook.js" ${event}`
+) {
   const hooks = {};
   for (const event of QWEN_CODE_HOOK_EVENTS) {
-    hooks[event] = [{
-      matcher: "*",
-      hooks: [{ name: "clawd", type: "command", command: commandForEvent(event) }],
-    }];
+    hooks[event] = [
+      {
+        matcher: "*",
+        hooks: [{ name: "clawd", type: "command", command: commandForEvent(event) }],
+      },
+    ];
   }
   return { hooks };
 }
@@ -386,14 +438,16 @@ function zcodeDescriptor() {
   });
 }
 
-function zcodeHooksConfig(hookForEvent = (event) => (
-  buildZcodeProcessHook("/node", "/app/hooks/zcode-hook.js", event)
-)) {
+function zcodeHooksConfig(
+  hookForEvent = (event) => buildZcodeProcessHook("/node", "/app/hooks/zcode-hook.js", event)
+) {
   const events = {};
   for (const event of ZCODE_HOOK_EVENTS) {
-    events[event] = [{
-      hooks: [hookForEvent(event)],
-    }];
+    events[event] = [
+      {
+        hooks: [hookForEvent(event)],
+      },
+    ];
   }
   return { hooks: { enabled: true, events } };
 }
@@ -417,11 +471,17 @@ function codexDescriptor() {
 function codexHooksConfig(events) {
   const hooks = {};
   for (const event of events) {
-    hooks[event] = [{ hooks: [{
-      type: "command",
-      command: `"/node" "/app/hooks/codex-hook.js" ${event}`,
-      timeout: event === "PermissionRequest" ? 600 : 30,
-    }] }];
+    hooks[event] = [
+      {
+        hooks: [
+          {
+            type: "command",
+            command: `"/node" "/app/hooks/codex-hook.js" ${event}`,
+            timeout: event === "PermissionRequest" ? 600 : 30,
+          },
+        ],
+      },
+    ];
   }
   return { hooks };
 }
@@ -465,9 +525,23 @@ describe("checkAgentIntegrations", () => {
     });
     writeJson(descriptor.configPath, {
       version: 1,
-      hooks: { stop: [{ command: buildCursorHookCommand(process.execPath, descriptor.scriptPath, process.platform) }] },
+      hooks: {
+        stop: [
+          {
+            command: buildCursorHookCommand(
+              process.execPath,
+              descriptor.scriptPath,
+              process.platform
+            ),
+          },
+        ],
+      },
     });
-    assert.strictEqual(runOne(descriptor, { platform: process.platform, validateCommand: validateHookCommand }).status, "ok");
+    assert.strictEqual(
+      runOne(descriptor, { platform: process.platform, validateCommand: validateHookCommand })
+        .status,
+      "ok"
+    );
 
     writeJson(descriptor.configPath, {
       version: 1,
@@ -500,19 +574,26 @@ describe("checkAgentIntegrations", () => {
       dependencies: {},
       dsh: { profile: { bundles: [] } },
     };
-    const pluginDir = path.join(descriptor.configPath, "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"));
+    const pluginDir = path.join(
+      descriptor.configPath,
+      "node_modules",
+      ...BRIDGE_PACKAGE_NAME.split("/")
+    );
     const bundleHash = dshInstallTest.hashBridgeDirectorySync(fs, DSH_BRIDGE_SOURCE_DIR);
     const generationDir = path.join(descriptor.dshManagedRoot, "generations", bundleHash);
     if (mode !== "absent") {
-      manifest.dependencies[BRIDGE_PACKAGE_NAME] = mode === "healthy"
-        ? `file:${generationDir}`
-        : `file:${pluginDir}`;
+      manifest.dependencies[BRIDGE_PACKAGE_NAME] =
+        mode === "healthy" ? `file:${generationDir}` : `file:${pluginDir}`;
       manifest.dsh.profile.bundles.push(BRIDGE_PACKAGE_NAME);
     }
     writeJson(manifestPath, manifest);
     if (mode === "healthy" || mode === "foreign") {
       if (mode === "healthy") fs.cpSync(DSH_BRIDGE_SOURCE_DIR, pluginDir, { recursive: true });
-      else writeJson(path.join(pluginDir, "package.json"), { name: BRIDGE_PACKAGE_NAME, version: "0.0.0" });
+      else
+        writeJson(path.join(pluginDir, "package.json"), {
+          name: BRIDGE_PACKAGE_NAME,
+          version: "0.0.0",
+        });
       if (mode === "healthy") {
         fs.cpSync(DSH_BRIDGE_SOURCE_DIR, generationDir, { recursive: true });
         const marker = {
@@ -535,7 +616,10 @@ describe("checkAgentIntegrations", () => {
     const absent = runOne(descriptor);
     assert.strictEqual(absent.status, "not-connected");
     assert.strictEqual(absent.bridgeHealth, "absent");
-    assert.deepStrictEqual(absent.fixAction, { type: "agent-integration", agentId: "deepseek-harness" });
+    assert.deepStrictEqual(absent.fixAction, {
+      type: "agent-integration",
+      agentId: "deepseek-harness",
+    });
 
     writeDshProfile(descriptor, "healthy");
     const healthy = runOne(descriptor);
@@ -557,7 +641,12 @@ describe("checkAgentIntegrations", () => {
   it("surfaces a persistent DSH unknown-mutation latch as repairable inspection required", () => {
     const descriptor = dshDescriptor();
     writeDshProfile(descriptor, "healthy");
-    const managedRoot = path.join(path.dirname(descriptor.parentDir), ".clawd", "integrations", "deepseek-harness");
+    const managedRoot = path.join(
+      path.dirname(descriptor.parentDir),
+      ".clawd",
+      "integrations",
+      "deepseek-harness"
+    );
     writeJson(path.join(managedRoot, "inspection-required.json"), {
       owner: MANAGED_OWNER,
       schemaVersion: 1,
@@ -566,7 +655,10 @@ describe("checkAgentIntegrations", () => {
     const detail = runOne(descriptor, { dshManagedRoot: managedRoot });
     assert.strictEqual(detail.status, "broken-path");
     assert.strictEqual(detail.bridgeHealth, "inspection-required");
-    assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "deepseek-harness" });
+    assert.deepStrictEqual(detail.fixAction, {
+      type: "agent-integration",
+      agentId: "deepseek-harness",
+    });
   });
 
   it("returns not-installed when parent dir is missing", () => {
@@ -664,16 +756,33 @@ describe("checkAgentIntegrations", () => {
       nested: true,
     });
     const healthy = {
-      hooks: { Stop: [{ matcher: "", hooks: [{ type: "command", command: '"/node" "/app/hooks/clawd-hook.js" Stop' }] }] },
+      hooks: {
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"/node" "/app/hooks/clawd-hook.js" Stop' }],
+          },
+        ],
+      },
     };
     writeJson(descriptor.configPath, healthy);
     const workDir = path.join(path.dirname(descriptor.parentDir), ".claude-work");
     fs.mkdirSync(workDir, { recursive: true });
     writeJson(path.join(workDir, "settings.json"), { hooks: {} });
     const prefs = {
-      agents: { "claude-code": { integrationInstalled: true, enabled: true, configDirs: [{ dir: workDir, label: "" }] } },
+      agents: {
+        "claude-code": {
+          integrationInstalled: true,
+          enabled: true,
+          configDirs: [{ dir: workDir, label: "" }],
+        },
+      },
     };
-    const validateCommand = () => ({ ok: true, nodeBin: "/node", scriptPath: "/app/hooks/clawd-hook.js" });
+    const validateCommand = () => ({
+      ok: true,
+      nodeBin: "/node",
+      scriptPath: "/app/hooks/clawd-hook.js",
+    });
 
     const primaryOnly = runOne(descriptor, { validateCommand });
     assert.strictEqual(primaryOnly.configDirs, undefined);
@@ -682,10 +791,13 @@ describe("checkAgentIntegrations", () => {
     assert.strictEqual(broken.status, "not-connected");
     assert.strictEqual(broken.level, "warning");
     assert.match(broken.detail, /^work: /);
-    assert.deepStrictEqual(broken.configDirs.map((entry) => [entry.dir, entry.status]), [
-      [descriptor.parentDir, primaryOnly.status],
-      [workDir, "not-connected"],
-    ]);
+    assert.deepStrictEqual(
+      broken.configDirs.map((entry) => [entry.dir, entry.status]),
+      [
+        [descriptor.parentDir, primaryOnly.status],
+        [workDir, "not-connected"],
+      ]
+    );
     assert.deepStrictEqual(broken.fixAction, { type: "agent-integration", agentId: "claude-code" });
 
     writeJson(path.join(workDir, "settings.json"), healthy);
@@ -717,10 +829,12 @@ describe("checkAgentIntegrations", () => {
     });
     writeJson(descriptor.configPath, {
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ command: '"/node" "/app/hooks/clawd-hook.js" Stop' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ command: '"/node" "/app/hooks/clawd-hook.js" Stop' }],
+          },
+        ],
       },
     });
 
@@ -774,7 +888,11 @@ describe("checkAgentIntegrations", () => {
     assert.strictEqual(detail.status, "source-script-missing");
     assert.match(detail.detail, /reinstall or re-extract/i);
     assert.strictEqual(detail.claudeHookRuntimeStatus.degradedReason, "source-script-missing");
-    assert.strictEqual(detail.fixAction, undefined, "source-script-missing must not offer a configuration Repair");
+    assert.strictEqual(
+      detail.fixAction,
+      undefined,
+      "source-script-missing must not offer a configuration Repair"
+    );
   });
 
   it("explains when an env-indirected Claude hook is preserved because Node is unresolved (#852)", () => {
@@ -812,8 +930,14 @@ describe("checkAgentIntegrations", () => {
     writeJson(descriptor.configPath, {
       hooks: {
         Stop: [
-          { matcher: "", hooks: [{ type: "command", command: '"node" "/app/hooks/clawd-hook.js" Stop' }] },
-          { matcher: "", hooks: [{ type: "command", command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" Stop' }] },
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"node" "/app/hooks/clawd-hook.js" Stop' }],
+          },
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" Stop' }],
+          },
         ],
       },
     });
@@ -828,11 +952,19 @@ describe("checkAgentIntegrations", () => {
       },
     });
 
-    assert.strictEqual(detail.status, "needs-review", "generic marker success must not hide the degraded env diagnostic");
+    assert.strictEqual(
+      detail.status,
+      "needs-review",
+      "generic marker success must not hide the degraded env diagnostic"
+    );
     assert.strictEqual(detail.level, "warning");
     assert.match(detail.detail, /CLAWD_HOOK_PATH/);
     assert.strictEqual(detail.claudeHookRuntimeStatus.degradedReason, "env-indirection-unverified");
-    assert.strictEqual(detail.fixAction, undefined, "unverified ownership must not offer a destructive automatic Fix");
+    assert.strictEqual(
+      detail.fixAction,
+      undefined,
+      "unverified ownership must not offer a destructive automatic Fix"
+    );
   });
 
   it("does not let a stale env runtime diagnostic hide a corrupt Claude settings file (#852)", () => {
@@ -898,7 +1030,11 @@ describe("checkAgentIntegrations", () => {
 
     const detail = runOne(descriptor, {
       server: {
-        getClaudeHookHealthStatus: () => ({ status: "guarded", issueSignature: "v1:managed-hooks", at: 3000 }),
+        getClaudeHookHealthStatus: () => ({
+          status: "guarded",
+          issueSignature: "v1:managed-hooks",
+          at: 3000,
+        }),
       },
     });
 
@@ -923,7 +1059,11 @@ describe("checkAgentIntegrations", () => {
 
     const detail = runOne(descriptor, {
       server: {
-        getClaudeHookHealthStatus: () => ({ status: "manual-fix-required", issueSignature: "v1:core-script-path", at: 1000 }),
+        getClaudeHookHealthStatus: () => ({
+          status: "manual-fix-required",
+          issueSignature: "v1:core-script-path",
+          at: 1000,
+        }),
       },
     });
 
@@ -959,9 +1099,11 @@ describe("checkAgentIntegrations", () => {
     const descriptor = baseDescriptor({ nested: true });
     writeJson(descriptor.configPath, {
       hooks: {
-        Stop: [{
-          hooks: [{ command: '"/node" "/app/hooks/test-hook.js"' }],
-        }],
+        Stop: [
+          {
+            hooks: [{ command: '"/node" "/app/hooks/test-hook.js"' }],
+          },
+        ],
       },
     });
 
@@ -1009,10 +1151,18 @@ describe("checkAgentIntegrations", () => {
     });
     writeJson(descriptor.configPath, {
       hooks: {
-        BeforeTool: [{
-          matcher: "*",
-          hooks: [{ name: "clawd", type: "command", command: '"/node" "/app/hooks/gemini-hook.js" BeforeTool' }],
-        }],
+        BeforeTool: [
+          {
+            matcher: "*",
+            hooks: [
+              {
+                name: "clawd",
+                type: "command",
+                command: '"/node" "/app/hooks/gemini-hook.js" BeforeTool',
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1040,7 +1190,10 @@ describe("checkAgentIntegrations", () => {
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "not-connected");
     assert.strictEqual(detail.level, "warning");
-    assert.strictEqual(detail.detail, "Gemini hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events");
+    assert.strictEqual(
+      detail.detail,
+      "Gemini hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events"
+    );
     assert.deepStrictEqual(detail.supplementary, {
       key: "gemini_hooks",
       value: "disabled-global",
@@ -1057,10 +1210,18 @@ describe("checkAgentIntegrations", () => {
     });
     writeJson(descriptor.configPath, {
       hooks: {
-        BeforeTool: [{
-          matcher: "*",
-          hooks: [{ name: "clawd", type: "command", command: '"/node" "/app/hooks/gemini-hook.js" BeforeTool' }],
-        }],
+        BeforeTool: [
+          {
+            matcher: "*",
+            hooks: [
+              {
+                name: "clawd",
+                type: "command",
+                command: '"/node" "/app/hooks/gemini-hook.js" BeforeTool',
+              },
+            ],
+          },
+        ],
       },
       hooksConfig: {
         enabled: false,
@@ -1069,7 +1230,10 @@ describe("checkAgentIntegrations", () => {
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "not-connected");
-    assert.strictEqual(detail.detail, "Gemini hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events");
+    assert.strictEqual(
+      detail.detail,
+      "Gemini hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events"
+    );
     assert.deepStrictEqual(detail.supplementary, {
       key: "gemini_hooks",
       value: "disabled-global",
@@ -1134,7 +1298,10 @@ describe("checkAgentIntegrations", () => {
 
     assert.strictEqual(detail.status, "not-connected");
     assert.strictEqual(detail.eventSource, "hook");
-    assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "antigravity-cli" });
+    assert.deepStrictEqual(detail.fixAction, {
+      type: "agent-integration",
+      agentId: "antigravity-cli",
+    });
   });
 
   it("validates Antigravity hooks for every required event", () => {
@@ -1163,17 +1330,15 @@ describe("checkAgentIntegrations", () => {
     const descriptor = antigravityDescriptor();
     const nodeBin = "C:\\Program Files\\nodejs\\node.exe";
     const scriptPath = "D:/app/hooks/antigravity-hook.js";
-    writeAntigravityHooks(descriptor, antigravityHooksConfig((event) =>
-      antigravityInstallTest.buildWindowsAntigravityHookCommand(
-        nodeBin,
-        scriptPath,
-        event,
-        {
+    writeAntigravityHooks(
+      descriptor,
+      antigravityHooksConfig((event) =>
+        antigravityInstallTest.buildWindowsAntigravityHookCommand(nodeBin, scriptPath, event, {
           platform: "win32",
           powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        }
+        })
       )
-    ));
+    );
 
     const seen = [];
     const detail = runOne(descriptor, {
@@ -1198,10 +1363,14 @@ describe("checkAgentIntegrations", () => {
     const descriptor = antigravityDescriptor();
     writeAntigravityHooks(descriptor, {
       clawd: {
-        PreToolUse: [{
-          matcher: "*",
-          hooks: [{ type: "command", command: '"/node" "/app/hooks/antigravity-hook.js" PreToolUse' }],
-        }],
+        PreToolUse: [
+          {
+            matcher: "*",
+            hooks: [
+              { type: "command", command: '"/node" "/app/hooks/antigravity-hook.js" PreToolUse' },
+            ],
+          },
+        ],
       },
     });
 
@@ -1211,7 +1380,10 @@ describe("checkAgentIntegrations", () => {
     assert.strictEqual(detail.level, "warning");
     assert.ok(detail.missingAntigravityHookEvents.includes("PreInvocation"));
     assert.ok(detail.missingAntigravityHookEvents.includes("Stop"));
-    assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "antigravity-cli" });
+    assert.deepStrictEqual(detail.fixAction, {
+      type: "agent-integration",
+      agentId: "antigravity-cli",
+    });
   });
 
   it("returns broken-path when Antigravity hook commands fail validation", () => {
@@ -1230,7 +1402,10 @@ describe("checkAgentIntegrations", () => {
     assert.strictEqual(detail.status, "broken-path");
     assert.strictEqual(detail.hookCommandIssue, "scriptPath-missing");
     assert.strictEqual(detail.brokenAntigravityHookEvent, "PreInvocation");
-    assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "antigravity-cli" });
+    assert.deepStrictEqual(detail.fixAction, {
+      type: "agent-integration",
+      agentId: "antigravity-cli",
+    });
   });
 
   it("validates Qwen Code hooks for every required event", () => {
@@ -1264,17 +1439,15 @@ describe("checkAgentIntegrations", () => {
     const descriptor = qwenDescriptor();
     const nodeBin = "C:\\Program Files\\nodejs\\node.exe";
     const scriptPath = "D:/app/hooks/qwen-code-hook.js";
-    writeJson(descriptor.configPath, qwenHooksConfig((event) =>
-      buildQwenCodeHookCommand(
-        nodeBin,
-        scriptPath,
-        event,
-        {
+    writeJson(
+      descriptor.configPath,
+      qwenHooksConfig((event) =>
+        buildQwenCodeHookCommand(nodeBin, scriptPath, event, {
           platform: "win32",
           powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        }
+        })
       )
-    ));
+    );
 
     const seen = [];
     const detail = runOne(descriptor, {
@@ -1299,10 +1472,18 @@ describe("checkAgentIntegrations", () => {
     const descriptor = qwenDescriptor();
     writeJson(descriptor.configPath, {
       hooks: {
-        PreToolUse: [{
-          matcher: "*",
-          hooks: [{ name: "clawd", type: "command", command: '"/node" "/app/hooks/qwen-code-hook.js" PreToolUse' }],
-        }],
+        PreToolUse: [
+          {
+            matcher: "*",
+            hooks: [
+              {
+                name: "clawd",
+                type: "command",
+                command: '"/node" "/app/hooks/qwen-code-hook.js" PreToolUse',
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1326,7 +1507,10 @@ describe("checkAgentIntegrations", () => {
 
     assert.strictEqual(detail.status, "not-connected");
     assert.strictEqual(detail.level, "warning");
-    assert.strictEqual(detail.detail, "Qwen Code hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events");
+    assert.strictEqual(
+      detail.detail,
+      "Qwen Code hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events"
+    );
     assert.deepStrictEqual(detail.supplementary, {
       key: "qwen_hooks",
       value: "disabled-global",
@@ -1421,9 +1605,11 @@ describe("checkAgentIntegrations", () => {
     const descriptor = zcodeDescriptor();
     const config = zcodeHooksConfig();
     config.hooks.events.Stop.push({
-      hooks: [buildZcodeProcessHook("/node", "/app/hooks/zcode-hook.js", "Stop", {
-        enabled: false,
-      })],
+      hooks: [
+        buildZcodeProcessHook("/node", "/app/hooks/zcode-hook.js", "Stop", {
+          enabled: false,
+        }),
+      ],
     });
     writeJson(descriptor.configPath, config);
 
@@ -1465,9 +1651,18 @@ describe("checkAgentIntegrations", () => {
     const descriptor = zcodeDescriptor();
     const config = zcodeHooksConfig();
     // Replace Clawd's entry with a user's own security hook.
-    config.hooks.events.PermissionRequest = [{
-      hooks: [{ type: "process", command: "/node", args: ["/Users/dev/security-hook.js", "PermissionRequest"], timeoutMs: 30000 }],
-    }];
+    config.hooks.events.PermissionRequest = [
+      {
+        hooks: [
+          {
+            type: "process",
+            command: "/node",
+            args: ["/Users/dev/security-hook.js", "PermissionRequest"],
+            timeoutMs: 30000,
+          },
+        ],
+      },
+    ];
     writeJson(descriptor.configPath, config);
 
     const detail = runOne(descriptor);
@@ -1484,9 +1679,11 @@ describe("checkAgentIntegrations", () => {
   it("reports a nested non-command PermissionRequest hook as a conflict without offering a Fix", () => {
     const descriptor = zcodeDescriptor();
     const config = zcodeHooksConfig();
-    config.hooks.events.PermissionRequest = [{
-      hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }],
-    }];
+    config.hooks.events.PermissionRequest = [
+      {
+        hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }],
+      },
+    ];
     writeJson(descriptor.configPath, config);
 
     const detail = runOne(descriptor);
@@ -1502,7 +1699,14 @@ describe("checkAgentIntegrations", () => {
     const descriptor = zcodeDescriptor();
     const config = zcodeHooksConfig();
     config.hooks.events.PermissionRequest.push({
-      hooks: [{ type: "process", command: "/node", args: ["/Users/dev/security-hook.js", "PermissionRequest"], timeoutMs: 30000 }],
+      hooks: [
+        {
+          type: "process",
+          command: "/node",
+          args: ["/Users/dev/security-hook.js", "PermissionRequest"],
+          timeoutMs: 30000,
+        },
+      ],
     });
     writeJson(descriptor.configPath, config);
 
@@ -1516,9 +1720,12 @@ describe("checkAgentIntegrations", () => {
   it("validates Windows ZCode process hooks with a spaced absolute node path", () => {
     const descriptor = zcodeDescriptor();
     const scriptPath = "D:/app/hooks/zcode-hook.js";
-    writeJson(descriptor.configPath, zcodeHooksConfig((event) => (
-      buildZcodeProcessHook("C:\\Program Files\\nodejs\\node.exe", scriptPath, event)
-    )));
+    writeJson(
+      descriptor.configPath,
+      zcodeHooksConfig((event) =>
+        buildZcodeProcessHook("C:\\Program Files\\nodejs\\node.exe", scriptPath, event)
+      )
+    );
 
     const detail = runOne(descriptor, {
       platform: "win32",
@@ -1590,19 +1797,17 @@ describe("checkAgentIntegrations", () => {
   it("still validates legacy Windows EncodedCommand hooks before migration", () => {
     const descriptor = zcodeDescriptor();
     const scriptPath = "D:/app/hooks/zcode-hook.js";
-    writeJson(descriptor.configPath, zcodeHooksConfig((event) => ({
-      type: "command",
-      command: buildZcodeHookCommand(
-        "C:\\Program Files\\nodejs\\node.exe",
-        scriptPath,
-        event,
-        {
+    writeJson(
+      descriptor.configPath,
+      zcodeHooksConfig((event) => ({
+        type: "command",
+        command: buildZcodeHookCommand("C:\\Program Files\\nodejs\\node.exe", scriptPath, event, {
           platform: "win32",
           powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-        }
-      ),
-      timeoutMs: 30000,
-    })));
+        }),
+        timeoutMs: 30000,
+      }))
+    );
 
     const seen = [];
     const detail = runOne(descriptor, {
@@ -1636,10 +1841,16 @@ describe("checkAgentIntegrations", () => {
 
   it("annotates healthy TraeCode hooks with an enable-in-Trae notice", () => {
     const descriptor = managedFileDescriptor("traecode", ".trae-cn");
-    writeJson(descriptor.configPath, { hooks: nestedHooksConfig(TRAECODE_HOOK_EVENTS, "traecode-hook.js") });
+    writeJson(descriptor.configPath, {
+      hooks: nestedHooksConfig(TRAECODE_HOOK_EVENTS, "traecode-hook.js"),
+    });
 
     const detail = runOne(descriptor, {
-      validateCommand: () => ({ ok: true, nodeBin: "/node", scriptPath: "/app/hooks/traecode-hook.js" }),
+      validateCommand: () => ({
+        ok: true,
+        nodeBin: "/node",
+        scriptPath: "/app/hooks/traecode-hook.js",
+      }),
     });
 
     assert.strictEqual(detail.status, "ok");
@@ -1662,9 +1873,11 @@ describe("checkAgentIntegrations", () => {
     const descriptor = qoderDescriptor();
     const nodeBin = "C:\\Program Files\\nodejs\\node.exe";
     const scriptPath = "D:/app/hooks/qoder-hook.js";
-    writeJson(descriptor.configPath, { hooks: qoderHooksConfig((event) =>
-      buildQoderHookCommand(nodeBin, scriptPath, event, { platform: "win32" })
-    ) });
+    writeJson(descriptor.configPath, {
+      hooks: qoderHooksConfig((event) =>
+        buildQoderHookCommand(nodeBin, scriptPath, event, { platform: "win32" })
+      ),
+    });
 
     const seen = [];
     const detail = runOne(descriptor, {
@@ -1686,11 +1899,13 @@ describe("checkAgentIntegrations", () => {
     const descriptor = qoderDescriptor();
     const nodeBin = "C:\\Program Files\\nodejs\\node.exe";
     const scriptPath = "D:/app/hooks/qoder-hook.js";
-    writeJson(descriptor.configPath, { hooks: qoderHooksConfig((event) =>
-      buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, [event], {
-        powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
-      })
-    ) });
+    writeJson(descriptor.configPath, {
+      hooks: qoderHooksConfig((event) =>
+        buildWindowsEncodedNodeHookCommand(nodeBin, scriptPath, [event], {
+          powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+        })
+      ),
+    });
 
     const seen = [];
     const detail = runOne(descriptor, {
@@ -1718,16 +1933,21 @@ describe("checkAgentIntegrations", () => {
 
   it("warns and offers repair when required file-mode hook events are missing", () => {
     for (const descriptor of [qoderDescriptor(), reasonixDescriptor(), qoderWorkDescriptor()]) {
-      const hooks = descriptor.agentId === "reasonix"
-        ? flatHooksConfig(descriptor.hookEvents, descriptor.marker)
-        : nestedHooksConfig(descriptor.hookEvents, descriptor.marker);
+      const hooks =
+        descriptor.agentId === "reasonix"
+          ? flatHooksConfig(descriptor.hookEvents, descriptor.marker)
+          : nestedHooksConfig(descriptor.hookEvents, descriptor.marker);
       const firstEvent = descriptor.hookEvents[0];
       writeJson(descriptor.configPath, { hooks: { [firstEvent]: hooks[firstEvent] } });
 
       const detail = runOne(descriptor);
       assert.strictEqual(detail.status, "not-connected", descriptor.agentId);
       assert.strictEqual(detail.commandCount, 1, descriptor.agentId);
-      assert.deepStrictEqual(detail.missingHookEvents, descriptor.hookEvents.slice(1), descriptor.agentId);
+      assert.deepStrictEqual(
+        detail.missingHookEvents,
+        descriptor.hookEvents.slice(1),
+        descriptor.agentId
+      );
       assert.deepStrictEqual(detail.fixAction, {
         type: "agent-integration",
         agentId: descriptor.agentId,
@@ -1798,8 +2018,16 @@ describe("checkAgentIntegrations", () => {
       parentDir: currentDir,
       configPath: path.join(currentDir, "settings.json"),
       configTargets: [
-        { label: "workbuddy-ai", parentDir: currentDir, configPath: path.join(currentDir, "settings.json") },
-        { label: "legacy", parentDir: legacyDir, configPath: path.join(legacyDir, "settings.json") },
+        {
+          label: "workbuddy-ai",
+          parentDir: currentDir,
+          configPath: path.join(currentDir, "settings.json"),
+        },
+        {
+          label: "legacy",
+          parentDir: legacyDir,
+          configPath: path.join(legacyDir, "settings.json"),
+        },
       ],
     };
     fs.mkdirSync(legacyDir, { recursive: true });
@@ -1831,14 +2059,15 @@ describe("checkAgentIntegrations", () => {
     const brokenEvent = descriptor.hookEvents[3];
 
     const detail = runOne(descriptor, {
-      validateCommand: (command) => command.endsWith(` ${brokenEvent}`)
-        ? {
-          ok: false,
-          issue: "scriptPath-missing",
-          nodeBin: "/node",
-          scriptPath: "/missing/workbuddy-hook.js",
-        }
-        : { ok: true, nodeBin: "/node", scriptPath: "/app/hooks/workbuddy-hook.js" },
+      validateCommand: (command) =>
+        command.endsWith(` ${brokenEvent}`)
+          ? {
+              ok: false,
+              issue: "scriptPath-missing",
+              nodeBin: "/node",
+              scriptPath: "/missing/workbuddy-hook.js",
+            }
+          : { ok: true, nodeBin: "/node", scriptPath: "/app/hooks/workbuddy-hook.js" },
     });
 
     assert.strictEqual(detail.status, "broken-path");
@@ -1968,7 +2197,10 @@ describe("checkAgentIntegrations", () => {
     const detail = runOne(descriptor);
 
     assert.strictEqual(detail.status, "not-connected");
-    assert.strictEqual(detail.detail, "Antigravity Clawd hooks are disabled in hooks.json; Clawd preserves this user setting and will not receive hook events");
+    assert.strictEqual(
+      detail.detail,
+      "Antigravity Clawd hooks are disabled in hooks.json; Clawd preserves this user setting and will not receive hook events"
+    );
     assert.deepStrictEqual(detail.supplementary, {
       key: "antigravity_hooks",
       value: "disabled-clawd",
@@ -2041,7 +2273,11 @@ describe("checkAgentIntegrations", () => {
       parentDir: legacyDir,
       configPath: path.join(legacyDir, "config.toml"),
       configTargets: [
-        { label: "kimi-code", parentDir: kimiCodeDir, configPath: path.join(kimiCodeDir, "config.toml") },
+        {
+          label: "kimi-code",
+          parentDir: kimiCodeDir,
+          configPath: path.join(kimiCodeDir, "config.toml"),
+        },
         { label: "legacy", parentDir: legacyDir, configPath: path.join(legacyDir, "config.toml") },
       ],
     });
@@ -2071,7 +2307,11 @@ describe("checkAgentIntegrations", () => {
       parentDir: legacyDir,
       configPath: path.join(legacyDir, "config.toml"),
       configTargets: [
-        { label: "kimi-code", parentDir: kimiCodeDir, configPath: path.join(kimiCodeDir, "config.toml") },
+        {
+          label: "kimi-code",
+          parentDir: kimiCodeDir,
+          configPath: path.join(kimiCodeDir, "config.toml"),
+        },
         { label: "legacy", parentDir: legacyDir, configPath: path.join(legacyDir, "config.toml") },
       ],
     });
@@ -2098,7 +2338,11 @@ describe("checkAgentIntegrations", () => {
       parentDir: legacyDir,
       configPath: path.join(legacyDir, "config.toml"),
       configTargets: [
-        { label: "kimi-code", parentDir: kimiCodeDir, configPath: path.join(kimiCodeDir, "config.toml") },
+        {
+          label: "kimi-code",
+          parentDir: kimiCodeDir,
+          configPath: path.join(kimiCodeDir, "config.toml"),
+        },
         { label: "legacy", parentDir: legacyDir, configPath: path.join(legacyDir, "config.toml") },
       ],
     });
@@ -2123,7 +2367,6 @@ describe("checkAgentIntegrations", () => {
     });
   });
 
-
   // #544: Windows Clawd writes dual-field entries — commandWindows carries
   // the PowerShell form codex actually runs on Windows, command carries a
   // WSL-interop form only executable inside WSL. The doctor must validate
@@ -2136,11 +2379,19 @@ describe("checkAgentIntegrations", () => {
     const interopForm = '"/mnt/c/Program Files/nodejs/node.exe" "D:/app/hooks/codex-hook.js"';
     const settings = {
       hooks: {
-        Stop: [{ hooks: [{ type: "command", command: interopForm, commandWindows: psForm, timeout: 30 }] }],
+        Stop: [
+          {
+            hooks: [{ type: "command", command: interopForm, commandWindows: psForm, timeout: 30 }],
+          },
+        ],
       },
     };
     writeJson(descriptor.configPath, settings);
-    fs.writeFileSync(descriptor.supplementary.configPath, codexTrustState(descriptor, settings, "win32"), "utf8");
+    fs.writeFileSync(
+      descriptor.supplementary.configPath,
+      codexTrustState(descriptor, settings, "win32"),
+      "utf8"
+    );
 
     const seen = [];
     const result = checkAgentIntegrations({
@@ -2169,11 +2420,19 @@ describe("checkAgentIntegrations", () => {
     const interopForm = '"/mnt/c/Program Files/nodejs/node.exe" "D:/app/hooks/codex-hook.js"';
     const settings = {
       hooks: {
-        Stop: [{ hooks: [{ type: "command", command: interopForm, commandWindows: psForm, timeout: 30 }] }],
+        Stop: [
+          {
+            hooks: [{ type: "command", command: interopForm, commandWindows: psForm, timeout: 30 }],
+          },
+        ],
       },
     };
     writeJson(descriptor.configPath, settings);
-    fs.writeFileSync(descriptor.supplementary.configPath, codexTrustState(descriptor, settings, "linux"), "utf8");
+    fs.writeFileSync(
+      descriptor.supplementary.configPath,
+      codexTrustState(descriptor, settings, "linux"),
+      "utf8"
+    );
 
     const seen = [];
     const result = checkAgentIntegrations({
@@ -2184,7 +2443,11 @@ describe("checkAgentIntegrations", () => {
       platform: "linux",
       validateCommand: (command) => {
         seen.push(command);
-        return { ok: true, nodeBin: "/mnt/c/Program Files/nodejs/node.exe", scriptPath: "D:/app/hooks/codex-hook.js" };
+        return {
+          ok: true,
+          nodeBin: "/mnt/c/Program Files/nodejs/node.exe",
+          scriptPath: "D:/app/hooks/codex-hook.js",
+        };
       },
     });
 
@@ -2240,12 +2503,18 @@ describe("checkAgentIntegrations", () => {
     )} ${CODEX_WINDOWS_STABLE_ARG}`;
     const settings = {
       hooks: {
-        Stop: [{ hooks: [{
-          type: "command",
-          command: '"node.exe" "/mnt/c/app/hooks/codex-hook.js" --clawd-wsl-interop',
-          commandWindows,
-          timeout: 30,
-        }] }],
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: '"node.exe" "/mnt/c/app/hooks/codex-hook.js" --clawd-wsl-interop',
+                commandWindows,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     };
     writeJson(descriptor.configPath, settings);
@@ -2347,7 +2616,11 @@ describe("checkAgentIntegrations", () => {
     const events = ["PermissionRequest", "Stop"];
     const settings = codexHooksConfig(events);
     writeJson(descriptor.configPath, settings);
-    fs.writeFileSync(descriptor.supplementary.configPath, codexTrustState(descriptor, settings), "utf8");
+    fs.writeFileSync(
+      descriptor.supplementary.configPath,
+      codexTrustState(descriptor, settings),
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "ok");
@@ -2422,8 +2695,10 @@ describe("checkAgentIntegrations", () => {
 
     writeJson(descriptor.configPath, {
       hooks: [
-        baseEntry("AgentSpawn"), baseEntry("UserPromptSubmit"),
-        baseEntry("PostToolUse"), baseEntry("Stop", false),
+        baseEntry("AgentSpawn"),
+        baseEntry("UserPromptSubmit"),
+        baseEntry("PostToolUse"),
+        baseEntry("Stop", false),
       ],
     });
     const disabled = runOne(descriptor, { prefs });
@@ -2432,8 +2707,10 @@ describe("checkAgentIntegrations", () => {
 
     writeJson(descriptor.configPath, {
       hooks: [
-        baseEntry("AgentSpawn"), baseEntry("UserPromptSubmit"),
-        baseEntry("PostToolUse"), baseEntry("Stop"),
+        baseEntry("AgentSpawn"),
+        baseEntry("UserPromptSubmit"),
+        baseEntry("PostToolUse"),
+        baseEntry("Stop"),
       ],
     });
     assert.strictEqual(runOne(descriptor, { prefs }).status, "ok");
@@ -2449,7 +2726,11 @@ describe("checkAgentIntegrations", () => {
     const foreignOnly = runOne(descriptor, { prefs });
     assert.strictEqual(foreignOnly.status, "not-connected");
     assert.strictEqual(foreignOnly.commandCount, 1);
-    assert.deepStrictEqual(foreignOnly.missingHookEvents, ["UserPromptSubmit", "PostToolUse", "Stop"]);
+    assert.deepStrictEqual(foreignOnly.missingHookEvents, [
+      "UserPromptSubmit",
+      "PostToolUse",
+      "Stop",
+    ]);
   });
 
   function piDescriptor() {
@@ -2482,7 +2763,11 @@ describe("checkAgentIntegrations", () => {
   it("reports unmanaged Pi extension directory as needs-review without repair action", () => {
     const descriptor = piDescriptor();
     fs.mkdirSync(descriptor.configPath, { recursive: true });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2498,10 +2783,26 @@ describe("checkAgentIntegrations", () => {
       integration: "pi",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-extension-core.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-runtime.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2518,9 +2819,21 @@ describe("checkAgentIntegrations", () => {
       integration: "pi",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-extension-core.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-runtime.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2539,7 +2852,11 @@ describe("checkAgentIntegrations", () => {
       integration: "pi",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2593,10 +2910,26 @@ describe("checkAgentIntegrations", () => {
       integration: "omp",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "omp-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-runtime.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2613,9 +2946,21 @@ describe("checkAgentIntegrations", () => {
       integration: "omp",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "omp-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2635,7 +2980,11 @@ describe("checkAgentIntegrations", () => {
       integration: "omp",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
 
@@ -2667,8 +3016,16 @@ describe("checkAgentIntegrations", () => {
       integration: "omp",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "omp-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
     const bridgePath = path.join(path.dirname(descriptor.configPath), "clawd-on-desk-omp.ts");
     fs.writeFileSync(bridgePath, "// community bridge\n", "utf8");
 
@@ -2693,10 +3050,18 @@ describe("checkAgentIntegrations", () => {
         integration: foreignIntegration,
         managed: true,
       });
-      fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
+      fs.writeFileSync(
+        path.join(descriptor.configPath, "index.ts"),
+        "export default function() {}\n",
+        "utf8"
+      );
 
       const detail = runOne(descriptor);
-      assert.strictEqual(detail.status, "needs-review", `${descriptor.agentId} on a ${foreignIntegration} marker`);
+      assert.strictEqual(
+        detail.status,
+        "needs-review",
+        `${descriptor.agentId} on a ${foreignIntegration} marker`
+      );
       assert.strictEqual(detail.fixAction, undefined);
     }
   });
@@ -2723,10 +3088,26 @@ describe("checkAgentIntegrations", () => {
       integration: "omp",
       managed: true,
     });
-    fs.writeFileSync(path.join(descriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(descriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "omp-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-runtime.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(descriptor.configPath, "pi-family-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
 
     const alone = runOne(descriptor, { homeDir, env: {} });
     assert.strictEqual(alone.status, "ok", alone.detail);
@@ -2751,10 +3132,26 @@ describe("checkAgentIntegrations", () => {
       integration: "omp",
       managed: true,
     });
-    fs.writeFileSync(path.join(selectedDescriptor.configPath, "index.ts"), "export default function() {}\n", "utf8");
-    fs.writeFileSync(path.join(selectedDescriptor.configPath, "omp-extension-core.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(selectedDescriptor.configPath, "pi-family-extension-runtime.js"), "module.exports = {}\n", "utf8");
-    fs.writeFileSync(path.join(selectedDescriptor.configPath, "pi-family-extension-core.js"), "module.exports = {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(selectedDescriptor.configPath, "index.ts"),
+      "export default function() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(selectedDescriptor.configPath, "omp-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(selectedDescriptor.configPath, "pi-family-extension-runtime.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(selectedDescriptor.configPath, "pi-family-extension-core.js"),
+      "module.exports = {}\n",
+      "utf8"
+    );
     const selected = runOne(selectedDescriptor, { homeDir, env: { OMP_PROFILE: "work" } });
     assert.strictEqual(selected.status, "ok", selected.detail);
     assert.match(selected.detail, /not managed here \(default\)/);
@@ -2789,9 +3186,17 @@ describe("checkAgentIntegrations", () => {
     // Entry + core present, session-ids MISSING — the packaging false-green
     // scenario the two-level closure check exists for (plan §3.4).
     fs.mkdirSync(pluginPath, { recursive: true });
-    fs.writeFileSync(path.join(pluginPath, "index.mjs"), "export default async () => ({});\n", "utf8");
+    fs.writeFileSync(
+      path.join(pluginPath, "index.mjs"),
+      "export default async () => ({});\n",
+      "utf8"
+    );
     fs.mkdirSync(familyDir, { recursive: true });
-    fs.writeFileSync(path.join(familyDir, "core.mjs"), "export function createOpencodeFamilyPlugin() {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(familyDir, "core.mjs"),
+      "export function createOpencodeFamilyPlugin() {}\n",
+      "utf8"
+    );
 
     const descriptor = baseDescriptor({
       agentId: "opencode",
@@ -2819,10 +3224,22 @@ describe("checkAgentIntegrations", () => {
     const pluginPath = path.join(hooksDir, pluginDirName);
     const familyDir = path.join(hooksDir, "opencode-family-plugin");
     fs.mkdirSync(pluginPath, { recursive: true });
-    fs.writeFileSync(path.join(pluginPath, "index.mjs"), "export default async () => ({});\n", "utf8");
+    fs.writeFileSync(
+      path.join(pluginPath, "index.mjs"),
+      "export default async () => ({});\n",
+      "utf8"
+    );
     fs.mkdirSync(familyDir, { recursive: true });
-    fs.writeFileSync(path.join(familyDir, "core.mjs"), "export function createOpencodeFamilyPlugin() {}\n", "utf8");
-    fs.writeFileSync(path.join(familyDir, "session-ids.mjs"), "export function createSessionIdHelpers() {}\n", "utf8");
+    fs.writeFileSync(
+      path.join(familyDir, "core.mjs"),
+      "export function createOpencodeFamilyPlugin() {}\n",
+      "utf8"
+    );
+    fs.writeFileSync(
+      path.join(familyDir, "session-ids.mjs"),
+      "export function createSessionIdHelpers() {}\n",
+      "utf8"
+    );
     return pluginPath;
   }
 
@@ -2879,7 +3296,9 @@ describe("checkAgentIntegrations", () => {
   function mimocodeMergedDescriptor(root, overrides = {}) {
     const parentDir = path.join(root, ".config", "mimocode");
     return mimocodeDescriptor(root, {
-      configCandidates: ["mimocode.jsonc", "mimocode.json", "config.json"].map((name) => path.join(parentDir, name)),
+      configCandidates: ["mimocode.jsonc", "mimocode.json", "config.json"].map((name) =>
+        path.join(parentDir, name)
+      ),
       ...overrides,
     });
   }
@@ -2888,12 +3307,23 @@ describe("checkAgentIntegrations", () => {
     const root = makeTempDir();
     const pluginPath = makeValidFamilyPlugin(root, "mimocode-plugin");
     const descriptor = mimocodeMergedDescriptor(root);
-    fs.writeFileSync(path.join(path.dirname(descriptor.configPath), "mimocode.json"), JSON.stringify({ plugin: [pluginPath] }), "utf8");
-    fs.writeFileSync(descriptor.configPath, '{\n  // prefs only\n  "model": "mimo/base",\n}\n', "utf8");
+    fs.writeFileSync(
+      path.join(path.dirname(descriptor.configPath), "mimocode.json"),
+      JSON.stringify({ plugin: [pluginPath] }),
+      "utf8"
+    );
+    fs.writeFileSync(
+      descriptor.configPath,
+      '{\n  // prefs only\n  "model": "mimo/base",\n}\n',
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "ok", `expected ok, got ${detail.status}: ${detail.detail}`);
-    assert.ok(detail.configPath.endsWith("mimocode.json"), "detail must point at the file whose plugin is live");
+    assert.ok(
+      detail.configPath.endsWith("mimocode.json"),
+      "detail must point at the file whose plugin is live"
+    );
   });
 
   it("merged view: a managed entry MASKED by a higher-priority plugin array is not connected", () => {
@@ -2903,10 +3333,18 @@ describe("checkAgentIntegrations", () => {
     // .jsonc declares plugin (empty) → it REPLACES .json's array at runtime,
     // so the valid entry in .json is dead. The doctor must see the merge.
     fs.writeFileSync(descriptor.configPath, '{\n  "plugin": [],\n}\n', "utf8");
-    fs.writeFileSync(path.join(path.dirname(descriptor.configPath), "mimocode.json"), JSON.stringify({ plugin: [pluginPath] }), "utf8");
+    fs.writeFileSync(
+      path.join(path.dirname(descriptor.configPath), "mimocode.json"),
+      JSON.stringify({ plugin: [pluginPath] }),
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
-    assert.strictEqual(detail.status, "not-connected", `masked entry must not count: ${detail.detail}`);
+    assert.strictEqual(
+      detail.status,
+      "not-connected",
+      `masked entry must not count: ${detail.detail}`
+    );
   });
 
   it("merged view: no candidate exists → not-connected missing", () => {
@@ -2921,11 +3359,18 @@ describe("checkAgentIntegrations", () => {
     const root = makeTempDir();
     const descriptor = mimocodeMergedDescriptor(root);
     fs.writeFileSync(descriptor.configPath, '{\n  "plugin": [],\n}\n', "utf8");
-    fs.writeFileSync(path.join(path.dirname(descriptor.configPath), "mimocode.json"), "{ broken", "utf8");
+    fs.writeFileSync(
+      path.join(path.dirname(descriptor.configPath), "mimocode.json"),
+      "{ broken",
+      "utf8"
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "config-corrupt");
-    assert.ok(detail.detail.includes("mimocode.json"), `detail must name the corrupt file: ${detail.detail}`);
+    assert.ok(
+      detail.detail.includes("mimocode.json"),
+      `detail must name the corrupt file: ${detail.detail}`
+    );
   });
 
   // #825: opencode's global config is a MERGE of config.json → opencode.json →
@@ -2943,7 +3388,9 @@ describe("checkAgentIntegrations", () => {
       configPath: path.join(parentDir, "opencode.json"),
       detection: "opencode-plugin",
       configJsonc: true,
-      configCandidates: ["opencode.jsonc", "opencode.json", "config.json"].map((n) => path.join(parentDir, n)),
+      configCandidates: ["opencode.jsonc", "opencode.json", "config.json"].map((n) =>
+        path.join(parentDir, n)
+      ),
       ...overrides,
     });
   }
@@ -2954,10 +3401,17 @@ describe("checkAgentIntegrations", () => {
     const descriptor = opencodeDescriptor(root);
     const dir = descriptor.parentDir;
     writeJson(path.join(dir, "opencode.json"), { plugin: [pluginPath] });
-    writeText(path.join(dir, "opencode.jsonc"), '{\n  // the file opencode runs\n  "plugin": ["@vendor/other"],\n}\n');
+    writeText(
+      path.join(dir, "opencode.jsonc"),
+      '{\n  // the file opencode runs\n  "plugin": ["@vendor/other"],\n}\n'
+    );
 
     const detail = runOne(descriptor);
-    assert.strictEqual(detail.status, "not-connected", `expected not-connected, got ${detail.status}: ${detail.detail}`);
+    assert.strictEqual(
+      detail.status,
+      "not-connected",
+      `expected not-connected, got ${detail.status}: ${detail.detail}`
+    );
     assert.ok(
       detail.detail.includes("opencode.jsonc"),
       `detail must name the file opencode actually reads, got: ${detail.detail}`
@@ -2970,7 +3424,10 @@ describe("checkAgentIntegrations", () => {
     const descriptor = opencodeDescriptor(root);
     const dir = descriptor.parentDir;
     writeJson(path.join(dir, "opencode.json"), { plugin: ["@vendor/other"] });
-    writeText(path.join(dir, "opencode.jsonc"), `{\n  // live\n  "plugin": [${JSON.stringify(pluginPath)}],\n}\n`);
+    writeText(
+      path.join(dir, "opencode.jsonc"),
+      `{\n  // live\n  "plugin": [${JSON.stringify(pluginPath)}],\n}\n`
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "ok", `expected ok, got ${detail.status}: ${detail.detail}`);
@@ -2987,7 +3444,10 @@ describe("checkAgentIntegrations", () => {
     const descriptor = opencodeDescriptor(root);
     const dir = descriptor.parentDir;
     writeJson(path.join(dir, "opencode.json"), { plugin: [pluginPath] });
-    writeText(path.join(dir, "opencode.jsonc"), '{\n  // model prefs only — no plugin key\n  "model": "anthropic/claude-sonnet-4-6",\n}\n');
+    writeText(
+      path.join(dir, "opencode.jsonc"),
+      '{\n  // model prefs only — no plugin key\n  "model": "anthropic/claude-sonnet-4-6",\n}\n'
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "ok", `expected ok, got ${detail.status}: ${detail.detail}`);
@@ -3079,7 +3539,11 @@ describe("checkAgentIntegrations", () => {
   function makeOpenClawPluginDir(root) {
     const pluginDir = path.join(root, "hooks", "openclaw-plugin");
     fs.mkdirSync(pluginDir, { recursive: true });
-    fs.writeFileSync(path.join(pluginDir, "index.js"), "export default { id: 'clawd-on-desk', register() {} };\n", "utf8");
+    fs.writeFileSync(
+      path.join(pluginDir, "index.js"),
+      "export default { id: 'clawd-on-desk', register() {} };\n",
+      "utf8"
+    );
     writeJson(path.join(pluginDir, "openclaw.plugin.json"), {
       id: "clawd-on-desk",
       name: "Clawd on Desk",
@@ -3167,7 +3631,11 @@ describe("checkAgentIntegrations", () => {
     fs.mkdirSync(pluginDir, { recursive: true });
     fs.writeFileSync(path.join(pluginDir, "plugin.yaml"), "name: clawd-on-desk\n", "utf8");
     fs.writeFileSync(path.join(pluginDir, "__init__.py"), "# plugin\n", "utf8");
-    fs.writeFileSync(descriptor.configFilePath, "plugins:\n  enabled:\n    - clawd-on-desk\n", "utf8");
+    fs.writeFileSync(
+      descriptor.configFilePath,
+      "plugins:\n  enabled:\n    - clawd-on-desk\n",
+      "utf8"
+    );
 
     const detail = runOne(descriptor, {
       prefs: { agents: { hermes: { enabled: true } } },
@@ -3251,7 +3719,7 @@ describe("checkAgentIntegrations", () => {
     fs.writeFileSync(path.join(pluginDir, "__init__.py"), "# plugin\n", "utf8");
     fs.writeFileSync(
       descriptor.configFilePath,
-      "plugins:\n  enabled: [\"clawd-on-desk\"]\n  disabled: []\n",
+      'plugins:\n  enabled: ["clawd-on-desk"]\n  disabled: []\n',
       "utf8"
     );
 
@@ -3395,8 +3863,16 @@ describe("kimi legacy permission-mode supplement", () => {
         parentDir: legacyDir,
         configPath: path.join(legacyDir, "config.toml"),
         configTargets: [
-          { label: "kimi-code", parentDir: kimiCodeDir, configPath: path.join(kimiCodeDir, "config.toml") },
-          { label: "legacy", parentDir: legacyDir, configPath: path.join(legacyDir, "config.toml") },
+          {
+            label: "kimi-code",
+            parentDir: kimiCodeDir,
+            configPath: path.join(kimiCodeDir, "config.toml"),
+          },
+          {
+            label: "legacy",
+            parentDir: legacyDir,
+            configPath: path.join(legacyDir, "config.toml"),
+          },
         ],
       }),
       legacyDir,
@@ -3429,7 +3905,9 @@ describe("kimi legacy permission-mode supplement", () => {
     fs.mkdirSync(legacyDir, { recursive: true });
     fs.writeFileSync(
       descriptor.configPath,
-      kimiLegacyToml({ command: 'CLAWD_KIMI_PERMISSION_MODE=suspect "node" "/app/hooks/kimi-hook.js"' }),
+      kimiLegacyToml({
+        command: 'CLAWD_KIMI_PERMISSION_MODE=suspect "node" "/app/hooks/kimi-hook.js"',
+      }),
       "utf8"
     );
 
@@ -3445,7 +3923,10 @@ describe("kimi legacy permission-mode supplement", () => {
     fs.mkdirSync(legacyDir, { recursive: true });
     fs.writeFileSync(
       descriptor.configPath,
-      kimiLegacyToml({ command: 'CLAWD_KIMI_PERMISSION_MODE=explicit "node" "/app/hooks/kimi-hook.js" --permission-mode=suspect' }),
+      kimiLegacyToml({
+        command:
+          'CLAWD_KIMI_PERMISSION_MODE=explicit "node" "/app/hooks/kimi-hook.js" --permission-mode=suspect',
+      }),
       "utf8"
     );
 
@@ -3473,11 +3954,7 @@ describe("kimi legacy permission-mode supplement", () => {
   it("flags an incomplete event set — only-Stop-registered no longer passes as healthy", () => {
     const { descriptor, legacyDir } = kimiDescriptor();
     fs.mkdirSync(legacyDir, { recursive: true });
-    fs.writeFileSync(
-      descriptor.configPath,
-      kimiLegacyToml({ events: ["Stop"] }),
-      "utf8"
-    );
+    fs.writeFileSync(descriptor.configPath, kimiLegacyToml({ events: ["Stop"] }), "utf8");
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "needs-review");
@@ -3545,16 +4022,25 @@ describe("kimi legacy permission-mode supplement", () => {
       // "current" fixture must be built from the same source.
       const nodeBin = overrides.nodeBin || resolveNodeBin() || "node";
       // null means "leave this file out" (an interrupted install).
-      const manifest = "manifest" in overrides ? overrides.manifest : minimaxInstall.desiredManifest();
-      const hooks = "hooks" in overrides
-        ? overrides.hooks
-        : minimaxInstall.buildDesiredHooksDocument(minimaxInstall.resolveHookScriptPath(), nodeBin);
+      const manifest =
+        "manifest" in overrides ? overrides.manifest : minimaxInstall.desiredManifest();
+      const hooks =
+        "hooks" in overrides
+          ? overrides.hooks
+          : minimaxInstall.buildDesiredHooksDocument(
+              minimaxInstall.resolveHookScriptPath(),
+              nodeBin
+            );
       fs.mkdirSync(path.join(descriptor.configPath, ".claude-plugin"), { recursive: true });
       fs.mkdirSync(path.join(descriptor.configPath, "hooks"), { recursive: true });
       if (overrides.withOwnerMarker !== false) {
-        writeJson(path.join(descriptor.configPath, minimaxInstall.OWNER_MARKER_FILE), minimaxInstall.buildOwnerMarker());
+        writeJson(
+          path.join(descriptor.configPath, minimaxInstall.OWNER_MARKER_FILE),
+          minimaxInstall.buildOwnerMarker()
+        );
       }
-      if (manifest !== null) writeJson(path.join(descriptor.configPath, ".claude-plugin", "plugin.json"), manifest);
+      if (manifest !== null)
+        writeJson(path.join(descriptor.configPath, ".claude-plugin", "plugin.json"), manifest);
       if (hooks !== null) writeJson(path.join(descriptor.configPath, "hooks", "hooks.json"), hooks);
     }
 
@@ -3564,10 +4050,13 @@ describe("kimi legacy permission-mode supplement", () => {
       writeOwnedPlugin(descriptor, {
         withOwnerMarker: false,
         manifest: { name: PLUGIN_DIR_NAME, description: "someone else's plugin" },
-        hooks: { hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo third-party" }] }] } },
+        hooks: {
+          hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo third-party" }] }] },
+        },
       });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /not a verifiably Clawd-managed plugin/);
       assert.strictEqual(detail.fixAction, undefined, "foreign directories must not offer a Fix");
@@ -3582,7 +4071,8 @@ describe("kimi legacy permission-mode supplement", () => {
         hooks: { hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo hi" }] }] } },
       });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /missing-marker/);
       assert.strictEqual(detail.fixAction, undefined);
@@ -3595,18 +4085,26 @@ describe("kimi legacy permission-mode supplement", () => {
       // so the check must walk every event, not just the first.
       const staleHooks = minimaxInstall.buildDesiredHooksDocument(
         minimaxInstall.resolveHookScriptPath(),
-        process.execPath,
+        process.execPath
       );
       // Drop one event and point one handler at a node path that no longer
       // exists — the drift the canonical comparison must surface.
       delete staleHooks.hooks.PostCompact;
-      staleHooks.hooks.PreCompact[0].hooks[0] = { ...staleHooks.hooks.PreCompact[0].hooks[0], command: "/removed/node/path/node" };
+      staleHooks.hooks.PreCompact[0].hooks[0] = {
+        ...staleHooks.hooks.PreCompact[0].hooks[0],
+        command: "/removed/node/path/node",
+      };
       writeOwnedPlugin(descriptor, { hooks: staleHooks });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /outdated or were modified/);
-      assert.match(detail.detail, /node path no longer exists/, "a vanished node binary must be named");
+      assert.match(
+        detail.detail,
+        /node path no longer exists/,
+        "a vanished node binary must be named"
+      );
       assert.ok(detail.fixAction, "outdated owned plugin must offer Repair");
     });
 
@@ -3618,14 +4116,17 @@ describe("kimi legacy permission-mode supplement", () => {
       const descriptor = minimaxDescriptor(root);
       writeOwnedPlugin(descriptor, { withOwnerMarker: false });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /missing-marker/);
       assert.match(detail.detail, /delete it manually, then use Install/);
       assert.strictEqual(detail.fixAction, undefined);
     });
 
-    it("never offers a Fix for a directory whose ownership marker is a symlink", { skip: process.platform === "win32" }, () => {
+    it("never offers a Fix for a directory whose ownership marker is a symlink", {
+      skip: process.platform === "win32",
+    }, () => {
       const root = makeTempDir();
       const descriptor = minimaxDescriptor(root);
       writeOwnedPlugin(descriptor, { withOwnerMarker: false });
@@ -3633,7 +4134,8 @@ describe("kimi legacy permission-mode supplement", () => {
       writeJson(borrowed, minimaxInstall.buildOwnerMarker());
       fs.symlinkSync(borrowed, path.join(descriptor.configPath, minimaxInstall.OWNER_MARKER_FILE));
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /symlinked-managed-path/);
       assert.strictEqual(detail.fixAction, undefined);
@@ -3644,7 +4146,8 @@ describe("kimi legacy permission-mode supplement", () => {
       const descriptor = minimaxDescriptor(root);
       writeOwnedPlugin(descriptor, { hooks: null });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /hooks missing/);
       assert.ok(detail.fixAction, "the marker proves ownership, so Repair must be offered");
@@ -3662,7 +4165,8 @@ describe("kimi legacy permission-mode supplement", () => {
         },
       });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /not a verifiably Clawd-managed plugin/);
       assert.strictEqual(detail.fixAction, undefined);
@@ -3674,11 +4178,16 @@ describe("kimi legacy permission-mode supplement", () => {
       const emptyRoot = makeTempDir();
       const emptyDescriptor = minimaxDescriptor(emptyRoot);
       fs.mkdirSync(emptyDescriptor.configPath, { recursive: true });
-      const emptyDetail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [emptyDescriptor] }).details[0];
+      const emptyDetail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [emptyDescriptor] })
+        .details[0];
 
       const missingRoot = makeTempDir();
       const missingDescriptor = minimaxDescriptor(missingRoot);
-      const missingDetail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [missingDescriptor] }).details[0];
+      const missingDetail = checkAgentIntegrations({
+        fs,
+        prefs: {},
+        descriptors: [missingDescriptor],
+      }).details[0];
 
       assert.strictEqual(emptyDetail.status, "not-connected");
       assert.strictEqual(emptyDetail.status, missingDetail.status);
@@ -3697,7 +4206,8 @@ describe("kimi legacy permission-mode supplement", () => {
         return realLstat(target);
       });
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /could not be inspected/);
       assert.strictEqual(detail.fixAction, undefined, "an uninspectable root must not offer a Fix");
@@ -3709,7 +4219,8 @@ describe("kimi legacy permission-mode supplement", () => {
       fs.mkdirSync(path.dirname(descriptor.configPath), { recursive: true });
       fs.writeFileSync(descriptor.configPath, "not a directory", "utf8");
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "broken-path");
       assert.match(detail.detail, /not-a-directory|not a verifiably Clawd-managed plugin/);
       assert.strictEqual(detail.fixAction, undefined);
@@ -3720,7 +4231,8 @@ describe("kimi legacy permission-mode supplement", () => {
       const descriptor = minimaxDescriptor(root);
       writeOwnedPlugin(descriptor);
 
-      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] }).details[0];
+      const detail = checkAgentIntegrations({ fs, prefs: {}, descriptors: [descriptor] })
+        .details[0];
       assert.strictEqual(detail.status, "ok");
       assert.match(detail.detail, /Clawd plugin verified/);
     });

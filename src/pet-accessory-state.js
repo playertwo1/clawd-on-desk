@@ -31,13 +31,13 @@ function normalizePayload(payload) {
   const id = typeof payload.id === "string" ? payload.id : "none";
   if (id === "none") return NONE_PAYLOAD;
   if (
-    typeof payload.assetFile !== "string"
-    || !payload.assetFile
-    || !Number.isFinite(payload.aspect)
-    || payload.aspect <= 0
-    || !Number.isFinite(payload.widthScale)
-    || payload.widthScale <= 0
-    || !Number.isFinite(payload.offsetY)
+    typeof payload.assetFile !== "string" ||
+    !payload.assetFile ||
+    !Number.isFinite(payload.aspect) ||
+    payload.aspect <= 0 ||
+    !Number.isFinite(payload.widthScale) ||
+    payload.widthScale <= 0 ||
+    !Number.isFinite(payload.offsetY)
   ) {
     return NONE_PAYLOAD;
   }
@@ -66,12 +66,15 @@ function createPetAccessorySlotsCandidate(payloads, theme = null) {
 }
 
 function payloadEquals(a, b) {
-  return !!(a && b
-    && a.id === b.id
-    && a.assetFile === b.assetFile
-    && a.aspect === b.aspect
-    && a.widthScale === b.widthScale
-    && a.offsetY === b.offsetY);
+  return !!(
+    a &&
+    b &&
+    a.id === b.id &&
+    a.assetFile === b.assetFile &&
+    a.aspect === b.aspect &&
+    a.widthScale === b.widthScale &&
+    a.offsetY === b.offsetY
+  );
 }
 
 function preparePetAccessorySlotsDelivery(payloads, theme = null) {
@@ -80,9 +83,10 @@ function preparePetAccessorySlotsDelivery(payloads, theme = null) {
     head: normalizePayload(payloads && payloads.head),
     mouth: normalizePayload(payloads && payloads.mouth),
   });
-  const canReuseCurrent = current.themeId === themeId
-    && payloadEquals(current.payloads.head, normalizedPayloads.head)
-    && payloadEquals(current.payloads.mouth, normalizedPayloads.mouth);
+  const canReuseCurrent =
+    current.themeId === themeId &&
+    payloadEquals(current.payloads.head, normalizedPayloads.head) &&
+    payloadEquals(current.payloads.mouth, normalizedPayloads.mouth);
   const delivery = Object.freeze({
     snapshot: canReuseCurrent
       ? current
@@ -120,10 +124,13 @@ function getPetAccessorySlotsSnapshot(theme = null) {
 // atomic two-slot candidates. New code must use the slots APIs above.
 function commitPetAccessoryPayload(payload, theme = null) {
   const sameTheme = current.themeId === themeIdOf(theme);
-  const candidate = createPetAccessorySlotsCandidate({
-    head: payload,
-    mouth: sameTheme ? current.payloads.mouth : NONE_PAYLOAD,
-  }, theme);
+  const candidate = createPetAccessorySlotsCandidate(
+    {
+      head: payload,
+      mouth: sameTheme ? current.payloads.mouth : NONE_PAYLOAD,
+    },
+    theme
+  );
   return commitPetAccessorySlotsCandidate(candidate);
 }
 

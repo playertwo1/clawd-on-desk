@@ -14,7 +14,13 @@ const {
 
 const NONE = { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 };
 const HAT = { id: "cowboy-hat", assetFile: "cowboy-hat.svg", aspect: 2, widthScale: 1, offsetY: 0 };
-const CIGARETTE = { id: "cigarette", assetFile: "cigarette.svg", aspect: 0.5, widthScale: 1, offsetY: 0 };
+const CIGARETTE = {
+  id: "cigarette",
+  assetFile: "cigarette.svg",
+  aspect: 0.5,
+  widthScale: 1,
+  offsetY: 0,
+};
 
 test.afterEach(resetPetAccessoryStateForTests);
 
@@ -44,11 +50,12 @@ test("a delivery failure may leave a monotonic generation hole without changing 
 
 test("rejects commits that were not minted by the canonical candidate builder", () => {
   assert.throws(
-    () => commitPetAccessorySlotsCandidate({
-      themeId: "clawd",
-      payloads: { head: NONE, mouth: NONE },
-      accessoryGeneration: 99,
-    }),
+    () =>
+      commitPetAccessorySlotsCandidate({
+        themeId: "clawd",
+        payloads: { head: NONE, mouth: NONE },
+        accessoryGeneration: 99,
+      }),
     /issued candidate/
   );
 });

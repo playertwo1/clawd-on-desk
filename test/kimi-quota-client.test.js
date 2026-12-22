@@ -25,17 +25,18 @@ function createRequestMock(routes) {
     req.destroy = (error) => {
       if (error) process.nextTick(() => req.emit("error", error));
     };
-    req.end = () => process.nextTick(() => {
-      if (route.hang) return;
-      if (route.error) {
-        req.emit("error", route.error);
-        return;
-      }
-      const res = Readable.from([Buffer.from(route.body || "")]);
-      res.statusCode = route.statusCode == null ? 200 : route.statusCode;
-      res.headers = route.headers || {};
-      callback(res);
-    });
+    req.end = () =>
+      process.nextTick(() => {
+        if (route.hang) return;
+        if (route.error) {
+          req.emit("error", route.error);
+          return;
+        }
+        const res = Readable.from([Buffer.from(route.body || "")]);
+        res.statusCode = route.statusCode == null ? 200 : route.statusCode;
+        res.headers = route.headers || {};
+        callback(res);
+      });
     return req;
   };
   return { calls, request };
@@ -52,16 +53,21 @@ describe("Kimi quota HTTPS client", () => {
     assert.strictEqual(mock.calls[0].options.method, "GET");
     assert.strictEqual(mock.calls[0].options.headers.Authorization, "Bearer test-secret");
     assert.strictEqual(mock.calls[0].options.headers.Accept, "application/json");
-    assert.strictEqual(mock.calls[0].options.headers["User-Agent"], "Clawd/0.15.0 KimiQuota/experimental");
+    assert.strictEqual(
+      mock.calls[0].options.headers["User-Agent"],
+      "Clawd/0.15.0 KimiQuota/experimental"
+    );
     assert.strictEqual(mock.calls[0].options.agent, false);
   });
 
   it("does not follow redirects", async () => {
-    const mock = createRequestMock([{
-      statusCode: 302,
-      headers: { location: "https://evil.invalid/collect" },
-      body: JSON.stringify({ secret: "reflected" }),
-    }]);
+    const mock = createRequestMock([
+      {
+        statusCode: 302,
+        headers: { location: "https://evil.invalid/collect" },
+        body: JSON.stringify({ secret: "reflected" }),
+      },
+    ]);
     const result = await createKimiQuotaClient({ request: mock.request }).fetchUsage("test-secret");
     assert.deepStrictEqual(result, { kind: "http-error", statusCode: 302, retryAfter: null });
     assert.strictEqual(mock.calls.length, 1);
@@ -85,38 +91,53 @@ describe("Kimi quota HTTPS client", () => {
   it("aborts without returning credential or response data", async () => {
     const mock = createRequestMock([{ hang: true }]);
     const controller = new AbortController();
-    const pending = createKimiQuotaClient({ request: mock.request }).fetchUsage(
-      "test-secret",
-      { signal: controller.signal },
-    );
+    const pending = createKimiQuotaClient({ request: mock.request }).fetchUsage("test-secret", {
+      signal: controller.signal,
+    });
     controller.abort();
     assert.deepStrictEqual(await pending, { kind: "aborted" });
   });
 
   it("classifies documented HTTP statuses without raw messages", () => {
     const nowMs = Date.parse("2026-08-14T12:00:00Z");
-    const body = Buffer.from(JSON.stringify({
-      error: { code: "access_terminated", message: "sk-do-not-leak" },
-    }));
+    const body = Buffer.from(
+      JSON.stringify({
+        error: { code: "access_terminated", message: "sk-do-not-leak" },
+      })
+    );
     assert.deepStrictEqual(classifyHttpResponse(400, {}, body, nowMs), {
-      kind: "incompatible-response", statusCode: 400, terminal: true,
+      kind: "incompatible-response",
+      statusCode: 400,
+      terminal: true,
     });
     assert.deepStrictEqual(classifyHttpResponse(401, {}, body, nowMs), {
-      kind: "usage-credential-rejected", statusCode: 401, terminal: true,
+      kind: "usage-credential-rejected",
+      statusCode: 401,
+      terminal: true,
     });
     assert.deepStrictEqual(classifyHttpResponse(402, {}, body, nowMs), {
-      kind: "membership-unavailable", statusCode: 402, retryAfter: null,
+      kind: "membership-unavailable",
+      statusCode: 402,
+      retryAfter: null,
     });
     assert.deepStrictEqual(classifyHttpResponse(403, {}, body, nowMs), {
-      kind: "access-terminated", statusCode: 403, terminal: true,
+      kind: "access-terminated",
+      statusCode: 403,
+      terminal: true,
     });
     assert.deepStrictEqual(classifyHttpResponse(404, {}, body, nowMs), {
-      kind: "unsupported-or-moved", statusCode: 404, terminal: true,
+      kind: "unsupported-or-moved",
+      statusCode: 404,
+      terminal: true,
     });
     assert.deepStrictEqual(classifyHttpResponse(429, {}, body, nowMs), {
-      kind: "rate-limited", statusCode: 429, retryAfter: null,
+      kind: "rate-limited",
+      statusCode: 429,
+      retryAfter: null,
     });
-    assert.ok(!JSON.stringify(classifyHttpResponse(403, {}, body, nowMs)).includes("sk-do-not-leak"));
+    assert.ok(
+      !JSON.stringify(classifyHttpResponse(403, {}, body, nowMs)).includes("sk-do-not-leak")
+    );
   });
 
   it("treats generic 403 as ambiguous and never synthesizes exhausted quota", () => {
@@ -124,10 +145,12 @@ describe("Kimi quota HTTPS client", () => {
       403,
       {},
       Buffer.from(JSON.stringify({ error: { code: "quota_exhausted" } })),
-      0,
+      0
     );
     assert.deepStrictEqual(result, {
-      kind: "forbidden", statusCode: 403, retryAfter: null,
+      kind: "forbidden",
+      statusCode: 403,
+      retryAfter: null,
     });
     assert.strictEqual(result.usedPercent, undefined);
   });
@@ -135,10 +158,12 @@ describe("Kimi quota HTTPS client", () => {
   it("parses Retry-After delta seconds and HTTP dates", () => {
     const nowMs = Date.parse("2026-08-14T12:00:00Z");
     assert.deepStrictEqual(parseRetryAfter("120", nowMs), {
-      kind: "delta-seconds", retryAt: nowMs + 120_000,
+      kind: "delta-seconds",
+      retryAt: nowMs + 120_000,
     });
     assert.deepStrictEqual(parseRetryAfter("Fri, 14 Aug 2026 12:05:00 GMT", nowMs), {
-      kind: "http-date", retryAt: nowMs + 300_000,
+      kind: "http-date",
+      retryAt: nowMs + 300_000,
     });
     assert.strictEqual(parseRetryAfter("secret-value", nowMs), null);
   });
@@ -146,12 +171,16 @@ describe("Kimi quota HTTPS client", () => {
   it("rejects malformed 2xx roots and sanitizes network errors", async () => {
     for (const body of ["not-json", "[]", "null"]) {
       const mock = createRequestMock([{ body }]);
-      const result = await createKimiQuotaClient({ request: mock.request }).fetchUsage("test-secret");
+      const result = await createKimiQuotaClient({ request: mock.request }).fetchUsage(
+        "test-secret"
+      );
       assert.deepStrictEqual(result, { kind: "malformed-response", statusCode: 200 });
     }
 
     const secret = "sk-network-secret";
-    const mock = createRequestMock([{ error: Object.assign(new Error(secret), { code: "PRIVATE_ERROR" }) }]);
+    const mock = createRequestMock([
+      { error: Object.assign(new Error(secret), { code: "PRIVATE_ERROR" }) },
+    ]);
     const result = await createKimiQuotaClient({ request: mock.request }).fetchUsage(secret);
     assert.deepStrictEqual(result, { kind: "network-error", code: "NETWORK_ERROR" });
     assert.ok(!JSON.stringify(result).includes(secret));
@@ -161,16 +190,20 @@ describe("Kimi quota HTTPS client", () => {
     const mock = createRequestMock([]);
     const client = createKimiQuotaClient({ request: mock.request });
     assert.deepStrictEqual(await client.fetchUsage(""), {
-      kind: "invalid-credential-input", terminal: true,
+      kind: "invalid-credential-input",
+      terminal: true,
     });
     assert.deepStrictEqual(await client.fetchUsage("bad\nkey"), {
-      kind: "invalid-credential-input", terminal: true,
+      kind: "invalid-credential-input",
+      terminal: true,
     });
     assert.deepStrictEqual(await client.fetchUsage(" padded-key "), {
-      kind: "invalid-credential-input", terminal: true,
+      kind: "invalid-credential-input",
+      terminal: true,
     });
     assert.deepStrictEqual(await client.fetchUsage("x".repeat(2049)), {
-      kind: "invalid-credential-input", terminal: true,
+      kind: "invalid-credential-input",
+      terminal: true,
     });
     assert.strictEqual(mock.calls.length, 0);
   });

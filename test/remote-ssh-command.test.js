@@ -25,7 +25,10 @@ test("one-line commands and non-ssh tools are unchanged", () => {
   const args = ["remote.example.test", oneLine];
   assert.equal(encodeMultilineShellCommand(oneLine), oneLine);
   assert.equal(encodeSshCommandArguments("ssh", args), args);
-  assert.equal(encodeSshCommandArguments("scp", ["remote.example.test:file", "file"]).at(-1), "file");
+  assert.equal(
+    encodeSshCommandArguments("scp", ["remote.example.test:file", "file"]).at(-1),
+    "file"
+  );
   assert.equal(decodeSshCommandArguments("ssh", args), args);
 });
 
@@ -46,7 +49,11 @@ test("SSH command wrapping preserves stdin for framed or JSON input", {
 test("PR #1366 follow-up: wrapping is profile scoped and checks Windows length only when active", () => {
   const { prepareSshCommandArguments } = require("../src/remote-ssh-command");
   const args = ["-o", "ProxyCommand=first\nsecond", "user@host", "cat\nprintf done"];
-  for (const profile of [{}, { tunnelMode: "reverse" }, { tunnelMode: "stdio", remotePlatform: "win32" }]) {
+  for (const profile of [
+    {},
+    { tunnelMode: "reverse" },
+    { tunnelMode: "stdio", remotePlatform: "win32" },
+  ]) {
     assert.equal(prepareSshCommandArguments("ssh", args, { profile, platform: "win32" }), args);
   }
   const profile = { tunnelMode: "stdio", remotePlatform: "posix" };
@@ -55,9 +62,20 @@ test("PR #1366 follow-up: wrapping is profile scoped and checks Windows length o
   assert.equal(decodeMultilineShellCommand(wrapped.at(-1)), args.at(-1));
   assert.equal(prepareSshCommandArguments("scp", args, { profile, platform: "win32" }), args);
   const long = ["host", "printf '" + "x".repeat(25000) + "'\nprintf done"];
-  assert.throws(() => prepareSshCommandArguments("ssh", long, { profile, platform: "win32" }), /Windows SSH command length/);
-  assert.doesNotThrow(() => prepareSshCommandArguments("ssh", long, { profile, platform: "linux" }));
-  assert.equal(prepareSshCommandArguments("ssh", ["host", "x".repeat(40000)], { profile, platform: "win32" }).at(-1).length, 40000);
+  assert.throws(
+    () => prepareSshCommandArguments("ssh", long, { profile, platform: "win32" }),
+    /Windows SSH command length/
+  );
+  assert.doesNotThrow(() =>
+    prepareSshCommandArguments("ssh", long, { profile, platform: "linux" })
+  );
+  assert.equal(
+    prepareSshCommandArguments("ssh", ["host", "x".repeat(40000)], {
+      profile,
+      platform: "win32",
+    }).at(-1).length,
+    40000
+  );
 });
 
 test("PR #1366 follow-up: decoder failures never execute empty or partial scripts", {
@@ -87,7 +105,9 @@ test("PR #1366 follow-up: decoder failures never execute empty or partial script
       if (body === null) fs.rmSync(decoder, { force: true });
       else fs.writeFileSync(decoder, `#!/bin/sh\n${body}\n`, { mode: 0o700 });
       const result = childProcess.spawnSync(shell, ["-c", command], {
-        env: { ...process.env, PATH: dir }, input: "stdin-frame", encoding: "utf8",
+        env: { ...process.env, PATH: dir },
+        input: "stdin-frame",
+        encoding: "utf8",
       });
       const success = name.startsWith("-");
       assert.equal(result.status, success ? 19 : 125, `${shell}:${name}: ${result.stderr}`);

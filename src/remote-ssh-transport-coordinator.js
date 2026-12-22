@@ -7,7 +7,10 @@ const { localTargetFingerprint } = require("./remote-ssh-transport");
 const DEFAULT_DRAIN_TIMEOUT_MS = 10000;
 
 class TransportUndrainedError extends Error {
-  constructor(message = "Remote SSH transport did not close before the drain deadline", details = {}) {
+  constructor(
+    message = "Remote SSH transport did not close before the drain deadline",
+    details = {}
+  ) {
     super(message);
     this.name = "TransportUndrainedError";
     this.code = "transport_drain_timeout";
@@ -52,11 +55,12 @@ function createRemoteSshTransportCoordinator(deps = {}) {
     if (slot && slot.ownerProfileId) ids.add(slot.ownerProfileId);
     if (slot) {
       for (const [profileId, inspection] of profileInspections.entries()) {
-        if (inspection && (
-          (inspection.mode === "serialized" && inspection.key === slot.transportKey)
-          || (inspection.retainedOccupancyToken
-            && inspection.retainedOccupancyToken === slot.occupancyToken)
-        )) {
+        if (
+          inspection &&
+          ((inspection.mode === "serialized" && inspection.key === slot.transportKey) ||
+            (inspection.retainedOccupancyToken &&
+              inspection.retainedOccupancyToken === slot.occupancyToken))
+        ) {
           ids.add(profileId);
         }
       }
@@ -70,10 +74,13 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       return slots.get(inspection.key) || null;
     }
     if (inspection.retainedOccupancyToken) {
-      return Array.from(slots.values()).find((candidate) =>
-        candidate.phase !== "idle"
-        && candidate.occupancyToken === inspection.retainedOccupancyToken
-      ) || null;
+      return (
+        Array.from(slots.values()).find(
+          (candidate) =>
+            candidate.phase !== "idle" &&
+            candidate.occupancyToken === inspection.retainedOccupancyToken
+        ) || null
+      );
     }
     return null;
   }
@@ -86,10 +93,11 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       transportPhase: slot ? slot.phase : "idle",
       transportOwnerProfileId: slot ? slot.ownerProfileId : null,
       transportOperation: slot ? slot.operationName : null,
-      transportErrorReason: quarantine && quarantine.reason || null,
-      transportRecoveryCode: quarantine && quarantine.lockStage !== "before-acquire"
-        ? "manual_lock_inspection_required"
-        : null,
+      transportErrorReason: (quarantine && quarantine.reason) || null,
+      transportRecoveryCode:
+        quarantine && quarantine.lockStage !== "before-acquire"
+          ? "manual_lock_inspection_required"
+          : null,
       conflictingProfileIds: relatedProfileIds.filter((id) => id !== profileId),
     };
   }
@@ -154,37 +162,40 @@ function createRemoteSshTransportCoordinator(deps = {}) {
 
   function rememberProfileInspection(profile, inspection, expectedFingerprint, expectedEpoch) {
     if (!profile || typeof profile.id !== "string") return;
-    if (Number.isFinite(expectedEpoch)
-      && profileRegistrationEpochs.get(profile.id) !== expectedEpoch) return;
-    if (expectedFingerprint
-      && lastFingerprintByProfile.get(profile.id) !== expectedFingerprint) return;
+    if (
+      Number.isFinite(expectedEpoch) &&
+      profileRegistrationEpochs.get(profile.id) !== expectedEpoch
+    )
+      return;
+    if (expectedFingerprint && lastFingerprintByProfile.get(profile.id) !== expectedFingerprint)
+      return;
     const previous = profileInspections.get(profile.id);
-    const next = inspection && (inspection.mode === "serialized" || inspection.mode === "parallel")
-      ? {
-          mode: inspection.mode,
-          key: typeof inspection.key === "string" ? inspection.key : null,
-          fingerprint: expectedFingerprint || null,
-        }
-      : { mode: "unknown", key: null, fingerprint: expectedFingerprint || null };
+    const next =
+      inspection && (inspection.mode === "serialized" || inspection.mode === "parallel")
+        ? {
+            mode: inspection.mode,
+            key: typeof inspection.key === "string" ? inspection.key : null,
+            fingerprint: expectedFingerprint || null,
+          }
+        : { mode: "unknown", key: null, fingerprint: expectedFingerprint || null };
     if (next.mode === "parallel" && previous) {
-      const previousSlot = previous.mode === "serialized" && previous.key
-        ? slots.get(previous.key)
-        : null;
+      const previousSlot =
+        previous.mode === "serialized" && previous.key ? slots.get(previous.key) : null;
       if (previousSlot && previousSlot.phase !== "idle" && previousSlot.occupancyToken) {
         next.retainedOccupancyToken = previousSlot.occupancyToken;
       } else if (previous.retainedOccupancyToken) {
-        const retainedSlot = Array.from(slots.values()).find((slot) =>
-          slot.phase !== "idle"
-          && slot.occupancyToken === previous.retainedOccupancyToken
+        const retainedSlot = Array.from(slots.values()).find(
+          (slot) => slot.phase !== "idle" && slot.occupancyToken === previous.retainedOccupancyToken
         );
         if (retainedSlot) next.retainedOccupancyToken = previous.retainedOccupancyToken;
       }
     }
     profileInspections.set(profile.id, next);
-    const changed = !previous
-      || previous.mode !== next.mode
-      || previous.key !== next.key
-      || previous.retainedOccupancyToken !== next.retainedOccupancyToken;
+    const changed =
+      !previous ||
+      previous.mode !== next.mode ||
+      previous.key !== next.key ||
+      previous.retainedOccupancyToken !== next.retainedOccupancyToken;
     if (!changed) return;
     if (previous) {
       const oldSlot = slotForProfileInspection(previous);
@@ -220,7 +231,8 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         mode: "unknown",
         kind: "inspection-superseded",
         fingerprint,
-        message: "Effective SSH inspection was superseded by a newer safety check; retry the operation.",
+        message:
+          "Effective SSH inspection was superseded by a newer safety check; retry the operation.",
       };
     }
     const trackProfile = options.trackProfile === true;
@@ -231,22 +243,24 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         evidenceKind: result.kind,
         fingerprintVersion: 1,
       });
-      if (trackProfile) rememberProfileInspection(
-        profile,
-        result,
-        options.expectedFingerprint || fingerprint,
-        options.profileRegistrationEpoch,
-      );
+      if (trackProfile)
+        rememberProfileInspection(
+          profile,
+          result,
+          options.expectedFingerprint || fingerprint,
+          options.profileRegistrationEpoch
+        );
       return result;
     }
     if (result && result.mode === "parallel") {
       sticky.delete(fingerprint);
-      if (trackProfile) rememberProfileInspection(
-        profile,
-        result,
-        options.expectedFingerprint || fingerprint,
-        options.profileRegistrationEpoch,
-      );
+      if (trackProfile)
+        rememberProfileInspection(
+          profile,
+          result,
+          options.expectedFingerprint || fingerprint,
+          options.profileRegistrationEpoch
+        );
       return result;
     }
     const previous = sticky.get(fingerprint);
@@ -257,19 +271,26 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         kind: previous.evidenceKind,
         key: previous.key,
         fingerprint,
-        warning: "Effective SSH inspection failed; retaining the last known serialized safety mode.",
+        warning:
+          "Effective SSH inspection failed; retaining the last known serialized safety mode.",
         stickyFallback: true,
       };
-      if (trackProfile) rememberProfileInspection(
-        profile,
-        resolved,
-        options.expectedFingerprint || fingerprint,
-        options.profileRegistrationEpoch,
-      );
+      if (trackProfile)
+        rememberProfileInspection(
+          profile,
+          resolved,
+          options.expectedFingerprint || fingerprint,
+          options.profileRegistrationEpoch
+        );
       return resolved;
     }
     const hint = profile && profile.sshTransportHint;
-    if (hint && hint.version === 1 && hint.mode === "serialized" && typeof hint.keyId === "string") {
+    if (
+      hint &&
+      hint.version === 1 &&
+      hint.mode === "serialized" &&
+      typeof hint.keyId === "string"
+    ) {
       const resolved = {
         ...result,
         mode: "serialized",
@@ -279,26 +300,29 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         warning: "Effective SSH inspection failed; using the trusted historical serialized hint.",
         historicalHintFallback: true,
       };
-      if (trackProfile) rememberProfileInspection(
-        profile,
-        resolved,
-        options.expectedFingerprint || fingerprint,
-        options.profileRegistrationEpoch,
-      );
+      if (trackProfile)
+        rememberProfileInspection(
+          profile,
+          resolved,
+          options.expectedFingerprint || fingerprint,
+          options.profileRegistrationEpoch
+        );
       return resolved;
     }
-    if (trackProfile) rememberProfileInspection(
-      profile,
-      result,
-      options.expectedFingerprint || fingerprint,
-      options.profileRegistrationEpoch,
-    );
+    if (trackProfile)
+      rememberProfileInspection(
+        profile,
+        result,
+        options.expectedFingerprint || fingerprint,
+        options.profileRegistrationEpoch
+      );
     return result;
   }
 
   async function refreshProfileInspections(profiles) {
-    const currentProfiles = (Array.isArray(profiles) ? profiles : [])
-      .filter((profile) => profile && typeof profile.id === "string");
+    const currentProfiles = (Array.isArray(profiles) ? profiles : []).filter(
+      (profile) => profile && typeof profile.id === "string"
+    );
     const currentIds = new Set(currentProfiles.map((profile) => profile.id));
     const registeredIds = new Set([
       ...profileInspections.keys(),
@@ -314,28 +338,33 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       const fingerprint = registerProfileFingerprint(profile);
       return { profile, epoch, fingerprint };
     });
-    await Promise.allSettled(registrations.map(async ({ profile, epoch, fingerprint }) => {
-      try {
-        // A safety inspection may supersede a display-only priming read. In
-        // that case follow the newest in-flight result without superseding it
-        // in return. Keep the loop bounded; retaining the previous mapping is
-        // safer than blocking list/status forever under continuous edits.
-        for (let attempt = 0; attempt < 3; attempt += 1) {
-          const result = await inspect(profile, {
-            forceFresh: false,
-            trackProfile: true,
-            expectedFingerprint: fingerprint,
-            profileRegistrationEpoch: epoch,
-          });
-          if (!result || result.kind !== "inspection-superseded") return result;
-          if (profileRegistrationEpochs.get(profile.id) !== epoch
-            || lastFingerprintByProfile.get(profile.id) !== fingerprint) return result;
+    await Promise.allSettled(
+      registrations.map(async ({ profile, epoch, fingerprint }) => {
+        try {
+          // A safety inspection may supersede a display-only priming read. In
+          // that case follow the newest in-flight result without superseding it
+          // in return. Keep the loop bounded; retaining the previous mapping is
+          // safer than blocking list/status forever under continuous edits.
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            const result = await inspect(profile, {
+              forceFresh: false,
+              trackProfile: true,
+              expectedFingerprint: fingerprint,
+              profileRegistrationEpoch: epoch,
+            });
+            if (!result || result.kind !== "inspection-superseded") return result;
+            if (
+              profileRegistrationEpochs.get(profile.id) !== epoch ||
+              lastFingerprintByProfile.get(profile.id) !== fingerprint
+            )
+              return result;
+          }
+          return null;
+        } catch (err) {
+          throw err;
         }
-        return null;
-      } catch (err) {
-        throw err;
-      }
-    }));
+      })
+    );
     return listSnapshots();
   }
 
@@ -382,9 +411,15 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         const internal = validateLease(lease);
         return internal.attemptToken;
       },
-      get profileId() { return validateLease(lease).profileId; },
-      get transportKey() { return validateLease(lease).slot.transportKey; },
-      assertActive() { validateLease(lease); },
+      get profileId() {
+        return validateLease(lease).profileId;
+      },
+      get transportKey() {
+        return validateLease(lease).slot.transportKey;
+      },
+      assertActive() {
+        validateLease(lease);
+      },
       nextAttempt() {
         const internal = validateLease(lease);
         internal.attemptGeneration = ++attemptGeneration;
@@ -400,17 +435,18 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       },
       getRecoveryCode() {
         const internal = validateLease(lease);
-        return internal.lockStage === "before-acquire"
-          ? null
-          : "manual_lock_inspection_required";
+        return internal.lockStage === "before-acquire" ? null : "manual_lock_inspection_required";
       },
       transitionToConnection() {
         const internal = validateLease(lease);
         if (internal.slot.trackedChildren.size > 0) {
-          throw new TransportUndrainedError("Cannot resume a connection while an operation child is still live", {
-            profileId: internal.profileId,
-            operation: internal.operation,
-          });
+          throw new TransportUndrainedError(
+            "Cannot resume a connection while an operation child is still live",
+            {
+              profileId: internal.profileId,
+              operation: internal.operation,
+            }
+          );
         }
         internal.operation = "connect";
         internal.lockStage = "before-acquire";
@@ -425,12 +461,15 @@ function createRemoteSshTransportCoordinator(deps = {}) {
   }
 
   function retainedSerializedSlotFor(profileId, inspection) {
-    return Array.from(slots.values()).find((slot) =>
-      slot.phase !== "idle"
-      && ((slot.inspection && slot.inspection.fingerprint === inspection.fingerprint)
-        || (profileInspections.get(profileId)
-          && profileInspections.get(profileId).retainedOccupancyToken === slot.occupancyToken))
-    ) || null;
+    return (
+      Array.from(slots.values()).find(
+        (slot) =>
+          slot.phase !== "idle" &&
+          ((slot.inspection && slot.inspection.fingerprint === inspection.fingerprint) ||
+            (profileInspections.get(profileId) &&
+              profileInspections.get(profileId).retainedOccupancyToken === slot.occupancyToken))
+      ) || null
+    );
   }
 
   async function acquire(profile, operation, options = {}) {
@@ -445,7 +484,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       return errorResult(
         "transport_inspection_failed",
         (inspection && inspection.message) || "Unable to inspect effective SSH transport",
-        { profileId: profile.id },
+        { profileId: profile.id }
       );
     }
     if (inspection.mode !== "serialized") {
@@ -465,7 +504,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
             profileId: profile.id,
             ownerProfileId: retained.ownerProfileId || undefined,
             operation: retained.operationName || undefined,
-          },
+          }
         );
       }
       return { ok: true, serialized: false, inspection, context: null };
@@ -475,13 +514,15 @@ function createRemoteSshTransportCoordinator(deps = {}) {
     // that admitted it.  A settings edit must not let the same profile create
     // a second slot while the old ProxyCommand chain is still alive.
     for (const existing of slots.values()) {
-      if (existing.ownerProfileId === profile.id
-        && existing.transportKey !== inspection.key
-        && existing.phase !== "idle") {
+      if (
+        existing.ownerProfileId === profile.id &&
+        existing.transportKey !== inspection.key &&
+        existing.phase !== "idle"
+      ) {
         return errorResult(
           "profile_changed",
           "The effective SSH transport changed; Disconnect before using the updated profile",
-          { profileId: profile.id, operation: existing.operationName || undefined },
+          { profileId: profile.id, operation: existing.operationName || undefined }
         );
       }
     }
@@ -505,18 +546,20 @@ function createRemoteSshTransportCoordinator(deps = {}) {
     }
     if (slot.phase !== "idle") {
       if (slot.phase === "failed" || slot.phase === "quarantined") {
-        const recoveryCode = slot.quarantine && slot.quarantine.lockStage !== "before-acquire"
-          ? "manual_lock_inspection_required"
-          : undefined;
+        const recoveryCode =
+          slot.quarantine && slot.quarantine.lockStage !== "before-acquire"
+            ? "manual_lock_inspection_required"
+            : undefined;
         return errorResult(
           (slot.quarantine && slot.quarantine.reason) || "transport_drain_timeout",
           "The serialized SSH transport is quarantined and requires explicit recovery",
           {
             profileId: profile.id,
             ownerProfileId: slot.ownerProfileId || undefined,
-            operation: slot.operationName || (slot.quarantine && slot.quarantine.operation) || undefined,
+            operation:
+              slot.operationName || (slot.quarantine && slot.quarantine.operation) || undefined,
             ...(recoveryCode ? { recoveryCode } : {}),
-          },
+          }
         );
       }
       const sameOwner = slot.ownerProfileId === profile.id;
@@ -530,7 +573,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
             profileId: profile.id,
             ownerProfileId: slot.ownerProfileId || undefined,
             operation: slot.operationName || undefined,
-          },
+          }
         );
       }
       if (slot.operationName && slot.operationName !== "connect") {
@@ -541,7 +584,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
             profileId: profile.id,
             ownerProfileId: slot.ownerProfileId || undefined,
             operation: slot.operationName,
-          },
+          }
         );
       }
       const previous = leases.get(slot.activeLease);
@@ -553,7 +596,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
             profileId: profile.id,
             ownerProfileId: slot.ownerProfileId || undefined,
             operation: slot.operationName || undefined,
-          },
+          }
         );
       }
       if (previous) {
@@ -593,22 +636,23 @@ function createRemoteSshTransportCoordinator(deps = {}) {
     if (!profile || typeof profile.id !== "string") {
       return errorResult("invalid_profile", "Remote SSH profile id is required");
     }
-    const owned = Array.from(slots.values()).filter((slot) =>
-      slot.ownerProfileId === profile.id && slot.phase !== "idle"
+    const owned = Array.from(slots.values()).filter(
+      (item) => item.ownerProfileId === profile.id && item.phase !== "idle"
     );
     if (owned.length === 0) return acquireOperation(profile, operation);
     if (owned.length !== 1) {
       return errorResult(
         "serialized_transport_busy",
         "The profile owns more than one active serialized SSH transport",
-        { profileId: profile.id },
+        { profileId: profile.id }
       );
     }
     const slot = owned[0];
     if (slot.phase === "failed" || slot.phase === "quarantined") {
-      const recoveryCode = slot.quarantine && slot.quarantine.lockStage !== "before-acquire"
-        ? "manual_lock_inspection_required"
-        : undefined;
+      const recoveryCode =
+        slot.quarantine && slot.quarantine.lockStage !== "before-acquire"
+          ? "manual_lock_inspection_required"
+          : undefined;
       return errorResult(
         (slot.quarantine && slot.quarantine.reason) || "transport_drain_timeout",
         "The serialized SSH transport is quarantined and requires explicit recovery",
@@ -617,7 +661,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
           ownerProfileId: slot.ownerProfileId || undefined,
           operation: (slot.quarantine && slot.quarantine.operation) || undefined,
           ...(recoveryCode ? { recoveryCode } : {}),
-        },
+        }
       );
     }
     if (slot.operationName && slot.operationName !== "connect") {
@@ -628,7 +672,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
           profileId: profile.id,
           ownerProfileId: slot.ownerProfileId || undefined,
           operation: slot.operationName,
-        },
+        }
       );
     }
     const previous = leases.get(slot.activeLease);
@@ -640,7 +684,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
           profileId: profile.id,
           ownerProfileId: slot.ownerProfileId || undefined,
           operation: slot.operationName || undefined,
-        },
+        }
       );
     }
     if (previous) {
@@ -664,7 +708,9 @@ function createRemoteSshTransportCoordinator(deps = {}) {
 
   function trackChild(internal, child, metadata) {
     let closeResolve;
-    const closePromise = new Promise((resolve) => { closeResolve = resolve; });
+    const closePromise = new Promise((resolve) => {
+      closeResolve = resolve;
+    });
     const record = {
       profileId: internal.profileId,
       transportKey: internal.slot.transportKey,
@@ -708,9 +754,11 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         const previousOwner = internal.slot.ownerProfileId || internal.profileId;
         internal.slot.activeLease = null;
         internal.slot.operationName = null;
-        if (internal.slot.quarantine
-          && internal.slot.quarantine.lockStage === "before-acquire"
-          && signal == null) {
+        if (
+          internal.slot.quarantine &&
+          internal.slot.quarantine.lockStage === "before-acquire" &&
+          signal == null
+        ) {
           // No remote deploy lock could have been touched. A later natural or
           // cooperatively requested close proves the top-level transport has
           // drained, so a new explicit operation may be admitted. Operation
@@ -755,7 +803,9 @@ function createRemoteSshTransportCoordinator(deps = {}) {
     emitSlot(internal.slot, internal.profileId);
     const records = Array.from(internal.slot.trackedChildren.entries());
     for (const [child, record] of records) {
-      try { requestStop(child, record); } catch {}
+      try {
+        requestStop(child, record);
+      } catch {}
     }
     if (records.length === 0) return Promise.resolve({ ok: true, drainVerified: true });
     const deadline = Number.isFinite(timeoutOverride) ? timeoutOverride : drainTimeoutMs;
@@ -784,7 +834,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
           emitSlot(internal.slot, internal.profileId);
           const err = new TransportUndrainedError(
             "The outer SSH process was force-terminated; nested transport drain is unverified",
-            { profileId: internal.profileId, operation: internal.operation },
+            { profileId: internal.profileId, operation: internal.operation }
           );
           err.code = "transport_drain_unverified";
           finish(reject, err);
@@ -803,13 +853,17 @@ function createRemoteSshTransportCoordinator(deps = {}) {
           childCount: internal.slot.trackedChildren.size,
         };
         emitSlot(internal.slot, internal.profileId);
-        finish(reject, new TransportUndrainedError(undefined, {
-          profileId: internal.profileId,
-          operation: internal.operation,
-          recoveryCode: internal.lockStage === "before-acquire"
-            ? undefined
-            : "manual_lock_inspection_required",
-        }));
+        finish(
+          reject,
+          new TransportUndrainedError(undefined, {
+            profileId: internal.profileId,
+            operation: internal.operation,
+            recoveryCode:
+              internal.lockStage === "before-acquire"
+                ? undefined
+                : "manual_lock_inspection_required",
+          })
+        );
       }, deadline);
     });
   }
@@ -851,24 +905,25 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       emitSlot(internal.slot, internal.profileId);
       const err = new TransportUndrainedError(
         "The outer SSH process was force-terminated; nested transport drain is unverified",
-        { profileId: internal.profileId, operation: internal.operation },
+        { profileId: internal.profileId, operation: internal.operation }
       );
       err.code = "transport_drain_unverified";
       throw err;
     }
-    const recoveryCode = internal.lockStage === "before-acquire"
-      ? null
-      : "manual_lock_inspection_required";
+    const recoveryCode =
+      internal.lockStage === "before-acquire" ? null : "manual_lock_inspection_required";
     internal.active = false;
     internal.invalidReason = reason;
     internal.slot.activeLease = null;
     internal.slot.operationName = null;
-    internal.slot.quarantine = recoveryCode ? {
-      reason,
-      lockStage: internal.lockStage,
-      operation: internal.operation,
-      childCount: 0,
-    } : null;
+    internal.slot.quarantine = recoveryCode
+      ? {
+          reason,
+          lockStage: internal.lockStage,
+          operation: internal.operation,
+          childCount: 0,
+        }
+      : null;
     if (recoveryCode) {
       internal.slot.phase = "failed";
     } else {
@@ -904,22 +959,30 @@ function createRemoteSshTransportCoordinator(deps = {}) {
     const intent = getIntent(profileId);
     for (const slot of slots.values()) {
       if (slot.ownerProfileId !== profileId) continue;
-      return { ...slotSnapshot(slot, profileId), transportDesiredConnected: intent.desiredConnected };
+      return {
+        ...slotSnapshot(slot, profileId),
+        transportDesiredConnected: intent.desiredConnected,
+      };
     }
     const inspection = profileInspections.get(profileId);
     if (inspection && inspection.retainedOccupancyToken) {
-      const retainedSlot = Array.from(slots.values()).find((slot) =>
-        slot.phase !== "idle"
-        && slot.occupancyToken === inspection.retainedOccupancyToken
+      const retainedSlot = Array.from(slots.values()).find(
+        (slot) => slot.phase !== "idle" && slot.occupancyToken === inspection.retainedOccupancyToken
       );
       if (retainedSlot) {
-        return { ...slotSnapshot(retainedSlot, profileId), transportDesiredConnected: intent.desiredConnected };
+        return {
+          ...slotSnapshot(retainedSlot, profileId),
+          transportDesiredConnected: intent.desiredConnected,
+        };
       }
     }
     if (inspection && inspection.mode === "serialized" && inspection.key) {
       const slot = slots.get(inspection.key);
       if (slot && slot.phase !== "idle") {
-        return { ...slotSnapshot(slot, profileId), transportDesiredConnected: intent.desiredConnected };
+        return {
+          ...slotSnapshot(slot, profileId),
+          transportDesiredConnected: intent.desiredConnected,
+        };
       }
     }
     return { ...slotSnapshot(null, profileId), transportDesiredConnected: intent.desiredConnected };
@@ -933,9 +996,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         phase: slot.phase,
         operation: slot.operationName,
         quarantined: slot.phase === "failed" || slot.phase === "quarantined",
-        lockStage: active
-          ? active.lockStage
-          : (slot.quarantine && slot.quarantine.lockStage),
+        lockStage: active ? active.lockStage : slot.quarantine && slot.quarantine.lockStage,
         quarantineLockStage: slot.quarantine && slot.quarantine.lockStage,
         quarantineReason: slot.quarantine && slot.quarantine.reason,
       };
@@ -959,7 +1020,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       return errorResult(
         "transport_inspection_failed",
         (inspection && inspection.message) || "Unable to inspect effective SSH transport",
-        { profileId: profile && profile.id },
+        { profileId: profile && profile.id }
       );
     }
     if (inspection.mode !== "serialized") {
@@ -975,7 +1036,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
             profileId: profile.id,
             ownerProfileId: retained.ownerProfileId || undefined,
             operation: retained.operationName || undefined,
-          },
+          }
         );
       }
       return { ok: true, serialized: false, inspection };
@@ -989,7 +1050,7 @@ function createRemoteSshTransportCoordinator(deps = {}) {
           profileId: profile.id,
           ownerProfileId: slot.ownerProfileId || undefined,
           operation: slot.operationName || undefined,
-        },
+        }
       );
     }
     return { ok: true, serialized: true, inspection };
@@ -1008,11 +1069,15 @@ function createRemoteSshTransportCoordinator(deps = {}) {
       for (const [child, record] of slot.trackedChildren.entries()) {
         records.push([child, record]);
         if (record.role === "persistent-tunnel-readiness" && child.stdin) {
-          try { child.stdin.end(); } catch {}
+          try {
+            child.stdin.end();
+          } catch {}
         } else {
           // Final app shutdown may terminate the exact top-level child that
           // Clawd owns. No later transport work is admitted in this process.
-          try { child.kill(); } catch {}
+          try {
+            child.kill();
+          } catch {}
         }
       }
     }
@@ -1037,7 +1102,9 @@ function createRemoteSshTransportCoordinator(deps = {}) {
         for (const [child, record] of records) {
           if (record.closed) continue;
           remaining += 1;
-          try { child.kill(); } catch {}
+          try {
+            child.kill();
+          } catch {}
         }
         finish({ ok: false, drainVerified: false, remaining });
       }, deadline);

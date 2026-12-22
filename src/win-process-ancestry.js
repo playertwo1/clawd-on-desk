@@ -61,21 +61,31 @@ function utf16BufferToString(buffer, length) {
 
 function classifyWin32Error(code) {
   switch (Number(code) >>> 0) {
-    case 5: return "access-denied";
-    case 6: return "invalid-handle";
-    case 87: return "invalid-parameter";
-    case 299: return "partial-copy";
-    case 1168: return "not-found";
-    default: return "win32-error";
+    case 5:
+      return "access-denied";
+    case 6:
+      return "invalid-handle";
+    case 87:
+      return "invalid-parameter";
+    case 299:
+      return "partial-copy";
+    case 1168:
+      return "not-found";
+    default:
+      return "win32-error";
   }
 }
 
 function classifyNtStatus(status) {
   switch (Number(status) >>> 0) {
-    case 0xc0000008: return "invalid-handle";
-    case 0xc000000b: return "process-exited";
-    case 0xc0000022: return "access-denied";
-    default: return "ntstatus-error";
+    case 0xc0000008:
+      return "invalid-handle";
+    case 0xc000000b:
+      return "process-exited";
+    case 0xc0000022:
+      return "access-denied";
+    default:
+      return "ntstatus-error";
   }
 }
 
@@ -85,7 +95,7 @@ function unavailable(stage, errorKind, errorCode = null) {
     status: "unavailable",
     stage,
     errorKind,
-    errorCode: Number.isInteger(errorCode) ? (errorCode >>> 0) : null,
+    errorCode: Number.isInteger(errorCode) ? errorCode >>> 0 : null,
   };
 }
 
@@ -107,12 +117,20 @@ function buildKoffiFfi(koffi) {
   });
 
   return {
-    OpenProcess: kernel32.func("void * __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"),
-    QueryFullProcessImageNameW: kernel32.func("bool __stdcall QueryFullProcessImageNameW(void *hProcess, uint32 dwFlags, _Out_ uint16_t *lpExeName, _Inout_ uint32 *lpdwSize)"),
-    GetProcessTimes: kernel32.func("bool __stdcall GetProcessTimes(void *hProcess, _Out_ ClawdProcessFILETIME *lpCreationTime, _Out_ ClawdProcessFILETIME *lpExitTime, _Out_ ClawdProcessFILETIME *lpKernelTime, _Out_ ClawdProcessFILETIME *lpUserTime)"),
+    OpenProcess: kernel32.func(
+      "void * __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"
+    ),
+    QueryFullProcessImageNameW: kernel32.func(
+      "bool __stdcall QueryFullProcessImageNameW(void *hProcess, uint32 dwFlags, _Out_ uint16_t *lpExeName, _Inout_ uint32 *lpdwSize)"
+    ),
+    GetProcessTimes: kernel32.func(
+      "bool __stdcall GetProcessTimes(void *hProcess, _Out_ ClawdProcessFILETIME *lpCreationTime, _Out_ ClawdProcessFILETIME *lpExitTime, _Out_ ClawdProcessFILETIME *lpKernelTime, _Out_ ClawdProcessFILETIME *lpUserTime)"
+    ),
     CloseHandle: kernel32.func("bool __stdcall CloseHandle(void *hObject)"),
     GetLastError: kernel32.func("uint32 __stdcall GetLastError()"),
-    NtQueryInformationProcess: ntdll.func("int32 __stdcall NtQueryInformationProcess(void *ProcessHandle, uint32 ProcessInformationClass, _Out_ ClawdPROCESS_BASIC_INFORMATION *ProcessInformation, uint32 ProcessInformationLength, _Out_ uint32 *ReturnLength)"),
+    NtQueryInformationProcess: ntdll.func(
+      "int32 __stdcall NtQueryInformationProcess(void *ProcessHandle, uint32 ProcessInformationClass, _Out_ ClawdPROCESS_BASIC_INFORMATION *ProcessInformation, uint32 ProcessInformationLength, _Out_ uint32 *ReturnLength)"
+    ),
     processBasicInformationSize: koffi.sizeof(ProcessBasicInformation),
     fileTimeSize: koffi.sizeof(FileTime),
     pointerSize: koffi.sizeof("void *"),
@@ -122,7 +140,10 @@ function buildKoffiFfi(koffi) {
       AffinityMask: koffi.offsetof(ProcessBasicInformation, "AffinityMask"),
       BasePriority: koffi.offsetof(ProcessBasicInformation, "BasePriority"),
       UniqueProcessId: koffi.offsetof(ProcessBasicInformation, "UniqueProcessId"),
-      InheritedFromUniqueProcessId: koffi.offsetof(ProcessBasicInformation, "InheritedFromUniqueProcessId"),
+      InheritedFromUniqueProcessId: koffi.offsetof(
+        ProcessBasicInformation,
+        "InheritedFromUniqueProcessId"
+      ),
     }),
     fileTimeOffsets: Object.freeze({
       low: koffi.offsetof(FileTime, "low"),
@@ -150,11 +171,21 @@ function buildToolhelpKoffiFfi(koffi) {
     szExeFile: koffi.array("uint16", MAX_PATH),
   });
   return {
-    CreateToolhelp32Snapshot: kernel32.func("void * __stdcall CreateToolhelp32Snapshot(uint32 dwFlags, uint32 th32ProcessID)"),
-    Process32FirstW: kernel32.func("bool __stdcall Process32FirstW(void *hSnapshot, _Inout_ ClawdPROCESSENTRY32W *lppe)"),
-    Process32NextW: kernel32.func("bool __stdcall Process32NextW(void *hSnapshot, _Inout_ ClawdPROCESSENTRY32W *lppe)"),
-    OpenProcess: kernel32.func("void * __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"),
-    GetProcessTimes: kernel32.func("bool __stdcall GetProcessTimes(void *hProcess, _Out_ ClawdToolhelpFILETIME *lpCreationTime, _Out_ ClawdToolhelpFILETIME *lpExitTime, _Out_ ClawdToolhelpFILETIME *lpKernelTime, _Out_ ClawdToolhelpFILETIME *lpUserTime)"),
+    CreateToolhelp32Snapshot: kernel32.func(
+      "void * __stdcall CreateToolhelp32Snapshot(uint32 dwFlags, uint32 th32ProcessID)"
+    ),
+    Process32FirstW: kernel32.func(
+      "bool __stdcall Process32FirstW(void *hSnapshot, _Inout_ ClawdPROCESSENTRY32W *lppe)"
+    ),
+    Process32NextW: kernel32.func(
+      "bool __stdcall Process32NextW(void *hSnapshot, _Inout_ ClawdPROCESSENTRY32W *lppe)"
+    ),
+    OpenProcess: kernel32.func(
+      "void * __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"
+    ),
+    GetProcessTimes: kernel32.func(
+      "bool __stdcall GetProcessTimes(void *hProcess, _Out_ ClawdToolhelpFILETIME *lpCreationTime, _Out_ ClawdToolhelpFILETIME *lpExitTime, _Out_ ClawdToolhelpFILETIME *lpKernelTime, _Out_ ClawdToolhelpFILETIME *lpUserTime)"
+    ),
     CloseHandle: kernel32.func("bool __stdcall CloseHandle(void *hObject)"),
     GetLastError: kernel32.func("uint32 __stdcall GetLastError()"),
     processEntrySize: koffi.sizeof(ProcessEntry),
@@ -284,11 +315,17 @@ function toolhelpAbi(ffi) {
 
 function isInvalidSnapshotHandle(handle, ffi) {
   if (!handle) return true;
-  if (handle === -1 || handle === -1n || handle === 0xffffffff || handle === 0xffffffffffffffffn) return true;
+  if (handle === -1 || handle === -1n || handle === 0xffffffff || handle === 0xffffffffffffffffn)
+    return true;
   if (ffi && typeof ffi.pointerAddress === "function") {
     try {
       const address = ffi.pointerAddress(handle);
-      return address === -1 || address === -1n || address === 0xffffffff || address === 0xffffffffffffffffn;
+      return (
+        address === -1 ||
+        address === -1n ||
+        address === 0xffffffff ||
+        address === 0xffffffffffffffffn
+      );
     } catch {}
   }
   return false;
@@ -307,16 +344,18 @@ function nullTerminatedUtf16(value) {
 // in-memory map owned by this one request and is never returned or logged.
 function createWindowsToolhelpSnapshot(options = {}) {
   const isWin = options.isWin != null ? options.isWin === true : process.platform === "win32";
-  if (!isWin) return { status: "unavailable", reason: "off-windows", query: null, close() {}, abi: null };
+  if (!isWin)
+    return { status: "unavailable", reason: "off-windows", query: null, close() {}, abi: null };
 
   let ffi;
   try {
     if (options.ffi) ffi = options.ffi;
-    else ffi = getOrCreateKoffiBindings(
-      toolhelpFfiByKoffi,
-      options.koffi || require("koffi"),
-      buildToolhelpKoffiFfi,
-    );
+    else
+      ffi = getOrCreateKoffiBindings(
+        toolhelpFfiByKoffi,
+        options.koffi || require("koffi"),
+        buildToolhelpKoffiFfi
+      );
   } catch (err) {
     if (typeof options.onInitError === "function") options.onInitError(err);
     return { status: "unavailable", reason: "ffi-unavailable", query: null, close() {}, abi: null };
@@ -326,11 +365,16 @@ function createWindowsToolhelpSnapshot(options = {}) {
     return { status: "unavailable", reason: "abi-mismatch", query: null, close() {}, abi };
   }
   const getLastError = () => {
-    try { return Number(ffi.GetLastError()) >>> 0; } catch { return null; }
+    try {
+      return Number(ffi.GetLastError()) >>> 0;
+    } catch {
+      return null;
+    }
   };
-  const retries = Number.isInteger(options.maxRetries) && options.maxRetries >= 0
-    ? Math.min(options.maxRetries, 10)
-    : DEFAULT_TOOLHELP_RETRIES;
+  const retries =
+    Number.isInteger(options.maxRetries) && options.maxRetries >= 0
+      ? Math.min(options.maxRetries, 10)
+      : DEFAULT_TOOLHELP_RETRIES;
   let snapshotHandle = null;
   let snapshotError = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -361,7 +405,9 @@ function createWindowsToolhelpSnapshot(options = {}) {
     let ok = ffi.Process32FirstW(snapshotHandle, entry);
     if (!ok) {
       const code = getLastError();
-      try { ffi.CloseHandle(snapshotHandle); } catch {}
+      try {
+        ffi.CloseHandle(snapshotHandle);
+      } catch {}
       return {
         status: "unavailable",
         reason: classifyWin32Error(code),
@@ -381,7 +427,9 @@ function createWindowsToolhelpSnapshot(options = {}) {
     }
     const enumerationError = getLastError();
     if (enumerationError !== ERROR_NO_MORE_FILES) {
-      try { ffi.CloseHandle(snapshotHandle); } catch {}
+      try {
+        ffi.CloseHandle(snapshotHandle);
+      } catch {}
       return {
         status: "unavailable",
         reason: classifyWin32Error(enumerationError),
@@ -393,7 +441,9 @@ function createWindowsToolhelpSnapshot(options = {}) {
       };
     }
   } catch (err) {
-    try { ffi.CloseHandle(snapshotHandle); } catch {}
+    try {
+      ffi.CloseHandle(snapshotHandle);
+    } catch {}
     if (typeof options.onCallError === "function") options.onCallError(err);
     return { status: "unavailable", reason: "ffi-exception", query: null, close() {}, abi: null };
   }
@@ -403,7 +453,9 @@ function createWindowsToolhelpSnapshot(options = {}) {
     if (closed) return;
     closed = true;
     processes.clear();
-    try { ffi.CloseHandle(snapshotHandle); } catch {}
+    try {
+      ffi.CloseHandle(snapshotHandle);
+    } catch {}
   };
   const query = (rawPid) => {
     if (closed) return unavailable("snapshot", "snapshot-closed");
@@ -431,7 +483,9 @@ function createWindowsToolhelpSnapshot(options = {}) {
       return unavailable("call", "ffi-exception");
     } finally {
       if (processHandle) {
-        try { ffi.CloseHandle(processHandle); } catch {}
+        try {
+          ffi.CloseHandle(processHandle);
+        } catch {}
       }
     }
   };
@@ -465,7 +519,7 @@ function createWindowsProcessQuery(options = {}) {
       ffi = getOrCreateKoffiBindings(
         processQueryFfiByKoffi,
         options.koffi || require("koffi"),
-        buildKoffiFfi,
+        buildKoffiFfi
       );
     }
   } catch (err) {
@@ -485,7 +539,11 @@ function createWindowsProcessQuery(options = {}) {
   }
 
   const getLastError = () => {
-    try { return Number(ffi.GetLastError()) >>> 0; } catch { return null; }
+    try {
+      return Number(ffi.GetLastError()) >>> 0;
+    } catch {
+      return null;
+    }
   };
 
   const query = (rawPid) => {
@@ -502,13 +560,16 @@ function createWindowsProcessQuery(options = {}) {
 
       const basic = {};
       const returnLength = [0];
-      const ntstatus = Number(ffi.NtQueryInformationProcess(
-        handle,
-        PROCESS_BASIC_INFORMATION_CLASS,
-        basic,
-        ffi.processBasicInformationSize,
-        returnLength
-      )) | 0;
+      const ntstatus =
+        Number(
+          ffi.NtQueryInformationProcess(
+            handle,
+            PROCESS_BASIC_INFORMATION_CLASS,
+            basic,
+            ffi.processBasicInformationSize,
+            returnLength
+          )
+        ) | 0;
       if (ntstatus !== 0) {
         return unavailable("parent", classifyNtStatus(ntstatus), ntstatus);
       }
@@ -551,7 +612,11 @@ function createWindowsProcessQuery(options = {}) {
       return unavailable("call", "ffi-exception");
     } finally {
       if (handle) {
-        try { ffi.CloseHandle(handle); } catch { /* best effort */ }
+        try {
+          ffi.CloseHandle(handle);
+        } catch {
+          /* best effort */
+        }
       }
     }
   };
@@ -570,12 +635,11 @@ function walkProcessAncestry(startPid, options = {}) {
   if (typeof queryProcess !== "function") {
     return { status: "unavailable", reason: "query-unavailable", hook: null, nodes: [], depth: 0 };
   }
-  const maxDepth = Number.isInteger(options.maxDepth) && options.maxDepth > 0
-    ? Math.min(options.maxDepth, 64)
-    : DEFAULT_MAX_DEPTH;
-  const boundaryNames = options.systemBoundary instanceof Set
-    ? options.systemBoundary
-    : new Set();
+  const maxDepth =
+    Number.isInteger(options.maxDepth) && options.maxDepth > 0
+      ? Math.min(options.maxDepth, 64)
+      : DEFAULT_MAX_DEPTH;
+  const boundaryNames = options.systemBoundary instanceof Set ? options.systemBoundary : new Set();
 
   const hook = queryProcess(hookPid);
   if (!hook || hook.ok !== true) {
@@ -615,7 +679,13 @@ function walkProcessAncestry(startPid, options = {}) {
 
     const timeOrder = compareCreationTime(current.creationTime, child.creationTime);
     if (timeOrder === null) {
-      return { status: "unavailable", reason: "creation-time-unavailable", hook, nodes, depth: nodes.length };
+      return {
+        status: "unavailable",
+        reason: "creation-time-unavailable",
+        hook,
+        nodes,
+        depth: nodes.length,
+      };
     }
     if (timeOrder > 0) {
       return { status: "unavailable", reason: "pid-reuse", hook, nodes, depth: nodes.length };

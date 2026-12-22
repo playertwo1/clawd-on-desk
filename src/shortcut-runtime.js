@@ -12,12 +12,7 @@ function requiredDependency(value, name) {
 }
 
 function hasLiveWebContents(win) {
-  return !!(
-    win
-    && !win.isDestroyed()
-    && win.webContents
-    && !win.webContents.isDestroyed()
-  );
+  return !!(win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed());
 }
 
 function createShortcutRuntime(options = {}) {
@@ -26,9 +21,8 @@ function createShortcutRuntime(options = {}) {
   const getSettingsWindow = requiredDependency(options.getSettingsWindow, "getSettingsWindow");
   const shortcutHandlers = requiredDependency(options.shortcutHandlers, "shortcutHandlers");
   const ipcMain = options.ipcMain || null;
-  const platform = typeof options.platform === "string" && options.platform
-    ? options.platform
-    : process.platform;
+  const platform =
+    typeof options.platform === "string" && options.platform ? options.platform : process.platform;
   const failures = new Map();
   const disposers = [];
   let recording = null;
@@ -111,10 +105,7 @@ function createShortcutRuntime(options = {}) {
     const settingsWindow = getSettingsWindow();
     if (hasLiveWebContents(settingsWindow)) {
       try {
-        settingsWindow.webContents.removeListener(
-          "before-input-event",
-          recording.listener
-        );
+        settingsWindow.webContents.removeListener("before-input-event", recording.listener);
       } catch {}
     }
 
@@ -125,7 +116,9 @@ function createShortcutRuntime(options = {}) {
       if (currentShortcuts[entry.actionId] === entry.accelerator) {
         const handler = getPersistentHandler(entry.actionId);
         if (handler) {
-          try { globalShortcut.register(entry.accelerator, handler); } catch {}
+          try {
+            globalShortcut.register(entry.accelerator, handler);
+          } catch {}
         }
       }
     }
@@ -192,9 +185,7 @@ function createShortcutRuntime(options = {}) {
 
   if (ipcMain) {
     handle("settings:getShortcutFailures", () => getFailures());
-    handle("settings:enterShortcutRecording", (_event, actionId) =>
-      startRecording(actionId)
-    );
+    handle("settings:enterShortcutRecording", (_event, actionId) => startRecording(actionId));
     handle("settings:exitShortcutRecording", () => {
       stopRecording();
       return { status: "ok" };
@@ -207,7 +198,9 @@ function createShortcutRuntime(options = {}) {
       stopRecording();
       while (disposers.length) {
         const dispose = disposers.pop();
-        try { dispose(); } catch {}
+        try {
+          dispose();
+        } catch {}
       }
     },
     getFailure,

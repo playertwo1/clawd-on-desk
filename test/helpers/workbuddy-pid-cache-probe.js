@@ -11,15 +11,20 @@ cp.execFileSync = (file, args, options) => {
   if (!/powershell/i.test(String(file)) || !args.join(" ").includes("ClawdWin32")) {
     throw new Error(`unexpected process query: ${file}`);
   }
-  fs.appendFileSync(process.env.CLAWD_WB_SNAPSHOTS, JSON.stringify({ timeout: options.timeout }) + "\n");
+  fs.appendFileSync(
+    process.env.CLAWD_WB_SNAPSHOTS,
+    JSON.stringify({ timeout: options.timeout }) + "\n"
+  );
   return JSON.stringify({
-    processes: [{
-      ProcessId: process.ppid,
-      ParentProcessId: 0,
-      Name: "WorkBuddy.exe",
-      CommandLine: '"C:/Program Files/WorkBuddy/WorkBuddy.exe"',
-      StartIdentity: "100",
-    }],
+    processes: [
+      {
+        ProcessId: process.ppid,
+        ParentProcessId: 0,
+        Name: "WorkBuddy.exe",
+        CommandLine: '"C:/Program Files/WorkBuddy/WorkBuddy.exe"',
+        StartIdentity: "100",
+      },
+    ],
     foreground: { hwnd: null, pid: 0, className: "" },
   });
 };

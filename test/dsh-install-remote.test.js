@@ -68,8 +68,9 @@ function makeFakeCli(harness) {
     }
     if (action === "remove") {
       delete manifest.dependencies[dsh.BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles
-        .filter((name) => name !== dsh.BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== dsh.BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       fs.rmSync(packageDir(harness.desktopProfileDir), { recursive: true, force: true });
       return { code: 0 };
@@ -146,10 +147,19 @@ function remoteDeployment(harness, overrides = {}) {
 function installRoots(harness, dshHome = harness.dshHome) {
   const canonical = dshTest.resolveCanonicalDshHome({ dshHome, platform: process.platform });
   const normalize = process.platform === "win32" ? canonical.toLowerCase() : canonical;
-  const namespace = crypto.createHash("sha256").update(normalize.replace(/\\/g, "/"), "utf8").digest("hex");
+  const namespace = crypto
+    .createHash("sha256")
+    .update(normalize.replace(/\\/g, "/"), "utf8")
+    .digest("hex");
   const installRoot = path.join(harness.remoteRoot, INSTALL_ID);
   const homeRoot = path.join(installRoot, "homes", namespace);
-  return { canonical, installRoot, homeRoot, generationsDir: path.join(homeRoot, "generations"), recordPath: path.join(installRoot, "deployment.json") };
+  return {
+    canonical,
+    installRoot,
+    homeRoot,
+    generationsDir: path.join(homeRoot, "generations"),
+    recordPath: path.join(installRoot, "deployment.json"),
+  };
 }
 
 function writeHistoricalLocalGeneration(harness, sourceDir = SOURCE_DIR) {
@@ -234,9 +244,16 @@ test("DSH remote: install reuses an identical deployment without rewriting the g
   assert.strictEqual(second.updated, false);
   assert.strictEqual(second.restartRequired, false);
   assert.strictEqual(second.generationId, first.generationId);
-  assert.strictEqual(harness.cli.calls.length, callsAfterFirst, "a verified identical deployment must not run plugin add");
+  assert.strictEqual(
+    harness.cli.calls.length,
+    callsAfterFirst,
+    "a verified identical deployment must not run plugin add"
+  );
   const generations = fs.readdirSync(path.dirname(first.generation));
-  assert.deepStrictEqual(generations.filter((name) => !name.startsWith(".")), [first.generationId]);
+  assert.deepStrictEqual(
+    generations.filter((name) => !name.startsWith(".")),
+    [first.generationId]
+  );
 });
 
 test("DSH remote: install creates a new generation when the bridge bytes change", async (t) => {
@@ -250,7 +267,9 @@ test("DSH remote: install creates a new generation when the bridge bytes change"
   assert.strictEqual(second.updated, true);
   assert.strictEqual(second.restartRequired, true);
   assert.notStrictEqual(second.generationId, first.generationId);
-  const generations = fs.readdirSync(path.dirname(first.generation)).filter((name) => !name.startsWith("."));
+  const generations = fs
+    .readdirSync(path.dirname(first.generation))
+    .filter((name) => !name.startsWith("."));
   assert.deepStrictEqual(generations.sort(), [first.generationId, second.generationId].sort());
   const record = readJson(installRoots(harness).recordPath);
   assert.strictEqual(record.generationId, second.generationId);
@@ -271,15 +290,22 @@ test("DSH remote: install changes generation identity when only the deployment c
   assert.notStrictEqual(third.generationId, first.generationId);
   const manifest = readJson(path.join(third.generation, "clawd-manifest.json"));
   assert.strictEqual(manifest.deployment.runtimeKey, "runtime-b");
-  assert.strictEqual(manifest.bundleHash, readJson(path.join(first.generation, "clawd-manifest.json")).bundleHash);
+  assert.strictEqual(
+    manifest.bundleHash,
+    readJson(path.join(first.generation, "clawd-manifest.json")).bundleHash
+  );
 });
 
 test("DSH remote: generation reuse compares the full deployment descriptor", async (t) => {
   const harness = makeHarness(t);
   const contract = dshTest.dshContractForVersion(dsh.SUPPORTED_DSH_VERSION);
   const bundle = await dshTest.readSourceBundle({ sourceDir: SOURCE_DIR, contract });
-  const deployment = dshTest.normalizeRemoteDeployment(harness.deployment, { platform: process.platform });
-  const generationId = dshTest.remoteGenerationId(bundle.bundleHash, deployment, { platform: process.platform });
+  const deployment = dshTest.normalizeRemoteDeployment(harness.deployment, {
+    platform: process.platform,
+  });
+  const generationId = dshTest.remoteGenerationId(bundle.bundleHash, deployment, {
+    platform: process.platform,
+  });
   const roots = installRoots(harness);
   const generationDir = path.join(roots.generationsDir, generationId);
   fs.mkdirSync(generationDir, { recursive: true });
@@ -311,7 +337,7 @@ test("DSH remote: generation reuse compares the full deployment descriptor", asy
       installId: INSTALL_ID,
       canonicalDshHome: roots.canonical,
     }),
-    /matching deployment marker/,
+    /matching deployment marker/
   );
 });
 
@@ -332,7 +358,15 @@ test("DSH remote: install refuses a local Clawd link unless migration is explici
     allowLocalMigration: true,
   });
   assert.strictEqual(migrated.status, "ok");
-  console.log("MIGRATED_RESULT", JSON.stringify({status:migrated.status, firstInstall:migrated.firstInstall, restartRequired:migrated.restartRequired, reason:migrated.reason}));
+  console.log(
+    "MIGRATED_RESULT",
+    JSON.stringify({
+      status: migrated.status,
+      firstInstall: migrated.firstInstall,
+      restartRequired: migrated.restartRequired,
+      reason: migrated.reason,
+    })
+  );
   assert.strictEqual(migrated.restartRequired, true, "a migration always needs a desktop restart");
   const migratedDesktop = readJson(path.join(harness.desktopProfileDir, "package.json"));
   assert.ok(migratedDesktop.dependencies[dsh.BRIDGE_PACKAGE_NAME].includes(INSTALL_ID));
@@ -346,7 +380,10 @@ test("DSH remote: install refuses a bridge owned by something else and writes no
   const harness = makeHarness(t);
   const foreign = path.join(harness.root, "foreign-generation");
   fs.mkdirSync(foreign, { recursive: true });
-  writeJson(path.join(foreign, "package.json"), { name: dsh.BRIDGE_PACKAGE_NAME, version: "9.9.9" });
+  writeJson(path.join(foreign, "package.json"), {
+    name: dsh.BRIDGE_PACKAGE_NAME,
+    version: "9.9.9",
+  });
   linkProfileTo(harness, harness.desktopProfileDir, foreign);
   const result = await dsh.installRemoteDeepSeekHarnessDeployment(harness.options());
   assert.strictEqual(result.status, "error");
@@ -395,7 +432,10 @@ test("DSH remote: inspect reports the loaded winner and whether it is this deplo
   assert.strictEqual(inspect.desktop.hashMatches, true);
   assert.strictEqual(inspect.desktop.manifestDeploymentMatches, true);
   assert.strictEqual(inspect.desktop.generationId, installed.generationId);
-  assert.strictEqual(fs.realpathSync.native(inspect.desktop.winnerRealpath), fs.realpathSync.native(installed.generation));
+  assert.strictEqual(
+    fs.realpathSync.native(inspect.desktop.winnerRealpath),
+    fs.realpathSync.native(installed.generation)
+  );
 });
 
 test("DSH remote: install repairs a declaration whose junction is missing", async (t) => {
@@ -413,7 +453,10 @@ test("DSH remote: install repairs a declaration whose junction is missing", asyn
   const repaired = await dsh.installRemoteDeepSeekHarnessDeployment(harness.options());
   assert.strictEqual(repaired.status, "ok");
   assert.strictEqual(repaired.generationId, installed.generationId);
-  assert.deepStrictEqual(harness.cli.calls.map((call) => call.args[3]), ["remove", "add"]);
+  assert.deepStrictEqual(
+    harness.cli.calls.map((call) => call.args[3]),
+    ["remove", "add"]
+  );
   assert.ok(fs.existsSync(packageDir(harness.desktopProfileDir)));
 });
 
@@ -422,7 +465,10 @@ test("DSH remote: install refuses a foreign package that wins over our declarati
   await dsh.installRemoteDeepSeekHarnessDeployment(harness.options());
   const foreign = path.join(harness.root, "foreign-winner");
   fs.mkdirSync(foreign, { recursive: true });
-  writeJson(path.join(foreign, "package.json"), { name: dsh.BRIDGE_PACKAGE_NAME, version: "9.9.9" });
+  writeJson(path.join(foreign, "package.json"), {
+    name: dsh.BRIDGE_PACKAGE_NAME,
+    version: "9.9.9",
+  });
   fs.rmSync(packageDir(harness.desktopProfileDir), { recursive: true, force: true });
   symlinkDir(foreign, packageDir(harness.desktopProfileDir));
   harness.cli.calls.length = 0;
@@ -449,7 +495,12 @@ test("DSH remote: a profiles-fallback package can be the loaded winner", async (
   const harness = makeHarness(t);
   const installed = await dsh.installRemoteDeepSeekHarnessDeployment(harness.options());
   fs.rmSync(packageDir(harness.desktopProfileDir), { recursive: true, force: true });
-  const fallbackTarget = path.join(harness.dshHome, "profiles", "node_modules", ...dsh.BRIDGE_PACKAGE_NAME.split("/"));
+  const fallbackTarget = path.join(
+    harness.dshHome,
+    "profiles",
+    "node_modules",
+    ...dsh.BRIDGE_PACKAGE_NAME.split("/")
+  );
   fs.mkdirSync(path.dirname(fallbackTarget), { recursive: true });
   symlinkDir(installed.generation, fallbackTarget);
   const inspect = await dsh.inspectRemoteDeepSeekHarnessDeployment({
@@ -468,9 +519,16 @@ test("DSH remote: uninstall binding follows the deployment record home, not the 
   const otherManaged = path.join(harness.root, "managed-a");
   const otherGeneration = writeHistoricalLocalGeneration({ managedRoot: otherManaged });
   writeJson(path.join(otherProfile, "package.json"), {
-    name: "desktop", private: true, dependencies: {}, dsh: { profile: { bundles: ["@deepseek-ai/dsh-base"] } },
+    name: "desktop",
+    private: true,
+    dependencies: {},
+    dsh: { profile: { bundles: ["@deepseek-ai/dsh-base"] } },
   });
-  linkProfileTo({ desktopProfileDir: otherProfile, webProfileDir: otherProfile }, otherProfile, otherGeneration.generationDir);
+  linkProfileTo(
+    { desktopProfileDir: otherProfile, webProfileDir: otherProfile },
+    otherProfile,
+    otherGeneration.generationDir
+  );
   const otherManifestBefore = fs.readFileSync(path.join(otherProfile, "package.json"), "utf8");
   const otherLinkBefore = fs.realpathSync.native(packageDir(otherProfile));
 
@@ -480,10 +538,16 @@ test("DSH remote: uninstall binding follows the deployment record home, not the 
   });
   assert.strictEqual(result.status, "ok", JSON.stringify(result));
   assert.strictEqual(fs.existsSync(installed.generation), false);
-  const expectedHome = dshTest.resolveCanonicalDshHome({ dshHome: harness.dshHome, platform: process.platform });
+  const expectedHome = dshTest.resolveCanonicalDshHome({
+    dshHome: harness.dshHome,
+    platform: process.platform,
+  });
   assert.ok(harness.cli.calls.length > 0);
   for (const call of harness.cli.calls) assert.strictEqual(call.dshHomeEnv, expectedHome);
-  assert.strictEqual(fs.readFileSync(path.join(otherProfile, "package.json"), "utf8"), otherManifestBefore);
+  assert.strictEqual(
+    fs.readFileSync(path.join(otherProfile, "package.json"), "utf8"),
+    otherManifestBefore
+  );
   assert.strictEqual(fs.realpathSync.native(packageDir(otherProfile)), otherLinkBefore);
   assert.ok(fs.existsSync(otherGeneration.generationDir));
 });
@@ -498,7 +562,10 @@ test("DSH remote: uninstall keeps a generation when the web reference is unreada
   assert.strictEqual(result.reason, "uninstall-unconfirmed");
   assert.ok(result.conflicts.some((item) => item.kind === "reference-unknown"));
   assert.ok(fs.existsSync(installed.generation));
-  assert.ok(fs.existsSync(installRoots(harness).recordPath), "the record is kept for a later retry");
+  assert.ok(
+    fs.existsSync(installRoots(harness).recordPath),
+    "the record is kept for a later retry"
+  );
 });
 
 function removeEntriesButKeepJunction(harness, onBeforeUnlink = null) {
@@ -507,8 +574,9 @@ function removeEntriesButKeepJunction(harness, onBeforeUnlink = null) {
       const manifestPath = path.join(harness.desktopProfileDir, "package.json");
       const manifest = readJson(manifestPath);
       delete manifest.dependencies[dsh.BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles
-        .filter((name) => name !== dsh.BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== dsh.BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       if (onBeforeUnlink) onBeforeUnlink();
       return { code: 0 };
@@ -527,7 +595,10 @@ test("DSH remote: uninstall removes the junction dsh plugin remove leaves behind
     runDshCommand: removeEntriesButKeepJunction(harness),
     __testManagedProfileResidueHooks: {
       beforeIsolateMove: ({ linkDir, expectedGeneration }) => {
-        assert.strictEqual(fs.realpathSync.native(linkDir), fs.realpathSync.native(expectedGeneration));
+        assert.strictEqual(
+          fs.realpathSync.native(linkDir),
+          fs.realpathSync.native(expectedGeneration)
+        );
         assert.ok(fs.existsSync(path.join(expectedGeneration, "lib", "index.js")));
         targetIntactDuringCleanup = true;
       },
@@ -548,7 +619,9 @@ test("DSH remote: uninstall leaves a foreign or local leftover junction untouche
     const manifestPath = path.join(harness.desktopProfileDir, "package.json");
     const manifest = readJson(manifestPath);
     delete manifest.dependencies[dsh.BRIDGE_PACKAGE_NAME];
-    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((name) => name !== dsh.BRIDGE_PACKAGE_NAME);
+    manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+      (name) => name !== dsh.BRIDGE_PACKAGE_NAME
+    );
     writeJson(manifestPath, manifest);
     let target;
     if (kind === "foreign") {
@@ -575,14 +648,20 @@ test("DSH remote: uninstall succeeds when only the junction remains", async (t) 
   const manifestPath = path.join(harness.desktopProfileDir, "package.json");
   const manifest = readJson(manifestPath);
   delete manifest.dependencies[dsh.BRIDGE_PACKAGE_NAME];
-  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((name) => name !== dsh.BRIDGE_PACKAGE_NAME);
+  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+    (name) => name !== dsh.BRIDGE_PACKAGE_NAME
+  );
   writeJson(manifestPath, manifest);
   const link = packageDir(harness.desktopProfileDir);
   assert.ok(fs.existsSync(link));
   harness.cli.calls.length = 0;
   const result = await dsh.uninstallOwnedRemoteDeepSeekHarnessDeployment(harness.options());
   assert.strictEqual(result.status, "ok", JSON.stringify(result));
-  assert.strictEqual(harness.cli.calls.filter((call) => call.args[3] === "remove").length, 0, "no plugin remove is needed");
+  assert.strictEqual(
+    harness.cli.calls.filter((call) => call.args[3] === "remove").length,
+    0,
+    "no plugin remove is needed"
+  );
   assert.strictEqual(fs.existsSync(link), false);
   assert.strictEqual(fs.existsSync(installed.generation), false);
   assert.strictEqual(fs.existsSync(installRoots(harness).recordPath), false);
@@ -610,9 +689,10 @@ test("DSH remote: install and uninstall use the verified desktop carrier", async
   options.desktopDiscovery = discovery;
   // On Windows the installer runs the Electron binary that dsh.cmd names;
   // elsewhere it runs the launcher itself.
-  const carrier = process.platform === "win32"
-    ? path.join(discovery.appRoot, "DeepSeek Harness.exe")
-    : discovery.launcherPath;
+  const carrier =
+    process.platform === "win32"
+      ? path.join(discovery.appRoot, "DeepSeek Harness.exe")
+      : discovery.launcherPath;
   const installed = await dsh.installRemoteDeepSeekHarnessDeployment(options);
   assert.strictEqual(installed.status, "ok");
   assert.ok(harness.cli.calls.length > 0);
@@ -652,7 +732,9 @@ test("DSH remote: installer rejects a stale deployment lease after acquiring the
 
   const changed = { ...harness.options(), leaseFile, leaseOwner: LEASE_ID };
   changed.__testMutationLockHooks = {
-    beforeOwnerWrite: async () => { writeJson(leaseFile, { leaseId: "d".repeat(32) }); },
+    beforeOwnerWrite: async () => {
+      writeJson(leaseFile, { leaseId: "d".repeat(32) });
+    },
   };
   const raced = await dsh.installRemoteDeepSeekHarnessDeployment(changed);
   assert.strictEqual(raced.status, "error");
@@ -799,10 +881,25 @@ test("DSH remote: install latches an unknown plugin add under the remote root", 
 
 test("DSH remote: CLI validates every argument before any write", () => {
   const base = [
-    "--remote", "--profile", "desktop", "--clawd-version", "1.5.0",
-    "--remote-root", "/tmp/remote", "--install-id", INSTALL_ID,
-    "--profile-id", "remote-a", "--runtime-key", "runtime-a", "--layout-version", "1",
-    "--identity-path", "/tmp/remote/identity.json", "--host-prefix-path", "/tmp/remote/host-prefix",
+    "--remote",
+    "--profile",
+    "desktop",
+    "--clawd-version",
+    "1.5.0",
+    "--remote-root",
+    "/tmp/remote",
+    "--install-id",
+    INSTALL_ID,
+    "--profile-id",
+    "remote-a",
+    "--runtime-key",
+    "runtime-a",
+    "--layout-version",
+    "1",
+    "--identity-path",
+    "/tmp/remote/identity.json",
+    "--host-prefix-path",
+    "/tmp/remote/host-prefix",
   ];
   const parsed = dshTest.parseRemoteCliArgs(base);
   assert.deepStrictEqual(parsed.errors, []);
@@ -814,27 +911,55 @@ test("DSH remote: CLI validates every argument before any write", () => {
     const argv = base.filter((_value, position) => position !== index && position !== index + 1);
     assert.ok(dshTest.parseRemoteCliArgs(argv).errors.length > 0, missing);
   }
-  assert.ok(dshTest.parseRemoteCliArgs(base.map((value) => value === "desktop" ? "web" : value)).errors.length > 0);
-  assert.ok(dshTest.parseRemoteCliArgs(base.map((value) => value === INSTALL_ID ? "not-hex" : value)).errors.length > 0);
-  assert.ok(dshTest.parseRemoteCliArgs([...base, "--identity-path", "relative.json"]).errors.length > 0);
+  assert.ok(
+    dshTest.parseRemoteCliArgs(base.map((value) => (value === "desktop" ? "web" : value))).errors
+      .length > 0
+  );
+  assert.ok(
+    dshTest.parseRemoteCliArgs(base.map((value) => (value === INSTALL_ID ? "not-hex" : value)))
+      .errors.length > 0
+  );
+  assert.ok(
+    dshTest.parseRemoteCliArgs([...base, "--identity-path", "relative.json"]).errors.length > 0
+  );
   assert.strictEqual(dshTest.isRemoteCliInvocation(["--repair"]), false);
   assert.strictEqual(dshTest.isRemoteCliInvocation(["--remote-inspect"]), true);
   assert.strictEqual(dshTest.isRemoteCliInvocation(["--remote-clear-latch"]), true);
   const clearLatch = dshTest.parseRemoteCliArgs([
-    "--remote-clear-latch", "--remote-root", "/tmp/remote", "--install-id", INSTALL_ID,
+    "--remote-clear-latch",
+    "--remote-root",
+    "/tmp/remote",
+    "--install-id",
+    INSTALL_ID,
   ]);
   assert.deepStrictEqual(clearLatch.errors, []);
   assert.strictEqual(clearLatch.mode, "clear-latch");
   const inspectWithExpected = dshTest.parseRemoteCliArgs([
-    "--remote-inspect", "--remote-root", "/tmp/remote", "--install-id", INSTALL_ID,
-    "--profile-id", "remote-a", "--runtime-key", "runtime-b", "--layout-version", "1",
-    "--identity-path", "/tmp/remote/identity.json", "--host-prefix-path", "/tmp/remote/host-prefix",
+    "--remote-inspect",
+    "--remote-root",
+    "/tmp/remote",
+    "--install-id",
+    INSTALL_ID,
+    "--profile-id",
+    "remote-a",
+    "--runtime-key",
+    "runtime-b",
+    "--layout-version",
+    "1",
+    "--identity-path",
+    "/tmp/remote/identity.json",
+    "--host-prefix-path",
+    "/tmp/remote/host-prefix",
   ]);
   assert.deepStrictEqual(inspectWithExpected.errors, []);
   const expected = dshTest.remoteCliOptions(inspectWithExpected);
   assert.strictEqual(expected.deployment.runtimeKey, "runtime-b");
   const inspectWithoutExpected = dshTest.parseRemoteCliArgs([
-    "--remote-inspect", "--remote-root", "/tmp/remote", "--install-id", INSTALL_ID,
+    "--remote-inspect",
+    "--remote-root",
+    "/tmp/remote",
+    "--install-id",
+    INSTALL_ID,
   ]);
   assert.deepStrictEqual(inspectWithoutExpected.errors, []);
   assert.strictEqual(dshTest.remoteCliOptions(inspectWithoutExpected).deployment, null);
@@ -844,14 +969,26 @@ test("DSH remote: CLI result envelope is written as one sentinel line and an opt
   const harness = makeHarness(t);
   await dsh.installRemoteDeepSeekHarnessDeployment(harness.options());
   const resultFile = path.join(harness.root, "cli-result.json");
-  const child = spawnSync(process.execPath, [
-    path.join(__dirname, "..", "hooks", "dsh-install.js"),
-    "--remote-inspect", "--profile", "desktop",
-    "--remote-root", harness.remoteRoot, "--install-id", INSTALL_ID,
-    "--result-file", resultFile,
-  ], { encoding: "utf8", env: { ...process.env, DSH_HOME: harness.dshHome } });
+  const child = spawnSync(
+    process.execPath,
+    [
+      path.join(__dirname, "..", "hooks", "dsh-install.js"),
+      "--remote-inspect",
+      "--profile",
+      "desktop",
+      "--remote-root",
+      harness.remoteRoot,
+      "--install-id",
+      INSTALL_ID,
+      "--result-file",
+      resultFile,
+    ],
+    { encoding: "utf8", env: { ...process.env, DSH_HOME: harness.dshHome } }
+  );
   assert.strictEqual(child.status, 0, child.stderr);
-  const lines = String(child.stdout || "").split(/\r?\n/).filter((line) => line.startsWith(dsh.DSH_RESULT_SENTINEL));
+  const lines = String(child.stdout || "")
+    .split(/\r?\n/)
+    .filter((line) => line.startsWith(dsh.DSH_RESULT_SENTINEL));
   assert.strictEqual(lines.length, 1);
   const envelope = JSON.parse(lines[0].slice(dsh.DSH_RESULT_SENTINEL.length));
   assert.strictEqual(envelope.operation, "remote-inspect");
@@ -861,7 +998,10 @@ test("DSH remote: CLI result envelope is written as one sentinel line and an opt
 
 test("DSH remote: production residue check refuses a generation under another installId", async (t) => {
   const harness = makeHarness(t);
-  const canonicalHome = dshTest.resolveCanonicalDshHome({ dshHome: harness.dshHome, platform: process.platform });
+  const canonicalHome = dshTest.resolveCanonicalDshHome({
+    dshHome: harness.dshHome,
+    platform: process.platform,
+  });
   const roots = dshTest.remoteInstallRoots({
     remoteRoot: harness.remoteRoot,
     installId: INSTALL_ID,
@@ -878,7 +1018,9 @@ test("DSH remote: production residue check refuses a generation under another in
   const otherDeployment = remoteDeployment(harness, { installId: otherInstallId });
   const contract = dshTest.dshContractForVersion(dsh.SUPPORTED_DSH_VERSION);
   const bundle = await dshTest.readSourceBundle({ sourceDir: SOURCE_DIR, contract });
-  const generationId = dshTest.remoteGenerationId(bundle.bundleHash, otherDeployment, { platform: process.platform });
+  const generationId = dshTest.remoteGenerationId(bundle.bundleHash, otherDeployment, {
+    platform: process.platform,
+  });
   const generationDir = path.join(otherRoots.generationsDir, generationId);
   fs.mkdirSync(generationDir, { recursive: true });
   fs.cpSync(SOURCE_DIR, generationDir, { recursive: true });
@@ -942,7 +1084,10 @@ test("DSH remote: uninstall removes empty shared directories and preserves their
   assert.strictEqual(fs.existsSync(harness.remoteRoot), false);
   assert.strictEqual(fs.existsSync(path.dirname(harness.remoteRoot)), false);
   assert.strictEqual(fs.existsSync(harness.root), true);
-  assert.strictEqual(rmdir.mock.calls.some((call) => call.arguments[0] === harness.root), false);
+  assert.strictEqual(
+    rmdir.mock.calls.some((call) => call.arguments[0] === harness.root),
+    false
+  );
 });
 
 for (const location of ["deployment", "integration"]) {
@@ -950,9 +1095,10 @@ for (const location of ["deployment", "integration"]) {
     const harness = makeHarness(t);
     const installed = await dsh.installRemoteDeepSeekHarnessDeployment(harness.options());
     assert.strictEqual(installed.status, "ok", JSON.stringify(installed));
-    const sibling = location === "deployment"
-      ? path.join(harness.remoteRoot, "c".repeat(64), "deployment.json")
-      : path.join(path.dirname(harness.remoteRoot), "other-agent", "settings.json");
+    const sibling =
+      location === "deployment"
+        ? path.join(harness.remoteRoot, "c".repeat(64), "deployment.json")
+        : path.join(path.dirname(harness.remoteRoot), "other-agent", "settings.json");
     writeJson(sibling, { keep: true });
     const before = fs.readFileSync(sibling);
     const result = await dsh.uninstallOwnedRemoteDeepSeekHarnessDeployment(harness.options());

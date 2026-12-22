@@ -13,29 +13,27 @@ describe("findHookCommands", () => {
       },
     };
 
-    assert.deepStrictEqual(
-      findHookCommands(settings, "cursor-hook.js"),
-      ['"/usr/local/bin/node" "/app/hooks/cursor-hook.js"']
-    );
+    assert.deepStrictEqual(findHookCommands(settings, "cursor-hook.js"), [
+      '"/usr/local/bin/node" "/app/hooks/cursor-hook.js"',
+    ]);
   });
 
   it("finds nested command hooks only when requested", () => {
     const settings = {
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [
-            { type: "command", command: '"/opt/node" "/app/hooks/codebuddy-hook.js"' },
-          ],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"/opt/node" "/app/hooks/codebuddy-hook.js"' }],
+          },
+        ],
       },
     };
 
     assert.deepStrictEqual(findHookCommands(settings, "codebuddy-hook.js"), []);
-    assert.deepStrictEqual(
-      findHookCommands(settings, "codebuddy-hook.js", { nested: true }),
-      ['"/opt/node" "/app/hooks/codebuddy-hook.js"']
-    );
+    assert.deepStrictEqual(findHookCommands(settings, "codebuddy-hook.js", { nested: true }), [
+      '"/opt/node" "/app/hooks/codebuddy-hook.js"',
+    ]);
   });
 
   it("returns all matching commands across events", () => {
@@ -46,13 +44,10 @@ describe("findHookCommands", () => {
       },
     };
 
-    assert.deepStrictEqual(
-      findHookCommands(settings, "gemini-hook.js"),
-      [
-        '"node" "/app/hooks/gemini-hook.js"',
-        '"/usr/bin/node" "/app/hooks/gemini-hook.js"',
-      ]
-    );
+    assert.deepStrictEqual(findHookCommands(settings, "gemini-hook.js"), [
+      '"node" "/app/hooks/gemini-hook.js"',
+      '"/usr/bin/node" "/app/hooks/gemini-hook.js"',
+    ]);
   });
 
   it("ignores malformed entries and missing command fields", () => {

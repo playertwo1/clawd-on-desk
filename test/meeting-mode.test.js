@@ -10,7 +10,19 @@ const {
 } = require("../src/meeting-mode");
 
 function makeHarness({ petHidden = false, dnd = false, busy = false, fail = null } = {}) {
-  const state = { petHidden, dnd, busy, fail, now: 1_000_000, timers: [], timersAtCall: {}, calls: [], changes: [], events: [], logs: [] };
+  const state = {
+    petHidden,
+    dnd,
+    busy,
+    fail,
+    now: 1_000_000,
+    timers: [],
+    timersAtCall: {},
+    calls: [],
+    changes: [],
+    events: [],
+    logs: [],
+  };
   function record(name) {
     state.calls.push(name);
     state.events.push(name);
@@ -20,11 +32,23 @@ function makeHarness({ petHidden = false, dnd = false, busy = false, fail = null
     }
   }
   const controller = createMeetingModeController({
-    hidePet: () => { record("hidePet"); state.petHidden = true; },
-    showPet: () => { record("showPet"); state.petHidden = false; },
+    hidePet: () => {
+      record("hidePet");
+      state.petHidden = true;
+    },
+    showPet: () => {
+      record("showPet");
+      state.petHidden = false;
+    },
     isPetHidden: () => state.petHidden,
-    enableDnd: () => { record("enableDnd"); state.dnd = true; },
-    disableDnd: () => { record("disableDnd"); state.dnd = false; },
+    enableDnd: () => {
+      record("enableDnd");
+      state.dnd = true;
+    },
+    disableDnd: () => {
+      record("disableDnd");
+      state.dnd = false;
+    },
     isDnd: () => state.dnd,
     isBusy: () => state.busy,
     log: (message) => state.logs.push(message),
@@ -38,7 +62,9 @@ function makeHarness({ petHidden = false, dnd = false, busy = false, fail = null
       state.timers.push(timer);
       return timer;
     },
-    clearTimeout: (timer) => { if (timer) timer.cleared = true; },
+    clearTimeout: (timer) => {
+      if (timer) timer.cleared = true;
+    },
   });
   state.liveTimers = () => state.timers.filter((t) => !t.cleared);
   state.liveTimer = () => state.liveTimers().at(-1);
@@ -148,9 +174,11 @@ describe("meeting mode controller (#1382)", () => {
     assert.deepStrictEqual(state.changes.at(-1), { active: false, endsAt: 0 });
     assert.strictEqual(state.changes.length, 2);
     assert.deepStrictEqual(state.events, [
-      "enableDnd", "hidePet",
+      "enableDnd",
+      "hidePet",
       { active: true, petHidden: true, dnd: true },
-      "disableDnd", "showPet",
+      "disableDnd",
+      "showPet",
       { active: false, petHidden: false, dnd: false },
     ]);
   });
@@ -163,7 +191,10 @@ describe("meeting mode controller (#1382)", () => {
     const { controller, state } = makeHarness();
     assert.strictEqual(controller.start(30), true);
     assert.deepStrictEqual(state.calls, ["enableDnd", "hidePet"]);
-    assert.deepStrictEqual(controller.getState(), { active: true, endsAt: 1_000_000 + 30 * 60_000 });
+    assert.deepStrictEqual(controller.getState(), {
+      active: true,
+      endsAt: 1_000_000 + 30 * 60_000,
+    });
     assert.strictEqual(state.liveTimer().ms, 30 * 60_000);
     assert.strictEqual(state.changes.length, 1);
   });
@@ -247,13 +278,23 @@ describe("meeting mode controller (#1382)", () => {
     let controller;
     const nested = [];
     controller = createMeetingModeController({
-      hidePet: () => { state.petHidden = true; },
+      hidePet: () => {
+        state.petHidden = true;
+      },
       // main.js routes the user-facing setters through noteUserOverride; the
       // restore must not loop back through them.
-      showPet: () => { nested.push(controller.noteUserOverride("pet-shown")); state.petHidden = false; },
+      showPet: () => {
+        nested.push(controller.noteUserOverride("pet-shown"));
+        state.petHidden = false;
+      },
       isPetHidden: () => state.petHidden,
-      enableDnd: () => { state.dnd = true; },
-      disableDnd: () => { nested.push(controller.noteUserOverride("wake")); state.dnd = false; },
+      enableDnd: () => {
+        state.dnd = true;
+      },
+      disableDnd: () => {
+        nested.push(controller.noteUserOverride("wake"));
+        state.dnd = false;
+      },
       isDnd: () => state.dnd,
       now: () => state.now,
       setTimeout: () => ({}),

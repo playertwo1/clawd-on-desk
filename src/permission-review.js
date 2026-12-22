@@ -26,10 +26,7 @@ const {
   runPermissionReviewCommand,
 } = require("./permission-review-command");
 
-const REVIEWED_INTENTS = new Set([
-  INTERACTION_INTENT.TOOL_APPROVAL,
-  INTERACTION_INTENT.UNKNOWN,
-]);
+const REVIEWED_INTENTS = new Set([INTERACTION_INTENT.TOOL_APPROVAL, INTERACTION_INTENT.UNKNOWN]);
 
 /**
  * Read the review settings through the permission runtime's ctx.
@@ -90,12 +87,14 @@ function isReviewCandidate({ ctx, agentId, sessionId, sessionAutomationIdentity,
   };
   const mode = effectiveModeForStub(ctx, stub);
   if (!Object.values(PERMISSION_AUTOMATION_MODE).includes(mode)) return false;
-  return evaluatePermissionAutomation({
-    mode,
-    interaction,
-    reminderHold: false,
-    reviewHold: false,
-  }) === AUTOMATION_ACTION.AUTO_ALLOW;
+  return (
+    evaluatePermissionAutomation({
+      mode,
+      interaction,
+      reminderHold: false,
+      reviewHold: false,
+    }) === AUTOMATION_ACTION.AUTO_ALLOW
+  );
 }
 
 // The external command does not run when the destructive reminder already holds
@@ -152,7 +151,9 @@ async function preparePermissionReview(options = {}) {
   const config = readPermissionReviewConfig(ctx);
   if (config.ok === false) {
     if (typeof ctx.permLog === "function") {
-      ctx.permLog(`external review: settings read failed; holding tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}`);
+      ctx.permLog(
+        `external review: settings read failed; holding tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}`
+      );
     }
     return {
       permissionReview: reviewStamp({
@@ -185,7 +186,9 @@ async function preparePermissionReview(options = {}) {
 
   if (destructiveHoldAtAccept(ctx, permissionReminder)) {
     if (typeof ctx.permLog === "function") {
-      ctx.permLog(`external review: skipped (destructive reminder holds) tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}`);
+      ctx.permLog(
+        `external review: skipped (destructive reminder holds) tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}`
+      );
     }
     return {
       permissionReview: reviewStamp({
@@ -207,19 +210,27 @@ async function preparePermissionReview(options = {}) {
   });
   if (result.cancelled === true) {
     if (typeof ctx.permLog === "function") {
-      ctx.permLog(`external review: cancelled (${result.reason || "request changed"}) after ${Date.now() - startedAt}ms tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}`);
+      ctx.permLog(
+        `external review: cancelled (${result.reason || "request changed"}) after ${Date.now() - startedAt}ms tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}`
+      );
     }
     return { permissionReview: null, cancelled: true, reason: result.reason || "cancelled" };
   }
   const stamp = reviewStamp(result);
   if (typeof ctx.permLog === "function") {
-    const detail = result.error ? ` error=${JSON.stringify(String(result.error).slice(0, 200))}` : "";
-    ctx.permLog(`external review: outcome=${stamp.tag} hold=${stamp.hold} exit=${stamp.exitCode === null ? "-" : stamp.exitCode} elapsed=${Date.now() - startedAt}ms tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}${stamp.note ? ` note=${JSON.stringify(stamp.note)}` : ""}${detail}`);
+    const detail = result.error
+      ? ` error=${JSON.stringify(String(result.error).slice(0, 200))}`
+      : "";
+    ctx.permLog(
+      `external review: outcome=${stamp.tag} hold=${stamp.hold} exit=${stamp.exitCode === null ? "-" : stamp.exitCode} elapsed=${Date.now() - startedAt}ms tool=${toolName || "(missing)"} session=${sessionId} agent=${agentId || "unknown"}${stamp.note ? ` note=${JSON.stringify(stamp.note)}` : ""}${detail}`
+    );
     if (stamp.tag === "unavailable") {
       // The usual cause is an interpreter that is not on the PATH the app
       // inherited (a GUI launch gets a minimal PATH on macOS). Say so once per
       // request instead of leaving the user with "every allow is a card".
-      ctx.permLog("external review: command could not be started — use an absolute executable path; failing closed to the human card");
+      ctx.permLog(
+        "external review: command could not be started — use an absolute executable path; failing closed to the human card"
+      );
     }
   }
   return { permissionReview: stamp };

@@ -10,7 +10,7 @@ const {
 test("opencode-family bridge accepts only an explicit IPv4 loopback HTTP origin", () => {
   assert.strictEqual(
     normalizeOpencodeFamilyBridgeUrl("http://127.0.0.1:43123/"),
-    "http://127.0.0.1:43123",
+    "http://127.0.0.1:43123"
   );
   for (const value of [
     "http://127.0.0.1",

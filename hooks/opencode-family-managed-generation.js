@@ -69,11 +69,12 @@ function resolveCanonical(target, platform, fsImpl) {
   const normalize = (value) => modifier.normalize(value);
   let normalized = normalize(target);
   let resolved = false;
-  const realpathSync = fsy && typeof fsy.realpathSync === "function"
-    ? (typeof fsy.realpathSync.native === "function"
-      ? (value) => fsy.realpathSync.native(value)
-      : (value) => fsy.realpathSync(value))
-    : null;
+  const realpathSync =
+    fsy && typeof fsy.realpathSync === "function"
+      ? typeof fsy.realpathSync.native === "function"
+        ? (value) => fsy.realpathSync.native(value)
+        : (value) => fsy.realpathSync(value)
+      : null;
   if (realpathSync) {
     // The config leaf may not exist yet (for example, an explicit configPath
     // under a symlinked HOME). Resolve the nearest existing ancestor and add
@@ -98,9 +99,9 @@ function resolveCanonical(target, platform, fsImpl) {
             } catch {}
             if (!isDirectory) break;
           }
-          normalized = normalize(missingSuffix.length
-            ? modifier.join(real, ...missingSuffix)
-            : real);
+          normalized = normalize(
+            missingSuffix.length ? modifier.join(real, ...missingSuffix) : real
+          );
           resolved = true;
         }
         break;
@@ -125,7 +126,10 @@ function resolveCanonical(target, platform, fsImpl) {
   // path.win32.normalize keeps a trailing separator when the input had one;
   // drop it (except at a root) so identity is stable.
   const root = modifier.parse(normalized).root;
-  while (normalized.length > root.length && (normalized.endsWith("/") || normalized.endsWith("\\"))) {
+  while (
+    normalized.length > root.length &&
+    (normalized.endsWith("/") || normalized.endsWith("\\"))
+  ) {
     normalized = normalized.slice(0, -1);
   }
   return { canonical: normalized, resolved };
@@ -159,11 +163,11 @@ function sleepSync(ms) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, wait);
   } catch {
     const until = Date.now() + wait;
-    while (Date.now() < until) { /* fallback busy wait */ }
+    while (Date.now() < until) {
+      /* fallback busy wait */
+    }
   }
 }
-
-
 
 function isPathWithin(candidateCanonical, rootCanonical) {
   if (typeof candidateCanonical !== "string" || typeof rootCanonical !== "string") return false;
@@ -275,7 +279,7 @@ function readSourceBundle(cfg, sourcePluginDir, fsImpl) {
 
 function compareRelPaths(a, b) {
   if (a.length !== b.length) return a.length - b.length;
-  return a < b ? -1 : (a > b ? 1 : 0);
+  return a < b ? -1 : a > b ? 1 : 0;
 }
 
 function computeBundleHash(agentId, files) {
@@ -314,7 +318,7 @@ function buildManifest(agentId, files, bundleHash, clawdVersion) {
 function readJsonSafe(fsImpl, filePath) {
   try {
     const text = fsImpl.readFileSync(filePath, "utf8");
-    return JSON.parse(text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+    return JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   } catch {
     return null;
   }
@@ -348,7 +352,8 @@ function inspectGeneration(genDir, cfg, agentId, options = {}) {
     return { ok: false, reason: "manifest-hash-malformed" };
   }
   const effectiveExpected = expectedHash || dirName;
-  if (manifest.bundleHash !== effectiveExpected) return { ok: false, reason: "manifest-hash-mismatch" };
+  if (manifest.bundleHash !== effectiveExpected)
+    return { ok: false, reason: "manifest-hash-mismatch" };
   if (!manifest.files || typeof manifest.files !== "object" || Array.isArray(manifest.files)) {
     return { ok: false, reason: "manifest-files-missing" };
   }
@@ -362,15 +367,15 @@ function inspectGeneration(genDir, cfg, agentId, options = {}) {
   const legacyKeys = cfg.v2PluginDirName
     ? [...bundleRelPaths(cfg.pluginDirName, null)].sort()
     : expectedKeys;
-  const matchesSet = (keys) => manifestKeys.length === keys.length
-    && manifestKeys.every((key, i) => key === keys[i]);
+  const matchesSet = (keys) =>
+    manifestKeys.length === keys.length && manifestKeys.every((key, i) => key === keys[i]);
   if (!matchesSet(expectedKeys) && !matchesSet(legacyKeys)) {
     return { ok: false, reason: "manifest-file-set-mismatch" };
   }
   const relsToVerify = matchesSet(expectedKeys) ? rels : bundleRelPaths(cfg.pluginDirName, null);
 
   const byRel = new Map();
-  for (const file of (options.files || [])) byRel.set(file.rel, file.bytes);
+  for (const file of options.files || []) byRel.set(file.rel, file.bytes);
 
   const diskFiles = [];
   for (const rel of relsToVerify) {
@@ -390,7 +395,8 @@ function inspectGeneration(genDir, cfg, agentId, options = {}) {
     }
     if (byRel.has(rel)) {
       const expected = byRel.get(rel);
-      if (!expected.equals(bytes)) return { ok: false, reason: "generation-source-mismatch", rel, path: abs };
+      if (!expected.equals(bytes))
+        return { ok: false, reason: "generation-source-mismatch", rel, path: abs };
     }
     diskFiles.push({ rel, bytes });
   }
@@ -402,7 +408,11 @@ function inspectGeneration(genDir, cfg, agentId, options = {}) {
   }
 
   const indexSource = (() => {
-    try { return fsImpl.readFileSync(path.join(genDir, `${cfg.pluginDirName}/index.mjs`), "utf8"); } catch { return null; }
+    try {
+      return fsImpl.readFileSync(path.join(genDir, `${cfg.pluginDirName}/index.mjs`), "utf8");
+    } catch {
+      return null;
+    }
   })();
   if (indexSource !== null && hasNamedExport(indexSource)) {
     return { ok: false, reason: "extra-module-exports" };
@@ -415,7 +425,9 @@ function inspectGeneration(genDir, cfg, agentId, options = {}) {
 function hasNamedExport(source) {
   if (typeof source !== "string" || !source) return false;
   const stripped = source.replace(/\/\*[\s\S]*?\*\//g, "");
-  return /^[ \t]*export\s+(?!default\b)(?:const|let|var|function|class|async|\{|\*)/m.test(stripped);
+  return /^[ \t]*export\s+(?!default\b)(?:const|let|var|function|class|async|\{|\*)/m.test(
+    stripped
+  );
 }
 
 // Compare an arbitrary plugin-dir copy's four files to the current source
@@ -485,7 +497,7 @@ function pidIsAlive(pid) {
 function lockIsStale(record, nowMs) {
   const started = Date.parse(record.startedAt);
   if (!Number.isFinite(started)) return false;
-  return (nowMs - started) > (record.timeoutMs * 2);
+  return nowMs - started > record.timeoutMs * 2;
 }
 
 const DEFAULT_LOCK_RETRY_DELAY_MS = 100;
@@ -496,11 +508,17 @@ const DEFAULT_RENAME_RETRY_DELAY_MS = 25;
 function cleanupLockAfterWriteFailure(target, fsImpl, token) {
   const existing = readLockRecord(target, fsImpl);
   let filePresent = true;
-  try { filePresent = fsImpl.existsSync(target.lockFilePath); } catch { filePresent = true; }
+  try {
+    filePresent = fsImpl.existsSync(target.lockFilePath);
+  } catch {
+    filePresent = true;
+  }
 
   if (existing && existing.token === token) {
     // Our own record: remove only it, then the exact empty directory.
-    try { fsImpl.rmSync(target.lockFilePath, { force: true }); } catch {}
+    try {
+      fsImpl.rmSync(target.lockFilePath, { force: true });
+    } catch {}
     try {
       fsImpl.rmdirSync(target.lockPath);
       return "lock.json write failed; our own record was removed and the exact directory cleaned";
@@ -538,15 +556,21 @@ function cleanupLockAfterWriteFailure(target, fsImpl, token) {
 function acquireTargetLock(target, options = {}) {
   const fsImpl = options.fs || fs;
   const operation = options.operation || "unknown";
-  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : DEFAULT_LOCK_TIMEOUT_MS;
+  const timeoutMs = Number.isFinite(options.timeoutMs)
+    ? options.timeoutMs
+    : DEFAULT_LOCK_TIMEOUT_MS;
   const sleep = typeof options.sleep === "function" ? options.sleep : sleepSync;
-  const retryDelayMs = Number.isFinite(options.retryDelayMs) && options.retryDelayMs >= 0
-    ? options.retryDelayMs
-    : DEFAULT_LOCK_RETRY_DELAY_MS;
+  const retryDelayMs =
+    Number.isFinite(options.retryDelayMs) && options.retryDelayMs >= 0
+      ? options.retryDelayMs
+      : DEFAULT_LOCK_RETRY_DELAY_MS;
   const interactive = options.retry === true;
-  const attempts = Number.isInteger(options.retries) && options.retries > 0
-    ? options.retries
-    : (interactive ? 2 : 1);
+  const attempts =
+    Number.isInteger(options.retries) && options.retries > 0
+      ? options.retries
+      : interactive
+        ? 2
+        : 1;
 
   for (let attempt = 0; attempt < attempts; attempt++) {
     try {
@@ -601,7 +625,9 @@ function acquireTargetLock(target, options = {}) {
       }
       // Best-effort cleanup of the quarantined copy; the takeover already
       // succeeded atomically.
-      try { fsImpl.rmSync(quarantine, { recursive: true, force: true }); } catch {}
+      try {
+        fsImpl.rmSync(quarantine, { recursive: true, force: true });
+      } catch {}
       // A successful takeover must not consume the retry budget.
       attempt -= 1;
       continue;
@@ -681,8 +707,11 @@ function validateOwnerShape(record, options = {}) {
   if (record.agentId !== options.agentId) {
     return { ok: false, reason: "agent-mismatch", foreign: true };
   }
-  if (typeof record.canonicalConfigDir !== "string" || !record.canonicalConfigDir
-      || !isAbsoluteAny(record.canonicalConfigDir)) {
+  if (
+    typeof record.canonicalConfigDir !== "string" ||
+    !record.canonicalConfigDir ||
+    !isAbsoluteAny(record.canonicalConfigDir)
+  ) {
     return { ok: false, reason: "canonical-config-dir" };
   }
   if (typeof record.configDirHash !== "string" || !/^[0-9a-f]{64}$/.test(record.configDirHash)) {
@@ -737,8 +766,10 @@ function validateOwnerShape(record, options = {}) {
   if (fold(path.posix.basename(normalizeSlashes(markerDir))) !== fold(pluginDirName)) {
     return { ok: false, reason: "marker-plugin-dir" };
   }
-  if (canonicalizeTargetPath(path.dirname(markerDir), platform, fsImpl)
-      !== canonicalizeTargetPath(root, platform, fsImpl)) {
+  if (
+    canonicalizeTargetPath(path.dirname(markerDir), platform, fsImpl) !==
+    canonicalizeTargetPath(root, platform, fsImpl)
+  ) {
     return { ok: false, reason: "marker-root-mismatch" };
   }
   return { ok: true, released: false };
@@ -770,7 +801,7 @@ function readOwnerRecord(target, agentId, fsImpl, options = {}) {
   }
   let record;
   try {
-    record = JSON.parse(text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+    record = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   } catch (err) {
     // A present-but-unparseable record must never be overwritten.
     return { state: "corrupt", record: null, error: err };
@@ -779,7 +810,8 @@ function readOwnerRecord(target, agentId, fsImpl, options = {}) {
   if (!shape.ok) {
     return { state: shape.foreign ? "foreign" : "corrupt", record };
   }
-  const sameConfigDir = canonicalizeTargetPath(record.canonicalConfigDir, platform, fsy) === target.canonicalConfigDir;
+  const sameConfigDir =
+    canonicalizeTargetPath(record.canonicalConfigDir, platform, fsy) === target.canonicalConfigDir;
   if (!sameConfigDir || record.configDirHash !== target.configDirHash) {
     return { state: "mismatch", record };
   }
@@ -792,9 +824,12 @@ function writeOwnerRecord(target, patch, fsImpl, options = {}) {
   const platform = options.platform || process.platform;
   fsy.mkdirSync(target.targetRoot, { recursive: true });
   const existing = readOwnerRecord(target, patch.agentId, fsy, options);
-  const priorKnown = (existing.state === "owned" || existing.state === "released")
-    ? (Array.isArray(existing.record.knownRegisteredPaths) ? existing.record.knownRegisteredPaths : [])
-    : [];
+  const priorKnown =
+    existing.state === "owned" || existing.state === "released"
+      ? Array.isArray(existing.record.knownRegisteredPaths)
+        ? existing.record.knownRegisteredPaths
+        : []
+      : [];
   // The newly registered canonical path is ALWAYS retained; bounded history is
   // evicted oldest-first instead of dropping the current path at the cap.
   // Dedupe by canonical identity so we never write a record that our own
@@ -808,7 +843,7 @@ function writeOwnerRecord(target, patch, fsImpl, options = {}) {
     seen.add(canonical);
     known.push(value);
   };
-  for (const value of (patch.knownRegisteredPaths || [])) {
+  for (const value of patch.knownRegisteredPaths || []) {
     if (known.length >= KNOWN_PATH_LIMIT) break;
     add(value);
   }
@@ -836,13 +871,16 @@ function releaseOwnerRecord(target, agentId, sourceRoot, sourceMarker, fsImpl, o
   const fsy = fsImpl || fs;
   const platform = options.platform || process.platform;
   const current = readOwnerRecord(target, agentId, fsy, options);
-  if (current.state !== "owned") return { released: false, state: current.state, record: current.record };
+  if (current.state !== "owned")
+    return { released: false, state: current.state, record: current.record };
   // Compare through the shared canonical identity (Windows case/alias folded),
   // using the operation's injected platform/filesystem.
-  const sameRoot = canonicalizeTargetPath(current.record.activeSourceRoot, platform, fsy)
-    === canonicalizeTargetPath(sourceRoot, platform, fsy);
-  const sameMarker = canonicalizeTargetPath(current.record.activeSourceMarker, platform, fsy)
-    === canonicalizeTargetPath(sourceMarker, platform, fsy);
+  const sameRoot =
+    canonicalizeTargetPath(current.record.activeSourceRoot, platform, fsy) ===
+    canonicalizeTargetPath(sourceRoot, platform, fsy);
+  const sameMarker =
+    canonicalizeTargetPath(current.record.activeSourceMarker, platform, fsy) ===
+    canonicalizeTargetPath(sourceMarker, platform, fsy);
   if (!sameRoot || !sameMarker) {
     return { released: false, state: "other-source", record: current.record };
   }
@@ -863,13 +901,22 @@ function releaseOwnerRecord(target, agentId, sourceRoot, sourceMarker, fsImpl, o
 function writeFileAtomic(fsImpl, filePath, data, options = {}) {
   const dir = path.dirname(filePath);
   const base = path.basename(filePath);
-  const tmpPath = path.join(dir, `.${base}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`);
+  const tmpPath = path.join(
+    dir,
+    `.${base}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`
+  );
   fsImpl.mkdirSync(dir, { recursive: true, mode: options.dirMode });
   try {
-    fsImpl.writeFileSync(tmpPath, data, options.mode === undefined ? undefined : { mode: options.mode });
+    fsImpl.writeFileSync(
+      tmpPath,
+      data,
+      options.mode === undefined ? undefined : { mode: options.mode }
+    );
     fsImpl.renameSync(tmpPath, filePath);
   } catch (err) {
-    try { fsImpl.unlinkSync(tmpPath); } catch {}
+    try {
+      fsImpl.unlinkSync(tmpPath);
+    } catch {}
     throw err;
   }
 }
@@ -883,20 +930,43 @@ function materializeGeneration(target, cfg, sourcePluginDir, options = {}) {
   try {
     bundle = readSourceBundle(cfg, sourcePluginDir, fsImpl);
   } catch (err) {
-    return { ok: false, reason: err.reason || "packaging-error", message: err.message, missing: err.missing };
+    return {
+      ok: false,
+      reason: err.reason || "packaging-error",
+      message: err.message,
+      missing: err.missing,
+    };
   }
   const bundleHash = computeBundleHash(target.agentId, bundle.files);
   const genDir = generationDir(target, bundleHash);
   const pluginDir = path.join(genDir, cfg.pluginDirName);
 
   if (fsImpl.existsSync(genDir)) {
-    const inspected = inspectGeneration(genDir, cfg, target.agentId, { fs: fsImpl, files: bundle.files });
-    if (inspected.ok) return { ok: true, bundleHash, generationDir: genDir, pluginDir, reused: true, files: bundle.files };
-    return { ok: false, reason: "generation-conflict", message: `existing generation ${genDir} does not match (${inspected.reason})` };
+    const inspected = inspectGeneration(genDir, cfg, target.agentId, {
+      fs: fsImpl,
+      files: bundle.files,
+    });
+    if (inspected.ok)
+      return {
+        ok: true,
+        bundleHash,
+        generationDir: genDir,
+        pluginDir,
+        reused: true,
+        files: bundle.files,
+      };
+    return {
+      ok: false,
+      reason: "generation-conflict",
+      message: `existing generation ${genDir} does not match (${inspected.reason})`,
+    };
   }
 
   fsImpl.mkdirSync(target.generationsDir, { recursive: true });
-  const staging = path.join(target.generationsDir, `.staging-${process.pid}-${crypto.randomBytes(6).toString("hex")}`);
+  const staging = path.join(
+    target.generationsDir,
+    `.staging-${process.pid}-${crypto.randomBytes(6).toString("hex")}`
+  );
   try {
     fsImpl.mkdirSync(staging);
     for (const file of bundle.files) {
@@ -904,7 +974,9 @@ function materializeGeneration(target, cfg, sourcePluginDir, options = {}) {
       writeFileAtomic(fsImpl, abs, file.bytes, { mode: 0o600 });
     }
     const manifest = buildManifest(target.agentId, bundle.files, bundleHash, options.clawdVersion);
-    writeFileAtomic(fsImpl, path.join(staging, MANIFEST_NAME), JSON.stringify(manifest, null, 2), { mode: 0o600 });
+    writeFileAtomic(fsImpl, path.join(staging, MANIFEST_NAME), JSON.stringify(manifest, null, 2), {
+      mode: 0o600,
+    });
 
     // Re-read from staging and re-verify before promotion.
     const stagedCheck = inspectGeneration(staging, cfg, target.agentId, {
@@ -917,9 +989,10 @@ function materializeGeneration(target, cfg, sourcePluginDir, options = {}) {
     }
 
     const sleep = typeof options.sleep === "function" ? options.sleep : sleepSync;
-    const renameRetryDelayMs = Number.isFinite(options.renameRetryDelayMs) && options.renameRetryDelayMs >= 0
-      ? options.renameRetryDelayMs
-      : DEFAULT_RENAME_RETRY_DELAY_MS;
+    const renameRetryDelayMs =
+      Number.isFinite(options.renameRetryDelayMs) && options.renameRetryDelayMs >= 0
+        ? options.renameRetryDelayMs
+        : DEFAULT_RENAME_RETRY_DELAY_MS;
     const renameAttempts = 3;
     let renamed = false;
     let lastRenameErr = null;
@@ -931,9 +1004,24 @@ function materializeGeneration(target, cfg, sourcePluginDir, options = {}) {
         lastRenameErr = err;
         if (err && (err.code === "EPERM" || err.code === "EACCES")) {
           if (fsImpl.existsSync(genDir)) {
-            const inspected = inspectGeneration(genDir, cfg, target.agentId, { fs: fsImpl, files: bundle.files });
-            if (inspected.ok) return { ok: true, bundleHash, generationDir: genDir, pluginDir, reused: true, files: bundle.files };
-            return { ok: false, reason: "generation-conflict", message: `racing generation ${genDir} does not match` };
+            const inspected = inspectGeneration(genDir, cfg, target.agentId, {
+              fs: fsImpl,
+              files: bundle.files,
+            });
+            if (inspected.ok)
+              return {
+                ok: true,
+                bundleHash,
+                generationDir: genDir,
+                pluginDir,
+                reused: true,
+                files: bundle.files,
+              };
+            return {
+              ok: false,
+              reason: "generation-conflict",
+              message: `racing generation ${genDir} does not match`,
+            };
           }
           // Transient Windows EPERM/EACCES: short bounded delay before the
           // next attempt — never after the last one.
@@ -946,15 +1034,29 @@ function materializeGeneration(target, cfg, sourcePluginDir, options = {}) {
     if (!renamed) {
       throw lastRenameErr || new Error("generation rename failed");
     }
-    return { ok: true, bundleHash, generationDir: genDir, pluginDir, reused: false, files: bundle.files };
+    return {
+      ok: true,
+      bundleHash,
+      generationDir: genDir,
+      pluginDir,
+      reused: false,
+      files: bundle.files,
+    };
   } catch (err) {
     return { ok: false, reason: "generation-write-failed", message: err && err.message };
   } finally {
     // Only ever remove this invocation's staging dir, and only if it is still
     // inside the exact generations dir.
     const resolvedStaging = path.resolve(staging);
-    if (isPathWithin(canonicalizeTargetPath(resolvedStaging, options.platform, fsImpl), canonicalizeTargetPath(target.generationsDir, options.platform, fsImpl))) {
-      try { fsImpl.rmSync(staging, { recursive: true, force: true }); } catch {}
+    if (
+      isPathWithin(
+        canonicalizeTargetPath(resolvedStaging, options.platform, fsImpl),
+        canonicalizeTargetPath(target.generationsDir, options.platform, fsImpl)
+      )
+    ) {
+      try {
+        fsImpl.rmSync(staging, { recursive: true, force: true });
+      } catch {}
     }
   }
 }
@@ -971,16 +1073,18 @@ function quarantineGeneration(target, genDir, options = {}) {
   const canonicalGen = canonicalizeTargetPath(genDir, platform, fsImpl);
   const name = path.basename(genDir);
   const directParent = canonicalizeTargetPath(path.dirname(genDir), platform, fsImpl);
-  if (!/^[0-9a-f]{64}$/.test(name)
-      || canonicalGenerations === null
-      || directParent !== canonicalGenerations
-      || !isPathWithin(canonicalGen, canonicalGenerations)) {
+  if (
+    !/^[0-9a-f]{64}$/.test(name) ||
+    canonicalGenerations === null ||
+    directParent !== canonicalGenerations ||
+    !isPathWithin(canonicalGen, canonicalGenerations)
+  ) {
     return { ok: false, reason: "generation-quarantine-boundary" };
   }
   const label = options.label === "cleanup" ? "cleanup" : "recovery";
   const quarantinePath = path.join(
     target.generationsDir,
-    `.${label}-${name}-${process.pid}-${crypto.randomBytes(6).toString("hex")}`,
+    `.${label}-${name}-${process.pid}-${crypto.randomBytes(6).toString("hex")}`
   );
   try {
     fsImpl.renameSync(genDir, quarantinePath);

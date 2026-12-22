@@ -56,18 +56,31 @@ function createForegroundWindowsTerminalProbe(options = {}) {
   if (!isWin) return noop;
 
   let koffi;
-  let GetForegroundWindow, GetAncestor, GetClassNameW, GetWindowThreadProcessId,
-    OpenProcess, QueryFullProcessImageNameW, CloseHandle;
+  let GetForegroundWindow,
+    GetAncestor,
+    GetClassNameW,
+    GetWindowThreadProcessId,
+    OpenProcess,
+    QueryFullProcessImageNameW,
+    CloseHandle;
   try {
     koffi = options.koffi || require("koffi");
     const user32 = koffi.load("user32.dll");
     const kernel32 = koffi.load("kernel32.dll");
     GetForegroundWindow = user32.func("void* __stdcall GetForegroundWindow()");
     GetAncestor = user32.func("void* __stdcall GetAncestor(void* hWnd, uint32 gaFlags)");
-    GetClassNameW = user32.func("int __stdcall GetClassNameW(void* hWnd, _Out_ uint16_t* lpClassName, int nMaxCount)");
-    GetWindowThreadProcessId = user32.func("uint32 __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32* lpdwProcessId)");
-    OpenProcess = kernel32.func("void* __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)");
-    QueryFullProcessImageNameW = kernel32.func("bool __stdcall QueryFullProcessImageNameW(void* hProcess, uint32 dwFlags, _Out_ uint16_t* lpExeName, _Inout_ uint32* lpdwSize)");
+    GetClassNameW = user32.func(
+      "int __stdcall GetClassNameW(void* hWnd, _Out_ uint16_t* lpClassName, int nMaxCount)"
+    );
+    GetWindowThreadProcessId = user32.func(
+      "uint32 __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32* lpdwProcessId)"
+    );
+    OpenProcess = kernel32.func(
+      "void* __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"
+    );
+    QueryFullProcessImageNameW = kernel32.func(
+      "bool __stdcall QueryFullProcessImageNameW(void* hProcess, uint32 dwFlags, _Out_ uint16_t* lpExeName, _Inout_ uint32* lpdwSize)"
+    );
     CloseHandle = kernel32.func("bool __stdcall CloseHandle(void* hObject)");
   } catch (err) {
     // Init failure only: koffi require / DLL load / func declaration. Warn
@@ -121,7 +134,11 @@ function createForegroundWindowsTerminalProbe(options = {}) {
         // Must run even if QueryFullProcessImageNameW throws — never leak
         // the process handle.
         if (hProcess) {
-          try { CloseHandle(hProcess); } catch { /* best-effort */ }
+          try {
+            CloseHandle(hProcess);
+          } catch {
+            /* best-effort */
+          }
         }
       }
 

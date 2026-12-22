@@ -20,14 +20,26 @@ class FakeBaseWindow {
     this.contentSize = [480, 600];
     const self = this;
     this.contentView = {
-      addChildView(view) { self.addedViews.push(view); },
-      removeChildView(view) { self.removedViews.push(view); },
+      addChildView(view) {
+        self.addedViews.push(view);
+      },
+      removeChildView(view) {
+        self.removedViews.push(view);
+      },
     };
   }
-  isDestroyed() { return this.destroyed; }
-  getContentSize() { return this.contentSize; }
-  on(event, handler) { this.handlers.set(event, handler); }
-  once(event, handler) { this.handlers.set(`once:${event}`, handler); }
+  isDestroyed() {
+    return this.destroyed;
+  }
+  getContentSize() {
+    return this.contentSize;
+  }
+  on(event, handler) {
+    this.handlers.set(event, handler);
+  }
+  once(event, handler) {
+    this.handlers.set(`once:${event}`, handler);
+  }
   emit(event) {
     const handler = this.handlers.get(event);
     if (handler) handler();
@@ -41,11 +53,22 @@ class FakeWebContents {
     this.closeCount = 0;
     this.handlers = new Map();
   }
-  isDestroyed() { return this.destroyed; }
-  loadFile(file) { this.loaded.push(file); return Promise.resolve(); }
-  close() { this.closeCount += 1; }
-  once(event, handler) { this.handlers.set(event, handler); }
-  on(event, handler) { this.handlers.set(event, handler); }
+  isDestroyed() {
+    return this.destroyed;
+  }
+  loadFile(file) {
+    this.loaded.push(file);
+    return Promise.resolve();
+  }
+  close() {
+    this.closeCount += 1;
+  }
+  once(event, handler) {
+    this.handlers.set(event, handler);
+  }
+  on(event, handler) {
+    this.handlers.set(event, handler);
+  }
   emit(event) {
     const handler = this.handlers.get(event);
     if (handler) handler();
@@ -58,7 +81,9 @@ class FakeWebContentsView {
     this.webContents = new FakeWebContents();
     this.boundsCalls = [];
   }
-  setBounds(bounds) { this.boundsCalls.push({ ...bounds }); }
+  setBounds(bounds) {
+    this.boundsCalls.push({ ...bounds });
+  }
 }
 
 class FakeBrowserWindow extends FakeBaseWindow {
@@ -67,7 +92,9 @@ class FakeBrowserWindow extends FakeBaseWindow {
     this.webContents = new FakeWebContents();
     this.readyToShow = null;
   }
-  loadFile(file) { this.webContents.loadFile(file); }
+  loadFile(file) {
+    this.webContents.loadFile(file);
+  }
   once(event, handler) {
     if (event === "ready-to-show") this.readyToShow = handler;
     super.once(event, handler);
@@ -143,7 +170,9 @@ test("an ordinary-host resize does not re-lay out a borrowed page", () => {
 test("first paint on the view host comes from the real WebContents load", () => {
   const host = createDashboardHost({ platform: "darwin", electron, windowOptions });
   let painted = 0;
-  host.onceFirstPaint(() => { painted += 1; });
+  host.onceFirstPaint(() => {
+    painted += 1;
+  });
 
   // `ready-to-show` never fires on a BaseWindow; only the load event may show it.
   host.window.emit("ready-to-show");
@@ -176,7 +205,9 @@ test("linux keeps the ordinary BrowserWindow and its ready-to-show", () => {
   assert.equal(host.webContents, host.window.webContents);
 
   let painted = 0;
-  host.onceFirstPaint(() => { painted += 1; });
+  host.onceFirstPaint(() => {
+    painted += 1;
+  });
   host.window.readyToShow();
   assert.equal(painted, 1);
 

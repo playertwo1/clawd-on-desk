@@ -9,9 +9,8 @@ function formatLocalTimestamp(value = new Date(), offsetMinutes) {
   const date = value instanceof Date ? value : new Date(value);
   if (!Number.isFinite(date.getTime())) throw new TypeError("Invalid date");
 
-  const offset = offsetMinutes == null
-    ? -date.getTimezoneOffset()
-    : Math.trunc(Number(offsetMinutes));
+  const offset =
+    offsetMinutes == null ? -date.getTimezoneOffset() : Math.trunc(Number(offsetMinutes));
   if (!Number.isFinite(offset)) throw new TypeError("Invalid timezone offset");
 
   const shifted = new Date(date.getTime() + offset * 60 * 1000);

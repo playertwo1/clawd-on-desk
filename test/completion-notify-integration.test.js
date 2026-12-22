@@ -18,7 +18,9 @@ themeLoader.init(path.join(__dirname, "..", "src"));
 const theme = themeLoader.loadTheme("clawd");
 
 // onSnapshot fires the send fire-and-forget on a microtask chain; flush it.
-function flush() { return new Promise((resolve) => setImmediate(resolve)); }
+function flush() {
+  return new Promise((resolve) => setImmediate(resolve));
+}
 
 function makeCtx(overrides = {}) {
   return {
@@ -67,15 +69,20 @@ describe("#406 state -> Telegram completion integration", () => {
     sent = [];
     const companion = createTelegramCompanion({
       getClient: () => ({
-        sendNotification: async (text) => { sent.push(text); return { ok: true }; },
+        sendNotification: async (text) => {
+          sent.push(text);
+          return { ok: true };
+        },
       }),
       isEnabled: () => true,
       getNotifyOnComplete: () => true,
     });
     companion.onSnapshot({ sessions: [] }); // prime dedupe (no backlog re-ping)
-    api = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => companion.onSnapshot(snapshot),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (snapshot) => companion.onSnapshot(snapshot),
+      })
+    );
   });
   afterEach(() => {
     api.cleanup();
@@ -117,7 +124,11 @@ describe("#406 state -> Telegram completion integration", () => {
     });
     mock.timers.tick(1000);
     await flush();
-    assert.strictEqual(sent.length, 1, "authoritative zero releases exactly one Telegram completion");
+    assert.strictEqual(
+      sent.length,
+      1,
+      "authoritative zero releases exactly one Telegram completion"
+    );
   });
 
   it("bg-only Stop with final assistant text pushes exactly once after the quiet window", async () => {
@@ -137,7 +148,11 @@ describe("#406 state -> Telegram completion integration", () => {
     assert.strictEqual(sent.length, 0, "no completion during the hold / notification");
     mock.timers.tick(1000);
     await flush();
-    assert.strictEqual(sent.length, 1, "the Notification does not bury the completion; exactly one push");
+    assert.strictEqual(
+      sent.length,
+      1,
+      "the Notification does not bury the completion; exactly one push"
+    );
   });
 });
 
@@ -172,9 +187,11 @@ describe("#952 state -> Slack completion integration", () => {
       },
     });
     slack.onSnapshot({ sessions: [] });
-    api = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => slack.onSnapshot(snapshot),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (snapshot) => slack.onSnapshot(snapshot),
+      })
+    );
   });
 
   afterEach(() => {
@@ -228,16 +245,21 @@ describe("#406 completion hold preserves the assistant output", () => {
     sent = [];
     const companion = createTelegramCompanion({
       getClient: () => ({
-        sendNotification: async (text) => { sent.push(text); return { ok: true }; },
+        sendNotification: async (text) => {
+          sent.push(text);
+          return { ok: true };
+        },
       }),
       isEnabled: () => true,
       getNotifyOnComplete: () => notifyOnComplete,
       getCompletionOutputMode: () => "full",
     });
     companion.onSnapshot({ sessions: [] }); // prime dedupe (no backlog re-ping)
-    api = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => companion.onSnapshot(snapshot),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (snapshot) => companion.onSnapshot(snapshot),
+      })
+    );
   }
 
   beforeEach(() => {
@@ -264,7 +286,7 @@ describe("#406 completion hold preserves the assistant output", () => {
     assert.strictEqual(sent.length, 1, "exactly one completion push");
     assert.ok(
       sentText(0).includes("HELD-TURN-ANSWER"),
-      `promoted completion must still carry the assistant output, got: ${sentText(0)}`,
+      `promoted completion must still carry the assistant output, got: ${sentText(0)}`
     );
   });
 
@@ -281,7 +303,7 @@ describe("#406 completion hold preserves the assistant output", () => {
     assert.strictEqual(sent.length, 1, "output-only completion must not be dropped");
     assert.ok(
       sentText(0).includes("OUTPUT-ONLY-ANSWER"),
-      `output-only completion must carry the assistant output, got: ${sentText(0)}`,
+      `output-only completion must carry the assistant output, got: ${sentText(0)}`
     );
   });
 
@@ -301,7 +323,7 @@ describe("#406 completion hold preserves the assistant output", () => {
     assert.ok(sentText(0).includes("CLIPPED-ANSWER"), "the answer survives");
     assert.ok(
       sentText(0).includes("Assistant output (truncated):"),
-      `a carried-forward truncated answer must still be marked truncated, got: ${sentText(0)}`,
+      `a carried-forward truncated answer must still be marked truncated, got: ${sentText(0)}`
     );
   });
 
@@ -320,7 +342,7 @@ describe("#406 completion hold preserves the assistant output", () => {
     assert.strictEqual(sent.length, 2, "turn two pushes once");
     assert.ok(
       !sentText(1).includes("TURN-ONE-ANSWER"),
-      `turn two must not carry turn one's answer, got: ${sentText(1)}`,
+      `turn two must not carry turn one's answer, got: ${sentText(1)}`
     );
   });
 });
@@ -343,16 +365,21 @@ describe("#406 completion hold does not overreach", () => {
     sent = [];
     const companion = createTelegramCompanion({
       getClient: () => ({
-        sendNotification: async (text) => { sent.push(text); return { ok: true }; },
+        sendNotification: async (text) => {
+          sent.push(text);
+          return { ok: true };
+        },
       }),
       isEnabled: () => true,
       getNotifyOnComplete: () => true,
       getCompletionOutputMode: () => "full",
     });
     companion.onSnapshot({ sessions: [] });
-    api = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => companion.onSnapshot(snapshot),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (snapshot) => companion.onSnapshot(snapshot),
+      })
+    );
   }
 
   beforeEach(() => {
@@ -391,7 +418,7 @@ describe("#406 completion hold does not overreach", () => {
     assert.strictEqual(sent.length, 2, "turn two pushes once");
     assert.ok(
       !sentText(1).includes("TURN-ONE-SECRET-ANSWER"),
-      `turn two must not carry turn one's answer, got: ${sentText(1)}`,
+      `turn two must not carry turn one's answer, got: ${sentText(1)}`
     );
   });
 
@@ -414,7 +441,7 @@ describe("#406 completion hold does not overreach", () => {
     assert.strictEqual(sent.length, 1, "the next turn pushes once");
     assert.ok(
       !sentText(0).includes("CANCELLED-TURN-ANSWER"),
-      `a cancelled hold must not leak its answer forward, got: ${sentText(0)}`,
+      `a cancelled hold must not leak its answer forward, got: ${sentText(0)}`
     );
   });
 
@@ -435,7 +462,7 @@ describe("#406 completion hold does not overreach", () => {
     assert.strictEqual(sent.length, 1, "the later plain Stop still completes once");
     assert.ok(
       !sentText(0).includes("INTERMEDIATE-NOT-FINAL"),
-      `later textless Stop must not reuse hard-held intermediate output, got: ${sentText(0)}`,
+      `later textless Stop must not reuse hard-held intermediate output, got: ${sentText(0)}`
     );
   });
 
@@ -456,7 +483,7 @@ describe("#406 completion hold does not overreach", () => {
     assert.ok(sentText(0).includes("ACTUAL-FINAL-ANSWER"), "later Stop output survives");
     assert.ok(
       !sentText(0).includes("INTERMEDIATE-NOT-FINAL"),
-      `later final Stop must not include hard-held intermediate output, got: ${sentText(0)}`,
+      `later final Stop must not include hard-held intermediate output, got: ${sentText(0)}`
     );
   });
 
@@ -466,10 +493,16 @@ describe("#406 completion hold does not overreach", () => {
       stopHookActive: true,
       assistantLastOutput: "INTERMEDIATE-NOT-FINAL",
     });
-    api.updateSession("s-hard-notification", "notification", "Notification", { agentId: "claude-code" });
+    api.updateSession("s-hard-notification", "notification", "Notification", {
+      agentId: "claude-code",
+    });
     mock.timers.tick(5000);
     await flush();
-    assert.strictEqual(sent.length, 0, "hard-held intermediate output must not push through notification");
+    assert.strictEqual(
+      sent.length,
+      0,
+      "hard-held intermediate output must not push through notification"
+    );
 
     stop(api, "s-hard-notification");
     mock.timers.tick(1000);
@@ -478,7 +511,7 @@ describe("#406 completion hold does not overreach", () => {
     assert.strictEqual(sent.length, 1, "the later textless Stop completes once");
     assert.ok(
       !sentText(0).includes("INTERMEDIATE-NOT-FINAL"),
-      `later textless Stop must not inherit hard-held output after Notification, got: ${sentText(0)}`,
+      `later textless Stop must not inherit hard-held output after Notification, got: ${sentText(0)}`
     );
   });
 
@@ -494,7 +527,7 @@ describe("#406 completion hold does not overreach", () => {
     assert.ok(sentText(0).includes("SECOND-DEBOUNCED-ANSWER"), "latest debounced Stop output wins");
     assert.ok(
       !sentText(0).includes("FIRST-DEBOUNCED-ANSWER"),
-      `superseded Stop output must not leak, got: ${sentText(0)}`,
+      `superseded Stop output must not leak, got: ${sentText(0)}`
     );
   });
 
@@ -529,8 +562,9 @@ describe("#406 completion hold does not overreach", () => {
     await flush();
 
     assert.strictEqual(
-      sent.length, 0,
-      `live background work must still hold; pushed: ${sent.map((_, i) => sentText(i)).join(" | ")}`,
+      sent.length,
+      0,
+      `live background work must still hold; pushed: ${sent.map((_, i) => sentText(i)).join(" | ")}`
     );
   });
 });

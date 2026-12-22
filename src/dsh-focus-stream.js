@@ -22,9 +22,10 @@ const MAX_ID_CHARS = 200;
 const DESKTOP_ORIGIN = "dsh-app://app";
 
 function isLoopbackHost(value) {
-  const host = typeof value === "string"
-    ? /^(?:127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?$/i.exec(value)
-    : null;
+  const host =
+    typeof value === "string"
+      ? /^(?:127\.0\.0\.1|localhost|\[::1\])(?::([0-9]{1,5}))?$/i.exec(value)
+      : null;
   return !!host && (host[1] === undefined || (Number(host[1]) >= 1 && Number(host[1]) <= 65535));
 }
 
@@ -32,6 +33,7 @@ function normalizeTargetId(value) {
   if (typeof value !== "string") return "";
   const id = value.trim();
   if (!id || id.length > MAX_ID_CHARS) return "";
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (/[\u0000-\u001f\u007f]/.test(id)) return "";
   return id;
 }
@@ -69,14 +71,14 @@ function createDshFocusStream({ now = Date.now } = {}) {
   function handle(req, res) {
     const requestHeaders = (req && req.headers) || {};
     if (requestHeaders.origin !== DESKTOP_ORIGIN || !isLoopbackHost(requestHeaders.host)) {
-      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", "Connection": "close" });
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8", Connection: "close" });
       res.end("forbidden");
       return;
     }
     const headers = {
       "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store, no-transform",
-      "Connection": "keep-alive",
+      Connection: "keep-alive",
       "X-Accel-Buffering": "no",
       "Access-Control-Allow-Origin": DESKTOP_ORIGIN,
     };

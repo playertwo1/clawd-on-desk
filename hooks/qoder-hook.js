@@ -9,10 +9,21 @@
 // Qoder's native permission flow stays in control.
 
 const crypto = require("crypto");
-const { postStateToRunningServer, readHostPrefix, applyWslSourceFields } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  postStateToRunningServer,
+  readHostPrefix,
+  applyWslSourceFields,
+} = require("./server-config");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
 
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
+const SESSION_TITLE_CONTROL_RE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 const TOOL_MATCH_STRING_MAX = 240;
 const TOOL_MATCH_ARRAY_MAX = 16;
@@ -22,17 +33,17 @@ const TOOL_MATCH_DEPTH_MAX = 6;
 // Qoder hook event → { state, event } for the Clawd state machine. Every
 // event returns `{}` (no gating) in Phase 1.
 const HOOK_MAP = {
-  SessionStart:       { state: "idle",         event: "SessionStart" },
-  UserPromptSubmit:   { state: "thinking",     event: "UserPromptSubmit" },
-  PreToolUse:         { state: "working",      event: "PreToolUse" },
-  PostToolUse:        { state: "working",      event: "PostToolUse" },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  UserPromptSubmit: { state: "thinking", event: "UserPromptSubmit" },
+  PreToolUse: { state: "working", event: "PreToolUse" },
+  PostToolUse: { state: "working", event: "PostToolUse" },
   // A failed call is per-tool progress, so working avoids flashing the pet's
   // error animation and briefly marking the row as error. A subsequent Stop
   // marks the turn done. Without another event, the working timeout can leave
   // it interrupted.
-  PostToolUseFailure: { state: "working",      event: "PostToolUseFailure" },
-  Stop:               { state: "attention",    event: "Stop" },
-  Notification:       { state: "notification", event: "Notification" },
+  PostToolUseFailure: { state: "working", event: "PostToolUseFailure" },
+  Stop: { state: "attention", event: "Stop" },
+  Notification: { state: "notification", event: "Notification" },
   // State-only: Qoder's permission events are surfaced as a passive Clawd
   // Notification (event: "Notification"), NOT as a Clawd PermissionRequest.
   // That keeps them on the normal notification path so they (a) honor the
@@ -40,9 +51,9 @@ const HOOK_MAP = {
   // bookkeeping consistently — Clawd never answers the decision and the hook
   // still returns `{}`. Phase 1 does not distinguish the originating Qoder
   // event, so both collapse to a single Notification cue.
-  PermissionRequest:  { state: "notification", event: "Notification" },
-  PermissionDenied:   { state: "notification", event: "Notification" },
-  SessionEnd:         { state: "sleeping",     event: "SessionEnd" },
+  PermissionRequest: { state: "notification", event: "Notification" },
+  PermissionDenied: { state: "notification", event: "Notification" },
+  SessionEnd: { state: "sleeping", event: "SessionEnd" },
 };
 
 const NO_DECISION_OUTPUT = "{}";
@@ -56,10 +67,7 @@ function normalizeSessionId(value) {
 
 function normalizeSessionTitle(value) {
   if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
   if (!collapsed) return null;
   const characters = Array.from(collapsed);
   return characters.length > SESSION_TITLE_MAX
@@ -98,10 +106,7 @@ function normalizeToolMatchValue(value, depth = 0) {
 function buildToolInputFingerprint(toolInput) {
   if (!toolInput || typeof toolInput !== "object") return null;
   const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
+  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 // Match `qoder` / `qodercli` / `qoder-cli` as an executable token (bounded by
@@ -112,15 +117,24 @@ function buildToolInputFingerprint(toolInput) {
 function isQoderAgentCommandLine(cmd) {
   if (typeof cmd !== "string") return false;
   const normalized = cmd.toLowerCase().replace(/\\/g, "/");
-  return normalized.includes("node_modules/.bin/qodercli")
-    || normalized.includes("node_modules/.bin/qoder")
-    || /(^|[\s"'/])qoder(cn|cli(?:cn)?|-cli)?(\.(?:js|exe|cmd))?($|[\s"'/])/.test(normalized);
+  return (
+    normalized.includes("node_modules/.bin/qodercli") ||
+    normalized.includes("node_modules/.bin/qoder") ||
+    /(^|[\s"'/])qoder(cn|cli(?:cn)?|-cli)?(\.(?:js|exe|cmd))?($|[\s"'/])/.test(normalized)
+  );
 }
 
 const config = getPlatformConfig();
 const defaultResolve = createPidResolver({
   agentNames: {
-    win: new Set(["qoder.exe", "qodercli.exe", "qoder-cli.exe", "qoder cn.exe", "qodercn.exe", "qoderclicn.exe"]),
+    win: new Set([
+      "qoder.exe",
+      "qodercli.exe",
+      "qoder-cli.exe",
+      "qoder cn.exe",
+      "qodercn.exe",
+      "qoderclicn.exe",
+    ]),
     mac: new Set(["qoder", "qodercli", "qoder-cli", "qoder cn", "qodercn", "qoderclicn"]),
     linux: new Set(["qoder", "qodercli", "qoder-cli", "qoder cn", "qodercn", "qoderclicn"]),
   },
@@ -129,9 +143,11 @@ const defaultResolve = createPidResolver({
 });
 
 function resolveHookName(payload, argvEvent) {
-  return (payload && typeof payload.hook_event_name === "string" && payload.hook_event_name)
-    || (typeof argvEvent === "string" ? argvEvent : "")
-    || "";
+  return (
+    (payload && typeof payload.hook_event_name === "string" && payload.hook_event_name) ||
+    (typeof argvEvent === "string" ? argvEvent : "") ||
+    ""
+  );
 }
 
 function shouldResolvePid(hookName, env = process.env) {
@@ -143,9 +159,11 @@ function applyLocalProcessFields(body, pidMeta) {
   // to survive the events where shouldResolvePid skips the process snapshot.
   applyOrcaPaneKey(body);
   if (!pidMeta || typeof pidMeta !== "object") return;
-  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0) body.source_pid = Math.floor(pidMeta.stablePid);
+  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0)
+    body.source_pid = Math.floor(pidMeta.stablePid);
   if (pidMeta.detectedEditor) body.editor = pidMeta.detectedEditor;
-  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0) body.agent_pid = Math.floor(pidMeta.agentPid);
+  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0)
+    body.agent_pid = Math.floor(pidMeta.agentPid);
   if (Array.isArray(pidMeta.pidChain) && pidMeta.pidChain.length) body.pid_chain = pidMeta.pidChain;
   if (pidMeta.tmuxSocket) body.tmux_socket = pidMeta.tmuxSocket;
   if (pidMeta.tmuxClient) body.tmux_client = pidMeta.tmuxClient;
@@ -172,9 +190,10 @@ const EVENT_TO_LIFECYCLE = {
 };
 
 function pidCacheContext(hookName, payload) {
-  const raw = payload && payload.session_id != null && payload.session_id !== ""
-    ? String(payload.session_id)
-    : "";
+  const raw =
+    payload && payload.session_id != null && payload.session_id !== ""
+      ? String(payload.session_id)
+      : "";
   const cwd = payload && typeof payload.cwd === "string" ? payload.cwd : "";
   return {
     namespace: "qoder",
@@ -186,9 +205,13 @@ function pidCacheContext(hookName, payload) {
 }
 
 function maybeAddToolMetadata(body, payload) {
-  const toolName = typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
-  const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
-  const toolInput = payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
+  const toolName =
+    typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
+  const toolUseId = normalizeToolUseId(
+    payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID
+  );
+  const toolInput =
+    payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
   const toolInputFingerprint = buildToolInputFingerprint(toolInput);
   if (toolName) body.tool_name = toolName;
   if (toolUseId) body.tool_use_id = toolUseId;
@@ -217,10 +240,11 @@ function buildStateBody(hookName, payload, options = {}) {
   if (payload && typeof payload.transcript_path === "string" && payload.transcript_path) {
     body.transcript_path = payload.transcript_path;
   }
-  const sessionTitle = normalizeSessionTitle(payload && payload.session_title)
-    || normalizeSessionTitle(payload && payload.sessionTitle)
-    || normalizeSessionTitle(payload && payload.session_name)
-    || normalizeSessionTitle(payload && payload.sessionName);
+  const sessionTitle =
+    normalizeSessionTitle(payload && payload.session_title) ||
+    normalizeSessionTitle(payload && payload.sessionTitle) ||
+    normalizeSessionTitle(payload && payload.session_name) ||
+    normalizeSessionTitle(payload && payload.sessionName);
   if (sessionTitle) body.session_title = sessionTitle;
   if (payload && TOOL_METADATA_EVENTS.has(hookName)) {
     maybeAddToolMetadata(body, payload);
@@ -246,27 +270,40 @@ function sendHookEvent(payload, argvEvent, deps = {}) {
     remote,
     host: remote && deps.readHostPrefix ? deps.readHostPrefix() : undefined,
     pidMeta: shouldResolvePid(hookName, env)
-      ? (deps.resolvePid ? deps.resolvePid(pidCacheContext(hookName, payload)) : undefined)
+      ? deps.resolvePid
+        ? deps.resolvePid(pidCacheContext(hookName, payload))
+        : undefined
       : undefined,
   });
 
   if (!body) {
-    return Promise.resolve({ hookName, stdout: NO_DECISION_OUTPUT, body: null, posted: false, port: null });
+    return Promise.resolve({
+      hookName,
+      stdout: NO_DECISION_OUTPUT,
+      body: null,
+      posted: false,
+      port: null,
+    });
   }
 
   const postState = deps.postState || postStateToRunningServer;
   return new Promise((resolvePost) => {
     postState(JSON.stringify(body), { timeoutMs: 100 }, (posted, port) => {
-      resolvePost({ hookName, stdout: NO_DECISION_OUTPUT, body, posted: !!posted, port: port || null });
+      resolvePost({
+        hookName,
+        stdout: NO_DECISION_OUTPUT,
+        body,
+        posted: !!posted,
+        port: port || null,
+      });
     });
   });
 }
 
 async function main(argvEvent = process.argv[2], deps = {}) {
   try {
-    const payload = deps.payload !== undefined
-      ? deps.payload
-      : await (deps.readStdinJson || readStdinJson)();
+    const payload =
+      deps.payload !== undefined ? deps.payload : await (deps.readStdinJson || readStdinJson)();
     const result = await sendHookEvent(payload || {}, argvEvent, {
       env: deps.env || process.env,
       postState: deps.postState || postStateToRunningServer,
@@ -280,10 +317,13 @@ async function main(argvEvent = process.argv[2], deps = {}) {
 }
 
 if (require.main === module) {
-  main().then(() => process.exit(0), () => {
-    process.stdout.write(`${NO_DECISION_OUTPUT}\n`);
-    process.exit(0);
-  });
+  main().then(
+    () => process.exit(0),
+    () => {
+      process.stdout.write(`${NO_DECISION_OUTPUT}\n`);
+      process.exit(0);
+    }
+  );
 }
 
 module.exports = {

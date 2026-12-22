@@ -18,7 +18,12 @@
 // lives for the whole session. On Windows the title only changes the console
 // title: the image stays kimi.exe (native build) or node.exe (npm build).
 const KIMI_CODE_POSIX_NAMES = Object.freeze([
-  "kimi", "kimi-", "kimi-c", "kimi-co", "kimi-cod", "kimi-code",
+  "kimi",
+  "kimi-",
+  "kimi-c",
+  "kimi-co",
+  "kimi-cod",
+  "kimi-code",
 ]);
 
 // The pid resolver compares lowercased basenames, so every entry must be

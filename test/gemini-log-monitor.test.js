@@ -42,13 +42,13 @@ function makeSessionJson(messages, sessionId = "test-session-id") {
 const SESSION_FILE = "session-2026-04-04T08-00-00-abcd1234.json";
 
 describe("GeminiLogMonitor", () => {
-  let tmpDir, chatsDir, projectDir, monitor;
+  let tmpDir, chatsDir, _projectDir, monitor;
 
   beforeEach(() => {
     const dirs = makeTempGeminiDir();
     tmpDir = dirs.tmpDir;
     chatsDir = dirs.chatsDir;
-    projectDir = dirs.projectDir;
+    _projectDir = dirs.projectDir;
   });
 
   afterEach(() => {
@@ -58,9 +58,7 @@ describe("GeminiLogMonitor", () => {
 
   it("should detect user message as thinking (immediate)", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     monitor = new GeminiLogMonitor(config, (sid, state, event) => {
@@ -74,17 +72,20 @@ describe("GeminiLogMonitor", () => {
 
   it("should emit attention immediately for gemini with toolCalls", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "list files" }] },
-      {
-        type: "gemini",
-        content: "Here are the files",
-        tokens: { input: 10, output: 20 },
-        toolCalls: [
-          { name: "list_files", status: "success", args: {}, displayName: "ListFiles" },
-        ],
-      },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([
+        { type: "user", content: [{ text: "list files" }] },
+        {
+          type: "gemini",
+          content: "Here are the files",
+          tokens: { input: 10, output: 20 },
+          toolCalls: [
+            { name: "list_files", status: "success", args: {}, displayName: "ListFiles" },
+          ],
+        },
+      ])
+    );
 
     const config = makeConfig(tmpDir);
     monitor = new GeminiLogMonitor(config, (sid, state, event) => {
@@ -98,10 +99,13 @@ describe("GeminiLogMonitor", () => {
 
   it("should defer attention for gemini text without toolCalls (4s)", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-      { type: "gemini", content: "Hi there!", tokens: { input: 10, output: 5 } },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([
+        { type: "user", content: [{ text: "hello" }] },
+        { type: "gemini", content: "Hi there!", tokens: { input: 10, output: 5 } },
+      ])
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -112,7 +116,7 @@ describe("GeminiLogMonitor", () => {
 
     // Should NOT have emitted attention within 2s (defer is 4s)
     setTimeout(() => {
-      const attentionCalls = states.filter(s => s === "attention");
+      const attentionCalls = states.filter((s) => s === "attention");
       assert.strictEqual(attentionCalls.length, 0, "should not emit attention before defer period");
     }, 2000);
 
@@ -126,9 +130,10 @@ describe("GeminiLogMonitor", () => {
   it("should cancel deferred attention when toolCalls arrive (auto-approved)", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
     // Step 1: user message → thinking
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "delete file" }] },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([{ type: "user", content: [{ text: "delete file" }] }])
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -144,32 +149,41 @@ describe("GeminiLogMonitor", () => {
 
     // Step 2: 300ms — gemini text, no toolCalls (deferred idle starts)
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "delete file" }] },
-        { type: "gemini", content: "I will delete it", tokens: { input: 5, output: 5 } },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "delete file" }] },
+          { type: "gemini", content: "I will delete it", tokens: { input: 5, output: 5 } },
+        ])
+      );
     }, 300);
 
     // Step 3: 800ms — toolCalls arrive (within 2s defer) → cancel idle, emit attention
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "delete file" }] },
-        {
-          type: "gemini",
-          content: "I will delete it",
-          tokens: { input: 5, output: 10 },
-          toolCalls: [{ name: "run_shell_command", status: "success", args: {} }],
-        },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "delete file" }] },
+          {
+            type: "gemini",
+            content: "I will delete it",
+            tokens: { input: 5, output: 10 },
+            toolCalls: [{ name: "run_shell_command", status: "success", args: {} }],
+          },
+        ])
+      );
     }, 800);
   });
 
   it("should cancel deferred attention when user sends new message", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-      { type: "gemini", content: "Hi!", tokens: { input: 5, output: 3 } },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([
+        { type: "user", content: [{ text: "hello" }] },
+        { type: "gemini", content: "Hi!", tokens: { input: 5, output: 3 } },
+      ])
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -180,17 +194,22 @@ describe("GeminiLogMonitor", () => {
 
     // 500ms: user sends new message (before 4s defer fires)
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "hello" }] },
-        { type: "gemini", content: "Hi!", tokens: { input: 5, output: 3 } },
-        { type: "user", content: [{ text: "follow up" }] },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "hello" }] },
+          { type: "gemini", content: "Hi!", tokens: { input: 5, output: 3 } },
+          { type: "user", content: [{ text: "follow up" }] },
+        ])
+      );
     }, 500);
 
     // After 6s: deferred attention should NOT have been emitted
     setTimeout(() => {
-      assert.ok(!states.includes("attention"),
-        `deferred attention should have been cancelled, got: ${states}`);
+      assert.ok(
+        !states.includes("attention"),
+        `deferred attention should have been cancelled, got: ${states}`
+      );
       assert.ok(states.includes("thinking"));
       done();
     }, 6000);
@@ -198,17 +217,20 @@ describe("GeminiLogMonitor", () => {
 
   it("should detect tool error as error state", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "read file" }] },
-      {
-        type: "gemini",
-        content: "Failed",
-        tokens: { input: 10, output: 5 },
-        toolCalls: [
-          { name: "read_file", status: "error", args: { path: "/bad" }, displayName: "ReadFile" },
-        ],
-      },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([
+        { type: "user", content: [{ text: "read file" }] },
+        {
+          type: "gemini",
+          content: "Failed",
+          tokens: { input: 10, output: 5 },
+          toolCalls: [
+            { name: "read_file", status: "error", args: { path: "/bad" }, displayName: "ReadFile" },
+          ],
+        },
+      ])
+    );
 
     const config = makeConfig(tmpDir);
     monitor = new GeminiLogMonitor(config, (sid, state, event) => {
@@ -222,18 +244,21 @@ describe("GeminiLogMonitor", () => {
 
   it("should use last tool status when multiple toolCalls", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "do things" }] },
-      {
-        type: "gemini",
-        content: "Done",
-        tokens: { input: 10, output: 20 },
-        toolCalls: [
-          { name: "read_file", status: "success", args: {} },
-          { name: "write_file", status: "error", args: {} },
-        ],
-      },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([
+        { type: "user", content: [{ text: "do things" }] },
+        {
+          type: "gemini",
+          content: "Done",
+          tokens: { input: 10, output: 20 },
+          toolCalls: [
+            { name: "read_file", status: "success", args: {} },
+            { name: "write_file", status: "error", args: {} },
+          ],
+        },
+      ])
+    );
 
     const config = makeConfig(tmpDir);
     monitor = new GeminiLogMonitor(config, (sid, state) => {
@@ -246,9 +271,7 @@ describe("GeminiLogMonitor", () => {
 
   it("should dedup: same state + same msgCount + same hasTools → no re-emit", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     const calls = [];
@@ -273,9 +296,10 @@ describe("GeminiLogMonitor", () => {
   it("should skip follow-up text after tools complete in same turn", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
     // Step 1: user message
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "do stuff" }] },
-    ]));
+    fs.writeFileSync(
+      filePath,
+      makeSessionJson([{ type: "user", content: [{ text: "do stuff" }] }])
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -286,34 +310,45 @@ describe("GeminiLogMonitor", () => {
 
     // Step 2: gemini with tools → attention, turnHasTools=true
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "do stuff" }] },
-        {
-          type: "gemini", content: "Done",
-          tokens: { input: 5, output: 5 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "do stuff" }] },
+          {
+            type: "gemini",
+            content: "Done",
+            tokens: { input: 5, output: 5 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+        ])
+      );
     }, 200);
 
     // Step 3: follow-up text (no tools) → should be SKIPPED (turnHasTools=true)
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "do stuff" }] },
-        {
-          type: "gemini", content: "Done",
-          tokens: { input: 5, output: 5 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-        { type: "gemini", content: "Summary", tokens: { input: 5, output: 10 } },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "do stuff" }] },
+          {
+            type: "gemini",
+            content: "Done",
+            tokens: { input: 5, output: 5 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+          { type: "gemini", content: "Summary", tokens: { input: 5, output: 10 } },
+        ])
+      );
     }, 500);
 
     // Only 1 attention (from tools), follow-up text skipped
     setTimeout(() => {
-      const attentionCalls = states.filter(s => s === "attention");
-      assert.strictEqual(attentionCalls.length, 1,
-        `expected 1 attention (tools only), got ${attentionCalls.length}: ${states}`);
+      const attentionCalls = states.filter((s) => s === "attention");
+      assert.strictEqual(
+        attentionCalls.length,
+        1,
+        `expected 1 attention (tools only), got ${attentionCalls.length}: ${states}`
+      );
       done();
     }, 2000);
   });
@@ -321,9 +356,7 @@ describe("GeminiLogMonitor", () => {
   it("should reset turnHasTools on new user message", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
     // Step 1: user message
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "turn 1" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "turn 1" }] }]));
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -334,61 +367,76 @@ describe("GeminiLogMonitor", () => {
 
     // Step 2: gemini with tools → attention, turnHasTools=true
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "turn 1" }] },
-        {
-          type: "gemini", content: "Done",
-          tokens: { input: 5, output: 5 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "turn 1" }] },
+          {
+            type: "gemini",
+            content: "Done",
+            tokens: { input: 5, output: 5 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+        ])
+      );
     }, 200);
 
     // Step 3: new user message → resets turnHasTools
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "turn 1" }] },
-        {
-          type: "gemini", content: "Done",
-          tokens: { input: 5, output: 5 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-        { type: "user", content: [{ text: "turn 2" }] },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "turn 1" }] },
+          {
+            type: "gemini",
+            content: "Done",
+            tokens: { input: 5, output: 5 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+          { type: "user", content: [{ text: "turn 2" }] },
+        ])
+      );
     }, 400);
 
     // Step 4: gemini text without tools → should NOT be skipped (new turn, turnHasTools reset)
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "turn 1" }] },
-        {
-          type: "gemini", content: "Done",
-          tokens: { input: 5, output: 5 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-        { type: "user", content: [{ text: "turn 2" }] },
-        { type: "gemini", content: "Reply", tokens: { input: 5, output: 5 } },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "turn 1" }] },
+          {
+            type: "gemini",
+            content: "Done",
+            tokens: { input: 5, output: 5 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+          { type: "user", content: [{ text: "turn 2" }] },
+          { type: "gemini", content: "Reply", tokens: { input: 5, output: 5 } },
+        ])
+      );
     }, 600);
 
     // Check states: thinking → attention → thinking → (deferred pending, not yet fired)
     setTimeout(() => {
-      const thinkingCount = states.filter(s => s === "thinking").length;
-      assert.ok(thinkingCount >= 2,
-        `should have 2+ thinking events (turnHasTools reset), got: ${states}`);
+      const thinkingCount = states.filter((s) => s === "thinking").length;
+      assert.ok(
+        thinkingCount >= 2,
+        `should have 2+ thinking events (turnHasTools reset), got: ${states}`
+      );
       assert.ok(states.includes("attention"), `should have attention: ${states}`);
       // Verify a pending deferred exists (from step 4 gemini-no-tools)
-      assert.strictEqual(monitor._pendingCompletions.size, 1,
-        "should have a pending deferred completion");
+      assert.strictEqual(
+        monitor._pendingCompletions.size,
+        1,
+        "should have a pending deferred completion"
+      );
       done();
     }, 1500);
   });
 
   it("should skip mtime-unchanged files", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     let callCount = 0;
@@ -405,9 +453,7 @@ describe("GeminiLogMonitor", () => {
 
   it("should detect incremental changes (user → gemini with tools)", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -421,28 +467,32 @@ describe("GeminiLogMonitor", () => {
     monitor.start();
 
     setTimeout(() => {
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "hello" }] },
-        {
-          type: "gemini", content: "Done!",
-          tokens: { input: 5, output: 3 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-      ]));
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "hello" }] },
+          {
+            type: "gemini",
+            content: "Done!",
+            tokens: { input: 5, output: 3 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+        ])
+      );
     }, 250);
   });
 
   it("should skip old files (>2min mtime)", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(filePath, oldTime, oldTime);
 
     const config = makeConfig(tmpDir);
     let called = false;
-    monitor = new GeminiLogMonitor(config, () => { called = true; });
+    monitor = new GeminiLogMonitor(config, () => {
+      called = true;
+    });
     monitor.start();
 
     setTimeout(() => {
@@ -457,7 +507,9 @@ describe("GeminiLogMonitor", () => {
 
     const config = makeConfig(tmpDir);
     let called = false;
-    monitor = new GeminiLogMonitor(config, () => { called = true; });
+    monitor = new GeminiLogMonitor(config, () => {
+      called = true;
+    });
     monitor.start();
 
     setTimeout(() => {
@@ -472,7 +524,9 @@ describe("GeminiLogMonitor", () => {
 
     const config = makeConfig(tmpDir);
     let called = false;
-    monitor = new GeminiLogMonitor(config, () => { called = true; });
+    monitor = new GeminiLogMonitor(config, () => {
+      called = true;
+    });
     monitor.start();
 
     setTimeout(() => {
@@ -483,9 +537,7 @@ describe("GeminiLogMonitor", () => {
 
   it("should emit SessionEnd for stale sessions (5min)", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     monitor = new GeminiLogMonitor(config, (sid, state, event) => {
@@ -506,14 +558,15 @@ describe("GeminiLogMonitor", () => {
     const geminiDir = path.join(tmpDir, ".gemini-projects");
     fs.mkdirSync(geminiDir, { recursive: true });
     const projectsPath = path.join(geminiDir, "projects.json");
-    fs.writeFileSync(projectsPath, JSON.stringify({
-      projects: { "d:\\animation": "animation", "c:\\users\\ruller": "ruller" },
-    }));
+    fs.writeFileSync(
+      projectsPath,
+      JSON.stringify({
+        projects: { "d:\\animation": "animation", "c:\\users\\ruller": "ruller" },
+      })
+    );
 
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     monitor = new GeminiLogMonitor(config, (sid, state, event, extra) => {
@@ -543,14 +596,15 @@ describe("GeminiLogMonitor", () => {
     const geminiDir = path.join(tmpDir, ".gemini-projects");
     fs.mkdirSync(geminiDir, { recursive: true });
     const projectsPath = path.join(geminiDir, "projects.json");
-    fs.writeFileSync(projectsPath, JSON.stringify({
-      projects: { "c:\\old": "animation" },
-    }));
+    fs.writeFileSync(
+      projectsPath,
+      JSON.stringify({
+        projects: { "c:\\old": "animation" },
+      })
+    );
 
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "user", content: [{ text: "hello" }] },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "user", content: [{ text: "hello" }] }]));
 
     const config = makeConfig(tmpDir);
     const cwds = [];
@@ -577,17 +631,24 @@ describe("GeminiLogMonitor", () => {
 
     setTimeout(() => {
       assert.strictEqual(cwds[0], "c:\\old");
-      fs.writeFileSync(projectsPath, JSON.stringify({
-        projects: { "d:\\new-project": "animation" },
-      }));
-      fs.writeFileSync(filePath, makeSessionJson([
-        { type: "user", content: [{ text: "hello" }] },
-        {
-          type: "gemini", content: "reply",
-          tokens: { input: 5, output: 3 },
-          toolCalls: [{ name: "read_file", status: "success", args: {} }],
-        },
-      ]));
+      fs.writeFileSync(
+        projectsPath,
+        JSON.stringify({
+          projects: { "d:\\new-project": "animation" },
+        })
+      );
+      fs.writeFileSync(
+        filePath,
+        makeSessionJson([
+          { type: "user", content: [{ text: "hello" }] },
+          {
+            type: "gemini",
+            content: "reply",
+            tokens: { input: 5, output: 3 },
+            toolCalls: [{ name: "read_file", status: "success", args: {} }],
+          },
+        ])
+      );
     }, 250);
 
     setTimeout(() => {
@@ -599,13 +660,13 @@ describe("GeminiLogMonitor", () => {
 
   it("should ignore unknown message types", (_, done) => {
     const filePath = path.join(chatsDir, SESSION_FILE);
-    fs.writeFileSync(filePath, makeSessionJson([
-      { type: "system", content: "some system thing" },
-    ]));
+    fs.writeFileSync(filePath, makeSessionJson([{ type: "system", content: "some system thing" }]));
 
     const config = makeConfig(tmpDir);
     let called = false;
-    monitor = new GeminiLogMonitor(config, () => { called = true; });
+    monitor = new GeminiLogMonitor(config, () => {
+      called = true;
+    });
     monitor.start();
 
     setTimeout(() => {
@@ -621,21 +682,21 @@ describe("GeminiLogMonitor", () => {
     const file1 = path.join(chatsDir, SESSION_FILE);
     const file2 = path.join(chatsDir2, "session-2026-04-04T09-00-00-efgh5678.json");
 
-    fs.writeFileSync(file1, makeSessionJson(
-      [{ type: "user", content: [{ text: "in animation" }] }],
-      "session-aaa"
-    ));
-    fs.writeFileSync(file2, makeSessionJson(
-      [{ type: "user", content: [{ text: "in other" }] }],
-      "session-bbb"
-    ));
+    fs.writeFileSync(
+      file1,
+      makeSessionJson([{ type: "user", content: [{ text: "in animation" }] }], "session-aaa")
+    );
+    fs.writeFileSync(
+      file2,
+      makeSessionJson([{ type: "user", content: [{ text: "in other" }] }], "session-bbb")
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
     monitor = new GeminiLogMonitor(config, (sid, state) => {
       events.push({ sid, state });
       if (events.length === 2) {
-        const sids = events.map(e => e.sid).sort();
+        const sids = events.map((e) => e.sid).sort();
         assert.ok(sids.includes("gemini:session-aaa"));
         assert.ok(sids.includes("gemini:session-bbb"));
         done();

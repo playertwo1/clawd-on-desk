@@ -36,7 +36,13 @@ describe("CodeBuddy IDE Windows PID cache", () => {
     fs.writeFileSync(snapshotFile, "");
     const result = harness.run({
       script: path.join(__dirname, "..", "hooks", "codebuddy-hook.js"),
-      payload: { hook_event_name: event, session_id: sid, cwd, client: "CodeBuddyIDE", prompt: "list files" },
+      payload: {
+        hook_event_name: event,
+        session_id: sid,
+        cwd,
+        client: "CodeBuddyIDE",
+        prompt: "list files",
+      },
       runtimeJson: { app: "clawd-on-desk", port: 23333, ownerPid: process.pid },
       preloads: [path.join(__dirname, "helpers", "codebuddy-pid-cache-probe.js")],
       httpContract: "expect-attempt",
@@ -67,8 +73,11 @@ describe("CodeBuddy IDE Windows PID cache", () => {
 
     const prompt = run("UserPromptSubmit");
     assert.equal(prompt.snapshots.length, 0, "prompt stays cache-only");
-    assert.equal(prompt.body.source_pid, process.ppid,
-      "the first prompt must carry the CodeBuddy main process as its source PID");
+    assert.equal(
+      prompt.body.source_pid,
+      process.ppid,
+      "the first prompt must carry the CodeBuddy main process as its source PID"
+    );
     assert.equal(prompt.body.agent_pid, process.pid);
     assert.equal(prompt.body.codebuddy_client, "CodeBuddyIDE");
 
@@ -90,9 +99,12 @@ describe("CodeBuddy IDE Windows PID cache", () => {
     assert.ok(CODEBUDDY_AGENT_NAMES.win.has("codebuddy.exe"));
     assert.deepEqual(
       [...getB1aAgentConfig("codebuddy").agentNames].sort(),
-      [...CODEBUDDY_AGENT_NAMES.win].sort(),
+      [...CODEBUDDY_AGENT_NAMES.win].sort()
     );
-    assert.equal(CODEBUDDY_AGENT_NAMES.mac.has("agent-harness"), false, "POSIX resolution is unchanged");
+    assert.equal(
+      CODEBUDDY_AGENT_NAMES.mac.has("agent-harness"),
+      false,
+      "POSIX resolution is unchanged"
+    );
   });
 });
-

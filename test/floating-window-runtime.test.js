@@ -102,10 +102,7 @@ describe("floating-window-runtime", () => {
 
     runtime.hideFloatingSurfacesForPet();
 
-    assert.deepStrictEqual(calls, [
-      ["hide", "live"],
-      ["suspendUpdate"],
-    ]);
+    assert.deepStrictEqual(calls, [["hide", "live"], ["suspendUpdate"]]);
   });
 
   it("delegates pet hide/show to the permission presentation owner when provided", () => {
@@ -170,9 +167,15 @@ describe("#1275: fullscreen suppression scope", () => {
       resumeUpdateBubbleFromFullscreen: () => calls.push(["update", "resume"]),
     });
     runtime.setFullscreenSuppressedForPet(true);
-    assert.deepStrictEqual(calls, [["permission", true], ["update", "suspend"]]);
+    assert.deepStrictEqual(calls, [
+      ["permission", true],
+      ["update", "suspend"],
+    ]);
     calls.length = 0;
     runtime.setFullscreenSuppressedForPet(false, { includePermissionSurfaces: false });
-    assert.deepStrictEqual(calls, [["permission", false], ["update", "resume"]]);
+    assert.deepStrictEqual(calls, [
+      ["permission", false],
+      ["update", "resume"],
+    ]);
   });
 });

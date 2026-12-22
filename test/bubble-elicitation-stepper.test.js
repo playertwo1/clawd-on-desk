@@ -3,7 +3,10 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const bubbleRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
+const bubbleRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "bubble-renderer.js"),
+  "utf8"
+);
 
 function functionBody(name) {
   const start = bubbleRenderer.indexOf(`function ${name}(`);
@@ -54,8 +57,14 @@ describe("AskUserQuestion bubble stepper", () => {
     const primaryBody = functionBody("handleElicitationPrimaryAction");
     const backBody = functionBody("handleElicitationBackAction");
 
-    assert.match(stateBody, /btnDeny\.textContent = bubbleText\(currentLang, "previousQuestion"\);/);
-    assert.match(stateBody, /btnAllow\.textContent = isLastQuestion[\s\S]*"submitAnswer"[\s\S]*"nextQuestion"/);
+    assert.match(
+      stateBody,
+      /btnDeny\.textContent = bubbleText\(currentLang, "previousQuestion"\);/
+    );
+    assert.match(
+      stateBody,
+      /btnAllow\.textContent = isLastQuestion[\s\S]*"submitAnswer"[\s\S]*"nextQuestion"/
+    );
     assert.match(primaryBody, /if \(!isElicitationAnswerComplete\(activeQuestionIndex\)\) \{/);
     assert.match(primaryBody, /activeQuestionIndex \+= 1;/);
     assert.match(backBody, /activeQuestionIndex -= 1;/);
@@ -68,7 +77,10 @@ describe("AskUserQuestion bubble stepper", () => {
     assert.match(collectBody, /answers\[String\(i\)\] = answerText;/);
     assert.doesNotMatch(collectBody, /answers\[question\.question\]/);
     assert.match(primaryBody, /const answers = collectElicitationAnswers\(\);/);
-    assert.match(primaryBody, /window\.bubbleAPI\.decide\(\{ type: "elicitation-submit", answers \}\);/);
+    assert.match(
+      primaryBody,
+      /window\.bubbleAPI\.decide\(\{ type: "elicitation-submit", answers \}\);/
+    );
   });
 
   it("treats selected Other with empty custom text as an incomplete answer", () => {
@@ -83,15 +95,24 @@ describe("AskUserQuestion bubble stepper", () => {
     const body = functionBody("renderElicitationTerminalFallback");
     assert.match(body, /btn\.className = "btn-suggestion";/);
     assert.match(body, /btn\.textContent = bubbleText\(currentLang, "goToTerminal"\);/);
-    assert.match(body, /data && \(data\.isHermes \|\| data\.isZcode\) \? "deny-and-focus" : "deny"/);
+    assert.match(
+      body,
+      /data && \(data\.isHermes \|\| data\.isZcode\) \? "deny-and-focus" : "deny"/
+    );
   });
 
   it("does not recalculate submit state twice when a non-Other radio hides the Other textarea", () => {
     const body = functionBody("createElicitationQuestionCard");
 
-    assert.match(body, /const updateOtherTextarea = \(\{ updateSubmitState = true \} = \{\}\) => \{/);
+    assert.match(
+      body,
+      /const updateOtherTextarea = \(\{ updateSubmitState = true \} = \{\}\) => \{/
+    );
     assert.match(body, /if \(updateSubmitState\) updateElicitationSubmitState\(\);/);
-    assert.match(body, /r\.addEventListener\("change", \(\) => updateOtherTextarea\(\{ updateSubmitState: false \}\)\);/);
+    assert.match(
+      body,
+      /r\.addEventListener\("change", \(\) => updateOtherTextarea\(\{ updateSubmitState: false \}\)\);/
+    );
   });
 });
 
@@ -112,7 +133,10 @@ describe("Codex request_user_input preview", () => {
     // Both regular options and the synthesized "Other" row must carry the
     // readonly modifier — .option-item alone still has a pointer cursor.
     assert.match(cardBody, /item\.className = "option-item option-item-readonly"/);
-    assert.match(cardBody, /other\.className = "option-item option-item-other option-item-readonly"/);
+    assert.match(
+      cardBody,
+      /other\.className = "option-item option-item-other option-item-readonly"/
+    );
     assert.doesNotMatch(elicitationBody, /option-item-readonly/);
   });
 

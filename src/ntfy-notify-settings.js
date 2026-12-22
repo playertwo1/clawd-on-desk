@@ -28,6 +28,7 @@ function isPlainObject(value) {
 }
 
 function hasControlChars(value) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   return typeof value === "string" && /[\u0000-\u001f\u007f]/.test(value);
 }
 
@@ -103,36 +104,55 @@ function normalizeNtfyNotify(value, defaultsValue = DEFAULT_NTFY_NOTIFY) {
   }
   if (typeof value.notifyOnDone === "boolean") out.notifyOnDone = value.notifyOnDone;
   if (typeof value.notifyOnError === "boolean") out.notifyOnError = value.notifyOnError;
-  if (value.outputMode !== undefined) out.outputMode = normalizeOutputMode(value.outputMode, out.outputMode);
+  if (value.outputMode !== undefined)
+    out.outputMode = normalizeOutputMode(value.outputMode, out.outputMode);
   return out;
 }
 
 function validateNtfyNotify(value) {
-  if (!isPlainObject(value)) return { status: "error", message: "ntfyNotify must be a plain object" };
+  if (!isPlainObject(value))
+    return { status: "error", message: "ntfyNotify must be a plain object" };
   for (const key of Object.keys(value)) {
-    if (!ALLOWED_KEYS.has(key)) return { status: "error", message: `ntfyNotify.${key} is not supported` };
+    if (!ALLOWED_KEYS.has(key))
+      return { status: "error", message: `ntfyNotify.${key} is not supported` };
   }
   if (typeof value.enabled !== "boolean") {
     return { status: "error", message: "ntfyNotify.enabled must be a boolean" };
   }
   if (value.serverUrl !== undefined) {
-    if (typeof value.serverUrl !== "string" || hasControlChars(value.serverUrl) || !isValidServerUrl(value.serverUrl)) {
+    if (
+      typeof value.serverUrl !== "string" ||
+      hasControlChars(value.serverUrl) ||
+      !isValidServerUrl(value.serverUrl)
+    ) {
       return { status: "error", message: "ntfyNotify.serverUrl must be a valid http or https URL" };
     }
   }
   if (value.topic !== undefined) {
     if (typeof value.topic !== "string" || hasControlChars(value.topic)) {
-      return { status: "error", message: "ntfyNotify.topic must be a string without control characters" };
+      return {
+        status: "error",
+        message: "ntfyNotify.topic must be a string without control characters",
+      };
     }
     const trimmed = value.topic.trim();
     if (trimmed && !isValidTopic(trimmed)) {
-      return { status: "error", message: "ntfyNotify.topic may only contain letters, numbers, underscores, and hyphens" };
+      return {
+        status: "error",
+        message: "ntfyNotify.topic may only contain letters, numbers, underscores, and hyphens",
+      };
     }
     if (value.enabled === true && !trimmed) {
-      return { status: "error", message: "ntfyNotify.topic is required when ntfy notifications are enabled" };
+      return {
+        status: "error",
+        message: "ntfyNotify.topic is required when ntfy notifications are enabled",
+      };
     }
   } else if (value.enabled === true) {
-    return { status: "error", message: "ntfyNotify.topic is required when ntfy notifications are enabled" };
+    return {
+      status: "error",
+      message: "ntfyNotify.topic is required when ntfy notifications are enabled",
+    };
   }
   for (const key of ["notifyOnDone", "notifyOnError"]) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
@@ -147,7 +167,10 @@ function validateNtfyNotify(value) {
 
 function readiness(config) {
   if (isPlainObject(config)) {
-    if (typeof config.serverUrl === "string" && (hasControlChars(config.serverUrl) || !isValidServerUrl(config.serverUrl))) {
+    if (
+      typeof config.serverUrl === "string" &&
+      (hasControlChars(config.serverUrl) || !isValidServerUrl(config.serverUrl))
+    ) {
       return {
         ready: false,
         reason: "invalid-server-url",
@@ -177,10 +200,20 @@ function readiness(config) {
     return { ready: false, reason: "disabled", config: normalized };
   }
   if (!isValidServerUrl(normalized.serverUrl)) {
-    return { ready: false, reason: "invalid-server-url", message: "Server URL is invalid", config: normalized };
+    return {
+      ready: false,
+      reason: "invalid-server-url",
+      message: "Server URL is invalid",
+      config: normalized,
+    };
   }
   if (!isValidTopic(normalized.topic)) {
-    return { ready: false, reason: "missing-topic", message: "Topic is required", config: normalized };
+    return {
+      ready: false,
+      reason: "missing-topic",
+      message: "Topic is required",
+      config: normalized,
+    };
   }
   return {
     ready: true,
@@ -243,9 +276,8 @@ function createNtfyTokenStore(options = {}) {
     } catch (err) {
       return {
         ok: false,
-        reason: err && err.code === STORAGE_UNAVAILABLE
-          ? STORAGE_UNAVAILABLE
-          : "credential-unreadable",
+        reason:
+          err && err.code === STORAGE_UNAVAILABLE ? STORAGE_UNAVAILABLE : "credential-unreadable",
       };
     }
   }
@@ -272,14 +304,22 @@ function createNtfyTokenStore(options = {}) {
       } catch (err) {
         if (!err || err.code !== "ENOENT") {
           cache = null;
-          return { status: "error", code: "write-failed", message: err && err.message ? err.message : "Failed to clear token" };
+          return {
+            status: "error",
+            code: "write-failed",
+            message: err && err.message ? err.message : "Failed to clear token",
+          };
         }
       }
       cache = { token: "" };
       return { status: "ok", configured: false, masked: "" };
     }
     if (hasControlChars(rawToken)) {
-      return { status: "error", code: "invalid-token", message: "Token must not contain control characters" };
+      return {
+        status: "error",
+        code: "invalid-token",
+        message: "Token must not contain control characters",
+      };
     }
     try {
       store.save(trimmed);

@@ -12,15 +12,26 @@
   // bump and the rendered row must agree on this one predicate.
   function taggedFallbackTag(session) {
     const tag = session && session.displaySessionTag;
-    if (!session || session.agentId !== "codex" || session.hasAlias || session.sessionTitle
-      || typeof tag !== "string" || !/^[0-9a-f]{10}$/.test(tag)) return "";
-    return typeof session.displayTitle === "string"
-      && session.displayTitle !== session.displayFolder
-      && session.displayTitle.endsWith(` · ${tag}`) ? tag : "";
+    if (
+      !session ||
+      session.agentId !== "codex" ||
+      session.hasAlias ||
+      session.sessionTitle ||
+      typeof tag !== "string" ||
+      !/^[0-9a-f]{10}$/.test(tag)
+    )
+      return "";
+    return typeof session.displayTitle === "string" &&
+      session.displayTitle !== session.displayFolder &&
+      session.displayTitle.endsWith(` · ${tag}`)
+      ? tag
+      : "";
   }
 
   function hasTaggedFallbackRow(sessions) {
-    return (Array.isArray(sessions) ? sessions : []).some((session) => !!taggedFallbackTag(session));
+    return (Array.isArray(sessions) ? sessions : []).some(
+      (session) => !!taggedFallbackTag(session)
+    );
   }
 
   return { taggedFallbackTag, hasTaggedFallbackRow };

@@ -50,7 +50,9 @@ describe("Doctor IPC helpers", () => {
       platform: "win32",
       preheatDshDesktopDiscovery: () => {
         order.push("preheat");
-        return new Promise((resolve) => { releasePreheat = resolve; });
+        return new Promise((resolve) => {
+          releasePreheat = resolve;
+        });
       },
       runChecks: () => {
         order.push("checks");
@@ -69,7 +71,9 @@ describe("Doctor IPC helpers", () => {
   it("still returns checks when the desktop preheat fails", async () => {
     const runner = __test.createDoctorRunChecksRunner({
       platform: "win32",
-      preheatDshDesktopDiscovery: async () => { throw new Error("powershell unavailable"); },
+      preheatDshDesktopDiscovery: async () => {
+        throw new Error("powershell unavailable");
+      },
       runChecks: () => ({ status: "ok" }),
     });
     assert.deepStrictEqual(await runner(), { status: "ok" });
@@ -79,7 +83,9 @@ describe("Doctor IPC helpers", () => {
     let calls = 0;
     const runner = __test.createDoctorRunChecksRunner({
       platform: "darwin",
-      preheatDshDesktopDiscovery: async () => { calls += 1; },
+      preheatDshDesktopDiscovery: async () => {
+        calls += 1;
+      },
       runChecks: () => ({ status: "ok" }),
     });
     await runner();
@@ -90,13 +96,17 @@ describe("Doctor IPC helpers", () => {
     assert.deepStrictEqual(__test.normalizeDoctorConnectionTestPayload(null), {});
     assert.deepStrictEqual(__test.normalizeDoctorConnectionTestPayload("bad"), {});
     assert.deepStrictEqual(__test.normalizeDoctorConnectionTestPayload([]), {});
-    assert.deepStrictEqual(__test.normalizeDoctorConnectionTestPayload({ durationMs: 1000 }), { durationMs: 1000 });
+    assert.deepStrictEqual(__test.normalizeDoctorConnectionTestPayload({ durationMs: 1000 }), {
+      durationMs: 1000,
+    });
   });
 
   it("normalizes doctor:open-clawd-log payloads to string names only", () => {
     assert.deepStrictEqual(__test.normalizeDoctorOpenLogPayload(null), {});
     assert.deepStrictEqual(__test.normalizeDoctorOpenLogPayload("bad"), {});
     assert.deepStrictEqual(__test.normalizeDoctorOpenLogPayload({ name: 123 }), {});
-    assert.deepStrictEqual(__test.normalizeDoctorOpenLogPayload({ name: "clawd.log" }), { name: "clawd.log" });
+    assert.deepStrictEqual(__test.normalizeDoctorOpenLogPayload({ name: "clawd.log" }), {
+      name: "clawd.log",
+    });
   });
 });

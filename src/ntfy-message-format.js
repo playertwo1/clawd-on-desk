@@ -135,6 +135,7 @@ function clipUtf16SafeWithEllipsis(text, maxLen) {
 
 function sanitizeHeaderTitle(text) {
   const flattened = String(text == null ? "" : text)
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\r\n\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -167,10 +168,11 @@ function genericFolderName(entry) {
 
 function genericAgentName(entry) {
   if (!entry || typeof entry !== "object") return "Agent";
-  const raw = (typeof entry.agentName === "string" && entry.agentName.trim())
-    || FALLBACK_AGENT_NAMES[entry.agentId]
-    || (typeof entry.agentId === "string" && entry.agentId.trim())
-    || "Agent";
+  const raw =
+    (typeof entry.agentName === "string" && entry.agentName.trim()) ||
+    FALLBACK_AGENT_NAMES[entry.agentId] ||
+    (typeof entry.agentId === "string" && entry.agentId.trim()) ||
+    "Agent";
   return redactAssistantOutputText(raw) || "Agent";
 }
 
@@ -182,17 +184,17 @@ function buildCompletionMessage(entry, options = {}) {
   const folder = genericFolderName(entry);
   const statusWord = interrupted ? loc.interrupted : loc.done;
 
-  const rawTitle = folder
-    ? `${agent} - ${folder} (${statusWord})`
-    : `${agent} (${statusWord})`;
+  const rawTitle = folder ? `${agent} - ${folder} (${statusWord})` : `${agent} (${statusWord})`;
   const title = sanitizeHeaderTitle(rawTitle);
 
   const template = interrupted
-    ? (folder ? loc.interruptedWithFolder : loc.interruptedGeneric)
-    : (folder ? loc.finishedWithFolder : loc.finishedGeneric);
-  const summaryLine = template
-    .replace("{agent}", agent)
-    .replace("{folder}", folder);
+    ? folder
+      ? loc.interruptedWithFolder
+      : loc.interruptedGeneric
+    : folder
+      ? loc.finishedWithFolder
+      : loc.finishedGeneric;
+  const summaryLine = template.replace("{agent}", agent).replace("{folder}", folder);
 
   let rawBody = summaryLine;
   if (includeOutput && entry && typeof entry.assistantLastOutput === "string") {
@@ -224,9 +226,7 @@ function buildTestMessage(options = {}) {
 function buildRateLimitSummaryMessage(count, options = {}) {
   const loc = getLocale(options.lang);
   const n = Math.max(1, Math.floor(Number(count) || 1));
-  const body = n === 1
-    ? loc.summaryBodyOne
-    : loc.summaryBodyMany.replace("{n}", String(n));
+  const body = n === 1 ? loc.summaryBodyOne : loc.summaryBodyMany.replace("{n}", String(n));
   return {
     title: sanitizeHeaderTitle(loc.summaryTitle),
     body: sanitizeBodyText(body),

@@ -18,7 +18,11 @@ const autoStartWithClaude = {
     if (deps && deps.snapshot && deps.snapshot.manageClaudeHooksAutomatically === false) {
       return { status: "ok", noop: true };
     }
-    if (!deps || typeof deps.installAutoStart !== "function" || typeof deps.uninstallAutoStart !== "function") {
+    if (
+      !deps ||
+      typeof deps.installAutoStart !== "function" ||
+      typeof deps.uninstallAutoStart !== "function"
+    ) {
       return {
         status: "error",
         message: "autoStartWithClaude effect requires installAutoStart/uninstallAutoStart deps",
@@ -34,7 +38,10 @@ const autoStartWithClaude = {
       return Promise.resolve(action)
         .then((result) => {
           if (result && typeof result === "object" && result.status === "error") {
-            return { status: "error", message: result.message || "autoStartWithClaude: operation failed" };
+            return {
+              status: "error",
+              message: result.message || "autoStartWithClaude: operation failed",
+            };
           }
           return { status: "ok" };
         })
@@ -68,7 +75,10 @@ const autoStartWithCodex = {
     }
     try {
       if (deps.writeCodexAutoStartGate(false) !== true) {
-        return { status: "error", message: "autoStartWithCodex: failed to persist fail-closed gate" };
+        return {
+          status: "error",
+          message: "autoStartWithCodex: failed to persist fail-closed gate",
+        };
       }
       return { status: "ok" };
     } catch (err) {
@@ -85,14 +95,15 @@ const manageClaudeHooksAutomatically = {
   validate: requireBoolean("manageClaudeHooksAutomatically"),
   effect(value, deps) {
     if (
-      !deps
-      || typeof deps.syncClaudeHooksNow !== "function"
-      || typeof deps.startClaudeSettingsWatcher !== "function"
-      || typeof deps.stopClaudeSettingsWatcher !== "function"
+      !deps ||
+      typeof deps.syncClaudeHooksNow !== "function" ||
+      typeof deps.startClaudeSettingsWatcher !== "function" ||
+      typeof deps.stopClaudeSettingsWatcher !== "function"
     ) {
       return {
         status: "error",
-        message: "manageClaudeHooksAutomatically effect requires syncClaudeHooksNow/startClaudeSettingsWatcher/stopClaudeSettingsWatcher deps",
+        message:
+          "manageClaudeHooksAutomatically effect requires syncClaudeHooksNow/startClaudeSettingsWatcher/stopClaudeSettingsWatcher deps",
       };
     }
     if (!value) {
@@ -116,7 +127,10 @@ const manageClaudeHooksAutomatically = {
         // — so success must be read from the resolved value, not inferred
         // from the Promise settling without throwing.
         if (result && typeof result === "object" && result.status === "error") {
-          return { status: "error", message: result.message || "manageClaudeHooksAutomatically: sync failed" };
+          return {
+            status: "error",
+            message: result.message || "manageClaudeHooksAutomatically: sync failed",
+          };
         }
         deps.startClaudeSettingsWatcher();
         return { status: "ok" };
@@ -171,9 +185,9 @@ async function installHooks(_payload, deps) {
 
 async function uninstallHooks(_payload, deps) {
   if (
-    !deps
-    || typeof deps.uninstallClaudeHooksNow !== "function"
-    || typeof deps.stopClaudeSettingsWatcher !== "function"
+    !deps ||
+    typeof deps.uninstallClaudeHooksNow !== "function" ||
+    typeof deps.stopClaudeSettingsWatcher !== "function"
   ) {
     return {
       status: "error",
@@ -187,14 +201,18 @@ async function uninstallHooks(_payload, deps) {
     const result = await deps.uninstallClaudeHooksNow();
     if (result && typeof result === "object" && result.status === "error") {
       if (shouldRestoreWatcher && typeof deps.startClaudeSettingsWatcher === "function") {
-        try { deps.startClaudeSettingsWatcher(); } catch {}
+        try {
+          deps.startClaudeSettingsWatcher();
+        } catch {}
       }
       return { status: "error", message: result.message || "uninstallHooks: operation failed" };
     }
     return { status: "ok", commit: { manageClaudeHooksAutomatically: false } };
   } catch (err) {
     if (shouldRestoreWatcher && typeof deps.startClaudeSettingsWatcher === "function") {
-      try { deps.startClaudeSettingsWatcher(); } catch {}
+      try {
+        deps.startClaudeSettingsWatcher();
+      } catch {}
     }
     return { status: "error", message: `uninstallHooks: ${err && err.message}` };
   }

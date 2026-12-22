@@ -70,7 +70,11 @@ function buildBaseCtx(overrides = {}) {
 describe("menu send-to-display", () => {
   it("disables mini entry when mini mode is disabled while keeping exit available", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -81,13 +85,21 @@ describe("menu send-to-display", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
       },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -132,7 +144,11 @@ describe("menu send-to-display", () => {
       },
     ];
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -143,7 +159,9 @@ describe("menu send-to-display", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
@@ -165,9 +183,15 @@ describe("menu send-to-display", () => {
         sizeWorkArea = workArea;
         return { width: 286, height: 286 };
       },
-      applyPetWindowBounds: (bounds) => { appliedBounds = bounds; },
-      repositionBubbles: () => { repositionCalls += 1; },
-      flushRuntimeStateToPrefs: () => { flushCalls += 1; },
+      applyPetWindowBounds: (bounds) => {
+        appliedBounds = bounds;
+      },
+      repositionBubbles: () => {
+        repositionCalls += 1;
+      },
+      flushRuntimeStateToPrefs: () => {
+        flushCalls += 1;
+      },
     });
 
     const menu = initMenu(ctx);
@@ -204,7 +228,11 @@ describe("menu send-to-display", () => {
       },
     ];
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -215,7 +243,9 @@ describe("menu send-to-display", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
@@ -236,7 +266,9 @@ describe("menu send-to-display", () => {
         return { width: 286, height: 286 };
       },
       getEffectiveCurrentPixelSize: () => ({ width: 120, height: 120 }),
-      applyPetWindowBounds: (bounds) => { appliedBounds = bounds; },
+      applyPetWindowBounds: (bounds) => {
+        appliedBounds = bounds;
+      },
     });
 
     const menu = initMenu(ctx);
@@ -256,20 +288,41 @@ describe("menu send-to-display", () => {
 
   it("asks gravity to drop the pet once it is placed on the other display", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
-      Menu: { buildFromTemplate(template) { return { template }; } },
+      Menu: {
+        buildFromTemplate(template) {
+          return { template };
+        },
+      },
       Tray: function Tray() {},
       nativeImage: {
         createFromPath() {
-          return { resize() { return this; }, setTemplateImage() {} };
+          return {
+            resize() {
+              return this;
+            },
+            setTemplateImage() {},
+          };
         },
       },
       screen: {
-        getAllDisplays: () => ([
-          { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } },
-          { id: 2, bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, workArea: { x: 1920, y: 0, width: 1920, height: 1040 } },
-        ]),
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+          {
+            id: 2,
+            bounds: { x: 1920, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 1920, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -297,20 +350,41 @@ describe("menu send-to-display", () => {
 describe("menu send-to-display stranded drag-lock release (#997 / #998)", () => {
   it("releases a stranded drag lock before moving the pet so the input window follows", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
-      Menu: { buildFromTemplate(template) { return { template }; } },
+      Menu: {
+        buildFromTemplate(template) {
+          return { template };
+        },
+      },
       Tray: function Tray() {},
       nativeImage: {
         createFromPath() {
-          return { resize() { return this; }, setTemplateImage() {} };
+          return {
+            resize() {
+              return this;
+            },
+            setTemplateImage() {},
+          };
         },
       },
       screen: {
-        getAllDisplays: () => ([
-          { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } },
-          { id: 2, bounds: { x: 1920, y: 0, width: 2560, height: 1440 }, workArea: { x: 1920, y: 0, width: 2560, height: 1400 } },
-        ]),
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+          {
+            id: 2,
+            bounds: { x: 1920, y: 0, width: 2560, height: 1440 },
+            workArea: { x: 1920, y: 0, width: 2560, height: 1400 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -339,7 +413,11 @@ describe("menu send-to-display stranded drag-lock release (#997 / #998)", () => 
 describe("menu recovery action", () => {
   it("adds a tray item that brings the pet back to the primary display", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -348,19 +426,29 @@ describe("menu recovery action", () => {
       },
       Tray: function Tray() {
         this.setToolTip = () => {};
-        this.setContextMenu = (menu) => { this.contextMenu = menu; };
+        this.setContextMenu = (ctxMenu) => {
+          this.contextMenu = ctxMenu;
+        };
         this.destroy = () => {};
       },
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
       },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -369,13 +457,17 @@ describe("menu recovery action", () => {
 
     let called = 0;
     const ctx = buildBaseCtx({
-      bringPetToPrimaryDisplay: () => { called += 1; },
+      bringPetToPrimaryDisplay: () => {
+        called += 1;
+      },
     });
 
     const menu = initMenu(ctx);
     menu.createTray();
 
-    const recover = ctx.tray.contextMenu.template.find((item) => item.label === "Bring Pet to Primary Display");
+    const recover = ctx.tray.contextMenu.template.find(
+      (item) => item.label === "Bring Pet to Primary Display"
+    );
     assert.ok(recover, "tray menu should expose the recovery action");
 
     recover.click();
@@ -385,7 +477,11 @@ describe("menu recovery action", () => {
 
   it("disables the recovery action while mini mode is active", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -394,19 +490,29 @@ describe("menu recovery action", () => {
       },
       Tray: function Tray() {
         this.setToolTip = () => {};
-        this.setContextMenu = (menu) => { this.contextMenu = menu; };
+        this.setContextMenu = (ctxMenu) => {
+          this.contextMenu = ctxMenu;
+        };
         this.destroy = () => {};
       },
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
       },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -420,7 +526,9 @@ describe("menu recovery action", () => {
     const menu = initMenu(ctx);
     menu.createTray();
 
-    const recover = ctx.tray.contextMenu.template.find((item) => item.label === "Bring Pet to Primary Display");
+    const recover = ctx.tray.contextMenu.template.find(
+      (item) => item.label === "Bring Pet to Primary Display"
+    );
     assert.ok(recover, "tray menu should expose the recovery action");
     assert.strictEqual(recover.enabled, false);
   });
@@ -430,7 +538,11 @@ describe("menu taskbar recovery", () => {
   it("reasserts taskbar-hidden state for the context-menu owner and restored pet window", () => {
     let ownerWindow = null;
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {
         ownerWindow = {
           isDestroyed: () => false,
@@ -452,7 +564,9 @@ describe("menu taskbar recovery", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
@@ -472,7 +586,9 @@ describe("menu taskbar recovery", () => {
     const ctx = buildBaseCtx({
       win: {
         isDestroyed: () => false,
-        showInactive: () => { restoredPet = true; },
+        showInactive: () => {
+          restoredPet = true;
+        },
         setAlwaysOnTop: () => {},
       },
     });
@@ -491,7 +607,11 @@ describe("menu taskbar recovery", () => {
 describe("menu dashboard action", () => {
   it("adds a context menu item that opens the Dashboard", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -502,13 +622,21 @@ describe("menu dashboard action", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
       },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -517,7 +645,9 @@ describe("menu dashboard action", () => {
 
     let called = 0;
     const ctx = buildBaseCtx({
-      openDashboard: () => { called += 1; },
+      openDashboard: () => {
+        called += 1;
+      },
     });
 
     const menu = initMenu(ctx);
@@ -531,7 +661,11 @@ describe("menu dashboard action", () => {
 
   it("adds a tray menu item that opens the Dashboard", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -540,19 +674,29 @@ describe("menu dashboard action", () => {
       },
       Tray: function Tray() {
         this.setToolTip = () => {};
-        this.setContextMenu = (menu) => { this.contextMenu = menu; };
+        this.setContextMenu = (ctxMenu) => {
+          this.contextMenu = ctxMenu;
+        };
         this.destroy = () => {};
       },
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
       },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -561,13 +705,17 @@ describe("menu dashboard action", () => {
 
     let called = 0;
     const ctx = buildBaseCtx({
-      openDashboard: () => { called += 1; },
+      openDashboard: () => {
+        called += 1;
+      },
     });
 
     const menu = initMenu(ctx);
     menu.createTray();
 
-    const openDashboard = ctx.tray.contextMenu.template.find((item) => item.label === "Open Dashboard");
+    const openDashboard = ctx.tray.contextMenu.template.find(
+      (item) => item.label === "Open Dashboard"
+    );
     assert.ok(openDashboard, "tray menu should expose dashboard entry");
     openDashboard.click();
     assert.strictEqual(called, 1);
@@ -577,13 +725,30 @@ describe("menu dashboard action", () => {
 describe("menu recap action", () => {
   it("adds a right-click item that deep-links to the recap tab", () => {
     const fakeElectron = {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: { buildFromTemplate: (template) => ({ template }) },
       Tray: function Tray() {},
-      nativeImage: { createFromPath: () => ({ resize() { return this; }, setTemplateImage() {} }) },
+      nativeImage: {
+        createFromPath: () => ({
+          resize() {
+            return this;
+          },
+          setTemplateImage() {},
+        }),
+      },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -592,7 +757,9 @@ describe("menu recap action", () => {
     const calls = [];
     const ctx = buildBaseCtx({ openSettingsWindow: (options) => calls.push(options) });
     initMenu(ctx).buildContextMenu();
-    const item = ctx.contextMenu.template.find((candidate) => candidate.label === "Open Footprints");
+    const item = ctx.contextMenu.template.find(
+      (candidate) => candidate.label === "Open Footprints"
+    );
     assert.ok(item);
     item.click();
     assert.deepStrictEqual(calls, [{ tab: "recap" }]);
@@ -602,7 +769,11 @@ describe("menu recap action", () => {
 describe("menu new session action", () => {
   function fakeElectron() {
     return {
-      app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+      app: {
+        quit: () => {},
+        setActivationPolicy: () => {},
+        dock: { show: () => {}, hide: () => {} },
+      },
       BrowserWindow: function BrowserWindow() {},
       Menu: {
         buildFromTemplate(template) {
@@ -613,13 +784,21 @@ describe("menu new session action", () => {
       nativeImage: {
         createFromPath() {
           return {
-            resize() { return this; },
+            resize() {
+              return this;
+            },
             setTemplateImage() {},
           };
         },
       },
       screen: {
-        getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+        getAllDisplays: () => [
+          {
+            id: 1,
+            bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+            workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+          },
+        ],
         getCursorScreenPoint: () => ({ x: 0, y: 0 }),
         getDisplayNearestPoint: () => ({ id: 1 }),
       },
@@ -644,7 +823,7 @@ describe("menu new session action", () => {
     assert.ok(Array.isArray(newSession.submenu), "New Session should be a submenu");
     assert.deepStrictEqual(
       newSession.submenu.map((item) => item.label),
-      ["Select Folder...", "Home Directory"],
+      ["Select Folder...", "Home Directory"]
     );
   });
 
@@ -652,8 +831,12 @@ describe("menu new session action", () => {
     const initMenu = loadMenuWithElectron(fakeElectron());
     let calledWith = null;
     const ctx = buildBaseCtx({
-      newSessionWithFolder: (t) => { calledWith = t; },
-      newSessionInCurrentDir: () => { throw new Error("wrong handler"); },
+      newSessionWithFolder: (t) => {
+        calledWith = t;
+      },
+      newSessionInCurrentDir: () => {
+        throw new Error("wrong handler");
+      },
     });
     const menu = initMenu(ctx);
     menu.buildContextMenu();
@@ -669,8 +852,12 @@ describe("menu new session action", () => {
     const initMenu = loadMenuWithElectron(fakeElectron());
     let calledWith = null;
     const ctx = buildBaseCtx({
-      newSessionWithFolder: () => { throw new Error("wrong handler"); },
-      newSessionInCurrentDir: (t) => { calledWith = t; },
+      newSessionWithFolder: () => {
+        throw new Error("wrong handler");
+      },
+      newSessionInCurrentDir: (t) => {
+        calledWith = t;
+      },
     });
     const menu = initMenu(ctx);
     menu.buildContextMenu();

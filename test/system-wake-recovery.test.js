@@ -100,22 +100,30 @@ describe("system wake recovery", () => {
     assert.equal(harness.sent[0].payload.attempt, 0);
     const id = harness.sent[0].payload.id;
 
-    harness.ipcMain.emit("system-wake-status", {}, {
-      id,
-      result: "resumed",
-      lowPowerWasPaused: true,
-      pauseStyleRemoved: true,
-      eyeTrackingReady: true,
-      eyeTargetWasCurrentDocument: false,
-      objectReloaded: true,
-      eyeTargetRebound: true,
-      ignoredDomContent: "must not cross the whitelist",
-    });
+    harness.ipcMain.emit(
+      "system-wake-status",
+      {},
+      {
+        id,
+        result: "resumed",
+        lowPowerWasPaused: true,
+        pauseStyleRemoved: true,
+        eyeTrackingReady: true,
+        eyeTargetWasCurrentDocument: false,
+        objectReloaded: true,
+        eyeTargetRebound: true,
+        ignoredDomContent: "must not cross the whitelist",
+      }
+    );
     harness.clock.advance(100);
     harness.powerMonitor.emit("unlock-screen");
     harness.clock.advance(5000);
 
-    assert.equal(harness.sent.length, 1, "acknowledged retries and burst duplicate must be cancelled");
+    assert.equal(
+      harness.sent.length,
+      1,
+      "acknowledged retries and burst duplicate must be cancelled"
+    );
     assert.equal(harness.recovered.length, 1);
     assert.deepEqual(harness.recovered[0].status, {
       id,
@@ -137,7 +145,10 @@ describe("system wake recovery", () => {
     harness.powerMonitor.emit("resume");
     harness.clock.advance(WAKE_TIMEOUT_MS);
 
-    assert.deepEqual(harness.sent.map((entry) => entry.payload.attempt), [0, 1, 2, 3]);
+    assert.deepEqual(
+      harness.sent.map((entry) => entry.payload.attempt),
+      [0, 1, 2, 3]
+    );
     assert.equal(harness.logs.length, 1);
     assert.match(harness.logs[0], /result=timeout/);
     assert.equal(harness.runtime.getPendingWakeId(), null);
@@ -153,16 +164,20 @@ describe("system wake recovery", () => {
     assert.equal(harness.runtime.getPendingWakeId(), null);
     assert.match(harness.logs[0], /result=timeout/);
 
-    harness.ipcMain.emit("system-wake-status", {}, {
-      id,
-      result: "resumed",
-      lowPowerWasPaused: true,
-      pauseStyleRemoved: true,
-      eyeTrackingReady: true,
-      eyeTargetWasCurrentDocument: false,
-      objectReloaded: true,
-      eyeTargetRebound: true,
-    });
+    harness.ipcMain.emit(
+      "system-wake-status",
+      {},
+      {
+        id,
+        result: "resumed",
+        lowPowerWasPaused: true,
+        pauseStyleRemoved: true,
+        eyeTrackingReady: true,
+        eyeTargetWasCurrentDocument: false,
+        objectReloaded: true,
+        eyeTargetRebound: true,
+      }
+    );
 
     assert.equal(harness.recovered.length, 1);
     assert.equal(harness.recovered[0].meta.trigger, "resume");
@@ -201,26 +216,29 @@ describe("system wake recovery", () => {
   });
 
   it("normalizes only the documented renderer status fields", () => {
-    assert.deepEqual(normalizeWakeStatus({
-      id: "wake-abc-1",
-      result: "no-svg",
-      lowPowerWasPaused: 1,
-      pauseStyleRemoved: true,
-      eyeTrackingReady: false,
-      eyeTargetWasCurrentDocument: true,
-      objectReloaded: true,
-      eyeTargetRebound: true,
-      extra: "ignored",
-    }), {
-      id: "wake-abc-1",
-      result: "no-svg",
-      lowPowerWasPaused: false,
-      pauseStyleRemoved: true,
-      eyeTrackingReady: false,
-      eyeTargetWasCurrentDocument: true,
-      objectReloaded: true,
-      eyeTargetRebound: true,
-    });
+    assert.deepEqual(
+      normalizeWakeStatus({
+        id: "wake-abc-1",
+        result: "no-svg",
+        lowPowerWasPaused: 1,
+        pauseStyleRemoved: true,
+        eyeTrackingReady: false,
+        eyeTargetWasCurrentDocument: true,
+        objectReloaded: true,
+        eyeTargetRebound: true,
+        extra: "ignored",
+      }),
+      {
+        id: "wake-abc-1",
+        result: "no-svg",
+        lowPowerWasPaused: false,
+        pauseStyleRemoved: true,
+        eyeTrackingReady: false,
+        eyeTargetWasCurrentDocument: true,
+        objectReloaded: true,
+        eyeTargetRebound: true,
+      }
+    );
     assert.equal(normalizeWakeStatus({ id: "bad", result: "resumed" }), null);
   });
 });

@@ -12,13 +12,17 @@ const KOFFI_2163_TRIPLETS = KOFFI_TRIPLETS;
 
 function isInside(parent, candidate) {
   const relative = path.relative(path.resolve(parent), path.resolve(candidate));
-  return relative === "" || (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative));
+  return (
+    relative === "" ||
+    (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))
+  );
 }
 
 function assertDirectory(filename, label) {
   if (!fs.existsSync(filename)) throw new Error(`${label} does not exist: ${filename}`);
   const stat = fs.lstatSync(filename);
-  if (stat.isSymbolicLink()) throw new Error(`${label} must not be a symlink/reparse point: ${filename}`);
+  if (stat.isSymbolicLink())
+    throw new Error(`${label} must not be a symlink/reparse point: ${filename}`);
   if (!stat.isDirectory()) throw new Error(`${label} is not a directory: ${filename}`);
 }
 
@@ -27,7 +31,8 @@ function locateAppRoot(appOutDir, target) {
   assertDirectory(resolved, "afterPack appOutDir");
   if (target.runtimePlatform !== "darwin") return resolved;
   if (resolved.toLowerCase().endsWith(".app")) return resolved;
-  const apps = fs.readdirSync(resolved, { withFileTypes: true })
+  const apps = fs
+    .readdirSync(resolved, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && entry.name.toLowerCase().endsWith(".app"))
     .map((entry) => path.join(resolved, entry.name));
   if (apps.length !== 1) {
@@ -45,7 +50,8 @@ function locateResourcesRoot(appRoot, target) {
 function walkTreeNoLinks(rootDir) {
   const files = [];
   function visit(current) {
-    const entries = fs.readdirSync(current, { withFileTypes: true })
+    const entries = fs
+      .readdirSync(current, { withFileTypes: true })
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
@@ -68,9 +74,12 @@ function sha256File(filename) {
 }
 
 function listLogicalKoffiNative(archivePath, asarModule = asar) {
-  return asarModule.listPackage(archivePath)
+  return asarModule
+    .listPackage(archivePath)
     .map(toPosix)
-    .filter((entry) => /(?:^|\/)node_modules\/koffi\/build\/koffi\/[^/]+\/koffi\.node$/i.test(entry))
+    .filter((entry) =>
+      /(?:^|\/)node_modules\/koffi\/build\/koffi\/[^/]+\/koffi\.node$/i.test(entry)
+    )
     .sort((a, b) => a.localeCompare(b));
 }
 
@@ -117,10 +126,13 @@ function pruneKoffiNative({ appOutDir, targetId, outputPath = "", asarModule = a
   const packageJsonPath = path.join(koffiRoot, "package.json");
   const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"));
   if (packageJson.version !== KOFFI_VERSION) {
-    throw new Error(`Refusing to prune unexpected Koffi version: ${packageJson.version || "<missing>"}`);
+    throw new Error(
+      `Refusing to prune unexpected Koffi version: ${packageJson.version || "<missing>"}`
+    );
   }
 
-  const rootEntries = fs.readdirSync(nativeRoot, { withFileTypes: true })
+  const rootEntries = fs
+    .readdirSync(nativeRoot, { withFileTypes: true })
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name));
   if (rootEntries.some((entry) => !entry.isDirectory() || entry.isSymbolicLink())) {
@@ -131,7 +143,7 @@ function pruneKoffiNative({ appOutDir, targetId, outputPath = "", asarModule = a
   if (JSON.stringify(actualTriplets) !== JSON.stringify(expectedTriplets)) {
     throw new Error(
       `Unexpected Koffi 2.16.3 triplet layout. Expected ${KOFFI_2163_TRIPLETS.join(", ")}; ` +
-      `found ${actualTriplets.join(", ")}`
+        `found ${actualTriplets.join(", ")}`
     );
   }
 
@@ -165,26 +177,36 @@ function pruneKoffiNative({ appOutDir, targetId, outputPath = "", asarModule = a
   }
   const retainedPath = path.join(targetDir, "koffi.node");
   const parsed = parseNativeFile(retainedPath);
-  if (!parsed || parsed.format !== target.format ||
-      parsed.architectures.length !== 1 || parsed.architectures[0] !== target.architecture) {
+  if (
+    !parsed ||
+    parsed.format !== target.format ||
+    parsed.architectures.length !== 1 ||
+    parsed.architectures[0] !== target.architecture
+  ) {
     throw new Error(
       `Retained Koffi binary has wrong architecture: expected ${target.format}/${target.architecture}, ` +
-      `got ${parsed ? `${parsed.format}/${parsed.architectures.join(",")}` : "unknown"}`
+        `got ${parsed ? `${parsed.format}/${parsed.architectures.join(",")}` : "unknown"}`
     );
   }
 
   for (const triplet of actualTriplets) {
     if (triplet === target.koffiTriplet) continue;
     const tripletDir = path.join(nativeRoot, triplet);
-    if (!isInside(nativeRoot, tripletDir)) throw new Error(`Unsafe triplet deletion path: ${tripletDir}`);
+    if (!isInside(nativeRoot, tripletDir))
+      throw new Error(`Unsafe triplet deletion path: ${tripletDir}`);
     fs.rmSync(tripletDir, { recursive: true, force: false });
   }
   for (const entry of fs.readdirSync(targetDir, { withFileTypes: true })) {
-    if (/\.(?:lib|exp)$/i.test(entry.name)) fs.rmSync(path.join(targetDir, entry.name), { force: false });
+    if (/\.(?:lib|exp)$/i.test(entry.name))
+      fs.rmSync(path.join(targetDir, entry.name), { force: false });
   }
 
   const retainedEntries = fs.readdirSync(targetDir, { withFileTypes: true });
-  if (retainedEntries.length !== 1 || retainedEntries[0].name !== "koffi.node" || !retainedEntries[0].isFile()) {
+  if (
+    retainedEntries.length !== 1 ||
+    retainedEntries[0].name !== "koffi.node" ||
+    !retainedEntries[0].isFile()
+  ) {
     throw new Error(`Post-prune target triplet must contain exactly koffi.node: ${targetDir}`);
   }
 
@@ -210,7 +232,9 @@ function pruneKoffiNative({ appOutDir, targetId, outputPath = "", asarModule = a
       tripletsBefore: actualTriplets.length,
       tripletsAfter: 1,
       deletedFiles: proposedDeletions.filter((entry) => entry.delete).length,
-      deletedBytes: proposedDeletions.filter((entry) => entry.delete).reduce((sum, entry) => sum + entry.bytes, 0),
+      deletedBytes: proposedDeletions
+        .filter((entry) => entry.delete)
+        .reduce((sum, entry) => sum + entry.bytes, 0),
     },
   };
 
@@ -222,8 +246,11 @@ function pruneKoffiNative({ appOutDir, targetId, outputPath = "", asarModule = a
 }
 
 function getContextPlatform(context) {
-  return context.electronPlatformName ||
-    (context.packager && context.packager.platform && context.packager.platform.nodeName) || "";
+  return (
+    context.electronPlatformName ||
+    (context.packager && context.packager.platform && context.packager.platform.nodeName) ||
+    ""
+  );
 }
 
 async function afterPack(context) {
@@ -243,11 +270,14 @@ async function afterPack(context) {
   }
   const log = context.packager && context.packager.info && context.packager.info.log;
   if (log && typeof log.info === "function") {
-    log.info({ target: target.id, deletedBytes: report.summary.deletedBytes }, "pruned foreign Koffi native payloads");
+    log.info(
+      { target: target.id, deletedBytes: report.summary.deletedBytes },
+      "pruned foreign Koffi native payloads"
+    );
   } else {
     process.stdout.write(
       `Clawd: pruned Koffi for ${target.id}; removed ${report.summary.deletedFiles} files ` +
-      `(${report.summary.deletedBytes} bytes).\n`
+        `(${report.summary.deletedBytes} bytes).\n`
     );
   }
 }

@@ -15,7 +15,14 @@ const MAX_THEME_ZIP_BYTES = 80 * 1024 * 1024;
 const MAX_THEME_ZIP_ENTRY_BYTES = 40 * 1024 * 1024;
 const MAX_THEME_UNZIPPED_BYTES = 160 * 1024 * 1024;
 const MAX_THEME_JSON_BYTES = 512 * 1024;
-const RESERVED_THEME_IDS = new Set(["clawd", "calico", "cloudling", "hash-sage", "whale-chan", "template"]);
+const RESERVED_THEME_IDS = new Set([
+  "clawd",
+  "calico",
+  "cloudling",
+  "hash-sage",
+  "whale-chan",
+  "template",
+]);
 
 function isPathInsideDir(pathModule, rootDir, targetPath) {
   const root = pathModule.resolve(rootDir);
@@ -26,6 +33,7 @@ function isPathInsideDir(pathModule, rootDir, targetPath) {
 function sanitizeThemeDirName(value) {
   const cleaned = String(value || "")
     .trim()
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[<>:"/\\|?*\x00-\x1f]/g, "-")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
@@ -35,7 +43,9 @@ function sanitizeThemeDirName(value) {
 }
 
 function getZipNameParts(entryName) {
-  return String(entryName || "").split("/").filter(Boolean);
+  return String(entryName || "")
+    .split("/")
+    .filter(Boolean);
 }
 
 function chooseThemeZipRoot(entries) {
@@ -45,7 +55,9 @@ function chooseThemeZipRoot(entries) {
     return parts[parts.length - 1] === "theme.json" && (parts.length === 1 || parts.length === 2);
   });
   if (themeEntries.length !== 1) {
-    throw new Error("theme zip must contain exactly one theme.json at the root or inside one top-level folder");
+    throw new Error(
+      "theme zip must contain exactly one theme.json at the root or inside one top-level folder"
+    );
   }
   const parts = getZipNameParts(themeEntries[0].name);
   return {
@@ -69,7 +81,9 @@ function normalizeZipEntryName(entryName) {
 }
 
 function portableZipPathPart(part) {
-  return String(part || "").replace(/[. ]+$/u, "").toLowerCase();
+  return String(part || "")
+    .replace(/[. ]+$/u, "")
+    .toLowerCase();
 }
 
 // Win32 resolves these names to DOS devices even when they carry an
@@ -98,9 +112,15 @@ function assertNoReservedOfficialMarker(entries, prefix) {
   for (const entry of entries || []) {
     if (!entry) continue;
     const normalizedName = normalizeZipEntryName(entry.name);
-    if (normalizedPrefix && normalizedName !== normalizedPrefix.slice(0, -1)
-      && !normalizedName.startsWith(normalizedPrefix)) continue;
-    const relativePath = normalizedPrefix ? normalizedName.slice(normalizedPrefix.length) : normalizedName;
+    if (
+      normalizedPrefix &&
+      normalizedName !== normalizedPrefix.slice(0, -1) &&
+      !normalizedName.startsWith(normalizedPrefix)
+    )
+      continue;
+    const relativePath = normalizedPrefix
+      ? normalizedName.slice(normalizedPrefix.length)
+      : normalizedName;
     const parts = relativePath.split("/").filter(Boolean);
     // NTFS spells the unnamed/default data stream as `filename::$DATA`, which
     // is equivalent to `filename`. Detect that alias before rejecting all
@@ -110,6 +130,7 @@ function assertNoReservedOfficialMarker(entries, prefix) {
     if (parts.some((part) => portableZipPathPart(part.split(":", 1)[0]) === reserved)) {
       throw new Error(`theme zip contains reserved official theme ownership marker: ${entry.name}`);
     }
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     if (parts.some((part) => /[<>:"|?*\x00-\x1f]/u.test(part))) {
       throw new Error(`unsafe theme zip entry path: ${entry.name}`);
     }
@@ -122,10 +143,17 @@ function assertNoReservedOfficialMarker(entries, prefix) {
 function assertSafeRelativePath(pathModule, rootDir, relativePath) {
   const normalized = String(relativePath || "").replace(/\\/g, "/");
   const parts = normalized.split("/").filter(Boolean);
-  if (!parts.length || parts.some((part) => (
-    part === "." || part === ".." || /[<>:"|?*\x00-\x1f]/u.test(part)
-    || isWindowsReservedPathPart(part)
-  ))) {
+  if (
+    !parts.length ||
+    parts.some(
+      (part) =>
+        part === "." ||
+        part === ".." ||
+        // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+        /[<>:"|?*\x00-\x1f]/u.test(part) ||
+        isWindowsReservedPathPart(part)
+    )
+  ) {
     throw new Error(`unsafe theme zip entry path: ${relativePath}`);
   }
   const target = pathModule.resolve(pathModule.join(rootDir, ...parts));
@@ -148,12 +176,19 @@ function validateExtractedTheme({ fs, path, stagingDir, themeId }) {
 
   const effective = mergeDefaults(raw, themeId, false);
   filterIdleVisualOptionsByAsset(effective, (filename) => {
-    try { return fs.statSync(path.join(stagingDir, "assets", filename)).isFile(); } catch { return false; }
+    try {
+      return fs.statSync(path.join(stagingDir, "assets", filename)).isFile();
+    } catch {
+      return false;
+    }
   });
-  const missingAssets = collectRequiredAssetFiles(effective)
-    .filter((filename) => !fs.existsSync(path.join(stagingDir, "assets", filename)));
+  const missingAssets = collectRequiredAssetFiles(effective).filter(
+    (filename) => !fs.existsSync(path.join(stagingDir, "assets", filename))
+  );
   if (missingAssets.length > 0) {
-    throw new Error(`theme zip is missing asset file${missingAssets.length === 1 ? "" : "s"}: ${missingAssets.join(", ")}`);
+    throw new Error(
+      `theme zip is missing asset file${missingAssets.length === 1 ? "" : "s"}: ${missingAssets.join(", ")}`
+    );
   }
   return raw;
 }
@@ -167,7 +202,8 @@ function importUserThemeZip(zipPath, options = {}) {
 
   const stat = fs.statSync(zipPath);
   if (!stat.isFile()) throw new Error("selected theme package is not a file");
-  if (stat.size > MAX_THEME_ZIP_BYTES) throw new Error(`theme zip exceeds ${MAX_THEME_ZIP_BYTES} bytes`);
+  if (stat.size > MAX_THEME_ZIP_BYTES)
+    throw new Error(`theme zip exceeds ${MAX_THEME_ZIP_BYTES} bytes`);
 
   const buffer = fs.readFileSync(zipPath);
   const entries = codexPetImporter.readZipEntries(buffer);
@@ -198,7 +234,9 @@ function importUserThemeZip(zipPath, options = {}) {
   }
   if (fs.existsSync(targetDir)) throw new Error(`theme "${themeId}" already exists`);
 
-  const stagingDir = path.resolve(path.join(userThemesDir, `${themeId}.importing-${process.pid}-${Date.now()}`));
+  const stagingDir = path.resolve(
+    path.join(userThemesDir, `${themeId}.importing-${process.pid}-${Date.now()}`)
+  );
   fs.rmSync(stagingDir, { recursive: true, force: true });
   fs.mkdirSync(stagingDir, { recursive: true });
 
@@ -211,7 +249,8 @@ function importUserThemeZip(zipPath, options = {}) {
       if (!relativePath) continue;
       const { target } = assertSafeRelativePath(path, stagingDir, relativePath);
       const normalizedKey = portableZipPathKey(relativePath);
-      if (seenPaths.has(normalizedKey)) throw new Error(`duplicate theme zip entry: ${relativePath}`);
+      if (seenPaths.has(normalizedKey))
+        throw new Error(`duplicate theme zip entry: ${relativePath}`);
       seenPaths.add(normalizedKey);
       totalUnzipped += entry.uncompressedSize || 0;
       if (totalUnzipped > MAX_THEME_UNZIPPED_BYTES) {

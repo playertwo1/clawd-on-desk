@@ -57,8 +57,14 @@ test("settings theme override actions update an active state slot with explicit 
   assert.deepStrictEqual(result.commit.themeOverrides.clawd.timings, {
     autoReturn: { attention: 2500 },
   });
-  assert.deepStrictEqual(result.commit.themeOverrides.clawd.hitbox, snapshot.themeOverrides.clawd.hitbox);
-  assert.deepStrictEqual(result.commit.themeOverrides.clawd.sounds, snapshot.themeOverrides.clawd.sounds);
+  assert.deepStrictEqual(
+    result.commit.themeOverrides.clawd.hitbox,
+    snapshot.themeOverrides.clawd.hitbox
+  );
+  assert.deepStrictEqual(
+    result.commit.themeOverrides.clawd.sounds,
+    snapshot.themeOverrides.clawd.sounds
+  );
   assert.deepStrictEqual(calls, [
     {
       themeId: "clawd",
@@ -157,9 +163,18 @@ test("settings theme override actions preserve animation and hitbox data when ch
   );
 
   assert.strictEqual(result.status, "ok");
-  assert.deepStrictEqual(result.commit.themeOverrides.clawd.states, snapshot.themeOverrides.clawd.states);
-  assert.deepStrictEqual(result.commit.themeOverrides.clawd.reactions, snapshot.themeOverrides.clawd.reactions);
-  assert.deepStrictEqual(result.commit.themeOverrides.clawd.hitbox, snapshot.themeOverrides.clawd.hitbox);
+  assert.deepStrictEqual(
+    result.commit.themeOverrides.clawd.states,
+    snapshot.themeOverrides.clawd.states
+  );
+  assert.deepStrictEqual(
+    result.commit.themeOverrides.clawd.reactions,
+    snapshot.themeOverrides.clawd.reactions
+  );
+  assert.deepStrictEqual(
+    result.commit.themeOverrides.clawd.hitbox,
+    snapshot.themeOverrides.clawd.hitbox
+  );
   assert.deepStrictEqual(result.commit.themeOverrides.clawd.sounds, {
     confirm: { file: "confirm.wav" },
     complete: { file: "complete.mp3", originalName: "picked.mp3" },
@@ -218,7 +233,5 @@ test("settings theme override actions reset an active theme by reloading without
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.commit.themeOverrides.clawd, undefined);
   assert.ok(result.commit.themeOverrides.calico);
-  assert.deepStrictEqual(calls, [
-    { themeId: "clawd", variantId: null, overrideMap: null },
-  ]);
+  assert.deepStrictEqual(calls, [{ themeId: "clawd", variantId: null, overrideMap: null }]);
 });

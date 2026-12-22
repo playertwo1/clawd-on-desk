@@ -30,8 +30,8 @@ function createMacHideController(options = {}) {
   const getShowDock = options.getShowDock || (() => true);
   const isPetHidden = options.isPetHidden || (() => false);
   const beforeManualShow = options.beforeManualShow || (() => {});
-  const setPetHidden = options.setPetHidden
-    || (() => ({ applied: false, deferred: false, changed: false }));
+  const setPetHidden =
+    options.setPetHidden || (() => ({ applied: false, deferred: false, changed: false }));
   const setIntervalFn = options.setInterval || setInterval;
   const clearIntervalFn = options.clearInterval || clearInterval;
   const setTimeoutFn = options.setTimeout || setTimeout;
@@ -60,13 +60,20 @@ function createMacHideController(options = {}) {
   // flag at several sites, so we poll getMiniTransitioning rather than rely on a
   // completion callback.)
   function applyWithMiniRetry(hidden, attempt) {
-    if (miniRetryTimer) { clearTimeoutFn(miniRetryTimer); miniRetryTimer = null; }
+    if (miniRetryTimer) {
+      clearTimeoutFn(miniRetryTimer);
+      miniRetryTimer = null;
+    }
     const res = setPetHidden(hidden) || {};
     if (!res.deferred) return;
     if (attempt >= MINI_RETRY_MAX) {
       try {
-        console.warn(`Clawd: mac-hide gave up applying petHidden=${hidden} after ${attempt} retries (mini transition stuck?)`);
-      } catch (_) { /* console may be unavailable */ }
+        console.warn(
+          `Clawd: mac-hide gave up applying petHidden=${hidden} after ${attempt} retries (mini transition stuck?)`
+        );
+      } catch (_) {
+        /* console may be unavailable */
+      }
       return;
     }
     miniRetryTimer = setTimeoutFn(() => {
@@ -84,7 +91,10 @@ function createMacHideController(options = {}) {
         applyWithMiniRetry(true, 0);
       } else {
         // A deferred unhide must not show the pet after the app hides again.
-        if (miniRetryTimer) { clearTimeoutFn(miniRetryTimer); miniRetryTimer = null; }
+        if (miniRetryTimer) {
+          clearTimeoutFn(miniRetryTimer);
+          miniRetryTimer = null;
+        }
       }
     } else if (hiddenByOsHide) {
       // OS unhid the app (dock click / ⌘Tab) → restore the pet.
@@ -109,8 +119,14 @@ function createMacHideController(options = {}) {
   }
 
   function stop() {
-    if (pollTimer) { clearIntervalFn(pollTimer); pollTimer = null; }
-    if (miniRetryTimer) { clearTimeoutFn(miniRetryTimer); miniRetryTimer = null; }
+    if (pollTimer) {
+      clearIntervalFn(pollTimer);
+      pollTimer = null;
+    }
+    if (miniRetryTimer) {
+      clearTimeoutFn(miniRetryTimer);
+      miniRetryTimer = null;
+    }
   }
 
   // Call when the user manually changes visibility (tray / shortcut) or when the
@@ -119,7 +135,10 @@ function createMacHideController(options = {}) {
     hiddenByOsHide = false;
     // Cancel any pending OS-hide retry so a stale retry can't re-hide/re-show
     // after the user has manually taken over.
-    if (miniRetryTimer) { clearTimeoutFn(miniRetryTimer); miniRetryTimer = null; }
+    if (miniRetryTimer) {
+      clearTimeoutFn(miniRetryTimer);
+      miniRetryTimer = null;
+    }
   }
 
   // Dock-tile click / app reactivation.
@@ -131,7 +150,9 @@ function createMacHideController(options = {}) {
   function onActivate() {
     if (!isMac) return;
     if (appIsHidden()) {
-      try { app.show(); } catch (_) {}
+      try {
+        app.show();
+      } catch (_) {}
       return;
     }
     if (isPetHidden() && getShowDock()) {

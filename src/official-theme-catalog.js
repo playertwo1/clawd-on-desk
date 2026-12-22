@@ -18,7 +18,8 @@ const { themeAttribution } = require("./theme-attribution");
 const defaultFs = require("node:fs");
 const defaultPath = require("node:path");
 
-const CATALOG_URL = "https://raw.githubusercontent.com/rullerzhou-afk/clawd-themes/main/catalog-v1.json";
+const CATALOG_URL =
+  "https://raw.githubusercontent.com/rullerzhou-afk/clawd-themes/main/catalog-v1.json";
 const CATALOG_REPOSITORY = "rullerzhou-afk/clawd-themes";
 const CATALOG_HOST = "raw.githubusercontent.com";
 const SCHEMA_VERSION = 1;
@@ -132,12 +133,19 @@ function validateLicenseNoticeUrl(rawUrl, { id }) {
   const shapeError = checkHttpsShape(url);
   if (shapeError) return { ok: false, errors: [`license.noticeUrl ${shapeError}`] };
   if (url.hostname !== "github.com") {
-    return { ok: false, errors: [`license.noticeUrl host must be github.com, got ${url.hostname}`] };
+    return {
+      ok: false,
+      errors: [`license.noticeUrl host must be github.com, got ${url.hostname}`],
+    };
   }
   if (url.search) errors.push("license.noticeUrl must not contain a query string");
-  const expectedPath = new RegExp(`^/${CATALOG_REPOSITORY}/blob/[0-9a-f]{40}/themes/${id}/LICENSE$`);
+  const expectedPath = new RegExp(
+    `^/${CATALOG_REPOSITORY}/blob/[0-9a-f]{40}/themes/${id}/LICENSE$`
+  );
   if (!expectedPath.test(url.pathname)) {
-    errors.push(`license.noticeUrl must pin themes/${id}/LICENSE to a 40-character commit in ${CATALOG_REPOSITORY}`);
+    errors.push(
+      `license.noticeUrl must pin themes/${id}/LICENSE to a 40-character commit in ${CATALOG_REPOSITORY}`
+    );
   }
   return { ok: errors.length === 0, errors, url };
 }
@@ -205,13 +213,19 @@ function validateRedirectUrl(rawUrl) {
 function validateCatalogEntry(entry) {
   const errors = [];
   if (!isPlainObject(entry)) return { errors: ["theme entry must be an object"] };
-  try { themeAttribution(entry); } catch (error) { errors.push(error.message); }
+  try {
+    themeAttribution(entry);
+  } catch (error) {
+    errors.push(error.message);
+  }
   const { id, version } = entry;
   if (typeof id !== "string" || !ID_PATTERN.test(id)) {
     errors.push(`theme id must match ${ID_PATTERN}, got ${JSON.stringify(id)}`);
   }
   if (typeof version !== "string" || !VERSION_PATTERN.test(version)) {
-    errors.push(`theme "${id}" version must match ${VERSION_PATTERN}, got ${JSON.stringify(version)}`);
+    errors.push(
+      `theme "${id}" version must match ${VERSION_PATTERN}, got ${JSON.stringify(version)}`
+    );
   }
   if (entry.name !== undefined && !isPlainObject(entry.name)) {
     errors.push(`theme "${id}" name must be an object of localized strings`);
@@ -230,13 +244,23 @@ function validateCatalogEntry(entry) {
       const urlResult = validateArchiveUrl(archive.url, { id, version });
       errors.push(...urlResult.errors);
     }
-    if (!Number.isInteger(archive.bytes) || archive.bytes < MIN_ARCHIVE_BYTES || archive.bytes > ARCHIVE_MAX_BYTES) {
-      errors.push(`theme "${id}" archive.bytes must be an integer in [${MIN_ARCHIVE_BYTES}, ${ARCHIVE_MAX_BYTES}]`);
+    if (
+      !Number.isInteger(archive.bytes) ||
+      archive.bytes < MIN_ARCHIVE_BYTES ||
+      archive.bytes > ARCHIVE_MAX_BYTES
+    ) {
+      errors.push(
+        `theme "${id}" archive.bytes must be an integer in [${MIN_ARCHIVE_BYTES}, ${ARCHIVE_MAX_BYTES}]`
+      );
     }
-    if (!Number.isInteger(archive.unpackedBytes)
-      || archive.unpackedBytes < MIN_UNPACKED_BYTES
-      || archive.unpackedBytes > UNPACKED_MAX_BYTES) {
-      errors.push(`theme "${id}" archive.unpackedBytes must be an integer in [${MIN_UNPACKED_BYTES}, ${UNPACKED_MAX_BYTES}]`);
+    if (
+      !Number.isInteger(archive.unpackedBytes) ||
+      archive.unpackedBytes < MIN_UNPACKED_BYTES ||
+      archive.unpackedBytes > UNPACKED_MAX_BYTES
+    ) {
+      errors.push(
+        `theme "${id}" archive.unpackedBytes must be an integer in [${MIN_UNPACKED_BYTES}, ${UNPACKED_MAX_BYTES}]`
+      );
     }
     if (typeof archive.sha256 !== "string" || !SHA256_PATTERN.test(archive.sha256)) {
       errors.push(`theme "${id}" archive.sha256 must be 64 lowercase hex characters`);
@@ -250,10 +274,14 @@ function validateCatalogEntry(entry) {
         const previewUrlResult = validatePreviewUrl(entry.preview.url, { id, version });
         errors.push(...previewUrlResult.errors.map((message) => `theme "${id}" ${message}`));
       }
-      if (!Number.isInteger(entry.preview.bytes)
-        || entry.preview.bytes < MIN_PREVIEW_BYTES
-        || entry.preview.bytes > PREVIEW_MAX_BYTES) {
-        errors.push(`theme "${id}" preview.bytes must be an integer in [${MIN_PREVIEW_BYTES}, ${PREVIEW_MAX_BYTES}]`);
+      if (
+        !Number.isInteger(entry.preview.bytes) ||
+        entry.preview.bytes < MIN_PREVIEW_BYTES ||
+        entry.preview.bytes > PREVIEW_MAX_BYTES
+      ) {
+        errors.push(
+          `theme "${id}" preview.bytes must be an integer in [${MIN_PREVIEW_BYTES}, ${PREVIEW_MAX_BYTES}]`
+        );
       }
       if (typeof entry.preview.sha256 !== "string" || !SHA256_PATTERN.test(entry.preview.sha256)) {
         errors.push(`theme "${id}" preview.sha256 must be 64 lowercase hex characters`);
@@ -278,8 +306,10 @@ function validateCatalogEntry(entry) {
       const noticeUrlResult = validateLicenseNoticeUrl(entry.license.noticeUrl, { id });
       errors.push(...noticeUrlResult.errors.map((message) => `theme "${id}" ${message}`));
     }
-    if (!isPlainObject(entry.license.notice)
-      || Object.keys(normalizeLocalizedText(entry.license.notice, {})).length === 0) {
+    if (
+      !isPlainObject(entry.license.notice) ||
+      Object.keys(normalizeLocalizedText(entry.license.notice, {})).length === 0
+    ) {
       errors.push(`theme "${id}" license.notice must be a non-empty localized text object`);
     }
   }
@@ -318,9 +348,7 @@ function normalizeCatalogEntry(entry) {
           sha256: entry.preview.sha256,
         }
       : null,
-    showcase: isPlainObject(entry.showcase)
-      ? { url: entry.showcase.url }
-      : null,
+    showcase: isPlainObject(entry.showcase) ? { url: entry.showcase.url } : null,
     license: isPlainObject(entry.license)
       ? {
           spdx: typeof entry.license.spdx === "string" ? entry.license.spdx : "",
@@ -363,7 +391,11 @@ function validateCatalogDocument(doc) {
     seen.add(raw.id);
     normalized.push(normalizeCatalogEntry(raw));
   }
-  return { ok: errors.length === 0, errors, catalog: { catalogVersion: doc.catalogVersion, themes: normalized } };
+  return {
+    ok: errors.length === 0,
+    errors,
+    catalog: { catalogVersion: doc.catalogVersion, themes: normalized },
+  };
 }
 
 // Parse a raw response body after the caller enforced the byte ceiling. Any
@@ -402,13 +434,14 @@ function fetchCatalogText({
   clearTimeoutFn = clearTimeout,
 } = {}) {
   return new Promise((resolve, reject) => {
-    const request = typeof requestImpl === "function"
-      ? requestImpl
-      : (options) => net.request(options);
+    const request =
+      typeof requestImpl === "function" ? requestImpl : (options) => net.request(options);
     if (typeof request !== "function") {
-      reject(Object.assign(new Error("official theme catalog requires a network client"), {
-        code: ERROR_CODES.CATALOG_OFFLINE,
-      }));
+      reject(
+        Object.assign(new Error("official theme catalog requires a network client"), {
+          code: ERROR_CODES.CATALOG_OFFLINE,
+        })
+      );
       return;
     }
     let settled = false;
@@ -441,8 +474,12 @@ function fetchCatalogText({
     const fail = finish(reject);
     const succeed = finish(resolve);
     const abortNetwork = () => {
-      try { if (response && typeof response.destroy === "function") response.destroy(); } catch {}
-      try { if (req && typeof req.abort === "function") req.abort(); } catch {}
+      try {
+        if (response && typeof response.destroy === "function") response.destroy();
+      } catch {}
+      try {
+        if (req && typeof req.abort === "function") req.abort();
+      } catch {}
     };
     const failOffline = (message) => {
       fail(Object.assign(new Error(message), { code: ERROR_CODES.CATALOG_OFFLINE }));
@@ -468,15 +505,19 @@ function fetchCatalogText({
         cache: "no-store",
       });
     } catch (err) {
-      fail(Object.assign(new Error(`catalog request failed: ${err && err.message}`), {
-        code: ERROR_CODES.CATALOG_OFFLINE,
-      }));
+      fail(
+        Object.assign(new Error(`catalog request failed: ${err && err.message}`), {
+          code: ERROR_CODES.CATALOG_OFFLINE,
+        })
+      );
       return;
     }
     if (!req || typeof req.on !== "function") {
-      fail(Object.assign(new Error("catalog network client returned no request"), {
-        code: ERROR_CODES.CATALOG_OFFLINE,
-      }));
+      fail(
+        Object.assign(new Error("catalog network client returned no request"), {
+          code: ERROR_CODES.CATALOG_OFFLINE,
+        })
+      );
       return;
     }
 
@@ -484,7 +525,10 @@ function fetchCatalogText({
       failOffline("catalog request aborted");
     }
     if (signal) {
-      if (signal.aborted) { onAbort(); return; }
+      if (signal.aborted) {
+        onAbort();
+        return;
+      }
       signal.addEventListener("abort", onAbort, { once: true });
       abortListenerAttached = true;
     }
@@ -498,15 +542,21 @@ function fetchCatalogText({
     armStallTimer();
 
     req.on("redirect", () => {
-      try { if (typeof req.abort === "function") req.abort(); } catch {}
-      fail(Object.assign(new Error("catalog endpoint must not redirect"), {
-        code: ERROR_CODES.CATALOG_OFFLINE,
-      }));
+      try {
+        if (typeof req.abort === "function") req.abort();
+      } catch {}
+      fail(
+        Object.assign(new Error("catalog endpoint must not redirect"), {
+          code: ERROR_CODES.CATALOG_OFFLINE,
+        })
+      );
     });
     req.on("error", (err) => {
-      fail(Object.assign(new Error(`catalog request error: ${err && err.message}`), {
-        code: ERROR_CODES.CATALOG_OFFLINE,
-      }));
+      fail(
+        Object.assign(new Error(`catalog request error: ${err && err.message}`), {
+          code: ERROR_CODES.CATALOG_OFFLINE,
+        })
+      );
     });
     req.on("response", (incomingResponse) => {
       if (settled) return;
@@ -514,10 +564,14 @@ function fetchCatalogText({
       armStallTimer();
       const statusCode = response && response.statusCode;
       if (statusCode !== 200) {
-        try { if (typeof response.resume === "function") response.resume(); } catch {}
-        fail(Object.assign(new Error(`catalog request returned HTTP ${statusCode}`), {
-          code: ERROR_CODES.CATALOG_OFFLINE,
-        }));
+        try {
+          if (typeof response.resume === "function") response.resume();
+        } catch {}
+        fail(
+          Object.assign(new Error(`catalog request returned HTTP ${statusCode}`), {
+            code: ERROR_CODES.CATALOG_OFFLINE,
+          })
+        );
         return;
       }
       const chunks = [];
@@ -527,17 +581,25 @@ function fetchCatalogText({
         armStallTimer();
         total += chunk.length;
         if (total > MAX_CATALOG_BYTES) {
-          try { if (typeof response.destroy === "function") response.destroy(); } catch {}
-          fail(Object.assign(new Error(`catalog exceeds ${MAX_CATALOG_BYTES} bytes`), {
-            code: ERROR_CODES.CATALOG_INVALID,
-          }));
+          try {
+            if (typeof response.destroy === "function") response.destroy();
+          } catch {}
+          fail(
+            Object.assign(new Error(`catalog exceeds ${MAX_CATALOG_BYTES} bytes`), {
+              code: ERROR_CODES.CATALOG_INVALID,
+            })
+          );
           return;
         }
         chunks.push(chunk);
       });
-      response.on("error", (err) => fail(Object.assign(new Error(`catalog response error: ${err && err.message}`), {
-        code: ERROR_CODES.CATALOG_OFFLINE,
-      })));
+      response.on("error", (err) =>
+        fail(
+          Object.assign(new Error(`catalog response error: ${err && err.message}`), {
+            code: ERROR_CODES.CATALOG_OFFLINE,
+          })
+        )
+      );
       response.on("end", () => {
         if (settled) return;
         succeed(Buffer.concat(chunks, total).toString("utf8"));
@@ -563,7 +625,9 @@ function readCatalogCache({ fs = defaultFs, path = defaultPath, userDataDir } = 
   if (!userDataDir) return null;
   const cachePath = catalogCachePath(userDataDir, path);
   const discard = () => {
-    try { fs.rmSync(cachePath, { force: true }); } catch {}
+    try {
+      fs.rmSync(cachePath, { force: true });
+    } catch {}
     return null;
   };
   let raw;
@@ -602,7 +666,11 @@ function writeCatalogCache({ fs = defaultFs, path = defaultPath, userDataDir, ca
     schemaVersion: SCHEMA_VERSION,
     catalogVersion: catalog.catalogVersion,
     cachedAt: typeof now === "function" ? now() : new Date().toISOString(),
-    catalog: { schemaVersion: SCHEMA_VERSION, catalogVersion: catalog.catalogVersion, themes: catalog.themes },
+    catalog: {
+      schemaVersion: SCHEMA_VERSION,
+      catalogVersion: catalog.catalogVersion,
+      themes: catalog.themes,
+    },
   };
   try {
     fs.mkdirSync(dir, { recursive: true });
@@ -610,7 +678,9 @@ function writeCatalogCache({ fs = defaultFs, path = defaultPath, userDataDir, ca
     fs.renameSync(tmp, target);
     return true;
   } catch {
-    try { fs.rmSync(tmp, { force: true }); } catch {}
+    try {
+      fs.rmSync(tmp, { force: true });
+    } catch {}
     return false;
   }
 }

@@ -20,7 +20,9 @@ function readLocalServerPortHint(options = {}) {
     if (fs.statSync(file).size > 1024) return null;
     const value = JSON.parse(fs.readFileSync(file, "utf8"));
     return value && value.app === CLAWD_SERVER_ID ? normalizeHint(value.port) : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 function writeLocalServerPortHint(port, options = {}) {
   const value = normalizeHint(port);
@@ -33,7 +35,9 @@ function writeLocalServerPortHint(port, options = {}) {
     fs.renameSync(temp, file);
     return true;
   } catch {
-    try { fs.unlinkSync(temp); } catch {}
+    try {
+      fs.unlinkSync(temp);
+    } catch {}
     return false;
   }
 }

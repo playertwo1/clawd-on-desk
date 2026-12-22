@@ -19,7 +19,9 @@ function record(_kind, file) {
 
 cp.execFileSync = function recordingExecFileSync(file) {
   record("execFileSync", file);
-  throw Object.assign(new Error("spawn recorder blocked execFileSync"), { code: "ECLAWDSPAWNPROBE" });
+  throw Object.assign(new Error("spawn recorder blocked execFileSync"), {
+    code: "ECLAWDSPAWNPROBE",
+  });
 };
 
 cp.execSync = function recordingExecSync(command) {
@@ -29,7 +31,14 @@ cp.execSync = function recordingExecSync(command) {
 
 cp.spawnSync = function recordingSpawnSync(file) {
   record("spawnSync", file);
-  return { pid: 0, status: 1, signal: null, stdout: null, stderr: null, error: new Error("spawn blocked") };
+  return {
+    pid: 0,
+    status: 1,
+    signal: null,
+    stdout: null,
+    stderr: null,
+    error: new Error("spawn blocked"),
+  };
 };
 
 cp.spawn = function recordingSpawn(file) {
@@ -54,5 +63,7 @@ cp.exec = function recordingExec(command, ...args) {
 process.on("exit", () => {
   const out = process.env.CLAWD_PROBE_OUT;
   if (!out) return;
-  try { fs.writeFileSync(out, JSON.stringify(spawns), "utf8"); } catch {}
+  try {
+    fs.writeFileSync(out, JSON.stringify(spawns), "utf8");
+  } catch {}
 });

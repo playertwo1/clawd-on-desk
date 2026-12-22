@@ -121,13 +121,12 @@ function scanCodexMtimeActivity(options = {}) {
 }
 
 function scanFileMtimeActivity(options = {}) {
-  return [
-    scanCodexMtimeActivity(options),
-  ].filter(Boolean);
+  return [scanCodexMtimeActivity(options)].filter(Boolean);
 }
 
 function eventSummary(events, resolveAgentDisplayName) {
-  const resolve = typeof resolveAgentDisplayName === "function" ? resolveAgentDisplayName : (agentId) => agentId;
+  const resolve =
+    typeof resolveAgentDisplayName === "function" ? resolveAgentDisplayName : (agentId) => agentId;
   const agents = uniqueSorted(events.map((event) => resolve(event.agentId)));
   const outcomes = uniqueSorted(events.map((event) => event.outcome));
   return { agents, outcomes };
@@ -137,7 +136,9 @@ function evaluateConnectionTest(input = {}) {
   const events = Array.isArray(input.events) ? input.events : [];
   const fileActivity = Array.isArray(input.fileActivity) ? input.fileActivity : [];
   const accepted = events.filter((event) => event && event.outcome === "accepted");
-  const dropped = events.filter((event) => event && typeof event.outcome === "string" && event.outcome.startsWith("dropped-"));
+  const dropped = events.filter(
+    (event) => event && typeof event.outcome === "string" && event.outcome.startsWith("dropped-")
+  );
 
   if (accepted.length) {
     const summary = eventSummary(accepted, input.resolveAgentDisplayName);
@@ -158,15 +159,21 @@ function evaluateConnectionTest(input = {}) {
   }
 
   const codexActivity = fileActivity.some((entry) => entry && entry.agentId === "codex");
-  const codexHookHealth = input.codexHookHealth && typeof input.codexHookHealth === "object"
-    ? input.codexHookHealth
-    : null;
-  if (codexActivity && codexHookHealth
-    && (codexHookHealth.signature === "needs-review" || codexHookHealth.signature === "needs-review-optional")) {
+  const codexHookHealth =
+    input.codexHookHealth && typeof input.codexHookHealth === "object"
+      ? input.codexHookHealth
+      : null;
+  if (
+    codexActivity &&
+    codexHookHealth &&
+    (codexHookHealth.signature === "needs-review" ||
+      codexHookHealth.signature === "needs-review-optional")
+  ) {
     return {
       status: "hooks-need-review",
       level: "warning",
-      detail: "Codex activity was detected, but Clawd cannot evaluate the HTTP path because its Codex hooks still need review. Run /hooks in Codex CLI, review the Clawd hooks, then run this test again. This result does not rule out a separate firewall or proxy issue.",
+      detail:
+        "Codex activity was detected, but Clawd cannot evaluate the HTTP path because its Codex hooks still need review. Run /hooks in Codex CLI, review the Clawd hooks, then run this test again. This result does not rule out a separate firewall or proxy issue.",
     };
   }
 
@@ -192,9 +199,10 @@ async function runConnectionTest(options = {}) {
   const startedAt = Number.isFinite(options.startedAt) ? options.startedAt : nowFn();
   await wait(durationMs, options.setTimeout || setTimeout);
   const endedAt = nowFn();
-  const serverEvents = options.server && typeof options.server.getRecentHookEvents === "function"
-    ? options.server.getRecentHookEvents({ since: startedAt })
-    : [];
+  const serverEvents =
+    options.server && typeof options.server.getRecentHookEvents === "function"
+      ? options.server.getRecentHookEvents({ since: startedAt })
+      : [];
   const events = Array.isArray(options.events) ? options.events : serverEvents;
   const fileActivity = Array.isArray(options.fileActivity)
     ? options.fileActivity
@@ -240,10 +248,9 @@ function createConnectionTestDeduper(runTest = runConnectionTest, options = {}) 
           pending = null;
         });
     } catch (err) {
-      pending = Promise.reject(err)
-        .finally(() => {
-          pending = null;
-        });
+      pending = Promise.reject(err).finally(() => {
+        pending = null;
+      });
     }
     return pending;
   };

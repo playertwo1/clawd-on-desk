@@ -99,23 +99,29 @@ function makeDshSession() {
 function postDsh(ctx, rawSessionId, toolUseId = "call-1") {
   return new Promise((resolve) => {
     const res = makeRes();
-    handlePermissionPost(makeReq(JSON.stringify({
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-      session_id: rawSessionId,
-      tool_name: "execute_shell",
-      tool_use_id: toolUseId,
-      reason: "run a generated command",
-    })), res, {
-      ctx,
-      createRequestHookRecorder: () => ({
-        accepted() {},
-        droppedByDisabled() {},
-        droppedByDnd() {},
-        droppedUnsupported() {},
-        droppedInvalidAgent() {},
-      }),
-    });
+    handlePermissionPost(
+      makeReq(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          hook_source: "dsh-plugin",
+          session_id: rawSessionId,
+          tool_name: "execute_shell",
+          tool_use_id: toolUseId,
+          reason: "run a generated command",
+        })
+      ),
+      res,
+      {
+        ctx,
+        createRequestHookRecorder: () => ({
+          accepted() {},
+          droppedByDisabled() {},
+          droppedByDnd() {},
+          droppedUnsupported() {},
+          droppedInvalidAgent() {},
+        }),
+      }
+    );
     setImmediate(() => {
       setImmediate(() => resolve(res));
     });
@@ -136,7 +142,9 @@ describe("DeepSeek Harness approval close handling", () => {
     assert.strictEqual(res.writableFinished, true);
     assert.strictEqual(res.body, "", "no decision body is written");
     assert.deepStrictEqual(permission.pendingPermissions, []);
-    assert.deepStrictEqual(resolveCalls, [{ behavior: "no-decision", message: "Client disconnected" }]);
+    assert.deepStrictEqual(resolveCalls, [
+      { behavior: "no-decision", message: "Client disconnected" },
+    ]);
 
     // The request is gone; a late bubble decision must not write a second time.
     ctx.resolvePermissionEntry(entry, "allow");

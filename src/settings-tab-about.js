@@ -24,7 +24,15 @@
 
   function normalizeUpdateCheckSnapshot(snapshot) {
     if (!snapshot || typeof snapshot !== "object") return { state: "idle" };
-    const allowed = new Set(["idle", "checking", "up-to-date", "available", "downloading", "ready", "error"]);
+    const allowed = new Set([
+      "idle",
+      "checking",
+      "up-to-date",
+      "available",
+      "downloading",
+      "ready",
+      "error",
+    ]);
     return {
       ...snapshot,
       state: allowed.has(snapshot.state) ? snapshot.state : "idle",
@@ -87,7 +95,9 @@
       report.code ? `${t("aboutUpdateErrorCode")}: ${report.code}` : "",
       report.phase ? `${t("aboutUpdateErrorPhase")}: ${report.phase}` : "",
       report.detail || "",
-    ].filter(Boolean).join("\n");
+    ]
+      .filter(Boolean)
+      .join("\n");
     bodyInner.appendChild(technical);
     body.appendChild(bodyInner);
     details.appendChild(summary);
@@ -98,7 +108,7 @@
         trigger: summary,
         body,
         expanded: false,
-      }),
+      })
     );
     card.appendChild(details);
 
@@ -115,7 +125,8 @@
         const copy = window.settingsAPI && window.settingsAPI.copyUpdateError;
         if (typeof copy !== "function") throw new Error("clipboard unavailable");
         const result = await copy(String(report.copyText || report.detail || report.message || ""));
-        if (!result || result.status !== "ok") throw new Error(result && result.message || "copy failed");
+        if (!result || result.status !== "ok")
+          throw new Error((result && result.message) || "copy failed");
         helpers.setButtonState(copyButton, {
           pending: false,
           labelKey: "aboutUpdateErrorCopied",
@@ -138,28 +149,38 @@
   // cache; the dynamic ones must be re-fetched on every render so the
   // pending hint and the auto-update toggle reflect current state after
   // the user flips the toggle or the scheduler discovers a new version.
-  const STATIC_ABOUT_KEYS = ["repoUrl", "license", "copyright", "authorName", "authorUrl", "heroSvgContent"];
+  const STATIC_ABOUT_KEYS = [
+    "repoUrl",
+    "license",
+    "copyright",
+    "authorName",
+    "authorUrl",
+    "heroSvgContent",
+  ];
   function fetchAboutInfo() {
     if (!window.settingsAPI || typeof window.settingsAPI.getAboutInfo !== "function") {
       return Promise.resolve(runtime.about.infoCache || null);
     }
-    return window.settingsAPI.getAboutInfo().then((info) => {
-      if (!info) return runtime.about.infoCache || null;
-      // Preserve any previously cached static field if a future getAboutInfo
-      // call ever omits one (defensive). Dynamic fields always come from
-      // the fresh response — they are not merged from the old cache.
-      const merged = { ...(runtime.about.infoCache || {}) };
-      for (const key of STATIC_ABOUT_KEYS) {
-        if (info[key] != null) merged[key] = info[key];
-      }
-      merged.version = info.version;
-      merged.pendingUpdateVersion = info.pendingUpdateVersion || "";
-      merged.autoUpdateCheck = info.autoUpdateCheck !== false;
-      merged.updateCheckSnapshot = normalizeUpdateCheckSnapshot(info.updateCheckSnapshot);
-      runtime.about.updateCheckSnapshot = merged.updateCheckSnapshot;
-      runtime.about.infoCache = merged;
-      return merged;
-    }).catch(() => runtime.about.infoCache || null);
+    return window.settingsAPI
+      .getAboutInfo()
+      .then((info) => {
+        if (!info) return runtime.about.infoCache || null;
+        // Preserve any previously cached static field if a future getAboutInfo
+        // call ever omits one (defensive). Dynamic fields always come from
+        // the fresh response — they are not merged from the old cache.
+        const merged = { ...(runtime.about.infoCache || {}) };
+        for (const key of STATIC_ABOUT_KEYS) {
+          if (info[key] != null) merged[key] = info[key];
+        }
+        merged.version = info.version;
+        merged.pendingUpdateVersion = info.pendingUpdateVersion || "";
+        merged.autoUpdateCheck = info.autoUpdateCheck !== false;
+        merged.updateCheckSnapshot = normalizeUpdateCheckSnapshot(info.updateCheckSnapshot);
+        runtime.about.updateCheckSnapshot = merged.updateCheckSnapshot;
+        runtime.about.infoCache = merged;
+        return merged;
+      })
+      .catch(() => runtime.about.infoCache || null);
   }
 
   function handleAboutCrabClick(crabWrap) {
@@ -210,12 +231,14 @@
       .replace("{removed}", String(Number(summary.entriesRemoved || 0)))
       .replace("{affected}", String(Number(summary.agentsAffected || 0)))
       .replace("{failed}", String(failed));
-    const hasKiroNote = Array.isArray(result.cleanup.agents)
-      && result.cleanup.agents.some((agent) =>
-        agent
-        && agent.agentId === "kiro-cli"
-        && Array.isArray(agent.notes)
-        && agent.notes.length > 0
+    const hasKiroNote =
+      Array.isArray(result.cleanup.agents) &&
+      result.cleanup.agents.some(
+        (agent) =>
+          agent &&
+          agent.agentId === "kiro-cli" &&
+          Array.isArray(agent.notes) &&
+          agent.notes.length > 0
       );
     if (hasKiroNote) text += " " + t("aboutCleanupKiroNote");
     return text;
@@ -268,14 +291,21 @@
       }
       confirmationPending = true;
       Promise.resolve()
-        .then(() => helpers.showSettingsConfirmModal({
-          title: t("aboutCleanupConfirmTitle"),
-          detail: t("aboutCleanupConfirmDetail"),
-          actions: [
-            { id: "cancel", label: t("aboutCleanupConfirmCancel"), tone: "neutral", defaultFocus: true },
-            { id: "confirm", label: t("aboutCleanupConfirmAction"), tone: "danger" },
-          ],
-        }))
+        .then(() =>
+          helpers.showSettingsConfirmModal({
+            title: t("aboutCleanupConfirmTitle"),
+            detail: t("aboutCleanupConfirmDetail"),
+            actions: [
+              {
+                id: "cancel",
+                label: t("aboutCleanupConfirmCancel"),
+                tone: "neutral",
+                defaultFocus: true,
+              },
+              { id: "confirm", label: t("aboutCleanupConfirmAction"), tone: "danger" },
+            ],
+          })
+        )
         .then((actionId) => {
           if (actionId !== "confirm") return null;
           return runCleanup();
@@ -407,10 +437,12 @@
       if (safe.pendingUpdateVersion) {
         const hint = document.createElement("span");
         hint.className = "about-update-hint";
-        hint.textContent = "· " + t("aboutUpdateAvailableHint").replace(
-          "{version}",
-          formatVersionForMessage(safe.pendingUpdateVersion)
-        );
+        hint.textContent =
+          "· " +
+          t("aboutUpdateAvailableHint").replace(
+            "{version}",
+            formatVersionForMessage(safe.pendingUpdateVersion)
+          );
         hint.style.cursor = "pointer";
         hint.addEventListener("click", () => {
           void runUpdateCheck();
@@ -428,19 +460,22 @@
         const busy = normalized.state === "checking" || normalized.state === "downloading";
         updateBtn.disabled = busy;
         updateBtn.classList.toggle("checking", normalized.state === "checking");
-        updateBtn.textContent = normalized.state === "checking"
-          ? t("aboutCheckingForUpdates")
-          : t("aboutCheckForUpdates");
+        updateBtn.textContent =
+          normalized.state === "checking"
+            ? t("aboutCheckingForUpdates")
+            : t("aboutCheckForUpdates");
         helpers.disposeMountedDisposable(state.mountedControls.aboutUpdateErrorDisclosure);
         state.mountedControls.aboutUpdateErrorDisclosure = null;
         updateStatusHost.innerHTML = "";
         if (normalized.state === "error" && normalized.error) {
-          updateStatusHost.appendChild(buildUpdateErrorCard(normalized.error, () => {
-            const clear = window.settingsAPI && window.settingsAPI.clearUpdateError;
-            Promise.resolve(typeof clear === "function" ? clear() : { state: "idle" })
-              .then((next) => applyUpdateCheckStatus(next || { state: "idle" }))
-              .catch(() => applyUpdateCheckStatus({ state: "idle" }));
-          }));
+          updateStatusHost.appendChild(
+            buildUpdateErrorCard(normalized.error, () => {
+              const clear = window.settingsAPI && window.settingsAPI.clearUpdateError;
+              Promise.resolve(typeof clear === "function" ? clear() : { state: "idle" })
+                .then((next) => applyUpdateCheckStatus(next || { state: "idle" }))
+                .catch(() => applyUpdateCheckStatus({ state: "idle" }));
+            })
+          );
         }
       }
 
@@ -454,7 +489,9 @@
           applyUpdateCheckStatus(runtime.about.updateCheckSnapshot);
         }
       }
-      updateBtn.addEventListener("click", () => { void runUpdateCheck(); });
+      updateBtn.addEventListener("click", () => {
+        void runUpdateCheck();
+      });
       vvWrap.appendChild(updateBtn);
       versionRow.appendChild(vl);
       versionRow.appendChild(vvWrap);
@@ -498,8 +535,8 @@
       }
 
       function syncAutoUpdateFromSnapshot() {
-        const snapshotHasValue = state.snapshot
-          && Object.prototype.hasOwnProperty.call(state.snapshot, "autoUpdateCheck");
+        const snapshotHasValue =
+          state.snapshot && Object.prototype.hasOwnProperty.call(state.snapshot, "autoUpdateCheck");
         committedAutoUpdate = snapshotHasValue
           ? state.snapshot.autoUpdateCheck !== false
           : runtime.about.infoCache.autoUpdateCheck !== false;
@@ -509,7 +546,12 @@
       }
 
       function toggleAutoUpdate() {
-        if (autoUpdatePending || !window.settingsAPI || typeof window.settingsAPI.update !== "function") return;
+        if (
+          autoUpdatePending ||
+          !window.settingsAPI ||
+          typeof window.settingsAPI.update !== "function"
+        )
+          return;
         const previous = committedAutoUpdate;
         const next = !committedAutoUpdate;
         committedAutoUpdate = next;
@@ -532,7 +574,8 @@
           })
           .finally(() => {
             autoUpdatePending = false;
-            if (document.body.contains(autoUpdateSwitch)) paintAutoUpdate(committedAutoUpdate, false);
+            if (document.body.contains(autoUpdateSwitch))
+              paintAutoUpdate(committedAutoUpdate, false);
           });
       }
 
@@ -549,11 +592,13 @@
       infoSection.appendChild(autoUpdateRow);
 
       if (safe.repoUrl) {
-        infoSection.appendChild(buildAboutLinkRow(
-          t("aboutRepositoryLabel"),
-          safe.repoUrl,
-          safe.repoUrl.replace(/^https?:\/\//, "")
-        ));
+        infoSection.appendChild(
+          buildAboutLinkRow(
+            t("aboutRepositoryLabel"),
+            safe.repoUrl,
+            safe.repoUrl.replace(/^https?:\/\//, "")
+          )
+        );
       }
 
       if (safe.license) {
@@ -571,11 +616,9 @@
       }
 
       if (safe.authorName) {
-        infoSection.appendChild(buildAboutLinkRow(
-          t("aboutAuthorLabel"),
-          safe.authorUrl,
-          safe.authorName
-        ));
+        infoSection.appendChild(
+          buildAboutLinkRow(t("aboutAuthorLabel"), safe.authorUrl, safe.authorName)
+        );
       }
 
       infoSection.appendChild(maintainersRow);

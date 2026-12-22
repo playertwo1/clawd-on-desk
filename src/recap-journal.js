@@ -33,13 +33,14 @@ function validHash(value) {
 
 function normalizeSupport(value) {
   if (
-    !value
-    || typeof value !== "object"
-    || Array.isArray(value)
-    || typeof value.sessionsStarted !== "boolean"
-    || typeof value.turnsCompleted !== "boolean"
-    || typeof value.toolCalls !== "boolean"
-  ) return null;
+    !value ||
+    typeof value !== "object" ||
+    Array.isArray(value) ||
+    typeof value.sessionsStarted !== "boolean" ||
+    typeof value.turnsCompleted !== "boolean" ||
+    typeof value.toolCalls !== "boolean"
+  )
+    return null;
   return {
     sessionsStarted: value.sessionsStarted,
     turnsCompleted: value.turnsCompleted,
@@ -57,27 +58,29 @@ function normalizePersistedRecord(value) {
     return null;
   }
   if (
-    !isValidTimeZone(value.timeZoneId)
-    || !Number.isInteger(value.utcOffsetMinutes)
-    || value.utcOffsetMinutes < -24 * 60
-    || value.utcOffsetMinutes > 24 * 60
-    || !Number.isInteger(value.localHour)
-    || value.localHour < 0
-    || value.localHour > 23
-    || !validHash(value.scopeKeyHash)
-    || (value.sessionKeyHash !== undefined && !validHash(value.sessionKeyHash))
-    || (value.dedupeKeyHash !== undefined && !validHash(value.dedupeKeyHash))
-    || (value.sessionStartPartial !== undefined && typeof value.sessionStartPartial !== "boolean")
-  ) return null;
+    !isValidTimeZone(value.timeZoneId) ||
+    !Number.isInteger(value.utcOffsetMinutes) ||
+    value.utcOffsetMinutes < -24 * 60 ||
+    value.utcOffsetMinutes > 24 * 60 ||
+    !Number.isInteger(value.localHour) ||
+    value.localHour < 0 ||
+    value.localHour > 23 ||
+    !validHash(value.scopeKeyHash) ||
+    (value.sessionKeyHash !== undefined && !validHash(value.sessionKeyHash)) ||
+    (value.dedupeKeyHash !== undefined && !validHash(value.dedupeKeyHash)) ||
+    (value.sessionStartPartial !== undefined && typeof value.sessionStartPartial !== "boolean")
+  )
+    return null;
 
   const frozen = freezeLocalTime(canonical.occurredAt, value.timeZoneId);
   const support = normalizeSupport(value.support);
   if (
-    frozen.localDate !== value.localDate
-    || frozen.localHour !== value.localHour
-    || frozen.utcOffsetMinutes !== value.utcOffsetMinutes
-    || !support
-  ) return null;
+    frozen.localDate !== value.localDate ||
+    frozen.localHour !== value.localHour ||
+    frozen.utcOffsetMinutes !== value.utcOffsetMinutes ||
+    !support
+  )
+    return null;
 
   const record = {
     schemaVersion: 1,
@@ -120,7 +123,9 @@ function createRecapJournal(options = {}) {
   }
 
   function warn(message, err) {
-    try { logWarn(message, err && err.message ? err.message : err); } catch {}
+    try {
+      logWarn(message, err && err.message ? err.message : err);
+    } catch {}
   }
 
   function eventPath(localDate) {
@@ -137,13 +142,17 @@ function createRecapJournal(options = {}) {
     // default while allowing internally verified extra Codex profiles to
     // namespace otherwise identical upstream session/tool IDs. Persist only
     // HMACs, never the raw profile identifier.
-    const localCodexProfileScope = canonical.agentId === "codex"
-      && typeof identity.scopeId === "string"
-      && identity.scopeId.startsWith("codex-profile:")
-      && isValidCodexProfileId(identity.scopeId.slice("codex-profile:".length));
-    const scopeId = canonical.scope === "local"
-      ? (localCodexProfileScope ? identity.scopeId : "local")
-      : identity.scopeId || canonical.scope;
+    const localCodexProfileScope =
+      canonical.agentId === "codex" &&
+      typeof identity.scopeId === "string" &&
+      identity.scopeId.startsWith("codex-profile:") &&
+      isValidCodexProfileId(identity.scopeId.slice("codex-profile:".length));
+    const scopeId =
+      canonical.scope === "local"
+        ? localCodexProfileScope
+          ? identity.scopeId
+          : "local"
+        : identity.scopeId || canonical.scope;
     const scopeKeyHash = store.hmac("scope", canonical.scope, scopeId);
     const record = {
       schemaVersion: 1,
@@ -244,7 +253,9 @@ function createRecapJournal(options = {}) {
       return "invalid";
     }
     let parsed;
-    try { parsed = JSON.parse(line); } catch {
+    try {
+      parsed = JSON.parse(line);
+    } catch {
       if (warnInvalid) warn("Clawd: ignored corrupt recap journal line");
       return "invalid";
     }
@@ -264,7 +275,8 @@ function createRecapJournal(options = {}) {
   function retainedDates(anchorDate) {
     parseLocalDate(anchorDate);
     return Array.from({ length: EVENT_RETENTION_DAYS }, (_, index) =>
-      addLocalDays(anchorDate, -(EVENT_RETENTION_DAYS - 1 - index)));
+      addLocalDays(anchorDate, -(EVENT_RETENTION_DAYS - 1 - index))
+    );
   }
 
   function loadRetained(anchorDate = freezeLocalTime(now(), getTimeZone()).localDate) {
@@ -285,12 +297,14 @@ function createRecapJournal(options = {}) {
     const snapshots = [];
     const generation = ++memoryGeneration;
     let totalBytes = 0;
-    const maxBytes = Number.isSafeInteger(optionsValue.maxBytes) && optionsValue.maxBytes >= 0
-      ? optionsValue.maxBytes
-      : MAX_RETAINED_RESTORE_BYTES;
-    const maxRecords = Number.isSafeInteger(optionsValue.maxRecords) && optionsValue.maxRecords >= 0
-      ? optionsValue.maxRecords
-      : MAX_RETAINED_RESTORE_RECORDS;
+    const maxBytes =
+      Number.isSafeInteger(optionsValue.maxBytes) && optionsValue.maxBytes >= 0
+        ? optionsValue.maxBytes
+        : MAX_RETAINED_RESTORE_BYTES;
+    const maxRecords =
+      Number.isSafeInteger(optionsValue.maxRecords) && optionsValue.maxRecords >= 0
+        ? optionsValue.maxRecords
+        : MAX_RETAINED_RESTORE_RECORDS;
     for (const localDate of dates) {
       const filePath = eventPath(localDate);
       try {
@@ -313,10 +327,12 @@ function createRecapJournal(options = {}) {
     // earliest date forward, so this is the disk copy a restart keeps. The
     // caller uses it to skip live replays of tickets already projected here.
     const restoredDedupeKeys = new Map();
-    const yieldEvery = Number.isSafeInteger(optionsValue.yieldEvery) && optionsValue.yieldEvery > 0
-      ? optionsValue.yieldEvery
-      : 250;
-    const yieldToMain = optionsValue.yieldToMain || (() => new Promise((resolve) => setImmediate(resolve)));
+    const yieldEvery =
+      Number.isSafeInteger(optionsValue.yieldEvery) && optionsValue.yieldEvery > 0
+        ? optionsValue.yieldEvery
+        : 250;
+    const yieldToMain =
+      optionsValue.yieldToMain || (() => new Promise((resolve) => setImmediate(resolve)));
     let processed = 0;
     let warnedInvalid = false;
     for (const snapshot of snapshots) {
@@ -428,7 +444,9 @@ function createRecapJournal(options = {}) {
     const oldest = addLocalDays(anchorDate, -(EVENT_RETENTION_DAYS - 1));
     const dirPath = store.childPath("events");
     let names = [];
-    try { names = fs.readdirSync(dirPath); } catch (err) {
+    try {
+      names = fs.readdirSync(dirPath);
+    } catch (err) {
       if (!err || err.code !== "ENOENT") throw err;
     }
     for (const name of names) {

@@ -19,6 +19,7 @@ const LIMITS = Object.freeze({
 function cleanText(value, maxLength) {
   if (typeof value !== "string") return "";
   const text = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
@@ -37,15 +38,18 @@ function normalizeQuestion(value, index) {
   const id = cleanText(value.id, LIMITS.questionId) || `question_${index + 1}`;
   const header = cleanText(value.header, LIMITS.header);
   const options = Array.isArray(value.options)
-    ? value.options.slice(0, LIMITS.options).map((option) => {
-      if (!option || typeof option !== "object" || Array.isArray(option)) return null;
-      const label = cleanText(option.label, LIMITS.optionLabel);
-      if (!label) return null;
-      return {
-        label,
-        description: cleanText(option.description, LIMITS.optionDescription),
-      };
-    }).filter(Boolean)
+    ? value.options
+        .slice(0, LIMITS.options)
+        .map((option) => {
+          if (!option || typeof option !== "object" || Array.isArray(option)) return null;
+          const label = cleanText(option.label, LIMITS.optionLabel);
+          if (!label) return null;
+          return {
+            label,
+            description: cleanText(option.description, LIMITS.optionDescription),
+          };
+        })
+        .filter(Boolean)
     : [];
   return {
     id,
@@ -60,7 +64,11 @@ function normalizeQuestion(value, index) {
 function normalizeRequestArguments(value) {
   let parsed = value;
   if (typeof parsed === "string") {
-    try { parsed = JSON.parse(parsed); } catch { return null; }
+    try {
+      parsed = JSON.parse(parsed);
+    } catch {
+      return null;
+    }
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
   const questions = Array.isArray(parsed.questions)
@@ -68,9 +76,10 @@ function normalizeRequestArguments(value) {
     : [];
   if (!questions.length) return null;
   const rawAutoResolutionMs = Number(parsed.autoResolutionMs ?? parsed.auto_resolution_ms);
-  const autoResolutionMs = Number.isFinite(rawAutoResolutionMs) && rawAutoResolutionMs > 0
-    ? Math.min(LIMITS.autoResolutionMs, Math.floor(rawAutoResolutionMs))
-    : null;
+  const autoResolutionMs =
+    Number.isFinite(rawAutoResolutionMs) && rawAutoResolutionMs > 0
+      ? Math.min(LIMITS.autoResolutionMs, Math.floor(rawAutoResolutionMs))
+      : null;
   return { questions, autoResolutionMs };
 }
 

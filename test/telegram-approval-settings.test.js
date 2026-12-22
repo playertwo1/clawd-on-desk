@@ -23,108 +23,156 @@ test.afterEach(() => {
 });
 
 test("normalizeTelegramApproval trims ids and accepts numeric chat id shorthand", () => {
-  assert.deepEqual(settings.normalizeTelegramApproval({
-    enabled: true,
-    allowedTgUserId: " 123456789 ",
-    targetSessionKey: "987654321",
-  }), {
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-    notifyOnComplete: false,
-    completionOutputMode: "off",
-    r3DirectSendEnabled: false,
-  });
-});
-
-test("validateTelegramApproval permits incomplete saved config but rejects malformed ids", () => {
-  assert.equal(settings.validateTelegramApproval({
-    enabled: false,
-    allowedTgUserId: "",
-    targetSessionKey: "",
-  }).status, "ok");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "",
-    targetSessionKey: "telegram:987654321",
-  }).status, "ok");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-  }).status, "ok");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:0",
-  }).status, "error");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: false,
-    allowedTgUserId: "",
-    targetSessionKey: "",
-    botToken: "123:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi",
-  }).status, "error");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-    completionOutputMode: "full",
-  }).status, "ok");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-    completionOutputMode: "tail",
-  }).status, "error");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-    completionOutputMode: "everything",
-  }).status, "error");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-    r3DirectSendEnabled: true,
-  }).status, "ok");
-  assert.equal(settings.validateTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-    r3DirectSendEnabled: "yes",
-  }).status, "error");
-});
-
-test("normalizeTelegramApproval maps legacy tail completion output to full", () => {
-  assert.equal(settings.normalizeTelegramApproval({
-    completionOutputMode: "tail",
-  }).completionOutputMode, "full");
-});
-
-test("readiness blocks enabled Telegram approval until ids and token are configured", () => {
-  assert.deepEqual(settings.readiness({
-    enabled: true,
-    allowedTgUserId: "",
-    targetSessionKey: "telegram:987654321",
-  }, { tokenConfigured: true }), {
-    ready: false,
-    reason: "invalid-config",
-    message: "Telegram allowed user id is not configured",
-    config: {
+  assert.deepEqual(
+    settings.normalizeTelegramApproval({
       enabled: true,
-      allowedTgUserId: "",
+      allowedTgUserId: " 123456789 ",
+      targetSessionKey: "987654321",
+    }),
+    {
+      enabled: true,
+      allowedTgUserId: "123456789",
       targetSessionKey: "telegram:987654321",
       notifyOnComplete: false,
       completionOutputMode: "off",
       r3DirectSendEnabled: false,
-    },
-  });
-  assert.equal(settings.readiness({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:987654321",
-  }, { tokenConfigured: false }).reason, "missing-token");
+    }
+  );
+});
+
+test("validateTelegramApproval permits incomplete saved config but rejects malformed ids", () => {
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: false,
+      allowedTgUserId: "",
+      targetSessionKey: "",
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "",
+      targetSessionKey: "telegram:987654321",
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:987654321",
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:0",
+    }).status,
+    "error"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: false,
+      allowedTgUserId: "",
+      targetSessionKey: "",
+      botToken: "123:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi",
+    }).status,
+    "error"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:987654321",
+      completionOutputMode: "full",
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:987654321",
+      completionOutputMode: "tail",
+    }).status,
+    "error"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:987654321",
+      completionOutputMode: "everything",
+    }).status,
+    "error"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:987654321",
+      r3DirectSendEnabled: true,
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:987654321",
+      r3DirectSendEnabled: "yes",
+    }).status,
+    "error"
+  );
+});
+
+test("normalizeTelegramApproval maps legacy tail completion output to full", () => {
+  assert.equal(
+    settings.normalizeTelegramApproval({
+      completionOutputMode: "tail",
+    }).completionOutputMode,
+    "full"
+  );
+});
+
+test("readiness blocks enabled Telegram approval until ids and token are configured", () => {
+  assert.deepEqual(
+    settings.readiness(
+      {
+        enabled: true,
+        allowedTgUserId: "",
+        targetSessionKey: "telegram:987654321",
+      },
+      { tokenConfigured: true }
+    ),
+    {
+      ready: false,
+      reason: "invalid-config",
+      message: "Telegram allowed user id is not configured",
+      config: {
+        enabled: true,
+        allowedTgUserId: "",
+        targetSessionKey: "telegram:987654321",
+        notifyOnComplete: false,
+        completionOutputMode: "off",
+        r3DirectSendEnabled: false,
+      },
+    }
+  );
+  assert.equal(
+    settings.readiness(
+      {
+        enabled: true,
+        allowedTgUserId: "123456789",
+        targetSessionKey: "telegram:987654321",
+      },
+      { tokenConfigured: false }
+    ).reason,
+    "missing-token"
+  );
 });
 
 test("retired bridge TOML helpers are not exported", () => {
@@ -142,13 +190,21 @@ test("writeTokenEnvFile validates and stores token outside prefs", () => {
   assert.equal(text, `CLAWD_TG_BOT_TOKEN=${token}\n`);
 });
 
-test("writeTokenEnvFile tightens an existing token file on POSIX", { skip: process.platform === "win32" }, () => {
+test("writeTokenEnvFile tightens an existing token file on POSIX", {
+  skip: process.platform === "win32",
+}, () => {
   const filePath = path.join(tempDir(), "telegram-approval.env");
   const token = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi_jklmnop";
   fs.writeFileSync(filePath, "CLAWD_TG_BOT_TOKEN=old\n", { encoding: "utf8", mode: 0o644 });
   fs.chmodSync(filePath, 0o644);
 
-  const result = settings.writeTokenEnvFile({ fs, path, filePath, token, platform: process.platform });
+  const result = settings.writeTokenEnvFile({
+    fs,
+    path,
+    filePath,
+    token,
+    platform: process.platform,
+  });
 
   assert.equal(result.status, "ok");
   assert.equal(fs.statSync(filePath).mode & 0o777, 0o600);
@@ -195,10 +251,7 @@ test("maskTelegramBotToken keeps first/last 4 of the secret half and drops bot i
     "ABCD……fghi"
   );
   // Bot id missing — same shape, just first/last 4 of whatever was given.
-  assert.equal(
-    settings.maskTelegramBotToken("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi"),
-    "ABCD……fghi"
-  );
+  assert.equal(settings.maskTelegramBotToken("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi"), "ABCD……fghi");
   // Too short to mask without overlap — fully masked, no leak.
   assert.equal(settings.maskTelegramBotToken("12345:short"), "••••");
   assert.equal(settings.maskTelegramBotToken(""), "");
@@ -219,7 +272,10 @@ test("readMaskedBotToken returns only the masked preview, not the raw token", ()
 });
 
 test("readMaskedBotToken returns empty string when no token is stored", () => {
-  assert.equal(settings.readMaskedBotToken({ fs, filePath: "/nonexistent/telegram-approval.env" }), "");
+  assert.equal(
+    settings.readMaskedBotToken({ fs, filePath: "/nonexistent/telegram-approval.env" }),
+    ""
+  );
   const dir = tempDir();
   const empty = path.join(dir, "telegram-approval.env");
   fs.writeFileSync(empty, "", "utf8");
@@ -242,16 +298,14 @@ test("tokenStatus ignores process.env.CLAWD_TG_BOT_TOKEN — file is the only si
 });
 
 test("redactionSecretsForTelegramApproval includes whole session key and numeric parts", () => {
-  assert.deepEqual(settings.redactionSecretsForTelegramApproval({
-    enabled: true,
-    allowedTgUserId: "123456789",
-    targetSessionKey: "telegram:-100987654321:55",
-  }), [
-    "123456789",
-    "telegram:-100987654321:55",
-    "-100987654321",
-    "55",
-  ]);
+  assert.deepEqual(
+    settings.redactionSecretsForTelegramApproval({
+      enabled: true,
+      allowedTgUserId: "123456789",
+      targetSessionKey: "telegram:-100987654321:55",
+    }),
+    ["123456789", "telegram:-100987654321:55", "-100987654321", "55"]
+  );
 });
 
 test("invariant: Clawd source never reads process.env.CLAWD_TG_BOT_TOKEN", () => {

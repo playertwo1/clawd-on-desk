@@ -52,19 +52,25 @@ function resolveLinuxOzonePlatform(options = {}) {
 
   // 1. Explicit env override wins over everything (including a user argv
   //    switch — the caller removes/replaces the command-line switch to match).
-  const override = String(env.CLAWD_OZONE_PLATFORM || "").trim().toLowerCase();
+  const override = String(env.CLAWD_OZONE_PLATFORM || "")
+    .trim()
+    .toLowerCase();
   if (override === "x11") return "x11";
   if (override === "wayland") return "wayland";
   if (override === "auto") return null;
 
   // 2. No env override → respect an explicit --ozone-platform the user passed
   //    on the real command line.
-  const user = String(options.userOzonePlatform || "").trim().toLowerCase();
+  const user = String(options.userOzonePlatform || "")
+    .trim()
+    .toLowerCase();
   if (user) return null;
 
   // 3. Auto-detect: force XWayland on a Wayland session when XWayland is
   //    actually reachable (DISPLAY present).
-  const sessionType = String(env.XDG_SESSION_TYPE || "").trim().toLowerCase();
+  const sessionType = String(env.XDG_SESSION_TYPE || "")
+    .trim()
+    .toLowerCase();
   const underWayland = sessionType === "wayland" || !!String(env.WAYLAND_DISPLAY || "").trim();
   const xwaylandAvailable = !!String(env.DISPLAY || "").trim();
 
@@ -152,7 +158,10 @@ function planXWaylandRelaunch(options = {}) {
   const args =
     dd === -1
       ? rest.filter((a) => !isOzone(a)).concat(FLAG)
-      : rest.slice(0, dd).filter((a) => !isOzone(a)).concat(FLAG, rest.slice(dd));
+      : rest
+          .slice(0, dd)
+          .filter((a) => !isOzone(a))
+          .concat(FLAG, rest.slice(dd));
   return { args };
 }
 

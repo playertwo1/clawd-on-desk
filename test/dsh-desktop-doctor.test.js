@@ -70,7 +70,8 @@ function hybridFs(winFiles) {
     },
     statSync(filePath, ...args) {
       const key = path.win32.resolve(String(filePath)).toLowerCase();
-      if (map.has(key)) return { isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false };
+      if (map.has(key))
+        return { isFile: () => true, isDirectory: () => false, isSymbolicLink: () => false };
       return fs.statSync(filePath, ...args);
     },
     readdirSync: fs.readdirSync.bind(fs),
@@ -110,7 +111,8 @@ function writeDshProfile(harness, profile, mode) {
   const bundleHash = dshInstallTest.hashBridgeDirectorySync(fs, DSH_BRIDGE_SOURCE_DIR);
   const generationDir = path.join(harness.managedRoot, "generations", bundleHash);
   if (mode !== "absent") {
-    manifest.dependencies[BRIDGE_PACKAGE_NAME] = mode === "healthy" ? `file:${generationDir}` : `file:${pluginDir}`;
+    manifest.dependencies[BRIDGE_PACKAGE_NAME] =
+      mode === "healthy" ? `file:${generationDir}` : `file:${pluginDir}`;
     manifest.dsh.profile.bundles.push(BRIDGE_PACKAGE_NAME);
   }
   writeJson(manifestPath, manifest);
@@ -128,7 +130,10 @@ function writeDshProfile(harness, profile, mode) {
     writeJson(path.join(pluginDir, "clawd-manifest.json"), marker);
     writeJson(path.join(generationDir, "clawd-manifest.json"), marker);
   } else if (mode === "foreign") {
-    writeJson(path.join(pluginDir, "package.json"), { name: BRIDGE_PACKAGE_NAME, version: "0.0.0" });
+    writeJson(path.join(pluginDir, "package.json"), {
+      name: BRIDGE_PACKAGE_NAME,
+      version: "0.0.0",
+    });
   }
 }
 
@@ -170,7 +175,10 @@ test("web healthy and desktop present but unregistered shows not-connected with 
   const detail = runDsh(harness, { dshDesktopDiscovery: desktopFound() });
   assert.strictEqual(detail.status, "not-connected");
   assert.strictEqual(detail.bridgeHealth, "absent");
-  assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "deepseek-harness" });
+  assert.deepStrictEqual(detail.fixAction, {
+    type: "agent-integration",
+    agentId: "deepseek-harness",
+  });
   assert.strictEqual(detail.dshTargets.desktop.status, "not-connected");
 });
 
@@ -180,7 +188,10 @@ test("a foreign desktop and a disconnected web keep the fix for the web side", (
   writeDshProfile(harness, "desktop", "foreign");
   const detail = runDsh(harness, { dshDesktopDiscovery: desktopFound() });
   assert.strictEqual(detail.status, "needs-review");
-  assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "deepseek-harness" });
+  assert.deepStrictEqual(detail.fixAction, {
+    type: "agent-integration",
+    agentId: "deepseek-harness",
+  });
   assert.strictEqual(detail.dshTargets.desktop.status, "needs-review");
   assert.strictEqual(detail.dshTargets.web.status, "not-connected");
 });
@@ -207,7 +218,10 @@ test("web resolved by the manual fallback is shown from disk and repairable", (t
   writeDshProfile(harness2, "web", "absent");
   const absent = runDsh(harness2);
   assert.strictEqual(absent.status, "not-connected");
-  assert.deepStrictEqual(absent.fixAction, { type: "agent-integration", agentId: "deepseek-harness" });
+  assert.deepStrictEqual(absent.fixAction, {
+    type: "agent-integration",
+    agentId: "deepseek-harness",
+  });
 });
 
 test("an uninitialized desktop is not counted and hints at opening the app", (t) => {
@@ -217,7 +231,10 @@ test("an uninitialized desktop is not counted and hints at opening the app", (t)
   const detail = runDsh(harness, { dshDesktopDiscovery: desktopFound() });
   assert.strictEqual(detail.dshTargets.desktop.status, null);
   assert.strictEqual(detail.dshTargets.desktop.reason, "desktop-profile-uninitialized");
-  assert.match(detail.detail, /desktop: open the DeepSeek Harness desktop app once to initialize its profile/);
+  assert.match(
+    detail.detail,
+    /desktop: open the DeepSeek Harness desktop app once to initialize its profile/
+  );
   assert.strictEqual(detail.status, "not-connected");
 });
 
@@ -271,7 +288,10 @@ test("concurrent Windows registry reads for the same key share one PowerShell", 
     platform: "win32",
     env,
     desktopDiscovery: injected,
-    runCommand: async () => { injectedCalls += 1; return { code: 0, stdout: "{}" }; },
+    runCommand: async () => {
+      injectedCalls += 1;
+      return { code: 0, stdout: "{}" };
+    },
   });
   assert.deepStrictEqual(direct, injected);
   assert.strictEqual(injectedCalls, 0);

@@ -53,15 +53,22 @@ function cloneDefaultFeishuApproval() {
   return { ...DEFAULT_FEISHU_APPROVAL };
 }
 
-function normalizeConnectionTimeoutSeconds(value, fallback = DEFAULT_FEISHU_APPROVAL.connectionTimeoutSeconds) {
+function normalizeConnectionTimeoutSeconds(
+  value,
+  fallback = DEFAULT_FEISHU_APPROVAL.connectionTimeoutSeconds
+) {
   const numeric = Number(value);
   return CONNECTION_TIMEOUT_SECONDS.has(numeric) ? numeric : fallback;
 }
 
 function normalizeFeishuApproval(value, defaultsValue = DEFAULT_FEISHU_APPROVAL) {
   const defaults = isPlainObject(defaultsValue) ? defaultsValue : DEFAULT_FEISHU_APPROVAL;
-  const defaultPlatform = FEISHU_PLATFORMS.has(defaults.platform) ? defaults.platform : DEFAULT_FEISHU_APPROVAL.platform;
-  const defaultIdType = FEISHU_ID_TYPES.has(defaults.idType) ? defaults.idType : DEFAULT_FEISHU_APPROVAL.idType;
+  const defaultPlatform = FEISHU_PLATFORMS.has(defaults.platform)
+    ? defaults.platform
+    : DEFAULT_FEISHU_APPROVAL.platform;
+  const defaultIdType = FEISHU_ID_TYPES.has(defaults.idType)
+    ? defaults.idType
+    : DEFAULT_FEISHU_APPROVAL.idType;
   const defaultTimeout = normalizeConnectionTimeoutSeconds(defaults.connectionTimeoutSeconds);
   const out = {
     enabled: defaults.enabled === true,
@@ -85,22 +92,25 @@ function normalizeFeishuApproval(value, defaultsValue = DEFAULT_FEISHU_APPROVAL)
   }
   if (typeof value.approverId === "string") out.approverId = trimString(value.approverId, 128);
   if (value.connectionTimeoutSeconds !== undefined) {
-    out.connectionTimeoutSeconds = normalizeConnectionTimeoutSeconds(value.connectionTimeoutSeconds, defaultTimeout);
+    out.connectionTimeoutSeconds = normalizeConnectionTimeoutSeconds(
+      value.connectionTimeoutSeconds,
+      defaultTimeout
+    );
   }
   if (!out.approverId) return out;
 
   const source = trimString(value.approverSource, 32);
   const boundPlatform = trimString(value.approverBoundPlatform, 32);
-  const rawBoundAppId = typeof value.approverBoundAppId === "string"
-    ? value.approverBoundAppId.trim()
-    : "";
+  const rawBoundAppId =
+    typeof value.approverBoundAppId === "string" ? value.approverBoundAppId.trim() : "";
   const boundAppId = trimString(rawBoundAppId, 256);
-  const trusted = (source === "lookup" || source === "manual")
-    && FEISHU_PLATFORMS.has(boundPlatform)
-    && !!boundAppId
-    && rawBoundAppId.length <= 256
-    && FEISHU_ID_TYPES.has(rawIdType)
-    && (source !== "lookup" || out.idType === "open_id");
+  const trusted =
+    (source === "lookup" || source === "manual") &&
+    FEISHU_PLATFORMS.has(boundPlatform) &&
+    !!boundAppId &&
+    rawBoundAppId.length <= 256 &&
+    FEISHU_ID_TYPES.has(rawIdType) &&
+    (source !== "lookup" || out.idType === "open_id");
   if (trusted) {
     out.approverSource = source;
     out.approverBoundPlatform = boundPlatform;
@@ -112,17 +122,18 @@ function normalizeFeishuApproval(value, defaultsValue = DEFAULT_FEISHU_APPROVAL)
 }
 
 function validateFeishuApproval(value) {
-  if (!isPlainObject(value)) return { status: "error", message: "feishuApproval must be a plain object" };
+  if (!isPlainObject(value))
+    return { status: "error", message: "feishuApproval must be a plain object" };
   for (const key of Object.keys(value)) {
     if (
-      key !== "enabled"
-      && key !== "platform"
-      && key !== "idType"
-      && key !== "approverId"
-      && key !== "approverSource"
-      && key !== "approverBoundPlatform"
-      && key !== "approverBoundAppId"
-      && key !== "connectionTimeoutSeconds"
+      key !== "enabled" &&
+      key !== "platform" &&
+      key !== "idType" &&
+      key !== "approverId" &&
+      key !== "approverSource" &&
+      key !== "approverBoundPlatform" &&
+      key !== "approverBoundAppId" &&
+      key !== "connectionTimeoutSeconds"
     ) {
       return { status: "error", message: `feishuApproval.${key} is not supported` };
     }
@@ -138,7 +149,10 @@ function validateFeishuApproval(value) {
     return { status: "error", message: "feishuApproval.platform must be feishu or lark" };
   }
   if (!FEISHU_ID_TYPES.has(value.idType)) {
-    return { status: "error", message: "feishuApproval.idType must be open_id, user_id, or union_id" };
+    return {
+      status: "error",
+      message: "feishuApproval.idType must be open_id, user_id, or union_id",
+    };
   }
   if (typeof value.approverId !== "string") {
     return { status: "error", message: "feishuApproval.approverId must be a string" };
@@ -147,15 +161,23 @@ function validateFeishuApproval(value) {
     return { status: "error", message: "feishuApproval.approverId is too long" };
   }
   const provenanceKeys = ["approverSource", "approverBoundPlatform", "approverBoundAppId"];
-  const provenanceKeyCount = provenanceKeys.filter((key) => Object.prototype.hasOwnProperty.call(value, key)).length;
+  const provenanceKeyCount = provenanceKeys.filter((key) =>
+    Object.prototype.hasOwnProperty.call(value, key)
+  ).length;
   if (provenanceKeyCount > 0 && provenanceKeyCount !== provenanceKeys.length) {
-    return { status: "error", message: "feishuApproval approver provenance must be a complete tuple" };
+    return {
+      status: "error",
+      message: "feishuApproval approver provenance must be a complete tuple",
+    };
   }
   if (provenanceKeyCount === provenanceKeys.length) {
     if (!FEISHU_APPROVER_SOURCES.has(value.approverSource)) {
       return { status: "error", message: "feishuApproval.approverSource is invalid" };
     }
-    if (typeof value.approverBoundPlatform !== "string" || typeof value.approverBoundAppId !== "string") {
+    if (
+      typeof value.approverBoundPlatform !== "string" ||
+      typeof value.approverBoundAppId !== "string"
+    ) {
       return { status: "error", message: "feishuApproval approver bindings must be strings" };
     }
     if (value.approverBoundAppId.length > 256) {
@@ -164,25 +186,43 @@ function validateFeishuApproval(value) {
     const noBindings = !value.approverBoundPlatform && !value.approverBoundAppId;
     if (!value.approverId) {
       if (value.approverSource !== "none" || !noBindings) {
-        return { status: "error", message: "feishuApproval empty approver must use canonical none provenance" };
+        return {
+          status: "error",
+          message: "feishuApproval empty approver must use canonical none provenance",
+        };
       }
     } else if (value.approverSource === "unknown") {
       if (!noBindings) {
-        return { status: "error", message: "feishuApproval unknown approver cannot claim a binding" };
+        return {
+          status: "error",
+          message: "feishuApproval unknown approver cannot claim a binding",
+        };
       }
     } else if (value.approverSource === "lookup" || value.approverSource === "manual") {
       if (!FEISHU_PLATFORMS.has(value.approverBoundPlatform) || !value.approverBoundAppId) {
-        return { status: "error", message: "feishuApproval trusted approver binding is incomplete" };
+        return {
+          status: "error",
+          message: "feishuApproval trusted approver binding is incomplete",
+        };
       }
       if (value.approverSource === "lookup" && value.idType !== "open_id") {
         return { status: "error", message: "feishuApproval lookup approver requires open_id" };
       }
     } else {
-      return { status: "error", message: "feishuApproval nonempty approver must be trusted or unknown" };
+      return {
+        status: "error",
+        message: "feishuApproval nonempty approver must be trusted or unknown",
+      };
     }
   }
-  if (value.connectionTimeoutSeconds !== undefined && !CONNECTION_TIMEOUT_SECONDS.has(Number(value.connectionTimeoutSeconds))) {
-    return { status: "error", message: "feishuApproval.connectionTimeoutSeconds must be 5, 10, 15, 30, or 60" };
+  if (
+    value.connectionTimeoutSeconds !== undefined &&
+    !CONNECTION_TIMEOUT_SECONDS.has(Number(value.connectionTimeoutSeconds))
+  ) {
+    return {
+      status: "error",
+      message: "feishuApproval.connectionTimeoutSeconds must be 5, 10, 15, 30, or 60",
+    };
   }
   return { status: "ok" };
 }
@@ -203,7 +243,13 @@ function parseEnvText(text) {
 
 function readSecretsEnvFile({ fs, filePath } = {}) {
   if (!fs || !filePath || typeof fs.readFileSync !== "function") {
-    return { credentialPlatform: "unknown", appId: "", appSecret: "", verificationToken: "", encryptKey: "" };
+    return {
+      credentialPlatform: "unknown",
+      appId: "",
+      appSecret: "",
+      verificationToken: "",
+      encryptKey: "",
+    };
   }
   let parsed = {};
   try {
@@ -238,7 +284,13 @@ function buildSecretsEnvFile(secrets) {
 // nothing to do with which platform was picked. `message` remains the English
 // diagnostic — it names the real cause (EACCES, ENOSPC…) and is the only clue
 // worth showing alongside the translated copy.
-function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, platform = process.platform } = {}) {
+function writeSecretsEnvFile({
+  fs,
+  path: pathModule = path,
+  filePath,
+  secrets,
+  platform = process.platform,
+} = {}) {
   if (!fs || typeof fs.writeFileSync !== "function") {
     return { status: "error", code: "write-failed", message: "writeSecretsEnvFile requires fs" };
   }
@@ -265,11 +317,15 @@ function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, p
     );
     fs.writeFileSync(tmpPath, buildSecretsEnvFile(next), { encoding: "utf8", mode: 0o600 });
     if (platform !== "win32" && typeof fs.chmodSync === "function") {
-      try { fs.chmodSync(tmpPath, 0o600); } catch {}
+      try {
+        fs.chmodSync(tmpPath, 0o600);
+      } catch {}
     }
     fs.renameSync(tmpPath, filePath);
     if (platform !== "win32" && typeof fs.chmodSync === "function") {
-      try { fs.chmodSync(filePath, 0o600); } catch {}
+      try {
+        fs.chmodSync(filePath, 0o600);
+      } catch {}
     }
     return { status: "ok", secretsStored: true, filePath };
   } catch (err) {
@@ -378,25 +434,26 @@ function planFeishuCredentialWrite(current, requestedPlatform, patch) {
   const submittedVerificationToken = trimString(incoming.verificationToken, 512);
   const submittedEncryptKey = trimString(incoming.encryptKey, 512);
   const hasSavedMaterial = !!(
-    currentAppId
-    || currentAppSecret
-    || currentVerificationToken
-    || currentEncryptKey
+    currentAppId ||
+    currentAppSecret ||
+    currentVerificationToken ||
+    currentEncryptKey
   );
-  const legacySameApp = hasSavedMaterial
-    && currentPlatform === "unknown"
-    && !!submittedAppId
-    && submittedAppId === currentAppId;
+  const legacySameApp =
+    hasSavedMaterial &&
+    currentPlatform === "unknown" &&
+    !!submittedAppId &&
+    submittedAppId === currentAppId;
   const requestedAppId = submittedAppId || currentAppId;
-  const replacement = hasSavedMaterial
-    && !legacySameApp
-    && (
-      currentPlatform === "unknown"
-      || currentPlatform !== platform
-      || requestedAppId !== currentAppId
-    );
-  const replacementConfirmed = Object.prototype.hasOwnProperty.call(incoming, "confirmReplace")
-    && incoming.confirmReplace === true;
+  const replacement =
+    hasSavedMaterial &&
+    !legacySameApp &&
+    (currentPlatform === "unknown" ||
+      currentPlatform !== platform ||
+      requestedAppId !== currentAppId);
+  const replacementConfirmed =
+    Object.prototype.hasOwnProperty.call(incoming, "confirmReplace") &&
+    incoming.confirmReplace === true;
 
   if (!hasSavedMaterial || legacySameApp || replacement) {
     if (!submittedAppId || !submittedAppSecret) {
@@ -465,7 +522,11 @@ function secretStatus({ fs, filePath } = {}) {
   let fileExists = false;
   let secretFileMtimeMs = 0;
   if (fs && filePath && typeof fs.existsSync === "function") {
-    try { fileExists = fs.existsSync(filePath); } catch { fileExists = false; }
+    try {
+      fileExists = fs.existsSync(filePath);
+    } catch {
+      fileExists = false;
+    }
     if (fileExists && typeof fs.statSync === "function") {
       try {
         const stat = fs.statSync(filePath);

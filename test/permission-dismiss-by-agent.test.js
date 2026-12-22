@@ -79,10 +79,12 @@ function makePermEntry(overrides = {}) {
     subagentType: null,
     ...overrides,
   };
-  entry.interaction = overrides.interaction || classifyPermissionInteraction({
-    agentId: entry.agentId,
-    toolName: entry.toolName,
-  });
+  entry.interaction =
+    overrides.interaction ||
+    classifyPermissionInteraction({
+      agentId: entry.agentId,
+      toolName: entry.toolName,
+    });
   return entry;
 }
 
@@ -92,7 +94,11 @@ describe("dismissPermissionsByAgent subagentOnly scope (#451)", () => {
     const main = makePermEntry();
     const sub = makePermEntry({ subagentId: "uuid-1", subagentType: "Explore" });
     const subPlan = makePermEntry({ subagentId: "uuid-2", toolName: "ExitPlanMode" });
-    const subAsk = makePermEntry({ subagentId: "uuid-3", toolName: "AskUserQuestion", isElicitation: true });
+    const subAsk = makePermEntry({
+      subagentId: "uuid-3",
+      toolName: "AskUserQuestion",
+      isElicitation: true,
+    });
     const codex = makePermEntry({ agentId: "codex", isCodex: true });
     perm.pendingPermissions.push(main, sub, subPlan, subAsk, codex);
 

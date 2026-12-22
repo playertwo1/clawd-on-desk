@@ -42,7 +42,9 @@ function managedDescriptor(home, overrides = {}) {
     marker: "opencode-plugin",
     detection: "opencode-plugin",
     configJsonc: true,
-    configCandidates: ["opencode.jsonc", "opencode.json", "config.json"].map((n) => path.join(parentDir, n)),
+    configCandidates: ["opencode.jsonc", "opencode.json", "config.json"].map((n) =>
+      path.join(parentDir, n)
+    ),
     managedMaterialization: true,
     managedHomeDir: home,
     ...overrides,
@@ -196,9 +198,14 @@ describe("#1026 managed OpenCode Doctor", () => {
     // Fix → syncOpencodePlugin → register under the detected v1 host.
     const repair = registerOpencodePlugin({ silent: true, v2Host: "v1", homeDir: home });
     assert.strictEqual(repair.status, "ok", repair.message);
-    assert.strictEqual(Object.hasOwn(JSON.parse(fs.readFileSync(cfgPath, "utf8")), "plugins"), false);
+    assert.strictEqual(
+      Object.hasOwn(JSON.parse(fs.readFileSync(cfgPath, "utf8")), "plugins"),
+      false
+    );
     const cfg = JSON.parse(fs.readFileSync(cfgPath, "utf8"));
-    const leftover = (cfg.plugins || []).filter((entry) => String(entry).includes("opencode-plugin-v2"));
+    const leftover = (cfg.plugins || []).filter((entry) =>
+      String(entry).includes("opencode-plugin-v2")
+    );
     assert.deepStrictEqual(leftover, [], "v2 leftover swept");
     assert.ok(Array.isArray(cfg.plugin) && cfg.plugin.length === 1, "v1 entry survives the sweep");
 
@@ -208,7 +215,9 @@ describe("#1026 managed OpenCode Doctor", () => {
 
   it("reports no Clawd entry as a repairable not-connected", () => {
     const home = makeHome();
-    writeJson(path.join(home, ".config", "opencode", "opencode.json"), { plugin: ["@vendor/keep"] });
+    writeJson(path.join(home, ".config", "opencode", "opencode.json"), {
+      plugin: ["@vendor/keep"],
+    });
     const detail = runOne(managedDescriptor(home)).details[0];
     assert.strictEqual(detail.status, "not-connected");
     assert.deepStrictEqual(detail.fixAction, { type: "agent-integration", agentId: "opencode" });
@@ -216,7 +225,9 @@ describe("#1026 managed OpenCode Doctor", () => {
 
   it("requires manual review for an unverified legacy-looking source entry", () => {
     const home = makeHome();
-    writeJson(path.join(home, ".config", "opencode", "opencode.json"), { plugin: ["/app/hooks/opencode-plugin"] });
+    writeJson(path.join(home, ".config", "opencode", "opencode.json"), {
+      plugin: ["/app/hooks/opencode-plugin"],
+    });
     // This literal is not the resolved source path for the current checkout.
     // A basename match alone cannot establish ownership.
     const detail = runOne(managedDescriptor(home)).details[0];
@@ -229,8 +240,13 @@ describe("#1026 managed OpenCode Doctor", () => {
     const home = makeHome();
     const copy = path.join(home, "workaround", "opencode-plugin");
     fs.mkdirSync(copy, { recursive: true });
-    fs.writeFileSync(path.join(copy, "index.mjs"), 'import { createOpencodeFamilyPlugin } from "../opencode-family-plugin/core.mjs";\nexport default createOpencodeFamilyPlugin({});\n');
-    writeJson(path.join(home, ".config", "opencode", "opencode.json"), { plugin: [copy.replace(/\\/g, "/")] });
+    fs.writeFileSync(
+      path.join(copy, "index.mjs"),
+      'import { createOpencodeFamilyPlugin } from "../opencode-family-plugin/core.mjs";\nexport default createOpencodeFamilyPlugin({});\n'
+    );
+    writeJson(path.join(home, ".config", "opencode", "opencode.json"), {
+      plugin: [copy.replace(/\\/g, "/")],
+    });
 
     const detail = runOne(managedDescriptor(home)).details[0];
     assert.strictEqual(detail.status, "needs-review");
@@ -299,13 +315,18 @@ describe("#1026 managed OpenCode Doctor", () => {
       marker: "mimocode-plugin",
       detection: "opencode-plugin",
       configJsonc: true,
-      configCandidates: ["mimocode.jsonc", "mimocode.json", "config.json"].map((n) => path.join(parentDir, n)),
+      configCandidates: ["mimocode.jsonc", "mimocode.json", "config.json"].map((n) =>
+        path.join(parentDir, n)
+      ),
       managedMaterialization: false,
       managedHomeDir: home,
     };
-    fs.writeFileSync(path.join(parentDir, "mimocode.jsonc"), JSON.stringify({
-      plugin: ["/a/mimocode-plugin", "/b/mimocode-plugin"],
-    }));
+    fs.writeFileSync(
+      path.join(parentDir, "mimocode.jsonc"),
+      JSON.stringify({
+        plugin: ["/a/mimocode-plugin", "/b/mimocode-plugin"],
+      })
+    );
     const detail = runOne(descriptor).details[0];
     assert.notStrictEqual(detail.status, "duplicate-entry");
   });
@@ -396,13 +417,17 @@ describe("#1026 managed OpenCode Doctor", () => {
 
   it("PR #1045 follow-up: surfaces duplicate top-level plugins keys as config-corrupt without throwing", () => {
     const home = makeHome();
-    const configText = '{\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
+    const configText =
+      '{\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
     fs.writeFileSync(path.join(home, ".config", "opencode", "opencode.json"), configText);
     const detail = runOne(managedDescriptor(home)).details[0];
     assert.strictEqual(detail.status, "config-corrupt");
     assert.strictEqual(detail.fixAction, undefined);
     assert.match(detail.detail, /"plugins"/);
-    assert.strictEqual(fs.readFileSync(path.join(home, ".config", "opencode", "opencode.json"), "utf8"), configText);
+    assert.strictEqual(
+      fs.readFileSync(path.join(home, ".config", "opencode", "opencode.json"), "utf8"),
+      configText
+    );
   });
 
   it("PR #1045 follow-up: config-corrupt names the candidate file that actually failed", () => {
@@ -410,13 +435,18 @@ describe("#1026 managed OpenCode Doctor", () => {
     // The failing candidate is opencode.jsonc, NOT the descriptor's default
     // opencode.json.
     const jsoncPath = path.join(home, ".config", "opencode", "opencode.jsonc");
-    const text = '{\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
+    const text =
+      '{\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
     fs.writeFileSync(jsoncPath, text);
     const detail = runOne(managedDescriptor(home)).details[0];
     assert.strictEqual(detail.status, "config-corrupt");
     assert.strictEqual(detail.configPath, jsoncPath);
     assert.ok(detail.detail.includes(jsoncPath), detail.detail);
-    assert.strictEqual(/opencode\.json:/.test(detail.detail), false, "detail must not name a different path");
+    assert.strictEqual(
+      /opencode\.json:/.test(detail.detail),
+      false,
+      "detail must not name a different path"
+    );
   });
 
   it("reports a masked safe owned entry as repairable, not ok", () => {
@@ -427,7 +457,9 @@ describe("#1026 managed OpenCode Doctor", () => {
     // Effective canonical lives in .jsonc; masked .json carries a legacy source.
     fs.writeFileSync(jsoncPath, fs.readFileSync(jsonPath, "utf8"));
     fs.rmSync(jsonPath);
-    writeJson(jsonPath, { plugin: [require("../hooks/opencode-install").resolvePluginDir().replace(/\\/g, "/")] });
+    writeJson(jsonPath, {
+      plugin: [require("../hooks/opencode-install").resolvePluginDir().replace(/\\/g, "/")],
+    });
 
     const detail = runOne(managedDescriptor(home)).details[0];
     assert.strictEqual(detail.status, "duplicate-entry");
@@ -445,11 +477,17 @@ describe("#1026 managed OpenCode Doctor", () => {
     const cfg = family.getFamilyConfig("opencode");
     const sourcePluginDir = require("../hooks/opencode-install").resolveSourcePluginDir();
     const bundle = mg.readSourceBundle(cfg, sourcePluginDir, fs);
-    const fourFiles = bundle.files.filter((file) => !file.rel.startsWith(`${cfg.v2PluginDirName}/`));
+    const fourFiles = bundle.files.filter(
+      (file) => !file.rel.startsWith(`${cfg.v2PluginDirName}/`)
+    );
     assert.strictEqual(fourFiles.length, 4, "legacy generation holds exactly four files");
     const bundleHash = mg.computeBundleHash("opencode", fourFiles);
     const target = mg.resolveManagedTarget({
-      cfg, agentId: "opencode", homeDir: home, fs, platform: process.platform,
+      cfg,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
     });
     const genDir = mg.generationDir(target, bundleHash);
     for (const file of fourFiles) {
@@ -461,12 +499,17 @@ describe("#1026 managed OpenCode Doctor", () => {
       path.join(genDir, "manifest.json"),
       JSON.stringify(mg.buildManifest("opencode", fourFiles, bundleHash, null), null, 2)
     );
-    mg.writeOwnerRecord(target, {
-      agentId: "opencode",
-      activeSourceRoot: path.dirname(sourcePluginDir),
-      activeSourceMarker: path.join(sourcePluginDir, "index.mjs"),
-      knownRegisteredPaths: [path.join(genDir, cfg.pluginDirName)],
-    }, fs, { platform: process.platform, pluginDirName: cfg.pluginDirName });
+    mg.writeOwnerRecord(
+      target,
+      {
+        agentId: "opencode",
+        activeSourceRoot: path.dirname(sourcePluginDir),
+        activeSourceMarker: path.join(sourcePluginDir, "index.mjs"),
+        knownRegisteredPaths: [path.join(genDir, cfg.pluginDirName)],
+      },
+      fs,
+      { platform: process.platform, pluginDirName: cfg.pluginDirName }
+    );
     const entry = path.join(genDir, cfg.pluginDirName).replace(/\\/g, "/");
     writeJson(path.join(home, ".config", "opencode", "opencode.json"), { plugin: [entry] });
     return { genDir, entry, bundleHash, cfg };
@@ -479,7 +522,10 @@ describe("#1026 managed OpenCode Doctor", () => {
 
     // 1. Doctor sees a repairable owned-stale generation, never ok.
     const before = runOne(managedDescriptor(home)).details[0];
-    assert.ok(["legacy-path", "broken-path"].includes(before.status), `unexpected status ${before.status}`);
+    assert.ok(
+      ["legacy-path", "broken-path"].includes(before.status),
+      `unexpected status ${before.status}`
+    );
     assert.ok(before.fixAction, "the legacy generation must be repairable");
 
     // 2. Repair (register under a v2 host) materializes a new five-file
@@ -487,7 +533,9 @@ describe("#1026 managed OpenCode Doctor", () => {
     //    v1 entry (opencode 2.x rejects the v1 function entry).
     const repaired = registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
     assert.strictEqual(repaired.status, "ok", repaired.message);
-    const cfg = JSON.parse(fs.readFileSync(path.join(home, ".config", "opencode", "opencode.json"), "utf8"));
+    const cfg = JSON.parse(
+      fs.readFileSync(path.join(home, ".config", "opencode", "opencode.json"), "utf8")
+    );
     assert.ok(
       !(cfg.plugin || []).some((entry) => String(entry).includes("opencode-plugin")),
       "legacy v1 entry swept"
@@ -495,11 +543,18 @@ describe("#1026 managed OpenCode Doctor", () => {
     const v2Entry = cfg.plugins.find((entry) => String(entry).includes("opencode-plugin-v2"));
     assert.ok(v2Entry, "v2 plugins key registered");
     const migratedGenDir = path.dirname(String(v2Entry).replace(/\//g, path.sep));
-    assert.notStrictEqual(path.resolve(migratedGenDir), path.resolve(legacy.genDir), "migrated to the five-file hash");
+    assert.notStrictEqual(
+      path.resolve(migratedGenDir),
+      path.resolve(legacy.genDir),
+      "migrated to the five-file hash"
+    );
     for (const rel of ["index.mjs", "package.json"]) {
       assert.ok(fs.existsSync(path.join(migratedGenDir, legacy.cfg.pluginDirName, rel)));
     }
-    assert.ok(fs.existsSync(path.join(migratedGenDir, legacy.cfg.v2PluginDirName, "index.mjs")), "five-file generation");
+    assert.ok(
+      fs.existsSync(path.join(migratedGenDir, legacy.cfg.v2PluginDirName, "index.mjs")),
+      "five-file generation"
+    );
 
     // 3. Doctor is healthy after the migration.
     const after = runOne(managedDescriptor(home)).details[0];

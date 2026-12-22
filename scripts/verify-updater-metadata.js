@@ -8,8 +8,10 @@ const zlib = require("node:zlib");
 
 function parseScalar(value) {
   const trimmed = String(value || "").trim();
-  if ((trimmed.startsWith("'") && trimmed.endsWith("'")) ||
-      (trimmed.startsWith('"') && trimmed.endsWith('"'))) {
+  if (
+    (trimmed.startsWith("'") && trimmed.endsWith("'")) ||
+    (trimmed.startsWith('"') && trimmed.endsWith('"'))
+  ) {
     return trimmed.slice(1, -1);
   }
   if (/^-?\d+$/.test(trimmed)) return Number(trimmed);
@@ -66,7 +68,9 @@ function validateContractShape(metadata, contract, expectedVersion) {
   const urls = metadata.files.map((entry) => String(entry.url || ""));
   const errors = [];
   if (String(metadata.version || "") !== expectedVersion) {
-    errors.push(`Updater metadata version must be ${expectedVersion}, got ${metadata.version || "<empty>"}`);
+    errors.push(
+      `Updater metadata version must be ${expectedVersion}, got ${metadata.version || "<empty>"}`
+    );
   }
   let expectedUrls;
   if (contract === "windows") {
@@ -94,25 +98,33 @@ function validateContractShape(metadata, contract, expectedVersion) {
     }
   }
   if (contract === "windows") {
-    if (urls.length !== 2 || !urls.some((url) => /-x64\.exe$/i.test(url)) ||
-        !urls.some((url) => /-arm64\.exe$/i.test(url))) {
+    if (
+      urls.length !== 2 ||
+      !urls.some((url) => /-x64\.exe$/i.test(url)) ||
+      !urls.some((url) => /-arm64\.exe$/i.test(url))
+    ) {
       errors.push("latest.yml must list exactly the x64 and arm64 Windows executables");
     }
     if (!/-x64\.exe$/i.test(String(metadata.path || ""))) {
       errors.push("latest.yml top-level path must point at the x64 installer");
     }
   } else if (contract === "mac") {
-    if (urls.length !== 4 || !urls.some((url) => /-x64\.zip$/i.test(url)) ||
-        !urls.some((url) => /-arm64\.zip$/i.test(url)) ||
-        !urls.some((url) => /-x64\.dmg$/i.test(url)) ||
-        !urls.some((url) => /-arm64\.dmg$/i.test(url))) {
+    if (
+      urls.length !== 4 ||
+      !urls.some((url) => /-x64\.zip$/i.test(url)) ||
+      !urls.some((url) => /-arm64\.zip$/i.test(url)) ||
+      !urls.some((url) => /-x64\.dmg$/i.test(url)) ||
+      !urls.some((url) => /-arm64\.dmg$/i.test(url))
+    ) {
       errors.push("latest-mac.yml must list exactly the x64 and arm64 ZIPs and DMGs");
     }
     if (String(metadata.path || "") !== `Clawd-on-Desk-${expectedVersion}-x64.zip`) {
       errors.push("latest-mac.yml top-level path must point at the exact-version x64 ZIP");
     }
   } else if (contract === "linux") {
-    const appImage = metadata.files.find((entry) => /-x86_64\.AppImage$/.test(String(entry.url || "")));
+    const appImage = metadata.files.find((entry) =>
+      /-x86_64\.AppImage$/.test(String(entry.url || ""))
+    );
     const deb = metadata.files.find((entry) => /-amd64\.deb$/i.test(String(entry.url || "")));
     if (urls.length !== 2 || !appImage || !deb) {
       errors.push("latest-linux.yml must list exactly the x86_64 AppImage and amd64 deb");
@@ -153,7 +165,8 @@ function verifyUpdaterMetadata({ metadataPath, artifactRoot, contract, expectedV
     }
     const actualSize = fs.statSync(filename).size;
     const actualSha512 = sha512Base64(filename);
-    if (entry.size !== actualSize) errors.push(`Updater size mismatch for ${url}: ${entry.size} != ${actualSize}`);
+    if (entry.size !== actualSize)
+      errors.push(`Updater size mismatch for ${url}: ${entry.size} != ${actualSize}`);
     if (entry.sha512 !== actualSha512) errors.push(`Updater sha512 mismatch for ${url}`);
     files.push({ url, path: filename, size: actualSize, sha512: actualSha512 });
   }
@@ -174,7 +187,7 @@ function verifyUpdaterMetadata({ metadataPath, artifactRoot, contract, expectedV
       let blockmap;
       try {
         blockmap = JSON.parse(zlib.gunzipSync(fs.readFileSync(filename)).toString("utf8"));
-      } catch (err) {
+      } catch (_err) {
         errors.push(`Updater blockmap is not valid gzip JSON: ${url}`);
         continue;
       }
@@ -187,9 +200,11 @@ function verifyUpdaterMetadata({ metadataPath, artifactRoot, contract, expectedV
   }
 
   const topLevel = metadata.files.find((entry) => entry.url === metadata.path);
-  if (!topLevel) errors.push(`Top-level updater path is absent from files[]: ${metadata.path || "<empty>"}`);
+  if (!topLevel)
+    errors.push(`Top-level updater path is absent from files[]: ${metadata.path || "<empty>"}`);
   else {
-    if (metadata.sha512 !== topLevel.sha512) errors.push("Top-level updater sha512 must match the path entry");
+    if (metadata.sha512 !== topLevel.sha512)
+      errors.push("Top-level updater sha512 must match the path entry");
   }
 
   return {
@@ -239,7 +254,9 @@ function runCli(argv = process.argv.slice(2)) {
     process.stdout.write(json);
   }
   if (report.errors.length) {
-    process.stderr.write(`Updater metadata verification failed: ${report.errors.length} error(s).\n`);
+    process.stderr.write(
+      `Updater metadata verification failed: ${report.errors.length} error(s).\n`
+    );
     return 1;
   }
   process.stderr.write(`Updater metadata verification passed for ${report.contract}.\n`);

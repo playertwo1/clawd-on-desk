@@ -25,7 +25,9 @@ function createMockResponse() {
     captured,
     writableEnded: false,
     destroyed: false,
-    setHeader(key, value) { captured.headers[key] = value; },
+    setHeader(key, value) {
+      captured.headers[key] = value;
+    },
     writeHead(status, headers) {
       captured.statusCode = status;
       if (headers) Object.assign(captured.headers, headers);
@@ -39,7 +41,8 @@ function createMockResponse() {
       this.writableEnded = true;
     },
     on(evt, fn) {
-      (captured.listeners[evt] = captured.listeners[evt] || []).push(fn);
+      if (!captured.listeners[evt]) captured.listeners[evt] = [];
+      captured.listeners[evt].push(fn);
     },
     removeListener(evt, fn) {
       const arr = captured.listeners[evt] || [];
@@ -52,7 +55,9 @@ function createMockResponse() {
 function makeCtx(overrides = {}) {
   return {
     focusTerminalCalls: [],
-    focusTerminalForSession(sessionId) { this.focusTerminalCalls.push(sessionId); },
+    focusTerminalForSession(sessionId) {
+      this.focusTerminalCalls.push(sessionId);
+    },
     getSettingsSnapshot: () => ({}),
     isAgentPermissionsEnabled: () => true,
     getBubblePolicy: () => ({ enabled: true, autoCloseMs: null }),
@@ -119,7 +124,8 @@ describe("permission elicitation deny → focus regression", () => {
       "Body should target the Elicitation hook so Claude Code falls back to the native terminal prompt"
     );
     assert.equal(
-      parsed.hookSpecificOutput && parsed.hookSpecificOutput.decision &&
+      parsed.hookSpecificOutput &&
+        parsed.hookSpecificOutput.decision &&
         parsed.hookSpecificOutput.decision.behavior,
       "deny",
       "Body should carry decision.behavior=deny"
@@ -133,6 +139,10 @@ describe("permission elicitation deny → focus regression", () => {
     );
 
     // The pending entry must be cleaned up.
-    assert.equal(pendingPermissions.indexOf(permEntry), -1, "Resolved entry should be removed from pendingPermissions");
+    assert.equal(
+      pendingPermissions.indexOf(permEntry),
+      -1,
+      "Resolved entry should be removed from pendingPermissions"
+    );
   });
 });

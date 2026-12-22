@@ -91,12 +91,18 @@ describe("createClaudeHookOperations", () => {
     const [, autoResult] = await Promise.all([blocker, auto]);
 
     assert.deepStrictEqual(calls, ["blocker"]);
-    assert.deepStrictEqual(autoResult, { status: "skipped", reason: "gate-closed", source: "auto" });
+    assert.deepStrictEqual(autoResult, {
+      status: "skipped",
+      reason: "gate-closed",
+      source: "auto",
+    });
   });
 
   it("runs an automatic task normally while the gate stays open", async () => {
     const ops = createClaudeHookOperations({ shouldRunAutomatic: () => true });
-    const result = await ops.enqueue({ source: "watcher", automatic: true }, async () => ({ status: "ok" }));
+    const result = await ops.enqueue({ source: "watcher", automatic: true }, async () => ({
+      status: "ok",
+    }));
     assert.deepStrictEqual(result, { status: "ok" });
   });
 
@@ -129,7 +135,11 @@ describe("createClaudeHookOperations", () => {
     });
 
     await quickB;
-    assert.deepStrictEqual(log, ["b-done"], "B's own queue must not wait behind an unrelated instance's task");
+    assert.deepStrictEqual(
+      log,
+      ["b-done"],
+      "B's own queue must not wait behind an unrelated instance's task"
+    );
 
     await slowA;
     assert.deepStrictEqual(log, ["b-done", "a-done"]);

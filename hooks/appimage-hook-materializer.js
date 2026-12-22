@@ -89,8 +89,9 @@ function isLegacyAppImageHookPath(value, filename) {
 // layout (one 20-hex generation directory plus the expected entry filename),
 // never an arbitrary same-basename path.
 function isManagedAppImageHookTarget(value, filename, options = {}) {
-  const root = options.materializedRoot
-    || path.join(options.homeDir || os.homedir(), ".clawd", "appimage-hooks");
+  const root =
+    options.materializedRoot ||
+    path.join(options.homeDir || os.homedir(), ".clawd", "appimage-hooks");
   const normalizedRoot = String(path.resolve(root)).replace(/\\/g, "/").replace(/\/+$/, "");
   const normalizedValue = String(value || "").replace(/\\/g, "/");
   const relative = normalizedValue.startsWith(`${normalizedRoot}/`)
@@ -98,9 +99,7 @@ function isManagedAppImageHookTarget(value, filename, options = {}) {
     : "";
   if (!relative) return false;
   const parts = relative.split("/");
-  return parts.length === 2
-    && /^[a-f0-9]{20}$/.test(parts[0])
-    && parts[1] === filename;
+  return parts.length === 2 && /^[a-f0-9]{20}$/.test(parts[0]) && parts[1] === filename;
 }
 
 // The hooks root is an explicit boundary, never "the common ancestor of every
@@ -127,9 +126,12 @@ function resolveHookRootDir(entryPaths, options = {}) {
 // it as "unverifiable, proceed" would let a symlink escape or an unreadable
 // ancestor be trusted.
 function realpathOrNull(target, fsApi, realpathSync) {
-  const fn = typeof realpathSync === "function"
-    ? realpathSync
-    : (typeof fsApi.realpathSync === "function" ? fsApi.realpathSync.bind(fsApi) : null);
+  const fn =
+    typeof realpathSync === "function"
+      ? realpathSync
+      : typeof fsApi.realpathSync === "function"
+        ? fsApi.realpathSync.bind(fsApi)
+        : null;
   if (!fn) return null; // no realpath capability injected (e.g. a minimal test fs)
   try {
     return fn(target);
@@ -249,8 +251,9 @@ function planAppImageHookBundle(entryPaths, options = {}) {
     hasher.update("\0");
   }
 
-  const materializedRoot = options.materializedRoot
-    || path.join(options.homeDir || os.homedir(), ".clawd", "appimage-hooks");
+  const materializedRoot =
+    options.materializedRoot ||
+    path.join(options.homeDir || os.homedir(), ".clawd", "appimage-hooks");
   const generation = hasher.digest("hex");
   const generationDir = path.join(materializedRoot, generation.slice(0, 20));
   const markerPath = path.join(generationDir, APPIMAGE_HOOK_MARKER_FILE);
@@ -353,7 +356,9 @@ function materializeAppImageHookBundle(plan, options = {}) {
       // Another process may have won the same content-addressed install.
       if (!isComplete()) {
         if (replacedDir && !fsApi.existsSync(plan.generationDir)) {
-          try { fsApi.renameSync(replacedDir, plan.generationDir); } catch {}
+          try {
+            fsApi.renameSync(replacedDir, plan.generationDir);
+          } catch {}
         }
         throw err;
       }

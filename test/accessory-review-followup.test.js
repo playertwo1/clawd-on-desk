@@ -84,7 +84,7 @@ test("containment preserves an existing base hitbox outside the viewBox", () => 
 });
 
 test("accessory mirroring follows the facing the renderer reported", () => {
-  function resolve(mirrored) {
+  function resolve(isMirrored) {
     const theme = accessoryTheme({
       miniMode: { viewBox: { x: 0, y: 0, width: 100, height: 100 }, flipAssets: false },
       customization: {
@@ -115,7 +115,7 @@ test("accessory mirroring follows the facing the renderer reported", () => {
       getCurrentHitBox: () => ({ x: 45, y: 45, w: 10, h: 10 }),
       getCurrentAccessoryPayload: () => PARTY,
       getMiniMode: () => true,
-      getAccessoryMirrored: () => mirrored,
+      getAccessoryMirrored: () => isMirrored,
       getMiniPeekOffset: () => 0,
     });
     return geometry.getHitRectScreen({ x: 0, y: 0, width: 6000, height: 6000 });
@@ -146,10 +146,12 @@ test("screen hit rectangles use outward integer rounding", () => {
     getCurrentSvg: () => "idle.svg",
     getCurrentHitBox: () => ({ x: 1, y: 2, w: 8, h: 8 }),
   });
-  assert.deepStrictEqual(
-    geometry.getHitRectScreen({ x: 0, y: 0, width: 100, height: 100 }),
-    { left: 1, top: 2, right: 10, bottom: 11 }
-  );
+  assert.deepStrictEqual(geometry.getHitRectScreen({ x: 0, y: 0, width: 100, height: 100 }), {
+    left: 1,
+    top: 2,
+    right: 10,
+    bottom: 11,
+  });
 });
 
 test("geometry consumes the delivered canonical payload instead of re-resolving it", () => {
@@ -160,7 +162,10 @@ test("geometry consumes the delivered canonical payload instead of re-resolving 
     hitGeometry: {
       resolveViewBox: () => theme.viewBox,
       getHitRectScreen: (_theme, _bounds, _state, _file, box) => ({
-        left: box.x, top: box.y, right: box.x + box.w, bottom: box.y + box.h,
+        left: box.x,
+        top: box.y,
+        right: box.x + box.w,
+        bottom: box.y + box.h,
       }),
       getAssetRectScreen: () => null,
       getAssetPointerPayload: () => null,
@@ -189,7 +194,9 @@ test("holiday geometry rejection retries without resending an unchanged renderer
       holidayAccessoryEnabled: { clawd: true },
     }),
     getActiveTheme: () => theme,
-    sendToRenderer: () => { sends += 1; },
+    sendToRenderer: () => {
+      sends += 1;
+    },
     onAccessoryChange: () => {
       applies += 1;
       return applies > 1;
@@ -217,7 +224,9 @@ test("a deferred hit-window sync retries silently instead of reporting failure",
       holidayAccessoryEnabled: { clawd: true },
     }),
     getActiveTheme: () => theme,
-    sendToRenderer: () => { sends += 1; },
+    sendToRenderer: () => {
+      sends += 1;
+    },
     // A drag is holding the pointer on the first pass, so the hit window is
     // deliberately left alone; the second pass lands normally.
     onAccessoryChange: () => {
@@ -245,8 +254,14 @@ test("a deferred hit-window sync retries silently instead of reporting failure",
 });
 
 test("describeGeometrySync only calls it a failure when something says so", () => {
-  assert.deepStrictEqual(describeGeometrySync({ applied: true, deferred: false }), { applied: true, deferred: false });
-  assert.deepStrictEqual(describeGeometrySync({ applied: false, deferred: true }), { applied: false, deferred: true });
+  assert.deepStrictEqual(describeGeometrySync({ applied: true, deferred: false }), {
+    applied: true,
+    deferred: false,
+  });
+  assert.deepStrictEqual(describeGeometrySync({ applied: false, deferred: true }), {
+    applied: false,
+    deferred: true,
+  });
   assert.deepStrictEqual(describeGeometrySync(false), { applied: false, deferred: false });
   // Callers and test doubles predating the contract return undefined.
   assert.deepStrictEqual(describeGeometrySync(undefined), { applied: true, deferred: false });

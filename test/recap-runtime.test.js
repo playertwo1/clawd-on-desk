@@ -36,17 +36,25 @@ function fixture(t, options = {}) {
   return {
     root,
     runtime,
-    setClock(value) { clock = value; },
-    setPreference(value) { enabled = value; },
-    setTimeZone(value) { timeZone = value; },
+    setClock(value) {
+      clock = value;
+    },
+    setPreference(value) {
+      enabled = value;
+    },
+    setTimeZone(value) {
+      timeZone = value;
+    },
   };
 }
 
 function readDailyActivityCount(store, localDate) {
   const month = localDate.slice(0, 7);
   const parsed = JSON.parse(fs.readFileSync(store.childPath(`daily-${month}.json`), "utf8"));
-  return Object.values(parsed.days[localDate].rows)
-    .reduce((sum, row) => sum + row.metrics.activityEvents, 0);
+  return Object.values(parsed.days[localDate].rows).reduce(
+    (sum, row) => sum + row.metrics.activityEvents,
+    0
+  );
 }
 
 // Tool-call totals for each day that has any, keyed by local date.
@@ -62,10 +70,9 @@ function toolCallTotals(runtime, anchorDate = "2026-08-31") {
 function readMonthToolCallTotal(store, month = "2026-08") {
   const parsed = JSON.parse(fs.readFileSync(store.childPath(`daily-${month}.json`), "utf8"));
   return Object.values(parsed.days).reduce(
-    (sum, day) => sum + Object.values(day.rows).reduce(
-      (rowSum, row) => rowSum + (row.metrics.toolCalls || 0),
-      0
-    ),
+    (sum, day) =>
+      sum +
+      Object.values(day.rows).reduce((rowSum, row) => rowSum + (row.metrics.toolCalls || 0), 0),
     0
   );
 }
@@ -73,7 +80,10 @@ function readMonthToolCallTotal(store, month = "2026-08") {
 function waitForChildLine(child, expected, timeoutMs = 5000) {
   return new Promise((resolve, reject) => {
     let output = "";
-    const timer = setTimeout(() => reject(new Error(`timed out waiting for ${expected}`)), timeoutMs);
+    const timer = setTimeout(
+      () => reject(new Error(`timed out waiting for ${expected}`)),
+      timeoutMs
+    );
     child.stdout.on("data", (chunk) => {
       output += chunk;
       if (!output.includes(expected)) return;
@@ -110,7 +120,9 @@ function pausedRetainedJournal(reader, yieldEvery = 1) {
   let release;
   let announce;
   let paused = false;
-  const pausedAt = new Promise((resolve) => { announce = resolve; });
+  const pausedAt = new Promise((resolve) => {
+    announce = resolve;
+  });
   return {
     pausedAt,
     release: () => release(),
@@ -136,20 +148,27 @@ function pausedRetainedJournal(reader, yieldEvery = 1) {
 function seedSplitAggregateJournal(store, journal, publishedCount, eventCount) {
   const published = createRecapAggregate({ store, flushDelayMs: 100000 });
   published.load();
-  published.replaceDates(["2026-08-30"], Array.from({ length: publishedCount }, (_, index) => journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 30, 3 + index),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  })));
+  published.replaceDates(
+    ["2026-08-30"],
+    Array.from({ length: publishedCount }, (_, index) =>
+      journal.buildRecord({
+        occurredAt: Date.UTC(2026, 7, 30, 3 + index),
+        agentId: "codex",
+        scope: "local",
+        metrics: ["activity"],
+      })
+    )
+  );
   published.flush();
   published.resetMemory();
-  const events = Array.from({ length: eventCount }, (_, index) => journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 30, 3 + index),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }));
+  const events = Array.from({ length: eventCount }, (_, index) =>
+    journal.buildRecord({
+      occurredAt: Date.UTC(2026, 7, 30, 3 + index),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    })
+  );
   fs.writeFileSync(
     store.childPath("events", "2026-08-30.jsonl"),
     events.map((value) => JSON.stringify(value)).join("\n") + "\n"
@@ -167,7 +186,9 @@ function createManualTimers() {
         callback,
         delay,
         unrefCalled: false,
-        unref() { this.unrefCalled = true; },
+        unref() {
+          this.unrefCalled = true;
+        },
       };
       scheduled.push(timer);
       return timer;
@@ -188,7 +209,11 @@ function createStorageRetryDependencies(initialize) {
       }),
     },
     journal: {
-      forEachRetainedAsync: async () => ({ dates: [], truncated: false, restoredDedupeKeys: new Map() }),
+      forEachRetainedAsync: async () => ({
+        dates: [],
+        truncated: false,
+        restoredDedupeKeys: new Map(),
+      }),
       prune() {},
       resetMemory() {},
     },
@@ -248,7 +273,11 @@ test("runtime writes journal before aggregate, dedupes, and exposes no HMAC iden
 
 test("runtime announces only accepted durable records", (t) => {
   let announcements = 0;
-  const f = fixture(t, { onRecorded: () => { announcements += 1; } });
+  const f = fixture(t, {
+    onRecorded: () => {
+      announcements += 1;
+    },
+  });
   f.runtime.start();
   const event = {
     occurredAt: Date.UTC(2026, 7, 29, 10, 5),
@@ -282,12 +311,15 @@ test("runtime rebuilds retained aggregates from journal without double count", a
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const first = fixture(t, { root });
   first.runtime.start();
-  first.runtime.record({
-    occurredAt: Date.UTC(2026, 7, 29, 9),
-    agentId: "claude-code",
-    scope: "local",
-    metrics: ["activity", "turn-complete"],
-  }, { sessionId: "s", dedupeId: "turn" });
+  first.runtime.record(
+    {
+      occurredAt: Date.UTC(2026, 7, 29, 9),
+      agentId: "claude-code",
+      scope: "local",
+      metrics: ["activity", "turn-complete"],
+    },
+    { sessionId: "s", dedupeId: "turn" }
+  );
   first.runtime.dispose();
 
   const second = fixture(t, { root });
@@ -319,7 +351,9 @@ test("a stable event replayed while hydration yields is not double counted", asy
   let releaseHydration;
   let hydrationYielded;
   let paused = false;
-  const hydrationPaused = new Promise((resolve) => { hydrationYielded = resolve; });
+  const hydrationPaused = new Promise((resolve) => {
+    hydrationYielded = resolve;
+  });
   const journal = {
     ...reader,
     forEachRetainedAsync(anchorDate, onRecord) {
@@ -388,12 +422,15 @@ test("hydration yields during the read without losing a later live event", async
   });
   runtime.start();
   await pause.pausedAt;
-  assert.equal(runtime.record({
-    occurredAt: now + 1,
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), true);
+  assert.equal(
+    runtime.record({
+      occurredAt: now + 1,
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    true
+  );
   pause.release();
   await runtime.whenReady();
 
@@ -420,19 +457,20 @@ test("dispose during the hydration read keeps a complete aggregate on the same o
     setTimeout: () => ({ unref() {} }),
     clearTimeout: () => {},
   });
-  const count = () => runtime.query("today").days[0].rows.reduce(
-    (sum, row) => sum + row.metrics.activityEvents,
-    0
-  );
+  const count = () =>
+    runtime.query("today").days[0].rows.reduce((sum, row) => sum + row.metrics.activityEvents, 0);
   runtime.start();
   const firstReady = runtime.whenReady();
   await pause.pausedAt;
-  assert.equal(runtime.record({
-    occurredAt: now,
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), true);
+  assert.equal(
+    runtime.record({
+      occurredAt: now,
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    true
+  );
   runtime.dispose();
   assert.equal(count(), 6);
   assert.equal(readDailyActivityCount(store, "2026-08-30"), 6);
@@ -521,8 +559,12 @@ test("hydration overflow retries without dropping live events or a partial proje
   let announceFirstRead;
   let releaseRetryRead;
   let announceRetryRead;
-  const firstReadPaused = new Promise((resolve) => { announceFirstRead = resolve; });
-  const retryReadPaused = new Promise((resolve) => { announceRetryRead = resolve; });
+  const firstReadPaused = new Promise((resolve) => {
+    announceFirstRead = resolve;
+  });
+  const retryReadPaused = new Promise((resolve) => {
+    announceRetryRead = resolve;
+  });
   const journal = {
     ...actualJournal,
     forEachRetainedAsync(anchorDate, onRecord) {
@@ -560,12 +602,15 @@ test("hydration overflow retries without dropping live events or a partial proje
   const ready = runtime.whenReady();
   await firstReadPaused;
   for (let index = 0; index < 4097; index += 1) {
-    assert.equal(runtime.record({
-      occurredAt: now + index + 1,
-      agentId: "codex",
-      scope: "local",
-      metrics: ["activity"],
-    }), true);
+    assert.equal(
+      runtime.record({
+        occurredAt: now + index + 1,
+        agentId: "codex",
+        scope: "local",
+        metrics: ["activity"],
+      }),
+      true
+    );
   }
   releaseFirstRead();
   await retryReadPaused;
@@ -600,7 +645,9 @@ test("issue #1141: an overflow retry that hits the bound still keeps the live ev
   let loadCalls = 0;
   let releaseFirstRead;
   let announceFirstRead;
-  const firstReadPaused = new Promise((resolve) => { announceFirstRead = resolve; });
+  const firstReadPaused = new Promise((resolve) => {
+    announceFirstRead = resolve;
+  });
   const journal = {
     ...actualJournal,
     forEachRetainedAsync(anchorDate, onRecord) {
@@ -636,12 +683,15 @@ test("issue #1141: an overflow retry that hits the bound still keeps the live ev
   const ready = runtime.whenReady();
   await firstReadPaused;
   for (let index = 0; index < 4097; index += 1) {
-    assert.equal(runtime.record({
-      occurredAt: now + index + 1,
-      agentId: "codex",
-      scope: "local",
-      metrics: ["activity"],
-    }), true);
+    assert.equal(
+      runtime.record({
+        occurredAt: now + index + 1,
+        agentId: "codex",
+        scope: "local",
+        metrics: ["activity"],
+      }),
+      true
+    );
   }
   releaseFirstRead();
   await ready;
@@ -649,7 +699,9 @@ test("issue #1141: an overflow retry that hits the bound still keeps the live ev
   assert.equal(runtime.query("today").days[0].rows[0].metrics.activityEvents, 4097);
   assert.equal(readDailyActivityCount(store, "2026-08-30"), 4097);
   assert.equal(
-    warnings.some((args) => args.some((value) => String(value).includes("exceeded its safety bound"))),
+    warnings.some((args) =>
+      args.some((value) => String(value).includes("exceeded its safety bound"))
+    ),
     true
   );
   runtime.dispose();
@@ -661,7 +713,11 @@ test("a failed clear during hydration never overwrites the last complete aggrega
   const now = Date.UTC(2026, 7, 30, 1);
   const actualStore = createRecapStore({ root, now: () => now, getTimeZone: () => "UTC" });
   actualStore.initialize();
-  const writer = createRecapJournal({ store: actualStore, now: () => now, getTimeZone: () => "UTC" });
+  const writer = createRecapJournal({
+    store: actualStore,
+    now: () => now,
+    getTimeZone: () => "UTC",
+  });
   const diskRecord = writer.buildRecord({
     occurredAt: now,
     agentId: "codex",
@@ -730,7 +786,9 @@ test("dispose aborts a yielded hydration before another file-read batch", async 
   let release;
   let announceYield;
   let yieldCalls = 0;
-  const yielded = new Promise((resolve) => { announceYield = resolve; });
+  const yielded = new Promise((resolve) => {
+    announceYield = resolve;
+  });
   const journal = {
     ...reader,
     forEachRetainedAsync(anchorDate, onRecord) {
@@ -797,37 +855,37 @@ test("clear preserves an explicit in-process enable after startup authority was 
 
 test("period ranges are bounded to current civil period", () => {
   assert.deepEqual(rangeForPeriod("today", "2026-08-30"), {
-    startDate: "2026-08-30", endDate: "2026-08-30",
+    startDate: "2026-08-30",
+    endDate: "2026-08-30",
   });
   assert.deepEqual(rangeForPeriod("week", "2026-08-30"), {
-    startDate: "2026-08-24", endDate: "2026-08-30",
+    startDate: "2026-08-24",
+    endDate: "2026-08-30",
   });
   assert.deepEqual(rangeForPeriod("month", "2026-08-30"), {
-    startDate: "2026-08-01", endDate: "2026-08-30",
+    startDate: "2026-08-01",
+    endDate: "2026-08-30",
   });
   assert.deepEqual(rangeForPeriod("year", "2026-08-30"), {
-    startDate: "2026-01-01", endDate: "2026-08-30",
+    startDate: "2026-01-01",
+    endDate: "2026-08-30",
   });
 });
 
 test("current-hour progress follows real elapsed minutes across full and half-hour folds", () => {
   const losAngelesNow = Date.UTC(2026, 10, 1, 9, 30); // second 01:30, PST
   const losAngelesParts = getZonedDateTimeParts(losAngelesNow, "America/Los_Angeles");
-  assert.equal(elapsedMinutesInCurrentLocalHour(
-    losAngelesNow,
-    "America/Los_Angeles",
-    losAngelesParts,
-    120
-  ), 90);
+  assert.equal(
+    elapsedMinutesInCurrentLocalHour(losAngelesNow, "America/Los_Angeles", losAngelesParts, 120),
+    90
+  );
 
   const lordHoweNow = Date.UTC(2026, 3, 4, 15, 15); // second 01:45, +10:30
   const lordHoweParts = getZonedDateTimeParts(lordHoweNow, "Australia/Lord_Howe");
-  assert.equal(elapsedMinutesInCurrentLocalHour(
-    lordHoweNow,
-    "Australia/Lord_Howe",
-    lordHoweParts,
-    90
-  ), 75);
+  assert.equal(
+    elapsedMinutesInCurrentLocalHour(lordHoweNow, "Australia/Lord_Howe", lordHoweParts, 90),
+    75
+  );
 });
 
 test("runtime freezes start progress on the real fold timeline", (t) => {
@@ -849,12 +907,15 @@ test("runtime fails quiet when optional storage is unavailable and can recover b
   const f = fixture(t, { root });
   assert.doesNotThrow(() => f.runtime.start());
   assert.equal(f.runtime.query("today").status, "unavailable");
-  assert.equal(f.runtime.record({
-    occurredAt: Date.UTC(2026, 7, 29, 10),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), false);
+  assert.equal(
+    f.runtime.record({
+      occurredAt: Date.UTC(2026, 7, 29, 10),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    false
+  );
   assert.equal(f.runtime.clear(), true);
   assert.equal(f.runtime.query("today").status, "ready");
   assert.equal(f.runtime.query("today").recordingEnabled, true);
@@ -865,11 +926,12 @@ test("runtime retries transient storage failures with bounded backoff and one li
   let initializeCalls = 0;
   let changeNotifications = 0;
   const expectedDelays = [100, 250, 500, 1000, 2000, 5000, 10000, 30000, 30000];
-  const transient = () => Object.assign(new Error("sharing violation"), {
-    code: "RECAP_PRIVATE_ACL_FAILED",
-    stage: "open",
-    cause: { win32Code: 32 },
-  });
+  const transient = () =>
+    Object.assign(new Error("sharing violation"), {
+      code: "RECAP_PRIVATE_ACL_FAILED",
+      stage: "open",
+      cause: { win32Code: 32 },
+    });
   const dependencies = createStorageRetryDependencies(() => {
     initializeCalls += 1;
     if (initializeCalls < 10) throw transient();
@@ -881,14 +943,23 @@ test("runtime retries transient storage failures with bounded backoff and one li
     setTimeout: timers.setTimeout,
     clearTimeout: timers.clearTimeout,
     logWarn: () => {},
-    onRecorded: () => { changeNotifications += 1; },
+    onRecorded: () => {
+      changeNotifications += 1;
+    },
   });
 
   assert.equal(runtime.query("today").status, "unavailable");
-  assert.deepEqual(timers.scheduled.map((timer) => timer.delay), [100]);
+  assert.deepEqual(
+    timers.scheduled.map((timer) => timer.delay),
+    [100]
+  );
   assert.equal(timers.scheduled[0].unrefCalled, true);
   assert.equal(runtime.query("today").status, "unavailable");
-  assert.equal(timers.scheduled.length, 1, "an unavailable query must not double-schedule recovery");
+  assert.equal(
+    timers.scheduled.length,
+    1,
+    "an unavailable query must not double-schedule recovery"
+  );
 
   for (let index = 0; index < expectedDelays.length; index += 1) {
     assert.equal(timers.scheduled.length, index + 1);
@@ -897,7 +968,10 @@ test("runtime retries transient storage failures with bounded backoff and one li
     timers.scheduled[index].callback();
   }
 
-  assert.deepEqual(timers.scheduled.map((timer) => timer.delay), expectedDelays);
+  assert.deepEqual(
+    timers.scheduled.map((timer) => timer.delay),
+    expectedDelays
+  );
   assert.equal(initializeCalls, 10);
   assert.equal(changeNotifications, 1);
   assert.equal(runtime.query("today").status, "ready");
@@ -929,7 +1003,9 @@ test("runtime recovery restarts midnight coverage and hydrates retained journal 
       });
     }
   });
-  dependencies.coverage.start = () => { coverageStarts += 1; };
+  dependencies.coverage.start = () => {
+    coverageStarts += 1;
+  };
   dependencies.journal.forEachRetainedAsync = async (anchorDate, onRecord) => {
     hydrationLoads += 1;
     onRecord(retained);
@@ -950,7 +1026,10 @@ test("runtime recovery restarts midnight coverage and hydrates retained journal 
   });
 
   assert.equal(runtime.start(), false);
-  assert.deepEqual(timers.scheduled.map((timer) => timer.delay), [100]);
+  assert.deepEqual(
+    timers.scheduled.map((timer) => timer.delay),
+    [100]
+  );
   timers.scheduled[0].callback();
   await runtime.whenReady();
 
@@ -1013,7 +1092,9 @@ test("runtime automatically recovers after a transient Windows sharing violation
     now: () => Date.UTC(2026, 7, 29, 10),
     getTimeZone: () => "UTC",
     logWarn: () => {},
-    onRecorded: () => { changeNotifications += 1; },
+    onRecorded: () => {
+      changeNotifications += 1;
+    },
   });
   t.after(() => {
     runtime.dispose();
@@ -1022,8 +1103,10 @@ test("runtime automatically recovers after a transient Windows sharing violation
   });
   await waitForChildLine(child, "READY");
   const moved = path.join(parent, "moved-recap-v1");
-  assert.throws(() => fs.renameSync(root, moved), (error) =>
-    error && ["EBUSY", "EPERM"].includes(error.code));
+  assert.throws(
+    () => fs.renameSync(root, moved),
+    (error) => error && ["EBUSY", "EPERM"].includes(error.code)
+  );
 
   assert.equal(runtime.start(), false);
   assert.equal(runtime.query("today").status, "unavailable");
@@ -1036,12 +1119,15 @@ test("runtime automatically recovers after a transient Windows sharing violation
   assert.equal(runtime.query("today").recordingEnabled, true);
   assert.equal(changeNotifications, 1);
 
-  assert.equal(runtime.record({
-    occurredAt: Date.UTC(2026, 7, 29, 10),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), true);
+  assert.equal(
+    runtime.record({
+      occurredAt: Date.UTC(2026, 7, 29, 10),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    true
+  );
   assert.equal(changeNotifications, 2);
   const view = runtime.query("today");
   assert.equal(view.days[0].rows[0].metrics.activityEvents, 1);
@@ -1076,12 +1162,15 @@ test("runtime rejects same-day events beyond the bounded clock-skew allowance", 
   const f = fixture(t);
   f.runtime.start();
   const tooFar = Date.UTC(2026, 7, 29, 10) + MAX_FUTURE_SKEW_MS + 1;
-  assert.equal(f.runtime.record({
-    occurredAt: tooFar,
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), false);
+  assert.equal(
+    f.runtime.record({
+      occurredAt: tooFar,
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    false
+  );
 });
 
 test("a non-directory recap root cannot interrupt the rest of application startup", (t) => {
@@ -1145,27 +1234,35 @@ test("an overbound journal cannot postpone the aggregate privacy allowlist rewri
   store.initialize();
   const hash = `hmac:${"a".repeat(43)}`;
   const filePath = store.childPath("daily-2026-08.json");
-  fs.writeFileSync(filePath, JSON.stringify({
-    schemaVersion: 2,
-    month: "2026-08",
-    days: {
-      "2026-08-29": {
-        rows: {
-          old: {
-            agentId: "codex",
-            scope: "remote",
-            scopeKeyHash: hash,
-            metrics: { sessionsStarted: null, turnsCompleted: 1, toolCalls: 1, activityEvents: 1 },
-            support: { sessionsStarted: false, turnsCompleted: true, toolCalls: true },
-            sessionsStartedPartial: true,
-            hours: Array(24).fill(0),
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify({
+      schemaVersion: 2,
+      month: "2026-08",
+      days: {
+        "2026-08-29": {
+          rows: {
+            old: {
+              agentId: "codex",
+              scope: "remote",
+              scopeKeyHash: hash,
+              metrics: {
+                sessionsStarted: null,
+                turnsCompleted: 1,
+                toolCalls: 1,
+                activityEvents: 1,
+              },
+              support: { sessionsStarted: false, turnsCompleted: true, toolCalls: true },
+              sessionsStartedPartial: true,
+              hours: Array(24).fill(0),
+            },
           },
+          hourCapacities: Array(24).fill(60),
+          timeZones: [{ id: "UTC", utcOffsetMinutes: 0 }],
         },
-        hourCapacities: Array(24).fill(60),
-        timeZones: [{ id: "UTC", utcOffsetMinutes: 0 }],
       },
-    },
-  }));
+    })
+  );
   const actualJournal = createRecapJournal({ store, now: () => now, getTimeZone: () => "UTC" });
   const journal = {
     ...actualJournal,
@@ -1225,7 +1322,9 @@ test("issue #1141: startup reconciliation keeps working past the old line bound"
   assert.equal(row.metrics.toolCalls, 1);
   assert.equal(row.metrics.activityEvents, 1);
   assert.equal(
-    warnings.some((args) => args.some((value) => String(value).includes("exceeded its safety bound"))),
+    warnings.some((args) =>
+      args.some((value) => String(value).includes("exceeded its safety bound"))
+    ),
     false
   );
   runtime.dispose();
@@ -1259,7 +1358,10 @@ test("issue #1141: a replayed live event defers to the disk copy during hydratio
   });
   runtime.start();
   await pause.pausedAt;
-  assert.equal(runtime.record({ ...diskEvent, occurredAt: Date.UTC(2026, 7, 30, 8) }, identity), true);
+  assert.equal(
+    runtime.record({ ...diskEvent, occurredAt: Date.UTC(2026, 7, 30, 8) }, identity),
+    true
+  );
   pause.release();
   await runtime.whenReady();
 
@@ -1316,7 +1418,10 @@ test("issue #1141: a live replay older than the disk copy is not counted twice",
   // The replay arrives on an earlier day than the disk ticket. This hydration
   // keeps the disk copy; a later restart may assign it to the earlier day
   // because that file is read first. Only the total is pinned here.
-  assert.equal(runtime.record({ ...diskEvent, occurredAt: Date.UTC(2026, 7, 29, 8) }, identity), true);
+  assert.equal(
+    runtime.record({ ...diskEvent, occurredAt: Date.UTC(2026, 7, 29, 8) }, identity),
+    true
+  );
   pause.release();
   await runtime.whenReady();
 
@@ -1336,12 +1441,17 @@ test("issue #1141: a new day recorded during hydration is counted once", async (
   const store = createRecapStore({ root, now: () => clock, getTimeZone: () => "UTC" });
   store.initialize();
   const writer = createRecapJournal({ store, now: () => clock, getTimeZone: () => "UTC" });
-  assert.equal(writer.append(writer.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 30, 12),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  })), true);
+  assert.equal(
+    writer.append(
+      writer.buildRecord({
+        occurredAt: Date.UTC(2026, 7, 30, 12),
+        agentId: "codex",
+        scope: "local",
+        metrics: ["activity"],
+      })
+    ),
+    true
+  );
 
   const reader = createRecapJournal({ store, now: () => clock, getTimeZone: () => "UTC" });
   const pause = pausedRetainedJournal(reader);
@@ -1356,12 +1466,15 @@ test("issue #1141: a new day recorded during hydration is counted once", async (
   runtime.start();
   await pause.pausedAt;
   clock = Date.UTC(2026, 7, 31, 0, 0, 0, 100);
-  assert.equal(runtime.record({
-    occurredAt: clock,
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), true);
+  assert.equal(
+    runtime.record({
+      occurredAt: clock,
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    true
+  );
   pause.release();
   await runtime.whenReady();
 
@@ -1511,7 +1624,10 @@ test("issue #1141: a permanent timezone move to the previous day is counted once
   };
   const identity = { sessionId: "s", dedupeId: "tool-1" };
   const diskRecord = writer.buildRecord(event, identity);
-  fs.writeFileSync(store.childPath("events", "2026-08-30.jsonl"), `${JSON.stringify(diskRecord)}\n`);
+  fs.writeFileSync(
+    store.childPath("events", "2026-08-30.jsonl"),
+    `${JSON.stringify(diskRecord)}\n`
+  );
   const published = createRecapAggregate({ store, flushDelayMs: 100000 });
   published.apply(diskRecord, { flush: true });
   published.resetMemory();
@@ -1521,7 +1637,9 @@ test("issue #1141: a permanent timezone move to the previous day is counted once
   let release;
   let announce;
   let paused = false;
-  const pausedAt = new Promise((resolve) => { announce = resolve; });
+  const pausedAt = new Promise((resolve) => {
+    announce = resolve;
+  });
   const journal = {
     ...reader,
     forEachRetainedAsync(anchorDate, onRecord) {
@@ -1575,7 +1693,10 @@ test("issue #1141: the date filter still guards a timezone flip", async (t) => {
     scope: "local",
     metrics: ["activity"],
   });
-  fs.writeFileSync(store.childPath("events", "2026-08-30.jsonl"), `${JSON.stringify(diskRecord)}\n`);
+  fs.writeFileSync(
+    store.childPath("events", "2026-08-30.jsonl"),
+    `${JSON.stringify(diskRecord)}\n`
+  );
 
   const pause = pausedRetainedJournal(reader);
   const runtime = createRecapRuntime({
@@ -1590,12 +1711,15 @@ test("issue #1141: the date filter still guards a timezone flip", async (t) => {
   await pause.pausedAt;
   // UTC+14 pushes the same instant into the next local day.
   timeZone = "Pacific/Kiritimati";
-  assert.equal(runtime.record({
-    occurredAt: now,
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }), true);
+  assert.equal(
+    runtime.record({
+      occurredAt: now,
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    }),
+    true
+  );
   timeZone = "UTC";
   pause.release();
   await runtime.whenReady();

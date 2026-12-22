@@ -55,12 +55,18 @@ function createReviewHarness(t) {
     destroyed: false,
     writableFinished: false,
     body: "",
-    writeHead(code) { this.statusCode = code; this.headersSent = true; },
+    writeHead(code) {
+      this.statusCode = code;
+      this.headersSent = true;
+    },
     end(data) {
       if (data) this.body += String(data);
       this.writableFinished = true;
     },
-    destroy() { this.destroyed = true; this.emit("close"); },
+    destroy() {
+      this.destroyed = true;
+      this.emit("close");
+    },
   });
   handlePermissionPost(req, res, {
     ctx,
@@ -73,17 +79,26 @@ function createReviewHarness(t) {
       droppedUnsupported() {},
     }),
   });
-  req.emit("data", Buffer.from(JSON.stringify({
-    agent_id: "codex",
-    hook_source: "codex-official",
-    session_id: RAW_SESSION_ID,
-    host: "reported-host",
-    turn_id: "01a119d7-24b5-7010-9da2-d8791ff8a1d1",
-    tool_name: "mcp__playwright__browser_navigate",
-    tool_input: { url: "https://example.com" },
-  })));
+  req.emit(
+    "data",
+    Buffer.from(
+      JSON.stringify({
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: RAW_SESSION_ID,
+        host: "reported-host",
+        turn_id: "01a119d7-24b5-7010-9da2-d8791ff8a1d1",
+        tool_name: "mcp__playwright__browser_navigate",
+        tool_input: { url: "https://example.com" },
+      })
+    )
+  );
   req.emit("end");
-  assert.equal(res.listenerCount("close"), 1, `the review must be waiting for cancellation: ${logs.join("\n")}`);
+  assert.equal(
+    res.listenerCount("close"),
+    1,
+    `the review must be waiting for cancellation: ${logs.join("\n")}`
+  );
   return { permission, res, notices, logs };
 }
 
@@ -92,12 +107,17 @@ test("Codex remote MCP: a cancelled review queues through the real Codex entry g
   stopActivePermissionReviews();
   await waitUntil(() => h.res.writableFinished, "cancelled review did not return no-decision");
 
-  assert.ok(h.logs.some((message) => message.includes("request no longer actionable (app-quitting)")));
+  assert.ok(
+    h.logs.some((message) => message.includes("request no longer actionable (app-quitting)"))
+  );
   assert.equal(h.res.statusCode, 204);
   assert.equal(h.res.body, "");
   assert.equal(h.permission.pendingPermissions.length, 0);
   assert.equal(h.notices.length, 1);
-  assert.equal(h.notices[0].sessionId, makeSessionKey({ profileId: "win-box", rawSessionId: RAW_SESSION_ID }));
+  assert.equal(
+    h.notices[0].sessionId,
+    makeSessionKey({ profileId: "win-box", rawSessionId: RAW_SESSION_ID })
+  );
   assert.equal(h.notices[0].profileId, "win-box");
   assert.equal(h.notices[0].host, "ruller-win");
   assert.equal(h.notices[0].toolName, "mcp__playwright__browser_navigate");
@@ -112,7 +132,9 @@ test("Codex remote MCP: client-disconnected review skips the notice with an unde
   h.res.emit("close");
   await waitUntil(() => h.res.writableFinished, "disconnected review did not return no-decision");
 
-  assert.ok(h.logs.some((message) => message.includes("request no longer actionable (client-disconnected)")));
+  assert.ok(
+    h.logs.some((message) => message.includes("request no longer actionable (client-disconnected)"))
+  );
   assert.equal(h.res.destroyed, false);
   assert.equal(h.res.statusCode, 204);
   assert.equal(h.res.body, "");

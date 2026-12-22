@@ -9,11 +9,7 @@ const crypto = require("crypto");
 const { spawn } = require("child_process");
 const { asarUnpackedPath, quotePowerShellSingleArg } = require("./json-utils");
 const { resolveNodeBinAsync } = require("./server-config");
-const {
-  readDshNotices,
-  applyDshNoticeOutcome,
-  acknowledgeDshNotice,
-} = require("./dsh-notices");
+const { readDshNotices, applyDshNoticeOutcome, acknowledgeDshNotice } = require("./dsh-notices");
 
 const BRIDGE_PACKAGE_NAME = "@dsh-external/dsh-clawd-bridge";
 const WEB_PROFILE_NAME = "web";
@@ -33,11 +29,13 @@ function physicalFileSystem() {
 // startup sync, so a web and a desktop latch must never share a file.
 const INSPECTION_LATCH_FILE = "inspection-required.json";
 const DESKTOP_INSPECTION_LATCH_FILE = "inspection-required-desktop.json";
-const DSH_RESTART_HINT = "DeepSeek Harness bridge verified on disk. Restart any running dsh web process to load this plugin generation.";
+const DSH_RESTART_HINT =
+  "DeepSeek Harness bridge verified on disk. Restart any running dsh web process to load this plugin generation.";
 // The desktop app loads a newly added plugin while it runs, but a replaced
 // same-name package does not hot-reload, so a plugin update (a generation
 // change) needs a desktop restart.
-const DSH_DESKTOP_RESTART_HINT = "DeepSeek Harness bridge verified on disk. The desktop app loads a newly added plugin while it runs; after a plugin update, restart the desktop app.";
+const DSH_DESKTOP_RESTART_HINT =
+  "DeepSeek Harness bridge verified on disk. The desktop app loads a newly added plugin while it runs; after a plugin update, restart the desktop app.";
 const MANAGED_OWNER = "clawd-on-desk";
 const MANIFEST_FILE = "clawd-manifest.json";
 const MANIFEST_SCHEMA_VERSION = 1;
@@ -50,27 +48,32 @@ const VERIFIED_DSH_ARTIFACTS = Object.freeze([
   Object.freeze({
     version: "0.2.0-rc.2",
     artifact: "@deepseek-ai/dsh@0.2.0-rc.2",
-    integrity: "sha512-EAJ3gPNcVt/uv8X19PMm9NkVhWgT7xXNMk0UKCVm+IQ5rpSQOcsMUa0HWlnYYVybKMsccjcRB21vVVsaXQ6IdA==",
+    integrity:
+      "sha512-EAJ3gPNcVt/uv8X19PMm9NkVhWgT7xXNMk0UKCVm+IQ5rpSQOcsMUa0HWlnYYVybKMsccjcRB21vVVsaXQ6IdA==",
   }),
   Object.freeze({
     version: "0.1.5-rc.3",
     artifact: "@deepseek-ai/dsh@0.1.5-rc.3",
-    integrity: "sha512-c0W6Xqc4ChjFcCJkbzPeIxZQdnbKqe+QAcJzWGtogg0ZzsnZRcw3vopMyZ5oZU6E2fmyqGcyDR1sBeiCH4yHcg==",
+    integrity:
+      "sha512-c0W6Xqc4ChjFcCJkbzPeIxZQdnbKqe+QAcJzWGtogg0ZzsnZRcw3vopMyZ5oZU6E2fmyqGcyDR1sBeiCH4yHcg==",
   }),
   Object.freeze({
     version: "0.1.5-rc.1",
     artifact: "@deepseek-ai/dsh@0.1.5-rc.1",
-    integrity: "sha512-rmNmzQCg3oIc1z8xH7izRSOuy1TNzq+/NILyfM+7e8DKOyV+yBtg47WEsqR2SiIe1ATec3L/rUa1YhIcfQ2XEg==",
+    integrity:
+      "sha512-rmNmzQCg3oIc1z8xH7izRSOuy1TNzq+/NILyfM+7e8DKOyV+yBtg47WEsqR2SiIe1ATec3L/rUa1YhIcfQ2XEg==",
   }),
   Object.freeze({
     version: "0.1.1-rc.2",
     artifact: "@deepseek-ai/dsh@0.1.1-rc.2",
-    integrity: "sha512-UP1UIh6q3Gme/yXRn/QL2P8IsVlv8Shpg22TRJIZPsCRWLm4CBiA1MUvXmJAfsOEETBMLAl+xWPtFw6ICsN3wg==",
+    integrity:
+      "sha512-UP1UIh6q3Gme/yXRn/QL2P8IsVlv8Shpg22TRJIZPsCRWLm4CBiA1MUvXmJAfsOEETBMLAl+xWPtFw6ICsN3wg==",
   }),
   Object.freeze({
     version: "0.1.0-rc.6",
     artifact: "@deepseek-ai/dsh@0.1.0-rc.6",
-    integrity: "sha512-brpZfED7ieRa2PQ5tUxMhHrM1pb2CmKFVM/f6yMULBDMicahk+Z2OsHgTwTDnoiZm23Ftu9rQz0NN4pflaoJcg==",
+    integrity:
+      "sha512-brpZfED7ieRa2PQ5tUxMhHrM1pb2CmKFVM/f6yMULBDMicahk+Z2OsHgTwTDnoiZm23Ftu9rQz0NN4pflaoJcg==",
   }),
 ]);
 
@@ -88,12 +91,14 @@ const DSH_VERSION_FAMILIES = Object.freeze([
 // "=<version>" shape, kept only to recognize markers written before families
 // and to hash-verify those generations in place.
 const HISTORICAL_DSH_CONTRACTS = Object.freeze(
-  VERIFIED_DSH_ARTIFACTS.map((entry) => Object.freeze({
-    version: entry.version,
-    supportedDshRange: `=${entry.version}`,
-    verifiedDshArtifact: entry.artifact,
-    verifiedDshArtifactIntegrity: entry.integrity,
-  }))
+  VERIFIED_DSH_ARTIFACTS.map((entry) =>
+    Object.freeze({
+      version: entry.version,
+      supportedDshRange: `=${entry.version}`,
+      verifiedDshArtifact: entry.artifact,
+      verifiedDshArtifactIntegrity: entry.integrity,
+    })
+  )
 );
 
 const PREFERRED_DSH_FAMILY = DSH_VERSION_FAMILIES[0];
@@ -142,7 +147,8 @@ function parseDshInstallerResult(stdout, expectedOperation) {
   const lines = String(stdout || "")
     .split(/\r?\n/)
     .filter((line) => line.startsWith(DSH_RESULT_SENTINEL));
-  if (lines.length !== 1) return { ok: false, error: "installer did not return exactly one result sentinel" };
+  if (lines.length !== 1)
+    return { ok: false, error: "installer did not return exactly one result sentinel" };
   let result;
   try {
     result = JSON.parse(lines[0].slice(DSH_RESULT_SENTINEL.length));
@@ -196,9 +202,7 @@ function resolveCanonicalDshHome(options = {}) {
   const resolved = pathApi.resolve(configured);
   // DSH may create its home during plugin add. Resolve an existing ancestor
   // now so its managed namespace stays the same before and after that step.
-  return platform === process.platform
-    ? resolveCanonicalLocalPath(resolved, options)
-    : resolved;
+  return platform === process.platform ? resolveCanonicalLocalPath(resolved, options) : resolved;
 }
 
 // Resolve symlinks in the deepest existing ancestor while preserving any
@@ -256,9 +260,8 @@ function resolveManagedRoot(options = {}) {
   if (typeof options.managedRoot === "string" && options.managedRoot.trim()) {
     return resolveCanonicalLocalPath(options.managedRoot, options);
   }
-  const homeDir = typeof options.homeDir === "string" && options.homeDir.trim()
-    ? options.homeDir
-    : os.homedir();
+  const homeDir =
+    typeof options.homeDir === "string" && options.homeDir.trim() ? options.homeDir : os.homedir();
   let canonicalDshHome = resolveCanonicalDshHome(options);
   if ((options.platform || process.platform) === "win32") {
     canonicalDshHome = canonicalDshHome.toLowerCase();
@@ -322,7 +325,11 @@ async function readFileStateHash(filePath) {
 function normalizeCommandResult(result) {
   if (!result || typeof result !== "object") return { code: 1, stdout: "", stderr: "" };
   return {
-    code: Number.isInteger(result.code) ? result.code : (Number.isInteger(result.status) ? result.status : 1),
+    code: Number.isInteger(result.code)
+      ? result.code
+      : Number.isInteger(result.status)
+        ? result.status
+        : 1,
     stdout: typeof result.stdout === "string" ? result.stdout : String(result.stdout || ""),
     stderr: typeof result.stderr === "string" ? result.stderr : String(result.stderr || ""),
     signal: result.signal || null,
@@ -366,13 +373,17 @@ function runCommand(command, args, options = {}) {
     }
     const timer = setTimeout(() => {
       timedOut = true;
-      try { child.kill(); } catch {}
+      try {
+        child.kill();
+      } catch {}
     }, timeoutMs);
     const collect = (kind) => (chunk) => {
       outputBytes += chunk.length;
       if (outputBytes > MAX_COMMAND_OUTPUT_BYTES) {
         outputLimited = true;
-        try { child.kill(); } catch {}
+        try {
+          child.kill();
+        } catch {}
         return;
       }
       if (kind === "stdout") stdout += chunk.toString("utf8");
@@ -380,8 +391,12 @@ function runCommand(command, args, options = {}) {
     };
     child.stdout.on("data", collect("stdout"));
     child.stderr.on("data", collect("stderr"));
-    child.on("error", (err) => finish({ code: 1, stderr: err && err.message ? err.message : String(err) }));
-    child.on("close", (code, signal) => finish({ code: Number.isInteger(code) ? code : 1, signal }));
+    child.on("error", (err) =>
+      finish({ code: 1, stderr: err && err.message ? err.message : String(err) })
+    );
+    child.on("close", (code, signal) =>
+      finish({ code: Number.isInteger(code) ? code : 1, signal })
+    );
   });
 }
 
@@ -390,7 +405,14 @@ async function whereCommands(command, options = {}) {
   if (platform !== "win32") return [command];
   const result = await runCommand("where.exe", [command], { ...options, timeoutMs: 5000 });
   if (result.code !== 0) return [];
-  return [...new Set(result.stdout.split(/\r?\n/).map((line) => line.trim()).filter(Boolean))];
+  return [
+    ...new Set(
+      result.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+    ),
+  ];
 }
 
 async function whereCommand(command, options = {}) {
@@ -448,9 +470,12 @@ function buildPosixCommandEnv(options = {}, commandInfo = null, executables = []
     ...(options.env || process.env),
     ...((commandInfo && commandInfo.env) || {}),
   };
-  const currentEntries = typeof env.PATH === "string"
-    ? env.PATH.split(path.delimiter).map((entry) => entry.trim()).filter(Boolean)
-    : [];
+  const currentEntries =
+    typeof env.PATH === "string"
+      ? env.PATH.split(path.delimiter)
+          .map((entry) => entry.trim())
+          .filter(Boolean)
+      : [];
   const preferredEntries = executables
     .filter((entry) => typeof entry === "string" && path.posix.isAbsolute(entry))
     .map((entry) => path.posix.dirname(entry));
@@ -540,7 +565,9 @@ async function resolveDshCommand(options = {}) {
     const bin = await resolvePosixExecutable("dsh", options);
     if (!bin) return null;
     let realBin = bin;
-    try { realBin = await fsp.realpath(bin); } catch {}
+    try {
+      realBin = await fsp.realpath(bin);
+    } catch {}
     const normalized = realBin.replace(/\\/g, "/");
     // On macOS "Manage dsh Command" symlinks /usr/local/bin/dsh to the app
     // launcher; reuse the verified desktop carrier instead of the generic path.
@@ -548,14 +575,17 @@ async function resolveDshCommand(options = {}) {
     if (desktopAppRoot) {
       const bundle = readDesktopBundleSync(options.fs || fs, desktopAppRoot);
       if (bundle.ok) {
-        const desktop = desktopCommandInfo({
-          status: "found",
-          appRoot: desktopAppRoot,
-          launcherPath: bundle.launcherPath,
-          staticVersion: bundle.staticVersion,
-          checkedPaths: [desktopAppRoot],
-          reason: null,
-        }, options);
+        const desktop = desktopCommandInfo(
+          {
+            status: "found",
+            appRoot: desktopAppRoot,
+            launcherPath: bundle.launcherPath,
+            staticVersion: bundle.staticVersion,
+            checkedPaths: [desktopAppRoot],
+            reason: null,
+          },
+          options
+        );
         if (desktop.commandInfo) return desktop.commandInfo;
       }
     }
@@ -588,8 +618,10 @@ async function resolveDshCommand(options = {}) {
   }
   const candidates = [];
   for (const shim of shims) {
-    candidates.push(path.join(path.dirname(shim), "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js"));
-    candidates.push(...await readShimBinCandidates(shim, platform));
+    candidates.push(
+      path.join(path.dirname(shim), "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js")
+    );
+    candidates.push(...(await readShimBinCandidates(shim, platform)));
   }
   const nodeRunner = await resolveNodeRunner(options);
   if (nodeRunner) {
@@ -617,7 +649,8 @@ const DSH_DESKTOP_CMD_TEMPLATE = Object.freeze([
   "exit /b %errorlevel%",
 ]);
 const DSH_DESKTOP_CMD_EXE_RELATIVE = "..\\..\\..\\..\\DeepSeek Harness.exe";
-const DSH_DESKTOP_CMD_CLI_RELATIVE = "..\\..\\..\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\cli.js";
+const DSH_DESKTOP_CMD_CLI_RELATIVE =
+  "..\\..\\..\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\cli.js";
 
 function desktopCommandCwd(options = {}) {
   return typeof options.homeDir === "string" && options.homeDir.trim()
@@ -693,7 +726,9 @@ function parseDesktopDshCmd(cmdPath, options = {}) {
   const command = path.win32.normalize(path.win32.join(binDir, DSH_DESKTOP_CMD_EXE_RELATIVE));
   const cliJs = path.win32.normalize(path.win32.join(binDir, DSH_DESKTOP_CMD_CLI_RELATIVE));
   let exeStat = null;
-  try { exeStat = fsImpl.statSync(command); } catch {}
+  try {
+    exeStat = fsImpl.statSync(command);
+  } catch {}
   if (!exeStat || !exeStat.isFile()) {
     return { commandInfo: null, reason: "launcher-target-missing" };
   }
@@ -840,10 +875,11 @@ function supportedDshRangeLabel() {
 // its old exact range. Anything else is unlisted and returns null.
 function dshContractForMarker(marker) {
   if (
-    !marker
-    || typeof marker.installedDshVersion !== "string"
-    || typeof marker.supportedDshRange !== "string"
-  ) return null;
+    !marker ||
+    typeof marker.installedDshVersion !== "string" ||
+    typeof marker.supportedDshRange !== "string"
+  )
+    return null;
   const family = dshFamilyForRange(marker.supportedDshRange);
   if (family) {
     const markerFamily = dshFamilyForVersion(marker.installedDshVersion);
@@ -929,7 +965,8 @@ async function probeDshCarrier(commandInfo, options = {}) {
   if (typeof options.dshVersion === "string") {
     const pinned = parseDshVersion(options.dshVersion);
     if (!pinned) return { status: "failed", reason: "version-invalid", detail: options.dshVersion };
-    if (!isSupportedDshVersion(pinned)) return { status: "failed", reason: "version-unsupported", version: pinned };
+    if (!isSupportedDshVersion(pinned))
+      return { status: "failed", reason: "version-unsupported", version: pinned };
     return { status: "available", version: pinned };
   }
   const result = await runCommand(commandInfo.command, [...commandInfo.prefixArgs, "--version"], {
@@ -1013,11 +1050,10 @@ async function runDshCommand(args, options = {}) {
     const command = await resolveDshCommand(options);
     if (!command) return { code: 127, stdout: "", stderr: "dsh command is not available" };
     const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : DSH_WRITE_TIMEOUT_MS;
-    return runCommand(
-      command.command,
-      [...command.prefixArgs, ...args],
-      { ...commandExecutionOptions(command, options), timeoutMs },
-    );
+    return runCommand(command.command, [...command.prefixArgs, ...args], {
+      ...commandExecutionOptions(command, options),
+      timeoutMs,
+    });
   } catch (err) {
     return {
       code: 1,
@@ -1045,7 +1081,8 @@ function listManagedProfileRemovalResiduesSync(fsImpl, options = {}) {
   const { dir, prefix } = managedProfileRemovalResidueLocation(options);
   try {
     return {
-      paths: fsImpl.readdirSync(dir, { withFileTypes: true })
+      paths: fsImpl
+        .readdirSync(dir, { withFileTypes: true })
         .filter((entry) => entry.name.startsWith(prefix))
         .map((entry) => path.join(dir, entry.name))
         .sort(),
@@ -1053,7 +1090,10 @@ function listManagedProfileRemovalResiduesSync(fsImpl, options = {}) {
     };
   } catch (err) {
     if (err && err.code === "ENOENT") return { paths: [], unreadableError: null };
-    return { paths: [], unreadableError: err || new Error("DSH profile link directory is unreadable") };
+    return {
+      paths: [],
+      unreadableError: err || new Error("DSH profile link directory is unreadable"),
+    };
   }
 }
 
@@ -1069,7 +1109,10 @@ async function listManagedProfileRemovalResidues(options = {}) {
     };
   } catch (err) {
     if (err && err.code === "ENOENT") return { paths: [], unreadableError: null };
-    return { paths: [], unreadableError: err || new Error("DSH profile link directory is unreadable") };
+    return {
+      paths: [],
+      unreadableError: err || new Error("DSH profile link directory is unreadable"),
+    };
   }
 }
 
@@ -1102,7 +1145,8 @@ function managedProfileRemovalResidueResult(health) {
     healthReason: "profile-removal-residue",
     residuePath: health.residuePath,
     residuePaths: health.residuePaths,
-    message: "A previous DeepSeek Harness profile-link cleanup was interrupted; inspect the exact residue path before retrying",
+    message:
+      "A previous DeepSeek Harness profile-link cleanup was interrupted; inspect the exact residue path before retrying",
     manualInspectionRequired: true,
   };
 }
@@ -1155,14 +1199,16 @@ function hashBridgeDirectorySync(fsImpl, packageDir, contract = PREFERRED_DSH_CO
       const filePath = path.join(packageDir, ...relativePath.split("/"));
       let stat;
       try {
-        stat = typeof fsImpl.lstatSync === "function"
-          ? fsImpl.lstatSync(filePath)
-          : fsImpl.statSync(filePath);
+        stat =
+          typeof fsImpl.lstatSync === "function"
+            ? fsImpl.lstatSync(filePath)
+            : fsImpl.statSync(filePath);
       } catch (err) {
         if (OPTIONAL_BRIDGE_FILES.has(relativePath) && err && err.code === "ENOENT") continue;
         return null;
       }
-      if (!stat.isFile() || (typeof stat.isSymbolicLink === "function" && stat.isSymbolicLink())) return null;
+      if (!stat.isFile() || (typeof stat.isSymbolicLink === "function" && stat.isSymbolicLink()))
+        return null;
       files.push({ relativePath, content: fsImpl.readFileSync(filePath) });
     }
     return digestBridgeFiles(files, contract);
@@ -1179,10 +1225,12 @@ function computeExpectedSourceHashesSync(fsImpl, sourceDir) {
     const files = [];
     for (const relativePath of BRIDGE_SOURCE_FILES) {
       const filePath = path.join(sourceDir, ...relativePath.split("/"));
-      const stat = typeof fsImpl.lstatSync === "function"
-        ? fsImpl.lstatSync(filePath)
-        : fsImpl.statSync(filePath);
-      if (!stat.isFile() || (typeof stat.isSymbolicLink === "function" && stat.isSymbolicLink())) return null;
+      const stat =
+        typeof fsImpl.lstatSync === "function"
+          ? fsImpl.lstatSync(filePath)
+          : fsImpl.statSync(filePath);
+      if (!stat.isFile() || (typeof stat.isSymbolicLink === "function" && stat.isSymbolicLink()))
+        return null;
       files.push({ relativePath, content: fsImpl.readFileSync(filePath) });
     }
     const hashes = {};
@@ -1203,7 +1251,9 @@ function dependencySourcePath(spec, profileDir, platform = process.platform) {
   const match = spec.trim().match(/^(?:file|link):(.*)$/i);
   if (!match || !match[1]) return null;
   let value = match[1];
-  try { value = decodeURIComponent(value); } catch {}
+  try {
+    value = decodeURIComponent(value);
+  } catch {}
   if (platform === "win32" && /^\/[A-Za-z]:[\\/]/.test(value)) value = value.slice(1);
   const pathApi = platform === "win32" ? path.win32 : path.posix;
   return pathApi.resolve(profileDir, value);
@@ -1221,14 +1271,17 @@ async function inspectResolvedPackage(packageManifestPath, anchor) {
   const packageDir = path.dirname(realManifestPath);
   const clawdManifest = await readJson(path.join(packageDir, MANIFEST_FILE));
   const markerContract = dshContractForMarker(clawdManifest);
-  const actualBundleHash = await hashBridgeDirectory(packageDir, markerContract || PREFERRED_DSH_CONTRACT);
+  const actualBundleHash = await hashBridgeDirectory(
+    packageDir,
+    markerContract || PREFERRED_DSH_CONTRACT
+  );
   return { anchor, packageDir, packageManifest, clawdManifest, actualBundleHash };
 }
 
 function readJsonSync(fsImpl, filePath) {
   try {
     let raw = fsImpl.readFileSync(filePath, "utf8");
-    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+    if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
     return JSON.parse(raw);
   } catch {
     return null;
@@ -1240,7 +1293,7 @@ function readJsonSync(fsImpl, filePath) {
 // record only when it is a valid Clawd-owned latch, else null.
 function parseInspectionLatch(raw) {
   let text = raw;
-  if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -1286,7 +1339,11 @@ function inspectResolvedPackageSync(fsImpl, packageManifestPath, anchor) {
   const packageDir = path.dirname(realManifestPath);
   const clawdManifest = readJsonSync(fsImpl, path.join(packageDir, MANIFEST_FILE));
   const markerContract = dshContractForMarker(clawdManifest);
-  const actualBundleHash = hashBridgeDirectorySync(fsImpl, packageDir, markerContract || PREFERRED_DSH_CONTRACT);
+  const actualBundleHash = hashBridgeDirectorySync(
+    fsImpl,
+    packageDir,
+    markerContract || PREFERRED_DSH_CONTRACT
+  );
   return { anchor, packageDir, packageManifest, clawdManifest, actualBundleHash };
 }
 
@@ -1295,15 +1352,19 @@ function dshCommandPathsSync(options = {}) {
   const env = options.env || process.env;
   const platform = options.platform || process.platform;
   const pathApi = platform === "win32" ? path.win32 : path.posix;
-  const pathValue = typeof env.PATH === "string" && env.PATH.trim()
-    ? env.PATH
-    : (typeof env.Path === "string" ? env.Path : "");
-  const names = platform === "win32"
-    ? ["dsh", "dsh.cmd", "dsh.ps1", "dsh.exe"]
-    : ["dsh"];
+  const pathValue =
+    typeof env.PATH === "string" && env.PATH.trim()
+      ? env.PATH
+      : typeof env.Path === "string"
+        ? env.Path
+        : "";
+  const names = platform === "win32" ? ["dsh", "dsh.cmd", "dsh.ps1", "dsh.exe"] : ["dsh"];
   const separator = platform === "win32" ? ";" : ":";
   const results = [];
-  for (const entry of pathValue.split(separator).map((value) => value.trim()).filter(Boolean)) {
+  for (const entry of pathValue
+    .split(separator)
+    .map((value) => value.trim())
+    .filter(Boolean)) {
     for (const name of names) {
       const candidate = pathApi.join(entry, name);
       try {
@@ -1320,7 +1381,9 @@ function resolveDshInstallRootSync(options = {}) {
   const pathApi = platform === "win32" ? path.win32 : path.posix;
   for (const shim of dshCommandPathsSync(options)) {
     let realShim = shim;
-    try { realShim = realpathSyncCanonical(fsImpl, shim); } catch {}
+    try {
+      realShim = realpathSyncCanonical(fsImpl, shim);
+    } catch {}
     const normalized = realShim.replace(/\\/g, "/");
     if (normalized.endsWith("/lib/bin.js")) return pathApi.dirname(pathApi.dirname(realShim));
     const candidates = [
@@ -1330,7 +1393,9 @@ function resolveDshInstallRootSync(options = {}) {
       try {
         const stat = fsImpl.statSync(shim);
         if (stat.isFile() && stat.size <= 256 * 1024) {
-          candidates.push(...extractDshBinCandidates(shim, fsImpl.readFileSync(shim, "utf8"), platform));
+          candidates.push(
+            ...extractDshBinCandidates(shim, fsImpl.readFileSync(shim, "utf8"), platform)
+          );
         }
       } catch {}
     }
@@ -1346,22 +1411,24 @@ function resolveDshInstallRootSync(options = {}) {
 function isMarkerOwned(record) {
   const marker = record && record.clawdManifest;
   return !!(
-    record
-    && record.packageManifest
-    && record.packageManifest.name === BRIDGE_PACKAGE_NAME
-    && marker
-    && marker.owner === MANAGED_OWNER
-    && marker.schemaVersion === MANIFEST_SCHEMA_VERSION
-    && marker.protocolVersion === BRIDGE_PROTOCOL_VERSION
-    && typeof marker.bundleHash === "string"
-    && marker.bundleHash
+    record &&
+    record.packageManifest &&
+    record.packageManifest.name === BRIDGE_PACKAGE_NAME &&
+    marker &&
+    marker.owner === MANAGED_OWNER &&
+    marker.schemaVersion === MANIFEST_SCHEMA_VERSION &&
+    marker.protocolVersion === BRIDGE_PROTOCOL_VERSION &&
+    typeof marker.bundleHash === "string" &&
+    marker.bundleHash
   );
 }
 
 function isIntactManaged(record) {
-  return isMarkerOwned(record)
-    && typeof record.actualBundleHash === "string"
-    && record.actualBundleHash === record.clawdManifest.bundleHash;
+  return (
+    isMarkerOwned(record) &&
+    typeof record.actualBundleHash === "string" &&
+    record.actualBundleHash === record.clawdManifest.bundleHash
+  );
 }
 
 function isManagedGenerationRecord(record, managedRoot, options = {}) {
@@ -1399,14 +1466,16 @@ function classifyDeepSeekHarnessProfile({
   fs: fsImpl,
   platform,
 }) {
-  const dependencies = profileManifest.dependencies && typeof profileManifest.dependencies === "object"
-    ? profileManifest.dependencies
-    : {};
-  const bundles = profileManifest.dsh
-    && profileManifest.dsh.profile
-    && Array.isArray(profileManifest.dsh.profile.bundles)
-    ? profileManifest.dsh.profile.bundles
-    : [];
+  const dependencies =
+    profileManifest.dependencies && typeof profileManifest.dependencies === "object"
+      ? profileManifest.dependencies
+      : {};
+  const bundles =
+    profileManifest.dsh &&
+    profileManifest.dsh.profile &&
+    Array.isArray(profileManifest.dsh.profile.bundles)
+      ? profileManifest.dsh.profile.bundles
+      : [];
   const dependencySpec = dependencies[BRIDGE_PACKAGE_NAME] || null;
   const dependencyPresent = Object.prototype.hasOwnProperty.call(dependencies, BRIDGE_PACKAGE_NAME);
   const bundlePresent = bundles.includes(BRIDGE_PACKAGE_NAME);
@@ -1420,14 +1489,21 @@ function classifyDeepSeekHarnessProfile({
   const fallbackOwned = isIntactManaged(effectiveFallbackResolved);
   const ownershipOptions = { fs: fsImpl, platform };
   const sourceOwned = isManagedGenerationRecord(sourceResolved, managedRoot, ownershipOptions);
-  const managedGenerationOwned = isManagedGenerationRecord(managedGenerationResolved, managedRoot, ownershipOptions);
+  const managedGenerationOwned = isManagedGenerationRecord(
+    managedGenerationResolved,
+    managedRoot,
+    ownershipOptions
+  );
   const ownershipRecord = sourceOwned
     ? sourceResolved
-    : (managedGenerationOwned ? managedGenerationResolved : null);
+    : managedGenerationOwned
+      ? managedGenerationResolved
+      : null;
   const owned = !!ownershipRecord;
-  const marker = (resolved && resolved.clawdManifest)
-    || (ownershipRecord && ownershipRecord.clawdManifest)
-    || null;
+  const marker =
+    (resolved && resolved.clawdManifest) ||
+    (ownershipRecord && ownershipRecord.clawdManifest) ||
+    null;
   const markerContract = marker ? dshContractForMarker(marker) : null;
   let status = "absent";
 
@@ -1440,11 +1516,19 @@ function classifyDeepSeekHarnessProfile({
       status = "generation-integrity-failed";
     } else if (effectiveFallbackResolved && !isMarkerOwned(effectiveFallbackResolved)) {
       status = "profile-entry-foreign-or-conflicting";
-    } else if (effectiveFallbackResolved && isMarkerOwned(effectiveFallbackResolved) && !fallbackOwned) {
+    } else if (
+      effectiveFallbackResolved &&
+      isMarkerOwned(effectiveFallbackResolved) &&
+      !fallbackOwned
+    ) {
       status = "generation-integrity-failed";
     } else if (sourceResolved && !isMarkerOwned(sourceResolved)) {
       status = "profile-entry-foreign-or-conflicting";
-    } else if (sourceResolved && isMarkerOwned(sourceResolved) && !isIntactManaged(sourceResolved)) {
+    } else if (
+      sourceResolved &&
+      isMarkerOwned(sourceResolved) &&
+      !isIntactManaged(sourceResolved)
+    ) {
       status = "generation-integrity-failed";
     } else if (sourceResolved && !sourceOwned) {
       status = "profile-entry-foreign-or-conflicting";
@@ -1452,21 +1536,25 @@ function classifyDeepSeekHarnessProfile({
       status = "profile-entry-foreign-or-conflicting";
     } else if (dependencyPresent !== bundlePresent) {
       status = owned ? "profile-entry-incomplete" : "profile-entry-foreign-or-conflicting";
-    } else if ((!profileResolved && !effectiveFallbackResolved) || (sourcePath && !sourceResolved)) {
+    } else if (
+      (!profileResolved && !effectiveFallbackResolved) ||
+      (sourcePath && !sourceResolved)
+    ) {
       status = owned ? "managed-bundle-missing" : "profile-entry-foreign-or-conflicting";
     } else if (!profileOwned && !fallbackOwned) {
       status = "profile-entry-foreign-or-conflicting";
     } else if (!markerContract) {
       status = "version-unsupported";
-    } else if (expectedHashes && marker.bundleHash !== expectedHashes[markerContract.supportedDshRange]) {
+    } else if (
+      expectedHashes &&
+      marker.bundleHash !== expectedHashes[markerContract.supportedDshRange]
+    ) {
       status = "generation-mismatch";
     } else {
       status = "healthy";
     }
   } else if (owned && profileResolved && isMarkerOwned(profileResolved)) {
-    status = isIntactManaged(profileResolved)
-      ? "managed-residue"
-      : "generation-integrity-failed";
+    status = isIntactManaged(profileResolved) ? "managed-residue" : "generation-integrity-failed";
   }
 
   return {
@@ -1506,7 +1594,9 @@ function inspectDeepSeekHarnessDiskSync(options = {}) {
   const profileManifest = readJsonSync(fsImpl, profileManifestPath);
   if (!profileManifest) {
     let profileManifestExists = false;
-    try { profileManifestExists = fsImpl.statSync(profileManifestPath).isFile(); } catch {}
+    try {
+      profileManifestExists = fsImpl.statSync(profileManifestPath).isFile();
+    } catch {}
     const latch = readInspectionLatchSync(fsImpl, options);
     const rawStatus = profileManifestExists ? "profile-corrupt" : "profile-missing";
     return {
@@ -1522,31 +1612,42 @@ function inspectDeepSeekHarnessDiskSync(options = {}) {
       ...(latch ? { inspectionLatch: latch } : {}),
     };
   }
-  const dependencies = profileManifest.dependencies && typeof profileManifest.dependencies === "object"
-    ? profileManifest.dependencies
-    : {};
+  const dependencies =
+    profileManifest.dependencies && typeof profileManifest.dependencies === "object"
+      ? profileManifest.dependencies
+      : {};
   const dependencySpec = dependencies[BRIDGE_PACKAGE_NAME] || null;
-  const sourcePath = dependencySourcePath(dependencySpec, profileDir, options.platform || process.platform);
+  const sourcePath = dependencySourcePath(
+    dependencySpec,
+    profileDir,
+    options.platform || process.platform
+  );
   // The desktop app ships its dependency inside app.asar, which a plain Node
   // process cannot read, so there is no npm install root to inspect. The caller
   // passes the version it read from the app bundle instead.
   const dshInstallRoot = isDesktop
     ? null
-    : (options.dshInstallRoot !== undefined
+    : options.dshInstallRoot !== undefined
       ? options.dshInstallRoot
-      : resolveDshInstallRootSync({ ...options, fs: fsImpl }));
+      : resolveDshInstallRootSync({ ...options, fs: fsImpl });
   const dshPackageManifest = dshInstallRoot
     ? readJsonSync(fsImpl, path.join(dshInstallRoot, "package.json"))
     : null;
   const detectedDshVersion = isDesktop
-    ? (typeof options.hostVersion === "string" ? parseDshVersion(options.hostVersion) : null)
-    : (dshPackageManifest && typeof dshPackageManifest.version === "string"
+    ? typeof options.hostVersion === "string"
+      ? parseDshVersion(options.hostVersion)
+      : null
+    : dshPackageManifest && typeof dshPackageManifest.version === "string"
       ? parseDshVersion(dshPackageManifest.version)
-      : null);
+      : null;
   const installationManifest = dshInstallRoot
     ? packagePath(dshInstallRoot, BRIDGE_PACKAGE_NAME)
     : null;
-  const installationResolved = inspectResolvedPackageSync(fsImpl, installationManifest, "installation");
+  const installationResolved = inspectResolvedPackageSync(
+    fsImpl,
+    installationManifest,
+    "installation"
+  );
   const profileResolved = inspectResolvedPackageSync(
     fsImpl,
     packagePath(profileDir, BRIDGE_PACKAGE_NAME),
@@ -1563,22 +1664,28 @@ function inspectDeepSeekHarnessDiskSync(options = {}) {
     "dependency-source"
   );
   const managedRoot = resolveManagedRoot(options);
-  const visibleMarker = (profileResolved && profileResolved.clawdManifest)
-    || (sourceResolved && sourceResolved.clawdManifest)
-    || null;
-  const managedGenerationResolved = visibleMarker && typeof visibleMarker.bundleHash === "string"
-    ? inspectResolvedPackageSync(
-      fsImpl,
-      path.join(managedRoot, "generations", visibleMarker.bundleHash, "package.json"),
-      "managed-generation"
-    )
-    : null;
+  const visibleMarker =
+    (profileResolved && profileResolved.clawdManifest) ||
+    (sourceResolved && sourceResolved.clawdManifest) ||
+    null;
+  const managedGenerationResolved =
+    visibleMarker && typeof visibleMarker.bundleHash === "string"
+      ? inspectResolvedPackageSync(
+          fsImpl,
+          path.join(managedRoot, "generations", visibleMarker.bundleHash, "package.json"),
+          "managed-generation"
+        )
+      : null;
   const verifyCurrentSource = options.verifyCurrentSource !== false;
-  const expectedHashes = options.expectedHashes !== undefined
-    ? options.expectedHashes
-    : (verifyCurrentSource
-      ? computeExpectedSourceHashesSync(fsImpl, options.sourceDir || resolveBridgeSourceDir(options.baseDir))
-      : null);
+  const expectedHashes =
+    options.expectedHashes !== undefined
+      ? options.expectedHashes
+      : verifyCurrentSource
+        ? computeExpectedSourceHashesSync(
+            fsImpl,
+            options.sourceDir || resolveBridgeSourceDir(options.baseDir)
+          )
+        : null;
   const health = classifyDeepSeekHarnessProfile({
     dshHome,
     profile,
@@ -1595,30 +1702,32 @@ function inspectDeepSeekHarnessDiskSync(options = {}) {
     fs: fsImpl,
     platform: options.platform,
   });
-  const sourceAwareHealth = verifyCurrentSource && !expectedHashes && health.owned
-    ? { ...health, status: "source-unavailable" }
-    : health;
+  const sourceAwareHealth =
+    verifyCurrentSource && !expectedHashes && health.owned
+      ? { ...health, status: "source-unavailable" }
+      : health;
   const immutableConflict = new Set([
     "profile-entry-foreign-or-conflicting",
     "generation-integrity-failed",
     "source-unavailable",
   ]).has(sourceAwareHealth.status);
-  const compatibilityAwareHealth = detectedDshVersion
-    && !isSupportedDshVersion(detectedDshVersion)
-    && !immutableConflict
-    ? { ...sourceAwareHealth, status: "host-version-unsupported" }
-    : sourceAwareHealth;
+  const compatibilityAwareHealth =
+    detectedDshVersion && !isSupportedDshVersion(detectedDshVersion) && !immutableConflict
+      ? { ...sourceAwareHealth, status: "host-version-unsupported" }
+      : sourceAwareHealth;
   compatibilityAwareHealth.profile = profile;
   // The raw classification before the source, host-version and latch layers
   // replace it; registration is derived from this, not from the overrides.
   compatibilityAwareHealth.diskStatus = health.status;
   compatibilityAwareHealth.detectedDshVersion = detectedDshVersion;
   compatibilityAwareHealth.supportedDshRange = supportedDshRangeLabel();
-  compatibilityAwareHealth.supportedDshVersions = VERIFIED_DSH_ARTIFACTS.map((entry) => entry.version);
+  compatibilityAwareHealth.supportedDshVersions = VERIFIED_DSH_ARTIFACTS.map(
+    (entry) => entry.version
+  );
   const latch = readInspectionLatchSync(fsImpl, options);
   if (!latch) return compatibilityAwareHealth;
-  const latchBlockedByHigherPriority = immutableConflict
-    || compatibilityAwareHealth.status === "host-version-unsupported";
+  const latchBlockedByHigherPriority =
+    immutableConflict || compatibilityAwareHealth.status === "host-version-unsupported";
   return {
     ...compatibilityAwareHealth,
     status: latchBlockedByHigherPriority ? compatibilityAwareHealth.status : "inspection-required",
@@ -1642,7 +1751,7 @@ async function inspectDeepSeekHarnessIntegration(options = {}) {
   const profileManifestPath = path.join(profileDir, "package.json");
   const profileManifest = await readJson(profileManifestPath);
   if (!profileManifest) {
-    const rawStatus = await exists(profileManifestPath) ? "profile-corrupt" : "profile-missing";
+    const rawStatus = (await exists(profileManifestPath)) ? "profile-corrupt" : "profile-missing";
     return {
       status: rawStatus,
       diskStatus: rawStatus,
@@ -1655,11 +1764,16 @@ async function inspectDeepSeekHarnessIntegration(options = {}) {
       resolved: null,
     };
   }
-  const dependencies = profileManifest.dependencies && typeof profileManifest.dependencies === "object"
-    ? profileManifest.dependencies
-    : {};
+  const dependencies =
+    profileManifest.dependencies && typeof profileManifest.dependencies === "object"
+      ? profileManifest.dependencies
+      : {};
   const dependencySpec = dependencies[BRIDGE_PACKAGE_NAME] || null;
-  const sourcePath = dependencySourcePath(dependencySpec, profileDir, options.platform || process.platform);
+  const sourcePath = dependencySourcePath(
+    dependencySpec,
+    profileDir,
+    options.platform || process.platform
+  );
 
   let commandInfo = options.commandInfo || null;
   if (!commandInfo && options.resolveCommandForInspection !== false) {
@@ -1667,9 +1781,10 @@ async function inspectDeepSeekHarnessIntegration(options = {}) {
   }
   // The desktop app's dependency lives inside app.asar, so it has no npm
   // install root to inspect; only the profile-side copies are checked.
-  const installationManifest = !isDesktop && commandInfo && commandInfo.installRoot
-    ? packagePath(commandInfo.installRoot, BRIDGE_PACKAGE_NAME)
-    : null;
+  const installationManifest =
+    !isDesktop && commandInfo && commandInfo.installRoot
+      ? packagePath(commandInfo.installRoot, BRIDGE_PACKAGE_NAME)
+      : null;
   const profilePackageManifest = packagePath(profileDir, BRIDGE_PACKAGE_NAME);
   const installationResolved = await inspectResolvedPackage(installationManifest, "installation");
   const profileResolved = await inspectResolvedPackage(profilePackageManifest, "profile");
@@ -1682,15 +1797,17 @@ async function inspectDeepSeekHarnessIntegration(options = {}) {
     "dependency-source"
   );
   const managedRoot = resolveManagedRoot(options);
-  const visibleMarker = (profileResolved && profileResolved.clawdManifest)
-    || (sourceResolved && sourceResolved.clawdManifest)
-    || null;
-  const managedGenerationResolved = visibleMarker && typeof visibleMarker.bundleHash === "string"
-    ? await inspectResolvedPackage(
-      path.join(managedRoot, "generations", visibleMarker.bundleHash, "package.json"),
-      "managed-generation"
-    )
-    : null;
+  const visibleMarker =
+    (profileResolved && profileResolved.clawdManifest) ||
+    (sourceResolved && sourceResolved.clawdManifest) ||
+    null;
+  const managedGenerationResolved =
+    visibleMarker && typeof visibleMarker.bundleHash === "string"
+      ? await inspectResolvedPackage(
+          path.join(managedRoot, "generations", visibleMarker.bundleHash, "package.json"),
+          "managed-generation"
+        )
+      : null;
   const health = classifyDeepSeekHarnessProfile({
     dshHome,
     profile,
@@ -1781,13 +1898,24 @@ function buildWindowsRegistryCommand(options = {}) {
   const encoded = Buffer.from(DSH_WINDOWS_REGISTRY_SCRIPT, "utf16le").toString("base64");
   return {
     command: powershell,
-    args: ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", encoded],
+    args: [
+      "-NoProfile",
+      "-NonInteractive",
+      "-ExecutionPolicy",
+      "Bypass",
+      "-EncodedCommand",
+      encoded,
+    ],
   };
 }
 
 function parseWindowsRegistryOutput(stdout) {
   let parsed;
-  try { parsed = JSON.parse(String(stdout || "")); } catch { return null; }
+  try {
+    parsed = JSON.parse(String(stdout || ""));
+  } catch {
+    return null;
+  }
   return parsed && typeof parsed === "object" ? parsed : null;
 }
 
@@ -1819,7 +1947,10 @@ async function readWindowsRegistry(options = {}) {
     return options.windowsRegistrySnapshot;
   }
   const { command, args } = buildWindowsRegistryCommand(options);
-  const result = await runCommand(command, args, { ...options, timeoutMs: DSH_WINDOWS_POWERSHELL_TIMEOUT_MS });
+  const result = await runCommand(command, args, {
+    ...options,
+    timeoutMs: DSH_WINDOWS_POWERSHELL_TIMEOUT_MS,
+  });
   if (result.code !== 0 || result.timedOut || result.signal) {
     throw new Error("DeepSeek Harness registry is unreadable");
   }
@@ -1853,7 +1984,9 @@ function verifyWindowsDesktopRoot(root, options = {}) {
   ];
   for (const filePath of requiredFiles) {
     let stat = null;
-    try { stat = fsImpl.statSync(filePath); } catch {}
+    try {
+      stat = fsImpl.statSync(filePath);
+    } catch {}
     if (!stat || !stat.isFile()) return false;
   }
   // Use the physical filesystem for this one probe. Electron's patched fs
@@ -1865,7 +1998,9 @@ function verifyWindowsDesktopRoot(root, options = {}) {
   const asarPath = path.win32.join(root, "resources", "app.asar");
   const probeFs = !options.fs || options.fs === fs ? physicalFileSystem() : options.fs;
   let asarStat = null;
-  try { asarStat = probeFs.statSync(asarPath); } catch {}
+  try {
+    asarStat = probeFs.statSync(asarPath);
+  } catch {}
   return !!asarStat;
 }
 
@@ -1877,7 +2012,11 @@ function windowsDesktopCandidates(registry, options = {}) {
   const uninstall = registry && Array.isArray(registry.uninstall) ? registry.uninstall : [];
   for (const entry of uninstall) if (entry) add(entry.installLocation);
   for (const entry of uninstall) if (entry) add(entry.guidInstallLocation);
-  if (registry && typeof registry.commandDirectory === "string" && registry.commandDirectory.trim()) {
+  if (
+    registry &&
+    typeof registry.commandDirectory === "string" &&
+    registry.commandDirectory.trim()
+  ) {
     add(path.win32.resolve(registry.commandDirectory.trim(), "..", "..", "..", ".."));
   }
   const env = options.env || process.env;
@@ -1898,18 +2037,36 @@ function discoverDshDesktopWindows(options = {}, registry = null) {
     if (!verifyWindowsDesktopRoot(root, options)) continue;
     const key = windowsRootKey(root);
     if (valid.has(key)) continue;
-    const launcherPath = path.win32.join(root, "resources", "runtime", "cli", "bin", DSH_DESKTOP_CMD_NAME);
-    const match = uninstall.find((entry) => entry
-      && typeof entry.installLocation === "string"
-      && windowsRootKey(entry.installLocation) === key);
-    const staticVersion = match && typeof match.displayVersion === "string"
-      ? parseDshVersion(match.displayVersion)
-      : null;
+    const launcherPath = path.win32.join(
+      root,
+      "resources",
+      "runtime",
+      "cli",
+      "bin",
+      DSH_DESKTOP_CMD_NAME
+    );
+    const match = uninstall.find(
+      (entry) =>
+        entry &&
+        typeof entry.installLocation === "string" &&
+        windowsRootKey(entry.installLocation) === key
+    );
+    const staticVersion =
+      match && typeof match.displayVersion === "string"
+        ? parseDshVersion(match.displayVersion)
+        : null;
     valid.set(key, { appRoot: root, launcherPath, staticVersion });
   }
   const results = [...valid.values()];
   if (results.length === 0) {
-    return { status: "not-found", appRoot: null, launcherPath: null, staticVersion: null, checkedPaths, reason: null };
+    return {
+      status: "not-found",
+      appRoot: null,
+      launcherPath: null,
+      staticVersion: null,
+      checkedPaths,
+      reason: null,
+    };
   }
   if (results.length > 1) {
     return {
@@ -1980,7 +2137,6 @@ async function discoverDshDesktop(options = {}) {
   return refreshDshDesktopDiscovery(options);
 }
 
-
 function isXmlPlistText(raw) {
   const head = String(raw || "").slice(0, 1024);
   return /<\?xml/.test(head) || /<plist[\s>]/.test(head);
@@ -1990,7 +2146,9 @@ function isXmlPlistText(raw) {
 // Harness and not a look-alike, so it is read straight from the Info.plist.
 function readXmlPlistString(xml, key) {
   const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const match = new RegExp(`<key>\\s*${escaped}\\s*</key>\\s*<string>([\\s\\S]*?)</string>`).exec(xml);
+  const match = new RegExp(`<key>\\s*${escaped}\\s*</key>\\s*<string>([\\s\\S]*?)</string>`).exec(
+    xml
+  );
   if (!match) return null;
   return match[1]
     .replace(/&lt;/g, "<")
@@ -2014,7 +2172,11 @@ function readDesktopBundleSync(fsImpl, appRoot) {
   }
   const launcherPath = path.join(appRoot, ...DSH_DESKTOP_LAUNCHER_RELATIVE.split("/"));
   let launcherStat;
-  try { launcherStat = fsImpl.statSync(launcherPath); } catch { launcherStat = null; }
+  try {
+    launcherStat = fsImpl.statSync(launcherPath);
+  } catch {
+    launcherStat = null;
+  }
   if (!launcherStat || !launcherStat.isFile()) return { ok: false, reason: "launcher-missing" };
   return {
     ok: true,
@@ -2038,18 +2200,22 @@ function discoverDshDesktopSync(options = {}) {
     return discoverDshDesktopWindowsSync(options);
   }
   if (platform !== "darwin") {
-    return { status: "not-found", ...empty, checkedPaths: [], reason: DESKTOP_DISCOVERY_UNSUPPORTED_REASON };
+    return {
+      status: "not-found",
+      ...empty,
+      checkedPaths: [],
+      reason: DESKTOP_DISCOVERY_UNSUPPORTED_REASON,
+    };
   }
   const fsImpl = options.fs || fs;
-  const homeDir = typeof options.homeDir === "string" && options.homeDir.trim()
-    ? options.homeDir
-    : os.homedir();
+  const homeDir =
+    typeof options.homeDir === "string" && options.homeDir.trim() ? options.homeDir : os.homedir();
   const appPaths = Array.isArray(options.desktopAppPaths)
     ? options.desktopAppPaths
     : [
-      path.join("/", "Applications", DSH_DESKTOP_APP_NAME),
-      path.join(homeDir, "Applications", DSH_DESKTOP_APP_NAME),
-    ];
+        path.join("/", "Applications", DSH_DESKTOP_APP_NAME),
+        path.join(homeDir, "Applications", DSH_DESKTOP_APP_NAME),
+      ];
   // Installer callers only need "is it installed", so they keep the first-hit
   // behavior. A caller that is about to launch the app needs to know whether
   // that hit is the only install, hence the opt-in uniqueness check.
@@ -2065,7 +2231,11 @@ function discoverDshDesktopSync(options = {}) {
     // lexical one. Only the uniqueness caller pays for the extra syscall.
     let rootKey = path.resolve(appRoot);
     if (requireUniqueApp && typeof fsImpl.realpathSync === "function") {
-      try { rootKey = fsImpl.realpathSync(appRoot); } catch { /* keep the resolved path */ }
+      try {
+        rootKey = fsImpl.realpathSync(appRoot);
+      } catch {
+        /* keep the resolved path */
+      }
     }
     if (seenRoots.has(rootKey)) continue;
     seenRoots.add(rootKey);
@@ -2154,7 +2324,7 @@ function describeManifestSync(fsImpl, profileDir) {
     return "unreadable";
   }
   try {
-    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+    if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
     JSON.parse(raw);
     return "present";
   } catch {
@@ -2187,7 +2357,10 @@ function inspectionLatchEvidenceSync(fsImpl, options) {
 function manualReferenceEvidence(reference) {
   if (!reference) return "none";
   if (isValidManualGenerationReference(reference)) return "present";
-  if (reference.reason === "reference-directory-unreadable" || reference.reason === "reference-unreadable") {
+  if (
+    reference.reason === "reference-directory-unreadable" ||
+    reference.reason === "reference-unreadable"
+  ) {
     return "unknown";
   }
   return "invalid";
@@ -2236,10 +2409,10 @@ function resolveWebDshRole({ evidence, carrier, operation }) {
     return dshDiagnose("web-profile-uninitialized");
   }
   if (
-    evidence.manifest === "present"
-    || evidence.registration === "owned"
-    || evidence.manualReference === "present"
-    || evidence.latch === "present"
+    evidence.manifest === "present" ||
+    evidence.registration === "owned" ||
+    evidence.manualReference === "present" ||
+    evidence.latch === "present"
   ) {
     // No command, but Clawd still owns state here: report instead of touching
     // it, and let the existing manual npx fallback handle it later.
@@ -2263,7 +2436,9 @@ function resolveDesktopDshRole({ evidence, discovery }) {
     // An ambiguous registry answer is treated like unknown, just with a reason
     // that says more than one install was found.
     return ourEvidence || evidence.manifest === "present"
-      ? dshDiagnose(discovery.status === "ambiguous" ? "multiple-desktop-installs" : "desktop-unverifiable")
+      ? dshDiagnose(
+          discovery.status === "ambiguous" ? "multiple-desktop-installs" : "desktop-unverifiable"
+        )
       : { role: "not-applicable", reason: "desktop-not-installed" };
   }
   if (evidence.manifest === "absent") {
@@ -2296,9 +2471,12 @@ function resolveDshRole({ profile, evidence, carrier, discovery, health, operati
   if (evidence.registration === "damaged") return dshDiagnose("integrity-failed");
   // The source-unavailable status only exists on the pre-latch status, so read
   // it through statusBeforeLatch when a latch has replaced the status.
-  const statusBeforeLatch = health && health.status === "inspection-required" && health.statusBeforeLatch
-    ? health.statusBeforeLatch
-    : (health ? health.status : null);
+  const statusBeforeLatch =
+    health && health.status === "inspection-required" && health.statusBeforeLatch
+      ? health.statusBeforeLatch
+      : health
+        ? health.status
+        : null;
   if (statusBeforeLatch === "source-unavailable") return dshDiagnose("source-unavailable");
   if (profile === WEB_PROFILE_NAME && evidence.manualReference === "invalid") {
     return dshDiagnose("manual-reference-invalid");
@@ -2308,7 +2486,11 @@ function resolveDshRole({ profile, evidence, carrier, discovery, health, operati
   if (profile === WEB_PROFILE_NAME) {
     const detected = health && health.detectedDshVersion;
     if (detected && !isSupportedDshVersion(detected)) return dshDiagnose("version-unsupported");
-  } else if (discovery && discovery.staticVersion && !isSupportedDshVersion(discovery.staticVersion)) {
+  } else if (
+    discovery &&
+    discovery.staticVersion &&
+    !isSupportedDshVersion(discovery.staticVersion)
+  ) {
     return dshDiagnose("version-unsupported");
   }
   if (evidence.latch === "present" && operation === "startup-sync") {
@@ -2329,9 +2511,15 @@ function inspectWebDshTargetSync(options, operation, fsImpl) {
   const health = inspectDeepSeekHarnessDiskSync(scoped);
   const manifest = describeManifestSync(fsImpl, profileDir);
   const residueScan = listManagedProfileRemovalResiduesSync(fsImpl, scoped);
-  const residue = residueScan.unreadableError ? "unknown" : (residueScan.paths.length ? "present" : "none");
+  const residue = residueScan.unreadableError
+    ? "unknown"
+    : residueScan.paths.length
+      ? "present"
+      : "none";
   const latch = inspectionLatchEvidenceSync(fsImpl, scoped);
-  const manualReference = manualReferenceEvidence(readManualGenerationReferenceSync(fsImpl, scoped));
+  const manualReference = manualReferenceEvidence(
+    readManualGenerationReferenceSync(fsImpl, scoped)
+  );
   const operationRecord = repairOperationEvidenceSync(fsImpl, scoped);
   const commandCandidates = dshCommandPathsSync(scoped);
   const carrier = commandCandidates.length
@@ -2381,12 +2569,17 @@ function inspectDesktopDshTargetSync(options, operation, fsImpl) {
   const health = inspectDeepSeekHarnessDiskSync(scoped);
   const manifest = describeManifestSync(fsImpl, profileDir);
   const residueScan = listManagedProfileRemovalResiduesSync(fsImpl, scoped);
-  const residue = residueScan.unreadableError ? "unknown" : (residueScan.paths.length ? "present" : "none");
+  const residue = residueScan.unreadableError
+    ? "unknown"
+    : residueScan.paths.length
+      ? "present"
+      : "none";
   const latch = inspectionLatchEvidenceSync(fsImpl, scoped);
   const operationRecord = repairOperationEvidenceSync(fsImpl, scoped);
-  const carrier = discovery && discovery.status === "found"
-    ? { status: "unverified", kind: "desktop", path: discovery.launcherPath }
-    : { status: "unavailable", kind: "desktop", path: null };
+  const carrier =
+    discovery && discovery.status === "found"
+      ? { status: "unverified", kind: "desktop", path: discovery.launcherPath }
+      : { status: "unavailable", kind: "desktop", path: null };
   const evidence = {
     manifest,
     registration: registrationEvidenceFromHealth(manifest, health),
@@ -2446,7 +2639,13 @@ function dshCarrierUnavailable(kind) {
 // Operation-mode refinement of one desktop target: only a mutable target is
 // actually probed. The probe's version is kept so the caller can re-check it
 // under the mutation lock.
-async function resolveDshTargetCarrier(staticTarget, profile, options, operation, desktopDiscovery) {
+async function resolveDshTargetCarrier(
+  staticTarget,
+  profile,
+  options,
+  operation,
+  desktopDiscovery
+) {
   if (staticTarget.role !== "mutable") return staticTarget;
   const desktop = desktopCommandInfo(desktopDiscovery, options);
   if (!desktop.commandInfo) {
@@ -2463,7 +2662,12 @@ async function resolveDshTargetCarrier(staticTarget, profile, options, operation
       ...staticTarget,
       role: "mutable",
       reason: null,
-      carrier: { status: "available", kind: "desktop", version: probe.version, commandInfo: desktop.commandInfo },
+      carrier: {
+        status: "available",
+        kind: "desktop",
+        version: probe.version,
+        commandInfo: desktop.commandInfo,
+      },
     };
   }
   return {
@@ -2482,10 +2686,11 @@ async function resolveDshWebTarget(staticTarget, options, operation) {
   // Only the command/manifest row depends on whether a web command exists: a
   // static "no command" verdict can be wrong on macOS, where the app PATH
   // cannot see a login-shell dsh. Rows 1-9 are evidence-based and stay put.
-  const roleDependsOnWebCommand = staticTarget.role === "mutable"
-    || staticTarget.reason === "web-profile-uninitialized"
-    || staticTarget.reason === "cli-unavailable"
-    || staticTarget.reason === "web-not-used";
+  const roleDependsOnWebCommand =
+    staticTarget.role === "mutable" ||
+    staticTarget.reason === "web-profile-uninitialized" ||
+    staticTarget.reason === "cli-unavailable" ||
+    staticTarget.reason === "web-not-used";
   if (!roleDependsOnWebCommand) return staticTarget;
   const commandInfo = await resolveDshCommand(options);
   const kind = commandInfo && commandInfo.kind === "desktop" ? "desktop" : "npm";
@@ -2531,14 +2736,21 @@ async function resolveDshTargets(options = {}, { operation } = {}) {
   );
   return {
     web: await resolveDshWebTarget(staticTargets.web, options, resolvedOperation),
-    desktop: await resolveDshTargetCarrier(staticTargets.desktop, DESKTOP_PROFILE_NAME, options, resolvedOperation, desktopDiscovery),
+    desktop: await resolveDshTargetCarrier(
+      staticTargets.desktop,
+      DESKTOP_PROFILE_NAME,
+      options,
+      resolvedOperation,
+      desktopDiscovery
+    ),
   };
 }
 
 async function readSourceBundle(options = {}) {
-  const contract = options.contract
-    || dshTargetContract(dshFamilyForVersion(options.dshVersion), options.dshVersion)
-    || PREFERRED_DSH_CONTRACT;
+  const contract =
+    options.contract ||
+    dshTargetContract(dshFamilyForVersion(options.dshVersion), options.dshVersion) ||
+    PREFERRED_DSH_CONTRACT;
   const sourceDir = options.sourceDir || resolveBridgeSourceDir(options.baseDir);
   const files = [];
   for (const relativePath of BRIDGE_SOURCE_FILES) {
@@ -2571,18 +2783,27 @@ async function promoteGeneration(bundle, options = {}) {
   await fsp.mkdir(generationsDir, { recursive: true });
   const existing = await readJson(path.join(generationDir, MANIFEST_FILE));
   const existingContract = existing ? dshContractForMarker(existing) : null;
-  const existingHash = existing && existingContract ? await hashBridgeDirectory(generationDir, existingContract) : null;
+  const existingHash =
+    existing && existingContract
+      ? await hashBridgeDirectory(generationDir, existingContract)
+      : null;
   if (
-    existing
-    && existing.owner === MANAGED_OWNER
-    && existing.schemaVersion === MANIFEST_SCHEMA_VERSION
-    && existing.protocolVersion === BRIDGE_PROTOCOL_VERSION
-    && existing.bundleHash === bundle.bundleHash
-    && existingContract
-    && existingContract.supportedDshRange === contract.supportedDshRange
-    && existingHash === bundle.bundleHash
+    existing &&
+    existing.owner === MANAGED_OWNER &&
+    existing.schemaVersion === MANIFEST_SCHEMA_VERSION &&
+    existing.protocolVersion === BRIDGE_PROTOCOL_VERSION &&
+    existing.bundleHash === bundle.bundleHash &&
+    existingContract &&
+    existingContract.supportedDshRange === contract.supportedDshRange &&
+    existingHash === bundle.bundleHash
   ) {
-    return { managedRoot, generationDir, bundleHash: bundle.bundleHash, created: false, manifest: existing };
+    return {
+      managedRoot,
+      generationDir,
+      bundleHash: bundle.bundleHash,
+      created: false,
+      manifest: existing,
+    };
   }
   if (await exists(generationDir)) {
     throw new Error(`DSH generation path exists without a matching marker: ${generationDir}`);
@@ -2622,18 +2843,27 @@ async function promoteGeneration(bundle, options = {}) {
       const raced = await readJson(path.join(generationDir, MANIFEST_FILE));
       const racedHash = raced ? await hashBridgeDirectory(generationDir, contract) : null;
       if (
-        !raced
-        || raced.owner !== MANAGED_OWNER
-        || raced.bundleHash !== bundle.bundleHash
-        || racedHash !== bundle.bundleHash
-      ) throw err;
+        !raced ||
+        raced.owner !== MANAGED_OWNER ||
+        raced.bundleHash !== bundle.bundleHash ||
+        racedHash !== bundle.bundleHash
+      )
+        throw err;
       await fsp.rm(stagingDir, { recursive: true, force: true });
-      return { managedRoot, generationDir, bundleHash: bundle.bundleHash, created: false, manifest: raced };
+      return {
+        managedRoot,
+        generationDir,
+        bundleHash: bundle.bundleHash,
+        created: false,
+        manifest: raced,
+      };
     }
     return { managedRoot, generationDir, bundleHash: bundle.bundleHash, created: true, manifest };
   } catch (err) {
     if (path.resolve(stagingDir).startsWith(`${path.resolve(generationsDir)}${path.sep}`)) {
-      try { await fsp.rm(stagingDir, { recursive: true, force: true }); } catch {}
+      try {
+        await fsp.rm(stagingDir, { recursive: true, force: true });
+      } catch {}
     }
     throw err;
   }
@@ -2656,31 +2886,33 @@ function mutationLockStaleMs(owner) {
 
 function isValidMutationLockOwner(owner) {
   return !!(
-    owner
-    && owner.owner === MANAGED_OWNER
-    && owner.schemaVersion === MUTATION_LOCK_SCHEMA_VERSION
-    && typeof owner.token === "string"
-    && owner.token.length > 0
-    && owner.token.length <= 200
-    && Number.isSafeInteger(owner.pid)
-    && owner.pid > 0
-    && Number.isSafeInteger(owner.operationTimeoutMs)
-    && owner.operationTimeoutMs > 0
-    && owner.operationTimeoutMs <= MAX_MUTATION_LOCK_OPERATION_TIMEOUT_MS
-    && typeof owner.createdAt === "string"
-    && Number.isFinite(Date.parse(owner.createdAt))
+    owner &&
+    owner.owner === MANAGED_OWNER &&
+    owner.schemaVersion === MUTATION_LOCK_SCHEMA_VERSION &&
+    typeof owner.token === "string" &&
+    owner.token.length > 0 &&
+    owner.token.length <= 200 &&
+    Number.isSafeInteger(owner.pid) &&
+    owner.pid > 0 &&
+    Number.isSafeInteger(owner.operationTimeoutMs) &&
+    owner.operationTimeoutMs > 0 &&
+    owner.operationTimeoutMs <= MAX_MUTATION_LOCK_OPERATION_TIMEOUT_MS &&
+    typeof owner.createdAt === "string" &&
+    Number.isFinite(Date.parse(owner.createdAt))
   );
 }
 
 function sameMutationLockOwner(left, right) {
-  return isValidMutationLockOwner(left)
-    && isValidMutationLockOwner(right)
-    && left.owner === right.owner
-    && left.schemaVersion === right.schemaVersion
-    && left.token === right.token
-    && left.pid === right.pid
-    && left.operationTimeoutMs === right.operationTimeoutMs
-    && left.createdAt === right.createdAt;
+  return (
+    isValidMutationLockOwner(left) &&
+    isValidMutationLockOwner(right) &&
+    left.owner === right.owner &&
+    left.schemaVersion === right.schemaVersion &&
+    left.token === right.token &&
+    left.pid === right.pid &&
+    left.operationTimeoutMs === right.operationTimeoutMs &&
+    left.createdAt === right.createdAt
+  );
 }
 
 function mutationLockError(lockDir, owner, detail = "") {
@@ -2695,9 +2927,8 @@ function mutationLockError(lockDir, owner, detail = "") {
 }
 
 function mutationLockProcessState(pid, options = {}) {
-  const processKill = typeof options.processKill === "function"
-    ? options.processKill
-    : process.kill.bind(process);
+  const processKill =
+    typeof options.processKill === "function" ? options.processKill : process.kill.bind(process);
   try {
     processKill(pid, 0);
     return "alive";
@@ -2727,7 +2958,11 @@ async function quarantineStaleMutationLock(lockDir, options = {}) {
   const owner = await readJson(path.join(lockDir, "owner.json"));
   if (!isValidMutationLockOwner(owner)) {
     if (!(await exists(lockDir))) return { retry: true, quarantineDir: null, owner: null };
-    throw mutationLockError(lockDir, owner, "owner metadata is invalid; manual inspection required");
+    throw mutationLockError(
+      lockDir,
+      owner,
+      "owner metadata is invalid; manual inspection required"
+    );
   }
   const nowMs = typeof options.nowMs === "function" ? options.nowMs() : Date.now();
   const createdAtMs = Date.parse(owner.createdAt);
@@ -2752,7 +2987,9 @@ async function quarantineStaleMutationLock(lockDir, options = {}) {
   }
   const movedOwner = await readJson(path.join(quarantineDir, "owner.json"));
   if (!sameMutationLockOwner(movedOwner, owner)) {
-    try { await fsp.rename(quarantineDir, lockDir); } catch {}
+    try {
+      await fsp.rename(quarantineDir, lockDir);
+    } catch {}
     throw mutationLockError(lockDir, movedOwner, "lock ownership changed during stale takeover");
   }
   return { retry: false, quarantineDir, owner };
@@ -2798,8 +3035,14 @@ async function acquireMutationLock(options = {}) {
     createdAt: new Date().toISOString(),
   };
   try {
-    if (options.__testMutationLockHooks && typeof options.__testMutationLockHooks.beforeOwnerWrite === "function") {
-      await options.__testMutationLockHooks.beforeOwnerWrite({ lockDir, expectedOwner: { ...expectedOwner } });
+    if (
+      options.__testMutationLockHooks &&
+      typeof options.__testMutationLockHooks.beforeOwnerWrite === "function"
+    ) {
+      await options.__testMutationLockHooks.beforeOwnerWrite({
+        lockDir,
+        expectedOwner: { ...expectedOwner },
+      });
     }
     await fsp.writeFile(
       path.join(lockDir, "owner.json"),
@@ -2833,22 +3076,40 @@ async function acquireMutationLock(options = {}) {
       const ownerPath = path.join(lockDir, "owner.json");
       const owner = await readJson(ownerPath);
       if (!sameMutationLockOwner(owner, expectedOwner)) {
-        throw mutationLockError(lockDir, owner, "lock ownership changed; manual inspection required");
+        throw mutationLockError(
+          lockDir,
+          owner,
+          "lock ownership changed; manual inspection required"
+        );
       }
-      if (options.__testMutationLockHooks && typeof options.__testMutationLockHooks.beforeReleaseOwnerMove === "function") {
-        await options.__testMutationLockHooks.beforeReleaseOwnerMove({ lockDir, expectedOwner: { ...expectedOwner } });
+      if (
+        options.__testMutationLockHooks &&
+        typeof options.__testMutationLockHooks.beforeReleaseOwnerMove === "function"
+      ) {
+        await options.__testMutationLockHooks.beforeReleaseOwnerMove({
+          lockDir,
+          expectedOwner: { ...expectedOwner },
+        });
       }
       const releaseOwnerPath = path.join(lockDir, `owner.release-${token}.json`);
       try {
         await fsp.rename(ownerPath, releaseOwnerPath);
       } catch (err) {
-        const locked = mutationLockError(lockDir, await readJson(ownerPath), "lock owner could not be isolated for release");
+        const locked = mutationLockError(
+          lockDir,
+          await readJson(ownerPath),
+          "lock owner could not be isolated for release"
+        );
         locked.cause = err;
         throw locked;
       }
       const isolatedOwner = await readJson(releaseOwnerPath);
       if (!sameMutationLockOwner(isolatedOwner, expectedOwner)) {
-        throw mutationLockError(lockDir, isolatedOwner, "lock ownership changed during release; manual inspection required");
+        throw mutationLockError(
+          lockDir,
+          isolatedOwner,
+          "lock ownership changed during release; manual inspection required"
+        );
       }
       try {
         await fsp.unlink(releaseOwnerPath);
@@ -2868,9 +3129,8 @@ async function acquireMutationLock(options = {}) {
 
 function inspectionLatchPath(options = {}) {
   const profile = normalizeDshProfileName(options.profile);
-  const fileName = profile === DESKTOP_PROFILE_NAME
-    ? DESKTOP_INSPECTION_LATCH_FILE
-    : INSPECTION_LATCH_FILE;
+  const fileName =
+    profile === DESKTOP_PROFILE_NAME ? DESKTOP_INSPECTION_LATCH_FILE : INSPECTION_LATCH_FILE;
   return path.join(resolveManagedRoot(options), fileName);
 }
 
@@ -2904,17 +3164,30 @@ async function readInspectionLatch(options = {}) {
 async function writeInspectionLatch(reason, detail, options = {}) {
   const filePath = inspectionLatchPath(options);
   const current = await readInspectionLatch(options);
-  if (current && (current.invalid || current.owner !== MANAGED_OWNER || current.schemaVersion !== 1)) {
-    throw new Error("DeepSeek Harness inspection latch ownership is invalid; manual inspection required");
+  if (
+    current &&
+    (current.invalid || current.owner !== MANAGED_OWNER || current.schemaVersion !== 1)
+  ) {
+    throw new Error(
+      "DeepSeek Harness inspection latch ownership is invalid; manual inspection required"
+    );
   }
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
-  await fsp.writeFile(filePath, `${JSON.stringify({
-    owner: MANAGED_OWNER,
-    schemaVersion: 1,
-    reason,
-    detail: typeof detail === "string" ? detail.slice(0, 2000) : "",
-    createdAt: new Date().toISOString(),
-  }, null, 2)}\n`, { mode: 0o600 });
+  await fsp.writeFile(
+    filePath,
+    `${JSON.stringify(
+      {
+        owner: MANAGED_OWNER,
+        schemaVersion: 1,
+        reason,
+        detail: typeof detail === "string" ? detail.slice(0, 2000) : "",
+        createdAt: new Date().toISOString(),
+      },
+      null,
+      2
+    )}\n`,
+    { mode: 0o600 }
+  );
 }
 
 // Only a valid record may be removed. A non-file/symlink/unreadable/invalid
@@ -2925,7 +3198,9 @@ async function clearInspectionLatch(options = {}) {
   const current = await readInspectionLatch(options);
   if (!current) return;
   if (current.invalid) {
-    throw new Error("DeepSeek Harness inspection latch ownership is invalid; manual inspection required");
+    throw new Error(
+      "DeepSeek Harness inspection latch ownership is invalid; manual inspection required"
+    );
   }
   await fsp.rm(filePath, { force: false });
 }
@@ -2939,21 +3214,21 @@ function repairOperationPath(options = {}) {
 
 function isValidRepairOperation(record) {
   return !!(
-    record
-    && record.owner === MANAGED_OWNER
-    && record.schemaVersion === REPAIR_OPERATION_SCHEMA_VERSION
-    && typeof record.profile === "string"
-    && (record.state === "remove-pending" || record.state === "removed-add-pending")
-    && typeof record.targetBundleHash === "string"
-    && /^[a-f0-9]{64}$/.test(record.targetBundleHash)
-    && typeof record.targetGenerationDir === "string"
-    && record.targetGenerationDir
-    && typeof record.hostVersion === "string"
-    && (record.carrierKind === "npm" || record.carrierKind === "desktop")
-    && typeof record.createdAt === "string"
-    && Number.isFinite(Date.parse(record.createdAt))
-    && typeof record.updatedAt === "string"
-    && Number.isFinite(Date.parse(record.updatedAt))
+    record &&
+    record.owner === MANAGED_OWNER &&
+    record.schemaVersion === REPAIR_OPERATION_SCHEMA_VERSION &&
+    typeof record.profile === "string" &&
+    (record.state === "remove-pending" || record.state === "removed-add-pending") &&
+    typeof record.targetBundleHash === "string" &&
+    /^[a-f0-9]{64}$/.test(record.targetBundleHash) &&
+    typeof record.targetGenerationDir === "string" &&
+    record.targetGenerationDir &&
+    typeof record.hostVersion === "string" &&
+    (record.carrierKind === "npm" || record.carrierKind === "desktop") &&
+    typeof record.createdAt === "string" &&
+    Number.isFinite(Date.parse(record.createdAt)) &&
+    typeof record.updatedAt === "string" &&
+    Number.isFinite(Date.parse(record.updatedAt))
   );
 }
 
@@ -2980,7 +3255,7 @@ async function readRepairOperation(options = {}) {
   }
   let parsed;
   try {
-    parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
   } catch {
     return { invalid: true, reason: "repair-record-invalid", repairPath: filePath };
   }
@@ -3010,7 +3285,7 @@ function repairOperationEvidenceSync(fsImpl, options) {
     return "unknown";
   }
   try {
-    const parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    const parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
     return isValidRepairOperation(parsed) ? "present" : "invalid";
   } catch {
     return "invalid";
@@ -3022,11 +3297,13 @@ async function writeRepairOperation(record, options = {}) {
   const filePath = repairOperationPath(options);
   const current = await readRepairOperation(options);
   if (current && current.invalid) {
-    throw new Error("DeepSeek Harness repair operation record ownership is invalid; manual inspection required");
+    throw new Error(
+      "DeepSeek Harness repair operation record ownership is invalid; manual inspection required"
+    );
   }
   if (
-    options.__testRepairOperationHooks
-    && typeof options.__testRepairOperationHooks.beforeWrite === "function"
+    options.__testRepairOperationHooks &&
+    typeof options.__testRepairOperationHooks.beforeWrite === "function"
   ) {
     await options.__testRepairOperationHooks.beforeWrite({ filePath, record });
   }
@@ -3039,7 +3316,9 @@ async function clearRepairOperation(options = {}) {
   const current = await readRepairOperation(options);
   if (!current) return false;
   if (current.invalid) {
-    throw new Error("DeepSeek Harness repair operation record ownership is invalid; manual inspection required");
+    throw new Error(
+      "DeepSeek Harness repair operation record ownership is invalid; manual inspection required"
+    );
   }
   await fsp.rm(filePath, { force: false });
   return true;
@@ -3053,11 +3332,12 @@ async function repairRecordReferencesGeneration(generationDir, options = {}) {
     const record = await readRepairOperation({ ...options, profile: profileName });
     if (record && record.invalid) return true;
     if (
-      record
-      && isValidRepairOperation(record)
-      && record.targetBundleHash === hash
-      && sameResolvedPath(generationDir, record.targetGenerationDir, options.platform)
-    ) return true;
+      record &&
+      isValidRepairOperation(record) &&
+      record.targetBundleHash === hash &&
+      sameResolvedPath(generationDir, record.targetGenerationDir, options.platform)
+    )
+      return true;
   }
   return false;
 }
@@ -3071,47 +3351,53 @@ async function listManualGenerationReferenceResidues(options = {}) {
   const dir = path.dirname(filePath);
   const prefix = `${path.basename(filePath)}.`;
   try {
-    const readdir = options.__testManualGenerationReferenceHooks
-      && typeof options.__testManualGenerationReferenceHooks.readdirResidues === "function"
-      ? options.__testManualGenerationReferenceHooks.readdirResidues
-      : fsp.readdir.bind(fsp);
+    const readdir =
+      options.__testManualGenerationReferenceHooks &&
+      typeof options.__testManualGenerationReferenceHooks.readdirResidues === "function"
+        ? options.__testManualGenerationReferenceHooks.readdirResidues
+        : fsp.readdir.bind(fsp);
     const entries = await readdir(dir, { withFileTypes: true });
     return {
       paths: entries
-      .filter((entry) => entry.name.startsWith(prefix))
-      .map((entry) => path.join(dir, entry.name))
-      .sort(),
+        .filter((entry) => entry.name.startsWith(prefix))
+        .map((entry) => path.join(dir, entry.name))
+        .sort(),
       unreadableError: null,
     };
   } catch (err) {
     if (err && err.code === "ENOENT") return { paths: [], unreadableError: null };
-    return { paths: [], unreadableError: err || new Error("manual reference directory is unreadable") };
+    return {
+      paths: [],
+      unreadableError: err || new Error("manual reference directory is unreadable"),
+    };
   }
 }
 
 function isValidManualGenerationReference(reference) {
   return !!(
-    reference
-    && reference.owner === MANAGED_OWNER
-    && reference.schemaVersion === MANUAL_GENERATION_REFERENCE_SCHEMA_VERSION
-    && reference.packageName === BRIDGE_PACKAGE_NAME
-    && typeof reference.bundleHash === "string"
-    && /^[a-f0-9]{64}$/.test(reference.bundleHash)
-    && reference.reason === "manual-npx-add"
-    && typeof reference.createdAt === "string"
-    && Number.isFinite(Date.parse(reference.createdAt))
+    reference &&
+    reference.owner === MANAGED_OWNER &&
+    reference.schemaVersion === MANUAL_GENERATION_REFERENCE_SCHEMA_VERSION &&
+    reference.packageName === BRIDGE_PACKAGE_NAME &&
+    typeof reference.bundleHash === "string" &&
+    /^[a-f0-9]{64}$/.test(reference.bundleHash) &&
+    reference.reason === "manual-npx-add" &&
+    typeof reference.createdAt === "string" &&
+    Number.isFinite(Date.parse(reference.createdAt))
   );
 }
 
 function sameManualGenerationReference(left, right) {
-  return isValidManualGenerationReference(left)
-    && isValidManualGenerationReference(right)
-    && left.owner === right.owner
-    && left.schemaVersion === right.schemaVersion
-    && left.packageName === right.packageName
-    && left.bundleHash === right.bundleHash
-    && left.reason === right.reason
-    && left.createdAt === right.createdAt;
+  return (
+    isValidManualGenerationReference(left) &&
+    isValidManualGenerationReference(right) &&
+    left.owner === right.owner &&
+    left.schemaVersion === right.schemaVersion &&
+    left.packageName === right.packageName &&
+    left.bundleHash === right.bundleHash &&
+    left.reason === right.reason &&
+    left.createdAt === right.createdAt
+  );
 }
 
 async function readManualGenerationReference(options = {}) {
@@ -3175,7 +3461,8 @@ function listManualGenerationReferenceResiduesSync(fsImpl, options = {}) {
   const prefix = `${path.basename(filePath)}.`;
   try {
     return {
-      paths: fsImpl.readdirSync(dir, { withFileTypes: true })
+      paths: fsImpl
+        .readdirSync(dir, { withFileTypes: true })
         .filter((entry) => entry.name.startsWith(prefix))
         .map((entry) => path.join(dir, entry.name))
         .sort(),
@@ -3183,7 +3470,10 @@ function listManualGenerationReferenceResiduesSync(fsImpl, options = {}) {
     };
   } catch (err) {
     if (err && err.code === "ENOENT") return { paths: [], unreadableError: null };
-    return { paths: [], unreadableError: err || new Error("manual reference directory is unreadable") };
+    return {
+      paths: [],
+      unreadableError: err || new Error("manual reference directory is unreadable"),
+    };
   }
 }
 
@@ -3246,9 +3536,10 @@ function readManualGenerationReferenceSync(fsImpl, options = {}) {
 }
 
 function manualGenerationReferenceError(reference, options = {}) {
-  const filePath = reference && reference.referencePath
-    ? reference.referencePath
-    : manualGenerationReferencePath(options);
+  const filePath =
+    reference && reference.referencePath
+      ? reference.referencePath
+      : manualGenerationReferencePath(options);
   const err = new Error(
     `DeepSeek Harness manual generation reference is invalid; manual inspection required: ${filePath}`
   );
@@ -3280,13 +3571,15 @@ async function writeManualGenerationReference(generation, options = {}) {
     ? await hashBridgeDirectory(expectedGeneration, markerContract)
     : null;
   if (
-    !marker
-    || !markerContract
-    || marker.owner !== MANAGED_OWNER
-    || marker.bundleHash !== generation.bundleHash
-    || actualHash !== generation.bundleHash
+    !marker ||
+    !markerContract ||
+    marker.owner !== MANAGED_OWNER ||
+    marker.bundleHash !== generation.bundleHash ||
+    actualHash !== generation.bundleHash
   ) {
-    throw new Error("Refusing to reference a manual DSH generation whose marker or bytes are invalid");
+    throw new Error(
+      "Refusing to reference a manual DSH generation whose marker or bytes are invalid"
+    );
   }
   const filePath = manualGenerationReferencePath(options);
   const existing = await readManualGenerationReference(options);
@@ -3303,14 +3596,22 @@ async function writeManualGenerationReference(generation, options = {}) {
   const tempPath = `${filePath}.${crypto.randomUUID()}.tmp`;
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
   try {
-    await fsp.writeFile(tempPath, `${JSON.stringify({
-      owner: MANAGED_OWNER,
-      schemaVersion: MANUAL_GENERATION_REFERENCE_SCHEMA_VERSION,
-      packageName: BRIDGE_PACKAGE_NAME,
-      bundleHash: generation.bundleHash,
-      reason: "manual-npx-add",
-      createdAt: new Date().toISOString(),
-    }, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    await fsp.writeFile(
+      tempPath,
+      `${JSON.stringify(
+        {
+          owner: MANAGED_OWNER,
+          schemaVersion: MANUAL_GENERATION_REFERENCE_SCHEMA_VERSION,
+          packageName: BRIDGE_PACKAGE_NAME,
+          bundleHash: generation.bundleHash,
+          reason: "manual-npx-add",
+          createdAt: new Date().toISOString(),
+        },
+        null,
+        2
+      )}\n`,
+      { flag: "wx", mode: 0o600 }
+    );
     try {
       // Linking the completed temp file into the canonical name is an atomic
       // create-if-absent operation on the same filesystem. A concurrent or
@@ -3332,7 +3633,9 @@ async function writeManualGenerationReference(generation, options = {}) {
   } catch (err) {
     throw err;
   } finally {
-    try { await fsp.unlink(tempPath); } catch {}
+    try {
+      await fsp.unlink(tempPath);
+    } catch {}
   }
 }
 
@@ -3342,19 +3645,19 @@ async function clearManualGenerationReference(options = {}) {
   if (!reference) return false;
   if (reference.invalid) throw manualGenerationReferenceError(reference, options);
   if (
-    options.__testManualGenerationReferenceHooks
-    && typeof options.__testManualGenerationReferenceHooks.beforeClearMove === "function"
+    options.__testManualGenerationReferenceHooks &&
+    typeof options.__testManualGenerationReferenceHooks.beforeClearMove === "function"
   ) {
-    await options.__testManualGenerationReferenceHooks.beforeClearMove({ filePath, reference: { ...reference } });
+    await options.__testManualGenerationReferenceHooks.beforeClearMove({
+      filePath,
+      reference: { ...reference },
+    });
   }
   const isolatedPath = `${filePath}.clearing-${crypto.randomUUID()}`;
   try {
     await fsp.rename(filePath, isolatedPath);
   } catch (err) {
-    const changed = manualGenerationReferenceError(
-      { referencePath: filePath },
-      options
-    );
+    const changed = manualGenerationReferenceError({ referencePath: filePath }, options);
     changed.message = `DeepSeek Harness manual generation reference changed before cleanup; manual inspection required: ${filePath}`;
     changed.cause = err;
     throw changed;
@@ -3363,8 +3666,8 @@ async function clearManualGenerationReference(options = {}) {
   if (!sameManualGenerationReference(isolated, reference)) {
     try {
       if (
-        options.__testManualGenerationReferenceHooks
-        && typeof options.__testManualGenerationReferenceHooks.beforeRestore === "function"
+        options.__testManualGenerationReferenceHooks &&
+        typeof options.__testManualGenerationReferenceHooks.beforeRestore === "function"
       ) {
         await options.__testManualGenerationReferenceHooks.beforeRestore({
           filePath,
@@ -3380,8 +3683,8 @@ async function clearManualGenerationReference(options = {}) {
     throw changed;
   }
   if (
-    options.__testManualGenerationReferenceHooks
-    && typeof options.__testManualGenerationReferenceHooks.afterClearMove === "function"
+    options.__testManualGenerationReferenceHooks &&
+    typeof options.__testManualGenerationReferenceHooks.afterClearMove === "function"
   ) {
     await options.__testManualGenerationReferenceHooks.afterClearMove({
       filePath,
@@ -3391,8 +3694,8 @@ async function clearManualGenerationReference(options = {}) {
   }
   try {
     if (
-      options.__testManualGenerationReferenceHooks
-      && typeof options.__testManualGenerationReferenceHooks.beforeIsolatedUnlink === "function"
+      options.__testManualGenerationReferenceHooks &&
+      typeof options.__testManualGenerationReferenceHooks.beforeIsolatedUnlink === "function"
     ) {
       await options.__testManualGenerationReferenceHooks.beforeIsolatedUnlink({
         filePath,
@@ -3409,10 +3712,7 @@ async function clearManualGenerationReference(options = {}) {
   }
   const replacement = await readManualGenerationReference(options);
   if (replacement) {
-    const changed = manualGenerationReferenceError(
-      { referencePath: filePath },
-      options
-    );
+    const changed = manualGenerationReferenceError({ referencePath: filePath }, options);
     changed.message = `A new DeepSeek Harness manual generation reference appeared during cleanup; manual inspection required: ${filePath}`;
     throw changed;
   }
@@ -3423,9 +3723,10 @@ function inspectionLatchResult(latch) {
   return {
     status: "error",
     reason: "inspection-required",
-    message: latch && latch.invalid
-      ? "The DeepSeek Harness inspection latch is invalid; inspect the managed integration before retrying"
-      : "A previous DeepSeek Harness plugin mutation had an unknown result; use explicit Repair or Uninstall after inspecting the profile",
+    message:
+      latch && latch.invalid
+        ? "The DeepSeek Harness inspection latch is invalid; inspect the managed integration before retrying"
+        : "A previous DeepSeek Harness plugin mutation had an unknown result; use explicit Repair or Uninstall after inspecting the profile",
     manualInspectionRequired: true,
   };
 }
@@ -3436,8 +3737,9 @@ function pluginDisabledInDshResult(health) {
   return {
     status: "error",
     reason: "plugin-disabled-in-dsh",
-    healthReason: health && health.status || null,
-    message: "The DeepSeek Harness plugin is disabled in DSH (dependency present, bundle entry missing); startup sync only reports it",
+    healthReason: (health && health.status) || null,
+    message:
+      "The DeepSeek Harness plugin is disabled in DSH (dependency present, bundle entry missing); startup sync only reports it",
   };
 }
 
@@ -3454,10 +3756,12 @@ function dshCleanupPausedWarning(cleanup) {
 function repairRecordResult(record, scoped) {
   return {
     status: "error",
-    reason: record && record.reason === "repair-record-unreadable"
-      ? "repair-record-unreadable"
-      : "repair-record-invalid",
-    message: "The DeepSeek Harness repair operation record cannot be used; manual inspection is required",
+    reason:
+      record && record.reason === "repair-record-unreadable"
+        ? "repair-record-unreadable"
+        : "repair-record-invalid",
+    message:
+      "The DeepSeek Harness repair operation record cannot be used; manual inspection is required",
     repairPath: (record && record.repairPath) || repairOperationPath(scoped),
     manualInspectionRequired: true,
   };
@@ -3467,7 +3771,8 @@ function repairNeedsInspectionResult(scoped, detail) {
   return {
     status: "error",
     reason: "repair-needs-inspection",
-    message: "DeepSeek Harness repair state is unclear or a foreign package is present; manual inspection is required",
+    message:
+      "DeepSeek Harness repair state is unclear or a foreign package is present; manual inspection is required",
     detail: detail || null,
     repairPath: repairOperationPath(scoped),
     manualInspectionRequired: true,
@@ -3503,34 +3808,35 @@ function sameResolvedPath(left, right, platform = process.platform) {
 
 async function unlinkManagedProfileResidue(health, options = {}) {
   if (
-    !health
-    || health.status !== "managed-residue"
-    || health.dependencyPresent
-    || health.bundlePresent
-    || health.installationResolved
-    || !health.profileResolved
-    || !health.marker
-    || !isIntactManaged(health.profileResolved)
+    !health ||
+    health.status !== "managed-residue" ||
+    health.dependencyPresent ||
+    health.bundlePresent ||
+    health.installationResolved ||
+    !health.profileResolved ||
+    !health.marker ||
+    !isIntactManaged(health.profileResolved)
   ) {
     return { removed: false, reason: "not-exact-managed-residue" };
   }
   const managedRoot = resolveManagedRoot(options);
-  const expectedGeneration = typeof options.residueExpectedGeneration === "string"
-    ? options.residueExpectedGeneration
-    : path.join(managedRoot, "generations", health.marker.bundleHash);
+  const expectedGeneration =
+    typeof options.residueExpectedGeneration === "string"
+      ? options.residueExpectedGeneration
+      : path.join(managedRoot, "generations", health.marker.bundleHash);
   // The remote deployment uses generationId directories under its own root;
   // callers can supply the exact ownership predicate without reimplementing
   // the safe isolate/verify/unlink sequence below.
-  const generationOwned = typeof options.residueGenerationCheck === "function"
-    ? options.residueGenerationCheck(health.profileResolved, expectedGeneration)
-    : (isManagedGenerationRecord(health.profileResolved, managedRoot, options)
-      && sameResolvedPath(health.profileResolved.packageDir, expectedGeneration, options.platform));
+  const generationOwned =
+    typeof options.residueGenerationCheck === "function"
+      ? options.residueGenerationCheck(health.profileResolved, expectedGeneration)
+      : isManagedGenerationRecord(health.profileResolved, managedRoot, options) &&
+        sameResolvedPath(health.profileResolved.packageDir, expectedGeneration, options.platform);
   if (!generationOwned) {
     return { removed: false, reason: "residue-target-mismatch" };
   }
-  const profileDir = health.profileDir || resolveDshProfileDir(
-    options.dshHome || resolveDshHome(options.env)
-  );
+  const profileDir =
+    health.profileDir || resolveDshProfileDir(options.dshHome || resolveDshHome(options.env));
   const linkDir = path.dirname(packagePath(profileDir, BRIDGE_PACKAGE_NAME));
   let stat;
   let realTarget;
@@ -3547,8 +3853,8 @@ async function unlinkManagedProfileResidue(health, options = {}) {
     return { removed: false, reason: "residue-link-target-mismatch" };
   }
   if (
-    options.__testManagedProfileResidueHooks
-    && typeof options.__testManagedProfileResidueHooks.beforeIsolateMove === "function"
+    options.__testManagedProfileResidueHooks &&
+    typeof options.__testManagedProfileResidueHooks.beforeIsolateMove === "function"
   ) {
     await options.__testManagedProfileResidueHooks.beforeIsolateMove({
       linkDir,
@@ -3574,11 +3880,10 @@ async function unlinkManagedProfileResidue(health, options = {}) {
       error: err,
     };
   }
-  if (!isolatedStat.isSymbolicLink() || !sameResolvedPath(
-    isolatedTarget,
-    expectedGeneration,
-    options.platform
-  )) {
+  if (
+    !isolatedStat.isSymbolicLink() ||
+    !sameResolvedPath(isolatedTarget, expectedGeneration, options.platform)
+  ) {
     const restored = await restoreIsolatedProfileSymlink(isolatedPath, linkDir, options);
     return {
       removed: false,
@@ -3661,10 +3966,17 @@ async function cleanLockedManagedProfileResidue(locked, commandInfo, lockedLatch
   // shared cleanup they themselves just satisfied.
   if (lockedLatch) await clearInspectionLatch(options);
   // Registration is gone, so a pending repair record no longer protects anything.
-  try { await clearRepairOperation(options); } catch {}
+  try {
+    await clearRepairOperation(options);
+  } catch {}
   const generationCleanup = await cleanUnreferencedGenerations(null, options);
   const warning = dshCleanupPausedWarning(generationCleanup);
-  return { status: "ok", removed: true, updated: true, ...(warning ? { warnings: [warning] } : {}) };
+  return {
+    status: "ok",
+    removed: true,
+    updated: true,
+    ...(warning ? { warnings: [warning] } : {}),
+  };
 }
 
 function healthFingerprint(health) {
@@ -3674,8 +3986,8 @@ function healthFingerprint(health) {
     dependencySpec: health.dependencySpec || null,
     dependencyPresent: health.dependencyPresent === true,
     bundlePresent: health.bundlePresent === true,
-    markerHash: health.marker && health.marker.bundleHash || null,
-    resolvedAnchor: health.resolved && health.resolved.anchor || null,
+    markerHash: (health.marker && health.marker.bundleHash) || null,
+    resolvedAnchor: (health.resolved && health.resolved.anchor) || null,
   });
 }
 
@@ -3686,7 +3998,11 @@ function enqueueMutation(operation) {
 }
 
 function compareVersions(left, right) {
-  const parse = (value) => String(value || "").match(/^(\d+)\.(\d+)\.(\d+)/)?.slice(1).map(Number) || null;
+  const parse = (value) =>
+    String(value || "")
+      .match(/^(\d+)\.(\d+)\.(\d+)/)
+      ?.slice(1)
+      .map(Number) || null;
   const a = parse(left);
   const b = parse(right);
   if (!a || !b) return null;
@@ -3733,7 +4049,7 @@ async function dshGenerationCleanupBlocker(options = {}) {
     }
     if (raw !== null) {
       try {
-        JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+        JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
       } catch {
         return `${profileName}:manifest-invalid`;
       }
@@ -3752,8 +4068,9 @@ async function dshGenerationCleanupBlocker(options = {}) {
   // 7. The web manual reference anchor is web-owned; unresolved means pause.
   const manualReference = await readManualGenerationReference(options);
   if (manualReference && manualReference.invalid) {
-    const unreadable = manualReference.reason === "reference-directory-unreadable"
-      || manualReference.reason === "reference-unreadable";
+    const unreadable =
+      manualReference.reason === "reference-directory-unreadable" ||
+      manualReference.reason === "reference-unreadable";
     return `web:${unreadable ? "manual-reference-unreadable" : "manual-reference-invalid"}`;
   }
   return null;
@@ -3771,7 +4088,8 @@ async function cleanUnreferencedGenerations(activeHash, options = {}) {
   }
   const removed = [];
   for (const entry of entries) {
-    if (!entry.isDirectory() || entry.name === activeHash || entry.name.startsWith(".staging-")) continue;
+    if (!entry.isDirectory() || entry.name === activeHash || entry.name.startsWith(".staging-"))
+      continue;
     const candidate = path.join(generationsDir, entry.name);
     const marker = await readJson(path.join(candidate, MANIFEST_FILE));
     if (!marker || marker.owner !== MANAGED_OWNER || marker.bundleHash !== entry.name) continue;
@@ -3785,8 +4103,10 @@ async function cleanUnreferencedGenerations(activeHash, options = {}) {
 function isPathWithin(candidate, parent) {
   const normalizedCandidate = path.resolve(candidate);
   const normalizedParent = path.resolve(parent);
-  return normalizedCandidate === normalizedParent
-    || normalizedCandidate.startsWith(`${normalizedParent}${path.sep}`);
+  return (
+    normalizedCandidate === normalizedParent ||
+    normalizedCandidate.startsWith(`${normalizedParent}${path.sep}`)
+  );
 }
 
 async function isGenerationReferenced(generationDir, options = {}) {
@@ -3796,14 +4116,15 @@ async function isGenerationReferenced(generationDir, options = {}) {
   // user inspects the exact reference path.
   if (manualReference && manualReference.invalid) return true;
   if (
-    isValidManualGenerationReference(manualReference)
-    && manualReference.bundleHash === path.basename(generationDir)
-    && sameResolvedPath(
+    isValidManualGenerationReference(manualReference) &&
+    manualReference.bundleHash === path.basename(generationDir) &&
+    sameResolvedPath(
       generationDir,
       path.join(resolveManagedRoot(options), "generations", manualReference.bundleHash),
       options.platform
     )
-  ) return true;
+  )
+    return true;
   // A pending two-step repair keeps its target generation alive; both profiles
   // share the managed namespace.
   if (await repairRecordReferencesGeneration(generationDir, options)) return true;
@@ -3817,9 +4138,7 @@ async function isGenerationReferenced(generationDir, options = {}) {
     if (!profile.isDirectory() || profile.name === "node_modules") continue;
     const profileDir = path.join(profilesDir, profile.name);
     const manifest = await readJson(path.join(profileDir, "package.json"));
-    const spec = manifest
-      && manifest.dependencies
-      && manifest.dependencies[BRIDGE_PACKAGE_NAME];
+    const spec = manifest && manifest.dependencies && manifest.dependencies[BRIDGE_PACKAGE_NAME];
     const sourcePath = dependencySourcePath(spec, profileDir);
     if (sourcePath && isPathWithin(sourcePath, generationDir)) return true;
     const materialized = await inspectResolvedPackage(
@@ -3827,9 +4146,10 @@ async function isGenerationReferenced(generationDir, options = {}) {
       "reference-check"
     );
     if (
-      isIntactManaged(materialized)
-      && materialized.clawdManifest.bundleHash === path.basename(generationDir)
-    ) return true;
+      isIntactManaged(materialized) &&
+      materialized.clawdManifest.bundleHash === path.basename(generationDir)
+    )
+      return true;
   }
   // The shared profiles/node_modules tree is DSH's application dependency
   // closure, not a Clawd ownership anchor. A flat fallback must not retain a
@@ -3845,9 +4165,10 @@ async function isGenerationReferenced(generationDir, options = {}) {
     } catch {}
     const materialized = await inspectResolvedPackage(manifestPath, "reference-check");
     if (
-      isIntactManaged(materialized)
-      && materialized.clawdManifest.bundleHash === path.basename(generationDir)
-    ) return true;
+      isIntactManaged(materialized) &&
+      materialized.clawdManifest.bundleHash === path.basename(generationDir)
+    )
+      return true;
   }
   return false;
 }
@@ -3860,7 +4181,8 @@ async function discardCreatedGenerationIfUnreferenced(generation, _health, optio
   const candidate = path.resolve(generation.generationDir);
   if (!candidate.startsWith(`${path.resolve(generationsDir)}${path.sep}`)) return { paused: false };
   const marker = await readJson(path.join(candidate, MANIFEST_FILE));
-  if (!marker || marker.owner !== MANAGED_OWNER || marker.bundleHash !== generation.bundleHash) return { paused: false };
+  if (!marker || marker.owner !== MANAGED_OWNER || marker.bundleHash !== generation.bundleHash)
+    return { paused: false };
   // Inspect the exact generation rather than trusting a health record that may
   // describe the previous managed version. A manifest row referencing this
   // candidate counts even when pnpm did not materialize the package yet.
@@ -3914,7 +4236,7 @@ async function inspectRepairTargetMarker(generationDir) {
   }
   let parsed;
   try {
-    parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
   } catch {
     return "invalid";
   }
@@ -3927,7 +4249,10 @@ async function inspectRepairTargetMarker(generationDir) {
 // hash checks as the generation-integrity classification.
 async function verifyRepairTargetGeneration(generationDir, bundleHash, contract, options = {}) {
   if (!generationDir || !bundleHash || !contract) return false;
-  const record = await inspectResolvedPackage(path.join(generationDir, "package.json"), "repair-target");
+  const record = await inspectResolvedPackage(
+    path.join(generationDir, "package.json"),
+    "repair-target"
+  );
   if (!record || !record.clawdManifest) return false;
   if (record.clawdManifest.owner !== MANAGED_OWNER) return false;
   if (record.clawdManifest.bundleHash !== bundleHash) return false;
@@ -3964,7 +4289,11 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
   }
   const contract = dshTargetContract(family, hostVersion);
   const bundle = await readSourceBundle({ ...scoped, contract });
-  const generation = await promoteGeneration(bundle, { ...options, contract, dshVersion: hostVersion });
+  const generation = await promoteGeneration(bundle, {
+    ...options,
+    contract,
+    dshVersion: hostVersion,
+  });
   let targetBundleHash = generation.bundleHash;
   let targetGenerationDir = generation.generationDir;
   if (record) {
@@ -3990,7 +4319,14 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
       return repairNeedsInspectionResult(scoped, `repair-target-marker-${markerState}`);
     }
     if (markerState === "present") {
-      if (!(await verifyRepairTargetGeneration(record.targetGenerationDir, record.targetBundleHash, contract, options))) {
+      if (
+        !(await verifyRepairTargetGeneration(
+          record.targetGenerationDir,
+          record.targetBundleHash,
+          contract,
+          options
+        ))
+      ) {
         return repairNeedsInspectionResult(scoped, "repair-target-integrity-failed");
       }
       targetBundleHash = record.targetBundleHash;
@@ -3998,7 +4334,9 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
     }
   }
   // Whatever we removed for must itself be intact; otherwise do not touch DSH.
-  if (!(await verifyRepairTargetGeneration(targetGenerationDir, targetBundleHash, contract, options))) {
+  if (
+    !(await verifyRepairTargetGeneration(targetGenerationDir, targetBundleHash, contract, options))
+  ) {
     return repairNeedsInspectionResult(scoped, "repair-target-integrity-failed");
   }
   const carrierKind = commandInfo && commandInfo.kind === "desktop" ? "desktop" : "npm";
@@ -4017,17 +4355,26 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
   const profileOwnedMarker = !!(work.profileResolved && isIntactManaged(work.profileResolved));
   const ourRegistrationPresent = (work.owned && !!work.marker) || profileOwnedMarker;
   const isIncomplete = ourRegistrationPresent && work.status === "profile-entry-incomplete";
-  const foreignOrConflicting = work.status === "profile-entry-foreign-or-conflicting" && !profileOwnedMarker;
-  const damagedOrUnclear = ourRegistrationPresent && !isIncomplete && work.status !== "healthy"
-    && work.status !== "profile-entry-foreign-or-conflicting";
-  const healthyTarget = work.status === "healthy" && work.owned && work.marker
-    && work.marker.bundleHash === targetBundleHash;
+  const foreignOrConflicting =
+    work.status === "profile-entry-foreign-or-conflicting" && !profileOwnedMarker;
+  const damagedOrUnclear =
+    ourRegistrationPresent &&
+    !isIncomplete &&
+    work.status !== "healthy" &&
+    work.status !== "profile-entry-foreign-or-conflicting";
+  const healthyTarget =
+    work.status === "healthy" &&
+    work.owned &&
+    work.marker &&
+    work.marker.bundleHash === targetBundleHash;
 
   // "Already healthy and exactly the recorded target" converges without touching DSH.
   if (healthyTarget) {
     const latch = await readInspectionLatch(scoped);
     if (latch && latch.invalid) return inspectionLatchResult(latch);
-    try { await clearRepairOperation(scoped); } catch {}
+    try {
+      await clearRepairOperation(scoped);
+    } catch {}
     if (latch) await clearInspectionLatch(scoped);
     await cleanUnreferencedGenerations(targetBundleHash, options);
     return { status: "ok", updated: false, health: work, message: dshSuccessMessage(profile) };
@@ -4058,10 +4405,8 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
     carrierKind,
     createdAt: record && record.createdAt ? record.createdAt : now(),
   };
-  const writeState = (stateValue) => writeRepairOperation(
-    { ...baseRecord, state: stateValue, updatedAt: now() },
-    scoped
-  );
+  const writeState = (stateValue) =>
+    writeRepairOperation({ ...baseRecord, state: stateValue, updatedAt: now() }, scoped);
 
   if (state === "remove-pending") {
     // Persist the intent before the first destructive command; if the record
@@ -4078,19 +4423,27 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
       };
     }
     // Remove, then confirm the dependency is gone and the target generation survived.
-    const result = await runDshCommand([
-      "plugin", "--profile", profile, "remove", BRIDGE_PACKAGE_NAME,
-    ], { ...options, commandInfo: pnpmRuntime.commandInfo });
+    const result = await runDshCommand(
+      ["plugin", "--profile", profile, "remove", BRIDGE_PACKAGE_NAME],
+      { ...options, commandInfo: pnpmRuntime.commandInfo }
+    );
     let afterRemove = await inspectDeepSeekHarnessIntegration({ ...scoped, commandInfo });
     // Upstream remove leaves our exact profile link behind; clear it before
     // deciding the remove failed.
-    if (result.code === 0 && await clearRepairResidualLink(afterRemove, scoped)) {
+    if (result.code === 0 && (await clearRepairResidualLink(afterRemove, scoped))) {
       afterRemove = await inspectDeepSeekHarnessIntegration({ ...scoped, commandInfo });
     }
     const targetMarker = await readJson(path.join(targetGenerationDir, MANIFEST_FILE));
-    const targetIntact = !!(targetMarker && targetMarker.owner === MANAGED_OWNER
-      && targetMarker.bundleHash === targetBundleHash);
-    if (result.code !== 0 || (afterRemove.status !== "absent" && afterRemove.status !== "profile-missing") || !targetIntact) {
+    const targetIntact = !!(
+      targetMarker &&
+      targetMarker.owner === MANAGED_OWNER &&
+      targetMarker.bundleHash === targetBundleHash
+    );
+    if (
+      result.code !== 0 ||
+      (afterRemove.status !== "absent" && afterRemove.status !== "profile-missing") ||
+      !targetIntact
+    ) {
       await writeInspectionLatch(
         "repair-remove-failed",
         (result.stderr || result.stdout || `remove left state ${afterRemove.status}`).trim(),
@@ -4099,7 +4452,8 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
       return {
         status: "error",
         reason: "repair-remove-failed",
-        message: "dsh plugin remove did not cleanly remove the disabled plugin; repair can be retried",
+        message:
+          "dsh plugin remove did not cleanly remove the disabled plugin; repair can be retried",
         healthReason: afterRemove.status,
       };
     }
@@ -4134,19 +4488,27 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
 
   // Re-verify the final target right before the write: an interrupt between
   // remove and add can leave a damaged generation behind.
-  if (!(await verifyRepairTargetGeneration(targetGenerationDir, targetBundleHash, contract, options))) {
-    await writeInspectionLatch("repair-target-integrity-failed", "repair target failed verification before add", scoped);
+  if (
+    !(await verifyRepairTargetGeneration(targetGenerationDir, targetBundleHash, contract, options))
+  ) {
+    await writeInspectionLatch(
+      "repair-target-integrity-failed",
+      "repair target failed verification before add",
+      scoped
+    );
     return {
       status: "error",
       reason: "repair-target-integrity-failed",
-      message: "The DeepSeek Harness repair target failed verification before add; manual inspection is required",
+      message:
+        "The DeepSeek Harness repair target failed verification before add; manual inspection is required",
       manualInspectionRequired: true,
     };
   }
   // Add the recorded target generation and verify it landed healthy.
-  const addResult = await runDshCommand([
-    "plugin", "--profile", profile, "add", targetGenerationDir,
-  ], { ...options, commandInfo: pnpmRuntime.commandInfo });
+  const addResult = await runDshCommand(
+    ["plugin", "--profile", profile, "add", targetGenerationDir],
+    { ...options, commandInfo: pnpmRuntime.commandInfo }
+  );
   if (addResult.code !== 0) {
     await writeInspectionLatch(
       "repair-add-failed",
@@ -4181,11 +4543,16 @@ async function repairDisabledDshProfile(options, scoped, locked, record, runtime
   // or the manual reference), and before the shared cleanup it pauses.
   const latch = await readInspectionLatch(scoped);
   if (latch && latch.invalid) return inspectionLatchResult(latch);
-  try { await clearRepairOperation(scoped); } catch {}
+  try {
+    await clearRepairOperation(scoped);
+  } catch {}
   if (profile === WEB_PROFILE_NAME) await clearManualGenerationReference(options);
   if (latch) await clearInspectionLatch(scoped);
   await cleanUnreferencedGenerations(targetBundleHash, options);
-  if (!silent) console.log(`Clawd: DeepSeek Harness ${profile} repair ready (${targetBundleHash.slice(0, 12)})`);
+  if (!silent)
+    console.log(
+      `Clawd: DeepSeek Harness ${profile} repair ready (${targetBundleHash.slice(0, 12)})`
+    );
   const success = {
     status: "ok",
     updated: true,
@@ -4207,9 +4574,8 @@ async function syncDshProfile(options, target) {
   const scoped = { ...options, profile };
   const operation = options.operation || "install";
   const silent = options.silent === true;
-  const commandInfo = target.carrier && target.carrier.status === "available"
-    ? target.carrier.commandInfo
-    : null;
+  const commandInfo =
+    target.carrier && target.carrier.status === "available" ? target.carrier.commandInfo : null;
   try {
     const removalResidueHealth = managedProfileRemovalResidueHealth(
       await listManagedProfileRemovalResidues(scoped),
@@ -4218,7 +4584,10 @@ async function syncDshProfile(options, target) {
     if (removalResidueHealth) return managedProfileRemovalResidueResult(removalResidueHealth);
     const latch = await readInspectionLatch(scoped);
     if (latch && operation === "startup-sync") return inspectionLatchResult(latch);
-    const profileDir = resolveDshProfileDir(options.dshHome || resolveDshHome(options.env), profile);
+    const profileDir = resolveDshProfileDir(
+      options.dshHome || resolveDshHome(options.env),
+      profile
+    );
     if (operation === "startup-sync" && !(await exists(path.join(profileDir, "package.json")))) {
       return {
         status: "error",
@@ -4230,9 +4599,8 @@ async function syncDshProfile(options, target) {
     const currentVersion = await sourceClawdVersion(options);
     // manual reference is web-owned; desktop reads nothing here so an install
     // on desktop can never consume or clear web's anchor.
-    const manualReference = profile === WEB_PROFILE_NAME
-      ? await readManualGenerationReference(options)
-      : null;
+    const manualReference =
+      profile === WEB_PROFILE_NAME ? await readManualGenerationReference(options) : null;
     if (manualReference && manualReference.invalid) {
       return manualGenerationReferenceResult(manualReference, scoped);
     }
@@ -4244,11 +4612,12 @@ async function syncDshProfile(options, target) {
       return {
         status: "error",
         reason: before.status || "ownership-not-proven",
-        message: before.status === "generation-integrity-failed"
-          ? "The managed DSH bridge bytes no longer match their ownership marker; manual inspection is required"
-          : (before.status === "profile-corrupt"
-            ? `The DeepSeek Harness ${profile} profile manifest is unreadable; Clawd will not rewrite it automatically`
-            : "A foreign or conflicting DSH plugin uses the Clawd package name"),
+        message:
+          before.status === "generation-integrity-failed"
+            ? "The managed DSH bridge bytes no longer match their ownership marker; manual inspection is required"
+            : before.status === "profile-corrupt"
+              ? `The DeepSeek Harness ${profile} profile manifest is unreadable; Clawd will not rewrite it automatically`
+              : "A foreign or conflicting DSH plugin uses the Clawd package name",
         manualInspectionRequired: true,
       };
     }
@@ -4261,7 +4630,11 @@ async function syncDshProfile(options, target) {
       if (profile === DESKTOP_PROFILE_NAME) {
         // desktop is never driven by npx; the orchestrator only sends an
         // available carrier here, so this is a defensive fail-closed.
-        return { status: "error", reason: "carrier-unavailable", message: "DeepSeek Harness desktop command is unavailable" };
+        return {
+          status: "error",
+          reason: "carrier-unavailable",
+          message: "DeepSeek Harness desktop command is unavailable",
+        };
       }
       const markerContract = before.marker ? dshContractForMarker(before.marker) : null;
       if (before.marker && !markerContract) {
@@ -4291,7 +4664,9 @@ async function syncDshProfile(options, target) {
           manualInspectionRequired: true,
         };
       }
-      const assumedVersion = before.marker ? before.marker.installedDshVersion : noCliContract.artifactVersion;
+      const assumedVersion = before.marker
+        ? before.marker.installedDshVersion
+        : noCliContract.artifactVersion;
       const bundle = await readSourceBundle({ ...scoped, contract: noCliContract });
       if (before.status === "healthy" && before.marker.bundleHash === bundle.bundleHash) {
         if (latch) return inspectionLatchResult(latch);
@@ -4313,12 +4688,22 @@ async function syncDshProfile(options, target) {
             }
             await clearManualGenerationReference(options);
             await cleanUnreferencedGenerations(locked.marker.bundleHash, options);
-            return { status: "ok", updated: false, health: locked, message: dshSuccessMessage(profile) };
+            return {
+              status: "ok",
+              updated: false,
+              health: locked,
+              message: dshSuccessMessage(profile),
+            };
           } finally {
             await lock.release();
           }
         }
-        return { status: "ok", updated: false, health: before, message: dshSuccessMessage(profile) };
+        return {
+          status: "ok",
+          updated: false,
+          health: before,
+          message: dshSuccessMessage(profile),
+        };
       }
       if (operation !== "startup-sync") {
         const lock = await acquireMutationLock(options);
@@ -4356,31 +4741,42 @@ async function syncDshProfile(options, target) {
           // to the same artifact and DSH_HOME.
           const commands = [];
           if (before.status === "profile-entry-incomplete") {
-            commands.push(buildManualDshCommand([
-              "npx",
-              noCliContract.verifiedDshArtifact,
-              "plugin",
-              "--profile",
-              profile,
-              "remove",
-              BRIDGE_PACKAGE_NAME,
-            ], options));
+            commands.push(
+              buildManualDshCommand(
+                [
+                  "npx",
+                  noCliContract.verifiedDshArtifact,
+                  "plugin",
+                  "--profile",
+                  profile,
+                  "remove",
+                  BRIDGE_PACKAGE_NAME,
+                ],
+                options
+              )
+            );
           }
-          commands.push(buildManualDshCommand([
-            "npx",
-            noCliContract.verifiedDshArtifact,
-            "plugin",
-            "--profile",
-            profile,
-            "add",
-            generation.generationDir,
-          ], options));
+          commands.push(
+            buildManualDshCommand(
+              [
+                "npx",
+                noCliContract.verifiedDshArtifact,
+                "plugin",
+                "--profile",
+                profile,
+                "add",
+                generation.generationDir,
+              ],
+              options
+            )
+          );
           return {
             status: "error",
             reason: "cli-unavailable",
-            message: before.status === "profile-entry-incomplete"
-              ? "DeepSeek Harness was detected, but a global dsh CLI is not available; remove then add the plugin manually"
-              : "DeepSeek Harness was detected, but a global dsh CLI is not available",
+            message:
+              before.status === "profile-entry-incomplete"
+                ? "DeepSeek Harness was detected, but a global dsh CLI is not available; remove then add the plugin manually"
+                : "DeepSeek Harness was detected, but a global dsh CLI is not available",
             manualCommand: commands.join("\n"),
             manualBundleHash: generation.bundleHash,
             manualGenerationReferenced: true,
@@ -4389,7 +4785,11 @@ async function syncDshProfile(options, target) {
           await lock.release();
         }
       }
-      return { status: "error", reason: "cli-unavailable", message: "DeepSeek Harness CLI is not available" };
+      return {
+        status: "error",
+        reason: "cli-unavailable",
+        message: "DeepSeek Harness CLI is not available",
+      };
     }
     const dshVersion = target.carrier.version;
     const family = dshFamilyForVersion(dshVersion);
@@ -4405,21 +4805,34 @@ async function syncDshProfile(options, target) {
     const contract = dshTargetContract(family, dshVersion);
     const bundle = await readSourceBundle({ ...scoped, contract });
     if (
-      !pendingRecord
-      && !latch
-      && !manualReference
-      && before.status === "healthy"
-      && before.marker.bundleHash === bundle.bundleHash
+      !pendingRecord &&
+      !latch &&
+      !manualReference &&
+      before.status === "healthy" &&
+      before.marker.bundleHash === bundle.bundleHash
     ) {
       return { status: "ok", updated: false, health: before, message: dshSuccessMessage(profile) };
     }
-    if (!pendingRecord && before.owned && before.marker && before.marker.bundleHash !== bundle.bundleHash) {
+    if (
+      !pendingRecord &&
+      before.owned &&
+      before.marker &&
+      before.marker.bundleHash !== bundle.bundleHash
+    ) {
       const order = compareVersions(before.marker.sourceClawdVersion, currentVersion);
       if (order === 1) {
-        return { status: "skipped", reason: "newer-managed-generation", message: "A newer Clawd bridge generation is already installed" };
+        return {
+          status: "skipped",
+          reason: "newer-managed-generation",
+          message: "A newer Clawd bridge generation is already installed",
+        };
       }
       if ((order === 0 || order === null) && operation === "startup-sync") {
-        return { status: "error", reason: "generation-conflict", message: "Managed DSH bridge version/hash conflict requires explicit inspection" };
+        return {
+          status: "error",
+          reason: "generation-conflict",
+          message: "Managed DSH bridge version/hash conflict requires explicit inspection",
+        };
       }
     }
 
@@ -4457,7 +4870,11 @@ async function syncDshProfile(options, target) {
         if (operationRecord || ourIncomplete) {
           const repairPnpm = await resolvePnpmRuntime(commandInfo, options);
           if (!repairPnpm.available) {
-            return { status: "error", reason: "pnpm-unavailable", message: "pnpm is required by dsh plugin repair" };
+            return {
+              status: "error",
+              reason: "pnpm-unavailable",
+              message: "pnpm is required by dsh plugin repair",
+            };
           }
           return await repairDisabledDshProfile(options, scoped, locked, operationRecord, {
             commandInfo,
@@ -4490,19 +4907,36 @@ async function syncDshProfile(options, target) {
           await clearManualGenerationReference(options);
           await cleanUnreferencedGenerations(locked.marker.bundleHash, options);
         }
-        return { status: "ok", updated: false, health: locked, message: dshSuccessMessage(profile) };
+        return {
+          status: "ok",
+          updated: false,
+          health: locked,
+          message: dshSuccessMessage(profile),
+        };
       }
       const pnpmRuntime = await resolvePnpmRuntime(commandInfo, options);
       if (!pnpmRuntime.available) {
-        return { status: "error", reason: "pnpm-unavailable", message: "pnpm is required by dsh plugin add" };
+        return {
+          status: "error",
+          reason: "pnpm-unavailable",
+          message: "pnpm is required by dsh plugin add",
+        };
       }
       if (locked.owned && locked.marker) {
         const lockedOrder = compareVersions(locked.marker.sourceClawdVersion, currentVersion);
         if (lockedOrder === 1) {
-          return { status: "skipped", reason: "newer-managed-generation", message: "A newer Clawd bridge generation is already installed" };
+          return {
+            status: "skipped",
+            reason: "newer-managed-generation",
+            message: "A newer Clawd bridge generation is already installed",
+          };
         }
         if ((lockedOrder === 0 || lockedOrder === null) && operation === "startup-sync") {
-          return { status: "error", reason: "generation-conflict", message: "Managed DSH bridge version/hash conflict requires explicit inspection" };
+          return {
+            status: "error",
+            reason: "generation-conflict",
+            message: "Managed DSH bridge version/hash conflict requires explicit inspection",
+          };
         }
       }
       const generation = await promoteGeneration(bundle, { ...options, contract, dshVersion });
@@ -4517,9 +4951,10 @@ async function syncDshProfile(options, target) {
         manifest: await readFileStateHash(manifestPath),
         lockfile: await readFileStateHash(lockfilePath),
       };
-      const result = await runDshCommand([
-        "plugin", "--profile", profile, "add", generation.generationDir,
-      ], { ...options, commandInfo: pnpmRuntime.commandInfo });
+      const result = await runDshCommand(
+        ["plugin", "--profile", profile, "add", generation.generationDir],
+        { ...options, commandInfo: pnpmRuntime.commandInfo }
+      );
       if (result.code !== 0) {
         const failedHealth = await inspectDeepSeekHarnessIntegration({ ...scoped, commandInfo });
         const unknown = isUnknownCommandResult(result);
@@ -4530,10 +4965,11 @@ async function syncDshProfile(options, target) {
         };
         // A changed or unreadable manifest/lock is proof of a partial mutation
         // even when the health fingerprint still matches.
-        const fileMutated = beforeAdd.manifest !== afterAdd.manifest
-          || beforeAdd.lockfile !== afterAdd.lockfile
-          || afterAdd.manifest === "unreadable"
-          || afterAdd.lockfile === "unreadable";
+        const fileMutated =
+          beforeAdd.manifest !== afterAdd.manifest ||
+          beforeAdd.lockfile !== afterAdd.lockfile ||
+          afterAdd.manifest === "unreadable" ||
+          afterAdd.lockfile === "unreadable";
         if (unknown || changed || fileMutated) {
           await writeInspectionLatch(
             unknown ? "plugin-add-unknown" : "plugin-add-partial-mutation",
@@ -4543,27 +4979,39 @@ async function syncDshProfile(options, target) {
           return {
             status: "error",
             reason: "inspection-required",
-            message: (result.stderr || result.stdout || "dsh plugin add had an unknown or partial result").trim(),
-            manualCommand: buildManualDshCommand([
-              "dsh", "plugin", "--profile", profile, "add", generation.generationDir,
-            ], options),
+            message: (
+              result.stderr ||
+              result.stdout ||
+              "dsh plugin add had an unknown or partial result"
+            ).trim(),
+            manualCommand: buildManualDshCommand(
+              ["dsh", "plugin", "--profile", profile, "add", generation.generationDir],
+              options
+            ),
             manualBundleHash: generation.bundleHash,
             manualInspectionRequired: true,
           };
         }
-        const discarded = await discardCreatedGenerationIfUnreferenced(generation, failedHealth, options);
+        const discarded = await discardCreatedGenerationIfUnreferenced(
+          generation,
+          failedHealth,
+          options
+        );
         return {
           status: "error",
           reason: "plugin-add-failed",
           message: (result.stderr || result.stdout || "dsh plugin add failed").trim(),
           // The command only helps if the staged generation still exists; a
           // discarded generation would point the user at a deleted directory.
-          ...(discarded && discarded.removed ? {} : {
-            manualCommand: buildManualDshCommand([
-              "dsh", "plugin", "--profile", profile, "add", generation.generationDir,
-            ], options),
-            manualBundleHash: generation.bundleHash,
-          }),
+          ...(discarded && discarded.removed
+            ? {}
+            : {
+                manualCommand: buildManualDshCommand(
+                  ["dsh", "plugin", "--profile", profile, "add", generation.generationDir],
+                  options
+                ),
+                manualBundleHash: generation.bundleHash,
+              }),
         };
       }
       const after = await inspectDeepSeekHarnessIntegration({
@@ -4585,7 +5033,10 @@ async function syncDshProfile(options, target) {
       // Clear this side's latch before cleanup so it does not pause it.
       if (lockedLatch) await clearInspectionLatch(scoped);
       await cleanUnreferencedGenerations(generation.bundleHash, options);
-      if (!silent) console.log(`Clawd: DeepSeek Harness ${profile} bridge ready (${generation.bundleHash.slice(0, 12)})`);
+      if (!silent)
+        console.log(
+          `Clawd: DeepSeek Harness ${profile} bridge ready (${generation.bundleHash.slice(0, 12)})`
+        );
       const success = {
         status: "ok",
         updated: true,
@@ -4614,9 +5065,8 @@ async function syncDshProfile(options, target) {
 async function uninstallDshProfile(options, target) {
   const profile = target.profile;
   const scoped = { ...options, profile };
-  const commandInfo = target.carrier && target.carrier.status === "available"
-    ? target.carrier.commandInfo
-    : null;
+  const commandInfo =
+    target.carrier && target.carrier.status === "available" ? target.carrier.commandInfo : null;
   try {
     const removalResidueHealth = managedProfileRemovalResidueHealth(
       await listManagedProfileRemovalResidues(scoped),
@@ -4628,9 +5078,8 @@ async function uninstallDshProfile(options, target) {
     // is pausing shared cleanup and cannot be proven ours.
     if (latch && latch.invalid) return inspectionLatchResult(latch);
     // manual reference is web-owned; desktop must never clear or rewrite it.
-    const manualReference = profile === WEB_PROFILE_NAME
-      ? await readManualGenerationReference(options)
-      : null;
+    const manualReference =
+      profile === WEB_PROFILE_NAME ? await readManualGenerationReference(options) : null;
     if (manualReference && manualReference.invalid) {
       return manualGenerationReferenceResult(manualReference, scoped);
     }
@@ -4649,10 +5098,16 @@ async function uninstallDshProfile(options, target) {
             };
           }
           if (profile === WEB_PROFILE_NAME) await clearManualGenerationReference(options);
-          try { await clearRepairOperation(scoped); } catch {}
+          try {
+            await clearRepairOperation(scoped);
+          } catch {}
           const cleanup = await cleanUnreferencedGenerations(null, options);
           const warning = dshCleanupPausedWarning(cleanup);
-          return { status: "skipped", reason: "bridge-not-installed", ...(warning ? { warnings: [warning] } : {}) };
+          return {
+            status: "skipped",
+            reason: "bridge-not-installed",
+            ...(warning ? { warnings: [warning] } : {}),
+          };
         } finally {
           await lock.release();
         }
@@ -4695,10 +5150,16 @@ async function uninstallDshProfile(options, target) {
         if (lockedLatch && lockedLatch.invalid) return inspectionLatchResult(lockedLatch);
         if (profile === WEB_PROFILE_NAME) await clearManualGenerationReference(options);
         if (lockedLatch) await clearInspectionLatch(scoped);
-        try { await clearRepairOperation(scoped); } catch {}
+        try {
+          await clearRepairOperation(scoped);
+        } catch {}
         const cleanup = await cleanUnreferencedGenerations(null, options);
         const warning = dshCleanupPausedWarning(cleanup);
-        return { status: "skipped", reason: "bridge-not-installed", ...(warning ? { warnings: [warning] } : {}) };
+        return {
+          status: "skipped",
+          reason: "bridge-not-installed",
+          ...(warning ? { warnings: [warning] } : {}),
+        };
       } finally {
         await lock.release();
       }
@@ -4714,7 +5175,11 @@ async function uninstallDshProfile(options, target) {
       if (profile === DESKTOP_PROFILE_NAME) {
         // desktop is never removed with npx; the orchestrator only sends an
         // available carrier here, so this is a defensive fail-closed.
-        return { status: "error", reason: "carrier-unavailable", message: "DeepSeek Harness desktop command is unavailable" };
+        return {
+          status: "error",
+          reason: "carrier-unavailable",
+          message: "DeepSeek Harness desktop command is unavailable",
+        };
       }
       const removalContract = dshContractForMarker(before.marker);
       if (!removalContract) {
@@ -4746,11 +5211,11 @@ async function uninstallDshProfile(options, target) {
         try {
           const locked = await inspectDeepSeekHarnessIntegration({ ...scoped, commandInfo });
           if (
-            locked.status !== "managed-residue"
-            || !hasMutableManagedState(locked)
-            || !locked.owned
-            || !locked.marker
-            || locked.marker.bundleHash !== before.marker.bundleHash
+            locked.status !== "managed-residue" ||
+            !hasMutableManagedState(locked) ||
+            !locked.owned ||
+            !locked.marker ||
+            locked.marker.bundleHash !== before.marker.bundleHash
           ) {
             return {
               status: "error",
@@ -4786,15 +5251,18 @@ async function uninstallDshProfile(options, target) {
         status: "error",
         reason: "cli-unavailable",
         message: "DeepSeek Harness CLI is unavailable; the managed plugin was left installed",
-        manualCommand: buildManualDshCommand([
-          "npx",
-          removalTarget.verifiedDshArtifact,
-          "plugin",
-          "--profile",
-          profile,
-          "remove",
-          BRIDGE_PACKAGE_NAME,
-        ], options),
+        manualCommand: buildManualDshCommand(
+          [
+            "npx",
+            removalTarget.verifiedDshArtifact,
+            "plugin",
+            "--profile",
+            profile,
+            "remove",
+            BRIDGE_PACKAGE_NAME,
+          ],
+          options
+        ),
         manualBundleHash: before.marker.bundleHash,
       };
     }
@@ -4836,12 +5304,16 @@ async function uninstallDshProfile(options, target) {
         };
       }
       if (
-        !hasMutableManagedState(locked)
-        || !locked.owned
-        || !locked.marker
-        || locked.marker.bundleHash !== before.marker.bundleHash
+        !hasMutableManagedState(locked) ||
+        !locked.owned ||
+        !locked.marker ||
+        locked.marker.bundleHash !== before.marker.bundleHash
       ) {
-        return { status: "error", reason: "ownership-changed", message: "DSH plugin ownership changed before removal" };
+        return {
+          status: "error",
+          reason: "ownership-changed",
+          message: "DSH plugin ownership changed before removal",
+        };
       }
       const lockedLatch = await readInspectionLatch(scoped);
       if (lockedLatch && lockedLatch.invalid) return inspectionLatchResult(lockedLatch);
@@ -4850,11 +5322,16 @@ async function uninstallDshProfile(options, target) {
       }
       const pnpmRuntime = await resolvePnpmRuntime(commandInfo, options);
       if (!pnpmRuntime.available) {
-        return { status: "error", reason: "pnpm-unavailable", message: "pnpm is required by dsh plugin remove" };
+        return {
+          status: "error",
+          reason: "pnpm-unavailable",
+          message: "pnpm is required by dsh plugin remove",
+        };
       }
-      const result = await runDshCommand([
-        "plugin", "--profile", profile, "remove", BRIDGE_PACKAGE_NAME,
-      ], { ...options, commandInfo: pnpmRuntime.commandInfo });
+      const result = await runDshCommand(
+        ["plugin", "--profile", profile, "remove", BRIDGE_PACKAGE_NAME],
+        { ...options, commandInfo: pnpmRuntime.commandInfo }
+      );
       if (result.code !== 0) {
         const failedHealth = await inspectDeepSeekHarnessIntegration({ ...scoped, commandInfo });
         const unknown = isUnknownCommandResult(result);
@@ -4868,7 +5345,11 @@ async function uninstallDshProfile(options, target) {
           return {
             status: "error",
             reason: "inspection-required",
-            message: (result.stderr || result.stdout || "dsh plugin remove had an unknown or partial result").trim(),
+            message: (
+              result.stderr ||
+              result.stdout ||
+              "dsh plugin remove had an unknown or partial result"
+            ).trim(),
             manualInspectionRequired: true,
           };
         }
@@ -4882,13 +5363,18 @@ async function uninstallDshProfile(options, target) {
       if (after.status === "managed-residue") {
         const cleanup = await unlinkManagedProfileResidue(after, scoped);
         if (!cleanup.removed) {
-          await writeInspectionLatch("plugin-remove-residue-cleanup-failed", cleanup.reason, scoped);
+          await writeInspectionLatch(
+            "plugin-remove-residue-cleanup-failed",
+            cleanup.reason,
+            scoped
+          );
           return {
             status: "error",
             reason: "inspection-required",
             healthReason: after.status,
             cleanupReason: cleanup.reason,
-            message: "dsh plugin remove left a profile-local package residue that could not be safely unlinked",
+            message:
+              "dsh plugin remove left a profile-local package residue that could not be safely unlinked",
             manualInspectionRequired: true,
           };
         }
@@ -4907,10 +5393,17 @@ async function uninstallDshProfile(options, target) {
       if (profile === WEB_PROFILE_NAME) await clearManualGenerationReference(options);
       // Clear this side's resolved latch and record before the shared cleanup.
       if (lockedLatch) await clearInspectionLatch(scoped);
-      try { await clearRepairOperation(scoped); } catch {}
+      try {
+        await clearRepairOperation(scoped);
+      } catch {}
       const cleanup = await cleanUnreferencedGenerations(null, options);
       const warning = dshCleanupPausedWarning(cleanup);
-      return { status: "ok", removed: true, updated: true, ...(warning ? { warnings: [warning] } : {}) };
+      return {
+        status: "ok",
+        removed: true,
+        updated: true,
+        ...(warning ? { warnings: [warning] } : {}),
+      };
     } finally {
       await lock.release();
     }
@@ -4936,7 +5429,7 @@ function dshOutcome(result) {
 
 function dshFailureWarning(entry) {
   const message = entry.result
-    ? (entry.result.message || entry.result.reason || "failed")
+    ? entry.result.message || entry.result.reason || "failed"
     : dshDiagnoseMessage(entry.target);
   return `${entry.profile}: ${message}`;
 }
@@ -4992,19 +5485,26 @@ function dshOwnershipFailureResult(target, profile, kind) {
     };
   }
   const status = target.health && target.health.status;
-  const message = status === "generation-integrity-failed"
-    ? "The managed DSH bridge bytes no longer match their ownership marker; manual inspection is required"
-    : (status === "profile-corrupt"
-      ? `The DeepSeek Harness ${profile} profile manifest is unreadable; Clawd will not rewrite it automatically`
-      : "A foreign or conflicting DSH plugin uses the Clawd package name");
-  return { status: "error", reason: status || "ownership-not-proven", message, manualInspectionRequired: true };
+  const message =
+    status === "generation-integrity-failed"
+      ? "The managed DSH bridge bytes no longer match their ownership marker; manual inspection is required"
+      : status === "profile-corrupt"
+        ? `The DeepSeek Harness ${profile} profile manifest is unreadable; Clawd will not rewrite it automatically`
+        : "A foreign or conflicting DSH plugin uses the Clawd package name";
+  return {
+    status: "error",
+    reason: status || "ownership-not-proven",
+    message,
+    manualInspectionRequired: true,
+  };
 }
 
 function dshUnsupportedVersionResult(target, profile, kind) {
-  const detected = (target.carrier && target.carrier.version)
-    || (target.health && target.health.detectedDshVersion)
-    || (target.discovery && target.discovery.staticVersion)
-    || null;
+  const detected =
+    (target.carrier && target.carrier.version) ||
+    (target.health && target.health.detectedDshVersion) ||
+    (target.discovery && target.discovery.staticVersion) ||
+    null;
   if (kind === "uninstall") {
     return {
       status: "error",
@@ -5035,8 +5535,12 @@ async function dshDiagnoseResult(target, options, kind) {
   let result;
   if (reason === "residue-unreadable" || reason === "removal-residue") {
     result = managedProfileRemovalResidueResult(target.health);
-  } else if (reason === "latch-unreadable" || reason === "latch-invalid" || reason === "inspection-required") {
-    result = inspectionLatchResult(target.health && target.health.inspectionLatch || null);
+  } else if (
+    reason === "latch-unreadable" ||
+    reason === "latch-invalid" ||
+    reason === "inspection-required"
+  ) {
+    result = inspectionLatchResult((target.health && target.health.inspectionLatch) || null);
   } else if (reason === "manual-reference-unreadable" || reason === "manual-reference-invalid") {
     result = manualGenerationReferenceResult(await readManualGenerationReference(scoped), scoped);
   } else if (reason === "version-unsupported") {
@@ -5048,28 +5552,38 @@ async function dshDiagnoseResult(target, options, kind) {
       message: `DeepSeek Harness ${profile} profile is missing; use Settings Repair to initialize it`,
     };
   } else if (
-    (reason === "registration-unknown" || reason === "foreign-package" || reason === "integrity-failed")
-    && target.evidence
-    && target.evidence.operationRecord === "present"
+    (reason === "registration-unknown" ||
+      reason === "foreign-package" ||
+      reason === "integrity-failed") &&
+    target.evidence &&
+    target.evidence.operationRecord === "present"
   ) {
     // A repair was in progress; a foreign or unprovable package must not be
     // "repaired" from the record alone, so report and keep the record.
     result = {
       status: "error",
       reason: "repair-needs-inspection",
-      message: "A DeepSeek Harness repair is in progress but this profile is now owned by something else or cannot be confirmed; manual inspection is required",
+      message:
+        "A DeepSeek Harness repair is in progress but this profile is now owned by something else or cannot be confirmed; manual inspection is required",
       repairPath: repairOperationPath(scoped),
       manualInspectionRequired: true,
     };
-  } else if (reason === "foreign-package" || reason === "integrity-failed" || reason === "registration-unknown"
-    || reason === "profile-corrupt" || reason === "profile-unreadable" || reason === "profile-symlink"
-    || reason === "source-unavailable") {
+  } else if (
+    reason === "foreign-package" ||
+    reason === "integrity-failed" ||
+    reason === "registration-unknown" ||
+    reason === "profile-corrupt" ||
+    reason === "profile-unreadable" ||
+    reason === "profile-symlink" ||
+    reason === "source-unavailable"
+  ) {
     result = dshOwnershipFailureResult(target, profile, kind);
   } else if (reason === "repair-record-invalid" || reason === "repair-record-unreadable") {
     result = {
       status: "error",
       reason,
-      message: "The DeepSeek Harness repair operation record cannot be used; manual inspection is required",
+      message:
+        "The DeepSeek Harness repair operation record cannot be used; manual inspection is required",
       repairPath: repairOperationPath(scoped),
       manualInspectionRequired: true,
     };
@@ -5090,17 +5604,22 @@ async function dshDiagnoseResult(target, options, kind) {
 // One target runs its profile flow only when it is mutable, or when web can
 // fall back to the manual npx path. Everything else is reported, not run.
 async function runDshTarget(options, operation, target, kind) {
-  const runsFlow = target.role === "mutable"
-    || (target.profile === WEB_PROFILE_NAME && target.role === "diagnose" && target.manualFallback === true);
+  const runsFlow =
+    target.role === "mutable" ||
+    (target.profile === WEB_PROFILE_NAME &&
+      target.role === "diagnose" &&
+      target.manualFallback === true);
   let entry;
   if (!runsFlow) {
-    const result = target.role === "diagnose" ? await dshDiagnoseResult(target, options, kind) : null;
+    const result =
+      target.role === "diagnose" ? await dshDiagnoseResult(target, options, kind) : null;
     entry = { profile: target.profile, role: target.role, reason: target.reason, result, target };
   } else {
     try {
-      const result = kind === "uninstall"
-        ? await uninstallDshProfile(options, target)
-        : await syncDshProfile(options, target);
+      const result =
+        kind === "uninstall"
+          ? await uninstallDshProfile(options, target)
+          : await syncDshProfile(options, target);
       entry = { profile: target.profile, role: target.role, reason: target.reason, result, target };
     } catch (err) {
       // A failure on one side never stops the other side from being processed.
@@ -5158,22 +5677,27 @@ function summarizeDshInstallResults(entries) {
   const targets = dshTargetsMap(entries);
   if (successes.length) {
     const warnings = failures.map(dshFailureWarning);
-    const webFailure = failures.find((entry) => entry.profile === WEB_PROFILE_NAME
-      && entry.result
-      && entry.result.manualCommand);
+    const webFailure = failures.find(
+      (entry) => entry.profile === WEB_PROFILE_NAME && entry.result && entry.result.manualCommand
+    );
     // Keep the single-target result shape (updated / generation / health) the
     // callers already read; only message, warnings and targets are summarized.
     const merged = { ...successes[0].result };
     merged.updated = successes.some((entry) => entry.result.updated === true);
     const desktopSuccess = successes.find((entry) => entry.profile === DESKTOP_PROFILE_NAME);
     if (desktopSuccess) {
-      if (desktopSuccess.result.firstInstall !== undefined) merged.firstInstall = desktopSuccess.result.firstInstall;
-      if (desktopSuccess.result.restartRequired !== undefined) merged.restartRequired = desktopSuccess.result.restartRequired;
+      if (desktopSuccess.result.firstInstall !== undefined)
+        merged.firstInstall = desktopSuccess.result.firstInstall;
+      if (desktopSuccess.result.restartRequired !== undefined)
+        merged.restartRequired = desktopSuccess.result.restartRequired;
     }
     return {
       ...merged,
       status: "ok",
-      message: successes.map((entry) => entry.result.message).filter(Boolean).join(" "),
+      message: successes
+        .map((entry) => entry.result.message)
+        .filter(Boolean)
+        .join(" "),
       ...(warnings.length ? { warnings } : {}),
       ...(webFailure ? { manualCommand: webFailure.result.manualCommand } : {}),
       targets,
@@ -5188,9 +5712,9 @@ function summarizeDshInstallResults(entries) {
       targets,
     };
   }
-  const skipped = entries.find((entry) => entry.role !== "not-applicable"
-    && entry.result
-    && entry.result.status === "skipped");
+  const skipped = entries.find(
+    (entry) => entry.role !== "not-applicable" && entry.result && entry.result.status === "skipped"
+  );
   if (skipped) return { ...skipped.result, targets };
   const parts = entries.map((entry) => `${entry.profile}: ${entry.reason || "not-applicable"}`);
   let message = `No applicable DeepSeek Harness target (${parts.join("; ")})`;
@@ -5212,8 +5736,9 @@ function dshUninstallConclusionFields(entry) {
   return {
     ...fields,
     reason: "uninstall-unconfirmed",
-    message: fields.message
-      || `DeepSeek Harness ${entry.profile} still has a Clawd registration, or it could not be confirmed, after uninstall`,
+    message:
+      fields.message ||
+      `DeepSeek Harness ${entry.profile} still has a Clawd registration, or it could not be confirmed, after uninstall`,
   };
 }
 
@@ -5258,7 +5783,9 @@ function summarizeDshUninstallResults(entries) {
   }
   const participants = entries.filter((entry) => entry.role !== "not-applicable");
   const anyFailed = participants.some((entry) => dshOutcome(entry.result) === "failed");
-  const removedSomething = participants.some((entry) => entry.result && entry.result.status === "ok");
+  const removedSomething = participants.some(
+    (entry) => entry.result && entry.result.status === "ok"
+  );
   if (removedSomething) {
     return {
       status: "ok",
@@ -5295,9 +5822,10 @@ function dshNoticeOutcome(operation, entry) {
   const result = entry.result;
   // A failed result can still hand the user a manual command (e.g. no global
   // CLI); it must reach the notice rules together with the failure.
-  const manualCommands = typeof (result && result.manualCommand) === "string" && result.manualCommand
-    ? result.manualCommand.split("\n")
-    : null;
+  const manualCommands =
+    typeof (result && result.manualCommand) === "string" && result.manualCommand
+      ? result.manualCommand.split("\n")
+      : null;
   const manualBundleHash = (result && result.manualBundleHash) || null;
   const asFailure = (reason, message) => ({
     operation,
@@ -5306,7 +5834,7 @@ function dshNoticeOutcome(operation, entry) {
     failure: {
       reason: reason || entry.reason || "unexpected-error",
       targetReason: (result && (result.targetReason || result.reason)) || entry.reason || null,
-      message: message !== undefined ? message : (result ? result.message : null),
+      message: message !== undefined ? message : result ? result.message : null,
       residuePath: result && result.residuePath,
       referencePath: result && result.referencePath,
       lockPath: result && result.lockPath,
@@ -5335,8 +5863,9 @@ function dshNoticeOutcome(operation, entry) {
   return {
     operation,
     status: result.status,
-    removedOk: result.status === "ok"
-      || (result.status === "skipped" && result.reason === "bridge-not-installed"),
+    removedOk:
+      result.status === "ok" ||
+      (result.status === "skipped" && result.reason === "bridge-not-installed"),
     bundleHash: result.generation ? path.basename(result.generation) : null,
     restartRequired: result.restartRequired === true,
     firstInstall: result.firstInstall === true,
@@ -5355,9 +5884,12 @@ async function applyDshNotices(frozen, operation, entries, result) {
     const outcome = dshNoticeOutcome(operation, entry);
     try {
       const applied = await applyDshNoticeOutcome(managedRoot, entry.profile, outcome);
-      if (applied && applied.error) warnings.push(`${entry.profile}: notice write skipped (${applied.error})`);
+      if (applied && applied.error)
+        warnings.push(`${entry.profile}: notice write skipped (${applied.error})`);
     } catch (err) {
-      warnings.push(`${entry.profile}: notice write skipped (${err && err.message ? err.message : err})`);
+      warnings.push(
+        `${entry.profile}: notice write skipped (${err && err.message ? err.message : err})`
+      );
     }
   }
   if (!warnings.length) return result;
@@ -5372,7 +5904,11 @@ async function syncDeepSeekHarnessIntegration(options = {}) {
       let desktopDiscovery = null;
       if (!(await isDshInstalled(frozen))) {
         if (typeof frozen.dshInstalled === "boolean") {
-          return { status: "skipped", reason: "dsh-not-found", message: "DeepSeek Harness is not installed" };
+          return {
+            status: "skipped",
+            reason: "dsh-not-found",
+            message: "DeepSeek Harness is not installed",
+          };
         }
         // Keep isDshInstalled() scoped to DSH home/CLI for its unit contract;
         // a found desktop then lets resolveDshTargets classify an unlaunched profile.
@@ -5398,10 +5934,16 @@ async function syncDeepSeekHarnessIntegration(options = {}) {
               message: "DeepSeek Harness desktop installation could not be verified",
             };
           }
-          return { status: "skipped", reason: "dsh-not-found", message: "DeepSeek Harness is not installed" };
+          return {
+            status: "skipped",
+            reason: "dsh-not-found",
+            message: "DeepSeek Harness is not installed",
+          };
         }
       }
-      const targetOptions = desktopDiscovery ? Object.freeze({ ...frozen, desktopDiscovery }) : frozen;
+      const targetOptions = desktopDiscovery
+        ? Object.freeze({ ...frozen, desktopDiscovery })
+        : frozen;
       const targets = await resolveDshTargets(targetOptions, { operation });
       const run = await runDshTargets(frozen, operation, targets, "sync");
       const entries = [run.web, run.desktop];
@@ -5480,14 +6022,19 @@ function remoteSamePath(left, right, options = {}) {
 
 function normalizeRemoteDeployment(value, options = {}) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-  if (value.kind !== "ssh-remote" || value.descriptorVersion !== REMOTE_DESCRIPTOR_VERSION) return null;
-  if (typeof value.installId !== "string" || !REMOTE_INSTALL_ID_RE.test(value.installId)) return null;
+  if (value.kind !== "ssh-remote" || value.descriptorVersion !== REMOTE_DESCRIPTOR_VERSION)
+    return null;
+  if (typeof value.installId !== "string" || !REMOTE_INSTALL_ID_RE.test(value.installId))
+    return null;
   if (typeof value.profileId !== "string" || !REMOTE_SAFE_ID_RE.test(value.profileId)) return null;
-  if (typeof value.runtimeKey !== "string" || !REMOTE_SAFE_ID_RE.test(value.runtimeKey)) return null;
+  if (typeof value.runtimeKey !== "string" || !REMOTE_SAFE_ID_RE.test(value.runtimeKey))
+    return null;
   if (!Number.isInteger(value.layoutVersion) || value.layoutVersion <= 0) return null;
   const pathApi = remotePlatformPath(options);
-  if (typeof value.identityPath !== "string" || !pathApi.isAbsolute(value.identityPath)) return null;
-  if (typeof value.hostPrefixPath !== "string" || !pathApi.isAbsolute(value.hostPrefixPath)) return null;
+  if (typeof value.identityPath !== "string" || !pathApi.isAbsolute(value.identityPath))
+    return null;
+  if (typeof value.hostPrefixPath !== "string" || !pathApi.isAbsolute(value.hostPrefixPath))
+    return null;
   // Fixed field order: the generation id hashes this exact JSON.
   return {
     kind: "ssh-remote",
@@ -5508,9 +6055,7 @@ function canonicalRemoteDeployment(value, options = {}) {
 
 function remoteHomeNamespace(canonicalDshHome, options = {}) {
   const platform = options.platform || process.platform;
-  const normalized = platform === "win32"
-    ? canonicalDshHome.toLowerCase()
-    : canonicalDshHome;
+  const normalized = platform === "win32" ? canonicalDshHome.toLowerCase() : canonicalDshHome;
   return crypto.createHash("sha256").update(normalized.replace(/\\/g, "/"), "utf8").digest("hex");
 }
 
@@ -5520,11 +6065,14 @@ function remoteHomeNamespace(canonicalDshHome, options = {}) {
 function resolveRemoteInstallRoot(remoteRoot, installId, options = {}) {
   const pathApi = remotePlatformPath(options);
   if (typeof remoteRoot !== "string" || !pathApi.isAbsolute(remoteRoot)) {
-    throw new Error("A remote deployment root is required for the remote DeepSeek Harness installer");
+    throw new Error(
+      "A remote deployment root is required for the remote DeepSeek Harness installer"
+    );
   }
-  const resolvedRemoteRoot = (options.platform || process.platform) === process.platform
-    ? resolveCanonicalLocalPath(remoteRoot, options)
-    : pathApi.resolve(remoteRoot);
+  const resolvedRemoteRoot =
+    (options.platform || process.platform) === process.platform
+      ? resolveCanonicalLocalPath(remoteRoot, options)
+      : pathApi.resolve(remoteRoot);
   return pathApi.join(resolvedRemoteRoot, installId);
 }
 
@@ -5539,7 +6087,11 @@ function remoteInstallRoots(options = {}) {
     throw new Error("A canonical DSH home is required for the remote DeepSeek Harness installer");
   }
   const installRoot = resolveRemoteInstallRoot(options.remoteRoot, installId, options);
-  const homeRoot = pathApi.join(installRoot, "homes", remoteHomeNamespace(canonicalDshHome, options));
+  const homeRoot = pathApi.join(
+    installRoot,
+    "homes",
+    remoteHomeNamespace(canonicalDshHome, options)
+  );
   return {
     installRoot,
     homeRoot,
@@ -5563,31 +6115,45 @@ async function promoteRemoteGeneration(bundle, deployment, options = {}) {
   const generationDir = path.join(roots.generationsDir, generationId);
   await fsp.mkdir(roots.generationsDir, { recursive: true });
   const existing = await readJson(path.join(generationDir, MANIFEST_FILE));
-  const existingDeployment = existing ? canonicalRemoteDeployment(existing.deployment, options) : null;
-  const existingContract = existing ? dshContractForMarker(existing) : null;
-  const existingHash = existing && existingContract
-    ? await hashBridgeDirectory(generationDir, existingContract)
+  const existingDeployment = existing
+    ? canonicalRemoteDeployment(existing.deployment, options)
     : null;
+  const existingContract = existing ? dshContractForMarker(existing) : null;
+  const existingHash =
+    existing && existingContract
+      ? await hashBridgeDirectory(generationDir, existingContract)
+      : null;
   if (
-    existing
-    && existing.owner === MANAGED_OWNER
-    && existing.schemaVersion === MANIFEST_SCHEMA_VERSION
-    && existing.protocolVersion === BRIDGE_PROTOCOL_VERSION
-    && existing.bundleHash === bundle.bundleHash
-    && existing.generationId === generationId
-    && existingDeployment === canonicalDeployment
-    && existingContract
-    && existingContract.supportedDshRange === contract.supportedDshRange
-    && existingHash === bundle.bundleHash
+    existing &&
+    existing.owner === MANAGED_OWNER &&
+    existing.schemaVersion === MANIFEST_SCHEMA_VERSION &&
+    existing.protocolVersion === BRIDGE_PROTOCOL_VERSION &&
+    existing.bundleHash === bundle.bundleHash &&
+    existing.generationId === generationId &&
+    existingDeployment === canonicalDeployment &&
+    existingContract &&
+    existingContract.supportedDshRange === contract.supportedDshRange &&
+    existingHash === bundle.bundleHash
   ) {
-    return { generationDir, generationId, bundleHash: bundle.bundleHash, created: false, manifest: existing };
+    return {
+      generationDir,
+      generationId,
+      bundleHash: bundle.bundleHash,
+      created: false,
+      manifest: existing,
+    };
   }
   if (await exists(generationDir)) {
     // A remote generation is immutable. Never patch bytes or a descriptor in
     // place: the caller's deployment would silently keep an older identity.
-    throw new Error(`Remote DSH generation exists without a matching deployment marker: ${generationDir}`);
+    throw new Error(
+      `Remote DSH generation exists without a matching deployment marker: ${generationDir}`
+    );
   }
-  const stagingDir = path.join(roots.generationsDir, `.staging-${process.pid}-${crypto.randomUUID()}`);
+  const stagingDir = path.join(
+    roots.generationsDir,
+    `.staging-${process.pid}-${crypto.randomUUID()}`
+  );
   await fsp.mkdir(stagingDir, { recursive: false });
   try {
     for (const file of bundle.files) {
@@ -5625,20 +6191,29 @@ async function promoteRemoteGeneration(bundle, deployment, options = {}) {
       const racedDeployment = raced ? canonicalRemoteDeployment(raced.deployment, options) : null;
       const racedHash = raced ? await hashBridgeDirectory(generationDir, contract) : null;
       if (
-        !raced
-        || raced.owner !== MANAGED_OWNER
-        || raced.bundleHash !== bundle.bundleHash
-        || raced.generationId !== generationId
-        || racedDeployment !== canonicalDeployment
-        || racedHash !== bundle.bundleHash
-      ) throw err;
+        !raced ||
+        raced.owner !== MANAGED_OWNER ||
+        raced.bundleHash !== bundle.bundleHash ||
+        raced.generationId !== generationId ||
+        racedDeployment !== canonicalDeployment ||
+        racedHash !== bundle.bundleHash
+      )
+        throw err;
       await fsp.rm(stagingDir, { recursive: true, force: true });
-      return { generationDir, generationId, bundleHash: bundle.bundleHash, created: false, manifest: raced };
+      return {
+        generationDir,
+        generationId,
+        bundleHash: bundle.bundleHash,
+        created: false,
+        manifest: raced,
+      };
     }
     return { generationDir, generationId, bundleHash: bundle.bundleHash, created: true, manifest };
   } catch (err) {
     if (path.resolve(stagingDir).startsWith(`${path.resolve(roots.generationsDir)}${path.sep}`)) {
-      try { await fsp.rm(stagingDir, { recursive: true, force: true }); } catch {}
+      try {
+        await fsp.rm(stagingDir, { recursive: true, force: true });
+      } catch {}
     }
     throw err;
   }
@@ -5647,11 +6222,14 @@ async function promoteRemoteGeneration(bundle, deployment, options = {}) {
 function validateRemoteRecord(record) {
   if (!record || typeof record !== "object" || Array.isArray(record)) return false;
   if (record.schemaVersion !== REMOTE_DEPLOYMENT_SCHEMA_VERSION) return false;
-  if (typeof record.installId !== "string" || !REMOTE_INSTALL_ID_RE.test(record.installId)) return false;
-  if (typeof record.profileId !== "string" || !REMOTE_SAFE_ID_RE.test(record.profileId)) return false;
+  if (typeof record.installId !== "string" || !REMOTE_INSTALL_ID_RE.test(record.installId))
+    return false;
+  if (typeof record.profileId !== "string" || !REMOTE_SAFE_ID_RE.test(record.profileId))
+    return false;
   if (typeof record.dshHome !== "string" || !record.dshHome) return false;
   if (typeof record.desktopProfileDir !== "string" || !record.desktopProfileDir) return false;
-  if (typeof record.generationId !== "string" || !/^[a-f0-9]{64}$/.test(record.generationId)) return false;
+  if (typeof record.generationId !== "string" || !/^[a-f0-9]{64}$/.test(record.generationId))
+    return false;
   if (!REMOTE_DEPLOYMENT_PHASES.includes(record.phase)) return false;
   return true;
 }
@@ -5666,7 +6244,7 @@ async function readRemoteDeploymentRecord(recordPath) {
   }
   let parsed;
   try {
-    parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
   } catch {
     return { invalid: true, reason: "deployment-record-invalid" };
   }
@@ -5678,12 +6256,20 @@ async function readRemoteDeploymentRecord(recordPath) {
 
 async function writeRemoteJsonFileAtomic(filePath, value) {
   await fsp.mkdir(path.dirname(filePath), { recursive: true });
-  const temporary = path.join(path.dirname(filePath), `.${path.basename(filePath)}.${process.pid}.${crypto.randomUUID()}.tmp`);
+  const temporary = path.join(
+    path.dirname(filePath),
+    `.${path.basename(filePath)}.${process.pid}.${crypto.randomUUID()}.tmp`
+  );
   try {
-    await fsp.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    await fsp.writeFile(temporary, `${JSON.stringify(value, null, 2)}\n`, {
+      flag: "wx",
+      mode: 0o600,
+    });
     await fsp.rename(temporary, filePath);
   } catch (err) {
-    try { await fsp.unlink(temporary); } catch {}
+    try {
+      await fsp.unlink(temporary);
+    } catch {}
     throw err;
   }
 }
@@ -5706,7 +6292,9 @@ async function readRemoteInspectionLatch(installRoot) {
     return { invalid: true, reason: "remote-inspection-latch-unreadable", filePath };
   }
   const parsed = parseInspectionLatch(raw);
-  return parsed ? { ...parsed, filePath } : { invalid: true, reason: "remote-inspection-latch-invalid", filePath };
+  return parsed
+    ? { ...parsed, filePath }
+    : { invalid: true, reason: "remote-inspection-latch-invalid", filePath };
 }
 
 async function writeRemoteInspectionLatch(installRoot, reason, detail) {
@@ -5727,7 +6315,16 @@ async function clearRemoteInspectionLatch(installRoot) {
   }
 }
 
-function buildRemoteDeploymentRecord({ installId, profileId, dshHome, desktopProfileDir, generationId, phase, deployment, clawdVersion }) {
+function buildRemoteDeploymentRecord({
+  installId,
+  profileId,
+  dshHome,
+  desktopProfileDir,
+  generationId,
+  phase,
+  deployment,
+  clawdVersion,
+}) {
   return {
     schemaVersion: REMOTE_DEPLOYMENT_SCHEMA_VERSION,
     installId,
@@ -5747,22 +6344,32 @@ function isRemoteGenerationLocation(record, roots, installId, options = {}) {
   const marker = record.clawdManifest;
   const deployment = normalizeRemoteDeployment(marker.deployment, options);
   if (!deployment || deployment.installId !== installId) return false;
-  if (typeof marker.generationId !== "string" || !/^[a-f0-9]{64}$/.test(marker.generationId)) return false;
-  if (remoteGenerationId(marker.bundleHash, deployment, options) !== marker.generationId) return false;
-  return remoteSamePath(record.packageDir, path.join(roots.generationsDir, marker.generationId), options);
+  if (typeof marker.generationId !== "string" || !/^[a-f0-9]{64}$/.test(marker.generationId))
+    return false;
+  if (remoteGenerationId(marker.bundleHash, deployment, options) !== marker.generationId)
+    return false;
+  return remoteSamePath(
+    record.packageDir,
+    path.join(roots.generationsDir, marker.generationId),
+    options
+  );
 }
 
 function remoteResidueGenerationCheck(roots, installId, options = {}) {
   return (candidate, target) =>
-    isRemoteGenerationLocation(candidate, roots, installId, options)
-    && remoteSamePath(candidate.packageDir, target, options);
+    isRemoteGenerationLocation(candidate, roots, installId, options) &&
+    remoteSamePath(candidate.packageDir, target, options);
 }
 
 function isLocalGenerationLocation(record, options = {}) {
   if (!isMarkerOwned(record)) return false;
   if (Object.hasOwn(record.clawdManifest, "deployment")) return false;
   const pathApi = remotePlatformPath(options);
-  const expected = pathApi.join(resolveManagedRoot(options), "generations", record.clawdManifest.bundleHash);
+  const expected = pathApi.join(
+    resolveManagedRoot(options),
+    "generations",
+    record.clawdManifest.bundleHash
+  );
   return remoteSamePath(record.packageDir, expected, options);
 }
 
@@ -5778,7 +6385,7 @@ async function readJsonFileState(filePath) {
     return { state: "unreadable", code: err && err.code ? err.code : "UNKNOWN" };
   }
   try {
-    const parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    const parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return { state: "invalid" };
     return { state: "present", value: parsed };
   } catch {
@@ -5791,10 +6398,16 @@ async function readJsonFileState(filePath) {
 // declaration that points at this deployment is not proof that a usable link
 // exists, and a foreign package can win even when the declaration looks right.
 async function inspectRemoteDshProfile(options = {}) {
-  const profileDir = resolveDshProfileDir(options.dshHome || resolveDshHome(options.env), DESKTOP_PROFILE_NAME);
+  const profileDir = resolveDshProfileDir(
+    options.dshHome || resolveDshHome(options.env),
+    DESKTOP_PROFILE_NAME
+  );
   const profileManifestPath = path.join(profileDir, "package.json");
   const manifestState = await readJsonFileState(profileManifestPath);
-  const residue = await listManagedProfileRemovalResidues({ ...options, profile: DESKTOP_PROFILE_NAME });
+  const residue = await listManagedProfileRemovalResidues({
+    ...options,
+    profile: DESKTOP_PROFILE_NAME,
+  });
   const residuePresent = residue.paths.length > 0 || Boolean(residue.unreadableError);
   const common = {
     profileDir,
@@ -5812,9 +6425,12 @@ async function inspectRemoteDshProfile(options = {}) {
     deploymentMatches: null,
   };
   if (manifestState.state !== "present") {
-    const kind = manifestState.state === "missing"
-      ? "profile-missing"
-      : (manifestState.state === "invalid" ? "profile-corrupt" : "profile-unreadable");
+    const kind =
+      manifestState.state === "missing"
+        ? "profile-missing"
+        : manifestState.state === "invalid"
+          ? "profile-corrupt"
+          : "profile-unreadable";
     return {
       ...common,
       kind,
@@ -5826,27 +6442,36 @@ async function inspectRemoteDshProfile(options = {}) {
     };
   }
   const profileManifest = manifestState.value;
-  const dependencies = profileManifest.dependencies && typeof profileManifest.dependencies === "object"
-    ? profileManifest.dependencies
-    : {};
+  const dependencies =
+    profileManifest.dependencies && typeof profileManifest.dependencies === "object"
+      ? profileManifest.dependencies
+      : {};
   const dependencySpec = dependencies[BRIDGE_PACKAGE_NAME] || null;
   const dependencyPresent = Object.prototype.hasOwnProperty.call(dependencies, BRIDGE_PACKAGE_NAME);
-  const bundles = profileManifest.dsh
-    && profileManifest.dsh.profile
-    && Array.isArray(profileManifest.dsh.profile.bundles)
-    ? profileManifest.dsh.profile.bundles
-    : [];
+  const bundles =
+    profileManifest.dsh &&
+    profileManifest.dsh.profile &&
+    Array.isArray(profileManifest.dsh.profile.bundles)
+      ? profileManifest.dsh.profile.bundles
+      : [];
   const bundlePresent = bundles.includes(BRIDGE_PACKAGE_NAME);
-  const sourcePath = dependencySourcePath(dependencySpec, profileDir, options.platform || process.platform);
+  const sourcePath = dependencySourcePath(
+    dependencySpec,
+    profileDir,
+    options.platform || process.platform
+  );
   const dshHome = options.dshHome || resolveDshHome(options.env);
   const installationResolved = null;
-  const profileResolved = await inspectResolvedPackage(packagePath(profileDir, BRIDGE_PACKAGE_NAME), "profile");
+  const profileResolved = await inspectResolvedPackage(
+    packagePath(profileDir, BRIDGE_PACKAGE_NAME),
+    "profile"
+  );
   const fallbackResolved = profileResolved
     ? null
     : await inspectResolvedPackage(
-      packagePath(path.join(dshHome, "profiles"), BRIDGE_PACKAGE_NAME),
-      "profiles-fallback"
-    );
+        packagePath(path.join(dshHome, "profiles"), BRIDGE_PACKAGE_NAME),
+        "profiles-fallback"
+      );
   const sourceResolved = await inspectResolvedPackage(
     sourcePath ? path.join(sourcePath, "package.json") : null,
     "dependency-source"
@@ -5864,19 +6489,33 @@ async function inspectRemoteDshProfile(options = {}) {
   const winnerKind = classify(winnerResolved);
   const declarationIntegrityOk = sourceResolved ? isIntactManaged(sourceResolved) : false;
   const winnerIntegrityOk = winnerResolved ? isIntactManaged(winnerResolved) : false;
-  const bothOurs = declarationKind === "ours" && winnerKind === "ours"
-    && declarationIntegrityOk && winnerIntegrityOk;
-  const bothLocal = declarationKind === "local" && winnerKind === "local"
-    && declarationIntegrityOk && winnerIntegrityOk;
+  const bothOurs =
+    declarationKind === "ours" &&
+    winnerKind === "ours" &&
+    declarationIntegrityOk &&
+    winnerIntegrityOk;
+  const _bothLocal =
+    declarationKind === "local" &&
+    winnerKind === "local" &&
+    declarationIntegrityOk &&
+    winnerIntegrityOk;
 
   let kind = "absent";
   if (bothOurs) kind = "ours";
   else if (declarationKind === "ours" && winnerKind === null) kind = "ours-unlinked";
   else if (declarationKind === "local" && winnerKind === null) kind = "local-unlinked";
   else if (declarationKind === "local" && winnerKind === "local") kind = "local";
-  else if (declarationKind === null && winnerKind === "ours" && winnerIntegrityOk) kind = "ours-unlinked";
-  else if (declarationKind === null && winnerKind === "local" && winnerIntegrityOk) kind = "local-unlinked";
-  else if (dependencyPresent || bundlePresent || sourceResolved || winnerResolved || residuePresent) {
+  else if (declarationKind === null && winnerKind === "ours" && winnerIntegrityOk)
+    kind = "ours-unlinked";
+  else if (declarationKind === null && winnerKind === "local" && winnerIntegrityOk)
+    kind = "local-unlinked";
+  else if (
+    dependencyPresent ||
+    bundlePresent ||
+    sourceResolved ||
+    winnerResolved ||
+    residuePresent
+  ) {
     kind = "foreign";
   }
 
@@ -5884,9 +6523,10 @@ async function inspectRemoteDshProfile(options = {}) {
     ? normalizeRemoteDeployment(options.deployment, options)
     : null;
   const manifestRecord = winnerResolved || sourceResolved || null;
-  const manifestDeployment = manifestRecord && manifestRecord.clawdManifest
-    ? normalizeRemoteDeployment(manifestRecord.clawdManifest.deployment, options)
-    : null;
+  const manifestDeployment =
+    manifestRecord && manifestRecord.clawdManifest
+      ? normalizeRemoteDeployment(manifestRecord.clawdManifest.deployment, options)
+      : null;
   const healthyKind = kind === "ours" || kind === "local";
   return {
     ...common,
@@ -5905,13 +6545,17 @@ async function inspectRemoteDshProfile(options = {}) {
     linkMissing: (declarationKind === "ours" || declarationKind === "local") && winnerKind === null,
     incomplete: !healthyKind || dependencyPresent !== bundlePresent,
     integrityOk: healthyKind,
-    generationId: manifestRecord && manifestRecord.clawdManifest
-      ? manifestRecord.clawdManifest.generationId || null
-      : null,
+    generationId:
+      manifestRecord && manifestRecord.clawdManifest
+        ? manifestRecord.clawdManifest.generationId || null
+        : null,
     manifestDeployment,
-    deploymentMatches: expectedDeployment && manifestDeployment
-      ? JSON.stringify(expectedDeployment) === JSON.stringify(manifestDeployment)
-      : (expectedDeployment ? false : null),
+    deploymentMatches:
+      expectedDeployment && manifestDeployment
+        ? JSON.stringify(expectedDeployment) === JSON.stringify(manifestDeployment)
+        : expectedDeployment
+          ? false
+          : null,
   };
 }
 
@@ -5922,20 +6566,39 @@ function remoteError(reason, message, extra = {}) {
 async function resolveRemoteDesktopCarrier(options) {
   const discovery = await discoverDshDesktop(options);
   if (!discovery || discovery.status !== "found") {
-    const reason = !discovery || discovery.status === "not-found"
-      ? "desktop-not-found"
-      : (discovery.status === "ambiguous" ? "multiple-desktop-installs" : "desktop-unverifiable");
-    return { error: remoteError(reason, "The DeepSeek Harness desktop app could not be resolved on the remote host") };
+    const reason =
+      !discovery || discovery.status === "not-found"
+        ? "desktop-not-found"
+        : discovery.status === "ambiguous"
+          ? "multiple-desktop-installs"
+          : "desktop-unverifiable";
+    return {
+      error: remoteError(
+        reason,
+        "The DeepSeek Harness desktop app could not be resolved on the remote host"
+      ),
+    };
   }
   const commandInfo = options.commandInfo || desktopCommandInfo(discovery, options).commandInfo;
   if (!commandInfo) {
-    return { error: remoteError("carrier-unavailable", "The DeepSeek Harness desktop command is unavailable") };
+    return {
+      error: remoteError(
+        "carrier-unavailable",
+        "The DeepSeek Harness desktop command is unavailable"
+      ),
+    };
   }
   let dshVersion = options.dshVersion;
   if (!dshVersion) {
     const probe = await probeDshCarrier(commandInfo, options);
     if (probe.status !== "available") {
-      return { error: remoteError(probe.reason || "carrier-unavailable", "The DeepSeek Harness desktop version could not be verified", { detectedVersion: probe.version || null }) };
+      return {
+        error: remoteError(
+          probe.reason || "carrier-unavailable",
+          "The DeepSeek Harness desktop version could not be verified",
+          { detectedVersion: probe.version || null }
+        ),
+      };
     }
     dshVersion = probe.version;
   }
@@ -5948,11 +6611,21 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
       const frozen = freezeDshOperationOptions(options);
       const deployment = normalizeRemoteDeployment(options.deployment, frozen);
       if (typeof frozen.clawdVersion !== "string" || !frozen.clawdVersion.trim()) {
-        return remoteError("clawd-version-required", "The remote installer requires an explicit Clawd version");
+        return remoteError(
+          "clawd-version-required",
+          "The remote installer requires an explicit Clawd version"
+        );
       }
-      if (!deployment) return remoteError("remote-deployment-invalid", "The remote deployment descriptor is invalid");
+      if (!deployment)
+        return remoteError(
+          "remote-deployment-invalid",
+          "The remote deployment descriptor is invalid"
+        );
       if (frozen.profileId !== undefined && deployment.profileId !== frozen.profileId) {
-        return remoteError("remote-deployment-invalid", "The remote deployment profile id does not match the request");
+        return remoteError(
+          "remote-deployment-invalid",
+          "The remote deployment profile id does not match the request"
+        );
       }
       const scoped = { ...frozen, deployment };
       const roots = remoteInstallRoots({
@@ -5962,7 +6635,10 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
       });
       const recordBefore = await readRemoteDeploymentRecord(roots.deploymentRecordPath);
       if (recordBefore && recordBefore.invalid) {
-        return remoteError(recordBefore.reason, "The remote deployment record is unreadable or invalid");
+        return remoteError(
+          recordBefore.reason,
+          "The remote deployment record is unreadable or invalid"
+        );
       }
       if (recordBefore && !remoteSamePath(recordBefore.dshHome, frozen.canonicalDshHome, frozen)) {
         return remoteError(
@@ -5995,14 +6671,22 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
         if (leaseError) return leaseError;
         const record = await readRemoteDeploymentRecord(roots.deploymentRecordPath);
         if (record && record.invalid) {
-          return remoteError(record.reason, "The remote deployment record changed to an invalid state before mutation");
+          return remoteError(
+            record.reason,
+            "The remote deployment record changed to an invalid state before mutation"
+          );
         }
         if (record && !remoteSamePath(record.dshHome, frozen.canonicalDshHome, frozen)) {
-          return remoteError("dsh-home-changed", `The remote deployment already belongs to a different DSH home: ${record.dshHome}`);
+          return remoteError(
+            "dsh-home-changed",
+            `The remote deployment already belongs to a different DSH home: ${record.dshHome}`
+          );
         }
         const latch = await readRemoteInspectionLatch(roots.installRoot);
         if (latch && latch.invalid) {
-          return remoteError(latch.reason, "The remote inspection latch is unreadable or invalid", { latchPath: latch.filePath });
+          return remoteError(latch.reason, "The remote inspection latch is unreadable or invalid", {
+            latchPath: latch.filePath,
+          });
         }
         if (latch) {
           return remoteError(
@@ -6016,8 +6700,15 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
           installId: deployment.installId,
           canonicalDshHome: frozen.canonicalDshHome,
         });
-        if (before.kind === "profile-missing" || before.kind === "profile-corrupt" || before.kind === "profile-unreadable") {
-          return remoteError(before.kind, "The DeepSeek Harness desktop profile is missing or unreadable");
+        if (
+          before.kind === "profile-missing" ||
+          before.kind === "profile-corrupt" ||
+          before.kind === "profile-unreadable"
+        ) {
+          return remoteError(
+            before.kind,
+            "The DeepSeek Harness desktop profile is missing or unreadable"
+          );
         }
         if (before.residuePresent) {
           return remoteError(
@@ -6032,30 +6723,35 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
             "The desktop profile has a bridge that does not belong to this deployment"
           );
         }
-        const declaredOwned = before.declarationKind === "ours" || before.declarationKind === "local";
+        const declaredOwned =
+          before.declarationKind === "ours" || before.declarationKind === "local";
         const winnerOwned = before.winnerKind === "ours" || before.winnerKind === "local";
-        if ((declaredOwned && !before.declarationIntegrityOk)
-          || (winnerOwned && !before.winnerIntegrityOk)) {
+        if (
+          (declaredOwned && !before.declarationIntegrityOk) ||
+          (winnerOwned && !before.winnerIntegrityOk)
+        ) {
           return remoteError(
             "generation-integrity-failed",
             "The managed DSH bridge bytes no longer match their ownership marker; manual inspection is required"
           );
         }
-        if ((before.kind === "local" || before.kind === "local-unlinked")
-          && options.allowLocalMigration !== true) {
+        if (
+          (before.kind === "local" || before.kind === "local-unlinked") &&
+          options.allowLocalMigration !== true
+        ) {
           return remoteError(
             "local-migration-required",
             "The desktop profile is linked to the local Clawd generation; confirm the migration before replacing it"
           );
         }
         if (
-          before.kind === "ours"
-          && !before.incomplete
-          && before.deploymentMatches
-          && before.generationId === generationId
-          && record
-          && record.phase === "installed"
-          && record.generationId === generationId
+          before.kind === "ours" &&
+          !before.incomplete &&
+          before.deploymentMatches &&
+          before.generationId === generationId &&
+          record &&
+          record.phase === "installed" &&
+          record.generationId === generationId
         ) {
           return {
             status: "ok",
@@ -6083,7 +6779,10 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
         });
         await writeRemoteDeploymentRecord(roots.deploymentRecordPath, installing);
 
-        const generation = await promoteRemoteGeneration(bundle, deployment, { ...scoped, contract });
+        const generation = await promoteRemoteGeneration(bundle, deployment, {
+          ...scoped,
+          contract,
+        });
         if ((before.kind === "ours" || before.kind === "ours-unlinked") && before.incomplete) {
           // DSH keeps a disabled plugin's bundle line but drops the dependency;
           // `plugin add` alone will not re-enable it, so remove first. The same
@@ -6115,8 +6814,13 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
           installId: deployment.installId,
           canonicalDshHome: frozen.canonicalDshHome,
         });
-        if (after.kind !== "ours" || after.incomplete || !after.integrityOk
-          || after.generationId !== generationId || !after.deploymentMatches) {
+        if (
+          after.kind !== "ours" ||
+          after.incomplete ||
+          !after.integrityOk ||
+          after.generationId !== generationId ||
+          !after.deploymentMatches
+        ) {
           await writeRemoteInspectionLatch(
             roots.installRoot,
             "plugin-add-verification-failed",
@@ -6140,9 +6844,17 @@ async function installRemoteDeepSeekHarnessDeployment(options = {}) {
         });
         await writeRemoteDeploymentRecord(roots.deploymentRecordPath, installed);
         const confirmed = await readRemoteDeploymentRecord(roots.deploymentRecordPath);
-        if (!confirmed || confirmed.invalid || confirmed.phase !== "installed"
-          || confirmed.generationId !== generationId || confirmed.installId !== deployment.installId) {
-          return remoteError("deployment-record-readback-failed", "The remote deployment record did not read back as installed");
+        if (
+          !confirmed ||
+          confirmed.invalid ||
+          confirmed.phase !== "installed" ||
+          confirmed.generationId !== generationId ||
+          confirmed.installId !== deployment.installId
+        ) {
+          return remoteError(
+            "deployment-record-readback-failed",
+            "The remote deployment record did not read back as installed"
+          );
         }
         await clearRemoteInspectionLatch(roots.installRoot);
         const firstInstall = before.kind === "absent";
@@ -6189,7 +6901,10 @@ async function profileBridgeReference(options, profile) {
       profileDir,
       state: "unknown",
       present: null,
-      reason: manifestState.state === "invalid" ? "profile-manifest-invalid" : "profile-manifest-unreadable",
+      reason:
+        manifestState.state === "invalid"
+          ? "profile-manifest-invalid"
+          : "profile-manifest-unreadable",
       dependencyPresent: null,
       bundlePresent: null,
       sourcePath: null,
@@ -6197,19 +6912,28 @@ async function profileBridgeReference(options, profile) {
     };
   }
   const profileManifest = manifestState.value;
-  const dependencies = profileManifest.dependencies && typeof profileManifest.dependencies === "object"
-    ? profileManifest.dependencies
-    : {};
+  const dependencies =
+    profileManifest.dependencies && typeof profileManifest.dependencies === "object"
+      ? profileManifest.dependencies
+      : {};
   const dependencyPresent = Object.prototype.hasOwnProperty.call(dependencies, BRIDGE_PACKAGE_NAME);
   const dependencySpec = dependencies[BRIDGE_PACKAGE_NAME] || null;
-  const bundles = profileManifest.dsh
-    && profileManifest.dsh.profile
-    && Array.isArray(profileManifest.dsh.profile.bundles)
-    ? profileManifest.dsh.profile.bundles
-    : [];
+  const bundles =
+    profileManifest.dsh &&
+    profileManifest.dsh.profile &&
+    Array.isArray(profileManifest.dsh.profile.bundles)
+      ? profileManifest.dsh.profile.bundles
+      : [];
   const bundlePresent = bundles.includes(BRIDGE_PACKAGE_NAME);
-  const sourcePath = dependencySourcePath(dependencySpec, profileDir, options.platform || process.platform);
-  const resolved = await inspectResolvedPackage(packagePath(profileDir, BRIDGE_PACKAGE_NAME), "profile");
+  const sourcePath = dependencySourcePath(
+    dependencySpec,
+    profileDir,
+    options.platform || process.platform
+  );
+  const resolved = await inspectResolvedPackage(
+    packagePath(profileDir, BRIDGE_PACKAGE_NAME),
+    "profile"
+  );
   return {
     profile,
     profileDir,
@@ -6229,8 +6953,10 @@ function profileReferencesGeneration(reference, generationDir, options = {}) {
   if (!reference) return "unknown";
   if (reference.state === "absent") return "unreferenced";
   if (reference.state !== "present") return "unknown";
-  if (reference.sourcePath && remotePathWithin(reference.sourcePath, generationDir, options)) return "referenced";
-  if (reference.resolved && remotePathWithin(reference.resolved.packageDir, generationDir, options)) return "referenced";
+  if (reference.sourcePath && remotePathWithin(reference.sourcePath, generationDir, options))
+    return "referenced";
+  if (reference.resolved && remotePathWithin(reference.resolved.packageDir, generationDir, options))
+    return "referenced";
   if (reference.dependencyPresent && !reference.sourcePath) return "unknown";
   if (reference.bundlePresent && !reference.dependencyPresent) return "unknown";
   return "unreferenced";
@@ -6240,17 +6966,38 @@ async function verifyRemoteDeploymentLease(options = {}) {
   const leaseFile = options.leaseFile;
   const leaseOwner = options.leaseOwner;
   if (leaseFile === undefined && leaseOwner === undefined) return null;
-  if (typeof leaseFile !== "string" || !leaseFile || typeof leaseOwner !== "string" || !leaseOwner) {
-    return remoteError("lease-proof-invalid", "A remote installer lease requires both --lease-file and --lease-owner");
+  if (
+    typeof leaseFile !== "string" ||
+    !leaseFile ||
+    typeof leaseOwner !== "string" ||
+    !leaseOwner
+  ) {
+    return remoteError(
+      "lease-proof-invalid",
+      "A remote installer lease requires both --lease-file and --lease-owner"
+    );
   }
   const state = await readJsonFileState(leaseFile);
   if (state.state !== "present") {
-    return remoteError("lease-lost", "The deployment lease could not be re-read after acquiring the mutation lock", { leaseFile });
+    return remoteError(
+      "lease-lost",
+      "The deployment lease could not be re-read after acquiring the mutation lock",
+      { leaseFile }
+    );
   }
   const owner = state.value;
-  const current = typeof owner.leaseId === "string" ? owner.leaseId : (typeof owner.id === "string" ? owner.id : null);
+  const current =
+    typeof owner.leaseId === "string"
+      ? owner.leaseId
+      : typeof owner.id === "string"
+        ? owner.id
+        : null;
   if (current !== leaseOwner) {
-    return remoteError("lease-lost", "The deployment lease changed before the mutation lock was acquired", { leaseFile });
+    return remoteError(
+      "lease-lost",
+      "The deployment lease changed before the mutation lock was acquired",
+      { leaseFile }
+    );
   }
   return null;
 }
@@ -6270,10 +7017,19 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
       const provisionalRecordPath = path.join(provisionalInstallRoot, "deployment.json");
       const recordBefore = await readRemoteDeploymentRecord(provisionalRecordPath);
       if (!recordBefore) {
-        return { status: "skipped", reason: "deployment-record-missing", removed: {}, remaining: {}, conflicts: [] };
+        return {
+          status: "skipped",
+          reason: "deployment-record-missing",
+          removed: {},
+          remaining: {},
+          conflicts: [],
+        };
       }
       if (recordBefore.invalid) {
-        return remoteError(recordBefore.reason, "The remote deployment record is unreadable or invalid");
+        return remoteError(
+          recordBefore.reason,
+          "The remote deployment record is unreadable or invalid"
+        );
       }
       // The record, not the current environment, owns the target. Freezing the
       // current home before switching only dshHome would send `plugin remove`
@@ -6287,11 +7043,24 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
         if (leaseError) return leaseError;
         const record = await readRemoteDeploymentRecord(recordPath);
         if (!record) {
-          return { status: "skipped", reason: "deployment-record-missing", removed: {}, remaining: {}, conflicts: [] };
+          return {
+            status: "skipped",
+            reason: "deployment-record-missing",
+            removed: {},
+            remaining: {},
+            conflicts: [],
+          };
         }
-        if (record.invalid) return remoteError(record.reason, "The remote deployment record is unreadable or invalid");
+        if (record.invalid)
+          return remoteError(
+            record.reason,
+            "The remote deployment record is unreadable or invalid"
+          );
         if (!remoteSamePath(record.dshHome, recordBefore.dshHome, frozen)) {
-          return remoteError("dsh-home-changed", "The remote deployment record changed DSH home before uninstall");
+          return remoteError(
+            "dsh-home-changed",
+            "The remote deployment record changed DSH home before uninstall"
+          );
         }
         const scoped = { ...frozen };
         const roots = remoteInstallRoots({
@@ -6302,7 +7071,9 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
         });
         const latch = await readRemoteInspectionLatch(roots.installRoot);
         if (latch && latch.invalid) {
-          return remoteError(latch.reason, "The remote inspection latch is unreadable or invalid", { latchPath: latch.filePath });
+          return remoteError(latch.reason, "The remote inspection latch is unreadable or invalid", {
+            latchPath: latch.filePath,
+          });
         }
         const desktop = await inspectRemoteDshProfile({
           ...scoped,
@@ -6318,8 +7089,12 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
           );
         }
         const web = await profileBridgeReference(scoped, WEB_PROFILE_NAME);
-        if (desktop.kind !== "absent" && desktop.kind !== "ours" && desktop.kind !== "ours-unlinked"
-          && desktop.kind !== "profile-missing") {
+        if (
+          desktop.kind !== "absent" &&
+          desktop.kind !== "ours" &&
+          desktop.kind !== "ours-unlinked" &&
+          desktop.kind !== "profile-missing"
+        ) {
           return {
             status: "error",
             reason: "bridge-ownership-conflict",
@@ -6348,7 +7123,10 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
               scopedRun
             );
             if (removed.code !== 0) {
-              return remoteError("plugin-remove-failed", (removed.stderr || removed.stdout || "dsh plugin remove failed").trim());
+              return remoteError(
+                "plugin-remove-failed",
+                (removed.stderr || removed.stdout || "dsh plugin remove failed").trim()
+              );
             }
           }
           let after = await inspectRemoteDshProfile({
@@ -6357,34 +7135,43 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
             canonicalDshHome: record.dshHome,
             deployment: record.deployment,
           });
-          if (after.kind === "ours-unlinked"
-            && !after.dependencyPresent
-            && !after.bundlePresent
-            && after.winnerResolved) {
+          if (
+            after.kind === "ours-unlinked" &&
+            !after.dependencyPresent &&
+            !after.bundlePresent &&
+            after.winnerResolved
+          ) {
             const marker = after.winnerResolved.clawdManifest;
             const expectedGeneration = path.join(roots.generationsDir, marker.generationId);
             // These fields are exactly what unlinkManagedProfileResidue reads:
             // the resolved link winner, its intact marker, and whether any
             // package.json entry still exists. Ownership is decided by the
             // remote generation predicate below, not by the local root.
-            const cleanup = await unlinkManagedProfileResidue({
-              status: "managed-residue",
-              dependencyPresent: false,
-              bundlePresent: false,
-              installationResolved: null,
-              profileResolved: after.winnerResolved,
-              marker,
-              profileDir: after.profileDir,
-            }, {
-              ...scopedRun,
-              residueExpectedGeneration: expectedGeneration,
-              residueGenerationCheck: remoteResidueGenerationCheck(roots, installId, scopedRun),
-            });
+            const cleanup = await unlinkManagedProfileResidue(
+              {
+                status: "managed-residue",
+                dependencyPresent: false,
+                bundlePresent: false,
+                installationResolved: null,
+                profileResolved: after.winnerResolved,
+                marker,
+                profileDir: after.profileDir,
+              },
+              {
+                ...scopedRun,
+                residueExpectedGeneration: expectedGeneration,
+                residueGenerationCheck: remoteResidueGenerationCheck(roots, installId, scopedRun),
+              }
+            );
             if (!cleanup.removed) {
               return remoteError(
                 "uninstall-unconfirmed",
                 "dsh plugin remove left a profile link that could not be safely unlinked",
-                { healthReason: after.kind, cleanupReason: cleanup.reason, residuePath: cleanup.residuePath || null }
+                {
+                  healthReason: after.kind,
+                  cleanupReason: cleanup.reason,
+                  residuePath: cleanup.residuePath || null,
+                }
               );
             }
             after = await inspectRemoteDshProfile({
@@ -6395,11 +7182,20 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
             });
           }
           const stillOwned = after.kind === "ours" || after.kind === "ours-unlinked";
-          if (stillOwned || after.dependencyPresent || after.bundlePresent || after.winnerRealpath) {
-            return remoteError("uninstall-unconfirmed", "The desktop profile still references the Clawd bridge after removal", {
-              healthReason: after.kind,
-              winnerRealpath: after.winnerRealpath || null,
-            });
+          if (
+            stillOwned ||
+            after.dependencyPresent ||
+            after.bundlePresent ||
+            after.winnerRealpath
+          ) {
+            return remoteError(
+              "uninstall-unconfirmed",
+              "The desktop profile still references the Clawd bridge after removal",
+              {
+                healthReason: after.kind,
+                winnerRealpath: after.winnerRealpath || null,
+              }
+            );
           }
         }
 
@@ -6418,13 +7214,21 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
           const manifestState = await readJsonFileState(path.join(generationDir, MANIFEST_FILE));
           if (manifestState.state !== "present") {
             remainingGenerations.push(entry.name);
-            conflicts.push({ profile: "generation", kind: `manifest-${manifestState.state}`, generation: entry.name });
+            conflicts.push({
+              profile: "generation",
+              kind: `manifest-${manifestState.state}`,
+              generation: entry.name,
+            });
             continue;
           }
           const manifest = manifestState.value;
           const deployment = normalizeRemoteDeployment(manifest.deployment, scoped);
-          if (manifest.owner !== MANAGED_OWNER || !deployment
-            || deployment.installId !== installId || manifest.generationId !== entry.name) {
+          if (
+            manifest.owner !== MANAGED_OWNER ||
+            !deployment ||
+            deployment.installId !== installId ||
+            manifest.generationId !== entry.name
+          ) {
             continue;
           }
           const after = await inspectRemoteDshProfile({
@@ -6439,19 +7243,26 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
             continue;
           }
           const webReference = profileReferencesGeneration(web, generationDir, scoped);
-          const desktopReference = after.kind === "absent" || after.kind === "profile-missing"
-            ? "unreferenced"
-            : ((after.winnerRealpath && remotePathWithin(after.winnerRealpath, generationDir, scoped))
-              || (after.declarationRealpath && remotePathWithin(after.declarationRealpath, generationDir, scoped))
-              ? "referenced"
-              : "unreferenced");
+          const desktopReference =
+            after.kind === "absent" || after.kind === "profile-missing"
+              ? "unreferenced"
+              : (after.winnerRealpath &&
+                    remotePathWithin(after.winnerRealpath, generationDir, scoped)) ||
+                  (after.declarationRealpath &&
+                    remotePathWithin(after.declarationRealpath, generationDir, scoped))
+                ? "referenced"
+                : "unreferenced";
           if (webReference === "referenced" || desktopReference === "referenced") {
             remainingGenerations.push(entry.name);
             continue;
           }
           if (webReference === "unknown" || desktopReference === "unknown") {
             remainingGenerations.push(entry.name);
-            conflicts.push({ profile: "reference", kind: "reference-unknown", generation: entry.name });
+            conflicts.push({
+              profile: "reference",
+              kind: "reference-unknown",
+              generation: entry.name,
+            });
             continue;
           }
           await fsp.rm(generationDir, { recursive: true, force: false });
@@ -6461,16 +7272,26 @@ async function uninstallOwnedRemoteDeepSeekHarnessDeployment(options = {}) {
           return {
             status: "error",
             reason: "uninstall-unconfirmed",
-            registrationRemoved: desktop.kind === "absent" || desktop.kind === "profile-missing" ? true : null,
+            registrationRemoved:
+              desktop.kind === "absent" || desktop.kind === "profile-missing" ? true : null,
             removed: { generations: removedGenerations, record: false },
             remaining: { generations: remainingGenerations, directories: {} },
             conflicts,
           };
         }
-        try { await fsp.unlink(recordPath); } catch (err) { if (err.code !== "ENOENT") throw err; }
+        try {
+          await fsp.unlink(recordPath);
+        } catch (err) {
+          if (err.code !== "ENOENT") throw err;
+        }
         await clearRemoteInspectionLatch(roots.installRoot);
         const remaining = {};
-        for (const directory of [roots.generationsDir, roots.homeRoot, path.dirname(roots.homeRoot), roots.installRoot]) {
+        for (const directory of [
+          roots.generationsDir,
+          roots.homeRoot,
+          path.dirname(roots.homeRoot),
+          roots.installRoot,
+        ]) {
           try {
             await fsp.rmdir(directory);
           } catch (err) {
@@ -6527,10 +7348,16 @@ async function clearRemoteInspectionLatchForDeployment(options = {}) {
         if (leaseError) return leaseError;
         const latch = await readRemoteInspectionLatch(installRoot);
         if (!latch) {
-          return { status: "skipped", reason: "latch-not-present", latchPath: remoteInspectionLatchPath(installRoot) };
+          return {
+            status: "skipped",
+            reason: "latch-not-present",
+            latchPath: remoteInspectionLatchPath(installRoot),
+          };
         }
         if (latch.invalid) {
-          return remoteError(latch.reason, "The remote inspection latch is unreadable or invalid", { latchPath: latch.filePath });
+          return remoteError(latch.reason, "The remote inspection latch is unreadable or invalid", {
+            latchPath: latch.filePath,
+          });
         }
         await clearRemoteInspectionLatch(installRoot);
         return { status: "ok", cleared: true, latchPath: remoteInspectionLatchPath(installRoot) };
@@ -6558,7 +7385,8 @@ async function inspectRemoteDeepSeekHarnessDeployment(options = {}) {
     if (!record) {
       return { status: "skipped", reason: "deployment-record-missing", phase: null, desktop: null };
     }
-    if (record.invalid) return remoteError(record.reason, "The remote deployment record is unreadable or invalid");
+    if (record.invalid)
+      return remoteError(record.reason, "The remote deployment record is unreadable or invalid");
     const expectedDeployment = options.deployment
       ? normalizeRemoteDeployment(options.deployment, options)
       : normalizeRemoteDeployment(record.deployment, options);
@@ -6596,8 +7424,13 @@ async function inspectRemoteDeepSeekHarnessDeployment(options = {}) {
 // ── Remote CLI argument parsing ──────────────────────────────────────────────
 
 function isRemoteCliInvocation(argv) {
-  return argv.some((arg) => arg === "--remote" || arg === "--remote-inspect"
-    || arg === "--remote-uninstall-owned" || arg === "--remote-clear-latch");
+  return argv.some(
+    (arg) =>
+      arg === "--remote" ||
+      arg === "--remote-inspect" ||
+      arg === "--remote-uninstall-owned" ||
+      arg === "--remote-clear-latch"
+  );
 }
 
 function parseRemoteCliArgs(argv) {
@@ -6631,25 +7464,39 @@ function parseRemoteCliArgs(argv) {
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     if (arg === "--remote") {
-      if (parsed.mode && parsed.mode !== "install") parsed.errors.push("Only one remote mode may be selected");
+      if (parsed.mode && parsed.mode !== "install")
+        parsed.errors.push("Only one remote mode may be selected");
       parsed.mode = "install";
     } else if (arg === "--remote-inspect") {
-      if (parsed.mode && parsed.mode !== "inspect") parsed.errors.push("Only one remote mode may be selected");
+      if (parsed.mode && parsed.mode !== "inspect")
+        parsed.errors.push("Only one remote mode may be selected");
       parsed.mode = "inspect";
     } else if (arg === "--remote-uninstall-owned") {
-      if (parsed.mode && parsed.mode !== "uninstall") parsed.errors.push("Only one remote mode may be selected");
+      if (parsed.mode && parsed.mode !== "uninstall")
+        parsed.errors.push("Only one remote mode may be selected");
       parsed.mode = "uninstall";
     } else if (arg === "--remote-clear-latch") {
-      if (parsed.mode && parsed.mode !== "clear-latch") parsed.errors.push("Only one remote mode may be selected");
+      if (parsed.mode && parsed.mode !== "clear-latch")
+        parsed.errors.push("Only one remote mode may be selected");
       parsed.mode = "clear-latch";
     } else if (arg === "--repair") {
       parsed.operation = "explicit-repair";
     } else if (arg === "--allow-local-migration") {
       parsed.allowLocalMigration = true;
-    } else if (arg === "--profile" || arg === "--clawd-version" || arg === "--remote-root"
-      || arg === "--install-id" || arg === "--profile-id" || arg === "--runtime-key"
-      || arg === "--layout-version" || arg === "--identity-path" || arg === "--host-prefix-path"
-      || arg === "--result-file" || arg === "--lease-file" || arg === "--lease-owner") {
+    } else if (
+      arg === "--profile" ||
+      arg === "--clawd-version" ||
+      arg === "--remote-root" ||
+      arg === "--install-id" ||
+      arg === "--profile-id" ||
+      arg === "--runtime-key" ||
+      arg === "--layout-version" ||
+      arg === "--identity-path" ||
+      arg === "--host-prefix-path" ||
+      arg === "--result-file" ||
+      arg === "--lease-file" ||
+      arg === "--lease-owner"
+    ) {
       const taken = takeValue(index, arg);
       index = taken.next;
       if (taken.value === null) continue;
@@ -6688,50 +7535,77 @@ function parseRemoteCliArgs(argv) {
   if (parsed.leaseOwner !== null && !/^[a-f0-9]{32}$/.test(parsed.leaseOwner)) {
     parsed.errors.push("--lease-owner must be 32 lowercase hex characters");
   }
-  const descriptorProvided = parsed.profileId !== null || parsed.runtimeKey !== null
-    || parsed.layoutVersion !== null || parsed.identityPath !== null || parsed.hostPrefixPath !== null;
+  const descriptorProvided =
+    parsed.profileId !== null ||
+    parsed.runtimeKey !== null ||
+    parsed.layoutVersion !== null ||
+    parsed.identityPath !== null ||
+    parsed.hostPrefixPath !== null;
   if (descriptorProvided) {
-    if (!parsed.profileId) parsed.errors.push("--profile-id is required with an expected deployment");
-    else if (!REMOTE_SAFE_ID_RE.test(parsed.profileId)) parsed.errors.push("--profile-id is invalid");
-    if (!parsed.runtimeKey) parsed.errors.push("--runtime-key is required with an expected deployment");
-    else if (!REMOTE_SAFE_ID_RE.test(parsed.runtimeKey)) parsed.errors.push("--runtime-key is invalid");
-    if (parsed.layoutVersion === null) parsed.errors.push("--layout-version is required with an expected deployment");
-    else if (!/^[1-9][0-9]*$/.test(parsed.layoutVersion)) parsed.errors.push("--layout-version must be a positive integer");
-    if (!parsed.identityPath) parsed.errors.push("--identity-path is required with an expected deployment");
-    else if (!pathApi.isAbsolute(parsed.identityPath)) parsed.errors.push("--identity-path must be an absolute path");
-    if (!parsed.hostPrefixPath) parsed.errors.push("--host-prefix-path is required with an expected deployment");
-    else if (!pathApi.isAbsolute(parsed.hostPrefixPath)) parsed.errors.push("--host-prefix-path must be an absolute path");
+    if (!parsed.profileId)
+      parsed.errors.push("--profile-id is required with an expected deployment");
+    else if (!REMOTE_SAFE_ID_RE.test(parsed.profileId))
+      parsed.errors.push("--profile-id is invalid");
+    if (!parsed.runtimeKey)
+      parsed.errors.push("--runtime-key is required with an expected deployment");
+    else if (!REMOTE_SAFE_ID_RE.test(parsed.runtimeKey))
+      parsed.errors.push("--runtime-key is invalid");
+    if (parsed.layoutVersion === null)
+      parsed.errors.push("--layout-version is required with an expected deployment");
+    else if (!/^[1-9][0-9]*$/.test(parsed.layoutVersion))
+      parsed.errors.push("--layout-version must be a positive integer");
+    if (!parsed.identityPath)
+      parsed.errors.push("--identity-path is required with an expected deployment");
+    else if (!pathApi.isAbsolute(parsed.identityPath))
+      parsed.errors.push("--identity-path must be an absolute path");
+    if (!parsed.hostPrefixPath)
+      parsed.errors.push("--host-prefix-path is required with an expected deployment");
+    else if (!pathApi.isAbsolute(parsed.hostPrefixPath))
+      parsed.errors.push("--host-prefix-path must be an absolute path");
   }
   if (parsed.mode === "install") {
     if (!parsed.clawdVersion) parsed.errors.push("--clawd-version is required");
     if (!parsed.profileId) parsed.errors.push("--profile-id is required");
-    else if (!REMOTE_SAFE_ID_RE.test(parsed.profileId)) parsed.errors.push("--profile-id is invalid");
+    else if (!REMOTE_SAFE_ID_RE.test(parsed.profileId))
+      parsed.errors.push("--profile-id is invalid");
     if (!parsed.runtimeKey) parsed.errors.push("--runtime-key is required");
-    else if (!REMOTE_SAFE_ID_RE.test(parsed.runtimeKey)) parsed.errors.push("--runtime-key is invalid");
+    else if (!REMOTE_SAFE_ID_RE.test(parsed.runtimeKey))
+      parsed.errors.push("--runtime-key is invalid");
     if (parsed.layoutVersion === null) parsed.errors.push("--layout-version is required");
-    else if (!/^[1-9][0-9]*$/.test(parsed.layoutVersion)) parsed.errors.push("--layout-version must be a positive integer");
+    else if (!/^[1-9][0-9]*$/.test(parsed.layoutVersion))
+      parsed.errors.push("--layout-version must be a positive integer");
     if (!parsed.identityPath) parsed.errors.push("--identity-path is required");
-    else if (!pathApi.isAbsolute(parsed.identityPath)) parsed.errors.push("--identity-path must be an absolute path");
+    else if (!pathApi.isAbsolute(parsed.identityPath))
+      parsed.errors.push("--identity-path must be an absolute path");
     if (!parsed.hostPrefixPath) parsed.errors.push("--host-prefix-path is required");
-    else if (!pathApi.isAbsolute(parsed.hostPrefixPath)) parsed.errors.push("--host-prefix-path must be an absolute path");
+    else if (!pathApi.isAbsolute(parsed.hostPrefixPath))
+      parsed.errors.push("--host-prefix-path must be an absolute path");
   }
   return parsed;
 }
 
 function remoteCliOptions(parsed, options = {}) {
-  const descriptorComplete = parsed.installId && parsed.profileId && parsed.runtimeKey
-    && parsed.layoutVersion && parsed.identityPath && parsed.hostPrefixPath;
+  const descriptorComplete =
+    parsed.installId &&
+    parsed.profileId &&
+    parsed.runtimeKey &&
+    parsed.layoutVersion &&
+    parsed.identityPath &&
+    parsed.hostPrefixPath;
   const deployment = descriptorComplete
-    ? normalizeRemoteDeployment({
-      kind: "ssh-remote",
-      descriptorVersion: REMOTE_DESCRIPTOR_VERSION,
-      installId: parsed.installId,
-      profileId: parsed.profileId,
-      runtimeKey: parsed.runtimeKey,
-      layoutVersion: Number(parsed.layoutVersion),
-      identityPath: parsed.identityPath,
-      hostPrefixPath: parsed.hostPrefixPath,
-    }, options)
+    ? normalizeRemoteDeployment(
+        {
+          kind: "ssh-remote",
+          descriptorVersion: REMOTE_DESCRIPTOR_VERSION,
+          installId: parsed.installId,
+          profileId: parsed.profileId,
+          runtimeKey: parsed.runtimeKey,
+          layoutVersion: Number(parsed.layoutVersion),
+          identityPath: parsed.identityPath,
+          hostPrefixPath: parsed.hostPrefixPath,
+        },
+        options
+      )
     : null;
   return {
     ...options,
@@ -6758,13 +7632,21 @@ function writeCliResultFile(resultFile, envelope) {
   if (!resultFile) return null;
   const directory = path.dirname(resultFile);
   fs.mkdirSync(directory, { recursive: true });
-  const temporary = path.join(directory, `.${path.basename(resultFile)}.${process.pid}.${crypto.randomUUID()}.tmp`);
+  const temporary = path.join(
+    directory,
+    `.${path.basename(resultFile)}.${process.pid}.${crypto.randomUUID()}.tmp`
+  );
   try {
-    fs.writeFileSync(temporary, `${JSON.stringify(envelope, null, 2)}\n`, { flag: "wx", mode: 0o600 });
+    fs.writeFileSync(temporary, `${JSON.stringify(envelope, null, 2)}\n`, {
+      flag: "wx",
+      mode: 0o600,
+    });
     fs.renameSync(temporary, resultFile);
     return null;
   } catch (err) {
-    try { fs.unlinkSync(temporary); } catch {}
+    try {
+      fs.unlinkSync(temporary);
+    } catch {}
     return err && err.message ? err.message : String(err);
   }
 }
@@ -6783,17 +7665,21 @@ async function runRemoteCli(parsed, options = {}) {
   }
   const envelope = {
     schemaVersion: REMOTE_RESULT_SCHEMA_VERSION,
-    operation: parsed.mode === "install"
-      ? "remote-install"
-      : (parsed.mode === "inspect"
-        ? "remote-inspect"
-        : (parsed.mode === "clear-latch" ? "remote-clear-latch" : "remote-uninstall-owned")),
+    operation:
+      parsed.mode === "install"
+        ? "remote-install"
+        : parsed.mode === "inspect"
+          ? "remote-inspect"
+          : parsed.mode === "clear-latch"
+            ? "remote-clear-latch"
+            : "remote-uninstall-owned",
     status: result && result.status ? result.status : "error",
     ...(result || {}),
   };
   process.stdout.write(`${DSH_RESULT_SENTINEL}${JSON.stringify(envelope)}\n`);
   const resultFileError = writeCliResultFile(parsed.resultFile, envelope);
-  if (resultFileError) process.stderr.write(`result file could not be written: ${resultFileError}\n`);
+  if (resultFileError)
+    process.stderr.write(`result file could not be written: ${resultFileError}\n`);
   return envelope.status === "error" || Boolean(resultFileError) ? 1 : 0;
 }
 
@@ -6987,7 +7873,9 @@ if (require.main === module) {
       process.exitCode = 1;
     } else {
       runRemoteCli(parsed)
-        .then((code) => { process.exitCode = code; })
+        .then((code) => {
+          process.exitCode = code;
+        })
         .catch((err) => {
           console.error(err && err.message ? err.message : err);
           process.exitCode = 1;
@@ -6996,9 +7884,11 @@ if (require.main === module) {
   } else {
     const uninstall = argv.includes("--uninstall") || argv.includes("--uninstall-bridge");
     const operation = argv.includes("--repair") ? "explicit-repair" : "install";
-    Promise.resolve(uninstall
-      ? unregisterDeepSeekHarness({ silent: false })
-      : syncDeepSeekHarnessIntegration({ silent: false, operation }))
+    Promise.resolve(
+      uninstall
+        ? unregisterDeepSeekHarness({ silent: false })
+        : syncDeepSeekHarnessIntegration({ silent: false, operation })
+    )
       .then((result) => {
         if (result && result.status === "error") {
           console.error(result.message || result.reason || "DeepSeek Harness integration failed");

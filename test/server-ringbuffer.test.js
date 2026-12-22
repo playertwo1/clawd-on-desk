@@ -19,8 +19,13 @@ function makeFakeHttp() {
   function createHttpServer(handler) {
     capturedHandler = handler;
     const server = new EventEmitter();
-    server.listen = function (port) { this.boundPort = port; this.emit("listening"); };
-    server.address = function () { return { port: this.boundPort }; };
+    server.listen = function (port) {
+      this.boundPort = port;
+      this.emit("listening");
+    };
+    server.address = function () {
+      return { port: this.boundPort };
+    };
     server.close = function () {};
     return server;
   }
@@ -133,13 +138,19 @@ describe("server hook event ringbuffer", () => {
   it("main server rejects misrouted secure Remote SSH requests before state or permission routing", async () => {
     const { api, handler, ctx } = startServer();
 
-    const res = await callHandler(handler, "POST", "/state", {
-      agent_id: "codex",
-      state: "working",
-      session_id: "sid",
-    }, {
-      "x-clawd-routing-nonce": "a".repeat(32),
-    });
+    const res = await callHandler(
+      handler,
+      "POST",
+      "/state",
+      {
+        agent_id: "codex",
+        state: "working",
+        session_id: "sid",
+      },
+      {
+        "x-clawd-routing-nonce": "a".repeat(32),
+      }
+    );
 
     assert.strictEqual(res.statusCode, 404);
     assert.strictEqual(res.headers["x-clawd-server"], undefined);
@@ -159,13 +170,15 @@ describe("server hook event ringbuffer", () => {
     });
 
     assert.strictEqual(res.statusCode, 204);
-    assert.deepStrictEqual(api.getRecentHookEvents(), [{
-      timestamp: api.getRecentHookEvents()[0].timestamp,
-      agentId: "codex",
-      eventType: "PreToolUse",
-      route: "state",
-      outcome: "dropped-by-disabled",
-    }]);
+    assert.deepStrictEqual(api.getRecentHookEvents(), [
+      {
+        timestamp: api.getRecentHookEvents()[0].timestamp,
+        agentId: "codex",
+        eventType: "PreToolUse",
+        route: "state",
+        outcome: "dropped-by-disabled",
+      },
+    ]);
   });
 
   it("records /state DND before updateSession calls into state.js", async () => {
@@ -196,17 +209,22 @@ describe("server hook event ringbuffer", () => {
     });
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
-      agentId,
-      eventType,
-      route,
-      outcome,
-    })), [{
-      agentId: "gemini-cli",
-      eventType: "UserPromptSubmit",
-      route: "state",
-      outcome: "accepted",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
+        agentId,
+        eventType,
+        route,
+        outcome,
+      })),
+      [
+        {
+          agentId: "gemini-cli",
+          eventType: "UserPromptSubmit",
+          route: "state",
+          outcome: "accepted",
+        },
+      ]
+    );
   });
 
   it("records registered custom state activity under the custom id", async () => {
@@ -225,11 +243,14 @@ describe("server hook event ringbuffer", () => {
     });
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(api.getRecentHookEvents({ agentId: id }).map(({ agentId, route, outcome }) => ({
-      agentId,
-      route,
-      outcome,
-    })), [{ agentId: id, route: "state", outcome: "accepted" }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents({ agentId: id }).map(({ agentId, route, outcome }) => ({
+        agentId,
+        route,
+        outcome,
+      })),
+      [{ agentId: id, route: "state", outcome: "accepted" }]
+    );
     assert.strictEqual(pushed.length, 1);
     assert.strictEqual(pushed[0].agentId, id);
     assert.strictEqual(pushed[0].eventType, "PreToolUse");
@@ -247,10 +268,15 @@ describe("server hook event ringbuffer", () => {
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(ctx._test.updateSessionCalls.length, 0);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, outcome }) => ({ agentId, outcome })), [{
-      agentId: REJECTED_CUSTOM_AGENT_ID,
-      outcome: "dropped-invalid-agent",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, outcome }) => ({ agentId, outcome })),
+      [
+        {
+          agentId: REJECTED_CUSTOM_AGENT_ID,
+          outcome: "dropped-invalid-agent",
+        },
+      ]
+    );
   });
 
   it("forwards preserve_state to state.js without changing hook event recording", async () => {
@@ -268,22 +294,27 @@ describe("server hook event ringbuffer", () => {
     assert.strictEqual(ctx._test.updateSessionCalls.length, 1);
     assert.strictEqual(
       ctx._test.updateSessionCalls[0][0],
-      makeSessionKey({ profileId: "local", rawSessionId: "gemini:s1" }),
+      makeSessionKey({ profileId: "local", rawSessionId: "gemini:s1" })
     );
     assert.strictEqual(ctx._test.updateSessionCalls[0][1], "idle");
     assert.strictEqual(ctx._test.updateSessionCalls[0][2], "PreCompress");
     assert.strictEqual(ctx._test.updateSessionCalls[0][3].preserveState, true);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
-      agentId,
-      eventType,
-      route,
-      outcome,
-    })), [{
-      agentId: "gemini-cli",
-      eventType: "PreCompress",
-      route: "state",
-      outcome: "accepted",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
+        agentId,
+        eventType,
+        route,
+        outcome,
+      })),
+      [
+        {
+          agentId: "gemini-cli",
+          eventType: "PreCompress",
+          route: "state",
+          outcome: "accepted",
+        },
+      ]
+    );
   });
 
   it("records /permission DND gate", async () => {
@@ -297,17 +328,22 @@ describe("server hook event ringbuffer", () => {
     });
 
     assert.strictEqual(res.statusCode, 204);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
-      agentId,
-      eventType,
-      route,
-      outcome,
-    })), [{
-      agentId: "codex",
-      eventType: "PermissionRequest",
-      route: "permission",
-      outcome: "dropped-by-dnd",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
+        agentId,
+        eventType,
+        route,
+        outcome,
+      })),
+      [
+        {
+          agentId: "codex",
+          eventType: "PermissionRequest",
+          route: "permission",
+          outcome: "dropped-by-dnd",
+        },
+      ]
+    );
   });
 
   it("records /permission disabled gate", async () => {
@@ -341,44 +377,61 @@ describe("server hook event ringbuffer", () => {
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(ctx._test.pendingPermissions.length, 0);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
-      agentId,
-      eventType,
-      route,
-      outcome,
-    })), [{
-      agentId: "codex",
-      eventType: "PermissionRequest",
-      route: "permission",
-      outcome: "accepted",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
+        agentId,
+        eventType,
+        route,
+        outcome,
+      })),
+      [
+        {
+          agentId: "codex",
+          eventType: "PermissionRequest",
+          route: "permission",
+          outcome: "accepted",
+        },
+      ]
+    );
   });
 
   it("records /permission accepted once on the bubble path", async () => {
     const { api, handler, ctx } = startServer();
     const res = makeRes();
-    handler(makeReq("POST", "/permission", JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    })), res);
+    handler(
+      makeReq(
+        "POST",
+        "/permission",
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "sid",
+          tool_name: "Bash",
+          tool_input: { command: "npm test" },
+        })
+      ),
+      res
+    );
 
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.strictEqual(ctx._test.pendingPermissions.length, 1);
     assert.strictEqual(ctx._test.shown.length, 1);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
-      agentId,
-      eventType,
-      route,
-      outcome,
-    })), [{
-      agentId: "claude-code",
-      eventType: "PermissionRequest",
-      route: "permission",
-      outcome: "accepted",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, eventType, route, outcome }) => ({
+        agentId,
+        eventType,
+        route,
+        outcome,
+      })),
+      [
+        {
+          agentId: "claude-code",
+          eventType: "PermissionRequest",
+          route: "permission",
+          outcome: "accepted",
+        },
+      ]
+    );
     res.destroy();
   });
 
@@ -395,10 +448,15 @@ describe("server hook event ringbuffer", () => {
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(ctx._test.pendingPermissions.length, 0);
-    assert.deepStrictEqual(api.getRecentHookEvents({ agentId: id }).map(({ route, outcome }) => ({ route, outcome })), [{
-      route: "permission",
-      outcome: "dropped-unsupported",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents({ agentId: id }).map(({ route, outcome }) => ({ route, outcome })),
+      [
+        {
+          route: "permission",
+          outcome: "dropped-unsupported",
+        },
+      ]
+    );
   });
 
   it("records opencode malformed bridge requests as HTTP activity", async () => {
@@ -412,24 +470,36 @@ describe("server hook event ringbuffer", () => {
     });
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(api.getRecentHookEvents().map(({ agentId, route, outcome }) => ({
-      agentId,
-      route,
-      outcome,
-    })), [{
-      agentId: "opencode",
-      route: "permission",
-      outcome: "accepted",
-    }]);
+    assert.deepStrictEqual(
+      api.getRecentHookEvents().map(({ agentId, route, outcome }) => ({
+        agentId,
+        route,
+        outcome,
+      })),
+      [
+        {
+          agentId: "opencode",
+          route: "permission",
+          outcome: "accepted",
+        },
+      ]
+    );
   });
 
   it("caps each agent ring at 50 events", () => {
     const buffer = new Map();
     for (let i = 0; i < HOOK_EVENT_RING_SIZE_PER_AGENT + 7; i++) {
-      recordHookEventInBuffer(buffer, hookIdentity("codex"), {
-        agent_id: "codex",
-        event: `E${i}`,
-      }, "state", "accepted", { now: () => i });
+      recordHookEventInBuffer(
+        buffer,
+        hookIdentity("codex"),
+        {
+          agent_id: "codex",
+          event: `E${i}`,
+        },
+        "state",
+        "accepted",
+        { now: () => i }
+      );
     }
 
     const events = getRecentHookEventsFromBuffer(buffer);
@@ -440,10 +510,17 @@ describe("server hook event ringbuffer", () => {
 
   it("attributes hook events by hook_source when agent_id is missing", () => {
     const buffer = new Map();
-    recordHookEventInBuffer(buffer, hookIdentity("opencode"), {
-      hook_source: "opencode-plugin",
-      event: "PreToolUse",
-    }, "state", "accepted", { now: () => 10 });
+    recordHookEventInBuffer(
+      buffer,
+      hookIdentity("opencode"),
+      {
+        hook_source: "opencode-plugin",
+        event: "PreToolUse",
+      },
+      "state",
+      "accepted",
+      { now: () => 10 }
+    );
 
     const events = getRecentHookEventsFromBuffer(buffer);
     assert.strictEqual(events.length, 1);
@@ -453,17 +530,43 @@ describe("server hook event ringbuffer", () => {
 
   it("filters recent hook events by agent and timestamp and returns copies", () => {
     const buffer = new Map();
-    recordHookEventInBuffer(buffer, hookIdentity("codex"), { agent_id: "codex", event: "Old" }, "state", "accepted", { now: () => 10 });
-    recordHookEventInBuffer(buffer, hookIdentity("codex"), { agent_id: "codex", event: "New" }, "state", "accepted", { now: () => 20 });
-    recordHookEventInBuffer(buffer, hookIdentity("gemini-cli"), { agent_id: "gemini-cli", event: "Other" }, "state", "accepted", { now: () => 30 });
+    recordHookEventInBuffer(
+      buffer,
+      hookIdentity("codex"),
+      { agent_id: "codex", event: "Old" },
+      "state",
+      "accepted",
+      { now: () => 10 }
+    );
+    recordHookEventInBuffer(
+      buffer,
+      hookIdentity("codex"),
+      { agent_id: "codex", event: "New" },
+      "state",
+      "accepted",
+      { now: () => 20 }
+    );
+    recordHookEventInBuffer(
+      buffer,
+      hookIdentity("gemini-cli"),
+      { agent_id: "gemini-cli", event: "Other" },
+      "state",
+      "accepted",
+      { now: () => 30 }
+    );
 
     const events = getRecentHookEventsFromBuffer(buffer, { agentId: "codex", since: 20 });
 
-    assert.deepStrictEqual(events.map(({ agentId, eventType, timestamp }) => ({ agentId, eventType, timestamp })), [{
-      agentId: "codex",
-      eventType: "New",
-      timestamp: 20,
-    }]);
+    assert.deepStrictEqual(
+      events.map(({ agentId, eventType, timestamp }) => ({ agentId, eventType, timestamp })),
+      [
+        {
+          agentId: "codex",
+          eventType: "New",
+          timestamp: 20,
+        },
+      ]
+    );
     events[0].eventType = "mutated";
     assert.strictEqual(buffer.get("codex")[1].eventType, "New");
   });
@@ -484,30 +587,43 @@ describe("server hook event ringbuffer", () => {
     assert.deepStrictEqual(recorder.accepted(), { route: "permission", outcome: "accepted" });
     assert.strictEqual(recorder.droppedByDnd(), null);
     assert.strictEqual(recorder.droppedByDisabled("state"), null);
-    assert.deepStrictEqual(calls, [{
-      identity: hookIdentity("codex"),
-      data: { agent_id: "codex" },
-      route: "permission",
-      outcome: "accepted",
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        identity: hookIdentity("codex"),
+        data: { agent_id: "codex" },
+        route: "permission",
+        outcome: "accepted",
+      },
+    ]);
   });
 
   it("uses one bounded sentinel ring for rejected custom ids", () => {
     const buffer = new Map();
     for (let i = 0; i < HOOK_EVENT_RING_SIZE_PER_AGENT + 7; i++) {
       const rawAgentId = `custom-${i}-${"x".repeat(100)}`;
-      recordHookEventInBuffer(buffer, {
-        agentId: null,
-        source: "rejected-custom",
-        rejected: true,
-        rawAgentId,
-      }, { agent_id: rawAgentId, event: "PreToolUse" }, "state", "dropped-invalid-agent", { now: () => i });
+      recordHookEventInBuffer(
+        buffer,
+        {
+          agentId: null,
+          source: "rejected-custom",
+          rejected: true,
+          rawAgentId,
+        },
+        { agent_id: rawAgentId, event: "PreToolUse" },
+        "state",
+        "dropped-invalid-agent",
+        { now: () => i }
+      );
     }
 
     assert.deepStrictEqual([...buffer.keys()], [REJECTED_CUSTOM_AGENT_ID]);
     assert.strictEqual(buffer.get(REJECTED_CUSTOM_AGENT_ID).length, HOOK_EVENT_RING_SIZE_PER_AGENT);
-    assert.ok(buffer.get(REJECTED_CUSTOM_AGENT_ID).every((event) => (
-      event.agentId === REJECTED_CUSTOM_AGENT_ID && event.rawAgentId.length <= 80
-    )));
+    assert.ok(
+      buffer
+        .get(REJECTED_CUSTOM_AGENT_ID)
+        .every(
+          (event) => event.agentId === REJECTED_CUSTOM_AGENT_ID && event.rawAgentId.length <= 80
+        )
+    );
   });
 });

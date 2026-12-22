@@ -16,11 +16,16 @@ const {
 
 test("the runner always passes a per-test timeout by default", () => {
   assert.deepStrictEqual(resolveTimeoutArgs({}), [`--test-timeout=${DEFAULT_TEST_TIMEOUT_MS}`]);
-  assert.ok(DEFAULT_TEST_TIMEOUT_MS >= 60000, "the ceiling must be generous enough for slow suites");
+  assert.ok(
+    DEFAULT_TEST_TIMEOUT_MS >= 60000,
+    "the ceiling must be generous enough for slow suites"
+  );
 });
 
 test("CLAWD_TEST_TIMEOUT_MS overrides it, and 0 disables it", () => {
-  assert.deepStrictEqual(resolveTimeoutArgs({ CLAWD_TEST_TIMEOUT_MS: "5000" }), ["--test-timeout=5000"]);
+  assert.deepStrictEqual(resolveTimeoutArgs({ CLAWD_TEST_TIMEOUT_MS: "5000" }), [
+    "--test-timeout=5000",
+  ]);
   assert.deepStrictEqual(resolveTimeoutArgs({ CLAWD_TEST_TIMEOUT_MS: "0" }), []);
 });
 
@@ -29,7 +34,7 @@ test("a malformed override falls back to the default rather than disabling the t
     assert.deepStrictEqual(
       resolveTimeoutArgs({ CLAWD_TEST_TIMEOUT_MS: value }),
       [`--test-timeout=${DEFAULT_TEST_TIMEOUT_MS}`],
-      `CLAWD_TEST_TIMEOUT_MS=${JSON.stringify(value)} must not silently remove the timeout`,
+      `CLAWD_TEST_TIMEOUT_MS=${JSON.stringify(value)} must not silently remove the timeout`
     );
   }
 });

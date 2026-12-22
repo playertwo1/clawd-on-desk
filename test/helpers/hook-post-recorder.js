@@ -30,17 +30,17 @@ const attempts = [];
 
 if (process.env.CLAWD_RECORD_RUNTIME_READS === "1") {
   const originalReadFileSync = fs.readFileSync;
-  const runtimePath = path.resolve(
-    process.env.USERPROFILE || process.env.HOME || "",
-    ".clawd",
-    "runtime.json",
-  ).toLowerCase();
+  const runtimePath = path
+    .resolve(process.env.USERPROFILE || process.env.HOME || "", ".clawd", "runtime.json")
+    .toLowerCase();
   fs.readFileSync = function recordedReadFileSync(filePath, ...args) {
     try {
       if (path.resolve(String(filePath)).toLowerCase() === runtimePath) {
         attempts.push({ kind: "runtime-read" });
       }
-    } catch { /* preserve the real read behavior below */ }
+    } catch {
+      /* preserve the real read behavior below */
+    }
     return originalReadFileSync.call(this, filePath, ...args);
   };
 }
@@ -54,7 +54,8 @@ function record(kind, args) {
     path: (opts && opts.path) || null,
   };
   if (process.env.CLAWD_POST_RECORDER_SUCCEED === "1") {
-    attempt.headers = opts && opts.headers && typeof opts.headers === "object" ? { ...opts.headers } : {};
+    attempt.headers =
+      opts && opts.headers && typeof opts.headers === "object" ? { ...opts.headers } : {};
   }
   attempts.push(attempt);
   return attempt;
@@ -62,8 +63,12 @@ function record(kind, args) {
 
 function blockedRequest() {
   const req = new EventEmitter();
-  const fail = () => process.nextTick(() => req.emit("error", new Error("blocked by hook-post-recorder")));
-  req.end = () => { fail(); return req; };
+  const fail = () =>
+    process.nextTick(() => req.emit("error", new Error("blocked by hook-post-recorder")));
+  req.end = () => {
+    fail();
+    return req;
+  };
   req.write = () => true;
   req.destroy = () => req;
   req.setTimeout = () => req;
@@ -88,7 +93,10 @@ function successfulResponse(callback, body = "ok") {
 function successfulRequest(callback, body, attempt) {
   const req = new EventEmitter();
   const chunks = [];
-  req.write = (payload) => { chunks.push(String(payload)); return true; };
+  req.write = (payload) => {
+    chunks.push(String(payload));
+    return true;
+  };
   req.setTimeout = () => req;
   req.destroy = () => req;
   req.end = (payload) => {
@@ -108,7 +116,10 @@ http.get = (...args) => {
     req.setTimeout = () => req;
     req.destroy = () => req;
     req.end = () => req;
-    successfulResponse(callback, JSON.stringify({ ok: true, app: "clawd-on-desk", port: args[0] && args[0].port }));
+    successfulResponse(
+      callback,
+      JSON.stringify({ ok: true, app: "clawd-on-desk", port: args[0] && args[0].port })
+    );
     return req;
   }
   const req = blockedRequest();
@@ -128,5 +139,9 @@ http.request = (...args) => {
 process.on("exit", () => {
   const out = process.env.CLAWD_POST_OUT;
   if (!out) return;
-  try { fs.writeFileSync(out, JSON.stringify(attempts), "utf8"); } catch { /* best effort */ }
+  try {
+    fs.writeFileSync(out, JSON.stringify(attempts), "utf8");
+  } catch {
+    /* best effort */
+  }
 });

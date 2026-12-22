@@ -3,7 +3,9 @@ const assert = require("node:assert");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { __test: { findMissingHookDependencies } } = require("../hooks/install");
+const {
+  __test: { findMissingHookDependencies },
+} = require("../hooks/install");
 
 const SCRIPT_PATH = path.join(__dirname, "..", "scripts", "remote-deploy.sh");
 const HOOKS_DIR = path.join(__dirname, "..", "hooks");
@@ -26,10 +28,7 @@ describe("Remote SSH secure hook manifest", () => {
       deployed.includes("hermes-install.js"),
       "hermes-install.js must ship with the Remote SSH hook payload — the deploy runs it under the fence"
     );
-    assert.strictEqual(
-      deployed[deployed.indexOf("copilot-install.js") + 1],
-      "hermes-install.js"
-    );
+    assert.strictEqual(deployed[deployed.indexOf("copilot-install.js") + 1], "hermes-install.js");
     // Plugin assets are not hook scripts: they go to their own exact staging
     // directory, never to ~/.claude/hooks.
     for (const asset of ["plugin.yaml", "__init__.py", "hermes-plugin/plugin.yaml"]) {
@@ -48,12 +47,16 @@ describe("Remote SSH secure hook manifest", () => {
 
       const specs = findRelativeRequires(absPath);
       for (const spec of specs) {
-        const target = path.resolve(path.dirname(absPath), spec.endsWith(".js") ? spec : `${spec}.js`);
+        const target = path.resolve(
+          path.dirname(absPath),
+          spec.endsWith(".js") ? spec : `${spec}.js`
+        );
         const relative = path.relative(HOOKS_DIR, target);
-        const staysInHooks = relative !== ""
-          && !path.isAbsolute(relative)
-          && relative !== ".."
-          && !relative.startsWith(`..${path.sep}`);
+        const staysInHooks =
+          relative !== "" &&
+          !path.isAbsolute(relative) &&
+          relative !== ".." &&
+          !relative.startsWith(`..${path.sep}`);
         assert.ok(
           staysInHooks,
           `hooks/${name} requires "${spec}" outside hooks/ — remote hosts receive no src/ or agents/ tree`
@@ -121,13 +124,16 @@ describe("WSL setup guide hook copy instructions", () => {
   it("never hand-enumerates hook files", () => {
     for (const relative of GUIDES) {
       const content = fs.readFileSync(path.join(__dirname, "..", relative), "utf8");
-      assert.ok(!content.includes("/mnt/d/animation/"), `${relative} contains an author-specific path`);
+      assert.ok(
+        !content.includes("/mnt/d/animation/"),
+        `${relative} contains an author-specific path`
+      );
       const enumerated = content.match(/hooks\/\{[^}\n]*\}\.js/g) || [];
       assert.deepStrictEqual(
         enumerated,
         [],
-        `${relative} brace-enumerates hook files; it will drift out of sync with `
-          + `remote-ssh-deploy HOOK_FILES. Use a directory-wide copy instead.`
+        `${relative} brace-enumerates hook files; it will drift out of sync with ` +
+          `remote-ssh-deploy HOOK_FILES. Use a directory-wide copy instead.`
       );
     }
   });
@@ -151,12 +157,18 @@ describe("Claude preflight and deployed dependency closure", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-grammar-"));
     t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
     const entry = path.join(dir, "entry.js");
-    fs.writeFileSync(entry, `require ( './child.js' );
+    fs.writeFileSync(
+      entry,
+      `require ( './child.js' );
 require(
  "./other"
-);`);
+);`
+    );
     assert.deepStrictEqual(findRelativeRequires(entry), ["./child.js", "./other"]);
-    assert.deepStrictEqual(findMissingHookDependencies(["entry.js"], { hooksDir: dir }).map((e) => e.name), ["child.js", "other.js"]);
+    assert.deepStrictEqual(
+      findMissingHookDependencies(["entry.js"], { hooksDir: dir }).map((e) => e.name),
+      ["child.js", "other.js"]
+    );
   });
 
   it("reports each file removed from the Claude manifest closure", (t) => {
@@ -169,7 +181,11 @@ require(
       closure.add(name);
       assert.ok(HOOK_FILES.includes(name), `Claude dependency ${name} must be deployed`);
       for (const spec of findRelativeRequires(path.join(HOOKS_DIR, name))) {
-        const target = path.resolve(HOOKS_DIR, path.dirname(name), path.extname(spec) ? spec : `${spec}.js`);
+        const target = path.resolve(
+          HOOKS_DIR,
+          path.dirname(name),
+          path.extname(spec) ? spec : `${spec}.js`
+        );
         pending.push(path.relative(HOOKS_DIR, target).split(path.sep).join("/"));
       }
     }
@@ -180,8 +196,15 @@ require(
     for (const name of closure) {
       fs.unlinkSync(path.join(dir, name));
       try {
-        assert.ok(findMissingHookDependencies(entries, { hooksDir: dir }).some((e) => e.name === name && e.code === "ENOENT"), `preflight missed ${name}`);
-      } finally { fs.copyFileSync(path.join(HOOKS_DIR, name), path.join(dir, name)); }
+        assert.ok(
+          findMissingHookDependencies(entries, { hooksDir: dir }).some(
+            (e) => e.name === name && e.code === "ENOENT"
+          ),
+          `preflight missed ${name}`
+        );
+      } finally {
+        fs.copyFileSync(path.join(HOOKS_DIR, name), path.join(dir, name));
+      }
     }
   });
 });

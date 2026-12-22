@@ -72,28 +72,36 @@ test("unreleased coverage schemas are quarantined without projecting their times
   const base = Date.UTC(2026, 7, 29, 10);
   const monthPath = store.childPath("coverage-2026-08.json");
   const openPath = store.childPath("coverage-open.json");
-  fs.writeFileSync(monthPath, JSON.stringify({
-    schemaVersion: 1,
-    month: "2026-08",
-    days: {
-      "2026-08-29": {
-        intervals: [{
-          startedAt: base + 20 * 60000,
-          endedAt: base + 30 * 60000,
-          timeZoneId: "UTC",
-          startedOffsetMinutes: 0,
-          endedOffsetMinutes: 0,
-        }],
-        hourKindsByTimeZone: { UTC: Array(24).fill("normal") },
+  fs.writeFileSync(
+    monthPath,
+    JSON.stringify({
+      schemaVersion: 1,
+      month: "2026-08",
+      days: {
+        "2026-08-29": {
+          intervals: [
+            {
+              startedAt: base + 20 * 60000,
+              endedAt: base + 30 * 60000,
+              timeZoneId: "UTC",
+              startedOffsetMinutes: 0,
+              endedOffsetMinutes: 0,
+            },
+          ],
+          hourKindsByTimeZone: { UTC: Array(24).fill("normal") },
+        },
       },
-    },
-  }));
-  fs.writeFileSync(openPath, JSON.stringify({
-    schemaVersion: 1,
-    startedAt: base,
-    lastHeartbeatAt: base + 10 * 60000,
-    timeZoneId: "UTC",
-  }));
+    })
+  );
+  fs.writeFileSync(
+    openPath,
+    JSON.stringify({
+      schemaVersion: 1,
+      startedAt: base,
+      lastHeartbeatAt: base + 10 * 60000,
+      timeZoneId: "UTC",
+    })
+  );
 
   const restored = createRecapCoverage({
     store,
@@ -140,11 +148,10 @@ test("heartbeats checkpoint coarse minutes and retain only the sub-minute crash 
   assert.equal(open.schemaVersion, 2);
   assert.equal(open.startedAt, base + 5 * 60000);
   assert.equal(open.lastHeartbeatAt, base + 5 * 60000 + 30 * 1000);
-  assert.equal(coverage.query(
-    "2026-08-29",
-    "2026-08-29",
-    base + 5 * 60000 + 30 * 1000
-  )[0].coverageMinutes[10], 6);
+  assert.equal(
+    coverage.query("2026-08-29", "2026-08-29", base + 5 * 60000 + 30 * 1000)[0].coverageMinutes[10],
+    6
+  );
 });
 
 test("invalid managed coverage files are recoverably quarantined", (t) => {
@@ -159,20 +166,29 @@ test("invalid managed coverage files are recoverably quarantined", (t) => {
   });
   restored.load();
   assert.equal(fs.existsSync(filePath), false);
-  assert.ok(fs.readdirSync(store.childPath("quarantine")).some((name) => name.startsWith("coverage-2020-01.json.")));
+  assert.ok(
+    fs
+      .readdirSync(store.childPath("quarantine"))
+      .some((name) => name.startsWith("coverage-2020-01.json."))
+  );
 });
 
 test("coverage rejects excessive current-schema day fan-out before normalization", (t) => {
   const { store } = fixture(t);
   const filePath = store.childPath("coverage-2026-08.json");
-  fs.writeFileSync(filePath, JSON.stringify({
-    schemaVersion: 2,
-    month: "2026-08",
-    days: Object.fromEntries(Array.from({ length: MAX_COVERAGE_DAYS_PER_MONTH + 1 }, (_, index) => [
-      `2026-08-${String(index + 1).padStart(2, "0")}`,
-      { coverageMinutes: Array(24).fill(0), hourCapacities: Array(24).fill(60) },
-    ])),
-  }));
+  fs.writeFileSync(
+    filePath,
+    JSON.stringify({
+      schemaVersion: 2,
+      month: "2026-08",
+      days: Object.fromEntries(
+        Array.from({ length: MAX_COVERAGE_DAYS_PER_MONTH + 1 }, (_, index) => [
+          `2026-08-${String(index + 1).padStart(2, "0")}`,
+          { coverageMinutes: Array(24).fill(0), hourCapacities: Array(24).fill(60) },
+        ])
+      ),
+    })
+  );
   const coverage = createRecapCoverage({
     store,
     now: () => Date.UTC(2026, 7, 29, 10),
@@ -185,7 +201,11 @@ test("coverage rejects excessive current-schema day fan-out before normalization
   coverage.load();
   assert.ok(performance.now() - started < 500);
   assert.equal(fs.existsSync(filePath), false);
-  assert.ok(fs.readdirSync(store.childPath("quarantine")).some((name) => name.startsWith("coverage-2026-08.json.")));
+  assert.ok(
+    fs
+      .readdirSync(store.childPath("quarantine"))
+      .some((name) => name.startsWith("coverage-2026-08.json."))
+  );
 });
 
 test("invalid open-heartbeat files self-heal before recording restarts", (t) => {
@@ -242,7 +262,11 @@ test("tiny hostile open heartbeats are rejected before any historical projection
     coverage.load();
     assert.ok(performance.now() - started < 500, name);
     assert.equal(fs.existsSync(store.childPath("coverage-open.json")), false, name);
-    assert.deepEqual(fs.readdirSync(root).filter((entry) => /^coverage-\d{4}-\d{2}\.json$/.test(entry)), [], name);
+    assert.deepEqual(
+      fs.readdirSync(root).filter((entry) => /^coverage-\d{4}-\d{2}\.json$/.test(entry)),
+      [],
+      name
+    );
     assert.equal(coverage.start(current), true, name);
   }
 });
@@ -267,7 +291,7 @@ test("coverage projection handles DST gap and fold without minute-by-minute scan
 
 test("cold-process 400-day coverage query reuses frozen day shapes", (t) => {
   const { coverage, store } = fixture(t, { timeZone: "America/Los_Angeles" });
-  const firstDate = "2025-07-28";
+  const _firstDate = "2025-07-28";
   const firstEpoch = Date.UTC(2025, 6, 28, 19);
   for (let index = 0; index < 400; index += 1) {
     const startedAt = firstEpoch + index * 24 * 3600000;
@@ -303,10 +327,13 @@ test("cold-process 400-day coverage query reuses frozen day shapes", (t) => {
     env: { ...process.env, CLAWD_RECAP_TEST_ROOT: store.root },
     timeout: 5000,
   });
-  assert.equal(child.status, 0, child.stderr || child.error && child.error.message);
+  assert.equal(child.status, 0, child.stderr || (child.error && child.error.message));
   const result = JSON.parse(child.stdout);
   assert.equal(result.dayCount, 400);
   assert.equal(result.gap, 0);
   assert.equal(result.fold, 120);
-  assert.ok(result.elapsedMs < 500, `cold 400-day coverage query took ${result.elapsedMs.toFixed(1)}ms`);
+  assert.ok(
+    result.elapsedMs < 500,
+    `cold 400-day coverage query took ${result.elapsedMs.toFixed(1)}ms`
+  );
 });

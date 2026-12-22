@@ -29,9 +29,7 @@ function makeFixture(themes) {
   fs.mkdirSync(path.join(userData, "themes"), { recursive: true });
 
   for (const { id, builtin, json, assets } of themes) {
-    const base = builtin
-      ? path.join(tmp, "themes", id)
-      : path.join(userData, "themes", id);
+    const base = builtin ? path.join(tmp, "themes", id) : path.join(userData, "themes", id);
     fs.mkdirSync(base, { recursive: true });
     if (json !== undefined) {
       fs.writeFileSync(path.join(base, "theme.json"), JSON.stringify(json), "utf8");
@@ -154,17 +152,11 @@ describe("theme-loader strict mode", () => {
   });
 
   it("strict load throws when theme is missing", () => {
-    assert.throws(
-      () => themeLoader.loadTheme("doesNotExist", { strict: true }),
-      /not found/
-    );
+    assert.throws(() => themeLoader.loadTheme("doesNotExist", { strict: true }), /not found/);
   });
 
   it("strict load throws when theme fails validation", () => {
-    assert.throws(
-      () => themeLoader.loadTheme("broken", { strict: true }),
-      /validation/
-    );
+    assert.throws(() => themeLoader.loadTheme("broken", { strict: true }), /validation/);
   });
 
   it("strict load succeeds on a valid theme", () => {
@@ -266,8 +258,8 @@ describe("theme-loader trusted runtime and schema v1 defaults", () => {
           reactions: { clickLeft: { file: "react-once.svg", duration: 840 } },
         }),
         assets: {
-          "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
-          "react-once.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+          "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
+          "react-once.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
         },
       },
     ]);
@@ -298,11 +290,19 @@ describe("theme-loader trusted runtime and schema v1 defaults", () => {
         "also-scripted.svg": 3600,
       },
     });
-    assert.deepStrictEqual(rendererConfig.trustedScriptedSvgFiles, ["scripted.svg", "also-scripted.svg"]);
+    assert.deepStrictEqual(rendererConfig.trustedScriptedSvgFiles, [
+      "scripted.svg",
+      "also-scripted.svg",
+    ]);
     assert.deepStrictEqual(rendererConfig.fileViewBoxes, {
       "mini-special.svg": { x: -12, y: -12, width: 48, height: 48 },
     });
-    assert.deepStrictEqual(rendererConfig.miniModeViewBox, { x: -12, y: -12, width: 48, height: 48 });
+    assert.deepStrictEqual(rendererConfig.miniModeViewBox, {
+      x: -12,
+      y: -12,
+      width: 48,
+      height: 48,
+    });
     assert.deepStrictEqual(theme.fileViewBoxes, {
       "mini-special.svg": { x: -12, y: -12, width: 48, height: 48 },
     });
@@ -321,9 +321,17 @@ describe("theme-loader trusted runtime and schema v1 defaults", () => {
     assert.deepStrictEqual(rendererConfig.fileViewBoxes, {
       "mini-special.svg": { x: -10, y: -10, width: 40, height: 40 },
     });
-    assert.deepStrictEqual(rendererConfig.miniModeViewBox, { x: -10, y: -10, width: 40, height: 40 });
+    assert.deepStrictEqual(rendererConfig.miniModeViewBox, {
+      x: -10,
+      y: -10,
+      width: 40,
+      height: 40,
+    });
     assert.strictEqual(warn.mock.callCount(), 1);
-    assert.match(warn.mock.calls[0].arguments[0], /trustedRuntime ignored for non-builtin theme "forged"/);
+    assert.match(
+      warn.mock.calls[0].arguments[0],
+      /trustedRuntime ignored for non-builtin theme "forged"/
+    );
     assert.deepStrictEqual(theme.fileViewBoxes, {
       "mini-special.svg": { x: -10, y: -10, width: 40, height: 40 },
     });
@@ -347,10 +355,12 @@ describe("theme-loader trusted runtime and schema v1 defaults", () => {
     fs.mkdirSync(escapedDir, { recursive: true });
     fs.writeFileSync(
       path.join(escapedDir, "theme.json"),
-      JSON.stringify(validThemeJson({
-        name: "Escaped",
-        trustedRuntime: { scriptedSvgFiles: ["escaped.svg"] },
-      })),
+      JSON.stringify(
+        validThemeJson({
+          name: "Escaped",
+          trustedRuntime: { scriptedSvgFiles: ["escaped.svg"] },
+        })
+      ),
       "utf8"
     );
 
@@ -373,7 +383,10 @@ describe("theme-loader getThemeMetadata", () => {
       {
         id: "noPreview",
         builtin: true,
-        json: validThemeJson({ name: "No Preview", states: { ...validThemeJson().states, idle: ["fallback.svg"] } }),
+        json: validThemeJson({
+          name: "No Preview",
+          states: { ...validThemeJson().states, idle: ["fallback.svg"] },
+        }),
       },
       { id: "broken", builtin: false, json: { name: "Bad", version: "1", states: {} } },
     ]);
@@ -447,13 +460,25 @@ describe("theme-loader preview sound selection", () => {
       },
     ]);
 
-    fs.writeFileSync(path.join(fixture.tmp, "assets", "sounds", "complete.mp3"), "complete", "utf8");
+    fs.writeFileSync(
+      path.join(fixture.tmp, "assets", "sounds", "complete.mp3"),
+      "complete",
+      "utf8"
+    );
 
     for (const themeId of ["preview-theme", "fallback-theme", "silent-theme"]) {
-      fs.mkdirSync(path.join(fixture.tmp, "userData", "themes", themeId, "assets"), { recursive: true });
+      fs.mkdirSync(path.join(fixture.tmp, "userData", "themes", themeId, "assets"), {
+        recursive: true,
+      });
     }
 
-    const previewSoundsDir = path.join(fixture.tmp, "userData", "themes", "preview-theme", "sounds");
+    const previewSoundsDir = path.join(
+      fixture.tmp,
+      "userData",
+      "themes",
+      "preview-theme",
+      "sounds"
+    );
     fs.mkdirSync(previewSoundsDir, { recursive: true });
     fs.writeFileSync(path.join(previewSoundsDir, "preview-confirm.mp3"), "confirm", "utf8");
   });
@@ -602,17 +627,17 @@ describe("theme-loader external SVG sanitization", () => {
         builtin: false,
         json: validThemeJson({ name: "Unsafe Inline Style" }),
         assets: {
-          "pattern.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>",
+          "pattern.svg": '<svg xmlns="http://www.w3.org/2000/svg"/>',
           "idle.svg": [
-            "<svg xmlns=\"http://www.w3.org/2000/svg\">",
+            '<svg xmlns="http://www.w3.org/2000/svg">',
             "  <rect",
-            "    style=\"fill:url(pattern.svg#grad);stroke:url(#allowed);filter:url(https://example.com/filter.svg#p)\"",
-            "    fill=\"url(pattern.svg#fill)\"",
-            "    mask=\"url(//bad.example/fill.svg#p)\"",
-            "    width=\"10\" height=\"10\"/>",
-            "  <use href=\"pattern.svg#shape\"/>",
-            "  <use href=\"//attacker.com/x.svg#p\"/>",
-            "  <image href=\"..%2F..%2Fetc%2Fpasswd\"/>",
+            '    style="fill:url(pattern.svg#grad);stroke:url(#allowed);filter:url(https://example.com/filter.svg#p)"',
+            '    fill="url(pattern.svg#fill)"',
+            '    mask="url(//bad.example/fill.svg#p)"',
+            '    width="10" height="10"/>',
+            '  <use href="pattern.svg#shape"/>',
+            '  <use href="//attacker.com/x.svg#p"/>',
+            '  <image href="..%2F..%2Fetc%2Fpasswd"/>',
             "</svg>",
           ].join(""),
         },
@@ -625,11 +650,11 @@ describe("theme-loader external SVG sanitization", () => {
           "spritesheet.webp": "fake-webp",
           "nested/sheet.png": "fake-png",
           "idle.svg": [
-            "<svg xmlns=\"http://www.w3.org/2000/svg\">",
+            '<svg xmlns="http://www.w3.org/2000/svg">',
             "  <style>.bg { fill: url(#local); background: url('./nested/sheet.png'); }</style>",
-            "  <defs><clipPath id=\"frame\"><rect width=\"10\" height=\"10\"/></clipPath></defs>",
-            "  <g clip-path=\"url(#frame)\">",
-            "    <image href=\"spritesheet.webp\"/>",
+            '  <defs><clipPath id="frame"><rect width="10" height="10"/></clipPath></defs>',
+            '  <g clip-path="url(#frame)">',
+            '    <image href="spritesheet.webp"/>',
             "  </g>",
             "</svg>",
           ].join(""),
@@ -640,7 +665,7 @@ describe("theme-loader external SVG sanitization", () => {
         builtin: false,
         json: validThemeJson({ name: "Missing Raster Ref" }),
         assets: {
-          "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"missing.webp\"/></svg>",
+          "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="missing.webp"/></svg>',
         },
       },
       {
@@ -649,7 +674,8 @@ describe("theme-loader external SVG sanitization", () => {
         json: validThemeJson({ name: "Repair Raster Ref" }),
         assets: {
           "spritesheet.webp": "repair-webp",
-          "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"spritesheet.webp\"/></svg>",
+          "idle.svg":
+            '<svg xmlns="http://www.w3.org/2000/svg"><image href="spritesheet.webp"/></svg>',
         },
       },
       {
@@ -658,7 +684,8 @@ describe("theme-loader external SVG sanitization", () => {
         json: validThemeJson({ name: "Invalidation Raster Ref" }),
         assets: {
           "spritesheet.webp": "old-webp",
-          "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"spritesheet.webp\"/></svg>",
+          "idle.svg":
+            '<svg xmlns="http://www.w3.org/2000/svg"><image href="spritesheet.webp"/></svg>',
         },
       },
       {
@@ -668,7 +695,7 @@ describe("theme-loader external SVG sanitization", () => {
         assets: {
           "a.webp": "raster-a",
           "b.webp": "raster-b",
-          "idle.svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"a.webp\"/></svg>",
+          "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="a.webp"/></svg>',
         },
       },
       {
@@ -678,9 +705,9 @@ describe("theme-loader external SVG sanitization", () => {
         assets: {
           "spritesheet.webp": "legacy-webp",
           "idle.svg": [
-            "<svg xmlns=\"http://www.w3.org/2000/svg\">",
+            '<svg xmlns="http://www.w3.org/2000/svg">',
             "  <script>alert(1)</script>",
-            "  <image href=\"spritesheet.webp\"/>",
+            '  <image href="spritesheet.webp"/>',
             "</svg>",
           ].join(""),
         },
@@ -694,14 +721,29 @@ describe("theme-loader external SVG sanitization", () => {
     const sanitizedPath = contextFor(theme).resolveAssetPath("idle.svg");
     const sanitized = fs.readFileSync(sanitizedPath, "utf8");
 
-    assert.ok(sanitized.includes("fill:url(pattern.svg#grad)"), "safe relative CSS url should survive");
+    assert.ok(
+      sanitized.includes("fill:url(pattern.svg#grad)"),
+      "safe relative CSS url should survive"
+    );
     assert.ok(sanitized.includes("stroke:url(#allowed)"), "internal fragment url should survive");
-    assert.ok(sanitized.includes("fill=\"url(pattern.svg#fill)\""), "safe relative presentation attr should survive");
-    assert.ok(sanitized.includes("href=\"pattern.svg#shape\""), "safe relative href should survive");
-    assert.ok(!sanitized.includes("https://example.com"), "inline style external url should be removed");
-    assert.ok(!sanitized.includes("//bad.example"), "protocol-relative presentation attr should be removed");
+    assert.ok(
+      sanitized.includes('fill="url(pattern.svg#fill)"'),
+      "safe relative presentation attr should survive"
+    );
+    assert.ok(sanitized.includes('href="pattern.svg#shape"'), "safe relative href should survive");
+    assert.ok(
+      !sanitized.includes("https://example.com"),
+      "inline style external url should be removed"
+    );
+    assert.ok(
+      !sanitized.includes("//bad.example"),
+      "protocol-relative presentation attr should be removed"
+    );
     assert.ok(!sanitized.includes("//attacker.com"), "protocol-relative href should be removed");
-    assert.ok(!sanitized.includes("..%2F..%2Fetc%2Fpasswd"), "encoded traversal href should be removed");
+    assert.ok(
+      !sanitized.includes("..%2F..%2Fetc%2Fpasswd"),
+      "encoded traversal href should be removed"
+    );
   });
 
   it("copies safe relative raster dependencies beside cached SVGs", () => {
@@ -731,7 +773,11 @@ describe("theme-loader external SVG sanitization", () => {
       () => themeLoader.loadTheme("missing-raster-ref", { strict: true }),
       /missing raster dependencies: missing\.webp/
     );
-    assert.ok(warn.mock.calls.some((call) => String(call.arguments[0]).includes("Missing raster dependency")));
+    assert.ok(
+      warn.mock.calls.some((call) =>
+        String(call.arguments[0]).includes("Missing raster dependency")
+      )
+    );
   });
 
   it("repairs a missing cached raster when metadata still exists", () => {
@@ -750,7 +796,14 @@ describe("theme-loader external SVG sanitization", () => {
     const theme = themeLoader.loadTheme("invalidation-raster-ref", { strict: true });
     const cachedAssetsDir = path.dirname(contextFor(theme).resolveAssetPath("idle.svg"));
     const cachedWebp = path.join(cachedAssetsDir, "spritesheet.webp");
-    const sourceWebp = path.join(fixture.tmp, "userData", "themes", "invalidation-raster-ref", "assets", "spritesheet.webp");
+    const sourceWebp = path.join(
+      fixture.tmp,
+      "userData",
+      "themes",
+      "invalidation-raster-ref",
+      "assets",
+      "spritesheet.webp"
+    );
 
     assert.strictEqual(fs.readFileSync(cachedWebp, "utf8"), "old-webp");
     fs.writeFileSync(sourceWebp, "new-webp-content", "utf8");
@@ -764,17 +817,26 @@ describe("theme-loader external SVG sanitization", () => {
     const cachedAssetsDir = path.dirname(contextFor(theme).resolveAssetPath("idle.svg"));
     const cachedA = path.join(cachedAssetsDir, "a.webp");
     const cachedB = path.join(cachedAssetsDir, "b.webp");
-    const sourceSvg = path.join(fixture.tmp, "userData", "themes", "orphan-raster-ref", "assets", "idle.svg");
+    const sourceSvg = path.join(
+      fixture.tmp,
+      "userData",
+      "themes",
+      "orphan-raster-ref",
+      "assets",
+      "idle.svg"
+    );
 
     assert.strictEqual(fs.readFileSync(cachedA, "utf8"), "raster-a");
     fs.writeFileSync(
       sourceSvg,
-      "<svg xmlns=\"http://www.w3.org/2000/svg\"><g><image href=\"b.webp\"/></g></svg>",
+      '<svg xmlns="http://www.w3.org/2000/svg"><g><image href="b.webp"/></g></svg>',
       "utf8"
     );
 
     themeLoader.loadTheme("orphan-raster-ref", { strict: true });
-    const cacheMeta = JSON.parse(fs.readFileSync(path.join(path.dirname(cachedAssetsDir), ".cache-meta.json"), "utf8"));
+    const cacheMeta = JSON.parse(
+      fs.readFileSync(path.join(path.dirname(cachedAssetsDir), ".cache-meta.json"), "utf8")
+    );
     assert.strictEqual(fs.existsSync(cachedA), false);
     assert.strictEqual(fs.readFileSync(cachedB, "utf8"), "raster-b");
     assert.ok(!cacheMeta.rasters["a.webp"]);
@@ -787,7 +849,11 @@ describe("theme-loader external SVG sanitization", () => {
     const cacheRoot = path.join(fixture.tmp, "userData", "theme-cache", themeId);
     const cacheAssetsDir = path.join(cacheRoot, "assets");
     fs.mkdirSync(cacheAssetsDir, { recursive: true });
-    fs.writeFileSync(path.join(cacheAssetsDir, "idle.svg"), "<svg><script>stale()</script></svg>", "utf8");
+    fs.writeFileSync(
+      path.join(cacheAssetsDir, "idle.svg"),
+      "<svg><script>stale()</script></svg>",
+      "utf8"
+    );
     const sourceStat = fs.statSync(sourceSvg);
     fs.writeFileSync(
       path.join(cacheRoot, ".cache-meta.json"),
@@ -926,12 +992,21 @@ describe("theme-loader capability metadata", () => {
     const forcedObject = themeLoader.loadTheme("forcedObjectPower", { strict: true });
 
     assert.strictEqual(scripted._capabilities.powerProfile, "scripted");
-    assert.strictEqual(themeLoader.getThemeMetadata("scriptedPower").capabilities.powerProfile, "scripted");
+    assert.strictEqual(
+      themeLoader.getThemeMetadata("scriptedPower").capabilities.powerProfile,
+      "scripted"
+    );
     assert.strictEqual(forged.trustedRuntime.scriptedSvgFiles.length, 0);
     assert.strictEqual(forged._capabilities.powerProfile, "standard");
-    assert.strictEqual(themeLoader.getThemeMetadata("forgedScriptedPower").capabilities.powerProfile, "standard");
+    assert.strictEqual(
+      themeLoader.getThemeMetadata("forgedScriptedPower").capabilities.powerProfile,
+      "standard"
+    );
     assert.strictEqual(forcedObject._capabilities.powerProfile, "scripted");
-    assert.strictEqual(themeLoader.getThemeMetadata("forcedObjectPower").capabilities.powerProfile, "scripted");
+    assert.strictEqual(
+      themeLoader.getThemeMetadata("forcedObjectPower").capabilities.powerProfile,
+      "scripted"
+    );
   });
 
   it("treats a miniMode block as supported unless supported=false", () => {
@@ -1137,7 +1212,7 @@ describe("theme-loader variant loading", () => {
           ],
           timings: { autoReturn: { attention: 8000 } },
           displayHintMap: { "pose-c.svg": "pose-c.svg" },
-          garbageField: "ignored",  // not in allow-list
+          garbageField: "ignored", // not in allow-list
         },
         strictDefault: {
           // Explicit default that replaces the synthetic one
@@ -1189,8 +1264,8 @@ describe("theme-loader variant loading", () => {
 
   it("variant patches timings via deep-merge (scalars + nested objects)", () => {
     const theme = themeLoader.loadTheme("host", { variant: "chill" });
-    assert.strictEqual(theme.timings.autoReturn.attention, 8000);  // patched
-    assert.strictEqual(theme.timings.yawnDuration, 3000);          // preserved
+    assert.strictEqual(theme.timings.autoReturn.attention, 8000); // patched
+    assert.strictEqual(theme.timings.yawnDuration, 3000); // preserved
     // base autoReturn.error was unspecified — mergeDefaults fills DEFAULT 5000
     assert.strictEqual(theme.timings.autoReturn.error, 5000);
   });
@@ -1317,7 +1392,10 @@ describe("startup read retries (#1295)", () => {
     const fixture = makeFixture([{ id: "clawd", builtin: true, json: validThemeJson() }]);
     const intercept = interceptBuiltinReads("clawd", { failFirst: 2 });
     try {
-      const theme = themeLoader.loadTheme("clawd", { readAttempts: 5, retryDelaysMs: [0, 0, 0, 0] });
+      const theme = themeLoader.loadTheme("clawd", {
+        readAttempts: 5,
+        retryDelaysMs: [0, 0, 0, 0],
+      });
       assert.strictEqual(theme._id, "clawd");
       assert.strictEqual(intercept.attempts(), 3);
     } finally {
@@ -1369,10 +1447,16 @@ describe("startup read retries (#1295)", () => {
     const intercept = interceptBuiltinReads("clawd", { failFirst: 2 });
     const wait = mock.method(Atomics, "wait", () => "timed-out");
     try {
-      const theme = themeLoader.loadTheme("missing-theme", { readAttempts: 3, retryDelaysMs: [11, 23] });
+      const theme = themeLoader.loadTheme("missing-theme", {
+        readAttempts: 3,
+        retryDelaysMs: [11, 23],
+      });
       assert.strictEqual(theme._id, "clawd");
       assert.strictEqual(intercept.attempts(), 3);
-      assert.deepStrictEqual(wait.mock.calls.map((call) => call.arguments[3]), [11, 23, 11, 23]);
+      assert.deepStrictEqual(
+        wait.mock.calls.map((call) => call.arguments[3]),
+        [11, 23, 11, 23]
+      );
     } finally {
       intercept.stop();
       fixture.cleanup();
@@ -1398,10 +1482,16 @@ describe("startup read retries (#1295)", () => {
     const intercept = interceptBuiltinReads("clawd");
     const wait = mock.method(Atomics, "wait", () => "timed-out");
     try {
-      const theme = themeLoader.loadTheme("clawd", { readAttempts: 5, retryDelaysMs: [100, 250, 500, 1000] });
+      const theme = themeLoader.loadTheme("clawd", {
+        readAttempts: 5,
+        retryDelaysMs: [100, 250, 500, 1000],
+      });
       assert.strictEqual(theme._id, "clawd");
       assert.strictEqual(intercept.attempts(), 3);
-      assert.deepStrictEqual(wait.mock.calls.map((call) => call.arguments[3]), [100, 250]);
+      assert.deepStrictEqual(
+        wait.mock.calls.map((call) => call.arguments[3]),
+        [100, 250]
+      );
     } finally {
       intercept.stop();
       fixture.cleanup();
@@ -1411,7 +1501,9 @@ describe("startup read retries (#1295)", () => {
   it("busy-waits and recovers when Atomics.wait throws", () => {
     const fixture = makeFixture([{ id: "clawd", builtin: true, json: validThemeJson() }]);
     const intercept = interceptBuiltinReads("clawd", { failFirst: 1 });
-    const wait = mock.method(Atomics, "wait", () => { throw new Error("unavailable"); });
+    const wait = mock.method(Atomics, "wait", () => {
+      throw new Error("unavailable");
+    });
     // Advance a millisecond per clock read, without relying on wall-clock timing.
     let now = 0;
     mock.method(Date, "now", () => now++);
@@ -1428,13 +1520,16 @@ describe("startup read retries (#1295)", () => {
   });
 
   it("fallback does not carry variant or overrides onto clawd", () => {
-    const fixture = makeFixture([{
-      id: "clawd", builtin: true,
-      json: validThemeJson({
-        variantsSchemaVersion: 0,
-        variants: { cozy: { name: "Cozy", timings: { idleMouseMoveThreshold: 42 } } },
-      }),
-    }]);
+    const fixture = makeFixture([
+      {
+        id: "clawd",
+        builtin: true,
+        json: validThemeJson({
+          variantsSchemaVersion: 0,
+          variants: { cozy: { name: "Cozy", timings: { idleMouseMoveThreshold: 42 } } },
+        }),
+      },
+    ]);
     try {
       const theme = themeLoader.loadTheme("missing-theme", {
         variant: "cozy",
@@ -1483,11 +1578,16 @@ describe("startup read retries (#1295)", () => {
     const builtinPath = path.join(fixture.tmp, "themes", "clawd", "theme.json");
     fs.writeFileSync(builtinPath, '{"schemaVersion":', "utf8");
     try {
-      assert.throws(() => themeLoader.loadTheme("clawd"), (err) => {
-        return err.message.includes("Default theme 'clawd' not found")
-          && err.message.includes("failed to parse")
-          && err.message.includes(builtinPath);
-      });
+      assert.throws(
+        () => themeLoader.loadTheme("clawd"),
+        (err) => {
+          return (
+            err.message.includes("Default theme 'clawd' not found") &&
+            err.message.includes("failed to parse") &&
+            err.message.includes(builtinPath)
+          );
+        }
+      );
     } finally {
       fixture.cleanup();
     }
@@ -1498,12 +1598,15 @@ describe("startup read retries (#1295)", () => {
     const userPath = path.join(fixture.tmp, "userData", "themes", "broken", "theme.json");
     fs.writeFileSync(userPath, '{"schemaVersion":', "utf8");
     try {
-      assert.throws(() => themeLoader.loadTheme("broken", { strict: true }), (err) => {
-        assert.match(err.message, /failed to parse/);
-        assert.ok(err.message.includes(userPath));
-        assert.doesNotMatch(err.message, /ENOENT/);
-        return true;
-      });
+      assert.throws(
+        () => themeLoader.loadTheme("broken", { strict: true }),
+        (err) => {
+          assert.match(err.message, /failed to parse/);
+          assert.ok(err.message.includes(userPath));
+          assert.doesNotMatch(err.message, /ENOENT/);
+          return true;
+        }
+      );
     } finally {
       fixture.cleanup();
     }
@@ -1515,7 +1618,9 @@ describe("startup read retries (#1295)", () => {
     const realRead = fs.readFileSync.bind(fs);
     mock.method(fs, "readFileSync", (file, ...rest) => {
       if (String(file) === userPath) {
-        throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${userPath}'`), { code: "EBUSY" });
+        throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${userPath}'`), {
+          code: "EBUSY",
+        });
       }
       return realRead(file, ...rest);
     });
@@ -1529,13 +1634,16 @@ describe("startup read retries (#1295)", () => {
   it("keeps the built-in ENOENT diagnostic when clawd is absent from both roots", () => {
     const fixture = makeFixture([]);
     try {
-      assert.throws(() => themeLoader.loadTheme("clawd"), (err) => {
-        assert.match(err.message, /Default theme 'clawd' not found/);
-        assert.match(err.message, /ENOENT/);
-        assert.ok(err.message.includes(path.join(fixture.tmp, "themes", "clawd", "theme.json")));
-        assert.ok(!err.message.includes("userData"));
-        return true;
-      });
+      assert.throws(
+        () => themeLoader.loadTheme("clawd"),
+        (err) => {
+          assert.match(err.message, /Default theme 'clawd' not found/);
+          assert.match(err.message, /ENOENT/);
+          assert.ok(err.message.includes(path.join(fixture.tmp, "themes", "clawd", "theme.json")));
+          assert.ok(!err.message.includes("userData"));
+          return true;
+        }
+      );
     } finally {
       fixture.cleanup();
     }
@@ -1544,7 +1652,9 @@ describe("startup read retries (#1295)", () => {
   it("keeps the original strict message for a genuinely missing theme", () => {
     const fixture = makeFixture([]);
     try {
-      assert.throws(() => themeLoader.loadTheme("gone", { strict: true }), { message: 'Theme "gone" not found' });
+      assert.throws(() => themeLoader.loadTheme("gone", { strict: true }), {
+        message: 'Theme "gone" not found',
+      });
     } finally {
       fixture.cleanup();
     }
@@ -1557,12 +1667,16 @@ describe("startup read retries (#1295)", () => {
     const error = mock.method(console, "error", () => {});
     mock.method(fs, "readFileSync", (file, ...rest) => {
       if (String(file) === builtinPath) {
-        throw Object.assign(new Error(`ENOTDIR: not a directory, open '${builtinPath}'`), { code: "ENOTDIR" });
+        throw Object.assign(new Error(`ENOTDIR: not a directory, open '${builtinPath}'`), {
+          code: "ENOTDIR",
+        });
       }
       return realRead(file, ...rest);
     });
     try {
-      assert.throws(() => themeLoader.loadTheme("gone", { strict: true }), { message: 'Theme "gone" not found' });
+      assert.throws(() => themeLoader.loadTheme("gone", { strict: true }), {
+        message: 'Theme "gone" not found',
+      });
       assert.ok(!error.mock.calls.some((call) => call.arguments[0].includes("Failed to read")));
     } finally {
       fixture.cleanup();
@@ -1572,7 +1686,8 @@ describe("startup read retries (#1295)", () => {
   it("validation fallback does not carry variant or overrides onto clawd", () => {
     const fixture = makeFixture([
       {
-        id: "clawd", builtin: true,
+        id: "clawd",
+        builtin: true,
         json: validThemeJson({
           variantsSchemaVersion: 0,
           variants: { cozy: { name: "Cozy", timings: { idleMouseMoveThreshold: 42 } } },
@@ -1603,7 +1718,10 @@ describe("startup read retries (#1295)", () => {
       const theme = themeLoader.loadTheme("broken", { readAttempts: 3, retryDelaysMs: [11, 23] });
       assert.strictEqual(theme._id, "clawd");
       assert.strictEqual(intercept.attempts(), 3);
-      assert.deepStrictEqual(wait.mock.calls.map((call) => call.arguments[3]), [11, 23]);
+      assert.deepStrictEqual(
+        wait.mock.calls.map((call) => call.arguments[3]),
+        [11, 23]
+      );
     } finally {
       intercept.stop();
       fixture.cleanup();
@@ -1613,8 +1731,13 @@ describe("startup read retries (#1295)", () => {
   it("main passes the fixed startup retry budget to loadInitialTheme", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
     assert.match(mainSource, /const THEME_STARTUP_READ_ATTEMPTS\s*=\s*5\s*;/);
-    assert.match(mainSource, /const THEME_STARTUP_RETRY_DELAYS_MS\s*=\s*\[100,\s*250,\s*500,\s*1000\]\s*;/);
-    const startupCall = mainSource.match(/themeRuntime\.loadInitialTheme\(_requestedThemeId,\s*\{([^}]+)\}\)/);
+    assert.match(
+      mainSource,
+      /const THEME_STARTUP_RETRY_DELAYS_MS\s*=\s*\[100,\s*250,\s*500,\s*1000\]\s*;/
+    );
+    const startupCall = mainSource.match(
+      /themeRuntime\.loadInitialTheme\(_requestedThemeId,\s*\{([^}]+)\}\)/
+    );
     assert.ok(startupCall, "main should load the requested startup theme");
     assert.match(startupCall[1], /\breadAttempts:\s*THEME_STARTUP_READ_ATTEMPTS\b/);
     assert.match(startupCall[1], /\bretryDelaysMs:\s*THEME_STARTUP_RETRY_DELAYS_MS\b/);

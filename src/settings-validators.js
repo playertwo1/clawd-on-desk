@@ -30,7 +30,10 @@ function requireNonNegativeFiniteNumber(key) {
 function requireNumberInRange(key, min, max) {
   return function (value) {
     if (typeof value !== "number" || !Number.isFinite(value) || value < min || value > max) {
-      return { status: "error", message: `${key} must be a finite number between ${min} and ${max}` };
+      return {
+        status: "error",
+        message: `${key} must be a finite number between ${min} and ${max}`,
+      };
     }
     return { status: "ok" };
   };

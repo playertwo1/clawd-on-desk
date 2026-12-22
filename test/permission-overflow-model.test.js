@@ -29,9 +29,10 @@ describe("permission overflow model", () => {
       entry("d", 4, "", "claude-code"),
     ];
     const groups = groupPermissionEntries(entries);
-    assert.deepStrictEqual(groups.map((group) => group.entries.map((item) => item.uiEntryId)), [
-      ["a"], ["b"], ["c"], ["d"],
-    ]);
+    assert.deepStrictEqual(
+      groups.map((group) => group.entries.map((item) => item.uiEntryId)),
+      [["a"], ["b"], ["c"], ["d"]]
+    );
     assert.notStrictEqual(getPermissionSessionKey(entries[2]), getPermissionSessionKey(entries[3]));
   });
 
@@ -45,8 +46,14 @@ describe("permission overflow model", () => {
     const result = selectOverflowRepresentatives(entries, {
       canFit: (candidate) => candidate.length <= 2,
     });
-    assert.deepStrictEqual(result.visibleEntries.map((item) => item.uiEntryId), ["a1", "b1"]);
-    assert.deepStrictEqual(result.hiddenEntries.map((item) => item.uiEntryId), ["a2", "b2"]);
+    assert.deepStrictEqual(
+      result.visibleEntries.map((item) => item.uiEntryId),
+      ["a1", "b1"]
+    );
+    assert.deepStrictEqual(
+      result.hiddenEntries.map((item) => item.uiEntryId),
+      ["a2", "b2"]
+    );
   });
 
   it("preserves the expanded or explicitly selected owner before optional reps", () => {
@@ -63,7 +70,10 @@ describe("permission overflow model", () => {
       isProtected: (item) => item.expanded === true,
       canFit: (candidate) => candidate.length <= 2,
     });
-    assert.deepStrictEqual(result.visibleEntries.map((item) => item.uiEntryId), ["a2", "c1"]);
+    assert.deepStrictEqual(
+      result.visibleEntries.map((item) => item.uiEntryId),
+      ["a2", "c1"]
+    );
   });
 
   it("keeps every protected request when one session also has a preferred representative", () => {
@@ -79,15 +89,24 @@ describe("permission overflow model", () => {
       canFit: (candidate) => candidate.length <= 2,
     });
 
-    assert.deepStrictEqual(result.visibleEntries.map((item) => item.uiEntryId), ["a1", "a2"]);
-    assert.deepStrictEqual(result.hiddenEntries.map((item) => item.uiEntryId), ["b1"]);
+    assert.deepStrictEqual(
+      result.visibleEntries.map((item) => item.uiEntryId),
+      ["a1", "a2"]
+    );
+    assert.deepStrictEqual(
+      result.hiddenEntries.map((item) => item.uiEntryId),
+      ["b1"]
+    );
   });
 
   it("never renews an unacknowledged queue episode deadline", () => {
     const first = computeQueueCommitDeadline(0, 1000, 1500);
     assert.strictEqual(first, 2500);
     assert.strictEqual(computeQueueCommitDeadline(first, 1800, 1500), 2500);
-    assert.strictEqual(computeQueueCommitDeadline(first, 3000, 1500), 2500,
-      "an already-expired absolute deadline must fail, not be refreshed");
+    assert.strictEqual(
+      computeQueueCommitDeadline(first, 3000, 1500),
+      2500,
+      "an already-expired absolute deadline must fail, not be refreshed"
+    );
   });
 });

@@ -11,18 +11,18 @@ const {
 
 test("normalizes every allowlisted Telegram verification error class", () => {
   for (const errorClass of ALLOWED_TEST_ERROR_CLASSES) {
-    assert.deepEqual(
-      normalizeTelegramVerificationFailure({ outcome: "failed", errorClass }),
-      { outcome: "failed", errorCode: errorClass },
-    );
+    assert.deepEqual(normalizeTelegramVerificationFailure({ outcome: "failed", errorClass }), {
+      outcome: "failed",
+      errorCode: errorClass,
+    });
   }
 });
 
 test("timeout has a stable error code without storing a duplicate error class", () => {
-  assert.deepEqual(
-    normalizeTelegramVerificationFailure({ outcome: "timeout", at: 123 }),
-    { outcome: "timeout", errorCode: "timeout" },
-  );
+  assert.deepEqual(normalizeTelegramVerificationFailure({ outcome: "timeout", at: 123 }), {
+    outcome: "timeout",
+    errorCode: "timeout",
+  });
 });
 
 test("native start failures retain only an allowlisted class", () => {
@@ -32,7 +32,7 @@ test("native start failures retain only an allowlisted class", () => {
       errorClass: "apply-failed",
       message: "token=secret raw body",
     }),
-    { outcome: "native-start-failed", errorCode: "apply-failed" },
+    { outcome: "native-start-failed", errorCode: "apply-failed" }
   );
 });
 
@@ -42,11 +42,11 @@ test("malformed classes become unknown and malformed outcomes are rejected", () 
       outcome: "failed",
       errorClass: "token=secret raw body",
     }),
-    { outcome: "failed", errorCode: "unknown" },
+    { outcome: "failed", errorCode: "unknown" }
   );
   assert.equal(
     normalizeTelegramVerificationFailure({ outcome: "surprise", errorClass: "401" }),
-    null,
+    null
   );
   assert.equal(normalizeTelegramVerificationFailure(null), null);
 });

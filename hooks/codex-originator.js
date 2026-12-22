@@ -5,14 +5,8 @@
 // "codex_work_desktop" in 0.144.2; the exact switch version is unconfirmed.
 // Keep this allowlist narrow. Unknown Codex originators must retain the
 // conservative same-process ghost dedupe instead of being guessed as Desktop.
-const CODEX_DESKTOP_ORIGINATORS = new Set([
-  "codex desktop",
-  "codex_work_desktop",
-]);
-const CODEX_CLI_ORIGINATORS = new Set([
-  "codex-tui",
-  "codex_cli_rs",
-]);
+const CODEX_DESKTOP_ORIGINATORS = new Set(["codex desktop", "codex_work_desktop"]);
+const CODEX_CLI_ORIGINATORS = new Set(["codex-tui", "codex_cli_rs"]);
 const CODEX_DEFAULT_SESSION_ID = "default";
 const CODEX_PLACEHOLDER_SESSION_IDS = Object.freeze([
   CODEX_DEFAULT_SESSION_ID,

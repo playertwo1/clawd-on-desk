@@ -7,10 +7,7 @@ const path = require("path");
 const os = require("os");
 
 const prefs = require("../src/prefs");
-const {
-  createCodexAutoStartGateEvaluator,
-  isCodexAutoStartEnabled,
-} = require("../src/agent-gate");
+const { createCodexAutoStartGateEvaluator, isCodexAutoStartEnabled } = require("../src/agent-gate");
 const { createSettingsController } = require("../src/settings-controller");
 const { commandRegistry, updateRegistry } = require("../src/settings-actions");
 
@@ -93,7 +90,10 @@ describe("mobile permission preview controller boundary", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       injectedDeps: {
-        resetMobileAccess: () => { resets++; return `token-${resets}`; },
+        resetMobileAccess: () => {
+          resets++;
+          return `token-${resets}`;
+        },
       },
     });
     assert.deepStrictEqual(ctrl.applyUpdate("mobilePreviewEnabled", true), { status: "ok" });
@@ -110,7 +110,9 @@ describe("mobile permission preview controller boundary", () => {
 
   it("preserves reset phase metadata when the later preference persist fails", async () => {
     const fakePrefs = {
-      save() { throw new Error("disk full"); },
+      save() {
+        throw new Error("disk full");
+      },
     };
     const snapshot = { ...prefs.getDefaults(), mobilePreviewEnabled: true };
     let resets = 0;
@@ -118,7 +120,12 @@ describe("mobile permission preview controller boundary", () => {
       prefsPath: makeTempPath(),
       prefs: fakePrefs,
       loadResult: { snapshot, locked: false },
-      injectedDeps: { resetMobileAccess: () => { resets++; return "new-token"; } },
+      injectedDeps: {
+        resetMobileAccess: () => {
+          resets++;
+          return "new-token";
+        },
+      },
     });
     const result = await ctrl.applyCommand("setMobilePermissionPreviewEnabled", {
       enabled: true,
@@ -160,7 +167,11 @@ describe("keep-size toggle rebase ordering", () => {
     ctrl = seeded.ctrl;
     const broadcasts = [];
     ctrl.subscribe(({ changes, snapshot }) => {
-      broadcasts.push({ changes, size: snapshot.size, keepSizeAcrossDisplays: snapshot.keepSizeAcrossDisplays });
+      broadcasts.push({
+        changes,
+        size: snapshot.size,
+        keepSizeAcrossDisplays: snapshot.keepSizeAcrossDisplays,
+      });
     });
 
     assert.deepStrictEqual(ctrl.applyUpdate("keepSizeAcrossDisplays", false), { status: "ok" });
@@ -178,7 +189,9 @@ describe("keep-size toggle rebase ordering", () => {
 
   it("leaves the toggle unchanged and unpersisted when rebasing throws", () => {
     const { ctrl, prefsPath } = makeSeededController({
-      rebaseSizeToRealizedPixels: () => { throw new Error("rebase failed"); },
+      rebaseSizeToRealizedPixels: () => {
+        throw new Error("rebase failed");
+      },
     });
     const originalFile = fs.readFileSync(prefsPath, "utf8");
     const broadcasts = [];
@@ -196,9 +209,14 @@ describe("keep-size toggle rebase ordering", () => {
   it("skips rebasing for an unchanged or enabled toggle", () => {
     let calls = 0;
     const { ctrl } = makeSeededController({
-      rebaseSizeToRealizedPixels: () => { calls += 1; },
+      rebaseSizeToRealizedPixels: () => {
+        calls += 1;
+      },
     });
-    assert.deepStrictEqual(ctrl.applyUpdate("keepSizeAcrossDisplays", true), { status: "ok", noop: true });
+    assert.deepStrictEqual(ctrl.applyUpdate("keepSizeAcrossDisplays", true), {
+      status: "ok",
+      noop: true,
+    });
     assert.strictEqual(calls, 0);
     assert.deepStrictEqual(ctrl.applyUpdate("keepSizeAcrossDisplays", false), { status: "ok" });
     assert.strictEqual(calls, 1);
@@ -209,7 +227,9 @@ describe("keep-size toggle rebase ordering", () => {
   it("hydrates the toggle without running the rebase effect", () => {
     let calls = 0;
     const { ctrl } = makeSeededController({
-      rebaseSizeToRealizedPixels: () => { calls += 1; },
+      rebaseSizeToRealizedPixels: () => {
+        calls += 1;
+      },
     });
     assert.deepStrictEqual(ctrl.hydrate({ keepSizeAcrossDisplays: false }), { status: "ok" });
     assert.strictEqual(calls, 0);
@@ -220,7 +240,9 @@ describe("keep-size toggle rebase ordering", () => {
   it("rejects the effect-bearing toggle through applyBulk", () => {
     let calls = 0;
     const { ctrl } = makeSeededController({
-      rebaseSizeToRealizedPixels: () => { calls += 1; },
+      rebaseSizeToRealizedPixels: () => {
+        calls += 1;
+      },
     });
     const result = ctrl.applyBulk({ keepSizeAcrossDisplays: false });
     assert.strictEqual(result.status, "error");
@@ -248,8 +270,13 @@ describe("DeepSeek balance collection opt-in", () => {
     const prefsPath = makeTempPath();
     const ctrl = createSettingsController({ prefsPath });
     assert.strictEqual(ctrl.get("deepseekBalanceCollectionEnabled"), false);
-    assert.strictEqual((await ctrl.applyUpdate("deepseekBalanceCollectionEnabled", true)).status, "error");
-    const enabled = await ctrl.applyCommand("setDeepseekBalanceCollectionEnabled", { enabled: true });
+    assert.strictEqual(
+      (await ctrl.applyUpdate("deepseekBalanceCollectionEnabled", true)).status,
+      "error"
+    );
+    const enabled = await ctrl.applyCommand("setDeepseekBalanceCollectionEnabled", {
+      enabled: true,
+    });
     assert.strictEqual(enabled.status, "ok");
     assert.strictEqual(ctrl.get("deepseekBalanceCollectionEnabled"), true);
     const relaunched = createSettingsController({ prefsPath });
@@ -365,14 +392,8 @@ describe("permission automation safe startup persistence", () => {
       assert.match((await result).message, /command-only/);
     }
     assert.strictEqual(ctrl.get("permissionAutomationMode"), "off");
-    assert.strictEqual(
-      ctrl.get("permissionAutomationAutoToolsWarningDismissed"),
-      false
-    );
-    assert.strictEqual(
-      ctrl.get("permissionAutomationUnattendedWarningDismissed"),
-      false
-    );
+    assert.strictEqual(ctrl.get("permissionAutomationAutoToolsWarningDismissed"), false);
+    assert.strictEqual(ctrl.get("permissionAutomationUnattendedWarningDismissed"), false);
     assert.strictEqual(ctrl.get("autoApproveAllPermissions"), false);
     assert.strictEqual(ctrl.get("kimiQuotaCollectionEnabled"), false);
   });
@@ -468,8 +489,8 @@ describe("Codex auto-start gate commit ordering", () => {
       injectedDeps: {
         syncIntegrationForAgent: async () => ({ status: "ok" }),
         startMonitorForAgent() {},
-        writeCodexAutoStartGate(enabled) {
-          gateWrites.push(enabled);
+        writeCodexAutoStartGate(gateEnabled) {
+          gateWrites.push(gateEnabled);
           return true;
         },
       },
@@ -509,8 +530,8 @@ describe("Codex auto-start gate commit ordering", () => {
       injectedDeps: {
         syncIntegrationForAgent: async () => ({ status: "ok" }),
         startMonitorForAgent() {},
-        writeCodexAutoStartGate(enabled) {
-          gateWrites.push(enabled);
+        writeCodexAutoStartGate(gateEnabled) {
+          gateWrites.push(gateEnabled);
           return true;
         },
       },
@@ -535,8 +556,8 @@ describe("Codex auto-start gate commit ordering", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       injectedDeps: {
-        writeCodexAutoStartGate(enabled) {
-          gateWrites.push(enabled);
+        writeCodexAutoStartGate(gateEnabled) {
+          gateWrites.push(gateEnabled);
           return true;
         },
       },
@@ -572,13 +593,16 @@ describe("Codex auto-start gate commit ordering", () => {
 
   it("never reopens the gate after startup authority was lost", async () => {
     const p = makeTempPath();
-    fs.writeFileSync(p, JSON.stringify({
-      version: prefs.CURRENT_VERSION,
-      autoStartWithCodex: true,
-      agents: {
-        codex: { integrationInstalled: "yes", enabled: true },
-      },
-    }));
+    fs.writeFileSync(
+      p,
+      JSON.stringify({
+        version: prefs.CURRENT_VERSION,
+        autoStartWithCodex: true,
+        agents: {
+          codex: { integrationInstalled: "yes", enabled: true },
+        },
+      })
+    );
     const loaded = prefs.load(p);
     assert.strictEqual(loaded.codexAutoStartAuthoritative, false);
 
@@ -615,8 +639,8 @@ describe("Codex auto-start gate commit ordering", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       injectedDeps: {
-        writeCodexAutoStartGate(enabled) {
-          gateWrites.push(enabled);
+        writeCodexAutoStartGate(gateEnabled) {
+          gateWrites.push(gateEnabled);
           return true;
         },
         uninstallIntegrationForAgent() {
@@ -658,11 +682,11 @@ describe("setTextScaleForDisplay end-to-end commit", () => {
     });
     const r = await ctrl.applyCommand("setTextScaleForDisplay", { value: 1.35 });
     assert.strictEqual(r.status, "ok");
-    assert.deepStrictEqual(ctrl.get("textScaleByDisplay"), { "69992868": 1.35 });
+    assert.deepStrictEqual(ctrl.get("textScaleByDisplay"), { 69992868: 1.35 });
 
     const again = await ctrl.applyCommand("setTextScaleForDisplay", { value: 1 });
     assert.strictEqual(again.status, "ok");
-    assert.deepStrictEqual(ctrl.get("textScaleByDisplay"), { "69992868": 1 });
+    assert.deepStrictEqual(ctrl.get("textScaleByDisplay"), { 69992868: 1 });
   });
 
   it("falls back to the legacy global key without display context", async () => {
@@ -693,7 +717,9 @@ describe("custom application command commits", () => {
 
     assert.strictEqual(r.status, "ok");
     assert.deepStrictEqual(ctrl.get("customToolDiscoveryPaths"), [application.sourcePath]);
-    assert.deepStrictEqual(prefs.load(p).snapshot.customToolDiscoveryPaths, [application.sourcePath]);
+    assert.deepStrictEqual(prefs.load(p).snapshot.customToolDiscoveryPaths, [
+      application.sourcePath,
+    ]);
   });
 
   it("persists add and remove custom application commits through the controller registry", async () => {
@@ -904,7 +930,6 @@ describe("applyUpdate", () => {
     assert.deepStrictEqual(prefs.load(p).snapshot.settingsWindowBounds, bounds);
   });
 
-
   it("persists Dashboard window bounds through the controller-only write path", async () => {
     const p = makeTempPath();
     const ctrl = createSettingsController({ prefsPath: p });
@@ -942,7 +967,10 @@ describe("applyUpdate", () => {
       prefsPath: makeTempPath(),
       // Seed both on explicitly — this guards the cross-field constraint, not
       // the showDock default (which is off for fresh installs).
-      loadResult: { snapshot: { ...prefs.getDefaults(), showTray: true, showDock: true }, locked: false },
+      loadResult: {
+        snapshot: { ...prefs.getDefaults(), showTray: true, showDock: true },
+        locked: false,
+      },
     });
     // Both seeded on; turning one off is allowed
     const r1 = await ctrl.applyUpdate("showTray", false);
@@ -957,7 +985,9 @@ describe("applyUpdate", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       updates: {
-        boom: async () => { throw new Error("kaboom"); },
+        boom: async () => {
+          throw new Error("kaboom");
+        },
       },
     });
     const r = await ctrl.applyUpdate("boom", "anything");
@@ -969,12 +999,20 @@ describe("applyUpdate", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       loadResult: {
-        snapshot: { ...prefs.getDefaults(), manageClaudeHooksAutomatically: false, autoStartWithClaude: false },
+        snapshot: {
+          ...prefs.getDefaults(),
+          manageClaudeHooksAutomatically: false,
+          autoStartWithClaude: false,
+        },
         locked: false,
       },
       injectedDeps: {
-        installAutoStart: () => { throw new Error("should not run"); },
-        uninstallAutoStart: () => { throw new Error("should not run"); },
+        installAutoStart: () => {
+          throw new Error("should not run");
+        },
+        uninstallAutoStart: () => {
+          throw new Error("should not run");
+        },
       },
     });
     const r = await ctrl.applyUpdate("autoStartWithClaude", true);
@@ -989,7 +1027,10 @@ describe("applyBulk", () => {
     const ctrl = createSettingsController({ prefsPath: makeTempPath() });
     let broadcasts = 0;
     let lastChanges = null;
-    ctrl.subscribe(({ changes }) => { broadcasts++; lastChanges = changes; });
+    ctrl.subscribe(({ changes }) => {
+      broadcasts++;
+      lastChanges = changes;
+    });
     const r = await ctrl.applyBulk({ x: 100, y: 200, lang: "zh" });
     assert.strictEqual(r.status, "ok");
     assert.strictEqual(broadcasts, 1);
@@ -1018,7 +1059,10 @@ describe("applyBulk", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       // Seed both on explicitly (showDock now defaults off for fresh installs).
-      loadResult: { snapshot: { ...prefs.getDefaults(), showTray: true, showDock: true }, locked: false },
+      loadResult: {
+        snapshot: { ...prefs.getDefaults(), showTray: true, showDock: true },
+        locked: false,
+      },
     });
     // Both seeded on. Trying to set both false in a single bulk should be
     // caught by post-validation even though each individual validator only
@@ -1034,7 +1078,10 @@ describe("applyBulk", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       // Seed both on explicitly (showDock now defaults off for fresh installs).
-      loadResult: { snapshot: { ...prefs.getDefaults(), showTray: true, showDock: true }, locked: false },
+      loadResult: {
+        snapshot: { ...prefs.getDefaults(), showTray: true, showDock: true },
+        locked: false,
+      },
     });
     const r = await ctrl.applyBulk({ showTray: false });
     assert.strictEqual(r.status, "ok");
@@ -1196,8 +1243,11 @@ describe("applyCommand", () => {
     const b = ctrl.applyCommand("cmdB", { tag: "b" });
     await Promise.all([a, b]);
     // Without shared lock they'd interleave start:a, start:b, end:b, end:a.
-    assert.deepStrictEqual(order, ["start:a", "end:a", "start:b", "end:b"],
-      "commands sharing a domain lockKey must serialize even across different names");
+    assert.deepStrictEqual(
+      order,
+      ["start:a", "end:a", "start:b", "end:b"],
+      "commands sharing a domain lockKey must serialize even across different names"
+    );
   });
 
   it("commands without shared lockKey can interleave (control: distinct lockKeys are independent)", async () => {
@@ -1227,7 +1277,11 @@ describe("applyCommand", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       loadResult: {
-        snapshot: { ...prefs.getDefaults(), manageClaudeHooksAutomatically: true, autoStartWithClaude: true },
+        snapshot: {
+          ...prefs.getDefaults(),
+          manageClaudeHooksAutomatically: true,
+          autoStartWithClaude: true,
+        },
         locked: false,
       },
       commands: {
@@ -1315,7 +1369,9 @@ describe("Feishu resolved-approver commit linearization", () => {
         },
       },
     });
-    ctrl.subscribe(() => { subscriberCalls += 1; });
+    ctrl.subscribe(() => {
+      subscriberCalls += 1;
+    });
     return {
       ctrl,
       entered,
@@ -1342,19 +1398,29 @@ describe("Feishu resolved-approver commit linearization", () => {
         const signal = new AbortController().signal;
         const gate = fixture.ctrl.applyCommand("gate");
         await fixture.entered.promise;
-        const operations = order === "patch-first"
-          ? [
-              fixture.ctrl.applyCommand("feishuApproval.updateConfig", patch),
-              fixture.ctrl.applyCommand("feishuApproval.commitResolvedApprover", fixture.commitPayload(signal)),
-            ]
-          : [
-              fixture.ctrl.applyCommand("feishuApproval.commitResolvedApprover", fixture.commitPayload(signal)),
-              fixture.ctrl.applyCommand("feishuApproval.updateConfig", patch),
-            ];
+        const operations =
+          order === "patch-first"
+            ? [
+                fixture.ctrl.applyCommand("feishuApproval.updateConfig", patch),
+                fixture.ctrl.applyCommand(
+                  "feishuApproval.commitResolvedApprover",
+                  fixture.commitPayload(signal)
+                ),
+              ]
+            : [
+                fixture.ctrl.applyCommand(
+                  "feishuApproval.commitResolvedApprover",
+                  fixture.commitPayload(signal)
+                ),
+                fixture.ctrl.applyCommand("feishuApproval.updateConfig", patch),
+              ];
         fixture.release.resolve();
         await gate;
         const results = await Promise.all(operations);
-        assert.equal(results.every((result) => result.status === "ok"), true);
+        assert.equal(
+          results.every((result) => result.status === "ok"),
+          true
+        );
         assert.equal(fixture.ctrl.get("feishuApproval")[field], expected);
         assert.equal(fixture.ctrl.get("feishuApproval").approverId, "ou_resolved");
       });
@@ -1368,7 +1434,7 @@ describe("Feishu resolved-approver commit linearization", () => {
     await fixture.entered.promise;
     const commit = fixture.ctrl.applyCommand(
       "feishuApproval.commitResolvedApprover",
-      fixture.commitPayload(abort.signal),
+      fixture.commitPayload(abort.signal)
     );
     abort.abort();
     fixture.release.resolve();
@@ -1392,7 +1458,7 @@ describe("Feishu resolved-approver commit linearization", () => {
     });
     const commit = fixture.ctrl.applyCommand(
       "feishuApproval.commitResolvedApprover",
-      fixture.commitPayload(signal),
+      fixture.commitPayload(signal)
     );
     fixture.release.resolve();
     await gate;
@@ -1410,7 +1476,7 @@ describe("Feishu resolved-approver commit linearization", () => {
     try {
       result = await fixture.ctrl.applyCommand(
         "feishuApproval.commitResolvedApprover",
-        fixture.commitPayload(new AbortController().signal),
+        fixture.commitPayload(new AbortController().signal)
       );
     } finally {
       console.warn = originalWarn;
@@ -1426,7 +1492,10 @@ describe("subscribe / subscribeKey", () => {
     const ctrl = createSettingsController({ prefsPath: makeTempPath() });
     let langCalls = 0;
     let langValue = null;
-    ctrl.subscribeKey("lang", (val) => { langCalls++; langValue = val; });
+    ctrl.subscribeKey("lang", (val) => {
+      langCalls++;
+      langValue = val;
+    });
     await ctrl.applyUpdate("soundMuted", true); // unrelated
     assert.strictEqual(langCalls, 0);
     await ctrl.applyUpdate("lang", "zh");
@@ -1436,7 +1505,8 @@ describe("subscribe / subscribeKey", () => {
 
   it("multiple subscribers all fire on the same change", async () => {
     const ctrl = createSettingsController({ prefsPath: makeTempPath() });
-    let a = 0, b = 0;
+    let a = 0,
+      b = 0;
     ctrl.subscribe(() => a++);
     ctrl.subscribe(() => b++);
     await ctrl.applyUpdate("lang", "zh");
@@ -1465,9 +1535,10 @@ describe("object-form entries (validate + effect pre-commit gate)", () => {
       prefsPath: makeTempPath(),
       updates: {
         gated: {
-          validate: (v) => typeof v === "boolean"
-            ? { status: "ok" }
-            : { status: "error", message: "must be boolean" },
+          validate: (v) =>
+            typeof v === "boolean"
+              ? { status: "ok" }
+              : { status: "error", message: "must be boolean" },
           effect: (v) => {
             effectCalls++;
             lastEffectValue = v;
@@ -1490,7 +1561,10 @@ describe("object-form entries (validate + effect pre-commit gate)", () => {
       updates: {
         gated: {
           validate: () => ({ status: "error", message: "nope" }),
-          effect: () => { effectCalls++; return { status: "ok" }; },
+          effect: () => {
+            effectCalls++;
+            return { status: "ok" };
+          },
         },
       },
     });
@@ -1525,7 +1599,9 @@ describe("object-form entries (validate + effect pre-commit gate)", () => {
       updates: {
         gated: {
           validate: () => ({ status: "ok" }),
-          effect: () => { throw new Error("kaboom"); },
+          effect: () => {
+            throw new Error("kaboom");
+          },
         },
       },
     });
@@ -1543,7 +1619,7 @@ describe("object-form entries (validate + effect pre-commit gate)", () => {
         gated: {
           validate: () => ({ status: "ok" }),
           effect: async () => {
-            await new Promise((r) => setTimeout(r, 1));
+            await new Promise((resolve) => setTimeout(resolve, 1));
             resolved = true;
             return { status: "ok" };
           },
@@ -1561,9 +1637,16 @@ describe("object-form entries (validate + effect pre-commit gate)", () => {
     const ctrl = createSettingsController({
       prefsPath: makeTempPath(),
       updates: {
-        lang: {  // override built-in lang with a tracking gate
-          validate: () => { validateCalls++; return { status: "ok" }; },
-          effect: () => { effectCalls++; return { status: "ok" }; },
+        lang: {
+          // override built-in lang with a tracking gate
+          validate: () => {
+            validateCalls++;
+            return { status: "ok" };
+          },
+          effect: () => {
+            effectCalls++;
+            return { status: "ok" };
+          },
         },
       },
     });
@@ -1582,10 +1665,12 @@ describe("hydrate (system → prefs import, no effect)", () => {
       prefsPath: makeTempPath(),
       updates: {
         sysBacked: {
-          validate: (v) => typeof v === "boolean"
-            ? { status: "ok" }
-            : { status: "error", message: "bad" },
-          effect: () => { effectCalls++; return { status: "ok" }; },
+          validate: (v) =>
+            typeof v === "boolean" ? { status: "ok" } : { status: "error", message: "bad" },
+          effect: () => {
+            effectCalls++;
+            return { status: "ok" };
+          },
         },
       },
     });
@@ -1619,7 +1704,10 @@ describe("hydrate (system → prefs import, no effect)", () => {
     const ctrl = createSettingsController({ prefsPath: makeTempPath() });
     let broadcasts = 0;
     let lastChanges = null;
-    ctrl.subscribe(({ changes }) => { broadcasts++; lastChanges = changes; });
+    ctrl.subscribe(({ changes }) => {
+      broadcasts++;
+      lastChanges = changes;
+    });
     // Use existing pure-data fields (function-form entries) — hydrate must
     // work for both function-form and object-form entries.
     const r = await ctrl.hydrate({ lang: "zh", soundMuted: true });
@@ -1808,7 +1896,10 @@ describe("idle behavior controller boundary", () => {
     return createSettingsController({ prefsPath: makeTempPath(), ...extra });
   }
 
-  for (const [first, second] of [["freeRoam", "idleActivities"], ["idleActivities", "freeRoam"]]) {
+  for (const [first, second] of [
+    ["freeRoam", "idleActivities"],
+    ["idleActivities", "freeRoam"],
+  ]) {
     it(`rejects enabling ${second} while ${first} is enabled without committing`, () => {
       const ctrl = makeController();
       assert.strictEqual(ctrl.applyUpdate(first, true).status, "ok");
@@ -1827,7 +1918,10 @@ describe("idle behavior controller boundary", () => {
       const before = ctrl.getSnapshot();
       const events = [];
       ctrl.subscribe((event) => events.push(event));
-      assert.strictEqual(ctrl[method]({ soundMuted: true, freeRoam: true, idleActivities: true }).status, "error");
+      assert.strictEqual(
+        ctrl[method]({ soundMuted: true, freeRoam: true, idleActivities: true }).status,
+        "error"
+      );
       assert.deepStrictEqual(ctrl.getSnapshot(), before);
       assert.strictEqual(events.length, 0);
     });
@@ -1837,9 +1931,13 @@ describe("idle behavior controller boundary", () => {
     const p = makeTempPath();
     const ctrl = createSettingsController({ prefsPath: p });
     const events = [];
-    ctrl.subscribe(({ changes, snapshot }) => events.push({
-      changes, freeRoam: snapshot.freeRoam, idleActivities: snapshot.idleActivities,
-    }));
+    ctrl.subscribe(({ changes, snapshot }) =>
+      events.push({
+        changes,
+        freeRoam: snapshot.freeRoam,
+        idleActivities: snapshot.idleActivities,
+      })
+    );
     for (const mode of ["roam", "activities", "none"]) {
       const target = { freeRoam: mode === "roam", idleActivities: mode === "activities" };
       const count = events.length;
@@ -1856,9 +1954,14 @@ describe("idle behavior controller boundary", () => {
   });
 
   it("rejects another command that attempts a conflicting commit", async () => {
-    const ctrl = makeController({ commands: {
-      invalidIdleBehavior: () => ({ status: "ok", commit: { freeRoam: true, idleActivities: true } }),
-    } });
+    const ctrl = makeController({
+      commands: {
+        invalidIdleBehavior: () => ({
+          status: "ok",
+          commit: { freeRoam: true, idleActivities: true },
+        }),
+      },
+    });
     const before = ctrl.getSnapshot();
     assert.strictEqual((await ctrl.applyCommand("invalidIdleBehavior")).status, "error");
     assert.deepStrictEqual(ctrl.getSnapshot(), before);
@@ -1866,7 +1969,11 @@ describe("idle behavior controller boundary", () => {
 
   it("setIdleBehavior leaves memory and subscribers untouched on save failure", async () => {
     const ctrl = makeController({
-      prefs: { save() { throw new Error("disk full"); } },
+      prefs: {
+        save() {
+          throw new Error("disk full");
+        },
+      },
       loadResult: { snapshot: { ...prefs.getDefaults(), freeRoam: true }, locked: false },
     });
     const before = ctrl.getSnapshot();
@@ -1880,23 +1987,34 @@ describe("idle behavior controller boundary", () => {
   });
 });
 
-
 describe("quota ring selection commits", () => {
   it("persists and broadcasts the first toggle once without an intermediate automatic selection", async () => {
     const prefsPath = makeTempPath();
     const ctrl = createSettingsController({ prefsPath });
     const events = [];
-    ctrl.subscribe(event => events.push(event.changes));
+    ctrl.subscribe((event) => events.push(event.changes));
     const result = await ctrl.applyCommand("setQuotaRingProviderShown", {
-      key: "claudeQuota", shown: false,
+      key: "claudeQuota",
+      shown: false,
       currentShownProviders: ["antigravityQuota", "claudeQuota", "codexQuota"],
     });
     assert.strictEqual(result.status, "ok");
-    assert.deepStrictEqual(events, [{ quotaRingShownProviders: ["antigravityQuota", "codexQuota"] }]);
-    assert.deepStrictEqual(prefs.load(prefsPath).snapshot.quotaRingShownProviders, ["antigravityQuota", "codexQuota"]);
-    const rejected = await ctrl.applyCommand("setQuotaRingProviderShown", { key: "kimiQuota", shown: true });
+    assert.deepStrictEqual(events, [
+      { quotaRingShownProviders: ["antigravityQuota", "codexQuota"] },
+    ]);
+    assert.deepStrictEqual(prefs.load(prefsPath).snapshot.quotaRingShownProviders, [
+      "antigravityQuota",
+      "codexQuota",
+    ]);
+    const rejected = await ctrl.applyCommand("setQuotaRingProviderShown", {
+      key: "kimiQuota",
+      shown: true,
+    });
     assert.strictEqual(rejected.status, "ok");
-    const overflow = await ctrl.applyCommand("setQuotaRingProviderShown", { key: "claudeQuota", shown: true });
+    const overflow = await ctrl.applyCommand("setQuotaRingProviderShown", {
+      key: "claudeQuota",
+      shown: true,
+    });
     assert.strictEqual(overflow.status, "error");
     assert.strictEqual(events.length, 2);
   });

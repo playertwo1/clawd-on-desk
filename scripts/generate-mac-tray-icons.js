@@ -20,7 +20,7 @@ const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
     let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
   }
   return table;
@@ -116,7 +116,10 @@ function parseSvgGeometry(svg, { requireCompletionCue = false } = {}) {
   const logicalWidth = parseNumber(getAttribute(svgTags[0], "width", "svg root"), "svg width");
   const logicalHeight = parseNumber(getAttribute(svgTags[0], "height", "svg root"), "svg height");
   assert.equal(logicalWidth, logicalHeight, "menu-bar source must be square");
-  assert.ok(Number.isInteger(logicalWidth) && logicalWidth > 0, "logical size must be a positive integer");
+  assert.ok(
+    Number.isInteger(logicalWidth) && logicalWidth > 0,
+    "logical size must be a positive integer"
+  );
 
   const viewBox = getAttribute(svgTags[0], "viewBox", "svg root")
     .trim()
@@ -132,11 +135,11 @@ function parseSvgGeometry(svg, { requireCompletionCue = false } = {}) {
 
   const frameStrokeWidth = parseNumber(
     getAttribute(pathTags[0], "stroke-width", "frame path"),
-    "frame stroke width",
+    "frame stroke width"
   );
   const markStrokeWidth = parseNumber(
     getAttribute(groupTags[0], "stroke-width", "mark group"),
-    "mark stroke width",
+    "mark stroke width"
   );
   assert.ok(frameStrokeWidth > 0 && markStrokeWidth > 0, "stroke widths must be positive");
 
@@ -146,14 +149,22 @@ function parseSvgGeometry(svg, { requireCompletionCue = false } = {}) {
     requireCompletionCue ? 1 : 0,
     requireCompletionCue
       ? "completion source should contain exactly one cue rect"
-      : "normal source should not contain a cue rect",
+      : "normal source should not contain a cue rect"
   );
-  const cue = requireCompletionCue ? {
-    x: parseNumber(getAttribute(rectTags[0], "x", "completion cue"), "completion cue x"),
-    y: parseNumber(getAttribute(rectTags[0], "y", "completion cue"), "completion cue y"),
-    width: parseNumber(getAttribute(rectTags[0], "width", "completion cue"), "completion cue width"),
-    height: parseNumber(getAttribute(rectTags[0], "height", "completion cue"), "completion cue height"),
-  } : null;
+  const cue = requireCompletionCue
+    ? {
+        x: parseNumber(getAttribute(rectTags[0], "x", "completion cue"), "completion cue x"),
+        y: parseNumber(getAttribute(rectTags[0], "y", "completion cue"), "completion cue y"),
+        width: parseNumber(
+          getAttribute(rectTags[0], "width", "completion cue"),
+          "completion cue width"
+        ),
+        height: parseNumber(
+          getAttribute(rectTags[0], "height", "completion cue"),
+          "completion cue height"
+        ),
+      }
+    : null;
   if (cue) assert.ok(cue.width > 0 && cue.height > 0, "completion cue dimensions must be positive");
 
   return {
@@ -164,12 +175,16 @@ function parseSvgGeometry(svg, { requireCompletionCue = false } = {}) {
     viewBoxHeight: viewBox[3],
     frameSegments: parseSimplePathSegments(
       getAttribute(pathTags[0], "d", "frame path"),
-      "frame path",
+      "frame path"
     ),
-    markSegments: pathTags.slice(1).flatMap((tag, index) => parseSimplePathSegments(
-      getAttribute(tag, "d", `mark path ${index + 1}`),
-      `mark path ${index + 1}`,
-    )),
+    markSegments: pathTags
+      .slice(1)
+      .flatMap((tag, index) =>
+        parseSimplePathSegments(
+          getAttribute(tag, "d", `mark path ${index + 1}`),
+          `mark path ${index + 1}`
+        )
+      ),
     frameStrokeRadius: frameStrokeWidth / 2,
     markStrokeRadius: markStrokeWidth / 2,
     cue,
@@ -186,19 +201,20 @@ function distanceToSegment(px, py, x1, y1, x2, y2) {
 }
 
 function isInsideMark(x, y, geometry) {
-  return geometry.frameSegments.some((segment) => (
-    distanceToSegment(x, y, ...segment) <= geometry.frameStrokeRadius
-  )) || geometry.markSegments.some((segment) => (
-    distanceToSegment(x, y, ...segment) <= geometry.markStrokeRadius
-  ));
+  return (
+    geometry.frameSegments.some(
+      (segment) => distanceToSegment(x, y, ...segment) <= geometry.frameStrokeRadius
+    ) ||
+    geometry.markSegments.some(
+      (segment) => distanceToSegment(x, y, ...segment) <= geometry.markStrokeRadius
+    )
+  );
 }
 
 function isInsideCompletionCue(x, y, cue) {
-  return cue !== null
-    && x >= cue.x
-    && x <= cue.x + cue.width
-    && y >= cue.y
-    && y <= cue.y + cue.height;
+  return (
+    cue !== null && x >= cue.x && x <= cue.x + cue.width && y >= cue.y && y <= cue.y + cue.height
+  );
 }
 
 function renderAlpha(size, geometry) {
@@ -214,10 +230,11 @@ function renderAlpha(size, geometry) {
         for (let sx = 0; sx < SUPERSAMPLE; sx += 1) {
           const x = geometry.viewBoxX + (px + (sx + 0.5) / SUPERSAMPLE) / scaleX;
           const y = geometry.viewBoxY + (py + (sy + 0.5) / SUPERSAMPLE) / scaleY;
-          if (isInsideMark(x, y, geometry) || isInsideCompletionCue(x, y, geometry.cue)) covered += 1;
+          if (isInsideMark(x, y, geometry) || isInsideCompletionCue(x, y, geometry.cue))
+            covered += 1;
         }
       }
-      alpha[py * size + px] = Math.round(255 * covered / samples);
+      alpha[py * size + px] = Math.round((255 * covered) / samples);
     }
   }
   return alpha;
@@ -261,14 +278,13 @@ function comparableGeometry(geometry) {
 
 function main() {
   const normalGeometry = parseSvgGeometry(fs.readFileSync(NORMAL_SOURCE, "utf8"));
-  const completeGeometry = parseSvgGeometry(
-    fs.readFileSync(COMPLETE_SOURCE, "utf8"),
-    { requireCompletionCue: true },
-  );
+  const completeGeometry = parseSvgGeometry(fs.readFileSync(COMPLETE_SOURCE, "utf8"), {
+    requireCompletionCue: true,
+  });
   assert.deepStrictEqual(
     comparableGeometry(completeGeometry),
     comparableGeometry(normalGeometry),
-    "normal and completion sources must share identical base geometry",
+    "normal and completion sources must share identical base geometry"
   );
 
   writeIcon("tray-iconTemplate.png", normalGeometry.logicalSize, normalGeometry);

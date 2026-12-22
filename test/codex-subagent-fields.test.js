@@ -11,25 +11,31 @@ const {
 
 describe("codex-subagent-fields", () => {
   it("classifies root session_meta from current Codex CLI shape", () => {
-    assert.strictEqual(classifySessionMeta({
-      source: "cli",
-      originator: "codex-tui",
-    }), "root");
+    assert.strictEqual(
+      classifySessionMeta({
+        source: "cli",
+        originator: "codex-tui",
+      }),
+      "root"
+    );
   });
 
   it("classifies subagent session_meta from source.subagent thread_spawn", () => {
-    assert.strictEqual(classifySessionMeta({
-      source: {
-        subagent: {
-          thread_spawn: {
-            parent_thread_id: "parent-1",
-            depth: 1,
-            agent_role: "explorer",
+    assert.strictEqual(
+      classifySessionMeta({
+        source: {
+          subagent: {
+            thread_spawn: {
+              parent_thread_id: "parent-1",
+              depth: 1,
+              agent_role: "explorer",
+            },
           },
         },
-      },
-      agent_role: "explorer",
-    }), "subagent");
+        agent_role: "explorer",
+      }),
+      "subagent"
+    );
   });
 
   it("classifies explicit hook roles and parent ids", () => {

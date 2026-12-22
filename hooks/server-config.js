@@ -37,7 +37,8 @@ const SECURE_TRANSPORT_FAILURE_REASONS = new Set([
 ]);
 
 function normalizePort(value) {
-  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value))) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value)))
+    return null;
   const port = Number(value);
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
@@ -63,10 +64,10 @@ function readCodexAutoStartGate(options = {}) {
   try {
     const parsed = JSON.parse(fsApi.readFileSync(filePath, "utf8"));
     return !!(
-      parsed
-      && parsed.app === CLAWD_SERVER_ID
-      && parsed.version === CODEX_AUTO_START_GATE_VERSION
-      && parsed.enabled === true
+      parsed &&
+      parsed.app === CLAWD_SERVER_ID &&
+      parsed.version === CODEX_AUTO_START_GATE_VERSION &&
+      parsed.enabled === true
     );
   } catch {
     return false;
@@ -79,18 +80,24 @@ function writeCodexAutoStartGate(enabled, options = {}) {
   const filePath = options.gatePath || defaultCodexAutoStartGatePath(options);
   const dir = path.dirname(filePath);
   const tmpPath = path.join(dir, `.codex-auto-start.${process.pid}.${Date.now()}.tmp`);
-  const body = JSON.stringify({
-    app: CLAWD_SERVER_ID,
-    version: CODEX_AUTO_START_GATE_VERSION,
-    enabled,
-  }, null, 2);
+  const body = JSON.stringify(
+    {
+      app: CLAWD_SERVER_ID,
+      version: CODEX_AUTO_START_GATE_VERSION,
+      enabled,
+    },
+    null,
+    2
+  );
   try {
     fsApi.mkdirSync(dir, { recursive: true });
     fsApi.writeFileSync(tmpPath, body, "utf8");
     fsApi.renameSync(tmpPath, filePath);
     return true;
   } catch {
-    try { fsApi.unlinkSync(tmpPath); } catch {}
+    try {
+      fsApi.unlinkSync(tmpPath);
+    } catch {}
     return false;
   }
 }
@@ -107,7 +114,7 @@ function resolveRemoteIdentityPath(options = {}) {
     REMOTE_IDENTITY_FILENAME,
     options,
     "remoteIdentityPath",
-    "CLAWD_REMOTE_IDENTITY_PATH",
+    "CLAWD_REMOTE_IDENTITY_PATH"
   );
 }
 
@@ -116,7 +123,7 @@ function resolveSshSecureMarkerPath(options = {}) {
     SSH_SECURE_MARKER_FILENAME,
     options,
     "secureMarkerPath",
-    "CLAWD_SSH_SECURE_MARKER_PATH",
+    "CLAWD_SSH_SECURE_MARKER_PATH"
   );
 }
 
@@ -125,7 +132,7 @@ function resolveRemoteLastLogPath(options = {}) {
     REMOTE_LAST_LOG_FILENAME,
     options,
     "remoteLastLogPath",
-    "CLAWD_REMOTE_LAST_LOG_PATH",
+    "CLAWD_REMOTE_LAST_LOG_PATH"
   );
 }
 
@@ -133,9 +140,7 @@ function recordSecureTransportFailure(reason, options = {}) {
   const now = typeof options.now === "function" ? options.now() : Date.now();
   const fsApi = options.fs || fs;
   const filePath = resolveRemoteLastLogPath(options);
-  const safeReason = SECURE_TRANSPORT_FAILURE_REASONS.has(reason)
-    ? reason
-    : "transport-failed";
+  const safeReason = SECURE_TRANSPORT_FAILURE_REASONS.has(reason) ? reason : "transport-failed";
   try {
     const stat = fsApi.statSync(filePath);
     if (Number.isFinite(stat.mtimeMs) && now - stat.mtimeMs < REMOTE_FAILURE_LOG_INTERVAL_MS) {
@@ -148,12 +153,18 @@ function recordSecureTransportFailure(reason, options = {}) {
     fsApi.writeFileSync(tmpPath, `${new Date(now).toISOString()} ${safeReason}\n`, {
       mode: 0o600,
     });
-    try { fsApi.chmodSync(tmpPath, 0o600); } catch {}
+    try {
+      fsApi.chmodSync(tmpPath, 0o600);
+    } catch {}
     fsApi.renameSync(tmpPath, filePath);
-    try { fsApi.chmodSync(filePath, 0o600); } catch {}
+    try {
+      fsApi.chmodSync(filePath, 0o600);
+    } catch {}
     return true;
   } catch {
-    try { fsApi.unlinkSync(tmpPath); } catch {}
+    try {
+      fsApi.unlinkSync(tmpPath);
+    } catch {}
     return false;
   }
 }
@@ -163,10 +174,12 @@ function readHostPrefix(options = {}) {
     HOST_PREFIX_FILENAME,
     options,
     "hostPrefixPath",
-    "CLAWD_HOST_PREFIX_PATH",
+    "CLAWD_HOST_PREFIX_PATH"
   );
   let prefix = null;
-  try { prefix = (options.readFileSync || fs.readFileSync)(hostPrefixPath, "utf8").trim(); } catch {}
+  try {
+    prefix = (options.readFileSync || fs.readFileSync)(hostPrefixPath, "utf8").trim();
+  } catch {}
   return prefix || os.hostname().split(".")[0];
 }
 
@@ -178,7 +191,12 @@ function isRemoteHookRuntime({ argv = process.argv, env = process.env } = {}) {
   return !!env.CLAWD_REMOTE || argv.slice(2).includes("--clawd-ssh-remote");
 }
 
-function applySshRemoteFlag({ argv = process.argv, env = process.env, scriptDir = __dirname, homedir = os.homedir() } = {}) {
+function applySshRemoteFlag({
+  argv = process.argv,
+  env = process.env,
+  scriptDir = __dirname,
+  homedir = os.homedir(),
+} = {}) {
   if (!argv.slice(2).includes("--clawd-ssh-remote")) return;
   env.CLAWD_REMOTE = "1";
   env.CLAWD_SSH_REMOTE = "1";
@@ -219,19 +237,21 @@ function readRemoteIdentity(options = {}) {
     return { ok: false, reason: "identity-unreadable", filePath };
   }
   const port = normalizeRemotePort(raw && raw.remotePort);
-  if (!raw
-    || typeof raw !== "object"
-    || Array.isArray(raw)
-    || raw.version !== REMOTE_IDENTITY_VERSION
-    || !Number.isInteger(raw.layoutVersion)
-    || raw.layoutVersion <= 0
-    || !SAFE_ID_RE.test(raw.runtimeKey || "")
-    || !SAFE_ID_RE.test(raw.profileId || "")
-    || !INSTALL_ID_RE.test(raw.installId || "")
-    || !port
-    || !ROUTING_NONCE_RE.test(raw.routingNonce || "")
-    || !Number.isFinite(raw.deployedAt)
-    || raw.deployedAt <= 0) {
+  if (
+    !raw ||
+    typeof raw !== "object" ||
+    Array.isArray(raw) ||
+    raw.version !== REMOTE_IDENTITY_VERSION ||
+    !Number.isInteger(raw.layoutVersion) ||
+    raw.layoutVersion <= 0 ||
+    !SAFE_ID_RE.test(raw.runtimeKey || "") ||
+    !SAFE_ID_RE.test(raw.profileId || "") ||
+    !INSTALL_ID_RE.test(raw.installId || "") ||
+    !port ||
+    !ROUTING_NONCE_RE.test(raw.routingNonce || "") ||
+    !Number.isFinite(raw.deployedAt) ||
+    raw.deployedAt <= 0
+  ) {
     return { ok: false, reason: "identity-invalid", filePath };
   }
   return {
@@ -254,17 +274,21 @@ function resolveSecureTransport(options = {}) {
   if ((options.argv || process.argv).slice(2).includes("--clawd-ssh-remote")) {
     let markerValid = false;
     try {
-      markerValid = (options.readFileSync || fs.readFileSync)(resolveSshSecureMarkerPath(options), "utf8").trim()
-        === SSH_SECURE_MARKER_FILENAME;
+      markerValid =
+        (options.readFileSync || fs.readFileSync)(
+          resolveSshSecureMarkerPath(options),
+          "utf8"
+        ).trim() === SSH_SECURE_MARKER_FILENAME;
     } catch {}
     if (!markerValid) {
       recordSecureTransportFailure("identity-invalid", options);
       return { secure: true, identity: null, reason: "identity-invalid" };
     }
   }
-  const identity = options.remoteIdentity && options.remoteIdentity.ok !== undefined
-    ? options.remoteIdentity
-    : readRemoteIdentity(options);
+  const identity =
+    options.remoteIdentity && options.remoteIdentity.ok !== undefined
+      ? options.remoteIdentity
+      : readRemoteIdentity(options);
   const result = {
     secure: true,
     identity: identity && identity.ok ? identity : null,
@@ -340,7 +364,11 @@ const RUNTIME_REASON_PORT_INVALID = "runtime-port-invalid";
 const RUNTIME_REASON_OWNER_INVALID = "runtime-owner-invalid";
 const WINDOWS_PROCESS_CHAIN_VERSION = 1;
 const WINDOWS_PROCESS_CHAIN_AGENT_IDS = new Set([
-  "codex", "cursor-agent", "kiro-cli", "codebuddy", "reasonix",
+  "codex",
+  "cursor-agent",
+  "kiro-cli",
+  "codebuddy",
+  "reasonix",
 ]);
 const WINDOWS_PROCESS_CHAIN_MODES = new Set(["legacy", "shadow", "b1a-authoritative"]);
 const PROCESS_INSTANCE_RE = /^[A-Za-z0-9_-]{1,128}$/;
@@ -355,8 +383,11 @@ function normalizeOwnerPid(value) {
 function normalizeWindowsProcessChainConfig(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   if (value.version !== WINDOWS_PROCESS_CHAIN_VERSION) return null;
-  if (typeof value.instanceGeneration !== "string"
-    || !PROCESS_INSTANCE_RE.test(value.instanceGeneration)) return null;
+  if (
+    typeof value.instanceGeneration !== "string" ||
+    !PROCESS_INSTANCE_RE.test(value.instanceGeneration)
+  )
+    return null;
   if (!value.agents || typeof value.agents !== "object" || Array.isArray(value.agents)) return null;
   const agents = {};
   for (const agentId of WINDOWS_PROCESS_CHAIN_AGENT_IDS) {
@@ -419,9 +450,16 @@ function resolveInstallServerPort(explicitPort, options = {}) {
   if (explicit) return explicit;
   const runtime = readRuntimeIdentity(options);
   if (runtime.ok) {
-    const alive = options.isProcessAlive || ((pid) => {
-      try { process.kill(pid, 0); return true; } catch (err) { return err.code === "EPERM"; }
-    });
+    const alive =
+      options.isProcessAlive ||
+      ((pid) => {
+        try {
+          process.kill(pid, 0);
+          return true;
+        } catch (err) {
+          return err.code === "EPERM";
+        }
+      });
     if (SERVER_PORTS.includes(runtime.port) || alive(runtime.ownerPid)) return runtime.port;
   }
   return normalizeRemotePort(readRuntimePort(options)) || DEFAULT_SERVER_PORT;
@@ -444,17 +482,19 @@ function readRuntimeIdentity(options = {}) {
 }
 
 function readWindowsProcessChainHookContext(agentId, options = {}) {
-  const readIdentity = typeof options.readRuntimeIdentity === "function"
-    ? options.readRuntimeIdentity
-    : () => readRuntimeIdentity(options);
+  const readIdentity =
+    typeof options.readRuntimeIdentity === "function"
+      ? options.readRuntimeIdentity
+      : () => readRuntimeIdentity(options);
   const identity = readIdentity();
   if (!identity || !identity.ok) {
     return Object.freeze({ identity, observation: null });
   }
   const capability = identity.windowsProcessChain || null;
-  const agentMode = capability && WINDOWS_PROCESS_CHAIN_AGENT_IDS.has(agentId)
-    ? capability.agents[agentId]
-    : "legacy";
+  const agentMode =
+    capability && WINDOWS_PROCESS_CHAIN_AGENT_IDS.has(agentId)
+      ? capability.agents[agentId]
+      : "legacy";
   const observation = Object.freeze({
     port: identity.port,
     ownerPid: identity.ownerPid,
@@ -497,7 +537,9 @@ function writeRuntimeConfig(port, options = {}) {
     fsApi.renameSync(tmpPath, filePath);
     return true;
   } catch {
-    try { fsApi.unlinkSync(tmpPath); } catch {}
+    try {
+      fsApi.unlinkSync(tmpPath);
+    } catch {}
     return false;
   }
 }
@@ -581,7 +623,10 @@ function splitPortCandidates(preferredPort, options = {}) {
     direct.push(port);
   };
 
-  if (Array.isArray(preferredPort)) preferredPort.forEach((port) => addDirect(normalizePort(port)));
+  if (Array.isArray(preferredPort))
+    preferredPort.forEach((port) => {
+      addDirect(normalizePort(port));
+    });
   else addDirect(normalizePort(preferredPort));
   addDirect(runtimePort);
 
@@ -596,7 +641,8 @@ function splitPortCandidates(preferredPort, options = {}) {
 function buildPermissionUrl(port, routingNonce, transport = "path") {
   const nonce = ROUTING_NONCE_RE.test(routingNonce || "") ? routingNonce : "";
   const safePort = (nonce ? normalizeRemotePort(port) : normalizePort(port)) || DEFAULT_SERVER_PORT;
-  if (!nonce && !SERVER_PORTS.includes(safePort)) return `http://127.0.0.1:${safePort}${LOCAL_PERMISSION_PATH}`;
+  if (!nonce && !SERVER_PORTS.includes(safePort))
+    return `http://127.0.0.1:${safePort}${LOCAL_PERMISSION_PATH}`;
   if (nonce && transport === "query") {
     return `http://127.0.0.1:${safePort}${PERMISSION_PATH}?nonce=${nonce}`;
   }
@@ -618,17 +664,18 @@ function isManagedPermissionUrl(value) {
   try {
     const parsed = new URL(value);
     const port = Number(parsed.port);
-    return parsed.protocol === "http:"
-      && parsed.hostname === "127.0.0.1"
-      && (parsed.pathname === PERMISSION_PATH
-        || new RegExp(`^${PERMISSION_PATH}/[a-f0-9]{32}$`).test(parsed.pathname))
-      && (parsed.search === ""
-        || (parsed.pathname === PERMISSION_PATH
-          && /^\?nonce=[a-f0-9]{32}$/.test(parsed.search)))
-      && parsed.hash === ""
-      && parsed.username === ""
-      && parsed.password === ""
-      && SERVER_PORTS.includes(port);
+    return (
+      parsed.protocol === "http:" &&
+      parsed.hostname === "127.0.0.1" &&
+      (parsed.pathname === PERMISSION_PATH ||
+        new RegExp(`^${PERMISSION_PATH}/[a-f0-9]{32}$`).test(parsed.pathname)) &&
+      (parsed.search === "" ||
+        (parsed.pathname === PERMISSION_PATH && /^\?nonce=[a-f0-9]{32}$/.test(parsed.search))) &&
+      parsed.hash === "" &&
+      parsed.username === "" &&
+      parsed.password === "" &&
+      SERVER_PORTS.includes(port)
+    );
   } catch {
     return false;
   }
@@ -674,14 +721,17 @@ function buildWindowsProcessChainHeaders(port, options = {}) {
 
   const agentId = typeof request.agentId === "string" ? request.agentId : "";
   const observation = request.runtimeObservation;
-  if (!WINDOWS_PROCESS_CHAIN_AGENT_IDS.has(agentId)
-    || !observation
-    || observation.agentId !== agentId
-    || normalizePort(observation.port) !== normalizePort(port)
-    || observation.version !== WINDOWS_PROCESS_CHAIN_VERSION
-    || !PROCESS_INSTANCE_RE.test(observation.instanceGeneration || "")
-    || !WINDOWS_PROCESS_CHAIN_MODES.has(observation.agentMode)
-    || observation.agentMode === "legacy") return {};
+  if (
+    !WINDOWS_PROCESS_CHAIN_AGENT_IDS.has(agentId) ||
+    !observation ||
+    observation.agentId !== agentId ||
+    normalizePort(observation.port) !== normalizePort(port) ||
+    observation.version !== WINDOWS_PROCESS_CHAIN_VERSION ||
+    !PROCESS_INSTANCE_RE.test(observation.instanceGeneration || "") ||
+    !WINDOWS_PROCESS_CHAIN_MODES.has(observation.agentMode) ||
+    observation.agentMode === "legacy"
+  )
+    return {};
 
   const hookPid = Number(request.hookPid);
   if (!Number.isInteger(hookPid) || hookPid <= 0 || hookPid > 0xffffffff) return {};
@@ -690,7 +740,12 @@ function buildWindowsProcessChainHeaders(port, options = {}) {
     [CLAWD_PROCESS_INSTANCE_HEADER]: observation.instanceGeneration,
   };
   const cacheSource = request.legacyCacheSource;
-  if (cacheSource === "fresh" || cacheSource === "v2" || cacheSource === "v1" || cacheSource === "none") {
+  if (
+    cacheSource === "fresh" ||
+    cacheSource === "v2" ||
+    cacheSource === "v1" ||
+    cacheSource === "none"
+  ) {
     headers[CLAWD_LEGACY_PROCESS_CACHE_HEADER] = cacheSource;
   }
   return headers;
@@ -699,28 +754,18 @@ function buildWindowsProcessChainHeaders(port, options = {}) {
 function normalizeHookHttpTimeout(value, fallback, options = {}) {
   const n = Number(value);
   const requested = Number.isFinite(n) && n > 0 ? n : fallback;
-  return isRemoteHookMode(options)
-    ? Math.max(requested, REMOTE_HOOK_HTTP_TIMEOUT_MS)
-    : requested;
+  return isRemoteHookMode(options) ? Math.max(requested, REMOTE_HOOK_HTTP_TIMEOUT_MS) : requested;
 }
 
 function getStatePostTimeoutMs(options = {}) {
-  return normalizeHookHttpTimeout(
-    options.timeoutMs,
-    DEFAULT_HOOK_HTTP_TIMEOUT_MS,
-    options
-  );
+  return normalizeHookHttpTimeout(options.timeoutMs, DEFAULT_HOOK_HTTP_TIMEOUT_MS, options);
 }
 
 function getPermissionProbeTimeoutMs(options = {}) {
   // Permission discovery also crosses the reverse tunnel in remote mode.
   // This can make the all-ports-dead path slower, but avoids missing a
   // healthy local Clawd behind a high-latency tunnel.
-  return normalizeHookHttpTimeout(
-    options.probeTimeoutMs,
-    DEFAULT_HOOK_HTTP_TIMEOUT_MS,
-    options
-  );
+  return normalizeHookHttpTimeout(options.probeTimeoutMs, DEFAULT_HOOK_HTTP_TIMEOUT_MS, options);
 }
 
 function probePort(port, timeoutMs, callback, options = {}) {
@@ -819,13 +864,18 @@ function discoverClawdPort(options, callback) {
     }
 
     const port = ports[index++];
-    probe(port, timeoutMs, (ok) => {
-      if (ok) {
-        callback(port);
-        return;
-      }
-      tryNext();
-    }, options);
+    probe(
+      port,
+      timeoutMs,
+      (ok) => {
+        if (ok) {
+          callback(port);
+          return;
+        }
+        tryNext();
+      },
+      options
+    );
   };
 
   tryNext();
@@ -850,19 +900,30 @@ function postStateToRunningServer(body, options, callback) {
     }
 
     const port = fallback[fallbackIndex++];
-    probe(port, timeoutMs, (ok) => {
-      if (!ok) {
-        tryFallback();
-        return;
-      }
-      post(port, payload, timeoutMs, (posted, confirmedPort) => {
-        if (posted) {
-          callback(true, confirmedPort);
+    probe(
+      port,
+      timeoutMs,
+      (ok) => {
+        if (!ok) {
+          tryFallback();
           return;
         }
-        tryFallback();
-      }, options);
-    }, options);
+        post(
+          port,
+          payload,
+          timeoutMs,
+          (posted, confirmedPort) => {
+            if (posted) {
+              callback(true, confirmedPort);
+              return;
+            }
+            tryFallback();
+          },
+          options
+        );
+      },
+      options
+    );
   };
 
   const tryDirect = () => {
@@ -872,13 +933,19 @@ function postStateToRunningServer(body, options, callback) {
     }
 
     const port = direct[directIndex++];
-    post(port, payload, timeoutMs, (posted, confirmedPort) => {
-      if (posted) {
-        callback(true, confirmedPort);
-        return;
-      }
-      tryDirect();
-    }, options);
+    post(
+      port,
+      payload,
+      timeoutMs,
+      (posted, confirmedPort) => {
+        if (posted) {
+          callback(true, confirmedPort);
+          return;
+        }
+        tryDirect();
+      },
+      options
+    );
   };
 
   tryDirect();
@@ -922,7 +989,11 @@ function postPermissionToPort(port, payload, timeoutMs, callback, options = {}) 
         if (responseBody.length < 262144) responseBody += chunk;
       });
       res.on("end", () => {
-        finish(readHeader(res, CLAWD_SERVER_HEADER) === CLAWD_SERVER_ID, responseBody, res.statusCode || 0);
+        finish(
+          readHeader(res, CLAWD_SERVER_HEADER) === CLAWD_SERVER_ID,
+          responseBody,
+          res.statusCode || 0
+        );
       });
     }
   );
@@ -939,8 +1010,10 @@ function postPermissionToRunningServer(body, options, callback) {
   const timeoutMs = options && options.timeoutMs ? options.timeoutMs : 590000;
   const probeTimeoutMs = getPermissionProbeTimeoutMs(options || {});
   const payload = typeof body === "string" ? body : JSON.stringify(body);
-  const discover = options && options.discoverClawdPort ? options.discoverClawdPort : discoverClawdPort;
-  const post = options && options.postPermissionToPort ? options.postPermissionToPort : postPermissionToPort;
+  const discover =
+    options && options.discoverClawdPort ? options.discoverClawdPort : discoverClawdPort;
+  const post =
+    options && options.postPermissionToPort ? options.postPermissionToPort : postPermissionToPort;
 
   discover({ ...options, timeoutMs: probeTimeoutMs }, (port) => {
     if (!port) {
@@ -950,12 +1023,18 @@ function postPermissionToRunningServer(body, options, callback) {
       callback(false, null, "", 0);
       return;
     }
-    post(port, payload, timeoutMs, (ok, confirmedPort, responseBody, statusCode) => {
-      if (!ok && resolveSecureTransport(options || {}).secure) {
-        recordSecureTransportFailure("permission-delivery-failed", options || {});
-      }
-      callback(ok, confirmedPort, responseBody, statusCode);
-    }, options);
+    post(
+      port,
+      payload,
+      timeoutMs,
+      (ok, confirmedPort, responseBody, statusCode) => {
+        if (!ok && resolveSecureTransport(options || {}).secure) {
+          recordSecureTransportFailure("permission-delivery-failed", options || {});
+        }
+        callback(ok, confirmedPort, responseBody, statusCode);
+      },
+      options
+    );
   });
 }
 
@@ -970,11 +1049,7 @@ function joinPosixPath(...parts) {
 function parseNodeVersionName(value) {
   const match = String(value || "").match(/^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?(?:[.-].*)?$/);
   if (!match) return null;
-  return [
-    Number(match[1]) || 0,
-    Number(match[2]) || 0,
-    Number(match[3]) || 0,
-  ];
+  return [Number(match[1]) || 0, Number(match[2]) || 0, Number(match[3]) || 0];
 }
 
 function compareVersionNamesDesc(a, b) {
@@ -1134,13 +1209,14 @@ function extractAbsolutePathFromShellOutput(raw) {
 const WINDOWS_NODE_BASENAMES = new Set(["node.exe", "node"]);
 
 function isWindowsNodeBasename(value) {
-  return WINDOWS_NODE_BASENAMES.has(
-    path.win32.basename(String(value || "")).toLowerCase()
-  );
+  return WINDOWS_NODE_BASENAMES.has(path.win32.basename(String(value || "")).toLowerCase());
 }
 
 function normalizeWindowsPathForMatch(value) {
-  return path.win32.normalize(String(value || "")).replace(/\//g, "\\").toLowerCase();
+  return path.win32
+    .normalize(String(value || ""))
+    .replace(/\//g, "\\")
+    .toLowerCase();
 }
 
 function isScoopShimPath(value) {
@@ -1165,7 +1241,11 @@ function validateWindowsNodeCandidate(value) {
   // Accept drive letter (C:\...), UNC (\\server\share\...). path.win32.isAbsolute
   // already covers both; the regex fallback exists only as a belt-and-braces
   // guard if a future caller hands in a hand-built path object.
-  if (!path.win32.isAbsolute(trimmed) && !/^[A-Za-z]:[\\/]/.test(trimmed) && !trimmed.startsWith("\\\\")) {
+  if (
+    !path.win32.isAbsolute(trimmed) &&
+    !/^[A-Za-z]:[\\/]/.test(trimmed) &&
+    !trimmed.startsWith("\\\\")
+  ) {
     return null;
   }
   if (!isWindowsNodeBasename(trimmed)) return null;
@@ -1195,9 +1275,7 @@ function getWindowsCommonNodePaths(options = {}) {
 
 function windowsWhereExePath(options = {}) {
   const systemRoot = (options.env || process.env).SystemRoot;
-  return systemRoot
-    ? path.win32.join(systemRoot, "System32", "where.exe")
-    : "where.exe";
+  return systemRoot ? path.win32.join(systemRoot, "System32", "where.exe") : "where.exe";
 }
 
 function resolveWindowsNodeBinSync(options = {}) {
@@ -1253,24 +1331,28 @@ async function resolveWindowsNodeBinAsync(options = {}) {
     }
   };
 
-  const execHit = await checkAccess(validateWindowsNodeCandidate(options.execPath || process.execPath));
+  const execHit = await checkAccess(
+    validateWindowsNodeCandidate(options.execPath || process.execPath)
+  );
   if (execHit) return execHit;
 
   try {
-    const execFile = options.execFile || ((command, args, execOptions) => new Promise((resolve, reject) => {
-      require("child_process").execFile(command, args, execOptions, (err, stdout, stderr) => {
-        if (err) reject(err);
-        else resolve({ stdout, stderr });
-      });
-    }));
+    const execFile =
+      options.execFile ||
+      ((command, args, execOptions) =>
+        new Promise((resolve, reject) => {
+          require("child_process").execFile(command, args, execOptions, (err, stdout, stderr) => {
+            if (err) reject(err);
+            else resolve({ stdout, stderr });
+          });
+        }));
     const out = await execFile(windowsWhereExePath(options), ["node"], {
       encoding: "utf8",
       timeout: 2000,
       windowsHide: true,
     });
-    const raw = typeof out === "string"
-      ? out
-      : (out && typeof out.stdout === "string" ? out.stdout : "");
+    const raw =
+      typeof out === "string" ? out : out && typeof out.stdout === "string" ? out.stdout : "";
     for (const line of raw.split(/\r?\n/)) {
       const hit = await checkAccess(validateWindowsNodeCandidate(line));
       if (hit) return hit;
@@ -1308,9 +1390,8 @@ function resolveNodeBin(options = {}) {
 
   if (platform === "win32") return resolveWindowsNodeBinSync(options);
 
-  const isElectron = options.isElectron !== undefined
-    ? options.isElectron
-    : !!process.versions.electron;
+  const isElectron =
+    options.isElectron !== undefined ? options.isElectron : !!process.versions.electron;
 
   // Non-Electron Node.js: process.execPath IS the node binary
   if (!isElectron) {
@@ -1323,10 +1404,10 @@ function resolveNodeBin(options = {}) {
 
   // Strategy 1: Check well-known and common Node-manager paths (fast, no shell spawn).
   const candidates = [
-    "/opt/homebrew/bin/node",                          // Homebrew ARM Mac
-    "/usr/local/bin/node",                             // Homebrew Intel Mac / official .pkg
+    "/opt/homebrew/bin/node", // Homebrew ARM Mac
+    "/usr/local/bin/node", // Homebrew Intel Mac / official .pkg
     ...getManagedNodeCandidatesSync(homeDir, options), // Volta / nvm / fnm / asdf / mise
-    "/usr/bin/node",                                   // system package manager
+    "/usr/bin/node", // system package manager
   ];
 
   for (const candidate of candidates) {
@@ -1341,11 +1422,15 @@ function resolveNodeBin(options = {}) {
   const execFileSync = options.execFileSync || require("child_process").execFileSync;
   for (const shell of getShellCandidates(options)) {
     try {
-      const raw = execFileSync(shell, ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"], {
-        encoding: "utf8",
-        timeout: 5000,
-        windowsHide: true,
-      });
+      const raw = execFileSync(
+        shell,
+        ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"],
+        {
+          encoding: "utf8",
+          timeout: 5000,
+          windowsHide: true,
+        }
+      );
       // Interactive shells may produce extra output (Oh My Zsh, Powerlevel10k, etc.)
       // before `command -v node`. Take the last line that looks like an absolute path.
       const resolved = extractAbsolutePathFromShellOutput(raw);
@@ -1366,9 +1451,8 @@ async function resolveNodeBinAsync(options = {}) {
 
   if (platform === "win32") return await resolveWindowsNodeBinAsync(options);
 
-  const isElectron = options.isElectron !== undefined
-    ? options.isElectron
-    : !!process.versions.electron;
+  const isElectron =
+    options.isElectron !== undefined ? options.isElectron : !!process.versions.electron;
 
   if (!isElectron) {
     return options.execPath || process.execPath;
@@ -1379,7 +1463,7 @@ async function resolveNodeBinAsync(options = {}) {
   const candidates = [
     "/opt/homebrew/bin/node",
     "/usr/local/bin/node",
-    ...await getManagedNodeCandidatesAsync(homeDir, options),
+    ...(await getManagedNodeCandidatesAsync(homeDir, options)),
     "/usr/bin/node",
   ];
 
@@ -1390,20 +1474,28 @@ async function resolveNodeBinAsync(options = {}) {
     } catch {}
   }
 
-  const execFile = options.execFile || ((command, args, execOptions) => new Promise((resolve, reject) => {
-    require("child_process").execFile(command, args, execOptions, (err, stdout, stderr) => {
-      if (err) reject(err);
-      else resolve({ stdout, stderr });
-    });
-  }));
+  const execFile =
+    options.execFile ||
+    ((command, args, execOptions) =>
+      new Promise((resolve, reject) => {
+        require("child_process").execFile(command, args, execOptions, (err, stdout, stderr) => {
+          if (err) reject(err);
+          else resolve({ stdout, stderr });
+        });
+      }));
   for (const shell of getShellCandidates(options)) {
     try {
-      const out = await execFile(shell, ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"], {
-        encoding: "utf8",
-        timeout: 5000,
-        windowsHide: true,
-      });
-      const raw = typeof out === "string" ? out : out && typeof out.stdout === "string" ? out.stdout : "";
+      const out = await execFile(
+        shell,
+        ["-lic", "command -v node 2>/dev/null; which node 2>/dev/null; true"],
+        {
+          encoding: "utf8",
+          timeout: 5000,
+          windowsHide: true,
+        }
+      );
+      const raw =
+        typeof out === "string" ? out : out && typeof out.stdout === "string" ? out.stdout : "";
       const resolved = extractAbsolutePathFromShellOutput(raw);
       if (resolved) {
         await access(resolved, fs.constants.X_OK);

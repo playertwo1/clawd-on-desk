@@ -54,19 +54,27 @@
 //   owner-only runtime.json target. This is a same-OS-user trust boundary, not
 //   isolation from another malicious process already running as the same user.
 
-import { readFileSync, writeFileSync, mkdirSync, lstatSync, statSync, realpathSync, promises as fsp } from "fs";
-import { homedir, platform } from "os";
-import { join, dirname, basename, posix, win32 } from "path";
-import { fileURLToPath } from "url";
-import { randomBytes, timingSafeEqual, createHash } from "crypto";
 import { execFileSync, execSync } from "child_process";
-import { createServer as createHttpServer } from "http";
+import { createHash, randomBytes, timingSafeEqual } from "crypto";
 import {
-  getEventSessionInfo,
-  getEventSessionId,
-  getEventParentSessionId,
-  shouldDropMappedEventWithoutSessionId,
+  promises as fsp,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "fs";
+import { createServer as createHttpServer } from "http";
+import { homedir, platform } from "os";
+import { basename, dirname, join, posix, win32 } from "path";
+import { fileURLToPath } from "url";
+import {
   createSessionIdHelpers,
+  getEventParentSessionId,
+  getEventSessionId,
+  getEventSessionInfo,
+  shouldDropMappedEventWithoutSessionId,
 } from "./session-ids.mjs";
 
 const CLAWD_DIR = join(homedir(), ".clawd");
@@ -113,8 +121,18 @@ const BRIDGE_MAX_BODY_BYTES = 64 * 1024;
 // survives the events where the walk has not finished or failed. Duplicated
 // rather than imported because this plugin ships standalone; NESTED_TERMINAL_ENV
 // in hooks/shared-process.js carries the reasoning for each entry.
-const NESTED_TERMINAL_ENV = ["WT_SESSION", "ALACRITTY_WINDOW_ID", "WEZTERM_PANE", "KITTY_WINDOW_ID",
-  "KONSOLE_VERSION", "GNOME_TERMINAL_SCREEN", "ConEmuPID", "TMUX", "STY", "ZELLIJ"];
+const NESTED_TERMINAL_ENV = [
+  "WT_SESSION",
+  "ALACRITTY_WINDOW_ID",
+  "WEZTERM_PANE",
+  "KITTY_WINDOW_ID",
+  "KONSOLE_VERSION",
+  "GNOME_TERMINAL_SCREEN",
+  "ConEmuPID",
+  "TMUX",
+  "STY",
+  "ZELLIJ",
+];
 
 export function orcaPaneKeyFromEnv(env = process.env) {
   if (!env || env.TERM_PROGRAM !== "Orca") return null;
@@ -130,7 +148,8 @@ export function orcaPaneKeyFromEnv(env = process.env) {
 // runtimes. Any change here must keep satisfying the
 // opencode-family-core.test.js owner-only / live-owner fail-closed matrix.
 function normalizeLocalPort(value) {
-  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value))) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value)))
+    return null;
   const port = Number(value);
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
@@ -140,9 +159,15 @@ function normalizeLocalPort(value) {
 function* localPortCandidates(cached) {
   const seen = new Set();
   const first = normalizeLocalPort(cached);
-  if (first) { seen.add(first); yield first; }
+  if (first) {
+    seen.add(first);
+    yield first;
+  }
   for (const port of [readRuntimePort(), ...SERVER_PORTS]) {
-    if (port && !seen.has(port)) { seen.add(port); yield port; }
+    if (port && !seen.has(port)) {
+      seen.add(port);
+      yield port;
+    }
   }
 }
 
@@ -188,7 +213,6 @@ export function readPermissionRuntimePort() {
   return null;
 }
 
-
 // Process tree walk config — mirrors hooks/clawd-hook.js exactly, minus the
 // Claude-specific detection. See docs/plans/plan-opencode-integration.md Phase 4.
 // Spike confirmed (2026-04-05): plugin runs in-process with the host, so walk
@@ -196,10 +220,22 @@ export function readPermissionRuntimePort() {
 //   WT:         <host>.exe → node.exe → powershell.exe → windowsterminal.exe
 //   Antigravity: <host>.exe → node.exe → pwsh.exe → antigravity.exe(×2) → explorer.exe
 const TERMINAL_NAMES_WIN = new Set([
-  "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
-  "code.exe", "alacritty.exe", "wezterm-gui.exe", "mintty.exe",
-  "conemu64.exe", "conemu.exe", "hyper.exe", "tabby.exe",
-  "antigravity.exe", "warp.exe", "iterm.exe", "ghostty.exe",
+  "windowsterminal.exe",
+  "cmd.exe",
+  "powershell.exe",
+  "pwsh.exe",
+  "code.exe",
+  "alacritty.exe",
+  "wezterm-gui.exe",
+  "mintty.exe",
+  "conemu64.exe",
+  "conemu.exe",
+  "hyper.exe",
+  "tabby.exe",
+  "antigravity.exe",
+  "warp.exe",
+  "iterm.exe",
+  "ghostty.exe",
 ]);
 // Desktop hosts embed/launch the opencode process but may themselves have been
 // started from an editor terminal. Once the walk enters one of these Electron
@@ -207,23 +243,48 @@ const TERMINAL_NAMES_WIN = new Set([
 // the PowerShell/Code process that launched the app.
 const GUI_HOST_NAMES_WIN = new Set(["openchamber.exe"]);
 const TERMINAL_NAMES_MAC = new Set([
-  "terminal", "iterm2", "alacritty", "wezterm-gui", "kitty",
-  "hyper", "tabby", "warp", "ghostty",
+  "terminal",
+  "iterm2",
+  "alacritty",
+  "wezterm-gui",
+  "kitty",
+  "hyper",
+  "tabby",
+  "warp",
+  "ghostty",
 ]);
 const TERMINAL_NAMES_LINUX = new Set([
-  "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "tilix",
-  "alacritty", "wezterm", "wezterm-gui", "kitty", "ghostty",
-  "xterm", "lxterminal", "terminator", "tabby", "hyper", "warp",
+  "gnome-terminal",
+  "kgx",
+  "konsole",
+  "xfce4-terminal",
+  "tilix",
+  "alacritty",
+  "wezterm",
+  "wezterm-gui",
+  "kitty",
+  "ghostty",
+  "xterm",
+  "lxterminal",
+  "terminator",
+  "tabby",
+  "hyper",
+  "warp",
   "t3code",
 ]);
-const SYSTEM_BOUNDARY_WIN = new Set(["explorer.exe", "services.exe", "winlogon.exe", "svchost.exe"]);
+const SYSTEM_BOUNDARY_WIN = new Set([
+  "explorer.exe",
+  "services.exe",
+  "winlogon.exe",
+  "svchost.exe",
+]);
 const SYSTEM_BOUNDARY_MAC = new Set(["launchd", "init", "systemd"]);
 const SYSTEM_BOUNDARY_LINUX = new Set(["systemd", "init"]);
 // Editor detection drives URI-scheme tab focus (code://, cursor://) in Clawd.
 // Antigravity is NOT listed here — it's treated as a plain terminal window.
 const EDITOR_MAP_WIN = { "code.exe": "code", "cursor.exe": "cursor" };
-const EDITOR_MAP_MAC = { "code": "code", "cursor": "cursor" };
-const EDITOR_MAP_LINUX = { "code": "code", "cursor": "cursor", "code-insiders": "code" };
+const EDITOR_MAP_MAC = { code: "code", cursor: "cursor" };
+const EDITOR_MAP_LINUX = { code: "code", cursor: "cursor", "code-insiders": "code" };
 
 export function resolveWindowsStableProcess(startPid, snapshot) {
   let pid = Number(startPid) || 0;
@@ -267,7 +328,11 @@ function getWindowsProcessSnapshot() {
     const out = execFileSync(
       "powershell.exe",
       [
-        "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-Command",
         "Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name | ConvertTo-Json -Compress",
       ],
       { encoding: "utf8", timeout: 3000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
@@ -306,9 +371,10 @@ function normalizeServerUrl(raw) {
 // is treated exactly like "leave the client alone".
 function readClientBaseUrl(client) {
   try {
-    const config = client && client._client && typeof client._client.getConfig === "function"
-      ? client._client.getConfig()
-      : null;
+    const config =
+      client && client._client && typeof client._client.getConfig === "function"
+        ? client._client.getConfig()
+        : null;
     return config && typeof config.baseUrl === "string" && config.baseUrl ? config.baseUrl : null;
   } catch {
     return null;
@@ -333,7 +399,11 @@ export function resolveLoopbackBaseUrl(client) {
   const configured = readClientBaseUrl(client);
   if (!configured) return null;
   let url;
-  try { url = new URL(configured); } catch { return null; }
+  try {
+    url = new URL(configured);
+  } catch {
+    return null;
+  }
   let host;
   if (url.hostname === "0.0.0.0") host = "127.0.0.1";
   else if (url.hostname === "[::]") host = "[::1]";
@@ -366,7 +436,8 @@ export function extractContextUsageUsed(tokens) {
       cacheNum = Number(cache);
     } else if (typeof cache === "object") {
       if (cache.read != null && Number.isFinite(Number(cache.read))) cacheNum += Number(cache.read);
-      if (cache.write != null && Number.isFinite(Number(cache.write))) cacheNum += Number(cache.write);
+      if (cache.write != null && Number.isFinite(Number(cache.write)))
+        cacheNum += Number(cache.write);
     }
   }
   if (parts.length === 0 && cache == null) return null;
@@ -389,15 +460,19 @@ const MANAGED_KNOWN_PATH_LIMIT = 16;
 
 function managedIsAbsolute(value) {
   const normalized = String(value || "").replace(/\\/g, "/");
-  return normalized.startsWith("/") || /^[A-Za-z]:\//.test(normalized) || normalized.startsWith("//");
+  return (
+    normalized.startsWith("/") || /^[A-Za-z]:\//.test(normalized) || normalized.startsWith("//")
+  );
 }
 
 // Full standalone owner validation for the copied runtime gate. Mirrors the
 // installer/Doctor schema: a missing or corrupt record must go inert BEFORE any
 // side effect. Returns null when live, or { reason, released } otherwise.
 function managedOwnerProblem(owner, agentHome, config) {
-  if (!owner || typeof owner !== "object" || Array.isArray(owner)) return { reason: "owner-record-shape" };
-  if (owner.owner !== MANAGED_TARGET_OWNER_LITERAL || owner.schema !== 1) return { reason: "owner-record-foreign" };
+  if (!owner || typeof owner !== "object" || Array.isArray(owner))
+    return { reason: "owner-record-shape" };
+  if (owner.owner !== MANAGED_TARGET_OWNER_LITERAL || owner.schema !== 1)
+    return { reason: "owner-record-foreign" };
   if (config.agentId && owner.agentId !== config.agentId) return { reason: "owner-agent-mismatch" };
 
   const expectedHash = basename(agentHome).toLowerCase();
@@ -407,16 +482,21 @@ function managedOwnerProblem(owner, agentHome, config) {
   if (owner.configDirHash.toLowerCase() !== expectedHash) {
     return { reason: "owner-config-hash-mismatch" };
   }
-  if (typeof owner.canonicalConfigDir !== "string" || !owner.canonicalConfigDir
-      || !managedIsAbsolute(owner.canonicalConfigDir)) {
+  if (
+    typeof owner.canonicalConfigDir !== "string" ||
+    !owner.canonicalConfigDir ||
+    !managedIsAbsolute(owner.canonicalConfigDir)
+  ) {
     return { reason: "owner-canonical-config-dir" };
   }
   if (createHash("sha256").update(owner.canonicalConfigDir).digest("hex") !== owner.configDirHash) {
     return { reason: "owner-config-hash-inconsistent" };
   }
 
-  if (!Array.isArray(owner.knownRegisteredPaths)
-      || owner.knownRegisteredPaths.length > MANAGED_KNOWN_PATH_LIMIT) {
+  if (
+    !Array.isArray(owner.knownRegisteredPaths) ||
+    owner.knownRegisteredPaths.length > MANAGED_KNOWN_PATH_LIMIT
+  ) {
     return { reason: "owner-known-paths" };
   }
   const seen = new Set();
@@ -435,12 +515,17 @@ function managedOwnerProblem(owner, agentHome, config) {
     if (marker !== null && marker !== undefined) return { reason: "owner-released-pairing" };
     return { reason: "owner-record-released", released: true };
   }
-  if (typeof root !== "string" || !root || !managedIsAbsolute(root)) return { reason: "owner-source-root" };
-  if (typeof marker !== "string" || !marker || !managedIsAbsolute(marker)) return { reason: "owner-source-marker" };
+  if (typeof root !== "string" || !root || !managedIsAbsolute(root))
+    return { reason: "owner-source-root" };
+  if (typeof marker !== "string" || !marker || !managedIsAbsolute(marker))
+    return { reason: "owner-source-marker" };
 
-  const pluginDirName = typeof config.pluginDirName === "string" && config.pluginDirName
-    ? config.pluginDirName
-    : (typeof config.hookSource === "string" ? config.hookSource : "");
+  const pluginDirName =
+    typeof config.pluginDirName === "string" && config.pluginDirName
+      ? config.pluginDirName
+      : typeof config.hookSource === "string"
+        ? config.hookSource
+        : "";
   if (!pluginDirName) return { reason: "owner-plugin-dir-unknown" };
   const fold = platform() === "win32" ? (value) => value.toLowerCase() : (value) => value;
   const markerSlashed = marker.replace(/\\/g, "/");
@@ -465,7 +550,8 @@ function managedCanonicalPath(value) {
   if (typeof value !== "string" || !value) return null;
   let resolved = value;
   try {
-    resolved = typeof realpathSync.native === "function" ? realpathSync.native(value) : realpathSync(value);
+    resolved =
+      typeof realpathSync.native === "function" ? realpathSync.native(value) : realpathSync(value);
   } catch {
     resolved = value;
   }
@@ -495,7 +581,7 @@ export function evaluateManagedLayoutGate(metaUrl, config = {}) {
   let owner;
   try {
     const text = readFileSync(ownerPath, "utf8");
-    owner = JSON.parse(text.charCodeAt(0) === 0xFEFF ? text.slice(1) : text);
+    owner = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
   } catch {
     return { mode: "inert", reason: "owner-record-missing", ownerPath };
   }
@@ -564,21 +650,40 @@ export function resolveOpencodeServeAttachUrl(agentId, argv, value) {
   if (argv[commandIndex] !== "serve") return null;
   try {
     const raw = String(value || "");
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     if (!raw || raw.length > 2048 || /[\s\u0000-\u001f\u007f]/u.test(raw)) return null;
     const url = new URL(raw);
-    if (!["http:", "https:"].includes(url.protocol) || url.username || url.password
-      || url.search || url.hash || url.pathname !== "/") return null;
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname !== "/"
+    )
+      return null;
     if (url.hostname === "0.0.0.0") url.hostname = "127.0.0.1";
     if (url.hostname === "[::]") url.hostname = "[::1]";
-    if (url.hostname !== "localhost" && url.hostname !== "[::1]"
-      && !/^127(?:\.\d{1,3}){3}$/.test(url.hostname)) return null;
+    if (
+      url.hostname !== "localhost" &&
+      url.hostname !== "[::1]" &&
+      !/^127(?:\.\d{1,3}){3}$/.test(url.hostname)
+    )
+      return null;
     return url.href;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function createOpencodeFamilyPlugin(config) {
   const { agentId, hookSource, logFileName, sessionIdPrefix } = config || {};
-  for (const [key, value] of Object.entries({ agentId, hookSource, logFileName, sessionIdPrefix })) {
+  for (const [key, value] of Object.entries({
+    agentId,
+    hookSource,
+    logFileName,
+    sessionIdPrefix,
+  })) {
     if (typeof value !== "string" || !value) {
       throw new Error(`createOpencodeFamilyPlugin: ${key} is required`);
     }
@@ -587,12 +692,8 @@ export function createOpencodeFamilyPlugin(config) {
   const AGENT_ID = agentId;
   const HOOK_SOURCE = hookSource;
   const DEBUG_LOG_PATH = join(CLAWD_DIR, logFileName);
-  const {
-    DEFAULT_SESSION_ID,
-    normalizeSessionId,
-    resolveSessionId,
-    isChildSessionId,
-  } = createSessionIdHelpers(sessionIdPrefix);
+  const { DEFAULT_SESSION_ID, normalizeSessionId, resolveSessionId, isChildSessionId } =
+    createSessionIdHelpers(sessionIdPrefix);
 
   // Per entry-module factory state (scoped to one host process). OpenCode may
   // invoke this same plugin function once per directory Instance, so every
@@ -759,9 +860,17 @@ export function createOpencodeFamilyPlugin(config) {
     if (_stablePid) return _stablePid;
     const isWin = platform() === "win32";
     const isMac = platform() === "darwin";
-    const terminalNames = isWin ? TERMINAL_NAMES_WIN : (isMac ? TERMINAL_NAMES_MAC : TERMINAL_NAMES_LINUX);
-    const systemBoundary = isWin ? SYSTEM_BOUNDARY_WIN : (isMac ? SYSTEM_BOUNDARY_MAC : SYSTEM_BOUNDARY_LINUX);
-    const editorMap = isWin ? EDITOR_MAP_WIN : (isMac ? EDITOR_MAP_MAC : EDITOR_MAP_LINUX);
+    const terminalNames = isWin
+      ? TERMINAL_NAMES_WIN
+      : isMac
+        ? TERMINAL_NAMES_MAC
+        : TERMINAL_NAMES_LINUX;
+    const systemBoundary = isWin
+      ? SYSTEM_BOUNDARY_WIN
+      : isMac
+        ? SYSTEM_BOUNDARY_MAC
+        : SYSTEM_BOUNDARY_LINUX;
+    const editorMap = isWin ? EDITOR_MAP_WIN : isMac ? EDITOR_MAP_MAC : EDITOR_MAP_LINUX;
 
     _pidChain = [];
     _detectedEditor = null;
@@ -780,7 +889,10 @@ export function createOpencodeFamilyPlugin(config) {
         let name = "";
         let parentPid = 0;
         try {
-          const commOut = execSync(`ps -o comm= -p ${pid}`, { encoding: "utf8", timeout: 1000 }).trim();
+          const commOut = execSync(`ps -o comm= -p ${pid}`, {
+            encoding: "utf8",
+            timeout: 1000,
+          }).trim();
           name = commOut.split("/").pop().toLowerCase();
           // macOS: VS Code binary is "Electron" — check full comm path for editor detection
           if (!_detectedEditor) {
@@ -788,7 +900,10 @@ export function createOpencodeFamilyPlugin(config) {
             if (fullLower.includes("visual studio code")) _detectedEditor = "code";
             else if (fullLower.includes("cursor.app")) _detectedEditor = "cursor";
           }
-          const ppidOut = execSync(`ps -o ppid= -p ${pid}`, { encoding: "utf8", timeout: 1000 }).trim();
+          const ppidOut = execSync(`ps -o ppid= -p ${pid}`, {
+            encoding: "utf8",
+            timeout: 1000,
+          }).trim();
           parentPid = parseInt(ppidOut, 10) || 0;
         } catch {
           break;
@@ -811,22 +926,41 @@ export function createOpencodeFamilyPlugin(config) {
     _tmuxClient = null;
     if (process.env.TMUX) {
       const socketPath = process.env.TMUX.split(",")[0];
-      if (typeof socketPath === "string" && socketPath.startsWith("/") && socketPath.length <= 4096 && !/[\0\r\n]/.test(socketPath)) {
+      if (
+        typeof socketPath === "string" &&
+        socketPath.startsWith("/") &&
+        socketPath.length <= 4096 &&
+        !/[\0\r\n]/.test(socketPath)
+      ) {
         _tmuxSocket = socketPath;
       }
       if (process.env.TMUX_PANE) {
         try {
-          const raw = execFileSync("tmux", ["list-clients", "-t", process.env.TMUX_PANE, "-F", "#{client_tty}"],
-            { encoding: "utf8", timeout: 500 });
-          const target = raw.split("\n").map(s => s.trim()).find(Boolean) || "";
-          if (target && target.length <= 256 && !target.startsWith("-") && /^[\w./:-]+$/.test(target)) {
+          const raw = execFileSync(
+            "tmux",
+            ["list-clients", "-t", process.env.TMUX_PANE, "-F", "#{client_tty}"],
+            { encoding: "utf8", timeout: 500 }
+          );
+          const target =
+            raw
+              .split("\n")
+              .map((s) => s.trim())
+              .find(Boolean) || "";
+          if (
+            target &&
+            target.length <= 256 &&
+            !target.startsWith("-") &&
+            /^[\w./:-]+$/.test(target)
+          ) {
             _tmuxClient = target;
           }
         } catch {}
       }
     }
 
-    debugLog(`PID resolved stable=${_stablePid} editor=${_detectedEditor || "none"} chain=[${_pidChain.join(",")}]`);
+    debugLog(
+      `PID resolved stable=${_stablePid} editor=${_detectedEditor || "none"} chain=[${_pidChain.join(",")}]`
+    );
     return _stablePid;
   }
 
@@ -901,9 +1035,8 @@ export function createOpencodeFamilyPlugin(config) {
 
   function registerInstanceDirectory(instanceDirectory) {
     const token = ++_instanceTokenCounter;
-    const directory = typeof instanceDirectory === "string" && instanceDirectory.trim()
-      ? instanceDirectory
-      : "";
+    const directory =
+      typeof instanceDirectory === "string" && instanceDirectory.trim() ? instanceDirectory : "";
     _activeInstanceDirectoryByToken.set(token, directory);
     if (directory) _lastInitDirectory = directory;
     return token;
@@ -930,9 +1063,10 @@ export function createOpencodeFamilyPlugin(config) {
 
     let normalized = pathFlavor.normalize(raw);
     const root = pathFlavor.parse(normalized).root;
-    const endsWithSeparator = hostPlatform === "win32"
-      ? (text) => text.endsWith("\\") || text.endsWith("/")
-      : (text) => text.endsWith("/");
+    const endsWithSeparator =
+      hostPlatform === "win32"
+        ? (text) => text.endsWith("\\") || text.endsWith("/")
+        : (text) => text.endsWith("/");
     while (normalized.length > root.length && endsWithSeparator(normalized)) {
       normalized = normalized.slice(0, -1);
     }
@@ -1028,9 +1162,10 @@ export function createOpencodeFamilyPlugin(config) {
       sessions.set(normalized, state);
       if (sessions.size > MAX_CONTEXT_USAGE_ENTRIES) {
         // Prefer an unserved bootstrap candidate over an explicit selection.
-        const oldest = [...sessions].find(([id, entry]) => (
-          id !== normalized && !entry.activityObserved && entry.pendingHydration
-        ))?.[0] || sessions.keys().next().value;
+        const oldest =
+          [...sessions].find(
+            ([id, entry]) => id !== normalized && !entry.activityObserved && entry.pendingHydration
+          )?.[0] || sessions.keys().next().value;
         if (oldest !== normalized) {
           invalidateContextHydration(sessions.get(oldest));
           sessions.delete(oldest);
@@ -1061,9 +1196,10 @@ export function createOpencodeFamilyPlugin(config) {
 
   function collectContextSessionIds(instanceToken = null) {
     const ids = new Set();
-    const maps = instanceToken == null
-      ? _contextStateByInstance.values()
-      : [getContextSessionMap(instanceToken)].filter(Boolean);
+    const maps =
+      instanceToken == null
+        ? _contextStateByInstance.values()
+        : [getContextSessionMap(instanceToken)].filter(Boolean);
     for (const sessions of maps) {
       for (const [sessionId, state] of sessions) {
         if (state.activityObserved) ids.add(sessionId);
@@ -1089,9 +1225,10 @@ export function createOpencodeFamilyPlugin(config) {
     }
 
     const ids = sessionIds instanceof Set ? sessionIds : new Set(sessionIds || []);
-    const maps = options.instanceToken == null
-      ? _contextStateByInstance.values()
-      : [getContextSessionMap(options.instanceToken)].filter(Boolean);
+    const maps =
+      options.instanceToken == null
+        ? _contextStateByInstance.values()
+        : [getContextSessionMap(options.instanceToken)].filter(Boolean);
     for (const sessions of maps) {
       for (const sessionId of ids) {
         invalidateContextHydration(sessions.get(sessionId));
@@ -1113,10 +1250,13 @@ export function createOpencodeFamilyPlugin(config) {
       ..._sessionParentById.values(),
       // A bootstrap-only metadata queue cannot create a session and must not
       // manufacture SessionEnd ownership during a global disposal.
-      ...[..._statePostQueueBySession].filter(([, queue]) => (
-        (queue.active && queue.active.body.metadata_only !== true)
-        || queue.pending.some((entry) => entry.body.metadata_only !== true)
-      )).map(([sessionId]) => sessionId),
+      ...[..._statePostQueueBySession]
+        .filter(
+          ([, queue]) =>
+            (queue.active && queue.active.body.metadata_only !== true) ||
+            queue.pending.some((entry) => entry.body.metadata_only !== true)
+        )
+        .map(([sessionId]) => sessionId),
     ]);
     for (const sessionId of collectContextSessionIds()) ids.add(sessionId);
     const root = normalizeSessionId(_rootSessionId);
@@ -1159,7 +1299,11 @@ export function createOpencodeFamilyPlugin(config) {
     for (const [requestId, target] of _permissionTargetByRequestId) {
       const targetSessionId = normalizeSessionId(target && target.sessionId);
       const targetDirectoryKey = normalizeDirectoryOwnershipKey(target && target.directory);
-      if (clearAll || ids.has(targetSessionId) || (directoryKey && targetDirectoryKey === directoryKey)) {
+      if (
+        clearAll ||
+        ids.has(targetSessionId) ||
+        (directoryKey && targetDirectoryKey === directoryKey)
+      ) {
         _permissionTargetByRequestId.delete(requestId);
       }
     }
@@ -1183,9 +1327,8 @@ export function createOpencodeFamilyPlugin(config) {
   }
 
   function disposedDirectoryScope(event, instanceDirectory) {
-    const props = event && event.properties && typeof event.properties === "object"
-      ? event.properties
-      : {};
+    const props =
+      event && event.properties && typeof event.properties === "object" ? event.properties : {};
     const eventKey = normalizeDirectoryOwnershipKey(props.directory);
     if (eventKey) return { key: eventKey, source: "event" };
     const instanceKey = normalizeDirectoryOwnershipKey(instanceDirectory);
@@ -1263,16 +1406,17 @@ export function createOpencodeFamilyPlugin(config) {
     // walk finds no terminal to report.
     const orcaPaneKey = orcaPaneKeyFromEnv();
     if (orcaPaneKey) outbound.orca_pane_key = orcaPaneKey;
-    const cwd = contextDirectory === undefined
-      ? resolveSessionDirectory(outbound.session_id)
-      : { directory: contextDirectory, source: "context-instance" };
+    const cwd =
+      contextDirectory === undefined
+        ? resolveSessionDirectory(outbound.session_id)
+        : { directory: contextDirectory, source: "context-instance" };
     if (cwd.directory) outbound.cwd = cwd.directory;
     else delete outbound.cwd;
     outbound.agent_pid = process.pid;
     if (AGENT_ID === "opencode" && logTag.startsWith("STATE")) {
       const attach = _attachTargetBySession.get(normalizeSessionId(outbound.session_id));
-      outbound.opencode_attach_url = !outbound.headless && attach && !attach.instance.disposed
-        ? attach.url : null;
+      outbound.opencode_attach_url =
+        !outbound.headless && attach && !attach.instance.disposed ? attach.url : null;
     }
     const payload = JSON.stringify(outbound);
     return {
@@ -1288,9 +1432,8 @@ export function createOpencodeFamilyPlugin(config) {
   // happens when delivery begins so a previous queued request can repair the
   // shared cached port before the next request scans.
   async function deliverPost(urlPath, snapshot) {
-    const candidates = urlPath === "/permission"
-      ? getPermissionPortCandidates()
-      : getPortCandidates();
+    const candidates =
+      urlPath === "/permission" ? getPermissionPortCandidates() : getPortCandidates();
     debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} cwdSource=${snapshot.cwdSource} start`);
 
     for (const port of candidates) {
@@ -1309,20 +1452,28 @@ export function createOpencodeFamilyPlugin(config) {
         });
         const elapsed = Date.now() - t0;
         const header = res.headers.get(CLAWD_SERVER_HEADER);
-        const metadataAccepted = header === CLAWD_SERVER_ID
-          && res.headers.get(CLAWD_METADATA_ACCEPTED_HEADER) === "1";
-        debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} port=${port} status=${res.status} header=${header} metadataAccepted=${metadataAccepted} elapsed=${elapsed}ms`);
+        const metadataAccepted =
+          header === CLAWD_SERVER_ID && res.headers.get(CLAWD_METADATA_ACCEPTED_HEADER) === "1";
+        debugLog(
+          `POST[${snapshot.reqId}] ${snapshot.logTag} port=${port} status=${res.status} header=${header} metadataAccepted=${metadataAccepted} elapsed=${elapsed}ms`
+        );
         // Port range is unprivileged so another app could answer — require the
         // Clawd identity header before trusting the response.
         if (header === CLAWD_SERVER_ID) {
           _cachedPort = port;
-          try { await res.text(); } catch {}
-          debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} OK port=${port} metadataAccepted=${metadataAccepted}`);
+          try {
+            await res.text();
+          } catch {}
+          debugLog(
+            `POST[${snapshot.reqId}] ${snapshot.logTag} OK port=${port} metadataAccepted=${metadataAccepted}`
+          );
           return { recognized: true, metadataAccepted };
         }
       } catch (err) {
         const elapsed = Date.now() - t0;
-        debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} port=${port} ERR ${err && err.name}/${err && err.message} elapsed=${elapsed}ms`);
+        debugLog(
+          `POST[${snapshot.reqId}] ${snapshot.logTag} port=${port} ERR ${err && err.name}/${err && err.message} elapsed=${elapsed}ms`
+        );
       } finally {
         clearTimeout(timer);
       }
@@ -1338,9 +1489,11 @@ export function createOpencodeFamilyPlugin(config) {
     // Replaceable = visual-only repeats a newer snapshot can supersede. Tool
     // lifecycle events are deliberately absent: coalescing them would silently
     // drop tool calls that recap counts (see TOOL_LIFECYCLE_EVENTS).
-    return !!body
-      && body.metadata_only !== true
-      && ["UserPromptSubmit", "PreCompact"].includes(body.event);
+    return (
+      !!body &&
+      body.metadata_only !== true &&
+      ["UserPromptSubmit", "PreCompact"].includes(body.event)
+    );
   }
 
   function isMetadataStateSnapshot(snapshot) {
@@ -1379,7 +1532,9 @@ export function createOpencodeFamilyPlugin(config) {
   function createStatePostSnapshot(body, contextDirectory) {
     const snapshot = snapshotPost(body, `STATE state=${body && body.state}`, contextDirectory);
     let resolve;
-    snapshot.completion = new Promise((done) => { resolve = done; });
+    snapshot.completion = new Promise((done) => {
+      resolve = done;
+    });
     snapshot.waiters = [{ resolve, kinds: metadataFieldKinds(snapshot) }];
     return snapshot;
   }
@@ -1445,7 +1600,9 @@ export function createOpencodeFamilyPlugin(config) {
 
   function createStatePostQueue(sessionId) {
     let resolve;
-    const settled = new Promise((done) => { resolve = done; });
+    const settled = new Promise((done) => {
+      resolve = done;
+    });
     const queue = {
       active: null,
       pending: [],
@@ -1468,13 +1625,15 @@ export function createOpencodeFamilyPlugin(config) {
     const incomingMetadata = isMetadataStateSnapshot(incoming);
     let index = incomingMetadata
       ? queue.pending.findIndex((snapshot) => isMetadataStateSnapshot(snapshot))
-      : queue.pending.findIndex((snapshot) => (
-        isReplaceableStateSnapshot(snapshot) || isMetadataStateSnapshot(snapshot)
-      ));
+      : queue.pending.findIndex(
+          (snapshot) => isReplaceableStateSnapshot(snapshot) || isMetadataStateSnapshot(snapshot)
+        );
     if (index < 0) index = 0;
     const [dropped] = queue.pending.splice(index, 1);
     settleStatePostSnapshot(dropped, false);
-    debugLog(`POST[${incoming.reqId}] ${incoming.logTag} overflow=dropped-old req=${dropped.reqId}`);
+    debugLog(
+      `POST[${incoming.reqId}] ${incoming.logTag} overflow=dropped-old req=${dropped.reqId}`
+    );
   }
 
   function postStateToClawd(body, contextDirectory, contextIsCurrent = null) {
@@ -1488,8 +1647,14 @@ export function createOpencodeFamilyPlugin(config) {
 
     if (!queue) queue = createStatePostQueue(sessionId);
 
-    const activeTerminal = !!(queue.active && queue.active.body && queue.active.body.event === "SessionEnd");
-    const queuedTerminal = queue.pending.some((entry) => entry.body && entry.body.event === "SessionEnd");
+    const activeTerminal = !!(
+      queue.active &&
+      queue.active.body &&
+      queue.active.body.event === "SessionEnd"
+    );
+    const queuedTerminal = queue.pending.some(
+      (entry) => entry.body && entry.body.event === "SessionEnd"
+    );
     if (!terminal && (activeTerminal || queuedTerminal)) {
       settleStatePostSnapshot(snapshot, false);
       debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} dropped=after-terminal`);
@@ -1533,7 +1698,9 @@ export function createOpencodeFamilyPlugin(config) {
       if (result.recognized) return true;
       if (attempt >= maxAttempts) break;
       const delayMs = PERMISSION_LIFECYCLE_RETRY_DELAYS_MS[attempt - 1] || 0;
-      debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} retry=${attempt + 1}/${maxAttempts} delay=${delayMs}ms`);
+      debugLog(
+        `POST[${snapshot.reqId}] ${snapshot.logTag} retry=${attempt + 1}/${maxAttempts} delay=${delayMs}ms`
+      );
       if (delayMs > 0) await waitForPermissionRetry(delayMs);
     }
     return false;
@@ -1575,11 +1742,13 @@ export function createOpencodeFamilyPlugin(config) {
   // Native question APIs are independent from permission replies. Event hooks
   // return immediately; this request-scoped long poll never blocks the host bus.
   function supportedQuestionVersion(version) {
-    const match = typeof version === "string" && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
+    const match =
+      typeof version === "string" && /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(version);
     if (!match) return false;
     const [major, minor, patch] = match.slice(1).map(Number);
     if (![major, minor, patch].every(Number.isSafeInteger)) return false;
-    return AGENT_ID === "opencode" ? major === 1 && (minor > 18 || (minor === 18 && patch >= 31))
+    return AGENT_ID === "opencode"
+      ? major === 1 && (minor > 18 || (minor === 18 && patch >= 31))
       : AGENT_ID === "mimocode" && major === 0 && minor === 1 && patch >= 15;
   }
 
@@ -1606,53 +1775,114 @@ export function createOpencodeFamilyPlugin(config) {
   }
 
   function questionAnswersValid(request, answers) {
-    return Array.isArray(answers) && answers.length === request.questions.length
-      && answers.every((answer, i) => Array.isArray(answer) && answer.length > 0 && answer.length <= 6
-        && (request.questions[i].multiple === true || answer.length === 1)
-        && new Set(answer).size === answer.length
-        && answer.filter(value => !request.questions[i].options.some(option => option.label === value)).length <= 1
-        && answer.every(value => typeof value === "string" && !!value.trim() && value.length <= 4000
-          && (request.questions[i].custom !== false
-            || request.questions[i].options.some(option => option.label === value))));
+    return (
+      Array.isArray(answers) &&
+      answers.length === request.questions.length &&
+      answers.every(
+        (answer, i) =>
+          Array.isArray(answer) &&
+          answer.length > 0 &&
+          answer.length <= 6 &&
+          (request.questions[i].multiple === true || answer.length === 1) &&
+          new Set(answer).size === answer.length &&
+          answer.filter(
+            (value) => !request.questions[i].options.some((option) => option.label === value)
+          ).length <= 1 &&
+          answer.every(
+            (value) =>
+              typeof value === "string" &&
+              !!value.trim() &&
+              value.length <= 4000 &&
+              (request.questions[i].custom !== false ||
+                request.questions[i].options.some((option) => option.label === value))
+          )
+      )
+    );
   }
 
   function sameQuestionSchema(left, right) {
-    const canonical = value => Array.isArray(value) ? value.map(canonical)
-      : value && typeof value === "object" ? Object.fromEntries(
-        Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+    const canonical = (value) =>
+      Array.isArray(value)
+        ? value.map(canonical)
+        : value && typeof value === "object"
+          ? Object.fromEntries(
+              Object.keys(value)
+                .sort()
+                .map((key) => [key, canonical(value[key])])
+            )
+          : value;
     return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
   }
 
   function startQuestion(event, instance) {
     const p = event?.properties;
-    if (!p || typeof p.id !== "string" || !/^que[A-Za-z0-9_-]{1,124}$/.test(p.id)
-      || typeof p.sessionID !== "string" || !/^ses[A-Za-z0-9_-]{1,124}$/.test(p.sessionID)
-      || !p.tool || typeof p.tool.messageID !== "string" || typeof p.tool.callID !== "string"
-      || !Array.isArray(p.questions) || !p.questions.length || p.questions.length > 5
-      || _questionsById.has(p.id) || _questionSettledIds.has(p.id) || _questionsById.size >= 32
-      || !instance.directory || instance.disposed || !instance.client?._client?.get
-      || !instance.client?._client?.post || isChildSessionId(normalizeSessionId(p.sessionID), _sessionParentById)) return;
+    if (
+      !p ||
+      typeof p.id !== "string" ||
+      !/^que[A-Za-z0-9_-]{1,124}$/.test(p.id) ||
+      typeof p.sessionID !== "string" ||
+      !/^ses[A-Za-z0-9_-]{1,124}$/.test(p.sessionID) ||
+      !p.tool ||
+      typeof p.tool.messageID !== "string" ||
+      typeof p.tool.callID !== "string" ||
+      !Array.isArray(p.questions) ||
+      !p.questions.length ||
+      p.questions.length > 5 ||
+      _questionsById.has(p.id) ||
+      _questionSettledIds.has(p.id) ||
+      _questionsById.size >= 32 ||
+      !instance.directory ||
+      instance.disposed ||
+      !instance.client?._client?.get ||
+      !instance.client?._client?.post ||
+      isChildSessionId(normalizeSessionId(p.sessionID), _sessionParentById)
+    )
+      return;
     let request;
     try {
       const serialized = JSON.stringify(p);
       if (Buffer.byteLength(serialized) > BRIDGE_MAX_BODY_BYTES) return;
       request = JSON.parse(serialized);
-    } catch { return; }
+    } catch {
+      return;
+    }
     const controller = new AbortController();
-    const target = { request, instance, controller, submitting: false, nativeResolved: false, observedNativeReply: null,
-      instanceId: randomBytes(16).toString("hex"), completion: null };
+    const target = {
+      request,
+      instance,
+      controller,
+      submitting: false,
+      nativeResolved: false,
+      observedNativeReply: null,
+      instanceId: randomBytes(16).toString("hex"),
+      completion: null,
+    };
     _questionsById.set(request.id, target);
-    const current = () => !instance.disposed && !controller.signal.aborted && _questionsById.get(request.id) === target;
+    const current = () =>
+      !instance.disposed && !controller.signal.aborted && _questionsById.get(request.id) === target;
     const nativeOptions = () => {
       const baseUrl = resolveLoopbackBaseUrl(instance.client);
-      return { ...(baseUrl ? { baseUrl } : {}), query: { directory: instance.directory }, signal: controller.signal };
+      return {
+        ...(baseUrl ? { baseUrl } : {}),
+        query: { directory: instance.directory },
+        signal: controller.signal,
+      };
     };
     const stillPending = async () => {
       const result = await instance.client._client.get({ url: "/question", ...nativeOptions() });
-      return current() && !result?.error && Array.isArray(result?.data) && result.data.some(item =>
-        item.id === request.id && item.sessionID === request.sessionID
-        && item.tool?.messageID === request.tool.messageID && item.tool?.callID === request.tool.callID
-        && sameQuestionSchema(item.questions, request.questions));
+      return (
+        current() &&
+        !result?.error &&
+        Array.isArray(result?.data) &&
+        result.data.some(
+          (item) =>
+            item.id === request.id &&
+            item.sessionID === request.sessionID &&
+            item.tool?.messageID === request.tool.messageID &&
+            item.tool?.callID === request.tool.callID &&
+            sameQuestionSchema(item.questions, request.questions)
+        )
+      );
     };
     const timer = setTimeout(() => controller.abort(), 590 * 1000);
     timer.unref?.();
@@ -1661,37 +1891,66 @@ export function createOpencodeFamilyPlugin(config) {
     let packet = null;
     let outcome = "native-fallback";
     target.completion = (async () => {
-      const health = await instance.client._client.get({ url: "/global/health", ...nativeOptions() });
-      if (!current() || health?.error || health?.data?.healthy !== true
-        || !supportedQuestionVersion(health.data.version) || !await stillPending()) return;
+      const health = await instance.client._client.get({
+        url: "/global/health",
+        ...nativeOptions(),
+      });
+      if (
+        !current() ||
+        health?.error ||
+        health?.data?.healthy !== true ||
+        !supportedQuestionVersion(health.data.version) ||
+        !(await stillPending())
+      )
+        return;
       // Sensitive payloads only go to the live owner-only runtime target, never
       // the cached/scanned state responder or an arbitrary host URL.
       const port = readPermissionRuntimePort();
       if (!port || !current()) return;
       ownerPort = port;
-      packet = { agent_id: AGENT_ID, hook_source: HOOK_SOURCE,
-        question_protocol: "clawd.question.v1", host_version: health.data.version,
-        question_instance_id: target.instanceId, request };
+      packet = {
+        agent_id: AGENT_ID,
+        hook_source: HOOK_SOURCE,
+        question_protocol: "clawd.question.v1",
+        host_version: health.data.version,
+        question_instance_id: target.instanceId,
+        request,
+      };
       const body = JSON.stringify(packet);
       if (Buffer.byteLength(body) > BRIDGE_MAX_BODY_BYTES - 256) return;
       const response = await fetch(`http://127.0.0.1:${port}/question`, {
-        method: "POST", headers: { "Content-Type": "application/json" }, body, signal: controller.signal,
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body,
+        signal: controller.signal,
         redirect: "error",
       });
-      if (response.status !== 200 || response.headers?.get(CLAWD_SERVER_HEADER) !== CLAWD_SERVER_ID) return;
+      if (response.status !== 200 || response.headers?.get(CLAWD_SERVER_HEADER) !== CLAWD_SERVER_ID)
+        return;
       const headerToken = response.headers?.get("x-clawd-question-confirmation");
-      if (typeof headerToken === "string" && /^[a-f0-9]{64}$/.test(headerToken)) confirmationToken = headerToken;
+      if (typeof headerToken === "string" && /^[a-f0-9]{64}$/.test(headerToken))
+        confirmationToken = headerToken;
       if (!current()) return;
       const reply = await response.json();
-      if (!confirmationToken || reply?.confirmation_token !== confirmationToken
-        || !current() || !questionAnswersValid(request, reply?.answers) || !await stillPending()) return;
+      if (
+        !confirmationToken ||
+        reply?.confirmation_token !== confirmationToken ||
+        !current() ||
+        !questionAnswersValid(request, reply?.answers) ||
+        !(await stillPending())
+      )
+        return;
       // One native POST only. Unknown delivery is never retried; 404 means the
       // native UI won the race. Native pending removal is the final arbiter.
       if (!current()) return;
       target.submitting = true;
-      const nativeResult = await instance.client._client.post({ url: "/question/{requestID}/reply",
-        path: { requestID: request.id }, body: { answers: reply.answers }, ...nativeOptions(),
-        headers: { "Content-Type": "application/json" } });
+      const nativeResult = await instance.client._client.post({
+        url: "/question/{requestID}/reply",
+        path: { requestID: request.id },
+        body: { answers: reply.answers },
+        ...nativeOptions(),
+        headers: { "Content-Type": "application/json" },
+      });
       if (AGENT_ID === "opencode") {
         // OpenCode v1's reply handler returns true only after delivery and 404
         // for an absent request. Event delivery can lag behind this RPC.
@@ -1701,36 +1960,56 @@ export function createOpencodeFamilyPlugin(config) {
       } else {
         // MiMo also returns true for an absent request, so its exact replied
         // event remains necessary to confirm the selected answers.
-        if (!nativeResult?.error && nativeResult?.data === true
-          && JSON.stringify(target.observedNativeReply) === JSON.stringify(reply.answers)) outcome = "accepted";
-        else if (target.nativeResolved || nativeResult?.response?.status === 404) outcome = "resolved-elsewhere";
+        if (
+          !nativeResult?.error &&
+          nativeResult?.data === true &&
+          JSON.stringify(target.observedNativeReply) === JSON.stringify(reply.answers)
+        )
+          outcome = "accepted";
+        else if (target.nativeResolved || nativeResult?.response?.status === 404)
+          outcome = "resolved-elsewhere";
         else outcome = nativeResult?.error ? "native-fallback" : "unknown";
       }
-    })().catch(() => {
-      // No answer on transport errors, schema errors or cancellation. The
-      // original native question remains available; never call reject().
-      debugLog("QUESTION native fallback");
-      outcome = target.submitting ? "unknown" : "native-fallback";
-    }).finally(async () => {
-      clearTimeout(timer);
-      if (confirmationToken && packet && ownerPort) {
-        if (outcome !== "accepted" && target.nativeResolved
-          && (!target.submitting || AGENT_ID !== "opencode")) outcome = "resolved-elsewhere";
-        const receiptController = new AbortController();
-        const receiptTimer = setTimeout(() => receiptController.abort(), 2000);
-        receiptTimer.unref?.();
-        try {
-          await fetch(`http://127.0.0.1:${ownerPort}/question`, {
-            method: "POST", headers: { "Content-Type": "application/json" }, redirect: "error",
-            body: JSON.stringify({ ...packet, question_result: outcome, confirmation_token: confirmationToken }),
-            signal: receiptController.signal,
-          });
-        } catch { /* Main's bounded confirmation timeout shows native fallback. */ }
-        finally { clearTimeout(receiptTimer); }
-      }
-      if (_questionsById.get(request.id) === target) _questionsById.delete(request.id);
-      rememberPermissionEvent(_questionSettledIds, request.id);
-    });
+    })()
+      .catch(() => {
+        // No answer on transport errors, schema errors or cancellation. The
+        // original native question remains available; never call reject().
+        debugLog("QUESTION native fallback");
+        outcome = target.submitting ? "unknown" : "native-fallback";
+      })
+      .finally(async () => {
+        clearTimeout(timer);
+        if (confirmationToken && packet && ownerPort) {
+          if (
+            outcome !== "accepted" &&
+            target.nativeResolved &&
+            (!target.submitting || AGENT_ID !== "opencode")
+          )
+            outcome = "resolved-elsewhere";
+          const receiptController = new AbortController();
+          const receiptTimer = setTimeout(() => receiptController.abort(), 2000);
+          receiptTimer.unref?.();
+          try {
+            await fetch(`http://127.0.0.1:${ownerPort}/question`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              redirect: "error",
+              body: JSON.stringify({
+                ...packet,
+                question_result: outcome,
+                confirmation_token: confirmationToken,
+              }),
+              signal: receiptController.signal,
+            });
+          } catch {
+            /* Main's bounded confirmation timeout shows native fallback. */
+          } finally {
+            clearTimeout(receiptTimer);
+          }
+        }
+        if (_questionsById.get(request.id) === target) _questionsById.delete(request.id);
+        rememberPermissionEvent(_questionSettledIds, request.id);
+      });
   }
 
   function buildStateBody(state, eventName, sessionId) {
@@ -1804,7 +2083,9 @@ export function createOpencodeFamilyPlugin(config) {
       return;
     }
 
-    debugLog(`SEND ${lastState || "null"} → ${body.state} event=${body.event} session=${body.session_id}`);
+    debugLog(
+      `SEND ${lastState || "null"} → ${body.state} event=${body.event} session=${body.session_id}`
+    );
     _lastStatePerSession.set(body.session_id, body.state);
 
     postStateToClawd(body);
@@ -1841,9 +2122,24 @@ export function createOpencodeFamilyPlugin(config) {
           // pending → running → completed fires back-to-back; dedup absorbs the
           // repeat so only the first transition actually POSTs.
           const status = part.state && part.state.status;
-          if (status === "running") return { state: "working", event: "PreToolUse", identity: toolEventIdentity(part, "running") };
-          if (status === "completed") return { state: "working", event: "PostToolUse", identity: toolEventIdentity(part, "completed") };
-          if (status === "error") return { state: "error", event: "PostToolUseFailure", identity: toolEventIdentity(part, "error") };
+          if (status === "running")
+            return {
+              state: "working",
+              event: "PreToolUse",
+              identity: toolEventIdentity(part, "running"),
+            };
+          if (status === "completed")
+            return {
+              state: "working",
+              event: "PostToolUse",
+              identity: toolEventIdentity(part, "completed"),
+            };
+          if (status === "error")
+            return {
+              state: "error",
+              event: "PostToolUseFailure",
+              identity: toolEventIdentity(part, "error"),
+            };
           return null;
         }
 
@@ -1903,49 +2199,105 @@ export function createOpencodeFamilyPlugin(config) {
     resolveContextLimit,
     resetContextSession,
     cleanupContextState,
-    get _sessionParentById() { return _sessionParentById; },
-    get _sessionDirectoryById() { return _sessionDirectoryById; },
-    get _sessionInstanceDirectoryById() { return _sessionInstanceDirectoryById; },
-    get _sessionTitleById() { return _sessionTitleById; },
-    get _hostEmitsSessionInfo() { return _hostEmitsSessionInfo; },
-    get _rootSessionId() { return _rootSessionId; },
-    set _rootSessionId(v) { _rootSessionId = v; },
-    get _lastSeenSessionId() { return _lastSeenSessionId; },
-    get _lastInitDirectory() { return _lastInitDirectory; },
-    get _lastContextUsageBySession() { return getContextUsageDebugView(); },
-    get _contextStateByInstance() { return _contextStateByInstance; },
-    get _contextLimitCacheByClient() { return _contextLimitCacheByClient; },
+    get _sessionParentById() {
+      return _sessionParentById;
+    },
+    get _sessionDirectoryById() {
+      return _sessionDirectoryById;
+    },
+    get _sessionInstanceDirectoryById() {
+      return _sessionInstanceDirectoryById;
+    },
+    get _sessionTitleById() {
+      return _sessionTitleById;
+    },
+    get _hostEmitsSessionInfo() {
+      return _hostEmitsSessionInfo;
+    },
+    get _rootSessionId() {
+      return _rootSessionId;
+    },
+    set _rootSessionId(v) {
+      _rootSessionId = v;
+    },
+    get _lastSeenSessionId() {
+      return _lastSeenSessionId;
+    },
+    get _lastInitDirectory() {
+      return _lastInitDirectory;
+    },
+    get _lastContextUsageBySession() {
+      return getContextUsageDebugView();
+    },
+    get _contextStateByInstance() {
+      return _contextStateByInstance;
+    },
+    get _contextLimitCacheByClient() {
+      return _contextLimitCacheByClient;
+    },
     flushDebugLog,
     // Instance-isolation probes (family-core tests). Live views into the
     // closure — a hardcoded log path or accidentally-shared state bag must
     // fail the isolation suite, not pass silently.
-    get _debugLogPath() { return DEBUG_LOG_PATH; },
-    get _lastStatePerSession() { return _lastStatePerSession; },
-    get _statePostTailBySession() { return _statePostTailBySession; },
-    get _statePostQueueBySession() { return _statePostQueueBySession; },
-    get _statePostMaxPending() { return STATE_POST_MAX_PENDING; },
-    get _permissionTargetByRequestId() { return _permissionTargetByRequestId; },
-    get _permissionPostTailByRequestId() { return _permissionPostTailByRequestId; },
-    get _questionsById() { return _questionsById; },
+    get _debugLogPath() {
+      return DEBUG_LOG_PATH;
+    },
+    get _lastStatePerSession() {
+      return _lastStatePerSession;
+    },
+    get _statePostTailBySession() {
+      return _statePostTailBySession;
+    },
+    get _statePostQueueBySession() {
+      return _statePostQueueBySession;
+    },
+    get _statePostMaxPending() {
+      return STATE_POST_MAX_PENDING;
+    },
+    get _permissionTargetByRequestId() {
+      return _permissionTargetByRequestId;
+    },
+    get _permissionPostTailByRequestId() {
+      return _permissionPostTailByRequestId;
+    },
+    get _questionsById() {
+      return _questionsById;
+    },
     handlePermissionReplied,
     enqueuePermissionPost,
-    get _cachedPort() { return _cachedPort; },
-    set _cachedPort(v) { _cachedPort = v; },
-    get _bridgeUrl() { return _bridgeUrl; },
-    get _bridgeTokenHex() { return _bridgeTokenHex; },
-    get _bridgeRuntime() { return _bridgeRuntime; },
+    get _cachedPort() {
+      return _cachedPort;
+    },
+    set _cachedPort(v) {
+      _cachedPort = v;
+    },
+    get _bridgeUrl() {
+      return _bridgeUrl;
+    },
+    get _bridgeTokenHex() {
+      return _bridgeTokenHex;
+    },
+    get _bridgeRuntime() {
+      return _bridgeRuntime;
+    },
     get _bridgeAddress() {
-      return _bridgeRuntime === "node" && _bridgeServer && typeof _bridgeServer.address === "function"
+      return _bridgeRuntime === "node" &&
+        _bridgeServer &&
+        typeof _bridgeServer.address === "function"
         ? _bridgeServer.address()
         : null;
     },
     get _bridgeErrorListenerCount() {
-      return _bridgeRuntime === "node" && _bridgeServer && typeof _bridgeServer.listenerCount === "function"
+      return _bridgeRuntime === "node" &&
+        _bridgeServer &&
+        typeof _bridgeServer.listenerCount === "function"
         ? _bridgeServer.listenerCount("error")
         : 0;
     },
     closeBridgeForTest,
-    get _pidChain() { return _pidChain; },
+    get _pidChain() {
+      return _pidChain;
+    },
   };
 
   // #830 context usage — session-level token totals from message.updated
@@ -1973,12 +2325,14 @@ export function createOpencodeFamilyPlugin(config) {
     // The default SDK client returns { data, request, response }. A caller
     // using responseStyle:"data" receives the payload directly, so unwrap
     // only an object-valued data field before inspecting provider fields.
-    if (result
-      && typeof result === "object"
-      && !Array.isArray(result)
-      && result.data
-      && typeof result.data === "object"
-      && !Array.isArray(result.data)) {
+    if (
+      result &&
+      typeof result === "object" &&
+      !Array.isArray(result) &&
+      result.data &&
+      typeof result.data === "object" &&
+      !Array.isArray(result.data)
+    ) {
       return result.data;
     }
     return result;
@@ -2011,7 +2365,12 @@ export function createOpencodeFamilyPlugin(config) {
   // window, so unknown model limits fail closed to null.
   // Returns null (never throws) when the provider/model/limit is unknown.
   async function resolveContextLimit(providerID, modelID, client) {
-    if (!modelID || !client || typeof client.provider !== "object" || typeof client.provider.list !== "function") {
+    if (
+      !modelID ||
+      !client ||
+      typeof client.provider !== "object" ||
+      typeof client.provider.list !== "function"
+    ) {
       return null;
     }
     const cache = getContextLimitCache(client);
@@ -2019,10 +2378,10 @@ export function createOpencodeFamilyPlugin(config) {
     const cacheKey = `${providerID || ""}::${modelID}`;
     const cached = cache.get(cacheKey);
     if (
-      cached
-      && Number.isFinite(cached.limit)
-      && cached.limit > 0
-      && Date.now() - cached.at < CONTEXT_LIMIT_CACHE_MS
+      cached &&
+      Number.isFinite(cached.limit) &&
+      cached.limit > 0 &&
+      Date.now() - cached.at < CONTEXT_LIMIT_CACHE_MS
     ) {
       return cached.limit;
     }
@@ -2056,7 +2415,12 @@ export function createOpencodeFamilyPlugin(config) {
         } else if (models) {
           model = models[modelID] || null;
         }
-        if (model && model.limit && Number.isFinite(model.limit.context) && model.limit.context > 0) {
+        if (
+          model &&
+          model.limit &&
+          Number.isFinite(model.limit.context) &&
+          model.limit.context > 0
+        ) {
           limit = model.limit.context;
         }
       }
@@ -2076,21 +2440,26 @@ export function createOpencodeFamilyPlugin(config) {
 
   function isCurrentContextSample(instanceToken, sessionId, state, generation, sequence) {
     const current = getContextState(instanceToken, sessionId);
-    return current === state
-      && current && current.generation === generation
-      && current.latestSequence === sequence;
+    return (
+      current === state &&
+      current &&
+      current.generation === generation &&
+      current.latestSequence === sequence
+    );
   }
 
   function isSameDeliveredContextSample(previous, next) {
     // A null/unavailable limit is not a stable baseline. Repeated null samples
     // must retry lookup so a later provider refresh can recover the percentage.
-    return !!previous
-      && Number.isFinite(previous.limit)
-      && previous.limit > 0
-      && previous.used === next.used
-      && previous.providerID === next.providerID
-      && previous.modelID === next.modelID
-      && previous.limit === next.limit;
+    return (
+      !!previous &&
+      Number.isFinite(previous.limit) &&
+      previous.limit > 0 &&
+      previous.used === next.used &&
+      previous.providerID === next.providerID &&
+      previous.modelID === next.modelID &&
+      previous.limit === next.limit
+    );
   }
 
   function getContextUsageDebugView() {
@@ -2113,9 +2482,8 @@ export function createOpencodeFamilyPlugin(config) {
       // explicitly scoped until a real MiMo compatibility fixture exists.
       if (AGENT_ID !== "opencode") return;
 
-      const props = event && event.properties && typeof event.properties === "object"
-        ? event.properties
-        : {};
+      const props =
+        event && event.properties && typeof event.properties === "object" ? event.properties : {};
       const info = props.info;
       if (!info || typeof info !== "object" || Array.isArray(info)) {
         debugLog("CTX skip reason=invalid-info");
@@ -2145,7 +2513,12 @@ export function createOpencodeFamilyPlugin(config) {
         debugLog(`CTX skip reason=${Number.isFinite(used) ? "zero-tokens" : "no-tokens"}`);
         return;
       }
-      const state = getContextState(instanceToken, clawdSessionId, true, hydration?.activityObserved !== false);
+      const state = getContextState(
+        instanceToken,
+        clawdSessionId,
+        true,
+        hydration?.activityObserved !== false
+      );
       if (!hydration && !previousState) state.liveRevision += 1;
 
       const sequence = ++state.sequence;
@@ -2156,8 +2529,10 @@ export function createOpencodeFamilyPlugin(config) {
       const modelID = info.modelID || null;
       return resolveContextLimit(providerID, modelID, instance && instance.client)
         .then((limit) => {
-          if (!isCurrentContextSample(instanceToken, clawdSessionId, state, generation, sequence)
-            || (hydration && state.liveRevision !== hydration.liveRevision)) {
+          if (
+            !isCurrentContextSample(instanceToken, clawdSessionId, state, generation, sequence) ||
+            (hydration && state.liveRevision !== hydration.liveRevision)
+          ) {
             debugLog(`CTX discard session=${clawdSessionId} seq=${sequence} reason=stale`);
             return null;
           }
@@ -2168,7 +2543,9 @@ export function createOpencodeFamilyPlugin(config) {
             modelID,
             limit: Number.isFinite(limit) && limit > 0 ? limit : null,
           };
-          debugLog(`CTX resolved used=${used} limit=${sample.limit ?? "unknown"} session=${clawdSessionId} provider=${providerID || "?"} model=${modelID || "unknown"} seq=${sequence} gen=${generation}`);
+          debugLog(
+            `CTX resolved used=${used} limit=${sample.limit ?? "unknown"} session=${clawdSessionId} provider=${providerID || "?"} model=${modelID || "unknown"} seq=${sequence} gen=${generation}`
+          );
           if (isSameDeliveredContextSample(state.delivered, sample)) {
             debugLog(`CTX skip session=${clawdSessionId} seq=${sequence} reason=delivered`);
             return null;
@@ -2179,8 +2556,13 @@ export function createOpencodeFamilyPlugin(config) {
           // metadata_only short-circuits lifecycle handling.
           const packet = { sample, generation, sequence, liveRevision: hydration?.liveRevision };
           if (hydration) state.undeliveredContext = packet;
-          return deliverContextSample(instanceToken, clawdSessionId, state, packet,
-            hydration ? instance.directory : undefined);
+          return deliverContextSample(
+            instanceToken,
+            clawdSessionId,
+            state,
+            packet,
+            hydration ? instance.directory : undefined
+          );
         })
         .catch((err) => {
           debugLog(`CTX handler ASYNC THROW msg=${err && err.message}`);
@@ -2195,14 +2577,18 @@ export function createOpencodeFamilyPlugin(config) {
   }
 
   function deliverContextSample(instanceToken, sessionId, state, packet, directory) {
-    const current = () => isCurrentContextSample(instanceToken, sessionId, state,
-      packet.generation, packet.sequence)
-      && (packet.liveRevision === undefined || state.liveRevision === packet.liveRevision);
+    const current = () =>
+      isCurrentContextSample(instanceToken, sessionId, state, packet.generation, packet.sequence) &&
+      (packet.liveRevision === undefined || state.liveRevision === packet.liveRevision);
     if (!current()) return Promise.resolve();
     const body = buildContextUsageBody(sessionId, packet.sample.used, packet.sample.limit);
     body.state = "idle";
     body.event = "SessionUpdate";
-    return postStateToClawd(body, directory, packet.liveRevision === undefined ? null : current).then((delivered) => {
+    return postStateToClawd(
+      body,
+      directory,
+      packet.liveRevision === undefined ? null : current
+    ).then((delivered) => {
       if (delivered && current()) {
         state.delivered = packet.sample;
         if (state.undeliveredContext === packet) state.undeliveredContext = null;
@@ -2211,18 +2597,32 @@ export function createOpencodeFamilyPlugin(config) {
   }
 
   function hydrateContextUsage(event, instance) {
-    if (AGENT_ID !== "opencode" || !instance.directory
-      || !["session.created", "session.updated", "session.status", "session.idle", "tui.session.select"].includes(event.type)
-      || typeof instance.client?.session?.messages !== "function") return;
+    if (
+      AGENT_ID !== "opencode" ||
+      !instance.directory ||
+      ![
+        "session.created",
+        "session.updated",
+        "session.status",
+        "session.idle",
+        "tui.session.select",
+      ].includes(event.type) ||
+      typeof instance.client?.session?.messages !== "function"
+    )
+      return;
 
     const rawId = getEventSessionId(event);
     const sessionId = normalizeSessionId(rawId);
     if (!sessionId) return;
     if (event.type === "session.created" || event.type === "session.updated") {
       const info = getEventSessionInfo(event);
-      if ((info.infoSessionId && normalizeSessionId(info.infoSessionId) !== sessionId)
-        || (info.directory && normalizeDirectoryOwnershipKey(info.directory)
-          !== normalizeDirectoryOwnershipKey(instance.directory))) return;
+      if (
+        (info.infoSessionId && normalizeSessionId(info.infoSessionId) !== sessionId) ||
+        (info.directory &&
+          normalizeDirectoryOwnershipKey(info.directory) !==
+            normalizeDirectoryOwnershipKey(instance.directory))
+      )
+        return;
     }
     return hydrateContextSession(rawId, instance);
   }
@@ -2260,7 +2660,8 @@ export function createOpencodeFamilyPlugin(config) {
     // A signal is an intent, not a best-effort attempt to acquire a slot. Keep
     // one per state so deletion/eviction also bounds all retained work.
     state.pendingHydration = {
-      rawId, liveRevision: state.liveRevision,
+      rawId,
+      liveRevision: state.liveRevision,
       activityObserved: activityObserved || state.pendingHydration?.activityObserved === true,
     };
     scheduleContextHydration(instance);
@@ -2283,20 +2684,31 @@ export function createOpencodeFamilyPlugin(config) {
     if (!sessions) return;
     let nextWake = Infinity;
     const now = Date.now();
-    const pending = [...sessions].filter(([, state]) => state.pendingHydration)
-      .sort(([, a], [, b]) => Number(b.pendingHydration.activityObserved) - Number(a.pendingHydration.activityObserved));
+    const pending = [...sessions]
+      .filter(([, state]) => state.pendingHydration)
+      .sort(
+        ([, a], [, b]) =>
+          Number(b.pendingHydration.activityObserved) - Number(a.pendingHydration.activityObserved)
+      );
     for (const [sessionId, state] of pending) {
       const intent = state.pendingHydration;
-      if (state.liveRevision !== intent.liveRevision
-        || (state.delivered && Number.isFinite(state.delivered.limit) && state.delivered.limit > 0)) {
+      if (
+        state.liveRevision !== intent.liveRevision ||
+        (state.delivered && Number.isFinite(state.delivered.limit) && state.delivered.limit > 0)
+      ) {
         state.pendingHydration = null;
         continue;
       }
       if (state.hydration || state.inFlight.size > 0) continue;
       if (state.undeliveredContext) {
         state.pendingHydration = null;
-        state.hydration = deliverContextSample(instance.instanceToken, sessionId, state,
-          state.undeliveredContext, instance.directory).finally(() => {
+        state.hydration = deliverContextSample(
+          instance.instanceToken,
+          sessionId,
+          state,
+          state.undeliveredContext,
+          instance.directory
+        ).finally(() => {
           state.hydration = null;
           scheduleContextHydration(instance);
         });
@@ -2311,7 +2723,10 @@ export function createOpencodeFamilyPlugin(config) {
       startContextHydration(intent.rawId, instance, state, intent.activityObserved);
     }
     if (Number.isFinite(nextWake)) {
-      instance.hydrationTimer = setTimeout(() => scheduleContextHydration(instance), Math.max(1, nextWake - Date.now()));
+      instance.hydrationTimer = setTimeout(
+        () => scheduleContextHydration(instance),
+        Math.max(1, nextWake - Date.now())
+      );
       instance.hydrationTimer.unref?.();
     }
   }
@@ -2319,8 +2734,10 @@ export function createOpencodeFamilyPlugin(config) {
   function startContextHydration(rawId, instance, state, activityObserved) {
     const sessionId = normalizeSessionId(rawId);
     const liveRevision = state.liveRevision;
-    const current = () => !instance.disposed && getContextState(instance.instanceToken, sessionId) === state
-      && state.liveRevision === liveRevision;
+    const current = () =>
+      !instance.disposed &&
+      getContextState(instance.instanceToken, sessionId) === state &&
+      state.liveRevision === liveRevision;
     const id = rawId.startsWith(sessionIdPrefix) ? rawId.slice(sessionIdPrefix.length) : rawId;
     state.nextHydrationAt = Date.now() + CONTEXT_HISTORY_RETRY_MS;
     // #1065: when the host listens on a wildcard address, per-call baseUrl keeps
@@ -2328,73 +2745,112 @@ export function createOpencodeFamilyPlugin(config) {
     const loopbackBaseUrl = resolveLoopbackBaseUrl(instance.client);
     // Defer SDK entry until after the current event enqueues its lifecycle
     // POST. Hydrated metadata must never race ahead of that session creation.
-    state.hydration = readContextHistory(instance, (signal) => current()
-      ? instance.client.session.messages({
-        ...(loopbackBaseUrl ? { baseUrl: loopbackBaseUrl } : {}),
-        path: { id },
-        query: { directory: instance.directory, limit: CONTEXT_HISTORY_LIMIT },
-        signal,
+    state.hydration = readContextHistory(
+      instance,
+      (signal) =>
+        current()
+          ? instance.client.session.messages({
+              ...(loopbackBaseUrl ? { baseUrl: loopbackBaseUrl } : {}),
+              path: { id },
+              query: { directory: instance.directory, limit: CONTEXT_HISTORY_LIMIT },
+              signal,
+            })
+          : null,
+      state
+    )
+      .then(async (result) => {
+        if (!current()) return;
+        const messages = Array.isArray(result) ? result : result?.data;
+        if (!Array.isArray(messages)) return;
+        // The SDK returns a chronological page. Use the message timestamp/id
+        // to select the newest usable assistant, never the largest token sum
+        // (compaction can reduce usage). Reject foreign/malformed identities.
+        let latest = null;
+        for (const message of messages.slice(-CONTEXT_HISTORY_LIMIT)) {
+          const info = message?.info;
+          if (
+            info?.role !== "assistant" ||
+            info.sessionID !== id ||
+            typeof info.id !== "string" ||
+            !info.id ||
+            !Number.isFinite(info.time?.created) ||
+            !(extractContextUsageUsed(info.tokens) > 0)
+          )
+            continue;
+          if (
+            !latest ||
+            info.time.created > latest.time.created ||
+            (info.time.created === latest.time.created && info.id > latest.id)
+          )
+            latest = info;
+        }
+        if (latest) {
+          await handleContextUsageEvent(
+            { type: "message.updated", properties: { info: latest } },
+            instance,
+            { liveRevision, activityObserved }
+          );
+        }
       })
-      : null, state).then(async (result) => {
-      if (!current()) return;
-      const messages = Array.isArray(result) ? result : result?.data;
-      if (!Array.isArray(messages)) return;
-      // The SDK returns a chronological page. Use the message timestamp/id
-      // to select the newest usable assistant, never the largest token sum
-      // (compaction can reduce usage). Reject foreign/malformed identities.
-      let latest = null;
-      for (const message of messages.slice(-CONTEXT_HISTORY_LIMIT)) {
-        const info = message?.info;
-        if (info?.role !== "assistant" || info.sessionID !== id
-          || typeof info.id !== "string" || !info.id
-          || !Number.isFinite(info.time?.created)
-          || !(extractContextUsageUsed(info.tokens) > 0)) continue;
-        if (!latest || info.time.created > latest.time.created
-          || (info.time.created === latest.time.created && info.id > latest.id)) latest = info;
-      }
-      if (latest) {
-        await handleContextUsageEvent({ type: "message.updated", properties: { info: latest } }, instance,
-          { liveRevision, activityObserved });
-      }
-    }).catch(() => {
-      // A missing/unsupported SDK route or a timeout leaves usage unknown.
-      // A later resume signal may retry; errors never become lifecycle events.
-      debugLog(`CTX history unavailable session=${sessionId}`);
-    }).finally(() => {
-      state.hydration = null;
-      scheduleContextHydration(instance);
-    });
+      .catch(() => {
+        // A missing/unsupported SDK route or a timeout leaves usage unknown.
+        // A later resume signal may retry; errors never become lifecycle events.
+        debugLog(`CTX history unavailable session=${sessionId}`);
+      })
+      .finally(() => {
+        state.hydration = null;
+        scheduleContextHydration(instance);
+      });
     return state.hydration;
   }
 
   async function bootstrapContextUsage(instance) {
-    if (AGENT_ID !== "opencode" || !instance.directory
-      || typeof instance.client?.session?.list !== "function"
-      || typeof instance.client?.session?.messages !== "function") return;
+    if (
+      AGENT_ID !== "opencode" ||
+      !instance.directory ||
+      typeof instance.client?.session?.list !== "function" ||
+      typeof instance.client?.session?.messages !== "function"
+    )
+      return;
     const revision = instance.lifecycleRevision;
     const current = () => !instance.disposed && instance.lifecycleRevision === revision;
     // #1065: keep the bootstrap read on loopback for wildcard listen addresses.
     const loopbackBaseUrl = resolveLoopbackBaseUrl(instance.client);
     try {
-      const result = await readContextHistory(instance, (signal) => instance.client.session.list({
-        ...(loopbackBaseUrl ? { baseUrl: loopbackBaseUrl } : {}),
-        query: { directory: instance.directory, limit: CONTEXT_BOOTSTRAP_LIMIT, roots: true }, signal,
-      }));
+      const result = await readContextHistory(instance, (signal) =>
+        instance.client.session.list({
+          ...(loopbackBaseUrl ? { baseUrl: loopbackBaseUrl } : {}),
+          query: { directory: instance.directory, limit: CONTEXT_BOOTSTRAP_LIMIT, roots: true },
+          signal,
+        })
+      );
       if (!current()) return;
       const sessions = Array.isArray(result) ? result : result?.data;
       if (!Array.isArray(sessions)) return;
-      const candidates = sessions.filter((info) => (
-        typeof info?.id === "string" && info.id.trim() && info.id.trim() === info.id
-        && !info.parentID && !info.time?.archived
-        && normalizeDirectoryOwnershipKey(info.directory) === normalizeDirectoryOwnershipKey(instance.directory)
-      )).sort((a, b) => (b.time?.updated || 0) - (a.time?.updated || 0)).slice(0, CONTEXT_BOOTSTRAP_LIMIT);
+      const candidates = sessions
+        .filter(
+          (info) =>
+            typeof info?.id === "string" &&
+            info.id.trim() &&
+            info.id.trim() === info.id &&
+            !info.parentID &&
+            !info.time?.archived &&
+            normalizeDirectoryOwnershipKey(info.directory) ===
+              normalizeDirectoryOwnershipKey(instance.directory)
+        )
+        .sort((a, b) => (b.time?.updated || 0) - (a.time?.updated || 0))
+        .slice(0, CONTEXT_BOOTSTRAP_LIMIT);
       for (const info of candidates) {
         if (!current()) break;
         // Existing state may own a pending selection, an active query or a
         // live sample. All pending work now belongs to the same scheduler.
         const id = normalizeSessionId(info.id);
-        if (getContextState(instance.instanceToken, id)
-          || _sessionDirectoryById.has(id) || _sessionInstanceDirectoryById.has(id)) continue;
+        if (
+          getContextState(instance.instanceToken, id) ||
+          _sessionDirectoryById.has(id) ||
+          _sessionInstanceDirectoryById.has(id)
+        )
+          continue;
         hydrateContextSession(info.id, instance, false);
       }
     } catch {
@@ -2459,8 +2915,8 @@ export function createOpencodeFamilyPlugin(config) {
       session_id: sessionId,
       request_id: requestId,
       server_url: instance.serverUrl, // debug only, not used for replies
-      bridge_url: _bridgeUrl,         // ← Clawd POSTs decisions here
-      bridge_token: _bridgeTokenHex,  // ← and authenticates with this
+      bridge_url: _bridgeUrl, // ← Clawd POSTs decisions here
+      bridge_token: _bridgeTokenHex, // ← and authenticates with this
     });
   }
 
@@ -2473,6 +2929,7 @@ export function createOpencodeFamilyPlugin(config) {
 
   function boundedPermissionRequestId(value) {
     if (typeof value !== "string") return "(invalid)";
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     const clean = value.replace(/[\u0000-\u001F\u007F-\u009F]/g, " ").trim();
     if (!clean) return "(empty)";
     return clean.length > 120 ? `${clean.slice(0, 119)}…` : clean;
@@ -2482,14 +2939,16 @@ export function createOpencodeFamilyPlugin(config) {
   // { sessionID, requestID, reply }. Older permissionID/response shapes belong
   // to a different upstream generation and intentionally fail closed.
   function handlePermissionReplied(event) {
-    const properties = event && event.properties && typeof event.properties === "object"
-      ? event.properties
-      : {};
-    const requestId = typeof properties.requestID === "string" && properties.requestID.trim()
-      ? properties.requestID
-      : null;
+    const properties =
+      event && event.properties && typeof event.properties === "object" ? event.properties : {};
+    const requestId =
+      typeof properties.requestID === "string" && properties.requestID.trim()
+        ? properties.requestID
+        : null;
     if (!requestId) {
-      debugLog(`PERM lifecycle skip reason=unsupported-shape keys=[${permissionShapeKeys(properties).join(",")}]`);
+      debugLog(
+        `PERM lifecycle skip reason=unsupported-shape keys=[${permissionShapeKeys(properties).join(",")}]`
+      );
       return Promise.resolve(false);
     }
 
@@ -2500,7 +2959,9 @@ export function createOpencodeFamilyPlugin(config) {
     const logRequestId = boundedPermissionRequestId(requestId);
 
     if (targetSessionId && eventSessionId && targetSessionId !== eventSessionId) {
-      debugLog(`PERM lifecycle session mismatch req=${logRequestId} target=${boundedPermissionRequestId(targetSessionId)} event=${boundedPermissionRequestId(eventSessionId)}`);
+      debugLog(
+        `PERM lifecycle session mismatch req=${logRequestId} target=${boundedPermissionRequestId(targetSessionId)} event=${boundedPermissionRequestId(eventSessionId)}`
+      );
     }
 
     // Native resolution makes the reverse bridge target stale immediately.
@@ -2517,15 +2978,18 @@ export function createOpencodeFamilyPlugin(config) {
       return Promise.resolve(false);
     }
 
-    return postPermissionToClawd({
-      agent_id: AGENT_ID,
-      hook_source: HOOK_SOURCE,
-      permission_event: "replied",
-      session_id: sessionId,
-      request_id: requestId,
-      lifecycle_bridge_url: _bridgeUrl,
-      lifecycle_bridge_token: _bridgeTokenHex,
-    }, { lifecycle: true });
+    return postPermissionToClawd(
+      {
+        agent_id: AGENT_ID,
+        hook_source: HOOK_SOURCE,
+        permission_event: "replied",
+        session_id: sessionId,
+        request_id: requestId,
+        lifecycle_bridge_url: _bridgeUrl,
+        lifecycle_bridge_token: _bridgeTokenHex,
+      },
+      { lifecycle: true }
+    );
   }
 
   // Constant-time token comparison to thwart timing oracle attacks on the
@@ -2536,9 +3000,17 @@ export function createOpencodeFamilyPlugin(config) {
     const m = /^Bearer\s+([a-f0-9]+)$/i.exec(headerValue);
     if (!m) return false;
     let candidate;
-    try { candidate = Buffer.from(m[1], "hex"); } catch { return false; }
+    try {
+      candidate = Buffer.from(m[1], "hex");
+    } catch {
+      return false;
+    }
     if (candidate.length !== _bridgeTokenBuf.length) return false;
-    try { return timingSafeEqual(candidate, _bridgeTokenBuf); } catch { return false; }
+    try {
+      return timingSafeEqual(candidate, _bridgeTokenBuf);
+    } catch {
+      return false;
+    }
   }
 
   // #1065: turn the SDK's non-2xx `error` payload into a single-line, bounded
@@ -2550,6 +3022,7 @@ export function createOpencodeFamilyPlugin(config) {
   // not decoded, so encoded secrets are not recognized.
   function boundedBridgeError(value) {
     const clean = String(value)
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
       .replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -2614,6 +3087,7 @@ export function createOpencodeFamilyPlugin(config) {
   // #1065: a field name, stripped of control characters and capped at 40 chars.
   function boundedErrorKey(key) {
     const clean = String(key)
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
       .replace(/[\u0000-\u001F\u007F-\u009F]+/g, " ")
       .replace(/\s+/g, " ")
       .trim();
@@ -2696,7 +3170,9 @@ export function createOpencodeFamilyPlugin(config) {
       return new Response("unauthorized", { status: 401 });
     }
     let body;
-    try { body = await req.json(); } catch {
+    try {
+      body = await req.json();
+    } catch {
       return new Response("bad json", { status: 400 });
     }
     const requestId = body && typeof body.request_id === "string" ? body.request_id : "";
@@ -2721,11 +3197,14 @@ export function createOpencodeFamilyPlugin(config) {
     if (targetOrigin) {
       try {
         const origin = new URL(targetOrigin).origin;
-        const configuredOrigin = loopbackBaseUrl && configuredBaseUrl
-          ? new URL(configuredBaseUrl).origin
-          : null;
-        debugLog(`BRIDGE reply target=${origin}${configuredOrigin ? ` (rewritten from ${configuredOrigin})` : ""}`);
-      } catch { /* malformed config keeps the reply path */ }
+        const configuredOrigin =
+          loopbackBaseUrl && configuredBaseUrl ? new URL(configuredBaseUrl).origin : null;
+        debugLog(
+          `BRIDGE reply target=${origin}${configuredOrigin ? ` (rewritten from ${configuredOrigin})` : ""}`
+        );
+      } catch {
+        /* malformed config keeps the reply path */
+      }
     }
     try {
       // HeyApi v1's raw client accepts the v2 route plus an explicit query.
@@ -2741,15 +3220,19 @@ export function createOpencodeFamilyPlugin(config) {
       });
       // HeyApi returns { data, error, request, response } by default. `error`
       // is only set on non-2xx responses; successful reply just has `data`.
-      const status = result && result.response && Number.isFinite(result.response.status)
-        ? result.response.status
-        : 0;
-      const statusText = result && result.response && typeof result.response.statusText === "string"
-        ? result.response.statusText
-        : "";
+      const status =
+        result && result.response && Number.isFinite(result.response.status)
+          ? result.response.status
+          : 0;
+      const statusText =
+        result && result.response && typeof result.response.statusText === "string"
+          ? result.response.statusText
+          : "";
       const hasError = result && result.error != null;
       const errorText = hasError ? describeBridgeError(result.error, status, statusText) : "";
-      debugLog(`BRIDGE reply done requestId=${requestId} status=${status} hasError=${hasError}${hasError ? ` error=${errorText}` : ""}`);
+      debugLog(
+        `BRIDGE reply done requestId=${requestId} status=${status} hasError=${hasError}${hasError ? ` error=${errorText}` : ""}`
+      );
       if (hasError) {
         return new Response(JSON.stringify({ ok: false, status, error: errorText }), {
           status: 502,
@@ -2799,8 +3282,11 @@ export function createOpencodeFamilyPlugin(config) {
       // Reject unauthenticated POSTs before consuming a body. The shared Web
       // handler repeats this check so the Bun and Node paths have one security
       // boundary even if this fast path changes later.
-      if (req.method === "POST" && requestUrl.pathname === "/reply"
-          && !verifyBridgeToken(authorization)) {
+      if (
+        req.method === "POST" &&
+        requestUrl.pathname === "/reply" &&
+        !verifyBridgeToken(authorization)
+      ) {
         await writeNodeBridgeResponse(res, new Response("unauthorized", { status: 401 }));
         req.resume();
         return;
@@ -2847,7 +3333,9 @@ export function createOpencodeFamilyPlugin(config) {
       const response = await handleBridgeRequest(new Request(requestUrl, init));
       await writeNodeBridgeResponse(res, response);
     } catch (err) {
-      debugLog(`BRIDGE node request THROW: ${normalizeBridgeText(safeErrorString(err, "message"))}`);
+      debugLog(
+        `BRIDGE node request THROW: ${normalizeBridgeText(safeErrorString(err, "message"))}`
+      );
       if (!res.headersSent && !res.destroyed) {
         res.statusCode = 500;
         res.end("internal error");
@@ -2899,15 +3387,24 @@ export function createOpencodeFamilyPlugin(config) {
           _bridgeRuntime = "node";
           _bridgeServer = await listenNodeBridge();
         }
-        const address = _bridgeRuntime === "bun" ? { port: _bridgeServer.port } : _bridgeServer.address();
+        const address =
+          _bridgeRuntime === "bun" ? { port: _bridgeServer.port } : _bridgeServer.address();
         const port = address && typeof address === "object" ? address.port : null;
         if (!Number.isInteger(port) || port <= 0) throw new Error("bridge did not receive a port");
         _bridgeUrl = `http://127.0.0.1:${port}`;
-        debugLog(`BRIDGE listening runtime=${_bridgeRuntime} on ${_bridgeUrl} (token ${_bridgeTokenHex.slice(0, 8)}…)`);
+        debugLog(
+          `BRIDGE listening runtime=${_bridgeRuntime} on ${_bridgeUrl} (token ${_bridgeTokenHex.slice(0, 8)}…)`
+        );
       } catch (err) {
         debugLog(`BRIDGE start THROW: ${err && err.message}`);
-        if (_bridgeRuntime === "node" && _bridgeServer && typeof _bridgeServer.close === "function") {
-          try { _bridgeServer.close(); } catch {}
+        if (
+          _bridgeRuntime === "node" &&
+          _bridgeServer &&
+          typeof _bridgeServer.close === "function"
+        ) {
+          try {
+            _bridgeServer.close();
+          } catch {}
         }
         resetBridgeState();
       }
@@ -2949,24 +3446,32 @@ export function createOpencodeFamilyPlugin(config) {
     resetDebugLog();
     const instanceServerUrl = normalizeServerUrl(ctx && ctx.serverUrl);
     const instanceClient = ctx && ctx.client ? ctx.client : null;
-    const instanceDirectory = ctx && typeof ctx.directory === "string" && ctx.directory.trim()
-      ? ctx.directory
-      : "";
+    const instanceDirectory =
+      ctx && typeof ctx.directory === "string" && ctx.directory.trim() ? ctx.directory : "";
     const instanceToken = registerInstanceDirectory(instanceDirectory);
     const contextInstance = {
       attachUrl: resolveOpencodeServeAttachUrl(AGENT_ID, process.argv, ctx && ctx.serverUrl),
-      client: instanceClient, instanceToken, directory: instanceDirectory,
-      historyRequests: new Set(), lifecycleRevision: 0, disposed: false,
-      hydrationTimer: null, hydrationDrainQueued: false,
+      client: instanceClient,
+      instanceToken,
+      directory: instanceDirectory,
+      historyRequests: new Set(),
+      lifecycleRevision: 0,
+      disposed: false,
+      hydrationTimer: null,
+      hydrationDrainQueued: false,
     };
     let instanceDisposed = false;
-    debugLog(`INIT directory=${instanceDirectory} serverUrl=${instanceServerUrl} pid=${process.pid} hasClient=${!!instanceClient}`);
+    debugLog(
+      `INIT directory=${instanceDirectory} serverUrl=${instanceServerUrl} pid=${process.pid} hasClient=${!!instanceClient}`
+    );
     // Sync init blocks the TUI boot path; later POSTs hit the cached result.
     getStablePid();
     await startBridge();
     // Never await SDK requests during plugin initialization: the host router
     // may itself be waiting for this initializer to return.
-    queueMicrotask(() => { void bootstrapContextUsage(contextInstance); });
+    queueMicrotask(() => {
+      void bootstrapContextUsage(contextInstance);
+    });
 
     function disposeInstance(event) {
       if (instanceDisposed) return;
@@ -2982,9 +3487,11 @@ export function createOpencodeFamilyPlugin(config) {
 
     return {
       // Newer hosts invoke dispose() instead of delivering the legacy event.
-      dispose: async () => disposeInstance({
-        type: "server.instance.disposed", properties: { directory: instanceDirectory },
-      }),
+      dispose: async () =>
+        disposeInstance({
+          type: "server.instance.disposed",
+          properties: { directory: instanceDirectory },
+        }),
       event: async ({ event }) => {
         try {
           if (!event || typeof event.type !== "string") return;
@@ -2994,8 +3501,12 @@ export function createOpencodeFamilyPlugin(config) {
             const p = event.properties;
             if (p && typeof p.requestID === "string" && typeof p.sessionID === "string") {
               const target = _questionsById.get(p.requestID);
-              if (event.type === "question.replied" && target?.request.sessionID === p.sessionID
-                && Array.isArray(p.answers)) target.observedNativeReply = p.answers;
+              if (
+                event.type === "question.replied" &&
+                target?.request.sessionID === p.sessionID &&
+                Array.isArray(p.answers)
+              )
+                target.observedNativeReply = p.answers;
               settleQuestion(p.requestID, p.sessionID);
             }
             return;
@@ -3004,9 +3515,17 @@ export function createOpencodeFamilyPlugin(config) {
             startQuestion(event, contextInstance);
             return;
           }
-          if (event.type === "session.deleted" || event.type === "session.error" || event.type === "session.idle") {
+          if (
+            event.type === "session.deleted" ||
+            event.type === "session.error" ||
+            event.type === "session.idle"
+          ) {
             const rawId = getEventSessionId(event);
-            if (rawId) cancelInstanceQuestions(contextInstance, rawId.replace(new RegExp(`^${AGENT_ID}:`), ""));
+            if (rawId)
+              cancelInstanceQuestions(
+                contextInstance,
+                rawId.replace(new RegExp(`^${AGENT_ID}:`), "")
+              );
           }
 
           // Completion is cleanup-only. Handle it before session-directory and
@@ -3042,9 +3561,15 @@ export function createOpencodeFamilyPlugin(config) {
           if (AGENT_ID === "opencode" && sid) {
             const key = normalizeSessionId(sid);
             const directory = resolveSessionDirectory(key).directory;
-            if (normalizeDirectoryOwnershipKey(directory) === normalizeDirectoryOwnershipKey(instanceDirectory)
-              && normalizeDirectoryOwnershipKey(instanceDirectory)) {
-              _attachTargetBySession.set(key, { url: contextInstance.attachUrl, instance: contextInstance });
+            if (
+              normalizeDirectoryOwnershipKey(directory) ===
+                normalizeDirectoryOwnershipKey(instanceDirectory) &&
+              normalizeDirectoryOwnershipKey(instanceDirectory)
+            ) {
+              _attachTargetBySession.set(key, {
+                url: contextInstance.attachUrl,
+                instance: contextInstance,
+              });
             }
           }
           captureSessionTitle(event);
@@ -3108,7 +3633,8 @@ export function createOpencodeFamilyPlugin(config) {
             // are skipped because they would trigger a sync fsync on every
             // text/reasoning/step streaming update (tens per session).
             if (event.type.startsWith("session.")) {
-              const statusType = event.properties && event.properties.status && event.properties.status.type;
+              const statusType =
+                event.properties && event.properties.status && event.properties.status.type;
               debugLog(`IGNORE ${event.type}${statusType ? ` status=${statusType}` : ""}`);
             }
             return;
@@ -3219,11 +3745,15 @@ const V2_REGISTRATION_DISPOSE_TIMEOUT_MS = 2000;
  * @returns {object} `{ id, setup }` — the definition form v2's loader requires
  */
 export function createOpencodeFamilyPluginV2(config) {
-  const {
-    agentId, hookSource, logFileName, sessionIdPrefix, pluginId, markerPluginDirName,
-  } = config || {};
+  const { agentId, hookSource, logFileName, sessionIdPrefix, pluginId, markerPluginDirName } =
+    config || {};
   for (const [key, value] of Object.entries({
-    agentId, hookSource, logFileName, sessionIdPrefix, pluginId, markerPluginDirName,
+    agentId,
+    hookSource,
+    logFileName,
+    sessionIdPrefix,
+    pluginId,
+    markerPluginDirName,
   })) {
     if (typeof value !== "string" || !value) {
       throw new Error(`createOpencodeFamilyPluginV2: ${key} is required`);
@@ -3372,23 +3902,33 @@ export function createOpencodeFamilyPluginV2(config) {
         return { state: "thinking", event: "UserPromptSubmit" };
 
       case "session.tool.called":
-        return { state: "working", event: "PreToolUse", identity: toolEventIdentity(data, "running") };
+        return {
+          state: "working",
+          event: "PreToolUse",
+          identity: toolEventIdentity(data, "running"),
+        };
 
       case "session.tool.success":
-        return { state: "working", event: "PostToolUse", identity: toolEventIdentity(data, "completed") };
+        return {
+          state: "working",
+          event: "PostToolUse",
+          identity: toolEventIdentity(data, "completed"),
+        };
 
       // v2.0.15's contract names this `session.tool.failed`; accept the older
       // `session.tool.error` spelling too so either host shape maps.
       case "session.tool.failed":
       case "session.tool.error":
-        return { state: "error", event: "PostToolUseFailure", identity: toolEventIdentity(data, "error") };
+        return {
+          state: "error",
+          event: "PostToolUseFailure",
+          identity: toolEventIdentity(data, "error"),
+        };
 
       case "session.step.ended":
         // Per-step teardown only ends the turn when the model stopped on its
         // own; "tool-calls" steps continue into the next step.
-        return data && data.finish === "stop"
-          ? { state: "attention", event: "Stop" }
-          : null;
+        return data && data.finish === "stop" ? { state: "attention", event: "Stop" } : null;
 
       case "session.execution.succeeded":
         return { state: "attention", event: "Stop" };
@@ -3443,12 +3983,16 @@ export function createOpencodeFamilyPluginV2(config) {
         const header = res.headers.get(CLAWD_SERVER_HEADER);
         if (header === CLAWD_SERVER_ID) {
           _cachedPort = port;
-          try { await res.text(); } catch {}
+          try {
+            await res.text();
+          } catch {}
           debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} OK port=${port}`);
           return true;
         }
       } catch (err) {
-        debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} port=${port} ERR ${err && err.name}/${err && err.message}`);
+        debugLog(
+          `POST[${snapshot.reqId}] ${snapshot.logTag} port=${port} ERR ${err && err.name}/${err && err.message}`
+        );
       } finally {
         clearTimeout(timer);
       }
@@ -3470,7 +4014,9 @@ export function createOpencodeFamilyPluginV2(config) {
 
   function makeV2Snapshot(body, logTag) {
     const snapshot = snapshotV2Post(body, logTag);
-    snapshot.completion = new Promise((resolve) => { snapshot.settle = resolve; });
+    snapshot.completion = new Promise((resolve) => {
+      snapshot.settle = resolve;
+    });
     return snapshot;
   }
 
@@ -3502,19 +4048,31 @@ export function createOpencodeFamilyPluginV2(config) {
     const sessionId = normalizeSessionId(body && body.session_id) || DEFAULT_SESSION_ID;
     const terminal = !!body && body.event === "SessionEnd";
     const metadata = isV2MetadataSnapshot({ body });
-    const replaceable = !terminal && !metadata && !!body
+    const replaceable =
+      !terminal &&
+      !metadata &&
+      !!body &&
       // Tool lifecycle events are recap's tool-call signal (and parallel
       // tools repeat the same working state), so they never coalesce.
-      && ["UserPromptSubmit", "PreCompact"].includes(body.event);
-    const snapshot = makeV2Snapshot(body, `STATE ${body.event}→${body.state}${metadata ? " meta" : ""}`);
+      ["UserPromptSubmit", "PreCompact"].includes(body.event);
+    const snapshot = makeV2Snapshot(
+      body,
+      `STATE ${body.event}→${body.state}${metadata ? " meta" : ""}`
+    );
     let queue = _statePostQueueBySession.get(sessionId);
     if (!queue) {
       queue = { pending: [], active: null, draining: false };
       _statePostQueueBySession.set(sessionId, queue);
     }
 
-    const activeTerminal = !!(queue.active && queue.active.body && queue.active.body.event === "SessionEnd");
-    const queuedTerminal = queue.pending.some((entry) => entry.body && entry.body.event === "SessionEnd");
+    const activeTerminal = !!(
+      queue.active &&
+      queue.active.body &&
+      queue.active.body.event === "SessionEnd"
+    );
+    const queuedTerminal = queue.pending.some(
+      (entry) => entry.body && entry.body.event === "SessionEnd"
+    );
     if (!terminal && (activeTerminal || queuedTerminal)) {
       settleV2Snapshot(snapshot);
       debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} dropped=after-terminal`);
@@ -3535,8 +4093,12 @@ export function createOpencodeFamilyPluginV2(config) {
         debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} coalesced=metadata-fields`);
         return snapshot.completion;
       }
-      if (replaceable && last && ["UserPromptSubmit", "PreCompact"]
-        .includes(last.body && last.body.event) && !(last.body && last.body.metadata_only === true)) {
+      if (
+        replaceable &&
+        last &&
+        ["UserPromptSubmit", "PreCompact"].includes(last.body && last.body.event) &&
+        !(last.body && last.body.metadata_only === true)
+      ) {
         settleV2Snapshot(last);
         queue.pending[queue.pending.length - 1] = snapshot;
         debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} coalesced=latest-state`);
@@ -3544,7 +4106,9 @@ export function createOpencodeFamilyPluginV2(config) {
         if (queue.pending.length >= V2_STATE_POST_MAX_PENDING) {
           const [dropped] = queue.pending.splice(0, 1);
           settleV2Snapshot(dropped);
-          debugLog(`POST[${snapshot.reqId}] ${snapshot.logTag} overflow=dropped-old req=${dropped.reqId}`);
+          debugLog(
+            `POST[${snapshot.reqId}] ${snapshot.logTag} overflow=dropped-old req=${dropped.reqId}`
+          );
         }
         queue.pending.push(snapshot);
       }
@@ -3552,7 +4116,9 @@ export function createOpencodeFamilyPluginV2(config) {
 
     if (!queue.draining) {
       queue.draining = true;
-      void drainV2StateQueue(sessionId, queue).finally(() => { queue.draining = false; });
+      void drainV2StateQueue(sessionId, queue).finally(() => {
+        queue.draining = false;
+      });
     }
     return snapshot.completion;
   }
@@ -3593,7 +4159,9 @@ export function createOpencodeFamilyPluginV2(config) {
     } else if (body.state === lastState) {
       return undefined;
     }
-    debugLog(`SEND ${lastState || "null"} → ${body.state} event=${body.event} session=${clawdSessionId}`);
+    debugLog(
+      `SEND ${lastState || "null"} → ${body.state} event=${body.event} session=${clawdSessionId}`
+    );
     _lastStatePerSession.set(clawdSessionId, body.state);
     return postStateToClawdV2(body);
   }
@@ -3701,10 +4269,12 @@ export function createOpencodeFamilyPluginV2(config) {
       // Close the gate only when this drain is still current, its queue is
       // empty and the lookup is no longer pending; otherwise leave it open so
       // appended events keep arriving through the same ordered door.
-      if (generation === _identityRecoveryGeneration
-        && _pendingIdentityBySession.get(sessionId) === queue
-        && queue.length === 0
-        && _hydrationState.get(sessionId) !== "pending") {
+      if (
+        generation === _identityRecoveryGeneration &&
+        _pendingIdentityBySession.get(sessionId) === queue &&
+        queue.length === 0 &&
+        _hydrationState.get(sessionId) !== "pending"
+      ) {
         _pendingIdentityBySession.delete(sessionId);
       }
     }
@@ -3716,7 +4286,9 @@ export function createOpencodeFamilyPluginV2(config) {
   function enqueueIdentityGateEvent(queue, sessionId, mapped, envelopeCwd) {
     if (queue.length >= V2_IDENTITY_PENDING_MAX) {
       const dropped = queue.shift();
-      debugLog(`IDENTITY-GATE overflow=dropped-old session=${sessionId} drop=${dropped.mapped.event}`);
+      debugLog(
+        `IDENTITY-GATE overflow=dropped-old session=${sessionId} drop=${dropped.mapped.event}`
+      );
     }
     queue.push({ mapped, envelopeCwd });
   }
@@ -3725,30 +4297,41 @@ export function createOpencodeFamilyPluginV2(config) {
     if (!envelope || typeof envelope.type !== "string") return;
     const type = envelope.type;
     const data = envelope.data && typeof envelope.data === "object" ? envelope.data : {};
-    const rawSessionId = typeof data.sessionID === "string" && data.sessionID
-      ? data.sessionID
-      : (envelope.durable && typeof envelope.durable.aggregateID === "string"
-        ? envelope.durable.aggregateID
-        : "");
+    const rawSessionId =
+      typeof data.sessionID === "string" && data.sessionID
+        ? data.sessionID
+        : envelope.durable && typeof envelope.durable.aggregateID === "string"
+          ? envelope.durable.aggregateID
+          : "";
     const sessionId = normalizeSessionId(rawSessionId) || null;
-    if (sessionId && ["session.execution.interrupted", "session.execution.failed",
-      "session.execution.succeeded", "session.deleted"].includes(type)) {
+    if (
+      sessionId &&
+      [
+        "session.execution.interrupted",
+        "session.execution.failed",
+        "session.execution.succeeded",
+        "session.deleted",
+      ].includes(type)
+    ) {
       abortV2BlockingPermissions(sessionId);
     }
 
     // Per-event cwd from the envelope location (authoritative for v2 —
     // ctx.location is the service-level directory, never a session cwd).
-    const envelopeCwd = envelope.location && typeof envelope.location.directory === "string"
-      && envelope.location.directory.trim()
-      ? envelope.location.directory
-      : null;
+    const envelopeCwd =
+      envelope.location &&
+      typeof envelope.location.directory === "string" &&
+      envelope.location.directory.trim()
+        ? envelope.location.directory
+        : null;
     if (sessionId && envelopeCwd) _sessionCwdById.set(sessionId, envelopeCwd);
 
     // Session identity side captures — no lifecycle is invented for them.
     if (type === "session.created" && sessionId) {
-      const parentID = typeof data.parentID === "string" && data.parentID.trim()
-        ? normalizeSessionId(data.parentID)
-        : null;
+      const parentID =
+        typeof data.parentID === "string" && data.parentID.trim()
+          ? normalizeSessionId(data.parentID)
+          : null;
       if (parentID) _sessionParentById.set(sessionId, parentID);
       if (data.model && typeof data.model === "object") {
         _sessionModelById.set(sessionId, {
@@ -3766,7 +4349,12 @@ export function createOpencodeFamilyPluginV2(config) {
       _hydrationState.set(sessionId, "known");
     }
 
-    if (type === "session.step.started" && sessionId && data.model && typeof data.model === "object") {
+    if (
+      type === "session.step.started" &&
+      sessionId &&
+      data.model &&
+      typeof data.model === "object"
+    ) {
       _sessionModelById.set(sessionId, {
         providerID: typeof data.model.providerID === "string" ? data.model.providerID : null,
         modelID: typeof data.model.id === "string" ? data.model.id : null,
@@ -3842,11 +4430,17 @@ export function createOpencodeFamilyPluginV2(config) {
     if (_modelLimitCache.has(key)) return _modelLimitCache.get(key);
     let limit = null;
     try {
-      const registry = _ctx && _ctx.model && typeof _ctx.model.list === "function" ? await _ctx.model.list() : null;
+      const registry =
+        _ctx && _ctx.model && typeof _ctx.model.list === "function"
+          ? await _ctx.model.list()
+          : null;
       const models = Array.isArray(registry) ? registry : (registry && registry.data) || [];
-      const match = models.find((entry) => entry
-        && (entry.id === model.modelID || entry.modelID === model.modelID)
-        && (!model.providerID || entry.providerID === model.providerID));
+      const match = models.find(
+        (entry) =>
+          entry &&
+          (entry.id === model.modelID || entry.modelID === model.modelID) &&
+          (!model.providerID || entry.providerID === model.providerID)
+      );
       if (match && match.limit && Number.isFinite(match.limit.context) && match.limit.context > 0) {
         limit = match.limit.context;
       }
@@ -3863,7 +4457,9 @@ export function createOpencodeFamilyPluginV2(config) {
     const used = _lastUsedBySession.get(sessionId);
     if (used == null) return;
     const model = _sessionModelById.get(sessionId) || null;
-    const cachedLimit = model ? _modelLimitCache.get(`${model.providerID || ""}\u0000${model.modelID}`) : null;
+    const cachedLimit = model
+      ? _modelLimitCache.get(`${model.providerID || ""}\u0000${model.modelID}`)
+      : null;
     sendMetadataV2(sessionId, {
       context_usage: { used, limit: cachedLimit == null ? null : cachedLimit, source: "opencode" },
     });
@@ -3892,7 +4488,8 @@ export function createOpencodeFamilyPluginV2(config) {
   function ensureV2SessionHydration(rawSessionId) {
     const sessionId = normalizeSessionId(rawSessionId);
     if (!sessionId || _hydrationState.has(sessionId)) return;
-    const sessionApi = _ctx && _ctx.session && typeof _ctx.session.get === "function" ? _ctx.session : null;
+    const sessionApi =
+      _ctx && _ctx.session && typeof _ctx.session.get === "function" ? _ctx.session : null;
     if (!sessionApi) {
       _hydrationState.set(sessionId, "failed");
       return;
@@ -3905,7 +4502,10 @@ export function createOpencodeFamilyPluginV2(config) {
       let info;
       try {
         const timeout = new Promise((_, reject) => {
-          const timer = setTimeout(() => reject(new Error("hydration timeout")), HYDRATION_TIMEOUT_MS);
+          const timer = setTimeout(
+            () => reject(new Error("hydration timeout")),
+            HYDRATION_TIMEOUT_MS
+          );
           if (timer && typeof timer.unref === "function") timer.unref();
         });
         // The host API speaks raw session ids; only internal maps use the
@@ -3927,9 +4527,10 @@ export function createOpencodeFamilyPluginV2(config) {
       _hydrationAttemptBySession.delete(sessionId);
       _hydrationState.set(sessionId, "done");
       if (info && typeof info === "object") {
-        const parentID = typeof info.parentID === "string" && info.parentID.trim()
-          ? normalizeSessionId(info.parentID)
-          : null;
+        const parentID =
+          typeof info.parentID === "string" && info.parentID.trim()
+            ? normalizeSessionId(info.parentID)
+            : null;
         if (parentID) _sessionParentById.set(sessionId, parentID);
         if (info.model && typeof info.model === "object" && !_sessionModelById.has(sessionId)) {
           _sessionModelById.set(sessionId, {
@@ -3937,10 +4538,12 @@ export function createOpencodeFamilyPluginV2(config) {
             modelID: typeof info.model.id === "string" ? info.model.id : null,
           });
         }
-        const directory = info.location && typeof info.location.directory === "string"
-          && info.location.directory.trim()
-          ? info.location.directory
-          : null;
+        const directory =
+          info.location &&
+          typeof info.location.directory === "string" &&
+          info.location.directory.trim()
+            ? info.location.directory
+            : null;
         // The per-event envelope cwd is authoritative; only fill a gap.
         if (directory && !_sessionCwdById.has(sessionId)) _sessionCwdById.set(sessionId, directory);
         const titled = captureV2Title(sessionId, info.title);
@@ -3970,22 +4573,29 @@ export function createOpencodeFamilyPluginV2(config) {
   // would approve something the user never saw.
   function normalizeV2Resources(value) {
     const resources = Array.isArray(value) ? value : [];
-    return resources.map((item) => (typeof item === "string" ? item
-      : (item && typeof item === "object" ? JSON.stringify(item) : String(item))));
+    return resources.map((item) =>
+      typeof item === "string"
+        ? item
+        : item && typeof item === "object"
+          ? JSON.stringify(item)
+          : String(item)
+    );
   }
 
   function buildV2PermissionBody(event, requestId) {
-    const sessionId = normalizeSessionId(typeof event.sessionID === "string" ? event.sessionID : "")
-      || DEFAULT_SESSION_ID;
+    const sessionId =
+      normalizeSessionId(typeof event.sessionID === "string" ? event.sessionID : "") ||
+      DEFAULT_SESSION_ID;
     const action = typeof event.action === "string" && event.action ? event.action : "unknown";
     const forwardedResources = normalizeV2Resources(event.resources);
     const body = {
       agent_id: AGENT_ID,
       hook_source: HOOK_SOURCE,
       tool_name: action,
-      tool_input: forwardedResources.length === 1
-        ? { resource: forwardedResources[0] }
-        : { resources: forwardedResources },
+      tool_input:
+        forwardedResources.length === 1
+          ? { resource: forwardedResources[0] }
+          : { resources: forwardedResources },
       // v2 has no host-side pattern persistence; the single always-candidate is
       // the action itself and resolves to a session-scoped in-plugin rule.
       patterns: [],
@@ -4036,7 +4646,9 @@ export function createOpencodeFamilyPluginV2(config) {
           continue;
         }
         if (res.status === 204) {
-          try { await res.text(); } catch {}
+          try {
+            await res.text();
+          } catch {}
           return { decision: null };
         }
         const text = await res.text();
@@ -4048,7 +4660,9 @@ export function createOpencodeFamilyPluginV2(config) {
           return { decision: null };
         }
         let parsed = null;
-        try { parsed = JSON.parse(text); } catch {}
+        try {
+          parsed = JSON.parse(text);
+        } catch {}
         const decision = parsed && typeof parsed.decision === "string" ? parsed.decision : null;
         if (decision !== "allow" && decision !== "always" && decision !== "deny") {
           debugLog(`PERM[${snapshot.reqId}] port=${port} unsupported-decision`);
@@ -4059,7 +4673,9 @@ export function createOpencodeFamilyPluginV2(config) {
           message: parsed && typeof parsed.message === "string" ? parsed.message : "",
         };
       } catch (err) {
-        debugLog(`PERM[${snapshot.reqId}] port=${port} ERR ${err && err.name}/${err && err.message}`);
+        debugLog(
+          `PERM[${snapshot.reqId}] port=${port} ERR ${err && err.name}/${err && err.message}`
+        );
       } finally {
         clearTimeout(timer);
         pending.delete(item);
@@ -4079,7 +4695,9 @@ export function createOpencodeFamilyPluginV2(config) {
     if (!event || typeof event !== "object") return;
     if (event.effect !== "ask") return;
 
-    const sessionId = normalizeSessionId(typeof event.sessionID === "string" ? event.sessionID : "");
+    const sessionId = normalizeSessionId(
+      typeof event.sessionID === "string" ? event.sessionID : ""
+    );
     const action = typeof event.action === "string" && event.action ? event.action : "unknown";
     const alwaysKey = `${sessionId}\u0000${action}`;
     if (_alwaysAllowedBySessionAction.has(alwaysKey)) {
@@ -4088,9 +4706,10 @@ export function createOpencodeFamilyPluginV2(config) {
       return;
     }
 
-    const toolCallId = event.source && typeof event.source.id === "string" && event.source.id
-      ? event.source.id
-      : `req${++_permissionReqCounter}`;
+    const toolCallId =
+      event.source && typeof event.source.id === "string" && event.source.id
+        ? event.source.id
+        : `req${++_permissionReqCounter}`;
     // `request_id` stays tool-call-scoped: E1/E2 evidence shows one tool call
     // can raise SEVERAL distinct asks (external_directory + edit) that all share
     // source.id and this request_id, so it is NOT an ask identity. Every ask is
@@ -4100,7 +4719,9 @@ export function createOpencodeFamilyPluginV2(config) {
     const body = buildV2PermissionBody(event, requestId);
     const payload = JSON.stringify(body);
     if (Buffer.byteLength(payload, "utf8") > V2_PERMISSION_MAX_BODY_BYTES) {
-      debugLog(`PERM skip action=${action} reason=body-over-budget bytes=${Buffer.byteLength(payload, "utf8")}`);
+      debugLog(
+        `PERM skip action=${action} reason=body-over-budget bytes=${Buffer.byteLength(payload, "utf8")}`
+      );
       return;
     }
 
@@ -4145,7 +4766,9 @@ export function createOpencodeFamilyPluginV2(config) {
       resetDebugLog();
       _ctx = ctx;
       const app = ctx && ctx.app && typeof ctx.app === "object" ? ctx.app : {};
-      debugLog(`INIT v2 pid=${process.pid} app=${app.name || "?"}@${app.version || "?"} gate=${managedGate.mode}`);
+      debugLog(
+        `INIT v2 pid=${process.pid} app=${app.name || "?"}@${app.version || "?"} gate=${managedGate.mode}`
+      );
 
       // Reload idempotency: a host reload() re-runs setup. Tear down the
       // previous generation so exactly one event loop and one evaluate hook stay
@@ -4181,14 +4804,19 @@ export function createOpencodeFamilyPluginV2(config) {
           }, V2_REGISTRATION_DISPOSE_TIMEOUT_MS);
           if (timer && typeof timer.unref === "function") timer.unref();
           pending.then(
-            () => { if (settled) return; settled = true; clearTimeout(timer); resolve(); },
+            () => {
+              if (settled) return;
+              settled = true;
+              clearTimeout(timer);
+              resolve();
+            },
             (err) => {
               if (settled) return;
               settled = true;
               clearTimeout(timer);
               debugLog(`EVALUATE dispose-failed: ${err && err.message}`);
               resolve();
-            },
+            }
           );
         });
       };
@@ -4197,7 +4825,8 @@ export function createOpencodeFamilyPluginV2(config) {
       // instance's identity-recovery state when its dispose finally resolves.
       const disposeThisInstance = () => {
         instance.disposed = true;
-        for (const sessionId of _blockingPermissionsBySession.keys()) abortV2BlockingPermissions(sessionId);
+        for (const sessionId of _blockingPermissionsBySession.keys())
+          abortV2BlockingPermissions(sessionId);
         controller.abort();
         dropV2IdentityRecovery();
         const registration = instance.registration;
@@ -4239,8 +4868,9 @@ export function createOpencodeFamilyPluginV2(config) {
         })().catch((err) => {
           // Intentional disposal aborts the iterator; anything else is an
           // unexpected subscription failure and must stay visible.
-          const aborted = controller.signal.aborted
-            || (err && (err.name === "AbortError" || err.code === "ABORT_ERR"));
+          const aborted =
+            controller.signal.aborted ||
+            (err && (err.name === "AbortError" || err.code === "ABORT_ERR"));
           if (aborted) {
             debugLog("EVENT stream aborted by dispose");
           } else {
@@ -4278,19 +4908,22 @@ export function createOpencodeFamilyPluginV2(config) {
           registrationPromise = null;
         }
         if (registrationPromise) {
-          Promise.resolve(registrationPromise).then((registration) => {
-            if (instance.disposed) {
-              // Retired while the registration was in flight: dispose it now.
-              return disposeRegistrationBounded(registration);
+          Promise.resolve(registrationPromise).then(
+            (registration) => {
+              if (instance.disposed) {
+                // Retired while the registration was in flight: dispose it now.
+                return disposeRegistrationBounded(registration);
+              }
+              instance.registration = registration || null;
+              debugLog("EVALUATE hook registered");
+              return undefined;
+            },
+            (err) => {
+              // A rejected registration must not fail setup or leak an unhandled
+              // rejection; event handling continues without a live hook.
+              debugLog(`EVALUATE register-failed: ${err && err.message}`);
             }
-            instance.registration = registration || null;
-            debugLog("EVALUATE hook registered");
-            return undefined;
-          }, (err) => {
-            // A rejected registration must not fail setup or leak an unhandled
-            // rejection; event handling continues without a live hook.
-            debugLog(`EVALUATE register-failed: ${err && err.message}`);
-          });
+          );
         }
       } else {
         debugLog("EVALUATE unavailable: no ctx.permission.hook");
@@ -4302,7 +4935,9 @@ export function createOpencodeFamilyPluginV2(config) {
         // subscription and identity-recovery state completely untouched.
         if (definition._dispose !== disposeThisInstance) return;
         definition._dispose = null;
-        try { await disposeThisInstance(); } catch {}
+        try {
+          await disposeThisInstance();
+        } catch {}
       };
     },
   };
@@ -4311,8 +4946,11 @@ export function createOpencodeFamilyPluginV2(config) {
     buildStateBody: (state, eventName, sessionId) => {
       const clawdSessionId = normalizeSessionId(sessionId) || DEFAULT_SESSION_ID;
       const body = {
-        state, session_id: clawdSessionId, event: eventName,
-        agent_id: AGENT_ID, hook_source: HOOK_SOURCE,
+        state,
+        session_id: clawdSessionId,
+        event: eventName,
+        agent_id: AGENT_ID,
+        hook_source: HOOK_SOURCE,
       };
       const title = _sessionTitleById.get(clawdSessionId);
       if (title) body.session_title = title;
@@ -4338,23 +4976,57 @@ export function createOpencodeFamilyPluginV2(config) {
     readRuntimePort,
     readPermissionRuntimePort,
     flushDebugLog,
-    get _debugLogPath() { return DEBUG_LOG_PATH; },
-    get _cachedPort() { return _cachedPort; },
-    set _cachedPort(v) { _cachedPort = v; },
-    get _lastStatePerSession() { return _lastStatePerSession; },
-    get _sessionTitleById() { return _sessionTitleById; },
-    get _sessionCwdById() { return _sessionCwdById; },
-    get _sessionParentById() { return _sessionParentById; },
-    get _sessionModelById() { return _sessionModelById; },
-    get _lastUsedBySession() { return _lastUsedBySession; },
-    get _toolEventSeen() { return _toolEventSeen; },
-    get _hydrationState() { return _hydrationState; },
-    get _pendingIdentityBySession() { return _pendingIdentityBySession; },
-    get _hydrationAttemptBySession() { return _hydrationAttemptBySession; },
-    get _identityDrainingBySession() { return _identityDrainingBySession; },
-    get _identityPendingMax() { return V2_IDENTITY_PENDING_MAX; },
-    get _alwaysAllowedBySessionAction() { return _alwaysAllowedBySessionAction; },
-    get _statePostQueueBySession() { return _statePostQueueBySession; },
+    get _debugLogPath() {
+      return DEBUG_LOG_PATH;
+    },
+    get _cachedPort() {
+      return _cachedPort;
+    },
+    set _cachedPort(v) {
+      _cachedPort = v;
+    },
+    get _lastStatePerSession() {
+      return _lastStatePerSession;
+    },
+    get _sessionTitleById() {
+      return _sessionTitleById;
+    },
+    get _sessionCwdById() {
+      return _sessionCwdById;
+    },
+    get _sessionParentById() {
+      return _sessionParentById;
+    },
+    get _sessionModelById() {
+      return _sessionModelById;
+    },
+    get _lastUsedBySession() {
+      return _lastUsedBySession;
+    },
+    get _toolEventSeen() {
+      return _toolEventSeen;
+    },
+    get _hydrationState() {
+      return _hydrationState;
+    },
+    get _pendingIdentityBySession() {
+      return _pendingIdentityBySession;
+    },
+    get _hydrationAttemptBySession() {
+      return _hydrationAttemptBySession;
+    },
+    get _identityDrainingBySession() {
+      return _identityDrainingBySession;
+    },
+    get _identityPendingMax() {
+      return V2_IDENTITY_PENDING_MAX;
+    },
+    get _alwaysAllowedBySessionAction() {
+      return _alwaysAllowedBySessionAction;
+    },
+    get _statePostQueueBySession() {
+      return _statePostQueueBySession;
+    },
   };
   Object.defineProperty(definition, "__test", { value: __testInternalsV2 });
 

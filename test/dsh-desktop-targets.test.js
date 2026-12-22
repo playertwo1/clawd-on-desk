@@ -24,7 +24,14 @@ const SOURCE_DIR = path.join(__dirname, "..", "hooks", "dsh-clawd-bridge");
 const FAMILY = DSH_VERSION_FAMILIES[0];
 const FAMILY_RANGE = FAMILY.range;
 const FAMILY_VERSION = FAMILY.minVersion;
-const DESKTOP_LAUNCHER_RELATIVE = path.join("Contents", "Resources", "runtime", "cli", "bin", "dsh");
+const DESKTOP_LAUNCHER_RELATIVE = path.join(
+  "Contents",
+  "Resources",
+  "runtime",
+  "cli",
+  "bin",
+  "dsh"
+);
 
 function writeJson(filePath, value) {
   fs.mkdirSync(path.dirname(filePath), { recursive: true });
@@ -44,12 +51,15 @@ function makeHome(t) {
 function writeProfileManifest(dshHome, profile, manifest) {
   const profileDir = path.join(dshHome, "profiles", profile);
   fs.mkdirSync(profileDir, { recursive: true });
-  writeJson(path.join(profileDir, "package.json"), manifest || {
-    name: `dsh-profile-${profile}`,
-    private: true,
-    dependencies: {},
-    dsh: { profile: { bundles: ["@deepseek-ai/dsh-base"] } },
-  });
+  writeJson(
+    path.join(profileDir, "package.json"),
+    manifest || {
+      name: `dsh-profile-${profile}`,
+      private: true,
+      dependencies: {},
+      dsh: { profile: { bundles: ["@deepseek-ai/dsh-base"] } },
+    }
+  );
   return profileDir;
 }
 
@@ -134,16 +144,20 @@ function writeDamagedProfile(env, profile) {
 }
 
 function writeLatch(env, profile, content) {
-  const fileName = profile === DESKTOP_PROFILE_NAME
-    ? "inspection-required-desktop.json"
-    : "inspection-required.json";
-  writeJson(path.join(env.managedRoot, fileName), content || {
-    owner: "clawd-on-desk",
-    schemaVersion: 1,
-    reason: "aborted",
-    detail: "",
-    createdAt: "2026-01-01T00:00:00.000Z",
-  });
+  const fileName =
+    profile === DESKTOP_PROFILE_NAME
+      ? "inspection-required-desktop.json"
+      : "inspection-required.json";
+  writeJson(
+    path.join(env.managedRoot, fileName),
+    content || {
+      owner: "clawd-on-desk",
+      schemaVersion: 1,
+      reason: "aborted",
+      detail: "",
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }
+  );
   return path.join(env.managedRoot, fileName);
 }
 
@@ -162,7 +176,9 @@ function canonicalPathSync(value) {
   const suffix = [];
   while (true) {
     try {
-      const realpath = fs.realpathSync.native ? fs.realpathSync.native(cursor) : fs.realpathSync(cursor);
+      const realpath = fs.realpathSync.native
+        ? fs.realpathSync.native(cursor)
+        : fs.realpathSync(cursor);
       return comparablePath(path.join(realpath, ...suffix));
     } catch {
       const parent = path.dirname(cursor);
@@ -257,12 +273,12 @@ function makeApp(root, name, options = {}) {
   const appRoot = path.join(root, name);
   fs.mkdirSync(path.join(appRoot, "Contents"), { recursive: true });
   const plist = xml
-    ? `<?xml version="1.0" encoding="UTF-8"?>\n`
-      + `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n`
-      + `<plist version="1.0"><dict>\n`
-      + `<key>CFBundleIdentifier</key><string>${bundleId}</string>\n`
-      + `<key>CFBundleShortVersionString</key><string>${version}</string>\n`
-      + `</dict></plist>\n`
+    ? `<?xml version="1.0" encoding="UTF-8"?>\n` +
+      `<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n` +
+      `<plist version="1.0"><dict>\n` +
+      `<key>CFBundleIdentifier</key><string>${bundleId}</string>\n` +
+      `<key>CFBundleShortVersionString</key><string>${version}</string>\n` +
+      `</dict></plist>\n`
     : "bplist00\u0000\u0001binary";
   fs.writeFileSync(path.join(appRoot, "Contents", "Info.plist"), plist, "utf8");
   if (launcher) {
@@ -283,8 +299,14 @@ test("a desktop inspection latch does not fence the web profile", (t) => {
   writeProfileManifest(env.dshHome, DESKTOP_PROFILE_NAME);
   writeLatch(env, DESKTOP_PROFILE_NAME);
   const base = { dshHome: env.dshHome, managedRoot: env.managedRoot, dshInstallRoot: null };
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({ ...base, profile: WEB_PROFILE_NAME }).status, "absent");
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({ ...base, profile: DESKTOP_PROFILE_NAME }).status, "inspection-required");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({ ...base, profile: WEB_PROFILE_NAME }).status,
+    "absent"
+  );
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({ ...base, profile: DESKTOP_PROFILE_NAME }).status,
+    "inspection-required"
+  );
 });
 
 test("a web inspection latch does not fence the desktop profile", (t) => {
@@ -293,8 +315,14 @@ test("a web inspection latch does not fence the desktop profile", (t) => {
   writeProfileManifest(env.dshHome, DESKTOP_PROFILE_NAME);
   writeLatch(env, WEB_PROFILE_NAME);
   const base = { dshHome: env.dshHome, managedRoot: env.managedRoot, dshInstallRoot: null };
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({ ...base, profile: WEB_PROFILE_NAME }).status, "inspection-required");
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({ ...base, profile: DESKTOP_PROFILE_NAME }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({ ...base, profile: WEB_PROFILE_NAME }).status,
+    "inspection-required"
+  );
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({ ...base, profile: DESKTOP_PROFILE_NAME }).status,
+    "absent"
+  );
 });
 
 test("a removal residue only shows up on the profile that owns it", (t) => {
@@ -336,14 +364,30 @@ test("desktop inspection never reads the npm dsh install root", (t) => {
 test("a desktop hostVersion outside every family reports host-version-unsupported", (t) => {
   const env = makeHome(t);
   writeProfileManifest(env.dshHome, DESKTOP_PROFILE_NAME);
-  const base = { dshHome: env.dshHome, managedRoot: env.managedRoot, profile: DESKTOP_PROFILE_NAME };
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({ ...base, hostVersion: "0.9.0" }).status, "host-version-unsupported");
-  assert.notStrictEqual(inspectDeepSeekHarnessDiskSync({ ...base, hostVersion: null }).status, "host-version-unsupported");
+  const base = {
+    dshHome: env.dshHome,
+    managedRoot: env.managedRoot,
+    profile: DESKTOP_PROFILE_NAME,
+  };
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({ ...base, hostVersion: "0.9.0" }).status,
+    "host-version-unsupported"
+  );
+  assert.notStrictEqual(
+    inspectDeepSeekHarnessDiskSync({ ...base, hostVersion: null }).status,
+    "host-version-unsupported"
+  );
 });
 
 test("an unknown profile name is rejected", () => {
-  assert.throws(() => inspectDeepSeekHarnessDiskSync({ profile: "staging" }), /Unsupported DeepSeek Harness profile/);
-  assert.throws(() => resolveDshProfileDir("/tmp/x", "staging"), /Unsupported DeepSeek Harness profile/);
+  assert.throws(
+    () => inspectDeepSeekHarnessDiskSync({ profile: "staging" }),
+    /Unsupported DeepSeek Harness profile/
+  );
+  assert.throws(
+    () => resolveDshProfileDir("/tmp/x", "staging"),
+    /Unsupported DeepSeek Harness profile/
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -401,7 +445,10 @@ test("an unreadable binary Info.plist makes the only candidate unknown", (t) => 
 test("no candidate reports not-found with the checked paths", (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-dsh-app-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const missing = [path.join(root, "a", "DeepSeek Harness.app"), path.join(root, "b", "DeepSeek Harness.app")];
+  const missing = [
+    path.join(root, "a", "DeepSeek Harness.app"),
+    path.join(root, "b", "DeepSeek Harness.app"),
+  ];
   const result = discoverDshDesktopSync({ platform: "darwin", desktopAppPaths: missing });
   assert.strictEqual(result.status, "not-found");
   assert.deepStrictEqual(result.checkedPaths, missing);
@@ -496,7 +543,9 @@ test("an interrupted removal residue is diagnosed before anything else", (t) => 
 test("an unreadable residue directory is diagnosed", (t) => {
   const env = makeHome(t);
   writeProfileManifest(env.dshHome, WEB_PROFILE_NAME);
-  const linkDir = path.dirname(bridgePackageDir(path.join(env.dshHome, "profiles", WEB_PROFILE_NAME)));
+  const linkDir = path.dirname(
+    bridgePackageDir(path.join(env.dshHome, "profiles", WEB_PROFILE_NAME))
+  );
   const target = inspectWeb(env, "doctor", { fs: fsFailingReaddir(linkDir) });
   assert.strictEqual(target.evidence.residue, "unknown");
   assert.strictEqual(target.reason, "residue-unreadable");
@@ -750,7 +799,9 @@ test("only web is applicable when no desktop trace exists", (t) => {
   const bin = path.join(env.root, "bin");
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, "dsh"), "#!/bin/sh\n");
-  const targets = inspectDshTargetsSync(targetOptions(env, { env: { PATH: bin } }), { operation: "startup-sync" });
+  const targets = inspectDshTargetsSync(targetOptions(env, { env: { PATH: bin } }), {
+    operation: "startup-sync",
+  });
   assert.strictEqual(targets.web.role, "mutable");
   assert.strictEqual(targets.desktop.role, "not-applicable");
   assert.strictEqual(targets.desktop.reason, "desktop-not-installed");
@@ -764,7 +815,9 @@ test("only desktop is applicable when web was never used", (t) => {
     dependencies: {},
     dsh: { profile: { bundles: [] } },
   });
-  const targets = inspectDshTargetsSync(targetOptions(env, { desktopDiscovery: desktopFound() }), { operation: "install" });
+  const targets = inspectDshTargetsSync(targetOptions(env, { desktopDiscovery: desktopFound() }), {
+    operation: "install",
+  });
   assert.strictEqual(targets.web.role, "not-applicable");
   assert.strictEqual(targets.web.reason, "web-not-used");
   assert.strictEqual(targets.desktop.role, "mutable");
@@ -785,7 +838,12 @@ test("a desktop removal residue is diagnosed even when the app is gone", (t) => 
 test("inspectDeepSeekHarnessDiskSync without a profile matches an explicit web profile", (t) => {
   const env = makeHome(t);
   writeHealthyWebProfile(env);
-  const base = { dshHome: env.dshHome, managedRoot: env.managedRoot, sourceDir: SOURCE_DIR, dshInstallRoot: null };
+  const base = {
+    dshHome: env.dshHome,
+    managedRoot: env.managedRoot,
+    sourceDir: SOURCE_DIR,
+    dshInstallRoot: null,
+  };
   const withoutProfile = inspectDeepSeekHarnessDiskSync({ ...base });
   const explicitWeb = inspectDeepSeekHarnessDiskSync({ ...base, profile: WEB_PROFILE_NAME });
   assert.deepStrictEqual(withoutProfile, explicitWeb);
@@ -803,7 +861,10 @@ test("inspectDeepSeekHarnessIntegration without a profile matches an explicit we
     resolveCommandForInspection: false,
   };
   const withoutProfile = await inspectDeepSeekHarnessIntegration({ ...base });
-  const explicitWeb = await inspectDeepSeekHarnessIntegration({ ...base, profile: WEB_PROFILE_NAME });
+  const explicitWeb = await inspectDeepSeekHarnessIntegration({
+    ...base,
+    profile: WEB_PROFILE_NAME,
+  });
   assert.deepStrictEqual(withoutProfile, explicitWeb);
   assert.strictEqual(withoutProfile.profile, WEB_PROFILE_NAME);
 });
@@ -816,7 +877,11 @@ test("the default profile is web, not desktop, when a desktop manifest exists", 
     dependencies: {},
     dsh: { profile: { bundles: [] } },
   });
-  const health = inspectDeepSeekHarnessDiskSync({ dshHome: env.dshHome, managedRoot: env.managedRoot, dshInstallRoot: null });
+  const health = inspectDeepSeekHarnessDiskSync({
+    dshHome: env.dshHome,
+    managedRoot: env.managedRoot,
+    dshInstallRoot: null,
+  });
   assert.strictEqual(health.profile, WEB_PROFILE_NAME);
   assert.strictEqual(health.status, "profile-missing");
 });
@@ -848,8 +913,12 @@ test("doctor is treated as an explicit repair", (t) => {
   const bin = path.join(env.root, "bin");
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, "dsh"), "#!/bin/sh\n");
-  const withDoctor = inspectDshTargetsSync(targetOptions(env, { env: { PATH: bin } }), { operation: "doctor" });
-  const withRepair = inspectDshTargetsSync(targetOptions(env, { env: { PATH: bin } }), { operation: "explicit-repair" });
+  const withDoctor = inspectDshTargetsSync(targetOptions(env, { env: { PATH: bin } }), {
+    operation: "doctor",
+  });
+  const withRepair = inspectDshTargetsSync(targetOptions(env, { env: { PATH: bin } }), {
+    operation: "explicit-repair",
+  });
   assert.strictEqual(withDoctor.web.role, "mutable");
   assert.strictEqual(withDoctor.web.initializesProfile, true);
   assert.deepStrictEqual(withDoctor, withRepair);
@@ -881,7 +950,10 @@ test("an unavailable plugin source is diagnosed for web", (t) => {
 test("an unavailable plugin source is diagnosed for desktop", (t) => {
   const env = makeHome(t);
   writeHealthyProfile(env, DESKTOP_PROFILE_NAME);
-  const target = inspectDesktop(env, "doctor", { expectedHashes: null, desktopDiscovery: desktopFound() });
+  const target = inspectDesktop(env, "doctor", {
+    expectedHashes: null,
+    desktopDiscovery: desktopFound(),
+  });
   assert.strictEqual(target.health.status, "source-unavailable");
   assert.strictEqual(target.role, "diagnose");
   assert.strictEqual(target.reason, "source-unavailable");
@@ -942,10 +1014,9 @@ test("an unknown target operation is rejected", (t) => {
 
 test("both target records expose the same fields", (t) => {
   const env = makeHome(t);
-  const targets = inspectDshTargetsSync(
-    targetOptions(env, { desktopDiscovery: desktopFound() }),
-    { operation: "doctor" }
-  );
+  const targets = inspectDshTargetsSync(targetOptions(env, { desktopDiscovery: desktopFound() }), {
+    operation: "doctor",
+  });
   assert.strictEqual(targets.web.discovery, null);
   assert.strictEqual(targets.desktop.manualFallback, false);
   assert.deepStrictEqual(Object.keys(targets.web).sort(), Object.keys(targets.desktop).sort());

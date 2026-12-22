@@ -33,9 +33,10 @@ function resolveAntigravityContextUsage(payload) {
   const out = { used, source: "antigravity" };
   if (limit !== null && limit > 0) {
     out.limit = limit;
-    out.percent = usedPercentage !== null
-      ? Math.max(0, Math.min(100, Math.round(usedPercentage)))
-      : Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+    out.percent =
+      usedPercentage !== null
+        ? Math.max(0, Math.min(100, Math.round(usedPercentage)))
+        : Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
   }
   return out;
 }
@@ -54,7 +55,12 @@ function resolveAntigravityModelLabel(payload) {
 // (how much is left); we invert it to usedPercent at the parsing boundary so
 // every quota source in the app (agy, Claude Code) shares one "how much is
 // used" convention - see hooks/quota-bucket.js.
-const ANTIGRAVITY_QUOTA_FIELDS = ["geminiFiveHour", "geminiWeekly", "thirdPartyFiveHour", "thirdPartyWeekly"];
+const ANTIGRAVITY_QUOTA_FIELDS = [
+  "geminiFiveHour",
+  "geminiWeekly",
+  "thirdPartyFiveHour",
+  "thirdPartyWeekly",
+];
 const QUOTA_BUCKET_KEYS = {
   "gemini-5h": "geminiFiveHour",
   "gemini-weekly": "geminiWeekly",

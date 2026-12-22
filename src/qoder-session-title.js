@@ -17,7 +17,10 @@ function normalizeQoderSessionId(value) {
 }
 
 function createQoderSessionTitleTracker(options = {}) {
-  return createJsonlSessionTitleTracker({ ...options, normalizeSessionId: normalizeQoderSessionId });
+  return createJsonlSessionTitleTracker({
+    ...options,
+    normalizeSessionId: normalizeQoderSessionId,
+  });
 }
 
 module.exports = {

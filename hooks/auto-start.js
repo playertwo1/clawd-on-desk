@@ -7,10 +7,7 @@
 const { spawn } = require("child_process");
 const fs = require("fs");
 const path = require("path");
-const {
-  APPIMAGE_HOOK_MARKER_FILE,
-  discoverClawdPort,
-} = require("./server-config");
+const { APPIMAGE_HOOK_MARKER_FILE, discoverClawdPort } = require("./server-config");
 const { buildElectronLaunchConfig } = require("./shared-process");
 
 const INITIAL_DISCOVER_TIMEOUT_MS = 300;
@@ -22,11 +19,15 @@ function waitForClawdPort(options, callback) {
   const discover = options.discoverClawdPort || discoverClawdPort;
   const setTimeoutFn = options.setTimeout || setTimeout;
   const nowFn = options.now || Date.now;
-  const timeoutMs = Number.isFinite(options.timeoutMs) ? options.timeoutMs : STARTUP_READY_TIMEOUT_MS;
+  const timeoutMs = Number.isFinite(options.timeoutMs)
+    ? options.timeoutMs
+    : STARTUP_READY_TIMEOUT_MS;
   const discoverTimeoutMs = Number.isFinite(options.discoverTimeoutMs)
     ? options.discoverTimeoutMs
     : STARTUP_DISCOVER_TIMEOUT_MS;
-  const intervalMs = Number.isFinite(options.intervalMs) ? options.intervalMs : STARTUP_POLL_INTERVAL_MS;
+  const intervalMs = Number.isFinite(options.intervalMs)
+    ? options.intervalMs
+    : STARTUP_POLL_INTERVAL_MS;
   const deadline = nowFn() + Math.max(0, timeoutMs);
 
   function probe() {
@@ -46,7 +47,7 @@ function decodeXmlText(value) {
   return String(value || "")
     .replace(/&lt;/g, "<")
     .replace(/&gt;/g, ">")
-    .replace(/&quot;/g, "\"")
+    .replace(/&quot;/g, '"')
     .replace(/&apos;/g, "'")
     .replace(/&amp;/g, "&");
 }
@@ -55,20 +56,17 @@ function resolveMacBundleExecutable(appBundle, options = {}) {
   const fsApi = options.fs || fs;
   let executableName = null;
   try {
-    const plist = fsApi.readFileSync(
-      path.posix.join(appBundle, "Contents", "Info.plist"),
-      "utf8"
-    );
+    const plist = fsApi.readFileSync(path.posix.join(appBundle, "Contents", "Info.plist"), "utf8");
     const match = plist.match(
       /<key>\s*CFBundleExecutable\s*<\/key>\s*<string>\s*([^<]+?)\s*<\/string>/i
     );
     const candidate = match ? decodeXmlText(match[1]).trim() : "";
     if (
-      candidate
-      && candidate !== "."
-      && candidate !== ".."
-      && !candidate.includes("/")
-      && !candidate.includes("\\")
+      candidate &&
+      candidate !== "." &&
+      candidate !== ".." &&
+      !candidate.includes("/") &&
+      !candidate.includes("\\")
     ) {
       executableName = candidate;
     }
@@ -80,7 +78,9 @@ function resolveMacBundleExecutable(appBundle, options = {}) {
 }
 
 function isPosixInside(dir, target) {
-  const root = String(dir || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const root = String(dir || "")
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "");
   const child = String(target || "").replace(/\\/g, "/");
   if (!root || !child) return false;
   return child === root || child.startsWith(`${root}/`);
@@ -124,7 +124,9 @@ function resolveAppImageExecutable(hooksDir, options = {}) {
 // to the dev `require("electron")` branch (which would crash inside Claude).
 function isMaterializedAppImageHooksDir(hooksDir, options = {}) {
   const fsApi = options.fs || fs;
-  const normalized = String(hooksDir || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const normalized = String(hooksDir || "")
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "");
   if (/\/\.clawd\/appimage-hooks\/[^/]+$/.test(normalized)) return true;
   try {
     return fsApi.existsSync(path.posix.join(hooksDir, APPIMAGE_HOOK_MARKER_FILE));
@@ -175,14 +177,17 @@ function main(deps = {}) {
       return;
     }
     launch();
-    waitForClawdPort({
-      discoverClawdPort: discover,
-      setTimeout: deps.setTimeout,
-      now: deps.now,
-      timeoutMs: deps.startupReadyTimeoutMs,
-      discoverTimeoutMs: deps.startupDiscoverTimeoutMs,
-      intervalMs: deps.startupPollIntervalMs,
-    }, () => exit(0));
+    waitForClawdPort(
+      {
+        discoverClawdPort: discover,
+        setTimeout: deps.setTimeout,
+        now: deps.now,
+        timeoutMs: deps.startupReadyTimeoutMs,
+        discoverTimeoutMs: deps.startupDiscoverTimeoutMs,
+        intervalMs: deps.startupPollIntervalMs,
+      },
+      () => exit(0)
+    );
   });
 }
 
@@ -190,16 +195,16 @@ function launchApp(options = {}) {
   const hooksDir = options.hooksDir || __dirname;
   const platform = options.platform || process.platform;
   const spawnProcess = options.spawn || spawn;
-  const onSpawnError = options.onSpawnError || ((err) => {
-    process.stderr.write(`clawd auto-start: ${err && err.message ? err.message : err}\n`);
-  });
+  const onSpawnError =
+    options.onSpawnError ||
+    ((err) => {
+      process.stderr.write(`clawd auto-start: ${err && err.message ? err.message : err}\n`);
+    });
   const isWin = platform === "win32";
   const isMac = platform === "darwin";
-  const appImage = platform === "linux"
-    ? resolveAppImageExecutable(hooksDir, options)
-    : null;
-  const materializedAppImageDir = platform === "linux"
-    && isMaterializedAppImageHooksDir(hooksDir, { fs: options.fs });
+  const appImage = platform === "linux" ? resolveAppImageExecutable(hooksDir, options) : null;
+  const materializedAppImageDir =
+    platform === "linux" && isMaterializedAppImageHooksDir(hooksDir, { fs: options.fs });
   // A materialized generation with a missing/corrupt/non-absolute marker must
   // fail closed. Falling back to the source/dev branch here would attempt
   // require("electron") from inside a Claude hook and throw MODULE_NOT_FOUND.
@@ -218,13 +223,7 @@ function launchApp(options = {}) {
         // exe:       <install>/Clawd on Desk.exe
         const installDir = path.resolve(hooksDir, "..", "..", "..");
         const exe = path.join(installDir, "Clawd on Desk.exe");
-        spawnDetached(
-          spawnProcess,
-          exe,
-          [],
-          { detached: true, stdio: "ignore" },
-          onSpawnError
-        );
+        spawnDetached(spawnProcess, exe, [], { detached: true, stdio: "ignore" }, onSpawnError);
       } else if (isMac) {
         // __dirname: <name>.app/Contents/Resources/app.asar.unpacked/hooks
         // .app bundle: 4 levels up
@@ -260,13 +259,7 @@ function launchApp(options = {}) {
         } else {
           const installDir = path.posix.resolve(hooksDir, "..", "..", "..");
           const exe = path.posix.join(installDir, "clawd-on-desk");
-          spawnDetached(
-            spawnProcess,
-            exe,
-            [],
-            { detached: true, stdio: "ignore" },
-            onSpawnError
-          );
+          spawnDetached(spawnProcess, exe, [], { detached: true, stdio: "ignore" }, onSpawnError);
         }
       }
     } else {

@@ -28,7 +28,9 @@ class FakeArea {
     this.offsetWidth = 200;
     this.listeners = new Map();
   }
-  addEventListener(event, cb) { this.listeners.set(event, cb); }
+  addEventListener(event, cb) {
+    this.listeners.set(event, cb);
+  }
   setPointerCapture() {}
 }
 
@@ -42,7 +44,9 @@ function createRenderer() {
   const context = {
     document: {
       getElementById: (id) => (id === "hit-area" ? area : null),
-      addEventListener: (event, cb) => { docListeners.set(event, cb); },
+      addEventListener: (event, cb) => {
+        docListeners.set(event, cb);
+      },
     },
     window: {
       hitPlatform: { isMac: false, platform: "win32" },
@@ -63,9 +67,15 @@ function createRenderer() {
         getPathForFile: () => "",
         dropPaths: () => {},
         onDropAccepted: () => {},
-        onStateSync: (cb) => { apiHandlers.stateSync = cb; },
-        onCancelReaction: (cb) => { apiHandlers.cancelReaction = cb; },
-        onForceDragRelease: (cb) => { apiHandlers.forceDragRelease = cb; },
+        onStateSync: (cb) => {
+          apiHandlers.stateSync = cb;
+        },
+        onCancelReaction: (cb) => {
+          apiHandlers.cancelReaction = cb;
+        },
+        onForceDragRelease: (cb) => {
+          apiHandlers.forceDragRelease = cb;
+        },
       },
       addEventListener: () => {},
     },
@@ -74,13 +84,17 @@ function createRenderer() {
       timers.push(t);
       return t;
     },
-    clearTimeout: (t) => { if (t) t.cleared = true; },
+    clearTimeout: (t) => {
+      if (t) t.cleared = true;
+    },
     setInterval: (cb, ms) => {
       const t = { id: ++timerId, cb, ms, interval: true, cleared: false };
       timers.push(t);
       return t;
     },
-    clearInterval: (t) => { if (t) t.cleared = true; },
+    clearInterval: (t) => {
+      if (t) t.cleared = true;
+    },
     requestAnimationFrame: (cb) => context.setTimeout(cb, 16),
     cancelAnimationFrame: (t) => context.clearTimeout(t),
     console: { warn() {} },
@@ -109,8 +123,12 @@ function createRenderer() {
 }
 
 class FakeIpcMain {
-  constructor() { this.listeners = new Map(); }
-  on(channel, listener) { this.listeners.set(channel, listener); }
+  constructor() {
+    this.listeners = new Map();
+  }
+  on(channel, listener) {
+    this.listeners.set(channel, listener);
+  }
   removeListener(channel, listener) {
     if (this.listeners.get(channel) === listener) this.listeners.delete(channel);
   }
@@ -143,7 +161,9 @@ function createMainSide(overrides = {}) {
       state.dragLockedAtMenu = state.dragLocked;
     },
     moveWindowForDrag: () => {},
-    setIdlePaused: (v) => { state.idlePaused = !!v; },
+    setIdlePaused: (v) => {
+      state.idlePaused = !!v;
+    },
     setLowPowerIdlePaused: () => {},
     isMiniTransitioning: () => false,
     getCurrentState: () => "idle",
@@ -151,8 +171,12 @@ function createMainSide(overrides = {}) {
     sendToRenderer: () => {},
     settleVisual: () => true,
     recoverVisiblePetAfterRendererLoad: () => {},
-    setDragLocked: (v) => { state.dragLocked = !!v; },
-    setMouseOverPet: (v) => { state.mouseOverPet = !!v; },
+    setDragLocked: (v) => {
+      state.dragLocked = !!v;
+    },
+    setMouseOverPet: (v) => {
+      state.mouseOverPet = !!v;
+    },
     cancelRoam: () => {},
     beginDragSnapshot: () => {},
     clearDragSnapshot: () => {},
@@ -290,14 +314,16 @@ describe("stranded drag release across renderer + main (#997 / #998)", () => {
 
     assert.equal(h.state.menuRequests, 1, "the menu still opens");
     assert.equal(
-      h.state.dragLockedAtMenu, false,
-      "the menu request must arrive with the lock already released",
+      h.state.dragLockedAtMenu,
+      false,
+      "the menu request must arrive with the lock already released"
     );
     assert.equal(h.state.dragLocked, false);
     assert.deepStrictEqual(h.renderer.locks(), [true, false]);
     assert.equal(
-      h.renderer.apiCalls.filter((c) => c[0] === "dragEnd").length, 1,
-      "the moved drag closes exactly once",
+      h.renderer.apiCalls.filter((c) => c[0] === "dragEnd").length,
+      1,
+      "the moved drag closes exactly once"
     );
 
     // Whatever the menu loop swallows afterwards cannot re-strand the pair.

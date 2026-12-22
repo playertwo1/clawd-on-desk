@@ -20,10 +20,11 @@ const {
 const themeLoader = require("../src/theme-loader");
 
 const SRC_DIR = path.join(__dirname, "..", "src");
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makeFakeMonitorClass(instances) {
   return class FakeCodexLogMonitor {
@@ -108,27 +109,57 @@ describe("agent-runtime-main", () => {
     });
     const rawSessionId = "codex:aaaaaaaa-1111-4111-8111-111111111111";
     const sessionId = localSessionKey(rawSessionId);
-    const official = { agentId: "codex", profileId: "local", hookSource: "codex-official", rawSessionId };
+    const official = {
+      agentId: "codex",
+      profileId: "local",
+      hookSource: "codex-official",
+      rawSessionId,
+    };
     try {
-      runtime.updateSessionFromServer(sessionId, "idle", "Interrupt", { ...official, turnId: "canceled" });
+      runtime.updateSessionFromServer(sessionId, "idle", "Interrupt", {
+        ...official,
+        turnId: "canceled",
+      });
       assert.equal(harness.state.sessions.has(sessionId), false);
       assert.deepEqual(harness.sounds, []);
       assert.deepEqual(harness.stateChanges, []);
 
-      runtime.updateSessionFromServer(sessionId, "working", "PreToolUse", { ...official, turnId: "canceled" });
-      assert.equal(harness.state.sessions.has(sessionId), false, "the terminal fence rejects late work");
+      runtime.updateSessionFromServer(sessionId, "working", "PreToolUse", {
+        ...official,
+        turnId: "canceled",
+      });
+      assert.equal(
+        harness.state.sessions.has(sessionId),
+        false,
+        "the terminal fence rejects late work"
+      );
 
-      runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", { ...official, turnId: "next" });
+      runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
+        ...official,
+        turnId: "next",
+      });
       assert.equal(harness.state.sessions.get(sessionId).state, "thinking");
-      runtime.updateSessionFromServer(sessionId, "idle", "Interrupt", { ...official, turnId: "next" });
-      assert.equal(harness.state.sessions.get(sessionId).state, "idle", "an existing row still receives cancellation");
+      runtime.updateSessionFromServer(sessionId, "idle", "Interrupt", {
+        ...official,
+        turnId: "next",
+      });
+      assert.equal(
+        harness.state.sessions.get(sessionId).state,
+        "idle",
+        "an existing row still receives cancellation"
+      );
 
       const completedId = "codex:bbbbbbbb-1111-4111-8111-111111111111";
       runtime.updateSessionFromServer(localSessionKey(completedId), "attention", "Stop", {
-        ...official, rawSessionId: completedId, turnId: "completed",
+        ...official,
+        rawSessionId: completedId,
+        turnId: "completed",
       });
-      assert.equal(harness.state.sessions.has(localSessionKey(completedId)), true,
-        "a completion received after Clawd starts still creates its row");
+      assert.equal(
+        harness.state.sessions.has(localSessionKey(completedId)),
+        true,
+        "a completion received after Clawd starts still creates its row"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -151,8 +182,12 @@ describe("agent-runtime-main", () => {
       const sessionId = localSessionKey(rawSessionId);
       try {
         runtime.updateSessionFromServer(sessionId, "idle", "Interrupt", {
-          agentId: "codex", profileId: "local", hookSource: "codex-official", rawSessionId,
-          turnId: "canceled", ...source,
+          agentId: "codex",
+          profileId: "local",
+          hookSource: "codex-official",
+          rawSessionId,
+          turnId: "canceled",
+          ...source,
         });
         assert.equal(harness.state.sessions.has(sessionId), true, JSON.stringify(source));
       } finally {
@@ -174,7 +209,10 @@ describe("agent-runtime-main", () => {
       harness.state.startStartupRecovery();
       assert.equal(harness.state.getStartupRecoveryActive(), true);
       runtime.updateSessionFromServer(sessionId, "idle", "Interrupt", {
-        agentId: "codex", profileId: "local", hookSource: "codex-official", rawSessionId,
+        agentId: "codex",
+        profileId: "local",
+        hookSource: "codex-official",
+        rawSessionId,
         turnId: "canceled",
       });
       assert.equal(harness.state.getStartupRecoveryActive(), false);
@@ -193,8 +231,13 @@ describe("agent-runtime-main", () => {
     });
     const rawSessionId = "codex:aaaaaaaa-1111-4111-8111-111111111111";
     const sessionId = localSessionKey(rawSessionId);
-    const official = { agentId: "codex", profileId: "local", hookSource: "codex-official", rawSessionId,
-      turnId: "compacting" };
+    const official = {
+      agentId: "codex",
+      profileId: "local",
+      hookSource: "codex-official",
+      rawSessionId,
+      turnId: "compacting",
+    };
     try {
       runtime.updateSessionFromServer(sessionId, "sweeping", "PreCompact", official);
       assert.equal(harness.state.hasCodexCompactionHold(sessionId), true);
@@ -217,13 +260,21 @@ describe("agent-runtime-main", () => {
     const instances = [];
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
-      loadCodexAgent: () => ({ id: "codex" }), codexSubagentClassifier: {},
+      loadCodexAgent: () => ({ id: "codex" }),
+      codexSubagentClassifier: {},
       getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
     });
-    const rawSessionId = "codex:manual-after-stop", sessionId = localSessionKey(rawSessionId);
-    const opts = { agentId: "codex", hookSource: "codex-official", turnId: "finished-turn",
-      sourcePid: 42, profileId: "local", rawSessionId };
+    const rawSessionId = "codex:manual-after-stop",
+      sessionId = localSessionKey(rawSessionId);
+    const opts = {
+      agentId: "codex",
+      hookSource: "codex-official",
+      turnId: "finished-turn",
+      sourcePid: 42,
+      profileId: "local",
+      rawSessionId,
+    };
     try {
       runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", opts);
       runtime.updateSessionFromServer(sessionId, "idle", "Stop", opts);
@@ -231,29 +282,42 @@ describe("agent-runtime-main", () => {
       assert.equal(harness.state.getCurrentState(), "sweeping");
       const before = harness.stateChanges.length;
       runtime.startCodexLogMonitor().emit(rawSessionId, "sweeping", "event_msg:context_compacted", {
-        turnId: opts.turnId, sourcePid: 42,
+        turnId: opts.turnId,
+        sourcePid: 42,
       });
       assert.deepEqual(harness.stateChanges.slice(before), ["sweeping"]);
       runtime.updateSessionFromServer(sessionId, "idle", "SessionStart", opts);
       assert.equal(harness.state.getCurrentState(), "idle");
       runtime.updateSessionFromServer(sessionId, "working", "PostToolUse", opts);
       assert.equal(harness.state.sessions.get(sessionId).state, "idle");
-    } finally { runtime.cleanup(); harness.state.cleanup(); }
+    } finally {
+      runtime.cleanup();
+      harness.state.cleanup();
+    }
   });
-  it("replays a long compaction's completion cue before compact SessionStart can return idle", ({ mock }) => {
+  it("replays a long compaction's completion cue before compact SessionStart can return idle", ({
+    mock,
+  }) => {
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
     const harness = makeRealStateHarness({ preserveThemeTimings: true });
     const instances = [];
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
       loadCodexAgent: () => ({ id: "codex" }),
-      codexSubagentClassifier: {}, getStateRuntime: () => harness.state,
+      codexSubagentClassifier: {},
+      getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
     });
     const rawSessionId = "codex:long-compaction";
     const sessionId = localSessionKey(rawSessionId);
-    const opts = { agentId: "codex", hookSource: "codex-official", turnId: "compact-turn",
-      sourcePid: 42, profileId: "local", rawSessionId };
+    const opts = {
+      agentId: "codex",
+      hookSource: "codex-official",
+      turnId: "compact-turn",
+      sourcePid: 42,
+      profileId: "local",
+      rawSessionId,
+    };
     const hold = harness.theme.timings.minDisplay.sweeping;
     try {
       runtime.updateSessionFromServer(sessionId, "sweeping", "PreCompact", opts);
@@ -261,29 +325,43 @@ describe("agent-runtime-main", () => {
       mock.timers.tick(hold + 1000);
       const afterStart = harness.stateChanges.length;
       runtime.updateSessionFromServer(sessionId, "sweeping", "PreCompact", opts);
-      assert.strictEqual(harness.stateChanges.length, afterStart,
-        "ordinary repeated start hooks must still dedupe");
+      assert.strictEqual(
+        harness.stateChanges.length,
+        afterStart,
+        "ordinary repeated start hooks must still dedupe"
+      );
       const monitor = runtime.startCodexLogMonitor();
       const before = harness.stateChanges.length;
       monitor.emit(rawSessionId, "sweeping", "event_msg:context_compacted", {
-        turnId: opts.turnId, sourcePid: 42,
+        turnId: opts.turnId,
+        sourcePid: 42,
       });
-      assert.deepStrictEqual(harness.stateChanges.slice(before), ["sweeping"],
-        "completion must restart the SVG timeline rather than dedupe the start cue");
+      assert.deepStrictEqual(
+        harness.stateChanges.slice(before),
+        ["sweeping"],
+        "completion must restart the SVG timeline rather than dedupe the start cue"
+      );
       mock.timers.tick(1000);
       runtime.updateSessionFromServer(sessionId, "idle", "SessionStart", {
-        ...opts, sessionStartSource: "compact",
+        ...opts,
+        sessionStartSource: "compact",
       });
       assert.strictEqual(harness.state.getCurrentState(), "sweeping");
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "idle");
       mock.timers.tick(hold - 1001);
-      assert.strictEqual(harness.state.getCurrentState(), "sweeping",
-        "the minimum display duration must run from completion, not PreCompact");
+      assert.strictEqual(
+        harness.state.getCurrentState(),
+        "sweeping",
+        "the minimum display duration must run from completion, not PreCompact"
+      );
       mock.timers.tick(1);
       assert.strictEqual(harness.state.getCurrentState(), "idle");
       runtime.updateSessionFromServer(sessionId, "working", "PreToolUse", opts);
-      assert.strictEqual(harness.state.sessions.get(sessionId).state, "working",
-        "compaction must leave the turn open for subsequent tool activity");
+      assert.strictEqual(
+        harness.state.sessions.get(sessionId).state,
+        "working",
+        "compaction must leave the turn open for subsequent tool activity"
+      );
       assert.deepStrictEqual(harness.sounds, []);
     } finally {
       runtime.cleanup();
@@ -295,21 +373,28 @@ describe("agent-runtime-main", () => {
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
     const harness = makeRealStateHarness();
     const runtime = createAgentRuntimeMain({
-      codexSubagentClassifier: {}, getStateRuntime: () => harness.state,
+      codexSubagentClassifier: {},
+      getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
     });
     const sessionId = localSessionKey("codex:compact-start");
-    const opts = { agentId: "codex", hookSource: "codex-official", turnId: "compact-turn",
-      sourcePid: 42, profileId: "local", rawSessionId: "codex:compact-start" };
+    const opts = {
+      agentId: "codex",
+      hookSource: "codex-official",
+      turnId: "compact-turn",
+      sourcePid: 42,
+      profileId: "local",
+      rawSessionId: "codex:compact-start",
+    };
     try {
       runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", opts);
       runtime.updateSessionFromServer(sessionId, "working", "PreToolUse", opts);
-      const before = harness.sounds.filter(name => name === "complete").length;
+      const before = harness.sounds.filter((name) => name === "complete").length;
       runtime.updateSessionFromServer(sessionId, "sweeping", "PreCompact", opts);
       mock.timers.tick(1000);
       assert.strictEqual(harness.state.getCurrentState(), "sweeping");
       assert.ok(harness.stateChanges.includes("sweeping"));
-      assert.strictEqual(harness.sounds.filter(name => name === "complete").length, before);
+      assert.strictEqual(harness.sounds.filter((name) => name === "complete").length, before);
       runtime.updateSessionFromServer(sessionId, "working", "PostToolUse", opts);
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "working");
     } finally {
@@ -337,9 +422,12 @@ describe("agent-runtime-main", () => {
     const home = path.join(os.tmpdir(), "clawd-agent-runtime-profile-test");
     const personalHome = path.join(home, "personal-codex");
     const companyHome = path.join(home, ".codex");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: companyHome }],
-    }, { home, env: { CODEX_HOME: personalHome } });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: companyHome }],
+      },
+      { home, env: { CODEX_HOME: personalHome } }
+    );
     const bootTimeMs = 1_700_000_000_000;
     const runtime = createAgentRuntimeMain({
       codexProfiles,
@@ -347,7 +435,10 @@ describe("agent-runtime-main", () => {
       loadCodexLogMonitor: () => FakeMonitor,
       loadCodexAgent: () => ({ id: "codex", logConfig: { sessionDir: "~/.codex/sessions" } }),
       codexSubagentClassifier: {
-        registerSession: (sessionId) => { classifierSessionIds.push(sessionId); return "unknown"; },
+        registerSession: (sessionId) => {
+          classifierSessionIds.push(sessionId);
+          return "unknown";
+        },
         classify: () => "unknown",
         clear: () => {},
       },
@@ -359,7 +450,10 @@ describe("agent-runtime-main", () => {
     try {
       runtime.startCodexLogMonitor();
       assert.equal(instances.length, 2);
-      assert.deepEqual(instances.map((monitor) => monitor.options.bootTimeMs), [bootTimeMs, bootTimeMs]);
+      assert.deepEqual(
+        instances.map((monitor) => monitor.options.bootTimeMs),
+        [bootTimeMs, bootTimeMs]
+      );
       assert.equal(instances[0].agent.logConfig.sessionDir, path.join(personalHome, "sessions"));
       assert.equal(instances[1].agent.logConfig.sessionDir, path.join(companyHome, "sessions"));
       assert.equal(instances[1].options.codexDir, companyHome);
@@ -384,9 +478,19 @@ describe("agent-runtime-main", () => {
       });
       quotas.push(...harness.state.getAccountQuotaSnapshot());
       assert.equal(quotas.length, 2);
-      assert.equal(quotas.find((entry) => entry.sourceKey === "").codexQuota.group.codexWeekly.usedPercent, 10);
-      assert.equal(quotas.find((entry) => entry.sourceKey === "codex-profile:company").codexQuota.group.codexWeekly.usedPercent, 80);
-      assert.equal(quotas.find((entry) => entry.sourceKey === "codex-profile:company").host, "Company");
+      assert.equal(
+        quotas.find((entry) => entry.sourceKey === "").codexQuota.group.codexWeekly.usedPercent,
+        10
+      );
+      assert.equal(
+        quotas.find((entry) => entry.sourceKey === "codex-profile:company").codexQuota.group
+          .codexWeekly.usedPercent,
+        80
+      );
+      assert.equal(
+        quotas.find((entry) => entry.sourceKey === "codex-profile:company").host,
+        "Company"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -395,21 +499,41 @@ describe("agent-runtime-main", () => {
 
   it("PR #1196 follow-up: validates official hook keys against the configured Codex profile", (t) => {
     const home = path.join(os.tmpdir(), "clawd-codex-official-profile-keys");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: {} }
+    );
     const { state } = makeRealStateHarness();
     const runtime = createAgentRuntimeMain({
-      codexProfiles, getStateRuntime: () => state, updateSession: state.updateSession,
+      codexProfiles,
+      getStateRuntime: () => state,
+      updateSession: state.updateSession,
     });
-    t.after(() => { runtime.cleanup(); state.cleanup(); });
+    t.after(() => {
+      runtime.cleanup();
+      state.cleanup();
+    });
     const rawSessionId = "codex:aaaaaaaa-1111-4111-8111-111111111111";
     const personalKey = localSessionKey(rawSessionId);
     const companyKey = codexProfileIdentity(rawSessionId, codexProfiles[1]).sessionId;
-    const official = { agentId: "codex", hookSource: "codex-official", profileId: "local", rawSessionId };
-    const prompt = (id, opts) => runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", opts);
-    assert.equal(prompt(personalKey, { ...official, codexProfileId: "unknown", turnId: "unknown" }), false);
-    assert.equal(prompt(personalKey, { ...official, codexProfileId: "company", turnId: "wrong-key" }), false);
+    const official = {
+      agentId: "codex",
+      hookSource: "codex-official",
+      profileId: "local",
+      rawSessionId,
+    };
+    const prompt = (id, opts) =>
+      runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", opts);
+    assert.equal(
+      prompt(personalKey, { ...official, codexProfileId: "unknown", turnId: "unknown" }),
+      false
+    );
+    assert.equal(
+      prompt(personalKey, { ...official, codexProfileId: "company", turnId: "wrong-key" }),
+      false
+    );
     assert.equal(prompt(companyKey, { ...official, turnId: "wrong-profile" }), false);
     assert.equal(state.sessions.size, 0);
     prompt(personalKey, { ...official, turnId: "personal" });
@@ -422,21 +546,31 @@ describe("agent-runtime-main", () => {
   it("PR #1196 follow-up: restoring a retired Codex turn preserves its profile and focus restriction", (t) => {
     const home = path.join(os.tmpdir(), "clawd-codex-exit-profile");
     const companyHome = path.join(home, "company");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: companyHome }],
-    }, { home, env: {} });
-    let alive = true;
-    const { state } = makeRealStateHarness({ ctxOverrides: {
-      processKill: () => {
-        if (alive) return true;
-        throw Object.assign(new Error("synthetic process exit"), { code: "ESRCH" });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: companyHome }],
       },
-    } });
-    const runtime = createAgentRuntimeMain({
-      codexProfiles, loadCodexLogMonitor: () => makeFakeMonitorClass([]),
-      getStateRuntime: () => state, updateSession: state.updateSession,
+      { home, env: {} }
+    );
+    let alive = true;
+    const { state } = makeRealStateHarness({
+      ctxOverrides: {
+        processKill: () => {
+          if (alive) return true;
+          throw Object.assign(new Error("synthetic process exit"), { code: "ESRCH" });
+        },
+      },
     });
-    t.after(() => { runtime.cleanup(); state.cleanup(); });
+    const runtime = createAgentRuntimeMain({
+      codexProfiles,
+      loadCodexLogMonitor: () => makeFakeMonitorClass([]),
+      getStateRuntime: () => state,
+      updateSession: state.updateSession,
+    });
+    t.after(() => {
+      runtime.cleanup();
+      state.cleanup();
+    });
     runtime.startCodexLogMonitor();
     const monitor = runtime.getCodexMonitors().get("company");
     const rawId = "codex:aaaaaaaa-1111-4111-8111-111111111111";
@@ -444,7 +578,10 @@ describe("agent-runtime-main", () => {
     const transcriptPath = path.join(companyHome, "sessions", "rollout.jsonl");
     const turn = { turnId: "A", transcriptPath };
     monitor.emit(rawId, "thinking", "event_msg:task_started", {
-      ...turn, sourcePid: 42, agentPid: 42, codexOriginator: "Codex Desktop",
+      ...turn,
+      sourcePid: 42,
+      agentPid: 42,
+      codexOriginator: "Codex Desktop",
     });
     alive = false;
     state.cleanStaleSessions();
@@ -455,7 +592,8 @@ describe("agent-runtime-main", () => {
       activeMonitor.refreshSubagentsOfParent = (raw) => refreshed.push([profileId, raw]);
     }
     monitor.options.onActivity(rawId, "thinking", "event_msg:agent_reasoning", {
-      ...turn, recapOccurredAt: Date.now(),
+      ...turn,
+      recapOccurredAt: Date.now(),
     });
     const entry = state.buildSessionSnapshot().sessions.find((session) => session.id === sessionId);
     assert.equal(entry?.codexProfileId, "company");
@@ -466,30 +604,53 @@ describe("agent-runtime-main", () => {
 
   it("PR #1196 follow-up: delegated activity and terminals stay with the owning profile", (t) => {
     const home = path.join(os.tmpdir(), "clawd-codex-child-profiles");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: {} }
+    );
     const { state } = makeRealStateHarness();
     const runtime = createAgentRuntimeMain({
-      codexProfiles, loadCodexLogMonitor: () => makeFakeMonitorClass([]),
-      getStateRuntime: () => state, updateSession: state.updateSession,
+      codexProfiles,
+      loadCodexLogMonitor: () => makeFakeMonitorClass([]),
+      getStateRuntime: () => state,
+      updateSession: state.updateSession,
     });
-    t.after(() => { runtime.cleanup(); state.cleanup(); });
+    t.after(() => {
+      runtime.cleanup();
+      state.cleanup();
+    });
     runtime.startCodexLogMonitor();
     const monitors = runtime.getCodexMonitors();
     const parent = "codex:aaaaaaaa-1111-4111-8111-111111111111";
     const child = "codex:bbbbbbbb-1111-4111-8111-111111111111";
     const identity = (raw, profile) => codexProfileIdentity(raw, profile).sessionId;
-    const count = (profile) => state.buildSessionSnapshot().sessions
-      .find((entry) => entry.id === identity(parent, profile))?.activeSubagentCount || 0;
-    const childStart = (profile, turnId) => monitors.get(profile.id).options.onSubagentActivity(parent, {
-      phase: "start", childId: child, turnId, occurredAt: Date.now(),
-    });
-    const childHook = (profile, event, turnId) => runtime.updateSessionFromServer(
-      identity(child, profile), event === "UserPromptSubmit" ? "thinking" : "idle", event, {
-        agentId: "codex", hookSource: "codex-official", profileId: "local", rawSessionId: child,
-        codexProfileId: profile.id, headless: true, turnId,
+    const count = (profile) =>
+      state.buildSessionSnapshot().sessions.find((entry) => entry.id === identity(parent, profile))
+        ?.activeSubagentCount || 0;
+    const childStart = (profile, turnId) =>
+      monitors.get(profile.id).options.onSubagentActivity(parent, {
+        phase: "start",
+        childId: child,
+        turnId,
+        occurredAt: Date.now(),
       });
+    const childHook = (profile, event, turnId) =>
+      runtime.updateSessionFromServer(
+        identity(child, profile),
+        event === "UserPromptSubmit" ? "thinking" : "idle",
+        event,
+        {
+          agentId: "codex",
+          hookSource: "codex-official",
+          profileId: "local",
+          rawSessionId: child,
+          codexProfileId: profile.id,
+          headless: true,
+          turnId,
+        }
+      );
     const calls = [];
     for (const [id, monitor] of monitors) {
       monitor.endSubagentTurn = (...args) => calls.push([id, "turn", ...args]);
@@ -501,43 +662,69 @@ describe("agent-runtime-main", () => {
     childStart(company, "child");
     childHook(company, "SessionEnd", "child");
     for (const profile of codexProfiles) {
-      monitors.get(profile.id).emit(parent, "thinking", "event_msg:task_started", { turnId: "parent" });
+      monitors
+        .get(profile.id)
+        .emit(parent, "thinking", "event_msg:task_started", { turnId: "parent" });
     }
-    assert.equal(count(personal), 1, "ending a child cannot remove another profile's pending child");
+    assert.equal(
+      count(personal),
+      1,
+      "ending a child cannot remove another profile's pending child"
+    );
     assert.equal(count(company), 0);
-    assert.deepEqual(calls.splice(0), [["company", "child", child], ["company", "parent", child]]);
+    assert.deepEqual(calls.splice(0), [
+      ["company", "child", child],
+      ["company", "parent", child],
+    ]);
 
     childHook(company, "UserPromptSubmit", "next");
     childHook(company, "Stop", "next");
     childStart(company, "next");
     assert.equal(count(company), 0, "the hook and rollout use the same child turn fence");
-    assert.deepEqual(calls.splice(0), [["company", "turn", child, "next"], ["company", "turn", child, "next"]]);
+    assert.deepEqual(calls.splice(0), [
+      ["company", "turn", child, "next"],
+      ["company", "turn", child, "next"],
+    ]);
 
     childStart(company, "new");
     assert.equal(count(company), 1);
     childHook(company, "SessionEnd", "new");
     assert.equal(count(company), 0);
-    assert.equal(count(personal), 1, "ending a child cannot remove another profile's visible child");
+    assert.equal(
+      count(personal),
+      1,
+      "ending a child cannot remove another profile's visible child"
+    );
   });
 
   it("PR #1196 follow-up: archive evidence revokes only the owning Codex profile's retired turn", (t) => {
     const home = path.join(os.tmpdir(), "clawd-codex-retired-archive-profiles");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
-    let alive = true;
-    const { state } = makeRealStateHarness({ ctxOverrides: {
-      processKill: () => {
-        if (alive) return true;
-        throw Object.assign(new Error("synthetic process exit"), { code: "ESRCH" });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
       },
-    } });
+      { home, env: {} }
+    );
+    let alive = true;
+    const { state } = makeRealStateHarness({
+      ctxOverrides: {
+        processKill: () => {
+          if (alive) return true;
+          throw Object.assign(new Error("synthetic process exit"), { code: "ESRCH" });
+        },
+      },
+    });
     const runtime = createAgentRuntimeMain({
-      codexProfiles, loadCodexLogMonitor: () => makeFakeMonitorClass([]),
-      getStateRuntime: () => state, updateSession: state.updateSession,
+      codexProfiles,
+      loadCodexLogMonitor: () => makeFakeMonitorClass([]),
+      getStateRuntime: () => state,
+      updateSession: state.updateSession,
       loadCodexArchiveTracker: () => (options) => options,
     });
-    t.after(() => { runtime.cleanup(); state.cleanup(); });
+    t.after(() => {
+      runtime.cleanup();
+      state.cleanup();
+    });
     runtime.startCodexLogMonitor();
     const [personal, company] = codexProfiles;
     const sharedId = "aaaaaaaa-1111-4111-8111-111111111111";
@@ -547,9 +734,18 @@ describe("agent-runtime-main", () => {
       const transcriptPath = path.join(profile.home, "sessions", `rollout-${id}.jsonl`);
       const monitor = runtime.getCodexMonitors().get(profile.id);
       monitor.emit(rawId, "thinking", "event_msg:task_started", {
-        turnId: "A", transcriptPath, agentPid: 42, sourcePid: 42,
+        turnId: "A",
+        transcriptPath,
+        agentPid: 42,
+        sourcePid: 42,
       });
-      return { monitor, rawId, transcriptPath, turnId: "A", ...codexProfileIdentity(rawId, profile) };
+      return {
+        monitor,
+        rawId,
+        transcriptPath,
+        turnId: "A",
+        ...codexProfileIdentity(rawId, profile),
+      };
     };
     const personalTurn = start(personal, sharedId);
     const companyTurn = start(company, sharedId);
@@ -559,7 +755,10 @@ describe("agent-runtime-main", () => {
     assert.equal(state.sessions.size, 0);
     const trackers = runtime.getCodexArchiveTrackers();
     assert.deepEqual(trackers.get("default").getLiveCandidateIds(), [sharedId]);
-    assert.deepEqual(new Set(trackers.get("company").getLiveCandidateIds()), new Set([sharedId, companyOnlyId]));
+    assert.deepEqual(
+      new Set(trackers.get("company").getLiveCandidateIds()),
+      new Set([sharedId, companyOnlyId])
+    );
 
     assert.equal(trackers.get("company").onArchiveConfirmed(sharedId), true);
     assert.equal(state.hasRecoverableCodexProcessExit(companyTurn.sessionId, companyTurn), false);
@@ -568,7 +767,9 @@ describe("agent-runtime-main", () => {
     assert.equal(runtime.getCodexTurnFenceSnapshot(personalTurn.sessionId)?.currentTurnId, "A");
     for (const turn of [companyTurn, personalTurn]) {
       turn.monitor.options.onActivity(turn.rawId, "thinking", "event_msg:agent_reasoning", {
-        turnId: turn.turnId, transcriptPath: turn.transcriptPath, recapOccurredAt: Date.now(),
+        turnId: turn.turnId,
+        transcriptPath: turn.transcriptPath,
+        recapOccurredAt: Date.now(),
       });
     }
     assert.equal(state.sessions.has(companyTurn.sessionId), false);
@@ -578,9 +779,12 @@ describe("agent-runtime-main", () => {
   it("PR #1196 follow-up: the default archive tracker resolves a relative CODEX_HOME itself", (t) => {
     const home = path.join(os.tmpdir(), "clawd-codex-archive-home");
     const env = { CODEX_HOME: " codex-dev " };
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env }
+    );
     const createTracker = require("../src/codex-archive-tracker");
     for (const override of [undefined, path.join(home, "override")]) {
       const inputs = [];
@@ -610,9 +814,12 @@ describe("agent-runtime-main", () => {
     const home = path.join(os.tmpdir(), "clawd-codex-archive-profiles");
     const personalHome = path.join(home, ".codex");
     const companyHome = path.join(home, "company-codex");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: companyHome }],
-    }, { home, env: {} });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: companyHome }],
+      },
+      { home, env: {} }
+    );
     const runtime = createAgentRuntimeMain({
       codexProfiles,
       loadCodexLogMonitor: () => FakeMonitor,
@@ -638,29 +845,28 @@ describe("agent-runtime-main", () => {
       const rawSessionId = "codex:shared-archive-id";
       const personalKey = localSessionKey(rawSessionId);
       const companyIdentity = codexProfileIdentity(rawSessionId, codexProfiles[1]);
-      const update = (sessionId, profile) => runtime.updateSessionFromServer(
-        sessionId,
-        "working",
-        "UserPromptSubmit",
-        {
+      const update = (sessionId, profile) =>
+        runtime.updateSessionFromServer(sessionId, "working", "UserPromptSubmit", {
           agentId: "codex",
           hookSource: "codex-official",
           profileId: "local",
           rawSessionId,
-          transcriptPath: profile.id === "default"
-            ? path.join(personalHome, "sessions", "personal.jsonl")
-            : path.join(companyHome, "sessions", "company.jsonl"),
+          transcriptPath:
+            profile.id === "default"
+              ? path.join(personalHome, "sessions", "personal.jsonl")
+              : path.join(companyHome, "sessions", "company.jsonl"),
           ...(profile.id === "default"
             ? {}
             : { codexProfileId: profile.id, codexProfileLabel: profile.label }),
-        }
-      );
+        });
       update(personalKey, codexProfiles[0]);
       update(companyIdentity.sessionId, codexProfiles[1]);
       assert.ok(harness.state.sessions.has(personalKey));
       assert.ok(harness.state.sessions.has(companyIdentity.sessionId));
 
-      const companyTracker = archiveTrackers.find((tracker) => tracker.codexHome === codexProfiles[1].home);
+      const companyTracker = archiveTrackers.find(
+        (tracker) => tracker.codexHome === codexProfiles[1].home
+      );
       companyTracker.confirm("shared-archive-id");
       assert.ok(harness.state.sessions.has(personalKey));
       assert.equal(harness.state.sessions.has(companyIdentity.sessionId), false);
@@ -684,12 +890,14 @@ describe("agent-runtime-main", () => {
       hookSource: "codex-official",
     });
 
-    assert.deepStrictEqual(updates, [[
-      "codex-1",
-      "working",
-      "event_msg:task_started",
-      { agentId: "codex", hookSource: "codex-official" },
-    ]]);
+    assert.deepStrictEqual(updates, [
+      [
+        "codex-1",
+        "working",
+        "event_msg:task_started",
+        { agentId: "codex", hookSource: "codex-official" },
+      ],
+    ]);
     assert.equal(
       runtime.shouldSuppressCodexLogEvent("codex-1", "working", "event_msg:guardian_assessment"),
       true
@@ -728,32 +936,47 @@ describe("agent-runtime-main", () => {
     });
     try {
       runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
-        agentId: "codex", hookSource: "codex-official", turnId,
+        agentId: "codex",
+        hookSource: "codex-official",
+        turnId,
       });
       runtime.updateSessionFromServer(sessionId, "working", "PreToolUse", {
-        agentId: "codex", hookSource: "codex-official", turnId,
+        agentId: "codex",
+        hookSource: "codex-official",
+        turnId,
       });
       updates.length = 0;
       const monitor = runtime.startCodexLogMonitor();
       monitor._findCodexWriterPid = () => null;
-      fs.writeFileSync(filePath, [
-        { type: "event_msg", payload: { type: "task_started", turn_id: turnId } },
-        { type: "response_item", payload: { type: "function_call", name: "shell_command" } },
-      ].map((record) => JSON.stringify(record)).join("\n") + "\n");
+      fs.writeFileSync(
+        filePath,
+        [
+          { type: "event_msg", payload: { type: "task_started", turn_id: turnId } },
+          { type: "response_item", payload: { type: "function_call", name: "shell_command" } },
+        ]
+          .map((record) => JSON.stringify(record))
+          .join("\n") + "\n"
+      );
       monitor._pollFile(filePath, fileName);
       assert.deepStrictEqual(updates, [], "covered hook events must still be suppressed");
 
-      fs.appendFileSync(filePath, JSON.stringify({
-        type: "event_msg",
-        payload: {
-          type: "item_completed", turn_id: turnId,
-          item: { type: "ContextCompaction", id: "compaction-1" },
-        },
-      }) + "\n");
+      fs.appendFileSync(
+        filePath,
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "item_completed",
+            turn_id: turnId,
+            item: { type: "ContextCompaction", id: "compaction-1" },
+          },
+        }) + "\n"
+      );
       monitor._pollFile(filePath, fileName);
       assert.strictEqual(updates.length, 1);
       assert.deepStrictEqual(updates[0].slice(0, 3), [
-        sessionId, "sweeping", "event_msg:context_compacted",
+        sessionId,
+        "sweeping",
+        "event_msg:context_compacted",
       ]);
       assert.strictEqual(updates[0][3].recapDedupeId, turnId);
     } finally {
@@ -797,7 +1020,10 @@ describe("agent-runtime-main", () => {
       `codex-turn-id sid=${sessionId} source=official event=UserPromptSubmit turn=${digest}`,
       `codex-turn-id sid=${sessionId} source=jsonl event=event_msg:task_started turn=${digest}`,
     ]);
-    assert.strictEqual(debugLines.some((line) => line.includes(turnId)), false);
+    assert.strictEqual(
+      debugLines.some((line) => line.includes(turnId)),
+      false
+    );
   });
 
   it("routes suppressed JSONL context through no-lifecycle session metadata", () => {
@@ -836,22 +1062,30 @@ describe("agent-runtime-main", () => {
     });
 
     assert.deepStrictEqual(calls, [
-      ["update", localSessionKey("codex:abc"), "working", "UserPromptSubmit", {
-        agentId: "codex",
-        hookSource: "codex-official",
-      }],
-    ]);
-    assert.deepStrictEqual(metadataCalls, [[
-      localSessionKey("codex:abc"),
-      {
-        contextUsage: {
-          used: 49961,
-          limit: 258400,
-          percent: 19,
-          source: "codex",
+      [
+        "update",
+        localSessionKey("codex:abc"),
+        "working",
+        "UserPromptSubmit",
+        {
+          agentId: "codex",
+          hookSource: "codex-official",
         },
-      },
-    ]]);
+      ],
+    ]);
+    assert.deepStrictEqual(metadataCalls, [
+      [
+        localSessionKey("codex:abc"),
+        {
+          contextUsage: {
+            used: 49961,
+            limit: 258400,
+            percent: 19,
+            source: "codex",
+          },
+        },
+      ],
+    ]);
   });
 
   it("routes Codex user-input monitor callbacks to a passive card and transient state", () => {
@@ -870,7 +1104,10 @@ describe("agent-runtime-main", () => {
         },
       }),
       updateSession: (...args) => calls.push(["update", ...args]),
-      showCodexUserInputBubble: (input) => { calls.push(["show", input]); return true; },
+      showCodexUserInputBubble: (input) => {
+        calls.push(["show", input]);
+        return true;
+      },
       clearCodexUserInputBubbles: (...args) => calls.push(["clear", ...args]),
     });
     const monitor = runtime.startCodexLogMonitor();
@@ -891,7 +1128,9 @@ describe("agent-runtime-main", () => {
 
     monitor.options.onUserInputRequest("codex:s1", request, extra);
     monitor.options.onUserInputResolved("codex:s1", "call_1", {
-      source: "function-call-output", turnId: extra.turnId, recapOccurredAt: extra.recapOccurredAt,
+      source: "function-call-output",
+      turnId: extra.turnId,
+      recapOccurredAt: extra.recapOccurredAt,
     });
 
     const expectedTouch = [
@@ -905,13 +1144,16 @@ describe("agent-runtime-main", () => {
       },
     ];
     assert.deepStrictEqual(calls[0], expectedTouch);
-    assert.deepStrictEqual(calls[1], ["show", {
-      sessionId: localSessionKey("codex:s1"),
-      callId: "call_1",
-      questions: request.questions,
-      autoResolutionMs: null,
-      ...extra,
-    }]);
+    assert.deepStrictEqual(calls[1], [
+      "show",
+      {
+        sessionId: localSessionKey("codex:s1"),
+        callId: "call_1",
+        questions: request.questions,
+        autoResolutionMs: null,
+        ...extra,
+      },
+    ]);
     assert.strictEqual(calls[2][0], "update");
     assert.strictEqual(calls[2][2], "notification");
     assert.strictEqual(calls[2][3], "CodexUserInputRequest");
@@ -958,15 +1200,24 @@ describe("agent-runtime-main", () => {
       const monitor = runtime.startCodexLogMonitor();
       const sid = localSessionKey("codex:title-refresh");
       harness.state.updateSession(sid, "working", "UserPromptSubmit", {
-        agentId: "codex", rawSessionId: "codex:title-refresh", profileId: "local", cwd: "/projects/title-fixture",
+        agentId: "codex",
+        rawSessionId: "codex:title-refresh",
+        profileId: "local",
+        cwd: "/projects/title-fixture",
       });
       const session = harness.state.sessions.get(sid);
       session.updatedAt = 1000; // Detect accidental lifecycle updates.
       session.metadataUpdatedAt = 777;
       const inspect = () => {
         const current = harness.state.sessions.get(sid);
-        return { at: current.updatedAt, state: current.state, metadataAt: current.metadataUpdatedAt,
-          events: JSON.stringify(current.recentEvents), soundCount: harness.sounds.length, stateCount: harness.stateChanges.length };
+        return {
+          at: current.updatedAt,
+          state: current.state,
+          metadataAt: current.metadataUpdatedAt,
+          events: JSON.stringify(current.recentEvents),
+          soundCount: harness.sounds.length,
+          stateCount: harness.stateChanges.length,
+        };
       };
       const before = inspect();
       const broadcastCount = harness.snapshots.length;
@@ -974,19 +1225,30 @@ describe("agent-runtime-main", () => {
       monitor.emit("codex:title-refresh", "thinking", "event_msg:task_started", {});
       assert.deepStrictEqual(inspect(), before);
       assert.strictEqual(harness.snapshots.length, broadcastCount);
-      monitor.emit("codex:title-refresh", null, "session_index:title", { sessionTitle: "Arrived title" });
+      monitor.emit("codex:title-refresh", null, "session_index:title", {
+        sessionTitle: "Arrived title",
+      });
       assert.strictEqual(harness.state.sessions.get(sid).sessionTitle, "Arrived title");
       assert.ok(harness.snapshots.length > broadcastCount);
-      assert.strictEqual(harness.snapshots.at(-1).sessions.find(s => s.id === sid).displayTitle, "Arrived title");
+      assert.strictEqual(
+        harness.snapshots.at(-1).sessions.find((s) => s.id === sid).displayTitle,
+        "Arrived title"
+      );
       assert.deepStrictEqual(inspect(), before);
       monitor.emit("codex:absent-title", null, "session_index:title", { sessionTitle: "Absent" });
       assert.strictEqual(harness.state.sessions.size, 1);
       const foreign = localSessionKey("codex:foreign-agent");
-      harness.state.updateSession(foreign, "working", "Test", { agentId: "claude-code", sessionTitle: "Keep foreign" });
-      monitor.emit("codex:foreign-agent", null, "session_index:title", { sessionTitle: "Wrong owner" });
+      harness.state.updateSession(foreign, "working", "Test", {
+        agentId: "claude-code",
+        sessionTitle: "Keep foreign",
+      });
+      monitor.emit("codex:foreign-agent", null, "session_index:title", {
+        sessionTitle: "Wrong owner",
+      });
       assert.strictEqual(harness.state.sessions.get(foreign).sessionTitle, "Keep foreign");
     } finally {
-      runtime.cleanup();harness.state.cleanup();
+      runtime.cleanup();
+      harness.state.cleanup();
     }
   });
 
@@ -1009,10 +1271,16 @@ describe("agent-runtime-main", () => {
         const rawSessionId = "codex:foreign-title";
         const sid = localSessionKey(rawSessionId);
         harness.state.updateSession(sid, "working", "UserPromptSubmit", {
-          agentId: "codex", rawSessionId, profileId: "local", sessionTitle: "Keep foreign", ...foreignSource,
+          agentId: "codex",
+          rawSessionId,
+          profileId: "local",
+          sessionTitle: "Keep foreign",
+          ...foreignSource,
         });
         const broadcastCount = harness.snapshots.length;
-        runtime.startCodexLogMonitor().emit(rawSessionId, null, "session_index:title", { sessionTitle: "Local title" });
+        runtime
+          .startCodexLogMonitor()
+          .emit(rawSessionId, null, "session_index:title", { sessionTitle: "Local title" });
         assert.strictEqual(harness.state.sessions.get(sid).sessionTitle, "Keep foreign");
         assert.strictEqual(harness.snapshots.length, broadcastCount);
       } finally {
@@ -1051,17 +1319,19 @@ describe("agent-runtime-main", () => {
     });
 
     assert.deepStrictEqual(calls, []);
-    assert.deepStrictEqual(metadataCalls, [[
-      localSessionKey("codex:abc"),
-      {
-        contextUsage: {
-          used: 23959,
-          limit: 258400,
-          percent: 9,
-          source: "codex",
+    assert.deepStrictEqual(metadataCalls, [
+      [
+        localSessionKey("codex:abc"),
+        {
+          contextUsage: {
+            used: 23959,
+            limit: 258400,
+            percent: 9,
+            source: "codex",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
   });
 
   it("routes JSONL generic and Spark quota to the account store, never updateSession opts", () => {
@@ -1108,10 +1378,12 @@ describe("agent-runtime-main", () => {
       assert.strictEqual(Object.prototype.hasOwnProperty.call(call[4], "codexSparkQuota"), false);
     }
     assert.strictEqual(calls.filter((c) => c[0] === "update").length, 0);
-    assert.deepStrictEqual(metadataCalls, [[
-      localSessionKey("codex:abc"),
-      { contextUsage: { used: 23959, limit: 258400, percent: 9, source: "codex" } },
-    ]]);
+    assert.deepStrictEqual(metadataCalls, [
+      [
+        localSessionKey("codex:abc"),
+        { contextUsage: { used: 23959, limit: 258400, percent: 9, source: "codex" } },
+      ],
+    ]);
     // Local monitor reports as the local source (null host).
     assert.deepStrictEqual(quotaCalls, [
       [null, { codexQuota, codexSparkQuota }],
@@ -1151,12 +1423,20 @@ describe("agent-runtime-main", () => {
       sourcePid: 1236,
     });
 
-    assert.deepStrictEqual(updates.map((call) => call[0]), ["sid", "remote", "tool"]);
+    assert.deepStrictEqual(
+      updates.map((call) => call[0]),
+      ["sid", "remote", "tool"]
+    );
     assert.deepStrictEqual(captures, [{ sourcePid: 1234, cwd: "/repo" }]);
-    assert.deepStrictEqual(focusUpdates, [["sid", {
-      sourcePid: 1234,
-      ghosttyTerminalId: "ghostty-term-42",
-    }]]);
+    assert.deepStrictEqual(focusUpdates, [
+      [
+        "sid",
+        {
+          sourcePid: 1234,
+          ghosttyTerminalId: "ghostty-term-42",
+        },
+      ],
+    ]);
   });
 
   it("maps Codex JSONL monitor state callbacks through the main runtime effects", () => {
@@ -1195,16 +1475,22 @@ describe("agent-runtime-main", () => {
 
     assert.deepStrictEqual(calls, [
       ["clear", localSessionKey("sid"), "codex-state-transition:working"],
-      ["update", localSessionKey("sid"), "working", "response_item:web_search_call", {
-        cwd: "D:\\repo",
-        agentId: "codex",
-        sessionTitle: "Run tests",
-        recapIsSubagent: true,
-        recapSuppressed: true,
-        headless: true,
-        profileId: "local",
-        rawSessionId: "sid",
-      }],
+      [
+        "update",
+        localSessionKey("sid"),
+        "working",
+        "response_item:web_search_call",
+        {
+          cwd: "D:\\repo",
+          agentId: "codex",
+          sessionTitle: "Run tests",
+          recapIsSubagent: true,
+          recapSuppressed: true,
+          headless: true,
+          profileId: "local",
+          rawSessionId: "sid",
+        },
+      ],
     ]);
   });
 
@@ -1219,7 +1505,10 @@ describe("agent-runtime-main", () => {
       codexSubagentClassifier: {},
       isAgentEnabled: (agentId) => agentId === "codex",
       getStateRuntime: () => ({
-        recordRecapEventOnly: (input) => { recapOnly.push(input); return true; },
+        recordRecapEventOnly: (input) => {
+          recapOnly.push(input);
+          return true;
+        },
       }),
       updateSession: (...args) => updates.push(args),
     });
@@ -1266,12 +1555,7 @@ describe("agent-runtime-main", () => {
       "UserPromptSubmit",
       idlessOfficialOptions
     );
-    runtime.updateSessionFromServer(
-      idlessSessionId,
-      "attention",
-      "Stop",
-      idlessOfficialOptions
-    );
+    runtime.updateSessionFromServer(idlessSessionId, "attention", "Stop", idlessOfficialOptions);
     monitor.emit("sid-idless", "working", "response_item:function_call", {
       recapOccurredAt: 2234,
       recapIsWebSearch: true,
@@ -1282,18 +1566,19 @@ describe("agent-runtime-main", () => {
       toolUseId: "search-idless",
     });
 
-    assert.deepStrictEqual(updates.map((call) => call[2]), [
-      "UserPromptSubmit",
-      "Stop",
-      "UserPromptSubmit",
-      "Stop",
-    ]);
-    assert.deepStrictEqual(recapOnly.map((input) => [input.event, input.toolUseId]), [
-      ["response_item:function_call", "search-1"],
-      ["response_item:web_search_call", "search-1"],
-      ["response_item:function_call", "search-idless"],
-      ["response_item:web_search_call", "search-idless"],
-    ]);
+    assert.deepStrictEqual(
+      updates.map((call) => call[2]),
+      ["UserPromptSubmit", "Stop", "UserPromptSubmit", "Stop"]
+    );
+    assert.deepStrictEqual(
+      recapOnly.map((input) => [input.event, input.toolUseId]),
+      [
+        ["response_item:function_call", "search-1"],
+        ["response_item:web_search_call", "search-1"],
+        ["response_item:function_call", "search-idless"],
+        ["response_item:web_search_call", "search-idless"],
+      ]
+    );
     assert.ok(recapOnly.every((input) => !Object.hasOwn(input, "recapIsWebSearch")));
   });
 
@@ -1301,9 +1586,12 @@ describe("agent-runtime-main", () => {
     const instances = [];
     const recaps = [];
     const home = path.join(os.tmpdir(), "clawd-codex-late-search-profiles");
-    const profiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
+    const profiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: {} }
+    );
     const runtime = createAgentRuntimeMain({
       codexProfiles: profiles,
       loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
@@ -1311,7 +1599,10 @@ describe("agent-runtime-main", () => {
       codexSubagentClassifier: {},
       isAgentEnabled: () => true,
       getStateRuntime: () => ({
-        recordRecapEventOnly: (recap) => { recaps.push(recap); return true; },
+        recordRecapEventOnly: (recap) => {
+          recaps.push(recap);
+          return true;
+        },
       }),
       updateSession: () => {},
     });
@@ -1329,7 +1620,12 @@ describe("agent-runtime-main", () => {
           codexProfileId: profile.id,
           turnId: "same-turn",
         };
-        runtime.updateSessionFromServer(identity.sessionId, "thinking", "UserPromptSubmit", options);
+        runtime.updateSessionFromServer(
+          identity.sessionId,
+          "thinking",
+          "UserPromptSubmit",
+          options
+        );
         runtime.updateSessionFromServer(identity.sessionId, "attention", "Stop", options);
         instances[index].emit(rawSessionId, "working", "response_item:web_search_call", {
           turnId: "same-turn",
@@ -1337,7 +1633,10 @@ describe("agent-runtime-main", () => {
           toolUseId: "same-websearch-call",
         });
       });
-      assert.deepEqual(recaps.map((entry) => entry.codexProfileId), [null, "company"]);
+      assert.deepEqual(
+        recaps.map((entry) => entry.codexProfileId),
+        [null, "company"]
+      );
       assert.equal(recaps[0].rawSessionId, recaps[1].rawSessionId);
       assert.equal(recaps[0].toolUseId, recaps[1].toolUseId);
       assert.notEqual(recaps[0].sessionId, recaps[1].sessionId);
@@ -1361,9 +1660,12 @@ describe("agent-runtime-main", () => {
     const localId = localSessionKey(rawSessionId);
     const remoteId = makeSessionKey({ profileId: "profile-a", rawSessionId });
 
-    assert.strictEqual(monitor.options.classifier.registerSession(rawSessionId, {
-      sessionMeta: { source: { subagent: { thread_spawn: { agent_role: "explorer" } } } },
-    }), "subagent");
+    assert.strictEqual(
+      monitor.options.classifier.registerSession(rawSessionId, {
+        sessionMeta: { source: { subagent: { thread_spawn: { agent_role: "explorer" } } } },
+      }),
+      "subagent"
+    );
     assert.strictEqual(classifier.classify(localId), "subagent");
 
     const payload = {
@@ -1385,17 +1687,23 @@ describe("agent-runtime-main", () => {
   for (const start of ["startCodexLogMonitor", "startMonitorForAgent"]) {
     it(`PR #1196 follow-up: ${start} isolates a failing Codex scan and starts the archive trackers`, (t) => {
       const home = path.join(os.tmpdir(), "clawd-codex-start-isolation");
-      const codexProfiles = normalizeCodexProfileConfig({
-        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-      }, { home, env: {} });
+      const codexProfiles = normalizeCodexProfileConfig(
+        {
+          profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+        },
+        { home, env: {} }
+      );
       const started = [];
       const warnings = [];
       let archivesStarted = 0;
       class Monitor {
-        constructor(agent) { this.dir = agent.logConfig.sessionDir; }
+        constructor(agent) {
+          this.dir = agent.logConfig.sessionDir;
+        }
         start() {
           started.push(this.dir);
-          if (this.dir === path.join(codexProfiles[0].home, "sessions")) throw new Error("scan failed");
+          if (this.dir === path.join(codexProfiles[0].home, "sessions"))
+            throw new Error("scan failed");
         }
         stop() {}
       }
@@ -1407,7 +1715,10 @@ describe("agent-runtime-main", () => {
       });
       t.after(runtime.cleanup);
       assert.doesNotThrow(() => runtime[start]("codex"));
-      assert.deepEqual(started, codexProfiles.map((profile) => path.join(profile.home, "sessions")));
+      assert.deepEqual(
+        started,
+        codexProfiles.map((profile) => path.join(profile.home, "sessions"))
+      );
       assert.equal(archivesStarted, 2);
       assert.match(warnings[0], /Codex.*scan failed/);
     });
@@ -1415,9 +1726,12 @@ describe("agent-runtime-main", () => {
 
   it("PR #1196 follow-up: enabling Codex retries profiles that failed to construct", (t) => {
     const home = path.join(os.tmpdir(), "clawd-codex-construction-retry");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: {} }
+    );
     const instances = [];
     const FakeMonitor = makeFakeMonitorClass(instances);
     let attempts = 0;
@@ -1558,21 +1872,37 @@ describe("agent-runtime-main", () => {
     // task_complete from JSONL is allowed through to close the turn (attention
     // when the turn used tools, idle when it did not).
     assert.equal(
-      runtime.shouldSuppressCodexLogEvent(localSessionKey("codex:s1"), "attention", "event_msg:task_complete"),
+      runtime.shouldSuppressCodexLogEvent(
+        localSessionKey("codex:s1"),
+        "attention",
+        "event_msg:task_complete"
+      ),
       false
     );
     assert.equal(
-      runtime.shouldSuppressCodexLogEvent(localSessionKey("codex:s1"), "idle", "event_msg:task_complete"),
+      runtime.shouldSuppressCodexLogEvent(
+        localSessionKey("codex:s1"),
+        "idle",
+        "event_msg:task_complete"
+      ),
       false
     );
 
     // Every other covered JSONL event stays suppressed under recent official hooks.
     assert.equal(
-      runtime.shouldSuppressCodexLogEvent(localSessionKey("codex:s1"), "working", "event_msg:task_started"),
+      runtime.shouldSuppressCodexLogEvent(
+        localSessionKey("codex:s1"),
+        "working",
+        "event_msg:task_started"
+      ),
       true
     );
     assert.equal(
-      runtime.shouldSuppressCodexLogEvent(localSessionKey("codex:s1"), "attention", "event_msg:exec_command_end"),
+      runtime.shouldSuppressCodexLogEvent(
+        localSessionKey("codex:s1"),
+        "attention",
+        "event_msg:exec_command_end"
+      ),
       true
     );
   });
@@ -1709,15 +2039,21 @@ describe("agent-runtime-main", () => {
 
     assert.deepStrictEqual(calls, [
       ["clear", localSessionKey("codex:s1"), "codex-state-transition:idle"],
-      ["update", localSessionKey("codex:s1"), "idle", "event_msg:task_complete", {
-        cwd: "D:\\repo",
-        agentId: "codex",
-        sessionTitle: "Codex turn",
-        recapSuppressed: true,
-        headless: false,
-        profileId: "local",
-        rawSessionId: "codex:s1",
-      }],
+      [
+        "update",
+        localSessionKey("codex:s1"),
+        "idle",
+        "event_msg:task_complete",
+        {
+          cwd: "D:\\repo",
+          agentId: "codex",
+          sessionTitle: "Codex turn",
+          recapSuppressed: true,
+          headless: false,
+          profileId: "local",
+          rawSessionId: "codex:s1",
+        },
+      ],
     ]);
 
     // The fallback idled the turn; a duplicate JSONL task_complete is now dropped
@@ -1748,28 +2084,35 @@ describe("agent-runtime-main", () => {
     });
     const monitor = runtime.startCodexLogMonitor();
     const sessionId = localSessionKey("codex:s1");
-    const official = (state, event, turnId) => runtime.updateSessionFromServer(sessionId, state, event, {
-      agentId: "codex",
-      hookSource: "codex-official",
-      profileId: "local",
-      rawSessionId: "codex:s1",
-      turnId,
-    });
+    const official = (state, event, turnId) =>
+      runtime.updateSessionFromServer(sessionId, state, event, {
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId: "codex:s1",
+        turnId,
+      });
 
     official("thinking", "UserPromptSubmit", "A");
     monitor.emit("codex:s1", "idle", "event_msg:turn_aborted", { turnId: "A" });
     assert.strictEqual(official("working", "PostToolUse", "A"), false);
-    assert.deepStrictEqual(updates.map((call) => [call[1], call[2]]), [
-      ["thinking", "UserPromptSubmit"],
-      ["idle", "event_msg:turn_aborted"],
-    ]);
+    assert.deepStrictEqual(
+      updates.map((call) => [call[1], call[2]]),
+      [
+        ["thinking", "UserPromptSubmit"],
+        ["idle", "event_msg:turn_aborted"],
+      ]
+    );
 
     assert.notStrictEqual(official("thinking", "UserPromptSubmit", "B"), false);
     assert.notStrictEqual(official("working", "PreToolUse", "B"), false);
-    assert.deepStrictEqual(updates.slice(-2).map((call) => [call[1], call[2]]), [
-      ["thinking", "UserPromptSubmit"],
-      ["working", "PreToolUse"],
-    ]);
+    assert.deepStrictEqual(
+      updates.slice(-2).map((call) => [call[1], call[2]]),
+      [
+        ["thinking", "UserPromptSubmit"],
+        ["working", "PreToolUse"],
+      ]
+    );
 
     // A fenced JSONL tail is rejected before notification bubbles are cleared.
     const clearCount = clears.length;
@@ -1803,7 +2146,10 @@ describe("agent-runtime-main", () => {
     sessions.set(sessionId, { agentId: "codex", state: "attention" });
     monitor.emit("codex:s1", "attention", "event_msg:task_complete", { turnId: "A" });
 
-    assert.deepStrictEqual(updates.map((call) => call[2]), ["UserPromptSubmit", "Stop"]);
+    assert.deepStrictEqual(
+      updates.map((call) => call[2]),
+      ["UserPromptSubmit", "Stop"]
+    );
   });
 
   it("produces one real state completion for official Stop plus duplicate JSONL terminal", () => {
@@ -1840,7 +2186,9 @@ describe("agent-runtime-main", () => {
       assert.strictEqual(harness.sounds.filter((name) => name === "complete").length, 1);
       assert.strictEqual(harness.stateChanges.filter((name) => name === "attention").length, 1);
       assert.strictEqual(
-        session.recentEvents.filter((entry) => entry.event === "Stop" || entry.event === "event_msg:task_complete").length,
+        session.recentEvents.filter(
+          (entry) => entry.event === "Stop" || entry.event === "event_msg:task_complete"
+        ).length,
         1
       );
       assert.strictEqual(session.state, "idle");
@@ -1933,14 +2281,23 @@ describe("agent-runtime-main", () => {
       // keep a late rollout tail from rebuilding the row.
       currentTime += 11 * 60 * 1000;
       const monitor = runtime.startCodexLogMonitor();
-      monitor.emit(rawSessionId, "attention", "event_msg:task_complete", { turnId: "turn-1", sourcePid: 42 });
+      monitor.emit(rawSessionId, "attention", "event_msg:task_complete", {
+        turnId: "turn-1",
+        sourcePid: 42,
+      });
       assert.ok(!harness.state.sessions.has(sessionId), "late task_complete must not rebuild");
       // A non-start work event (not the metadata-only token_count branch) must
       // reach and be stopped by the tombstone gate.
-      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", { turnId: "turn-1", sourcePid: 42 });
+      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", {
+        turnId: "turn-1",
+        sourcePid: 42,
+      });
       assert.ok(!harness.state.sessions.has(sessionId), "late non-start work must not rebuild");
 
-      monitor.emit(rawSessionId, "thinking", "event_msg:task_started", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "thinking", "event_msg:task_started", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.ok(harness.state.sessions.has(sessionId), "a new turn rebuilds the row");
     } finally {
       runtime.cleanup();
@@ -1969,7 +2326,9 @@ describe("agent-runtime-main", () => {
 
       runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", opts);
       runtime.updateSessionFromServer(sessionId, "idle", "Stop", opts);
-      assert.deepStrictEqual(runtime.getCodexTurnFenceSnapshot(sessionId).closedTurnIds, ["turn-1"]);
+      assert.deepStrictEqual(runtime.getCodexTurnFenceSnapshot(sessionId).closedTurnIds, [
+        "turn-1",
+      ]);
 
       runtime.updateSessionFromServer(sessionId, "sleeping", "SessionEnd", opts);
       assert.ok(!harness.state.sessions.has(sessionId));
@@ -2023,7 +2382,10 @@ describe("agent-runtime-main", () => {
       // event that follows.
       currentTime += 11 * 60 * 1000;
       const monitor = runtime.startCodexLogMonitor();
-      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "working");
     } finally {
       runtime.cleanup();
@@ -2063,12 +2425,18 @@ describe("agent-runtime-main", () => {
 
       currentTime += 11 * 60 * 1000;
       const monitor = runtime.startCodexLogMonitor();
-      monitor.emit(rawSessionId, "thinking", "event_msg:task_started", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "thinking", "event_msg:task_started", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.ok(harness.state.sessions.has(sessionId));
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "thinking");
 
       // The same new turn's later rollout events must still flow through.
-      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "working");
     } finally {
       runtime.cleanup();
@@ -2116,7 +2484,10 @@ describe("agent-runtime-main", () => {
       // processed normally. Move past the official-activity TTL to isolate it.
       currentTime += 11 * 60 * 1000;
       const monitor = runtime.startCodexLogMonitor();
-      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "working");
     } finally {
       runtime.cleanup();
@@ -2155,14 +2526,20 @@ describe("agent-runtime-main", () => {
       assert.ok(!harness.state.sessions.has(sessionId));
 
       currentTime += 11 * 60 * 1000;
-      runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", { ...opts, turnId: "turn-2" });
+      runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
+        ...opts,
+        turnId: "turn-2",
+      });
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "thinking");
 
       const monitor = runtime.startCodexLogMonitor();
       // Past the official-activity TTL so the JSONL event is not suppressed as a
       // duplicate; only the released tombstone governs it.
       currentTime += 11 * 60 * 1000;
-      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "working");
     } finally {
       runtime.cleanup();
@@ -2211,7 +2588,10 @@ describe("agent-runtime-main", () => {
       assert.ok(harness.state.sessions.has(sessionId), "synthetic turn start must rebuild");
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "thinking");
 
-      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", { turnId: "turn-2", sourcePid: 42 });
+      monitor.emit(rawSessionId, "working", "event_msg:exec_command_end", {
+        turnId: "turn-2",
+        sourcePid: 42,
+      });
       assert.strictEqual(harness.state.sessions.get(sessionId).state, "working");
     } finally {
       runtime.cleanup();
@@ -2254,10 +2634,16 @@ describe("agent-runtime-main", () => {
       const monitor = runtime.startCodexLogMonitor();
       // A start for the already-closed turn is fence-rejected; it must not
       // release the tombstone, or the following housekeeping event rebuilds.
-      monitor.emit(rawSessionId, "thinking", "event_msg:task_started", { turnId: "turn-1", sourcePid: 42 });
+      monitor.emit(rawSessionId, "thinking", "event_msg:task_started", {
+        turnId: "turn-1",
+        sourcePid: 42,
+      });
       assert.ok(!harness.state.sessions.has(sessionId), "late closed-turn start must not rebuild");
       monitor.emit(rawSessionId, "sweeping", "event_msg:context_compacted", { sourcePid: 42 });
-      assert.ok(!harness.state.sessions.has(sessionId), "housekeeping must not rebuild after a rejected start");
+      assert.ok(
+        !harness.state.sessions.has(sessionId),
+        "housekeeping must not rebuild after a rejected start"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -2298,12 +2684,21 @@ describe("agent-runtime-main", () => {
       assert.ok(!harness.state.sessions.has(sessionId), "tool events must stay suppressed");
       runtime.updateSessionFromServer(sessionId, "idle", "Stop", opts);
       assert.ok(!harness.state.sessions.has(sessionId), "Stop must stay suppressed");
-      assert.deepStrictEqual(harness.sounds.filter((name) => name === "complete"), []);
+      assert.deepStrictEqual(
+        harness.sounds.filter((name) => name === "complete"),
+        []
+      );
 
       // A normal prompt after SessionEnd releases the sid and builds normally.
       runtime.updateSessionFromServer(sessionId, "sleeping", "SessionEnd", opts);
-      runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", { ...opts, turnId: "turn-2" });
-      assert.ok(harness.state.sessions.has(sessionId), "a normal prompt after SessionEnd must release suppression");
+      runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
+        ...opts,
+        turnId: "turn-2",
+      });
+      assert.ok(
+        harness.state.sessions.has(sessionId),
+        "a normal prompt after SessionEnd must release suppression"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -2342,7 +2737,10 @@ describe("agent-runtime-main", () => {
         codexInternalThread: CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS,
       });
       assert.ok(!harness.state.sessions.has(sessionId), "the existing row must be dismissed");
-      assert.deepStrictEqual(harness.sounds.filter((name) => name === "complete"), []);
+      assert.deepStrictEqual(
+        harness.sounds.filter((name) => name === "complete"),
+        []
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -2352,14 +2750,16 @@ describe("agent-runtime-main", () => {
   it("a recognized internal thread cannot recover a row from pending agent-exit evidence", () => {
     const instances = [];
     const alive = new Set([42]);
-    const harness = makeRealStateHarness({ ctxOverrides: {
-      processKill: (pid) => {
-        if (alive.has(pid)) return true;
-        const error = new Error("synthetic dead process");
-        error.code = "ESRCH";
-        throw error;
+    const harness = makeRealStateHarness({
+      ctxOverrides: {
+        processKill: (pid) => {
+          if (alive.has(pid)) return true;
+          const error = new Error("synthetic dead process");
+          error.code = "ESRCH";
+          throw error;
+        },
       },
-    } });
+    });
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
       loadCodexAgent: () => ({ id: "codex" }),
@@ -2389,7 +2789,12 @@ describe("agent-runtime-main", () => {
       harness.state.cleanStaleSessions();
       assert.strictEqual(harness.state.sessions.has(sessionId), false);
       assert.strictEqual(
-        harness.state.hasRecoverableCodexProcessExit(sessionId, { turnId: "turn-1", transcriptPath }), true);
+        harness.state.hasRecoverableCodexProcessExit(sessionId, {
+          turnId: "turn-1",
+          transcriptPath,
+        }),
+        true
+      );
 
       runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
         ...opts,
@@ -2397,12 +2802,23 @@ describe("agent-runtime-main", () => {
       });
 
       monitor.options.onActivity(rawSessionId, "thinking", "event_msg:agent_reasoning", {
-        turnId: "turn-1", transcriptPath, recapOccurredAt: Date.now(),
+        turnId: "turn-1",
+        transcriptPath,
+        recapOccurredAt: Date.now(),
       });
-      assert.strictEqual(harness.state.sessions.has(sessionId), false, "internal work cannot recover a row");
       assert.strictEqual(
-        harness.state.hasRecoverableCodexProcessExit(sessionId, { turnId: "turn-1", transcriptPath }), true,
-        "the recovery record is not consumed by a hidden thread");
+        harness.state.sessions.has(sessionId),
+        false,
+        "internal work cannot recover a row"
+      );
+      assert.strictEqual(
+        harness.state.hasRecoverableCodexProcessExit(sessionId, {
+          turnId: "turn-1",
+          transcriptPath,
+        }),
+        true,
+        "the recovery record is not consumed by a hidden thread"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -2460,12 +2876,25 @@ describe("agent-runtime-main", () => {
       });
 
       assert.ok(!harness.state.sessions.has(sessionId));
-      assert.deepStrictEqual(archiveLifecycle, [], "recognition must not run the archive automation lifecycle");
+      assert.deepStrictEqual(
+        archiveLifecycle,
+        [],
+        "recognition must not run the archive automation lifecycle"
+      );
       assert.deepStrictEqual(recapCalls, [], "recognition must not record a recap event");
       assert.strictEqual(harness.sounds.filter((name) => name === "complete").length, soundsBefore);
-      assert.deepStrictEqual(notifyClears.map(([sid]) => sid), [sessionId]);
-      assert.deepStrictEqual(userInputClears.map(([sid]) => sid), [sessionId]);
-      assert.deepStrictEqual(permissionClears.map(([sid]) => sid), [sessionId]);
+      assert.deepStrictEqual(
+        notifyClears.map(([sid]) => sid),
+        [sessionId]
+      );
+      assert.deepStrictEqual(
+        userInputClears.map(([sid]) => sid),
+        [sessionId]
+      );
+      assert.deepStrictEqual(
+        permissionClears.map(([sid]) => sid),
+        [sessionId]
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -2592,49 +3021,103 @@ describe("agent-runtime-main", () => {
       onCodexArchiveLifecycleEnd: (event) => lifecycleEnds.push(event),
     });
     const optsFor = (rawSessionId) => ({
-      agentId: "codex", hookSource: "codex-official", profileId: "local", rawSessionId,
-      cwd: "C:\\project", sourcePid: 42, agentPid: 84,
-      codexOriginator: "codex_work_desktop", turnId: `turn-${rawSessionId}`,
+      agentId: "codex",
+      hookSource: "codex-official",
+      profileId: "local",
+      rawSessionId,
+      cwd: "C:\\project",
+      sourcePid: 42,
+      agentPid: 84,
+      codexOriginator: "codex_work_desktop",
+      turnId: `turn-${rawSessionId}`,
     });
     try {
       const peers = ["codex:real-a", "codex:real-b", "codex:real-c"];
       for (const raw of peers) {
-        runtime.updateSessionFromServer(localSessionKey(raw), "thinking", "UserPromptSubmit", optsFor(raw));
-        runtime.updateSessionFromServer(localSessionKey(raw), "working", "PreToolUse", optsFor(raw));
+        runtime.updateSessionFromServer(
+          localSessionKey(raw),
+          "thinking",
+          "UserPromptSubmit",
+          optsFor(raw)
+        );
+        runtime.updateSessionFromServer(
+          localSessionKey(raw),
+          "working",
+          "PreToolUse",
+          optsFor(raw)
+        );
       }
-      const before = peers.map((raw) => JSON.stringify(harness.state.sessions.get(localSessionKey(raw))));
-      const raw = "codex:title-refresh", id = localSessionKey(raw), opts = optsFor(raw);
+      const before = peers.map((peerRaw) =>
+        JSON.stringify(harness.state.sessions.get(localSessionKey(peerRaw)))
+      );
+      const raw = "codex:title-refresh",
+        id = localSessionKey(raw),
+        opts = optsFor(raw);
       // A delayed recognition must remove only the row that slipped in earlier.
       runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", opts);
       assert.strictEqual(harness.state.sessions.size, 4);
       const completeBefore = harness.sounds.filter((name) => name === "complete").length;
       runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", {
-        ...opts, codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
+        ...opts,
+        codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
       });
-      for (const [state, event] of [["idle", "Stop"], ["idle", "Interrupt"], ["working", "PreToolUse"]]) {
+      for (const [state, event] of [
+        ["idle", "Stop"],
+        ["idle", "Interrupt"],
+        ["working", "PreToolUse"],
+      ]) {
         runtime.updateSessionFromServer(id, state, event, opts);
-        assert.strictEqual(harness.state.sessions.has(id), false, `${event} cannot recreate the recognized title thread`);
+        assert.strictEqual(
+          harness.state.sessions.has(id),
+          false,
+          `${event} cannot recreate the recognized title thread`
+        );
       }
       peers.forEach((peer, index) => {
-        assert.strictEqual(JSON.stringify(harness.state.sessions.get(localSessionKey(peer))), before[index]);
+        assert.strictEqual(
+          JSON.stringify(harness.state.sessions.get(localSessionKey(peer))),
+          before[index]
+        );
       });
       const rows = harness.state.buildSessionSnapshot().sessions;
       assert.strictEqual(rows.length, 3);
-      assert.ok(rows.every((row) => !row.hiddenFromHud && row.state === "working" && row.agentId === "codex"));
-      assert.strictEqual(harness.sounds.filter((name) => name === "complete").length, completeBefore);
-      assert.deepStrictEqual(lifecycleEnds, [], "title recognition is not an archive automation lifecycle");
+      assert.ok(
+        rows.every(
+          (row) => !row.hiddenFromHud && row.state === "working" && row.agentId === "codex"
+        )
+      );
+      assert.strictEqual(
+        harness.sounds.filter((name) => name === "complete").length,
+        completeBefore
+      );
+      assert.deepStrictEqual(
+        lifecycleEnds,
+        [],
+        "title recognition is not an archive automation lifecycle"
+      );
 
       runtime.updateSessionFromServer(id, "sleeping", "SessionEnd", opts);
       assert.strictEqual(harness.state.sessions.has(id), false);
-      runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", { ...opts, turnId: "next-real-user-turn" });
-      assert.strictEqual(harness.state.sessions.get(id).state, "thinking", "a normal prompt after SessionEnd releases only that thread's suppression");
+      runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", {
+        ...opts,
+        turnId: "next-real-user-turn",
+      });
+      assert.strictEqual(
+        harness.state.sessions.get(id).state,
+        "thinking",
+        "a normal prompt after SessionEnd releases only that thread's suppression"
+      );
       assert.strictEqual(harness.state.sessions.size, 4);
     } finally {
-      runtime.cleanup(); harness.state.cleanup();
+      runtime.cleanup();
+      harness.state.cleanup();
     }
   });
 
-  for (const kind of [CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS, CODEX_INTERNAL_THREAD_TITLE_REFRESH]) {
+  for (const kind of [
+    CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS,
+    CODEX_INTERNAL_THREAD_TITLE_REFRESH,
+  ]) {
     it(`PR #1253 follow-up: drops late official events after an internal thread ends (${kind})`, () => {
       const harness = makeRealStateHarness();
       const forwardedEvents = [];
@@ -2650,24 +3133,43 @@ describe("agent-runtime-main", () => {
       const rawSessionId = `codex:ended-internal-${kind}`;
       const sessionId = localSessionKey(rawSessionId);
       const opts = {
-        agentId: "codex", hookSource: "codex-official", profileId: "local",
-        rawSessionId, sourcePid: 42, turnId: "internal-turn",
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId,
+        sourcePid: 42,
+        turnId: "internal-turn",
       };
       try {
         runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
-          ...opts, codexInternalThread: kind,
+          ...opts,
+          codexInternalThread: kind,
         });
         assert.strictEqual(harness.state.sessions.has(sessionId), false);
         runtime.updateSessionFromServer(sessionId, "sleeping", "SessionEnd", opts);
         for (const [state, event] of [
-          ["idle", "Stop"], ["idle", "Interrupt"], ["working", "PreToolUse"],
-          ["working", "PostToolUse"], ["sleeping", "SessionEnd"],
+          ["idle", "Stop"],
+          ["idle", "Interrupt"],
+          ["working", "PreToolUse"],
+          ["working", "PostToolUse"],
+          ["sleeping", "SessionEnd"],
         ]) {
           runtime.updateSessionFromServer(sessionId, state, event, opts);
-          assert.strictEqual(harness.state.sessions.has(sessionId), false, `${event} must not recreate an ended internal thread`);
+          assert.strictEqual(
+            harness.state.sessions.has(sessionId),
+            false,
+            `${event} must not recreate an ended internal thread`
+          );
         }
-        assert.deepStrictEqual(forwardedEvents, ["SessionEnd"], "only the active thread's SessionEnd flows through");
-        assert.deepStrictEqual(harness.sounds.filter((name) => name === "complete"), []);
+        assert.deepStrictEqual(
+          forwardedEvents,
+          ["SessionEnd"],
+          "only the active thread's SessionEnd flows through"
+        );
+        assert.deepStrictEqual(
+          harness.sounds.filter((name) => name === "complete"),
+          []
+        );
         assert.ok(logs.includes(`codex-internal-thread recognize sid=${sessionId} kind=${kind}`));
       } finally {
         runtime.cleanup();
@@ -2685,21 +3187,38 @@ describe("agent-runtime-main", () => {
         const rawSessionId = `codex:reused-internal-${kind}`;
         const sessionId = localSessionKey(rawSessionId);
         const opts = {
-          agentId: "codex", hookSource: "codex-official", profileId: "local",
-          rawSessionId, sourcePid: 42, turnId: "internal-turn",
+          agentId: "codex",
+          hookSource: "codex-official",
+          profileId: "local",
+          rawSessionId,
+          sourcePid: 42,
+          turnId: "internal-turn",
         };
         try {
           runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
-            ...opts, codexInternalThread: kind,
+            ...opts,
+            codexInternalThread: kind,
           });
           runtime.updateSessionFromServer(sessionId, "sleeping", "SessionEnd", opts);
           if (restart) {
-            runtime.updateSessionFromServer(sessionId, "idle", "SessionStart", { ...opts, turnId: "real-turn" });
-            assert.ok(harness.state.sessions.has(sessionId), "SessionStart releases the ended sid before the prompt");
+            runtime.updateSessionFromServer(sessionId, "idle", "SessionStart", {
+              ...opts,
+              turnId: "real-turn",
+            });
+            assert.ok(
+              harness.state.sessions.has(sessionId),
+              "SessionStart releases the ended sid before the prompt"
+            );
           }
-          runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", { ...opts, turnId: "real-turn" });
+          runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
+            ...opts,
+            turnId: "real-turn",
+          });
           assert.strictEqual(harness.state.sessions.get(sessionId).state, "thinking");
-          runtime.updateSessionFromServer(sessionId, "attention", "Stop", { ...opts, turnId: "real-turn" });
+          runtime.updateSessionFromServer(sessionId, "attention", "Stop", {
+            ...opts,
+            turnId: "real-turn",
+          });
           assert.strictEqual(harness.state.sessions.get(sessionId).state, "idle");
           assert.strictEqual(harness.sounds.filter((name) => name === "complete").length, 1);
         } finally {
@@ -2718,16 +3237,29 @@ describe("agent-runtime-main", () => {
       const rawSessionId = `codex:reactivated-internal-${kind}`;
       const sessionId = localSessionKey(rawSessionId);
       const opts = {
-        agentId: "codex", hookSource: "codex-official", profileId: "local",
-        rawSessionId, sourcePid: 42,
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId,
+        sourcePid: 42,
       };
       try {
-        runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", { ...opts, codexInternalThread: kind });
+        runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
+          ...opts,
+          codexInternalThread: kind,
+        });
         runtime.updateSessionFromServer(sessionId, "sleeping", "SessionEnd", opts);
-        runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", { ...opts, codexInternalThread: kind });
+        runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
+          ...opts,
+          codexInternalThread: kind,
+        });
         runtime.updateSessionFromServer(sessionId, "idle", "SessionStart", opts);
         runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", opts);
-        assert.strictEqual(harness.state.sessions.has(sessionId), false, "reactivation keeps ordinary events suppressed until another SessionEnd");
+        assert.strictEqual(
+          harness.state.sessions.has(sessionId),
+          false,
+          "reactivation keeps ordinary events suppressed until another SessionEnd"
+        );
         runtime.updateSessionFromServer(sessionId, "sleeping", "SessionEnd", opts);
         runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", opts);
         assert.strictEqual(harness.state.sessions.get(sessionId).state, "thinking");
@@ -2756,16 +3288,24 @@ describe("agent-runtime-main", () => {
     try {
       for (const entry of cases) {
         const rawSessionId = `codex:unhidden-${entry.name}`;
-        const opts = { agentId: "codex", hookSource: "codex-official", profileId: "local", rawSessionId,
+        const opts = {
+          agentId: "codex",
+          hookSource: "codex-official",
+          profileId: "local",
+          rawSessionId,
           codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
-          sourcePid: 42, codexOriginator: "codex_work_desktop", ...entry.extra };
+          sourcePid: 42,
+          codexOriginator: "codex_work_desktop",
+          ...entry.extra,
+        };
         const id = makeSessionKey({ profileId: opts.profileId, rawSessionId });
         runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", opts);
         assert.ok(harness.state.sessions.has(id), entry.name);
         assert.strictEqual(harness.state.sessions.get(id).state, "thinking", entry.name);
       }
     } finally {
-      runtime.cleanup(); harness.state.cleanup();
+      runtime.cleanup();
+      harness.state.cleanup();
     }
   });
 
@@ -2774,30 +3314,52 @@ describe("agent-runtime-main", () => {
     const harness = makeRealStateHarness();
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
-      loadCodexAgent: () => ({ id: "codex" }), codexSubagentClassifier: {}, isAgentEnabled: () => true,
+      loadCodexAgent: () => ({ id: "codex" }),
+      codexSubagentClassifier: {},
+      isAgentEnabled: () => true,
       getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
     });
     try {
-      const monitor = runtime.startCodexLogMonitor(), raw = "codex:jsonl-title-marker", id = localSessionKey(raw);
+      const monitor = runtime.startCodexLogMonitor(),
+        raw = "codex:jsonl-title-marker",
+        id = localSessionKey(raw);
       monitor.emit(raw, "thinking", "event_msg:task_started", {
-        turnId: "jsonl-real-turn", sourcePid: 42, agentPid: 84, codexOriginator: "codex_work_desktop",
+        turnId: "jsonl-real-turn",
+        sourcePid: 42,
+        agentPid: 84,
+        codexOriginator: "codex_work_desktop",
         codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
         codex_internal_thread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
       });
-      assert.strictEqual(harness.state.sessions.get(id).state, "thinking", "JSONL cannot supply the official internal-thread marker");
+      assert.strictEqual(
+        harness.state.sessions.get(id).state,
+        "thinking",
+        "JSONL cannot supply the official internal-thread marker"
+      );
 
-      const hiddenRaw = "codex:official-title-marker", hiddenId = localSessionKey(hiddenRaw);
-      const official = { agentId: "codex", profileId: "local", rawSessionId: hiddenRaw, hookSource: "codex-official" };
+      const hiddenRaw = "codex:official-title-marker",
+        hiddenId = localSessionKey(hiddenRaw);
+      const official = {
+        agentId: "codex",
+        profileId: "local",
+        rawSessionId: hiddenRaw,
+        hookSource: "codex-official",
+      };
       runtime.updateSessionFromServer(hiddenId, "thinking", "UserPromptSubmit", {
-        ...official, codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
+        ...official,
+        codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
       });
       // A foreign/nonofficial teardown cannot lift a local official suppression.
-      runtime.updateSessionFromServer(hiddenId, "sleeping", "SessionEnd", { ...official, hookSource: "codex-jsonl" });
+      runtime.updateSessionFromServer(hiddenId, "sleeping", "SessionEnd", {
+        ...official,
+        hookSource: "codex-jsonl",
+      });
       runtime.updateSessionFromServer(hiddenId, "idle", "Stop", official);
       assert.strictEqual(harness.state.sessions.has(hiddenId), false);
     } finally {
-      runtime.cleanup(); harness.state.cleanup();
+      runtime.cleanup();
+      harness.state.cleanup();
     }
   });
 
@@ -2807,29 +3369,67 @@ describe("agent-runtime-main", () => {
       getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
     });
-    const optsFor = (index) => ({ agentId: "codex", profileId: "local", hookSource: "codex-official",
-      rawSessionId: `codex:bounded-title-${index}`, sourcePid: 42, codexOriginator: "codex_work_desktop" });
+    const optsFor = (index) => ({
+      agentId: "codex",
+      profileId: "local",
+      hookSource: "codex-official",
+      rawSessionId: `codex:bounded-title-${index}`,
+      sourcePid: 42,
+      codexOriginator: "codex_work_desktop",
+    });
     try {
       for (let index = 0; index <= 200; index++) {
         const opts = optsFor(index);
-        runtime.updateSessionFromServer(localSessionKey(opts.rawSessionId), "thinking", "UserPromptSubmit", {
-          ...opts, codexInternalThread: index % 2
-            ? CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS : CODEX_INTERNAL_THREAD_TITLE_REFRESH,
-        });
+        runtime.updateSessionFromServer(
+          localSessionKey(opts.rawSessionId),
+          "thinking",
+          "UserPromptSubmit",
+          {
+            ...opts,
+            codexInternalThread:
+              index % 2
+                ? CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS
+                : CODEX_INTERNAL_THREAD_TITLE_REFRESH,
+          }
+        );
       }
       assert.strictEqual(harness.state.sessions.size, 0);
-      const oldest = optsFor(0), retained = optsFor(1), newest = optsFor(200);
+      const oldest = optsFor(0),
+        retained = optsFor(1),
+        newest = optsFor(200);
       for (const opts of [retained, newest]) {
-        runtime.updateSessionFromServer(localSessionKey(opts.rawSessionId), "thinking", "UserPromptSubmit", opts);
+        runtime.updateSessionFromServer(
+          localSessionKey(opts.rawSessionId),
+          "thinking",
+          "UserPromptSubmit",
+          opts
+        );
         assert.strictEqual(harness.state.sessions.has(localSessionKey(opts.rawSessionId)), false);
       }
-      runtime.updateSessionFromServer(localSessionKey(oldest.rawSessionId), "thinking", "UserPromptSubmit", oldest);
-      assert.ok(harness.state.sessions.has(localSessionKey(oldest.rawSessionId)), "only the oldest entry is evicted after 201 recognized threads");
+      runtime.updateSessionFromServer(
+        localSessionKey(oldest.rawSessionId),
+        "thinking",
+        "UserPromptSubmit",
+        oldest
+      );
+      assert.ok(
+        harness.state.sessions.has(localSessionKey(oldest.rawSessionId)),
+        "only the oldest entry is evicted after 201 recognized threads"
+      );
       runtime.cleanup();
-      runtime.updateSessionFromServer(localSessionKey(newest.rawSessionId), "thinking", "UserPromptSubmit", newest);
-      assert.ok(harness.state.sessions.has(localSessionKey(newest.rawSessionId)), "runtime cleanup clears the shared suppression set");
+      runtime.updateSessionFromServer(
+        localSessionKey(newest.rawSessionId),
+        "thinking",
+        "UserPromptSubmit",
+        newest
+      );
+      assert.ok(
+        harness.state.sessions.has(localSessionKey(newest.rawSessionId)),
+        "runtime cleanup clears the shared suppression set"
+      );
     } finally {
-      runtime.cleanup(); harness.state.cleanup();
+      runtime.cleanup();
+      harness.state.cleanup();
     }
   });
 
@@ -2840,38 +3440,70 @@ describe("agent-runtime-main", () => {
       updateSession: (...args) => harness.state.updateSession(...args),
     });
     const optsFor = (index) => ({
-      agentId: "codex", profileId: "local", hookSource: "codex-official",
-      rawSessionId: `codex:ended-bound-${index}`, sourcePid: 42,
+      agentId: "codex",
+      profileId: "local",
+      hookSource: "codex-official",
+      rawSessionId: `codex:ended-bound-${index}`,
+      sourcePid: 42,
     });
     try {
       for (let index = 0; index < 200; index++) {
         const opts = optsFor(index);
-        runtime.updateSessionFromServer(localSessionKey(opts.rawSessionId), "thinking", "UserPromptSubmit", {
-          ...opts, codexInternalThread: index % 2
-            ? CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS : CODEX_INTERNAL_THREAD_TITLE_REFRESH,
-        });
+        runtime.updateSessionFromServer(
+          localSessionKey(opts.rawSessionId),
+          "thinking",
+          "UserPromptSubmit",
+          {
+            ...opts,
+            codexInternalThread:
+              index % 2
+                ? CODEX_INTERNAL_THREAD_AMBIENT_SUGGESTIONS
+                : CODEX_INTERNAL_THREAD_TITLE_REFRESH,
+          }
+        );
       }
       for (const index of [0, 2]) {
         const opts = optsFor(index);
-        runtime.updateSessionFromServer(localSessionKey(opts.rawSessionId), "sleeping", "SessionEnd", opts);
+        runtime.updateSessionFromServer(
+          localSessionKey(opts.rawSessionId),
+          "sleeping",
+          "SessionEnd",
+          opts
+        );
       }
       const newest = optsFor(200);
-      runtime.updateSessionFromServer(localSessionKey(newest.rawSessionId), "thinking", "UserPromptSubmit", {
-        ...newest, codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
-      });
+      runtime.updateSessionFromServer(
+        localSessionKey(newest.rawSessionId),
+        "thinking",
+        "UserPromptSubmit",
+        {
+          ...newest,
+          codexInternalThread: CODEX_INTERNAL_THREAD_TITLE_REFRESH,
+        }
+      );
       const oldest = optsFor(0);
       runtime.updateSessionFromServer(localSessionKey(oldest.rawSessionId), "idle", "Stop", oldest);
-      assert.ok(harness.state.sessions.has(localSessionKey(oldest.rawSessionId)), "SessionEnd must not refresh FIFO order: the oldest ended entry is evicted");
+      assert.ok(
+        harness.state.sessions.has(localSessionKey(oldest.rawSessionId)),
+        "SessionEnd must not refresh FIFO order: the oldest ended entry is evicted"
+      );
       for (const index of [1, 2, 200]) {
         const opts = optsFor(index);
         runtime.updateSessionFromServer(localSessionKey(opts.rawSessionId), "idle", "Stop", opts);
-        assert.strictEqual(harness.state.sessions.has(localSessionKey(opts.rawSessionId)), false, `entry ${index} stays suppressed regardless of active/ended status`);
+        assert.strictEqual(
+          harness.state.sessions.has(localSessionKey(opts.rawSessionId)),
+          false,
+          `entry ${index} stays suppressed regardless of active/ended status`
+        );
       }
       runtime.cleanup();
       for (const index of [2, 200]) {
         const opts = optsFor(index);
         runtime.updateSessionFromServer(localSessionKey(opts.rawSessionId), "idle", "Stop", opts);
-        assert.ok(harness.state.sessions.has(localSessionKey(opts.rawSessionId)), "cleanup clears both ended and active entries");
+        assert.ok(
+          harness.state.sessions.has(localSessionKey(opts.rawSessionId)),
+          "cleanup clears both ended and active entries"
+        );
       }
     } finally {
       runtime.cleanup();
@@ -2960,20 +3592,40 @@ describe("agent-runtime-main", () => {
     const runtime = createAgentRuntimeMain({ codexSubagentClassifier: {} });
     runtime.markCodexOfficialHookSession("codex:s1", "A");
     assert.strictEqual(
-      runtime.shouldSuppressCodexLogEvent("codex:s1", "working", "response_item:function_call", "A"),
+      runtime.shouldSuppressCodexLogEvent(
+        "codex:s1",
+        "working",
+        "response_item:function_call",
+        "A"
+      ),
       true
     );
     assert.strictEqual(
-      runtime.shouldSuppressCodexLogEvent("codex:s1", "working", "response_item:function_call", "B"),
+      runtime.shouldSuppressCodexLogEvent(
+        "codex:s1",
+        "working",
+        "response_item:function_call",
+        "B"
+      ),
       false
     );
     assert.strictEqual(
-      runtime.shouldSuppressCodexLogEvent("codex:s1", "working", "response_item:function_call", null),
+      runtime.shouldSuppressCodexLogEvent(
+        "codex:s1",
+        "working",
+        "response_item:function_call",
+        null
+      ),
       true
     );
     runtime.markCodexOfficialHookSession("codex:s1", null);
     assert.strictEqual(
-      runtime.shouldSuppressCodexLogEvent("codex:s1", "working", "response_item:function_call", "B"),
+      runtime.shouldSuppressCodexLogEvent(
+        "codex:s1",
+        "working",
+        "response_item:function_call",
+        "B"
+      ),
       true
     );
   });
@@ -2993,27 +3645,31 @@ describe("agent-runtime-main", () => {
     });
     const monitor = runtime.startCodexLogMonitor();
     const sessionId = localSessionKey("codex:s1");
-    const official = (state, event, turnId) => runtime.updateSessionFromServer(sessionId, state, event, {
-      agentId: "codex",
-      hookSource: "codex-official",
-      profileId: "local",
-      turnId,
-    });
+    const official = (state, event, turnId) =>
+      runtime.updateSessionFromServer(sessionId, state, event, {
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        turnId,
+      });
 
     official("thinking", "UserPromptSubmit", "A");
     sessions.set(sessionId, { agentId: "codex", state: "working", host: null, headless: false });
     monitor.emit("codex:s1", "attention", "event_msg:task_complete", { turnId: "A" });
-    assert.deepStrictEqual(updates.map((call) => call[2]), ["UserPromptSubmit", "event_msg:task_complete"]);
+    assert.deepStrictEqual(
+      updates.map((call) => call[2]),
+      ["UserPromptSubmit", "event_msg:task_complete"]
+    );
 
     // A late official tail refreshes only A's exact suppression mark. B's
     // fallback start and work remain visible if its official hooks are absent.
     official("working", "PostToolUse", "A");
     monitor.emit("codex:s1", "thinking", "event_msg:task_started", { turnId: "B" });
     monitor.emit("codex:s1", "working", "response_item:function_call", { turnId: "B" });
-    assert.deepStrictEqual(updates.slice(-2).map((call) => call[2]), [
-      "event_msg:task_started",
-      "response_item:function_call",
-    ]);
+    assert.deepStrictEqual(
+      updates.slice(-2).map((call) => call[2]),
+      ["event_msg:task_started", "response_item:function_call"]
+    );
   });
 
   it("accepts a delayed same-turn plan after official Stop without reviving a completed row", () => {
@@ -3030,18 +3686,27 @@ describe("agent-runtime-main", () => {
     });
     const rawSessionId = "codex:late-plan";
     const sessionId = localSessionKey(rawSessionId);
-    const official = (state, event, turnId) => runtime.updateSessionFromServer(sessionId, state, event, {
-      agentId: "codex", hookSource: "codex-official",
-      profileId: "local", rawSessionId, turnId,
-    });
+    const official = (state, event, turnId) =>
+      runtime.updateSessionFromServer(sessionId, state, event, {
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId,
+        turnId,
+      });
     try {
       const monitor = runtime.startCodexLogMonitor();
       official("thinking", "UserPromptSubmit", "A");
       monitor.emit(rawSessionId, "working", "response_item:function_call", {
-        turnId: "A", planProgress: { completed: 4, total: 5 }, planProgressTurnId: "A",
+        turnId: "A",
+        planProgress: { completed: 4, total: 5 },
+        planProgressTurnId: "A",
       });
-      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress,
-        { completed: 4, total: 5, percent: 80 });
+      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress, {
+        completed: 4,
+        total: 5,
+        percent: 80,
+      });
       official("attention", "Stop", "A");
       const session = harness.state.sessions.get(sessionId);
       assert.strictEqual(session.state, "idle");
@@ -3055,7 +3720,9 @@ describe("agent-runtime-main", () => {
       // A JSONL callback that arrives after Stop must be metadata-only, not
       // accepted as a new PostToolUse or an artificial completion.
       monitor.emit(rawSessionId, "working", "response_item:function_call", {
-        turnId: "A", planProgress: { completed: 5, total: 5 }, planProgressTurnId: "A",
+        turnId: "A",
+        planProgress: { completed: 5, total: 5 },
+        planProgressTurnId: "A",
       });
       assert.deepStrictEqual(session.planProgress, { completed: 5, total: 5, percent: 100 });
       assert.strictEqual(session.state, "idle");
@@ -3063,25 +3730,36 @@ describe("agent-runtime-main", () => {
       assert.strictEqual(JSON.stringify(session.recentEvents), recentEvents);
       assert.strictEqual(harness.sounds.length, soundCount);
       monitor.emit(rawSessionId, "idle", "event_msg:token_count", {
-        turnId: "A", planProgress: { completed: 5, total: 5 }, planProgressTurnId: "A",
+        turnId: "A",
+        planProgress: { completed: 5, total: 5 },
+        planProgressTurnId: "A",
       });
       assert.strictEqual(session.planProgress.percent, 100);
       monitor.emit(rawSessionId, "idle", "event_msg:token_count", {
-        turnId: null, planProgress: { completed: 0, total: 5 }, planProgressTurnId: null,
+        turnId: null,
+        planProgress: { completed: 0, total: 5 },
+        planProgressTurnId: null,
       });
       assert.strictEqual(session.planProgress.percent, 100, "ID-less metadata is not trusted");
 
       official("thinking", "UserPromptSubmit", "B");
       assert.strictEqual(harness.state.sessions.get(sessionId).planProgress, null);
       monitor.emit(rawSessionId, "working", "response_item:function_call", {
-        turnId: "A", planProgress: { completed: 5, total: 5 }, planProgressTurnId: "A",
+        turnId: "A",
+        planProgress: { completed: 5, total: 5 },
+        planProgressTurnId: "A",
       });
       assert.strictEqual(harness.state.sessions.get(sessionId).planProgress, null);
       monitor.emit(rawSessionId, "working", "response_item:function_call", {
-        turnId: "B", planProgress: { completed: 1, total: 3 }, planProgressTurnId: "B",
+        turnId: "B",
+        planProgress: { completed: 1, total: 3 },
+        planProgressTurnId: "B",
       });
-      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress,
-        { completed: 1, total: 3, percent: 33 });
+      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress, {
+        completed: 1,
+        total: 3,
+        percent: 33,
+      });
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -3101,24 +3779,38 @@ describe("agent-runtime-main", () => {
     });
     const rawSessionId = "codex:structured-plan";
     const sessionId = localSessionKey(rawSessionId);
-    const official = (state, event, turnId, progress) => runtime.updateSessionFromServer(sessionId, state, event, {
-      agentId: "codex", hookSource: "codex-official", profileId: "local", rawSessionId, turnId,
-      ...(progress === undefined ? {} : { planProgress: progress,
-        planProgressTurnId: turnId, planProgressSource: "codex-official" }),
-    });
+    const official = (state, event, turnId, progress) =>
+      runtime.updateSessionFromServer(sessionId, state, event, {
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId,
+        turnId,
+        ...(progress === undefined
+          ? {}
+          : {
+              planProgress: progress,
+              planProgressTurnId: turnId,
+              planProgressSource: "codex-official",
+            }),
+      });
     const current = () => harness.state.sessions.get(sessionId);
     try {
       const monitor = runtime.startCodexLogMonitor();
       official("thinking", "UserPromptSubmit", "A");
       official("working", "PostToolUse", "A", { completed: 1, total: 3 });
       monitor.emit(rawSessionId, "working", "response_item:custom_tool_call", {
-        turnId: "A", planProgress: null, planProgressTurnId: "A",
+        turnId: "A",
+        planProgress: null,
+        planProgressTurnId: "A",
       });
       assert.deepStrictEqual(current().planProgress, { completed: 1, total: 3, percent: 33 });
       official("working", "PostToolUse", "A", { completed: 3, total: 3 });
       official("attention", "Stop", "A");
       monitor.emit(rawSessionId, "idle", "event_msg:token_count", {
-        turnId: "A", planProgress: { completed: 1, total: 3 }, planProgressTurnId: "A",
+        turnId: "A",
+        planProgress: { completed: 1, total: 3 },
+        planProgressTurnId: "A",
       });
       assert.strictEqual(current().state, "idle");
       assert.deepStrictEqual(current().planProgress, { completed: 3, total: 3, percent: 100 });
@@ -3127,7 +3819,9 @@ describe("agent-runtime-main", () => {
       official("working", "PostToolUse", "A", { completed: 3, total: 3 });
       assert.strictEqual(current().planProgress, null);
       monitor.emit(rawSessionId, "working", "response_item:function_call", {
-        turnId: "B", planProgress: { completed: 1, total: 2 }, planProgressTurnId: "B",
+        turnId: "B",
+        planProgress: { completed: 1, total: 2 },
+        planProgressTurnId: "B",
       });
       assert.deepStrictEqual(current().planProgress, { completed: 1, total: 2, percent: 50 });
     } finally {
@@ -3151,13 +3845,14 @@ describe("agent-runtime-main", () => {
     try {
       const rawSessionId = "codex:stale-plan";
       const sessionId = localSessionKey(rawSessionId);
-      const official = (state, event, turnId) => runtime.updateSessionFromServer(sessionId, state, event, {
-        agentId: "codex",
-        hookSource: "codex-official",
-        profileId: "local",
-        rawSessionId,
-        turnId,
-      });
+      const official = (state, event, turnId) =>
+        runtime.updateSessionFromServer(sessionId, state, event, {
+          agentId: "codex",
+          hookSource: "codex-official",
+          profileId: "local",
+          rawSessionId,
+          turnId,
+        });
       const monitor = runtime.startCodexLogMonitor();
 
       official("thinking", "UserPromptSubmit", "A");
@@ -3166,8 +3861,11 @@ describe("agent-runtime-main", () => {
         planProgress: { completed: 1, total: 2, percent: 50 },
         planProgressTurnId: "A",
       });
-      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress,
-        { completed: 1, total: 2, percent: 50 });
+      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress, {
+        completed: 1,
+        total: 2,
+        percent: 50,
+      });
 
       official("attention", "Stop", "A");
       official("thinking", "UserPromptSubmit", "B");
@@ -3200,7 +3898,8 @@ describe("agent-runtime-main", () => {
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
       loadCodexAgent: () => ({ id: "codex" }),
-      codexSubagentClassifier: {}, isAgentEnabled: () => true,
+      codexSubagentClassifier: {},
+      isAgentEnabled: () => true,
       getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
     });
@@ -3208,13 +3907,19 @@ describe("agent-runtime-main", () => {
     const sessionId = localSessionKey(rawSessionId);
     try {
       runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
-        agentId: "codex", hookSource: "codex-official",
-        profileId: "local", rawSessionId, wslDistro: "Ubuntu", turnId: "A",
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId,
+        wslDistro: "Ubuntu",
+        turnId: "A",
       });
       assert.strictEqual(harness.state.sessions.get(sessionId).wslDistro, "Ubuntu");
       const before = harness.state.sessions.get(sessionId).updatedAt;
       runtime.startCodexLogMonitor().emit(rawSessionId, "idle", "event_msg:token_count", {
-        turnId: "A", planProgressTurnId: "A", planProgress: { completed: 2, total: 2 },
+        turnId: "A",
+        planProgressTurnId: "A",
+        planProgress: { completed: 2, total: 2 },
       });
       assert.strictEqual(harness.state.sessions.get(sessionId).planProgress, null);
       assert.strictEqual(harness.state.sessions.get(sessionId).updatedAt, before);
@@ -3236,7 +3941,8 @@ describe("agent-runtime-main", () => {
       const runtime = createAgentRuntimeMain({
         loadCodexLogMonitor: () => makeFakeMonitorClass(instances),
         loadCodexAgent: () => ({ id: "codex" }),
-        codexSubagentClassifier: {}, isAgentEnabled: () => true,
+        codexSubagentClassifier: {},
+        isAgentEnabled: () => true,
         getStateRuntime: () => harness.state,
         updateSession: (...args) => harness.state.updateSession(...args),
         showCodexUserInputBubble: () => true,
@@ -3245,18 +3951,31 @@ describe("agent-runtime-main", () => {
       const sessionId = localSessionKey(rawSessionId);
       try {
         runtime.updateSessionFromServer(sessionId, "thinking", "UserPromptSubmit", {
-          agentId: "codex", hookSource: "codex-official", profileId: "local",
-          rawSessionId, turnId: "A", ...provenance,
+          agentId: "codex",
+          hookSource: "codex-official",
+          profileId: "local",
+          rawSessionId,
+          turnId: "A",
+          ...provenance,
         });
         const before = harness.state.sessions.get(sessionId).updatedAt;
-        runtime.startCodexLogMonitor().options.onUserInputRequest(rawSessionId, {
-          callId: "question-1",
-          questions: [{ id: "choice", header: "Choice", question: "Continue?", options: [] }],
-          autoResolutionMs: null,
-        }, {
-          turnId: "A", userInputReplay: true, sourcePid: 42, agentPid: 42, cwd: "/repo",
-          planProgress: { completed: 2, total: 4 }, planProgressTurnId: "A",
-        });
+        runtime.startCodexLogMonitor().options.onUserInputRequest(
+          rawSessionId,
+          {
+            callId: "question-1",
+            questions: [{ id: "choice", header: "Choice", question: "Continue?", options: [] }],
+            autoResolutionMs: null,
+          },
+          {
+            turnId: "A",
+            userInputReplay: true,
+            sourcePid: 42,
+            agentPid: 42,
+            cwd: "/repo",
+            planProgress: { completed: 2, total: 4 },
+            planProgressTurnId: "A",
+          }
+        );
         const session = harness.state.sessions.get(sessionId);
         assert.equal(session.planProgress, null);
         assert.equal(session.updatedAt, before);
@@ -3280,12 +3999,19 @@ describe("agent-runtime-main", () => {
       isAgentEnabled: () => true,
       getStateRuntime: () => harness.state,
       updateSession: (...args) => harness.state.updateSession(...args),
-      showCodexUserInputBubble: (input) => { shown.push(input); return true; },
+      showCodexUserInputBubble: (input) => {
+        shown.push(input);
+        return true;
+      },
     });
     const rawSessionId = "codex:recovered-question";
     const sessionId = localSessionKey(rawSessionId);
     const extra = {
-      turnId: "question-turn", userInputReplay: true, sourcePid: 42, agentPid: 42, cwd: "/repo",
+      turnId: "question-turn",
+      userInputReplay: true,
+      sourcePid: 42,
+      agentPid: 42,
+      cwd: "/repo",
       planProgress: { completed: 2, total: 4, percent: 50 },
       planProgressTurnId: "question-turn",
     };
@@ -3295,25 +4021,52 @@ describe("agent-runtime-main", () => {
       // Backfill's metadata-only event arrives before the card exists.
       monitor.emit(rawSessionId, "idle", "event_msg:token_count", extra);
       assert.strictEqual(harness.state.sessions.has(sessionId), false);
-      monitor.options.onUserInputRequest(rawSessionId, {
-        callId: "call1", questions, autoResolutionMs: null,
-      }, extra);
+      monitor.options.onUserInputRequest(
+        rawSessionId,
+        {
+          callId: "call1",
+          questions,
+          autoResolutionMs: null,
+        },
+        extra
+      );
       assert.strictEqual(shown.length, 1);
-      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress,
-        { completed: 2, total: 4, percent: 50 });
+      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress, {
+        completed: 2,
+        total: 4,
+        percent: 50,
+      });
       assert.equal(Object.hasOwn(harness.state.sessions.get(sessionId), "codexTurnId"), false);
-      monitor.options.onUserInputRequest(rawSessionId, {
-        callId: "call-next", questions, autoResolutionMs: null,
-      }, { ...extra, planProgress: { completed: 3, total: 4 } });
-      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress,
-        { completed: 3, total: 4, percent: 75 });
+      monitor.options.onUserInputRequest(
+        rawSessionId,
+        {
+          callId: "call-next",
+          questions,
+          autoResolutionMs: null,
+        },
+        { ...extra, planProgress: { completed: 3, total: 4 } }
+      );
+      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress, {
+        completed: 3,
+        total: 4,
+        percent: 75,
+      });
       // A pending question referencing an older turn cannot take a newer
       // checklist even though both events share the same session key.
-      monitor.options.onUserInputRequest(rawSessionId, {
-        callId: "call2", questions, autoResolutionMs: null,
-      }, { ...extra, turnId: "old-turn" });
-      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress,
-        { completed: 3, total: 4, percent: 75 });
+      monitor.options.onUserInputRequest(
+        rawSessionId,
+        {
+          callId: "call2",
+          questions,
+          autoResolutionMs: null,
+        },
+        { ...extra, turnId: "old-turn" }
+      );
+      assert.deepStrictEqual(harness.state.sessions.get(sessionId).planProgress, {
+        completed: 3,
+        total: 4,
+        percent: 75,
+      });
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -3327,7 +4080,10 @@ describe("agent-runtime-main", () => {
       codexSubagentClassifier: {},
       updateSession: (...args) => updates.push(args),
       getStateRuntime: () => ({
-        clearSessionsByAgent: (...args) => { clearCalls.push(args); return 1; },
+        clearSessionsByAgent: (...args) => {
+          clearCalls.push(args);
+          return 1;
+        },
       }),
     });
 
@@ -3339,7 +4095,10 @@ describe("agent-runtime-main", () => {
     };
     runtime.updateSessionFromServer("remote-session", "idle", "Stop", remoteOpts);
     runtime.updateSessionFromServer("remote-session", "working", "PostToolUse", remoteOpts);
-    assert.deepStrictEqual(updates.map((call) => call[2]), ["Stop", "PostToolUse"]);
+    assert.deepStrictEqual(
+      updates.map((call) => call[2]),
+      ["Stop", "PostToolUse"]
+    );
 
     const localOpts = { ...remoteOpts, profileId: "local" };
     runtime.updateSessionFromServer("local-session", "idle", "Stop", localOpts);
@@ -3355,7 +4114,12 @@ describe("agent-runtime-main", () => {
     let clears = 0;
     const runtime = createAgentRuntimeMain({
       codexSubagentClassifier: {},
-      qoderSessionTitleTracker: { clear: () => { clears++; return 1; } },
+      qoderSessionTitleTracker: {
+        clear: () => {
+          clears++;
+          return 1;
+        },
+      },
       getStateRuntime: () => ({ clearSessionsByAgent: () => 2 }),
     });
     assert.strictEqual(runtime.clearSessionsByAgent("qoder"), 2);
@@ -3429,7 +4193,10 @@ describe("agent-runtime-main", () => {
     runtime.startCodexLogMonitor();
     assert.strictEqual(runtime.getCodexArchiveTracker(), null);
     assert.strictEqual(
-      runtime.shouldSuppressCodexArchive(`codex:${ARCHIVE_UUID.a}`, { agentId: "codex", profileId: "local" }),
+      runtime.shouldSuppressCodexArchive(`codex:${ARCHIVE_UUID.a}`, {
+        agentId: "codex",
+        profileId: "local",
+      }),
       false
     );
     runtime.cleanup();
@@ -3441,14 +4208,15 @@ describe("agent-runtime-main", () => {
     const bare = ARCHIVE_UUID.a;
     const raw = `codex:${bare}`;
     const id = localSessionKey(raw);
-    const official = (state, event) => runtime.updateSessionFromServer(id, state, event, {
-      agentId: "codex",
-      hookSource: "codex-official",
-      profileId: "local",
-      rawSessionId: raw,
-      sourcePid: 42,
-      turnId: "A",
-    });
+    const official = (state, event) =>
+      runtime.updateSessionFromServer(id, state, event, {
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId: raw,
+        sourcePid: 42,
+        turnId: "A",
+      });
     try {
       assert.notStrictEqual(official("working", "UserPromptSubmit"), false);
       assert.notStrictEqual(official("attention", "Stop"), false);
@@ -3473,7 +4241,10 @@ describe("agent-runtime-main", () => {
       fs.unlinkSync(archivedPath);
       await runtime.getCodexArchiveTracker().scanNow();
       assert.notStrictEqual(official("thinking", "UserPromptSubmit"), false);
-      assert.ok(harness.state.sessions.get(id), "fresh activity after unarchive recreates the task");
+      assert.ok(
+        harness.state.sessions.get(id),
+        "fresh activity after unarchive recreates the task"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -3488,14 +4259,16 @@ describe("agent-runtime-main", () => {
     const id = localSessionKey(raw);
     const transcriptPath = path.join(root, "rollout-live.jsonl");
     const alive = new Set([42]);
-    const harness = makeRealStateHarness({ ctxOverrides: {
-      processKill: (pid) => {
-        if (alive.has(pid)) return true;
-        const error = new Error("synthetic dead process");
-        error.code = "ESRCH";
-        throw error;
+    const harness = makeRealStateHarness({
+      ctxOverrides: {
+        processKill: (pid) => {
+          if (alive.has(pid)) return true;
+          const error = new Error("synthetic dead process");
+          error.code = "ESRCH";
+          throw error;
+        },
       },
-    } });
+    });
     const runtime = createAgentRuntimeMain({
       loadCodexLogMonitor: () => makeFakeMonitorClass([]),
       loadCodexAgent: () => ({ id: "codex" }),
@@ -3513,30 +4286,49 @@ describe("agent-runtime-main", () => {
     const monitor = runtime.startCodexLogMonitor();
     try {
       runtime.updateSessionFromServer(id, "thinking", "UserPromptSubmit", {
-        agentId: "codex", hookSource: "codex-official", profileId: "local", rawSessionId: raw,
-        sourcePid: 42, agentPid: 42, transcriptPath, turnId: "A",
+        agentId: "codex",
+        hookSource: "codex-official",
+        profileId: "local",
+        rawSessionId: raw,
+        sourcePid: 42,
+        agentPid: 42,
+        transcriptPath,
+        turnId: "A",
       });
       assert.ok(harness.state.sessions.has(id));
       alive.delete(42);
       harness.state.cleanStaleSessions();
       assert.strictEqual(harness.state.sessions.has(id), false);
       assert.strictEqual(
-        harness.state.hasRecoverableCodexProcessExit(id, { turnId: "A", transcriptPath }), true);
+        harness.state.hasRecoverableCodexProcessExit(id, { turnId: "A", transcriptPath }),
+        true
+      );
 
       writeArchivedRollout(archiveDir, bare);
       await runtime.getCodexArchiveTracker().scanNow();
       assert.strictEqual(
-        harness.state.hasRecoverableCodexProcessExit(id, { turnId: "A", transcriptPath }), false,
-        "archive evidence revokes the outliving recovery record");
-      assert.strictEqual(runtime.getCodexTurnFenceSnapshot(id), null,
-        "archive evidence also clears the retired turn's fence");
+        harness.state.hasRecoverableCodexProcessExit(id, { turnId: "A", transcriptPath }),
+        false,
+        "archive evidence revokes the outliving recovery record"
+      );
+      assert.strictEqual(
+        runtime.getCodexTurnFenceSnapshot(id),
+        null,
+        "archive evidence also clears the retired turn's fence"
+      );
       fs.unlinkSync(path.join(archiveDir, `rollout-2026-03-25T15-10-51-${bare}.jsonl`));
       await runtime.getCodexArchiveTracker().scanNow();
 
       monitor.options.onActivity(raw, "thinking", "event_msg:agent_reasoning", {
-        turnId: "A", transcriptPath, recapOccurredAt: Date.now(),
+        turnId: "A",
+        transcriptPath,
+        recapOccurredAt: Date.now(),
       });
-      assert.strictEqual(harness.state.sessions.has(id), false, "a retired turn cannot come back after unarchive");
+      assert.strictEqual(
+        harness.state.sessions.has(id),
+        false,
+        "a retired turn cannot come back after unarchive"
+      );
     } finally {
       runtime.cleanup();
       harness.state.cleanup();
@@ -3612,22 +4404,42 @@ describe("agent-runtime-main", () => {
     const bare = ARCHIVE_UUID.e;
     const runtime = createAgentRuntimeMain({
       codexSubagentClassifier: {},
-      codexArchiveTracker: { isArchived: (raw) => raw === bare, start() {}, stop() {} },
+      codexArchiveTracker: { isArchived: (candidate) => candidate === bare, start() {}, stop() {} },
     });
     const raw = `codex:${bare}`;
-    assert.strictEqual(runtime.shouldSuppressCodexArchive(raw, { agentId: "codex", profileId: "local" }), true);
+    assert.strictEqual(
+      runtime.shouldSuppressCodexArchive(raw, { agentId: "codex", profileId: "local" }),
+      true
+    );
     assert.strictEqual(runtime.shouldSuppressCodexArchive(bare, { agentId: "codex" }), true);
-    assert.strictEqual(runtime.shouldSuppressCodexArchive(raw, { agentId: "codex", profileId: "profile-a" }), false);
     assert.strictEqual(
-      runtime.shouldSuppressCodexArchive(raw, { agentId: "codex", profileId: "local", wslDistro: "Ubuntu" }),
+      runtime.shouldSuppressCodexArchive(raw, { agentId: "codex", profileId: "profile-a" }),
       false
     );
     assert.strictEqual(
-      runtime.shouldSuppressCodexArchive(raw, { agentId: "codex", profileId: "local", host: "box" }),
+      runtime.shouldSuppressCodexArchive(raw, {
+        agentId: "codex",
+        profileId: "local",
+        wslDistro: "Ubuntu",
+      }),
       false
     );
-    assert.strictEqual(runtime.shouldSuppressCodexArchive(raw, { agentId: "claude-code", profileId: "local" }), false);
-    assert.strictEqual(runtime.shouldSuppressCodexArchive("not-a-uuid", { agentId: "codex", profileId: "local" }), false);
+    assert.strictEqual(
+      runtime.shouldSuppressCodexArchive(raw, {
+        agentId: "codex",
+        profileId: "local",
+        host: "box",
+      }),
+      false
+    );
+    assert.strictEqual(
+      runtime.shouldSuppressCodexArchive(raw, { agentId: "claude-code", profileId: "local" }),
+      false
+    );
+    assert.strictEqual(
+      runtime.shouldSuppressCodexArchive("not-a-uuid", { agentId: "codex", profileId: "local" }),
+      false
+    );
   });
 
   it("gates archived local Codex lifecycle including a late PermissionRequest card", () => {
@@ -3646,7 +4458,12 @@ describe("agent-runtime-main", () => {
       hookSource: "codex-official",
     };
     runtime.updateSessionFromServer(localSessionKey(raw), "working", "PreToolUse", opts);
-    runtime.updateSessionFromServer(localSessionKey(raw), "notification", "PermissionRequest", opts);
+    runtime.updateSessionFromServer(
+      localSessionKey(raw),
+      "notification",
+      "PermissionRequest",
+      opts
+    );
     assert.strictEqual(updates.length, 0);
   });
 
@@ -3701,12 +4518,14 @@ describe("agent-runtime-main", () => {
       writeArchivedRollout(archiveDir, ARCHIVE_UUID.a);
       await runtime.getCodexArchiveTracker().scanNow();
 
-      assert.deepStrictEqual(lifecycleEnds, [{
-        agentId: "codex",
-        sessionId: id,
-        reason: "codex-session-archived",
-        sessionPresent: true,
-      }]);
+      assert.deepStrictEqual(lifecycleEnds, [
+        {
+          agentId: "codex",
+          sessionId: id,
+          reason: "codex-session-archived",
+          sessionPresent: true,
+        },
+      ]);
       assert.strictEqual(harness.state.sessions.get(id), undefined);
       assert.ok(harness.state.sessions.get(otherId), "a sibling task keeps its card");
       assert.strictEqual(
@@ -3747,7 +4566,10 @@ describe("agent-runtime-main", () => {
         updateAccountQuota: (...args) => quotaCalls.push(args),
         updateSessionMetadata: (...args) => metadataCalls.push(args),
       }),
-      showCodexUserInputBubble: (input) => { shown.push(input); return true; },
+      showCodexUserInputBubble: (input) => {
+        shown.push(input);
+        return true;
+      },
       clearCodexUserInputBubbles: (...args) => calls.push(["clear", ...args]),
     });
     const monitor = runtime.startCodexLogMonitor();
@@ -3761,11 +4583,15 @@ describe("agent-runtime-main", () => {
     assert.strictEqual(metadataCalls.length, 1);
     assert.strictEqual(quotaCalls.length, 1);
 
-    monitor.options.onUserInputRequest(raw, {
-      callId: "call-1",
-      questions: [],
-      autoResolutionMs: null,
-    }, { recapOccurredAt: Date.now(), turnId: "A" });
+    monitor.options.onUserInputRequest(
+      raw,
+      {
+        callId: "call-1",
+        questions: [],
+        autoResolutionMs: null,
+      },
+      { recapOccurredAt: Date.now(), turnId: "A" }
+    );
     assert.strictEqual(shown.length, 0);
   });
 
@@ -3779,8 +4605,12 @@ describe("agent-runtime-main", () => {
       isAgentEnabled: () => false,
       codexArchiveTracker: {
         isArchived: () => false,
-        start: () => { starts += 1; },
-        stop: () => { stops += 1; },
+        start: () => {
+          starts += 1;
+        },
+        stop: () => {
+          stops += 1;
+        },
       },
     });
     runtime.startMonitorForAgent("codex");
@@ -3804,7 +4634,13 @@ describe("agent-runtime-main", () => {
       loadCodexLogMonitor: () => makeFakeMonitorClass([]),
       loadCodexAgent: () => ({ id: "codex" }),
       isAgentEnabled: () => false,
-      codexArchiveTracker: { isArchived: () => false, start: () => { starts += 1; }, stop() {} },
+      codexArchiveTracker: {
+        isArchived: () => false,
+        start: () => {
+          starts += 1;
+        },
+        stop() {},
+      },
     });
     runtime.startCodexLogMonitor();
     assert.strictEqual(starts, 0);

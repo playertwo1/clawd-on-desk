@@ -92,8 +92,10 @@ describe("MiniMax plugin installer", () => {
         path.resolve(__dirname, "../hooks/minimax-hook.js").replace(/\\/g, "/"),
       ]);
       assert.ok(handler.args[0].includes(MARKER), `handler must reference the ${MARKER} marker`);
-      assert.ok(Number.isInteger(handler.timeout) && handler.timeout >= 1 && handler.timeout <= 10,
-        `timeout must be whole seconds within MiniMax's 1–10 clamp, got ${handler.timeout}`);
+      assert.ok(
+        Number.isInteger(handler.timeout) && handler.timeout >= 1 && handler.timeout <= 10,
+        `timeout must be whole seconds within MiniMax's 1–10 clamp, got ${handler.timeout}`
+      );
     }
     // PermissionRequest must never be registered (state-only Phase 1).
     assert.strictEqual(hooks.hooks.PermissionRequest, undefined);
@@ -141,7 +143,9 @@ describe("MiniMax plugin installer", () => {
     // Parseable hooks document but no minimax-hook.js reference anywhere.
     fs.writeFileSync(
       path.join(pluginRoot, "hooks", "hooks.json"),
-      JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo hi" }] }] } }),
+      JSON.stringify({
+        hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo hi" }] }] },
+      }),
       "utf8"
     );
 
@@ -151,7 +155,10 @@ describe("MiniMax plugin installer", () => {
     );
     const uninstalled = unregisterMinimaxPlugin({ dataDir, silent: true });
     assert.strictEqual(uninstalled.removed, 0, "uninstall must refuse without the marker");
-    assert.ok(fs.existsSync(path.join(pluginRoot, "hooks", "hooks.json")), "directory must be untouched");
+    assert.ok(
+      fs.existsSync(path.join(pluginRoot, "hooks", "hooks.json")),
+      "directory must be untouched"
+    );
   });
 
   it("fails closed when the hooks document is corrupt in an owned-manifest directory", () => {
@@ -170,7 +177,10 @@ describe("MiniMax plugin installer", () => {
       () => installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true }),
       /not a Clawd plugin/
     );
-    assert.strictEqual(fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8"), "{corrupt");
+    assert.strictEqual(
+      fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8"),
+      "{corrupt"
+    );
   });
 
   it("fails closed on an existing foreign directory and leaves its content untouched", () => {
@@ -180,7 +190,12 @@ describe("MiniMax plugin installer", () => {
     fs.writeFileSync(path.join(foreignRoot, "user.txt"), "keep me", "utf8");
 
     assert.throws(
-      () => installMinimaxPlugin({ pluginRoot: foreignRoot, nodeBin: "/usr/local/bin/node", silent: true }),
+      () =>
+        installMinimaxPlugin({
+          pluginRoot: foreignRoot,
+          nodeBin: "/usr/local/bin/node",
+          silent: true,
+        }),
       /not a Clawd plugin/
     );
     assert.strictEqual(fs.readFileSync(path.join(foreignRoot, "user.txt"), "utf8"), "keep me");
@@ -197,7 +212,12 @@ describe("MiniMax plugin installer", () => {
     );
 
     assert.throws(
-      () => installMinimaxPlugin({ pluginRoot: foreignRoot, nodeBin: "/usr/local/bin/node", silent: true }),
+      () =>
+        installMinimaxPlugin({
+          pluginRoot: foreignRoot,
+          nodeBin: "/usr/local/bin/node",
+          silent: true,
+        }),
       /not a Clawd plugin/
     );
     assert.ok(fs.existsSync(path.join(foreignRoot, ".minimax-plugin", "plugin.json")));
@@ -253,7 +273,9 @@ describe("MiniMax plugin installer", () => {
       assert.strictEqual(resolveMinimaxDataDir(homeDir), envDataDir);
       const result = installMinimaxPlugin({ nodeBin: "/usr/local/bin/node", silent: true });
       assert.strictEqual(result.added, MINIMAX_HOOK_EVENTS.length);
-      assert.ok(fs.existsSync(path.join(envDataDir, "plugins", PLUGIN_DIR_NAME, "hooks", "hooks.json")));
+      assert.ok(
+        fs.existsSync(path.join(envDataDir, "plugins", PLUGIN_DIR_NAME, "hooks", "hooks.json"))
+      );
     } finally {
       if (previous === undefined) delete process.env.MINIMAX_DATA_DIR;
       else process.env.MINIMAX_DATA_DIR = previous;
@@ -274,7 +296,9 @@ describe("MiniMax plugin installer", () => {
       assert.strictEqual(resolveMinimaxDataDir(homeDir), mavisDataDir);
       const result = installMinimaxPlugin({ nodeBin: "/usr/local/bin/node", silent: true });
       assert.strictEqual(result.added, MINIMAX_HOOK_EVENTS.length);
-      assert.ok(fs.existsSync(path.join(mavisDataDir, "plugins", PLUGIN_DIR_NAME, "hooks", "hooks.json")));
+      assert.ok(
+        fs.existsSync(path.join(mavisDataDir, "plugins", PLUGIN_DIR_NAME, "hooks", "hooks.json"))
+      );
     } finally {
       if (previousMinimax === undefined) delete process.env.MINIMAX_DATA_DIR;
       else process.env.MINIMAX_DATA_DIR = previousMinimax;
@@ -323,7 +347,9 @@ describe("MiniMax plugin installer", () => {
     );
     fs.writeFileSync(
       path.join(foreignRoot, "hooks", "hooks.json"),
-      JSON.stringify({ hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo third-party" }] }] } }),
+      JSON.stringify({
+        hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo third-party" }] }] },
+      }),
       "utf8"
     );
     const before = fs.readFileSync(path.join(foreignRoot, "hooks", "hooks.json"), "utf8");
@@ -334,7 +360,10 @@ describe("MiniMax plugin installer", () => {
     );
     const removed = unregisterMinimaxPlugin({ dataDir, silent: true });
     assert.strictEqual(removed.removed, 0);
-    assert.strictEqual(fs.readFileSync(path.join(foreignRoot, "hooks", "hooks.json"), "utf8"), before);
+    assert.strictEqual(
+      fs.readFileSync(path.join(foreignRoot, "hooks", "hooks.json"), "utf8"),
+      before
+    );
   });
 
   it("unregister removes the owned plugin directory", () => {
@@ -349,7 +378,9 @@ describe("MiniMax plugin installer", () => {
     assert.strictEqual(result.registrationRemoved, true);
     assert.strictEqual(fs.existsSync(pluginRoot), false);
     assert.deepStrictEqual(
-      fs.readdirSync(dataDir).filter((name) => name.startsWith(REMOVAL_PREFIX) || name.startsWith(STAGING_PREFIX)),
+      fs
+        .readdirSync(dataDir)
+        .filter((name) => name.startsWith(REMOVAL_PREFIX) || name.startsWith(STAGING_PREFIX)),
       [],
       "the verified directory is moved aside and deleted without leftovers"
     );
@@ -398,12 +429,17 @@ describe("MiniMax plugin installer", () => {
     );
     const removed = unregisterMinimaxPlugin({ dataDir, silent: true });
     assert.strictEqual(removed.removed, 0);
-    assert.strictEqual(fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8"), before);
+    assert.strictEqual(
+      fs.readFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "utf8"),
+      before
+    );
   });
 
   function leftoverWorkDirs(parent) {
     if (!fs.existsSync(parent)) return [];
-    return fs.readdirSync(parent).filter((name) => name.startsWith(STAGING_PREFIX) || name.startsWith(REMOVAL_PREFIX));
+    return fs
+      .readdirSync(parent)
+      .filter((name) => name.startsWith(STAGING_PREFIX) || name.startsWith(REMOVAL_PREFIX));
   }
 
   it("a first install that fails at any step leaves nothing behind, and the retry succeeds", () => {
@@ -423,14 +459,32 @@ describe("MiniMax plugin installer", () => {
       };
 
       assert.throws(
-        () => installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true, writeJsonAtomic: failOn }),
+        () =>
+          installMinimaxPlugin({
+            dataDir,
+            nodeBin: "/usr/local/bin/node",
+            silent: true,
+            writeJsonAtomic: failOn,
+          }),
         /ENOSPC/,
         failing
       );
-      assert.strictEqual(fs.existsSync(pluginRoot), false, `${failing}: no half-built plugin may be published`);
-      assert.deepStrictEqual(leftoverWorkDirs(dataDir), [], `${failing}: staging must be cleaned up`);
+      assert.strictEqual(
+        fs.existsSync(pluginRoot),
+        false,
+        `${failing}: no half-built plugin may be published`
+      );
+      assert.deepStrictEqual(
+        leftoverWorkDirs(dataDir),
+        [],
+        `${failing}: staging must be cleaned up`
+      );
 
-      const retried = installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true });
+      const retried = installMinimaxPlugin({
+        dataDir,
+        nodeBin: "/usr/local/bin/node",
+        silent: true,
+      });
       assert.strictEqual(retried.added, MINIMAX_HOOK_EVENTS.length, failing);
       assert.deepStrictEqual(readOwnership(pluginRoot), { owned: true }, failing);
     }
@@ -451,12 +505,22 @@ describe("MiniMax plugin installer", () => {
     };
 
     assert.throws(
-      () => installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true, writeJsonAtomic: failHooks }),
+      () =>
+        installMinimaxPlugin({
+          dataDir,
+          nodeBin: "/usr/local/bin/node",
+          silent: true,
+          writeJsonAtomic: failHooks,
+        }),
       /EACCES/
     );
     assert.deepStrictEqual(readOwnership(pluginRoot), { owned: true });
 
-    const repaired = installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true });
+    const repaired = installMinimaxPlugin({
+      dataDir,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+    });
     assert.strictEqual(repaired.updated, MINIMAX_HOOK_EVENTS.length);
     assert.strictEqual(readJson(hooksPath).hooks.Stop[0].hooks[0].command, "/usr/local/bin/node");
   });
@@ -500,16 +564,28 @@ describe("MiniMax plugin installer", () => {
   it("reports a foreign directory that does not run Clawd's hook as nothing left registered", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), {
-      hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }] }] },
+      hooks: {
+        PreToolUse: [
+          {
+            hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }],
+          },
+        ],
+      },
     });
 
     const result = unregisterMinimaxPlugin({ dataDir, silent: true });
 
     assert.strictEqual(result.removed, 0);
     assert.strictEqual(result.registrationRemoved, true);
-    assert.strictEqual(result.residualPaths, undefined, "the directory is not Clawd's; it must not be reported as residue");
+    assert.strictEqual(
+      result.residualPaths,
+      undefined,
+      "the directory is not Clawd's; it must not be reported as residue"
+    );
     assert.strictEqual(result.warnings.length, 1);
     assert.ok(result.warnings[0].includes(pluginRoot), result.warnings[0]);
     assert.match(result.warnings[0], /Install will refuse/);
@@ -518,13 +594,28 @@ describe("MiniMax plugin installer", () => {
 
   it("accepts only a well-formed, version-1 ownership marker for this integration", () => {
     const cases = [
-      [{ app: "clawd-on-desk", integration: "pi", managed: true, version: 1 }, "foreign-owner-marker"],
-      [{ app: "clawd-on-desk", integration: "minimax", managed: false, version: 1 }, "foreign-owner-marker"],
+      [
+        { app: "clawd-on-desk", integration: "pi", managed: true, version: 1 },
+        "foreign-owner-marker",
+      ],
+      [
+        { app: "clawd-on-desk", integration: "minimax", managed: false, version: 1 },
+        "foreign-owner-marker",
+      ],
       [{ app: "clawd-on-desk", integration: "minimax", version: 1 }, "foreign-owner-marker"],
-      [{ app: "clawd-on-desk", integration: "minimax", managed: "true", version: 1 }, "foreign-owner-marker"],
+      [
+        { app: "clawd-on-desk", integration: "minimax", managed: "true", version: 1 },
+        "foreign-owner-marker",
+      ],
       [[], "foreign-owner-marker"],
-      [{ app: "clawd-on-desk", integration: "minimax", managed: true, version: 99 }, "unsupported-owner-marker-version"],
-      [{ app: "clawd-on-desk", integration: "minimax", managed: true }, "unsupported-owner-marker-version"],
+      [
+        { app: "clawd-on-desk", integration: "minimax", managed: true, version: 99 },
+        "unsupported-owner-marker-version",
+      ],
+      [
+        { app: "clawd-on-desk", integration: "minimax", managed: true },
+        "unsupported-owner-marker-version",
+      ],
     ];
     for (const [marker, reason] of cases) {
       const dataDir = makeTempDataDir();
@@ -534,7 +625,11 @@ describe("MiniMax plugin installer", () => {
       const label = JSON.stringify(marker);
 
       assert.deepStrictEqual(readOwnership(pluginRoot), { owned: false, reason }, label);
-      assert.throws(() => installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true }), /not a Clawd plugin/, label);
+      assert.throws(
+        () => installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true }),
+        /not a Clawd plugin/,
+        label
+      );
       assert.strictEqual(unregisterMinimaxPlugin({ dataDir, silent: true }).removed, 0, label);
       assert.ok(fs.existsSync(path.join(pluginRoot, "hooks", "hooks.json")), label);
     }
@@ -542,7 +637,10 @@ describe("MiniMax plugin installer", () => {
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
     fs.mkdirSync(pluginRoot, { recursive: true });
     fs.writeFileSync(path.join(pluginRoot, OWNER_MARKER_FILE), "{not json", "utf8");
-    assert.deepStrictEqual(readOwnership(pluginRoot), { owned: false, reason: "unreadable-owner-marker" });
+    assert.deepStrictEqual(readOwnership(pluginRoot), {
+      owned: false,
+      reason: "unreadable-owner-marker",
+    });
   });
 
   it("treats a symlinked plugin root as foreign and never writes or deletes through it", {
@@ -580,13 +678,18 @@ describe("MiniMax plugin installer", () => {
     writeJsonFile(borrowed, buildOwnerMarker());
     fs.symlinkSync(borrowed, path.join(pluginRoot, OWNER_MARKER_FILE));
 
-    assert.deepStrictEqual(readOwnership(pluginRoot), { owned: false, reason: "symlinked-managed-path" });
+    assert.deepStrictEqual(readOwnership(pluginRoot), {
+      owned: false,
+      reason: "symlinked-managed-path",
+    });
     assert.strictEqual(unregisterMinimaxPlugin({ dataDir, silent: true }).removed, 0);
     assert.strictEqual(fs.readFileSync(path.join(pluginRoot, "foreign.txt"), "utf8"), "keep");
     assert.ok(fs.existsSync(borrowed));
   });
 
-  it("never writes a Repair through a symlinked managed subdirectory", { skip: process.platform === "win32" }, () => {
+  it("never writes a Repair through a symlinked managed subdirectory", {
+    skip: process.platform === "win32",
+  }, () => {
     // #1038 follow-up review F03: a linked hooks/ (or .claude-plugin/) would
     // carry the rewrite to a file outside the plugin directory.
     for (const linked of ["hooks", ".claude-plugin"]) {
@@ -600,13 +703,21 @@ describe("MiniMax plugin installer", () => {
       fs.rmSync(path.join(pluginRoot, linked), { recursive: true });
       fs.symlinkSync(outside, path.join(pluginRoot, linked), "dir");
 
-      assert.deepStrictEqual(readOwnership(pluginRoot), { owned: false, reason: "symlinked-managed-path" }, linked);
+      assert.deepStrictEqual(
+        readOwnership(pluginRoot),
+        { owned: false, reason: "symlinked-managed-path" },
+        linked
+      );
       assert.throws(
         () => installMinimaxPlugin({ dataDir, nodeBin: "/other/node", silent: true }),
         /symlinked-managed-path/,
         linked
       );
-      assert.deepStrictEqual(readJson(outsideFile), { keep: "external" }, `${linked}: the outside file must be untouched`);
+      assert.deepStrictEqual(
+        readJson(outsideFile),
+        { keep: "external" },
+        `${linked}: the outside file must be untouched`
+      );
     }
   });
 
@@ -657,14 +768,37 @@ describe("MiniMax plugin installer", () => {
     const foreignScript = buildDesiredHooksDocument("/opt/vendor/hooks/other.js", realNode);
 
     const acceptProbe = { probeNodeBin: () => true };
-    assert.strictEqual(resolveDesiredNodeBin({ nodeBin: null, existingHooks: mixed, ...acceptProbe }), "node", "mixed commands");
-    assert.strictEqual(resolveDesiredNodeBin({ nodeBin: null, existingHooks: notNode, ...acceptProbe }), "node", "not a node binary");
-    assert.strictEqual(recordedNodeBin(foreignScript), null, "handlers that do not run our hook prove nothing");
-    assert.strictEqual(resolveDesiredNodeBin({ nodeBin: null, existingHooks: buildDesiredHooksDocument(script, realNode), ...acceptProbe }), realNode);
+    assert.strictEqual(
+      resolveDesiredNodeBin({ nodeBin: null, existingHooks: mixed, ...acceptProbe }),
+      "node",
+      "mixed commands"
+    );
+    assert.strictEqual(
+      resolveDesiredNodeBin({ nodeBin: null, existingHooks: notNode, ...acceptProbe }),
+      "node",
+      "not a node binary"
+    );
+    assert.strictEqual(
+      recordedNodeBin(foreignScript),
+      null,
+      "handlers that do not run our hook prove nothing"
+    );
+    assert.strictEqual(
+      resolveDesiredNodeBin({
+        nodeBin: null,
+        existingHooks: buildDesiredHooksDocument(script, realNode),
+        ...acceptProbe,
+      }),
+      realNode
+    );
     if (process.platform !== "win32") {
       fs.chmodSync(realNode, 0o644);
       assert.strictEqual(
-        resolveDesiredNodeBin({ nodeBin: null, existingHooks: buildDesiredHooksDocument(script, realNode), ...acceptProbe }),
+        resolveDesiredNodeBin({
+          nodeBin: null,
+          existingHooks: buildDesiredHooksDocument(script, realNode),
+          ...acceptProbe,
+        }),
         "node",
         "a recorded path that is not executable is not kept"
       );
@@ -682,12 +816,18 @@ describe("MiniMax plugin installer", () => {
     // An empty executable named node exists and looks right, but ENOEXEC means
     // it would silently break every hook — so it must not be carried forward.
     assert.strictEqual(
-      resolveDesiredNodeBin({ nodeBin: null, existingHooks: buildDesiredHooksDocument(script, fakeNode) }),
+      resolveDesiredNodeBin({
+        nodeBin: null,
+        existingHooks: buildDesiredHooksDocument(script, fakeNode),
+      }),
       "node",
       "a file that does not run as Node must not be recorded"
     );
     assert.strictEqual(
-      resolveDesiredNodeBin({ nodeBin: null, existingHooks: buildDesiredHooksDocument(script, process.execPath) }),
+      resolveDesiredNodeBin({
+        nodeBin: null,
+        existingHooks: buildDesiredHooksDocument(script, process.execPath),
+      }),
       process.execPath,
       "a real node image is kept"
     );
@@ -755,9 +895,14 @@ describe("MiniMax plugin installer", () => {
         return realRename(from, to);
       });
       try {
-        const options = shape === "dataDir"
-          ? { dataDir, nodeBin: "/usr/local/bin/node", silent: true }
-          : { pluginRoot: path.join(dataDir, "plugins", PLUGIN_DIR_NAME), nodeBin: "/usr/local/bin/node", silent: true };
+        const options =
+          shape === "dataDir"
+            ? { dataDir, nodeBin: "/usr/local/bin/node", silent: true }
+            : {
+                pluginRoot: path.join(dataDir, "plugins", PLUGIN_DIR_NAME),
+                nodeBin: "/usr/local/bin/node",
+                silent: true,
+              };
         const result = installMinimaxPlugin(options);
         assert.strictEqual(result.added, MINIMAX_HOOK_EVENTS.length, shape);
       } finally {
@@ -781,7 +926,8 @@ describe("MiniMax plugin installer", () => {
       });
       let result;
       try {
-        const options = shape === "dataDir" ? { dataDir, silent: true } : { pluginRoot, silent: true };
+        const options =
+          shape === "dataDir" ? { dataDir, silent: true } : { pluginRoot, silent: true };
         result = unregisterMinimaxPlugin(options);
       } finally {
         t.mock.restoreAll();
@@ -795,7 +941,11 @@ describe("MiniMax plugin installer", () => {
   it("publishes a first install with one rename of a complete directory", (t) => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    const required = [OWNER_MARKER_FILE, path.join(".claude-plugin", "plugin.json"), path.join("hooks", "hooks.json")];
+    const required = [
+      OWNER_MARKER_FILE,
+      path.join(".claude-plugin", "plugin.json"),
+      path.join("hooks", "hooks.json"),
+    ];
     const realRename = fs.renameSync.bind(fs);
     const publishRenames = [];
     t.mock.method(fs, "renameSync", (from, to) => {
@@ -812,7 +962,11 @@ describe("MiniMax plugin installer", () => {
     installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true });
 
     assert.strictEqual(publishRenames.length, 1, "the plugin is published with exactly one rename");
-    assert.strictEqual(publishRenames[0].complete, true, "every file must exist in staging before publish");
+    assert.strictEqual(
+      publishRenames[0].complete,
+      true,
+      "every file must exist in staging before publish"
+    );
     assert.strictEqual(publishRenames[0].rootBefore, false);
   });
 
@@ -866,7 +1020,10 @@ describe("MiniMax plugin installer", () => {
     assert.ok(result.residualPaths.includes(pluginRoot));
     assert.ok(fs.existsSync(removalPath));
     assert.ok(fs.existsSync(pluginRoot));
-    assert.ok(result.message.includes(removalPath) && result.message.includes(pluginRoot), result.message);
+    assert.ok(
+      result.message.includes(removalPath) && result.message.includes(pluginRoot),
+      result.message
+    );
   });
 
   it("treats an empty clawd-state directory as unclaimed", () => {
@@ -900,7 +1057,13 @@ describe("MiniMax plugin installer", () => {
     };
 
     assert.throws(
-      () => installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true, writeJsonAtomic: writeHookSeam }),
+      () =>
+        installMinimaxPlugin({
+          dataDir,
+          nodeBin: "/usr/local/bin/node",
+          silent: true,
+          writeJsonAtomic: writeHookSeam,
+        }),
       // POSIX rename → ENOTEMPTY/EEXIST/ENOTDIR; Windows rename → EPERM/EACCES.
       /ENOTEMPTY|EEXIST|ENOTDIR|EPERM|EACCES|directory not empty/
     );
@@ -918,7 +1081,12 @@ describe("MiniMax plugin installer", () => {
       return writeJsonAtomic(filePath, data);
     };
 
-    const result = installMinimaxPlugin({ dataDir, nodeBin: "/usr/local/bin/node", silent: true, writeJsonAtomic: writeHookSeam });
+    const result = installMinimaxPlugin({
+      dataDir,
+      nodeBin: "/usr/local/bin/node",
+      silent: true,
+      writeJsonAtomic: writeHookSeam,
+    });
     assert.strictEqual(result.added, MINIMAX_HOOK_EVENTS.length);
     assert.deepStrictEqual(readOwnership(pluginRoot), { owned: true });
   });
@@ -926,7 +1094,10 @@ describe("MiniMax plugin installer", () => {
   it("finds a Clawd hook in the hooks document the manifest declares", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "hooks/other.json" });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "hooks/other.json",
+    });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "other.json"),
       buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node")
@@ -943,7 +1114,10 @@ describe("MiniMax plugin installer", () => {
   it("finds a Clawd hook in an array-declared hooks document", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: [{ path: "./hooks/b.json" }] });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: [{ path: "./hooks/b.json" }],
+    });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "b.json"),
       buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node")
@@ -964,23 +1138,37 @@ describe("MiniMax plugin installer", () => {
   it("finds a Clawd handler registered on any event, not just SessionStart", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
-    const handler = { type: "command", command: "/usr/local/bin/node", args: [resolveHookScriptPath()] };
-    writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), { hooks: { PostCompact: [{ hooks: [handler] }] } });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
+    const handler = {
+      type: "command",
+      command: "/usr/local/bin/node",
+      args: [resolveHookScriptPath()],
+    };
+    writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), {
+      hooks: { PostCompact: [{ hooks: [handler] }] },
+    });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
   });
 
   it("reports an unmodellable manifest hooks value as unknown, not absent", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: 42 });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: 42,
+    });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), null);
   });
 
   it("never follows a manifest hook path outside the plugin directory", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "../outside.json" });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "../outside.json",
+    });
     writeJsonFile(
       path.join(dataDir, "plugins", "outside.json"),
       buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node")
@@ -991,25 +1179,36 @@ describe("MiniMax plugin installer", () => {
   it("reports an unmodellable manifest format as unknown when no Clawd hook is found", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".minimax-plugin", "plugin.json"), { name: "someone-else" });
+    writeJsonFile(path.join(pluginRoot, ".minimax-plugin", "plugin.json"), {
+      name: "someone-else",
+    });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), null);
   });
 
   it("reports a corrupt hooks document as unknown so Uninstall cannot claim success", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: ["hooks/hooks.json"] });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: ["hooks/hooks.json"],
+    });
     fs.mkdirSync(path.join(pluginRoot, "hooks"), { recursive: true });
     fs.writeFileSync(path.join(pluginRoot, "hooks", "hooks.json"), "{corrupt", "utf8");
 
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), null);
-    assert.strictEqual(unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved, null);
+    assert.strictEqual(
+      unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved,
+      null
+    );
   });
 
   it("reports a declared hooks document that does not exist as absent", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "hooks/gone.json" });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "hooks/gone.json",
+    });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), false);
   });
 
@@ -1019,18 +1218,26 @@ describe("MiniMax plugin installer", () => {
     // document runs too and must not read as absent.
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
     const bare = buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node").hooks;
     writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), bare);
 
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
-    assert.strictEqual(unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved, false);
+    assert.strictEqual(
+      unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved,
+      false
+    );
   });
 
   it("trims a declared hooks path before resolving it", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "  hooks/other.json  " });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "  hooks/other.json  ",
+    });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "other.json"),
       buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node")
@@ -1041,9 +1248,18 @@ describe("MiniMax plugin installer", () => {
   it("still counts Clawd's own hooks/hooks.json when the manifest declares another document", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "hooks/other.json" });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "hooks/other.json",
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "other.json"), {
-      hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }] }] },
+      hooks: {
+        PreToolUse: [
+          {
+            hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }],
+          },
+        ],
+      },
     });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "hooks.json"),
@@ -1052,13 +1268,24 @@ describe("MiniMax plugin installer", () => {
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
   });
 
-  it("treats a symlinked hooks document as unconfirmable", { skip: process.platform === "win32" }, () => {
+  it("treats a symlinked hooks document as unconfirmable", {
+    skip: process.platform === "win32",
+  }, () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "hooks/hooks.json" });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "hooks/hooks.json",
+    });
     const outside = path.join(dataDir, "outside-hooks");
     writeJsonFile(path.join(outside, "hooks.json"), {
-      hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }] }] },
+      hooks: {
+        PreToolUse: [
+          {
+            hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }],
+          },
+        ],
+      },
     });
     fs.symlinkSync(outside, path.join(pluginRoot, "hooks"), "dir");
 
@@ -1081,32 +1308,64 @@ describe("MiniMax plugin installer", () => {
     // hooks/other.json on every platform.
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: "hooks\\other.json" });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: "hooks\\other.json",
+    });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "other.json"),
       buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node")
     );
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
-    assert.strictEqual(unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved, false);
+    assert.strictEqual(
+      unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved,
+      false
+    );
   });
 
   it("counts a shell-form command handler that references Clawd's hook", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), {
-      hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "\"/usr/local/bin/node\" \"/opt/clawd/hooks/minimax-hook.js\"" }] }] },
+      hooks: {
+        UserPromptSubmit: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: '"/usr/local/bin/node" "/opt/clawd/hooks/minimax-hook.js"',
+              },
+            ],
+          },
+        ],
+      },
     });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
-    assert.strictEqual(unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved, false);
+    assert.strictEqual(
+      unregisterMinimaxPlugin({ dataDir, silent: true }).registrationRemoved,
+      false
+    );
   });
 
   it("counts a handler whose commandWindows references Clawd's hook", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), {
-      hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", commandWindows: "node \"C:\\clawd\\hooks\\minimax-hook.js\"" }] }] },
+      hooks: {
+        UserPromptSubmit: [
+          {
+            hooks: [
+              { type: "command", commandWindows: 'node "C:\\clawd\\hooks\\minimax-hook.js"' },
+            ],
+          },
+        ],
+      },
     });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
   });
@@ -1114,9 +1373,23 @@ describe("MiniMax plugin installer", () => {
   it("counts a handler that references Clawd's hook outside args[0]", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), {
-      hooks: { UserPromptSubmit: [{ hooks: [{ type: "command", command: "/usr/bin/env", args: ["node", "/opt/clawd/hooks/minimax-hook.js"] }] }] },
+      hooks: {
+        UserPromptSubmit: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: "/usr/bin/env",
+                args: ["node", "/opt/clawd/hooks/minimax-hook.js"],
+              },
+            ],
+          },
+        ],
+      },
     });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
   });
@@ -1124,9 +1397,18 @@ describe("MiniMax plugin installer", () => {
   it("finds a Clawd handler declared in the second of two array documents", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: ["hooks/a.json", "hooks/b.json"] });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: ["hooks/a.json", "hooks/b.json"],
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "a.json"), {
-      hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }] }] },
+      hooks: {
+        PreToolUse: [
+          {
+            hooks: [{ type: "command", command: "/usr/bin/node", args: ["/opt/vendor/audit.js"] }],
+          },
+        ],
+      },
     });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "b.json"),
@@ -1138,7 +1420,10 @@ describe("MiniMax plugin installer", () => {
   it("finds a Clawd handler when the declared { path } has surrounding whitespace", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME, hooks: { path: "  hooks/other.json  " } });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+      hooks: { path: "  hooks/other.json  " },
+    });
     writeJsonFile(
       path.join(pluginRoot, "hooks", "other.json"),
       buildDesiredHooksDocument(resolveHookScriptPath(), "/usr/local/bin/node")
@@ -1189,8 +1474,15 @@ describe("MiniMax plugin installer", () => {
     const result = unregisterMinimaxPlugin({ dataDir, silent: true });
 
     assert.strictEqual(result.registrationRemoved, true);
-    assert.ok(result.warnings.some((warning) => warning.includes(pluginRoot)), JSON.stringify(result.warnings));
-    assert.strictEqual(result.residualPaths, undefined, "a foreign directory is not Clawd's residue");
+    assert.ok(
+      result.warnings.some((warning) => warning.includes(pluginRoot)),
+      JSON.stringify(result.warnings)
+    );
+    assert.strictEqual(
+      result.residualPaths,
+      undefined,
+      "a foreign directory is not Clawd's residue"
+    );
     assert.ok(fs.existsSync(path.join(pluginRoot, "user.txt")));
   });
 
@@ -1246,7 +1538,10 @@ describe("MiniMax plugin installer", () => {
     assert.strictEqual(result.activeEntryRemaining, true);
     assert.ok(result.residualPaths.includes(pluginRoot), JSON.stringify(result.residualPaths));
     assert.ok(result.residualPaths.includes(removalPath), JSON.stringify(result.residualPaths));
-    assert.ok(result.warnings.some((warning) => warning.includes(removalPath)), JSON.stringify(result.warnings));
+    assert.ok(
+      result.warnings.some((warning) => warning.includes(removalPath)),
+      JSON.stringify(result.warnings)
+    );
     assert.deepStrictEqual(readOwnership(pluginRoot), { owned: true });
   });
 
@@ -1282,9 +1577,13 @@ describe("MiniMax plugin installer", () => {
   it("matches Clawd's hook script name regardless of case", () => {
     const dataDir = makeTempDataDir();
     const pluginRoot = path.join(dataDir, "plugins", PLUGIN_DIR_NAME);
-    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), { name: PLUGIN_DIR_NAME });
+    writeJsonFile(path.join(pluginRoot, ".claude-plugin", "plugin.json"), {
+      name: PLUGIN_DIR_NAME,
+    });
     writeJsonFile(path.join(pluginRoot, "hooks", "hooks.json"), {
-      hooks: { Stop: [{ hooks: [{ type: "command", command: "node /Opt/Clawd/Hooks/MiniMax-Hook.JS" }] }] },
+      hooks: {
+        Stop: [{ hooks: [{ type: "command", command: "node /Opt/Clawd/Hooks/MiniMax-Hook.JS" }] }],
+      },
     });
     assert.strictEqual(hooksReferenceClawdHook(pluginRoot), true);
   });

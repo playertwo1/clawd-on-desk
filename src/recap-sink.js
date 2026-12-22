@@ -3,7 +3,9 @@
 const { createCanonicalRecapEvent } = require("./recap-event");
 
 const NOOP_RECAP_SINK = Object.freeze({
-  record() { return false; },
+  record() {
+    return false;
+  },
 });
 
 function normalizeEphemeralIdentity(value) {
@@ -11,7 +13,8 @@ function normalizeEphemeralIdentity(value) {
   const out = {};
   for (const key of ["scopeId", "sessionId", "dedupeId"]) {
     const raw = value[key];
-    if (typeof raw === "string" && raw && raw.length <= 512 && !/[\0\r\n]/.test(raw)) out[key] = raw;
+    if (typeof raw === "string" && raw && raw.length <= 512 && !/[\0\r\n]/.test(raw))
+      out[key] = raw;
   }
   if (value.sessionStartPartial === true) out.sessionStartPartial = true;
   return Object.freeze(out);
@@ -36,8 +39,12 @@ function createMemoryRecapSink(options = {}) {
       if (identities) identities.push(normalizeEphemeralIdentity(identity));
       return true;
     },
-    snapshot() { return events.slice(); },
-    identitySnapshot() { return identities ? identities.slice() : []; },
+    snapshot() {
+      return events.slice();
+    },
+    identitySnapshot() {
+      return identities ? identities.slice() : [];
+    },
     clear() {
       events.length = 0;
       if (identities) identities.length = 0;

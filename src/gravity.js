@@ -69,12 +69,13 @@ function advanceFall(motion, elapsedMs) {
   const duration = Math.max(0, elapsedMs) / 1000;
   const accelerating = Math.min(
     duration,
-    Math.max(0, (MAX_FALL_SPEED_PX_PER_S - motion.vy) / GRAVITY_PX_PER_S2),
+    Math.max(0, (MAX_FALL_SPEED_PX_PER_S - motion.vy) / GRAVITY_PX_PER_S2)
   );
   const vy = Math.min(motion.vy + GRAVITY_PX_PER_S2 * accelerating, MAX_FALL_SPEED_PX_PER_S);
-  const y = motion.y
-    + ((motion.vy + vy) / 2) * accelerating
-    + MAX_FALL_SPEED_PX_PER_S * (duration - accelerating);
+  const y =
+    motion.y +
+    ((motion.vy + vy) / 2) * accelerating +
+    MAX_FALL_SPEED_PX_PER_S * (duration - accelerating);
   return { y, vy };
 }
 
@@ -198,9 +199,10 @@ module.exports = function initGravity(ctx, options = {}) {
   }
 
   function frozenSize(bounds) {
-    const size = typeof ctx.getEffectiveCurrentPixelSize === "function"
-      ? ctx.getEffectiveCurrentPixelSize()
-      : null;
+    const size =
+      typeof ctx.getEffectiveCurrentPixelSize === "function"
+        ? ctx.getEffectiveCurrentPixelSize()
+        : null;
     return {
       width: size && Number.isFinite(size.width) && size.width > 0 ? size.width : bounds.width,
       height: size && Number.isFinite(size.height) && size.height > 0 ? size.height : bounds.height,
@@ -278,7 +280,12 @@ module.exports = function initGravity(ctx, options = {}) {
 
     falling = true;
     onFallEnd = onEnd || defaultFallEnd;
-    let motion = { x: start.x, y: start.y, vx: thrown ? velocity.x : 0, vy: thrown ? velocity.y : 0 };
+    let motion = {
+      x: start.x,
+      y: start.y,
+      vx: thrown ? velocity.x : 0,
+      vy: thrown ? velocity.y : 0,
+    };
     const startedAt = now();
     let lastTick = startedAt;
     let wallHoldUntil = 0;
@@ -311,11 +318,11 @@ module.exports = function initGravity(ctx, options = {}) {
       if (typeof ctx.syncHitWin === "function") ctx.syncHitWin();
       if (typeof ctx.repositionAnchoredSurfaces === "function") ctx.repositionAnchoredSurfaces();
       if (
-        typeof ctx.repositionBubbles === "function"
-        && ctx.bubbleFollowPet
-        && ctx.pendingPermissions
-        && ctx.pendingPermissions.length
-        && (++frameCount % 3 === 0 || final)
+        typeof ctx.repositionBubbles === "function" &&
+        ctx.bubbleFollowPet &&
+        ctx.pendingPermissions &&
+        ctx.pendingPermissions.length &&
+        (++frameCount % 3 === 0 || final)
       ) {
         ctx.repositionBubbles();
       }
@@ -326,8 +333,10 @@ module.exports = function initGravity(ctx, options = {}) {
       if (!falling) return;
       // A new drag or size preview takes over the window.
       if (
-        !isWindowAlive() || ctx.dragLocked || isMiniBusy()
-        || (typeof ctx.isSizePreviewActive === "function" && ctx.isSizePreviewActive())
+        !isWindowAlive() ||
+        ctx.dragLocked ||
+        isMiniBusy() ||
+        (typeof ctx.isSizePreviewActive === "function" && ctx.isSizePreviewActive())
       ) {
         finish(false);
         return;
@@ -361,7 +370,9 @@ module.exports = function initGravity(ctx, options = {}) {
         // frame, which already overshot the floor by up to 32 ms.
         const impact = Math.min(
           MAX_FALL_SPEED_PX_PER_S,
-          Math.sqrt(Math.max(0, motion.vy * motion.vy + 2 * GRAVITY_PX_PER_S2 * (floorY - previousY))),
+          Math.sqrt(
+            Math.max(0, motion.vy * motion.vy + 2 * GRAVITY_PX_PER_S2 * (floorY - previousY))
+          )
         );
         place(next.x, floorY, true);
         finish(true, { intensity: landingIntensity(impact) });
@@ -381,7 +392,8 @@ module.exports = function initGravity(ctx, options = {}) {
         if (progress >= 1) spin = null;
       } else if (righting) {
         const correction = (THROW_SELF_RIGHTING_SPEED * elapsed) / 1000;
-        rotation = Math.abs(rotation) <= correction ? 0 : rotation - Math.sign(rotation) * correction;
+        rotation =
+          Math.abs(rotation) <= correction ? 0 : rotation - Math.sign(rotation) * correction;
         righting = rotation !== 0;
       }
       place(motion.x, motion.y, false);

@@ -15,13 +15,7 @@ function shouldOpenSettingsWindowFromArgv(argv) {
   return Array.isArray(argv) && argv.includes(SETTINGS_WINDOW_LAUNCH_ARG);
 }
 
-function getSettingsWindowIconPath({
-  platform,
-  isPackaged,
-  resourcesPath,
-  appDir,
-  existsSync,
-}) {
+function getSettingsWindowIconPath({ platform, isPackaged, resourcesPath, appDir, existsSync }) {
   if (platform === "darwin") return undefined;
   if (platform !== "win32") return undefined;
 
@@ -44,22 +38,11 @@ function getSettingsWindowIconPath({
   return candidates.find((candidate) => candidate && hasFile(candidate));
 }
 
-function getWindowsShellIconPath({
-  isPackaged,
-  resourcesPath,
-  appDir,
-  execPath,
-  existsSync,
-}) {
+function getWindowsShellIconPath({ isPackaged, resourcesPath, appDir, execPath, existsSync }) {
   const hasFile = typeof existsSync === "function" ? existsSync : () => true;
   const candidates = isPackaged
-    ? [
-        path.join(resourcesPath || "", "icon.ico"),
-        execPath,
-      ]
-    : [
-        path.join(appDir || "", "assets", "icon.ico"),
-      ];
+    ? [path.join(resourcesPath || "", "icon.ico"), execPath]
+    : [path.join(appDir || "", "assets", "icon.ico")];
 
   return candidates.find((candidate) => candidate && hasFile(candidate));
 }
@@ -75,27 +58,26 @@ function getSettingsWindowTaskbarDetails({
 }) {
   if (platform !== "win32") return null;
 
-  const appIconPath = getWindowsShellIconPath({
-    isPackaged,
-    resourcesPath,
-    appDir,
-    execPath,
-    existsSync,
-  }) || getSettingsWindowIconPath({
-    platform,
-    isPackaged,
-    resourcesPath,
-    appDir,
-    existsSync,
-  });
+  const appIconPath =
+    getWindowsShellIconPath({
+      isPackaged,
+      resourcesPath,
+      appDir,
+      execPath,
+      existsSync,
+    }) ||
+    getSettingsWindowIconPath({
+      platform,
+      isPackaged,
+      resourcesPath,
+      appDir,
+      existsSync,
+    });
 
   const relaunchParts = [execPath];
   if (!isPackaged && appPath) relaunchParts.push(appPath);
   relaunchParts.push(SETTINGS_WINDOW_LAUNCH_ARG);
-  const relaunchCommand = relaunchParts
-    .filter(Boolean)
-    .map(quoteWindowsCommandArg)
-    .join(" ");
+  const relaunchCommand = relaunchParts.filter(Boolean).map(quoteWindowsCommandArg).join(" ");
 
   return {
     appId: WINDOWS_APP_USER_MODEL_ID,

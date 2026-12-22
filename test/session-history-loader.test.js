@@ -49,17 +49,20 @@ describe("session history loader", () => {
   });
 
   function record(sessionId, eventAt, boot = BOOT_A, overrides = {}, historyOptions = {}) {
-    return recordSessionHistoryFromStateBody({
-      agent_id: "claude-code",
-      session_id: sessionId,
-      event: "UserPromptSubmit",
-      state: "working",
-      agent_pid: process.pid,
-      source_pid: process.pid,
-      cwd: projectCwd,
-      session_title: `Session ${sessionId}`,
-      ...overrides,
-    }, { historyDir, eventAt, uptime: () => (eventAt - boot) / 1000, env: {}, ...historyOptions });
+    return recordSessionHistoryFromStateBody(
+      {
+        agent_id: "claude-code",
+        session_id: sessionId,
+        event: "UserPromptSubmit",
+        state: "working",
+        agent_pid: process.pid,
+        source_pid: process.pid,
+        cwd: projectCwd,
+        session_title: `Session ${sessionId}`,
+        ...overrides,
+      },
+      { historyDir, eventAt, uptime: () => (eventAt - boot) / 1000, env: {}, ...historyOptions }
+    );
   }
 
   function writeTranscript(sessionId, cwd = projectCwd) {
@@ -90,15 +93,9 @@ describe("session history loader", () => {
 
   describe("project directory encoding", () => {
     it("maps every character outside [A-Za-z0-9-] to a dash", () => {
-      assert.equal(
-        encodeClaudeProjectDir("/Users/me/Workspace/Work"),
-        "-Users-me-Workspace-Work",
-      );
+      assert.equal(encodeClaudeProjectDir("/Users/me/Workspace/Work"), "-Users-me-Workspace-Work");
       // Two CJK characters collapse to two dashes, matching Claude Code.
-      assert.equal(
-        encodeClaudeProjectDir("/Users/me/Workspace/在场"),
-        "-Users-me-Workspace---",
-      );
+      assert.equal(encodeClaudeProjectDir("/Users/me/Workspace/在场"), "-Users-me-Workspace---");
       assert.equal(encodeClaudeProjectDir("/a.b/c_d"), "-a-b-c-d");
       assert.equal(encodeClaudeProjectDir(""), null);
     });
@@ -111,15 +108,15 @@ describe("session history loader", () => {
         process.env.CLAUDE_CONFIG_DIR = path.join(root, "custom-claude");
         assert.equal(
           getClaudeProjectsDir({ kind: "default", configDir: null }),
-          path.join(os.homedir(), ".claude", "projects"),
+          path.join(os.homedir(), ".claude", "projects")
         );
         assert.equal(
           getClaudeProjectsDir({ kind: "default", configDir: null }, loadOpts()),
-          claudeProjectsDir,
+          claudeProjectsDir
         );
         assert.equal(
           getClaudeProjectsDir({ kind: "custom", configDir: path.join(root, "recorded-claude") }),
-          path.join(root, "recorded-claude", "projects"),
+          path.join(root, "recorded-claude", "projects")
         );
       } finally {
         if (previous === undefined) delete process.env.CLAUDE_CONFIG_DIR;
@@ -128,12 +125,23 @@ describe("session history loader", () => {
     });
 
     it("rejects path-bearing IDs before any transcript filesystem access", async (t) => {
-      const syncReads = t.mock.method(fs, "lstatSync", () => { throw new Error("must not read"); });
-      const asyncReads = t.mock.method(fs.promises, "lstat", async () => { throw new Error("must not read"); });
+      const syncReads = t.mock.method(fs, "lstatSync", () => {
+        throw new Error("must not read");
+      });
+      const asyncReads = t.mock.method(fs.promises, "lstat", async () => {
+        throw new Error("must not read");
+      });
       for (const id of ["../secret", "x/y", "x\\y", "", "   ", "a\n"]) {
-        assert.equal(await probeTranscript(
-          "claude-code", id, projectCwd, { kind: "default", configDir: null }, loadOpts(),
-        ), null);
+        assert.equal(
+          await probeTranscript(
+            "claude-code",
+            id,
+            projectCwd,
+            { kind: "default", configDir: null },
+            loadOpts()
+          ),
+          null
+        );
       }
       assert.equal(syncReads.mock.callCount(), 0);
       assert.equal(asyncReads.mock.callCount(), 0);
@@ -148,35 +156,64 @@ describe("session history loader", () => {
         }
         return lstat(file, ...args);
       });
-      assert.equal(await probeTranscript(
-        "claude-code", "has-transcript", projectCwd, { kind: "default", configDir: null }, loadOpts(),
-      ), null);
+      assert.equal(
+        await probeTranscript(
+          "claude-code",
+          "has-transcript",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        null
+      );
     });
 
     it("reports present, confidently missing, and unknown distinctly", async () => {
       writeTranscript("has-transcript");
 
       assert.equal(
-        await probeTranscript("claude-code", "has-transcript", projectCwd,
-          { kind: "default", configDir: null }, loadOpts()),
-        true,
+        await probeTranscript(
+          "claude-code",
+          "has-transcript",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        true
       );
       // Project dir exists, this transcript does not -> a confident no.
       assert.equal(
-        await probeTranscript("claude-code", "no-transcript", projectCwd,
-          { kind: "default", configDir: null }, loadOpts()),
-        false,
+        await probeTranscript(
+          "claude-code",
+          "no-transcript",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        false
       );
       // No project dir at all, and no sibling holds the id -> unknown.
       assert.equal(
-        await probeTranscript("claude-code", "anything", path.join(root, "elsewhere"),
-          { kind: "default", configDir: null }, loadOpts()),
-        null,
+        await probeTranscript(
+          "claude-code",
+          "anything",
+          path.join(root, "elsewhere"),
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        null
       );
       // Another agent's layout is not ours to interpret.
-      assert.equal(await probeTranscript(
-        "codex", "x", projectCwd, { kind: "default", configDir: null }, loadOpts(),
-      ), null);
+      assert.equal(
+        await probeTranscript(
+          "codex",
+          "x",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        null
+      );
     });
 
     it("locates a transcript under a sibling project directory when the recorded cwd maps to none", async () => {
@@ -185,15 +222,25 @@ describe("session history loader", () => {
       // a worktree record must read as present even though its recorded cwd
       // has no directory of its own.
       assert.equal(
-        await probeTranscript("claude-code", "has-transcript", path.join(root, "old-checkout"),
-          { kind: "default", configDir: null }, loadOpts()),
-        true,
+        await probeTranscript(
+          "claude-code",
+          "has-transcript",
+          path.join(root, "old-checkout"),
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        true
       );
       // Nothing anywhere holds this id — still "unknown", never "gone".
       assert.equal(
-        await probeTranscript("claude-code", "not-anywhere", path.join(root, "old-checkout"),
-          { kind: "default", configDir: null }, loadOpts()),
-        null,
+        await probeTranscript(
+          "claude-code",
+          "not-anywhere",
+          path.join(root, "old-checkout"),
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        null
       );
     });
 
@@ -205,17 +252,27 @@ describe("session history loader", () => {
       writeTranscript("placeholder", projectCwd); // gives projectCwd its own directory
       writeTranscript("wt-session", path.join(root, "worktree"));
       assert.equal(
-        await probeTranscript("claude-code", "wt-session", projectCwd,
-          { kind: "default", configDir: null }, loadOpts()),
-        true,
+        await probeTranscript(
+          "claude-code",
+          "wt-session",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        true
       );
       // Project directory present, transcript absent from it, and the
       // completed cross-directory scan found the id nowhere — that is now a
       // confident no, not an unknown.
       assert.equal(
-        await probeTranscript("claude-code", "gone-session", projectCwd,
-          { kind: "default", configDir: null }, loadOpts()),
-        false,
+        await probeTranscript(
+          "claude-code",
+          "gone-session",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        false
       );
     });
 
@@ -230,14 +287,22 @@ describe("session history loader", () => {
         return readdir(dir, ...args);
       });
       assert.equal(
-        await probeTranscript("claude-code", "gone-session", projectCwd,
-          { kind: "default", configDir: null }, loadOpts()),
-        null,
+        await probeTranscript(
+          "claude-code",
+          "gone-session",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        null
       );
       // One subdirectory cannot be listed: the scan ran but is incomplete, so
       // a miss still cannot claim absence. The directory must exist first, or
       // it never enters the scan at all.
-      const subdir = path.join(claudeProjectsDir, encodeClaudeProjectDir(path.join(root, "worktree")));
+      const subdir = path.join(
+        claudeProjectsDir,
+        encodeClaudeProjectDir(path.join(root, "worktree"))
+      );
       writeTranscript("unrelated", path.join(root, "worktree"));
       t.mock.restoreAll();
       t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
@@ -247,9 +312,14 @@ describe("session history loader", () => {
         return readdir(dir, ...args);
       });
       assert.equal(
-        await probeTranscript("claude-code", "gone-session", projectCwd,
-          { kind: "default", configDir: null }, loadOpts()),
-        null,
+        await probeTranscript(
+          "claude-code",
+          "gone-session",
+          projectCwd,
+          { kind: "default", configDir: null },
+          loadOpts()
+        ),
+        null
       );
     });
 
@@ -267,8 +337,10 @@ describe("session history loader", () => {
       let projectReaddirs = 0;
       t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
         const resolved = path.resolve(String(dir));
-        if (resolved === path.resolve(claudeProjectsDir)
-          || resolved.startsWith(`${path.resolve(claudeProjectsDir)}${path.sep}`)) {
+        if (
+          resolved === path.resolve(claudeProjectsDir) ||
+          resolved.startsWith(`${path.resolve(claudeProjectsDir)}${path.sep}`)
+        ) {
           projectReaddirs += 1;
         }
         return readdir(dir, ...args);
@@ -288,31 +360,45 @@ describe("session history loader", () => {
       // 5 project directories exist, but budget allows only 2 -> scan is incomplete.
       assert.equal(
         await probeTranscript(
-          "claude-code", "gone-session", projectCwd,
+          "claude-code",
+          "gone-session",
+          projectCwd,
           { kind: "default", configDir: null },
-          loadOpts({ maxTranscriptIndexDirs: 2, transcriptIndexTtlMs: 0 }),
+          loadOpts({ maxTranscriptIndexDirs: 2, transcriptIndexTtlMs: 0 })
         ),
         null,
-        "truncated directory scan must fail open to null, never false",
+        "truncated directory scan must fail open to null, never false"
       );
       // With a sufficient directory budget, entry budget truncation also fails open.
       assert.equal(
         await probeTranscript(
-          "claude-code", "gone-session", projectCwd,
+          "claude-code",
+          "gone-session",
+          projectCwd,
           { kind: "default", configDir: null },
-          loadOpts({ maxTranscriptIndexDirs: 20, maxTranscriptIndexEntries: 2, transcriptIndexTtlMs: 0 }),
+          loadOpts({
+            maxTranscriptIndexDirs: 20,
+            maxTranscriptIndexEntries: 2,
+            transcriptIndexTtlMs: 0,
+          })
         ),
         null,
-        "truncated entry scan must fail open to null, never false",
+        "truncated entry scan must fail open to null, never false"
       );
       // With sufficient budgets for all 5 dirs / 5 entries, miss returns false.
       assert.equal(
         await probeTranscript(
-          "claude-code", "gone-session", projectCwd,
+          "claude-code",
+          "gone-session",
+          projectCwd,
           { kind: "default", configDir: null },
-          loadOpts({ maxTranscriptIndexDirs: 20, maxTranscriptIndexEntries: 20, transcriptIndexTtlMs: 0 }),
+          loadOpts({
+            maxTranscriptIndexDirs: 20,
+            maxTranscriptIndexEntries: 20,
+            transcriptIndexTtlMs: 0,
+          })
         ),
-        false,
+        false
       );
     });
 
@@ -324,8 +410,10 @@ describe("session history loader", () => {
       let projectReaddirs = 0;
       t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
         const resolved = path.resolve(String(dir));
-        if (resolved === path.resolve(claudeProjectsDir)
-          || resolved.startsWith(`${path.resolve(claudeProjectsDir)}${path.sep}`)) {
+        if (
+          resolved === path.resolve(claudeProjectsDir) ||
+          resolved.startsWith(`${path.resolve(claudeProjectsDir)}${path.sep}`)
+        ) {
           projectReaddirs += 1;
         }
         return readdir(dir, ...args);
@@ -352,9 +440,15 @@ describe("session history loader", () => {
     it("probes each row against its recorded profile without exposing the profile path", async () => {
       const customConfigDir = path.join(root, "custom-claude");
       const defaultRecord = record("shared-id", T0, BOOT_A, {}, { env: {} });
-      const customRecord = record("shared-id", T0 + 1, BOOT_A, {}, {
-        env: { CLAUDE_CONFIG_DIR: customConfigDir },
-      });
+      const customRecord = record(
+        "shared-id",
+        T0 + 1,
+        BOOT_A,
+        {},
+        {
+          env: { CLAUDE_CONFIG_DIR: customConfigDir },
+        }
+      );
       writeTranscript("shared-id");
       fs.mkdirSync(path.join(customConfigDir, "projects", encodeClaudeProjectDir(projectCwd)), {
         recursive: true,
@@ -395,15 +489,19 @@ describe("session history loader", () => {
       };
       // Reproduce the v1 filename directly. Calling the current path helper
       // alone would let a migration bug change both production and fixture.
-      const legacyHash = crypto.createHash("sha256")
+      const legacyHash = crypto
+        .createHash("sha256")
         .update(`claude-code\0${legacy.sessionId}`)
         .digest("hex")
         .slice(0, 32);
       const legacyPath = path.join(historyDir, `${HISTORY_FILE_PREFIX}${legacyHash}.json`);
-      assert.equal(getHistoryFilePath("claude-code", legacy.sessionId, {
-        historyDir,
-        version: LEGACY_HISTORY_VERSION,
-      }), legacyPath);
+      assert.equal(
+        getHistoryFilePath("claude-code", legacy.sessionId, {
+          historyDir,
+          version: LEGACY_HISTORY_VERSION,
+        }),
+        legacyPath
+      );
       fs.writeFileSync(legacyPath, JSON.stringify(legacy));
 
       const [row] = await loadResumableSessionHistory(loadOpts());
@@ -421,7 +519,10 @@ describe("session history loader", () => {
       writeTranscript("ended-one");
 
       const rows = await loadResumableSessionHistory(loadOpts());
-      assert.deepEqual(rows.map((r) => r.sessionId), ["ended-one", "interrupted-one"]);
+      assert.deepEqual(
+        rows.map((r) => r.sessionId),
+        ["ended-one", "interrupted-one"]
+      );
       assert.equal(rows[0].interrupted, false);
       assert.equal(rows[0].transcriptPresent, true);
       assert.equal(rows[0].group, "confirmed");
@@ -444,10 +545,15 @@ describe("session history loader", () => {
       record("running-now", T0);
       record("finished", T0 + 1000, BOOT_A, { event: "SessionEnd", state: "idle" });
 
-      const rows = await loadResumableSessionHistory(loadOpts({
-        activeRawSessionIds: new Set(["running-now"]),
-      }));
-      assert.deepEqual(rows.map((r) => r.sessionId), ["finished"]);
+      const rows = await loadResumableSessionHistory(
+        loadOpts({
+          activeRawSessionIds: new Set(["running-now"]),
+        })
+      );
+      assert.deepEqual(
+        rows.map((r) => r.sessionId),
+        ["finished"]
+      );
       assert.equal(rows[0].group, "other");
     });
 
@@ -456,13 +562,18 @@ describe("session history loader", () => {
         record(`s-${i}`, T0 + i * 1000);
         writeTranscript(`s-${i}`);
       }
-      const rows = await loadResumableSessionHistory(loadOpts({
-        limit: 2,
-        activeRawSessionIds: new Set(["s-4"]),
-      }));
+      const rows = await loadResumableSessionHistory(
+        loadOpts({
+          limit: 2,
+          activeRawSessionIds: new Set(["s-4"]),
+        })
+      );
       assert.equal(rows.length, 2);
       assert.ok(!rows.some((r) => r.sessionId === "s-4"));
-      assert.ok(rows.every((r) => r.group === "confirmed"), "the limit caps the visible list only");
+      assert.ok(
+        rows.every((r) => r.group === "confirmed"),
+        "the limit caps the visible list only"
+      );
     });
 
     it("keeps a resumable row visible when unresumable records rank newer", async () => {
@@ -492,8 +603,10 @@ describe("session history loader", () => {
       assert.equal(rows[0].sessionId, "moved");
       assert.equal(rows[0].transcriptPresent, true);
       assert.equal(rows[0].group, "confirmed");
-      assert.equal((await resolveResumeTarget("claude-code", rows[0].historyKey, loadOpts())).cwd,
-        path.join(root, "old-checkout"));
+      assert.equal(
+        (await resolveResumeTarget("claude-code", rows[0].historyKey, loadOpts())).cwd,
+        path.join(root, "old-checkout")
+      );
     });
 
     it("folds a cross-directory hit whose recorded cwd has vanished", async () => {
@@ -533,9 +646,11 @@ describe("session history loader", () => {
         cwd: path.join(root, "old-checkout"),
         session_title: "",
       });
-      writeTranscriptLines("moved", [
-        { type: "user", message: { role: "user", content: "Rework the moved worktree" } },
-      ], path.join(root, "worktree"));
+      writeTranscriptLines(
+        "moved",
+        [{ type: "user", message: { role: "user", content: "Rework the moved worktree" } }],
+        path.join(root, "worktree")
+      );
 
       const [row] = await loadResumableSessionHistory(loadOpts());
       assert.equal(row.transcriptPresent, true);
@@ -550,9 +665,11 @@ describe("session history loader", () => {
         cwd: path.join(root, "old-checkout"),
         session_title: "",
       });
-      writeTranscriptLines("moved", [
-        { type: "user", message: { role: "user", content: "Recovered from the worktree" } },
-      ], path.join(root, "worktree"));
+      writeTranscriptLines(
+        "moved",
+        [{ type: "user", message: { role: "user", content: "Recovered from the worktree" } }],
+        path.join(root, "worktree")
+      );
 
       const [row] = await loadResumableSessionHistory(loadOpts());
       assert.equal(row.transcriptPresent, true);
@@ -605,8 +722,12 @@ describe("session history loader", () => {
       t.mock.method(fs.promises, "open", async (file, ...args) => {
         if (String(file) === badPath) {
           return {
-            read: async () => { throw Object.assign(new Error("io"), { code: "EIO" }); },
-            close: async () => { badClosed = true; },
+            read: async () => {
+              throw Object.assign(new Error("io"), { code: "EIO" });
+            },
+            close: async () => {
+              badClosed = true;
+            },
           };
         }
         return realOpen(file, ...args);
@@ -621,7 +742,11 @@ describe("session history loader", () => {
     it("skips sidechain user records and names the session from the real prompt", async () => {
       record("sc", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("sc", [
-        { type: "user", isSidechain: true, message: { role: "user", content: "subagent preamble" } },
+        {
+          type: "user",
+          isSidechain: true,
+          message: { role: "user", content: "subagent preamble" },
+        },
         { type: "user", message: { role: "user", content: "the real prompt" } },
       ]);
 
@@ -632,7 +757,10 @@ describe("session history loader", () => {
     it("skips machine-wrapper content and names the session from the next real prompt", async () => {
       record("wrapped", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("wrapped", [
-        { type: "user", message: { role: "user", content: "<local-command-stdout>noise</local-command-stdout>" } },
+        {
+          type: "user",
+          message: { role: "user", content: "<local-command-stdout>noise</local-command-stdout>" },
+        },
         { type: "user", message: { role: "user", content: "the actual ask" } },
       ]);
 
@@ -640,13 +768,18 @@ describe("session history loader", () => {
       assert.equal(row.title, "the actual ask");
     });
 
-    it("does not read a transcript that is a symlink", { skip: process.platform === "win32" }, async () => {
+    it("does not read a transcript that is a symlink", {
+      skip: process.platform === "win32",
+    }, async () => {
       record("linked", T0, BOOT_A, { session_title: "" });
       const target = path.join(root, "real-transcript.jsonl");
-      fs.writeFileSync(target, `${JSON.stringify({
-        type: "user",
-        message: { role: "user", content: "follow the link" },
-      })}\n`);
+      fs.writeFileSync(
+        target,
+        `${JSON.stringify({
+          type: "user",
+          message: { role: "user", content: "follow the link" },
+        })}\n`
+      );
       const dir = path.join(claudeProjectsDir, encodeClaudeProjectDir(projectCwd));
       fs.mkdirSync(dir, { recursive: true });
       fs.symlinkSync(target, path.join(dir, "linked.jsonl"));
@@ -717,8 +850,14 @@ describe("session history loader", () => {
       record("cmd", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("cmd", [
         { type: "user", isMeta: true, message: { role: "user", content: "meta noise" } },
-        { type: "user", message: { role: "user", content: "<command-message>specrune-init</command-message>" } },
-        { type: "user", message: { role: "user", content: [{ type: "tool_result", content: "x" }] } },
+        {
+          type: "user",
+          message: { role: "user", content: "<command-message>specrune-init</command-message>" },
+        },
+        {
+          type: "user",
+          message: { role: "user", content: [{ type: "tool_result", content: "x" }] },
+        },
       ]);
 
       const [row] = await loadResumableSessionHistory(loadOpts());
@@ -755,7 +894,13 @@ describe("session history loader", () => {
     it("gives no title when the opening prompt is secret-shaped, even if a later prompt is plain", async () => {
       record("secret", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("secret", [
-        { type: "user", message: { role: "user", content: "deploy with token ghp_abcdefghijklmnopqrstuvwxyz0123456789" } },
+        {
+          type: "user",
+          message: {
+            role: "user",
+            content: "deploy with token ghp_abcdefghijklmnopqrstuvwxyz0123456789",
+          },
+        },
         { type: "user", message: { role: "user", content: "a perfectly normal follow-up" } },
       ]);
       // The opening line decides; a secret in it means "no safe name", so the
@@ -767,7 +912,10 @@ describe("session history loader", () => {
     it("titles a multi-line prompt from its first line even when a later line holds a key", async () => {
       record("multi", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("multi", [
-        { type: "user", message: { role: "user", content: "please deploy this\nAWS key AKIAABCDEFGHIJKLMNOP" } },
+        {
+          type: "user",
+          message: { role: "user", content: "please deploy this\nAWS key AKIAABCDEFGHIJKLMNOP" },
+        },
       ]);
       const [row] = await loadResumableSessionHistory(loadOpts());
       assert.equal(row.title, "please deploy this");
@@ -777,7 +925,10 @@ describe("session history loader", () => {
       record("null-part", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("null-part", [
         "null",
-        { type: "user", message: { role: "user", content: [null, { type: "text", text: "kept the list alive" }] } },
+        {
+          type: "user",
+          message: { role: "user", content: [null, { type: "text", text: "kept the list alive" }] },
+        },
       ]);
       record("healthy", T0 + 1000, BOOT_A, { session_title: "" });
       writeTranscriptLines("healthy", [
@@ -793,7 +944,10 @@ describe("session history loader", () => {
     it("names a prompt that merely mentions tool_result", async () => {
       record("asks", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("asks", [
-        { type: "user", message: { role: "user", content: "why does tool_result come back empty?" } },
+        {
+          type: "user",
+          message: { role: "user", content: "why does tool_result come back empty?" },
+        },
       ]);
       const [row] = await loadResumableSessionHistory(loadOpts());
       assert.equal(row.title, "why does tool_result come back empty?");
@@ -802,7 +956,10 @@ describe("session history loader", () => {
     it("keeps the slash command found before a record that overruns the 1MiB cap", async () => {
       record("big-cmd", T0, BOOT_A, { session_title: "" });
       writeTranscriptLines("big-cmd", [
-        { type: "user", message: { role: "user", content: "<command-message>specrune-init</command-message>" } },
+        {
+          type: "user",
+          message: { role: "user", content: "<command-message>specrune-init</command-message>" },
+        },
         JSON.stringify({ type: "attachment", data: "x".repeat(1100 * 1024) }),
       ]);
       const [row] = await loadResumableSessionHistory(loadOpts());
@@ -816,11 +973,13 @@ describe("session history loader", () => {
       ]);
       record("unnamed", T0 + 1000, BOOT_A, { session_title: "" });
       writeTranscriptLines("unnamed", [
-        { type: "user", message: { role: "user", content: [{ type: "tool_result", content: "x" }] } },
+        {
+          type: "user",
+          message: { role: "user", content: [{ type: "tool_result", content: "x" }] },
+        },
       ]);
-      const transcriptPath = (id) => path.join(
-        claudeProjectsDir, encodeClaudeProjectDir(projectCwd), `${id}.jsonl`,
-      );
+      const transcriptPath = (id) =>
+        path.join(claudeProjectsDir, encodeClaudeProjectDir(projectCwd), `${id}.jsonl`);
       const first = await loadResumableSessionHistory(loadOpts());
       assert.equal(first.find((row) => row.sessionId === "cached").title, "Original opening line");
       assert.equal(first.find((row) => row.sessionId === "unnamed").title, null);
@@ -830,13 +989,18 @@ describe("session history loader", () => {
       const realOpen = fs.promises.open;
       let opens = 0;
       t.mock.method(fs.promises, "open", async (file, ...args) => {
-        if (String(file) === transcriptPath("cached") || String(file) === transcriptPath("unnamed")) {
+        if (
+          String(file) === transcriptPath("cached") ||
+          String(file) === transcriptPath("unnamed")
+        ) {
           opens += 1;
         }
         return realOpen(file, ...args);
       });
       const statSpy = t.mock.method(fs.promises, "stat", async () => {
-        throw new Error("extractTitleFromTranscript must reuse lstat metadata from locateTranscript");
+        throw new Error(
+          "extractTitleFromTranscript must reuse lstat metadata from locateTranscript"
+        );
       });
       const second = await loadResumableSessionHistory(loadOpts());
       assert.equal(second.find((row) => row.sessionId === "cached").title, "Original opening line");
@@ -852,7 +1016,10 @@ describe("session history loader", () => {
       ]);
       fs.utimesSync(transcriptPath("cached"), later, later);
       const third = await loadResumableSessionHistory(loadOpts());
-      assert.equal(third.find((row) => row.sessionId === "cached").title, "A different opening line");
+      assert.equal(
+        third.find((row) => row.sessionId === "cached").title,
+        "A different opening line"
+      );
       assert.ok(opens > 0);
       assert.equal(statSpy.mock.callCount(), 0);
     });
@@ -876,7 +1043,11 @@ describe("session history loader", () => {
 
       try {
         const rows = await loadResumableSessionHistory(loadOpts());
-        const target = await resolveResumeTarget("claude-code", recorded.record.historyKey, loadOpts());
+        const target = await resolveResumeTarget(
+          "claude-code",
+          recorded.record.historyKey,
+          loadOpts()
+        );
         assert.deepEqual(syncCalls, []);
         assert.equal(rows.length, 2);
         assert.equal(rows[0].title, "Non-blocking prompt");
@@ -890,7 +1061,11 @@ describe("session history loader", () => {
   describe("resume target resolution", () => {
     it("reads the working directory from the store, not from the caller", async () => {
       const recorded = record("target", T0);
-      const resolved = await resolveResumeTarget("claude-code", recorded.record.historyKey, loadOpts());
+      const resolved = await resolveResumeTarget(
+        "claude-code",
+        recorded.record.historyKey,
+        loadOpts()
+      );
       assert.deepEqual(resolved, {
         agentId: "claude-code",
         sessionId: "target",
@@ -903,14 +1078,17 @@ describe("session history loader", () => {
     it("refuses unknown rows and vanished folders", async () => {
       const recorded = record("target", T0);
       assert.equal(await resolveResumeTarget("claude-code", "0".repeat(32), loadOpts()), null);
-      assert.equal(await resolveResumeTarget("codex", recorded.record.historyKey, loadOpts()), null);
+      assert.equal(
+        await resolveResumeTarget("codex", recorded.record.historyKey, loadOpts()),
+        null
+      );
       assert.equal(await resolveResumeTarget(null, recorded.record.historyKey, loadOpts()), null);
 
       fs.rmSync(projectCwd, { recursive: true, force: true });
       assert.equal(
         await resolveResumeTarget("claude-code", recorded.record.historyKey, loadOpts()),
         null,
-        "a deleted project folder must not be relaunched into",
+        "a deleted project folder must not be relaunched into"
       );
     });
   });

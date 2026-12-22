@@ -198,10 +198,9 @@ describe("openclaw plugin installer", () => {
 
     assert.strictEqual(result.usedCli, true);
     assert.strictEqual(result.installed, true);
-    assert.deepStrictEqual(calls, [[
-      "openclaw",
-      ["plugins", "install", "--link", "C:/clawd/hooks/openclaw-plugin"],
-    ]]);
+    assert.deepStrictEqual(calls, [
+      ["openclaw", ["plugins", "install", "--link", "C:/clawd/hooks/openclaw-plugin"]],
+    ]);
     assert.strictEqual(fs.existsSync(configPath), false);
   });
 
@@ -240,8 +239,14 @@ describe("openclaw installer helpers", () => {
   });
 
   it("detects include directives recursively", () => {
-    assert.strictEqual(hasIncludeDirective({ plugins: { entries: { x: { $include: "./x.json" } } } }), true);
-    assert.strictEqual(hasIncludeDirective({ plugins: { entries: { x: { include: ["./x.json"] } } } }), true);
+    assert.strictEqual(
+      hasIncludeDirective({ plugins: { entries: { x: { $include: "./x.json" } } } }),
+      true
+    );
+    assert.strictEqual(
+      hasIncludeDirective({ plugins: { entries: { x: { include: ["./x.json"] } } } }),
+      true
+    );
     assert.strictEqual(hasIncludeDirective({ plugins: { load: { paths: [] } } }), false);
   });
 

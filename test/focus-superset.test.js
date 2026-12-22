@@ -13,11 +13,7 @@ const path = require("node:path");
 const { execFileSync } = require("node:child_process");
 
 const focus = require("../src/focus");
-const {
-  findSupersetDataDirs,
-  supersetSchemeForDir,
-  querySupersetWorkspaceId,
-} = focus.__test;
+const { findSupersetDataDirs, supersetSchemeForDir, querySupersetWorkspaceId } = focus.__test;
 
 test.describe("focus Superset helpers", () => {
   test.describe("supersetSchemeForDir", () => {
@@ -75,7 +71,9 @@ test.describe("focus Superset helpers", () => {
       tmp = fs.mkdtempSync(path.join(os.tmpdir(), "focus-superset-db-"));
       dbPath = path.join(tmp, "local.db");
       // Minimal schema mirroring the Superset tables we read.
-      execFileSync("sqlite3", [dbPath, `
+      execFileSync("sqlite3", [
+        dbPath,
+        `
         CREATE TABLE worktrees (id TEXT PRIMARY KEY, path TEXT NOT NULL);
         CREATE TABLE workspaces (id TEXT PRIMARY KEY, worktree_id TEXT, last_opened_at INTEGER);
         INSERT INTO worktrees VALUES ('w1', '/tmp/foo');
@@ -83,7 +81,8 @@ test.describe("focus Superset helpers", () => {
         INSERT INTO workspaces VALUES ('ws-old', 'w1', 100);
         INSERT INTO workspaces VALUES ('ws-recent', 'w1', 999);
         INSERT INTO workspaces VALUES ('ws-bar', 'w2', 500);
-      `]);
+      `,
+      ]);
     });
 
     test.after(() => {
@@ -91,7 +90,10 @@ test.describe("focus Superset helpers", () => {
     });
 
     test("returns the most recently opened workspace for a path", (t, done) => {
-      if (!sqlite3Available) { t.skip("sqlite3 CLI unavailable"); return done(); }
+      if (!sqlite3Available) {
+        t.skip("sqlite3 CLI unavailable");
+        return done();
+      }
       querySupersetWorkspaceId(dbPath, "/tmp/foo", (id) => {
         assert.equal(id, "ws-recent");
         done();
@@ -99,7 +101,10 @@ test.describe("focus Superset helpers", () => {
     });
 
     test("returns null for an unknown path", (t, done) => {
-      if (!sqlite3Available) { t.skip("sqlite3 CLI unavailable"); return done(); }
+      if (!sqlite3Available) {
+        t.skip("sqlite3 CLI unavailable");
+        return done();
+      }
       querySupersetWorkspaceId(dbPath, "/tmp/missing", (id) => {
         assert.equal(id, null);
         done();

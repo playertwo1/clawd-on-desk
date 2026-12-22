@@ -1,10 +1,7 @@
 "use strict";
 
 const { getAllAgents } = require("../agents/registry");
-const {
-  isCustomApplicationId,
-  isCustomApplicationNamespace,
-} = require("./custom-applications");
+const { isCustomApplicationId, isCustomApplicationNamespace } = require("./custom-applications");
 
 const DEFAULT_HOOK_AGENT_ID = "claude-code";
 const MAX_REJECTED_AGENT_ID_LENGTH = 80;
@@ -50,9 +47,10 @@ function resolveHookAgentId(data, options = {}) {
   if (explicit && KNOWN_HOOK_AGENT_IDS.has(explicit)) {
     return { agentId: explicit, source: "explicit", defaulted: false };
   }
-  const customAgentIds = options.customAgentIds instanceof Set
-    ? options.customAgentIds
-    : new Set(Array.isArray(options.customAgentIds) ? options.customAgentIds : []);
+  const customAgentIds =
+    options.customAgentIds instanceof Set
+      ? options.customAgentIds
+      : new Set(Array.isArray(options.customAgentIds) ? options.customAgentIds : []);
   if (isCustomApplicationId(explicit) && customAgentIds.has(explicit)) {
     return { agentId: explicit, source: "custom", defaulted: false };
   }
@@ -86,10 +84,7 @@ function resolveHookAgentId(data, options = {}) {
       source: "subagent",
       defaulted: false,
       subagentId,
-      subagentType: normalizeSubagentMetadata(
-        data && data.agent_type,
-        MAX_SUBAGENT_TYPE_LENGTH
-      ),
+      subagentType: normalizeSubagentMetadata(data && data.agent_type, MAX_SUBAGENT_TYPE_LENGTH),
     };
   }
 

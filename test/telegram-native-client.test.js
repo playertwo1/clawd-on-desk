@@ -17,8 +17,12 @@ const VALID_TOKEN = "123456789:ABCDEFGHIJKLMNOPQRSTUVWXYZ-_0123456789";
 
 function fakeTokenStore(token = VALID_TOKEN) {
   return {
-    async getToken() { return token; },
-    async hasToken() { return !!token; },
+    async getToken() {
+      return token;
+    },
+    async hasToken() {
+      return !!token;
+    },
   };
 }
 
@@ -35,7 +39,7 @@ test("constructor rejects missing tokenStore / transport", () => {
   assert.throws(() => new TelegramNativeClient({}), /tokenStore.getToken is required/);
   assert.throws(
     () => new TelegramNativeClient({ tokenStore: fakeTokenStore() }),
-    /transport function is required/,
+    /transport function is required/
   );
 });
 
@@ -58,7 +62,10 @@ test("getMe / answerCallbackQuery / editMessageReplyMarkup / editMessageText rou
 
   assert.equal((await client.getMe()).username, "fake_bot");
   assert.equal(await client.answerCallbackQuery({ callback_query_id: "x" }), true);
-  assert.equal((await client.editMessageReplyMarkup({ chat_id: 1, message_id: 11 })).message_id, 11);
+  assert.equal(
+    (await client.editMessageReplyMarkup({ chat_id: 1, message_id: 11 })).message_id,
+    11
+  );
   const edited = await client.editMessageText({ chat_id: 1, message_id: 12, text: "done" });
   assert.equal(edited.message_id, 12);
   assert.deepEqual(server.calls[3].payload, { chat_id: 1, message_id: 12, text: "done" });
@@ -66,10 +73,7 @@ test("getMe / answerCallbackQuery / editMessageReplyMarkup / editMessageText rou
 
 test("getUpdates advances offset to lastUpdate.update_id + 1", async () => {
   const { client, server } = makeClient();
-  server.enqueueOk("getUpdates", [
-    { update_id: 100 },
-    { update_id: 105 },
-  ]);
+  server.enqueueOk("getUpdates", [{ update_id: 100 }, { update_id: 105 }]);
   server.enqueueOk("getUpdates", []);
   server.enqueueOk("getUpdates", [{ update_id: 200 }]);
 
@@ -107,7 +111,9 @@ test("getUpdates does not commit a late response after its poll signal aborts", 
       calls.push({ method, payload, signal });
       if (calls.length === 1) return { ok: true, result: [{ update_id: 9 }] };
       if (calls.length === 2) {
-        return new Promise((resolve) => { releaseStalePoll = resolve; });
+        return new Promise((resolve) => {
+          releaseStalePoll = resolve;
+        });
       }
       return { ok: true, result: [] };
     },
@@ -133,8 +139,12 @@ test("resetOffset isolates a replacement bot from a late old-token response", as
   let releaseOldPoll;
   const calls = [];
   const tokenStore = {
-    async getToken() { return activeToken; },
-    async hasToken() { return !!activeToken; },
+    async getToken() {
+      return activeToken;
+    },
+    async hasToken() {
+      return !!activeToken;
+    },
   };
   const transport = async ({ method, payload, signal }) => {
     calls.push({ method, payload, signal, token: activeToken });
@@ -144,7 +154,9 @@ test("resetOffset isolates a replacement bot from a late old-token response", as
     if (calls.length === 2) {
       // Deliberately ignore signal.abort() to reproduce a non-cooperative
       // transport completing after stop -> token change -> restart.
-      return new Promise((resolve) => { releaseOldPoll = resolve; });
+      return new Promise((resolve) => {
+        releaseOldPoll = resolve;
+      });
     }
     if (calls.length === 3) {
       return { ok: true, result: [{ update_id: 4 }] };
@@ -181,7 +193,14 @@ test("resetOffset isolates a replacement bot from a late old-token response", as
 test("Missing token throws TOKEN_MISSING (does not call transport)", async () => {
   const server = createFakeTelegramServer();
   const client = new TelegramNativeClient({
-    tokenStore: { async getToken() { return null; }, async hasToken() { return false; } },
+    tokenStore: {
+      async getToken() {
+        return null;
+      },
+      async hasToken() {
+        return false;
+      },
+    },
     transport: server.transport,
   });
   await assert.rejects(
@@ -190,7 +209,7 @@ test("Missing token throws TOKEN_MISSING (does not call transport)", async () =>
       assert.ok(err instanceof TelegramApiError);
       assert.equal(classifyError(err), ERROR_CLASSES.TOKEN_MISSING);
       return true;
-    },
+    }
   );
   assert.equal(server.calls.length, 0);
 });
@@ -338,14 +357,20 @@ test("Pre-aborted signal: transport refuses immediately, no call recorded", asyn
 test("abort during token lookup prevents the stale request from entering transport", async () => {
   let releaseTokenLookup;
   let tokenLookupStarted;
-  const lookupStarted = new Promise((resolve) => { tokenLookupStarted = resolve; });
+  const lookupStarted = new Promise((resolve) => {
+    tokenLookupStarted = resolve;
+  });
   const transportCalls = [];
   const client = new TelegramNativeClient({
     tokenStore: {
-      async getToken() { return VALID_TOKEN; },
+      async getToken() {
+        return VALID_TOKEN;
+      },
       async hasToken() {
         tokenLookupStarted();
-        return new Promise((resolve) => { releaseTokenLookup = resolve; });
+        return new Promise((resolve) => {
+          releaseTokenLookup = resolve;
+        });
       },
     },
     transport: async (request) => {
@@ -354,10 +379,7 @@ test("abort during token lookup prevents the stale request from entering transpo
     },
   });
   const controller = new AbortController();
-  const pending = client.sendMessage(
-    { chat_id: 1, text: "stale" },
-    { signal: controller.signal },
-  );
+  const pending = client.sendMessage({ chat_id: 1, text: "stale" }, { signal: controller.signal });
 
   await lookupStarted;
   controller.abort();
@@ -399,7 +421,9 @@ function makeClock() {
       t += ms;
       return Promise.resolve();
     },
-    advance(ms) { t += ms; },
+    advance(ms) {
+      t += ms;
+    },
     slept,
   };
 }
@@ -426,7 +450,7 @@ test("pollWithConflictRetry: retries through 409 conflicts, then succeeds", asyn
       }
       return "released";
     },
-    { now: clock.now, sleep: clock.sleep },
+    { now: clock.now, sleep: clock.sleep }
   );
   assert.equal(out.result, "released");
   assert.equal(out.attempts, 4);
@@ -445,7 +469,7 @@ test("pollWithConflictRetry: caps backoff at maxDelayMs", async () => {
       }
       return "ok";
     },
-    { now: clock.now, sleep: clock.sleep },
+    { now: clock.now, sleep: clock.sleep }
   );
   // 1, 2, 4, 5 (capped), 5
   assert.deepEqual(clock.slept, [1000, 2000, 4000, 5000, 5000]);
@@ -457,7 +481,7 @@ test("pollWithConflictRetry: hits 35s deadline → throws 409 with attempts meta
     async () => {
       throw new TelegramApiError({ status: 409, description: "Conflict" });
     },
-    { now: clock.now, sleep: clock.sleep },
+    { now: clock.now, sleep: clock.sleep }
   ).catch((e) => e);
   assert.ok(err instanceof TelegramApiError);
   assert.equal(err.status, 409);
@@ -476,7 +500,7 @@ test("pollWithConflictRetry: webhook conflict short-circuits (no retry)", async 
         description: "Conflict: can't use getUpdates method while webhook is active",
       });
     },
-    { now: clock.now, sleep: clock.sleep },
+    { now: clock.now, sleep: clock.sleep }
   ).catch((e) => e);
   assert.equal(calls, 1, "webhook conflict must not retry");
   assert.equal(classifyError(err), ERROR_CLASSES.WEBHOOK_CONFLICT);
@@ -490,7 +514,7 @@ test("pollWithConflictRetry: non-409 error rethrown immediately", async () => {
       calls += 1;
       throw new TelegramApiError({ status: 401, description: "Unauthorized" });
     },
-    { now: clock.now, sleep: clock.sleep },
+    { now: clock.now, sleep: clock.sleep }
   ).catch((e) => e);
   assert.equal(calls, 1);
   assert.equal(classifyError(err), ERROR_CLASSES.UNAUTHORIZED);
@@ -506,7 +530,7 @@ test("pollWithConflictRetry: external abort signal cancels mid-retry", async () 
       if (calls === 2) ac.abort();
       throw new TelegramApiError({ status: 409, description: "Conflict" });
     },
-    { now: clock.now, sleep: clock.sleep, signal: ac.signal },
+    { now: clock.now, sleep: clock.sleep, signal: ac.signal }
   ).catch((e) => e);
   assert.equal(err.name, "AbortError");
 });

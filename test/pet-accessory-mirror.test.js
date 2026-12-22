@@ -3,13 +3,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const {
-  shouldFlipAssetDirection,
-  isAccessoryMirrored,
-} = require("../src/pet-accessory-mirror");
+const { shouldFlipAssetDirection, isAccessoryMirrored } = require("../src/pet-accessory-mirror");
 
 const CLAWD = Object.freeze({
-  hasRoamVisual: true,   // states.roam is a dedicated visual, not idle[0]
+  hasRoamVisual: true, // states.roam is a dedicated visual, not idle[0]
   roamFlipAssets: false, // roam art is drawn facing right
   miniFlipAssets: false,
 });
@@ -18,8 +15,18 @@ test("free roam mirrors on walk heading alone, with mini mode off", () => {
   // Regression: geometry used to gate mirroring on miniMode, and roam is
   // mutually exclusive with mini mode (src/roam.js), so a left-heading walk
   // drew a mirrored pet against an unmirrored hit box for the whole trip.
-  const walkingLeft = { ...CLAWD, roamHeadingLeft: true, inMiniMode: false, miniPreEntryMode: false };
-  const walkingRight = { ...CLAWD, roamHeadingLeft: false, inMiniMode: false, miniPreEntryMode: false };
+  const walkingLeft = {
+    ...CLAWD,
+    roamHeadingLeft: true,
+    inMiniMode: false,
+    miniPreEntryMode: false,
+  };
+  const walkingRight = {
+    ...CLAWD,
+    roamHeadingLeft: false,
+    inMiniMode: false,
+    miniPreEntryMode: false,
+  };
 
   assert.equal(shouldFlipAssetDirection("roam", walkingLeft), true);
   assert.equal(shouldFlipAssetDirection("roam", walkingRight), false);
@@ -38,10 +45,16 @@ test("opted-in idle animations mirror while the pet sits on the right half", () 
   assert.equal(shouldFlipAssetDirection("idle", { ...ctx, petOnRightSide: true }), true);
   assert.equal(shouldFlipAssetDirection("idle", { ...ctx, petOnRightSide: false }), false);
   // The plain idle visual tracks the cursor and must never mirror.
-  assert.equal(shouldFlipAssetDirection("idle", { ...ctx, file: "idle.svg", petOnRightSide: true }), false);
+  assert.equal(
+    shouldFlipAssetDirection("idle", { ...ctx, file: "idle.svg", petOnRightSide: true }),
+    false
+  );
   // The side only matters for the idle state that plays the animation.
   assert.equal(shouldFlipAssetDirection("working", { ...ctx, petOnRightSide: true }), false);
-  assert.equal(shouldFlipAssetDirection("idle", { file: "bubble.svg", petOnRightSide: true }), false);
+  assert.equal(
+    shouldFlipAssetDirection("idle", { file: "bubble.svg", petOnRightSide: true }),
+    false
+  );
 });
 
 test("a theme without a dedicated roam visual never mirrors while roaming", () => {

@@ -84,12 +84,18 @@ describe("durable session history", () => {
   describe("recording", () => {
     it("separates identical Claude session ids by recorded profile provenance", () => {
       const customConfigDir = path.join(historyDir, "custom-claude");
-      const defaultResult = recordSessionHistoryFromStateBody(body(), writeOpts(T0, BOOT_A, {
-        env: {},
-      }));
-      const customResult = recordSessionHistoryFromStateBody(body(), writeOpts(T0 + 1, BOOT_A, {
-        env: { CLAUDE_CONFIG_DIR: customConfigDir },
-      }));
+      const defaultResult = recordSessionHistoryFromStateBody(
+        body(),
+        writeOpts(T0, BOOT_A, {
+          env: {},
+        })
+      );
+      const customResult = recordSessionHistoryFromStateBody(
+        body(),
+        writeOpts(T0 + 1, BOOT_A, {
+          env: { CLAUDE_CONFIG_DIR: customConfigDir },
+        })
+      );
 
       assert.equal(defaultResult.written, true);
       assert.equal(customResult.written, true);
@@ -102,9 +108,12 @@ describe("durable session history", () => {
 
     it("refuses invalid custom Claude profile provenance before writing", () => {
       for (const configDir of ["relative/profile", "bad\nprofile", "x".repeat(1025)]) {
-        const result = recordSessionHistoryFromStateBody(body(), writeOpts(T0, BOOT_A, {
-          env: { CLAUDE_CONFIG_DIR: configDir },
-        }));
+        const result = recordSessionHistoryFromStateBody(
+          body(),
+          writeOpts(T0, BOOT_A, {
+            env: { CLAUDE_CONFIG_DIR: configDir },
+          })
+        );
         assert.equal(result.written, false);
         assert.equal(result.reason, "invalid-profile");
       }
@@ -113,10 +122,16 @@ describe("durable session history", () => {
 
     it("rejects path-bearing session IDs and never persists prompt-derived titles", () => {
       for (const session_id of ["../private", "a/b", "a\\b"]) {
-        assert.equal(recordSessionHistoryFromStateBody(body({ session_id }), writeOpts(T0)).written, false);
+        assert.equal(
+          recordSessionHistoryFromStateBody(body({ session_id }), writeOpts(T0)).written,
+          false
+        );
       }
       assert.equal(fs.readdirSync(historyDir).length, 0);
-      recordSessionHistoryFromStateBody(body({ session_title: "secret prompt", session_title_from_prompt: true }), writeOpts(T0));
+      recordSessionHistoryFromStateBody(
+        body({ session_title: "secret prompt", session_title_from_prompt: true }),
+        writeOpts(T0)
+      );
       assert.equal(readOne().title, null);
     });
 
@@ -127,15 +142,23 @@ describe("durable session history", () => {
 
     it("makes a terminal event win same-millisecond late active traffic", () => {
       recordSessionHistoryFromStateBody(body(), writeOpts(T0));
-      recordSessionHistoryFromStateBody(body({ event: "SessionEnd", state: "sleeping" }), writeOpts(T0 + 1000));
-      const stale = recordSessionHistoryFromStateBody(body({ state: "working" }), writeOpts(T0 + 1000));
+      recordSessionHistoryFromStateBody(
+        body({ event: "SessionEnd", state: "sleeping" }),
+        writeOpts(T0 + 1000)
+      );
+      const stale = recordSessionHistoryFromStateBody(
+        body({ state: "working" }),
+        writeOpts(T0 + 1000)
+      );
       assert.equal(stale.reason, "older-event");
       assert.equal(readOne().endedAt, T0 + 1000);
       recordSessionHistoryFromStateBody(body({ state: "working" }), writeOpts(T0 + 1001));
       assert.equal(readOne().endedAt, null, "later real activity may resume the conversation");
     });
 
-    it("serializes overlapping writers so an older read cannot erase SessionEnd", { timeout: 10_000 }, async (t) => {
+    it("serializes overlapping writers so an older read cannot erase SessionEnd", {
+      timeout: 10_000,
+    }, async (t) => {
       recordSessionHistoryFromStateBody(body(), writeOpts(T0));
       const signal = new SharedArrayBuffer(4);
       const workerCode = `
@@ -169,11 +192,17 @@ describe("durable session history", () => {
         const result = history.recordSessionHistoryFromStateBody(d.body, d.opts);
         parentPort.postMessage(result);
       `;
-      const makeWorker = (pause) => new Worker(workerCode, { eval: true, workerData: {
-        module: require.resolve("../hooks/session-history"), signal, pause,
-        opts: { historyDir, eventAt: T0 + (pause ? 1000 : 2000), env: {} },
-        body: body(pause ? { state: "working" } : { event: "SessionEnd", state: "sleeping" }),
-      } });
+      const makeWorker = (pause) =>
+        new Worker(workerCode, {
+          eval: true,
+          workerData: {
+            module: require.resolve("../hooks/session-history"),
+            signal,
+            pause,
+            opts: { historyDir, eventAt: T0 + (pause ? 1000 : 2000), env: {} },
+            body: body(pause ? { state: "working" } : { event: "SessionEnd", state: "sleeping" }),
+          },
+        });
       const older = makeWorker(true);
       t.after(() => older.terminate());
       assert.equal((await once(older, "message"))[0], "read");
@@ -192,7 +221,7 @@ describe("durable session history", () => {
     it("writes a pointer row and never conversation content", () => {
       const result = recordSessionHistoryFromStateBody(
         body({ assistant_last_output: "secret reply", prompt: "secret prompt" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       assert.equal(result.written, true);
 
@@ -220,30 +249,27 @@ describe("durable session history", () => {
 
       const repeat = recordSessionHistoryFromStateBody(
         body(),
-        writeOpts(T0 + REFRESH_INTERVAL_MS - 1),
+        writeOpts(T0 + REFRESH_INTERVAL_MS - 1)
       );
       assert.equal(repeat.written, false);
       assert.equal(repeat.reason, "debounced");
 
       const renamed = recordSessionHistoryFromStateBody(
         body({ session_title: "Now something else" }),
-        writeOpts(T0 + 1),
+        writeOpts(T0 + 1)
       );
       assert.equal(renamed.written, true, "an identity change must bypass the debounce");
 
       const later = recordSessionHistoryFromStateBody(
         body(),
-        writeOpts(T0 + REFRESH_INTERVAL_MS + 1),
+        writeOpts(T0 + REFRESH_INTERVAL_MS + 1)
       );
       assert.equal(later.written, true, "the debounce window must expire");
     });
 
     it("keeps the original firstSeenAt across updates", () => {
       recordSessionHistoryFromStateBody(body(), writeOpts(T0));
-      recordSessionHistoryFromStateBody(
-        body({ state: "working" }),
-        writeOpts(T0 + 60_000),
-      );
+      recordSessionHistoryFromStateBody(body({ state: "working" }), writeOpts(T0 + 60_000));
       const record = readOne();
       assert.equal(record.firstSeenAt, T0);
       assert.equal(record.lastEventAt, T0 + 60_000);
@@ -262,13 +288,13 @@ describe("durable session history", () => {
 
       recordSessionHistoryFromStateBody(
         body({ event: "SessionEnd", state: "idle" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       assert.equal(readOne().endedAt, T0 + 1000);
 
       recordSessionHistoryFromStateBody(
         body({ event: "UserPromptSubmit", state: "working" }),
-        writeOpts(T0 + 2000),
+        writeOpts(T0 + 2000)
       );
       assert.equal(readOne().endedAt, null, "a resumed session is not an ended one");
     });
@@ -277,14 +303,14 @@ describe("durable session history", () => {
       recordSessionHistoryFromStateBody(body(), writeOpts(T0));
       recordSessionHistoryFromStateBody(
         body({ event: "Stop", state: "attention" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       const ended = readOne();
       assert.equal(ended.endedAt, T0 + 1000);
 
       const trailing = recordSessionHistoryFromStateBody(
         body({ event: "SubagentStop", state: "working" }),
-        writeOpts(T0 + 4000),
+        writeOpts(T0 + 4000)
       );
       assert.equal(trailing.written, false);
       assert.equal(trailing.reason, "no-active-evidence");
@@ -294,7 +320,7 @@ describe("durable session history", () => {
     it("never starts a history row from a SubagentStop alone (#1060)", () => {
       const result = recordSessionHistoryFromStateBody(
         body({ event: "SubagentStop", state: "working" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       assert.equal(result.reason, "no-active-evidence");
       assert.equal(readOne(), null);
@@ -303,11 +329,11 @@ describe("durable session history", () => {
     it("still settles juggling to working when a subagent stops mid-turn (#1060)", () => {
       recordSessionHistoryFromStateBody(
         body({ event: "SubagentStart", state: "juggling" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       recordSessionHistoryFromStateBody(
         body({ event: "SubagentStop", state: "working" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       const row = readOne();
       assert.equal(row.lastState, "working");
@@ -319,24 +345,33 @@ describe("durable session history", () => {
 
     it("does not let a trailing SubagentStop advance the history clock (#1060 follow-up)", () => {
       const cases = [
-        { sessionId: "history-thinking", start: { event: "UserPromptSubmit", state: "thinking" }, stopAt: T0 + 1000 },
-        { sessionId: "history-juggling", start: { event: "SubagentStart", state: "juggling" }, stopAt: T0 + 1000 },
-        { sessionId: "history-refresh-passed", start: { event: "PreToolUse", state: "working" }, stopAt: T0 + 40_000 },
+        {
+          sessionId: "history-thinking",
+          start: { event: "UserPromptSubmit", state: "thinking" },
+          stopAt: T0 + 1000,
+        },
+        {
+          sessionId: "history-juggling",
+          start: { event: "SubagentStart", state: "juggling" },
+          stopAt: T0 + 1000,
+        },
+        {
+          sessionId: "history-refresh-passed",
+          start: { event: "PreToolUse", state: "working" },
+          stopAt: T0 + 40_000,
+        },
       ];
       for (const { sessionId, start, stopAt } of cases) {
-        recordSessionHistoryFromStateBody(
-          body({ session_id: sessionId, ...start }),
-          writeOpts(T0),
-        );
+        recordSessionHistoryFromStateBody(body({ session_id: sessionId, ...start }), writeOpts(T0));
         // The SubagentStop hook process wins the write race, but Stop is the
         // newer event; a settled row must not make Stop look stale.
         recordSessionHistoryFromStateBody(
           body({ session_id: sessionId, event: "SubagentStop", state: "working" }),
-          writeOpts(stopAt + 1700),
+          writeOpts(stopAt + 1700)
         );
         const stop = recordSessionHistoryFromStateBody(
           body({ session_id: sessionId, event: "Stop", state: "attention" }),
-          writeOpts(stopAt),
+          writeOpts(stopAt)
         );
         assert.equal(stop.written, true, sessionId);
         const row = readOne(sessionId);
@@ -349,18 +384,18 @@ describe("durable session history", () => {
       const sessionId = "history-settle-only-juggling";
       recordSessionHistoryFromStateBody(
         body({ session_id: sessionId, event: "Stop", state: "attention" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       recordSessionHistoryFromStateBody(
         body({ session_id: sessionId, event: "UserPromptSubmit", state: "thinking" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       const filePath = getHistoryFilePath("claude-code", sessionId, { historyDir });
       const bytesBefore = fs.readFileSync(filePath);
 
       const trailing = recordSessionHistoryFromStateBody(
         body({ session_id: sessionId, event: "SubagentStop", state: "working" }),
-        writeOpts(T0 + 2000),
+        writeOpts(T0 + 2000)
       );
       assert.deepEqual(trailing, { written: false, reason: "nothing-to-settle" });
       assert.deepEqual(fs.readFileSync(filePath), bytesBefore);
@@ -369,14 +404,14 @@ describe("durable session history", () => {
       const startOnly = "history-session-start-only";
       recordSessionHistoryFromStateBody(
         body({ session_id: startOnly, event: "SessionStart", state: "sleeping" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       const startPath = getHistoryFilePath("claude-code", startOnly, { historyDir });
       assert.equal(readHistoryFile(startPath).lastState, null);
       const startBytes = fs.readFileSync(startPath);
       const settledStart = recordSessionHistoryFromStateBody(
         body({ session_id: startOnly, event: "SubagentStop", state: "working" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       assert.deepEqual(settledStart, { written: false, reason: "nothing-to-settle" });
       assert.deepEqual(fs.readFileSync(startPath), startBytes);
@@ -385,7 +420,7 @@ describe("durable session history", () => {
     it("records a debounce Stop as the end of the turn (#1060 follow-up)", () => {
       recordSessionHistoryFromStateBody(
         body({ event: "PreToolUse", state: "working" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       recordSessionHistoryFromStateBody(
         body({
@@ -394,7 +429,7 @@ describe("durable session history", () => {
           background_tasks_count: 1,
           assistant_last_output: "finished",
         }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       const ended = readOne();
       assert.equal(ended.endedAt, T0 + 1000);
@@ -406,7 +441,7 @@ describe("durable session history", () => {
 
       recordSessionHistoryFromStateBody(
         body({ event: "PreToolUse", state: "working" }),
-        writeOpts(T0 + 2000),
+        writeOpts(T0 + 2000)
       );
       assert.equal(readOne().endedAt, null, "later real activity resumes the conversation");
     });
@@ -416,23 +451,30 @@ describe("durable session history", () => {
         { stop_hook_active: true },
         { session_crons_count: 1 },
         { background_tasks_count: 1 },
-        { background_tasks_count: 1, background_subagents_count: 1, assistant_last_output: "parent finished" },
+        {
+          background_tasks_count: 1,
+          background_subagents_count: 1,
+          assistant_last_output: "parent finished",
+        },
       ];
       holds.forEach((fields, index) => {
         const sessionId = `history-hold-${index}`;
         recordSessionHistoryFromStateBody(
           body({ session_id: sessionId, event: "PreToolUse", state: "working" }),
-          writeOpts(T0 + index * 1000),
+          writeOpts(T0 + index * 1000)
         );
         recordSessionHistoryFromStateBody(
           body({ session_id: sessionId, event: "Stop", state: "attention", ...fields }),
-          writeOpts(T0 + 500 + index * 1000),
+          writeOpts(T0 + 500 + index * 1000)
         );
         assert.equal(readOne(sessionId).endedAt, null, sessionId);
       });
       const rows = loadSessionHistory(readOpts(BOOT_B + 60_000, BOOT_B));
       assert.equal(rows.length, holds.length);
-      assert.equal(rows.every((row) => row.interrupted === true), true);
+      assert.equal(
+        rows.every((row) => row.interrupted === true),
+        true
+      );
     });
 
     it("refuses headless runs, foreign agents, and remote filesystems", () => {
@@ -462,7 +504,8 @@ describe("durable session history", () => {
         recoveryDir: historyDir,
         eventAt: T0,
         platform: "linux",
-        getProcessStartIdentities: (pids) => new Map(pids.filter(Boolean).map((p) => [p, `linux:${p}`])),
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((p) => [p, `linux:${p}`])),
       });
       recordSessionHistoryFromStateBody(payload, writeOpts(T0));
 
@@ -490,7 +533,7 @@ describe("durable session history", () => {
       // Ended cleanly, then rebooted -> not interrupted, just history.
       recordSessionHistoryFromStateBody(
         body({ event: "SessionEnd", state: "idle" }),
-        writeOpts(T0 + 2000),
+        writeOpts(T0 + 2000)
       );
       rows = loadSessionHistory(readOpts(BOOT_B + 60_000, BOOT_B));
       assert.equal(rows[0].interrupted, false);
@@ -508,35 +551,39 @@ describe("durable session history", () => {
 
   describe("reading", () => {
     it("ranks interrupted sessions first, then most recent", () => {
-      recordSessionHistoryFromStateBody(
-        body({ session_id: "old-open" }), writeOpts(T0),
-      );
+      recordSessionHistoryFromStateBody(body({ session_id: "old-open" }), writeOpts(T0));
       recordSessionHistoryFromStateBody(
         body({ session_id: "recent-closed", event: "SessionEnd", state: "idle" }),
-        writeOpts(T0 + 5000),
+        writeOpts(T0 + 5000)
       );
       recordSessionHistoryFromStateBody(
         body({ session_id: "older-closed", event: "SessionEnd", state: "idle" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
 
       const rows = loadSessionHistory(readOpts(BOOT_B + 60_000, BOOT_B));
-      assert.deepEqual(rows.map((r) => r.sessionId), ["old-open", "recent-closed", "older-closed"]);
-      assert.deepEqual(rows.map((r) => r.interrupted), [true, false, false]);
+      assert.deepEqual(
+        rows.map((r) => r.sessionId),
+        ["old-open", "recent-closed", "older-closed"]
+      );
+      assert.deepEqual(
+        rows.map((r) => r.interrupted),
+        [true, false, false]
+      );
     });
 
     it("honours limit and the agent gate", () => {
       for (let i = 0; i < 5; i++) {
-        recordSessionHistoryFromStateBody(
-          body({ session_id: `s-${i}` }), writeOpts(T0 + i * 1000),
-        );
+        recordSessionHistoryFromStateBody(body({ session_id: `s-${i}` }), writeOpts(T0 + i * 1000));
       }
       const limited = loadSessionHistory(readOpts(T0 + 10_000, BOOT_A, { limit: 2 }));
       assert.equal(limited.length, 2);
 
-      const gated = loadSessionHistory(readOpts(T0 + 10_000, BOOT_A, {
-        isAgentEnabled: () => false,
-      }));
+      const gated = loadSessionHistory(
+        readOpts(T0 + 10_000, BOOT_A, {
+          isAgentEnabled: () => false,
+        })
+      );
       assert.equal(gated.length, 0);
     });
 
@@ -565,11 +612,16 @@ describe("durable session history", () => {
       const unrelated = path.join(historyDir, "unrelated.json.lock");
       fs.mkdirSync(unrelated);
       fs.writeFileSync(path.join(unrelated, "owner"), `10001-${T0}-abc123`);
-      loadSessionHistory(readOpts(T0, BOOT_A, { processKill: (pid) => {
-        if (pid === pids.live) return;
-        throw Object.assign(new Error("probe"), { code: pid === pids.dead ? "ESRCH"
-          : pid === pids.denied ? "EPERM" : "EIO" });
-      } }));
+      loadSessionHistory(
+        readOpts(T0, BOOT_A, {
+          processKill: (pid) => {
+            if (pid === pids.live) return;
+            throw Object.assign(new Error("probe"), {
+              code: pid === pids.dead ? "ESRCH" : pid === pids.denied ? "EPERM" : "EIO",
+            });
+          },
+        })
+      );
       assert.ok(!fs.existsSync(locks.get("dead").lockPath));
       for (const id of ["live", "denied", "unknown", "foreign", "ownerless"]) {
         assert.ok(fs.existsSync(locks.get(id).lockPath), id);
@@ -585,7 +637,9 @@ describe("durable session history", () => {
       try {
         pruneHistoryFiles(historyDir, { now: later });
         assert.ok(fs.existsSync(file));
-      } finally { releaseLeaseLock(lock); }
+      } finally {
+        releaseLeaseLock(lock);
+      }
       const mkdir = fs.mkdirSync;
       let refreshed = false;
       t.mock.method(fs, "mkdirSync", (dir, ...args) => {
@@ -602,7 +656,7 @@ describe("durable session history", () => {
     it("preserves a juggling row settled mid-prune by a trailing SubagentStop (#1060 follow-up)", (t) => {
       recordSessionHistoryFromStateBody(
         body({ event: "SubagentStart", state: "juggling" }),
-        writeOpts(T0),
+        writeOpts(T0)
       );
       const file = getHistoryFilePath("claude-code", "session-alpha", { historyDir });
       const later = T0 + MAX_HISTORY_AGE_MS + 1;
@@ -615,7 +669,7 @@ describe("durable session history", () => {
           // lastEventAt-only re-read would still delete this live row.
           recordSessionHistoryFromStateBody(
             body({ event: "SubagentStop", state: "working" }),
-            writeOpts(later),
+            writeOpts(later)
           );
         }
         return mkdir(dir, ...args);
@@ -631,8 +685,12 @@ describe("durable session history", () => {
       const result = recordSessionHistoryFromStateBody(body(), writeOpts(T0));
       const foreign = JSON.stringify({ ...result.record, version: HISTORY_VERSION + 1 });
       fs.writeFileSync(result.filePath, foreign);
-      assert.equal(recordSessionHistoryFromStateBody(body(), writeOpts(T0 + 1000)).reason, "invalid-record");
-      for (let i = 0; i < 3; i++) recordSessionHistoryFromStateBody(body({ session_id: `s-${i}` }), writeOpts(T0 + i));
+      assert.equal(
+        recordSessionHistoryFromStateBody(body(), writeOpts(T0 + 1000)).reason,
+        "invalid-record"
+      );
+      for (let i = 0; i < 3; i++)
+        recordSessionHistoryFromStateBody(body({ session_id: `s-${i}` }), writeOpts(T0 + i));
       assert.equal(pruneHistoryFiles(historyDir, { now: T0 + 1000, maxFiles: 1 }).length, 1);
       assert.equal(fs.readFileSync(result.filePath, "utf8"), foreign);
     });
@@ -683,7 +741,8 @@ describe("durable session history", () => {
       const wellPastRetention = T0 + MAX_HISTORY_AGE_MS + 1;
       // Only "ancient" is old; re-stamp "fresh" so it stays inside the window.
       recordSessionHistoryFromStateBody(
-        body({ session_id: "fresh" }), writeOpts(wellPastRetention),
+        body({ session_id: "fresh" }),
+        writeOpts(wellPastRetention)
       );
       const kept = pruneHistoryFiles(historyDir, { now: wellPastRetention });
       assert.equal(kept.length, 1);
@@ -695,9 +754,7 @@ describe("durable session history", () => {
 
     it("caps the directory at maxFiles, evicting the oldest", () => {
       for (let i = 0; i < 6; i++) {
-        recordSessionHistoryFromStateBody(
-          body({ session_id: `s-${i}` }), writeOpts(T0 + i * 1000),
-        );
+        recordSessionHistoryFromStateBody(body({ session_id: `s-${i}` }), writeOpts(T0 + i * 1000));
       }
       const kept = pruneHistoryFiles(historyDir, { now: T0 + 10_000, maxFiles: 3 });
       assert.equal(kept.length, 3);
@@ -711,7 +768,7 @@ describe("durable session history", () => {
       for (let i = 0; i < MAX_HISTORY_FILES; i++) {
         recordSessionHistoryFromStateBody(
           body({ session_id: `sess-${i}` }),
-          writeOpts(T0 + i * 1000),
+          writeOpts(T0 + i * 1000)
         );
       }
 
@@ -731,7 +788,11 @@ describe("durable session history", () => {
 
       t.mock.method(fs, "readFileSync", (filePath, ...args) => {
         const str = String(filePath);
-        if (str.startsWith(path.join(historyDir, HISTORY_FILE_PREFIX)) && str.endsWith(".json") && str !== targetPath) {
+        if (
+          str.startsWith(path.join(historyDir, HISTORY_FILE_PREFIX)) &&
+          str.endsWith(".json") &&
+          str !== targetPath
+        ) {
           otherSessionReads.push(str);
         }
         return origReadFileSync.call(fs, filePath, ...args);
@@ -743,11 +804,15 @@ describe("durable session history", () => {
 
       const updated = recordSessionHistoryFromStateBody(
         body({ session_id: "sess-0", state: "working" }),
-        writeOpts(T0 + 500_000),
+        writeOpts(T0 + 500_000)
       );
       assert.equal(updated.written, true);
       assert.equal(dirScans, 0, "existing-session update inside cadence must not scan historyDir");
-      assert.deepEqual(otherSessionReads, [], "existing-session update must not read other session files");
+      assert.deepEqual(
+        otherSessionReads,
+        [],
+        "existing-session update must not read other session files"
+      );
     });
 
     it("triggers age pruning on an existing-session update once the prune interval elapses", () => {
@@ -757,7 +822,7 @@ describe("durable session history", () => {
       const expiredAt = T0 + MAX_HISTORY_AGE_MS + PRUNE_INTERVAL_MS;
       const updated = recordSessionHistoryFromStateBody(
         body({ session_id: "active", state: "working" }),
-        writeOpts(expiredAt),
+        writeOpts(expiredAt)
       );
       assert.equal(updated.written, true);
       assert.equal(readOne("ancient"), null, "expired session must be pruned once cadence elapses");
@@ -766,12 +831,15 @@ describe("durable session history", () => {
 
     it("triggers count pruning when a 201st valid session file is created while preserving foreign and locked files", () => {
       const foreignPath = path.join(historyDir, `${HISTORY_FILE_PREFIX}${"a".repeat(32)}.json`);
-      fs.writeFileSync(foreignPath, JSON.stringify({ version: HISTORY_VERSION + 1, unknown: true }));
+      fs.writeFileSync(
+        foreignPath,
+        JSON.stringify({ version: HISTORY_VERSION + 1, unknown: true })
+      );
 
       for (let i = 0; i < MAX_HISTORY_FILES; i++) {
         recordSessionHistoryFromStateBody(
           body({ session_id: `cap-${i}` }),
-          writeOpts(T0 + i * 1000),
+          writeOpts(T0 + i * 1000)
         );
       }
 
@@ -781,7 +849,7 @@ describe("durable session history", () => {
       try {
         const overflow = recordSessionHistoryFromStateBody(
           body({ session_id: `cap-${MAX_HISTORY_FILES}` }),
-          writeOpts(T0 + MAX_HISTORY_FILES * 1000),
+          writeOpts(T0 + MAX_HISTORY_FILES * 1000)
         );
         assert.equal(overflow.written, true);
       } finally {
@@ -793,7 +861,8 @@ describe("durable session history", () => {
       assert.equal(readOne("cap-1"), null, "oldest unlocked valid record must be evicted");
       assert.notEqual(readOne(`cap-${MAX_HISTORY_FILES}`), null);
 
-      const validFiles = fs.readdirSync(historyDir)
+      const validFiles = fs
+        .readdirSync(historyDir)
         .filter((name) => name.startsWith(HISTORY_FILE_PREFIX) && name.endsWith(".json"))
         .map((name) => readHistoryFile(path.join(historyDir, name)))
         .filter(Boolean);
@@ -804,13 +873,13 @@ describe("durable session history", () => {
       for (let i = 0; i < 4; i++) {
         fs.writeFileSync(
           path.join(historyDir, `${HISTORY_FILE_PREFIX}${"b".repeat(31)}${i}.json`),
-          "not valid json",
+          "not valid json"
         );
       }
       // First write initializes the marker with ignoredCount=4.
       recordSessionHistoryFromStateBody(
         body({ session_id: "valid-0" }),
-        writeOpts(T0, BOOT_A, { maxFiles: 3 }),
+        writeOpts(T0, BOOT_A, { maxFiles: 3 })
       );
 
       const origReadFileSync = fs.readFileSync;
@@ -826,21 +895,29 @@ describe("durable session history", () => {
       // valid-1 and valid-2 push raw count to 6 and 7 (> maxFiles=3), but valid count is <= 3.
       recordSessionHistoryFromStateBody(
         body({ session_id: "valid-1" }),
-        writeOpts(T0 + 1000, BOOT_A, { maxFiles: 3 }),
+        writeOpts(T0 + 1000, BOOT_A, { maxFiles: 3 })
       );
       recordSessionHistoryFromStateBody(
         body({ session_id: "valid-2" }),
-        writeOpts(T0 + 2000, BOOT_A, { maxFiles: 3 }),
+        writeOpts(T0 + 2000, BOOT_A, { maxFiles: 3 })
       );
       // Neither write should have scanned the foreign files or other valid files.
-      assert.equal(readTargets.length, 0, "foreign files within budget must not trigger repeated full scans");
+      assert.equal(
+        readTargets.length,
+        0,
+        "foreign files within budget must not trigger repeated full scans"
+      );
 
       // valid-3 is the 4th valid record (> maxFiles=3), so it must trigger pruning and evict valid-0.
       recordSessionHistoryFromStateBody(
         body({ session_id: "valid-3" }),
-        writeOpts(T0 + 3000, BOOT_A, { maxFiles: 3 }),
+        writeOpts(T0 + 3000, BOOT_A, { maxFiles: 3 })
       );
-      assert.equal(readOne("valid-0"), null, "oldest valid record must be evicted once valid count exceeds maxFiles");
+      assert.equal(
+        readOne("valid-0"),
+        null,
+        "oldest valid record must be evicted once valid count exceeds maxFiles"
+      );
       assert.notEqual(readOne("valid-3"), null);
     });
 
@@ -848,7 +925,7 @@ describe("durable session history", () => {
       for (let i = 0; i < MAX_HISTORY_FILES; i++) {
         recordSessionHistoryFromStateBody(
           body({ session_id: `load-${i}` }),
-          writeOpts(T0 + i * 1000),
+          writeOpts(T0 + i * 1000)
         );
       }
 
@@ -870,26 +947,33 @@ describe("durable session history", () => {
 
       const rows = loadSessionHistory(readOpts(T0 + MAX_HISTORY_FILES * 1000 + 1000, BOOT_A));
       assert.equal(rows.length, MAX_HISTORY_FILES);
-      assert.equal(readCount, MAX_HISTORY_FILES, "loadSessionHistory must read each surviving file once");
-      assert.equal(sha256Count, MAX_HISTORY_FILES, "loadSessionHistory must compute SHA-256 once per file");
+      assert.equal(
+        readCount,
+        MAX_HISTORY_FILES,
+        "loadSessionHistory must read each surviving file once"
+      );
+      assert.equal(
+        sha256Count,
+        MAX_HISTORY_FILES,
+        "loadSessionHistory must compute SHA-256 once per file"
+      );
     });
   });
 
   describe("async reading", () => {
     it("matches loadSessionHistory ranking and filters with zero fs.*Sync calls", async (t) => {
-      recordSessionHistoryFromStateBody(
-        body({ session_id: "old-open" }), writeOpts(T0),
-      );
+      recordSessionHistoryFromStateBody(body({ session_id: "old-open" }), writeOpts(T0));
       recordSessionHistoryFromStateBody(
         body({ session_id: "recent-closed", event: "SessionEnd", state: "idle" }),
-        writeOpts(T0 + 5000),
+        writeOpts(T0 + 5000)
       );
       recordSessionHistoryFromStateBody(
         body({ session_id: "older-closed", event: "SessionEnd", state: "idle" }),
-        writeOpts(T0 + 1000),
+        writeOpts(T0 + 1000)
       );
       recordSessionHistoryFromStateBody(
-        body({ session_id: "future-row" }), writeOpts(BOOT_B + 600_000),
+        body({ session_id: "future-row" }),
+        writeOpts(BOOT_B + 600_000)
       );
 
       const syncCalls = [];
@@ -905,15 +989,25 @@ describe("durable session history", () => {
       try {
         const rows = await loadSessionHistoryAsync(readOpts(BOOT_B + 60_000, BOOT_B));
         assert.deepEqual(syncCalls, []);
-        assert.deepEqual(rows.map((r) => r.sessionId), ["old-open", "recent-closed", "older-closed"]);
-        assert.deepEqual(rows.map((r) => r.interrupted), [true, false, false]);
+        assert.deepEqual(
+          rows.map((r) => r.sessionId),
+          ["old-open", "recent-closed", "older-closed"]
+        );
+        assert.deepEqual(
+          rows.map((r) => r.interrupted),
+          [true, false, false]
+        );
 
-        const limited = await loadSessionHistoryAsync(readOpts(BOOT_B + 60_000, BOOT_B, { limit: 2 }));
+        const limited = await loadSessionHistoryAsync(
+          readOpts(BOOT_B + 60_000, BOOT_B, { limit: 2 })
+        );
         assert.equal(limited.length, 2);
 
-        const gated = await loadSessionHistoryAsync(readOpts(BOOT_B + 60_000, BOOT_B, {
-          isAgentEnabled: () => false,
-        }));
+        const gated = await loadSessionHistoryAsync(
+          readOpts(BOOT_B + 60_000, BOOT_B, {
+            isAgentEnabled: () => false,
+          })
+        );
         assert.equal(gated.length, 0);
       } finally {
         t.mock.restoreAll();
@@ -922,7 +1016,10 @@ describe("durable session history", () => {
 
     it("reads each history file once and stays read-only without unlinking or lock cleanup", async (t) => {
       recordSessionHistoryFromStateBody(body({ session_id: "fresh" }), writeOpts(T0));
-      recordSessionHistoryFromStateBody(body({ session_id: "expired" }), writeOpts(T0 - MAX_HISTORY_AGE_MS - 10_000));
+      recordSessionHistoryFromStateBody(
+        body({ session_id: "expired" }),
+        writeOpts(T0 - MAX_HISTORY_AGE_MS - 10_000)
+      );
       const deadLockFile = getHistoryFilePath("claude-code", "dead-lock", { historyDir });
       const lock = acquireLeaseLock(deadLockFile);
       fs.writeFileSync(lock.ownerPath, `10001-${T0}-abc123`);
@@ -936,7 +1033,10 @@ describe("durable session history", () => {
       });
 
       const rows = await loadSessionHistoryAsync(readOpts(T0 + 1000, BOOT_A));
-      assert.deepEqual(rows.map((r) => r.sessionId), ["fresh"]);
+      assert.deepEqual(
+        rows.map((r) => r.sessionId),
+        ["fresh"]
+      );
       // Each of the 2 history files was read exactly once (no double-read from pruning).
       assert.equal(readCounts.size, 2);
       for (const count of readCounts.values()) {
@@ -948,14 +1048,19 @@ describe("durable session history", () => {
       assert.ok(fs.existsSync(lock.lockPath), "async read must not perform lock cleanup");
     });
 
-    it("rejects symlink history files and directories", { skip: process.platform === "win32" }, async () => {
+    it("rejects symlink history files and directories", {
+      skip: process.platform === "win32",
+    }, async () => {
       recordSessionHistoryFromStateBody(body({ session_id: "real" }), writeOpts(T0));
       const realFile = getHistoryFilePath("claude-code", "real", { historyDir });
       const linkPath = getHistoryFilePath("claude-code", "linked", { historyDir });
       fs.symlinkSync(realFile, linkPath);
 
       const rows = await loadSessionHistoryAsync(readOpts(T0 + 1000, BOOT_A));
-      assert.deepEqual(rows.map((r) => r.sessionId), ["real"]);
+      assert.deepEqual(
+        rows.map((r) => r.sessionId),
+        ["real"]
+      );
     });
   });
 });

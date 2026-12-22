@@ -47,7 +47,8 @@ function toBuffer(input) {
     if (parts.length === input.length) return Buffer.concat(parts);
     return Buffer.from(String(input));
   }
-  if (ArrayBuffer.isView(input)) return Buffer.from(input.buffer, input.byteOffset, input.byteLength);
+  if (ArrayBuffer.isView(input))
+    return Buffer.from(input.buffer, input.byteOffset, input.byteLength);
   return Buffer.from(String(input));
 }
 

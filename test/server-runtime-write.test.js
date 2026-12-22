@@ -48,10 +48,16 @@ function makeServer({
     const server = new EventEmitter();
     server.listening = true;
     server.listen = asyncListen
-      ? function () { setImmediate(() => this.emit("listening")); }
-      : function () { this.emit("listening"); };
+      ? function () {
+          setImmediate(() => this.emit("listening"));
+        }
+      : function () {
+          this.emit("listening");
+        };
     server.close = function () {};
-    server.address = function () { return { address: "127.0.0.1", port: addressPort }; };
+    server.address = function () {
+      return { address: "127.0.0.1", port: addressPort };
+    };
     return server;
   }
 
@@ -72,7 +78,14 @@ function makeServer({
     windowsProcessChainModes,
     windowsProcessMetadataResolver,
   });
-  return { api, warnings, runtimeWrites, restore: () => { console.warn = origWarn; } };
+  return {
+    api,
+    warnings,
+    runtimeWrites,
+    restore: () => {
+      console.warn = origWarn;
+    },
+  };
 }
 
 describe("#681 — startHttpServer always settles, however the runtime write goes", () => {
@@ -92,7 +105,9 @@ describe("#681 — startHttpServer always settles, however the runtime write goe
       for (const agentId of ["cursor-agent", "kiro-cli", "codebuddy", "reasonix"]) {
         assert.strictEqual(capability.agents[agentId], "legacy");
       }
-    } finally { h.restore(); }
+    } finally {
+      h.restore();
+    }
   });
 
   it("downgrades requested shadow/authoritative modes when the server resolver cannot initialize", async () => {
@@ -108,22 +123,31 @@ describe("#681 — startHttpServer always settles, however the runtime write goe
       assert.strictEqual(modes.codex, "legacy");
       assert.strictEqual(modes.reasonix, "legacy");
       assert.strictEqual(modes["cursor-agent"], "legacy");
-    } finally { h.restore(); }
+    } finally {
+      h.restore();
+    }
   });
 
   it("settles with the bound port on a successful write", async () => {
     const h = makeServer();
     try {
       assert.strictEqual(await h.api.startHttpServer(), 23333);
-    } finally { h.restore(); }
+    } finally {
+      h.restore();
+    }
   });
 
   it("settles with the bound port when writeRuntimeConfig returns false", async () => {
     const h = makeServer({ writeRuntimeConfig: () => false });
     try {
-      assert.strictEqual(await h.api.startHttpServer(), 23333,
-        "a failed runtime write must not deprive callers of the port they are awaiting");
-    } finally { h.restore(); }
+      assert.strictEqual(
+        await h.api.startHttpServer(),
+        23333,
+        "a failed runtime write must not deprive callers of the port they are awaiting"
+      );
+    } finally {
+      h.restore();
+    }
   });
 
   // The regression itself. What catches it here is the port assertion, not the
@@ -134,30 +158,44 @@ describe("#681 — startHttpServer always settles, however the runtime write goe
   // mock cannot reach.
   it("settles with the bound port even when writeRuntimeConfig THROWS", async () => {
     const h = makeServer({
-      writeRuntimeConfig: () => { throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" }); },
+      writeRuntimeConfig: () => {
+        throw Object.assign(new Error("EACCES: permission denied"), { code: "EACCES" });
+      },
     });
     try {
       const port = await Promise.race([
         h.api.startHttpServer(),
         new Promise((r) => setTimeout(() => r("TIMED-OUT"), 2000)),
       ]);
-      assert.strictEqual(port, 23333,
-        "a throwing writeRuntimeConfig must not strand startHttpServer's promise — settle() is below it");
-    } finally { h.restore(); }
+      assert.strictEqual(
+        port,
+        23333,
+        "a throwing writeRuntimeConfig must not strand startHttpServer's promise — settle() is below it"
+      );
+    } finally {
+      h.restore();
+    }
   });
 
   it("a throw is reported, not swallowed silently", async () => {
     const h = makeServer({
-      writeRuntimeConfig: () => { throw new Error("EACCES: permission denied"); },
+      writeRuntimeConfig: () => {
+        throw new Error("EACCES: permission denied");
+      },
     });
     try {
       await h.api.startHttpServer();
       const joined = h.warnings.join("\n");
       assert.match(joined, /EACCES: permission denied/, "the underlying cause must reach the log");
       assert.match(joined, /runtime file was not written/i);
-      assert.match(joined, /process metadata will be omitted/i,
-        "the log must say what the user actually loses, not just that a write failed");
-    } finally { h.restore(); }
+      assert.match(
+        joined,
+        /process metadata will be omitted/i,
+        "the log must say what the user actually loses, not just that a write failed"
+      );
+    } finally {
+      h.restore();
+    }
   });
 
   it("a false return warns exactly once, and explains the consequence", async () => {
@@ -167,15 +205,22 @@ describe("#681 — startHttpServer always settles, however the runtime write goe
       const hits = h.warnings.filter((w) => /runtime file was not written/i.test(w));
       assert.strictEqual(hits.length, 1, "one warning per start — not per event, not zero");
       assert.match(hits[0], /Doctor/, "point the user at where the repair lives");
-    } finally { h.restore(); }
+    } finally {
+      h.restore();
+    }
   });
 
   it("a successful write says nothing", async () => {
     const h = makeServer();
     try {
       await h.api.startHttpServer();
-      assert.deepStrictEqual(h.warnings.filter((w) => /runtime file/i.test(w)), []);
-    } finally { h.restore(); }
+      assert.deepStrictEqual(
+        h.warnings.filter((w) => /runtime file/i.test(w)),
+        []
+      );
+    } finally {
+      h.restore();
+    }
   });
 });
 
@@ -191,9 +236,30 @@ describe("#681 — startHttpServer always settles, however the runtime write goe
 // so that adding an injection later — which #681 just did twice — cannot arm it.
 describe("#681 — the warning branch must not reach the runtime file to log its path", () => {
   const SEAMS = [
-    ["readRuntimePort", { readRuntimePort: () => { throw new Error("EACCES: readRuntimePort"); } }],
-    ["readRuntimeIdentity", { readRuntimeIdentity: () => { throw new Error("EACCES: readRuntimeIdentity"); } }],
-    ["isProcessAlive", { isProcessAlive: () => { throw new Error("EPERM: isProcessAlive"); } }],
+    [
+      "readRuntimePort",
+      {
+        readRuntimePort: () => {
+          throw new Error("EACCES: readRuntimePort");
+        },
+      },
+    ],
+    [
+      "readRuntimeIdentity",
+      {
+        readRuntimeIdentity: () => {
+          throw new Error("EACCES: readRuntimeIdentity");
+        },
+      },
+    ],
+    [
+      "isProcessAlive",
+      {
+        isProcessAlive: () => {
+          throw new Error("EPERM: isProcessAlive");
+        },
+      },
+    ],
   ];
 
   // The control. Three "settles fine" results below mean nothing unless the same
@@ -202,7 +268,9 @@ describe("#681 — the warning branch must not reach the runtime file to log its
     const h = makeServer({ asyncListen: true, writeRuntimeConfig: () => false });
     try {
       assert.strictEqual(await h.api.startHttpServer(), 23333);
-    } finally { h.restore(); }
+    } finally {
+      h.restore();
+    }
   });
 
   for (const [name, seam] of SEAMS) {
@@ -213,10 +281,15 @@ describe("#681 — the warning branch must not reach the runtime file to log its
           h.api.startHttpServer(),
           new Promise((r) => setTimeout(() => r("TIMED-OUT"), 2000)),
         ]);
-        assert.strictEqual(port, 23333,
-          `logging a failed runtime write must not depend on ${name}: it sits above settle(), `
-          + "and in Electron main a throw from this handler has no uncaughtException handler to catch it");
-      } finally { h.restore(); }
+        assert.strictEqual(
+          port,
+          23333,
+          `logging a failed runtime write must not depend on ${name}: it sits above settle(), ` +
+            "and in Electron main a throw from this handler has no uncaughtException handler to catch it"
+        );
+      } finally {
+        h.restore();
+      }
     });
   }
 
@@ -228,15 +301,22 @@ describe("#681 — the warning branch must not reach the runtime file to log its
       writeRuntimeConfig: () => false,
       asyncListen: true,
       runtimeConfigPath: "D:/fake-home/.clawd/runtime.json",
-      readRuntimePort: () => { throw new Error("EACCES: readRuntimePort"); },
+      readRuntimePort: () => {
+        throw new Error("EACCES: readRuntimePort");
+      },
     });
     try {
       await h.api.startHttpServer();
       const hits = h.warnings.filter((w) => /runtime file was not written/i.test(w));
       assert.strictEqual(hits.length, 1);
-      assert.match(hits[0], /D:\/fake-home\/\.clawd\/runtime\.json/,
-        "the warning is useless without the path, so the cheap derivation must produce the same one");
-    } finally { h.restore(); }
+      assert.match(
+        hits[0],
+        /D:\/fake-home\/\.clawd\/runtime\.json/,
+        "the warning is useless without the path, so the cheap derivation must produce the same one"
+      );
+    } finally {
+      h.restore();
+    }
   });
 });
 
@@ -255,18 +335,29 @@ describe("#681 — a server listening with an unwritten runtime file is a Doctor
       const result = checkLocalServer(h.api);
       assert.strictEqual(result.status, "fail");
       assert.strictEqual(result.level, "warning", "the server IS serving — this is not critical");
-      assert.deepStrictEqual(result.fixAction, { type: "local-server" }, "reuse the existing Fix, do not invent a new check");
+      assert.deepStrictEqual(
+        result.fixAction,
+        { type: "local-server" },
+        "reuse the existing Fix, do not invent a new check"
+      );
       assert.strictEqual(result.runtime.runtimeFileExists, false);
       assert.strictEqual(result.runtime.runtimeIdentityValid, false);
-    } finally { h.restore(); }
+    } finally {
+      h.restore();
+    }
   });
 
   it("repairRuntimeStatus reports the failure instead of claiming success", async () => {
     const h = makeServer({ writeRuntimeConfig: () => false, readRuntimePort: () => null });
     try {
       await h.api.startHttpServer();
-      assert.notStrictEqual(h.api.repairRuntimeStatus().status, "ok",
-        "Fix must not report ok when the write it just attempted failed");
-    } finally { h.restore(); }
+      assert.notStrictEqual(
+        h.api.repairRuntimeStatus().status,
+        "ok",
+        "Fix must not report ok when the write it just attempted failed"
+      );
+    } finally {
+      h.restore();
+    }
   });
 });

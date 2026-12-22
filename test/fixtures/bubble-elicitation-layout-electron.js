@@ -14,9 +14,11 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 function option(label, description, inputType) {
-  return `<label class="option-item"><input type="${inputType}"><span class="option-item-copy">`
-    + `<span class="option-item-label">${label}</span>`
-    + `<span class="option-item-description">${description}</span></span></label>`;
+  return (
+    `<label class="option-item"><input type="${inputType}"><span class="option-item-copy">` +
+    `<span class="option-item-label">${label}</span>` +
+    `<span class="option-item-description">${description}</span></span></label>`
+  );
 }
 
 function pageHtml(kind) {
@@ -26,33 +28,48 @@ function pageHtml(kind) {
     ? "Which validation targets should be required before release?"
     : "Choose the preferred implementation approach for the expanded permission card.";
   const options = [
-    ["Keep the existing layout", "Retain the current structure and verify its behavior on every supported desktop platform."],
-    ["Use one outer scroller", "Keep every part of the interactive form in normal document flow inside one scroll area."],
-    ["Test fractional scaling", "Cover Windows device scaling and the independent per-display Clawd text scale."],
-    ["Preserve keyboard input", "Keep radio, checkbox, textarea, and IME behavior intact while the detail content scrolls."],
-    ["Verify long content", "Exercise enough option content to exceed the expanded card's fixed viewport from first paint."],
+    [
+      "Keep the existing layout",
+      "Retain the current structure and verify its behavior on every supported desktop platform.",
+    ],
+    [
+      "Use one outer scroller",
+      "Keep every part of the interactive form in normal document flow inside one scroll area.",
+    ],
+    [
+      "Test fractional scaling",
+      "Cover Windows device scaling and the independent per-display Clawd text scale.",
+    ],
+    [
+      "Preserve keyboard input",
+      "Keep radio, checkbox, textarea, and IME behavior intact while the detail content scrolls.",
+    ],
+    [
+      "Verify long content",
+      "Exercise enough option content to exceed the expanded card's fixed viewport from first paint.",
+    ],
   ];
-  return `<!doctype html><html><head><meta charset="utf-8"><style>${BUBBLE_CSS}</style></head><body>`
-    + `<div class="card expanded visible" id="card">`
-    + `<div class="header"><div class="header-copy"><span class="header-title">Needs Input</span>`
-    + `<span class="tool-pill"><span class="tool-pill-text">AskUserQuestion</span></span></div>`
-    + `<button class="collapse-button">Collapse</button></div>`
-    + `<div class="session-tag visible">animation · #948</div>`
-    + `<div class="compact-block"></div><div class="detail-truncation"></div>`
-    + `<div class="detail-scroll" id="detailScroll"><div class="command-block" style="display:none"></div>`
-    + `<div class="elicitation-form visible" id="elicitationForm"><div class="question-card">`
-    + `<div class="question-header">Question ${multi ? "2" : "1"}</div>`
-    + `<div class="question-text">${title}</div>`
-    + `<div class="question-hint">${multi ? "Choose at least one option" : "Choose one option"}</div>`
-    + `<div class="option-list">${options.map(([label, description]) => (
-      option(label, description, inputType)
-    )).join("")}</div></div></div>`
-    + `<div class="elicitation-progress visible" id="elicitationProgress">${multi ? "2" : "1"} / 2</div></div>`
-    + `<button class="btn-expand"></button><div class="plan-feedback-form"></div>`
-    + `<div class="actions"><button class="btn btn-allow">${multi ? "Submit Answer" : "Next"}</button>`
-    + `<button class="btn btn-deny">Previous</button></div><div class="suggestions"></div>`
-    + `<div class="footer-secondary visible"><button class="btn-suggestion">Go to Terminal</button></div>`
-    + `</div></body></html>`;
+  return (
+    `<!doctype html><html><head><meta charset="utf-8"><style>${BUBBLE_CSS}</style></head><body>` +
+    `<div class="card expanded visible" id="card">` +
+    `<div class="header"><div class="header-copy"><span class="header-title">Needs Input</span>` +
+    `<span class="tool-pill"><span class="tool-pill-text">AskUserQuestion</span></span></div>` +
+    `<button class="collapse-button">Collapse</button></div>` +
+    `<div class="session-tag visible">animation · #948</div>` +
+    `<div class="compact-block"></div><div class="detail-truncation"></div>` +
+    `<div class="detail-scroll" id="detailScroll"><div class="command-block" style="display:none"></div>` +
+    `<div class="elicitation-form visible" id="elicitationForm"><div class="question-card">` +
+    `<div class="question-header">Question ${multi ? "2" : "1"}</div>` +
+    `<div class="question-text">${title}</div>` +
+    `<div class="question-hint">${multi ? "Choose at least one option" : "Choose one option"}</div>` +
+    `<div class="option-list">${options.map(([label, description]) => option(label, description, inputType)).join("")}</div></div></div>` +
+    `<div class="elicitation-progress visible" id="elicitationProgress">${multi ? "2" : "1"} / 2</div></div>` +
+    `<button class="btn-expand"></button><div class="plan-feedback-form"></div>` +
+    `<div class="actions"><button class="btn btn-allow">${multi ? "Submit Answer" : "Next"}</button>` +
+    `<button class="btn btn-deny">Previous</button></div><div class="suggestions"></div>` +
+    `<div class="footer-secondary visible"><button class="btn-suggestion">Go to Terminal</button></div>` +
+    `</div></body></html>`
+  );
 }
 
 async function readLayout(win) {
@@ -125,6 +142,6 @@ async function main() {
 main()
   .then(() => app.quit())
   .catch((err) => {
-    console.error(err && err.stack || err);
+    console.error((err && err.stack) || err);
     app.exit(1);
   });

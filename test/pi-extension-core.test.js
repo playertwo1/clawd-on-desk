@@ -129,13 +129,20 @@ describe("pi-extension-core", () => {
   });
 
   it("PR #1414 follow-up: shared runtime calls the selector and falls back for an older core", () => {
-    const runtimeSource = fs.readFileSync(path.join(__dirname, "../hooks/pi-family-extension-runtime.js"), "utf8");
-    assert.match(runtimeSource,
+    const runtimeSource = fs.readFileSync(
+      path.join(__dirname, "../hooks/pi-family-extension-runtime.js"),
+      "utf8"
+    );
+    assert.match(
+      runtimeSource,
       /typeof core\.pickSourcePid === "function"\s*\?\s*core\.pickSourcePid\(entries, process\.platform\)/,
-      "pi-family-extension-runtime.js");
-    assert.match(runtimeSource,
-      /:\s*entries\.find\(\(entry\) => entry\.isTerminal \|\| entry\.isEditor\)\?\.pid \?\? 0/,
-      "pi-family-extension-runtime.js");
+      "pi-family-extension-runtime.js"
+    );
+    assert.match(
+      runtimeSource,
+      /:\s*\(?entries\.find\(\(entry\) => entry\.isTerminal \|\| entry\.isEditor\)\?\.pid \?\? 0\)?/,
+      "pi-family-extension-runtime.js"
+    );
     for (const filename of ["pi-extension.ts", "omp-extension.ts"]) {
       const source = fs.readFileSync(path.join(__dirname, "../hooks", filename), "utf8");
       assert.match(source, /\.\/pi-family-extension-runtime\.js/, filename);
@@ -156,16 +163,28 @@ describe("pi-extension-core", () => {
   });
 
   it("falls back to TTY detection when ctx.hasUI is unavailable", () => {
-    assert.strictEqual(core.shouldReport({}, {
-      argv: ["node", "pi"],
-      stdin: { isTTY: true },
-      stdout: { isTTY: true },
-    }), true);
-    assert.strictEqual(core.shouldReport({}, {
-      argv: ["node", "pi", "--mode", "rpc"],
-      stdin: { isTTY: true },
-      stdout: { isTTY: true },
-    }), false);
+    assert.strictEqual(
+      core.shouldReport(
+        {},
+        {
+          argv: ["node", "pi"],
+          stdin: { isTTY: true },
+          stdout: { isTTY: true },
+        }
+      ),
+      true
+    );
+    assert.strictEqual(
+      core.shouldReport(
+        {},
+        {
+          argv: ["node", "pi", "--mode", "rpc"],
+          stdin: { isTTY: true },
+          stdout: { isTTY: true },
+        }
+      ),
+      false
+    );
   });
 
   it("builds a generic Clawd /state payload with Pi session and pid fields", () => {
@@ -210,20 +229,24 @@ describe("pi-extension-core", () => {
     // it ships inside the Pi extension, and until now nothing exercised either —
     // lowercasing "Orca" or inverting the guard would have kept the suite green
     // while Pi shipped a key belonging to a pane it does not live in.
-    const build = (env) => core.buildPayload({
-      state: "working",
-      event: "PreToolUse",
-      ctx: makeCtx(),
-      env,
-      metadata: { cwd: "D:/work/project", sourcePid: 1234, pidChain: [3333, 1234] },
-      agentPid: 3333,
-    });
+    const build = (env) =>
+      core.buildPayload({
+        state: "working",
+        event: "PreToolUse",
+        ctx: makeCtx(),
+        env,
+        metadata: { cwd: "D:/work/project", sourcePid: 1234, pidChain: [3333, 1234] },
+        agentPid: 3333,
+      });
     const KEY = "8ce1fff7-tab:9813824b-leaf";
 
     assert.strictEqual(build({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: KEY }).orca_pane_key, KEY);
     // Without the TERM_PROGRAM confirmation the key was inherited by a child shell.
     assert.strictEqual(build({ ORCA_PANE_KEY: KEY }).orca_pane_key, undefined);
-    assert.strictEqual(build({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "no-separator" }).orca_pane_key, undefined);
+    assert.strictEqual(
+      build({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "no-separator" }).orca_pane_key,
+      undefined
+    );
     for (const marker of NESTED_TERMINAL_ENV) {
       assert.strictEqual(
         build({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: KEY, [marker]: "1" }).orca_pane_key,
@@ -253,13 +276,14 @@ describe("pi-extension-core", () => {
     const posts = [];
     core.attach(pi, {
       shouldReport: (ctx) => ctx && ctx.hasUI,
-      buildPayload: ({ state, event, nativeEvent, ctx }) => core.buildPayload({
-        state,
-        event,
-        nativeEvent,
-        ctx,
-        agentPid: 999,
-      }),
+      buildPayload: ({ state, event, nativeEvent, ctx }) =>
+        core.buildPayload({
+          state,
+          event,
+          nativeEvent,
+          ctx,
+          agentPid: 999,
+        }),
       postState: async (payload) => {
         posts.push(payload);
         return true;
@@ -295,30 +319,35 @@ describe("pi-extension-core", () => {
     const posts = [];
     core.attach(pi, {
       shouldReport: () => true,
-      buildPayload: ({ state, event, nativeEvent, ctx }) => core.buildPayload({
-        state,
-        event,
-        nativeEvent,
-        ctx,
-      }),
+      buildPayload: ({ state, event, nativeEvent, ctx }) =>
+        core.buildPayload({
+          state,
+          event,
+          nativeEvent,
+          ctx,
+        }),
       postState: (payload) => {
         posts.push(payload);
         return true;
       },
     });
 
-    const result = await handlers.tool_call({
-      type: "tool_call",
-      toolName: "bash",
-      toolCallId: "tool-bash",
-      input: { command: "echo ok" },
-    }, makeCtx());
+    const result = await handlers.tool_call(
+      {
+        type: "tool_call",
+        toolName: "bash",
+        toolCallId: "tool-bash",
+        input: { command: "echo ok" },
+      },
+      makeCtx()
+    );
     await Promise.resolve();
 
     assert.strictEqual(result, undefined);
-    assert.deepStrictEqual(posts.map((payload) => [payload.event, payload.state, payload.tool_name]), [
-      ["PreToolUse", "working", "bash"],
-    ]);
+    assert.deepStrictEqual(
+      posts.map((payload) => [payload.event, payload.state, payload.tool_name]),
+      [["PreToolUse", "working", "bash"]]
+    );
   });
 
   it("does not block Pi tools if state reporting fails", async () => {
@@ -336,12 +365,15 @@ describe("pi-extension-core", () => {
       postState: () => true,
     });
 
-    const result = await handlers.tool_call({
-      type: "tool_call",
-      toolName: "bash",
-      toolCallId: "tool-bash",
-      input: { command: "echo ok" },
-    }, makeCtx());
+    const result = await handlers.tool_call(
+      {
+        type: "tool_call",
+        toolName: "bash",
+        toolCallId: "tool-bash",
+        input: { command: "echo ok" },
+      },
+      makeCtx()
+    );
     await Promise.resolve();
 
     assert.strictEqual(result, undefined);
@@ -357,12 +389,13 @@ describe("pi-extension-core", () => {
     const posts = [];
     core.attach(pi, {
       shouldReport: () => true,
-      buildPayload: ({ state, event, nativeEvent, ctx }) => core.buildPayload({
-        state,
-        event,
-        nativeEvent,
-        ctx,
-      }),
+      buildPayload: ({ state, event, nativeEvent, ctx }) =>
+        core.buildPayload({
+          state,
+          event,
+          nativeEvent,
+          ctx,
+        }),
       postState: async (payload) => {
         posts.push(payload);
         return true;
@@ -393,40 +426,54 @@ describe("pi-extension-core", () => {
     const pending = [];
     core.attach(pi, {
       shouldReport: () => true,
-      buildPayload: ({ state, event, nativeEvent, ctx }) => core.buildPayload({
-        state,
-        event,
-        nativeEvent,
-        ctx,
-      }),
-      postState: (payload) => new Promise((resolve) => {
-        posts.push(payload);
-        pending.push(resolve);
-      }),
+      buildPayload: ({ state, event, nativeEvent, ctx }) =>
+        core.buildPayload({
+          state,
+          event,
+          nativeEvent,
+          ctx,
+        }),
+      postState: (payload) =>
+        new Promise((resolve) => {
+          posts.push(payload);
+          pending.push(resolve);
+        }),
     });
 
-    const first = handlers.tool_result({
-      type: "tool_result",
-      toolName: "bash",
-      toolCallId: "first",
-      isError: true,
-    }, makeCtx());
-    const second = handlers.tool_result({
-      type: "tool_result",
-      toolName: "bash",
-      toolCallId: "second",
-      isError: true,
-    }, makeCtx());
+    const first = handlers.tool_result(
+      {
+        type: "tool_result",
+        toolName: "bash",
+        toolCallId: "first",
+        isError: true,
+      },
+      makeCtx()
+    );
+    const second = handlers.tool_result(
+      {
+        type: "tool_result",
+        toolName: "bash",
+        toolCallId: "second",
+        isError: true,
+      },
+      makeCtx()
+    );
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.deepStrictEqual(posts.map((payload) => payload.tool_use_id), ["first"]);
+    assert.deepStrictEqual(
+      posts.map((payload) => payload.tool_use_id),
+      ["first"]
+    );
     pending[0](true);
     await first;
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.deepStrictEqual(posts.map((payload) => payload.tool_use_id), ["first", "second"]);
+    assert.deepStrictEqual(
+      posts.map((payload) => payload.tool_use_id),
+      ["first", "second"]
+    );
     pending[1](true);
     await second;
   });

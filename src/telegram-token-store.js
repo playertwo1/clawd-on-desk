@@ -86,7 +86,7 @@ function envFileTokenStore({
       });
       if (!result || result.status !== "ok") {
         throw new Error(
-          `envFileTokenStore: writeTokenEnvFile failed (${result && result.message ? result.message : "unknown"})`,
+          `envFileTokenStore: writeTokenEnvFile failed (${result && result.message ? result.message : "unknown"})`
         );
       }
     },

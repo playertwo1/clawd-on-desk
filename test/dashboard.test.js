@@ -1809,7 +1809,7 @@ describe("dashboard window", () => {
   it("wires Dashboard persistence to the Dashboard bounds key in main", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
     const start = mainSource.indexOf('const _dashboard = require("./dashboard")({');
-    const end = mainSource.indexOf("\n});", start);
+    const end = mainSource.indexOf("\n  });", start);
     assert.ok(start >= 0 && end > start, "Dashboard runtime wiring block must exist");
     const wiring = mainSource.slice(start, end);
 

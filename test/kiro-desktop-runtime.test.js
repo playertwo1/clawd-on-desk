@@ -15,7 +15,11 @@ function harness(t, contextOverrides = {}, stateOverrides = {}) {
   const instances = [];
   const cards = new Map();
   const pendingPermissions = [];
-  const context = { isAgentEnabled: () => true, isAgentPermissionsEnabled: () => true, ...contextOverrides };
+  const context = {
+    isAgentEnabled: () => true,
+    isAgentPermissionsEnabled: () => true,
+    ...contextOverrides,
+  };
   class Monitor {
     constructor(options) {
       this.emit = options.onRecord;
@@ -32,15 +36,19 @@ function harness(t, contextOverrides = {}, stateOverrides = {}) {
   const permission = {
     showKiroDesktopReminder(info) {
       cards.set(info.sessionId, info);
-      if (!pendingPermissions.some(entry => entry.sessionId === info.sessionId)) {
-        pendingPermissions.push({ agentId: "kiro-desktop", sessionId: info.sessionId, isKiroDesktopNotify: true });
+      if (!pendingPermissions.some((entry) => entry.sessionId === info.sessionId)) {
+        pendingPermissions.push({
+          agentId: "kiro-desktop",
+          sessionId: info.sessionId,
+          isKiroDesktopNotify: true,
+        });
       }
       return true;
     },
     removeKiroDesktopReminder(id, reason) {
       const entry = cards.get(id);
       cards.delete(id);
-      const index = pendingPermissions.findIndex(entry => entry.sessionId === id);
+      const index = pendingPermissions.findIndex((item) => item.sessionId === id);
       if (index >= 0) pendingPermissions.splice(index, 1);
       entry?.onDismiss({ kiroInteractionKey: entry.interactionKey }, reason);
     },
@@ -61,14 +69,24 @@ function harness(t, contextOverrides = {}, stateOverrides = {}) {
     set doNotDisturb(value) {
       context.doNotDisturb = value;
     },
-    sendToRenderer: noop, syncHitWin: noop, sendToHitWin: noop, miniPeekIn: noop, miniPeekOut: noop,
-    playSound: noop, buildContextMenu: noop, buildTrayMenu: noop, broadcastSessionSnapshot: noop,
-    focusTerminalWindow: noop, resolvePermissionEntry: noop,
+    sendToRenderer: noop,
+    syncHitWin: noop,
+    sendToHitWin: noop,
+    miniPeekIn: noop,
+    miniPeekOut: noop,
+    playSound: noop,
+    buildContextMenu: noop,
+    buildTrayMenu: noop,
+    broadcastSessionSnapshot: noop,
+    focusTerminalWindow: noop,
+    resolvePermissionEntry: noop,
     dismissPermissionsForDnd: () => runtime?.clearKiroDesktopReminderCards("dnd"),
     resyncKiroDesktopReminderCards: () => runtime?.resyncKiroDesktopReminderCards(),
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }), t: key => key, processKill: () => true,
+    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+    t: (key) => key,
+    processKill: () => true,
     getKiroDesktopPendingSessionIds: () => runtime?.getKiroDesktopPendingSessionIds() || new Set(),
-    onSessionDeleted: id => runtime?.clearKiroDesktopSession(id),
+    onSessionDeleted: (id) => runtime?.clearKiroDesktopSession(id),
     ...stateOverrides,
   };
   const state = require("../src/state")(ctx);
@@ -84,30 +102,45 @@ function harness(t, contextOverrides = {}, stateOverrides = {}) {
     state.cleanup();
   });
   const sessionId = resolveSessionIdentity("sess_one", "local").sessionId;
-  const hook = event => runtime.updateSessionFromServer(sessionId, "working", event, {
-    agentId: "kiro-desktop",
-    rawSessionId: "sess_one",
-    profileId: "local",
-    sourcePid: 42,
-    agentPid: 42,
-    cwd: "/repo",
-  });
-  const emit = (type = T.PENDING, extra = {}) => instances.at(-1).emit({
-    type,
-    sessionId: "sess_one",
-    executionId: "e",
-    toolCallId: "t",
-    consentRound: 1,
-    interactionType: "tool_approval",
-    question: "Confirm?",
-    ...extra,
-  });
-  const snapshot = () => state.buildSessionSnapshot().sessions.find(session => session.id === sessionId);
+  const hook = (event) =>
+    runtime.updateSessionFromServer(sessionId, "working", event, {
+      agentId: "kiro-desktop",
+      rawSessionId: "sess_one",
+      profileId: "local",
+      sourcePid: 42,
+      agentPid: 42,
+      cwd: "/repo",
+    });
+  const emit = (type = T.PENDING, extra = {}) =>
+    instances.at(-1).emit({
+      type,
+      sessionId: "sess_one",
+      executionId: "e",
+      toolCallId: "t",
+      consentRound: 1,
+      interactionType: "tool_approval",
+      question: "Confirm?",
+      ...extra,
+    });
+  const snapshot = () =>
+    state.buildSessionSnapshot().sessions.find((session) => session.id === sessionId);
   runtime.startMonitorForAgent("kiro-desktop", { integrationInstalled: true });
-  return { runtime, state, cards, permission, context, instances, sessionId, hook, emit, snapshot, ctx };
+  return {
+    runtime,
+    state,
+    cards,
+    permission,
+    context,
+    instances,
+    sessionId,
+    hook,
+    emit,
+    snapshot,
+    ctx,
+  };
 }
 
-test("kiro-desktop: canonical hook and monitor identity share one session and preserve PID", t => {
+test("kiro-desktop: canonical hook and monitor identity share one session and preserve PID", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
@@ -122,7 +155,7 @@ test("kiro-desktop: canonical hook and monitor identity share one session and pr
 });
 
 for (const reminders of [true, false]) {
-  test(`kiro-desktop: pending projection preserves working and restores it with reminders ${reminders}`, t => {
+  test(`kiro-desktop: pending projection preserves working and restores it with reminders ${reminders}`, (t) => {
     const h = harness(t, { isAgentPermissionsEnabled: () => reminders });
     h.hook("PreToolUse");
     h.emit();
@@ -139,7 +172,7 @@ for (const reminders of [true, false]) {
   });
 }
 
-test("kiro-desktop: multiple pending interactions update the single card until all resolve", t => {
+test("kiro-desktop: multiple pending interactions update the single card until all resolve", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
@@ -154,7 +187,7 @@ test("kiro-desktop: multiple pending interactions update the single card until a
   assert.equal(h.cards.size, 0);
 });
 
-test("kiro-desktop: dismissed card keeps pending attention and only a new key can reopen it", t => {
+test("kiro-desktop: dismissed card keeps pending attention and only a new key can reopen it", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
@@ -179,7 +212,7 @@ for (const override of [
   { isAgentPermissionsEnabled: () => false },
   { isAgentEnabled: () => false },
 ]) {
-  test(`kiro-desktop: suppression clears cards while retaining the ledger ${Object.keys(override)[0]}`, t => {
+  test(`kiro-desktop: suppression clears cards while retaining the ledger ${Object.keys(override)[0]}`, (t) => {
     const h = harness(t);
     h.hook("PreToolUse");
     h.emit();
@@ -194,8 +227,9 @@ for (const override of [
   });
 }
 
-test("kiro-desktop: stop generations ignore old callbacks even after restart", t => {
-  const h = harness(t), old = h.instances[0];
+test("kiro-desktop: stop generations ignore old callbacks even after restart", (t) => {
+  const h = harness(t),
+    old = h.instances[0];
   h.hook("PreToolUse");
   h.emit();
   h.runtime.stopMonitorForAgent("kiro-desktop");
@@ -207,7 +241,7 @@ test("kiro-desktop: stop generations ignore old callbacks even after restart", t
   assert.equal(h.cards.size, 1);
 });
 
-test("kiro-desktop: pending without a hook can show a card without creating a session", t => {
+test("kiro-desktop: pending without a hook can show a card without creating a session", (t) => {
   const h = harness(t);
   h.emit();
   assert.equal(h.cards.size, 1);
@@ -216,7 +250,7 @@ test("kiro-desktop: pending without a hook can show a card without creating a se
 });
 
 for (const event of ["UserPromptSubmit", "Stop", "PostToolUse"]) {
-  test(`kiro-desktop: hook boundary ${event} cleans the ledger at the canonical entry`, t => {
+  test(`kiro-desktop: hook boundary ${event} cleans the ledger at the canonical entry`, (t) => {
     const h = harness(t);
     h.hook("PreToolUse");
     h.emit();
@@ -226,7 +260,7 @@ for (const event of ["UserPromptSubmit", "Stop", "PostToolUse"]) {
 }
 
 for (const boundarySource of ["observed", "recovered"]) {
-  test(`kiro-desktop: ${boundarySource} turn end clears only its execution without changing working`, t => {
+  test(`kiro-desktop: ${boundarySource} turn end clears only its execution without changing working`, (t) => {
     const h = harness(t);
     h.hook("PreToolUse");
     h.emit();
@@ -241,7 +275,7 @@ for (const boundarySource of ["observed", "recovered"]) {
 }
 
 for (const type of [T.REBASELINE, T.UNTRACKED]) {
-  test(`kiro-desktop: ${type} clears pending and card`, t => {
+  test(`kiro-desktop: ${type} clears pending and card`, (t) => {
     const h = harness(t);
     h.hook("PreToolUse");
     h.emit();
@@ -251,16 +285,19 @@ for (const type of [T.REBASELINE, T.UNTRACKED]) {
   });
 }
 
-test("kiro-desktop: Settings install and enable carry installation intent into monitor start", async t => {
+test("kiro-desktop: Settings install and enable carry installation intent into monitor start", async (t) => {
   const h = harness(t);
   h.runtime.stopMonitorForAgent("kiro-desktop");
   const snapshot = prefs.getDefaults();
   const starts = [];
-  const deps = { snapshot, syncIntegrationForAgent: () => ({ status: "ok" }),
+  const deps = {
+    snapshot,
+    syncIntegrationForAgent: () => ({ status: "ok" }),
     startMonitorForAgent(id, intent) {
       starts.push([id, intent]);
       h.runtime.startMonitorForAgent(id, intent);
-    } };
+    },
+  };
   const result = await actions.installAgentIntegration({ agentId: "kiro-desktop" }, deps);
   assert.equal(result.status, "ok");
   assert.deepEqual(starts.at(-1), ["kiro-desktop", { integrationInstalled: true }]);
@@ -273,27 +310,35 @@ test("kiro-desktop: Settings install and enable carry installation intent into m
   assert.equal(h.instances.length, 3);
   h.runtime.stopMonitorForAgent("kiro-desktop");
   starts.length = 0;
-  const failed = await actions.installAgentIntegration({ agentId: "kiro-desktop" }, {
-    ...deps,
-    syncIntegrationForAgent: () => ({ status: "error" }),
-  });
+  const failed = await actions.installAgentIntegration(
+    { agentId: "kiro-desktop" },
+    {
+      ...deps,
+      syncIntegrationForAgent: () => ({ status: "error" }),
+    }
+  );
   assert.equal(failed.status, "error");
   assert.equal(starts.length, 0);
 });
 
 for (const action of ["disable", "uninstall"]) {
-  test(`kiro-desktop: Settings ${action} clears the ledger, scoped card and old callbacks`, async t => {
+  test(`kiro-desktop: Settings ${action} clears the ledger, scoped card and old callbacks`, async (t) => {
     const h = harness(t);
     h.hook("PreToolUse");
     h.emit();
     const snapshot = prefs.getDefaults();
     Object.assign(snapshot.agents["kiro-desktop"], { enabled: true, integrationInstalled: true });
-    const deps = { snapshot, stopMonitorForAgent: id => h.runtime.stopMonitorForAgent(id),
-      clearSessionsByAgent: id => h.state.clearSessionsByAgent(id),
-      dismissPermissionsByAgent() {}, uninstallIntegrationForAgent: () => ({ registrationRemoved: true }) };
-    const result = action === "disable"
-    ? actions.setAgentFlag({ agentId: "kiro-desktop", flag: "enabled", value: false }, deps)
-    : await actions.uninstallAgentIntegration({ agentId: "kiro-desktop" }, deps);
+    const deps = {
+      snapshot,
+      stopMonitorForAgent: (id) => h.runtime.stopMonitorForAgent(id),
+      clearSessionsByAgent: (id) => h.state.clearSessionsByAgent(id),
+      dismissPermissionsByAgent() {},
+      uninstallIntegrationForAgent: () => ({ registrationRemoved: true }),
+    };
+    const result =
+      action === "disable"
+        ? actions.setAgentFlag({ agentId: "kiro-desktop", flag: "enabled", value: false }, deps)
+        : await actions.uninstallAgentIntegration({ agentId: "kiro-desktop" }, deps);
     assert.equal(result.status, "ok");
     assert.equal(h.runtime.getKiroDesktopPendingSessionIds().size, 0);
     assert.equal(h.cards.size, 0);
@@ -303,18 +348,22 @@ for (const action of ["disable", "uninstall"]) {
   });
 }
 
-test("kiro-desktop: reminder switch removes only its scoped card and keeps pending projection", t => {
+test("kiro-desktop: reminder switch removes only its scoped card and keeps pending projection", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
   const snapshot = prefs.getDefaults();
   Object.assign(snapshot.agents["kiro-desktop"], { enabled: true, integrationInstalled: true });
-  actions.setAgentFlag({ agentId: "kiro-desktop", flag: "permissionsEnabled", value: false }, { snapshot,
-    dismissPermissionsByAgent(id) {
-      assert.equal(id, "kiro-desktop");
-      h.permission.removeKiroDesktopReminder(h.sessionId, "disabled");
-    },
-  });
+  actions.setAgentFlag(
+    { agentId: "kiro-desktop", flag: "permissionsEnabled", value: false },
+    {
+      snapshot,
+      dismissPermissionsByAgent(id) {
+        assert.equal(id, "kiro-desktop");
+        h.permission.removeKiroDesktopReminder(h.sessionId, "disabled");
+      },
+    }
+  );
   assert.equal(h.cards.size, 0);
   assert.equal(h.snapshot().pendingAttention, true);
 });
@@ -324,15 +373,15 @@ test("kiro-desktop: application startup and Settings forwarding retain explicit 
   const main = fs.readFileSync(path.resolve(__dirname, "../src/main.js"), "utf8");
   assert.match(
     main,
-    /isAgentEnabled\("kiro-desktop"\) && _runtimeAgentGate\.isAgentIntegrationInstalled\("kiro-desktop"\)/,
+    /isAgentEnabled\("kiro-desktop"\)\s*&&\s*_runtimeAgentGate\.isAgentIntegrationInstalled\("kiro-desktop"\)/
   );
   assert.match(
     main,
-    /startMonitorForAgent: \(id, intent\) => agentRuntime && agentRuntime\.startMonitorForAgent\(id, intent\)/,
+    /startMonitorForAgent: \(id, intent\) =>\s*agentRuntime && agentRuntime\.startMonitorForAgent\(id, intent\)/
   );
 });
 
-test("kiro-desktop: late execution boundary cannot idle work waiting on another execution", t => {
+test("kiro-desktop: late execution boundary cannot idle work waiting on another execution", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit(T.PENDING, { executionId: "current" });
@@ -343,8 +392,7 @@ test("kiro-desktop: late execution boundary cannot idle work waiting on another 
   assert.equal(h.state.resolveDisplayState(), "working");
 });
 
-
-test("kiro-desktop: pending approval survives working timeout and resolves back to working", t => {
+test("kiro-desktop: pending approval survives working timeout and resolves back to working", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   const h = harness(t);
   h.hook("PreToolUse");
@@ -357,7 +405,7 @@ test("kiro-desktop: pending approval survives working timeout and resolves back 
   assert.equal(h.snapshot().pendingAttention, false);
 });
 
-test("kiro-desktop: pending approval survives both working and idle age windows", t => {
+test("kiro-desktop: pending approval survives both working and idle age windows", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   const h = harness(t);
   h.hook("PreToolUse");
@@ -379,18 +427,22 @@ test("kiro-desktop: pending approval survives both working and idle age windows"
   assert.equal(h.state.sessions.size, 0);
 });
 
-test("kiro-desktop: pending approval still retires when the IDE process exits", t => {
+test("kiro-desktop: pending approval still retires when the IDE process exits", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   let alive = true;
-  const h = harness(t, {}, {
-    processKill() {
-      if (!alive) {
-        const error = new Error("process exited");
-        error.code = "ESRCH";
-        throw error;
-      }
-    },
-  });
+  const h = harness(
+    t,
+    {},
+    {
+      processKill() {
+        if (!alive) {
+          const error = new Error("process exited");
+          error.code = "ESRCH";
+          throw error;
+        }
+      },
+    }
+  );
   const deletionReasons = [];
   const onDeleted = h.ctx.onSessionDeleted;
   h.ctx.onSessionDeleted = (id, reason) => {
@@ -408,7 +460,7 @@ test("kiro-desktop: pending approval still retires when the IDE process exits", 
   assert.equal(h.cards.size, 0);
 });
 
-test("kiro-desktop: late cancelled execution cannot reset a new hook turn without pending", t => {
+test("kiro-desktop: late cancelled execution cannot reset a new hook turn without pending", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
@@ -420,7 +472,7 @@ test("kiro-desktop: late cancelled execution cannot reset a new hook turn withou
 });
 
 for (const dismissed of [false, true]) {
-  test(`kiro-desktop: DND restoration respects manual dismissal ${dismissed}`, t => {
+  test(`kiro-desktop: DND restoration respects manual dismissal ${dismissed}`, (t) => {
     const h = harness(t);
     h.hook("PreToolUse");
     h.emit();
@@ -433,7 +485,7 @@ for (const dismissed of [false, true]) {
   });
 }
 
-test("kiro-desktop: native focus dismissal stays closed when reminder cards resync", t => {
+test("kiro-desktop: native focus dismissal stays closed when reminder cards resync", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
@@ -443,7 +495,7 @@ test("kiro-desktop: native focus dismissal stays closed when reminder cards resy
   assert.equal(h.snapshot().pendingAttention, true);
 });
 
-test("kiro-desktop: resolving dismissed newest pending reveals an undismissed older one", t => {
+test("kiro-desktop: resolving dismissed newest pending reveals an undismissed older one", (t) => {
   const h = harness(t);
   h.hook("PreToolUse");
   h.emit();
@@ -471,11 +523,12 @@ function settingsHarness(t, h) {
       },
     },
   });
-  h.context.isAgentPermissionsEnabled = id => controller.getSnapshot().agents[id].permissionsEnabled;
+  h.context.isAgentPermissionsEnabled = (id) =>
+    controller.getSnapshot().agents[id].permissionsEnabled;
   const router = createRouter({
     settingsController: controller,
-    updateMirrors: changes => Object.assign(h.context, changes),
-    clearKiroDesktopReminderCards: reason => h.runtime.clearKiroDesktopReminderCards(reason),
+    updateMirrors: (changes) => Object.assign(h.context, changes),
+    clearKiroDesktopReminderCards: (reason) => h.runtime.clearKiroDesktopReminderCards(reason),
     resyncKiroDesktopReminderCards: () => h.runtime.resyncKiroDesktopReminderCards(),
   });
   router.start();
@@ -488,7 +541,7 @@ for (const [key, off, on] of [
   ["permissionBubblesEnabled", false, true],
   ["hideBubbles", true, false],
 ]) {
-  test(`kiro-desktop: committed ${key} restoration reopens the pending card`, async t => {
+  test(`kiro-desktop: committed ${key} restoration reopens the pending card`, async (t) => {
     const h = harness(t);
     const controller = settingsHarness(t, h);
     h.hook("PreToolUse");
@@ -501,24 +554,27 @@ for (const [key, off, on] of [
   });
 }
 
-test("kiro-desktop: committed reminder switch restoration reopens without a new pending record", async t => {
+test("kiro-desktop: committed reminder switch restoration reopens without a new pending record", async (t) => {
   const h = harness(t);
   const controller = settingsHarness(t, h);
   h.hook("PreToolUse");
   h.emit();
   await controller.applyCommand("setAgentFlag", {
-    agentId: "kiro-desktop", flag: "permissionsEnabled", value: false,
+    agentId: "kiro-desktop",
+    flag: "permissionsEnabled",
+    value: false,
   });
   assert.equal(h.cards.size, 0);
   assert.equal(h.snapshot().pendingAttention, true);
   await controller.applyCommand("setAgentFlag", {
-    agentId: "kiro-desktop", flag: "permissionsEnabled", value: true,
+    agentId: "kiro-desktop",
+    flag: "permissionsEnabled",
+    value: true,
   });
   assert.equal(h.cards.size, 1);
 });
 
-
-test("kiro-desktop: stale sweep expires a day-old pending without hooks and resumes ordinary cleanup", t => {
+test("kiro-desktop: stale sweep expires a day-old pending without hooks and resumes ordinary cleanup", (t) => {
   const startedAt = Date.now();
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: startedAt });
   const h = harness(t);
@@ -544,13 +600,12 @@ test("kiro-desktop: stale sweep expires a day-old pending without hooks and resu
   assert.equal(h.state.sessions.size, 0);
 });
 
-
-test("kiro-desktop: first pending interaction rings after the real working minimum display", t => {
+test("kiro-desktop: first pending interaction rings after the real working minimum display", (t) => {
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   themeLoader.init(path.resolve(__dirname, "../src"));
   const theme = themeLoader.loadTheme("clawd");
   const sounds = [];
-  const h = harness(t, {}, { theme, playSound: name => sounds.push(name) });
+  const h = harness(t, {}, { theme, playSound: (name) => sounds.push(name) });
   h.hook("PreToolUse");
   h.emit();
   assert.deepEqual(sounds, []);

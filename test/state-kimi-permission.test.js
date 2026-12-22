@@ -38,8 +38,14 @@ function makeCtx() {
       kimiNotifyShown.push(entry.sessionId);
       kimiNotifyDetails.push(entry);
     },
-    clearKimiNotifyBubbles: (sessionId) => { kimiNotifyCleared.push(sessionId || "__all__"); },
-    processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+    clearKimiNotifyBubbles: (sessionId) => {
+      kimiNotifyCleared.push(sessionId || "__all__");
+    },
+    processKill: () => {
+      const e = new Error("ESRCH");
+      e.code = "ESRCH";
+      throw e;
+    },
     getCursorScreenPoint: () => ({ x: 100, y: 100 }),
   };
   ctx._kimiNotifyShown = kimiNotifyShown;
@@ -66,10 +72,12 @@ describe("Kimi permission hold by session", () => {
 
   it("deduplicates the bell for consecutive gate PermissionRequests without reminder waits", () => {
     const sounds = [];
-    ctx.playSound = name => sounds.push(name);
+    ctx.playSound = (name) => sounds.push(name);
     for (const permissionGateId of ["gate-one", "gate-two", "gate-three"]) {
       api.updateSession("kimi-a", "notification", "PermissionRequest", {
-        agentId: "kimi-cli", permissionGateOpen: true, permissionGateId,
+        agentId: "kimi-cli",
+        permissionGateOpen: true,
+        permissionGateId,
       });
     }
     assert.strictEqual(api.resolveDisplayState(), "notification");
@@ -432,27 +440,34 @@ describe("Kimi permission gate ledger (batched approvals)", () => {
     mock.timers.reset();
   });
 
-  const gatedPre = (sid, gateId, detail = {}) => api.updateSession(sid, "working", "PreToolUse", {
-    agentId: "kimi-cli",
-    permissionSuspect: true,
-    permissionGateOpen: true,
-    permissionGateId: gateId,
-    toolName: detail.toolName ?? null,
-    permissionAction: detail.permissionAction ?? null,
-    permissionCommand: detail.permissionCommand ?? null,
-    permissionToolInput: detail.permissionToolInput ?? null,
-  });
+  const gatedPre = (sid, gateId, detail = {}) =>
+    api.updateSession(sid, "working", "PreToolUse", {
+      agentId: "kimi-cli",
+      permissionSuspect: true,
+      permissionGateOpen: true,
+      permissionGateId: gateId,
+      toolName: detail.toolName ?? null,
+      permissionAction: detail.permissionAction ?? null,
+      permissionCommand: detail.permissionCommand ?? null,
+      permissionToolInput: detail.permissionToolInput ?? null,
+    });
 
-  const gatedPost = (sid, gateId, event = "PostToolUse") => api.updateSession(
-    sid,
-    event === "PostToolUseFailure" ? "error" : "working",
-    event,
-    { agentId: "kimi-cli", permissionGated: true, permissionGateId: gateId }
-  );
+  const gatedPost = (sid, gateId, event = "PostToolUse") =>
+    api.updateSession(sid, event === "PostToolUseFailure" ? "error" : "working", event, {
+      agentId: "kimi-cli",
+      permissionGated: true,
+      permissionGateId: gateId,
+    });
 
   it("re-arms a second cue with the next gate's detail after the first batched approval (core defect repro)", () => {
-    gatedPre("kimi-a", "t1", { toolName: "write_file", permissionToolInput: { file_path: "a.txt" } });
-    gatedPre("kimi-a", "t2", { toolName: "shell", permissionToolInput: { command: "Remove-Item a.txt" } });
+    gatedPre("kimi-a", "t1", {
+      toolName: "write_file",
+      permissionToolInput: { file_path: "a.txt" },
+    });
+    gatedPre("kimi-a", "t2", {
+      toolName: "shell",
+      permissionToolInput: { command: "Remove-Item a.txt" },
+    });
 
     // Suspect window expires -> first cue, described by the OLDEST gate (t1),
     // not by the PreToolUse that happened to arrive last.
@@ -469,7 +484,9 @@ describe("Kimi permission gate ledger (batched approvals)", () => {
     assert.strictEqual(api.resolveDisplayState(), "notification");
     assert.strictEqual(ctx._kimiNotifyShown.length, 2);
     assert.strictEqual(ctx._kimiNotifyDetails[1].toolName, "shell");
-    assert.deepStrictEqual(ctx._kimiNotifyDetails[1].permissionToolInput, { command: "Remove-Item a.txt" });
+    assert.deepStrictEqual(ctx._kimiNotifyDetails[1].permissionToolInput, {
+      command: "Remove-Item a.txt",
+    });
 
     // Answering #2 settles everything — no third cue ever.
     gatedPost("kimi-a", "t2");
@@ -491,7 +508,10 @@ describe("Kimi permission gate ledger (batched approvals)", () => {
   });
 
   it("preserves the first gated cue when a later batched Pre is non-gated", () => {
-    gatedPre("kimi-a", "t1", { toolName: "shell", permissionToolInput: { command: "Remove-Item a.txt" } });
+    gatedPre("kimi-a", "t1", {
+      toolName: "shell",
+      permissionToolInput: { command: "Remove-Item a.txt" },
+    });
     api.updateSession("kimi-a", "working", "PreToolUse", {
       agentId: "kimi-cli",
       toolName: "read_file",

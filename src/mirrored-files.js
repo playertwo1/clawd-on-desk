@@ -20,14 +20,18 @@ const { isAccessoryMirrored } = require("./pet-accessory-mirror");
 // dedicated roam visual is mirrored while walking left.
 function hasDedicatedRoamVisual(theme) {
   const states = theme && theme.states;
-  return !!(states && Array.isArray(states.roam)
-    && states.roam.length > 0
-    && !(states.roam.length === 1 && Array.isArray(states.idle) && states.roam[0] === states.idle[0]));
+  return !!(
+    states &&
+    Array.isArray(states.roam) &&
+    states.roam.length > 0 &&
+    !(states.roam.length === 1 && Array.isArray(states.idle) && states.roam[0] === states.idle[0])
+  );
 }
 
 function getRightSideMirrorFiles(theme) {
   const entries = theme && Array.isArray(theme.idleAnimations) ? theme.idleAnimations : [];
-  const followFile = theme && theme.states && Array.isArray(theme.states.idle) ? theme.states.idle[0] : null;
+  const followFile =
+    theme && theme.states && Array.isArray(theme.states.idle) ? theme.states.idle[0] : null;
   const files = [];
   for (const entry of entries) {
     if (!entry || entry.mirrorOnRightSide !== true || typeof entry.file !== "string") continue;
@@ -43,13 +47,17 @@ function getRightSideMirrorFiles(theme) {
   return files;
 }
 
-function isVisualMirrored(theme, state, {
-  miniMode = false,
-  miniEdge = "right",
-  roamHeadingLeft = false,
-  file = null,
-  petOnRightSide = false,
-} = {}) {
+function isVisualMirrored(
+  theme,
+  state,
+  {
+    miniMode = false,
+    miniEdge = "right",
+    roamHeadingLeft = false,
+    file = null,
+    petOnRightSide = false,
+  } = {}
+) {
   // The pre-entry walk toward the edge already carries that edge's mirror.
   const preEntryCrabwalk = !miniMode && state === "mini-crabwalk";
   return isAccessoryMirrored(state, {
@@ -74,4 +82,9 @@ function resolveMirroredFile(theme, file, mirrored) {
   return typeof variant === "string" && variant ? variant : file;
 }
 
-module.exports = { hasDedicatedRoamVisual, getRightSideMirrorFiles, isVisualMirrored, resolveMirroredFile };
+module.exports = {
+  hasDedicatedRoamVisual,
+  getRightSideMirrorFiles,
+  isVisualMirrored,
+  resolveMirroredFile,
+};

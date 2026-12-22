@@ -29,7 +29,9 @@ function createMockResponse() {
       captured.statusCode = status;
       if (headers) Object.assign(captured.headers, headers);
     },
-    write(chunk) { captured.body = (captured.body || "") + String(chunk); },
+    write(chunk) {
+      captured.body = (captured.body || "") + String(chunk);
+    },
     end(chunk) {
       if (chunk !== undefined) captured.body = (captured.body || "") + String(chunk);
       captured.ended = true;
@@ -37,7 +39,10 @@ function createMockResponse() {
     },
     on() {},
     removeListener() {},
-    destroy() { captured.destroyed = true; this.destroyed = true; },
+    destroy() {
+      captured.destroyed = true;
+      this.destroyed = true;
+    },
   };
 }
 
@@ -134,9 +139,11 @@ describe("DSH permission response contract", () => {
   for (const decision of ["allow", "deny"]) {
     it(`maps a remote-only ${decision} through the DSH wire vocabulary`, async () => {
       const client = { requestApproval: async () => decision };
-      const perm = initPermission(makeCtx({
-        getRemoteApprovalClients: () => [{ name: "test-remote", client }],
-      }));
+      const perm = initPermission(
+        makeCtx({
+          getRemoteApprovalClients: () => [{ name: "test-remote", client }],
+        })
+      );
       const entry = makeEntry({ remoteOnly: true });
       perm.pendingPermissions.push(entry);
       assert.strictEqual(perm.maybeStartRemoteApproval(entry), true);
@@ -150,7 +157,15 @@ describe("DSH permission response contract", () => {
     let settleSecond;
     const clients = [
       { name: "first", client: { requestApproval: async () => null } },
-      { name: "second", client: { requestApproval: () => new Promise((resolve) => { settleSecond = resolve; }) } },
+      {
+        name: "second",
+        client: {
+          requestApproval: () =>
+            new Promise((resolve) => {
+              settleSecond = resolve;
+            }),
+        },
+      },
     ];
     const perm = initPermission(makeCtx({ getRemoteApprovalClients: () => clients }));
     const entry = makeEntry({ remoteOnly: true });
@@ -165,8 +180,14 @@ describe("DSH permission response contract", () => {
   });
 
   it("labels the DeepSeek Harness queue entry by its agent id", () => {
-    assert.strictEqual(initPermission.__test.queueAgentLabel({ agentId: "deepseek-harness" }), "DeepSeek Harness");
-    assert.strictEqual(initPermission.__test.queueAgentLabel({ agentId: "unknown-agent" }), "unknown-agent");
+    assert.strictEqual(
+      initPermission.__test.queueAgentLabel({ agentId: "deepseek-harness" }),
+      "DeepSeek Harness"
+    );
+    assert.strictEqual(
+      initPermission.__test.queueAgentLabel({ agentId: "unknown-agent" }),
+      "unknown-agent"
+    );
   });
 
   it("copies the desktop carrier and raw session id into the fallback focus entry", () => {
@@ -204,7 +225,9 @@ describe("DSH permission response contract", () => {
 
   it("keeps other agents' fallback object shape without a raw session id", () => {
     const entry = initPermission.__test.buildPermissionFocusEntry({
-      sessionId: "claude-code:approval", rawSessionId: "claude-code:raw", agentId: "claude-code",
+      sessionId: "claude-code:approval",
+      rawSessionId: "claude-code:raw",
+      agentId: "claude-code",
     });
     assert.deepStrictEqual(entry, { id: "claude-code:approval", agentId: "claude-code" });
   });
@@ -212,9 +235,16 @@ describe("DSH permission response contract", () => {
   it("preserves the live raw session id when a desktop approval has none", () => {
     const rawSessionId = "deepseek-harness:session-live";
     const sessionId = makeSessionKey({ profileId: "local", rawSessionId });
-    const session = { id: sessionId, rawSessionId, agentId: "deepseek-harness", dshCarrier: "desktop" };
+    const session = {
+      id: sessionId,
+      rawSessionId,
+      agentId: "deepseek-harness",
+      dshCarrier: "desktop",
+    };
     const fallback = initPermission.__test.buildPermissionFocusEntry({
-      sessionId, agentId: "deepseek-harness", dshCarrier: "desktop",
+      sessionId,
+      agentId: "deepseek-harness",
+      dshCarrier: "desktop",
     });
     assert.strictEqual(Object.hasOwn(fallback, "rawSessionId"), false);
     const merged = mergeSessionFocusEntry(session, fallback, sessionId);
@@ -229,9 +259,11 @@ describe("DSH permission response contract", () => {
         return null;
       },
     };
-    const perm = initPermission(makeCtx({
-      getRemoteApprovalClients: () => [{ name: "feishu", client }],
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getRemoteApprovalClients: () => [{ name: "feishu", client }],
+      })
+    );
     perm.pendingPermissions.push(entry);
     assert.strictEqual(perm.maybeStartRemoteApproval(entry), true);
     await flushAsync();
@@ -241,25 +273,32 @@ describe("DSH permission response contract", () => {
 
   for (const label of ["desktop", "web"]) {
     it(`the real DSH ${label} remote payload renders a Feishu card without a terminal action`, async () => {
-      const payload = await captureRemotePayload(makeEntry({
-        remoteOnly: true,
-        ...(label === "desktop" ? { dshCarrier: "desktop" } : {}),
-      }));
+      const payload = await captureRemotePayload(
+        makeEntry({
+          remoteOnly: true,
+          ...(label === "desktop" ? { dshCarrier: "desktop" } : {}),
+        })
+      );
 
       assert.strictEqual(payload.canOfferTerminal, false);
       assert.strictEqual(Object.hasOwn(payload, "agentId"), false);
       const actions = cardActionButtons(buildApprovalCard(payload, { requestId: "r" }));
-      assert.deepStrictEqual(actions.map((button) => button.value.decision), ["allow", "deny"]);
+      assert.deepStrictEqual(
+        actions.map((button) => button.value.decision),
+        ["allow", "deny"]
+      );
       assert.ok(!actions.some((button) => button.text.content === "Go to terminal"));
     });
   }
 
   it("a claude-code remote payload keeps its detail and the Feishu terminal action", async () => {
-    const payload = await captureRemotePayload(makeEntry({
-      remoteOnly: true,
-      agentId: "claude-code",
-      interaction: classifyPermissionInteraction({ agentId: "claude-code", toolName: "bash" }),
-    }));
+    const payload = await captureRemotePayload(
+      makeEntry({
+        remoteOnly: true,
+        agentId: "claude-code",
+        interaction: classifyPermissionInteraction({ agentId: "claude-code", toolName: "bash" }),
+      })
+    );
 
     assert.strictEqual(payload.canOfferTerminal, undefined);
     assert.strictEqual(Object.hasOwn(payload, "agentId"), false);
@@ -268,11 +307,14 @@ describe("DSH permission response contract", () => {
     assert.ok(cardActionButtons(card).some((button) => button.text.content === "Go to terminal"));
     // The card must stay byte-for-byte what the payload produced before the
     // DSH capability flag existed: no structured layout, title and body intact.
-    const baseline = buildApprovalCard({
-      title: payload.title,
-      detail: payload.detail,
-      fields: payload.fields,
-    }, { requestId: "r" });
+    const baseline = buildApprovalCard(
+      {
+        title: payload.title,
+        detail: payload.detail,
+        fields: payload.fields,
+      },
+      { requestId: "r" }
+    );
     assert.deepStrictEqual(card, baseline);
     assert.match(card.elements[0].text.content, /Summary: /);
   });

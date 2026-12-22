@@ -22,12 +22,24 @@ test("card work slots transfer candidate to active and release after terminal wo
   const handle = registry.reserve("candidate-grant", { messageId: "m1" });
   assert.ok(handle);
   assert.equal(registry.reserve("other", { messageId: "m2" }), null);
-  assert.equal(await registry.enqueue(handle, (ref) => edits.push(["prepare", ref.messageId])), true);
+  assert.equal(
+    await registry.enqueue(handle, (ref) => edits.push(["prepare", ref.messageId])),
+    true
+  );
   assert.equal(registry.activate(handle, "active-grant"), true);
-  assert.equal(registry.hasActiveCard("active-grant", (ref) => ref.messageId === "m1"), true);
-  assert.equal(registry.deactivateGrant("active-grant", (ref) => edits.push(["revoke", ref.messageId])), 1);
+  assert.equal(
+    registry.hasActiveCard("active-grant", (ref) => ref.messageId === "m1"),
+    true
+  );
+  assert.equal(
+    registry.deactivateGrant("active-grant", (ref) => edits.push(["revoke", ref.messageId])),
+    1
+  );
   await new Promise((resolve) => setImmediate(resolve));
-  assert.deepEqual(edits, [["prepare", "m1"], ["revoke", "m1"]]);
+  assert.deepEqual(edits, [
+    ["prepare", "m1"],
+    ["revoke", "m1"],
+  ]);
   assert.equal(registry.size(), 0);
 });
 
@@ -50,9 +62,19 @@ test("terminal card work releases its slot after a bounded timeout", async () =>
   const handle = registry.reserve("g1", { messageId: "m1" });
   let aborted = false;
   registry.activate(handle, "g1");
-  registry.deactivateGrant("g1", (_ref, _grantId, { signal }) => new Promise(() => {
-    signal.addEventListener("abort", () => { aborted = true; }, { once: true });
-  }));
+  registry.deactivateGrant(
+    "g1",
+    (_ref, _grantId, { signal }) =>
+      new Promise(() => {
+        signal.addEventListener(
+          "abort",
+          () => {
+            aborted = true;
+          },
+          { once: true }
+        );
+      })
+  );
   await new Promise((resolve) => setTimeout(resolve, 15));
   assert.equal(aborted, true, "deadline must abort the adapter request itself");
   assert.equal(registry.size(), 0);
@@ -68,9 +90,13 @@ test("inactive terminal work keeps its slot until finally and never exceeds the 
   registry.activate(first, "g1");
   registry.activate(second, "g2");
 
-  registry.deactivateGrant("g1", (_ref, _grantId, { signal }) => new Promise(() => {
-    signal.addEventListener("abort", () => {}, { once: true });
-  }));
+  registry.deactivateGrant(
+    "g1",
+    (_ref, _grantId, { signal }) =>
+      new Promise(() => {
+        signal.addEventListener("abort", () => {}, { once: true });
+      })
+  );
   assert.equal(registry.size(), 2);
   assert.equal(
     registry.reserve("g3", { messageId: "m3" }),
@@ -89,30 +115,65 @@ test("per-card work keeps only one merged next outcome and terminal cannot be do
   const handle = registry.reserve("g1", { messageId: "m1" });
   const first = deferred();
   const seen = [];
-  const p1 = registry.enqueue(handle, async (_ref, { signal }) => {
-    seen.push("first");
-    await Promise.race([
-      first.promise,
-      new Promise((_, reject) => signal.addEventListener("abort", () => reject(
-        Object.assign(new Error("aborted"), { name: "AbortError" })
-      ), { once: true })),
-    ]);
-  }, { outcome: "preparing" });
-  const p2 = registry.enqueue(handle, () => { seen.push("superseded"); }, { outcome: "active" });
-  const p3 = registry.enqueue(handle, () => { seen.push("latest"); }, { outcome: "active" });
+  const p1 = registry.enqueue(
+    handle,
+    async (_ref, { signal }) => {
+      seen.push("first");
+      await Promise.race([
+        first.promise,
+        new Promise((_, reject) =>
+          signal.addEventListener(
+            "abort",
+            () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+            { once: true }
+          )
+        ),
+      ]);
+    },
+    { outcome: "preparing" }
+  );
+  const p2 = registry.enqueue(
+    handle,
+    () => {
+      seen.push("superseded");
+    },
+    { outcome: "active" }
+  );
+  const p3 = registry.enqueue(
+    handle,
+    () => {
+      seen.push("latest");
+    },
+    { outcome: "active" }
+  );
   assert.equal(await p2, false);
   first.resolve();
   assert.equal(await p1, true);
   assert.equal(await p3, true);
   assert.deepEqual(seen, ["first", "latest"]);
 
-  const terminal = registry.enqueue(handle, () => { seen.push("terminal"); }, {
-    terminal: true,
-    outcome: "terminal",
-  });
-  assert.equal(await registry.enqueue(handle, () => { seen.push("late"); }, {
-    outcome: "active",
-  }), false);
+  const terminal = registry.enqueue(
+    handle,
+    () => {
+      seen.push("terminal");
+    },
+    {
+      terminal: true,
+      outcome: "terminal",
+    }
+  );
+  assert.equal(
+    await registry.enqueue(
+      handle,
+      () => {
+        seen.push("late");
+      },
+      {
+        outcome: "active",
+      }
+    ),
+    false
+  );
   assert.equal(await terminal, true);
   await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(seen, ["first", "latest", "terminal"]);
@@ -125,19 +186,24 @@ test("terminal work aborts an older non-terminal edit before writing the termina
   registry.activate(handle, "g1");
   const seen = [];
   let aborted = false;
-  const older = registry.enqueue(handle, (_ref, { signal }) => new Promise((resolve, reject) => {
-    seen.push("older-start");
-    const onAbort = () => {
-      aborted = true;
-      seen.push("older-abort");
-      reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-    };
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-    signal.addEventListener("abort", onAbort, { once: true });
-  }), { outcome: "active" });
+  const older = registry.enqueue(
+    handle,
+    (_ref, { signal }) =>
+      new Promise((resolve, reject) => {
+        seen.push("older-start");
+        const onAbort = () => {
+          aborted = true;
+          seen.push("older-abort");
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        };
+        if (signal.aborted) {
+          onAbort();
+          return;
+        }
+        signal.addEventListener("abort", onAbort, { once: true });
+      }),
+    { outcome: "active" }
+  );
 
   const terminal = registry.deactivateGrant("g1", () => {
     seen.push("terminal");
@@ -152,6 +218,8 @@ test("terminal work aborts an older non-terminal edit before writing the termina
 
 function deferred() {
   let resolve;
-  const promise = new Promise((done) => { resolve = done; });
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }

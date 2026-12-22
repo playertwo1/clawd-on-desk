@@ -89,33 +89,40 @@ function createTelegramFetchTransport({
   // setProxy. The chain's .catch keeps it alive so one failed apply doesn't
   // permanently wedge later calls.
   function ensureSession() {
-    const run = (applyChain || Promise.resolve()).catch(() => {}).then(async () => {
-      const ses = session || (session = sessionFactory());
-      const cfg = resolveProxyConfig(env);
-      const key = JSON.stringify(cfg);
-      if (key !== appliedKey) {
-        await ses.setProxy(cfg);                          // 1) apply NEW proxy first
-        if (appliedKey && typeof ses.closeAllConnections === "function") {
-          // 2) only after setProxy succeeds, drop sockets pooled on the old proxy
-          try { await ses.closeAllConnections(); } catch {}
-        }
-        appliedKey = key;                                 // 3) commit key last
-        if (typeof ses.resolveProxy === "function") {
-          const type = await probeProxyType(ses, resolveTimeoutMs);
-          // The injected logger ultimately does a synchronous file write
-          // (telegramApprovalLog → permLog → rotatedAppend) that can throw on a
-          // bad path / EACCES. A best-effort diagnostic must never fail a request
-          // whose proxy is already applied (Codex review [P2]; same rationale as
-          // telegram-native-runner's safeLog).
-          if (type) {
-            try { log("debug", "telegram proxy resolved", { mode: cfg.mode, proxy: type }); } catch {}
+    const run = (applyChain || Promise.resolve())
+      .catch(() => {})
+      .then(async () => {
+        if (!session) session = sessionFactory();
+        const ses = session;
+        const cfg = resolveProxyConfig(env);
+        const key = JSON.stringify(cfg);
+        if (key !== appliedKey) {
+          await ses.setProxy(cfg); // 1) apply NEW proxy first
+          if (appliedKey && typeof ses.closeAllConnections === "function") {
+            // 2) only after setProxy succeeds, drop sockets pooled on the old proxy
+            try {
+              await ses.closeAllConnections();
+            } catch {}
+          }
+          appliedKey = key; // 3) commit key last
+          if (typeof ses.resolveProxy === "function") {
+            const type = await probeProxyType(ses, resolveTimeoutMs);
+            // The injected logger ultimately does a synchronous file write
+            // (telegramApprovalLog → permLog → rotatedAppend) that can throw on a
+            // bad path / EACCES. A best-effort diagnostic must never fail a request
+            // whose proxy is already applied (Codex review [P2]; same rationale as
+            // telegram-native-runner's safeLog).
+            if (type) {
+              try {
+                log("debug", "telegram proxy resolved", { mode: cfg.mode, proxy: type });
+              } catch {}
+            }
           }
         }
-      }
-      return ses;
-    });
-    applyChain = run.catch(() => {});                     // stored chain swallows errors…
-    return run;                                           // …but caller still sees the real error
+        return ses;
+      });
+    applyChain = run.catch(() => {}); // stored chain swallows errors…
+    return run; // …but caller still sees the real error
   }
 
   return async ({ method, payload, signal }) => {
@@ -132,9 +139,9 @@ function createTelegramFetchTransport({
       let doFetch;
       if (sessionFactory) {
         const ses = await ensureSession();
-        doFetch = (u, init) => ses.fetch(u, init);        // do not destructure (needs `this`)
+        doFetch = (u, init) => ses.fetch(u, init); // do not destructure (needs `this`)
       } else {
-        doFetch = fetchImpl || globalThis.fetch;          // non-Electron / test fallback
+        doFetch = fetchImpl || globalThis.fetch; // non-Electron / test fallback
       }
       res = await doFetch(url, {
         method: "POST",
@@ -160,7 +167,11 @@ function createTelegramFetchTransport({
     }
     const status = res.status;
     let body;
-    try { body = await res.json(); } catch { body = null; }
+    try {
+      body = await res.json();
+    } catch {
+      body = null;
+    }
     if (!body) return { ok: false, status, error_code: status, description: res.statusText || "" };
     if (body.ok) return { ok: true, result: body.result };
     return {

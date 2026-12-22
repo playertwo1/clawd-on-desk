@@ -4,7 +4,8 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const initGravity = require("../src/gravity");
-const { measureReleaseVelocity, getThrowVelocity, advanceThrow, getSpinTurnMs, getSpinRotation } = initGravity;
+const { measureReleaseVelocity, getThrowVelocity, advanceThrow, getSpinTurnMs, getSpinRotation } =
+  initGravity;
 
 const WORK_AREA = { x: 0, y: 0, width: 1920, height: 1032 };
 const BOTTOM_MARGIN = 10;
@@ -43,9 +44,13 @@ function makeCtx(y, x = 500) {
         y: Math.max(wa.y, Math.min(cy, wa.y + wa.height - h + BOTTOM_MARGIN)),
       };
     },
-    syncHitWin: () => { ctx.hitSyncs += 1; },
+    syncHitWin: () => {
+      ctx.hitSyncs += 1;
+    },
     repositionAnchoredSurfaces: () => {},
-    releaseReconcileProtection: () => { ctx.releases += 1; },
+    releaseReconcileProtection: () => {
+      ctx.releases += 1;
+    },
     applied: [],
     rotations: [],
     rotationTimes: [],
@@ -112,7 +117,9 @@ function drag(t, ctx, gravity, dx, dy, steps = 6) {
 // and runs the frames until the landing (10 s at most).
 function releaseAndLand(t, gravity, intentional = true) {
   let end = null;
-  const started = gravity.release((landed, info) => { end = { landed, info }; }, intentional);
+  const started = gravity.release((landed, info) => {
+    end = { landed, info };
+  }, intentional);
   for (let ms = 0; started && !end && ms < 10000; ms += 16) t.mock.timers.tick(16);
   return { started, ...end };
 }
@@ -122,7 +129,13 @@ test("falls with acceleration to the floor and reports the landing once", async 
   const gravity = makeGravity(ctx);
   const ends = [];
   const landing = await new Promise((resolve) => {
-    assert.strictEqual(gravity.startFall((value, info) => { ends.push(value); resolve(info); }), true);
+    assert.strictEqual(
+      gravity.startFall((value, info) => {
+        ends.push(value);
+        resolve(info);
+      }),
+      true
+    );
     assert.strictEqual(gravity.isFalling(), true);
   });
   assert.deepStrictEqual(ends, [true]);
@@ -143,7 +156,10 @@ test("falls with acceleration to the floor and reports the landing once", async 
 test("squash scales with the drop height: light at 100 px, none at 30 px", async () => {
   const low = await fallFrom(FLOOR_Y - 100);
   assert.strictEqual(low.landed, true);
-  assert.ok(low.info.intensity > 0.1 && low.info.intensity < 0.4, `100 px gave ${low.info.intensity}`);
+  assert.ok(
+    low.info.intensity > 0.1 && low.info.intensity < 0.4,
+    `100 px gave ${low.info.intensity}`
+  );
   const tiny = await fallFrom(FLOOR_Y - 30);
   assert.strictEqual(tiny.landed, true);
   assert.strictEqual(tiny.info.intensity, 0);
@@ -156,7 +172,10 @@ test("uses the work area of the display where it was dropped and the user's edge
   gravity.cancel();
   assert.strictEqual(ctx.clampOptions.workArea, WORK_AREA);
   // No override: the rest clamp applies "Allow pinning to screen edges" itself.
-  assert.ok(!("allowEdgePinning" in ctx.clampOptions), "the floor follows the edge pinning setting");
+  assert.ok(
+    !("allowEdgePinning" in ctx.clampOptions),
+    "the floor follows the edge pinning setting"
+  );
 });
 
 test("edge pinning can land below the work area bottom", async () => {
@@ -177,7 +196,10 @@ test("edge pinning can land below the work area bottom", async () => {
 test("already on the floor: does not fall", () => {
   const ctx = makeCtx(FLOOR_Y - 1);
   const gravity = makeGravity(ctx);
-  assert.strictEqual(gravity.startFall(() => assert.fail("should not be called")), false);
+  assert.strictEqual(
+    gravity.startFall(() => assert.fail("should not be called")),
+    false
+  );
   assert.strictEqual(gravity.isFalling(), false);
   assert.strictEqual(ctx.applied.length, 0);
 });
@@ -204,7 +226,10 @@ test("size preview stops a fall before it can write the frozen size again", (t) 
   ctx.isSizePreviewActive = () => previewActive;
   const gravity = initGravity(ctx, { enabled: true, now: Date.now });
   const ends = [];
-  assert.strictEqual(gravity.startFall((landed, info) => ends.push([landed, info])), true);
+  assert.strictEqual(
+    gravity.startFall((landed, info) => ends.push([landed, info])),
+    true
+  );
   t.mock.timers.tick(16);
   assert.strictEqual(ctx.applied.length, 1);
 
@@ -222,7 +247,7 @@ test("suspend stops writing and resumeSuspended falls from the paused position",
   const ctx = makeCtx(100);
   const gravity = initGravity(ctx, { enabled: true, now: Date.now });
   const ends = [];
-  gravity.setFallEndHandler((landed) => ends.push(landed));
+  gravity.setFallEndHandler((didLand) => ends.push(didLand));
   assert.strictEqual(gravity.startFall(), true);
   advanceFrames(t, 8);
   const moves = ctx.applied.length;
@@ -252,7 +277,10 @@ test("a new fall clears a suspended fall without interrupting the new one", (t) 
   const newEnds = [];
   assert.strictEqual(gravity.startFall(), true);
   gravity.suspend();
-  assert.strictEqual(gravity.startFall((landed) => newEnds.push(landed)), true);
+  assert.strictEqual(
+    gravity.startFall((landed) => newEnds.push(landed)),
+    true
+  );
 
   assert.strictEqual(gravity.resumeSuspended(), false);
   assert.deepStrictEqual(newEnds, []);
@@ -312,14 +340,20 @@ test("mini mode: does not fall", () => {
   const ctx = makeCtx(100);
   ctx.miniMode = true;
   const gravity = makeGravity(ctx);
-  assert.strictEqual(gravity.startFall(() => {}), false);
+  assert.strictEqual(
+    gravity.startFall(() => {}),
+    false
+  );
 });
 
 test("off by default: it does not fall", () => {
   const ctx = makeCtx(100);
   const gravity = initGravity(ctx);
   assert.strictEqual(gravity.isEnabled(), false);
-  assert.strictEqual(gravity.startFall(() => assert.fail("should not fall")), false);
+  assert.strictEqual(
+    gravity.startFall(() => assert.fail("should not fall")),
+    false
+  );
   assert.strictEqual(ctx.applied.length, 0);
 });
 
@@ -328,7 +362,10 @@ test("turned off: it does not fall", () => {
   const gravity = makeGravity(ctx);
   gravity.setEnabled(false);
   assert.strictEqual(gravity.isEnabled(), false);
-  assert.strictEqual(gravity.startFall(() => assert.fail("should not fall")), false);
+  assert.strictEqual(
+    gravity.startFall(() => assert.fail("should not fall")),
+    false
+  );
   assert.strictEqual(ctx.applied.length, 0);
 });
 
@@ -336,7 +373,7 @@ test("turning off mid-fall stops it where it is; turning back on with the pet in
   const ctx = makeCtx(100);
   const gravity = makeGravity(ctx);
   const ends = [];
-  gravity.setFallEndHandler((landed) => ends.push(landed));
+  gravity.setFallEndHandler((didLand) => ends.push(didLand));
   gravity.startFall();
   await wait(150);
   gravity.setEnabled(false);
@@ -356,19 +393,25 @@ test("a new placement takes over a running fall: the pet falls from the new spot
   const ctx = makeCtx(100, 500);
   const gravity = makeGravity(ctx);
   const firstEnds = [];
-  gravity.startFall((landed) => firstEnds.push(landed));
+  gravity.startFall((didLand) => firstEnds.push(didLand));
   await wait(100);
   // Send to Display: the pet is centered on the other display mid-fall.
   ctx.applyPetWindowBounds({ x: 1200, y: 50, width: PET, height: PET });
   const placedAt = ctx.applied.length;
   const landed = new Promise((resolve) => {
-    assert.strictEqual(gravity.startFall((value) => resolve(value)), true);
+    assert.strictEqual(
+      gravity.startFall((value) => resolve(value)),
+      true
+    );
   });
   assert.deepStrictEqual(firstEnds, [false], "the old fall ends at once");
   assert.strictEqual(await landed, true);
   const after = ctx.applied.slice(placedAt);
   assert.ok(after.length > 0);
-  assert.ok(after.every((b) => b.x === 1200), "never pulled back to the old path");
+  assert.ok(
+    after.every((b) => b.x === 1200),
+    "never pulled back to the old path"
+  );
   assert.strictEqual(lastY(ctx), FLOOR_Y);
 });
 
@@ -404,9 +447,21 @@ const line = (px) => [0, 1, 2, 3, 4, 5].map((i) => s(i * px, 0, i * 16));
 test("measurement: the fastest stretch of the last 120 ms; VS Code's 80 ms grace", () => {
   assert.strictEqual(Math.round(measureReleaseVelocity(line(32), 85).speed), 2000);
   // A flick at 3000 px/s that slows to ~300 px/s before the release: the peak counts, not the average.
-  const flick = [s(0, 0, 0), s(48, 0, 16), s(96, 0, 32), s(144, 0, 48), s(149, 0, 64), s(154, 0, 80), s(159, 0, 96)];
+  const flick = [
+    s(0, 0, 0),
+    s(48, 0, 16),
+    s(96, 0, 32),
+    s(144, 0, 48),
+    s(149, 0, 64),
+    s(154, 0, 80),
+    s(159, 0, 96),
+  ];
   assert.strictEqual(Math.round(measureReleaseVelocity(flick, 100).speed), 3000);
-  assert.strictEqual(measureReleaseVelocity(line(32), 80 + 81), null, "mouse still for more than 80 ms before the release");
+  assert.strictEqual(
+    measureReleaseVelocity(line(32), 80 + 81),
+    null,
+    "mouse still for more than 80 ms before the release"
+  );
   assert.strictEqual(measureReleaseVelocity([s(0, 0, 0)], 5), null, "a single sample");
   // An old peak, outside the 120 ms window, does not count.
   const old = [s(0, 0, 0), s(200, 0, 16), s(201, 0, 150), s(202, 0, 166), s(203, 0, 182)];
@@ -425,7 +480,10 @@ test("soft cap: no throw below 650 px/s; above it, 3200 × tanh(v/3200)", () => 
   assert.ok(Math.abs(v4000 - 2714.5) < 1, `4000 px/s → ${v4000}`);
   assert.ok(v10000 > 3150 && v10000 < 3200, `10000 px/s stays below 3200 (${v10000})`);
   assert.ok(v2000 > v1000 * 1.7 && v4000 > v2000 * 1.4, "still varies with the mouse speed");
-  const diagonal = getThrowVelocity([0, 1, 2, 3, 4, 5].map((i) => s(i * 16, -i * 16, i * 16)), 85);
+  const diagonal = getThrowVelocity(
+    [0, 1, 2, 3, 4, 5].map((i) => s(i * 16, -i * 16, i * 16)),
+    85
+  );
   assert.ok(Math.abs(diagonal.x + diagonal.y) < 1e-9, "keeps the direction of the gesture");
 });
 
@@ -435,7 +493,10 @@ test("flight step: stops at the wall and reports it; the ceiling returns 20% of 
   assert.strictEqual(wall.wall, "right");
   assert.strictEqual(wall.x, 100);
   assert.strictEqual(wall.vx, 1000, "the loop reverses it, after the pause at the wall");
-  assert.ok(Math.abs(wall.y - 50.14) < 0.01, `drops only for the time it takes to reach the wall (${wall.y})`);
+  assert.ok(
+    Math.abs(wall.y - 50.14) < 0.01,
+    `drops only for the time it takes to reach the wall (${wall.y})`
+  );
   const ceiling = advanceThrow({ x: 50, y: 5, vx: 0, vy: -1000 }, 32, walls);
   assert.strictEqual(ceiling.y, 0);
   assert.ok(Math.abs(ceiling.vy - 182.08) < 0.01, `ceiling: ${ceiling.vy}`);
@@ -454,8 +515,14 @@ test("throw to the right: hits the wall, comes back slowly and lands", (t) => {
   const frames = ctx.applied;
   const xs = frames.map((b) => b.x);
   const hit = xs.indexOf(MAX_X);
-  assert.ok(hit >= 2, `reached the right wall (${MAX_X}) after flying; the max was ${Math.max(...xs)}`);
-  assert.ok(xs.every((x) => x <= MAX_X), "does not go through the wall");
+  assert.ok(
+    hit >= 2,
+    `reached the right wall (${MAX_X}) after flying; the max was ${Math.max(...xs)}`
+  );
+  assert.ok(
+    xs.every((x) => x <= MAX_X),
+    "does not go through the wall"
+  );
   const back = frames.slice(hit + 1).filter((f) => f.x < MAX_X);
   assert.ok(back.length >= 3, "came back from the wall");
   const speedIn = (frames[hit - 1].x - frames[hit - 2].x) / (frames[hit - 1].t - frames[hit - 2].t);
@@ -466,7 +533,10 @@ test("throw to the right: hits the wall, comes back slowly and lands", (t) => {
   assert.ok(result.info.intensity > 0);
   assert.ok(ctx.rotations.includes(90), "turned 90° to face the right wall");
   const afterWall = ctx.rotations.slice(ctx.rotations.indexOf(90));
-  assert.ok(afterWall.every((r) => r >= 0 && r <= 90), "after the wall it only straightens up");
+  assert.ok(
+    afterWall.every((r) => r >= 0 && r <= 90),
+    "after the wall it only straightens up"
+  );
   assert.strictEqual(ctx.rotations[ctx.rotations.length - 1], 0, "landed upright");
 });
 
@@ -478,7 +548,10 @@ test("edge pinning can put the walls and the top outside the work area", (t) => 
   const TOP = -300;
   const pinned = (ctx) => {
     ctx.clampToScreenVisual = (x, y, w) => ({
-      x: Math.max(WORK_AREA.x - OVERHANG, Math.min(x, WORK_AREA.x + WORK_AREA.width - w + OVERHANG)),
+      x: Math.max(
+        WORK_AREA.x - OVERHANG,
+        Math.min(x, WORK_AREA.x + WORK_AREA.width - w + OVERHANG)
+      ),
       y: Math.max(TOP, Math.min(y, FLOOR_Y)),
     });
     return ctx;
@@ -489,7 +562,11 @@ test("edge pinning can put the walls and the top outside the work area", (t) => 
   drag(t, side, sideGravity, 40, 0);
   assert.strictEqual(releaseAndLand(t, sideGravity).landed, true);
   const maxX = WORK_AREA.width - PET + OVERHANG;
-  assert.strictEqual(Math.max(...side.applied.map((b) => b.x)), maxX, "reached the pinned right wall");
+  assert.strictEqual(
+    Math.max(...side.applied.map((b) => b.x)),
+    maxX,
+    "reached the pinned right wall"
+  );
 
   const up = pinned(makeCtx(400, 900));
   const upGravity = makeClockedGravity(up);
@@ -520,7 +597,10 @@ test("spin pace by angle: straight up is the slowest, sideways the fastest", () 
   const near = (a, b) => Math.abs(a - b) < 1e-6;
   assert.ok(near(getSpinTurnMs({ x: -1500, y: -1500 }), diagonal), "to the left, the same pace");
   assert.ok(near(getSpinTurnMs({ x: 1500, y: 1500 }), diagonal), "downward too");
-  assert.ok(near(getSpinTurnMs({ x: 300, y: -300 }), diagonal), "the throw strength does not change the pace");
+  assert.ok(
+    near(getSpinTurnMs({ x: 300, y: -300 }), diagonal),
+    "the throw strength does not change the pace"
+  );
   const steep = getSpinTurnMs({ x: 500, y: -2000 });
   assert.ok(steep < 1100 && steep > diagonal, `nearly straight (14°): ${steep} ms`);
 });
@@ -531,7 +611,10 @@ test("one turn: fastest at the start, slowing down until upright", () => {
   assert.ok(getSpinRotation(1, 0.9) > 355, "the last 10% of the time is only ~4°");
   assert.strictEqual(getSpinRotation(1, 1), 360);
   assert.strictEqual(getSpinRotation(1, 2), 360, "never goes past one turn");
-  assert.ok(Math.abs(getSpinRotation(-1, 0.5) + 254.56) < 0.01, "to the left it spins the other way");
+  assert.ok(
+    Math.abs(getSpinRotation(-1, 0.5) + 254.56) < 0.01,
+    "to the left it spins the other way"
+  );
 });
 
 // Every angle that went back to 0 on landing had finished the turn (≥ 340°) or was nearly upright.
@@ -576,7 +659,10 @@ test("throw up and sideways: a single turn, landing upright", (t) => {
   assert.strictEqual(result.landed, true);
   const maxSpin = Math.max(...ctx.rotations);
   assert.ok(maxSpin >= 300 && maxSpin <= 360, `one turn (${maxSpin}°)`);
-  assert.ok(ctx.rotations.every((r) => r >= 0), "in one direction only");
+  assert.ok(
+    ctx.rotations.every((r) => r >= 0),
+    "in one direction only"
+  );
   assert.strictEqual(ctx.rotations[ctx.rotations.length - 1], 0, "landed upright");
   assertNoSnap(ctx.rotations);
 });
@@ -616,7 +702,10 @@ test("caught mid-air while spinning: back upright at once", (t) => {
   drag(t, ctx, gravity, 30, -40);
   gravity.release(() => {}, true);
   advanceFrames(t, 8);
-  assert.ok(ctx.rotations.some((r) => r !== 0), "was spinning");
+  assert.ok(
+    ctx.rotations.some((r) => r !== 0),
+    "was spinning"
+  );
   ctx.dragLocked = true;
   advanceFrames(t, 2);
   assert.strictEqual(gravity.isFalling(), false);
@@ -630,7 +719,10 @@ test("a throw paused by a display change resumes upright, as a plain drop", (t) 
   drag(t, ctx, gravity, 30, -40);
   gravity.release(() => {}, true);
   advanceFrames(t, 8);
-  assert.ok(ctx.rotations.some((r) => r !== 0), "was spinning");
+  assert.ok(
+    ctx.rotations.some((r) => r !== 0),
+    "was spinning"
+  );
   gravity.suspend();
   assert.strictEqual(ctx.rotations[ctx.rotations.length - 1], 0, "upright while paused");
   const spins = ctx.rotations.length;
@@ -641,7 +733,10 @@ test("a throw paused by a display change resumes upright, as a plain drop", (t) 
   assert.strictEqual(gravity.resumeSuspended(), true);
   advanceFrames(t, 120);
   assert.deepStrictEqual(ends, [true]);
-  assert.ok(ctx.applied.slice(pausedAt).every((b) => b.x === pausedX), "falls straight down");
+  assert.ok(
+    ctx.applied.slice(pausedAt).every((b) => b.x === pausedX),
+    "falls straight down"
+  );
   assert.strictEqual(ctx.rotations.length, spins, "no spin after the pause");
   assert.strictEqual(lastY(ctx), FLOOR_Y);
 });
@@ -651,7 +746,7 @@ test("a drag that catches a falling pet throws it: the drag-end throw takes over
   const ctx = makeCtx(100, 300);
   const gravity = makeClockedGravity(ctx);
   const firstEnds = [];
-  gravity.startFall((landed) => firstEnds.push(landed));
+  gravity.startFall((didLand) => firstEnds.push(didLand));
   advanceFrames(t, 6);
   drag(t, ctx, gravity, 40, 0);
   assert.deepStrictEqual(firstEnds, [false], "caught by the drag");
@@ -677,17 +772,28 @@ test("a new press drops the samples of a drag that got no release", (t) => {
   t.mock.timers.tick(16);
   const pressedX = ctx.getPetWindowBounds().x;
   assert.strictEqual(releaseAndLand(t, gravity).landed, true);
-  assert.ok(ctx.applied.every((b) => b.x === pressedX), "falls straight down, no throw");
+  assert.ok(
+    ctx.applied.every((b) => b.x === pressedX),
+    "falls straight down, no throw"
+  );
 });
 
 test("gravity off: a drag does not read the cursor", () => {
   let reads = 0;
   const ctx = makeCtx(100);
-  const gravity = initGravity(ctx, { getCursorPoint: () => { reads += 1; return { x: 0, y: 0 }; } });
+  const gravity = initGravity(ctx, {
+    getCursorPoint: () => {
+      reads += 1;
+      return { x: 0, y: 0 };
+    },
+  });
   gravity.beginDrag();
   gravity.recordDragSample();
   gravity.recordDragSample();
-  assert.strictEqual(gravity.release(() => assert.fail("should not fall"), true), false);
+  assert.strictEqual(
+    gravity.release(() => assert.fail("should not fall"), true),
+    false
+  );
   assert.strictEqual(reads, 0);
 });
 
@@ -698,7 +804,10 @@ test("slow release or a still mouse: it just falls, with no throw", (t) => {
   drag(t, slow, slowGravity, 4, 0);
   const startX = slow.getPetWindowBounds().x;
   assert.strictEqual(releaseAndLand(t, slowGravity).landed, true);
-  assert.ok(slow.applied.every((b) => b.x === startX), "slow: falls straight down");
+  assert.ok(
+    slow.applied.every((b) => b.x === startX),
+    "slow: falls straight down"
+  );
 
   const parked = makeCtx(300);
   const parkedGravity = makeClockedGravity(parked);
@@ -706,7 +815,10 @@ test("slow release or a still mouse: it just falls, with no throw", (t) => {
   t.mock.timers.tick(120);
   const parkedX = parked.getPetWindowBounds().x;
   assert.strictEqual(releaseAndLand(t, parkedGravity).landed, true);
-  assert.ok(parked.applied.every((b) => b.x === parkedX), "stopped before the release: falls straight down");
+  assert.ok(
+    parked.applied.every((b) => b.x === parkedX),
+    "stopped before the release: falls straight down"
+  );
 });
 
 test("an interrupted drag (context menu, lost capture or focus) just drops, however fast it moved", (t) => {
@@ -717,8 +829,14 @@ test("an interrupted drag (context menu, lost capture or focus) just drops, howe
   drag(t, thrown, thrownGravity, 40, -20);
   const thrownX = thrown.getPetWindowBounds().x;
   assert.strictEqual(releaseAndLand(t, thrownGravity).landed, true);
-  assert.ok(thrown.applied.some((b) => b.x !== thrownX), "the intentional release throws");
-  assert.ok(thrown.rotations.some((r) => r !== 0), "and spins");
+  assert.ok(
+    thrown.applied.some((b) => b.x !== thrownX),
+    "the intentional release throws"
+  );
+  assert.ok(
+    thrown.rotations.some((r) => r !== 0),
+    "and spins"
+  );
 
   const interruptions = {
     "marked false": (gravity, onEnd) => gravity.release(onEnd, false),
@@ -729,17 +847,32 @@ test("an interrupted drag (context menu, lost capture or focus) just drops, howe
     const ctx = makeCtx(300);
     const gravity = makeGravity(ctx, {
       now: () => Date.now(),
-      getCursorPoint: () => { reads += 1; return ctx.cursor; },
+      getCursorPoint: () => {
+        reads += 1;
+        return ctx.cursor;
+      },
     });
     drag(t, ctx, gravity, 40, -20);
     const readsInDrag = reads;
     const startX = ctx.getPetWindowBounds().x;
     let landed = null;
-    assert.strictEqual(release(gravity, (value) => { landed = value; }), true, `${name}: falls`);
+    assert.strictEqual(
+      release(gravity, (value) => {
+        landed = value;
+      }),
+      true,
+      `${name}: falls`
+    );
     for (let ms = 0; landed === null && ms < 10000; ms += 16) t.mock.timers.tick(16);
     assert.strictEqual(landed, true, `${name}: lands`);
-    assert.ok(ctx.applied.every((b) => b.x === startX), `${name}: falls straight down`);
-    assert.ok(ctx.rotations.every((r) => r === 0), `${name}: no spin`);
+    assert.ok(
+      ctx.applied.every((b) => b.x === startX),
+      `${name}: falls straight down`
+    );
+    assert.ok(
+      ctx.rotations.every((r) => r === 0),
+      `${name}: no spin`
+    );
     assert.strictEqual(reads, readsInDrag, `${name}: the release does not read the cursor`);
   }
 });

@@ -30,12 +30,7 @@ const {
 // adding it here alone would do nothing (the badge gate below filters first).
 // Covering Copilot needs a deriveSessionBadge change (affects desktop), tracked
 // as a follow-up. See docs limitations note.
-const COMPLETION_EVENTS = new Set([
-  "Stop",
-  "StopFailure",
-  "ApiError",
-  "event_msg:task_complete",
-]);
+const COMPLETION_EVENTS = new Set(["Stop", "StopFailure", "ApiError", "event_msg:task_complete"]);
 const DONE_BADGES = new Set(["done", "interrupted"]);
 const COMPLETION_OUTPUT_MODES = new Set(["off", "full"]);
 const OUTPUT_FULL_MAX = 2600;
@@ -119,7 +114,9 @@ function isCompletion(entry) {
 // cwd may be POSIX or Windows (remote hosts), so split on both separators.
 function folderName(cwd) {
   if (!cwd) return "";
-  const parts = String(cwd).replace(/[\\/]+$/, "").split(/[\\/]/);
+  const parts = String(cwd)
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/);
   return parts[parts.length - 1] || "";
 }
 
@@ -147,15 +144,22 @@ function redactAssistantOutputText(value) {
   let text = typeof value === "string" ? value : "";
   text = text
     .replace(/\r\n?/g, "\n")
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
   if (!text) return "";
   text = text.replace(/\b\d+:[A-Za-z0-9_-]{20,}\b/g, "<redacted:telegram-token>");
   text = text.replace(/\b(?:Bearer|Token)\s+[A-Za-z0-9._~+/=-]{12,}\b/gi, "Bearer <redacted>");
-  text = text.replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,})\b/g, "<redacted:token>");
+  text = text.replace(
+    /\b(?:sk-[A-Za-z0-9_-]{16,}|gh[pousr]_[A-Za-z0-9_]{20,}|xox[abprs]-[A-Za-z0-9-]{10,})\b/g,
+    "<redacted:token>"
+  );
   text = text.replace(/\bAKIA[0-9A-Z]{16}\b/g, "<redacted:aws-key>");
-  text = text.replace(/\b(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|secret)\s*[:=]\s*\S+/gi, "$1=<redacted>");
+  text = text.replace(
+    /\b(api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|secret)\s*[:=]\s*\S+/gi,
+    "$1=<redacted>"
+  );
   text = text.replace(/\b[A-Za-z0-9+/=_-]{48,}\b/g, "<redacted:secretish>");
   return text;
 }
@@ -186,7 +190,8 @@ function truncateWithMiddle(text, maxLen) {
 function prepareAssistantOutput(entry, mode) {
   const outputMode = normalizeCompletionOutputMode(mode);
   if (outputMode === "off") return null;
-  const raw = entry && typeof entry.assistantLastOutput === "string" ? entry.assistantLastOutput : "";
+  const raw =
+    entry && typeof entry.assistantLastOutput === "string" ? entry.assistantLastOutput : "";
   const redacted = redactAssistantOutputText(raw);
   if (!redacted) return null;
   const limited = truncateWithMiddle(redacted, OUTPUT_FULL_MAX);
@@ -209,7 +214,8 @@ function formatAssistantOutputSection(entry, mode, locale) {
 function hasAssistantOutputSection(entry, mode) {
   const outputMode = normalizeCompletionOutputMode(mode);
   if (outputMode === "off") return false;
-  const raw = entry && typeof entry.assistantLastOutput === "string" ? entry.assistantLastOutput : "";
+  const raw =
+    entry && typeof entry.assistantLastOutput === "string" ? entry.assistantLastOutput : "";
   return !!redactAssistantOutputText(raw);
 }
 
@@ -221,9 +227,8 @@ function truncateNotificationText(text, locale) {
 
 function completionEntryTitle(entry, locale) {
   const title = entry.displayTitle || locale.session;
-  const profileLabel = typeof entry.codexProfileLabel === "string"
-    ? entry.codexProfileLabel.trim()
-    : "";
+  const profileLabel =
+    typeof entry.codexProfileLabel === "string" ? entry.codexProfileLabel.trim() : "";
   return entry.codexProfileId && profileLabel ? `${profileLabel} · ${title}` : title;
 }
 
@@ -250,9 +255,8 @@ function formatNotification(entry, options = {}) {
   if (folder) meta.push(folder);
   if (entry.host) meta.push(entry.host);
   if (displaySessionTag) meta.push(`#${displaySessionTag}`);
-  const wrapStatus = typeof locale.wrapStatus === "function"
-    ? locale.wrapStatus(status)
-    : `(${status})`;
+  const wrapStatus =
+    typeof locale.wrapStatus === "function" ? locale.wrapStatus(status) : `(${status})`;
   const head = `${icon} ${title} ${wrapStatus}`;
   const base = meta.length ? `${head}\n${meta.join(" · ")}` : head; // " · "
   const withOutput = `${base}${outputSection}`;
@@ -277,9 +281,8 @@ function formatTelegramNotificationMessage(entry, options = {}) {
   if (folder) meta.push(folder);
   if (entry.host) meta.push(entry.host);
   if (displaySessionTag) meta.push(`#${displaySessionTag}`);
-  const wrapStatus = typeof locale.wrapStatus === "function"
-    ? locale.wrapStatus(status)
-    : `(${status})`;
+  const wrapStatus =
+    typeof locale.wrapStatus === "function" ? locale.wrapStatus(status) : `(${status})`;
   const baseParts = [
     `${icon} `,
     { text: title, bold: true, neutralizeMentions: true },
@@ -298,22 +301,17 @@ function formatTelegramNotificationMessage(entry, options = {}) {
   }
 
   const label = locale.assistantOutput || NOTIFICATION_LOCALES.en.assistantOutput;
-  function composeOutput(showTruncated) {
-    const suffix = showTruncated ? ` (${truncationText})` : "";
-    const headParts = [
-      ...baseParts,
-      "\n\n",
-      { text: `${label}${suffix}:`, bold: true },
-      "\n",
-    ];
+  function composeOutput(truncatedFlag) {
+    const suffix = truncatedFlag ? ` (${truncationText})` : "";
+    const headParts = [...baseParts, "\n\n", { text: `${label}${suffix}:`, bold: true }, "\n"];
     const head = concatTelegramParts(headParts, {
       maxLength: NOTIFICATION_TEXT_MAX,
       truncationMarker,
     });
-    const outputBudget = Math.max(0, Math.min(
-      OUTPUT_FULL_MAX,
-      NOTIFICATION_TEXT_MAX - head.budgetLength,
-    ));
+    const outputBudget = Math.max(
+      0,
+      Math.min(OUTPUT_FULL_MAX, NOTIFICATION_TEXT_MAX - head.budgetLength)
+    );
     const output = renderTelegramMarkdown(prepared.text, {
       maxLength: outputBudget,
       truncationMarker,
@@ -327,9 +325,8 @@ function formatTelegramNotificationMessage(entry, options = {}) {
     showTruncated = true;
     composed = composeOutput(true);
   }
-  const truncated = prepared.truncated === true
-    || composed.head.truncated
-    || composed.output.truncated;
+  const truncated =
+    prepared.truncated === true || composed.head.truncated || composed.output.truncated;
   return concatTelegramParts([...composed.headParts, composed.output], {
     maxLength: NOTIFICATION_TEXT_MAX,
     truncationMarker,
@@ -356,7 +353,9 @@ function createTelegramCompanion({
   // run on the fire-and-forget async chain (outside the caller's sync
   // try/catch), so a throw here would become an unhandled rejection.
   function safeLog(level, message, meta) {
-    try { log(level, message, meta); } catch {}
+    try {
+      log(level, message, meta);
+    } catch {}
   }
 
   function onSnapshot(snapshot) {
@@ -407,12 +406,14 @@ function createTelegramCompanion({
       } catch {}
       let includeBare = true;
       try {
-        includeBare = typeof getNotifyOnComplete === "function" ? getNotifyOnComplete() === true : true;
+        includeBare =
+          typeof getNotifyOnComplete === "function" ? getNotifyOnComplete() === true : true;
       } catch {}
       if (!includeBare && !hasAssistantOutputSection(entry, completionOutputMode)) continue;
-      const message = typeof formatText === "function"
-        ? formatText(entry, { lang, completionOutputMode, includeBare })
-        : formatTelegramNotificationMessage(entry, { lang, completionOutputMode, includeBare });
+      const message =
+        typeof formatText === "function"
+          ? formatText(entry, { lang, completionOutputMode, includeBare })
+          : formatTelegramNotificationMessage(entry, { lang, completionOutputMode, includeBare });
       if (!message) continue;
       // Bind the notification to the route that existed in this snapshot.
       // The send itself is deliberately fire-and-forget, so a settings/token
@@ -420,9 +421,8 @@ function createTelegramCompanion({
       // recipient while its mapping is silently rejected later.
       let notificationContext = null;
       try {
-        notificationContext = typeof getNotificationContext === "function"
-          ? getNotificationContext(entry)
-          : null;
+        notificationContext =
+          typeof getNotificationContext === "function" ? getNotificationContext(entry) : null;
       } catch {}
       // Fire-and-forget: do NOT await — we are on the synchronous broadcast
       // path. sendNotification never throws, but guard anyway.
@@ -434,15 +434,20 @@ function createTelegramCompanion({
           let current = true;
           try {
             if (typeof isEnabled === "function" && !isEnabled()) current = false;
-            if (current && notificationContext != null
-              && typeof isNotificationRouteCurrent === "function") {
+            if (
+              current &&
+              notificationContext != null &&
+              typeof isNotificationRouteCurrent === "function"
+            ) {
               current = isNotificationRouteCurrent(notificationContext) === true;
             }
           } catch {
             current = false;
           }
           if (!current) {
-            safeLog("debug", "completion notification dropped after route change", { id: entry.id });
+            safeLog("debug", "completion notification dropped after route change", {
+              id: entry.id,
+            });
             return { skipped: true };
           }
           return Promise.resolve(client.sendNotification(message)).then((res) => ({
@@ -455,7 +460,8 @@ function createTelegramCompanion({
           const { res, notificationContext: sentContext } = result;
           if (res && res.ok === false) {
             safeLog("warn", "completion notification not delivered", {
-              id: entry.id, errorClass: res.errorClass,
+              id: entry.id,
+              errorClass: res.errorClass,
             });
             return;
           }
@@ -472,14 +478,16 @@ function createTelegramCompanion({
               onNotificationSent(callbackPayload);
             } catch (err) {
               safeLog("warn", "completion notification mapping callback failed", {
-                id: entry.id, error: err && err.message,
+                id: entry.id,
+                error: err && err.message,
               });
             }
           }
         })
         .catch((err) => {
           safeLog("warn", "completion notification threw", {
-            id: entry.id, error: err && err.message,
+            id: entry.id,
+            error: err && err.message,
           });
         });
     }

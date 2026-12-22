@@ -18,12 +18,10 @@ const isAgentEnabled = (snapshot, agentId) => readFlag(snapshot, agentId, "enabl
 // Missing `integrationInstalled` defaults true only for legacy/un-normalized
 // snapshots. Normal prefs snapshots carry an explicit v11 value for every
 // registered agent, so fresh installs still follow prefs defaults.
-const isAgentIntegrationInstalled = (snapshot, agentId) => (
-  readFlag(snapshot, agentId, "integrationInstalled", true)
-);
-const shouldSyncAgentIntegration = (snapshot, agentId) => (
-  isAgentEnabled(snapshot, agentId) && isAgentIntegrationInstalled(snapshot, agentId)
-);
+const isAgentIntegrationInstalled = (snapshot, agentId) =>
+  readFlag(snapshot, agentId, "integrationInstalled", true);
+const shouldSyncAgentIntegration = (snapshot, agentId) =>
+  isAgentEnabled(snapshot, agentId) && isAgentIntegrationInstalled(snapshot, agentId);
 // Unlike legacy per-agent flags, Codex cold-launch is an explicit opt-in for
 // fresh installs. It also requires the local integration to be both installed
 // and enabled; WSL/remote exclusion is enforced inside codex-hook.js.
@@ -46,13 +44,16 @@ function createCodexAutoStartGateEvaluator({ authorityLost = false } = {}) {
   const canEnable = authorityLost !== true;
   return (snapshot) => canEnable && isCodexAutoStartEnabled(snapshot);
 }
-const isAgentPermissionsEnabled = (snapshot, agentId) => readFlag(snapshot, agentId, "permissionsEnabled");
+const isAgentPermissionsEnabled = (snapshot, agentId) =>
+  readFlag(snapshot, agentId, "permissionsEnabled");
 // #451 sub-gate under permissionsEnabled: bubbles for PermissionRequests that
 // fire from inside a Claude Code subagent (Task tool). Only claude-code's
 // prefs entry carries the flag; other agents read default-true and are
 // unaffected.
-const isAgentSubagentPermissionsEnabled = (snapshot, agentId) => readFlag(snapshot, agentId, "subagentPermissionsEnabled");
-const isAgentNotificationHookEnabled = (snapshot, agentId) => readFlag(snapshot, agentId, "notificationHookEnabled");
+const isAgentSubagentPermissionsEnabled = (snapshot, agentId) =>
+  readFlag(snapshot, agentId, "subagentPermissionsEnabled");
+const isAgentNotificationHookEnabled = (snapshot, agentId) =>
+  readFlag(snapshot, agentId, "notificationHookEnabled");
 const isCodexNativeNotificationSoundEnabled = (snapshot) =>
   readFlag(snapshot, "codex", "nativeNotificationSoundEnabled", false);
 function getCodexPermissionMode(snapshot) {
@@ -62,7 +63,8 @@ function getCodexPermissionMode(snapshot) {
   // take approvals away from Codex by default.
   return "auto";
 }
-const isCodexPermissionInterceptEnabled = (snapshot) => getCodexPermissionMode(snapshot) === "intercept";
+const isCodexPermissionInterceptEnabled = (snapshot) =>
+  getCodexPermissionMode(snapshot) === "intercept";
 
 // Runtime reader over the live Settings controller snapshot. The pure helpers
 // above deliberately fail open for missing legacy fields; that is correct only

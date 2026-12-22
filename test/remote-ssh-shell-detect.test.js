@@ -45,11 +45,26 @@ function buildSshArgs(profile) {
 }
 
 test("POSIX_OS_RX accepts every kernel name we emit", () => {
-  for (const os of ["Linux", "Darwin", "FreeBSD", "OpenBSD", "NetBSD", "SunOS", "AIX", "CYGWIN_NT-10.0", "MINGW64_NT-10.0", "MSYS_NT-10.0"]) {
+  for (const os of [
+    "Linux",
+    "Darwin",
+    "FreeBSD",
+    "OpenBSD",
+    "NetBSD",
+    "SunOS",
+    "AIX",
+    "CYGWIN_NT-10.0",
+    "MINGW64_NT-10.0",
+    "MSYS_NT-10.0",
+  ]) {
     assert.ok(POSIX_OS_RX.test(os), `expected POSIX_OS_RX to match ${os}`);
   }
   for (const not of ["Windows", "windows", "Microsoft Windows", ""]) {
-    assert.equal(POSIX_OS_RX.test(not), false, `did not expect POSIX_OS_RX to match ${JSON.stringify(not)}`);
+    assert.equal(
+      POSIX_OS_RX.test(not),
+      false,
+      `did not expect POSIX_OS_RX to match ${JSON.stringify(not)}`
+    );
   }
 });
 
@@ -60,9 +75,7 @@ test("managed shell probes allow a longer Codespaces round-trip than ordinary pr
 });
 
 test("detectRemoteShell: Linux remote → posix", async () => {
-  const { spawn, calls } = makeRecordingSpawn([
-    { code: 0, stdout: "Linux\n" },
-  ]);
+  const { spawn, calls } = makeRecordingSpawn([{ code: 0, stdout: "Linux\n" }]);
   const r = await detectRemoteShell({ profile: { host: "pi" }, spawn, buildSshArgs });
   assert.equal(r.ok, true);
   assert.equal(r.shell, "posix");
@@ -73,9 +86,7 @@ test("detectRemoteShell: Linux remote → posix", async () => {
 });
 
 test("detectRemoteShell: macOS remote → posix Darwin", async () => {
-  const { spawn } = makeRecordingSpawn([
-    { code: 0, stdout: "Darwin\n" },
-  ]);
+  const { spawn } = makeRecordingSpawn([{ code: 0, stdout: "Darwin\n" }]);
   const r = await detectRemoteShell({ profile: { host: "mac" }, spawn, buildSshArgs });
   assert.deepEqual(r, { ok: true, shell: "posix", os: "Darwin" });
 });
@@ -98,8 +109,22 @@ test("detectRemoteShell: GBK-encoded cmd stderr still classifies as windows-cmd"
   // what makes the call. This test confirms we don't crash on weird bytes
   // and still reach the Windows branch.
   const garbled = Buffer.from([
-    0x27, 0x75, 0x6e, 0x61, 0x6d, 0x65, 0x27, 0x20,
-    0xb2, 0xbb, 0xca, 0xc7, 0xc4, 0xda, 0xb2, 0xbf, // 不是内部 in GBK
+    0x27,
+    0x75,
+    0x6e,
+    0x61,
+    0x6d,
+    0x65,
+    0x27,
+    0x20,
+    0xb2,
+    0xbb,
+    0xca,
+    0xc7,
+    0xc4,
+    0xda,
+    0xb2,
+    0xbf, // 不是内部 in GBK
   ]);
   const { spawn } = makeRecordingSpawn([
     { code: 1, stderr: garbled },

@@ -38,10 +38,7 @@ function uniqueDirs(dirs, pathApi = path) {
 function getAllowedLogDirs(options = {}) {
   const pathApi = options.path || path;
   const homeDir = options.homeDir || os.homedir();
-  return uniqueDirs([
-    pathApi.join(homeDir, ".clawd"),
-    options.userDataDir,
-  ], pathApi);
+  return uniqueDirs([pathApi.join(homeDir, ".clawd"), options.userDataDir], pathApi);
 }
 
 function getLogMtime(fsApi, filePath) {

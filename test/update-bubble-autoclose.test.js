@@ -39,7 +39,9 @@ class FakeBrowserWindow {
         for (const listener of listeners) listener(...args);
       },
       send: (channel, payload) => this.sent.push({ channel, payload }),
-      setZoomFactor: (value) => { this.zoomFactor = value; },
+      setZoomFactor: (value) => {
+        this.zoomFactor = value;
+      },
       insertCSS: (value) => {
         this.insertedCss.push(value);
         return Promise.resolve(`css-${this.insertedCss.length}`);
@@ -53,13 +55,25 @@ class FakeBrowserWindow {
     this.webContents._loading = false;
     this.webContents.emit("did-finish-load");
   }
-  on(event, handler) { this.listeners.set(event, handler); }
+  on(event, handler) {
+    this.listeners.set(event, handler);
+  }
   setAlwaysOnTop() {}
-  setBounds(bounds) { this.bounds = bounds; }
-  showInactive() { this.visible = true; }
-  hide() { this.visible = false; }
-  isVisible() { return this.visible; }
-  isDestroyed() { return this.destroyed; }
+  setBounds(bounds) {
+    this.bounds = bounds;
+  }
+  showInactive() {
+    this.visible = true;
+  }
+  hide() {
+    this.visible = false;
+  }
+  isVisible() {
+    return this.visible;
+  }
+  isDestroyed() {
+    return this.destroyed;
+  }
   destroy() {
     this.destroyed = true;
     const handler = this.listeners.get("closed");
@@ -91,9 +105,12 @@ function createHarness() {
   const ctx = {
     win: { isDestroyed: () => false },
     bubbleFollowPet: false,
-    get petHidden() { return petHidden; },
+    get petHidden() {
+      return petHidden;
+    },
     getBubblePolicy(kind) {
-      if (kind === "update") return { enabled: updateAutoCloseMs > 0, autoCloseMs: updateAutoCloseMs };
+      if (kind === "update")
+        return { enabled: updateAutoCloseMs > 0, autoCloseMs: updateAutoCloseMs };
       return { enabled: true, autoCloseMs: 0 };
     },
     getPendingPermissions: () => [],
@@ -106,7 +123,9 @@ function createHarness() {
     reapplyMacVisibility: () => {},
     repositionSessionHud: () => orbitRepositions.push("reposition"),
     clipboard: {
-      writeText(value) { clipboardWrites.push(value); },
+      writeText(value) {
+        clipboardWrites.push(value);
+      },
     },
   };
   const api = initUpdateBubble(ctx);
@@ -165,13 +184,19 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     harness.setUpdateAutoCloseMs(7_000);
     assert.strictEqual(harness.api.refreshAutoCloseForPolicy(), true);
     mock.timers.tick(30_000);
     await Promise.resolve();
-    assert.equal(settled, false, "loading time must not count as visible time after a policy refresh");
+    assert.equal(
+      settled,
+      false,
+      "loading time must not count as visible time after a policy refresh"
+    );
     assert.strictEqual(bubble.isVisible(), false);
 
     bubble.finishLoad();
@@ -260,8 +285,11 @@ describe("update bubble auto-close refresh", () => {
     assert.strictEqual(bubble.isVisible(), false);
 
     api.syncVisibility(false);
-    assert.strictEqual(bubble.isVisible(), true,
-      "the explicit target state must win over the still-stale petHidden getter");
+    assert.strictEqual(
+      bubble.isVisible(),
+      true,
+      "the explicit target state must win over the still-stale petHidden getter"
+    );
     api.cleanup();
   });
 
@@ -347,13 +375,17 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     mock.timers.tick(4_000);
     harness.api.suspendForFullscreen();
     assert.strictEqual(bubble.isVisible(), false);
-    assert.ok(!bubble.sent.some((message) => message.channel === "update-bubble-hide"),
-      "fullscreen is a suspension, not a dismissal animation");
+    assert.ok(
+      !bubble.sent.some((message) => message.channel === "update-bubble-hide"),
+      "fullscreen is a suspension, not a dismissal animation"
+    );
 
     mock.timers.tick(30_000);
     await Promise.resolve();
@@ -384,13 +416,19 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     harness.api.resumeFromFullscreen();
     assert.strictEqual(bubble.isVisible(), false);
     mock.timers.tick(30_000);
     await Promise.resolve();
-    assert.equal(settled, false, "manual-hidden time must not consume or strand the action timeout");
+    assert.equal(
+      settled,
+      false,
+      "manual-hidden time must not consume or strand the action timeout"
+    );
 
     harness.setPetHidden(false);
     harness.api.syncVisibility(false);
@@ -418,7 +456,9 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     mock.timers.tick(4_000);
     harness.api.suspendForFullscreen();
@@ -454,14 +494,20 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     harness.api.resumeFromFullscreen();
     bubble.finishLoad();
     assert.strictEqual(bubble.isVisible(), false);
     mock.timers.tick(30_000);
     await Promise.resolve();
-    assert.equal(settled, false, "a late load must not consume timeout while manual Hide still owns visibility");
+    assert.equal(
+      settled,
+      false,
+      "a late load must not consume timeout while manual Hide still owns visibility"
+    );
 
     harness.setPetHidden(false);
     harness.api.syncVisibility(false);
@@ -484,10 +530,16 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     harness.api.resumeFromFullscreen();
-    assert.strictEqual(bubble.isVisible(), false, "a loading renderer must not expose an empty window");
+    assert.strictEqual(
+      bubble.isVisible(),
+      false,
+      "a loading renderer must not expose an empty window"
+    );
     mock.timers.tick(30_000);
     await Promise.resolve();
     assert.equal(settled, false, "loading time must not consume the action budget");
@@ -566,8 +618,11 @@ describe("update bubble auto-close refresh", () => {
     assert.strictEqual(bubble.isVisible(), true);
     mock.timers.tick(1);
     mock.timers.tick(250);
-    assert.strictEqual(bubble.isVisible(), false,
-      "four visible seconds under a seven-second policy leave three seconds");
+    assert.strictEqual(
+      bubble.isVisible(),
+      false,
+      "four visible seconds under a seven-second policy leave three seconds"
+    );
   });
 
   it("extends a suspended countdown from elapsed time when the policy grows", async () => {
@@ -591,8 +646,11 @@ describe("update bubble auto-close refresh", () => {
     assert.strictEqual(bubble.isVisible(), true);
     mock.timers.tick(1);
     mock.timers.tick(250);
-    assert.strictEqual(bubble.isVisible(), false,
-      "four visible seconds under a twelve-second policy leave eight seconds");
+    assert.strictEqual(
+      bubble.isVisible(),
+      false,
+      "four visible seconds under a twelve-second policy leave eight seconds"
+    );
   });
 
   it("keeps an update first shown during fullscreen hidden until resume", async () => {
@@ -651,15 +709,27 @@ describe("update bubble auto-close refresh", () => {
       defaultAction: "dismiss",
     });
     const bubble = harness.api.getBubbleWindow();
-    assert.strictEqual(harness.orbitRepositions.length, 1, "show should add update bounds to Orbit avoidance");
+    assert.strictEqual(
+      harness.orbitRepositions.length,
+      1,
+      "show should add update bounds to Orbit avoidance"
+    );
 
     harness.api.handleUpdateBubbleHeight({ sender: bubble.webContents }, 220);
     assert.strictEqual(harness.orbitRepositions.length, 2, "measured height should reflow Orbit");
 
     harness.api.hideUpdateBubble();
-    assert.strictEqual(harness.orbitRepositions.length, 2, "Orbit must keep avoiding the fade-out window");
+    assert.strictEqual(
+      harness.orbitRepositions.length,
+      2,
+      "Orbit must keep avoiding the fade-out window"
+    );
     mock.timers.tick(250);
-    assert.strictEqual(harness.orbitRepositions.length, 3, "hidden window should release Orbit avoidance");
+    assert.strictEqual(
+      harness.orbitRepositions.length,
+      3,
+      "hidden window should release Orbit avoidance"
+    );
   });
 
   it("copies error details without closing or resolving the update bubble", async () => {
@@ -675,7 +745,9 @@ describe("update bubble auto-close refresh", () => {
     });
     const bubble = harness.api.getBubbleWindow();
     let settled = false;
-    pending.then(() => { settled = true; });
+    pending.then(() => {
+      settled = true;
+    });
 
     harness.api.handleUpdateBubbleAction({ sender: bubble.webContents }, "copy-error");
     await Promise.resolve();

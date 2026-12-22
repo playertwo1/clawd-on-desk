@@ -8,9 +8,7 @@ const { resolveHorizontalEdgeContext } = require("../src/display-edge");
 const bounds = (x, y, w, h) => ({ x, y, width: w, height: h });
 
 // Single display: D1 [0,800) x [0,600).
-const SINGLE = [
-  { bounds: bounds(0, 0, 800, 600), workArea: bounds(0, 0, 800, 600) },
-];
+const SINGLE = [{ bounds: bounds(0, 0, 800, 600), workArea: bounds(0, 0, 800, 600) }];
 
 // Two displays tiled side by side: D1 [0,800) and D2 [800,1600), same height.
 const SIDE_BY_SIDE = [
@@ -98,7 +96,11 @@ describe("resolveHorizontalEdgeContext", () => {
 
   it("treats both edges of the middle display in a three-monitor row as seams", () => {
     const wa = THREE_SIDE_BY_SIDE[1].workArea; // pet on the middle display
-    const ctx = resolveHorizontalEdgeContext({ displays: THREE_SIDE_BY_SIDE, workArea: wa, yMid: 300 });
+    const ctx = resolveHorizontalEdgeContext({
+      displays: THREE_SIDE_BY_SIDE,
+      workArea: wa,
+      yMid: 300,
+    });
 
     assert.equal(ctx.left.hasAdjacentDisplay, true);
     assert.equal(ctx.left.isOuterWorkAreaEdge, false);
@@ -135,11 +137,11 @@ describe("resolveHorizontalEdgeContext", () => {
     // IS outer — and a clamp must land at the dock edge (770), not at the
     // physical display edge (800). This is how plan rule 1 actually takes
     // effect: through workAreaBoundary's value, not through the outer flag.
-    const displays = [
-      { bounds: bounds(0, 0, 800, 600), workArea: bounds(0, 0, 770, 560) },
-    ];
+    const displays = [{ bounds: bounds(0, 0, 800, 600), workArea: bounds(0, 0, 770, 560) }];
     const ctx = resolveHorizontalEdgeContext({
-      displays, workArea: displays[0].workArea, yMid: 280,
+      displays,
+      workArea: displays[0].workArea,
+      yMid: 280,
     });
 
     assert.equal(ctx.right.isOuterWorkAreaEdge, true);
@@ -155,13 +157,21 @@ describe("resolveHorizontalEdgeContext", () => {
     const unusable = [undefined, null, NaN, Infinity, -Infinity, "300"];
     for (const yMid of unusable) {
       const ctx = resolveHorizontalEdgeContext({
-        displays: SIDE_BY_SIDE, workArea: SIDE_BY_SIDE[0].workArea, yMid,
+        displays: SIDE_BY_SIDE,
+        workArea: SIDE_BY_SIDE[0].workArea,
+        yMid,
       });
 
-      assert.equal(ctx.right.hasAdjacentDisplay, false,
-        `yMid=${String(yMid)} matches seamBoundary()'s existing behavior`);
-      assert.equal(ctx.right.isOuterWorkAreaEdge, false,
-        `yMid=${String(yMid)} must not enable virtualization`);
+      assert.equal(
+        ctx.right.hasAdjacentDisplay,
+        false,
+        `yMid=${String(yMid)} matches seamBoundary()'s existing behavior`
+      );
+      assert.equal(
+        ctx.right.isOuterWorkAreaEdge,
+        false,
+        `yMid=${String(yMid)} must not enable virtualization`
+      );
       assert.equal(ctx.left.isOuterWorkAreaEdge, false, `yMid=${String(yMid)}`);
     }
   });
@@ -178,20 +188,25 @@ describe("resolveHorizontalEdgeContext", () => {
     const at = (yMid) => resolveHorizontalEdgeContext({ displays, workArea: wa, yMid });
 
     assert.equal(at(150).right.hasAdjacentDisplay, true, "exactly at the neighbour's top edge");
-    assert.equal(at(450).right.hasAdjacentDisplay, true, "exactly at the neighbour's bottom edge (150+300)");
+    assert.equal(
+      at(450).right.hasAdjacentDisplay,
+      true,
+      "exactly at the neighbour's bottom edge (150+300)"
+    );
     assert.equal(at(149).right.hasAdjacentDisplay, false, "one px above the band");
     assert.equal(at(451).right.hasAdjacentDisplay, false, "one px below the band");
   });
 
   it("honours the 4px seam tolerance boundary exactly", () => {
-    const withGap = (gap) => resolveHorizontalEdgeContext({
-      displays: [
-        { bounds: bounds(0, 0, 800, 600), workArea: bounds(0, 0, 800, 600) },
-        { bounds: bounds(800 + gap, 0, 800, 600), workArea: bounds(800 + gap, 0, 800, 600) },
-      ],
-      workArea: bounds(0, 0, 800, 600),
-      yMid: 300,
-    });
+    const withGap = (gap) =>
+      resolveHorizontalEdgeContext({
+        displays: [
+          { bounds: bounds(0, 0, 800, 600), workArea: bounds(0, 0, 800, 600) },
+          { bounds: bounds(800 + gap, 0, 800, 600), workArea: bounds(800 + gap, 0, 800, 600) },
+        ],
+        workArea: bounds(0, 0, 800, 600),
+        yMid: 300,
+      });
 
     assert.equal(withGap(4).right.hasAdjacentDisplay, true, "gap == tolerance is still a seam");
     assert.equal(withGap(4).right.isOuterWorkAreaEdge, false);
@@ -202,7 +217,9 @@ describe("resolveHorizontalEdgeContext", () => {
   it("does not depend on the order of the display list", () => {
     const reversed = [...SIDE_BY_SIDE].reverse();
     const ctx = resolveHorizontalEdgeContext({
-      displays: reversed, workArea: SIDE_BY_SIDE[0].workArea, yMid: 300,
+      displays: reversed,
+      workArea: SIDE_BY_SIDE[0].workArea,
+      yMid: 300,
     });
 
     assert.equal(ctx.right.hasAdjacentDisplay, true);
@@ -216,7 +233,9 @@ describe("resolveHorizontalEdgeContext", () => {
     // itself, so the two boundaries collapse on both sides…
     const orphanWa = bounds(2000, 0, 800, 600);
     const alone = resolveHorizontalEdgeContext({
-      displays: SINGLE, workArea: orphanWa, yMid: 300,
+      displays: SINGLE,
+      workArea: orphanWa,
+      yMid: 300,
     });
 
     assert.equal(alone.left.physicalBoundary, alone.left.workAreaBoundary);
@@ -227,9 +246,7 @@ describe("resolveHorizontalEdgeContext", () => {
     // check, so a display that happens to touch the orphan workArea's edge
     // still registers as a seam.
     const touching = resolveHorizontalEdgeContext({
-      displays: [
-        { bounds: bounds(2800, 0, 800, 600), workArea: bounds(2800, 0, 800, 600) },
-      ],
+      displays: [{ bounds: bounds(2800, 0, 800, 600), workArea: bounds(2800, 0, 800, 600) }],
       workArea: orphanWa,
       yMid: 300,
     });

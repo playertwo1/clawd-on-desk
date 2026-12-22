@@ -24,7 +24,10 @@ const { detectAgentInstallation } = require("../src/agent-installation-detector"
 const { getAgentDescriptor } = require("../src/doctor-detectors/agent-descriptors");
 const { checkAgent } = require("../src/doctor-detectors/agent-integrations");
 const { installAgentIntegration } = require("../src/settings-actions-agents");
-const { buildCleanupOptionsForHome, cleanupIntegrations } = require("../hooks/cleanup-integrations");
+const {
+  buildCleanupOptionsForHome,
+  cleanupIntegrations,
+} = require("../hooks/cleanup-integrations");
 const { DEFAULT_BACKUP_KEEP } = require("../hooks/json-utils");
 
 const NODE_BIN = process.platform === "win32" ? "C:/nodejs/node.exe" : "/usr/local/bin/node";
@@ -97,7 +100,10 @@ describe("Grok hook installer ownership", () => {
       );
     }
     // Unknown events must not silently inherit the default.
-    assert.strictEqual(grok.grokEventTimeoutSeconds("UnknownEvent"), grok.UNSUPPORTED_EVENT_TIMEOUT);
+    assert.strictEqual(
+      grok.grokEventTimeoutSeconds("UnknownEvent"),
+      grok.UNSUPPORTED_EVENT_TIMEOUT
+    );
     assert.notStrictEqual(grok.grokEventTimeoutSeconds("UnknownEvent"), 5);
     assert.notStrictEqual(grok.grokEventTimeoutSeconds("UnknownEvent"), null);
   });
@@ -184,10 +190,15 @@ describe("Grok hook installer ownership", () => {
     const configPath = resolveGrokConfigPath({ homeDir });
     const backups = listBackups(configPath);
     assert.ok(backups.length > 0, "upgrades must have produced backups");
-    assert.ok(backups.length <= DEFAULT_BACKUP_KEEP, `expected <= ${DEFAULT_BACKUP_KEEP}, got ${backups.length}`);
+    assert.ok(
+      backups.length <= DEFAULT_BACKUP_KEEP,
+      `expected <= ${DEFAULT_BACKUP_KEEP}, got ${backups.length}`
+    );
   });
 
-  it("preserves an existing 0600 mode across an upgrade (backup stays 0600)", { skip: process.platform === "win32" }, () => {
+  it("preserves an existing 0600 mode across an upgrade (backup stays 0600)", {
+    skip: process.platform === "win32",
+  }, () => {
     const homeDir = makeTempHome();
     grokDir(homeDir);
     registerGrokHooks({ homeDir, silent: true, nodeBin: OLD_NODE_BIN });
@@ -200,7 +211,9 @@ describe("Grok hook installer ownership", () => {
     assert.strictEqual(fs.statSync(result.backupPath).mode & 0o777, 0o600);
   });
 
-  it("preserves an existing 0600 mode on a non-deleting uninstall", { skip: process.platform === "win32" }, () => {
+  it("preserves an existing 0600 mode on a non-deleting uninstall", {
+    skip: process.platform === "win32",
+  }, () => {
     const homeDir = makeTempHome();
     const configPath = resolveGrokConfigPath({ homeDir });
     writeJson(configPath, {
@@ -214,7 +227,9 @@ describe("Grok hook installer ownership", () => {
     assert.strictEqual(fs.statSync(configPath).mode & 0o777, 0o600);
   });
 
-  it("keeps the original mode on the surviving file when the delete step fails", { skip: process.platform === "win32" }, () => {
+  it("keeps the original mode on the surviving file when the delete step fails", {
+    skip: process.platform === "win32",
+  }, () => {
     const homeDir = makeTempHome();
     grokDir(homeDir);
     registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
@@ -239,7 +254,9 @@ describe("Grok hook installer ownership", () => {
     writeJson(configPath, {
       env: { KEEP: "yes" },
       hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: "python3 /tmp/user-audit.py" }] }],
+        Stop: [
+          { matcher: "", hooks: [{ type: "command", command: "python3 /tmp/user-audit.py" }] },
+        ],
       },
     });
     const before = readRaw(configPath);
@@ -255,7 +272,9 @@ describe("Grok hook installer ownership", () => {
     const configPath = resolveGrokConfigPath({ homeDir });
     writeJson(configPath, {
       hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: "node my-grok-hook.js.backup" }] }],
+        Stop: [
+          { matcher: "", hooks: [{ type: "command", command: "node my-grok-hook.js.backup" }] },
+        ],
       },
     });
     const before = readRaw(configPath);
@@ -277,7 +296,11 @@ describe("Grok hook installer ownership", () => {
       const configPath = resolveGrokConfigPath({ homeDir });
       fs.mkdirSync(path.dirname(configPath), { recursive: true });
       fs.writeFileSync(configPath, raw, "utf8");
-      assert.throws(() => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }), undefined, label);
+      assert.throws(
+        () => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }),
+        undefined,
+        label
+      );
       assert.strictEqual(readRaw(configPath), raw, label);
     }
   });
@@ -300,16 +323,36 @@ describe("Grok hook installer ownership", () => {
       "group-hooks-string": withForeign([{ matcher: "", hooks: "nope" }]),
       "handler-not-object": withForeign([{ matcher: "", hooks: ["nope"] }]),
       "handler-type-missing": withForeign([{ matcher: "", hooks: [noType] }]),
-      "handler-type-not-string": withForeign([{ matcher: "", hooks: [managedHandler({ type: 123 })] }]),
-      "handler-type-unsupported": withForeign([{ matcher: "", hooks: [managedHandler({ type: "url" })] }]),
-      "handler-command-not-string": withForeign([{ matcher: "", hooks: [managedHandler({ command: {} })] }]),
-      "handler-timeout-string": withForeign([{ matcher: "", hooks: [managedHandler({ timeout: "5" })] }]),
-      "handler-timeout-negative": withForeign([{ matcher: "", hooks: [managedHandler({ timeout: -1 })] }]),
-      "handler-timeout-fractional": withForeign([{ matcher: "", hooks: [managedHandler({ timeout: 5.5 })] }]),
-      "handler-timeout-unsafe": withForeign([{ matcher: "", hooks: [managedHandler({ timeout: 2 ** 53 })] }]),
-      "handler-timeout-null": withForeign([{ matcher: "", hooks: [managedHandler({ timeout: null })] }]),
-      "handler-env-not-object": withForeign([{ matcher: "", hooks: [managedHandler({ env: "x" })] }]),
-      "handler-env-numeric-value": withForeign([{ matcher: "", hooks: [managedHandler({ env: { [MANAGED_MARKER_KEY]: "v1", NUM: 1 } })] }]),
+      "handler-type-not-string": withForeign([
+        { matcher: "", hooks: [managedHandler({ type: 123 })] },
+      ]),
+      "handler-type-unsupported": withForeign([
+        { matcher: "", hooks: [managedHandler({ type: "url" })] },
+      ]),
+      "handler-command-not-string": withForeign([
+        { matcher: "", hooks: [managedHandler({ command: {} })] },
+      ]),
+      "handler-timeout-string": withForeign([
+        { matcher: "", hooks: [managedHandler({ timeout: "5" })] },
+      ]),
+      "handler-timeout-negative": withForeign([
+        { matcher: "", hooks: [managedHandler({ timeout: -1 })] },
+      ]),
+      "handler-timeout-fractional": withForeign([
+        { matcher: "", hooks: [managedHandler({ timeout: 5.5 })] },
+      ]),
+      "handler-timeout-unsafe": withForeign([
+        { matcher: "", hooks: [managedHandler({ timeout: 2 ** 53 })] },
+      ]),
+      "handler-timeout-null": withForeign([
+        { matcher: "", hooks: [managedHandler({ timeout: null })] },
+      ]),
+      "handler-env-not-object": withForeign([
+        { matcher: "", hooks: [managedHandler({ env: "x" })] },
+      ]),
+      "handler-env-numeric-value": withForeign([
+        { matcher: "", hooks: [managedHandler({ env: { [MANAGED_MARKER_KEY]: "v1", NUM: 1 } })] },
+      ]),
       // A flat marker-bearing RawHandler is not a valid MatcherGroup.
       "flat-marker-handler": withForeign([markerEntry]),
     };
@@ -318,7 +361,11 @@ describe("Grok hook installer ownership", () => {
       const configPath = resolveGrokConfigPath({ homeDir });
       writeJson(configPath, doc);
       const before = readRaw(configPath);
-      assert.throws(() => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }), undefined, label);
+      assert.throws(
+        () => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }),
+        undefined,
+        label
+      );
       assert.strictEqual(readRaw(configPath), before, label);
       // The inspector must not report a file Grok would reject as healthy.
       assert.notStrictEqual(inspectGrokHookFile({ homeDir }).health, "healthy", label);
@@ -349,9 +396,12 @@ describe("Grok hook installer ownership", () => {
     assert.strictEqual(inspectGrokHookFile({ homeDir }).health, "healthy");
     registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
     const after = readJson(configPath);
-    assert.ok(after.hooks.Stop.some(
-      (group) => group.matcher === null && group.hooks.some((handler) => handler.env === null)
-    ), "null matcher/env foreign group must be preserved");
+    assert.ok(
+      after.hooks.Stop.some(
+        (group) => group.matcher === null && group.hooks.some((handler) => handler.env === null)
+      ),
+      "null matcher/env foreign group must be preserved"
+    );
   });
 
   it("preserves unknown top-level keys, foreign events, and sibling handlers", () => {
@@ -363,13 +413,12 @@ describe("Grok hook installer ownership", () => {
         Stop: [
           {
             matcher: "",
-            hooks: [
-              managedHandler(),
-              { type: "command", command: "python3 /tmp/user-audit.py" },
-            ],
+            hooks: [managedHandler(), { type: "command", command: "python3 /tmp/user-audit.py" }],
           },
         ],
-        WorktreeCreate: [{ matcher: "", hooks: [{ type: "command", command: "python3 /tmp/other.py" }] }],
+        WorktreeCreate: [
+          { matcher: "", hooks: [{ type: "command", command: "python3 /tmp/other.py" }] },
+        ],
       },
     });
     const result = registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
@@ -389,10 +438,7 @@ describe("Grok hook installer ownership", () => {
         Stop: [
           {
             matcher: "Bash",
-            hooks: [
-              managedHandler(),
-              { type: "command", command: "python3 /tmp/foreign.py" },
-            ],
+            hooks: [managedHandler(), { type: "command", command: "python3 /tmp/foreign.py" }],
           },
         ],
       },
@@ -406,7 +452,9 @@ describe("Grok hook installer ownership", () => {
       foreignGroup.hooks.map((h) => h.command),
       ["python3 /tmp/foreign.py"]
     );
-    const ownedGroups = doc.hooks.Stop.filter((group) => (group.hooks || []).some((h) => h.env && h.env[MANAGED_MARKER_KEY]));
+    const ownedGroups = doc.hooks.Stop.filter((group) =>
+      (group.hooks || []).some((h) => h.env && h.env[MANAGED_MARKER_KEY])
+    );
     assert.strictEqual(ownedGroups.length, 1);
     assert.strictEqual(ownedGroups[0].matcher, "");
     assert.strictEqual(inspectGrokHookFile({ homeDir }).health, "healthy");
@@ -417,7 +465,12 @@ describe("Grok hook installer ownership", () => {
     const configPath = resolveGrokConfigPath({ homeDir });
     writeJson(configPath, {
       hooks: {
-        Stop: [{ matcher: "", hooks: [managedHandler({ command: "node /tmp/grok-hook.js && touch /tmp/x" })] }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [managedHandler({ command: "node /tmp/grok-hook.js && touch /tmp/x" })],
+          },
+        ],
       },
     });
     const result = registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
@@ -455,16 +508,26 @@ describe("Grok hook installer ownership", () => {
       hooks: {
         Stop: [
           { matcher: "", hooks: [managedHandler()] },
-          { matcher: "", hooks: [managedHandler({ command: "node /other/grok-hook.js" }), { type: "command", command: "python3 /tmp/foreign.py" }] },
+          {
+            matcher: "",
+            hooks: [
+              managedHandler({ command: "node /other/grok-hook.js" }),
+              { type: "command", command: "python3 /tmp/foreign.py" },
+            ],
+          },
         ],
       },
     });
     registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
     const doc = readJson(configPath);
-    const owned = doc.hooks.Stop.flatMap((group) => (group.hooks || []).filter((h) => h.env && h.env[MANAGED_MARKER_KEY]));
+    const owned = doc.hooks.Stop.flatMap((group) =>
+      (group.hooks || []).filter((h) => h.env && h.env[MANAGED_MARKER_KEY])
+    );
     assert.strictEqual(owned.length, 1);
     // The foreign sibling in the second group is preserved.
-    const allCommands = doc.hooks.Stop.flatMap((group) => (group.hooks || []).map((h) => h.command));
+    const allCommands = doc.hooks.Stop.flatMap((group) =>
+      (group.hooks || []).map((h) => h.command)
+    );
     assert.ok(allCommands.includes("python3 /tmp/foreign.py"));
   });
 
@@ -491,10 +554,7 @@ describe("Grok hook installer ownership", () => {
         Stop: [
           {
             matcher: "",
-            hooks: [
-              managedHandler(),
-              { type: "command", command: "python3 /tmp/user-audit.py" },
-            ],
+            hooks: [managedHandler(), { type: "command", command: "python3 /tmp/user-audit.py" }],
           },
         ],
       },
@@ -508,7 +568,11 @@ describe("Grok hook installer ownership", () => {
 
     const untouched = makeTempHome();
     const foreignPath = resolveGrokConfigPath({ homeDir: untouched });
-    writeJson(foreignPath, { hooks: { Stop: [{ matcher: "", hooks: [{ type: "command", command: "python3 /tmp/user.py" }] }] } });
+    writeJson(foreignPath, {
+      hooks: {
+        Stop: [{ matcher: "", hooks: [{ type: "command", command: "python3 /tmp/user.py" }] }],
+      },
+    });
     const before = readRaw(foreignPath);
     const result = unregisterGrokHooks({ homeDir: untouched, silent: true });
     assert.strictEqual(result.removed, 0);
@@ -547,7 +611,10 @@ describe("Grok hook installer ownership", () => {
     writeJson(configPath, {
       hooks: {
         CustomEvent: [
-          { matcher: "", hooks: [managedHandler(), { type: "command", command: "python3 /tmp/other.py" }] },
+          {
+            matcher: "",
+            hooks: [managedHandler(), { type: "command", command: "python3 /tmp/other.py" }],
+          },
         ],
       },
     });
@@ -587,7 +654,10 @@ describe("Grok stale PR-preview file (no mutation)", () => {
   it("returns needs-review and creates nothing when only clawd.json exists", () => {
     const homeDir = makeTempHome();
     grokDir(homeDir);
-    const previewPath = path.join(path.dirname(resolveGrokConfigPath({ homeDir })), PREVIEW_CONFIG_FILE_NAME);
+    const previewPath = path.join(
+      path.dirname(resolveGrokConfigPath({ homeDir })),
+      PREVIEW_CONFIG_FILE_NAME
+    );
     writeJson(previewPath, { hooks: { Stop: [] } });
     const beforePreview = readRaw(previewPath);
     const result = registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
@@ -629,12 +699,19 @@ describe("Grok stale PR-preview file (no mutation)", () => {
   it("blocks Settings Install from committing installed/enabled", async () => {
     const homeDir = makeTempHome();
     grokDir(homeDir);
-    const previewPath = path.join(path.dirname(resolveGrokConfigPath({ homeDir })), PREVIEW_CONFIG_FILE_NAME);
+    const previewPath = path.join(
+      path.dirname(resolveGrokConfigPath({ homeDir })),
+      PREVIEW_CONFIG_FILE_NAME
+    );
     writeJson(previewPath, { hooks: { Stop: [] } });
-    const result = await installAgentIntegration({ agentId: "grok-build" }, {
-      snapshot: {},
-      syncIntegrationForAgent: async () => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }),
-    });
+    const result = await installAgentIntegration(
+      { agentId: "grok-build" },
+      {
+        snapshot: {},
+        syncIntegrationForAgent: async () =>
+          registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }),
+      }
+    );
     assert.notStrictEqual(result.status, "ok");
     assert.strictEqual(result.commit, undefined);
     assert.strictEqual(fs.existsSync(resolveGrokConfigPath({ homeDir })), false);
@@ -647,7 +724,10 @@ describe("Grok GROK_HOME resolution", () => {
     const custom = path.join(homeDir, "custom-grok");
     fs.mkdirSync(custom, { recursive: true });
     assert.strictEqual(resolveGrokHome({ homeDir, env: { GROK_HOME: `  ${custom}  ` } }), custom);
-    assert.strictEqual(resolveGrokHome({ homeDir, env: { GROK_HOME: "   " } }), path.join(homeDir, ".grok"));
+    assert.strictEqual(
+      resolveGrokHome({ homeDir, env: { GROK_HOME: "   " } }),
+      path.join(homeDir, ".grok")
+    );
     assert.strictEqual(resolveGrokHome({ homeDir, env: {} }), path.join(homeDir, ".grok"));
 
     const env = { GROK_HOME: custom };
@@ -655,7 +735,10 @@ describe("Grok GROK_HOME resolution", () => {
     const expectedPath = path.join(custom, "hooks", CONFIG_FILE_NAME);
     assert.strictEqual(resolveGrokConfigPath({ homeDir, env }), expectedPath);
     assert.strictEqual(fs.existsSync(expectedPath), true);
-    assert.strictEqual(fs.existsSync(path.join(homeDir, ".grok", "hooks", CONFIG_FILE_NAME)), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(homeDir, ".grok", "hooks", CONFIG_FILE_NAME)),
+      false
+    );
 
     const detected = detectAgentInstallation(getAgentDescriptor("grok-build"), { homeDir, env });
     assert.strictEqual(detected.paths.parentDir, custom);
@@ -683,7 +766,11 @@ describe("Grok GROK_HOME resolution", () => {
 });
 
 describe("Grok inspector and Doctor", () => {
-  const prefs = { agents: { "grok-build": { integrationInstalled: true, enabled: true, permissionsEnabled: false } } };
+  const prefs = {
+    agents: {
+      "grok-build": { integrationInstalled: true, enabled: true, permissionsEnabled: false },
+    },
+  };
 
   it("reports not-connected, healthy, incomplete, foreign, and corrupt", () => {
     const homeDir = makeTempHome();
@@ -712,27 +799,68 @@ describe("Grok inspector and Doctor", () => {
     const baseDoc = readJson(configPath);
 
     const mutations = {
-      type: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].type = "http"; return d; },
-      command: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].command = "node /opt/other.js"; return d; },
-      timeout: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].timeout = 30; return d; },
-      env: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].env.EXTRA = "1"; return d; },
-      duplicate: () => { const d = JSON.parse(snapshot); d.hooks.Stop.push({ matcher: "", hooks: [managedHandler()] }); return d; },
-      matcher: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].matcher = "Bash"; return d; },
-      injection: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].command = "node /tmp/grok-hook.js && touch /tmp/x"; return d; },
+      type: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].type = "http";
+        return d;
+      },
+      command: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].command = "node /opt/other.js";
+        return d;
+      },
+      timeout: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].timeout = 30;
+        return d;
+      },
+      env: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].env.EXTRA = "1";
+        return d;
+      },
+      duplicate: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop.push({ matcher: "", hooks: [managedHandler()] });
+        return d;
+      },
+      matcher: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].matcher = "Bash";
+        return d;
+      },
+      injection: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].command = "node /tmp/grok-hook.js && touch /tmp/x";
+        return d;
+      },
       alternatePath: () => {
         const d = JSON.parse(snapshot);
-        const alternate = path.join(path.dirname(grok.resolveHookScriptPath()), "other", "grok-hook.js").replace(/\\/g, "/");
+        const alternate = path
+          .join(path.dirname(grok.resolveHookScriptPath()), "other", "grok-hook.js")
+          .replace(/\\/g, "/");
         d.hooks.Stop[0].hooks[0].command = `node "${alternate}"`;
         return d;
       },
-      extraArgument: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].command = `${d.hooks.Stop[0].hooks[0].command} --flag`; return d; },
-      wrongInterpreter: () => { const d = JSON.parse(snapshot); d.hooks.Stop[0].hooks[0].command = `python3 "${grok.resolveHookScriptPath()}"`; return d; },
+      extraArgument: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].command = `${d.hooks.Stop[0].hooks[0].command} --flag`;
+        return d;
+      },
+      wrongInterpreter: () => {
+        const d = JSON.parse(snapshot);
+        d.hooks.Stop[0].hooks[0].command = `python3 "${grok.resolveHookScriptPath()}"`;
+        return d;
+      },
     };
     for (const [label, mutate] of Object.entries(mutations)) {
       writeJson(configPath, mutate());
       const inspected = inspectGrokHookFile({ homeDir });
       assert.strictEqual(inspected.health, "incomplete", label);
-      assert.ok(inspected.problems.some((problem) => problem.startsWith("Stop:")), label);
+      assert.ok(
+        inspected.problems.some((problem) => problem.startsWith("Stop:")),
+        label
+      );
     }
     writeJson(configPath, baseDoc);
     assert.strictEqual(inspectGrokHookFile({ homeDir }).health, "healthy");
@@ -765,21 +893,33 @@ describe("Grok inspector and Doctor", () => {
     // Diagnostic only: the unowned sibling is preserved, never rewritten.
     registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
     const after = readJson(configPath);
-    assert.ok(after.hooks.Stop[0].hooks.some((handler) => handler.command === "node /tmp/grok-hook.js"));
+    assert.ok(
+      after.hooks.Stop[0].hooks.some((handler) => handler.command === "node /tmp/grok-hook.js")
+    );
   });
 
   it("warns about an unowned same-name lookalike without authorizing mutation", () => {
     const homeDir = makeTempHome();
     const configPath = resolveGrokConfigPath({ homeDir });
     writeJson(configPath, {
-      hooks: { Stop: [{ matcher: "", hooks: [{ type: "command", command: "node /tmp/my-grok-hook.js.backup" }] }] },
+      hooks: {
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: "node /tmp/my-grok-hook.js.backup" }],
+          },
+        ],
+      },
     });
     const before = readRaw(configPath);
     const inspected = inspectGrokHookFile({ homeDir });
     assert.strictEqual(inspected.health, "foreign-file");
     assert.ok(inspected.legacyCommandLookalikes >= 1);
     assert.ok(inspected.warnings.some((warning) => /grok-hook\.js/.test(warning)));
-    assert.throws(() => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }), /foreign|marker/i);
+    assert.throws(
+      () => registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN }),
+      /foreign|marker/i
+    );
     assert.strictEqual(readRaw(configPath), before);
   });
 
@@ -801,7 +941,11 @@ describe("Grok inspector and Doctor", () => {
         );
       }
       const detail = checkAgent(descriptor, {
-        fs, env: {}, homeDir, platform: process.platform, prefs,
+        fs,
+        env: {},
+        homeDir,
+        platform: process.platform,
+        prefs,
       });
       assert.strictEqual(detail.status, "ok");
       assert.strictEqual(detail.fixAction, undefined);
@@ -815,13 +959,22 @@ describe("Grok inspector and Doctor", () => {
     const homeDir = makeTempHome();
     grokDir(homeDir);
     const descriptor = getAgentDescriptor("grok-build");
-    const result = registerGrokHooks({ homeDir, silent: true, nodeBin: "C:/Node/NODE.EXE", platform: "win32" });
+    const result = registerGrokHooks({
+      homeDir,
+      silent: true,
+      nodeBin: "C:/Node/NODE.EXE",
+      platform: "win32",
+    });
     assert.strictEqual(result.added, GROK_HOOK_EVENTS.length);
     assert.strictEqual(inspectGrokHookFile({ homeDir }).health, "healthy");
     const doc = readJson(resolveGrokConfigPath({ homeDir }));
     assert.ok(doc.hooks.Stop[0].hooks[0].command.startsWith("C:/Node/NODE.EXE "));
     const detail = checkAgent(descriptor, {
-      fs, env: {}, homeDir, platform: "win32", prefs,
+      fs,
+      env: {},
+      homeDir,
+      platform: "win32",
+      prefs,
     });
     assert.strictEqual(detail.status, "ok");
     assert.strictEqual(detail.fixAction, undefined);
@@ -850,28 +1003,65 @@ describe("Grok inspector and Doctor", () => {
     assert.strictEqual(descriptor.configMode, "grok-hooks");
     assert.strictEqual(descriptor.marker, MANAGED_MARKER_KEY);
 
-    const missing = checkAgent(descriptor, { fs, env: {}, homeDir, platform: process.platform, prefs });
+    const missing = checkAgent(descriptor, {
+      fs,
+      env: {},
+      homeDir,
+      platform: process.platform,
+      prefs,
+    });
     assert.strictEqual(missing.status, "not-installed");
 
     grokDir(homeDir);
-    const notConnected = checkAgent(descriptor, { fs, env: {}, homeDir, platform: process.platform, prefs });
+    const notConnected = checkAgent(descriptor, {
+      fs,
+      env: {},
+      homeDir,
+      platform: process.platform,
+      prefs,
+    });
     assert.strictEqual(notConnected.status, "not-connected");
-    assert.deepStrictEqual(notConnected.fixAction, { type: "agent-integration", agentId: "grok-build" });
+    assert.deepStrictEqual(notConnected.fixAction, {
+      type: "agent-integration",
+      agentId: "grok-build",
+    });
 
     registerGrokHooks({ homeDir, silent: true, nodeBin: NODE_BIN });
-    const healthy = checkAgent(descriptor, { fs, env: {}, homeDir, platform: process.platform, prefs });
+    const healthy = checkAgent(descriptor, {
+      fs,
+      env: {},
+      homeDir,
+      platform: process.platform,
+      prefs,
+    });
     assert.strictEqual(healthy.status, "ok");
 
     const configPath = resolveGrokConfigPath({ homeDir });
     const doc = readJson(configPath);
     doc.hooks.Stop[0].hooks[0].timeout = 30;
     writeJson(configPath, doc);
-    const broken = checkAgent(descriptor, { fs, env: {}, homeDir, platform: process.platform, prefs });
+    const broken = checkAgent(descriptor, {
+      fs,
+      env: {},
+      homeDir,
+      platform: process.platform,
+      prefs,
+    });
     assert.strictEqual(broken.status, "broken-path");
     assert.deepStrictEqual(broken.fixAction, { type: "agent-integration", agentId: "grok-build" });
 
-    writeJson(configPath, { hooks: { Stop: [{ matcher: "", hooks: [{ type: "command", command: "python3 /tmp/user.py" }] }] } });
-    const foreign = checkAgent(descriptor, { fs, env: {}, homeDir, platform: process.platform, prefs });
+    writeJson(configPath, {
+      hooks: {
+        Stop: [{ matcher: "", hooks: [{ type: "command", command: "python3 /tmp/user.py" }] }],
+      },
+    });
+    const foreign = checkAgent(descriptor, {
+      fs,
+      env: {},
+      homeDir,
+      platform: process.platform,
+      prefs,
+    });
     assert.strictEqual(foreign.status, "needs-review");
     assert.strictEqual(foreign.fixAction, undefined);
   });
@@ -889,16 +1079,25 @@ describe("Grok installer Windows command form", () => {
     assert.ok(command.includes('"C:/Clawd on Desk/hooks/grok-hook.js"'));
     assert.strictEqual(command.startsWith("node "), true);
 
-    const cleanNode = desiredHookCommand("C:/nodejs/node.exe", "C:/clawd/hooks/grok-hook.js", { platform: "win32" });
+    const cleanNode = desiredHookCommand("C:/nodejs/node.exe", "C:/clawd/hooks/grok-hook.js", {
+      platform: "win32",
+    });
     assert.strictEqual(cleanNode.startsWith("C:/nodejs/node.exe "), true);
 
-    const posix = desiredHookCommand("/usr/local/bin/node", "/opt/clawd/hooks/grok-hook.js", { platform: "linux" });
+    const posix = desiredHookCommand("/usr/local/bin/node", "/opt/clawd/hooks/grok-hook.js", {
+      platform: "linux",
+    });
     assert.ok(posix.startsWith('"/usr/local/bin/node"'));
   });
 
   it("recognizes Windows node basenames case-insensitively without loosening other constraints", () => {
     const hookScript = grok.resolveHookScriptPath();
-    for (const nodeBin of ["C:/Node/NODE.EXE", "C:/Node/Node", "c:/node/node.exe", "C:/Node/nOdE.ExE"]) {
+    for (const nodeBin of [
+      "C:/Node/NODE.EXE",
+      "C:/Node/Node",
+      "c:/node/node.exe",
+      "C:/Node/nOdE.ExE",
+    ]) {
       const command = desiredHookCommand(nodeBin, hookScript, { platform: "win32" });
       assert.ok(grok.parseCanonicalManagedCommand(command, hookScript), nodeBin);
     }
@@ -909,7 +1108,10 @@ describe("Grok installer Windows command form", () => {
       null
     );
     assert.strictEqual(
-      grok.parseCanonicalManagedCommand(`C:/Node/NODE.EXE "${hookScript}" && touch /tmp/x`, hookScript),
+      grok.parseCanonicalManagedCommand(
+        `C:/Node/NODE.EXE "${hookScript}" && touch /tmp/x`,
+        hookScript
+      ),
       null
     );
     assert.strictEqual(
@@ -937,7 +1139,9 @@ describe("Grok installer Windows command form", () => {
       assert.ok(grok.parseCanonicalManagedCommand(command, hookScript), command);
     }
 
-    const negativeScript = path.join(path.dirname(hookScript), "grok-hook.js").replace(/grok-hook\.js$/, "other/grok-hook.js");
+    const negativeScript = path
+      .join(path.dirname(hookScript), "grok-hook.js")
+      .replace(/grok-hook\.js$/, "other/grok-hook.js");
     const negatives = [
       `node /tmp/grok-hook.js && touch /tmp/owned-command-injection`,
       `node "${negativeScript}"`,

@@ -60,10 +60,10 @@ function makeFakeArchive(initial = {}) {
       const entry = files.get(path.basename(filePath));
       return entry
         ? makeStat({
-          size: entry.size ?? 512,
-          mtimeMs: entry.mtimeMs ?? 1000,
-          ino: entry.ino ?? 1,
-        })
+            size: entry.size ?? 512,
+            mtimeMs: entry.mtimeMs ?? 1000,
+            ino: entry.ino ?? 1,
+          })
         : null;
     },
     readFirstLine: async (filePath) => {
@@ -138,8 +138,15 @@ describe("codex archive tracker", () => {
     const id = uuidFor(8);
     fs.writeFileSync(path.join(archiveDir, rolloutName(id)), `${sessionMetaLine(id)}\n`);
     const linkedRoot = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-archive-link-"));
-    fs.symlinkSync(archiveDir, path.join(linkedRoot, "archived_sessions"), process.platform === "win32" ? "junction" : "dir");
-    const linked = createCodexArchiveTracker({ codexHome: linkedRoot, getLiveCandidateIds: () => [id] });
+    fs.symlinkSync(
+      archiveDir,
+      path.join(linkedRoot, "archived_sessions"),
+      process.platform === "win32" ? "junction" : "dir"
+    );
+    const linked = createCodexArchiveTracker({
+      codexHome: linkedRoot,
+      getLiveCandidateIds: () => [id],
+    });
     try {
       await linked.scanNow();
       assert.equal(linked.isArchived(id), false);
@@ -205,7 +212,7 @@ describe("codex archive tracker", () => {
         type: "session_meta",
         payload: { session_id: other },
       }),
-      "truncated": null,
+      truncated: null,
     };
     for (const [label, content] of Object.entries(cases)) {
       const fake = makeFakeArchive({ [rolloutName(id)]: { id, content } });
@@ -229,7 +236,9 @@ describe("codex archive tracker", () => {
       listDirectory: symlink.fsImpl.listDirectory,
       readFirstLine: symlink.fsImpl.readFirstLine,
       statFile: async (filePath) =>
-        path.basename(filePath) === "archived_sessions" ? makeStat({ ino: 0, dev: 0 }) : makeStat({ file: false }),
+        path.basename(filePath) === "archived_sessions"
+          ? makeStat({ ino: 0, dev: 0 })
+          : makeStat({ file: false }),
     });
     try {
       await symlinkTracker.scanNow();
@@ -454,7 +463,9 @@ describe("codex archive tracker", () => {
   it("does not re-read an unchanged failing live candidate until its backoff or replacement", async () => {
     const id = uuidFor(60);
     let currentTime = 0;
-    const fake = makeFakeArchive({ [rolloutName(id)]: { id, content: "{bad", size: 32, mtimeMs: 1 } });
+    const fake = makeFakeArchive({
+      [rolloutName(id)]: { id, content: "{bad", size: 32, mtimeMs: 1 },
+    });
     const tracker = createCodexArchiveTracker({
       codexHome: "/fake",
       now: () => currentTime,
@@ -596,7 +607,9 @@ describe("codex archive tracker", () => {
       statFile: async (filePath) =>
         path.basename(filePath) === "archived_sessions"
           ? makeStat({ ino: 0, dev: 0 })
-          : (present ? makeStat() : null),
+          : present
+            ? makeStat()
+            : null,
       readFirstLine: async () => sessionMetaLine(id),
       getLiveCandidateIds: () => (liveNow ? [id] : []),
       onArchiveConfirmed: (raw) => confirmed.push(raw),
@@ -606,7 +619,11 @@ describe("codex archive tracker", () => {
       assert.equal(tracker.isArchived(id), true);
       liveNow = false;
       await tracker.scanNow();
-      assert.equal(tracker.isArchived(id), true, "cached evidence keeps suppressing without live activity");
+      assert.equal(
+        tracker.isArchived(id),
+        true,
+        "cached evidence keeps suppressing without live activity"
+      );
       assert.strictEqual(confirmed.length, 1);
 
       present = false; // real unarchive
@@ -679,11 +696,16 @@ describe("codex archive tracker", () => {
   it("drops in-flight work after stop and clears prior evidence", async () => {
     const id = uuidFor(70);
     let release;
-    const gate = new Promise((resolve) => { release = resolve; });
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
     const tracker = createCodexArchiveTracker({
       codexHome: "/fake",
       getLiveCandidateIds: () => [id],
-      listDirectory: async () => { await gate; return [rolloutName(id)]; },
+      listDirectory: async () => {
+        await gate;
+        return [rolloutName(id)];
+      },
       statFile: async () => makeStat(),
       readFirstLine: async () => sessionMetaLine(id),
     });

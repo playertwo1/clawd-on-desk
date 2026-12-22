@@ -93,9 +93,7 @@ describe("roam-fence loader", () => {
   });
 
   it("treats enabled:false as a confirmed disabled fence", async () => {
-    const { loader } = loaderWith(
-      JSON.stringify({ enabled: false, left: 0.25, right: 0.75 }),
-    );
+    const { loader } = loaderWith(JSON.stringify({ enabled: false, left: 0.25, right: 0.75 }));
     await loader.refresh();
     assert.equal(loader.get().active, false);
   });
@@ -108,14 +106,10 @@ describe("roam-fence loader", () => {
     assert.equal(
       loader.get().active,
       true,
-      "one ENOENT = replace-save in flight, fence must survive",
+      "one ENOENT = replace-save in flight, fence must survive"
     );
     await loader.refresh();
-    assert.equal(
-      loader.get().active,
-      false,
-      "second consecutive ENOENT confirms removal",
-    );
+    assert.equal(loader.get().active, false, "second consecutive ENOENT confirms removal");
   });
 
   it("recovers cleanly through valid → ENOENT → valid", async () => {
@@ -128,11 +122,7 @@ describe("roam-fence loader", () => {
     assert.equal(loader.get().active, true);
     set(enoent());
     await loader.refresh();
-    assert.equal(
-      loader.get().active,
-      true,
-      "the ENOENT streak must reset after a successful read",
-    );
+    assert.equal(loader.get().active, true, "the ENOENT streak must reset after a successful read");
   });
 
   it("stays UNKNOWN when the first read is malformed", async () => {
@@ -200,15 +190,11 @@ describe("roam-fence loader", () => {
       JSON.stringify({ enabled: true, left: -0.2, right: 0.9 }), // out of range
       JSON.stringify({ enabled: true, left: 0.1, right: 1.5 }), // out of range
       JSON.stringify({ enabled: true, top: 0.8, bottom: 0.2 }), // reversed vertical
-      JSON.stringify({ enabled: true, left: 1e999, right: 1 }), // Infinity via JSON
+      JSON.stringify({ enabled: true, left: Number.POSITIVE_INFINITY, right: 1 }), // Infinity via JSON
     ]) {
       set(bad);
       await loader.refresh();
-      assert.equal(
-        loader.get().active,
-        true,
-        `invalid content must not disturb the fence: ${bad}`,
-      );
+      assert.equal(loader.get().active, true, `invalid content must not disturb the fence: ${bad}`);
       assert.equal(loader.get().left, 0.25);
     }
   });
@@ -279,8 +265,12 @@ describe("roam-fence loader", () => {
     let missing = false;
     let signalReadStarted;
     let releaseRead;
-    const readStarted = new Promise((resolve) => { signalReadStarted = resolve; });
-    const readGate = new Promise((resolve) => { releaseRead = resolve; });
+    const readStarted = new Promise((resolve) => {
+      signalReadStarted = resolve;
+    });
+    const readGate = new Promise((resolve) => {
+      releaseRead = resolve;
+    });
     let missingReads = 0;
     const loader = createRoamFenceLoader({
       readFile: async () => {
@@ -349,20 +339,13 @@ describe("roam-fence production file-handle reader (#810 maintainer follow-up)",
       bottom: 0.9,
     });
     assert.ok(readCalls > 1, "a short read must not be treated as EOF");
-    assert.equal(
-      statCalls,
-      2,
-      "the same handle is checked before and after reading",
-    );
+    assert.equal(statCalls, 2, "the same handle is checked before and after reading");
     assert.equal(closed, true, "the handle closes after a successful read");
   });
 
   it("rejects a file that grows beyond 64 KiB after the first stat", async () => {
     const prefix = Buffer.from(JSON.stringify({ enabled: true }));
-    const grown = Buffer.concat([
-      prefix,
-      Buffer.alloc(64 * 1024 + 1 - prefix.length, 0x20),
-    ]);
+    const grown = Buffer.concat([prefix, Buffer.alloc(64 * 1024 + 1 - prefix.length, 0x20)]);
     const warnings = [];
     let readCalls = 0;
     let statCalls = 0;
@@ -379,11 +362,7 @@ describe("roam-fence production file-handle reader (#810 maintainer follow-up)",
         read: async (buffer, offset, length, position) => {
           readCalls += 1;
           const chunkLimit = position === 0 ? prefix.length : 4096;
-          const bytesRead = Math.min(
-            chunkLimit,
-            length,
-            grown.length - position,
-          );
+          const bytesRead = Math.min(chunkLimit, length, grown.length - position);
           if (bytesRead <= 0) return { bytesRead: 0, buffer };
           grown.copy(buffer, offset, position, position + bytesRead);
           return { bytesRead, buffer };
@@ -398,11 +377,7 @@ describe("roam-fence production file-handle reader (#810 maintainer follow-up)",
 
     await loader.refresh();
 
-    assert.equal(
-      loader.get(),
-      null,
-      "an oversized growth must not become active",
-    );
+    assert.equal(loader.get(), null, "an oversized growth must not become active");
     assert.ok(readCalls > 1, "the reader must continue after a short JSON prefix");
     assert.equal(warnings.length, 1);
     assert.match(warnings[0], /larger than 65536 bytes/);
@@ -425,9 +400,7 @@ describe("roam-fence production file-handle reader (#810 maintainer follow-up)",
             statCalls += 1;
             return {
               isFile: () => true,
-              size: firstRefresh || statCalls === 1
-                ? raw.length
-                : raw.length + 7,
+              size: firstRefresh || statCalls === 1 ? raw.length : raw.length + 7,
             };
           },
           read: async (buffer, offset, length, position) => {
@@ -449,7 +422,7 @@ describe("roam-fence production file-handle reader (#810 maintainer follow-up)",
     assert.equal(
       loader.get().active,
       true,
-      "a stale valid prefix must not disable the last-known-good fence",
+      "a stale valid prefix must not disable the last-known-good fence"
     );
     assert.equal(warnings.length, 1);
     assert.match(warnings[0], /file changed while being read/);
@@ -492,7 +465,7 @@ describe("roam-fence loader round-3 (#810)", () => {
     assert.equal(
       loader.get().left,
       0.4,
-      "the state after refresh settles must reflect the newest file",
+      "the state after refresh settles must reflect the newest file"
     );
   });
 
@@ -525,16 +498,12 @@ describe("roam-fence loader round-3 (#810)", () => {
     await loader.refresh();
     current = enoentErr();
     await loader.refresh();
-    assert.equal(
-      loader.get().active,
-      true,
-      "ENOENT, EACCES, ENOENT is not two consecutive misses",
-    );
+    assert.equal(loader.get().active, true, "ENOENT, EACCES, ENOENT is not two consecutive misses");
     await loader.refresh();
     assert.equal(
       loader.get().active,
       false,
-      "a genuine consecutive ENOENT pair still confirms removal",
+      "a genuine consecutive ENOENT pair still confirms removal"
     );
   });
 

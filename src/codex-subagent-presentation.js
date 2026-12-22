@@ -11,10 +11,18 @@ const { CODEX_LOCAL_WORKING_STALE_FLOOR_MS: TTL } = require("./state-stale-clean
 const verifiedChildProjections = new WeakSet();
 
 function isLocalParent(session) {
-  return session && session.agentId === "codex" && !session.headless
-    && session.state !== "sleeping" && !session.host && !session.wslDistro
-    && String(session.platform || "").trim().toLowerCase() !== "wsl"
-    && (!session.profileId || session.profileId === "local");
+  return (
+    session &&
+    session.agentId === "codex" &&
+    !session.headless &&
+    session.state !== "sleeping" &&
+    !session.host &&
+    !session.wslDistro &&
+    String(session.platform || "")
+      .trim()
+      .toLowerCase() !== "wsl" &&
+    (!session.profileId || session.profileId === "local")
+  );
 }
 
 // Presentation evidence lives outside sessions: child progress must not rewrite
@@ -32,7 +40,8 @@ function createCodexSubagentPresentation(sessions, now = Date.now) {
     for (const [id, children] of parents) {
       for (const [childId, child] of children) {
         if (!isLocalParent(sessions.get(id)) || now() - child.at > TTL) {
-          children.delete(childId); changed = true;
+          children.delete(childId);
+          changed = true;
         }
       }
       if (!children.size) parents.delete(id);
@@ -45,8 +54,16 @@ function createCodexSubagentPresentation(sessions, now = Date.now) {
     prune();
     const childId = normalizeDelegatedThread(input.childId);
     const turnId = normalizeCodexTurnId(input.turnId);
-    if (endedParents.has(parentId) || !isLocalParent(sessions.get(parentId)) || !childId || !turnId || parentId === childId
-      || !Number.isSafeInteger(input.occurredAt) || input.occurredAt > now() + 1500) return false;
+    if (
+      endedParents.has(parentId) ||
+      !isLocalParent(sessions.get(parentId)) ||
+      !childId ||
+      !turnId ||
+      parentId === childId ||
+      !Number.isSafeInteger(input.occurredAt) ||
+      input.occurredAt > now() + 1500
+    )
+      return false;
     const children = parents.get(parentId);
     const previous = children && children.get(childId);
     const known = admitted.get(parentId);
@@ -59,7 +76,8 @@ function createCodexSubagentPresentation(sessions, now = Date.now) {
       if (!children.size) parents.delete(parentId);
       return true;
     }
-    if (!["start", "activity"].includes(input.phase) || now() - input.occurredAt > TTL) return false;
+    if (!["start", "activity"].includes(input.phase) || now() - input.occurredAt > TTL)
+      return false;
     // Progress may recover an admitted, timed-out child, never resurrect one
     // after parent dismissal or SessionEnd. A new fenced start admits a turn.
     if (input.phase === "activity" && known?.get(childId) !== turnId) return false;
@@ -92,27 +110,57 @@ function createCodexSubagentPresentation(sessions, now = Date.now) {
       const children = parents.get(id);
       const preserveStrongState = ["notification", "sweeping", "error"].includes(parent.state);
       if (preserveStrongState && !children?.size) continue;
-      const presentation = { ...parent,
-        state: preserveStrongState ? parent.state : pendingAttentionIds.has(id) ? "notification" : "juggling",
+      const presentation = {
+        ...parent,
+        state: preserveStrongState
+          ? parent.state
+          : pendingAttentionIds.has(id)
+            ? "notification"
+            : "juggling",
         displayHint: preserveStrongState ? parent.displayHint : null,
-        ...(children ? { subagentTracker: { confirmedIds: new Set(children.keys()), legacyFloor: false, recoveredFloor: false } } : {}) };
+        ...(children
+          ? {
+              subagentTracker: {
+                confirmedIds: new Set(children.keys()),
+                legacyFloor: false,
+                recoveredFloor: false,
+              },
+            }
+          : {}),
+      };
       if (children?.size) verifiedChildProjections.add(presentation);
       projected.set(id, presentation);
     }
     return projected;
   }
-  return { update, prune, project, lastActivity,
-    consumeExpirationChange: () => { const changed = expirationChanged; expirationChanged = false; return changed; },
-    count: id => parents.get(id)?.size || 0,
-    has: id => { prune(); return !!parents.get(id)?.size; },
-    hasAny: () => { prune(); return parents.size > 0; },
-    end: id => {
+  return {
+    update,
+    prune,
+    project,
+    lastActivity,
+    consumeExpirationChange: () => {
+      const changed = expirationChanged;
+      expirationChanged = false;
+      return changed;
+    },
+    count: (id) => parents.get(id)?.size || 0,
+    has: (id) => {
+      prune();
+      return !!parents.get(id)?.size;
+    },
+    hasAny: () => {
+      prune();
+      return parents.size > 0;
+    },
+    end: (id) => {
       const changed = parents.has(id);
-      admitted.delete(id); parents.delete(id); endedParents.add(id);
+      admitted.delete(id);
+      parents.delete(id);
+      endedParents.add(id);
       while (endedParents.size > 200) endedParents.delete(endedParents.values().next().value);
       return changed;
     },
-    resume: id => endedParents.delete(id),
+    resume: (id) => endedParents.delete(id),
     endChild: (rawId, codexProfileId = DEFAULT_CODEX_PROFILE_ID) => {
       const childId = normalizeDelegatedThread(rawId);
       if (!childId) return false;
@@ -128,10 +176,23 @@ function createCodexSubagentPresentation(sessions, now = Date.now) {
       }
       return changed;
     },
-    resetActivity: () => { admitted.clear(); parents.clear(); expirationChanged = false; },
-    delete: id => { admitted.delete(id); return parents.delete(id); },
-    clear: () => { admitted.clear(); parents.clear(); endedParents.clear(); expirationChanged = false; } };
+    resetActivity: () => {
+      admitted.clear();
+      parents.clear();
+      expirationChanged = false;
+    },
+    delete: (id) => {
+      admitted.delete(id);
+      return parents.delete(id);
+    },
+    clear: () => {
+      admitted.clear();
+      parents.clear();
+      endedParents.clear();
+      expirationChanged = false;
+    },
+  };
 }
 
 module.exports = createCodexSubagentPresentation;
-module.exports.isVerifiedChildProjection = session => verifiedChildProjections.has(session);
+module.exports.isVerifiedChildProjection = (session) => verifiedChildProjections.has(session);

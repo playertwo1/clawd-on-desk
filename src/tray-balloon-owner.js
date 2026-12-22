@@ -5,9 +5,8 @@ const DEFAULT_BALLOON_TTL_MS = 30_000;
 function createTrayBalloonOwner(options = {}) {
   const setTimer = options.setTimeout || setTimeout;
   const clearTimer = options.clearTimeout || clearTimeout;
-  const ttlMs = Number.isFinite(options.ttlMs) && options.ttlMs > 0
-    ? options.ttlMs
-    : DEFAULT_BALLOON_TTL_MS;
+  const ttlMs =
+    Number.isFinite(options.ttlMs) && options.ttlMs > 0 ? options.ttlMs : DEFAULT_BALLOON_TTL_MS;
   let activeCleanup = null;
 
   function dispose() {
@@ -15,10 +14,12 @@ function createTrayBalloonOwner(options = {}) {
   }
 
   function show(tray, payload = {}) {
-    if (!tray
-      || typeof tray.displayBalloon !== "function"
-      || typeof tray.once !== "function"
-      || typeof tray.removeListener !== "function") {
+    if (
+      !tray ||
+      typeof tray.displayBalloon !== "function" ||
+      typeof tray.once !== "function" ||
+      typeof tray.removeListener !== "function"
+    ) {
       return false;
     }
     dispose();
@@ -37,7 +38,9 @@ function createTrayBalloonOwner(options = {}) {
     const handleClick = () => {
       cleanup();
       if (typeof payload.onClick === "function") {
-        try { payload.onClick(); } catch {}
+        try {
+          payload.onClick();
+        } catch {}
       }
     };
     const handleClosed = () => cleanup();

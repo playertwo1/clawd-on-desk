@@ -5,9 +5,7 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const {
-  resolveNodeBin,
-} = require("./server-config");
+const { resolveNodeBin } = require("./server-config");
 const {
   readJsonFile,
   writeJsonAtomic,
@@ -49,12 +47,15 @@ function registerTraeCodeHooks(options = {}) {
   if (!options.hooksPath) {
     const traeDir = path.dirname(hooksPath);
     if (!fs.existsSync(traeDir)) {
-      if (!options.silent) console.log("Clawd: ~/.trae-cn/ not found — skipping TraeCode hook registration");
+      if (!options.silent)
+        console.log("Clawd: ~/.trae-cn/ not found — skipping TraeCode hook registration");
       return { added: 0, skipped: 0, updated: 0 };
     }
   }
 
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "traecode-hook.js").replace(/\\/g, "/"));
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "traecode-hook.js").replace(/\\/g, "/")
+  );
 
   let settings = {};
   try {
@@ -91,9 +92,7 @@ function registerTraeCodeHooks(options = {}) {
 
   // Resolve node path; if detection fails, preserve existing absolute path
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER, { nested: true }) || "node";
   // Trae executes hook commands via PowerShell on Windows and bash on POSIX
   // (verified in Trae's cloudide.icube-agent-shell-exec execCommandHook).
   // In Windows sandbox mode Trae embeds this command as a single native
@@ -158,7 +157,9 @@ function registerTraeCodeHooks(options = {}) {
       if (!found && commandMatchesMarker(entry.command, MARKER)) {
         found = true;
         if (entry.hooks != null && !Array.isArray(entry.hooks)) {
-          throw new Error(`Refusing to modify ${hooksPath}: managed flat hook has unrecognized nested hooks`);
+          throw new Error(
+            `Refusing to modify ${hooksPath}: managed flat hook has unrecognized nested hooks`
+          );
         }
         // Keep the user's matcher, foreign hooks and unknown entry fields.
         // Only the owned flat command and its old shell/type move to a child.
@@ -225,7 +226,9 @@ function unregisterTraeCodeHooks(options = {}) {
   for (const event of TRAECODE_HOOK_EVENTS) {
     const entries = settings.hooks[event];
     if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
+    const result = removeMatchingCommandHooks(entries, (command) =>
+      commandMatchesMarker(command, MARKER)
+    );
     if (!result.changed) continue;
     removed += result.removed;
     changed = true;

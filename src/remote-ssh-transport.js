@@ -10,10 +10,7 @@ const childProcess = require("child_process");
 const crypto = require("crypto");
 const path = require("path");
 const { decodeShellBytes } = require("./remote-ssh-decode");
-const {
-  appendRemoteSshConfigArgs,
-  getRemoteSshConfigFile,
-} = require("./remote-ssh-local-config");
+const { appendRemoteSshConfigArgs, getRemoteSshConfigFile } = require("./remote-ssh-local-config");
 
 const INSPECT_TIMEOUT_MS = 5000;
 const INSPECT_DRAIN_TIMEOUT_MS = 1000;
@@ -110,7 +107,10 @@ function parseCodespacesProxyCommand(proxyCommand) {
   // basename before tokenizing the remaining arguments. Quoted paths and
   // ordinary `gh`/`/usr/bin/gh` forms follow the same path.
   const source = String(proxyCommand || "").trim();
-  const launch = /^(?:"([^"\r\n]*(?:[\\/])?gh(?:\.exe)?)"|((?:.*?[\\/])?gh(?:\.exe)?))\s+((?:cs|codespace)\s+ssh(?:\s|$)[\s\S]*)$/i.exec(source);
+  const launch =
+    /^(?:"([^"\r\n]*(?:[\\/])?gh(?:\.exe)?)"|((?:.*?[\\/])?gh(?:\.exe)?))\s+((?:cs|codespace)\s+ssh(?:\s|$)[\s\S]*)$/i.exec(
+      source
+    );
   if (!launch) return null;
   const executable = launch[1] || launch[2];
   if (!["gh", "gh.exe"].includes(executableBasename(executable))) {
@@ -154,12 +154,13 @@ function redactTransportDiagnostic(value, profile) {
   // config/include paths, and identity paths. Classification consumes the
   // bounded raw buffer before this boundary; no DEBUG line may leave it.
   text = text.replace(/^[ \t]*debug\d+:[^\r\n]*(?:\r?\n|$)/gim, "");
-  const identityFile = profile && typeof profile.identityFile === "string"
-    ? profile.identityFile.trim()
-    : "";
+  const identityFile =
+    profile && typeof profile.identityFile === "string" ? profile.identityFile.trim() : "";
   if (identityFile) text = text.split(identityFile).join("[identity-file]");
   let configFile = null;
-  try { configFile = getRemoteSshConfigFile(); } catch {}
+  try {
+    configFile = getRemoteSshConfigFile();
+  } catch {}
   if (configFile) text = text.split(configFile).join("[ssh-config-file]");
   text = text
     .replace(/\b(?:gh[opusr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{12,})\b/g, "[token]")
@@ -170,15 +171,16 @@ function redactTransportDiagnostic(value, profile) {
 }
 
 function localTargetFingerprint(profile) {
-  return sha256(JSON.stringify({
-    host: profile && profile.host || "",
-    port: Number.isInteger(profile && profile.port) ? profile.port : 22,
-    identityFile: profile && profile.identityFile || "",
-    sshConfigFile: getRemoteSshConfigFile() || "",
-    sshTransportMode: profile && profile.sshTransportMode === "serialized"
-      ? "serialized"
-      : "auto",
-  }));
+  return sha256(
+    JSON.stringify({
+      host: (profile && profile.host) || "",
+      port: Number.isInteger(profile && profile.port) ? profile.port : 22,
+      identityFile: (profile && profile.identityFile) || "",
+      sshConfigFile: getRemoteSshConfigFile() || "",
+      sshTransportMode:
+        profile && profile.sshTransportMode === "serialized" ? "serialized" : "auto",
+    })
+  );
 }
 
 function destinationKey({ effectiveUser, effectiveHost, effectivePort }) {
@@ -186,10 +188,14 @@ function destinationKey({ effectiveUser, effectiveHost, effectivePort }) {
 }
 
 function configResult(profile, config) {
-  const effectiveHost = config.hostname || String(profile.host || "").split("@").pop();
-  const effectiveUser = config.user || (String(profile.host || "").includes("@")
-    ? String(profile.host).split("@")[0]
-    : "");
+  const effectiveHost =
+    config.hostname ||
+    String(profile.host || "")
+      .split("@")
+      .pop();
+  const effectiveUser =
+    config.user ||
+    (String(profile.host || "").includes("@") ? String(profile.host).split("@")[0] : "");
   const parsedPort = Number.parseInt(config.port, 10);
   const effectivePort = Number.isInteger(parsedPort) && parsedPort > 0 ? parsedPort : 22;
   const fingerprint = localTargetFingerprint(profile);
@@ -259,7 +265,10 @@ function failedInspection(profile, reason, message) {
     effectivePort: null,
     fingerprint,
     reason,
-    message: redactTransportDiagnostic(message || "Unable to inspect effective SSH transport", profile),
+    message: redactTransportDiagnostic(
+      message || "Unable to inspect effective SSH transport",
+      profile
+    ),
   };
 }
 
@@ -311,13 +320,17 @@ function inspectEffectiveTransport(profile, deps = {}) {
       return;
     }
 
-    if (child.stdout) child.stdout.on("data", (chunk) => {
-      stdout = boundedAppend(stdout, chunk);
+    if (child.stdout)
+      child.stdout.on("data", (chunk) => {
+        stdout = boundedAppend(stdout, chunk);
+      });
+    if (child.stderr)
+      child.stderr.on("data", (chunk) => {
+        stderr = boundedAppend(stderr, chunk);
+      });
+    child.on("error", (err) => {
+      spawnError = err;
     });
-    if (child.stderr) child.stderr.on("data", (chunk) => {
-      stderr = boundedAppend(stderr, chunk);
-    });
-    child.on("error", (err) => { spawnError = err; });
     child.on("exit", (code, signal) => {
       exitCode = code;
       exitSignal = signal;
@@ -330,9 +343,10 @@ function inspectEffectiveTransport(profile, deps = {}) {
         return;
       }
       if (spawnError || exitCode !== 0) {
-        const detail = decodeShellBytes(stderr).trim()
-          || (spawnError && spawnError.message)
-          || `ssh -G exited ${exitCode}${exitSignal ? ` (${exitSignal})` : ""}`;
+        const detail =
+          decodeShellBytes(stderr).trim() ||
+          (spawnError && spawnError.message) ||
+          `ssh -G exited ${exitCode}${exitSignal ? ` (${exitSignal})` : ""}`;
         fail("inspection_failed", detail);
         return;
       }
@@ -342,7 +356,9 @@ function inspectEffectiveTransport(profile, deps = {}) {
     timeoutTimer = setTimeoutFn(() => {
       if (settled) return;
       timedOut = true;
-      try { child.kill(); } catch {}
+      try {
+        child.kill();
+      } catch {}
       drainTimer = setTimeoutFn(() => {
         fail("inspection_drain_timeout", "ssh -G did not close after timeout");
       }, drainTimeoutMs);

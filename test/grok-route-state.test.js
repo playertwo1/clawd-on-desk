@@ -79,7 +79,11 @@ function makeRuntime() {
     buildContextMenu: () => {},
     buildTrayMenu: () => {},
     pendingPermissions: [],
-    processKill: () => { const err = new Error("dead"); err.code = "ESRCH"; throw err; },
+    processKill: () => {
+      const err = new Error("dead");
+      err.code = "ESRCH";
+      throw err;
+    },
     getCursorScreenPoint: () => ({ x: 0, y: 0 }),
     setState: (...args) => setStates.push(args),
     isAgentNotificationHookEnabled: () => true,
@@ -101,8 +105,14 @@ function post(body, fence, runtime) {
     res.resolve = resolve;
     const ctx = {
       STATE_SVGS: {
-        idle: "x.svg", thinking: "x.svg", working: "x.svg", juggling: "x.svg",
-        error: "x.svg", attention: "x.svg", notification: "x.svg", sleeping: "x.svg",
+        idle: "x.svg",
+        thinking: "x.svg",
+        working: "x.svg",
+        juggling: "x.svg",
+        error: "x.svg",
+        attention: "x.svg",
+        notification: "x.svg",
+        sleeping: "x.svg",
         sweeping: "x.svg",
       },
       pendingPermissions: [],
@@ -173,7 +183,11 @@ describe("Grok /state route integration", () => {
   it("settles an unseen terminal", async () => {
     const fence = createGrokTurnFence();
     const runtime = makeRuntime();
-    const res = await post(grokBody("attention", "Stop", { prompt_id: "interrupted" }), fence, runtime);
+    const res = await post(
+      grokBody("attention", "Stop", { prompt_id: "interrupted" }),
+      fence,
+      runtime
+    );
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(session(runtime).state, "idle");
     assert.strictEqual(latestEvent(session(runtime)).event, "Stop");
@@ -183,7 +197,11 @@ describe("Grok /state route integration", () => {
     const fence = createGrokTurnFence();
     const runtime = makeRuntime();
     await post(grokBody("thinking", "UserPromptSubmit", { prompt_id: "B" }), fence, runtime);
-    const continuation = await post(grokBody("working", undefined, { prompt_id: "B" }), fence, runtime);
+    const continuation = await post(
+      grokBody("working", undefined, { prompt_id: "B" }),
+      fence,
+      runtime
+    );
     assert.strictEqual(continuation.statusCode, 200);
     let record = session(runtime);
     assert.strictEqual(record.state, "working");
@@ -209,7 +227,11 @@ describe("Grok /state route integration", () => {
     assert.strictEqual(record.awaitingInputSinceStop, true);
     assert.strictEqual(latestEvent(record).event, "Stop");
 
-    const correction = await post(grokBody("idle", "StopCancelled", { prompt_id: "B" }), fence, runtime);
+    const correction = await post(
+      grokBody("idle", "StopCancelled", { prompt_id: "B" }),
+      fence,
+      runtime
+    );
     assert.strictEqual(correction.statusCode, 200);
     record = session(runtime);
     assert.strictEqual(record.state, "idle");
@@ -221,7 +243,11 @@ describe("Grok /state route integration", () => {
     const fence = createGrokTurnFence();
     const runtime = makeRuntime();
     await post(grokBody("thinking", "UserPromptSubmit", { prompt_id: "B" }), fence, runtime);
-    const res = await post(grokBody("notification", "Notification", { notification_type: "idle_prompt" }), fence, runtime);
+    const res = await post(
+      grokBody("notification", "Notification", { notification_type: "idle_prompt" }),
+      fence,
+      runtime
+    );
     assert.strictEqual(res.statusCode, 200);
     await new Promise((resolve) => setTimeout(resolve, 1200));
     assert.strictEqual(runtime.api.getCurrentState(), "notification");
@@ -231,7 +257,10 @@ describe("Grok /state route integration", () => {
     assert.strictEqual(latestEvent(record).event, "Notification");
     const snapshot = fence.getSnapshot(SID);
     assert.strictEqual(snapshot.currentTurnId, null);
-    assert.strictEqual(snapshot.tombstones.find((entry) => entry.turnId === "B").terminalEvent, "Notification");
+    assert.strictEqual(
+      snapshot.tombstones.find((entry) => entry.turnId === "B").terminalEvent,
+      "Notification"
+    );
   });
 
   it("clears the fence on SessionEnd", async () => {
@@ -282,7 +311,11 @@ describe("Grok /state route integration", () => {
     await post(grokBody("thinking", "UserPromptSubmit", { prompt_id: "A" }), fence, runtime);
     await post(grokBody("error", "StopFailure", { prompt_id: "A" }), fence, runtime);
     const afterFailure = runtime.stateCalls.length;
-    const correction = await post(grokBody("idle", "StopCancelled", { prompt_id: "A" }), fence, runtime);
+    const correction = await post(
+      grokBody("idle", "StopCancelled", { prompt_id: "A" }),
+      fence,
+      runtime
+    );
     assert.strictEqual(correction.statusCode, 204);
     assert.strictEqual(runtime.stateCalls.length, afterFailure);
   });
@@ -307,7 +340,11 @@ describe("Grok /state route integration", () => {
     const runtime = makeRuntime();
     await post(grokBody("thinking", "UserPromptSubmit", { prompt_id: "A" }), fence, runtime);
     await post(grokBody("attention", "Stop", { prompt_id: "A" }), fence, runtime);
-    const correction = await post(grokBody("idle", "StopCancelled", { prompt_id: "A" }), fence, runtime);
+    const correction = await post(
+      grokBody("idle", "StopCancelled", { prompt_id: "A" }),
+      fence,
+      runtime
+    );
     assert.strictEqual(correction.statusCode, 200);
     assert.strictEqual(latestEvent(session(runtime)).event, "StopCancelled");
   });
@@ -319,9 +356,20 @@ describe("Grok /state route integration", () => {
     const before = fence.getSnapshot(SID);
 
     // No promptId on any of these; they are visual-only.
-    assert.strictEqual((await post(grokBody("sweeping", "PreCompact"), fence, runtime)).statusCode, 200);
-    assert.strictEqual((await post(grokBody("thinking", "PostCompact", { source: "auto" }), fence, runtime)).statusCode, 200);
-    assert.strictEqual((await post(grokBody("idle", "PostCompact", { source: "manual" }), fence, runtime)).statusCode, 200);
+    assert.strictEqual(
+      (await post(grokBody("sweeping", "PreCompact"), fence, runtime)).statusCode,
+      200
+    );
+    assert.strictEqual(
+      (await post(grokBody("thinking", "PostCompact", { source: "auto" }), fence, runtime))
+        .statusCode,
+      200
+    );
+    assert.strictEqual(
+      (await post(grokBody("idle", "PostCompact", { source: "manual" }), fence, runtime))
+        .statusCode,
+      200
+    );
 
     const after = fence.getSnapshot(SID);
     assert.strictEqual(after.currentTurnId, "B");
@@ -383,7 +431,10 @@ describe("Grok /state route integration", () => {
     const fence = createGrokTurnFence();
     const runtime = makeRuntime();
     const callsBefore = runtime.stateCalls.length;
-    for (const [state, event] of [["working", "PreToolUse"], ["error", "PostToolUseFailure"]]) {
+    for (const [state, event] of [
+      ["working", "PreToolUse"],
+      ["error", "PostToolUseFailure"],
+    ]) {
       const dropped = await post(grokBody(state, event), fence, runtime);
       assert.strictEqual(dropped.statusCode, 204, event);
     }
@@ -410,7 +461,11 @@ describe("Grok /state route integration", () => {
     const runtime = makeRuntime();
     await post(grokBody("thinking", "UserPromptSubmit", { prompt_id: "B" }), fence, runtime);
     const callsBefore = runtime.stateCalls.length;
-    for (const [state, event] of [["attention", "Stop"], ["error", "StopFailure"], ["idle", "StopCancelled"]]) {
+    for (const [state, event] of [
+      ["attention", "Stop"],
+      ["error", "StopFailure"],
+      ["idle", "StopCancelled"],
+    ]) {
       const dropped = await post(grokBody(state, event), fence, runtime);
       assert.strictEqual(dropped.statusCode, 204, event);
     }
@@ -467,36 +522,42 @@ describe("Grok /state route integration", () => {
     const res = await new Promise((resolve) => {
       const resObj = makeRes();
       resObj.resolve = resolve;
-      handleStatePost(makeReq(JSON.stringify({
-        agent_id: "claude-code",
-        session_id: "grok-build:s1",
-        state: "attention",
-        event: "Stop",
-        prompt_id: "A",
-      })), resObj, {
-        ctx: {
-          STATE_SVGS: { attention: "x.svg" },
-          pendingPermissions: [],
-          sessions: runtime.api.sessions,
-          isAgentEnabled: () => true,
-          setState: () => {},
-          updateSession: runtime.updateSession,
-          updateAccountQuota: () => {},
-          resolvePermissionEntry: () => {},
-          permLog: () => {},
-          handleTestResult: () => {},
-        },
-        createRequestHookRecorder: () => ({
-          acceptedUnlessDnd: () => {},
-          droppedByDisabled: () => {},
-          droppedByDnd: () => {},
-          droppedInvalidAgent: () => {},
-          droppedUnsupported: () => {},
-        }),
-        shouldDropForDnd: () => false,
-        codexOfficialTurns: new Map(),
-        grokTurnFence: fence,
-      });
+      handleStatePost(
+        makeReq(
+          JSON.stringify({
+            agent_id: "claude-code",
+            session_id: "grok-build:s1",
+            state: "attention",
+            event: "Stop",
+            prompt_id: "A",
+          })
+        ),
+        resObj,
+        {
+          ctx: {
+            STATE_SVGS: { attention: "x.svg" },
+            pendingPermissions: [],
+            sessions: runtime.api.sessions,
+            isAgentEnabled: () => true,
+            setState: () => {},
+            updateSession: runtime.updateSession,
+            updateAccountQuota: () => {},
+            resolvePermissionEntry: () => {},
+            permLog: () => {},
+            handleTestResult: () => {},
+          },
+          createRequestHookRecorder: () => ({
+            acceptedUnlessDnd: () => {},
+            droppedByDisabled: () => {},
+            droppedByDnd: () => {},
+            droppedInvalidAgent: () => {},
+            droppedUnsupported: () => {},
+          }),
+          shouldDropForDnd: () => false,
+          codexOfficialTurns: new Map(),
+          grokTurnFence: fence,
+        }
+      );
     });
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(fence.getSnapshot(SID), null);

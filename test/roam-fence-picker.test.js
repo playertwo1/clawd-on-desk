@@ -25,9 +25,15 @@ class FakeWebContents extends EventEmitter {
     this.mainFrame = { url: "" };
     this.windowOpenHandler = null;
   }
-  send(channel, payload) { this.sent.push([channel, payload]); }
-  setWindowOpenHandler(handler) { this.windowOpenHandler = handler; }
-  isDestroyed() { return false; }
+  send(channel, payload) {
+    this.sent.push([channel, payload]);
+  }
+  setWindowOpenHandler(handler) {
+    this.windowOpenHandler = handler;
+  }
+  isDestroyed() {
+    return false;
+  }
 }
 
 class FakeBrowserWindow extends EventEmitter {
@@ -43,7 +49,9 @@ class FakeBrowserWindow extends EventEmitter {
     this.loadPath = null;
     FakeBrowserWindow.instances.push(this);
   }
-  isDestroyed() { return this.destroyed; }
+  isDestroyed() {
+    return this.destroyed;
+  }
   loadFile(filePath) {
     this.loadPath = filePath;
     this.webContents.mainFrame.url = pathToFileURL(filePath).href;
@@ -52,15 +60,21 @@ class FakeBrowserWindow extends EventEmitter {
   setMenuBarVisibility() {}
   setAlwaysOnTop() {}
   setVisibleOnAllWorkspaces() {}
-  show() { this.shown = true; }
-  focus() { this.focused = true; }
+  show() {
+    this.shown = true;
+  }
+  focus() {
+    this.focused = true;
+  }
   close() {
     if (this.closed) return;
     this.closed = true;
     this.destroyed = true;
     this.emit("closed");
   }
-  destroy() { this.close(); }
+  destroy() {
+    this.close();
+  }
 }
 
 function makeRuntime(overrides = {}) {
@@ -71,10 +85,16 @@ function makeRuntime(overrides = {}) {
     shown: false,
     focused: false,
     isDestroyed: () => false,
-    hide() { this.hidden = true; },
-    show() { this.shown = true; },
+    hide() {
+      this.hidden = true;
+    },
+    show() {
+      this.shown = true;
+    },
     moveTop() {},
-    focus() { this.focused = true; },
+    focus() {
+      this.focused = true;
+    },
   };
   const screen = new EventEmitter();
   Object.assign(screen, {
@@ -121,18 +141,23 @@ function finishStartup(harness, applyState = true) {
 
 test("pixel selection converts to normalized work-area fractions", () => {
   const workArea = { x: -1200, y: 20, width: 1000, height: 800 };
-  assert.deepStrictEqual(selectionToFence(
-    { x: 250, y: 200, width: 500, height: 400 },
-    workArea,
-    { width: 120, height: 100 },
-  ), { left: 0.25, top: 0.25, right: 0.75, bottom: 0.75 });
+  assert.deepStrictEqual(
+    selectionToFence({ x: 250, y: 200, width: 500, height: 400 }, workArea, {
+      width: 120,
+      height: 100,
+    }),
+    { left: 0.25, top: 0.25, right: 0.75, bottom: 0.75 }
+  );
 });
 
 test("selection uses the overlay's realized integer size for fractional work areas", () => {
-  assert.deepStrictEqual(selectionToFence(
-    { x: 0, y: 0, width: 1001, height: 801 },
-    { x: 0, y: 0, width: 1000.6, height: 800.6 },
-  ), { left: 0, top: 0, right: 1, bottom: 1 });
+  assert.deepStrictEqual(
+    selectionToFence(
+      { x: 0, y: 0, width: 1001, height: 801 },
+      { x: 0, y: 0, width: 1000.6, height: 800.6 }
+    ),
+    { left: 0, top: 0, right: 1, bottom: 1 }
+  );
 });
 
 test("picker page limits local content with a restrictive CSP", () => {
@@ -146,9 +171,10 @@ test("selection rejects rectangles outside the overlay or smaller than the pet",
   const wa = { x: 0, y: 0, width: 1000, height: 800 };
   assert.strictEqual(selectionToFence({ x: -1, y: 0, width: 200, height: 200 }, wa, {}), null);
   assert.strictEqual(selectionToFence({ x: 900, y: 0, width: 200, height: 200 }, wa, {}), null);
-  assert.strictEqual(selectionToFence(
-    { x: 0, y: 0, width: 119, height: 100 }, wa, { width: 120, height: 100 },
-  ), null);
+  assert.strictEqual(
+    selectionToFence({ x: 0, y: 0, width: 119, height: 100 }, wa, { width: 120, height: 100 }),
+    null
+  );
 });
 
 test("picker starts blank, covers the pet display, waits for renderer readiness, and restores Settings", async () => {
@@ -160,7 +186,7 @@ test("picker starts blank, covers the pet display, waits for renderer readiness,
   const win = FakeBrowserWindow.instances[0];
   assert.deepStrictEqual(
     { x: win.options.x, y: win.options.y, width: win.options.width, height: win.options.height },
-    { x: -1600, y: 25, width: 1600, height: 900 },
+    { x: -1600, y: 25, width: 1600, height: 900 }
   );
   assert.strictEqual(win.options.webPreferences.sandbox, true);
   assert.strictEqual(win.shown, false);
@@ -229,22 +255,42 @@ test("picker ignores spoofed IPC senders and coalesces duplicate requests", asyn
   const second = harness.runtime.selectArea({ lang: "ja" });
   assert.strictEqual(first, second);
   assert.strictEqual(FakeBrowserWindow.instances.length, 1);
-  assert.strictEqual(FakeBrowserWindow.instances[0].shown, false, "duplicate startup must not expose a blank overlay");
+  assert.strictEqual(
+    FakeBrowserWindow.instances[0].shown,
+    false,
+    "duplicate startup must not expose a blank overlay"
+  );
   const win = finishStartup(harness);
-  harness.ipcMain.emit(RESULT_CHANNEL, { sender: {}, senderFrame: null }, {
-    action: "confirm",
-    selection: { x: 0, y: 0, width: 1600, height: 900 },
-  });
+  harness.ipcMain.emit(
+    RESULT_CHANNEL,
+    { sender: {}, senderFrame: null },
+    {
+      action: "confirm",
+      selection: { x: 0, y: 0, width: 1600, height: 900 },
+    }
+  );
   assert.strictEqual(harness.runtime.getWindow(), win);
-  harness.ipcMain.emit(RESULT_CHANNEL, {
-    sender: win.webContents,
-    senderFrame: { url: win.webContents.mainFrame.url },
-  }, { action: "cancel" });
-  assert.strictEqual(harness.runtime.getWindow(), win, "a same-WebContents subframe is not trusted");
+  harness.ipcMain.emit(
+    RESULT_CHANNEL,
+    {
+      sender: win.webContents,
+      senderFrame: { url: win.webContents.mainFrame.url },
+    },
+    { action: "cancel" }
+  );
+  assert.strictEqual(
+    harness.runtime.getWindow(),
+    win,
+    "a same-WebContents subframe is not trusted"
+  );
   const pickerUrl = win.webContents.mainFrame.url;
   win.webContents.mainFrame.url = "https://example.invalid/";
   harness.ipcMain.emit(RESULT_CHANNEL, pickerEvent(win), { action: "cancel" });
-  assert.strictEqual(harness.runtime.getWindow(), win, "the main frame must still be the exact local picker URL");
+  assert.strictEqual(
+    harness.runtime.getWindow(),
+    win,
+    "the main frame must still be the exact local picker URL"
+  );
   win.webContents.mainFrame.url = pickerUrl;
   harness.ipcMain.emit(RESULT_CHANNEL, pickerEvent(win), { action: "cancel" });
   assert.deepStrictEqual(await first, { status: "cancel" });
@@ -257,7 +303,9 @@ test("picker blocks navigation away from its local page", async () => {
   const win = finishStartup(harness);
   const event = {
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
   };
   win.webContents.emit("will-navigate", event, "https://example.invalid/");
   assert.strictEqual(event.defaultPrevented, true);
@@ -275,7 +323,9 @@ test("picker blocks reload-style navigation to the same local page", async () =>
   const win = finishStartup(harness);
   const event = {
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
   };
   win.webContents.emit("will-navigate", event, win.webContents.mainFrame.url);
   assert.strictEqual(event.defaultPrevented, true);
@@ -290,13 +340,7 @@ test("picker closes instead of losing state on a programmatic main-frame reload"
   const harness = makeRuntime();
   const resultPromise = harness.runtime.selectArea();
   const win = finishStartup(harness);
-  win.webContents.emit(
-    "did-start-navigation",
-    {},
-    win.webContents.mainFrame.url,
-    false,
-    true,
-  );
+  win.webContents.emit("did-start-navigation", {}, win.webContents.mainFrame.url, false, true);
   assert.deepStrictEqual(await resultPromise, {
     status: "error",
     message: "area picker navigation was blocked",
@@ -345,9 +389,15 @@ test("disposing during app shutdown closes the picker without flashing Settings"
 test("main shares one fence loader between roam and the Settings picker", () => {
   const main = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
   assert.match(main, /const roamFenceLoader = createRoamFenceLoader\(\);/);
-  assert.match(main, /const roamFenceSettings = createRoamFenceSettings\(\{ loader: roamFenceLoader \}\);/);
+  assert.match(
+    main,
+    /const roamFenceSettings = createRoamFenceSettings\(\{ loader: roamFenceLoader \}\);/
+  );
   assert.match(main, /roamFencePickerRuntime = createRoamFencePicker\(\{/);
-  assert.match(main, /registerSettingsIpc\(\{[\s\S]*?roamFenceSettings,[\s\S]*?roamFencePicker: roamFencePickerRuntime,[\s\S]*?\}\);/);
+  assert.match(
+    main,
+    /registerSettingsIpc\(\{[\s\S]*?roamFenceSettings,[\s\S]*?roamFencePicker: roamFencePickerRuntime,[\s\S]*?\}\);/
+  );
   assert.match(main, /const _roamCtx = \{[\s\S]*?roamFence: roamFenceLoader,[\s\S]*?\};/);
   assert.match(main, /app\.on\("before-quit"[\s\S]*?roamFencePickerRuntime\.dispose\(\);/);
 });

@@ -113,7 +113,11 @@ async function assertHotkeyLeavesFocusUntouchedOnCaptureFailure({ accelerator, e
   const globalShortcut = createGlobalShortcut();
   const initPermission = loadPermissionWithMocks({
     electron: {
-      BrowserWindow: Object.assign(class {}, { fromWebContents() { return null; } }),
+      BrowserWindow: Object.assign(class {}, {
+        fromWebContents() {
+          return null;
+        },
+      }),
       globalShortcut,
     },
     childProcess: {
@@ -176,7 +180,11 @@ test("opencode unknown permissions keep the global Allow/Deny shortcuts", () => 
   const globalShortcut = createGlobalShortcut();
   const initPermission = loadPermissionWithMocks({
     electron: {
-      BrowserWindow: Object.assign(class {}, { fromWebContents() { return null; } }),
+      BrowserWindow: Object.assign(class {}, {
+        fromWebContents() {
+          return null;
+        },
+      }),
       globalShortcut,
     },
     childProcess: { execFile() {} },
@@ -203,12 +211,6 @@ test("opencode unknown permissions keep the global Allow/Deny shortcuts", () => 
 
   permission.syncPermissionShortcuts();
 
-  assert.strictEqual(
-    typeof globalShortcut.registered.get("CommandOrControl+Shift+Y"),
-    "function"
-  );
-  assert.strictEqual(
-    typeof globalShortcut.registered.get("CommandOrControl+Shift+N"),
-    "function"
-  );
+  assert.strictEqual(typeof globalShortcut.registered.get("CommandOrControl+Shift+Y"), "function");
+  assert.strictEqual(typeof globalShortcut.registered.get("CommandOrControl+Shift+N"), "function");
 });

@@ -21,14 +21,8 @@ describe("session alias helpers", () => {
   });
 
   it("uses an explicit unknown agent segment when agentId is missing", () => {
-    assert.strictEqual(
-      sessionAliasKey(null, null, "s1"),
-      `local|${UNKNOWN_SESSION_AGENT}|s1`
-    );
-    assert.strictEqual(
-      sessionAliasKey(null, "", "s1"),
-      `local|${UNKNOWN_SESSION_AGENT}|s1`
-    );
+    assert.strictEqual(sessionAliasKey(null, null, "s1"), `local|${UNKNOWN_SESSION_AGENT}|s1`);
+    assert.strictEqual(sessionAliasKey(null, "", "s1"), `local|${UNKNOWN_SESSION_AGENT}|s1`);
   });
 
   it("scopes keys by session id, agent id, and host", () => {
@@ -97,33 +91,45 @@ describe("session alias helpers", () => {
   });
 
   it("normalizes alias maps to valid session alias entries only", () => {
-    assert.deepStrictEqual(normalizeSessionAliases({
-      "local|codex|s1": { title: "  Codex  ", updatedAt: 100 },
-      "local|codex|empty": { title: "  ", updatedAt: 100 },
-      "local|codex|bad-title": { title: 42, updatedAt: 100 },
-      "local|codex|bad-time": { title: "Bad", updatedAt: -1 },
-      "local|codex|missing-time": { title: "Missing", updatedAt: null },
-      "": { title: "No key", updatedAt: 100 },
-    }, { now: 500 }), {
-      "local|codex|s1": { title: "Codex", updatedAt: 100 },
-      "local|codex|missing-time": { title: "Missing", updatedAt: 500 },
-    });
+    assert.deepStrictEqual(
+      normalizeSessionAliases(
+        {
+          "local|codex|s1": { title: "  Codex  ", updatedAt: 100 },
+          "local|codex|empty": { title: "  ", updatedAt: 100 },
+          "local|codex|bad-title": { title: 42, updatedAt: 100 },
+          "local|codex|bad-time": { title: "Bad", updatedAt: -1 },
+          "local|codex|missing-time": { title: "Missing", updatedAt: null },
+          "": { title: "No key", updatedAt: 100 },
+        },
+        { now: 500 }
+      ),
+      {
+        "local|codex|s1": { title: "Codex", updatedAt: 100 },
+        "local|codex|missing-time": { title: "Missing", updatedAt: 500 },
+      }
+    );
   });
 
   it("prunes expired inactive aliases while preserving active ones", () => {
     const now = 10 * SESSION_ALIAS_TTL_MS;
     const expired = now - SESSION_ALIAS_TTL_MS - 1;
     const fresh = now - SESSION_ALIAS_TTL_MS + 1;
-    assert.deepStrictEqual(pruneExpiredSessionAliases({
-      "local|codex|expired": { title: "Expired", updatedAt: expired },
-      "local|codex|active": { title: "Active", updatedAt: expired },
-      "local|codex|fresh": { title: "Fresh", updatedAt: fresh },
-    }, {
-      now,
-      activeKeys: new Set(["local|codex|active"]),
-    }), {
-      "local|codex|active": { title: "Active", updatedAt: expired },
-      "local|codex|fresh": { title: "Fresh", updatedAt: fresh },
-    });
+    assert.deepStrictEqual(
+      pruneExpiredSessionAliases(
+        {
+          "local|codex|expired": { title: "Expired", updatedAt: expired },
+          "local|codex|active": { title: "Active", updatedAt: expired },
+          "local|codex|fresh": { title: "Fresh", updatedAt: fresh },
+        },
+        {
+          now,
+          activeKeys: new Set(["local|codex|active"]),
+        }
+      ),
+      {
+        "local|codex|active": { title: "Active", updatedAt: expired },
+        "local|codex|fresh": { title: "Fresh", updatedAt: fresh },
+      }
+    );
   });
 });

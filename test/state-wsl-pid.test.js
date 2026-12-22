@@ -27,7 +27,11 @@ function makeCtx(overrides = {}) {
     sendToRenderer: () => {},
     syncHitWin: () => {},
     sendToHitWin: () => {},
-    processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+    processKill: () => {
+      const e = new Error("ESRCH");
+      e.code = "ESRCH";
+      throw e;
+    },
     getCursorScreenPoint: () => ({ x: 100, y: 100 }),
     ...overrides,
   };
@@ -66,7 +70,9 @@ function updateSession(api, overrides = {}) {
 describe("WSL session PID cleanup", () => {
   let api;
 
-  afterEach(() => { if (api) api.cleanup(); });
+  afterEach(() => {
+    if (api) api.cleanup();
+  });
 
   it("keeps a just-updated WSL Claude session when the source PID aliases a live Windows process", () => {
     // sourcePid aliases a local process (probe alive), agentPid is a Linux PID

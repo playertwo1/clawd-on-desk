@@ -11,9 +11,10 @@ function nonNegativeSafeInteger(value) {
 function createDshStateSequenceFence(options = {}) {
   const localSessions = new Map();
   const remoteSessions = new Map();
-  const maxSessions = Number.isSafeInteger(options.maxSessions) && options.maxSessions > 0
-    ? options.maxSessions
-    : 512;
+  const maxSessions =
+    Number.isSafeInteger(options.maxSessions) && options.maxSessions > 0
+      ? options.maxSessions
+      : 512;
   let clock = 0;
 
   function remember(sessions, key, record) {
@@ -23,9 +24,11 @@ function createDshStateSequenceFence(options = {}) {
     let candidate = null;
     for (const [sessionId, value] of sessions) {
       if (sessionId === key) continue;
-      if (!candidate
-        || (value.ended && !candidate.value.ended)
-        || (value.ended === candidate.value.ended && value.touchedAt < candidate.value.touchedAt)) {
+      if (
+        !candidate ||
+        (value.ended && !candidate.value.ended) ||
+        (value.ended === candidate.value.ended && value.touchedAt < candidate.value.touchedAt)
+      ) {
         candidate = { sessionId, value };
       }
     }

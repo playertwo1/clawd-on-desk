@@ -25,7 +25,10 @@ const DEFAULT_PARENT_DIR = path.join(os.homedir(), ".gemini", "config");
 const DEFAULT_CONFIG_PATH = path.join(DEFAULT_PARENT_DIR, "hooks.json");
 const STATUSLINE_MARKER = "antigravity-statusline.js";
 const DEFAULT_STATUSLINE_SETTINGS_DIR = path.join(os.homedir(), ".gemini", "antigravity-cli");
-const DEFAULT_STATUSLINE_SETTINGS_PATH = path.join(DEFAULT_STATUSLINE_SETTINGS_DIR, "settings.json");
+const DEFAULT_STATUSLINE_SETTINGS_PATH = path.join(
+  DEFAULT_STATUSLINE_SETTINGS_DIR,
+  "settings.json"
+);
 
 // PreToolUse intentionally NOT registered. Antigravity 1.0.1 LLMs proactively
 // call the built-in `ask_permission` tool before sensitive actions, which then
@@ -33,12 +36,7 @@ const DEFAULT_STATUSLINE_SETTINGS_PATH = path.join(DEFAULT_STATUSLINE_SETTINGS_D
 // that menu. Layering a Clawd bubble on top of (or in front of) the native
 // menu yields 8-10 confirmations for a single user task.
 // Antigravity stays a state-only integration; agy native menu owns permission.
-const ANTIGRAVITY_HOOK_EVENTS = [
-  "PreInvocation",
-  "PostToolUse",
-  "PostInvocation",
-  "Stop",
-];
+const ANTIGRAVITY_HOOK_EVENTS = ["PreInvocation", "PostToolUse", "PostInvocation", "Stop"];
 const DEFAULT_HOOK_TIMEOUT_SECONDS = 10;
 // #568 budget: stdin timeout + child timeout must stay below
 // DEFAULT_HOOK_TIMEOUT_SECONDS with real headroom, or the outer hooks.json
@@ -80,7 +78,7 @@ function quoteWindowsProcessArg(value) {
       continue;
     }
     if (ch === '"') {
-      out += "\\".repeat((backslashes * 2) + 1);
+      out += "\\".repeat(backslashes * 2 + 1);
       out += '"';
       backslashes = 0;
       continue;
@@ -107,43 +105,39 @@ function withFailOpenShellFallback(command, event, nodeBin, options = {}) {
     "catch{process.exit(1);}",
     "});",
   ].join("");
-  const validatorCommand = [
-    nodeBin,
-    "-e",
-    validatorScript,
-  ].map(quoteShellSingleArg).join(" ");
+  const validatorCommand = [nodeBin, "-e", validatorScript].map(quoteShellSingleArg).join(" ");
   return [
     "tmp_dir=${TMPDIR:-/tmp}",
-    "in_file=$(mktemp \"$tmp_dir/clawd-agy-in.XXXXXX\" 2>/dev/null || printf '%s/clawd-agy-in-%s' \"$tmp_dir\" \"$$\")",
-    "out_file=$(mktemp \"$tmp_dir/clawd-agy-out.XXXXXX\" 2>/dev/null || printf '%s/clawd-agy-out-%s' \"$tmp_dir\" \"$$\")",
+    'in_file=$(mktemp "$tmp_dir/clawd-agy-in.XXXXXX" 2>/dev/null || printf \'%s/clawd-agy-in-%s\' "$tmp_dir" "$$")',
+    'out_file=$(mktemp "$tmp_dir/clawd-agy-out.XXXXXX" 2>/dev/null || printf \'%s/clawd-agy-out-%s\' "$tmp_dir" "$$")',
     "pid=",
     "watchdog=",
     // Do not trap TERM: macOS bash 3.2 may print run_pending_traps warnings when the watchdog is killed.
-    "cleanup(){ trap - EXIT HUP INT TERM; [ -n \"$watchdog\" ] && kill \"$watchdog\" 2>/dev/null; [ -n \"$pid\" ] && kill \"$pid\" 2>/dev/null; rm -f \"$in_file\" \"$out_file\"; }",
+    'cleanup(){ trap - EXIT HUP INT TERM; [ -n "$watchdog" ] && kill "$watchdog" 2>/dev/null; [ -n "$pid" ] && kill "$pid" 2>/dev/null; rm -f "$in_file" "$out_file"; }',
     "trap cleanup EXIT HUP INT",
     // #568: IDE/App hook runners may never close our stdin, so the stdin read
     // needs its own watchdog. Background lists get /dev/null as stdin in
     // non-interactive shells; the 3<&0 group redirection hands the real stdin
     // to the background cat (and fails soft if fd 0 is somehow absent).
-    "{ cat <&3 > \"$in_file\" 2>/dev/null & pid=$!; } 3<&0",
+    '{ cat <&3 > "$in_file" 2>/dev/null & pid=$!; } 3<&0',
     // Watchdog subshells redirect stdout/stderr: a killed watchdog orphans its
     // sleep, and an orphan holding our stdout would stall a hook runner that
     // waits for pipe EOF instead of process exit.
     `( sleep ${stdinTimeoutSeconds}; kill "$pid" 2>/dev/null ) > /dev/null 2>&1 & watchdog=$!`,
-    "wait \"$pid\" 2>/dev/null",
-    "[ -n \"$watchdog\" ] && kill \"$watchdog\" 2>/dev/null",
-    "[ -n \"$watchdog\" ] && wait \"$watchdog\" 2>/dev/null",
+    'wait "$pid" 2>/dev/null',
+    '[ -n "$watchdog" ] && kill "$watchdog" 2>/dev/null',
+    '[ -n "$watchdog" ] && wait "$watchdog" 2>/dev/null',
     "pid=",
     "watchdog=",
     `${command} < "$in_file" > "$out_file" 2>/dev/null & pid=$!`,
     `( sleep ${timeoutSeconds}; kill "$pid" 2>/dev/null ) > /dev/null 2>&1 & watchdog=$!`,
-    "wait \"$pid\" 2>/dev/null",
+    'wait "$pid" 2>/dev/null',
     "status=$?",
-    "[ -n \"$watchdog\" ] && kill \"$watchdog\" 2>/dev/null",
-    "[ -n \"$watchdog\" ] && wait \"$watchdog\" 2>/dev/null",
+    '[ -n "$watchdog" ] && kill "$watchdog" 2>/dev/null',
+    '[ -n "$watchdog" ] && wait "$watchdog" 2>/dev/null',
     "pid=",
     "watchdog=",
-    "out=$(cat \"$out_file\" 2>/dev/null)",
+    'out=$(cat "$out_file" 2>/dev/null)',
     `if [ "$status" -eq 0 ] && [ -n "$out" ] && printf '%s' "$out" | ${validatorCommand} 2>/dev/null; then printf '%s\\n' "$out"; else printf '%s\\n' ${fallback}; fi`,
     "exit 0",
   ].join("; ");
@@ -153,10 +147,7 @@ function buildWindowsEncodedFailOpenNodeHookCommand(nodeBin, hookScript, event, 
   const fallback = fallbackStdoutForEvent(event);
   const timeoutMs = normalizeFailOpenTimeoutSeconds(options) * 1000;
   const stdinTimeoutMs = normalizeStdinTimeoutSeconds(options) * 1000;
-  const childArgs = [
-    quoteWindowsProcessArg(hookScript),
-    quoteWindowsProcessArg(event),
-  ].join(" ");
+  const childArgs = [quoteWindowsProcessArg(hookScript), quoteWindowsProcessArg(event)].join(" ");
   const psCommand = [
     "$ErrorActionPreference='SilentlyContinue'",
     ";",
@@ -241,7 +232,7 @@ function buildWindowsEncodedFailOpenNodeHookCommand(nodeBin, hookScript, event, 
     ";",
     "[void]$stderrTask.Result",
     ";",
-    "if (($proc.ExitCode -eq 0) -and ($null -ne $out)) { $text=$out.TrimEnd(\"`r\", \"`n\") }",
+    'if (($proc.ExitCode -eq 0) -and ($null -ne $out)) { $text=$out.TrimEnd("`r", "`n") }',
     "} else {",
     "try { $proc.Kill() } catch {}",
     ";",
@@ -284,10 +275,9 @@ function extractNodeBinFromCommand(command) {
   const text = decoded || command;
   const quotedTokens = [];
   const quotedRe = /'((?:''|[^'])*)'|"((?:\\"|[^"])*)"/g;
-  let match;
-  while ((match = quotedRe.exec(text))) {
+  for (const match of text.matchAll(quotedRe)) {
     if (match[1] !== undefined) quotedTokens.push(unescapePowerShellSingleQuoted(match[1]));
-    else quotedTokens.push(match[2].replace(/\\"/g, "\"").replace(/\\\\/g, "\\"));
+    else quotedTokens.push(match[2].replace(/\\"/g, '"').replace(/\\\\/g, "\\"));
   }
   for (let i = 1; i < quotedTokens.length; i++) {
     if (quotedTokens[i].includes(MARKER) && !quotedTokens[i - 1].includes(MARKER)) {
@@ -346,10 +336,12 @@ function buildAntigravityHooks(commandForEvent) {
   return {
     clawd: {
       PreInvocation: [buildHookHandler(commandForEvent("PreInvocation"))],
-      PostToolUse: [{
-        matcher: "*",
-        hooks: [buildHookHandler(commandForEvent("PostToolUse"))],
-      }],
+      PostToolUse: [
+        {
+          matcher: "*",
+          hooks: [buildHookHandler(commandForEvent("PostToolUse"))],
+        },
+      ],
       PostInvocation: [buildHookHandler(commandForEvent("PostInvocation"))],
       Stop: [buildHookHandler(commandForEvent("Stop"))],
     },
@@ -379,19 +371,28 @@ function registerAntigravityHooks(options = {}) {
   const configPath = options.configPath || path.join(homeDir, ".gemini", "config", "hooks.json");
 
   if (!options.configPath && !hasAntigravityConfig(homeDir)) {
-    if (!options.silent) console.log("Clawd: Antigravity config not found - skipping Antigravity hook registration");
+    if (!options.silent)
+      console.log("Clawd: Antigravity config not found - skipping Antigravity hook registration");
     return { installed: false, added: 0, updated: 0, skipped: 0, configPath };
   }
 
   const settings = normalizeSettings(readJsonIfExists(configPath));
-  const existingGroup = settings[HOOK_GROUP_ID] && typeof settings[HOOK_GROUP_ID] === "object" && !Array.isArray(settings[HOOK_GROUP_ID])
-    ? settings[HOOK_GROUP_ID]
-    : null;
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "antigravity-hook.js").replace(/\\/g, "/"));
-  const nodeBin = resolveAntigravityNodeBin(options)
-    || extractExistingAntigravityNodeBin(existingGroup)
-    || "node";
-  const desiredGroup = buildAntigravityHooks((event) => buildAntigravityHookCommand(nodeBin, hookScript, event, options))[HOOK_GROUP_ID];
+  const existingGroup =
+    settings[HOOK_GROUP_ID] &&
+    typeof settings[HOOK_GROUP_ID] === "object" &&
+    !Array.isArray(settings[HOOK_GROUP_ID])
+      ? settings[HOOK_GROUP_ID]
+      : null;
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "antigravity-hook.js").replace(/\\/g, "/")
+  );
+  const nodeBin =
+    resolveAntigravityNodeBin(options) ||
+    extractExistingAntigravityNodeBin(existingGroup) ||
+    "node";
+  const desiredGroup = buildAntigravityHooks((event) =>
+    buildAntigravityHookCommand(nodeBin, hookScript, event, options)
+  )[HOOK_GROUP_ID];
 
   let added = 0;
   let updated = 0;
@@ -429,8 +430,8 @@ function registerAntigravityHooks(options = {}) {
 
 function groupHasClawdMarker(group) {
   if (!group || typeof group !== "object" || Array.isArray(group)) return false;
-  return ANTIGRAVITY_HOOK_EVENTS.some((event) =>
-    collectHookCommandsFromEntries(group[event]).length > 0
+  return ANTIGRAVITY_HOOK_EVENTS.some(
+    (event) => collectHookCommandsFromEntries(group[event]).length > 0
   );
 }
 
@@ -467,8 +468,8 @@ function buildAntigravityStatuslineCommand(nodeBin, scriptPath, options = {}) {
   if (platform === "win32") {
     const nodeToken = portableWindowsNodeToken(nodeBin);
     let script = String(scriptPath).replace(/\\/g, "/");
-    const resolveShortDir = options.resolveShortDir
-      || (process.platform === "win32" ? resolveWindowsShortDir : null);
+    const resolveShortDir =
+      options.resolveShortDir || (process.platform === "win32" ? resolveWindowsShortDir : null);
     if (/\s/.test(script) && resolveShortDir) {
       // Only the directory is shortened: the file name carries STATUSLINE_MARKER,
       // which register/unregister use to recognize our own statusLine entry.
@@ -507,23 +508,35 @@ function resolveWindowsShortDir(dir, execSync = require("child_process").execSyn
 // user's own (or a third-party) statusline script is never touched.
 function registerAntigravityStatusline(options = {}) {
   const homeDir = options.homeDir || os.homedir();
-  const settingsPath = options.settingsPath || path.join(homeDir, ".gemini", "antigravity-cli", "settings.json");
+  const settingsPath =
+    options.settingsPath || path.join(homeDir, ".gemini", "antigravity-cli", "settings.json");
 
   if (!options.settingsPath && !hasAntigravityStatuslineSettings(homeDir)) {
-    if (!options.silent) console.log("Clawd: Antigravity CLI settings not found - skipping statusline registration");
+    if (!options.silent)
+      console.log("Clawd: Antigravity CLI settings not found - skipping statusline registration");
     return { installed: false, changed: false, skippedExisting: false, settingsPath };
   }
 
   const settings = normalizeSettings(readJsonIfExists(settingsPath));
-  const existing = settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
-  const existingIsOurs = !!(existing && typeof existing.command === "string" && existing.command.includes(STATUSLINE_MARKER));
+  const existing =
+    settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
+  const existingIsOurs = !!(
+    existing &&
+    typeof existing.command === "string" &&
+    existing.command.includes(STATUSLINE_MARKER)
+  );
 
   if (existing && !existingIsOurs) {
-    if (!options.silent) console.log(`Clawd: existing Antigravity statusline detected at ${settingsPath} - leaving it in place`);
+    if (!options.silent)
+      console.log(
+        `Clawd: existing Antigravity statusline detected at ${settingsPath} - leaving it in place`
+      );
     return { installed: true, changed: false, skippedExisting: true, settingsPath };
   }
 
-  const scriptPath = asarUnpackedPath(path.resolve(__dirname, "antigravity-statusline.js").replace(/\\/g, "/"));
+  const scriptPath = asarUnpackedPath(
+    path.resolve(__dirname, "antigravity-statusline.js").replace(/\\/g, "/")
+  );
   const nodeBin = resolveAntigravityNodeBin(options) || "node";
   const desired = {
     type: "",
@@ -538,7 +551,9 @@ function registerAntigravityStatusline(options = {}) {
   }
 
   if (!options.silent) {
-    console.log(`Clawd Antigravity statusline -> ${settingsPath}${changed ? " (updated)" : " (already up to date)"}`);
+    console.log(
+      `Clawd Antigravity statusline -> ${settingsPath}${changed ? " (updated)" : " (already up to date)"}`
+    );
   }
 
   return { installed: true, changed, skippedExisting: false, settingsPath };
@@ -546,10 +561,16 @@ function registerAntigravityStatusline(options = {}) {
 
 function unregisterAntigravityStatusline(options = {}) {
   const homeDir = options.homeDir || os.homedir();
-  const settingsPath = options.settingsPath || path.join(homeDir, ".gemini", "antigravity-cli", "settings.json");
+  const settingsPath =
+    options.settingsPath || path.join(homeDir, ".gemini", "antigravity-cli", "settings.json");
   const settings = normalizeSettings(readJsonIfExists(settingsPath));
-  const existing = settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
-  const existingIsOurs = !!(existing && typeof existing.command === "string" && existing.command.includes(STATUSLINE_MARKER));
+  const existing =
+    settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
+  const existingIsOurs = !!(
+    existing &&
+    typeof existing.command === "string" &&
+    existing.command.includes(STATUSLINE_MARKER)
+  );
 
   if (!existingIsOurs) {
     return { installed: !!existing, removed: 0, changed: false, settingsPath };

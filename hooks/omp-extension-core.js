@@ -115,7 +115,8 @@ function attach(omp, deps = {}) {
   let current = null;
 
   function deliver(payload, waitForDelivery, drainAll = false) {
-    const sessionKey = payload && payload.session_id ? payload.session_id : `${OMP_AGENT_ID}:default`;
+    const sessionKey =
+      payload && payload.session_id ? payload.session_id : `${OMP_AGENT_ID}:default`;
     const task = () => Promise.resolve(postStateFn(payload));
     const tail = chainDelivery(deliveryChains, sessionKey, task);
     if (!waitForDelivery) return true;

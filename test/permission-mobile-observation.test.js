@@ -7,9 +7,7 @@ const {
   INTERACTION_INTENT,
   classifyPermissionInteraction,
 } = require("../src/permission-automation-policy");
-const {
-  createSessionAutomationCoordinator,
-} = require("../src/session-automation-coordinator");
+const { createSessionAutomationCoordinator } = require("../src/session-automation-coordinator");
 
 const PERMISSION_MODULE_PATH = require.resolve("../src/permission");
 
@@ -72,16 +70,28 @@ function createHarness() {
       windows.push(this);
     }
 
-    isDestroyed() { return this.destroyed; }
-    isVisible() { return this.visible; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isVisible() {
+      return this.visible;
+    }
     setAlwaysOnTop() {}
     setSkipTaskbar() {}
-    setBounds(bounds) { this.bounds = bounds; }
+    setBounds(bounds) {
+      this.bounds = bounds;
+    }
     loadFile() {}
-    showInactive() { this.visible = true; }
-    hide() { this.visible = false; }
+    showInactive() {
+      this.visible = true;
+    }
+    hide() {
+      this.visible = false;
+    }
     focus() {}
-    on(event, listener) { this.handlers.set(event, listener); }
+    on(event, listener) {
+      this.handlers.set(event, listener);
+    }
     finishLoad() {
       const listener = this.handlers.get("wc-once:did-finish-load");
       this.handlers.delete("wc-once:did-finish-load");
@@ -103,12 +113,18 @@ function createHarness() {
 
   const fakeElectron = {
     BrowserWindow: Object.assign(FakeBrowserWindow, {
-      fromWebContents(sender) { return sender && sender.__window || null; },
+      fromWebContents(sender) {
+        return (sender && sender.__window) || null;
+      },
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const initPermission = loadPermissionWithElectron(fakeElectron);
@@ -116,7 +132,11 @@ function createHarness() {
   const resolved = [];
   const sessions = new Map();
   const ctx = {
-    win: { isDestroyed() { return false; } },
+    win: {
+      isDestroyed() {
+        return false;
+      },
+    },
     lang: "en",
     sessions,
     hideBubbles: false,
@@ -212,7 +232,12 @@ test("publishes only after successful content sync with an exact frozen safe rec
   assert.ok(Object.isFrozen(upsert));
   assert.ok(Object.isFrozen(upsert.record));
   assert.deepStrictEqual(Object.keys(upsert.record), [
-    "requestId", "agentId", "toolName", "summary", "folder", "presentedAt",
+    "requestId",
+    "agentId",
+    "toolName",
+    "summary",
+    "folder",
+    "presentedAt",
   ]);
   assert.match(upsert.record.requestId, /^[0-9a-f]{32}$/);
   assert.strictEqual(upsert.record.agentId, "claude-code");
@@ -514,10 +539,7 @@ test("invalid desktop suggestion index records the explicit deny as decided", ()
   entry.bubble.finishLoad();
   events.length = 0;
 
-  harness.api.handleDecide(
-    { sender: { __window: entry.bubble } },
-    "suggestion:99"
-  );
+  harness.api.handleDecide({ sender: { __window: entry.bubble } }, "suggestion:99");
 
   assert.deepStrictEqual(
     events.map(({ reason, decided }) => ({ reason, decided })),

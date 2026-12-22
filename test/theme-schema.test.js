@@ -34,32 +34,45 @@ describe("theme schema validation", () => {
     const plain = schema.mergeDefaults(validThemeJson());
     assert.strictEqual(Object.hasOwn(plain, "idleVisualOptions"), false);
     const warn = mock.method(console, "warn", () => {});
-    const raw = validThemeJson({ idleVisualOptions: [
-      { file: "pool.apng" }, {}, { file: 12 }, { file: "../escape.svg" }, null,
-    ] });
+    const raw = validThemeJson({
+      idleVisualOptions: [{ file: "pool.apng" }, {}, { file: 12 }, { file: "../escape.svg" }, null],
+    });
     const theme = schema.mergeDefaults(raw);
     assert.deepStrictEqual(theme.idleVisualOptions, [{ file: "pool.apng" }]);
     assert.strictEqual(warn.mock.calls.length, 4);
-    assert.ok(warn.mock.calls.every((call) => /\[theme-loader\] idleVisualOptions\[\d+\] dropped/.test(call.arguments[0])));
+    assert.ok(
+      warn.mock.calls.every((call) =>
+        /\[theme-loader\] idleVisualOptions\[\d+\] dropped/.test(call.arguments[0])
+      )
+    );
     assert.strictEqual(schema.deriveIdleMode(raw), schema.deriveIdleMode(validThemeJson()));
     assert.strictEqual(schema.collectRequiredAssetFiles(plain).includes("pool.apng"), false);
     assert.strictEqual(schema.collectRequiredAssetFiles(theme).includes("pool.apng"), true);
   });
 
   it("keeps mini peek motion opt-in and drops invalid fields with warnings", () => {
-    const plain = schema.mergeDefaults(validThemeJson({ miniMode: { supported: true, states: {} } }));
+    const plain = schema.mergeDefaults(
+      validThemeJson({ miniMode: { supported: true, states: {} } })
+    );
     assert.equal(Object.hasOwn(plain.miniMode, "peek"), false);
     assert.equal(Object.hasOwn(plain.miniMode, "sleepPeek"), false);
 
     const warn = mock.method(console, "warn", () => {});
-    const theme = schema.mergeDefaults(validThemeJson({
-      miniMode: {
-        supported: true, states: {},
-        peek: { offsetRatio: 0.0806, delayMs: 375, durationMs: 125 },
-        sleepPeek: { offsetRatio: 0.7, delayMs: "0", durationMs: 750 },
-      },
-    }));
-    assert.deepStrictEqual(theme.miniMode.peek, { offsetRatio: 0.0806, delayMs: 375, durationMs: 125 });
+    const theme = schema.mergeDefaults(
+      validThemeJson({
+        miniMode: {
+          supported: true,
+          states: {},
+          peek: { offsetRatio: 0.0806, delayMs: 375, durationMs: 125 },
+          sleepPeek: { offsetRatio: 0.7, delayMs: "0", durationMs: 750 },
+        },
+      })
+    );
+    assert.deepStrictEqual(theme.miniMode.peek, {
+      offsetRatio: 0.0806,
+      delayMs: 375,
+      durationMs: 125,
+    });
     assert.deepStrictEqual(theme.miniMode.sleepPeek, { durationMs: 750 });
     assert.equal(warn.mock.calls.length, 2);
     assert.match(warn.mock.calls[0].arguments[0], /miniMode\.sleepPeek\.offsetRatio dropped/);
@@ -67,16 +80,34 @@ describe("theme schema validation", () => {
   });
 
   it("accepts optional mini peek visuals only as declared file arrays", () => {
-    const states = Object.fromEntries(schema.MINI_REQUIRED_STATES.map((state) => [state, [`${state}.svg`]]));
+    const states = Object.fromEntries(
+      schema.MINI_REQUIRED_STATES.map((state) => [state, [`${state}.svg`]])
+    );
     const base = validThemeJson({ miniMode: { supported: true, states } });
     assert.deepStrictEqual(schema.validateTheme(base), []);
-    assert.deepStrictEqual(schema.validateTheme(validThemeJson({ miniMode: {
-      supported: true,
-      states: { ...states, "mini-peek-hold": ["hold.svg"], "mini-sleep-peek": ["sleep-peek.svg"] },
-    } })), []);
-    const invalid = schema.validateTheme(validThemeJson({ miniMode: {
-      supported: true, states: { ...states, "mini-peek-hold": [] },
-    } }));
+    assert.deepStrictEqual(
+      schema.validateTheme(
+        validThemeJson({
+          miniMode: {
+            supported: true,
+            states: {
+              ...states,
+              "mini-peek-hold": ["hold.svg"],
+              "mini-sleep-peek": ["sleep-peek.svg"],
+            },
+          },
+        })
+      ),
+      []
+    );
+    const invalid = schema.validateTheme(
+      validThemeJson({
+        miniMode: {
+          supported: true,
+          states: { ...states, "mini-peek-hold": [] },
+        },
+      })
+    );
     assert.ok(invalid.some((error) => error.includes("miniMode.states.mini-peek-hold")));
   });
 
@@ -92,14 +123,21 @@ describe("theme schema validation", () => {
     assert.ok(errors.some((error) => error.includes("schemaVersion must be 1")));
     assert.ok(errors.some((error) => error.includes("missing required field: name")));
     assert.ok(errors.some((error) => error.includes("missing or incomplete viewBox")));
-    assert.ok(errors.some((error) => error.includes('rendering.svgChannel must be "auto" or "object"')));
+    assert.ok(
+      errors.some((error) => error.includes('rendering.svgChannel must be "auto" or "object"'))
+    );
     assert.ok(errors.some((error) => error.includes("updateBubbleAnchorBox must include finite")));
   });
 
   it("strictly validates per-file object-channel SVG basenames", () => {
-    assert.deepStrictEqual(schema.validateTheme(validThemeJson({
-      rendering: { objectChannelFiles: ["animated.svg"] },
-    })), []);
+    assert.deepStrictEqual(
+      schema.validateTheme(
+        validThemeJson({
+          rendering: { objectChannelFiles: ["animated.svg"] },
+        })
+      ),
+      []
+    );
 
     for (const objectChannelFiles of [
       "animated.svg",
@@ -108,20 +146,27 @@ describe("theme schema validation", () => {
       ["UPPER.SVG"],
       [42],
     ]) {
-      const errors = schema.validateTheme(validThemeJson({
-        rendering: { objectChannelFiles },
-      }));
+      const errors = schema.validateTheme(
+        validThemeJson({
+          rendering: { objectChannelFiles },
+        })
+      );
       assert.ok(errors.some((error) => error.includes("rendering.objectChannelFiles")));
     }
   });
 
   it("accepts discrete sampling only for object-channel SVGs at 1..60 integer rates", () => {
-    assert.deepStrictEqual(schema.validateTheme(validThemeJson({
-      rendering: {
-        objectChannelFiles: ["animated.svg"],
-        discreteSampling: { "animated.svg": 24 },
-      },
-    })), []);
+    assert.deepStrictEqual(
+      schema.validateTheme(
+        validThemeJson({
+          rendering: {
+            objectChannelFiles: ["animated.svg"],
+            discreteSampling: { "animated.svg": 24 },
+          },
+        })
+      ),
+      []
+    );
 
     for (const discreteSampling of [
       { "animated.svg": 0 },
@@ -132,61 +177,81 @@ describe("theme schema validation", () => {
       { "animated.png": 24 },
       { "../animated.svg": 24 },
     ]) {
-      const errors = schema.validateTheme(validThemeJson({
-        rendering: { objectChannelFiles: ["animated.svg"], discreteSampling },
-      }));
-      assert.ok(errors.some((error) => error.includes("rendering.discreteSampling")), JSON.stringify(discreteSampling));
+      const errors = schema.validateTheme(
+        validThemeJson({
+          rendering: { objectChannelFiles: ["animated.svg"], discreteSampling },
+        })
+      );
+      assert.ok(
+        errors.some((error) => error.includes("rendering.discreteSampling")),
+        JSON.stringify(discreteSampling)
+      );
     }
 
     // A declared rate on a file that never reaches the object channel is a
     // silent no-op, so it is rejected; forcing svgChannel=object covers every
     // file and therefore accepts the same declaration.
-    const unrouted = schema.validateTheme(validThemeJson({
-      rendering: { svgChannel: "auto", discreteSampling: { "animated.svg": 24 } },
-    }));
+    const unrouted = schema.validateTheme(
+      validThemeJson({
+        rendering: { svgChannel: "auto", discreteSampling: { "animated.svg": 24 } },
+      })
+    );
     assert.ok(unrouted.some((error) => error.includes("rendering.discreteSampling")));
-    assert.deepStrictEqual(schema.validateTheme(validThemeJson({
-      rendering: { svgChannel: "object", discreteSampling: { "animated.svg": 24 } },
-    })), []);
+    assert.deepStrictEqual(
+      schema.validateTheme(
+        validThemeJson({
+          rendering: { svgChannel: "object", discreteSampling: { "animated.svg": 24 } },
+        })
+      ),
+      []
+    );
   });
 
   it("treats sleepSequence.mode=direct as not requiring full sleep art", () => {
-    const errors = schema.validateTheme(validThemeJson({
-      sleepSequence: { mode: "direct" },
-      states: {
-        idle: ["idle.svg"],
-        thinking: ["thinking.svg"],
-        working: ["working.svg"],
-        sleeping: ["sleeping.svg"],
-      },
-    }));
+    const errors = schema.validateTheme(
+      validThemeJson({
+        sleepSequence: { mode: "direct" },
+        states: {
+          idle: ["idle.svg"],
+          thinking: ["thinking.svg"],
+          working: ["working.svg"],
+          sleeping: ["sleeping.svg"],
+        },
+      })
+    );
 
     assert.deepStrictEqual(errors, []);
   });
 
   it("rejects invalid fallback chains and mini themes missing required mini states", () => {
-    const errors = schema.validateTheme(validThemeJson({
-      states: {
-        idle: ["idle.svg"],
-        yawning: ["yawning.svg"],
-        dozing: ["dozing.svg"],
-        collapsing: ["collapsing.svg"],
-        thinking: ["thinking.svg"],
-        working: ["working.svg"],
-        sleeping: { fallbackTo: "attention" },
-        waking: ["waking.svg"],
-        attention: { fallbackTo: "sleeping" },
-      },
-      miniMode: {
-        supported: true,
+    const errors = schema.validateTheme(
+      validThemeJson({
         states: {
-          "mini-idle": ["mini-idle.svg"],
+          idle: ["idle.svg"],
+          yawning: ["yawning.svg"],
+          dozing: ["dozing.svg"],
+          collapsing: ["collapsing.svg"],
+          thinking: ["thinking.svg"],
+          working: ["working.svg"],
+          sleeping: { fallbackTo: "attention" },
+          waking: ["waking.svg"],
+          attention: { fallbackTo: "sleeping" },
         },
-      },
-    }));
+        miniMode: {
+          supported: true,
+          states: {
+            "mini-idle": ["mini-idle.svg"],
+          },
+        },
+      })
+    );
 
     assert.ok(errors.some((error) => error.includes("states.sleeping.fallbackTo forms a cycle")));
-    assert.ok(errors.some((error) => error.includes("miniMode.supported=true requires miniMode.states.mini-enter")));
+    assert.ok(
+      errors.some((error) =>
+        error.includes("miniMode.supported=true requires miniMode.states.mini-enter")
+      )
+    );
   });
 
   it("rejects non-boolean roamFlipAssets (truthy strings would silently invert the roam mirror)", () => {
@@ -203,16 +268,19 @@ describe("theme schema validation", () => {
   });
 
   it("rejects a non-boolean idleAnimations[].mirrorOnRightSide", () => {
-    const withFlag = (mirrorOnRightSide) => validThemeJson({
-      idleAnimations: [{ file: "idle.svg", duration: 5000, mirrorOnRightSide }],
-    });
+    const withFlag = (mirrorOnRightSide) =>
+      validThemeJson({
+        idleAnimations: [{ file: "idle.svg", duration: 5000, mirrorOnRightSide }],
+      });
     assert.deepStrictEqual(schema.validateTheme(withFlag(true)), []);
     assert.deepStrictEqual(schema.validateTheme(withFlag(false)), []);
 
     for (const bad of ["true", 1, {}]) {
       const errors = schema.validateTheme(withFlag(bad));
       assert.ok(
-        errors.some((error) => error.includes("idleAnimations[0].mirrorOnRightSide must be a boolean")),
+        errors.some((error) =>
+          error.includes("idleAnimations[0].mirrorOnRightSide must be a boolean")
+        ),
         `expected a mirrorOnRightSide error for ${JSON.stringify(bad)}`
       );
     }
@@ -220,7 +288,10 @@ describe("theme schema validation", () => {
 
   it("validates mirroredFiles as a map to distinct file names", () => {
     const withMap = (mirroredFiles) => validThemeJson({ mirroredFiles });
-    assert.deepStrictEqual(schema.validateTheme(withMap({ "mini-happy.apng": "mini-happy-left.apng" })), []);
+    assert.deepStrictEqual(
+      schema.validateTheme(withMap({ "mini-happy.apng": "mini-happy-left.apng" })),
+      []
+    );
 
     for (const bad of ["mini-happy-left.apng", ["mini-happy-left.apng"], 1, null]) {
       const errors = schema.validateTheme(withMap(bad));
@@ -229,7 +300,11 @@ describe("theme schema validation", () => {
         `expected a mirroredFiles shape error for ${JSON.stringify(bad)}`
       );
     }
-    for (const bad of [{ "mini-happy.apng": "" }, { "mini-happy.apng": 3 }, { "mini-happy.apng": "../mini-happy.apng" }]) {
+    for (const bad of [
+      { "mini-happy.apng": "" },
+      { "mini-happy.apng": 3 },
+      { "mini-happy.apng": "../mini-happy.apng" },
+    ]) {
       const errors = schema.validateTheme(withMap(bad));
       assert.ok(
         errors.some((error) => error.includes('mirroredFiles["mini-happy.apng"]')),
@@ -240,13 +315,15 @@ describe("theme schema validation", () => {
 
   it("mergeDefaults normalizes mirroredFiles to basenames and defaults it to {}", () => {
     assert.deepStrictEqual(schema.mergeDefaults(validThemeJson()).mirroredFiles, {});
-    const theme = schema.mergeDefaults(validThemeJson({
-      mirroredFiles: {
-        "../mini-happy.apng": "nested/mini-happy-left.apng",
-        "bad.apng": 7,
-        "same.apng": "same.apng",
-      },
-    }));
+    const theme = schema.mergeDefaults(
+      validThemeJson({
+        mirroredFiles: {
+          "../mini-happy.apng": "nested/mini-happy-left.apng",
+          "bad.apng": 7,
+          "same.apng": "same.apng",
+        },
+      })
+    );
     assert.deepStrictEqual(theme.mirroredFiles, { "mini-happy.apng": "mini-happy-left.apng" });
   });
 
@@ -278,10 +355,11 @@ describe("theme schema validation", () => {
       schema.buildCapabilities(validThemeJson({ customization: { petTint: true } })).petTint,
       true
     );
-    assert.deepStrictEqual(
-      schema.mergeDefaults(validThemeJson()).customization,
-      { petTint: false, accessories: null, mouthAccessories: null }
-    );
+    assert.deepStrictEqual(schema.mergeDefaults(validThemeJson()).customization, {
+      petTint: false,
+      accessories: null,
+      mouthAccessories: null,
+    });
   });
 
   it("derives accessory capability from complete raw and normalized coverage", () => {
@@ -315,14 +393,15 @@ describe("theme schema validation", () => {
     assert.strictEqual(schema.deriveAccessoryCapability(normalized), true);
     assert.strictEqual(schema.buildCapabilities(raw).accessories, true);
     assert.strictEqual(schema.buildCapabilities(normalized).accessories, true);
-    assert.deepStrictEqual(
-      normalized.customization.accessories.files["idle.svg"].hitBoxPadding,
-      { left: 1, top: 2, right: 1, bottom: 0 }
-    );
-    assert.deepStrictEqual(
-      normalized.customization.accessories.files["sleeping.svg"],
-      { visibility: "hidden" }
-    );
+    assert.deepStrictEqual(normalized.customization.accessories.files["idle.svg"].hitBoxPadding, {
+      left: 1,
+      top: 2,
+      right: 1,
+      bottom: 0,
+    });
+    assert.deepStrictEqual(normalized.customization.accessories.files["sleeping.svg"], {
+      visibility: "hidden",
+    });
   });
 
   it("validates bounded conditional idle easter eggs", () => {
@@ -340,17 +419,31 @@ describe("theme schema validation", () => {
       [{ ...egg, duration: 0 }, ".duration must be between"],
       [{ ...egg, chance: 0 }, ".chance must be greater than 0"],
       [{ ...egg, cooldownMs: Infinity }, ".cooldownMs must be between"],
-      [{ ...egg, requiresAccessories: { head: "cowboy-hat" } }, ".mouth must be a safe accessory item id"],
-      [{ ...egg, requiresAccessories: { ...egg.requiresAccessories, tail: "cape" } }, ".tail is not supported"],
+      [
+        { ...egg, requiresAccessories: { head: "cowboy-hat" } },
+        ".mouth must be a safe accessory item id",
+      ],
+      [
+        { ...egg, requiresAccessories: { ...egg.requiresAccessories, tail: "cape" } },
+        ".tail is not supported",
+      ],
     ];
     for (const [badEgg, expected] of cases) {
       const errors = schema.validateTheme(validThemeJson({ idleEasterEggs: [badEgg] }));
-      assert.ok(errors.some((error) => error.includes(expected)), JSON.stringify(errors));
+      assert.ok(
+        errors.some((error) => error.includes(expected)),
+        JSON.stringify(errors)
+      );
     }
 
-    const errors = schema.validateTheme(validThemeJson({
-      idleEasterEggs: [{ ...egg, chance: 0.6 }, { ...egg, file: "second.svg", chance: 0.5 }],
-    }));
+    const errors = schema.validateTheme(
+      validThemeJson({
+        idleEasterEggs: [
+          { ...egg, chance: 0.6 },
+          { ...egg, file: "second.svg", chance: 0.5 },
+        ],
+      })
+    );
     assert.ok(errors.includes("idleEasterEggs total chance must be at most 1"));
   });
 
@@ -401,10 +494,15 @@ describe("theme schema validation", () => {
         },
       },
     });
-    assert.ok(schema.validateTheme(invalidMouth).some((error) => (
-      error.includes("customization.mouthAccessories")
-      && error.includes("normalizeReflection")
-    )));
+    assert.ok(
+      schema
+        .validateTheme(invalidMouth)
+        .some(
+          (error) =>
+            error.includes("customization.mouthAccessories") &&
+            error.includes("normalizeReflection")
+        )
+    );
     assert.strictEqual(schema.deriveAccessoryCapability(invalidMouth), true);
     assert.strictEqual(schema.deriveMouthAccessoryCapability(invalidMouth), false);
   });
@@ -446,9 +544,11 @@ describe("theme schema validation", () => {
         },
       },
     });
-    assert.ok(schema.validateTheme(stale).some((error) => (
-      error.includes("itemOverrides") && error.includes("reachable")
-    )));
+    assert.ok(
+      schema
+        .validateTheme(stale)
+        .some((error) => error.includes("itemOverrides") && error.includes("reachable"))
+    );
   });
 
   it("projects mini low-power overrides through the mini viewBox", () => {
@@ -479,10 +579,11 @@ describe("theme schema validation", () => {
 
     assert.deepStrictEqual(schema.validateTheme(raw), []);
     assert.strictEqual(schema.deriveAccessoryCapability(raw), true);
-    const lowPowerUsages = schema.projectThemeVisualUsages(raw)
-      .filter((usage) => usage.source.startsWith(
-        "rendering.lowPowerStaticImageOverrides.mini-idle"
-      ));
+    const lowPowerUsages = schema
+      .projectThemeVisualUsages(raw)
+      .filter((usage) =>
+        usage.source.startsWith("rendering.lowPowerStaticImageOverrides.mini-idle")
+      );
     assert.strictEqual(lowPowerUsages.length, 2);
     assert.ok(lowPowerUsages.every((usage) => usage.stateFamily.startsWith("mini:")));
     assert.ok(lowPowerUsages.every((usage) => usage.viewBoxSource === "mini"));
@@ -533,8 +634,9 @@ describe("theme schema validation", () => {
     });
     assert.strictEqual(schema.deriveAccessoryCapability(staleDescriptor), true);
     assert.deepStrictEqual(
-      schema.resolveEffectiveAccessoryAttachments(staleDescriptor, staleDescriptor)
-        .files["not-reachable.svg"],
+      schema.resolveEffectiveAccessoryAttachments(staleDescriptor, staleDescriptor).files[
+        "not-reachable.svg"
+      ],
       { staticFrame: { cx: 50, baseY: 20, width: 30 } },
       "an optional picker descriptor must survive until a later override selects it"
     );
@@ -613,9 +715,11 @@ describe("theme schema validation", () => {
         },
       },
     ]) {
-      const errors = schema.validateTheme(validThemeJson({
-        customization: { accessories },
-      }));
+      const errors = schema.validateTheme(
+        validThemeJson({
+          customization: { accessories },
+        })
+      );
       assert.ok(
         errors.some((error) => error.includes("customization.accessories")),
         JSON.stringify(accessories)
@@ -654,40 +758,53 @@ describe("theme schema validation", () => {
 
 describe("theme schema defaults and normalization", () => {
   it("mergeDefaults applies defaults and sanitizes runtime file references", () => {
-    const theme = schema.mergeDefaults(validThemeJson({
-      states: {
-        idle: ["../idle.svg"],
-        yawning: ["yawning.svg"],
-        dozing: ["dozing.svg"],
-        collapsing: ["collapsing.svg"],
-        thinking: ["nested/thinking.svg"],
-        working: ["working.svg"],
-        sleeping: { files: ["sleeping.svg"], fallbackTo: null },
-        waking: ["waking.svg"],
-      },
-      sounds: { complete: "../complete.wav" },
-      reactions: {
-        drag: { file: "../drag.svg", fileLeft: "../drag-left.svg", fileRight: "nested/drag-right.svg" },
-        double: { files: ["nested/a.svg", "../b.svg"] },
-      },
-      workingTiers: [{ minSessions: 2, file: "../tier.svg" }],
-      idleAnimations: [{ file: "../look.svg", duration: 100 }],
-      idleEasterEggs: [{
-        file: "bender.svg",
-        duration: 15000,
-        chance: 0.05,
-        cooldownMs: 1800000,
-        requiresAccessories: { head: "cowboy-hat", mouth: "cigarette" },
-      }],
-      displayHintMap: { "../old.svg": "../new.svg" },
-      updateVisuals: { checking: "../checking.svg" },
-    }), "demo", true);
+    const theme = schema.mergeDefaults(
+      validThemeJson({
+        states: {
+          idle: ["../idle.svg"],
+          yawning: ["yawning.svg"],
+          dozing: ["dozing.svg"],
+          collapsing: ["collapsing.svg"],
+          thinking: ["nested/thinking.svg"],
+          working: ["working.svg"],
+          sleeping: { files: ["sleeping.svg"], fallbackTo: null },
+          waking: ["waking.svg"],
+        },
+        sounds: { complete: "../complete.wav" },
+        reactions: {
+          drag: {
+            file: "../drag.svg",
+            fileLeft: "../drag-left.svg",
+            fileRight: "nested/drag-right.svg",
+          },
+          double: { files: ["nested/a.svg", "../b.svg"] },
+        },
+        workingTiers: [{ minSessions: 2, file: "../tier.svg" }],
+        idleAnimations: [{ file: "../look.svg", duration: 100 }],
+        idleEasterEggs: [
+          {
+            file: "bender.svg",
+            duration: 15000,
+            chance: 0.05,
+            cooldownMs: 1800000,
+            requiresAccessories: { head: "cowboy-hat", mouth: "cigarette" },
+          },
+        ],
+        displayHintMap: { "../old.svg": "../new.svg" },
+        updateVisuals: { checking: "../checking.svg" },
+      }),
+      "demo",
+      true
+    );
 
     assert.strictEqual(theme._id, "demo");
     assert.strictEqual(theme.timings.minDisplay.working, 1000);
     assert.deepStrictEqual(theme.states.idle, ["idle.svg"]);
     assert.deepStrictEqual(theme.states.thinking, ["thinking.svg"]);
-    assert.deepStrictEqual(theme._stateBindings.sleeping, { files: ["sleeping.svg"], fallbackTo: null });
+    assert.deepStrictEqual(theme._stateBindings.sleeping, {
+      files: ["sleeping.svg"],
+      fallbackTo: null,
+    });
     assert.strictEqual(theme.sounds.complete, "complete.wav");
     assert.strictEqual(theme.reactions.drag.file, "drag.svg");
     assert.strictEqual(theme.reactions.drag.fileLeft, "drag-left.svg");
@@ -695,37 +812,43 @@ describe("theme schema defaults and normalization", () => {
     assert.deepStrictEqual(theme.reactions.double.files, ["a.svg", "b.svg"]);
     assert.strictEqual(theme.workingTiers[0].file, "tier.svg");
     assert.strictEqual(theme.idleAnimations[0].file, "look.svg");
-    assert.deepStrictEqual(theme.idleEasterEggs, [{
-      file: "bender.svg",
-      duration: 15000,
-      chance: 0.05,
-      cooldownMs: 1800000,
-      requiresAccessories: { head: "cowboy-hat", mouth: "cigarette" },
-    }]);
+    assert.deepStrictEqual(theme.idleEasterEggs, [
+      {
+        file: "bender.svg",
+        duration: 15000,
+        chance: 0.05,
+        cooldownMs: 1800000,
+        requiresAccessories: { head: "cowboy-hat", mouth: "cigarette" },
+      },
+    ]);
     assert.deepStrictEqual(theme.displayHintMap, { "../old.svg": "new.svg" });
     assert.deepStrictEqual(theme.updateVisuals, { checking: "checking.svg" });
   });
 
   it("normalizes file hitboxes, rendering, and trusted runtime without file system state", () => {
     const warn = mock.method(console, "warn", () => {});
-    const builtin = schema.mergeDefaults(validThemeJson({
-      fileHitBoxes: {
-        "../idle.svg": { x: 1, y: 2, w: 3, h: 4 },
-        "bad.svg": { x: 1, y: 2, w: 0, h: 4 },
-      },
-      rendering: {
-        svgChannel: "object",
-        objectChannelFiles: ["../animated.svg", "animated.svg", "still.png"],
-        lowPowerStaticImageOverrides: {
-          sleeping: { from: "../sleep.svg", to: "../sleep.png" },
-          bad: { from: "", to: "missing.png" },
+    const builtin = schema.mergeDefaults(
+      validThemeJson({
+        fileHitBoxes: {
+          "../idle.svg": { x: 1, y: 2, w: 3, h: 4 },
+          "bad.svg": { x: 1, y: 2, w: 0, h: 4 },
         },
-      },
-      trustedRuntime: {
-        scriptedSvgFiles: ["../bridge.svg", "not-png.png", "bridge.svg"],
-        scriptedSvgCycleMs: { "../bridge.svg": 120.4, "missing.svg": 20 },
-      },
-    }), "builtin", true);
+        rendering: {
+          svgChannel: "object",
+          objectChannelFiles: ["../animated.svg", "animated.svg", "still.png"],
+          lowPowerStaticImageOverrides: {
+            sleeping: { from: "../sleep.svg", to: "../sleep.png" },
+            bad: { from: "", to: "missing.png" },
+          },
+        },
+        trustedRuntime: {
+          scriptedSvgFiles: ["../bridge.svg", "not-png.png", "bridge.svg"],
+          scriptedSvgCycleMs: { "../bridge.svg": 120.4, "missing.svg": 20 },
+        },
+      }),
+      "builtin",
+      true
+    );
 
     assert.deepStrictEqual(builtin.fileHitBoxes, {
       "idle.svg": { x: 1, y: 2, w: 3, h: 4 },
@@ -743,10 +866,14 @@ describe("theme schema defaults and normalization", () => {
     });
     assert.strictEqual(warn.mock.calls.length, 1);
 
-    const external = schema.mergeDefaults(validThemeJson({
-      trustedRuntime: { scriptedSvgFiles: ["bridge.svg"] },
-      rendering: { svgChannel: "bad" },
-    }), "external", false);
+    const external = schema.mergeDefaults(
+      validThemeJson({
+        trustedRuntime: { scriptedSvgFiles: ["bridge.svg"] },
+        rendering: { svgChannel: "bad" },
+      }),
+      "external",
+      false
+    );
 
     assert.deepStrictEqual(external.trustedRuntime, { scriptedSvgFiles: [] });
     assert.deepStrictEqual(external.rendering, { svgChannel: "auto" });
@@ -762,24 +889,31 @@ describe("theme schema defaults and normalization", () => {
   });
 
   it("normalizes discrete sampling to SVG basenames with valid integer rates", () => {
-    const normalized = schema.mergeDefaults(validThemeJson({
-      rendering: {
-        objectChannelFiles: ["animated.svg"],
-        discreteSampling: {
-          "../animated.svg": 24,
-          "animated.svg": 24,
-          "still.png": 12,
-          "zero.svg": 0,
-          "high.svg": 61,
-          "fractional.svg": 24.5,
+    const normalized = schema.mergeDefaults(
+      validThemeJson({
+        rendering: {
+          objectChannelFiles: ["animated.svg"],
+          discreteSampling: {
+            "../animated.svg": 24,
+            "animated.svg": 24,
+            "still.png": 12,
+            "zero.svg": 0,
+            "high.svg": 61,
+            "fractional.svg": 24.5,
+          },
         },
-      },
-    }), "external", false);
+      }),
+      "external",
+      false
+    );
 
     assert.deepStrictEqual(normalized.rendering.discreteSampling, { "animated.svg": 24 });
     assert.strictEqual(
-      schema.mergeDefaults(validThemeJson({ rendering: { discreteSampling: {} } }), "external", false)
-        .rendering.discreteSampling,
+      schema.mergeDefaults(
+        validThemeJson({ rendering: { discreteSampling: {} } }),
+        "external",
+        false
+      ).rendering.discreteSampling,
       undefined,
       "an empty sampling map must stay absent, not become {}"
     );
@@ -800,7 +934,11 @@ describe("theme schema defaults and normalization", () => {
         },
       },
       reactions: {
-        drag: { file: "drag.svg", fileLeft: "../drag-left.svg", fileRight: "nested/drag-right.svg" },
+        drag: {
+          file: "drag.svg",
+          fileLeft: "../drag-left.svg",
+          fileRight: "nested/drag-right.svg",
+        },
         double: { files: ["drag.svg", "../double.svg"] },
       },
       displayHintMap: { old: "../hint.svg" },
@@ -833,21 +971,36 @@ describe("theme schema defaults and normalization", () => {
   });
 
   it("collectRequiredAssetFiles ignores malformed raw object-channel entries", () => {
-    assert.deepStrictEqual(schema.collectRequiredAssetFiles({
-      rendering: { objectChannelFiles: [42, {}, ["nested.svg"], "valid.svg"] },
-    }), ["valid.svg"]);
-    assert.deepStrictEqual(schema.collectRequiredAssetFiles({
-      rendering: { objectChannelFiles: 42 },
-    }), []);
-    assert.deepStrictEqual(schema.collectRequiredAssetFiles({
-      rendering: { objectChannelFiles: {} },
-    }), []);
-    assert.deepStrictEqual(schema.collectRequiredAssetFiles({
-      rendering: { discreteSampling: { "../sampled.svg": 24, "sampled.svg": 24 } },
-    }), ["sampled.svg"]);
-    assert.deepStrictEqual(schema.collectRequiredAssetFiles({
-      rendering: { discreteSampling: 42 },
-    }), []);
+    assert.deepStrictEqual(
+      schema.collectRequiredAssetFiles({
+        rendering: { objectChannelFiles: [42, {}, ["nested.svg"], "valid.svg"] },
+      }),
+      ["valid.svg"]
+    );
+    assert.deepStrictEqual(
+      schema.collectRequiredAssetFiles({
+        rendering: { objectChannelFiles: 42 },
+      }),
+      []
+    );
+    assert.deepStrictEqual(
+      schema.collectRequiredAssetFiles({
+        rendering: { objectChannelFiles: {} },
+      }),
+      []
+    );
+    assert.deepStrictEqual(
+      schema.collectRequiredAssetFiles({
+        rendering: { discreteSampling: { "../sampled.svg": 24, "sampled.svg": 24 } },
+      }),
+      ["sampled.svg"]
+    );
+    assert.deepStrictEqual(
+      schema.collectRequiredAssetFiles({
+        rendering: { discreteSampling: 42 },
+      }),
+      []
+    );
   });
 
   it("does not invent a root-viewBox usage for mini object-channel files", () => {
@@ -860,7 +1013,8 @@ describe("theme schema defaults and normalization", () => {
       },
       rendering: { objectChannelFiles: ["mini-idle.svg"] },
     });
-    const usages = schema.projectThemeVisualUsages(theme)
+    const usages = schema
+      .projectThemeVisualUsages(theme)
       .filter((usage) => usage.file === "mini-idle.svg");
 
     assert.strictEqual(usages.length, 1);
@@ -872,25 +1026,29 @@ describe("theme schema defaults and normalization", () => {
 
 describe("multi-file working / juggling tiers", () => {
   it("accepts files pools, alone or next to the legacy file", () => {
-    const errors = schema.validateTheme(validThemeJson({
-      workingTiers: [
-        { minSessions: 2, files: ["two-a.svg", "two-b.svg"] },
-        { minSessions: 1, file: "one.svg", files: ["one.svg", "one-b.svg"] },
-      ],
-      jugglingTiers: [{ minSessions: 1, file: "juggle.svg" }],
-    }));
+    const errors = schema.validateTheme(
+      validThemeJson({
+        workingTiers: [
+          { minSessions: 2, files: ["two-a.svg", "two-b.svg"] },
+          { minSessions: 1, file: "one.svg", files: ["one.svg", "one-b.svg"] },
+        ],
+        jugglingTiers: [{ minSessions: 1, file: "juggle.svg" }],
+      })
+    );
     assert.deepStrictEqual(errors, []);
   });
 
   it("rejects empty, non-array, and non-string files pools", () => {
-    const errors = schema.validateTheme(validThemeJson({
-      workingTiers: [
-        { minSessions: 3, files: [] },
-        { minSessions: 2, files: "two.svg" },
-        { minSessions: 1, file: "one.svg", files: ["one.svg", ""] },
-      ],
-      jugglingTiers: [{ minSessions: 1, files: [42] }],
-    }));
+    const errors = schema.validateTheme(
+      validThemeJson({
+        workingTiers: [
+          { minSessions: 3, files: [] },
+          { minSessions: 2, files: "two.svg" },
+          { minSessions: 1, file: "one.svg", files: ["one.svg", ""] },
+        ],
+        jugglingTiers: [{ minSessions: 1, files: [42] }],
+      })
+    );
     assert.deepStrictEqual(errors, [
       "workingTiers[0].files must be a non-empty array of file names when present",
       "workingTiers[1].files must be a non-empty array of file names when present",
@@ -901,19 +1059,31 @@ describe("multi-file working / juggling tiers", () => {
 
   it("prefers files over file and keys a tier by file when both are declared", () => {
     assert.deepStrictEqual(schema.getTierFiles({ file: "one.svg" }), ["one.svg"]);
-    assert.deepStrictEqual(schema.getTierFiles({ file: "one.svg", files: ["a.svg", "b.svg"] }), ["a.svg", "b.svg"]);
+    assert.deepStrictEqual(schema.getTierFiles({ file: "one.svg", files: ["a.svg", "b.svg"] }), [
+      "a.svg",
+      "b.svg",
+    ]);
     assert.deepStrictEqual(schema.getTierFiles({ files: [], file: "one.svg" }), ["one.svg"]);
     assert.deepStrictEqual(schema.getTierFiles(null), []);
-    assert.strictEqual(schema.getTierKeyFile({ file: "one.svg", files: ["a.svg", "b.svg"] }), "one.svg");
+    assert.strictEqual(
+      schema.getTierKeyFile({ file: "one.svg", files: ["a.svg", "b.svg"] }),
+      "one.svg"
+    );
     assert.strictEqual(schema.getTierKeyFile({ files: ["a.svg", "b.svg"] }), "a.svg");
     assert.strictEqual(schema.getTierKeyFile({}), null);
   });
 
   it("basenames every pool file during normalization", () => {
-    const theme = schema.mergeDefaults(validThemeJson({
-      workingTiers: [{ minSessions: 1, file: "../one.svg", files: ["../one.svg", "nested/two.svg"] }],
-      jugglingTiers: [{ minSessions: 1, files: ["..\\juggle.svg"] }],
-    }), "demo", false);
+    const theme = schema.mergeDefaults(
+      validThemeJson({
+        workingTiers: [
+          { minSessions: 1, file: "../one.svg", files: ["../one.svg", "nested/two.svg"] },
+        ],
+        jugglingTiers: [{ minSessions: 1, files: ["..\\juggle.svg"] }],
+      }),
+      "demo",
+      false
+    );
     assert.strictEqual(theme.workingTiers[0].file, "one.svg");
     assert.deepStrictEqual(theme.workingTiers[0].files, ["one.svg", "two.svg"]);
     assert.deepStrictEqual(theme.jugglingTiers[0].files, ["juggle.svg"]);
@@ -922,7 +1092,9 @@ describe("multi-file working / juggling tiers", () => {
   it("treats every pool file as a reachable, required visual", () => {
     const cfg = {
       states: { idle: ["idle.svg"] },
-      workingTiers: [{ minSessions: 1, file: "legacy-only.svg", files: ["../work-a.svg", "work-b.svg"] }],
+      workingTiers: [
+        { minSessions: 1, file: "legacy-only.svg", files: ["../work-a.svg", "work-b.svg"] },
+      ],
       jugglingTiers: [{ minSessions: 1, files: ["juggle-a.svg", "juggle-b.svg"] }],
     };
     assert.deepStrictEqual(schema.collectRequiredAssetFiles(cfg).sort(), [
@@ -932,13 +1104,17 @@ describe("multi-file working / juggling tiers", () => {
       "work-a.svg",
       "work-b.svg",
     ]);
-    const tierUsages = schema.projectThemeVisualUsages(cfg)
+    const tierUsages = schema
+      .projectThemeVisualUsages(cfg)
       .filter((usage) => usage.source === "workingTiers" || usage.source === "jugglingTiers");
-    assert.deepStrictEqual(tierUsages.map((usage) => [usage.stateFamily, usage.file]), [
-      ["normal:workingTiers", "work-a.svg"],
-      ["normal:workingTiers", "work-b.svg"],
-      ["normal:jugglingTiers", "juggle-a.svg"],
-      ["normal:jugglingTiers", "juggle-b.svg"],
-    ]);
+    assert.deepStrictEqual(
+      tierUsages.map((usage) => [usage.stateFamily, usage.file]),
+      [
+        ["normal:workingTiers", "work-a.svg"],
+        ["normal:workingTiers", "work-b.svg"],
+        ["normal:jugglingTiers", "juggle-a.svg"],
+        ["normal:jugglingTiers", "juggle-b.svg"],
+      ]
+    );
   });
 });

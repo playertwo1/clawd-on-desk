@@ -6,11 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const {
-  isAllowedLogBasename,
-  openClawdLog,
-  resolveClawdLogTarget,
-} = require("../src/doctor-logs");
+const { isAllowedLogBasename, openClawdLog, resolveClawdLogTarget } = require("../src/doctor-logs");
 
 describe("doctor log opener", () => {
   it("accepts only bare .log file names", () => {

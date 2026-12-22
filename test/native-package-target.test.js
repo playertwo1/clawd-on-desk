@@ -13,7 +13,7 @@ const {
 test("native package target map covers the five release targets exactly", () => {
   assert.deepEqual(
     RELEASE_TARGETS.map((target) => target.id),
-    ["windows-x64", "windows-arm64", "darwin-x64", "darwin-arm64", "linux-x64"],
+    ["windows-x64", "windows-arm64", "darwin-x64", "darwin-arm64", "linux-x64"]
   );
   assert.equal(getReleaseTarget("windows-x64").koffiTriplet, "win32_x64");
   assert.equal(getReleaseTarget("linux-x64").artifactArchAliases.includes("amd64"), true);

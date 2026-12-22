@@ -62,7 +62,7 @@ function execute(command, args, { cwd = process.cwd(), env = process.env, allow 
     const detail = [result.stdout, result.stderr].filter(Boolean).join("\n").trim();
     throw new Error(
       `${command} ${args.join(" ")} failed with exit ${result.status}` +
-      (detail ? `:\n${detail}` : ""),
+        (detail ? `:\n${detail}` : "")
     );
   }
   return {
@@ -106,7 +106,7 @@ function buildSubmissionPlan({
   const generatedManifestDirectory = path.join(
     path.resolve(generatedRoot),
     ...PACKAGE_PATH,
-    version,
+    version
   );
   if (!expectedDigests) throw new Error("expected digests report is required");
   const branch = `automation/clawd-${version}`;
@@ -140,7 +140,7 @@ function validateGeneratedFiles(plan) {
   if (names.join("\n") !== expected.join("\n")) {
     throw new Error(
       `generated manifest directory must contain exactly ${expected.join(", ")}; ` +
-      `got ${names.join(", ") || "none"}`,
+        `got ${names.join(", ") || "none"}`
     );
   }
   for (const entry of actual) {
@@ -151,14 +151,20 @@ function validateGeneratedFiles(plan) {
 
   const report = requireJson(
     fs.readFileSync(plan.expectedDigestsPath, "utf8"),
-    "expected digests report",
+    "expected digests report"
   );
-  if (report.schemaVersion !== 1 || report.packageIdentifier !== PACKAGE_IDENTIFIER ||
-      report.version !== plan.version || report.releaseTag !== plan.releaseTag ||
-      report.manifestDirectory !== plan.manifestRelativePath ||
-      !Array.isArray(report.errors) || report.errors.length !== 0 ||
-      !report.fileDigests || typeof report.fileDigests !== "object" ||
-      Array.isArray(report.fileDigests)) {
+  if (
+    report.schemaVersion !== 1 ||
+    report.packageIdentifier !== PACKAGE_IDENTIFIER ||
+    report.version !== plan.version ||
+    report.releaseTag !== plan.releaseTag ||
+    report.manifestDirectory !== plan.manifestRelativePath ||
+    !Array.isArray(report.errors) ||
+    report.errors.length !== 0 ||
+    !report.fileDigests ||
+    typeof report.fileDigests !== "object" ||
+    Array.isArray(report.fileDigests)
+  ) {
     throw new Error("expected digests report does not match the submission plan");
   }
   const expectedPaths = expectedManifestPaths(plan);
@@ -187,7 +193,7 @@ function readPullRequestFiles(runGh, number) {
       "--slurp",
       `repos/${UPSTREAM_REPOSITORY}/pulls/${number}/files?per_page=100`,
     ]).stdout,
-    `pull request ${number} files`,
+    `pull request ${number} files`
   );
   if (!Array.isArray(pages) || pages.some((page) => !Array.isArray(page))) {
     throw new Error(`pull request ${number} files returned an unexpected shape`);
@@ -197,9 +203,9 @@ function readPullRequestFiles(runGh, number) {
 
 function pullRequestOwnsManifestPath(runGh, plan, pullRequest) {
   if (!Number.isInteger(pullRequest.number)) return false;
-  return readPullRequestFiles(runGh, pullRequest.number).some((file) =>
-    typeof file.filename === "string" &&
-    file.filename.startsWith(`${plan.manifestRelativePath}/`),
+  return readPullRequestFiles(runGh, pullRequest.number).some(
+    (file) =>
+      typeof file.filename === "string" && file.filename.startsWith(`${plan.manifestRelativePath}/`)
   );
 }
 
@@ -207,36 +213,43 @@ function findPullRequestByHead(runGh, plan) {
   const pulls = requireJson(
     runGh([
       "api",
-      "-X", "GET",
+      "-X",
+      "GET",
       `repos/${UPSTREAM_REPOSITORY}/pulls`,
-      "-f", "state=open",
-      "-f", "base=master",
-      "-f", `head=${plan.forkOwner}:${plan.branch}`,
-      "-f", "per_page=100",
+      "-f",
+      "state=open",
+      "-f",
+      "base=master",
+      "-f",
+      `head=${plan.forkOwner}:${plan.branch}`,
+      "-f",
+      "per_page=100",
     ]).stdout,
-    "pull request head lookup",
+    "pull request head lookup"
   );
-  if (!Array.isArray(pulls)) throw new Error("pull request head lookup returned an unexpected shape");
-  if (pulls.length > 1) throw new Error(`multiple open pull requests use ${plan.forkOwner}:${plan.branch}`);
+  if (!Array.isArray(pulls))
+    throw new Error("pull request head lookup returned an unexpected shape");
+  if (pulls.length > 1)
+    throw new Error(`multiple open pull requests use ${plan.forkOwner}:${plan.branch}`);
   if (pulls.length === 0) return "";
   if (!pullRequestOwnsManifestPath(runGh, plan, pulls[0])) {
     throw new Error(`open pull request for ${plan.forkOwner}:${plan.branch} owns another path`);
   }
-  return pulls[0].html_url ||
-    `https://github.com/${UPSTREAM_REPOSITORY}/pull/${pulls[0].number}`;
+  return pulls[0].html_url || `https://github.com/${UPSTREAM_REPOSITORY}/pull/${pulls[0].number}`;
 }
 
 function findExistingPullRequest(runGh, plan) {
   const query =
-    `repo:${UPSTREAM_REPOSITORY} is:pr is:open ` +
-    `"${PACKAGE_IDENTIFIER}" "${plan.version}"`;
+    `repo:${UPSTREAM_REPOSITORY} is:pr is:open ` + `"${PACKAGE_IDENTIFIER}" "${plan.version}"`;
   const search = requireJson(
-    runGh(["api", "-X", "GET", "search/issues", "-f", `q=${query}`, "-f", "per_page=100"])
-      .stdout,
-    "pull request search",
+    runGh(["api", "-X", "GET", "search/issues", "-f", `q=${query}`, "-f", "per_page=100"]).stdout,
+    "pull request search"
   );
-  if (!Number.isInteger(search.total_count) || !Array.isArray(search.items) ||
-      search.incomplete_results !== false) {
+  if (
+    !Number.isInteger(search.total_count) ||
+    !Array.isArray(search.items) ||
+    search.incomplete_results !== false
+  ) {
     throw new Error("pull request search returned an incomplete or unexpected shape");
   }
   if (search.total_count > search.items.length) {
@@ -281,18 +294,20 @@ function runSubmission(options, dependencies = {}) {
   const plan = buildSubmissionPlan(options);
   validateGeneratedFiles(plan);
 
-  const runGh = (args, commandOptions = {}) => command("gh", args, {
-    ...commandOptions,
-    env,
-  });
-  const runGit = (args, commandOptions = {}) => command("git", args, {
-    ...commandOptions,
-    env,
-  });
+  const runGh = (args, commandOptions = {}) =>
+    command("gh", args, {
+      ...commandOptions,
+      env,
+    });
+  const runGit = (args, commandOptions = {}) =>
+    command("git", args, {
+      ...commandOptions,
+      env,
+    });
 
   const catalog = runGh(
     ["api", `repos/${UPSTREAM_REPOSITORY}/contents/${plan.manifestRelativePath}`, "--silent"],
-    { allow: [0, 1] },
+    { allow: [0, 1] }
   );
   if (catalog.status === 0) {
     return { status: "skipped", reason: "already-published", ...plan };
@@ -323,30 +338,31 @@ function runSubmission(options, dependencies = {}) {
 
   const fork = requireJson(
     runGh(["api", `repos/${plan.forkOwner}/${FORK_REPOSITORY}`]).stdout,
-    "fork lookup",
+    "fork lookup"
   );
   if (!fork.fork || fork.parent?.full_name !== UPSTREAM_REPOSITORY) {
     throw new Error(
-      `${plan.forkOwner}/${FORK_REPOSITORY} must be a fork of ${UPSTREAM_REPOSITORY}`,
+      `${plan.forkOwner}/${FORK_REPOSITORY} must be a fork of ${UPSTREAM_REPOSITORY}`
     );
   }
   const account = requireJson(runGh(["api", "user"]).stdout, "authenticated user lookup");
   if (String(account.login || "").toLowerCase() !== plan.forkOwner.toLowerCase()) {
     throw new Error(
       `WINGET_TOKEN belongs to ${account.login || "an unknown account"}, ` +
-      `not fork owner ${plan.forkOwner}`,
+        `not fork owner ${plan.forkOwner}`
     );
   }
-  if (!Number.isInteger(account.id)) throw new Error("authenticated GitHub account has no numeric id");
+  if (!Number.isInteger(account.id))
+    throw new Error("authenticated GitHub account has no numeric id");
 
   const branchRef = runGh(
     ["api", `repos/${plan.forkOwner}/${FORK_REPOSITORY}/git/ref/heads/${plan.branch}`],
-    { allow: [0, 1] },
+    { allow: [0, 1] }
   );
   if (branchRef.status === 0) {
     throw new Error(
       `fork branch ${plan.forkOwner}:${plan.branch} exists without an open pull request; ` +
-      `inspect it before retrying`,
+        `inspect it before retrying`
     );
   }
   if (!/HTTP 404|Not Found/i.test(branchRef.stderr)) {
@@ -386,25 +402,26 @@ function runSubmission(options, dependencies = {}) {
       fs.copyFileSync(
         path.join(plan.generatedManifestDirectory, filename),
         path.join(targetDirectory, filename),
-        fs.constants.COPYFILE_EXCL,
+        fs.constants.COPYFILE_EXCL
       );
     }
 
     runGit(["add", "--", plan.manifestRelativePath], { cwd: checkout });
     const staged = runGit(["diff", "--cached", "--name-only", "-z"], { cwd: checkout })
-      .stdout.split("\0").filter(Boolean).sort();
+      .stdout.split("\0")
+      .filter(Boolean)
+      .sort();
     const expected = expectedManifestPaths(plan);
     if (staged.join("\n") !== expected.join("\n")) {
       throw new Error(
-        `staged paths must be exactly the four verified manifests; got ${staged.join(", ")}`,
+        `staged paths must be exactly the four verified manifests; got ${staged.join(", ")}`
       );
     }
     runGit(["diff", "--cached", "--check"], { cwd: checkout });
     runGit(["config", "user.name", account.login], { cwd: checkout });
-    runGit(
-      ["config", "user.email", `${account.id}+${account.login}@users.noreply.github.com`],
-      { cwd: checkout },
-    );
+    runGit(["config", "user.email", `${account.id}+${account.login}@users.noreply.github.com`], {
+      cwd: checkout,
+    });
     runGit(["commit", "-m", plan.title], { cwd: checkout });
     runGit(["push", "--set-upstream", "origin", plan.branch], { cwd: checkout });
 
@@ -416,11 +433,16 @@ function runSubmission(options, dependencies = {}) {
     const pullRequestUrl = runGh([
       "pr",
       "create",
-      "--repo", UPSTREAM_REPOSITORY,
-      "--base", "master",
-      "--head", `${plan.forkOwner}:${plan.branch}`,
-      "--title", plan.title,
-      "--body-file", bodyPath,
+      "--repo",
+      UPSTREAM_REPOSITORY,
+      "--base",
+      "master",
+      "--head",
+      `${plan.forkOwner}:${plan.branch}`,
+      "--title",
+      plan.title,
+      "--body-file",
+      bodyPath,
     ]).stdout.trim();
     if (!/^https:\/\/github\.com\/microsoft\/winget-pkgs\/pull\/[0-9]+$/.test(pullRequestUrl)) {
       throw new Error(`gh pr create returned an unexpected URL: ${pullRequestUrl}`);

@@ -11,8 +11,9 @@ function normalizeRawSessionId(value, fallback = "default") {
 }
 
 function isValidSessionProfileId(value) {
-  return value === LOCAL_SESSION_PROFILE_ID
-    || (typeof value === "string" && PROFILE_ID_RE.test(value));
+  return (
+    value === LOCAL_SESSION_PROFILE_ID || (typeof value === "string" && PROFILE_ID_RE.test(value))
+  );
 }
 
 function encodePart(value) {
@@ -30,7 +31,11 @@ function makeSessionKey({ profileId = LOCAL_SESSION_PROFILE_ID, rawSessionId } =
   return `${SESSION_KEY_VERSION}.${encodePart(profileId)}.${encodePart(raw)}`;
 }
 
-function resolveSessionIdentity(rawSessionId, profileId = LOCAL_SESSION_PROFILE_ID, fallback = "default") {
+function resolveSessionIdentity(
+  rawSessionId,
+  profileId = LOCAL_SESSION_PROFILE_ID,
+  fallback = "default"
+) {
   const raw = normalizeRawSessionId(rawSessionId, fallback);
   return Object.freeze({
     profileId,

@@ -11,12 +11,16 @@ const STANDARD_COMPLETION = Object.freeze(["Stop"]);
 const AGENT_METRIC_POLICIES = Object.freeze({
   "claude-code": policy("fresh-session-source", STANDARD_COMPLETION, STANDARD_TOOL_START),
   "deepseek-harness": policy(null, STANDARD_COMPLETION, STANDARD_TOOL_START),
-  codex: policy(null, ["Stop", "event_msg:task_complete"], [
-    "PreToolUse",
-    "response_item:function_call",
-    "response_item:custom_tool_call",
-    "response_item:web_search_call",
-  ]),
+  codex: policy(
+    null,
+    ["Stop", "event_msg:task_complete"],
+    [
+      "PreToolUse",
+      "response_item:function_call",
+      "response_item:custom_tool_call",
+      "response_item:web_search_call",
+    ]
+  ),
   "copilot-cli": policy(null, null, ["preToolUse"]),
   "gemini-cli": policy(null, null, STANDARD_TOOL_START),
   // Antigravity intentionally does not install PreToolUse. Its normalized
@@ -110,31 +114,27 @@ function mapRecapMetrics(input) {
   const metrics = ["activity"];
   const isSubagent = input.recapIsSubagent === true || !!(input.subagentId || input.subagentType);
   if (
-    policyEntry.sessionStart === "fresh-session-source"
-    && input.event === "SessionStart"
-    && (input.sessionStartSource === "startup" || input.sessionStartSource === "clear")
-    && !hasReusableDefaultIdentity(input.rawSessionId)
-    && !isSubagent
+    policyEntry.sessionStart === "fresh-session-source" &&
+    input.event === "SessionStart" &&
+    (input.sessionStartSource === "startup" || input.sessionStartSource === "clear") &&
+    !hasReusableDefaultIdentity(input.rawSessionId) &&
+    !isSubagent
   ) {
     metrics.push("session-start");
   }
   if (
-    input.completionAccepted === true
-    && !isSubagent
-    && hasEvent(policyEntry.turnCompleteEvents, input.event)
+    input.completionAccepted === true &&
+    !isSubagent &&
+    hasEvent(policyEntry.turnCompleteEvents, input.event)
   ) {
     metrics.push("turn-complete");
   }
   if (
-    input.recapBoundary !== "permission"
-    && (
-      (
-        input.recapBoundary === "tool-call"
-        && input.agentId === "kimi-cli"
-        && input.event === "PermissionRequest"
-      )
-      || hasEvent(policyEntry.toolCallEvents, input.event)
-    )
+    input.recapBoundary !== "permission" &&
+    ((input.recapBoundary === "tool-call" &&
+      input.agentId === "kimi-cli" &&
+      input.event === "PermissionRequest") ||
+      hasEvent(policyEntry.toolCallEvents, input.event))
   ) {
     metrics.push("tool-call");
   }
@@ -142,7 +142,9 @@ function mapRecapMetrics(input) {
 }
 
 function assertRegistryCoverage() {
-  const registryIds = getAllAgents().map((agent) => agent.id).sort();
+  const registryIds = getAllAgents()
+    .map((agent) => agent.id)
+    .sort();
   const policyIds = Object.keys(AGENT_METRIC_POLICIES).sort();
   if (JSON.stringify(registryIds) !== JSON.stringify(policyIds)) {
     throw new Error("recap metric policies must explicitly cover every registry agent");

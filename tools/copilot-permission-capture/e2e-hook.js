@@ -38,15 +38,19 @@ function startMockServer(responder) {
   return new Promise((resolve, reject) => {
     const server = http.createServer((req, res) => {
       let body = "";
-      req.on("data", (c) => { body += c; });
+      req.on("data", (c) => {
+        body += c;
+      });
       req.on("end", () => responder(req, body, res));
     });
     server.once("error", (err) => {
       if (err && err.code === "EADDRINUSE") {
-        reject(new Error(
-          `Port ${PORT} already in use — likely a real Clawd instance is running. ` +
-          `Stop Clawd (tray → quit) before running this harness so the mock can take its port.`,
-        ));
+        reject(
+          new Error(
+            `Port ${PORT} already in use — likely a real Clawd instance is running. ` +
+              `Stop Clawd (tray → quit) before running this harness so the mock can take its port.`
+          )
+        );
       } else {
         reject(err);
       }
@@ -67,11 +71,19 @@ function runHookWithStdin(stdinPayload, timeoutMs = 8000) {
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (c) => { stdout += c; });
-    child.stderr.on("data", (c) => { stderr += c; });
+    child.stdout.on("data", (c) => {
+      stdout += c;
+    });
+    child.stderr.on("data", (c) => {
+      stderr += c;
+    });
     const timer = setTimeout(() => {
       child.kill("SIGKILL");
-      reject(new Error(`hook did not exit within ${timeoutMs}ms; partial stdout=${JSON.stringify(stdout)}`));
+      reject(
+        new Error(
+          `hook did not exit within ${timeoutMs}ms; partial stdout=${JSON.stringify(stdout)}`
+        )
+      );
     }, timeoutMs);
     child.on("exit", (code) => {
       clearTimeout(timer);
@@ -200,9 +212,14 @@ async function runOne(scenario) {
       results.push(outcome);
       process.stdout.write(outcome.pass ? "PASS\n" : "FAIL\n");
       if (!outcome.pass) {
-        console.log(`    expected exit=${scenario.expect.exitCode} stdout=${JSON.stringify(scenario.expect.stdout)}`);
-        console.log(`    actual   exit=${outcome.result.exitCode} stdout=${JSON.stringify(outcome.result.stdout)}`);
-        if (outcome.result.stderr) console.log(`    stderr=${JSON.stringify(outcome.result.stderr)}`);
+        console.log(
+          `    expected exit=${scenario.expect.exitCode} stdout=${JSON.stringify(scenario.expect.stdout)}`
+        );
+        console.log(
+          `    actual   exit=${outcome.result.exitCode} stdout=${JSON.stringify(outcome.result.stdout)}`
+        );
+        if (outcome.result.stderr)
+          console.log(`    stderr=${JSON.stringify(outcome.result.stderr)}`);
       }
     } catch (err) {
       results.push({ scenario, error: err.message, pass: false });

@@ -21,7 +21,11 @@ function makeTempCodexDir(initialHooks = null, configText = null) {
   const codexDir = path.join(tmpDir, ".codex");
   fs.mkdirSync(codexDir, { recursive: true });
   if (initialHooks !== null) {
-    fs.writeFileSync(path.join(codexDir, "hooks.json"), JSON.stringify(initialHooks, null, 2), "utf8");
+    fs.writeFileSync(
+      path.join(codexDir, "hooks.json"),
+      JSON.stringify(initialHooks, null, 2),
+      "utf8"
+    );
   }
   if (configText !== null) {
     fs.writeFileSync(path.join(codexDir, "config.toml"), configText, "utf8");
@@ -74,10 +78,20 @@ describe("Codex debug hook installer", () => {
 
   it("is idempotent on second run", () => {
     const codexDir = makeTempCodexDir({});
-    registerCodexDebugHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexDebugHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     const before = fs.readFileSync(path.join(codexDir, "hooks.json"), "utf8");
 
-    const result = registerCodexDebugHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    const result = registerCodexDebugHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -93,7 +107,12 @@ describe("Codex debug hook installer", () => {
       },
     });
 
-    registerCodexDebugHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexDebugHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const settings = readJson(path.join(codexDir, "hooks.json"));
     assert.strictEqual(settings.hooks.Stop.length, 2);
@@ -104,9 +123,13 @@ describe("Codex debug hook installer", () => {
   it("updates stale debug hook command and timeout", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        PermissionRequest: [{
-          hooks: [{ type: "command", command: '"/old/node" "/old/codex-debug-hook.js"', timeout: 30 }],
-        }],
+        PermissionRequest: [
+          {
+            hooks: [
+              { type: "command", command: '"/old/node" "/old/codex-debug-hook.js"', timeout: 30 },
+            ],
+          },
+        ],
       },
     });
 
@@ -127,9 +150,17 @@ describe("Codex debug hook installer", () => {
   it("preserves existing node path when detection fails", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        Stop: [{
-          hooks: [{ type: "command", command: '"/home/user/.volta/bin/node" "/old/codex-debug-hook.js"', timeout: 30 }],
-        }],
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: '"/home/user/.volta/bin/node" "/old/codex-debug-hook.js"',
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -160,14 +191,14 @@ describe("Codex debug hook installer", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-codex-config-"));
     tempDirs.push(tmpDir);
     const configPath = path.join(tmpDir, "config.toml");
-    fs.writeFileSync(configPath, "[features]\nfoo = true\n[model]\nname = \"x\"\n", "utf8");
+    fs.writeFileSync(configPath, '[features]\nfoo = true\n[model]\nname = "x"\n', "utf8");
 
     const result = ensureCodexHooksFeature(configPath);
 
     assert.strictEqual(result.changed, true);
     assert.strictEqual(
       fs.readFileSync(configPath, "utf8"),
-      "[features]\nhooks = true\nfoo = true\n[model]\nname = \"x\"\n"
+      '[features]\nhooks = true\nfoo = true\n[model]\nname = "x"\n'
     );
   });
 
@@ -177,7 +208,7 @@ describe("Codex debug hook installer", () => {
     const configPath = path.join(tmpDir, "config.toml");
     fs.writeFileSync(
       configPath,
-      "[features] # user feature flags\nfoo = true\n\n# comment about model\n[model] # model config\nname = \"x\"\n",
+      '[features] # user feature flags\nfoo = true\n\n# comment about model\n[model] # model config\nname = "x"\n',
       "utf8"
     );
 
@@ -186,7 +217,7 @@ describe("Codex debug hook installer", () => {
     assert.strictEqual(result.changed, true);
     assert.strictEqual(
       fs.readFileSync(configPath, "utf8"),
-      "[features] # user feature flags\nhooks = true\nfoo = true\n\n# comment about model\n[model] # model config\nname = \"x\"\n"
+      '[features] # user feature flags\nhooks = true\nfoo = true\n\n# comment about model\n[model] # model config\nname = "x"\n'
     );
   });
 
@@ -201,18 +232,21 @@ describe("Codex debug hook installer", () => {
 
     assert.strictEqual(result.changed, true);
     assert.match(result.warning, /hooks = false/);
-    assert.strictEqual(fs.readFileSync(configPath, "utf8"), "[features] # user feature flags\nhooks = false\n");
+    assert.strictEqual(
+      fs.readFileSync(configPath, "utf8"),
+      "[features] # user feature flags\nhooks = false\n"
+    );
   });
 
   it("parses TOML table headers without treating quoted # as a comment", () => {
-    assert.deepStrictEqual(
-      __test.parseTomlTableHeader('[features] # user feature flags'),
-      { name: "features", array: false }
-    );
-    assert.deepStrictEqual(
-      __test.parseTomlTableHeader('[foo."bar#baz"] # comment'),
-      { name: 'foo."bar#baz"', array: false }
-    );
+    assert.deepStrictEqual(__test.parseTomlTableHeader("[features] # user feature flags"), {
+      name: "features",
+      array: false,
+    });
+    assert.deepStrictEqual(__test.parseTomlTableHeader('[foo."bar#baz"] # comment'), {
+      name: 'foo."bar#baz"',
+      array: false,
+    });
     assert.strictEqual(__test.parseTomlTableHeader("[features] trailing"), null);
   });
 
@@ -232,7 +266,12 @@ describe("Codex debug hook installer", () => {
   it("unregisters only Codex debug hooks", () => {
     const thirdParty = { hooks: [{ type: "command", command: "third-party" }] };
     const codexDir = makeTempCodexDir({});
-    registerCodexDebugHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexDebugHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     const settings = readJson(path.join(codexDir, "hooks.json"));
     settings.hooks.Stop.unshift(thirdParty);
     fs.writeFileSync(path.join(codexDir, "hooks.json"), JSON.stringify(settings, null, 2), "utf8");

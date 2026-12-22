@@ -6,11 +6,7 @@ const os = require("node:os");
 const path = require("node:path");
 const test = require("node:test");
 const asar = require("@electron/asar");
-const {
-  KOFFI_2163_TRIPLETS,
-  isInside,
-  pruneKoffiNative,
-} = require("../scripts/after-pack-koffi");
+const { KOFFI_2163_TRIPLETS, isInside, pruneKoffiNative } = require("../scripts/after-pack-koffi");
 
 function tempDir() {
   return fs.mkdtempSync(path.join(os.tmpdir(), "clawd-koffi-prune-"));
@@ -52,13 +48,14 @@ function nativeForTarget(targetId) {
 
 async function makePackagedKoffi(root, targetId) {
   const target = require("../src/native-package-target").getReleaseTarget(targetId);
-  const appOutDir = target.runtimePlatform === "darwin" ? path.join(root, "out") : path.join(root, "app");
-  const appRoot = target.runtimePlatform === "darwin"
-    ? path.join(appOutDir, "Clawd on Desk.app")
-    : appOutDir;
-  const resources = target.runtimePlatform === "darwin"
-    ? path.join(appRoot, "Contents", "Resources")
-    : path.join(appRoot, "resources");
+  const appOutDir =
+    target.runtimePlatform === "darwin" ? path.join(root, "out") : path.join(root, "app");
+  const appRoot =
+    target.runtimePlatform === "darwin" ? path.join(appOutDir, "Clawd on Desk.app") : appOutDir;
+  const resources =
+    target.runtimePlatform === "darwin"
+      ? path.join(appRoot, "Contents", "Resources")
+      : path.join(appRoot, "resources");
   const unpackedKoffi = path.join(resources, "app.asar.unpacked", "node_modules", "koffi");
   const nativeRoot = path.join(unpackedKoffi, "build", "koffi");
   fs.mkdirSync(nativeRoot, { recursive: true });
@@ -70,7 +67,7 @@ async function makePackagedKoffi(root, targetId) {
     fs.mkdirSync(tripletDir, { recursive: true });
     fs.writeFileSync(
       path.join(tripletDir, "koffi.node"),
-      triplet === targetTriplet ? nativeForTarget(targetId) : Buffer.from("foreign"),
+      triplet === targetTriplet ? nativeForTarget(targetId) : Buffer.from("foreign")
     );
     if (triplet.startsWith("win32_")) {
       fs.writeFileSync(path.join(tripletDir, "koffi.lib"), "lib");
@@ -80,7 +77,15 @@ async function makePackagedKoffi(root, targetId) {
 
   const asarSource = path.join(root, "asar-source");
   for (const triplet of KOFFI_2163_TRIPLETS) {
-    const filename = path.join(asarSource, "node_modules", "koffi", "build", "koffi", triplet, "koffi.node");
+    const filename = path.join(
+      asarSource,
+      "node_modules",
+      "koffi",
+      "build",
+      "koffi",
+      triplet,
+      "koffi.node"
+    );
     fs.mkdirSync(path.dirname(filename), { recursive: true });
     fs.writeFileSync(filename, "logical");
   }
@@ -103,7 +108,9 @@ test("afterPack prune keeps one target addon and removes every lib/exp", async (
   assert.equal(report.summary.tripletsAfter, 1);
   assert.equal(report.logicalKoffiNativeEntries.length, 18, "afterPack must not rewrite app.asar");
   assert.deepEqual(fs.readdirSync(fixture.nativeRoot), [fixture.targetTriplet]);
-  assert.deepEqual(fs.readdirSync(path.join(fixture.nativeRoot, fixture.targetTriplet)), ["koffi.node"]);
+  assert.deepEqual(fs.readdirSync(path.join(fixture.nativeRoot, fixture.targetTriplet)), [
+    "koffi.node",
+  ]);
   assert.equal(report.retained.format, "PE");
   assert.deepEqual(report.retained.architectures, ["x64"]);
   assert.equal(fs.existsSync(output), true);
@@ -155,16 +162,16 @@ test("prune fails closed on unknown layout and wrong version", async (t) => {
   fs.mkdirSync(path.join(fixture.nativeRoot, "unexpected_triplet"));
   assert.throws(
     () => pruneKoffiNative({ appOutDir: fixture.appRoot, targetId: "windows-x64" }),
-    /Unexpected Koffi 2\.16\.3 triplet layout/,
+    /Unexpected Koffi 2\.16\.3 triplet layout/
   );
   fs.rmSync(path.join(fixture.nativeRoot, "unexpected_triplet"), { recursive: true });
   fs.writeFileSync(
     path.join(fixture.resources, "app.asar.unpacked", "node_modules", "koffi", "package.json"),
-    JSON.stringify({ version: "2.15.2" }),
+    JSON.stringify({ version: "2.15.2" })
   );
   assert.throws(
     () => pruneKoffiNative({ appOutDir: fixture.appRoot, targetId: "windows-x64" }),
-    /unexpected Koffi version/i,
+    /unexpected Koffi version/i
   );
 });
 
@@ -172,10 +179,13 @@ test("prune validates the retained architecture before deleting foreign triplets
   const root = tempDir();
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const fixture = await makePackagedKoffi(root, "windows-x64");
-  fs.writeFileSync(path.join(fixture.nativeRoot, fixture.targetTriplet, "koffi.node"), fakePe(0xaa64));
+  fs.writeFileSync(
+    path.join(fixture.nativeRoot, fixture.targetTriplet, "koffi.node"),
+    fakePe(0xaa64)
+  );
   assert.throws(
     () => pruneKoffiNative({ appOutDir: fixture.appRoot, targetId: "windows-x64" }),
-    /wrong architecture/i,
+    /wrong architecture/i
   );
   assert.equal(fs.readdirSync(fixture.nativeRoot).length, KOFFI_2163_TRIPLETS.length);
 });
@@ -185,12 +195,13 @@ test("prune manifest is never written back inside the staged app", async (t) => 
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const fixture = await makePackagedKoffi(root, "windows-x64");
   assert.throws(
-    () => pruneKoffiNative({
-      appOutDir: fixture.appRoot,
-      targetId: "windows-x64",
-      outputPath: path.join(fixture.appRoot, "manifest.json"),
-    }),
-    /manifest must be outside appOutDir/i,
+    () =>
+      pruneKoffiNative({
+        appOutDir: fixture.appRoot,
+        targetId: "windows-x64",
+        outputPath: path.join(fixture.appRoot, "manifest.json"),
+      }),
+    /manifest must be outside appOutDir/i
   );
 });
 
@@ -206,7 +217,7 @@ test("prune rejects junctions/reparse points before deleting anything", async (t
   fs.symlinkSync(outside, foreign, process.platform === "win32" ? "junction" : "dir");
   assert.throws(
     () => pruneKoffiNative({ appOutDir: fixture.appRoot, targetId: "windows-x64" }),
-    /non-directory or link|symlink\/reparse/i,
+    /non-directory or link|symlink\/reparse/i
   );
   assert.equal(fs.readFileSync(path.join(outside, "keep.txt"), "utf8"), "keep");
 });

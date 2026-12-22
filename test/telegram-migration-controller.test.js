@@ -2,14 +2,8 @@
 
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const {
-  createTelegramMigrationController,
-} = require("../src/telegram-migration-controller");
-const {
-  STATES,
-  EVENTS,
-  TEST_ORIGINS,
-} = require("../src/telegram-migration-state");
+const { createTelegramMigrationController } = require("../src/telegram-migration-controller");
+const { STATES, EVENTS, TEST_ORIGINS } = require("../src/telegram-migration-state");
 
 class FakeNative {
   constructor() {
@@ -21,7 +15,9 @@ class FakeNative {
     this.failStop = null;
     this.failCard = null;
   }
-  isPolling() { return this.polling; }
+  isPolling() {
+    return this.polling;
+  }
   async start() {
     this.startCalls += 1;
     if (this.failStart) throw this.failStart;
@@ -52,22 +48,28 @@ function makeController(overrides = {}) {
   const ctrl = createTelegramMigrationController({
     native,
     readPrefs: () => ({ ...prefsState }),
-    writePrefs: overrides.writePrefs || (async (patch) => {
-      prefsState = { ...prefsState, ...patch };
-      writes.push({ ...patch });
-    }),
+    writePrefs:
+      overrides.writePrefs ||
+      (async (patch) => {
+        prefsState = { ...prefsState, ...patch };
+        writes.push({ ...patch });
+      }),
     readFiles: () => ({ ...filesState }),
     setTimer: (cb, ms) => {
       const timer = { cb, ms, cancelled: false, fired: false };
       timers.push(timer);
       return timer;
     },
-    clearTimer: (timer) => { if (timer) timer.cancelled = true; },
+    clearTimer: (timer) => {
+      if (timer) timer.cancelled = true;
+    },
     now: () => ++clock,
     onSnapshotChanged: ({ revision }) => revisions.push(revision),
-    log: overrides.log || ((level, message, meta) => {
-      logs.push({ level, message, meta });
-    }),
+    log:
+      overrides.log ||
+      ((level, message, meta) => {
+        logs.push({ level, message, meta });
+      }),
   });
   return {
     ctrl,
@@ -76,8 +78,12 @@ function makeController(overrides = {}) {
     revisions,
     logs,
     getPrefs: () => ({ ...prefsState }),
-    setPrefs: (patch) => { prefsState = { ...prefsState, ...patch }; },
-    setFiles: (patch) => { filesState = { ...filesState, ...patch }; },
+    setPrefs: (patch) => {
+      prefsState = { ...prefsState, ...patch };
+    },
+    setFiles: (patch) => {
+      filesState = { ...filesState, ...patch };
+    },
     pendingTimer: () => timers.find((entry) => !entry.cancelled && !entry.fired) || null,
     fireTimer: async () => {
       const timer = timers.find((entry) => !entry.cancelled && !entry.fired);
@@ -150,8 +156,12 @@ test("USER_TEST_NATIVE reads live config even before reconcile runs", async () =
 test("successful callback persists native only after write resolves", async () => {
   let releaseWrite;
   let writeEntered;
-  const entered = new Promise((resolve) => { writeEntered = resolve; });
-  const gate = new Promise((resolve) => { releaseWrite = resolve; });
+  const entered = new Promise((resolve) => {
+    writeEntered = resolve;
+  });
+  const gate = new Promise((resolve) => {
+    releaseWrite = resolve;
+  });
   let prefsState = { transport: "legacy" };
   const native = new FakeNative();
   const ctrl = createTelegramMigrationController({
@@ -223,8 +233,12 @@ test("a failed disable persistence keeps the active runtime selected", async () 
 test("TEST_SUCCESS wins a queued timeout race", async () => {
   let releaseWrite;
   let writeEntered;
-  const entered = new Promise((resolve) => { writeEntered = resolve; });
-  const gate = new Promise((resolve) => { releaseWrite = resolve; });
+  const entered = new Promise((resolve) => {
+    writeEntered = resolve;
+  });
+  const gate = new Promise((resolve) => {
+    releaseWrite = resolve;
+  });
   let prefsState = { transport: "legacy" };
   const timers = [];
   const ctrl = createTelegramMigrationController({
@@ -241,7 +255,9 @@ test("TEST_SUCCESS wins a queued timeout race", async () => {
       timers.push(timer);
       return timer;
     },
-    clearTimer: (timer) => { if (timer) timer.cancelled = true; },
+    clearTimer: (timer) => {
+      if (timer) timer.cancelled = true;
+    },
     log: () => {},
   });
   await ctrl.init();
@@ -261,9 +277,10 @@ for (const origin of [TEST_ORIGINS.LEGACY, TEST_ORIGINS.NATIVE_UNVERIFIED]) {
   for (const eventType of [EVENTS.TEST_FAILED, EVENTS.TEST_TIMEOUT]) {
     test(`${origin} ${eventType} never starts a legacy fallback`, async () => {
       const env = makeController({
-        initialPrefs: origin === TEST_ORIGINS.LEGACY
-          ? { transport: "legacy" }
-          : { transport: "native", nativeVerifiedAt: null },
+        initialPrefs:
+          origin === TEST_ORIGINS.LEGACY
+            ? { transport: "legacy" }
+            : { transport: "native", nativeVerifiedAt: null },
         nativeConfigComplete: true,
       });
       await env.ctrl.init();
@@ -287,9 +304,10 @@ for (const origin of [TEST_ORIGINS.LEGACY, TEST_ORIGINS.NATIVE_UNVERIFIED]) {
     native.failStart = err;
     const env = makeController({
       native,
-      initialPrefs: origin === TEST_ORIGINS.LEGACY
-        ? { transport: "legacy" }
-        : { transport: "native", nativeVerifiedAt: null },
+      initialPrefs:
+        origin === TEST_ORIGINS.LEGACY
+          ? { transport: "legacy" }
+          : { transport: "native", nativeVerifiedAt: null },
       nativeConfigComplete: true,
     });
     await env.ctrl.init();
@@ -313,11 +331,16 @@ test("timer records timeout and clears pending timer", async () => {
   await env.fireTimer();
   assert.equal(env.pendingTimer(), null);
   assert.equal(env.ctrl.getSnapshot().lastTestResult.outcome, "timeout");
-  assert.deepEqual(env.logs.filter((entry) => entry.message === "native Telegram verification failed"), [{
-    level: "warn",
-    message: "native Telegram verification failed",
-    meta: { outcome: "timeout", errorClass: "timeout" },
-  }]);
+  assert.deepEqual(
+    env.logs.filter((entry) => entry.message === "native Telegram verification failed"),
+    [
+      {
+        level: "warn",
+        message: "native Telegram verification failed",
+        meta: { outcome: "timeout", errorClass: "timeout" },
+      },
+    ]
+  );
 });
 
 test("a stop cleanup failure still reaches a deterministic terminal state", async () => {
@@ -381,11 +404,13 @@ test("every accepted terminal failure path logs exactly one safe result", async 
     await env.ctrl.init();
     await env.ctrl.dispatch({ type: EVENTS.USER_TEST_NATIVE });
     await env.ctrl.dispatch({ type: EVENTS.TEST_FAILED, errorClass: "401" });
-    assert.deepEqual(env.logs, [{
-      level: "warn",
-      message: "native Telegram verification failed",
-      meta: { outcome: "failed", errorClass: "401" },
-    }]);
+    assert.deepEqual(env.logs, [
+      {
+        level: "warn",
+        message: "native Telegram verification failed",
+        meta: { outcome: "failed", errorClass: "401" },
+      },
+    ]);
   });
 
   await t.test("native start/apply failure", async () => {
@@ -401,11 +426,13 @@ test("every accepted terminal failure path logs exactly one safe result", async 
     });
     await env.ctrl.init();
     await env.ctrl.dispatch({ type: EVENTS.USER_TEST_NATIVE });
-    assert.deepEqual(env.logs, [{
-      level: "warn",
-      message: "native Telegram verification failed",
-      meta: { outcome: "native-start-failed", errorClass: "network" },
-    }]);
+    assert.deepEqual(env.logs, [
+      {
+        level: "warn",
+        message: "native Telegram verification failed",
+        meta: { outcome: "native-start-failed", errorClass: "network" },
+      },
+    ]);
   });
 
   await t.test("identity change interrupts an in-flight test", async () => {
@@ -416,17 +443,24 @@ test("every accepted terminal failure path logs exactly one safe result", async 
     await env.ctrl.init();
     await env.ctrl.dispatch({ type: EVENTS.USER_TEST_NATIVE });
     await env.ctrl.reconcileConfiguration({ identityChanged: true });
-    assert.deepEqual(env.logs, [{
-      level: "warn",
-      message: "native Telegram verification failed",
-      meta: { outcome: "failed", errorClass: "apply-failed" },
-    }]);
+    assert.deepEqual(env.logs, [
+      {
+        level: "warn",
+        message: "native Telegram verification failed",
+        meta: { outcome: "failed", errorClass: "apply-failed" },
+      },
+    ]);
   });
 });
 
 test("a throwing or rejecting logger cannot change a terminal transition", async (t) => {
   for (const [name, log] of [
-    ["throwing", () => { throw new Error("disk full"); }],
+    [
+      "throwing",
+      () => {
+        throw new Error("disk full");
+      },
+    ],
     ["rejecting", () => Promise.reject(new Error("disk full"))],
   ]) {
     await t.test(name, async () => {

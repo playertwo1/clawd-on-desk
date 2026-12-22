@@ -11,7 +11,9 @@ function makeNativeImage({ empty = false } = {}) {
   function makeImage({ isEmptyValue }) {
     return {
       isEmpty: () => isEmptyValue(),
-      setTemplateImage(value) { this.template = value; },
+      setTemplateImage(value) {
+        this.template = value;
+      },
       resize(size) {
         calls.resizes.push(size);
         return { ...this, size };
@@ -83,14 +85,24 @@ test("non-mac flash icon matches the 32px normal icon", () => {
 test("missing or unreadable flash asset yields no highlight icon", () => {
   const absent = makeNativeImage();
   assert.strictEqual(
-    loadTrayFlashIcon({ nativeImage: absent, platform: "darwin", ...PATHS, fileExists: () => false }),
+    loadTrayFlashIcon({
+      nativeImage: absent,
+      platform: "darwin",
+      ...PATHS,
+      fileExists: () => false,
+    }),
     null
   );
   assert.deepStrictEqual(absent.calls.created, []);
 
   const emptyImage = makeNativeImage({ empty: true });
   assert.strictEqual(
-    loadTrayFlashIcon({ nativeImage: emptyImage, platform: "darwin", ...PATHS, fileExists: () => true }),
+    loadTrayFlashIcon({
+      nativeImage: emptyImage,
+      platform: "darwin",
+      ...PATHS,
+      fileExists: () => true,
+    }),
     null
   );
 });

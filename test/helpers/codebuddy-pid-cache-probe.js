@@ -16,17 +16,55 @@ cp.execFileSync = (file, args, options) => {
   if (!/powershell/i.test(String(file)) || !args.join(" ").includes("ClawdWin32")) {
     throw new Error(`unexpected process query: ${file}`);
   }
-  fs.appendFileSync(process.env.CLAWD_CB_SNAPSHOTS, JSON.stringify({ timeout: options.timeout }) + "\n");
+  fs.appendFileSync(
+    process.env.CLAWD_CB_SNAPSHOTS,
+    JSON.stringify({ timeout: options.timeout }) + "\n"
+  );
   return JSON.stringify({
     processes: [
-      { ProcessId: process.pid, ParentProcessId: 7001, Name: "node.exe", CommandLine: "node codebuddy-hook.js", StartIdentity: "1" },
-      { ProcessId: 7001, ParentProcessId: 7002, Name: "bash.exe", CommandLine: "bash -c hook", StartIdentity: "2" },
-      { ProcessId: 7002, ParentProcessId: process.ppid, Name: "bash.exe", CommandLine: "bash", StartIdentity: "3" },
-      { ProcessId: process.ppid, ParentProcessId: MAIN_PID, Name: HARNESS_NAME, CommandLine: "agent-harness.exe --stdio", StartIdentity: "4" },
-      { ProcessId: MAIN_PID, ParentProcessId: 7005, Name: "CodeBuddy CN.exe", CommandLine: "CodeBuddy CN.exe", StartIdentity: "5" },
-      { ProcessId: 7005, ParentProcessId: 0, Name: "explorer.exe", CommandLine: "explorer.exe", StartIdentity: "6" },
+      {
+        ProcessId: process.pid,
+        ParentProcessId: 7001,
+        Name: "node.exe",
+        CommandLine: "node codebuddy-hook.js",
+        StartIdentity: "1",
+      },
+      {
+        ProcessId: 7001,
+        ParentProcessId: 7002,
+        Name: "bash.exe",
+        CommandLine: "bash -c hook",
+        StartIdentity: "2",
+      },
+      {
+        ProcessId: 7002,
+        ParentProcessId: process.ppid,
+        Name: "bash.exe",
+        CommandLine: "bash",
+        StartIdentity: "3",
+      },
+      {
+        ProcessId: process.ppid,
+        ParentProcessId: MAIN_PID,
+        Name: HARNESS_NAME,
+        CommandLine: "agent-harness.exe --stdio",
+        StartIdentity: "4",
+      },
+      {
+        ProcessId: MAIN_PID,
+        ParentProcessId: 7005,
+        Name: "CodeBuddy CN.exe",
+        CommandLine: "CodeBuddy CN.exe",
+        StartIdentity: "5",
+      },
+      {
+        ProcessId: 7005,
+        ParentProcessId: 0,
+        Name: "explorer.exe",
+        CommandLine: "explorer.exe",
+        StartIdentity: "6",
+      },
     ],
     foreground: { hwnd: null, pid: 0, className: "" },
   });
 };
-

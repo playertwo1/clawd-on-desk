@@ -16,7 +16,9 @@ function electronExecutable() {
   }
 }
 
-test("real SVG getCTM motion stays inside the declared accessory envelope", { timeout: 90_000 }, (t) => {
+test("real SVG getCTM motion stays inside the declared accessory envelope", {
+  timeout: 90_000,
+}, (t) => {
   const executable = electronExecutable();
   if (!executable) return t.skip("Electron executable is not installed");
   if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
@@ -45,7 +47,10 @@ test("real SVG getCTM motion stays inside the declared accessory envelope", { ti
   } finally {
     const tempRoot = `${path.resolve(os.tmpdir())}${path.sep}`;
     const resolvedProfile = path.resolve(profile);
-    assert.ok(resolvedProfile.startsWith(tempRoot), "Electron profile must stay under the temp root");
+    assert.ok(
+      resolvedProfile.startsWith(tempRoot),
+      "Electron profile must stay under the temp root"
+    );
     fs.rmSync(resolvedProfile, { recursive: true, force: true });
   }
 

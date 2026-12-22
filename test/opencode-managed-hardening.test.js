@@ -31,7 +31,13 @@ afterEach(() => {
 });
 
 function makeTarget(home) {
-  return mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+  return mg.resolveManagedTarget({
+    cfg: OPENCODE_CFG,
+    agentId: "opencode",
+    homeDir: home,
+    fs,
+    platform: process.platform,
+  });
 }
 
 describe("#1026 r1 missingPathStillAbsent hardening", () => {
@@ -39,11 +45,23 @@ describe("#1026 r1 missingPathStillAbsent hardening", () => {
     const specifier = "/root/blocked/opencode-plugin";
     const fakeFs = {
       statSync(value) {
-        if (value === specifier) { const e = new Error("gone"); e.code = "ENOENT"; throw e; }
-        if (value === "/root/blocked" || value === "/root") { const e = new Error("denied"); e.code = "EACCES"; throw e; }
-        const e = new Error("gone"); e.code = "ENOENT"; throw e;
+        if (value === specifier) {
+          const e = new Error("gone");
+          e.code = "ENOENT";
+          throw e;
+        }
+        if (value === "/root/blocked" || value === "/root") {
+          const e = new Error("denied");
+          e.code = "EACCES";
+          throw e;
+        }
+        const e = new Error("gone");
+        e.code = "ENOENT";
+        throw e;
       },
-      readdirSync() { return []; },
+      readdirSync() {
+        return [];
+      },
     };
     const result = jsonc.missingPathStillAbsent(specifier, { fs: fakeFs, platform: "linux" });
     assert.strictEqual(result.absent, false);
@@ -53,10 +71,22 @@ describe("#1026 r1 missingPathStillAbsent hardening", () => {
   it("fails closed when the Windows volume root cannot be enumerated", () => {
     const specifier = "C:\\nope\\opencode-plugin";
     const fakeFs = {
-      statSync() { const e = new Error("gone"); e.code = "ENOENT"; throw e; },
+      statSync() {
+        const e = new Error("gone");
+        e.code = "ENOENT";
+        throw e;
+      },
       readdirSync(value) {
-        if (value === "C:\\") { const e = new Error("denied"); e.code = "EPERM"; throw e; }
-        if (value === "c:\\") { const e = new Error("denied"); e.code = "EPERM"; throw e; }
+        if (value === "C:\\") {
+          const e = new Error("denied");
+          e.code = "EPERM";
+          throw e;
+        }
+        if (value === "c:\\") {
+          const e = new Error("denied");
+          e.code = "EPERM";
+          throw e;
+        }
         return [];
       },
     };
@@ -170,12 +200,17 @@ describe("#1026 r1 owner record validation", () => {
 
   it("compares source identity canonically for read and release (Windows case/alias folded)", () => {
     const target = makeTarget(tmp("clawd-own-canon-"));
-    mg.writeOwnerRecord(target, {
-      agentId: "opencode",
-      activeSourceRoot: "C:/Src",
-      activeSourceMarker: "C:/Src/opencode-plugin/index.mjs",
-      knownRegisteredPaths: [],
-    }, fs, { platform: process.platform });
+    mg.writeOwnerRecord(
+      target,
+      {
+        agentId: "opencode",
+        activeSourceRoot: "C:/Src",
+        activeSourceMarker: "C:/Src/opencode-plugin/index.mjs",
+        knownRegisteredPaths: [],
+      },
+      fs,
+      { platform: process.platform }
+    );
     if (process.platform === "win32") {
       // Case-different marker still validates structurally on Windows.
       const record = JSON.parse(fs.readFileSync(target.ownerPath, "utf8"));
@@ -203,7 +238,10 @@ describe("#1026 r1 owner record validation", () => {
   it("rejects an over-cap, empty or relative history", () => {
     const over = makeTarget(tmp("clawd-own-over-"));
     const overRecord = baseRecord(over);
-    overRecord.knownRegisteredPaths = Array.from({ length: mg.KNOWN_PATH_LIMIT + 1 }, (_, i) => `/managed/${i}/opencode-plugin`);
+    overRecord.knownRegisteredPaths = Array.from(
+      { length: mg.KNOWN_PATH_LIMIT + 1 },
+      (_, i) => `/managed/${i}/opencode-plugin`
+    );
     writeOwner(over, overRecord);
     assert.strictEqual(readOwner(over).state, "corrupt");
 
@@ -231,7 +269,10 @@ describe("#1026 r1 owner record validation", () => {
   it("accepts a valid capped history and preserves foreign/corrupt bytes", () => {
     const target = makeTarget(tmp("clawd-own-capok-"));
     const record = baseRecord(target);
-    record.knownRegisteredPaths = Array.from({ length: mg.KNOWN_PATH_LIMIT }, (_, i) => `/managed/${i}/opencode-plugin`);
+    record.knownRegisteredPaths = Array.from(
+      { length: mg.KNOWN_PATH_LIMIT },
+      (_, i) => `/managed/${i}/opencode-plugin`
+    );
     writeOwner(target, record);
     assert.strictEqual(readOwner(target).state, "owned");
 
@@ -246,12 +287,17 @@ describe("#1026 r1 owner record validation", () => {
   it("always retains the newly registered path and evicts oldest history at the cap", () => {
     const target = makeTarget(tmp("clawd-own-cap-"));
     for (let i = 0; i < mg.KNOWN_PATH_LIMIT + 5; i++) {
-      mg.writeOwnerRecord(target, {
-        agentId: "opencode",
-        activeSourceRoot: "C:/src",
-        activeSourceMarker: "C:/src/opencode-plugin/index.mjs",
-        knownRegisteredPaths: [`/managed/gen-${i}/opencode-plugin`],
-      }, fs, { platform: process.platform });
+      mg.writeOwnerRecord(
+        target,
+        {
+          agentId: "opencode",
+          activeSourceRoot: "C:/src",
+          activeSourceMarker: "C:/src/opencode-plugin/index.mjs",
+          knownRegisteredPaths: [`/managed/gen-${i}/opencode-plugin`],
+        },
+        fs,
+        { platform: process.platform }
+      );
     }
     const record = readOwner(target).record;
     assert.ok(record.knownRegisteredPaths.length <= mg.KNOWN_PATH_LIMIT);
@@ -293,7 +339,10 @@ describe("#1026 r1 lock validation and stale takeover", () => {
   it("never takes over a lock with a malformed PID / timestamp / operation", () => {
     for (const bad of [{ pid: 1.5 }, { pid: -1 }, { startedAt: "nope" }, { operation: "" }]) {
       const target = makeTarget(tmp("clawd-lock-bad-"));
-      seedLock(target, lockRecord({ startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(), ...bad }));
+      seedLock(
+        target,
+        lockRecord({ startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(), ...bad })
+      );
       const result = mg.acquireTargetLock(target, { operation: "register", fs });
       assert.strictEqual(result.ok, false, JSON.stringify(bad));
       assert.strictEqual(result.reason, "locked");
@@ -302,11 +351,14 @@ describe("#1026 r1 lock validation and stale takeover", () => {
 
   it("quarantines a fully valid stale lock whose PID is provably dead", () => {
     const target = makeTarget(tmp("clawd-lock-stale-"));
-    seedLock(target, lockRecord({
-      pid: 2000000000, // ESRCH on this host
-      startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-      timeoutMs: 1000,
-    }));
+    seedLock(
+      target,
+      lockRecord({
+        pid: 2000000000, // ESRCH on this host
+        startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+        timeoutMs: 1000,
+      })
+    );
     const result = mg.acquireTargetLock(target, { operation: "register", fs });
     assert.strictEqual(result.ok, true);
     const record = JSON.parse(fs.readFileSync(target.lockFilePath, "utf8"));
@@ -316,11 +368,14 @@ describe("#1026 r1 lock validation and stale takeover", () => {
 
   it("does not take over a live-PID stale-looking lock", () => {
     const target = makeTarget(tmp("clawd-lock-live-"));
-    seedLock(target, lockRecord({
-      pid: process.pid,
-      startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-      timeoutMs: 1000,
-    }));
+    seedLock(
+      target,
+      lockRecord({
+        pid: process.pid,
+        startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+        timeoutMs: 1000,
+      })
+    );
     const result = mg.acquireTargetLock(target, { operation: "register", fs });
     assert.strictEqual(result.ok, false);
   });
@@ -412,8 +467,14 @@ describe("#1026 r1 inspectGeneration strictness", () => {
     // opencode v2 entry — part of the bundle (issue #1039).
     const v2Dir = path.join(srcRoot, "hooks", OPENCODE_CFG.v2PluginDirName);
     fs.mkdirSync(v2Dir, { recursive: true });
-    fs.writeFileSync(path.join(v2Dir, "index.mjs"), "export default { id: 'x', setup: async () => () => {} };\n");
-    const materialized = mg.materializeGeneration(target, OPENCODE_CFG, pluginDir, { fs, platform: process.platform });
+    fs.writeFileSync(
+      path.join(v2Dir, "index.mjs"),
+      "export default { id: 'x', setup: async () => () => {} };\n"
+    );
+    const materialized = mg.materializeGeneration(target, OPENCODE_CFG, pluginDir, {
+      fs,
+      platform: process.platform,
+    });
     assert.strictEqual(materialized.ok, true, materialized.message);
     return materialized.generationDir;
   }
@@ -456,7 +517,10 @@ describe("#1026 r1 inspectGeneration strictness", () => {
     fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2));
     const result = mg.inspectGeneration(genDir, OPENCODE_CFG, "opencode", { fs });
     assert.strictEqual(result.ok, false);
-    assert.ok(["bundle-hash-recompute-mismatch", "manifest-hash-mismatch"].includes(result.reason), result.reason);
+    assert.ok(
+      ["bundle-hash-recompute-mismatch", "manifest-hash-mismatch"].includes(result.reason),
+      result.reason
+    );
   });
 });
 
@@ -470,7 +534,16 @@ describe("#1026 r1 complete-plan validation before writes", () => {
     // cleaned BEFORE discovering the conflict.
     const jsoncPath = path.join(dir, "opencode.jsonc");
     const jsonPath = path.join(dir, "opencode.json");
-    fs.writeFileSync(jsoncPath, JSON.stringify({ plugin: [[legacy, { a: 1 }], [legacy, { b: 2 }]] }), "utf8");
+    fs.writeFileSync(
+      jsoncPath,
+      JSON.stringify({
+        plugin: [
+          [legacy, { a: 1 }],
+          [legacy, { b: 2 }],
+        ],
+      }),
+      "utf8"
+    );
     fs.writeFileSync(jsonPath, JSON.stringify({ plugin: [legacy] }), "utf8");
     const jsoncBefore = fs.readFileSync(jsoncPath, "utf8");
     const jsonBefore = fs.readFileSync(jsonPath, "utf8");
@@ -503,7 +576,11 @@ describe("#1026 r1 complete-plan validation before writes", () => {
     assert.match(apply.reason, /tuple-options-conflict|ownership-conflict/);
     assert.deepStrictEqual(apply.mutatedPaths, []);
     assert.strictEqual(fs.readFileSync(jsoncPath, "utf8"), jsoncBefore);
-    assert.strictEqual(fs.readFileSync(jsonPath, "utf8"), jsonBefore, "masked lower file must be untouched");
+    assert.strictEqual(
+      fs.readFileSync(jsonPath, "utf8"),
+      jsonBefore,
+      "masked lower file must be untouched"
+    );
   });
 });
 
@@ -521,7 +598,10 @@ describe("#1026 r2 generation rename retry delay", () => {
     // opencode v2 entry — part of the bundle (issue #1039).
     const v2Dir = path.join(srcRoot, "hooks", OPENCODE_CFG.v2PluginDirName);
     fs.mkdirSync(v2Dir, { recursive: true });
-    fs.writeFileSync(path.join(v2Dir, "index.mjs"), "export default { id: 'x', setup: async () => () => {} };\n");
+    fs.writeFileSync(
+      path.join(v2Dir, "index.mjs"),
+      "export default { id: 'x', setup: async () => () => {} };\n"
+    );
     return pluginDir;
   }
 

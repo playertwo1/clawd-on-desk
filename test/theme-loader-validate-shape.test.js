@@ -88,13 +88,15 @@ describe("validateThemeShape", () => {
   it("drops missing selectable-only assets without failing load or shape validation", () => {
     makeFixture({
       builtinThemes: [{ id: "clawd", json: validThemeJson({ name: "Clawd" }) }],
-      userThemes: [{
-        id: "selectable",
-        json: validThemeJson({ idleVisualOptions: [
-          { file: "pool.apng" }, { file: "missing.apng" }, { file: 12 }, {},
-        ] }),
-        assets: { ...assetMap(), "pool.apng": "image" },
-      }],
+      userThemes: [
+        {
+          id: "selectable",
+          json: validThemeJson({
+            idleVisualOptions: [{ file: "pool.apng" }, { file: "missing.apng" }, { file: 12 }, {}],
+          }),
+          assets: { ...assetMap(), "pool.apng": "image" },
+        },
+      ],
     });
     const warning = mock.method(console, "warn", () => {});
     assert.strictEqual(themeLoader.validateThemeShape("selectable").ok, true);
@@ -102,29 +104,37 @@ describe("validateThemeShape", () => {
     assert.deepStrictEqual(theme.idleVisualOptions, [{ file: "pool.apng" }]);
     assert.ok(collectRequiredAssetFiles(theme).includes("pool.apng"));
     assert.ok(!collectRequiredAssetFiles(theme).includes("missing.apng"));
-    assert.ok(warning.mock.calls.some((call) => /missing asset missing\.apng/.test(call.arguments[0])));
-    assert.ok(warning.mock.calls.some((call) => /file must be a safe basename/.test(call.arguments[0])));
+    assert.ok(
+      warning.mock.calls.some((call) => /missing asset missing\.apng/.test(call.arguments[0]))
+    );
+    assert.ok(
+      warning.mock.calls.some((call) => /file must be a safe basename/.test(call.arguments[0]))
+    );
   });
 
   it("loads a variant's replacement selectable-only options", () => {
     makeFixture({
       builtinThemes: [{ id: "clawd", json: validThemeJson({ name: "Clawd" }) }],
-      userThemes: [{
-        id: "variant-options",
-        json: validThemeJson({
-          idleVisualOptions: [{ file: "base.apng" }],
-          variants: { lounge: { idleVisualOptions: [{ file: "lounge.apng" }] } },
-        }),
-        assets: { ...assetMap(), "base.apng": "base", "lounge.apng": "lounge" },
-      }],
+      userThemes: [
+        {
+          id: "variant-options",
+          json: validThemeJson({
+            idleVisualOptions: [{ file: "base.apng" }],
+            variants: { lounge: { idleVisualOptions: [{ file: "lounge.apng" }] } },
+          }),
+          assets: { ...assetMap(), "base.apng": "base", "lounge.apng": "lounge" },
+        },
+      ],
     });
     const base = themeLoader.loadTheme("variant-options", { strict: true });
     const lounge = themeLoader.loadTheme("variant-options", { strict: true, variant: "lounge" });
     assert.deepStrictEqual(base.idleVisualOptions, [{ file: "base.apng" }]);
     assert.deepStrictEqual(lounge.idleVisualOptions, [{ file: "lounge.apng" }]);
-    assert.strictEqual(themeLoader.validateThemeShape("variant-options", { variant: "lounge" }).ok, true);
+    assert.strictEqual(
+      themeLoader.validateThemeShape("variant-options", { variant: "lounge" }).ok,
+      true
+    );
   });
-
 
   it("validates a built-in theme using central clawd assets without activating a theme", () => {
     makeFixture({
@@ -145,11 +155,13 @@ describe("validateThemeShape", () => {
   it("validates external theme assets from source without creating theme cache", () => {
     const fixture = makeFixture({
       builtinThemes: [{ id: "clawd", json: validThemeJson({ name: "Clawd" }) }],
-      userThemes: [{
-        id: "user-theme",
-        json: validThemeJson({ name: "User Theme" }),
-        assets: assetMap(),
-      }],
+      userThemes: [
+        {
+          id: "user-theme",
+          json: validThemeJson({ name: "User Theme" }),
+          assets: assetMap(),
+        },
+      ],
     });
     const cacheDir = path.join(fixture.userData, "theme-cache");
 
@@ -161,17 +173,19 @@ describe("validateThemeShape", () => {
 
   it("reports missing assets introduced by a variant", () => {
     makeFixture({
-      builtinThemes: [{
-        id: "clawd",
-        json: validThemeJson({
-          name: "Clawd",
-          variants: {
-            broken: {
-              workingTiers: [{ minSessions: 2, file: "missing.svg" }],
+      builtinThemes: [
+        {
+          id: "clawd",
+          json: validThemeJson({
+            name: "Clawd",
+            variants: {
+              broken: {
+                workingTiers: [{ minSessions: 2, file: "missing.svg" }],
+              },
             },
-          },
-        }),
-      }],
+          }),
+        },
+      ],
     });
 
     const result = themeLoader.validateThemeShape("clawd", { variant: "broken" });

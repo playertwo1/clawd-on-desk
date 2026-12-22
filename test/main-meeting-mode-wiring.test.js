@@ -21,30 +21,53 @@ function assertBefore(block, first, second) {
 }
 
 it("T13: explicit show ends meeting before the pet visibility write", () => {
-  const block = between("function setPetVisibility(visible)", "function bringPetToPrimaryDisplay()");
+  const block = between(
+    "function setPetVisibility(visible)",
+    "function bringPetToPrimaryDisplay()"
+  );
   assert.ok(block.includes('if (visible) meetingMode.noteUserOverride("pet-shown");'));
-  assertBefore(block, 'meetingMode.noteUserOverride("pet-shown")', "petWindowRuntime.setPetHidden(!visible)");
+  assertBefore(
+    block,
+    'meetingMode.noteUserOverride("pet-shown")',
+    "petWindowRuntime.setPetHidden(!visible)"
+  );
 });
 
 it("T14: toggle unconditionally applies user show after ending meeting", () => {
   const block = between("function togglePetVisibility()", "function setPetVisibility(visible)");
-  const match = block.match(/if \(meetingMode\.noteUserOverride\("pet-shown"\)\) \{([\s\S]*?)\n  \}/);
+  const match = block.match(
+    /if \(meetingMode\.noteUserOverride\("pet-shown"\)\) \{([\s\S]*?)\n    \}/
+  );
   assert.ok(match, "missing meeting override branch");
   const branch = match[1];
   assert.equal(branch.trim(), "return petWindowRuntime.setPetHidden(false);");
   assert.ok(!branch.includes("isPetHidden()"), "user show must also clear the fullscreen layer");
-  assertBefore(block, "petWindowRuntime.setPetHidden(false)", "petWindowRuntime.togglePetVisibility()");
+  assertBefore(
+    block,
+    "petWindowRuntime.setPetHidden(false)",
+    "petWindowRuntime.togglePetVisibility()"
+  );
 });
 
 it("T15: Wake ends meeting before disabling DND through the raw wrapper", () => {
   const block = between("function disableDoNotDisturb()", "\n}");
-  assertBefore(block, 'meetingMode.noteUserOverride("wake")', "disableDoNotDisturbAndObserveQuota()");
+  assertBefore(
+    block,
+    'meetingMode.noteUserOverride("wake")',
+    "disableDoNotDisturbAndObserveQuota()"
+  );
 });
 
 it("T16: resume and unlock-screen each check meeting expiry", () => {
   for (const event of ["resume", "unlock-screen"]) {
-    const handlers = source.split("\n").filter((line) => line.includes(`powerMonitor.on("${event}",`));
-    assert.equal(handlers.filter((line) => line.includes("() => meetingMode.checkExpiry()")).length, 1, event);
+    const handlers = source
+      .split("\n")
+      .filter((line) => line.includes(`powerMonitor.on("${event}",`));
+    assert.equal(
+      handlers.filter((line) => line.includes("() => meetingMode.checkExpiry()")).length,
+      1,
+      event
+    );
   }
 });
 
@@ -52,13 +75,24 @@ it("T17: second-instance hidden branch ends meeting before prep and show", () =>
   const block = between('app.on("second-instance",', "    } else {");
   assert.ok(block.includes("if (petWindowRuntime.isPetEffectivelyHidden()) {"));
   assertBefore(block, 'meetingMode.noteUserOverride("pet-shown")', "prepManualPetVisibility()");
-  assertBefore(block, 'meetingMode.noteUserOverride("pet-shown")', "petWindowRuntime.setPetHidden(false)");
+  assertBefore(
+    block,
+    'meetingMode.noteUserOverride("pet-shown")',
+    "petWindowRuntime.setPetHidden(false)"
+  );
 });
 
 it("T18: bring to primary ends meeting only for an effective show outside mini transitions", () => {
   const block = between("function bringPetToPrimaryDisplay()", "function sendRawToRenderer(");
-  assert.match(block, /if \(petWindowRuntime\.isPetEffectivelyHidden\(\) && !_mini\.getMiniMode\(\) && !_mini\.getMiniTransitioning\(\)\) \{\s*meetingMode\.noteUserOverride\("pet-shown"\);\s*\}/);
-  assertBefore(block, 'meetingMode.noteUserOverride("pet-shown")', "petWindowRuntime.bringPetToPrimaryDisplay()");
+  assert.match(
+    block,
+    /if \(\s*petWindowRuntime\.isPetEffectivelyHidden\(\) &&\s*!_mini\.getMiniMode\(\) &&\s*!_mini\.getMiniTransitioning\(\)\s*\) \{\s*meetingMode\.noteUserOverride\("pet-shown"\);\s*\}/
+  );
+  assertBefore(
+    block,
+    'meetingMode.noteUserOverride("pet-shown")',
+    "petWindowRuntime.bringPetToPrimaryDisplay()"
+  );
 });
 
 it("T19: mac-hide passes a beforeManualShow callback that ends meeting", () => {
@@ -74,9 +108,14 @@ it("T20: menu start releases OS hide ownership before starting without unhiding 
 });
 
 it("T21: controller restore preserves fullscreen auto-hide and busy reads mini transitioning", () => {
-  const controller = between("const meetingMode = createMeetingModeController({", "\n});");
-  const show = controller.slice(controller.indexOf("  showPet: () => {"), controller.indexOf("  isPetHidden:"));
-  assert.ok(show.includes("petWindowRuntime.setPetHidden(false, { keepFullscreenAutoHide: true });"));
+  const controller = between("const meetingMode = createMeetingModeController({", "\n  });");
+  const show = controller.slice(
+    controller.indexOf("  showPet: () => {"),
+    controller.indexOf("  isPetHidden:")
+  );
+  assert.ok(
+    show.includes("petWindowRuntime.setPetHidden(false, { keepFullscreenAutoHide: true });")
+  );
   assert.ok(controller.includes("isBusy: () => _mini.getMiniTransitioning(),"));
 });
 

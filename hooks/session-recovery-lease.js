@@ -21,12 +21,7 @@ const LOCK_RETRY_COUNT = 40;
 const LOCK_RETRY_MS = 5;
 const SUSTAINED_STATES = new Set(["thinking", "working", "juggling"]);
 const SUPPORTED_AGENT_IDS = new Set(["claude-code"]);
-const TOMBSTONE_EVENTS = new Set([
-  "SessionStart",
-  "SessionEnd",
-  "StopFailure",
-  "ApiError",
-]);
+const TOMBSTONE_EVENTS = new Set(["SessionStart", "SessionEnd", "StopFailure", "ApiError"]);
 const ALLOWED_RECORD_KEYS = new Set([
   "version",
   "agentId",
@@ -69,6 +64,7 @@ function normalizeSessionId(value) {
   if (typeof value !== "string") return null;
   const id = value.trim();
   if (!id || id === "default" || id.length > 256) return null;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (/[\u0000-\u001f\u007f-\u009f]/.test(id)) return null;
   return id;
 }
@@ -82,13 +78,18 @@ function normalizeAgentId(value) {
 function normalizeCwd(value) {
   if (typeof value !== "string") return "";
   const cwd = value.trim();
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (!cwd || cwd.length > 1024 || /[\u0000-\u001f\u007f-\u009f]/.test(cwd)) return "";
   return cwd;
 }
 
 function normalizeTitle(value) {
   if (typeof value !== "string") return null;
-  const title = value.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/\s+/g, " ").trim();
+  const title = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+    .replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!title) return null;
   return title.length > 80 ? title.slice(0, 80) : title;
 }
@@ -115,11 +116,16 @@ function ensureRecoveryDir(options = {}) {
       parentStat = fs.lstatSync(parent);
     }
     if (!parentStat.isDirectory() || parentStat.isSymbolicLink()) return null;
-    try { fs.mkdirSync(dir, { mode: 0o700 }); }
-    catch (err) { if (!err || err.code !== "EEXIST") return null; }
+    try {
+      fs.mkdirSync(dir, { mode: 0o700 });
+    } catch (err) {
+      if (!err || err.code !== "EEXIST") return null;
+    }
     const stat = fs.lstatSync(dir);
     if (!stat.isDirectory() || stat.isSymbolicLink()) return null;
-    try { fs.chmodSync(dir, 0o700); } catch {}
+    try {
+      fs.chmodSync(dir, 0o700);
+    } catch {}
     return dir;
   } catch {
     return null;
@@ -136,14 +142,15 @@ function getLeaseFilePath(agentId, sessionId, options = {}) {
   if (!normalizedAgentId || !normalizedSessionId) return null;
   return path.join(
     getRecoveryDir(options),
-    `${LEASE_FILE_PREFIX}${leaseHash(normalizedAgentId, normalizedSessionId)}.json`,
+    `${LEASE_FILE_PREFIX}${leaseHash(normalizedAgentId, normalizedSessionId)}.json`
   );
 }
 
 function readLeaseFile(filePath) {
   try {
     const stat = fs.lstatSync(filePath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0 || stat.size > MAX_LEASE_BYTES) return null;
+    if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0 || stat.size > MAX_LEASE_BYTES)
+      return null;
     const record = JSON.parse(fs.readFileSync(filePath, "utf8"));
     return validateRecord(record, { filePath });
   } catch {
@@ -157,20 +164,34 @@ function validateRecord(record, options = {}) {
   if (record.version !== LEASE_VERSION) return null;
   const agentId = normalizeAgentId(record.agentId);
   const sessionId = normalizeSessionId(record.sessionId);
-  if (!agentId || !SUPPORTED_AGENT_IDS.has(agentId) || !sessionId || agentId !== record.agentId || sessionId !== record.sessionId) return null;
+  if (
+    !agentId ||
+    !SUPPORTED_AGENT_IDS.has(agentId) ||
+    !sessionId ||
+    agentId !== record.agentId ||
+    sessionId !== record.sessionId
+  )
+    return null;
   if (typeof record.active !== "boolean") return null;
   const state = record.state === null ? null : record.state;
   if (record.active ? !SUSTAINED_STATES.has(state) : state !== null) return null;
   if (!Number.isFinite(record.eventAt) || record.eventAt <= 0) return null;
   const validUntil = record.validUntil === null ? null : record.validUntil;
-  if (validUntil !== null && (!record.active || !Number.isFinite(validUntil) || validUntil <= record.eventAt)) return null;
+  if (
+    validUntil !== null &&
+    (!record.active || !Number.isFinite(validUntil) || validUntil <= record.eventAt)
+  )
+    return null;
   const pid = record.pid === null ? null : record.pid;
   const sourcePid = record.sourcePid === null ? null : record.sourcePid;
   if (pid !== null && !isPositivePid(pid)) return null;
   if (sourcePid !== null && !isPositivePid(sourcePid)) return null;
   if (record.active && !pid && !sourcePid) return null;
   for (const key of ["processStartIdentity", "sourceProcessStartIdentity"]) {
-    if (record[key] !== null && (typeof record[key] !== "string" || !record[key] || record[key].length > 160)) {
+    if (
+      record[key] !== null &&
+      (typeof record[key] !== "string" || !record[key] || record[key].length > 160)
+    ) {
       return null;
     }
   }
@@ -184,7 +205,9 @@ function validateRecord(record, options = {}) {
     if (!claudeConfigDir || claudeConfigDir !== record.claudeConfigDir) return null;
   }
   if (options.filePath) {
-    const expected = getLeaseFilePath(agentId, sessionId, { recoveryDir: path.dirname(options.filePath) });
+    const expected = getLeaseFilePath(agentId, sessionId, {
+      recoveryDir: path.dirname(options.filePath),
+    });
     if (!expected || path.basename(expected) !== path.basename(options.filePath)) return null;
   }
   return {
@@ -228,7 +251,9 @@ function acquireLeaseLock(filePath, options = {}) {
       fs.renameSync(pendingPath, lockPath);
       return { lockPath, ownerPath, token };
     } catch (err) {
-      try { fs.rmSync(pendingPath, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(pendingPath, { recursive: true, force: true });
+      } catch {}
       if (!err || !["EEXIST", "ENOTEMPTY", "EPERM"].includes(err.code)) return null;
       if (attempt + 1 < retryCount) sleepSync(LOCK_RETRY_MS);
     }
@@ -269,9 +294,13 @@ function getWindowsProcessStartIdentities(pids, options = {}) {
     "$rows | ConvertTo-Json -Compress",
   ].join("\n");
   try {
-    const raw = String(run("powershell.exe", [
-      "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script,
-    ], { encoding: "utf8", timeout: 3000, windowsHide: true }) || "").trim();
+    const raw = String(
+      run(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command", script],
+        { encoding: "utf8", timeout: 3000, windowsHide: true }
+      ) || ""
+    ).trim();
     if (!raw) return new Map();
     const parsed = JSON.parse(raw);
     const rows = Array.isArray(parsed) ? parsed : [parsed];
@@ -310,20 +339,26 @@ function getProcessStartIdentity(pid, options = {}) {
       const raw = fs.readFileSync(`/proc/${pid}/stat`, "utf8");
       const close = raw.lastIndexOf(")");
       if (close < 0) return null;
-      const fields = raw.slice(close + 2).trim().split(/\s+/);
+      const fields = raw
+        .slice(close + 2)
+        .trim()
+        .split(/\s+/);
       const startTicks = fields[19];
       return startTicks ? `linux:${startTicks}` : null;
     }
     if (platform === "darwin") {
       const run = typeof options.execFileSync === "function" ? options.execFileSync : execFileSync;
-      const value = String(run("ps", ["-o", "lstart=", "-p", String(pid)], {
-        encoding: "utf8",
-        timeout: 1000,
-        windowsHide: true,
-      }) || "").trim();
+      const value = String(
+        run("ps", ["-o", "lstart=", "-p", String(pid)], {
+          encoding: "utf8",
+          timeout: 1000,
+          windowsHide: true,
+        }) || ""
+      ).trim();
       return value ? `darwin:${value}` : null;
     }
-    if (platform === "win32") return getWindowsProcessStartIdentities([pid], options).get(pid) || null;
+    if (platform === "win32")
+      return getWindowsProcessStartIdentities([pid], options).get(pid) || null;
   } catch {}
   return null;
 }
@@ -331,8 +366,11 @@ function getProcessStartIdentity(pid, options = {}) {
 function keepsWindowsCacheIdentity(record, options = {}) {
   if ((options.platform || process.platform) !== "win32") return false;
   if (!record || record.active || !record.pid || !record.sourcePid) return false;
-  if (!/^win32:[1-9]\d*$/.test(record.processStartIdentity || "")
-    || !/^win32:[1-9]\d*$/.test(record.sourceProcessStartIdentity || "")) return false;
+  if (
+    !/^win32:[1-9]\d*$/.test(record.processStartIdentity || "") ||
+    !/^win32:[1-9]\d*$/.test(record.sourceProcessStartIdentity || "")
+  )
+    return false;
   const cached = readPidCacheV2(record.agentId, record.sessionId, record.cwd);
   // Cache-hit hooks have no start identity of their own. Keep this private
   // evidence for exactly the same live, interactive cache instead of expiring
@@ -344,20 +382,21 @@ function keepsWindowsCacheIdentity(record, options = {}) {
   // (sihost). When the record's source is the agent itself, the matching agent
   // PID is the stable evidence; only a different source still has to match the
   // cached anchor.
-  const sourceMatches = record.sourcePid === record.pid
-    || cached.stablePid === record.sourcePid;
-  return sourceMatches
-    && processAlive(record.pid, options) && processAlive(record.sourcePid, options);
+  const sourceMatches = record.sourcePid === record.pid || cached.stablePid === record.sourcePid;
+  return (
+    sourceMatches && processAlive(record.pid, options) && processAlive(record.sourcePid, options)
+  );
 }
 
 function pruneRecoveryLeaseFiles(dir, options = {}) {
   const now = Number.isFinite(options.now) ? options.now : Date.now();
-  const skipFilePath = typeof options.skipFilePath === "string"
-    ? path.resolve(options.skipFilePath)
-    : null;
+  const skipFilePath =
+    typeof options.skipFilePath === "string" ? path.resolve(options.skipFilePath) : null;
   let names;
   try {
-    names = fs.readdirSync(dir).filter((name) => name.startsWith(LEASE_FILE_PREFIX) && name.endsWith(".json"));
+    names = fs
+      .readdirSync(dir)
+      .filter((name) => name.startsWith(LEASE_FILE_PREFIX) && name.endsWith(".json"));
   } catch {
     return [];
   }
@@ -383,21 +422,30 @@ function pruneRecoveryLeaseFiles(dir, options = {}) {
   }
 
   for (const entry of entries) {
-    if (entry.record && !entry.record.active && now - entry.record.eventAt > TOMBSTONE_RETENTION_MS
-      && !keepsWindowsCacheIdentity(entry.record, options)) {
+    if (
+      entry.record &&
+      !entry.record.active &&
+      now - entry.record.eventAt > TOMBSTONE_RETENTION_MS &&
+      !keepsWindowsCacheIdentity(entry.record, options)
+    ) {
       entry.deleted = deleteInactiveIf(
         entry,
-        (current) => now - current.eventAt > TOMBSTONE_RETENTION_MS
-          && !keepsWindowsCacheIdentity(current, options),
+        (current) =>
+          now - current.eventAt > TOMBSTONE_RETENTION_MS &&
+          !keepsWindowsCacheIdentity(current, options)
       );
     }
   }
   let remaining = entries.filter((entry) => !entry.deleted);
   if (remaining.length > MAX_LEASE_FILES) {
     const removable = remaining.filter((entry) => entry.record && !entry.record.active);
-    for (const entry of removable) entry.keepsCacheIdentity = keepsWindowsCacheIdentity(entry.record, options);
-    removable.sort((a, b) => Number(a.keepsCacheIdentity) - Number(b.keepsCacheIdentity)
-      || a.record.eventAt - b.record.eventAt);
+    for (const entry of removable)
+      entry.keepsCacheIdentity = keepsWindowsCacheIdentity(entry.record, options);
+    removable.sort(
+      (a, b) =>
+        Number(a.keepsCacheIdentity) - Number(b.keepsCacheIdentity) ||
+        a.record.eventAt - b.record.eventAt
+    );
     for (const entry of removable) {
       if (remaining.length <= MAX_LEASE_FILES) break;
       if (deleteInactiveIf(entry, () => true)) {
@@ -422,14 +470,24 @@ function processAlive(pid, options = {}) {
 
 function cleanupOrphanedLeaseLocks(dir, options = {}) {
   let names;
-  try { names = fs.readdirSync(dir).filter((name) => name.endsWith(".json.lock")
-    && (!options.filePrefix || name.startsWith(options.filePrefix))); }
-  catch { return; }
+  try {
+    names = fs
+      .readdirSync(dir)
+      .filter(
+        (name) =>
+          name.endsWith(".json.lock") &&
+          (!options.filePrefix || name.startsWith(options.filePrefix))
+      );
+  } catch {
+    return;
+  }
   for (const name of names) {
     const lockPath = path.join(dir, name);
     const ownerPath = path.join(lockPath, "owner");
     let token = "";
-    try { token = fs.readFileSync(ownerPath, "utf8"); } catch {}
+    try {
+      token = fs.readFileSync(ownerPath, "utf8");
+    } catch {}
     const match = /^(\d+)-(\d+)-[0-9a-f]+$/.exec(token);
     if (!match) {
       if (options.requireDeadOwner === true) continue;
@@ -465,7 +523,8 @@ function classifyBody(body, options = {}) {
       backgroundTasksCount: body.background_tasks_count,
       sessionCronsCount: body.session_crons_count,
       stopHookActive: body.stop_hook_active,
-      hasFinalAssistantText: typeof body.assistant_last_output === "string" && !!body.assistant_last_output,
+      hasFinalAssistantText:
+        typeof body.assistant_last_output === "string" && !!body.assistant_last_output,
       headless: body.headless,
       env: options.env,
     };
@@ -474,7 +533,8 @@ function classifyBody(body, options = {}) {
       ...stopOptions,
       backgroundSubagentsCount: body.background_subagents_count,
     });
-    if (disposition.kind === "complete") return { active: false, state: null, validForMs: 0, terminal: true };
+    if (disposition.kind === "complete")
+      return { active: false, state: null, validForMs: 0, terminal: true };
     return {
       active: true,
       state: "working",
@@ -543,8 +603,11 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
     return { written: false, reason: "preserved-existing-evidence", filePath, record: existing };
   }
   if (classified.requireActiveExisting === true) {
-    const existingPath = getLeaseFilePath(agentId, sessionId, { recoveryDir: getRecoveryDir(options) });
-    if (!existingPath || !fs.existsSync(existingPath)) return { written: false, reason: "no-active-evidence" };
+    const existingPath = getLeaseFilePath(agentId, sessionId, {
+      recoveryDir: getRecoveryDir(options),
+    });
+    if (!existingPath || !fs.existsSync(existingPath))
+      return { written: false, reason: "no-active-evidence" };
   }
   const dir = ensureRecoveryDir(options);
   const filePath = dir ? getLeaseFilePath(agentId, sessionId, { recoveryDir: dir }) : null;
@@ -561,11 +624,14 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
   if (!lock) return { written: false, reason: "locked" };
   try {
     const existing = readLeaseFile(filePath);
-    if (classified.requireActiveExisting === true
-      && (!existing || !existing.active || existing.validUntil !== null)) {
+    if (
+      classified.requireActiveExisting === true &&
+      (!existing || !existing.active || existing.validUntil !== null)
+    ) {
       return { written: false, reason: "no-active-evidence" };
     }
-    const observedAt = Number.isFinite(options.eventAt) && options.eventAt > 0 ? options.eventAt : Date.now();
+    const observedAt =
+      Number.isFinite(options.eventAt) && options.eventAt > 0 ? options.eventAt : Date.now();
     // A half-millisecond terminal rank makes Stop/SessionEnd win ties between
     // async hook processes while still allowing same-tick SessionStart ->
     // UserPromptSubmit to become active.
@@ -586,14 +652,17 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
       ? Math.floor(body.source_pid)
       : (existing && existing.sourcePid) || null;
     if (classified.active && !pid && !sourcePid) return { written: false, reason: "missing-pid" };
-    const keptProcessIdentity = (typeof body._agentProcessStartIdentity === "string"
-      ? body._agentProcessStartIdentity
-      : null) || (pid && existing && existing.pid === pid ? existing.processStartIdentity : null);
-    const keptSourceIdentity = (typeof body._sourceProcessStartIdentity === "string"
-      ? body._sourceProcessStartIdentity
-      : null) || (sourcePid && existing && existing.sourcePid === sourcePid
-      ? existing.sourceProcessStartIdentity
-      : null);
+    const keptProcessIdentity =
+      (typeof body._agentProcessStartIdentity === "string"
+        ? body._agentProcessStartIdentity
+        : null) || (pid && existing && existing.pid === pid ? existing.processStartIdentity : null);
+    const keptSourceIdentity =
+      (typeof body._sourceProcessStartIdentity === "string"
+        ? body._sourceProcessStartIdentity
+        : null) ||
+      (sourcePid && existing && existing.sourcePid === sourcePid
+        ? existing.sourceProcessStartIdentity
+        : null);
     const identityPids = [];
     if (pid && !keptProcessIdentity) identityPids.push(pid);
     if (sourcePid && !keptSourceIdentity) identityPids.push(sourcePid);
@@ -601,8 +670,8 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
     // Windows hook adapters already took one process snapshot. Their private,
     // non-wire identity fields above are the only writer source; never spawn a
     // second PowerShell here, preserving the online=1/offline=0 contract.
-    const canQueryIdentities = platform !== "win32"
-      || typeof options.getProcessStartIdentities === "function";
+    const canQueryIdentities =
+      platform !== "win32" || typeof options.getProcessStartIdentities === "function";
     const identities = canQueryIdentities
       ? getProcessStartIdentities(identityPids, options)
       : new Map();
@@ -612,12 +681,14 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
     // the source IS the agent, but a cache hit supplies no start identity of its
     // own. Prefer the agent's identity; fall back to whatever source evidence
     // this body did carry instead of dropping it.
-    const sourceProcessStartIdentity = sourcePid && sourcePid === pid
-      ? (processStartIdentity || keptSourceIdentity || identities.get(sourcePid) || null)
-      : keptSourceIdentity || identities.get(sourcePid) || null;
-    if (classified.active && (
-      (pid && !processStartIdentity) || (sourcePid && !sourceProcessStartIdentity)
-    )) {
+    const sourceProcessStartIdentity =
+      sourcePid && sourcePid === pid
+        ? processStartIdentity || keptSourceIdentity || identities.get(sourcePid) || null
+        : keptSourceIdentity || identities.get(sourcePid) || null;
+    if (
+      classified.active &&
+      ((pid && !processStartIdentity) || (sourcePid && !sourceProcessStartIdentity))
+    ) {
       return { written: false, reason: "missing-start-identity" };
     }
     const record = {
@@ -633,15 +704,20 @@ function updateRecoveryLeaseFromStateBody(body, options = {}) {
       processStartIdentity: processStartIdentity || null,
       sourceProcessStartIdentity: sourceProcessStartIdentity || null,
       cwd: normalizeCwd(body.cwd) || (existing && existing.cwd) || "",
-      title: body.session_title_from_prompt === true
-        ? (existing && existing.title) || null
-        : normalizeTitle(body.session_title) || (existing && existing.title) || null,
+      title:
+        body.session_title_from_prompt === true
+          ? (existing && existing.title) || null
+          : normalizeTitle(body.session_title) || (existing && existing.title) || null,
     };
-    const claudeConfigDir = normalizeClaudeConfigDir(body.claude_config_dir)
-      || (existing && existing.claudeConfigDir) || null;
+    const claudeConfigDir =
+      normalizeClaudeConfigDir(body.claude_config_dir) ||
+      (existing && existing.claudeConfigDir) ||
+      null;
     if (claudeConfigDir) record.claudeConfigDir = claudeConfigDir;
     writeJsonAtomic(filePath, record);
-    try { fs.chmodSync(filePath, 0o600); } catch {}
+    try {
+      fs.chmodSync(filePath, 0o600);
+    } catch {}
     // Do not ask the directory pruner to reacquire this record's lock.
     // Every deletion path locks and re-reads, so pruning after release remains
     // safe if another hook updates the record concurrently.
@@ -670,10 +746,10 @@ function loadActiveRecoveryLeases(options = {}) {
   cleanupOrphanedLeaseLocks(dir, options);
   const names = pruneRecoveryLeaseFiles(dir, options);
   const now = Number.isFinite(options.now) ? options.now : Date.now();
-  const maxAgeMs = Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0
-    ? options.maxAgeMs
-    : MAX_LEASE_AGE_MS;
-  const isAgentEnabled = typeof options.isAgentEnabled === "function" ? options.isAgentEnabled : () => true;
+  const maxAgeMs =
+    Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0 ? options.maxAgeMs : MAX_LEASE_AGE_MS;
+  const isAgentEnabled =
+    typeof options.isAgentEnabled === "function" ? options.isAgentEnabled : () => true;
   const identityPids = [];
   for (const name of names) {
     const record = readLeaseFile(path.join(dir, name));
@@ -692,7 +768,10 @@ function loadActiveRecoveryLeases(options = {}) {
       try {
         const current = lock ? readLeaseFile(filePath) : null;
         if (current && current.active && now - current.eventAt > maxAgeMs) fs.unlinkSync(filePath);
-      } catch {} finally { releaseLeaseLock(lock); }
+      } catch {
+      } finally {
+        releaseLeaseLock(lock);
+      }
       continue;
     }
     // A quiet-window Stop is provisional rather than durable evidence. The
@@ -704,30 +783,48 @@ function loadActiveRecoveryLeases(options = {}) {
         const lock = acquireLeaseLock(filePath);
         try {
           const current = lock ? readLeaseFile(filePath) : null;
-          if (current && current.active && current.validUntil !== null && current.validUntil <= now) {
+          if (
+            current &&
+            current.active &&
+            current.validUntil !== null &&
+            current.validUntil <= now
+          ) {
             fs.unlinkSync(filePath);
           }
-        } catch {} finally { releaseLeaseLock(lock); }
+        } catch {
+        } finally {
+          releaseLeaseLock(lock);
+        }
       }
       continue;
     }
     if (!isAgentEnabled(record.agentId)) continue;
-    if ((record.pid && !processAlive(record.pid, options))
-      || (record.sourcePid && !processAlive(record.sourcePid, options))) {
+    if (
+      (record.pid && !processAlive(record.pid, options)) ||
+      (record.sourcePid && !processAlive(record.sourcePid, options))
+    ) {
       const lock = acquireLeaseLock(filePath);
       try {
         const current = lock ? readLeaseFile(filePath) : null;
-        if (current && current.active && (
-          (current.pid && !processAlive(current.pid, options))
-          || (current.sourcePid && !processAlive(current.sourcePid, options))
-        )) fs.unlinkSync(filePath);
-      } catch {} finally { releaseLeaseLock(lock); }
+        if (
+          current &&
+          current.active &&
+          ((current.pid && !processAlive(current.pid, options)) ||
+            (current.sourcePid && !processAlive(current.sourcePid, options)))
+        )
+          fs.unlinkSync(filePath);
+      } catch {
+      } finally {
+        releaseLeaseLock(lock);
+      }
       continue;
     }
-    if (requireStartIdentity && (
-      (record.pid && !record.processStartIdentity)
-      || (record.sourcePid && !record.sourceProcessStartIdentity)
-    )) continue;
+    if (
+      requireStartIdentity &&
+      ((record.pid && !record.processStartIdentity) ||
+        (record.sourcePid && !record.sourceProcessStartIdentity))
+    )
+      continue;
     if (record.processStartIdentity) {
       const current = currentIdentities.get(record.pid);
       if (!current || current !== record.processStartIdentity) continue;

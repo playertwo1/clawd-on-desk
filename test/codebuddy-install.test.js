@@ -101,21 +101,23 @@ describe("CodeBuddy hook installer", () => {
     const settingsPath = makeTempSettingsFile({});
 
     assert.throws(
-      () => registerCodeBuddyHooks({
-        silent: true,
-        settingsPath,
-        nodeBin: "/usr/local/bin/node",
-        permissionTarget: { mode: "custom", url: "file:///tmp/permission" },
-      }),
+      () =>
+        registerCodeBuddyHooks({
+          silent: true,
+          settingsPath,
+          nodeBin: "/usr/local/bin/node",
+          permissionTarget: { mode: "custom", url: "file:///tmp/permission" },
+        }),
       /http\(s\) URL/
     );
     assert.throws(
-      () => registerCodeBuddyHooks({
-        silent: true,
-        settingsPath,
-        nodeBin: "/usr/local/bin/node",
-        permissionTarget: { mode: "custom", url: "" },
-      }),
+      () =>
+        registerCodeBuddyHooks({
+          silent: true,
+          settingsPath,
+          nodeBin: "/usr/local/bin/node",
+          permissionTarget: { mode: "custom", url: "" },
+        }),
       /requires an http\(s\) URL/
     );
   });
@@ -125,7 +127,11 @@ describe("CodeBuddy hook installer", () => {
     registerCodeBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
     const contentBefore = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerCodeBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerCodeBuddyHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -135,10 +141,12 @@ describe("CodeBuddy hook installer", () => {
   it("updates stale hook paths in nested format", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/old/node" "/old/path/codebuddy-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"/old/node" "/old/path/codebuddy-hook.js"' }],
+          },
+        ],
       },
     });
 
@@ -178,17 +186,27 @@ describe("CodeBuddy hook installer", () => {
   it("preserves existing node path from nested format when detection fails", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/codebuddy-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command:
+                  '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/codebuddy-hook.js"',
+              },
+            ],
+          },
+        ],
       },
     });
 
     registerCodeBuddyHooks({ silent: true, settingsPath, nodeBin: null });
 
     const settings = readJson(settingsPath);
-    assert.ok(settings.hooks.Stop[0].hooks[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node"));
+    assert.ok(
+      settings.hooks.Stop[0].hooks[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node")
+    );
   });
 
   it("preserves existing node path from flat format when detection fails", () => {
@@ -211,10 +229,12 @@ describe("CodeBuddy hook installer", () => {
     const stale = "http://127.0.0.1:23337/permission";
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [{ type: "http", url: stale, timeout: 600 }],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [{ type: "http", url: stale, timeout: 600 }],
+          },
+        ],
       },
     });
 
@@ -235,12 +255,14 @@ describe("CodeBuddy hook installer", () => {
   it("migrates a flat legacy-name local hook to the versioned marker", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          name: "clawd",
-          type: "http",
-          url: "http://127.0.0.1:23337/permission",
-          timeout: 27,
-        }],
+        PermissionRequest: [
+          {
+            name: "clawd",
+            type: "http",
+            url: "http://127.0.0.1:23337/permission",
+            timeout: 27,
+          },
+        ],
       },
     });
 
@@ -275,14 +297,18 @@ describe("CodeBuddy hook installer", () => {
     assert.strictEqual(result.added, 9);
     const settings = readJson(settingsPath);
     assert.deepStrictEqual(settings.hooks.PermissionRequest[0].hooks, [foreign]);
-    const managed = settings.hooks.PermissionRequest
-      .flatMap((entry) => entry.hooks || [])
-      .filter((hook) => __test.isManagedPermissionUrl(hook.url));
+    const managed = settings.hooks.PermissionRequest.flatMap((entry) => entry.hooks || []).filter(
+      (hook) => __test.isManagedPermissionUrl(hook.url)
+    );
     assert.strictEqual(managed.length, 1);
 
     // Second run must not churn: managed entry matched, foreign still intact.
     const contentBefore = fs.readFileSync(settingsPath, "utf8");
-    const again = registerCodeBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const again = registerCodeBuddyHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
     assert.strictEqual(again.added, 0);
     assert.strictEqual(again.updated, 0);
     assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), contentBefore);
@@ -291,14 +317,19 @@ describe("CodeBuddy hook installer", () => {
   it("leaves a foreign flat-format PermissionRequest URL untouched", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{ type: "http", url: "http://localhost:23333/permission", timeout: 600 }],
+        PermissionRequest: [
+          { type: "http", url: "http://localhost:23333/permission", timeout: 600 },
+        ],
       },
     });
 
     registerCodeBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
 
     const settings = readJson(settingsPath);
-    assert.strictEqual(settings.hooks.PermissionRequest[0].url, "http://localhost:23333/permission");
+    assert.strictEqual(
+      settings.hooks.PermissionRequest[0].url,
+      "http://localhost:23333/permission"
+    );
     const nested = settings.hooks.PermissionRequest.filter((entry) => Array.isArray(entry.hooks));
     assert.strictEqual(nested.length, 1);
     assert.ok(__test.isManagedPermissionUrl(nested[0].hooks[0].url));
@@ -385,15 +416,19 @@ describe("CodeBuddy hook installer", () => {
   it("repairs an invalid marker-owned URL in preserve mode without blocking command hooks", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [{
-            name: CLAWD_PERMISSION_HOOK_NAME,
-            type: "http",
-            url: "ws://relay.internal/permission",
-            timeout: 30,
-          }],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                name: CLAWD_PERMISSION_HOOK_NAME,
+                type: "http",
+                url: "ws://relay.internal/permission",
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -417,14 +452,18 @@ describe("CodeBuddy hook installer", () => {
   it("repairs a marker-owned hook with no URL instead of appending a duplicate", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [{
-            name: CLAWD_PERMISSION_HOOK_NAME,
-            type: "http",
-            timeout: 30,
-          }],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                name: CLAWD_PERMISSION_HOOK_NAME,
+                type: "http",
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -444,16 +483,20 @@ describe("CodeBuddy hook installer", () => {
   it("uses explicit local/custom targets while preserving adjacent hook fields", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [{
-            name: CLAWD_PERMISSION_HOOK_NAME,
-            type: "http",
-            url: "https://old.example/permission",
-            timeout: 30,
-            headers: { "x-keep": "yes" },
-          }],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                name: CLAWD_PERMISSION_HOOK_NAME,
+                type: "http",
+                url: "https://old.example/permission",
+                timeout: 30,
+                headers: { "x-keep": "yes" },
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -483,68 +526,83 @@ describe("CodeBuddy hook installer", () => {
   it("unregister removes versioned-marker custom URLs but keeps legacy-name foreign URLs", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [
-            {
-              name: CLAWD_PERMISSION_HOOK_NAME,
-              type: "http",
-              url: "https://approval.example/permission",
-              timeout: 600,
-            },
-            {
-              name: "clawd",
-              type: "http",
-              url: "https://foreign.example/permission",
-              timeout: 30,
-            },
-          ],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                name: CLAWD_PERMISSION_HOOK_NAME,
+                type: "http",
+                url: "https://approval.example/permission",
+                timeout: 600,
+              },
+              {
+                name: "clawd",
+                type: "http",
+                url: "https://foreign.example/permission",
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
     const result = unregisterCodeBuddyHooks({ silent: true, settingsPath });
 
     assert.strictEqual(result.removed, 1);
-    assert.deepStrictEqual(readJson(settingsPath).hooks.PermissionRequest[0].hooks, [{
-      name: "clawd",
-      type: "http",
-      url: "https://foreign.example/permission",
-      timeout: 30,
-    }]);
+    assert.deepStrictEqual(readJson(settingsPath).hooks.PermissionRequest[0].hooks, [
+      {
+        name: "clawd",
+        type: "http",
+        url: "https://foreign.example/permission",
+        timeout: 30,
+      },
+    ]);
   });
 
   it("parses explicit CLI permission targets and defaults to preserve", () => {
     assert.deepStrictEqual(__test.parsePermissionTargetArgv([]), { mode: "preserve" });
-    assert.deepStrictEqual(__test.parsePermissionTargetArgv(["--permission-url", "local"]), { mode: "local" });
-    assert.deepStrictEqual(__test.parsePermissionTargetArgv(["--permission-url", "preserve"]), { mode: "preserve" });
+    assert.deepStrictEqual(__test.parsePermissionTargetArgv(["--permission-url", "local"]), {
+      mode: "local",
+    });
+    assert.deepStrictEqual(__test.parsePermissionTargetArgv(["--permission-url", "preserve"]), {
+      mode: "preserve",
+    });
     assert.deepStrictEqual(
       __test.parsePermissionTargetArgv(["--permission-url", "https://approval.example/permission"]),
       { mode: "custom", url: "https://approval.example/permission" }
     );
     assert.throws(() => __test.parsePermissionTargetArgv(["--permission-url"]), /requires/);
-    assert.throws(() => __test.parsePermissionTargetArgv(["--permission-url", "file:\/\/bad"]), /http\(s\)/);
+    assert.throws(
+      () => __test.parsePermissionTargetArgv(["--permission-url", "file:\/\/bad"]),
+      /http\(s\)/
+    );
   });
 
   it("unregister removes only managed command hooks and managed PermissionRequest URLs", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [
-            { type: "command", command: '"/node" "/clawd/codebuddy-hook.js"' },
-            { type: "command", command: "echo keep" },
-          ],
-        }],
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [
-            { type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 },
-            { type: "http", url: "http://127.0.0.1:9999/permission", timeout: 600 },
-            { type: "http", url: "http://127.0.0.1:23333/permission?user=1", timeout: 600 },
-            { type: "http", url: "http://localhost:23333/permission", timeout: 600 },
-          ],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "command", command: '"/node" "/clawd/codebuddy-hook.js"' },
+              { type: "command", command: "echo keep" },
+            ],
+          },
+        ],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 },
+              { type: "http", url: "http://127.0.0.1:9999/permission", timeout: 600 },
+              { type: "http", url: "http://127.0.0.1:23333/permission?user=1", timeout: 600 },
+              { type: "http", url: "http://localhost:23333/permission", timeout: 600 },
+            ],
+          },
+        ],
       },
     });
 
@@ -553,15 +611,20 @@ describe("CodeBuddy hook installer", () => {
     assert.strictEqual(result.removed, 2);
     assert.strictEqual(result.changed, true);
     const settings = readJson(settingsPath);
-    assert.deepStrictEqual(settings.hooks.Stop, [{
-      matcher: "",
-      hooks: [{ type: "command", command: "echo keep" }],
-    }]);
-    assert.deepStrictEqual(settings.hooks.PermissionRequest[0].hooks.map((hook) => hook.url), [
-      "http://127.0.0.1:9999/permission",
-      "http://127.0.0.1:23333/permission?user=1",
-      "http://localhost:23333/permission",
+    assert.deepStrictEqual(settings.hooks.Stop, [
+      {
+        matcher: "",
+        hooks: [{ type: "command", command: "echo keep" }],
+      },
     ]);
+    assert.deepStrictEqual(
+      settings.hooks.PermissionRequest[0].hooks.map((hook) => hook.url),
+      [
+        "http://127.0.0.1:9999/permission",
+        "http://127.0.0.1:23333/permission?user=1",
+        "http://localhost:23333/permission",
+      ]
+    );
     assert.strictEqual(listCleanupBackups(settingsPath).length, 1);
   });
 
@@ -569,7 +632,10 @@ describe("CodeBuddy hook installer", () => {
     assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23333/permission"), true);
     assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23337/permission"), true);
     assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23338/permission"), false);
-    assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23333/permission?x=1"), false);
+    assert.strictEqual(
+      __test.isManagedPermissionUrl("http://127.0.0.1:23333/permission?x=1"),
+      false
+    );
     assert.strictEqual(__test.isManagedPermissionUrl("http://localhost:23333/permission"), false);
   });
 });

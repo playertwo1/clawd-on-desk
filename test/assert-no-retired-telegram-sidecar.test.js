@@ -60,11 +60,13 @@ test("a retired source hidden inside a real app.asar hard-fails", async (t) => {
   fs.rmSync(source, { recursive: true, force: true });
 
   const report = inspectRetiredTelegramSidecar({ resourcesRoot: root });
-  assert.deepEqual(report.errors, [{
-    code: "retired-telegram-sidecar-present",
-    path: "src/telegram-approval-sidecar.js",
-    source: "app.asar",
-  }]);
+  assert.deepEqual(report.errors, [
+    {
+      code: "retired-telegram-sidecar-present",
+      path: "src/telegram-approval-sidecar.js",
+      source: "app.asar",
+    },
+  ]);
 });
 
 test("a missing app.asar hard-fails instead of silently skipping archive inspection", (t) => {
@@ -74,7 +76,7 @@ test("a missing app.asar hard-fails instead of silently skipping archive inspect
 
   assert.throws(
     () => inspectRetiredTelegramSidecar({ resourcesRoot: root }),
-    /Required app\.asar does not exist/,
+    /Required app\.asar does not exist/
   );
 });
 
@@ -97,8 +99,8 @@ test("a retired executable anywhere under resources hard-fails", async (t) => {
 test("CLI parser requires an explicit resources root", () => {
   assert.throws(() => parseArgs([]), /--resources-root is required/);
   assert.throws(() => parseArgs(["--wat"]), /Unknown argument/);
-  assert.deepEqual(
-    parseArgs(["--resources-root", "dist/resources", "--output", "report.json"]),
-    { resourcesRoot: "dist/resources", output: "report.json" },
-  );
+  assert.deepEqual(parseArgs(["--resources-root", "dist/resources", "--output", "report.json"]), {
+    resourcesRoot: "dist/resources",
+    output: "report.json",
+  });
 });

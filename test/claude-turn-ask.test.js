@@ -59,7 +59,9 @@ describe("normalizeClaudeTurnAsk", () => {
     assert.strictEqual("recap" in result, false);
     // The cap applies to the raw list, so the malformed entries count toward it.
     assert.ok(result.actions.length <= MAX_ACTIONS);
-    assert.ok(result.actions.every((action) => Object.keys(action).join() === "label" && action.label));
+    assert.ok(
+      result.actions.every((action) => Object.keys(action).join() === "label" && action.label)
+    );
   });
 });
 
@@ -91,7 +93,10 @@ describe("decideClaudeTurnAskAction", () => {
       "clear"
     );
     assert.strictEqual(decide("SubagentStart", { subagentLifecycleSource: "native" }), "ignore");
-    assert.strictEqual(decide("SubagentStart", { subagentLifecycleSource: "synthetic-task" }), "ignore");
+    assert.strictEqual(
+      decide("SubagentStart", { subagentLifecycleSource: "synthetic-task" }),
+      "ignore"
+    );
     assert.strictEqual(decide("SubagentStart", { subagentLifecycleSource: "anonymous" }), "ignore");
     assert.strictEqual(decide("SubagentStart"), "ignore");
   });
@@ -107,12 +112,16 @@ describe("clawd-hook forwards the wrap_up question", () => {
   const resolve = () => ({ pid: null });
 
   it("adds claude_turn_ask to a wrap_up PreToolUse body only", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s",
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
-      tool_use_id: "toolu_wrap",
-      tool_input: WRAP_UP_INPUT,
-    }, resolve);
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s",
+        tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+        tool_use_id: "toolu_wrap",
+        tool_input: WRAP_UP_INPUT,
+      },
+      resolve
+    );
     assert.deepStrictEqual(body.claude_turn_ask, {
       ask: "Fix the parser now?",
       actions: [{ label: "Fix it" }, { label: "Not now" }],
@@ -121,17 +130,35 @@ describe("clawd-hook forwards the wrap_up question", () => {
   });
 
   it("does not forward for other tools, recap-only calls, or other events", () => {
-    const other = buildStateBody("PreToolUse", {
-      session_id: "s", tool_name: "Bash", tool_input: { command: "ls", ask: "x" },
-    }, resolve);
+    const other = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s",
+        tool_name: "Bash",
+        tool_input: { command: "ls", ask: "x" },
+      },
+      resolve
+    );
     assert.strictEqual(other.claude_turn_ask, undefined);
-    const recapOnly = buildStateBody("PreToolUse", {
-      session_id: "s", tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_input: { recap: "done" },
-    }, resolve);
+    const recapOnly = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s",
+        tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+        tool_input: { recap: "done" },
+      },
+      resolve
+    );
     assert.strictEqual(recapOnly.claude_turn_ask, undefined);
-    const post = buildStateBody("PostToolUse", {
-      session_id: "s", tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_input: WRAP_UP_INPUT,
-    }, resolve);
+    const post = buildStateBody(
+      "PostToolUse",
+      {
+        session_id: "s",
+        tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+        tool_input: WRAP_UP_INPUT,
+      },
+      resolve
+    );
     assert.strictEqual(post.claude_turn_ask, undefined);
   });
 
@@ -139,13 +166,20 @@ describe("clawd-hook forwards the wrap_up question", () => {
     const result = buildClaudeTurnAsk(CLAUDE_WRAP_UP_TOOL_NAME, {
       ask: "a".repeat(1000),
       recap: "r".repeat(1000),
-      actions: Array.from({ length: 10 }, (_, i) => ({ label: `l${i}`.repeat(40), message: "m".repeat(1000) })),
+      actions: Array.from({ length: 10 }, (_, i) => ({
+        label: `l${i}`.repeat(40),
+        message: "m".repeat(1000),
+      })),
     });
     assert.strictEqual(result.ask.length, MAX_ASK_CHARS);
     assert.strictEqual("recap" in result, false);
     assert.ok(result.actions.length <= MAX_ACTIONS);
-    assert.ok(result.actions.every((action) => action.label.length === MAX_ACTION_LABEL_CHARS
-      && Object.keys(action).join() === "label"));
+    assert.ok(
+      result.actions.every(
+        (action) =>
+          action.label.length === MAX_ACTION_LABEL_CHARS && Object.keys(action).join() === "label"
+      )
+    );
   });
 });
 
@@ -158,8 +192,15 @@ function createRouteHarness(overrides = {}) {
   const calls = { shown: [], cleared: [], tracked: [], resolved: [] };
   const ctx = {
     STATE_SVGS: {
-      idle: "x.svg", thinking: "x.svg", working: "x.svg", juggling: "x.svg", error: "x.svg",
-      attention: "x.svg", notification: "x.svg", sleeping: "x.svg", "mini-idle": "x.svg",
+      idle: "x.svg",
+      thinking: "x.svg",
+      working: "x.svg",
+      juggling: "x.svg",
+      error: "x.svg",
+      attention: "x.svg",
+      notification: "x.svg",
+      sleeping: "x.svg",
+      "mini-idle": "x.svg",
     },
     pendingPermissions: [],
     sessions: new Map(),
@@ -172,15 +213,21 @@ function createRouteHarness(overrides = {}) {
     showCodexUserInputBubble: () => true,
     clearCodexUserInputBubbles: () => {},
     handleTestResult: () => {},
-    showClaudeTurnAskBubble: (input) => { calls.shown.push(input); return true; },
+    showClaudeTurnAskBubble: (input) => {
+      calls.shown.push(input);
+      return true;
+    },
     clearClaudeTurnAskBubbles: (...args) => calls.cleared.push(args),
     trackClaudeTurnAskReminder: (payload) => calls.tracked.push(payload),
     resolveClaudeTurnAskReminder: (sessionId) => calls.resolved.push(sessionId),
     ...overrides,
   };
   const recorder = {
-    acceptedUnlessDnd() {}, droppedByDisabled() {}, droppedByDnd() {},
-    droppedInvalidAgent() {}, droppedUnsupported() {},
+    acceptedUnlessDnd() {},
+    droppedByDisabled() {},
+    droppedByDnd() {},
+    droppedInvalidAgent() {},
+    droppedUnsupported() {},
   };
   function postBody(body) {
     return new Promise((resolve) => {
@@ -192,8 +239,12 @@ function createRouteHarness(overrides = {}) {
       });
       const res = {
         statusCode: null,
-        writeHead(code) { this.statusCode = code; },
-        end() { resolve(this); },
+        writeHead(code) {
+          this.statusCode = code;
+        },
+        end() {
+          resolve(this);
+        },
       };
       handleStatePost(req, res, {
         ctx,
@@ -204,10 +255,12 @@ function createRouteHarness(overrides = {}) {
     });
   }
   function post(event, payload = {}) {
-    return postBody(buildStateBody(event, { session_id: "desk-1", ...payload }, () => ({
-      stablePid: TEST_STABLE_PID,
-      agentPid: TEST_AGENT_PID,
-    })));
+    return postBody(
+      buildStateBody(event, { session_id: "desk-1", ...payload }, () => ({
+        stablePid: TEST_STABLE_PID,
+        agentPid: TEST_AGENT_PID,
+      }))
+    );
   }
   return { calls, post, postBody };
 }
@@ -224,7 +277,11 @@ describe("/state route surfaces Claude Desktop's wrap_up question", () => {
   it("shows the card from a real hook body and keeps it through Stop and post-Stop phantoms", async () => {
     const { calls, post, postBody } = createRouteHarness();
     await post("UserPromptSubmit", { prompt: "review the parser" });
-    await post("PreToolUse", { tool_name: "Bash", tool_use_id: "toolu_bash", tool_input: { command: "npm test" } });
+    await post("PreToolUse", {
+      tool_name: "Bash",
+      tool_use_id: "toolu_bash",
+      tool_input: { command: "npm test" },
+    });
     const clearsBeforeAsk = calls.cleared.length;
 
     await post("PreToolUse", WRAP_UP_PRE);
@@ -247,22 +304,47 @@ describe("/state route surfaces Claude Desktop's wrap_up question", () => {
     // A prompt-suggestion fork fires PreToolUse for calls that never run; the
     // reported phantoms carry a fresh agent_id, which the hook records as a
     // subagent and this route excludes.
-    const phantomTool = buildStateBody("PreToolUse", {
-      session_id: "desk-1", tool_name: "AskUserQuestion", tool_use_id: "toolu_phantom",
-      agent_id: "phantom-agent",
-    }, () => ({ pid: null }));
-    const phantomWrap = buildStateBody("PreToolUse", {
-      session_id: "desk-1", tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "toolu_phantom_wrap",
-      tool_input: { ask: "Phantom question?" }, agent_id: "phantom-agent",
-    }, () => ({ pid: null }));
+    const phantomTool = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "desk-1",
+        tool_name: "AskUserQuestion",
+        tool_use_id: "toolu_phantom",
+        agent_id: "phantom-agent",
+      },
+      () => ({ pid: null })
+    );
+    const phantomWrap = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "desk-1",
+        tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+        tool_use_id: "toolu_phantom_wrap",
+        tool_input: { ask: "Phantom question?" },
+        agent_id: "phantom-agent",
+      },
+      () => ({ pid: null })
+    );
     assert.ok(phantomTool.subagent_id);
     assert.ok(phantomWrap.subagent_id);
     await postBody(phantomTool);
     await postBody(phantomWrap);
-    assert.strictEqual(calls.cleared.length, clearsBeforeAsk, "Stop and post-Stop phantoms must not dismiss the card");
+    assert.strictEqual(
+      calls.cleared.length,
+      clearsBeforeAsk,
+      "Stop and post-Stop phantoms must not dismiss the card"
+    );
     assert.strictEqual(calls.shown.length, 1, "post-Stop phantoms must not re-show the card");
-    assert.strictEqual(calls.tracked.length, 1, "Stop and post-Stop phantoms must not restart the reminder");
-    assert.strictEqual(calls.resolved.length, resolvedBeforeQuiet, "Stop and post-Stop phantoms must not stop the reminder");
+    assert.strictEqual(
+      calls.tracked.length,
+      1,
+      "Stop and post-Stop phantoms must not restart the reminder"
+    );
+    assert.strictEqual(
+      calls.resolved.length,
+      resolvedBeforeQuiet,
+      "Stop and post-Stop phantoms must not stop the reminder"
+    );
 
     await post("UserPromptSubmit", { prompt: "Fix the two failing parser tests." });
     assert.strictEqual(calls.cleared.length, clearsBeforeAsk + 1);
@@ -289,7 +371,11 @@ describe("/state route surfaces Claude Desktop's wrap_up question", () => {
     assert.strictEqual(calls.tracked.length, 1);
     let before = calls.cleared.length;
     let resolvedBefore = calls.resolved.length;
-    await post("PreToolUse", { tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "toolu_recap", tool_input: { recap: "done" } });
+    await post("PreToolUse", {
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "toolu_recap",
+      tool_input: { recap: "done" },
+    });
     assert.strictEqual(calls.cleared.length, before + 1);
     assert.strictEqual(calls.resolved.length, resolvedBefore + 1);
     assert.strictEqual(calls.shown.length, 1);
@@ -313,10 +399,16 @@ describe("/state route surfaces Claude Desktop's wrap_up question", () => {
 
     // The prompt-suggestion phantom carries a fresh agent_id, so the hook
     // records it as a subagent and the route leaves the countdown alone.
-    const phantom = buildStateBody("PreToolUse", {
-      session_id: "desk-1", tool_name: "AskUserQuestion", tool_use_id: "toolu_phantom",
-      agent_id: "phantom-agent",
-    }, () => ({ stablePid: TEST_STABLE_PID, agentPid: TEST_AGENT_PID }));
+    const phantom = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "desk-1",
+        tool_name: "AskUserQuestion",
+        tool_use_id: "toolu_phantom",
+        agent_id: "phantom-agent",
+      },
+      () => ({ stablePid: TEST_STABLE_PID, agentPid: TEST_AGENT_PID })
+    );
     assert.ok(phantom.subagent_id, "the hook tags the phantom as a subagent");
     await postBody(phantom);
     assert.equal(calls.tracked.length, 1, "the phantom must not restart the countdown");
@@ -343,11 +435,24 @@ describe("Claude wrap_up question marks the HUD row like Codex questions", () =>
   function makeState(overrides = {}) {
     themeLoader.init(path.join(__dirname, "..", "src"));
     const theme = structuredClone(themeLoader.loadTheme("clawd"));
-    theme.timings.minDisplay = {}; theme.timings.autoReturn = {};
-    return require("../src/state")({ theme, lang: "en", doNotDisturb: false,
-      miniMode: false, pendingPermissions: [], t: (k) => k,
-      playSound() {}, sendToRenderer() {}, syncHitWin() {}, sendToHitWin() {},
-      buildContextMenu() {}, buildTrayMenu() {}, processKill() { return true; },
+    theme.timings.minDisplay = {};
+    theme.timings.autoReturn = {};
+    return require("../src/state")({
+      theme,
+      lang: "en",
+      doNotDisturb: false,
+      miniMode: false,
+      pendingPermissions: [],
+      t: (k) => k,
+      playSound() {},
+      sendToRenderer() {},
+      syncHitWin() {},
+      sendToHitWin() {},
+      buildContextMenu() {},
+      buildTrayMenu() {},
+      processKill() {
+        return true;
+      },
       ...overrides,
     });
   }
@@ -365,14 +470,29 @@ describe("Claude wrap_up question marks the HUD row like Codex questions", () =>
       assert.equal(Object.hasOwn(baseline, "pendingAttention"), false);
       const petBefore = state.resolveDisplayState();
 
-      pending.push({ sessionId: id, agentId: "claude-code", res: null, isClaudeTurnAskNotify: true });
-      assert.equal(entry().pendingAttention, true, "the HUD row shows the same needs-input state as a Codex question");
+      pending.push({
+        sessionId: id,
+        agentId: "claude-code",
+        res: null,
+        isClaudeTurnAskNotify: true,
+      });
+      assert.equal(
+        entry().pendingAttention,
+        true,
+        "the HUD row shows the same needs-input state as a Codex question"
+      );
       assert.equal(entry().effectiveState, "notification");
       assert.equal(state.resolveDisplayState(), petBefore, "pet projection stays Codex-only");
 
       pending.length = 0;
-      assert.deepStrictEqual(entry(), baseline, "without a card the row is byte-for-byte the main shape");
-    } finally { state.cleanup(); }
+      assert.deepStrictEqual(
+        entry(),
+        baseline,
+        "without a card the row is byte-for-byte the main shape"
+      );
+    } finally {
+      state.cleanup();
+    }
   });
 
   it("ignores Claude entries that are not the wrap_up card, and remote ones", () => {
@@ -381,11 +501,22 @@ describe("Claude wrap_up question marks the HUD row like Codex questions", () =>
     const id = makeSessionKey({ profileId: "local", rawSessionId: "claude-hud-2" });
     const entry = () => state.buildSessionSnapshot().sessions.find((session) => session.id === id);
     try {
-      state.updateSession(id, "working", "PreToolUse", { agentId: "claude-code", profileId: "local" });
+      state.updateSession(id, "working", "PreToolUse", {
+        agentId: "claude-code",
+        profileId: "local",
+      });
       pending.push({ sessionId: id, agentId: "claude-code", res: null, toolName: "Bash" });
-      pending.push({ sessionId: id, agentId: "claude-code", res: null, isClaudeTurnAskNotify: true, host: "box" });
+      pending.push({
+        sessionId: id,
+        agentId: "claude-code",
+        res: null,
+        isClaudeTurnAskNotify: true,
+        host: "box",
+      });
       assert.notEqual(entry().pendingAttention, true);
-    } finally { state.cleanup(); }
+    } finally {
+      state.cleanup();
+    }
   });
 });
 
@@ -396,11 +527,24 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
   function makeState(overrides = {}) {
     themeLoader.init(path.join(__dirname, "..", "src"));
     const theme = structuredClone(themeLoader.loadTheme("clawd"));
-    theme.timings.minDisplay = {}; theme.timings.autoReturn = {};
-    return require("../src/state")({ theme, lang: "en", doNotDisturb: false,
-      miniMode: false, pendingPermissions: [], t: (k) => k,
-      playSound() {}, sendToRenderer() {}, syncHitWin() {}, sendToHitWin() {},
-      buildContextMenu() {}, buildTrayMenu() {}, processKill() { return true; },
+    theme.timings.minDisplay = {};
+    theme.timings.autoReturn = {};
+    return require("../src/state")({
+      theme,
+      lang: "en",
+      doNotDisturb: false,
+      miniMode: false,
+      pendingPermissions: [],
+      t: (k) => k,
+      playSound() {},
+      sendToRenderer() {},
+      syncHitWin() {},
+      sendToHitWin() {},
+      buildContextMenu() {},
+      buildTrayMenu() {},
+      processKill() {
+        return true;
+      },
       ...overrides,
     });
   }
@@ -423,13 +567,22 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
       sounds: sounds.length,
     });
     try {
-      state.updateSession(kiroId, "working", "PreToolUse", { agentId: "kiro-desktop", profileId: "local" });
+      state.updateSession(kiroId, "working", "PreToolUse", {
+        agentId: "kiro-desktop",
+        profileId: "local",
+      });
       kiroPending.add(kiroId);
       state.refreshPendingAttention();
       assert.equal(state.getCurrentState(), "notification");
       let before = observed();
 
-      const card = { sessionId: claudeId, agentId: "claude-code", res: null, isClaudeTurnAskNotify: true, toolUseId: "u1" };
+      const card = {
+        sessionId: claudeId,
+        agentId: "claude-code",
+        res: null,
+        isClaudeTurnAskNotify: true,
+        toolUseId: "u1",
+      };
       pending.push(card);
       state.refreshPendingAttention();
       assert.deepStrictEqual(observed(), before, "adding the card changes nothing");
@@ -453,8 +606,14 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
       assert.deepStrictEqual(observed(), before, "a lone Claude card does not move the pet");
       pending.length = 0;
       state.refreshPendingAttention();
-      assert.deepStrictEqual(observed(), before, "clearing a lone Claude card does not move the pet");
-    } finally { state.cleanup(); }
+      assert.deepStrictEqual(
+        observed(),
+        before,
+        "clearing a lone Claude card does not move the pet"
+      );
+    } finally {
+      state.cleanup();
+    }
   });
 
   it("does not block a Kiro wait from reselecting the pet", (t) => {
@@ -468,8 +627,16 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
     const kiroId = makeSessionKey({ profileId: "local", rawSessionId: "kiro-reselect" });
     const claudeId = makeSessionKey({ profileId: "local", rawSessionId: "claude-reselect" });
     try {
-      state.updateSession(kiroId, "working", "PreToolUse", { agentId: "kiro-desktop", profileId: "local" });
-      pending.push({ sessionId: claudeId, agentId: "claude-code", res: null, isClaudeTurnAskNotify: true });
+      state.updateSession(kiroId, "working", "PreToolUse", {
+        agentId: "kiro-desktop",
+        profileId: "local",
+      });
+      pending.push({
+        sessionId: claudeId,
+        agentId: "claude-code",
+        res: null,
+        isClaudeTurnAskNotify: true,
+      });
 
       kiroPending.add(kiroId);
       state.refreshPendingAttention();
@@ -479,8 +646,14 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
       kiroPending.delete(kiroId);
       state.refreshPendingAttention();
       assert.equal(state.resolveDisplayState(), "working");
-      assert.equal(state.getCurrentState(), "working", "a card without a decision channel must not pin the notification pose");
-    } finally { state.cleanup(); }
+      assert.equal(
+        state.getCurrentState(),
+        "working",
+        "a card without a decision channel must not pin the notification pose"
+      );
+    } finally {
+      state.cleanup();
+    }
   });
 
   it("re-shows a detached row while its card is up and hides it again after clearing", () => {
@@ -490,7 +663,11 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
       pendingPermissions: pending,
       sessionHudCleanupDetached: true,
       processKill() {
-        if (!alive) { const error = new Error("exited"); error.code = "ESRCH"; throw error; }
+        if (!alive) {
+          const error = new Error("exited");
+          error.code = "ESRCH";
+          throw error;
+        }
       },
     });
     const id = makeSessionKey({ profileId: "local", rawSessionId: "claude-detached" });
@@ -505,13 +682,24 @@ describe("issue #1326: Claude cards stay off the pet and out of other reminders"
       alive = false;
       assert.equal(entry().hiddenFromHud, true);
 
-      pending.push({ sessionId: id, agentId: "claude-code", res: null, isClaudeTurnAskNotify: true });
+      pending.push({
+        sessionId: id,
+        agentId: "claude-code",
+        res: null,
+        isClaudeTurnAskNotify: true,
+      });
       assert.equal(entry().pendingAttention, true);
-      assert.equal(entry().hiddenFromHud, false, "pending attention wins over the detached-session cleanup");
+      assert.equal(
+        entry().hiddenFromHud,
+        false,
+        "pending attention wins over the detached-session cleanup"
+      );
 
       pending.length = 0;
       assert.equal(entry().hiddenFromHud, true);
-    } finally { state.cleanup(); }
+    } finally {
+      state.cleanup();
+    }
   });
 });
 
@@ -537,12 +725,16 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "First question?", actions: [{ label: "First" }] },
     });
     await post("Stop", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t2", prompt_id: "p2",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t2",
+      prompt_id: "p2",
       tool_input: { ask: "Queued question?", actions: [{ label: "Second" }] },
     });
     assert.strictEqual(calls.shown.length, 2);
@@ -556,13 +748,20 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "First question?" },
     });
     await post("Stop", { prompt_id: "p1" });
     const cleared = calls.cleared.length;
     const resolved = calls.resolved.length;
-    await post("PreToolUse", { tool_name: "Bash", tool_use_id: "t2", prompt_id: "p2", tool_input: { command: "ls" } });
+    await post("PreToolUse", {
+      tool_name: "Bash",
+      tool_use_id: "t2",
+      prompt_id: "p2",
+      tool_input: { command: "ls" },
+    });
     assert.strictEqual(calls.cleared.length, cleared + 1);
     assert.strictEqual(calls.resolved.length, resolved + 1);
   });
@@ -571,18 +770,27 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "First question?" },
     });
     assert.strictEqual(calls.tracked.length, 1);
     await post("Stop", { prompt_id: "p1" });
     const cleared = calls.cleared.length;
     const resolved = calls.resolved.length;
-    await post("PreToolUse", { tool_name: "Bash", tool_use_id: "t2", prompt_id: "p1", tool_input: { command: "ls" } });
+    await post("PreToolUse", {
+      tool_name: "Bash",
+      tool_use_id: "t2",
+      prompt_id: "p1",
+      tool_input: { command: "ls" },
+    });
     assert.strictEqual(calls.cleared.length, cleared + 1);
     assert.strictEqual(calls.resolved.length, resolved + 1);
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t3", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t3",
+      prompt_id: "p1",
       tool_input: { ask: "Continued question?" },
     });
     assert.strictEqual(calls.shown.at(-1).ask, "Continued question?");
@@ -593,7 +801,9 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "Real question?" },
     });
     await post("Stop", { prompt_id: "p1" });
@@ -602,11 +812,17 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     // a real queued turn, so this documents the resulting behavior.
     const cleared = calls.cleared.length;
     const resolved = calls.resolved.length;
-    await post("PreToolUse", { tool_name: "AskUserQuestion", tool_use_id: "t-phantom", prompt_id: "p2" });
+    await post("PreToolUse", {
+      tool_name: "AskUserQuestion",
+      tool_use_id: "t-phantom",
+      prompt_id: "p2",
+    });
     assert.strictEqual(calls.cleared.length, cleared + 1);
     assert.strictEqual(calls.resolved.length, resolved + 1);
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t-phantom-wrap", prompt_id: "p2",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t-phantom-wrap",
+      prompt_id: "p2",
       tool_input: { ask: "Phantom question?" },
     });
     assert.strictEqual(calls.shown.at(-1).ask, "Phantom question?");
@@ -617,18 +833,21 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     const { createClaudeToolPhaseLedger } = require("../src/claude-tool-phase");
     const ledger = createClaudeToolPhaseLedger();
     const { calls, post } = createRouteHarness({
-      observeClaudeToolPhase: (sessionId, event, opts) => ledger.observe({
-        sessionId,
-        event,
-        toolUseId: opts.toolUseId,
-        promptId: opts.claudePromptId,
-        subagentId: opts.subagentId,
-        subagentLifecycleSource: opts.subagentLifecycleSource,
-      }),
+      observeClaudeToolPhase: (sessionId, event, opts) =>
+        ledger.observe({
+          sessionId,
+          event,
+          toolUseId: opts.toolUseId,
+          promptId: opts.claudePromptId,
+          subagentId: opts.subagentId,
+          subagentLifecycleSource: opts.subagentLifecycleSource,
+        }),
     });
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "Real question?" },
     });
     await post("Stop", { prompt_id: "p1" });
@@ -637,7 +856,9 @@ describe("issue #1326: queued turns, same-turn continuation, and phantoms", () =
     const tracked = calls.tracked.length;
     const resolved = calls.resolved.length;
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "Retired question?" },
     });
     assert.strictEqual(calls.shown.length, shown);
@@ -653,7 +874,9 @@ describe("issue #1326: main-thread delegation clears the card", () => {
       const { calls, post } = createRouteHarness();
       await post("UserPromptSubmit", { prompt_id: "p1" });
       await post("PreToolUse", {
-        tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+        tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+        tool_use_id: "t1",
+        prompt_id: "p1",
         tool_input: { ask: "Real question?" },
       });
       const cleared = calls.cleared.length;
@@ -670,14 +893,19 @@ describe("issue #1326: main-thread delegation clears the card", () => {
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "Real question?" },
     });
     const cleared = calls.cleared.length;
     const resolved = calls.resolved.length;
     const tracked = calls.tracked.length;
     await post("PreToolUse", {
-      tool_name: "Agent", tool_use_id: "agent-child", prompt_id: "p1", agent_id: "child-agent",
+      tool_name: "Agent",
+      tool_use_id: "agent-child",
+      prompt_id: "p1",
+      agent_id: "child-agent",
     });
     assert.strictEqual(calls.cleared.length, cleared);
     assert.strictEqual(calls.resolved.length, resolved);
@@ -688,7 +916,9 @@ describe("issue #1326: main-thread delegation clears the card", () => {
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
       tool_input: { ask: "Real question?" },
     });
     const cleared = calls.cleared.length;
@@ -706,10 +936,16 @@ describe("issue #1326: wrap_up forwards only the fields the card shows", () => {
   const resolve = () => ({ pid: null });
 
   it("drops recap and action messages from the hook body", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s", tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "toolu_wrap",
-      tool_input: WRAP_UP_INPUT,
-    }, resolve);
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s",
+        tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+        tool_use_id: "toolu_wrap",
+        tool_input: WRAP_UP_INPUT,
+      },
+      resolve
+    );
     assert.deepStrictEqual(body.claude_turn_ask, {
       ask: "Fix the parser now?",
       actions: [{ label: "Fix it" }, { label: "Not now" }],
@@ -727,13 +963,18 @@ describe("issue #1326: wrap_up forwards only the fields the card shows", () => {
     const result = buildClaudeTurnAsk(CLAUDE_WRAP_UP_TOOL_NAME, {
       ask: "a".repeat(1000),
       recap: "r".repeat(1000),
-      actions: Array.from({ length: 10 }, (_, i) => ({ label: `l${i}`.repeat(40), message: "m".repeat(1000) })),
+      actions: Array.from({ length: 10 }, (_, i) => ({
+        label: `l${i}`.repeat(40),
+        message: "m".repeat(1000),
+      })),
     });
     assert.strictEqual(result.ask.length, 300);
     assert.ok(result.ask.endsWith("…"));
     assert.deepStrictEqual(Object.keys(result).sort(), ["actions", "ask"]);
     assert.strictEqual(result.actions.length, 4);
-    assert.ok(result.actions.every((action) => action.label.length === 60 && action.label.endsWith("…")));
+    assert.ok(
+      result.actions.every((action) => action.label.length === 60 && action.label.endsWith("…"))
+    );
     assert.ok(result.actions.every((action) => Object.keys(action).join() === "label"));
   });
 
@@ -741,13 +982,18 @@ describe("issue #1326: wrap_up forwards only the fields the card shows", () => {
     const result = normalizeClaudeTurnAsk({
       ask: "a".repeat(1000),
       recap: "r".repeat(1000),
-      actions: Array.from({ length: 10 }, (_, i) => ({ label: `l${i}`.repeat(40), message: "m".repeat(1000) })),
+      actions: Array.from({ length: 10 }, (_, i) => ({
+        label: `l${i}`.repeat(40),
+        message: "m".repeat(1000),
+      })),
     });
     assert.strictEqual(result.ask.length, 300);
     assert.ok(result.ask.endsWith("…"));
     assert.deepStrictEqual(Object.keys(result).sort(), ["actions", "ask"]);
     assert.strictEqual(result.actions.length, 4);
-    assert.ok(result.actions.every((action) => action.label.length === 60 && action.label.endsWith("…")));
+    assert.ok(
+      result.actions.every((action) => action.label.length === 60 && action.label.endsWith("…"))
+    );
     assert.ok(result.actions.every((action) => Object.keys(action).join() === "label"));
   });
 
@@ -755,8 +1001,11 @@ describe("issue #1326: wrap_up forwards only the fields the card shows", () => {
     const { calls, post } = createRouteHarness();
     await post("UserPromptSubmit", { prompt_id: "p1" });
     await post("PreToolUse", {
-      tool_name: CLAUDE_WRAP_UP_TOOL_NAME, tool_use_id: "t1", prompt_id: "p1",
-      tool_input: { ask: "Cursor question?" }, cursor_version: "1.2.3",
+      tool_name: CLAUDE_WRAP_UP_TOOL_NAME,
+      tool_use_id: "t1",
+      prompt_id: "p1",
+      tool_input: { ask: "Cursor question?" },
+      cursor_version: "1.2.3",
     });
     assert.strictEqual(calls.shown.length, 0);
   });

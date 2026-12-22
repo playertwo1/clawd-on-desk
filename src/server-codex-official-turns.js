@@ -23,7 +23,9 @@ function getCodexOfficialTurnKey(sessionId, turnId) {
 }
 
 function hasCodexAssistantCompletionOutput(data) {
-  return typeof data.assistant_last_output === "string" && data.assistant_last_output.trim().length > 0;
+  return (
+    typeof data.assistant_last_output === "string" && data.assistant_last_output.trim().length > 0
+  );
 }
 
 function resolveCodexOfficialStopState(current, data) {
@@ -33,9 +35,12 @@ function resolveCodexOfficialStopState(current, data) {
 
 function classifyCodexOfficialSession(data, classifier, sessionIdOverride = null) {
   if (!classifier || typeof classifier.registerSession !== "function") return "unknown";
-  const sessionId = typeof sessionIdOverride === "string" && sessionIdOverride
-    ? sessionIdOverride
-    : (typeof data.session_id === "string" && data.session_id ? data.session_id : "default");
+  const sessionId =
+    typeof sessionIdOverride === "string" && sessionIdOverride
+      ? sessionIdOverride
+      : typeof data.session_id === "string" && data.session_id
+        ? data.session_id
+        : "default";
   try {
     return classifier.registerSession(sessionId, {
       hookPayload: data,
@@ -51,7 +56,7 @@ function resolveCodexOfficialHookState(
   requestedState,
   turns,
   classifier = null,
-  sessionIdOverride = null,
+  sessionIdOverride = null
 ) {
   if (!data || data.agent_id !== "codex" || data.hook_source !== CODEX_OFFICIAL_HOOK_SOURCE) {
     return { state: requestedState, drop: false };
@@ -59,9 +64,12 @@ function resolveCodexOfficialHookState(
 
   const event = typeof data.event === "string" ? data.event : "";
   const turnId = normalizeCodexTurnId(data.turn_id);
-  const sessionId = typeof sessionIdOverride === "string" && sessionIdOverride
-    ? sessionIdOverride
-    : (typeof data.session_id === "string" && data.session_id ? data.session_id : "default");
+  const sessionId =
+    typeof sessionIdOverride === "string" && sessionIdOverride
+      ? sessionIdOverride
+      : typeof data.session_id === "string" && data.session_id
+        ? data.session_id
+        : "default";
   const sessionRole = classifyCodexOfficialSession(data, classifier, sessionId);
   const isSubagent = sessionRole === CODEX_SESSION_ROLE_SUBAGENT;
   const headless = isSubagent ? { headless: true } : {};
@@ -87,7 +95,8 @@ function resolveCodexOfficialHookState(
     } else if (event === "Stop") {
       const current = turns.get(turnKey);
       if (current) turns.delete(turnKey);
-      if (isSubagent) return { state: "idle", drop: false, ...(turnId ? { turnId } : {}), headless: true };
+      if (isSubagent)
+        return { state: "idle", drop: false, ...(turnId ? { turnId } : {}), headless: true };
       return {
         state: resolveCodexOfficialStopState(current, data),
         drop: false,

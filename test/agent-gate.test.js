@@ -54,10 +54,7 @@ describe("isAgentEnabled", () => {
   });
 
   it("returns false only when enabled === false", () => {
-    assert.strictEqual(
-      isAgentEnabled({ agents: { codex: { enabled: false } } }, "codex"),
-      false
-    );
+    assert.strictEqual(isAgentEnabled({ agents: { codex: { enabled: false } } }, "codex"), false);
   });
 
   it("treats malformed agent entries as enabled", () => {
@@ -70,7 +67,10 @@ describe("isAgentIntegrationInstalled", () => {
   it("defaults true for missing legacy snapshots", () => {
     assert.strictEqual(isAgentIntegrationInstalled(null, "copilot-cli"), true);
     assert.strictEqual(isAgentIntegrationInstalled({ lang: "en" }, "copilot-cli"), true);
-    assert.strictEqual(isAgentIntegrationInstalled({ agents: { "copilot-cli": {} } }, "copilot-cli"), true);
+    assert.strictEqual(
+      isAgentIntegrationInstalled({ agents: { "copilot-cli": {} } }, "copilot-cli"),
+      true
+    );
   });
 
   it("reads explicit installed intent from normalized prefs", () => {
@@ -82,15 +82,24 @@ describe("isAgentIntegrationInstalled", () => {
 
   it("combines installed intent and enabled for startup sync", () => {
     assert.strictEqual(
-      shouldSyncAgentIntegration({ agents: { codex: { integrationInstalled: true, enabled: true } } }, "codex"),
+      shouldSyncAgentIntegration(
+        { agents: { codex: { integrationInstalled: true, enabled: true } } },
+        "codex"
+      ),
       true
     );
     assert.strictEqual(
-      shouldSyncAgentIntegration({ agents: { codex: { integrationInstalled: false, enabled: true } } }, "codex"),
+      shouldSyncAgentIntegration(
+        { agents: { codex: { integrationInstalled: false, enabled: true } } },
+        "codex"
+      ),
       false
     );
     assert.strictEqual(
-      shouldSyncAgentIntegration({ agents: { codex: { integrationInstalled: true, enabled: false } } }, "codex"),
+      shouldSyncAgentIntegration(
+        { agents: { codex: { integrationInstalled: true, enabled: false } } },
+        "codex"
+      ),
       false
     );
   });
@@ -115,10 +124,13 @@ describe("isCodexAutoStartEnabled", () => {
   it("fails closed for missing or malformed opt-in state", () => {
     assert.strictEqual(isCodexAutoStartEnabled(null), false);
     assert.strictEqual(isCodexAutoStartEnabled({ agents: { codex: { enabled: true } } }), false);
-    assert.strictEqual(isCodexAutoStartEnabled({
-      autoStartWithCodex: "true",
-      agents: { codex: { integrationInstalled: true, enabled: true } },
-    }), false);
+    assert.strictEqual(
+      isCodexAutoStartEnabled({
+        autoStartWithCodex: "true",
+        agents: { codex: { integrationInstalled: true, enabled: true } },
+      }),
+      false
+    );
   });
 
   it("fails closed when any required Codex integration shape or flag is malformed", () => {
@@ -426,7 +438,15 @@ describe("isAgentSubagentPermissionsEnabled", () => {
   it("is independent of the master / permission gates", () => {
     assert.strictEqual(
       isAgentSubagentPermissionsEnabled(
-        { agents: { "claude-code": { enabled: false, permissionsEnabled: false, subagentPermissionsEnabled: true } } },
+        {
+          agents: {
+            "claude-code": {
+              enabled: false,
+              permissionsEnabled: false,
+              subagentPermissionsEnabled: true,
+            },
+          },
+        },
         "claude-code"
       ),
       true
@@ -666,7 +686,11 @@ describe("setAgentFlag command", () => {
 
   it("enabling subagentPermissionsEnabled is a pure data flip — no side effects", () => {
     const seeded = prefs.getDefaults();
-    seeded.agents["claude-code"] = { enabled: true, permissionsEnabled: true, subagentPermissionsEnabled: false };
+    seeded.agents["claude-code"] = {
+      enabled: true,
+      permissionsEnabled: true,
+      subagentPermissionsEnabled: false,
+    };
     const dismissCalls = [];
     const { deps } = makeDeps({
       snapshot: seeded,
@@ -797,13 +821,20 @@ describe("setAgentFlag command", () => {
 describe("setAgentPermissionMode command", () => {
   function makeDeps(overrides = {}) {
     const calls = { dismissPermissionsByAgent: [] };
-    return { calls, deps: { snapshot: prefs.getDefaults(),
-      dismissPermissionsByAgent: (id) => calls.dismissPermissionsByAgent.push(id), ...overrides } };
+    return {
+      calls,
+      deps: {
+        snapshot: prefs.getDefaults(),
+        dismissPermissionsByAgent: (id) => calls.dismissPermissionsByAgent.push(id),
+        ...overrides,
+      },
+    };
   }
   it("keeps the default Auto mode without modifying pending requests", () => {
     const { deps, calls } = makeDeps();
     const r = commandRegistry.setAgentPermissionMode({ agentId: "codex", mode: "auto" }, deps);
-    assert.strictEqual(r.status, "ok"); assert.strictEqual(r.noop, true);
+    assert.strictEqual(r.status, "ok");
+    assert.strictEqual(r.noop, true);
     assert.deepStrictEqual(calls.dismissPermissionsByAgent, []);
   });
   it("allows explicit Intercept without silently changing the default", () => {
@@ -813,7 +844,8 @@ describe("setAgentPermissionMode command", () => {
     assert.deepStrictEqual(calls.dismissPermissionsByAgent, []);
   });
   it("hands pending requests back without deciding when switching to Auto", () => {
-    const seeded = prefs.getDefaults(); seeded.agents.codex.permissionMode = "intercept";
+    const seeded = prefs.getDefaults();
+    seeded.agents.codex.permissionMode = "intercept";
     const { deps, calls } = makeDeps({ snapshot: seeded });
     const r = commandRegistry.setAgentPermissionMode({ agentId: "codex", mode: "auto" }, deps);
     assert.strictEqual(r.status, "ok");
@@ -822,17 +854,24 @@ describe("setAgentPermissionMode command", () => {
   });
   it("treats legacy Native and missing values as Auto", () => {
     for (const mode of [undefined, "native"]) {
-      const seeded = prefs.getDefaults(); seeded.agents.codex.permissionMode = mode;
+      const seeded = prefs.getDefaults();
+      seeded.agents.codex.permissionMode = mode;
       const { deps } = makeDeps({ snapshot: seeded });
-      assert.strictEqual(commandRegistry.setAgentPermissionMode(
-        { agentId: "codex", mode: "auto" }, deps).noop, true);
+      assert.strictEqual(
+        commandRegistry.setAgentPermissionMode({ agentId: "codex", mode: "auto" }, deps).noop,
+        true
+      );
     }
   });
   it("rejects unsupported agents and modes", () => {
     const { deps } = makeDeps();
-    assert.strictEqual(commandRegistry.setAgentPermissionMode(
-      { agentId: "claude-code", mode: "auto" }, deps).status, "error");
-    assert.strictEqual(commandRegistry.setAgentPermissionMode(
-      { agentId: "codex", mode: "invalid" }, deps).status, "error");
+    assert.strictEqual(
+      commandRegistry.setAgentPermissionMode({ agentId: "claude-code", mode: "auto" }, deps).status,
+      "error"
+    );
+    assert.strictEqual(
+      commandRegistry.setAgentPermissionMode({ agentId: "codex", mode: "invalid" }, deps).status,
+      "error"
+    );
   });
 });

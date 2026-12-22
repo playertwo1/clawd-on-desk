@@ -45,10 +45,9 @@ function createDoctorRunChecksDeduper(runChecks, options = {}) {
           pending = null;
         });
     } catch (err) {
-      pending = Promise.reject(err)
-        .finally(() => {
-          pending = null;
-        });
+      pending = Promise.reject(err).finally(() => {
+        pending = null;
+      });
     }
     return pending;
   };
@@ -70,17 +69,21 @@ function defaultDshDesktopPreheat(platform) {
 // non-Windows never even invoke an injected preheat.
 function createDoctorRunChecksRunner(options = {}) {
   const platform = options.platform || process.platform;
-  const preheat = typeof options.preheatDshDesktopDiscovery === "function"
-    ? options.preheatDshDesktopDiscovery
-    : defaultDshDesktopPreheat(platform);
-  return createDoctorRunChecksDeduper(async () => {
-    if (platform === "win32") {
-      try {
-        await preheat();
-      } catch {}
-    }
-    return options.runChecks();
-  }, { onResult: options.onResult });
+  const preheat =
+    typeof options.preheatDshDesktopDiscovery === "function"
+      ? options.preheatDshDesktopDiscovery
+      : defaultDshDesktopPreheat(platform);
+  return createDoctorRunChecksDeduper(
+    async () => {
+      if (platform === "win32") {
+        try {
+          await preheat();
+        } catch {}
+      }
+      return options.runChecks();
+    },
+    { onResult: options.onResult }
+  );
 }
 
 function registerDoctorIpc({
@@ -104,13 +107,14 @@ function registerDoctorIpc({
   let lastDoctorConnectionTest = null;
 
   const runDedupedDoctorConnectionTest = createConnectionTestDeduper(
-    (payload) => runConnectionTest({
-      server,
-      durationMs: payload && payload.durationMs,
-      homeDir: os.homedir(),
-      resolveAgentDisplayName,
-      getCodexHookHealth: () => getCodexHookHealth({ prefs: getPrefsSnapshot() }),
-    }),
+    (payload) =>
+      runConnectionTest({
+        server,
+        durationMs: payload && payload.durationMs,
+        homeDir: os.homedir(),
+        resolveAgentDisplayName,
+        getCodexHookHealth: () => getCodexHookHealth({ prefs: getPrefsSnapshot() }),
+      }),
     {
       onResult: (result) => {
         lastDoctorConnectionTest = result;
@@ -121,17 +125,17 @@ function registerDoctorIpc({
   function buildDoctorResult() {
     let feishuApprovalSecrets = {};
     try {
-      feishuApprovalSecrets = typeof getFeishuApprovalSecrets === "function"
-        ? getFeishuApprovalSecrets()
-        : {};
+      feishuApprovalSecrets =
+        typeof getFeishuApprovalSecrets === "function" ? getFeishuApprovalSecrets() : {};
     } catch {}
     lastDoctorResult = runDoctorChecks({
       server,
       prefs: getPrefsSnapshot(),
       prefsReadFailure: typeof getPrefsReadFailure === "function" && getPrefsReadFailure() === true,
       prefsRecovered: typeof getPrefsRecovered === "function" && getPrefsRecovered() === true,
-      prefsRecoveryBackupFailed: typeof getPrefsRecoveryBackupFailed === "function"
-        && getPrefsRecoveryBackupFailed() === true,
+      prefsRecoveryBackupFailed:
+        typeof getPrefsRecoveryBackupFailed === "function" &&
+        getPrefsRecoveryBackupFailed() === true,
       feishuApprovalSecrets,
       doNotDisturb: getDoNotDisturb(),
       getRemoteSshStatuses,
@@ -154,9 +158,9 @@ function registerDoctorIpc({
     runChecks: buildDoctorResult,
   });
 
-  ipcMain.handle("doctor:run-checks", async () => (
+  ipcMain.handle("doctor:run-checks", async () =>
     redactDoctorResult(await runDedupedDoctorChecks(), getDoctorRedactionOptions(app))
-  ));
+  );
 
   // Lightweight Codex-only hook-health probe for the Agents tab badge. Reuses
   // the same per-agent integration check the Doctor uses, but skips the full
@@ -179,9 +183,10 @@ function registerDoctorIpc({
   // the badge, Doctor, and auto-repair all read one status. Returns a
   // render-safe subset — no raw fs paths, which stay main-side.
   ipcMain.handle("doctor:claude-hook-health", () => {
-    const healthStatus = server && typeof server.getClaudeHookHealthStatus === "function"
-      ? server.getClaudeHookHealthStatus()
-      : null;
+    const healthStatus =
+      server && typeof server.getClaudeHookHealthStatus === "function"
+        ? server.getClaudeHookHealthStatus()
+        : null;
     const verdict = classifyClaudeHookHealthStatus(healthStatus);
     return {
       available: verdict.available,
@@ -193,7 +198,9 @@ function registerDoctorIpc({
   });
 
   ipcMain.handle("doctor:test-connection", async (_event, payload) => {
-    const result = await runDedupedDoctorConnectionTest(normalizeDoctorConnectionTestPayload(payload));
+    const result = await runDedupedDoctorConnectionTest(
+      normalizeDoctorConnectionTestPayload(payload)
+    );
     return redactDoctorResult(result, getDoctorRedactionOptions(app));
   });
 

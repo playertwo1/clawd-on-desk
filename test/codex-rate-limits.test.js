@@ -46,12 +46,16 @@ describe("Codex rate limit quota parser", () => {
         codexWeekly: { usedPercent: 19, windowMinutes: 10080, resetAt: 1784256370 * 1000 },
       },
     });
-    assert.strictEqual(resolveCodexRateLimitQuota({
-      rate_limits: {
-        limit_id: "codex_bengalfox",
-        primary: { used_percent: 7, window_minutes: 300 },
-      },
-    }), null, "generic-only compatibility helper must not flatten Spark");
+    assert.strictEqual(
+      resolveCodexRateLimitQuota({
+        rate_limits: {
+          limit_id: "codex_bengalfox",
+          primary: { used_percent: 7, window_minutes: 300 },
+        },
+      }),
+      null,
+      "generic-only compatibility helper must not flatten Spark"
+    );
   });
 
   it("routes a real Spark lone-weekly shape without fabricating a short window", () => {
@@ -84,31 +88,51 @@ describe("Codex rate limit quota parser", () => {
       },
     };
 
-    assert.strictEqual(resolveCodexRateLimitReport(payload, {
-      model: "gpt-5.3-codex-spark",
-    }).providerKey, "codexSparkQuota");
-    assert.strictEqual(resolveCodexRateLimitReport(payload, {
-      model: "gpt-5.6-sol",
-    }).providerKey, "codexQuota");
+    assert.strictEqual(
+      resolveCodexRateLimitReport(payload, {
+        model: "gpt-5.3-codex-spark",
+      }).providerKey,
+      "codexSparkQuota"
+    );
+    assert.strictEqual(
+      resolveCodexRateLimitReport(payload, {
+        model: "gpt-5.6-sol",
+      }).providerKey,
+      "codexQuota"
+    );
     assert.strictEqual(resolveCodexRateLimitReport(payload).providerKey, "codexQuota");
 
-    assert.strictEqual(resolveCodexRateLimitReport({
-      rate_limits: {
-        limit_id: "codex_future_model",
-        primary: { used_percent: 99, window_minutes: 10080 },
-      },
-    }, {
-      model: "gpt-5.3-codex-spark",
-    }), null, "a Spark model hint must not bypass an unknown explicit id");
+    assert.strictEqual(
+      resolveCodexRateLimitReport(
+        {
+          rate_limits: {
+            limit_id: "codex_future_model",
+            primary: { used_percent: 99, window_minutes: 10080 },
+          },
+        },
+        {
+          model: "gpt-5.3-codex-spark",
+        }
+      ),
+      null,
+      "a Spark model hint must not bypass an unknown explicit id"
+    );
 
-    assert.strictEqual(resolveCodexRateLimitReport({
-      rate_limits: {
-        limit_id: "codex_bengalfox",
-        primary: { used_percent: 7, window_minutes: 10080 },
-      },
-    }, {
-      model: "gpt-5.6-sol",
-    }).providerKey, "codexSparkQuota", "the explicit Spark id remains authoritative");
+    assert.strictEqual(
+      resolveCodexRateLimitReport(
+        {
+          rate_limits: {
+            limit_id: "codex_bengalfox",
+            primary: { used_percent: 7, window_minutes: 10080 },
+          },
+        },
+        {
+          model: "gpt-5.6-sol",
+        }
+      ).providerKey,
+      "codexSparkQuota",
+      "the explicit Spark id remains authoritative"
+    );
   });
 
   it("uses exact Spark name only as a missing-id fallback", () => {
@@ -130,26 +154,37 @@ describe("Codex rate limit quota parser", () => {
   });
 
   it("ignores an unknown non-empty limit id instead of polluting the main quota", () => {
-    assert.strictEqual(resolveCodexRateLimitReport({
-      rate_limits: {
-        limit_id: "codex_future_model",
-        limit_name: "GPT-Next",
-        primary: { used_percent: 99, window_minutes: 10080 },
-      },
-    }), null);
-    assert.strictEqual(resolveCodexRateLimitReport({
-      rate_limits: {
-        limit_id: "codex_future_model",
-        limit_name: "GPT-5.3-Codex-Spark",
-        primary: { used_percent: 99, window_minutes: 10080 },
-      },
-    }), null, "a known name must not override an unknown present id");
-    assert.strictEqual(resolveCodexRateLimitReport({
-      rate_limits: {
-        limit_id: 42,
-        primary: { used_percent: 99, window_minutes: 10080 },
-      },
-    }), null, "a malformed present id must also fail closed");
+    assert.strictEqual(
+      resolveCodexRateLimitReport({
+        rate_limits: {
+          limit_id: "codex_future_model",
+          limit_name: "GPT-Next",
+          primary: { used_percent: 99, window_minutes: 10080 },
+        },
+      }),
+      null
+    );
+    assert.strictEqual(
+      resolveCodexRateLimitReport({
+        rate_limits: {
+          limit_id: "codex_future_model",
+          limit_name: "GPT-5.3-Codex-Spark",
+          primary: { used_percent: 99, window_minutes: 10080 },
+        },
+      }),
+      null,
+      "a known name must not override an unknown present id"
+    );
+    assert.strictEqual(
+      resolveCodexRateLimitReport({
+        rate_limits: {
+          limit_id: 42,
+          primary: { used_percent: 99, window_minutes: 10080 },
+        },
+      }),
+      null,
+      "a malformed present id must also fail closed"
+    );
   });
 
   it("maps a lone 7-day primary to the long slot instead of fabricating a 5h limit", () => {
@@ -251,12 +286,15 @@ describe("Codex quota capture freshness gate", () => {
   });
 
   it("stamps options.capturedAt onto every bucket for store-side write ordering", () => {
-    const quota = resolveCodexRateLimitQuota({
-      rate_limits: {
-        primary: { used_percent: 1.0, window_minutes: 300, resets_at: 1783669570 },
-        secondary: { used_percent: 42.6, window_minutes: 10080, resets_at: 1784256370 },
+    const quota = resolveCodexRateLimitQuota(
+      {
+        rate_limits: {
+          primary: { used_percent: 1.0, window_minutes: 300, resets_at: 1783669570 },
+          secondary: { used_percent: 42.6, window_minutes: 10080, resets_at: 1784256370 },
+        },
       },
-    }, { capturedAt: 1783669000000 });
+      { capturedAt: 1783669000000 }
+    );
     assert.strictEqual(quota.codexFiveHour.capturedAt, 1783669000000);
     assert.strictEqual(quota.codexWeekly.capturedAt, 1783669000000);
     assert.strictEqual(quota.codexFiveHour.windowMinutes, 300);

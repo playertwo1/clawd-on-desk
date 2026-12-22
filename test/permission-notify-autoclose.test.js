@@ -7,9 +7,7 @@ const Module = require("node:module");
 const os = require("node:os");
 const path = require("node:path");
 const { describe, it, afterEach, mock } = require("node:test");
-const {
-  classifyPermissionInteraction,
-} = require("../src/permission-automation-policy");
+const { classifyPermissionInteraction } = require("../src/permission-automation-policy");
 const createSettingsEffectRouter = require("../src/settings-effect-router");
 const createAgentRuntimeMain = require("../src/agent-runtime-main");
 const { normalizeCodexProfileConfig } = require("../src/codex-profiles");
@@ -60,7 +58,10 @@ function createPermissionHarness({
             // permission.js registers this after calling loadFile; fire
             // immediately in that case so bubbleReady is set and
             // syncPermissionBubbleContent really sends.
-            if (this._loadFileCalled) { cb(); return; }
+            if (this._loadFileCalled) {
+              cb();
+              return;
+            }
             this._didFinishLoad = cb;
           }
           if (event === "did-fail-load") this._didFailLoad = cb;
@@ -77,7 +78,9 @@ function createPermissionHarness({
     }
 
     setAlwaysOnTop() {}
-    setBounds(bounds) { this.bounds = bounds; }
+    setBounds(bounds) {
+      this.bounds = bounds;
+    }
     loadFile() {
       this._loadFileCalled = true;
       if (loadBehavior === "throw") throw new Error("bubble html missing");
@@ -97,7 +100,9 @@ function createPermissionHarness({
     on(event, cb) {
       if (event === "closed") this._closedHandler = cb;
     }
-    isDestroyed() { return this.destroyed; }
+    isDestroyed() {
+      return this.destroyed;
+    }
     destroy() {
       this.destroyed = true;
       if (typeof this._closedHandler === "function") this._closedHandler();
@@ -110,12 +115,18 @@ function createPermissionHarness({
       // sender carries __window resolves to that window, so handleDecide can
       // pair the event with its bubble entry. Events without it keep the old
       // null behavior.
-      fromWebContents(sender) { return (sender && sender.__window) || null; },
+      fromWebContents(sender) {
+        return (sender && sender.__window) || null;
+      },
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const permissionFactory = loadPermissionWithElectron(fakeElectron);
@@ -123,7 +134,11 @@ function createPermissionHarness({
   const focused = [];
   const slackAnnouncements = [];
   const api = permissionFactory({
-    win: { isDestroyed() { return false; } },
+    win: {
+      isDestroyed() {
+        return false;
+      },
+    },
     permDebugLog: logPath,
     hideBubbles: false,
     doNotDisturb: false,
@@ -167,7 +182,9 @@ describe("permission passive notify auto-close refresh", () => {
     mock.timers.reset();
     delete require.cache[PERMISSION_MODULE_PATH];
     for (const logPath of tempLogPaths) {
-      try { fs.unlinkSync(logPath); } catch {}
+      try {
+        fs.unlinkSync(logPath);
+      } catch {}
     }
     tempLogPaths.clear();
   });
@@ -270,7 +287,9 @@ describe("permission passive notify auto-close refresh", () => {
     const logContent = fs.readFileSync(logPath, "utf8");
 
     assert.ok(
-      logContent.includes("passive notify dismiss: agent=codex session=codex-a reason=codex-state-transition"),
+      logContent.includes(
+        "passive notify dismiss: agent=codex session=codex-a reason=codex-state-transition"
+      ),
       "clearing a Codex passive notification should log the active-dismiss reason"
     );
   });
@@ -290,7 +309,11 @@ describe("permission passive notify auto-close refresh", () => {
     assert.strictEqual(api.pendingPermissions.length, 1);
     const entry = api.pendingPermissions[0];
     assert.strictEqual(entry.isCodexUserInputNotify, true);
-    assert.strictEqual(entry.autoExpireTimer, null, "blocking questions must not use notification auto-expiry");
+    assert.strictEqual(
+      entry.autoExpireTimer,
+      null,
+      "blocking questions must not use notification auto-expiry"
+    );
     assert.strictEqual(api.buildPermissionBubblePayload(entry).isCodexUserInputNotify, true);
     assert.strictEqual(api.refreshPassiveNotifyAutoClose(), 0);
     assert.strictEqual(api.pendingPermissions.length, 1);
@@ -305,11 +328,16 @@ describe("permission passive notify auto-close refresh", () => {
     const harness = createPermissionHarness();
     const { api } = harness;
     const home = path.join(os.tmpdir(), "clawd-codex-question-profiles");
-    const codexProfiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: {} });
+    const codexProfiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: {} }
+    );
     class Monitor {
-      constructor(_agent, _callback, options) { this.onUserInputRequest = options.onUserInputRequest; }
+      constructor(_agent, _callback, options) {
+        this.onUserInputRequest = options.onUserInputRequest;
+      }
       start() {}
       stop() {}
     }
@@ -318,14 +346,23 @@ describe("permission passive notify auto-close refresh", () => {
       loadCodexLogMonitor: () => Monitor,
       showCodexUserInputBubble: api.showCodexUserInputBubble,
     });
-    t.after(() => { runtime.cleanup(); api.cleanup(); });
+    t.after(() => {
+      runtime.cleanup();
+      api.cleanup();
+    });
     runtime.startCodexLogMonitor();
     for (const profile of codexProfiles) {
-      runtime.getCodexMonitors().get(profile.id).onUserInputRequest(
-        "codex:aaaaaaaa-1111-4111-8111-111111111111",
-        { callId: "q", questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] },
-        { sourcePid: 42 },
-      );
+      runtime
+        .getCodexMonitors()
+        .get(profile.id)
+        .onUserInputRequest(
+          "codex:aaaaaaaa-1111-4111-8111-111111111111",
+          {
+            callId: "q",
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          },
+          { sourcePid: 42 }
+        );
       const entry = api.pendingPermissions[0];
       const payload = api.buildPermissionBubblePayload(entry);
       api.handleDecide({ sender: { __window: entry.bubble } }, "codex-user-input-focus");
@@ -333,7 +370,9 @@ describe("permission passive notify auto-close refresh", () => {
       if (profile.isDefault) {
         assert.notStrictEqual(payload.nativeQuestionFocusUnavailable, true);
         const [id, { fallbackEntry }] = harness.focused.pop();
-        const focus = getSessionFocusTarget(mergeSessionFocusEntry(null, fallbackEntry, id), { osPlatform: "darwin" });
+        const focus = getSessionFocusTarget(mergeSessionFocusEntry(null, fallbackEntry, id), {
+          osPlatform: "darwin",
+        });
         assert.strictEqual(Object.hasOwn(fallbackEntry, "codexProfileId"), false);
         assert.strictEqual(focus.type, "terminal");
       } else {
@@ -371,7 +410,10 @@ describe("permission passive notify auto-close refresh", () => {
     toolUseId: "toolu_wrap",
     ask: "Fix the parser now?",
     recap: "Two parser tests fail.",
-    actions: [{ label: "Fix it", message: "Fix the two failing parser tests." }, { label: "Not now" }],
+    actions: [
+      { label: "Fix it", message: "Fix the two failing parser tests." },
+      { label: "Not now" },
+    ],
     sourcePid: 42,
     cwd: "/repo",
   };
@@ -387,16 +429,21 @@ describe("permission passive notify auto-close refresh", () => {
     assert.strictEqual(entry.agentId, "claude-code");
     assert.strictEqual(entry.res, null, "never holds an HTTP decision channel");
     assert.deepStrictEqual(entry.toolInput, {
-      questions: [{
-        question: "Fix the parser now?",
-        options: [{ label: "Fix it" }, { label: "Not now" }],
-      }],
+      questions: [
+        {
+          question: "Fix the parser now?",
+          options: [{ label: "Fix it" }, { label: "Not now" }],
+        },
+      ],
     });
     const payload = api.buildPermissionBubblePayload(entry);
     assert.deepStrictEqual(payload.toolInput, entry.toolInput);
     assert.strictEqual(JSON.stringify(payload).includes("recap"), false);
     assert.strictEqual(JSON.stringify(payload).includes('"description"'), false);
-    assert.strictEqual(JSON.stringify(payload).includes("Fix the two failing parser tests."), false);
+    assert.strictEqual(
+      JSON.stringify(payload).includes("Fix the two failing parser tests."),
+      false
+    );
     assert.strictEqual(entry.autoExpireTimer, null, "a pending question must not auto-expire");
     assert.strictEqual(payload.isClaudeTurnAskNotify, true);
     assert.strictEqual(api.refreshPassiveNotifyAutoClose(), 0);
@@ -408,14 +455,21 @@ describe("permission passive notify auto-close refresh", () => {
 
     api.handleDecide({ sender: { __window: entry.bubble } }, "codex-user-input-focus");
     assert.strictEqual(api.pendingPermissions.length, 0);
-    assert.deepStrictEqual(harness.focused.map((args) => args[0]), ["claude-a"]);
+    assert.deepStrictEqual(
+      harness.focused.map((args) => args[0]),
+      ["claude-a"]
+    );
   });
 
   it("refreshes one Claude wrap_up card per session and clears it by session", () => {
     const harness = createPermissionHarness();
     const { api } = harness;
     api.showClaudeTurnAskBubble(CLAUDE_TURN_ASK);
-    api.showClaudeTurnAskBubble({ ...CLAUDE_TURN_ASK, ask: "Push the fix?", toolUseId: "toolu_wrap_2" });
+    api.showClaudeTurnAskBubble({
+      ...CLAUDE_TURN_ASK,
+      ask: "Push the fix?",
+      toolUseId: "toolu_wrap_2",
+    });
     api.showClaudeTurnAskBubble({ ...CLAUDE_TURN_ASK, sessionId: "claude-b" });
     assert.strictEqual(api.pendingPermissions.length, 2);
     const refreshed = api.pendingPermissions.find((entry) => entry.sessionId === "claude-a");
@@ -423,7 +477,10 @@ describe("permission passive notify auto-close refresh", () => {
     assert.strictEqual(refreshed.claudeTurnAskToolUseId, "toolu_wrap_2");
 
     assert.strictEqual(api.clearClaudeTurnAskBubbles("claude-a", "test"), 1);
-    assert.deepStrictEqual(api.pendingPermissions.map((entry) => entry.sessionId), ["claude-b"]);
+    assert.deepStrictEqual(
+      api.pendingPermissions.map((entry) => entry.sessionId),
+      ["claude-b"]
+    );
     assert.strictEqual(api.clearClaudeTurnAskBubbles(undefined, "test"), 1);
     assert.strictEqual(api.pendingPermissions.length, 0);
   });
@@ -442,8 +499,13 @@ describe("permission passive notify auto-close refresh", () => {
     const subscribers = new Set();
     const controller = {
       getSnapshot: () => ({ ...snapshot }),
-      subscribe(fn) { subscribers.add(fn); return () => subscribers.delete(fn); },
-      subscribeKey() { return () => {}; },
+      subscribe(fn) {
+        subscribers.add(fn);
+        return () => subscribers.delete(fn);
+      },
+      subscribeKey() {
+        return () => {};
+      },
     };
     const router = createSettingsEffectRouter({
       settingsController: controller,
@@ -504,16 +566,22 @@ describe("permission passive notify auto-close refresh", () => {
       });
     }
     assert.strictEqual(api.clearCodexUserInputBubbles("codex-a", "call_1"), 1);
-    assert.deepStrictEqual(api.pendingPermissions.map((entry) => entry.codexUserInputCallId), ["call_2"]);
+    assert.deepStrictEqual(
+      api.pendingPermissions.map((entry) => entry.codexUserInputCallId),
+      ["call_2"]
+    );
   });
 
   it("does not treat a Codex question as a permission-mode feature", () => {
     const { api } = createPermissionHarness({ agentPermissionsEnabled: false });
-    assert.strictEqual(api.showCodexUserInputBubble({
-      sessionId: "codex-a",
-      callId: "call_question",
-      questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
-    }), true);
+    assert.strictEqual(
+      api.showCodexUserInputBubble({
+        sessionId: "codex-a",
+        callId: "call_question",
+        questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+      }),
+      true
+    );
     assert.strictEqual(api.pendingPermissions.length, 1);
 
     api.showCodexNotifyBubble({ sessionId: "codex-legacy", command: "rm" });
@@ -539,7 +607,9 @@ describe("permission passive notify auto-close refresh", () => {
     const logContent = fs.readFileSync(logPath, "utf8");
 
     assert.ok(
-      logContent.includes("passive notify dismiss: agent=kimi-cli session=kimi-a reason=kimi-stop-session"),
+      logContent.includes(
+        "passive notify dismiss: agent=kimi-cli session=kimi-a reason=kimi-stop-session"
+      ),
       "clearing a Kimi passive notification should log the active-dismiss reason"
     );
   });
@@ -567,7 +637,9 @@ describe("permission passive notify auto-close refresh", () => {
     const logContent = fs.readFileSync(logPath, "utf8");
 
     assert.ok(
-      logContent.includes("passive notify dismiss: agent=codex session=codex-a reason=auto-expire-immediate"),
+      logContent.includes(
+        "passive notify dismiss: agent=codex session=codex-a reason=auto-expire-immediate"
+      ),
       "refreshing a notify bubble past its new lifetime should log the immediate-expire reason"
     );
   });
@@ -701,7 +773,9 @@ describe("Kimi passive cue rebuild after dismissal (gate-ledger joint lifecycle)
     mock.timers.reset();
     delete require.cache[PERMISSION_MODULE_PATH];
     for (const logPath of tempLogPaths) {
-      try { fs.unlinkSync(logPath); } catch {}
+      try {
+        fs.unlinkSync(logPath);
+      } catch {}
     }
     tempLogPaths.clear();
   });
@@ -734,11 +808,18 @@ describe("Kimi passive cue rebuild after dismissal (gate-ledger joint lifecycle)
     });
     assert.strictEqual(api.pendingPermissions.length, 1);
     const second = api.pendingPermissions[0];
-    assert.notStrictEqual(second, first, "re-armed cue must be a fresh entry, not the dismissed one");
+    assert.notStrictEqual(
+      second,
+      first,
+      "re-armed cue must be a fresh entry, not the dismissed one"
+    );
     assert.strictEqual(second.isKimiNotify, true);
     assert.strictEqual(second.kimiToolName, "shell");
     assert.deepStrictEqual(second.kimiToolInput, { command: "Remove-Item a.txt" });
-    assert.ok(second.bubble && !second.bubble.destroyed, "re-armed cue should own a live bubble window");
+    assert.ok(
+      second.bubble && !second.bubble.destroyed,
+      "re-armed cue should own a live bubble window"
+    );
   });
 
   it("task-done cards follow the notification auto-close; question cards stay", () => {
@@ -748,16 +829,30 @@ describe("Kimi passive cue rebuild after dismissal (gate-ledger joint lifecycle)
     const { api } = harness;
     harness.setNotificationAutoCloseMs(5_000);
 
-    assert.strictEqual(api.showTaskDoneBubble({
-      agentId: "codex", agentName: "Codex", sessionId: "codex-done", text: "Pronto.",
-    }), true);
-    assert.strictEqual(api.showClaudeTurnAskBubble({
-      sessionId: "claude-q", ask: "Posso seguir?", actions: [],
-    }), true);
+    assert.strictEqual(
+      api.showTaskDoneBubble({
+        agentId: "codex",
+        agentName: "Codex",
+        sessionId: "codex-done",
+        text: "Pronto.",
+      }),
+      true
+    );
+    assert.strictEqual(
+      api.showClaudeTurnAskBubble({
+        sessionId: "claude-q",
+        ask: "Posso seguir?",
+        actions: [],
+      }),
+      true
+    );
     assert.strictEqual(api.pendingPermissions.length, 2);
 
     mock.timers.tick(5_000);
-    assert.deepStrictEqual(api.pendingPermissions.map((entry) => entry.sessionId), ["claude-q"]);
+    assert.deepStrictEqual(
+      api.pendingPermissions.map((entry) => entry.sessionId),
+      ["claude-q"]
+    );
   });
 
   it("rebuilds a fresh card after the previous cue auto-expired", () => {
@@ -796,7 +891,9 @@ describe("interactive permission bubble lifecycle", () => {
     mock.timers.reset();
     delete require.cache[PERMISSION_MODULE_PATH];
     for (const logPath of tempLogPaths) {
-      try { fs.unlinkSync(logPath); } catch {}
+      try {
+        fs.unlinkSync(logPath);
+      } catch {}
     }
     tempLogPaths.clear();
   });
@@ -812,7 +909,9 @@ describe("interactive permission bubble lifecycle", () => {
       replyCount: 0,
       on() {},
       removeListener() {},
-      writeHead(statusCode) { this.statusCode = statusCode; },
+      writeHead(statusCode) {
+        this.statusCode = statusCode;
+      },
       end(body) {
         this.body += body || "";
         this.replyCount += 1;
@@ -874,17 +973,19 @@ describe("interactive permission bubble lifecycle", () => {
     const controller = new AbortController();
     const outcomes = [];
     entry.remoteApprovalAbortControllers = [controller];
-    entry.remoteApprovalRequests = [{
-      name: "test-remote",
-      signal: controller.signal,
-      client: {
-        resolveApprovalExternally(signal, outcome) {
-          assert.strictEqual(signal, controller.signal);
-          outcomes.push(outcome.decision);
-          return true;
+    entry.remoteApprovalRequests = [
+      {
+        name: "test-remote",
+        signal: controller.signal,
+        client: {
+          resolveApprovalExternally(signal, outcome) {
+            assert.strictEqual(signal, controller.signal);
+            outcomes.push(outcome.decision);
+            return true;
+          },
         },
       },
-    }];
+    ];
     harness.api.pendingPermissions.push(entry, sibling.entry);
     harness.api.showPermissionBubble(entry);
     harness.api.showPermissionBubble(sibling.entry);
@@ -1016,7 +1117,11 @@ describe("interactive permission bubble lifecycle", () => {
           bubble.destroy();
           bubble._closedHandler();
 
-          assert.strictEqual(bridgeRequests.length, 1, "close after resolution must not send a second reply");
+          assert.strictEqual(
+            bridgeRequests.length,
+            1,
+            "close after resolution must not send a second reply"
+          );
           assert.strictEqual(harness.api.pendingPermissions.length, 0);
         });
         harness.api.cleanup();
@@ -1218,7 +1323,9 @@ describe("state ↔ permission joint: batched immediate cues stay on the queue h
     mock.timers.reset();
     delete require.cache[PERMISSION_MODULE_PATH];
     for (const logPath of tempLogPaths) {
-      try { fs.unlinkSync(logPath); } catch {}
+      try {
+        fs.unlinkSync(logPath);
+      } catch {}
     }
     tempLogPaths.clear();
   });
@@ -1252,12 +1359,17 @@ describe("state ↔ permission joint: batched immediate cues stay on the queue h
       miniPeekOut: () => {},
       buildContextMenu: () => {},
       buildTrayMenu: () => {},
-      processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+      processKill: () => {
+        const e = new Error("ESRCH");
+        e.code = "ESRCH";
+        throw e;
+      },
       getCursorScreenPoint: () => ({ x: 100, y: 100 }),
       // The wiring under test: state's cue scheduling drives the real
       // permission layer instead of a recording stub.
       showKimiNotifyBubble: (entry) => permApi.showKimiNotifyBubble(entry),
-      clearKimiNotifyBubbles: (sessionId, reason) => permApi.clearKimiNotifyBubbles(sessionId, reason),
+      clearKimiNotifyBubbles: (sessionId, reason) =>
+        permApi.clearKimiNotifyBubbles(sessionId, reason),
     };
     stateCtx.t = createTranslator(() => stateCtx.lang);
     const stateApi = require("../src/state")(stateCtx);
@@ -1281,7 +1393,9 @@ describe("state ↔ permission joint: batched immediate cues stay on the queue h
       });
       assert.strictEqual(permApi.pendingPermissions.length, 1);
       assert.strictEqual(permApi.pendingPermissions[0].kimiToolName, "shell");
-      assert.deepStrictEqual(permApi.pendingPermissions[0].kimiToolInput, { command: "npm install" });
+      assert.deepStrictEqual(permApi.pendingPermissions[0].kimiToolInput, {
+        command: "npm install",
+      });
 
       // User approves t1: the card drops with the settled gate...
       stateApi.updateSession("kimi-cli:s1", "working", "PostToolUse", {
@@ -1334,7 +1448,10 @@ describe("kiro-desktop: passive reminder adapter", () => {
       assert.strictEqual(api.buildPermissionBubblePayload(entry).isKiroDesktopNotify, true);
       assert.strictEqual(entry.autoExpireTimer, null);
       assert.strictEqual(api.refreshPassiveNotifyAutoClose(), 0);
-      assert.strictEqual(api.handleBubbleExpanded({ sender: { __window: entry.bubble } }, true), false);
+      assert.strictEqual(
+        api.handleBubbleExpanded({ sender: { __window: entry.bubble } }, true),
+        false
+      );
       mock.timers.tick(3600000);
       assert.strictEqual(api.pendingPermissions.length, 1);
       api.handleDecide({ sender: { __window: entry.bubble } }, behavior);

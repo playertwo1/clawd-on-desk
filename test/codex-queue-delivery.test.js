@@ -4,10 +4,7 @@ const assert = require("node:assert/strict");
 const test = require("node:test");
 
 const { makeSessionKey } = require("../src/session-key");
-const {
-  deriveCodexHomeFromTranscriptPath,
-  normalizeCodexHome,
-} = require("../src/codex-thread-id");
+const { deriveCodexHomeFromTranscriptPath, normalizeCodexHome } = require("../src/codex-thread-id");
 const {
   classifyQueueError,
   createCodexQueueDeliveryAdapter,
@@ -80,7 +77,10 @@ test("Codex queue target extraction accepts raw and profile-scoped session keys"
   });
   assert.equal(getCodexThreadId(scopedWithoutRaw), THREAD_ID);
   assert.equal(isCodexQueueTarget(scopedWithoutRaw, { platform: "win32" }), true);
-  assert.equal(getCodexThreadId(desktopEntry({ id: "s1.local.not-valid", rawSessionId: null })), null);
+  assert.equal(
+    getCodexThreadId(desktopEntry({ id: "s1.local.not-valid", rawSessionId: null })),
+    null
+  );
 });
 
 test("Codex queue targets reject placeholder session identities before process spawn", async () => {
@@ -109,7 +109,9 @@ test("Codex queue targets reject placeholder session identities before process s
   const adapter = createCodexQueueDeliveryAdapter({
     executable: "codex.exe",
     osPlatform: "win32",
-    execFile: () => { execCalls += 1; },
+    execFile: () => {
+      execCalls += 1;
+    },
   });
   const result = await adapter.deliver({
     entry: desktopEntry({ id: "codex:default", rawSessionId: "codex:default" }),
@@ -124,16 +126,16 @@ test("Codex home derivation accepts only canonical rollout layouts", () => {
   assert.equal(
     deriveCodexHomeFromTranscriptPath(
       "C:\\Users\\tester\\custom-codex\\sessions\\2026\\09\\15\\rollout-test.jsonl",
-      "win32",
+      "win32"
     ),
-    "C:\\Users\\tester\\custom-codex",
+    "C:\\Users\\tester\\custom-codex"
   );
   assert.equal(
     deriveCodexHomeFromTranscriptPath(
       "/home/tester/custom-codex/sessions/2026/09/15/rollout-test.jsonl",
-      "linux",
+      "linux"
     ),
-    "/home/tester/custom-codex",
+    "/home/tester/custom-codex"
   );
   assert.equal(deriveCodexHomeFromTranscriptPath("C:\\tmp\\rollout-test.jsonl", "win32"), null);
   assert.equal(normalizeCodexHome("relative\\codex", "win32"), null);
@@ -154,7 +156,7 @@ test("Codex queue target rejects remote, hidden, and unknown-originator sessions
     assert.equal(
       isCodexQueueTarget(desktopEntry(overrides), { platform: "win32" }),
       false,
-      JSON.stringify(overrides),
+      JSON.stringify(overrides)
     );
   }
 });
@@ -169,7 +171,9 @@ test("Codex queue targets require an authoritative store for Desktop and CLI", a
   const adapter = createCodexQueueDeliveryAdapter({
     executable: "codex.exe",
     osPlatform: "win32",
-    execFile: () => { execCalls += 1; },
+    execFile: () => {
+      execCalls += 1;
+    },
   });
   const result = await adapter.deliver({
     entry: desktopEntry({ codexHome: null }),
@@ -209,7 +213,7 @@ test("Codex CLI queue delivery binds the child to its session store", async () =
   assert.equal(calls[0].options.env.CODEX_HOME, "D:\\isolated-codex");
   assert.deepEqual(
     Object.keys(calls[0].options.env).filter((key) => key.toLowerCase() === "codex_sqlite_home"),
-    [],
+    []
   );
 });
 
@@ -245,7 +249,7 @@ test("Codex queue delivery removes ambient Windows SQLite-home spellings", async
   assert.equal(calls[0].options.env.CODEX_HOME, "D:\\isolated-codex");
   assert.deepEqual(
     Object.keys(calls[0].options.env).filter((key) => key.toLowerCase() === "codex_sqlite_home"),
-    [],
+    []
   );
 });
 
@@ -349,9 +353,7 @@ test("Codex queue adapter validates before every candidate invocation", async ()
     promptText: "continue",
     validateBeforeInput: () => {
       validationCount += 1;
-      return validationCount === 1
-        ? { ok: true }
-        : { ok: false, errorClass: "session_not_ready" };
+      return validationCount === 1 ? { ok: true } : { ok: false, errorClass: "session_not_ready" };
     },
   });
 
@@ -389,30 +391,51 @@ test("Codex queue adapter classifies unavailable and uncertain execution results
   });
   const timeoutResult = await timeout.deliver({ entry: desktopEntry(), promptText: "x" });
   assert.equal(timeoutResult.errorClass, "codex_queue_result_unknown");
-  assert.equal(classifyQueueError(Object.assign(new Error("spawn EINVAL"), { code: "EINVAL" })), "codex_queue_unavailable");
-  assert.equal(classifyQueueError(Object.assign(new Error("spawn EFTYPE"), { code: "EFTYPE" })), "codex_queue_unavailable");
-  assert.equal(classifyQueueError(Object.assign(new Error("spawn ETIMEDOUT"), { code: "ETIMEDOUT" })), "codex_queue_result_unknown");
-  assert.equal(classifyQueueError(Object.assign(new Error("aborted"), { code: "ABORT_ERR" })), "direct_send_cancelled");
-  assert.equal(classifyQueueError(new Error("No active session found matching 'missing'")), "codex_thread_not_found");
   assert.equal(
-    classifyQueueError(Object.assign(new Error("Command timed out: unrecognized subcommand in argv"), {
-      killed: true,
-      signal: "SIGTERM",
-      stderr: "",
-    })),
-    "codex_queue_result_unknown",
+    classifyQueueError(Object.assign(new Error("spawn EINVAL"), { code: "EINVAL" })),
+    "codex_queue_unavailable"
   );
   assert.equal(
-    classifyQueueError(Object.assign(new Error("stdout exceeded maxBuffer"), {
-      code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
-    })),
-    "codex_queue_result_unknown",
+    classifyQueueError(Object.assign(new Error("spawn EFTYPE"), { code: "EFTYPE" })),
+    "codex_queue_unavailable"
   );
   assert.equal(
-    classifyQueueError(Object.assign(new Error("spawn failed: " + "x".repeat(2200)), {
-      stderr: "error: unrecognized subcommand 'queue'",
-    })),
-    "codex_queue_unsupported",
+    classifyQueueError(Object.assign(new Error("spawn ETIMEDOUT"), { code: "ETIMEDOUT" })),
+    "codex_queue_result_unknown"
+  );
+  assert.equal(
+    classifyQueueError(Object.assign(new Error("aborted"), { code: "ABORT_ERR" })),
+    "direct_send_cancelled"
+  );
+  assert.equal(
+    classifyQueueError(new Error("No active session found matching 'missing'")),
+    "codex_thread_not_found"
+  );
+  assert.equal(
+    classifyQueueError(
+      Object.assign(new Error("Command timed out: unrecognized subcommand in argv"), {
+        killed: true,
+        signal: "SIGTERM",
+        stderr: "",
+      })
+    ),
+    "codex_queue_result_unknown"
+  );
+  assert.equal(
+    classifyQueueError(
+      Object.assign(new Error("stdout exceeded maxBuffer"), {
+        code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER",
+      })
+    ),
+    "codex_queue_result_unknown"
+  );
+  assert.equal(
+    classifyQueueError(
+      Object.assign(new Error("spawn failed: " + "x".repeat(2200)), {
+        stderr: "error: unrecognized subcommand 'queue'",
+      })
+    ),
+    "codex_queue_unsupported"
   );
 });
 
@@ -441,9 +464,13 @@ test("Codex queue executable discovery prefers native Desktop binaries", () => {
   assert.ok(candidates.some((value) => value.endsWith("new\\bin\\codex.exe")));
   assert.ok(candidates.some((value) => value.endsWith("Programs\\OpenAI\\Codex\\bin\\codex.exe")));
   assert.ok(
-    candidates.findIndex((value) => value.includes("\\OpenAI\\Codex\\bin\\new-install\\codex.exe"))
-      < candidates.findIndex((value) => value.includes("\\Programs\\OpenAI\\Codex\\bin\\new-install\\codex.exe")),
-    "Codex Desktop runtime should precede standalone installations",
+    candidates.findIndex((value) =>
+      value.includes("\\OpenAI\\Codex\\bin\\new-install\\codex.exe")
+    ) <
+      candidates.findIndex((value) =>
+        value.includes("\\Programs\\OpenAI\\Codex\\bin\\new-install\\codex.exe")
+      ),
+    "Codex Desktop runtime should precede standalone installations"
   );
 });
 
@@ -502,7 +529,11 @@ test("Codex queue adapter skips unknown PowerShell shims before trying a native 
       PATH: "C:\\inherited\\bin",
       Path: "D:\\override\\bin",
     },
-    fsModule: { readFileSync: () => { throw new Error("unknown shim"); } },
+    fsModule: {
+      readFileSync: () => {
+        throw new Error("unknown shim");
+      },
+    },
     execFile: (command, args, options, callback) => {
       calls.push({ command, args, options });
       callback(null, "queued", "");
@@ -513,22 +544,19 @@ test("Codex queue adapter skips unknown PowerShell shims before trying a native 
   assert.equal(result.status, "queued");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].command, "C:\\native\\codex.exe");
-  assert.deepEqual(calls[0].args, [
-    "queue",
-    `--thread=${THREAD_ID}`,
-    `--message=${message}`,
-  ]);
+  assert.deepEqual(calls[0].args, ["queue", `--thread=${THREAD_ID}`, `--message=${message}`]);
 });
 
 test("Codex queue adapter resolves the generated npm shim to Node directly", async () => {
   const shim = "C:\\Users\\tester\\AppData\\Roaming\\npm\\codex.cmd";
   const nodeBin = "C:\\Users\\tester\\AppData\\Roaming\\npm\\node.exe";
-  const script = "C:\\Users\\tester\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js";
+  const script =
+    "C:\\Users\\tester\\AppData\\Roaming\\npm\\node_modules\\@openai\\codex\\bin\\codex.js";
   const source = [
     "@echo off",
     "SETLOCAL",
-    "SET \"_prog=%dp0%\\node.exe\"",
-    "\"%_prog%\" \"%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js\" %*",
+    'SET "_prog=%dp0%\\node.exe"',
+    '"%_prog%" "%dp0%\\node_modules\\@openai\\codex\\bin\\codex.js" %*',
   ].join("\\r\\n");
   const calls = [];
   const adapter = createCodexQueueDeliveryAdapter({
@@ -603,7 +631,8 @@ test("generated npm Codex shims are recognized for both cmd and PowerShell forms
 test("generated PowerShell npm shim with $exe uses its sibling node binary", () => {
   const result = resolveNpmCodexShimInvocation("C:\\Tools\\codex.ps1", ["queue"], {
     fsModule: {
-      readFileSync: () => '& "$basedir/node$exe" "$basedir/node_modules/@openai/codex/bin/codex.js" $args',
+      readFileSync: () =>
+        '& "$basedir/node$exe" "$basedir/node_modules/@openai/codex/bin/codex.js" $args',
       existsSync: (value) => value === "C:\\Tools\\node.exe" || value.endsWith("codex.js"),
     },
   });

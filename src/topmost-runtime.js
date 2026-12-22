@@ -6,7 +6,7 @@ const {
 } = require("./mac-window");
 const { animateWindowOpacity } = require("./window-opacity-transition");
 
-const WIN_TOPMOST_LEVEL = "pop-up-menu";  // above taskbar-level UI
+const WIN_TOPMOST_LEVEL = "pop-up-menu"; // above taskbar-level UI
 const MAC_TOPMOST_LEVEL = "screen-saver"; // above fullscreen apps on macOS
 const TOPMOST_WATCHDOG_MS = 5_000;
 // #562: the hit window's activation (focusable) tracks the fullscreen state on
@@ -54,7 +54,12 @@ function normalizeRect(rect) {
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   }
   if (Number.isFinite(rect.left) && Number.isFinite(rect.right)) {
-    return { x: rect.left, y: rect.top, width: rect.right - rect.left, height: rect.bottom - rect.top };
+    return {
+      x: rect.left,
+      y: rect.top,
+      width: rect.right - rect.left,
+      height: rect.bottom - rect.top,
+    };
   }
   return null;
 }
@@ -73,9 +78,9 @@ function createTopmostRuntime(options = {}) {
   const getWin = defaultGetter(options.getWin || null);
   const getHitWin = defaultGetter(options.getHitWin || null);
   const getPendingPermissions = options.getPendingPermissions || (() => []);
-  const getPermissionPresentationWindows = options.getPermissionPresentationWindows || (() => (
-    (getPendingPermissions() || []).map((entry) => entry && entry.bubble).filter(Boolean)
-  ));
+  const getPermissionPresentationWindows =
+    options.getPermissionPresentationWindows ||
+    (() => (getPendingPermissions() || []).map((entry) => entry && entry.bubble).filter(Boolean));
   const getUpdateBubbleWindow = options.getUpdateBubbleWindow || (() => null);
   const getSessionHudWindow = options.getSessionHudWindow || (() => null);
   const getQuotaRingWindow = options.getQuotaRingWindow || (() => null);
@@ -93,13 +98,13 @@ function createTopmostRuntime(options = {}) {
   const isDragLocked = options.isDragLocked || (() => false);
   const isMiniAnimating = options.isMiniAnimating || (() => false);
   const isMiniTransitioning = options.isMiniTransitioning || (() => false);
-  const applyStationaryCollectionBehavior = options.applyStationaryCollectionBehavior
-    || defaultApplyStationaryCollectionBehavior;
+  const applyStationaryCollectionBehavior =
+    options.applyStationaryCollectionBehavior || defaultApplyStationaryCollectionBehavior;
   // #640 phase 2: pulls a pet window OUT of the SkyLight private space so it
   // drops to a normal window level and sits BEHIND the editing bubble instead
   // of merely fading. Restore is applyStationaryCollectionBehavior (idempotent).
-  const deDelegateWindowFromStationarySpace = options.deDelegateWindowFromStationarySpace
-    || defaultDeDelegateWindowFromStationarySpace;
+  const deDelegateWindowFromStationarySpace =
+    options.deDelegateWindowFromStationarySpace || defaultDeDelegateWindowFromStationarySpace;
   const keepOutOfTaskbar = options.keepOutOfTaskbar || (() => {});
   // #1275: master always-on-top preference for the pet body (render + hit
   // windows). When false, every path that would put the pet back into the
@@ -108,9 +113,8 @@ function createTopmostRuntime(options = {}) {
   // the launch value because private-Space membership cannot be undone.
   // Floating surfaces keep their own topmost behavior. Defaults to true so
   // the desktop-pet contract is unchanged when main.js doesn't wire the pref.
-  const getAlwaysOnTop = options.getAlwaysOnTop != null
-    ? defaultGetter(options.getAlwaysOnTop)
-    : () => true;
+  const getAlwaysOnTop =
+    options.getAlwaysOnTop != null ? defaultGetter(options.getAlwaysOnTop) : () => true;
   // #538: Windows watchdog/guard stand down under a foreground fullscreen
   // app so each tick does not claw the pet back over it. #1275 shares this
   // probe with Mac auto-hide; the default false keeps native failures inert.
@@ -126,7 +130,8 @@ function createTopmostRuntime(options = {}) {
   // non-fullscreen observation still carries the foreground HWND identity,
   // which lets the manual-show override detect that the SAME window exited
   // F11 without mistaking an Alt-Tab or tray menu for the episode boundary.
-  const getForegroundFullscreenObservation = options.getForegroundFullscreenObservation || (() => null);
+  const getForegroundFullscreenObservation =
+    options.getForegroundFullscreenObservation || (() => null);
   // Optional three-state liveness check for a remembered fullscreen HWND:
   // true = still live, false = definitely dead, null = unavailable/error.
   // Only a definite false may clear the episode; failures preserve behavior.
@@ -137,8 +142,9 @@ function createTopmostRuntime(options = {}) {
   // setFullscreenAutoHidden, stacked on the user's manual hide. Defaults keep
   // this inert when main.js doesn't wire the pref.
   const getFullscreenAutoHide = options.getFullscreenAutoHide || (() => false);
-  const setFullscreenAutoHidden = options.setFullscreenAutoHidden
-    || (() => ({ applied: false, deferred: false, changed: false }));
+  const setFullscreenAutoHidden =
+    options.setFullscreenAutoHidden ||
+    (() => ({ applied: false, deferred: false, changed: false }));
   const isFullscreenAutoHidden = options.isFullscreenAutoHidden || (() => false);
   // Windows-only: toggle the hit window's activation with the fullscreen state.
   // While a fullscreen app owns the foreground we make the hit window
@@ -204,7 +210,11 @@ function createTopmostRuntime(options = {}) {
     if (isLiveWindow(win) && typeof win.isAlwaysOnTop === "function" && win.isAlwaysOnTop()) {
       win.setAlwaysOnTop(false);
     }
-    if (isLiveWindow(hitWin) && typeof hitWin.isAlwaysOnTop === "function" && hitWin.isAlwaysOnTop()) {
+    if (
+      isLiveWindow(hitWin) &&
+      typeof hitWin.isAlwaysOnTop === "function" &&
+      hitWin.isAlwaysOnTop()
+    ) {
       hitWin.setAlwaysOnTop(false);
     }
   }
@@ -244,9 +254,7 @@ function createTopmostRuntime(options = {}) {
     // observation through. That keeps the focusability, auto-hide restore,
     // and topmost decision on one native foreground snapshot instead of
     // probing a second time during the same tick.
-    const observation = arguments.length > 0
-      ? fullscreenObservation
-      : isForegroundFullscreen();
+    const observation = arguments.length > 0 ? fullscreenObservation : isForegroundFullscreen();
     if (shouldStandDownForFullscreen(observation)) return;
     const win = getWin();
     const hitWin = getHitWin();
@@ -285,9 +293,9 @@ function createTopmostRuntime(options = {}) {
   function reapplyMacVisibility() {
     if (!isMac) return;
     const applyElectronCrossSpace = (win) => {
-      const options = { visibleOnFullScreen: true };
-      if (!getShowDock()) options.skipTransformProcessType = true;
-      win.setVisibleOnAllWorkspaces(true, options);
+      const wsOptions = { visibleOnFullScreen: true };
+      if (!getShowDock()) wsOptions.skipTransformProcessType = true;
+      win.setVisibleOnAllWorkspaces(true, wsOptions);
     };
     const apply = (win) => {
       if (!isLiveWindow(win)) return;
@@ -372,19 +380,28 @@ function createTopmostRuntime(options = {}) {
     for (const perm of getPendingPermissions() || []) {
       const bubble = perm && perm.bubble;
       if (
-        !isLiveWindow(bubble)
-        || !bubble.__clawdMacTextInputBubble
-        || (typeof bubble.isVisible === "function" && !bubble.isVisible())
-      ) continue;
+        !isLiveWindow(bubble) ||
+        !bubble.__clawdMacTextInputBubble ||
+        (typeof bubble.isVisible === "function" && !bubble.isVisible())
+      )
+        continue;
       if (typeof bubble.getBounds !== "function") continue;
       if (!petRectComputed) {
         const petBounds = getPetWindowBounds();
-        try { petRect = getHitRectScreen(petBounds); } catch { petRect = null; }
+        try {
+          petRect = getHitRectScreen(petBounds);
+        } catch {
+          petRect = null;
+        }
         if (!petRect) petRect = petBounds;
         petRectComputed = true;
       }
       let bubbleRect = null;
-      try { bubbleRect = bubble.getBounds(); } catch { bubbleRect = null; }
+      try {
+        bubbleRect = bubble.getBounds();
+      } catch {
+        bubbleRect = null;
+      }
       if (rectsIntersect(petRect, bubbleRect)) return true;
     }
     return false;
@@ -501,10 +518,10 @@ function createTopmostRuntime(options = {}) {
     }, hwndRecoveryDelayMs);
   }
 
-  function restorePendingNudge(options = {}) {
+  function restorePendingNudge(restoreOptions = {}) {
     if (!pendingNudgeRestore) return false;
     const pending = pendingNudgeRestore;
-    const clear = options.clear !== false;
+    const clear = restoreOptions.clear !== false;
     const current = getPetWindowBounds();
     if (!current) {
       if (clear) pendingNudgeRestore = null;
@@ -548,17 +565,15 @@ function createTopmostRuntime(options = {}) {
       // to lose topmost (other windows legitimately cover it) — no re-top, no
       // nudge, no HWND recovery. Floating surfaces guarded by the same handler
       // keep fighting their own topmost loss.
-      if (
-        (winToGuard === renderWin || winToGuard === hitLayerWin)
-        && !getAlwaysOnTop()
-      ) return;
+      if ((winToGuard === renderWin || winToGuard === hitLayerWin) && !getAlwaysOnTop()) return;
       // A fullscreen app legitimately took topmost — don't fight back (no
       // re-top, no 1px nudge, no HWND recovery). The 5s watchdog restores the
       // pet within a cycle once the user leaves fullscreen (#538).
       if (
-        (winToGuard === renderWin || winToGuard === hitLayerWin)
-        && shouldStandDownForFullscreen(isForegroundFullscreen())
-      ) return;
+        (winToGuard === renderWin || winToGuard === hitLayerWin) &&
+        shouldStandDownForFullscreen(isForegroundFullscreen())
+      )
+        return;
       if (winToGuard === renderWin) {
         // Re-topping only the render window would re-insert it at the top of
         // the topmost band, briefly leaving the hit window beneath it
@@ -569,10 +584,10 @@ function createTopmostRuntime(options = {}) {
         winToGuard.setAlwaysOnTop(true, WIN_TOPMOST_LEVEL);
       }
       if (
-        winToGuard === renderWin
-        && !isDragLocked()
-        && !isMiniAnimating()
-        && !isMiniTransitioning()
+        winToGuard === renderWin &&
+        !isDragLocked() &&
+        !isMiniAnimating() &&
+        !isMiniTransitioning()
       ) {
         setForceEyeResend(true);
         const bounds = getPetWindowBounds();
@@ -626,7 +641,9 @@ function createTopmostRuntime(options = {}) {
       const standDownForFullscreen = shouldStandDownForFullscreen(fsForeground);
       const petTopmostMode = !getAlwaysOnTop()
         ? "demote"
-        : (standDownForFullscreen ? "skip" : "assert");
+        : standDownForFullscreen
+          ? "skip"
+          : "assert";
       const floatingTopmostMode = isScreenCaptureOverlayForeground() ? "skip" : "assert";
       reassertWindowAndTaskbar(getWin(), { topmost: petTopmostMode });
       reassertWindowAndTaskbar(getHitWin(), { topmost: petTopmostMode });
@@ -741,10 +758,12 @@ function createTopmostRuntime(options = {}) {
     if (!fullscreenObservation || !getFullscreenAutoHide()) return false;
     const fullscreenId = fullscreenObservation || null;
     const hasWindowIdentity = typeof fullscreenId === "string" && fullscreenId.length > 0;
-    return fsOverridePendingTicks > 0
-      || fsOverrideBoundTo === true
-      || (!hasWindowIdentity && fsOverrideBoundTo != null)
-      || (hasWindowIdentity && fsOverrideBoundTo === fullscreenId);
+    return (
+      fsOverridePendingTicks > 0 ||
+      fsOverrideBoundTo === true ||
+      (!hasWindowIdentity && fsOverrideBoundTo != null) ||
+      (hasWindowIdentity && fsOverrideBoundTo === fullscreenId)
+    );
   }
 
   function isScreenCaptureOverlayForeground() {
@@ -763,8 +782,7 @@ function createTopmostRuntime(options = {}) {
     // demoting, which scrambles z-order (see prefs.js). #562's overlay behavior
     // for fullscreen games without their own topmost window stays unchanged.
     if (isScreenCaptureOverlayForeground()) return true;
-    return !getFullscreenOverlay()
-      && !isFullscreenAutoHideOverrideActive(fullscreenObservation);
+    return !getFullscreenOverlay() && !isFullscreenAutoHideOverrideActive(fullscreenObservation);
   }
 
   function noteFullscreenAutoHideOverride() {
@@ -779,13 +797,13 @@ function createTopmostRuntime(options = {}) {
     // imposing a TTL that would break legitimate long Alt-Tab excursions.
     if (fsLastFullscreenEpisodeId != null) {
       let alive = null;
-      try { alive = isFullscreenWindowAlive(fsLastFullscreenEpisodeId); } catch {}
+      try {
+        alive = isFullscreenWindowAlive(fsLastFullscreenEpisodeId);
+      } catch {}
       if (alive === false) clearFullscreenAutoHideOverride();
     }
     fsOverrideBoundTo = fsLastFullscreenEpisodeId;
-    fsOverridePendingTicks = fsOverrideBoundTo == null
-      ? FSAUTOHIDE_OVERRIDE_GRACE_TICKS
-      : 0;
+    fsOverridePendingTicks = fsOverrideBoundTo == null ? FSAUTOHIDE_OVERRIDE_GRACE_TICKS : 0;
     fsOverrideAnonymousExitTicks = 0;
   }
 
@@ -807,10 +825,10 @@ function createTopmostRuntime(options = {}) {
         // override normally.
         fsOverrideBoundTo = fullscreenId;
       } else if (
-        autoHideEnabled
-        && hasWindowIdentity
-        && typeof fsOverrideBoundTo === "string"
-        && fsOverrideBoundTo !== fullscreenId
+        autoHideEnabled &&
+        hasWindowIdentity &&
+        typeof fsOverrideBoundTo === "string" &&
+        fsOverrideBoundTo !== fullscreenId
       ) {
         // The NEXT fullscreen app: the override's episode is over.
         clearFullscreenAutoHideOverrideBinding();
@@ -827,11 +845,13 @@ function createTopmostRuntime(options = {}) {
       }
     } else if (autoHideEnabled && fsLastFullscreenEpisodeId != null) {
       let observation = null;
-      try { observation = getForegroundFullscreenObservation(); } catch {}
+      try {
+        observation = getForegroundFullscreenObservation();
+      } catch {}
       if (
-        observation
-        && observation.reliable === true
-        && observation.foregroundId === fsLastFullscreenEpisodeId
+        observation &&
+        observation.reliable === true &&
+        observation.foregroundId === fsLastFullscreenEpisodeId
       ) {
         // The remembered HWND itself is still foreground but no longer
         // fullscreen: this is a confirmed F11/borderless exit, not an Alt-Tab

@@ -25,7 +25,10 @@ const {
   stableCodexHookPaths,
   windowsPathToWslPath,
 } = require("../hooks/codex-install-utils");
-const { CODEX_DEBUG_HOOK_EVENTS, registerCodexDebugHooks } = require("../hooks/codex-debug-install");
+const {
+  CODEX_DEBUG_HOOK_EVENTS,
+  registerCodexDebugHooks,
+} = require("../hooks/codex-debug-install");
 
 const MARKER = "codex-hook.js";
 const DEBUG_MARKER = "codex-debug-hook.js";
@@ -36,7 +39,11 @@ function makeTempCodexDir(initialHooks = null, configText = null) {
   const codexDir = path.join(tmpDir, ".codex");
   fs.mkdirSync(codexDir, { recursive: true });
   if (initialHooks !== null) {
-    fs.writeFileSync(path.join(codexDir, "hooks.json"), JSON.stringify(initialHooks, null, 2), "utf8");
+    fs.writeFileSync(
+      path.join(codexDir, "hooks.json"),
+      JSON.stringify(initialHooks, null, 2),
+      "utf8"
+    );
   }
   if (configText !== null) {
     fs.writeFileSync(path.join(codexDir, "config.toml"), configText, "utf8");
@@ -57,12 +64,32 @@ afterEach(() => {
 
 describe("Codex official hook installer", () => {
   it("adds compaction/end hooks to a legacy installation and preserves a foreign compaction hook", () => {
-    const previousEvents = ["SessionStart", "UserPromptSubmit", "PreToolUse", "PermissionRequest", "PostToolUse", "Stop"];
-    const codexDir = makeTempCodexDir({ hooks: {
-      PreCompact: [{ matcher: "manual", hooks: [{ type: "command", command: "user-compaction-hook", timeout: 9 }] }],
-    } });
-    registerCodexCommandHooks({ codexDir, silent: true, events: previousEvents,
-      marker: MARKER, scriptName: MARKER, stableLauncher: true });
+    const previousEvents = [
+      "SessionStart",
+      "UserPromptSubmit",
+      "PreToolUse",
+      "PermissionRequest",
+      "PostToolUse",
+      "Stop",
+    ];
+    const codexDir = makeTempCodexDir({
+      hooks: {
+        PreCompact: [
+          {
+            matcher: "manual",
+            hooks: [{ type: "command", command: "user-compaction-hook", timeout: 9 }],
+          },
+        ],
+      },
+    });
+    registerCodexCommandHooks({
+      codexDir,
+      silent: true,
+      events: previousEvents,
+      marker: MARKER,
+      scriptName: MARKER,
+      stableLauncher: true,
+    });
     const before = readJson(path.join(codexDir, "hooks.json"));
     const result = registerCodexHooks({ codexDir, silent: true });
     const after = readJson(path.join(codexDir, "hooks.json"));
@@ -74,15 +101,22 @@ describe("Codex official hook installer", () => {
     assert.strictEqual(after.hooks.SessionEnd[0].hooks[0].timeout, 3);
     assert.strictEqual(after.hooks.PostCompact[0].hooks[0].timeout, 30);
     assert.strictEqual(after.hooks.Interrupt[0].hooks[0].timeout, 3);
-    for (const event of previousEvents) assert.deepStrictEqual(after.hooks[event], before.hooks[event]);
+    for (const event of previousEvents)
+      assert.deepStrictEqual(after.hooks[event], before.hooks[event]);
     const repeated = registerCodexHooks({ codexDir, silent: true });
     assert.strictEqual(repeated.added, 0);
     assert.strictEqual(repeated.updated, 0);
     assert.deepStrictEqual(readJson(path.join(codexDir, "hooks.json")), after);
     unregisterCodexHooks({ codexDir, silent: true });
-    assert.deepStrictEqual(readJson(path.join(codexDir, "hooks.json")).hooks.PreCompact, before.hooks.PreCompact);
+    assert.deepStrictEqual(
+      readJson(path.join(codexDir, "hooks.json")).hooks.PreCompact,
+      before.hooks.PreCompact
+    );
     assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(readJson(path.join(codexDir, "hooks.json")).hooks, "SessionEnd"),
+      Object.prototype.hasOwnProperty.call(
+        readJson(path.join(codexDir, "hooks.json")).hooks,
+        "SessionEnd"
+      ),
       false
     );
   });
@@ -111,9 +145,15 @@ describe("Codex official hook installer", () => {
     });
 
     assert.strictEqual(second.launcherPath, first.launcherPath);
-    assert.strictEqual(buildStableCodexHookCommand(second.launcherPath, process.platform), artifactCommand);
+    assert.strictEqual(
+      buildStableCodexHookCommand(second.launcherPath, process.platform),
+      artifactCommand
+    );
     assert.notStrictEqual(fs.readFileSync(second.launcherPath, "utf8"), launcherSource);
-    assert.strictEqual(readStableCodexHookManifest(second.manifestPath).record.target, path.resolve(secondTarget));
+    assert.strictEqual(
+      readStableCodexHookManifest(second.manifestPath).record.target,
+      path.resolve(secondTarget)
+    );
     if (process.platform === "win32") {
       assert.strictEqual(
         readStableCodexHookManifest(second.manifestPath).record.target,
@@ -169,8 +209,12 @@ describe("Codex official hook installer", () => {
     fs.mkdirSync(sourceDir, { recursive: true });
     fs.writeFileSync(path.join(sourceDir, "entry.js"), 'require("./dep");\n', "utf8");
     fs.writeFileSync(path.join(sourceDir, "dep.js"), 'require("node:path");\n', "utf8");
-    fs.writeFileSync(path.join(sourceDir, "runtime-helper.js"), 'require("./runtime-dep");\n', "utf8");
-    fs.writeFileSync(path.join(sourceDir, "runtime-dep.js"), 'module.exports = true;\n', "utf8");
+    fs.writeFileSync(
+      path.join(sourceDir, "runtime-helper.js"),
+      'require("./runtime-dep");\n',
+      "utf8"
+    );
+    fs.writeFileSync(path.join(sourceDir, "runtime-dep.js"), "module.exports = true;\n", "utf8");
 
     const target = materializeAppImageHookScript(path.join(sourceDir, "entry.js"), {
       appImagePath: "/opt/Clawd-on-Desk.AppImage",
@@ -181,7 +225,10 @@ describe("Codex official hook installer", () => {
     assert.ok(target.startsWith(`${materializedRoot}${path.sep}`));
     assert.ok(!target.includes(".mount_Clawd"));
     assert.strictEqual(fs.readFileSync(target, "utf8"), 'require("./dep");\n');
-    assert.strictEqual(fs.readFileSync(path.join(path.dirname(target), "dep.js"), "utf8"), 'require("node:path");\n');
+    assert.strictEqual(
+      fs.readFileSync(path.join(path.dirname(target), "dep.js"), "utf8"),
+      'require("node:path");\n'
+    );
     assert.strictEqual(
       fs.readFileSync(path.join(path.dirname(target), "runtime-helper.js"), "utf8"),
       'require("./runtime-dep");\n'
@@ -194,18 +241,24 @@ describe("Codex official hook installer", () => {
       fs.readFileSync(path.join(path.dirname(target), ".clawd-appimage-path"), "utf8"),
       "/opt/Clawd-on-Desk.AppImage\n"
     );
-    assert.strictEqual(materializeAppImageHookScript(path.join(sourceDir, "entry.js"), {
-      appImagePath: "/opt/Clawd-on-Desk.AppImage",
-      materializedRoot,
-      extraEntryPaths: [path.join(sourceDir, "runtime-helper.js")],
-    }), target);
+    assert.strictEqual(
+      materializeAppImageHookScript(path.join(sourceDir, "entry.js"), {
+        appImagePath: "/opt/Clawd-on-Desk.AppImage",
+        materializedRoot,
+        extraEntryPaths: [path.join(sourceDir, "runtime-helper.js")],
+      }),
+      target
+    );
 
     fs.rmSync(path.join(path.dirname(target), "runtime-helper.js"));
-    assert.strictEqual(materializeAppImageHookScript(path.join(sourceDir, "entry.js"), {
-      appImagePath: "/opt/Clawd-on-Desk.AppImage",
-      materializedRoot,
-      extraEntryPaths: [path.join(sourceDir, "runtime-helper.js")],
-    }), target);
+    assert.strictEqual(
+      materializeAppImageHookScript(path.join(sourceDir, "entry.js"), {
+        appImagePath: "/opt/Clawd-on-Desk.AppImage",
+        materializedRoot,
+        extraEntryPaths: [path.join(sourceDir, "runtime-helper.js")],
+      }),
+      target
+    );
     assert.ok(fs.existsSync(path.join(path.dirname(target), "runtime-helper.js")));
   });
 
@@ -221,8 +274,8 @@ describe("Codex official hook installer", () => {
       materializedRoot,
     });
 
-    const command = readJson(path.join(codexDir, "hooks.json"))
-      .hooks.SessionStart[0].hooks[0].command;
+    const command = readJson(path.join(codexDir, "hooks.json")).hooks.SessionStart[0].hooks[0]
+      .command;
     const stablePaths = stableCodexHookPaths(codexDir, { platform: "linux" });
     assert.strictEqual(command, buildStableCodexHookCommand(stablePaths.launcherPath, "linux"));
     assert.ok(!command.includes("app.asar.unpacked"));
@@ -263,7 +316,10 @@ describe("Codex official hook installer", () => {
       assert.strictEqual(Object.prototype.hasOwnProperty.call(entry, "matcher"), false);
       const hook = entry.hooks[0];
       assert.strictEqual(hook.type, "command");
-      assert.strictEqual(hook.timeout, event === "PermissionRequest" ? 600 : ["SessionEnd", "Interrupt"].includes(event) ? 3 : 30);
+      assert.strictEqual(
+        hook.timeout,
+        event === "PermissionRequest" ? 600 : ["SessionEnd", "Interrupt"].includes(event) ? 3 : 30
+      );
       assert.ok(hook.command.includes(MARKER));
       assert.ok(hook.command.includes("/bin/sh"));
       assert.ok(!hook.command.includes("/usr/local/bin/node"));
@@ -296,7 +352,12 @@ describe("Codex official hook installer", () => {
 
   it("does not rewrite trusted commands when the resolved Node executable changes", () => {
     const codexDir = makeTempCodexDir({});
-    registerCodexHooks({ silent: true, codexDir, nodeBin: "/opt/node-v20/bin/node", platform: "linux" });
+    registerCodexHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/opt/node-v20/bin/node",
+      platform: "linux",
+    });
     const hooksPath = path.join(codexDir, "hooks.json");
     const before = fs.readFileSync(hooksPath, "utf8");
 
@@ -331,7 +392,8 @@ describe("Codex official hook installer", () => {
     const stable = stableCodexHookPaths(codexDir, { platform: process.platform });
     fs.appendFileSync(stable.launcherPath, "# damaged\n", "utf8");
     const installedHook = readJson(hooksPath).hooks.SessionStart[0].hooks[0];
-    const command = process.platform === "win32" ? installedHook.commandWindows : installedHook.command;
+    const command =
+      process.platform === "win32" ? installedHook.commandWindows : installedHook.command;
     if (process.platform === "win32") {
       // The Windows stable entry is now a direct call-operator command
       // (Defender ML false positive fix, clawd-on-desk#986); its data sidecar
@@ -435,7 +497,10 @@ describe("Codex official hook installer", () => {
     assert.strictEqual(secondWindows.posixPreserved, true);
     assert.strictEqual(fs.readFileSync(wsl.posixLauncherPath, "utf8"), posixSource);
     assert.strictEqual(fs.readFileSync(wsl.posixManifestPath, "utf8"), posixManifest);
-    assert.strictEqual(buildStableCodexHookCommand(secondWindows.windowsRunPath, "win32"), windowsCommand);
+    assert.strictEqual(
+      buildStableCodexHookCommand(secondWindows.windowsRunPath, "win32"),
+      windowsCommand
+    );
     assert.strictEqual(
       buildStableCodexHookCommand(
         windowsPathToWslPath(secondWindows.posixLauncherPath) || secondWindows.posixLauncherPath,
@@ -483,10 +548,20 @@ describe("Codex official hook installer", () => {
 
   it("is idempotent on second run", () => {
     const codexDir = makeTempCodexDir({});
-    registerCodexHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     const before = fs.readFileSync(path.join(codexDir, "hooks.json"), "utf8");
 
-    const result = registerCodexHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    const result = registerCodexHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -496,7 +571,12 @@ describe("Codex official hook installer", () => {
 
   it("coexists with debug hooks without updating them", () => {
     const codexDir = makeTempCodexDir({});
-    registerCodexDebugHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexDebugHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const result = registerCodexHooks({
       silent: true,
@@ -508,7 +588,9 @@ describe("Codex official hook installer", () => {
     assert.strictEqual(result.added, CODEX_OFFICIAL_HOOK_EVENTS.length);
     const settings = readJson(path.join(codexDir, "hooks.json"));
     for (const event of CODEX_OFFICIAL_HOOK_EVENTS) {
-      const commands = settings.hooks[event].flatMap((entry) => entry.hooks.map((hook) => hook.command));
+      const commands = settings.hooks[event].flatMap((entry) =>
+        entry.hooks.map((hook) => hook.command)
+      );
       assert.ok(commands.some((command) => command.includes(MARKER)));
       assert.ok(commands.some((command) => command.includes(DEBUG_MARKER)));
     }
@@ -574,7 +656,10 @@ describe("Codex official hook installer", () => {
       "win32"
     );
 
-    assert.strictEqual(command, '& "C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/codex-hook.js"');
+    assert.strictEqual(
+      command,
+      '& "C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/codex-hook.js"'
+    );
   });
 
   it("registers remote hooks with CLAWD_REMOTE in the command environment", () => {
@@ -593,7 +678,9 @@ describe("Codex official hook installer", () => {
     const command = settings.hooks.SessionStart[0].hooks[0].command;
     assert.strictEqual(
       command,
-      "CLAWD_REMOTE='1' CLAWD_SSH_REMOTE='1' \"/usr/local/bin/node\" \"" + path.resolve(__dirname, "..", "hooks", "codex-hook.js").replace(/\\/g, "/") + "\""
+      "CLAWD_REMOTE='1' CLAWD_SSH_REMOTE='1' \"/usr/local/bin/node\" \"" +
+        path.resolve(__dirname, "..", "hooks", "codex-hook.js").replace(/\\/g, "/") +
+        '"'
     );
   });
 
@@ -607,8 +694,8 @@ describe("Codex official hook installer", () => {
       remote: true,
       processEnv: {},
     });
-    const command = readJson(path.join(codexDir, "hooks.json"))
-      .hooks.SessionStart[0].hooks[0].command;
+    const command = readJson(path.join(codexDir, "hooks.json")).hooks.SessionStart[0].hooks[0]
+      .command;
     assert.match(command, /^CLAWD_REMOTE='1' /);
     assert.doesNotMatch(command, /CLAWD_SSH_REMOTE|CLAWD_REMOTE_IDENTITY_PATH/);
   });
@@ -650,15 +737,27 @@ describe("Codex official hook installer", () => {
 
   it("unregisters only official state hooks", () => {
     const codexDir = makeTempCodexDir({});
-    registerCodexDebugHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
-    registerCodexHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexDebugHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
+    registerCodexHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const result = unregisterCodexHooks({ silent: true, codexDir });
 
     assert.strictEqual(result.removed, CODEX_OFFICIAL_HOOK_EVENTS.length);
     const settings = readJson(path.join(codexDir, "hooks.json"));
     for (const event of CODEX_OFFICIAL_HOOK_EVENTS) {
-      const commands = settings.hooks[event].flatMap((entry) => entry.hooks.map((hook) => hook.command));
+      const commands = settings.hooks[event].flatMap((entry) =>
+        entry.hooks.map((hook) => hook.command)
+      );
       assert.ok(!commands.some((command) => command.includes(MARKER)));
       assert.ok(commands.some((command) => command.includes(DEBUG_MARKER)));
     }
@@ -686,8 +785,11 @@ describe("Codex official hook installer", () => {
       console.log = originalLog;
     }
     const joined = captured.join("\n");
-    assert.match(joined, /Next step:.*codex.*\/hooks/i,
-      "stdout must include the codex /hooks review reminder");
+    assert.match(
+      joined,
+      /Next step:.*codex.*\/hooks/i,
+      "stdout must include the codex /hooks review reminder"
+    );
   });
 
   it("does NOT emit the reminder when silent: true (deploy / sync paths use silent)", () => {
@@ -719,7 +821,12 @@ describe("Codex official hook installer", () => {
     // install.
     const codexDir = makeTempCodexDir({});
     // First install: changes happen, reminder fires.
-    registerCodexHooks({ silent: true, codexDir, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerCodexHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     // Second install: idempotent, nothing added/updated/configChanged.
     const captured = [];
     const originalLog = console.log;
@@ -735,8 +842,11 @@ describe("Codex official hook installer", () => {
       console.log = originalLog;
     }
     const joined = captured.join("\n");
-    assert.equal(/Next step/i.test(joined), false,
-      "no-op re-install must NOT print the reminder line");
+    assert.equal(
+      /Next step/i.test(joined),
+      false,
+      "no-op re-install must NOT print the reminder line"
+    );
     // Confirm summary lines DO still emit (this is the contract — keep
     // CLI feedback for users who want to verify the install state).
     assert.match(joined, /Clawd .* hooks/, "summary header should still print");
@@ -750,16 +860,17 @@ describe("Codex official hook installer", () => {
 // commandWindows, a WSL-interop (Windows node.exe) form in command.
 describe("Codex hooks on a Windows host write dual command fields (#544)", () => {
   const HOOK_SCRIPT = path.resolve(__dirname, "..", "hooks", "codex-hook.js").replace(/\\/g, "/");
-  const {
-    buildCodexHookPosixInteropCommand,
-  } = require("../hooks/codex-install-utils");
+  const { buildCodexHookPosixInteropCommand } = require("../hooks/codex-install-utils");
 
   it("translates Windows absolute paths to WSL /mnt form", () => {
     assert.strictEqual(
       windowsPathToWslPath("C:\\Program Files\\nodejs\\node.exe"),
       "/mnt/c/Program Files/nodejs/node.exe"
     );
-    assert.strictEqual(windowsPathToWslPath("D:/Tool/Clawd on Desk/x.js"), "/mnt/d/Tool/Clawd on Desk/x.js");
+    assert.strictEqual(
+      windowsPathToWslPath("D:/Tool/Clawd on Desk/x.js"),
+      "/mnt/d/Tool/Clawd on Desk/x.js"
+    );
     assert.strictEqual(windowsPathToWslPath("node"), null);
     assert.strictEqual(windowsPathToWslPath("/usr/bin/node"), null);
   });
@@ -856,10 +967,9 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
     assert.strictEqual(result.updated, 0);
     assert.strictEqual(result.skipped, CODEX_OFFICIAL_HOOK_EVENTS.length);
     assert.strictEqual(commandAfter, commandBefore);
-    assert.deepStrictEqual(
-      readStableCodexHookManifest(stable.windowsManifestPath).record.env,
-      { CLAWD_TEST_ENV: "second" }
-    );
+    assert.deepStrictEqual(readStableCodexHookManifest(stable.windowsManifestPath).record.env, {
+      CLAWD_TEST_ENV: "second",
+    });
   });
 
   it("round-trips non-ASCII Windows sidecar data without executing the retired dispatcher", () => {
@@ -900,7 +1010,10 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
     const hook = readJson(path.join(codexDir, "hooks.json")).hooks.SessionStart[0].hooks[0];
     assert.match(hook.commandWindows, /^& /);
     assert.match(hook.commandWindows, new RegExp(`${CODEX_WINDOWS_STABLE_ARG}$`));
-    assert.doesNotMatch(hook.commandWindows, /ReadAllLines|FromBase64String|SetEnvironmentVariable|& \$n \$t/);
+    assert.doesNotMatch(
+      hook.commandWindows,
+      /ReadAllLines|FromBase64String|SetEnvironmentVariable|& \$n \$t/
+    );
   });
 
   it("is idempotent on second Windows run", () => {
@@ -948,7 +1061,12 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
 
   it("requires a fresh trusted command when the Windows Node path really changes", () => {
     const codexDir = makeTempCodexDir({});
-    registerCodexHooks({ silent: true, codexDir, nodeBin: "C:\\Node-A\\node.exe", platform: "win32" });
+    registerCodexHooks({
+      silent: true,
+      codexDir,
+      nodeBin: "C:\\Node-A\\node.exe",
+      platform: "win32",
+    });
     const hooksPath = path.join(codexDir, "hooks.json");
     const before = readJson(hooksPath).hooks.SessionStart[0].hooks[0].commandWindows;
 
@@ -1009,14 +1127,18 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
   it("preserves a user-repaired node path found in commandWindows", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          hooks: [{
-            type: "command",
-            command: `"node.exe" "${HOOK_SCRIPT}"`,
-            commandWindows: `& "E:\\custom\\node.exe" "${HOOK_SCRIPT}"`,
-            timeout: 30,
-          }],
-        }],
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: `"node.exe" "${HOOK_SCRIPT}"`,
+                commandWindows: `& "E:\\custom\\node.exe" "${HOOK_SCRIPT}"`,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1050,14 +1172,18 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
     // truth. The fallback must not launder the POSIX form into commandWindows.
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          hooks: [{
-            type: "command",
-            command: `"/mnt/c/tools/node.exe" "${HOOK_SCRIPT}"`,
-            commandWindows: `& "C:\\tools\\node.exe" "${HOOK_SCRIPT}"`,
-            timeout: 30,
-          }],
-        }],
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: `"/mnt/c/tools/node.exe" "${HOOK_SCRIPT}"`,
+                commandWindows: `& "C:\\tools\\node.exe" "${HOOK_SCRIPT}"`,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1104,14 +1230,18 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
     const thirdParty = '"/usr/bin/some-other-tool" --flag';
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          hooks: [{
-            type: "command",
-            command: thirdParty,
-            commandWindows: `& "node" "${HOOK_SCRIPT}"`,
-            timeout: 30,
-          }],
-        }],
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: thirdParty,
+                commandWindows: `& "node" "${HOOK_SCRIPT}"`,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1135,14 +1265,18 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
   it("uninstall removes an entry whose marker only survives in commandWindows", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          hooks: [{
-            type: "command",
-            command: '"/usr/bin/edited-away" --by-hand',
-            commandWindows: `& "node" "${HOOK_SCRIPT}"`,
-            timeout: 30,
-          }],
-        }],
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: '"/usr/bin/edited-away" --by-hand',
+                commandWindows: `& "node" "${HOOK_SCRIPT}"`,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1174,14 +1308,18 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
     const handEdit = '"/home/user/bin/my-codex-wrapper.sh"';
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          hooks: [{
-            type: "command",
-            command: handEdit,
-            commandWindows: `& "node" "${HOOK_SCRIPT}"`,
-            timeout: 30,
-          }],
-        }],
+        SessionStart: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: handEdit,
+                commandWindows: `& "node" "${HOOK_SCRIPT}"`,
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -1208,10 +1346,12 @@ describe("Codex hooks on a Windows host write dual command fields (#544)", () =>
   it("uninstall keeps an entry with a third-party top-level commandWindows", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          commandWindows: '& "C:\\third\\party.exe"',
-          hooks: [{ type: "command", command: `"node.exe" "${HOOK_SCRIPT}"`, timeout: 30 }],
-        }],
+        SessionStart: [
+          {
+            commandWindows: '& "C:\\third\\party.exe"',
+            hooks: [{ type: "command", command: `"node.exe" "${HOOK_SCRIPT}"`, timeout: 30 }],
+          },
+        ],
       },
     });
 

@@ -40,7 +40,9 @@ const VERSION_PROBE_TIMEOUT_MS = 5000;
 function parseOpencodeVersion(text) {
   const raw = String(text || "");
   if (!raw) return null;
-  const match = raw.match(/(^|[^\w.])v?(\d+)\.(\d+)\.(\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)/);
+  const match = raw.match(
+    /(^|[^\w.])v?(\d+)\.(\d+)\.(\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?)/
+  );
   if (!match) return null;
   const major = Number.parseInt(match[2], 10);
   if (!Number.isFinite(major)) return null;
@@ -56,7 +58,14 @@ function parseOpencodeVersion(text) {
 // not lose whatever it printed.
 function probeOutput(execFileImpl, command, args, timeoutMs, extraOptions = {}) {
   try {
-    return String(execFileImpl(command, args, { encoding: "utf8", timeout: timeoutMs, windowsHide: true, ...extraOptions }) || "");
+    return String(
+      execFileImpl(command, args, {
+        encoding: "utf8",
+        timeout: timeoutMs,
+        windowsHide: true,
+        ...extraOptions,
+      }) || ""
+    );
   } catch (err) {
     const stdout = err && err.stdout ? String(err.stdout) : "";
     const stderr = err && err.stderr ? String(err.stderr) : "";
@@ -77,7 +86,9 @@ function firstNonEmptyLine(text) {
 // version), so tests can inject `options.opencodeVersion` instead of a fake
 // binary.
 function windowsEnvValue(env, name) {
-  const key = Object.keys(env || {}).find((candidate) => candidate.toLowerCase() === name.toLowerCase());
+  const key = Object.keys(env || {}).find(
+    (candidate) => candidate.toLowerCase() === name.toLowerCase()
+  );
   return key ? env[key] : undefined;
 }
 
@@ -85,7 +96,9 @@ function findWindowsOpencode(env, fsImpl) {
   const searchPath = windowsEnvValue(env, "PATH");
   if (typeof searchPath !== "string") return null;
   const rawExt = windowsEnvValue(env, "PATHEXT") || ".COM;.EXE;.BAT;.CMD";
-  const extensions = String(rawExt).split(";").map((ext) => ext.trim())
+  const extensions = String(rawExt)
+    .split(";")
+    .map((ext) => ext.trim())
     .filter((ext) => /^\.(?:com|exe|bat|cmd)$/i.test(ext));
   for (const part of searchPath.split(";")) {
     const dir = part.trim().replace(/^"(.*)"$/, "$1");
@@ -111,16 +124,27 @@ function probeVersionText(execFileImpl, platform, options = {}) {
     if (/\.(?:cmd|bat)$/i.test(bin)) {
       // Refuse characters that can be reinterpreted by the cmd launcher.
       if (/["%\r\n]/.test(bin)) return "";
-      return probeOutput(execFileImpl, windowsEnvValue(env, "ComSpec") || "cmd.exe",
-        ["/d", "/v:off", "/s", "/c", `""${bin}" --version"`], VERSION_PROBE_TIMEOUT_MS,
-        { windowsVerbatimArguments: true }) || "";
+      return (
+        probeOutput(
+          execFileImpl,
+          windowsEnvValue(env, "ComSpec") || "cmd.exe",
+          ["/d", "/v:off", "/s", "/c", `""${bin}" --version"`],
+          VERSION_PROBE_TIMEOUT_MS,
+          { windowsVerbatimArguments: true }
+        ) || ""
+      );
     }
     return probeOutput(execFileImpl, bin, versionArgs, VERSION_PROBE_TIMEOUT_MS) || "";
   }
   const direct = probeOutput(execFileImpl, "opencode", versionArgs, VERSION_PROBE_TIMEOUT_MS);
   if (direct && parseOpencodeVersion(direct)) return direct;
   for (const shell of ["/bin/zsh", "/bin/bash"]) {
-    const out = probeOutput(execFileImpl, shell, ["-lic", "opencode --version"], VERSION_PROBE_TIMEOUT_MS);
+    const out = probeOutput(
+      execFileImpl,
+      shell,
+      ["-lic", "opencode --version"],
+      VERSION_PROBE_TIMEOUT_MS
+    );
     if (out && parseOpencodeVersion(out)) return out;
   }
   return "";
@@ -138,15 +162,17 @@ function normalizeHostDetection(value) {
 //                                    the probe deterministically
 //   - options.opencodeVersion:       raw `--version` output to parse
 function detectOpencodeHost(options = {}) {
-  const explicit = normalizeHostDetection(options.opencodeHostDetection)
-    || normalizeHostDetection((options.env || process.env).CLAWD_OPENCODE_HOST);
+  const explicit =
+    normalizeHostDetection(options.opencodeHostDetection) ||
+    normalizeHostDetection((options.env || process.env).CLAWD_OPENCODE_HOST);
   if (explicit) return explicit;
 
   const execFileImpl = options.execFile || childProcess.execFileSync;
   const platform = options.platform || process.platform;
-  const versionText = typeof options.opencodeVersion === "string"
-    ? options.opencodeVersion
-    : probeVersionText(execFileImpl, platform, options);
+  const versionText =
+    typeof options.opencodeVersion === "string"
+      ? options.opencodeVersion
+      : probeVersionText(execFileImpl, platform, options);
   const version = parseOpencodeVersion(versionText);
   if (!version) return "unknown";
   return version.major >= 2 ? "v2" : "v1";
@@ -157,5 +183,11 @@ module.exports = {
   VERSION_PROBE_TIMEOUT_MS,
   parseOpencodeVersion,
   detectOpencodeHost,
-  __test: { probeOutput, firstNonEmptyLine, probeVersionText, findWindowsOpencode, normalizeHostDetection },
+  __test: {
+    probeOutput,
+    firstNonEmptyLine,
+    probeVersionText,
+    findWindowsOpencode,
+    normalizeHostDetection,
+  },
 };

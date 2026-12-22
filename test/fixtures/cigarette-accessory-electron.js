@@ -48,20 +48,30 @@ async function assertProductionStack(win) {
   })()`);
   const expectedScale = Number(process.env.CLAWD_ELECTRON_AUDIT_SCALE);
   assert(Number.isFinite(expectedScale) && expectedScale > 0, "missing expected display scale");
-  assert(Math.abs(layout.devicePixelRatio - expectedScale) < 0.05,
-    `Electron used devicePixelRatio ${layout.devicePixelRatio}, expected ${expectedScale}`);
+  assert(
+    Math.abs(layout.devicePixelRatio - expectedScale) < 0.05,
+    `Electron used devicePixelRatio ${layout.devicePixelRatio}, expected ${expectedScale}`
+  );
   // The object viewport and embedded SVG root may be rounded on opposite sides
   // of a physical pixel. Compare in CSS pixels using one device pixel of
   // tolerance instead of forcing every audit to 1x.
-  const roundingTolerance = (1 / layout.devicePixelRatio) + 0.01;
-  assert(Math.abs(layout.outer.width - layout.inner.width) <= roundingTolerance,
-    "cigarette SVG root did not fill object width within one device pixel");
-  assert(Math.abs(layout.outer.height - layout.inner.height) <= roundingTolerance,
-    "cigarette SVG root did not fill object height within one device pixel");
+  const roundingTolerance = 1 / layout.devicePixelRatio + 0.01;
+  assert(
+    Math.abs(layout.outer.width - layout.inner.width) <= roundingTolerance,
+    "cigarette SVG root did not fill object width within one device pixel"
+  );
+  assert(
+    Math.abs(layout.outer.height - layout.inner.height) <= roundingTolerance,
+    "cigarette SVG root did not fill object height within one device pixel"
+  );
 
-  await win.webContents.executeJavaScript(`document.getElementById("cigarette").style.visibility = "hidden"`);
+  await win.webContents.executeJavaScript(
+    `document.getElementById("cigarette").style.visibility = "hidden"`
+  );
   const baseline = await capturePaintedPixel(win);
-  await win.webContents.executeJavaScript(`document.getElementById("cigarette").style.visibility = "visible"`);
+  await win.webContents.executeJavaScript(
+    `document.getElementById("cigarette").style.visibility = "visible"`
+  );
   const stacked = await capturePaintedPixel(win);
   assert(
     baseline.toDataURL() === stacked.toDataURL(),
@@ -77,7 +87,10 @@ async function capturePaintedPixel(win) {
   // invalidate() may re-emit a cached frame. Wait for an offscreen paint surface
   // before capturing the pixel; the visual assertion is never retried.
   await new Promise((resolve, reject) => {
-    const painted = () => { clearTimeout(timer); resolve(); };
+    const painted = () => {
+      clearTimeout(timer);
+      resolve();
+    };
     const timer = setTimeout(() => {
       win.webContents.removeListener("paint", painted);
       reject(new Error("cigarette compositor frame timed out"));
@@ -85,7 +98,10 @@ async function capturePaintedPixel(win) {
     win.webContents.once("paint", painted);
     win.webContents.invalidate();
   });
-  return win.webContents.capturePage({ x: 60, y: 45, width: 1, height: 1 }, { stayHidden: true, stayAwake: true });
+  return win.webContents.capturePage(
+    { x: 60, y: 45, width: 1, height: 1 },
+    { stayHidden: true, stayAwake: true }
+  );
 }
 
 async function inspect(win, seconds) {
@@ -197,17 +213,32 @@ async function assertProductionRendererBootsMouthObject() {
       check();
     })`);
     assert(result.file === "clawd-idle-follow.svg", "production renderer did not settle on idle");
-    assert(result.assetFile === "cigarette.svg", "production renderer selected the wrong mouth asset");
-    assert(result.width > 0 && result.height > 0, "production renderer gave the cigarette an empty layout");
-    assert(result.rootWidth === "100%" && result.rootHeight === "100%", "production cigarette root did not fill its object");
+    assert(
+      result.assetFile === "cigarette.svg",
+      "production renderer selected the wrong mouth asset"
+    );
+    assert(
+      result.width > 0 && result.height > 0,
+      "production renderer gave the cigarette an empty layout"
+    );
+    assert(
+      result.rootWidth === "100%" && result.rootHeight === "100%",
+      "production cigarette root did not fill its object"
+    );
     const clock = await win.webContents.executeJavaScript(`new Promise((resolve) => {
       const root = document.getElementById("clawd-mouth-accessory").contentDocument.documentElement;
       const start = root.getCurrentTime();
       const paused = root.animationsPaused();
       setTimeout(() => resolve({ paused, stillPaused: root.animationsPaused(), elapsed: root.getCurrentTime() - start }), 500);
     })`);
-    assert(clock.paused && clock.stillPaused, "production cigarette SMIL timeline was not held paused");
-    assert(clock.elapsed >= 0.2 && clock.elapsed <= 1.5, `production cigarette clock advanced by ${clock.elapsed} seconds`);
+    assert(
+      clock.paused && clock.stillPaused,
+      "production cigarette SMIL timeline was not held paused"
+    );
+    assert(
+      clock.elapsed >= 0.2 && clock.elapsed <= 1.5,
+      `production cigarette clock advanced by ${clock.elapsed} seconds`
+    );
   } finally {
     if (!win.isDestroyed()) win.destroy();
   }
@@ -230,10 +261,13 @@ async function main() {
     const smokeRise = await inspect(win, 1.6);
 
     assert(start.emberFill !== emberPeak.emberFill, "cigarette ember fill did not animate");
-    assert(start.emberOpacity !== emberPeak.emberOpacity, "cigarette ember opacity did not animate");
     assert(
-      start.smokeOpacity !== smokeRise.smokeOpacity
-        || JSON.stringify(start.smokeTransform) !== JSON.stringify(smokeRise.smokeTransform),
+      start.emberOpacity !== emberPeak.emberOpacity,
+      "cigarette ember opacity did not animate"
+    );
+    assert(
+      start.smokeOpacity !== smokeRise.smokeOpacity ||
+        JSON.stringify(start.smokeTransform) !== JSON.stringify(smokeRise.smokeTransform),
       "cigarette smoke did not animate"
     );
 
@@ -245,8 +279,14 @@ async function main() {
     })`);
     const restarted = await inspect(win, 0);
     assert(restarted.documentUrl.includes("_t=second"), "cigarette re-entry kept the old document");
-    assert(restarted.emberFill === start.emberFill, "cigarette re-entry did not restart the ember timeline");
-    assert(restarted.smokeOpacity === start.smokeOpacity, "cigarette re-entry did not restart the smoke timeline");
+    assert(
+      restarted.emberFill === start.emberFill,
+      "cigarette re-entry did not restart the ember timeline"
+    );
+    assert(
+      restarted.smokeOpacity === start.smokeOpacity,
+      "cigarette re-entry did not restart the smoke timeline"
+    );
 
     const timing = await win.webContents.executeJavaScript(`(async () => {
       const root = document.getElementById("cigarette").contentDocument.documentElement;
@@ -267,7 +307,10 @@ async function main() {
       }
       return { pausedAt, heldAt, resumedAt, resumeWaitMs };
     })()`);
-    assert(Math.abs(timing.heldAt - timing.pausedAt) < 0.03, "cigarette timeline advanced while paused");
+    assert(
+      Math.abs(timing.heldAt - timing.pausedAt) < 0.03,
+      "cigarette timeline advanced while paused"
+    );
     assert(timing.resumedAt - timing.heldAt > 0.1, "cigarette timeline did not resume");
     await assertProductionRendererBootsMouthObject();
   } finally {
@@ -278,6 +321,6 @@ async function main() {
 main()
   .then(() => app.quit())
   .catch((error) => {
-    console.error(error && error.stack || error);
+    console.error((error && error.stack) || error);
     app.exit(1);
   });

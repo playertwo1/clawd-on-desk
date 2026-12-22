@@ -7,9 +7,15 @@ function themeAttribution(theme) {
     throw new Error("theme category must be official or community");
   }
   const author = theme.author;
-  if (author !== undefined && (typeof author !== "string" || !author
-    || author !== author.trim() || author.length > 160
-    || /[\u0000-\u001f\u007f]/.test(author))) {
+  if (
+    author !== undefined &&
+    (typeof author !== "string" ||
+      !author ||
+      author !== author.trim() ||
+      author.length > 160 ||
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+      /[\u0000-\u001f\u007f]/.test(author))
+  ) {
     throw new Error("theme author must be non-empty plain text of at most 160 characters");
   }
   if (category === "community" && author === undefined) {

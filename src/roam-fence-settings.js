@@ -38,13 +38,15 @@ function publicStatus(state) {
 }
 
 function statusMatchesFence(status, fence) {
-  return !!status
-    && status.active === true
-    && !!status.fence
-    && status.fence.left === fence.left
-    && status.fence.top === fence.top
-    && status.fence.right === fence.right
-    && status.fence.bottom === fence.bottom;
+  return (
+    !!status &&
+    status.active === true &&
+    !!status.fence &&
+    status.fence.left === fence.left &&
+    status.fence.top === fence.top &&
+    status.fence.right === fence.right &&
+    status.fence.bottom === fence.bottom
+  );
 }
 
 function createRoamFenceSettings(options = {}) {
@@ -54,9 +56,10 @@ function createRoamFenceSettings(options = {}) {
   if (!loader || typeof loader.refresh !== "function" || typeof loader.get !== "function") {
     throw new Error("roam fence settings requires the live roam fence loader");
   }
-  const filePath = options.filePath
-    || loader.filePath
-    || path.join((options.os || defaultOs).homedir(), ".clawd", "roam-area.json");
+  const filePath =
+    options.filePath ||
+    loader.filePath ||
+    path.join((options.os || defaultOs).homedir(), ".clawd", "roam-area.json");
   const platform = options.platform || process.platform;
   let writeSerial = Promise.resolve();
 
@@ -70,7 +73,7 @@ function createRoamFenceSettings(options = {}) {
     const base = path.basename(filePath);
     const tmpPath = path.join(
       dir,
-      `.${base}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`,
+      `.${base}.${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}.tmp`
     );
     await fs.promises.mkdir(dir, { recursive: true });
     try {

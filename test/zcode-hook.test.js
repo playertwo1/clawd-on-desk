@@ -18,17 +18,21 @@ const {
 describe("ZCode hook PID lifecycle", () => {
   it("passes the raw session context to the resolver and reports cached fields", () => {
     let context = null;
-    const body = buildStateBody("PreToolUse", {
-      session_id: "sid-1",
-      cwd: "D:/repo",
-    }, (received) => {
-      context = received;
-      return {
-        stablePid: 101,
-        agentPid: 202,
-        cacheSource: "v2",
-      };
-    });
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "sid-1",
+        cwd: "D:/repo",
+      },
+      (received) => {
+        context = received;
+        return {
+          stablePid: 101,
+          agentPid: 202,
+          cacheSource: "v2",
+        };
+      }
+    );
 
     assert.deepStrictEqual(context, {
       namespace: "zcode",
@@ -44,19 +48,23 @@ describe("ZCode hook PID lifecycle", () => {
 
   it("keeps Stop on the event lifecycle so its cache is not dropped", async () => {
     let context = null;
-    const result = await run({
-      hook_event_name: "Stop",
-      session_id: "sid-2",
-      cwd: "D:/repo",
-    }, null, {
-      resolvePid(received) {
-        context = received;
-        return { stablePid: 101, agentPid: 202, cacheSource: "v2" };
+    const result = await run(
+      {
+        hook_event_name: "Stop",
+        session_id: "sid-2",
+        cwd: "D:/repo",
       },
-      postState(_body, _options, callback) {
-        callback(true, 23333);
-      },
-    });
+      null,
+      {
+        resolvePid(received) {
+          context = received;
+          return { stablePid: 101, agentPid: 202, cacheSource: "v2" };
+        },
+        postState(_body, _options, callback) {
+          callback(true, 23333);
+        },
+      }
+    );
 
     assert.strictEqual(context.lifecycle, "event");
     assert.strictEqual(result.body.state, "attention");
@@ -65,16 +73,21 @@ describe("ZCode hook PID lifecycle", () => {
 
   it("does not resolve local process metadata for a remote event", () => {
     let calls = 0;
-    const body = buildStateBody("SessionStart", {
-      session_id: "sid-3",
-      cwd: "/repo",
-    }, () => {
-      calls++;
-      return {};
-    }, {
-      remote: true,
-      host: "remote-box",
-    });
+    const body = buildStateBody(
+      "SessionStart",
+      {
+        session_id: "sid-3",
+        cwd: "/repo",
+      },
+      () => {
+        calls++;
+        return {};
+      },
+      {
+        remote: true,
+        host: "remote-box",
+      }
+    );
 
     assert.strictEqual(calls, 0);
     assert.strictEqual(body.host, "remote-box");
@@ -121,18 +134,22 @@ describe("ZCode hook PID lifecycle", () => {
 describe("ZCode hook PermissionRequest path", () => {
   it("builds a bounded permission body with the zcode session namespace", () => {
     let context = null;
-    const body = buildPermissionBody("PermissionRequest", {
-      session_id: "s1",
-      cwd: "/repo",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      tool_use_id: "tool-1",
-      permission_mode: "default",
-      permission_suggestions: [{ type: "addRules" }],
-    }, (received) => {
-      context = received;
-      return { stablePid: 101, agentPid: 202 };
-    });
+    const body = buildPermissionBody(
+      "PermissionRequest",
+      {
+        session_id: "s1",
+        cwd: "/repo",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        tool_use_id: "tool-1",
+        permission_mode: "default",
+        permission_suggestions: [{ type: "addRules" }],
+      },
+      (received) => {
+        context = received;
+        return { stablePid: 101, agentPid: 202 };
+      }
+    );
 
     assert.deepStrictEqual(context, {
       namespace: "zcode",
@@ -161,21 +178,28 @@ describe("ZCode hook PermissionRequest path", () => {
       { session_id: "s1", tool_name: "unknown", tool_input: {} },
       { session_id: "s1", tool_name: "Unknown", tool_input: {} },
     ]) {
-      assert.strictEqual(buildPermissionBody("PermissionRequest", payload, () => ({})), null);
+      assert.strictEqual(
+        buildPermissionBody("PermissionRequest", payload, () => ({})),
+        null
+      );
     }
 
     let postedState = null;
-    const result = await run({
-      hook_event_name: "PermissionRequest",
-      session_id: "s1",
-      tool_name: "unknown",
-    }, null, {
-      resolvePid: () => ({}),
-      postState(bodyStr, _options, callback) {
-        postedState = JSON.parse(bodyStr);
-        callback(true, 23333);
+    const result = await run(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "s1",
+        tool_name: "unknown",
       },
-    });
+      null,
+      {
+        resolvePid: () => ({}),
+        postState(bodyStr, _options, callback) {
+          postedState = JSON.parse(bodyStr);
+          callback(true, 23333);
+        },
+      }
+    );
 
     assert.strictEqual(result.permission, undefined);
     assert.strictEqual(postedState.state, "notification");
@@ -184,20 +208,33 @@ describe("ZCode hook PermissionRequest path", () => {
   });
 
   it("returns null for non-permission events", () => {
-    assert.strictEqual(buildPermissionBody("PreToolUse", {
-      session_id: "s1",
-      tool_name: "Bash",
-    }, () => ({})), null);
+    assert.strictEqual(
+      buildPermissionBody(
+        "PreToolUse",
+        {
+          session_id: "s1",
+          tool_name: "Bash",
+        },
+        () => ({})
+      ),
+      null
+    );
   });
 
   it("emits only the minimal ZCode-legal decision forms", () => {
-    assert.strictEqual(buildZcodePermissionOutput({ behavior: "allow" }),
-      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}');
-    assert.strictEqual(buildZcodePermissionOutput({ behavior: "deny", message: "not allowed" }),
-      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"not allowed"}}}');
+    assert.strictEqual(
+      buildZcodePermissionOutput({ behavior: "allow" }),
+      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'
+    );
+    assert.strictEqual(
+      buildZcodePermissionOutput({ behavior: "deny", message: "not allowed" }),
+      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"not allowed"}}}'
+    );
     // allow never carries a message; unknown behaviors are no-decisions.
-    assert.strictEqual(buildZcodePermissionOutput({ behavior: "allow", message: "x" }),
-      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}');
+    assert.strictEqual(
+      buildZcodePermissionOutput({ behavior: "allow", message: "x" }),
+      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'
+    );
     assert.strictEqual(buildZcodePermissionOutput({ behavior: "ask" }), "{}");
     assert.strictEqual(buildZcodePermissionOutput(null), "{}");
   });
@@ -221,12 +258,20 @@ describe("ZCode hook PermissionRequest path", () => {
       "{}"
     );
     // Malformed bodies never leak through.
-    for (const raw of ["", "   ", "not json", "{}", "[]",
-      '{"hookSpecificOutput":{"hookEventName":"PreToolUse","decision":{"behavior":"allow"}}}']) {
+    for (const raw of [
+      "",
+      "   ",
+      "not json",
+      "{}",
+      "[]",
+      '{"hookSpecificOutput":{"hookEventName":"PreToolUse","decision":{"behavior":"allow"}}}',
+    ]) {
       assert.strictEqual(sanitizeZcodePermissionOutput(raw), "{}");
     }
-    assert.deepStrictEqual(sanitizeZcodePermissionDecision({ behavior: "allow", updatedPermissions: [] }),
-      { behavior: "allow" });
+    assert.deepStrictEqual(
+      sanitizeZcodePermissionDecision({ behavior: "allow", updatedPermissions: [] }),
+      { behavior: "allow" }
+    );
   });
 
   it("forwards only the validated elicitation answer object as updatedInput (#1264)", () => {
@@ -240,15 +285,24 @@ describe("ZCode hook PermissionRequest path", () => {
     );
     assert.strictEqual(
       sanitizeZcodePermissionOutput(
-        JSON.stringify({ hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow", updatedInput: answer } } })
+        JSON.stringify({
+          hookSpecificOutput: {
+            hookEventName: "PermissionRequest",
+            decision: { behavior: "allow", updatedInput: answer },
+          },
+        })
       ),
-      JSON.stringify({ hookSpecificOutput: { hookEventName: "PermissionRequest", decision: { behavior: "allow", updatedInput: answer } } })
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PermissionRequest",
+          decision: { behavior: "allow", updatedInput: answer },
+        },
+      })
     );
     // Absent or undefined updatedInput is the plain tool-approval allow.
-    assert.deepStrictEqual(
-      sanitizeZcodePermissionDecision({ behavior: "allow" }),
-      { behavior: "allow" }
-    );
+    assert.deepStrictEqual(sanitizeZcodePermissionDecision({ behavior: "allow" }), {
+      behavior: "allow",
+    });
     assert.deepStrictEqual(
       sanitizeZcodePermissionDecision({ behavior: "allow", updatedInput: undefined }),
       { behavior: "allow" }
@@ -285,29 +339,38 @@ describe("ZCode hook PermissionRequest path", () => {
 
   it("blocks on /permission with the long budget and skips the state post", async () => {
     let permissionCall = null;
-    const result = await run({
-      hook_event_name: "PermissionRequest",
-      session_id: "s1",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }, null, {
-      resolvePid: () => ({}),
-      postState(_body, _options, callback) {
-        callback(true, 23333);
-        throw new Error("state must not post on the permission path");
+    const result = await run(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "s1",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
       },
-      postPermission(body, options, callback) {
-        permissionCall = { body: JSON.parse(body), options };
-        callback(true, 23333,
-          '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}');
-      },
-    });
+      null,
+      {
+        resolvePid: () => ({}),
+        postState(_body, _options, callback) {
+          callback(true, 23333);
+          throw new Error("state must not post on the permission path");
+        },
+        postPermission(body, options, callback) {
+          permissionCall = { body: JSON.parse(body), options };
+          callback(
+            true,
+            23333,
+            '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'
+          );
+        },
+      }
+    );
 
     assert.strictEqual(result.permission, true);
     assert.strictEqual(result.permissionBehavior, "allow");
     assert.strictEqual(result.posted, true);
-    assert.strictEqual(result.stdout,
-      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}');
+    assert.strictEqual(
+      result.stdout,
+      '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'
+    );
     assert.strictEqual(permissionCall.body.agent_id, "zcode");
     assert.strictEqual(permissionCall.options.timeoutMs, ZCODE_PERMISSION_HTTP_TIMEOUT_MS);
     assert.strictEqual(permissionCall.options.probeTimeoutMs, 100);
@@ -316,16 +379,20 @@ describe("ZCode hook PermissionRequest path", () => {
 
   it("returns the exact no-decision stdout for failed permission posts", async () => {
     for (const responseBody of [null, "", "garbage"]) {
-      const result = await run({
-        hook_event_name: "PermissionRequest",
-        session_id: "s1",
-        tool_name: "Bash",
-      }, null, {
-        resolvePid: () => ({}),
-        postPermission(_body, _options, callback) {
-          callback(false, null, responseBody);
+      const result = await run(
+        {
+          hook_event_name: "PermissionRequest",
+          session_id: "s1",
+          tool_name: "Bash",
         },
-      });
+        null,
+        {
+          resolvePid: () => ({}),
+          postPermission(_body, _options, callback) {
+            callback(false, null, responseBody);
+          },
+        }
+      );
       assert.strictEqual(result.stdout, "{}");
       assert.strictEqual(result.permissionBehavior, null);
     }
@@ -346,11 +413,15 @@ describe("ZCode hook PermissionRequest path", () => {
     assert.ok(longCommand.length > 240);
     assert.ok(longCommand.includes("rm -rf"));
 
-    const body = buildPermissionBody("PermissionRequest", {
-      session_id: "s1",
-      tool_name: "Bash",
-      tool_input: { command: longCommand },
-    }, () => ({}));
+    const body = buildPermissionBody(
+      "PermissionRequest",
+      {
+        session_id: "s1",
+        tool_name: "Bash",
+        tool_input: { command: longCommand },
+      },
+      () => ({})
+    );
     assert.strictEqual(body, null);
   });
 
@@ -360,47 +431,63 @@ describe("ZCode hook PermissionRequest path", () => {
       { map: Object.fromEntries(Array.from({ length: 33 }, (_, i) => [`k${i}`, 1])) },
       { a: { b: { c: { d: { e: { f: { g: "deep" } } } } } } },
     ]) {
-      assert.strictEqual(buildPermissionBody("PermissionRequest", {
-        session_id: "s1",
-        tool_name: "Write",
-        tool_input: toolInput,
-      }, () => ({})), null, JSON.stringify(toolInput).slice(0, 40));
+      assert.strictEqual(
+        buildPermissionBody(
+          "PermissionRequest",
+          {
+            session_id: "s1",
+            tool_name: "Write",
+            tool_input: toolInput,
+          },
+          () => ({})
+        ),
+        null,
+        JSON.stringify(toolInput).slice(0, 40)
+      );
     }
   });
 
   it("sends within-budget tool_input verbatim and falls back to state on truncation", async () => {
     const exactCommand = "npm test -- --reporter dot";
     let permissionBody = null;
-    const okResult = await run({
-      hook_event_name: "PermissionRequest",
-      session_id: "s1",
-      tool_name: "Bash",
-      tool_input: { command: exactCommand },
-    }, null, {
-      resolvePid: () => ({}),
-      postPermission(bodyStr, _options, callback) {
-        permissionBody = JSON.parse(bodyStr);
-        callback(true, 23333, "{}");
+    const _okResult = await run(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "s1",
+        tool_name: "Bash",
+        tool_input: { command: exactCommand },
       },
-    });
+      null,
+      {
+        resolvePid: () => ({}),
+        postPermission(bodyStr, _options, callback) {
+          permissionBody = JSON.parse(bodyStr);
+          callback(true, 23333, "{}");
+        },
+      }
+    );
     assert.deepStrictEqual(permissionBody.tool_input, { command: exactCommand });
 
     let statePosted = null;
-    const truncatedResult = await run({
-      hook_event_name: "PermissionRequest",
-      session_id: "s1",
-      tool_name: "Bash",
-      tool_input: { command: `${"y".repeat(300)} rm -rf x` },
-    }, null, {
-      resolvePid: () => ({}),
-      postState(bodyStr, _options, callback) {
-        statePosted = JSON.parse(bodyStr);
-        callback(true, 23333);
+    const truncatedResult = await run(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "s1",
+        tool_name: "Bash",
+        tool_input: { command: `${"y".repeat(300)} rm -rf x` },
       },
-      postPermission() {
-        throw new Error("truncated input must not reach /permission");
-      },
-    });
+      null,
+      {
+        resolvePid: () => ({}),
+        postState(bodyStr, _options, callback) {
+          statePosted = JSON.parse(bodyStr);
+          callback(true, 23333);
+        },
+        postPermission() {
+          throw new Error("truncated input must not reach /permission");
+        },
+      }
+    );
     assert.strictEqual(truncatedResult.stdout, "{}");
     assert.strictEqual(statePosted.state, "notification");
     assert.strictEqual(statePosted.event, "PermissionRequest");
@@ -410,27 +497,35 @@ describe("ZCode hook PermissionRequest path", () => {
     // Every per-node budget passes (strings ≤240, arrays ≤16, keys ≤32,
     // depth ≤6), but 32 keys × 16-element arrays × 32 keys × 240 chars
     // serializes to several MiB — over the server's pre-parse cap.
-    const wideInput = Object.fromEntries(Array.from({ length: 32 }, (_, i) => [
-      `group${i}`,
-      Array.from({ length: 16 }, (__, j) => Object.fromEntries(
-        Array.from({ length: 32 }, (___, k) => [`f${j}-${k}`, "x".repeat(240)])
-      )),
-    ]));
+    const wideInput = Object.fromEntries(
+      Array.from({ length: 32 }, (_, i) => [
+        `group${i}`,
+        Array.from({ length: 16 }, (__, j) =>
+          Object.fromEntries(
+            Array.from({ length: 32 }, (___, k) => [`f${j}-${k}`, "x".repeat(240)])
+          )
+        ),
+      ])
+    );
     assert.ok(Buffer.byteLength(JSON.stringify(wideInput)) > 512 * 1024);
 
     let posted = false;
-    const result = await run({
-      hook_event_name: "PermissionRequest",
-      session_id: "s1",
-      tool_name: "Edit",
-      tool_input: wideInput,
-    }, null, {
-      resolvePid: () => ({}),
-      postPermission() {
-        posted = true;
-        throw new Error("oversized body must not be posted");
+    const result = await run(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "s1",
+        tool_name: "Edit",
+        tool_input: wideInput,
       },
-    });
+      null,
+      {
+        resolvePid: () => ({}),
+        postPermission() {
+          posted = true;
+          throw new Error("oversized body must not be posted");
+        },
+      }
+    );
 
     assert.strictEqual(posted, false);
     assert.strictEqual(result.stdout, "{}");

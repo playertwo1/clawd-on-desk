@@ -15,11 +15,11 @@ function percentile(values, fraction) {
 }
 
 function summarize(values) {
-  const round = (value) => value == null ? null : Number(value.toFixed(3));
+  const round = (value) => (value == null ? null : Number(value.toFixed(3)));
   return {
     samples: values.length,
     minMs: round(values.length ? Math.min(...values) : null),
-    p50Ms: round(percentile(values, 0.50)),
+    p50Ms: round(percentile(values, 0.5)),
     p95Ms: round(percentile(values, 0.95)),
     p99Ms: round(percentile(values, 0.99)),
     maxMs: round(values.length ? Math.max(...values) : null),
@@ -36,7 +36,9 @@ function createHandleCounter() {
     const koffi = require("koffi");
     const kernel32 = koffi.load("kernel32.dll");
     const GetCurrentProcess = kernel32.func("void * __stdcall GetCurrentProcess()");
-    const GetProcessHandleCount = kernel32.func("bool __stdcall GetProcessHandleCount(void *hProcess, _Out_ uint32 *pdwHandleCount)");
+    const GetProcessHandleCount = kernel32.func(
+      "bool __stdcall GetProcessHandleCount(void *hProcess, _Out_ uint32 *pdwHandleCount)"
+    );
     const current = GetCurrentProcess();
     return () => {
       const count = [0];
@@ -107,8 +109,14 @@ if (process.platform !== "win32") {
       before: handlesBefore,
       afterNtQuery: handlesAfterNtQuery,
       afterToolhelp: handlesAfterToolhelp,
-      ntQueryDelta: handlesBefore == null || handlesAfterNtQuery == null ? null : handlesAfterNtQuery - handlesBefore,
-      toolhelpDelta: handlesAfterNtQuery == null || handlesAfterToolhelp == null ? null : handlesAfterToolhelp - handlesAfterNtQuery,
+      ntQueryDelta:
+        handlesBefore == null || handlesAfterNtQuery == null
+          ? null
+          : handlesAfterNtQuery - handlesBefore,
+      toolhelpDelta:
+        handlesAfterNtQuery == null || handlesAfterToolhelp == null
+          ? null
+          : handlesAfterToolhelp - handlesAfterNtQuery,
     },
   };
   process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);

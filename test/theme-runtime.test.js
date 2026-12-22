@@ -47,18 +47,21 @@ function makeFixture() {
     fs.mkdirSync(themeDir, { recursive: true });
     fs.writeFileSync(
       path.join(themeDir, "theme.json"),
-      JSON.stringify(validThemeJson({
-        name: id,
-        variants: id === "clawd"
-          ? {
-              default: { name: "Default" },
-              cozy: {
-                name: "Cozy",
-                timings: { idleMouseMoveThreshold: 42 },
-              },
-            }
-          : undefined,
-      })),
+      JSON.stringify(
+        validThemeJson({
+          name: id,
+          variants:
+            id === "clawd"
+              ? {
+                  default: { name: "Default" },
+                  cozy: {
+                    name: "Cozy",
+                    timings: { idleMouseMoveThreshold: 42 },
+                  },
+                }
+              : undefined,
+        })
+      ),
       "utf8"
     );
   }
@@ -123,11 +126,10 @@ function createRuntime(options = {}) {
     getFadeSequencer: () => sequencer,
     getPetWindowBounds: () => options.petWindowBounds || { x: 10, y: 20, width: 100, height: 100 },
     applyPetWindowBounds: (bounds) => calls.push(["applyBounds", bounds]),
-    computeFinalDragBounds: (...args) => (
+    computeFinalDragBounds: (...args) =>
       typeof options.computeFinalDragBounds === "function"
         ? options.computeFinalDragBounds(...args)
-        : null
-    ),
+        : null,
     clampToScreenVisual: (x, y) => ({ x, y }),
     flushRuntimeStateToPrefs: () => calls.push("flushPrefs"),
     syncHitStateAfterLoad: () => calls.push("syncHitState"),
@@ -217,7 +219,10 @@ describe("theme-runtime active ownership", () => {
     assert.strictEqual(theme._variantId, "cozy");
     assert.strictEqual(theme.timings.idleMouseMoveThreshold, 42);
     assert.deepStrictEqual(theme.states.idle, ["idle-custom.svg"]);
-    assert.strictEqual(theme._overrideSignature, JSON.stringify({ states: { idle: { file: "idle-custom.svg" } } }));
+    assert.strictEqual(
+      theme._overrideSignature,
+      JSON.stringify({ states: { idle: { file: "idle-custom.svg" } } })
+    );
     assert.strictEqual(runtime.getActiveTheme(), theme);
   });
 
@@ -457,7 +462,12 @@ describe("theme-runtime reload settled signal", () => {
   it("swallows a synchronous sequencer throw after the runtime has switched", () => {
     makeFixture();
     const { runtime } = createRuntime({
-      sequencer: { run() { throw new Error("sequencer exploded"); }, cleanup() {} },
+      sequencer: {
+        run() {
+          throw new Error("sequencer exploded");
+        },
+        cleanup() {},
+      },
     });
     runtime.loadInitialTheme("clawd");
     // Must report success (the active theme already changed) and complete the

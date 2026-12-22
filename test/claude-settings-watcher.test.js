@@ -92,19 +92,36 @@ function makeFakeClock(initialNow = 0) {
   function pendingCount() {
     return pending.size;
   }
-  return { setTimeout: setTimeoutFn, clearTimeout: clearTimeoutFn, now: () => now, advance, pendingCount, flushMicrotasks };
+  return {
+    setTimeout: setTimeoutFn,
+    clearTimeout: clearTimeoutFn,
+    now: () => now,
+    advance,
+    pendingCount,
+    flushMicrotasks,
+  };
 }
 
 function coreCommandHook(event, scriptPath) {
-  return { matcher: "", hooks: [{ type: "command", shell: "powershell", command: `& "node" "${scriptPath}" ${event}` }] };
+  return {
+    matcher: "",
+    hooks: [{ type: "command", shell: "powershell", command: `& "node" "${scriptPath}" ${event}` }],
+  };
 }
-function autoStartHook(scriptPath) {
-  return { matcher: "", hooks: [{ type: "command", shell: "powershell", command: `& "node" "${scriptPath}"` }] };
+function _autoStartHook(scriptPath) {
+  return {
+    matcher: "",
+    hooks: [{ type: "command", shell: "powershell", command: `& "node" "${scriptPath}"` }],
+  };
 }
 function permissionHook(url) {
   return { matcher: "", hooks: [{ type: "http", url, timeout: 600 }] };
 }
-function healthySettingsObject({ scriptPath = EXPECTED_HOOK_SCRIPT_PATH, permissionUrl = EXPECTED_PERMISSION_URL, events = CLAUDE_CORE_HOOK_EVENTS } = {}) {
+function healthySettingsObject({
+  scriptPath = EXPECTED_HOOK_SCRIPT_PATH,
+  permissionUrl = EXPECTED_PERMISSION_URL,
+  events = CLAUDE_CORE_HOOK_EVENTS,
+} = {}) {
   const hooks = {};
   for (const event of events) hooks[event] = [coreCommandHook(event, scriptPath)];
   if (permissionUrl) hooks.PermissionRequest = [permissionHook(permissionUrl)];
@@ -114,11 +131,18 @@ function healthySettingsObject({ scriptPath = EXPECTED_HOOK_SCRIPT_PATH, permiss
 function envOwnedSettingsObject({ nodeBin = "C:/nodejs/node.exe" } = {}) {
   const hooks = {};
   for (const event of CLAUDE_CORE_HOOK_EVENTS) {
-    hooks[event] = [{ matcher: "", hooks: [{
-      type: "command",
-      command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" ' + event,
-      timeout: 5,
-    }] }];
+    hooks[event] = [
+      {
+        matcher: "",
+        hooks: [
+          {
+            type: "command",
+            command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" ' + event,
+            timeout: 5,
+          },
+        ],
+      },
+    ];
   }
   hooks.PermissionRequest = [permissionHook(EXPECTED_PERMISSION_URL)];
   return {
@@ -142,10 +166,11 @@ function makeWatcher(overrides = {}) {
   const syncCalls = [];
   let watchedDir = null;
   let lastWatcher = null;
-  let settingsRaw = initialSettingsRaw !== undefined
-    ? initialSettingsRaw
-    : JSON.stringify(healthySettingsObject());
-  const existing = new Set(existingPaths || [EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH]);
+  let settingsRaw =
+    initialSettingsRaw !== undefined ? initialSettingsRaw : JSON.stringify(healthySettingsObject());
+  const existing = new Set(
+    existingPaths || [EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH]
+  );
 
   const defaultSyncImpl = (options) => {
     syncCalls.push(options);
@@ -197,8 +222,13 @@ function makeWatcher(overrides = {}) {
     syncCalls,
     getWatchedDir: () => watchedDir,
     getWatcher: () => lastWatcher,
-    setSettingsRaw: (raw) => { settingsRaw = raw; },
-    setExisting: (paths) => { existing.clear(); for (const p of paths) existing.add(p); },
+    setSettingsRaw: (raw) => {
+      settingsRaw = raw;
+    },
+    setExisting: (paths) => {
+      existing.clear();
+      for (const p of paths) existing.add(p);
+    },
     addExisting: (p) => existing.add(p),
     removeExisting: (p) => existing.delete(p),
   };
@@ -206,8 +236,14 @@ function makeWatcher(overrides = {}) {
 
 describe("settingsNeedClaudeHookResync", () => {
   it("returns false for empty or invalid settings content", () => {
-    assert.strictEqual(settingsNeedClaudeHookResync("", "http://127.0.0.1:23333/permission"), false);
-    assert.strictEqual(settingsNeedClaudeHookResync("not json", "http://127.0.0.1:23333/permission"), false);
+    assert.strictEqual(
+      settingsNeedClaudeHookResync("", "http://127.0.0.1:23333/permission"),
+      false
+    );
+    assert.strictEqual(
+      settingsNeedClaudeHookResync("not json", "http://127.0.0.1:23333/permission"),
+      false
+    );
   });
 
   it("requires both managed command hooks and the expected PermissionRequest URL", () => {
@@ -221,7 +257,9 @@ describe("settingsNeedClaudeHookResync", () => {
     const wrongPermissionPort = JSON.stringify({
       hooks: {
         Stop: [{ matcher: "", hooks: [{ type: "command", command: "node clawd-hook.js Stop" }] }],
-        PermissionRequest: [{ matcher: "", hooks: [{ type: "http", url: "http://127.0.0.1:23335/permission" }] }],
+        PermissionRequest: [
+          { matcher: "", hooks: [{ type: "http", url: "http://127.0.0.1:23335/permission" }] },
+        ],
       },
     });
 
@@ -399,7 +437,10 @@ describe("createClaudeSettingsWatcher — suspicious shrink guard", () => {
     base.env = { FOO: "bar" };
     base.permissions = { allow: ["*"], deny: [] };
     base.enabledPlugins = { a: true };
-    base.hooks.Stop.push({ matcher: "", hooks: [{ type: "command", command: "node /home/u/.claude/hooks/third-party.js" }] });
+    base.hooks.Stop.push({
+      matcher: "",
+      hooks: [{ type: "command", command: "node /home/u/.claude/hooks/third-party.js" }],
+    });
     return base;
   }
 
@@ -454,7 +495,11 @@ describe("createClaudeSettingsWatcher — suspicious shrink guard", () => {
 
     assert.strictEqual(watcher.getHealthStatus().status, "guarded");
     assert.deepStrictEqual(syncCalls, [], "auto-repair stays paused while guarded");
-    assert.strictEqual(notifyCalls.length, 1, "persisting shrink must not re-notify on later patrols");
+    assert.strictEqual(
+      notifyCalls.length,
+      1,
+      "persisting shrink must not re-notify on later patrols"
+    );
     watcher.stop();
   });
 });
@@ -485,7 +530,11 @@ describe("createClaudeSettingsWatcher — retry backoff and manual-fix-required"
     // Further periodic ticks stay strictly read-only once stuck.
     await clock.advance(5 * 60 * 1000);
     await clock.advance(5 * 60 * 1000);
-    assert.strictEqual(syncCalls.length, 3, "manual-fix-required must not schedule further automatic mutation");
+    assert.strictEqual(
+      syncCalls.length,
+      3,
+      "manual-fix-required must not schedule further automatic mutation"
+    );
     watcher.stop();
   });
 
@@ -503,10 +552,21 @@ describe("createClaudeSettingsWatcher — retry backoff and manual-fix-required"
 
     // A different root cause (permission URL) appears — must not still be
     // treated as the exhausted core-script-path signature.
-    setSettingsRaw(JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH, permissionUrl: "http://127.0.0.1:23335/permission" })));
+    setSettingsRaw(
+      JSON.stringify(
+        healthySettingsObject({
+          scriptPath: OLD_TEMP_SCRIPT_PATH,
+          permissionUrl: "http://127.0.0.1:23335/permission",
+        })
+      )
+    );
     await clock.advance(5 * 60 * 1000);
 
-    assert.strictEqual(syncCalls.length, 4, "a new repair class must get a fresh attempt, not stay stuck");
+    assert.strictEqual(
+      syncCalls.length,
+      4,
+      "a new repair class must get a fresh attempt, not stay stuck"
+    );
     watcher.stop();
   });
 
@@ -522,7 +582,11 @@ describe("createClaudeSettingsWatcher — retry backoff and manual-fix-required"
         if (syncCallCount === 3) {
           // The 3rd attempt "fixes" the original script-path problem but
           // introduces an unrelated permission-url problem in the same stroke.
-          setSettingsRaw(JSON.stringify(healthySettingsObject({ permissionUrl: "http://127.0.0.1:23335/permission" })));
+          setSettingsRaw(
+            JSON.stringify(
+              healthySettingsObject({ permissionUrl: "http://127.0.0.1:23335/permission" })
+            )
+          );
         }
         return { status: "ok" };
       },
@@ -578,7 +642,11 @@ describe("createClaudeSettingsWatcher — retry backoff and manual-fix-required"
     fixOnNextSync = false;
     await clock.advance(5 * 60 * 1000);
 
-    assert.strictEqual(watcher.getHealthStatus().attempt, 1, "failure count must reset after a real recovery");
+    assert.strictEqual(
+      watcher.getHealthStatus().attempt,
+      1,
+      "failure count must reset after a real recovery"
+    );
     watcher.stop();
   });
 });
@@ -598,7 +666,11 @@ describe("createClaudeSettingsWatcher — source script missing", () => {
 
       assert.deepStrictEqual(syncCalls, []);
       assert.strictEqual(watcher.getHealthStatus().status, "degraded");
-      assert.strictEqual(warnLines.filter((line) => /source script is missing/.test(line)).length, 1, "must not spam the warning every cycle");
+      assert.strictEqual(
+        warnLines.filter((line) => /source script is missing/.test(line)).length,
+        1,
+        "must not spam the warning every cycle"
+      );
       watcher.stop();
     } finally {
       console.warn = originalWarn;
@@ -609,12 +681,15 @@ describe("createClaudeSettingsWatcher — source script missing", () => {
 describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", () => {
   it("does not count strict env-owned hooks as third-party shrink", () => {
     const before = envOwnedSettingsObject();
-    before.hooks.Stop.push({ matcher: "", hooks: [{ type: "command", command: 'node "/tmp/user.js" Stop' }] });
+    before.hooks.Stop.push({
+      matcher: "",
+      hooks: [{ type: "command", command: 'node "/tmp/user.js" Stop' }],
+    });
     const after = JSON.parse(JSON.stringify(before));
     for (const event of CLAUDE_CORE_HOOK_EVENTS) {
-      after.hooks[event] = after.hooks[event].filter((entry) => (
-        !entry.hooks?.some((hook) => hook.command?.includes("CLAWD_HOOK_PATH"))
-      ));
+      after.hooks[event] = after.hooks[event].filter(
+        (entry) => !entry.hooks?.some((hook) => hook.command?.includes("CLAWD_HOOK_PATH"))
+      );
     }
 
     const beforeSnapshot = takeSnapshot(JSON.stringify(before));
@@ -642,13 +717,20 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
 
     assert.deepStrictEqual(harness.syncCalls, []);
     assert.strictEqual(harness.watcher.getHealthStatus().status, "degraded");
-    assert.strictEqual(harness.watcher.getHealthStatus().degradedReason, "env-indirection-unverified");
+    assert.strictEqual(
+      harness.watcher.getHealthStatus().degradedReason,
+      "env-indirection-unverified"
+    );
 
     harness.setSettingsRaw(JSON.stringify(envOwnedSettingsObject({ nodeBin })));
     harness.getWatcher().emitChange("settings.json");
     await harness.clock.advance(1000);
 
-    assert.strictEqual(harness.syncCalls.length, 1, "new ownership evidence should trigger migration, not suspicious-shrink");
+    assert.strictEqual(
+      harness.syncCalls.length,
+      1,
+      "new ownership evidence should trigger migration, not suspicious-shrink"
+    );
     assert.strictEqual(notifyCalls.length, 0);
     assert.strictEqual(harness.watcher.getHealthStatus().status, "healthy");
     harness.watcher.stop();
@@ -678,7 +760,10 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
     const harness = makeWatcher({
       initialSettingsRaw: JSON.stringify(envOwnedSettingsObject({ nodeBin: "node" })),
       existingPaths: [EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, hostNode],
-      resolveTrustedNodeBin: async () => { resolverCalls++; return hostNode; },
+      resolveTrustedNodeBin: async () => {
+        resolverCalls++;
+        return hostNode;
+      },
       syncClawdHooksImpl() {
         harness.syncCalls.push({ source: "test-repair", automatic: true });
         // The installer would fold the env hook into a literal absolute-node
@@ -703,19 +788,30 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
     let resolverCalls = 0;
     const { watcher, clock, syncCalls } = makeWatcher({
       initialSettingsRaw: JSON.stringify(envOwnedSettingsObject({ nodeBin: "node" })),
-      resolveTrustedNodeBin: async () => { resolverCalls++; return null; },
+      resolveTrustedNodeBin: async () => {
+        resolverCalls++;
+        return null;
+      },
     });
     watcher.start();
-    await clock.advance(0);                 // startup patrol
-    await clock.advance(5 * 60 * 1000);     // periodic patrol 2
-    await clock.advance(5 * 60 * 1000);     // periodic patrol 3
+    await clock.advance(0); // startup patrol
+    await clock.advance(5 * 60 * 1000); // periodic patrol 2
+    await clock.advance(5 * 60 * 1000); // periodic patrol 3
 
     const status = watcher.getHealthStatus();
     assert.deepStrictEqual(syncCalls, [], "no repair when no usable Node exists");
     assert.strictEqual(status.status, "degraded");
     assert.strictEqual(status.degradedReason, "env-hook-node-unresolved");
-    assert.strictEqual(status.attempt, 0, "attempts must not increment for a non-automatic diagnostic");
-    assert.strictEqual(resolverCalls, 3, "null is not cached — one bounded retry per patrol, not a lifetime stall");
+    assert.strictEqual(
+      status.attempt,
+      0,
+      "attempts must not increment for a non-automatic diagnostic"
+    );
+    assert.strictEqual(
+      resolverCalls,
+      3,
+      "null is not cached — one bounded retry per patrol, not a lifetime stall"
+    );
     watcher.stop();
   });
 
@@ -752,11 +848,16 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
   it("discards a host Node resolved after the lifecycle changed (#874)", async () => {
     const hostNode = "C:/nodejs/node.exe";
     let release;
-    const gate = new Promise((resolve) => { release = resolve; });
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
     const harness = makeWatcher({
       initialSettingsRaw: JSON.stringify(envOwnedSettingsObject({ nodeBin: "node" })),
       existingPaths: [EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, hostNode],
-      resolveTrustedNodeBin: async () => { await gate; return hostNode; },
+      resolveTrustedNodeBin: async () => {
+        await gate;
+        return hostNode;
+      },
       syncClawdHooksImpl() {
         harness.syncCalls.push({ source: "test-repair", automatic: true });
         return { status: "ok" };
@@ -764,7 +865,7 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
     });
     harness.watcher.start();
     await harness.clock.advance(0); // kicks the (still pending) resolution
-    harness.watcher.stop();         // lifecycle token bumps before it settles
+    harness.watcher.stop(); // lifecycle token bumps before it settles
     release(hostNode);
     await harness.clock.advance(0);
 
@@ -785,7 +886,10 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
     const harness = makeWatcher({
       initialSettingsRaw: JSON.stringify(envOwnedSettingsObject({ nodeBin: "node" })),
       existingPaths: [EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, nodeA],
-      resolveTrustedNodeBin: async () => { resolverCalls++; return node; },
+      resolveTrustedNodeBin: async () => {
+        resolverCalls++;
+        return node;
+      },
       syncClawdHooksImpl() {
         harness.syncCalls.push("repair");
         setSettingsRaw(JSON.stringify(healthySettingsObject()));
@@ -821,7 +925,9 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
   it("keeps the post-repair verification branch degraded when only an unresolved env diagnostic remains", async () => {
     let setSettingsRaw;
     const harness = makeWatcher({
-      initialSettingsRaw: JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })),
+      initialSettingsRaw: JSON.stringify(
+        healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })
+      ),
       syncClawdHooksImpl() {
         harness.syncCalls.push({ source: "test-repair", automatic: true });
         setSettingsRaw(JSON.stringify(envOwnedSettingsObject({ nodeBin: "node" })));
@@ -845,17 +951,19 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
     const nodeBin = "C:/nodejs/node.exe";
     let syncCount = 0;
     const harness = makeWatcher({
-      initialSettingsRaw: JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })),
+      initialSettingsRaw: JSON.stringify(
+        healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })
+      ),
       existingPaths: [EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, nodeBin],
       notifySuspiciousShrink: (...args) => notifyCalls.push(args),
       syncClawdHooksImpl(options) {
         syncCount += 1;
         harness.syncCalls.push(options);
-        harness.setSettingsRaw(JSON.stringify(
-          syncCount === 1
-            ? envUnverifiedSettingsObject({ nodeBin })
-            : healthySettingsObject()
-        ));
+        harness.setSettingsRaw(
+          JSON.stringify(
+            syncCount === 1 ? envUnverifiedSettingsObject({ nodeBin }) : healthySettingsObject()
+          )
+        );
         return { status: "ok" };
       },
     });
@@ -864,13 +972,20 @@ describe("createClaudeSettingsWatcher — env-indirected Clawd hooks (#852)", ()
 
     assert.strictEqual(harness.syncCalls.length, 1);
     assert.strictEqual(harness.watcher.getHealthStatus().status, "degraded");
-    assert.strictEqual(harness.watcher.getHealthStatus().degradedReason, "env-indirection-unverified");
+    assert.strictEqual(
+      harness.watcher.getHealthStatus().degradedReason,
+      "env-indirection-unverified"
+    );
 
     harness.setSettingsRaw(JSON.stringify(envOwnedSettingsObject({ nodeBin })));
     harness.getWatcher().emitChange("settings.json");
     await harness.clock.advance(1000);
 
-    assert.strictEqual(harness.syncCalls.length, 2, "post-repair degraded state must not guard a later proven migration");
+    assert.strictEqual(
+      harness.syncCalls.length,
+      2,
+      "post-repair degraded state must not guard a later proven migration"
+    );
     assert.strictEqual(notifyCalls.length, 0);
     assert.strictEqual(harness.watcher.getHealthStatus().status, "healthy");
     harness.watcher.stop();
@@ -897,11 +1012,19 @@ describe("createClaudeSettingsWatcher — unparseable Clawd command", () => {
     await clock.advance(0);
     await clock.advance(5 * 60 * 1000);
 
-    assert.deepStrictEqual(syncCalls, [], "command-unparseable is automaticRepairable:false — misclassifying it risks rewriting a command Clawd does not own");
+    assert.deepStrictEqual(
+      syncCalls,
+      [],
+      "command-unparseable is automaticRepairable:false — misclassifying it risks rewriting a command Clawd does not own"
+    );
     const status = watcher.getHealthStatus();
     assert.strictEqual(status.status, "degraded");
     assert.strictEqual(status.degradedReason, "command-unparseable");
-    assert.strictEqual(status.lastSuccessAt, null, "an unparsed Clawd command must never count as a verified-healthy observation");
+    assert.strictEqual(
+      status.lastSuccessAt,
+      null,
+      "an unparsed Clawd command must never count as a verified-healthy observation"
+    );
     watcher.stop();
   });
 
@@ -913,23 +1036,27 @@ describe("createClaudeSettingsWatcher — unparseable Clawd command", () => {
         // Simulate a repair that fixes the missing SessionStart script path
         // but leaves the pre-existing unparseable Stop command untouched —
         // Clawd never rewrites a command it could not classify as its own.
-        setSettingsRaw(JSON.stringify({
-          hooks: {
-            Stop: [{ matcher: "", hooks: [{ type: "command", command: '"clawd-hook.js"' }] }],
-            SessionStart: [coreCommandHook("SessionStart", EXPECTED_HOOK_SCRIPT_PATH)],
-            PermissionRequest: [permissionHook(EXPECTED_PERMISSION_URL)],
-          },
-        }));
+        setSettingsRaw(
+          JSON.stringify({
+            hooks: {
+              Stop: [{ matcher: "", hooks: [{ type: "command", command: '"clawd-hook.js"' }] }],
+              SessionStart: [coreCommandHook("SessionStart", EXPECTED_HOOK_SCRIPT_PATH)],
+              PermissionRequest: [permissionHook(EXPECTED_PERMISSION_URL)],
+            },
+          })
+        );
         return { status: "ok" };
       },
     });
-    setSettingsRaw(JSON.stringify({
-      hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: '"clawd-hook.js"' }] }],
-        SessionStart: [coreCommandHook("SessionStart", OLD_TEMP_SCRIPT_PATH)],
-        PermissionRequest: [permissionHook(EXPECTED_PERMISSION_URL)],
-      },
-    }));
+    setSettingsRaw(
+      JSON.stringify({
+        hooks: {
+          Stop: [{ matcher: "", hooks: [{ type: "command", command: '"clawd-hook.js"' }] }],
+          SessionStart: [coreCommandHook("SessionStart", OLD_TEMP_SCRIPT_PATH)],
+          PermissionRequest: [permissionHook(EXPECTED_PERMISSION_URL)],
+        },
+      })
+    );
     removeExisting(OLD_TEMP_SCRIPT_PATH);
     watcher.start();
 
@@ -937,7 +1064,11 @@ describe("createClaudeSettingsWatcher — unparseable Clawd command", () => {
 
     assert.strictEqual(syncCalls.length, 1);
     const status = watcher.getHealthStatus();
-    assert.strictEqual(status.status, "degraded", "a command-unparseable remnant must not be reported healthy just because the OTHER repairable issue verified clean");
+    assert.strictEqual(
+      status.status,
+      "degraded",
+      "a command-unparseable remnant must not be reported healthy just because the OTHER repairable issue verified clean"
+    );
     assert.strictEqual(status.degradedReason, "command-unparseable");
     assert.strictEqual(status.lastSuccessAt, null);
 
@@ -1001,7 +1132,9 @@ describe("createClaudeSettingsWatcher — checkNow / getHealthStatus", () => {
 
   it("caps exposed issues and never exposes more than the documented limit", async () => {
     const manyMissingEvents = healthySettingsObject({ events: [] }); // no core events registered at all -> single missing-managed-core-hooks issue, not a stress case, but exercises the slice path
-    const { watcher, clock } = makeWatcher({ initialSettingsRaw: JSON.stringify(manyMissingEvents) });
+    const { watcher, clock } = makeWatcher({
+      initialSettingsRaw: JSON.stringify(manyMissingEvents),
+    });
     watcher.start();
     await clock.advance(0);
 
@@ -1017,23 +1150,30 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
 
   it("settingsNeedClaudeHookResync and takeSnapshot parse through a leading BOM but reject BOM-only/non-object", () => {
     const expectedUrl = EXPECTED_PERMISSION_URL;
-    const intact = BOM + JSON.stringify({
-      hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: "node clawd-hook.js Stop" }] }],
-        PermissionRequest: [{ matcher: "", hooks: [{ type: "http", url: expectedUrl }] }],
-      },
-    });
-    const missingPermission = BOM + JSON.stringify({
-      hooks: {
-        Stop: [{ matcher: "", hooks: [{ type: "command", command: "node clawd-hook.js Stop" }] }],
-      },
-    });
+    const intact =
+      BOM +
+      JSON.stringify({
+        hooks: {
+          Stop: [{ matcher: "", hooks: [{ type: "command", command: "node clawd-hook.js Stop" }] }],
+          PermissionRequest: [{ matcher: "", hooks: [{ type: "http", url: expectedUrl }] }],
+        },
+      });
+    const missingPermission =
+      BOM +
+      JSON.stringify({
+        hooks: {
+          Stop: [{ matcher: "", hooks: [{ type: "command", command: "node clawd-hook.js Stop" }] }],
+        },
+      });
 
     assert.strictEqual(settingsNeedClaudeHookResync(intact, expectedUrl), false);
     assert.strictEqual(settingsNeedClaudeHookResync(missingPermission, expectedUrl), true);
 
     const healthy = healthySettingsObject();
-    assert.deepStrictEqual(takeSnapshot(BOM + JSON.stringify(healthy)), takeSnapshot(JSON.stringify(healthy)));
+    assert.deepStrictEqual(
+      takeSnapshot(BOM + JSON.stringify(healthy)),
+      takeSnapshot(JSON.stringify(healthy))
+    );
     assert.strictEqual(takeSnapshot(BOM), null);
     assert.strictEqual(takeSnapshot(BOM + "[1,2,3]"), null);
   });
@@ -1045,7 +1185,8 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
   ]) {
     it(`does not repair a BOM config when the ${name} gate is closed`, async () => {
       const { watcher, clock, syncCalls } = makeWatcher({
-        initialSettingsRaw: BOM + JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })),
+        initialSettingsRaw:
+          BOM + JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })),
         ...override,
       });
       watcher.start();
@@ -1065,7 +1206,10 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
       base.env = { FOO: "bar" };
       base.permissions = { allow: ["*"], deny: [] };
       base.enabledPlugins = { a: true };
-      base.hooks.Stop.push({ matcher: "", hooks: [{ type: "command", command: "node /home/u/.claude/hooks/third-party.js" }] });
+      base.hooks.Stop.push({
+        matcher: "",
+        hooks: [{ type: "command", command: "node /home/u/.claude/hooks/third-party.js" }],
+      });
       return base;
     }
     const { watcher, clock, syncCalls, getWatcher, setSettingsRaw } = makeWatcher({
@@ -1080,7 +1224,11 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
     await clock.advance(1000);
 
     assert.deepStrictEqual(syncCalls, []);
-    assert.strictEqual(notifyCalls.length, 1, "a BOM seed must still give the shrink guard a baseline");
+    assert.strictEqual(
+      notifyCalls.length,
+      1,
+      "a BOM seed must still give the shrink guard a baseline"
+    );
     assert.strictEqual(watcher.getHealthStatus().status, "guarded");
     watcher.stop();
   });
@@ -1100,7 +1248,9 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
     assert.strictEqual(harness.watcher.getHealthStatus().status, "healthy");
 
     // No fs event: the periodic tick discovers a BOM config whose script path is gone.
-    harness.setSettingsRaw(BOM + JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })));
+    harness.setSettingsRaw(
+      BOM + JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH }))
+    );
     await harness.clock.advance(5 * 60 * 1000);
 
     assert.strictEqual(harness.syncCalls.length, 1, "the periodic tick must repair the BOM config");
@@ -1108,7 +1258,9 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
     assert.strictEqual(harness.watcher.getHealthStatus().status, "healthy");
 
     // A settings fs event with a BOM config must repair and re-verify too.
-    harness.setSettingsRaw(BOM + JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH })));
+    harness.setSettingsRaw(
+      BOM + JSON.stringify(healthySettingsObject({ scriptPath: OLD_TEMP_SCRIPT_PATH }))
+    );
     harness.getWatcher().emitChange("settings.json");
     await harness.clock.advance(1000);
 
@@ -1189,10 +1341,18 @@ describe("createClaudeSettingsWatcher — UTF-8 BOM compatibility (#657)", () =>
 
       assert.strictEqual(syncCalls.length, 1, "the startup check must repair the BOM config");
       assert.strictEqual(syncCalls[0].source, "periodic-health");
-      assert.strictEqual(watcher.getHealthStatus().status, "healthy", "the re-read must verify healthy");
+      assert.strictEqual(
+        watcher.getHealthStatus().status,
+        "healthy",
+        "the re-read must verify healthy"
+      );
 
       const repaired = fs.readFileSync(settingsPath, "utf8");
-      assert.strictEqual(repaired.charCodeAt(0) === 0xFEFF, false, "registerHooksAsync writes the canonical BOM-free form");
+      assert.strictEqual(
+        repaired.charCodeAt(0) === 0xfeff,
+        false,
+        "registerHooksAsync writes the canonical BOM-free form"
+      );
       assert.ok(repaired.includes("clawd-hook.js"));
 
       // A later periodic tick stays quiet: the on-disk canonical file is healthy.

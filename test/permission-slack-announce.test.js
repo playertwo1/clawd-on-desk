@@ -17,9 +17,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert");
 const Module = require("node:module");
 
-const {
-  classifyPermissionInteraction,
-} = require("../src/permission-automation-policy");
+const { classifyPermissionInteraction } = require("../src/permission-automation-policy");
 
 const PERMISSION_MODULE_PATH = require.resolve("../src/permission");
 
@@ -37,12 +35,18 @@ class FakeBrowserWindow {
   }
 
   setAlwaysOnTop() {}
-  setBounds(bounds) { this.bounds = bounds; }
+  setBounds(bounds) {
+    this.bounds = bounds;
+  }
   setSkipTaskbar() {}
   showInactive() {}
   focus() {}
-  on(event, callback) { this.listeners.set(event, callback); }
-  isDestroyed() { return this.destroyed; }
+  on(event, callback) {
+    this.listeners.set(event, callback);
+  }
+  isDestroyed() {
+    return this.destroyed;
+  }
   destroy() {
     this.destroyed = true;
     const closed = this.listeners.get("closed");
@@ -54,7 +58,7 @@ class FakeBrowserWindow {
   }
 }
 
-FakeBrowserWindow.fromWebContents = (sender) => sender && sender.__window || null;
+FakeBrowserWindow.fromWebContents = (sender) => (sender && sender.__window) || null;
 
 function loadPermissionWithFakeElectron() {
   delete require.cache[PERMISSION_MODULE_PATH];
@@ -88,9 +92,18 @@ function makeCapturingRes() {
     writableEnded: false,
     destroyed: false,
     headersSent: false,
-    writeHead(status) { captured.statusCode = status; this.headersSent = true; },
-    end(chunk) { if (chunk !== undefined) captured.body += String(chunk); this.writableEnded = true; },
-    destroy() { captured.destroyCalls++; this.destroyed = true; },
+    writeHead(status) {
+      captured.statusCode = status;
+      this.headersSent = true;
+    },
+    end(chunk) {
+      if (chunk !== undefined) captured.body += String(chunk);
+      this.writableEnded = true;
+    },
+    destroy() {
+      captured.destroyCalls++;
+      this.destroyed = true;
+    },
     on() {},
     removeListener() {},
   };
@@ -160,11 +173,13 @@ function makePermEntry(overrides = {}) {
     agentId: "claude-code",
     ...overrides,
   };
-  entry.interaction = overrides.interaction || classifyPermissionInteraction({
-    agentId: entry.agentId,
-    eventKind: entry.isCodexNotify || entry.isKimiNotify ? "passive-notification" : "permission",
-    toolName: entry.toolName,
-  });
+  entry.interaction =
+    overrides.interaction ||
+    classifyPermissionInteraction({
+      agentId: entry.agentId,
+      eventKind: entry.isCodexNotify || entry.isKimiNotify ? "passive-notification" : "permission",
+      toolName: entry.toolName,
+    });
   return entry;
 }
 
@@ -212,14 +227,19 @@ describe("slack permission announce: only for requests a human must answer", () 
     const entry = makePermEntry();
     perm.addPendingPermission(entry, "added");
     perm.showPermissionBubble(entry);
-    ctx.getNearestWorkArea = () => { throw new Error("display disappeared"); };
+    ctx.getNearestWorkArea = () => {
+      throw new Error("display disappeared");
+    };
 
     assert.throws(
       () => perm.handleBubbleHeight({ sender: { __window: entry.bubble } }, 180),
       /display disappeared/
     );
-    assert.equal(ctx.announced.length, 1,
-      "renderer delivery ACK must precede fallible geometry work");
+    assert.equal(
+      ctx.announced.length,
+      1,
+      "renderer delivery ACK must precede fallible geometry work"
+    );
   });
 
   it("stays silent when global automation auto-approves the request", () => {
@@ -415,7 +435,9 @@ describe("slack permission announce: only for requests a human must answer", () 
 
   it("survives a throwing Slack notifier without breaking the bubble path", () => {
     const ctx = makeCtx({
-      notifySlackPermission: () => { throw new Error("slack exploded"); },
+      notifySlackPermission: () => {
+        throw new Error("slack exploded");
+      },
     });
     const perm = initPermission(ctx);
     const entry = makePermEntry();
@@ -496,15 +518,22 @@ describe("slack permission announce: remote-only entries", () => {
     assert.equal(perm.maybeStartRemoteApproval(grep), true);
     assert.equal(perm.maybeStartRemoteApproval(glob), true);
     assert.equal(requested.length, 2);
-    assert.ok(!JSON.stringify(requested[0]).includes(sensitivePattern),
-      "Grep's raw search expression must stay on the desktop");
+    assert.ok(
+      !JSON.stringify(requested[0]).includes(sensitivePattern),
+      "Grep's raw search expression must stay on the desktop"
+    );
     assert.match(JSON.stringify(requested[0]), /No description available/i);
-    assert.match(JSON.stringify(requested[1]), /src\/\*\*\/\*\.js/,
-      "Glob file-selection patterns remain useful low-risk fallback context");
+    assert.match(
+      JSON.stringify(requested[1]),
+      /src\/\*\*\/\*\.js/,
+      "Glob file-selection patterns remain useful low-risk fallback context"
+    );
 
     callbacks[0]({ messageId: 1 });
-    assert.ok(!JSON.stringify(ctx.announced[0]).includes(sensitivePattern),
-      "the Slack announcement payload must remain free of the Grep expression");
+    assert.ok(
+      !JSON.stringify(ctx.announced[0]).includes(sensitivePattern),
+      "the Slack announcement payload must remain free of the Grep expression"
+    );
   });
 
   it("does not announce when a remote attempt immediately resolves null or rejects", async () => {
@@ -606,8 +635,11 @@ function makeQuestionEntry(overrides = {}) {
     toolName: "AskUserQuestion",
     toolInput: {
       questions: [
-        { header: "Rollout", question: "Which environment?",
-          options: [{ label: "staging" }, { label: "production" }] },
+        {
+          header: "Rollout",
+          question: "Which environment?",
+          options: [{ label: "staging" }, { label: "production" }],
+        },
       ],
     },
     interaction: classifyPermissionInteraction({
@@ -633,8 +665,10 @@ describe("slack announce: interaction kind and action target", () => {
     assert.ok(Array.isArray(payload.questions), "the questions must reach the renderer");
     assert.equal(payload.questions[0].question, "Which environment?");
     // The generic approval fallback must not be what describes it.
-    assert.ok(!/No description available/i.test(payload.summary || ""),
-      "the question content replaces the approval summary, not sits beside it");
+    assert.ok(
+      !/No description available/i.test(payload.summary || ""),
+      "the question content replaces the approval summary, not sits beside it"
+    );
   });
 
   it("marks an ordinary tool request as an approval decided on the desktop", () => {
@@ -680,7 +714,9 @@ describe("slack announce: interaction kind and action target", () => {
         onDelivered = options.onDelivered;
         return new Promise(() => {});
       },
-      requestApproval: () => { throw new Error("question incorrectly routed as approval"); },
+      requestApproval: () => {
+        throw new Error("question incorrectly routed as approval");
+      },
     };
     const ctx = makeCtx({
       getTelegramApprovalClient: () => null,
@@ -722,13 +758,19 @@ describe("slack announce: interaction kind and action target", () => {
 
     perm.maybeStartRemoteApproval(entry);
     onDelivered({ messageId: 42 });
-    assert.deepEqual(ctx.announced, [],
-      "a remote delivery ACK cannot announce an entry that has a bubble");
+    assert.deepEqual(
+      ctx.announced,
+      [],
+      "a remote delivery ACK cannot announce an entry that has a bubble"
+    );
 
     renderAndAcknowledge(perm, entry);
     assert.equal(ctx.announced.length, 1);
-    assert.equal(ctx.announced[0].actionTarget, "desktop",
-      "the renderer acknowledgement remains the sole announce path");
+    assert.equal(
+      ctx.announced[0].actionTarget,
+      "desktop",
+      "the renderer acknowledgement remains the sole announce path"
+    );
   });
 });
 
@@ -737,7 +779,10 @@ describe("slack announce: main.js wiring", () => {
     const fs = require("node:fs");
     const path = require("node:path");
     const source = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-    assert.match(source, /notifySlackPermission:\s*\(payload,\s*options\s*=\s*\{\}\)\s*=>/,
-      "main.js must provide notifySlackPermission");
+    assert.match(
+      source,
+      /notifySlackPermission:\s*\(payload,\s*options\s*=\s*\{\}\)\s*=>/,
+      "main.js must provide notifySlackPermission"
+    );
   });
 });

@@ -66,11 +66,7 @@ const ADAPTER_POLICY = Object.freeze({
     // per-call discriminator; otherwise unrelated tools could share a grant.
     eligible: false,
     reason: "automation-not-audited",
-    placeholders: Object.freeze([
-      "default",
-      "deepseek-harness:",
-      "deepseek-harness:default",
-    ]),
+    placeholders: Object.freeze(["default", "deepseek-harness:", "deepseek-harness:default"]),
   }),
   "kimi-cli": Object.freeze({
     eligible: false,

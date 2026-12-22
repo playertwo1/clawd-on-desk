@@ -98,7 +98,8 @@ function statusLabel(check) {
   if (!check) return "UNKNOWN";
   if (check.status === "pass" || check.status === "ok") return "OK";
   if (check.level === "critical" || check.status === "critical") return "CRITICAL";
-  if (check.level === "warning" || check.status === "warning" || check.status === "fail") return "WARNING";
+  if (check.level === "warning" || check.status === "warning" || check.status === "fail")
+    return "WARNING";
   return String(check.status || "INFO").toUpperCase();
 }
 
@@ -158,14 +159,13 @@ function formatAgentDiagnosticNotes(detail) {
 
 function formatAgentDetail(detail) {
   if (!detail || typeof detail !== "object") return "";
-  return [
-    detail.detail,
-    ...formatAgentDiagnosticNotes(detail),
-  ].filter(Boolean).join("; ");
+  return [detail.detail, ...formatAgentDiagnosticNotes(detail)].filter(Boolean).join("; ");
 }
 
 function hasHttpOutcomeEvents(connectionTest) {
-  const events = Array.isArray(connectionTest && connectionTest.events) ? connectionTest.events : [];
+  const events = Array.isArray(connectionTest && connectionTest.events)
+    ? connectionTest.events
+    : [];
   return events.some((event) => {
     if (!event || typeof event.outcome !== "string") return false;
     return event.outcome === "accepted" || event.outcome.startsWith("dropped-");
@@ -229,7 +229,9 @@ function formatDiagnosticReport(result, meta = {}) {
         row(["---", "---", "---", "---"])
       );
       for (const event of connectionTest.events) {
-        lines.push(row([event.agentId || "", event.route || "", event.outcome || "", event.eventType || ""]));
+        lines.push(
+          row([event.agentId || "", event.route || "", event.outcome || "", event.eventType || ""])
+        );
       }
     }
     if (Array.isArray(connectionTest.fileActivity) && connectionTest.fileActivity.length) {
@@ -239,11 +241,7 @@ function formatDiagnosticReport(result, meta = {}) {
           `Fallback file activity also observed: ${formatFileActivitySummary(connectionTest.fileActivity)}.`
         );
       } else {
-        lines.push(
-          "",
-          row(["Agent", "Source", "Count"]),
-          row(["---", "---", "---"])
-        );
+        lines.push("", row(["Agent", "Source", "Count"]), row(["---", "---", "---"]));
         for (const entry of connectionTest.fileActivity) {
           lines.push(row([entry.agentId || "", entry.source || "", entry.count || 0]));
         }
@@ -261,12 +259,14 @@ function formatDiagnosticReport(result, meta = {}) {
       row(["---", "---", "---", "---"])
     );
     for (const detail of agentCheck.details) {
-      lines.push(row([
-        detail.agentName || detail.agentId,
-        detail.eventSource || "",
-        detail.status || "",
-        formatAgentDetail(detail),
-      ]));
+      lines.push(
+        row([
+          detail.agentName || detail.agentId,
+          detail.eventSource || "",
+          detail.status || "",
+          formatAgentDetail(detail),
+        ])
+      );
     }
   }
 

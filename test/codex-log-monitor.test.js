@@ -31,7 +31,8 @@ function makeConfig(tmpDir) {
 
 const TEST_FILENAME = "rollout-2026-03-25T15-10-51-019d23d4-f1a9-7633-b9c7-758327137228.jsonl";
 const EXPECTED_SID = "codex:019d23d4-f1a9-7633-b9c7-758327137228";
-const DESKTOP_TURN_FILENAME = "rollout-2026-09-01T09-35-17-01a04e10-d510-7be1-9577-ba8145e64c2c_01a05a9b-3a56-7af3-b0c3-d599832f7b06.jsonl";
+const DESKTOP_TURN_FILENAME =
+  "rollout-2026-09-01T09-35-17-01a04e10-d510-7be1-9577-ba8145e64c2c_01a05a9b-3a56-7af3-b0c3-d599832f7b06.jsonl";
 const EXPECTED_DESKTOP_TURN_SID = "codex:01a04e10-d510-7be1-9577-ba8145e64c2c";
 
 function uniqueRolloutName(index) {
@@ -64,7 +65,10 @@ describe("CodexLogMonitor", () => {
     );
     fs.mkdirSync(companyDateDir, { recursive: true });
     const rollout = '{"type":"session_meta","payload":{"cwd":"/tmp"}}\n';
-    const rolloutPaths = [path.join(dateDir, TEST_FILENAME), path.join(companyDateDir, DESKTOP_TURN_FILENAME)];
+    const rolloutPaths = [
+      path.join(dateDir, TEST_FILENAME),
+      path.join(companyDateDir, DESKTOP_TURN_FILENAME),
+    ];
     for (const file of rolloutPaths) fs.writeFileSync(file, rollout);
     for (const home of [tmpDir, companyHome]) {
       fs.writeFileSync(path.join(home, "auth.json"), '{"access_token":"must-not-read"}');
@@ -86,13 +90,20 @@ describe("CodexLogMonitor", () => {
       new CodexLogMonitor(makeConfig(companySessions), () => {}),
     ];
     try {
-      monitors.forEach((instance) => instance.start());
-      for (const file of rolloutPaths) assert.ok(accessed.includes(file), `rollout was not read: ${file}`);
-      assert.equal(accessed.some((file) =>
-        ["auth.json", "tokens.json"].includes(path.basename(file))), false,
-      "neither profile scanner may open auth or token data");
+      monitors.forEach((instance) => {
+        instance.start();
+      });
+      for (const file of rolloutPaths)
+        assert.ok(accessed.includes(file), `rollout was not read: ${file}`);
+      assert.equal(
+        accessed.some((file) => ["auth.json", "tokens.json"].includes(path.basename(file))),
+        false,
+        "neither profile scanner may open auth or token data"
+      );
     } finally {
-      monitors.forEach((instance) => instance.stop());
+      monitors.forEach((instance) => {
+        instance.stop();
+      });
     }
   });
 
@@ -111,15 +122,18 @@ describe("CodexLogMonitor", () => {
 
   it("extracts the parent thread from a Codex Desktop turn-suffixed rollout filename", () => {
     const testFile = path.join(dateDir, DESKTOP_TURN_FILENAME);
-    fs.writeFileSync(testFile, JSON.stringify({
-      type: "session_meta",
-      payload: {
-        session_id: "01a04e10-d510-7be1-9577-ba8145e64c2c",
-        cwd: "C:\\GitRepos\\clawd-on-desk",
-        originator: "Codex Desktop",
-        source: "vscode",
-      },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        type: "session_meta",
+        payload: {
+          session_id: "01a04e10-d510-7be1-9577-ba8145e64c2c",
+          cwd: "C:\\GitRepos\\clawd-on-desk",
+          originator: "Codex Desktop",
+          source: "vscode",
+        },
+      }) + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -144,14 +158,17 @@ describe("CodexLogMonitor", () => {
 
   it("emits Codex Desktop session metadata from session_meta records", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, JSON.stringify({
-      type: "session_meta",
-      payload: {
-        cwd: "/projects/foo",
-        originator: "codex_work_desktop",
-        source: "vscode",
-      },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        type: "session_meta",
+        payload: {
+          cwd: "/projects/foo",
+          originator: "codex_work_desktop",
+          source: "vscode",
+        },
+      }) + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -171,31 +188,43 @@ describe("CodexLogMonitor", () => {
 
   it("emits request_user_input and closes only the matching call", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo", source: "cli" } }),
-      JSON.stringify({
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          info: {
-            last_token_usage: { total_tokens: 24846 },
-            model_context_window: 258400,
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo", source: "cli" } }),
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            info: {
+              last_token_usage: { total_tokens: 24846 },
+              model_context_window: 258400,
+            },
           },
-        },
-      }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_question",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [
-            { label: "A", description: "First" },
-            { label: "B", description: "Second" },
-          ] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_question",
+            arguments: JSON.stringify({
+              questions: [
+                {
+                  id: "q",
+                  header: "Choice",
+                  question: "Pick one",
+                  options: [
+                    { label: "A", description: "First" },
+                    { label: "B", description: "Second" },
+                  ],
+                },
+              ],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const requests = [];
     const resolved = [];
@@ -217,38 +246,60 @@ describe("CodexLogMonitor", () => {
     });
     assert.strictEqual(requests[0][2].cwd, "/projects/foo");
 
-    fs.appendFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      payload: { type: "function_call_output", call_id: "unrelated", output: "{}" },
-    }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        payload: { type: "function_call_output", call_id: "unrelated", output: "{}" },
+      }) + "\n"
+    );
     monitor._pollFile(testFile, path.basename(testFile));
     assert.deepStrictEqual(resolved, []);
 
-    fs.appendFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      payload: { type: "function_call_output", call_id: "call_question", output: "{}" },
-    }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        payload: { type: "function_call_output", call_id: "call_question", output: "{}" },
+      }) + "\n"
+    );
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.deepStrictEqual(resolved, [[EXPECTED_SID, "call_question", { source: "function-call-output", turnId: null, recapOccurredAt: null, userInputReplay: true }]]);
+    assert.deepStrictEqual(resolved, [
+      [
+        EXPECTED_SID,
+        "call_question",
+        {
+          source: "function-call-output",
+          turnId: null,
+          recapOccurredAt: null,
+          userInputReplay: true,
+        },
+      ],
+    ]);
   });
 
   it("does not flash a request_user_input already resolved before initial attach", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_done",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-      JSON.stringify({
-        type: "response_item",
-        payload: { type: "function_call_output", call_id: "call_done", output: "{}" },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_done",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+        JSON.stringify({
+          type: "response_item",
+          payload: { type: "function_call_output", call_id: "call_done", output: "{}" },
+        }),
+      ].join("\n") + "\n"
+    );
     const requests = [];
     const resolved = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {}, {
@@ -262,25 +313,30 @@ describe("CodexLogMonitor", () => {
 
   it("recovers a still-open request_user_input from an old (>5min mtime) untracked file on startup", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "session_meta",
-        payload: {
-          cwd: "/projects/foo",
-          originator: "Codex Desktop",
-          source: "vscode",
-        },
-      }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_stale_pending",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "session_meta",
+          payload: {
+            cwd: "/projects/foo",
+            originator: "Codex Desktop",
+            source: "vscode",
+          },
+        }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_stale_pending",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000); // 10 minutes ago
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -304,32 +360,41 @@ describe("CodexLogMonitor", () => {
       assert.strictEqual(requests[0][2].cwd, "/projects/foo");
       assert.strictEqual(requests[0][2].codexOriginator, "Codex Desktop");
       assert.strictEqual(requests[0][2].codexSource, "vscode");
-      assert.strictEqual(classifierRegistrations, 1, "validated stale pending recovery must classify once");
+      assert.strictEqual(
+        classifierRegistrations,
+        1,
+        "validated stale pending recovery must classify once"
+      );
       done();
     }, 300);
   });
 
   it("preserves metadata and classifies once in direct stale-pending recovery", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "session_meta",
-        payload: {
-          cwd: "/projects/direct-stale",
-          originator: "Codex Desktop",
-          source: "vscode",
-        },
-      }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_direct_stale",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "session_meta",
+          payload: {
+            cwd: "/projects/direct-stale",
+            originator: "Codex Desktop",
+            source: "vscode",
+          },
+        }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_direct_stale",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -384,48 +449,74 @@ describe("CodexLogMonitor", () => {
     assert.ok(recovered);
     assert.strictEqual(recovered.codexOriginator, "Codex Desktop");
     assert.strictEqual(recovered.codexSource, "vscode");
-    assert.strictEqual(classifierRegistrations, 1, "small tail must use its session_meta exactly once");
+    assert.strictEqual(
+      classifierRegistrations,
+      1,
+      "small tail must use its session_meta exactly once"
+    );
 
     classifierRegistrations = 0;
-    const fillerLine = JSON.stringify({ type: "response_item", payload: { type: "message", text: "x".repeat(2 * 1024 * 1024) } });
+    const fillerLine = JSON.stringify({
+      type: "response_item",
+      payload: { type: "message", text: "x".repeat(2 * 1024 * 1024) },
+    });
     fs.writeFileSync(testFile, sessionMetaLine + "\n" + fillerLine + "\n" + activeLine + "\n");
     recovered = monitor._recoverStalePendingUserInput(testFile, path.basename(testFile));
     assert.ok(recovered);
     assert.strictEqual(recovered.codexOriginator, "Codex Desktop");
     assert.strictEqual(recovered.codexSource, "vscode");
-    assert.strictEqual(classifierRegistrations, 1, "head outside the tail must use the explicit metadata exactly once");
+    assert.strictEqual(
+      classifierRegistrations,
+      1,
+      "head outside the tail must use the explicit metadata exactly once"
+    );
   });
 
   it("does not recover an old untracked file whose request_user_input was already resolved", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_stale_done",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-      JSON.stringify({
-        type: "response_item",
-        payload: { type: "function_call_output", call_id: "call_stale_done", output: "{}" },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_stale_done",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+        JSON.stringify({
+          type: "response_item",
+          payload: { type: "function_call_output", call_id: "call_stale_done", output: "{}" },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
     const requests = [];
     let anyState = false;
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), () => { anyState = true; }, {
-      onUserInputRequest: (...args) => requests.push(args),
-    });
+    monitor = new CodexLogMonitor(
+      makeConfig(tmpDir),
+      () => {
+        anyState = true;
+      },
+      {
+        onUserInputRequest: (...args) => requests.push(args),
+      }
+    );
     monitor.start();
 
     setTimeout(() => {
       assert.deepStrictEqual(requests, []);
-      assert.strictEqual(anyState, false, "an already-resolved old file must stay untracked, not just card-less");
+      assert.strictEqual(
+        anyState,
+        false,
+        "an already-resolved old file must stay untracked, not just card-less"
+      );
       done();
     }, 300);
   });
@@ -434,29 +525,36 @@ describe("CodexLogMonitor", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const timestamp = new Date().toISOString();
     const resetAt = Math.floor((Date.now() + 60 * 60 * 1000) / 1000);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ timestamp, type: "session_meta", payload: { cwd: "/projects/live-frozen-mtime" } }),
-      JSON.stringify({
-        timestamp,
-        type: "turn_context",
-        payload: { model: "gpt-5.3-codex-spark", effort: "low" },
-      }),
-      JSON.stringify({
-        timestamp,
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            limit_id: "codex",
-            primary: {
-              used_percent: 0,
-              window_minutes: 10080,
-              resets_at: resetAt,
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          timestamp,
+          type: "session_meta",
+          payload: { cwd: "/projects/live-frozen-mtime" },
+        }),
+        JSON.stringify({
+          timestamp,
+          type: "turn_context",
+          payload: { model: "gpt-5.3-codex-spark", effort: "low" },
+        }),
+        JSON.stringify({
+          timestamp,
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              limit_id: "codex",
+              primary: {
+                used_percent: 0,
+                window_minutes: 10080,
+                resets_at: resetAt,
+              },
             },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
     const frozenTime = new Date(Date.now() - 10 * 60 * 1000);
     fs.utimesSync(testFile, frozenTime, frozenTime);
 
@@ -468,9 +566,13 @@ describe("CodexLogMonitor", () => {
         return "unknown";
       },
     };
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
-      states.push({ sid, state, event, extra });
-    }, { classifier });
+    monitor = new CodexLogMonitor(
+      makeConfig(tmpDir),
+      (sid, state, event, extra) => {
+        states.push({ sid, state, event, extra });
+      },
+      { classifier }
+    );
     monitor.start();
 
     setTimeout(() => {
@@ -481,7 +583,11 @@ describe("CodexLogMonitor", () => {
       assert.strictEqual(quotaEvent.extra.codexQuota, undefined);
       assert.strictEqual(quotaEvent.extra.codexSparkQuota.codexWeekly.usedPercent, 0);
       assert.ok(monitor._tracked.has(testFile), "the recovered active file must stay tracked");
-      assert.strictEqual(classifierRegistrations, 1, "validated recent recovery must classify once");
+      assert.strictEqual(
+        classifierRegistrations,
+        1,
+        "validated recent recovery must classify once"
+      );
       done();
     }, 300);
   });
@@ -498,20 +604,29 @@ describe("CodexLogMonitor", () => {
       // startup sweep already ran — this must not be recovered. Only the
       // one-time sweep at start() is allowed to look past the active window.
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_too_late",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }) + "\n");
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_too_late",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }) + "\n"
+      );
       const oldTime = new Date(Date.now() - 600000);
       fs.utimesSync(testFile, oldTime, oldTime);
 
       setTimeout(() => {
-        assert.deepStrictEqual(requests, [], "a file that only appears after the startup sweep must not be recovered");
+        assert.deepStrictEqual(
+          requests,
+          [],
+          "a file that only appears after the startup sweep must not be recovered"
+        );
         done();
       }, 300);
     }, 150);
@@ -520,16 +635,21 @@ describe("CodexLogMonitor", () => {
   it("recovers a pending request whose own timestamp is stale even though the file's mtime is fresh (token_count refresh)", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const oldTimestamp = new Date(Date.now() - 10 * 60 * 1000).toISOString();
-    fs.writeFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      timestamp: oldTimestamp,
-      payload: {
-        type: "function_call",
-        name: "request_user_input",
-        call_id: "call_fresh_mtime_stale_ts",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-      },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        timestamp: oldTimestamp,
+        payload: {
+          type: "function_call",
+          name: "request_user_input",
+          call_id: "call_fresh_mtime_stale_ts",
+          arguments: JSON.stringify({
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          }),
+        },
+      }) + "\n"
+    );
     // File was just written — mtime is "now", well inside BACKFILL_GRACE_MS,
     // so this attaches in LIVE mode (backfilling=false) despite the stale
     // embedded timestamp on the only line it contains.
@@ -546,36 +666,49 @@ describe("CodexLogMonitor", () => {
 
   it("recovering a stale pending question does not replay the file's ordinary historical state", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/stale" } }),
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_amid_history",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/stale" } }),
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_amid_history",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
     const states = [];
     const requests = [];
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
-      states.push({ state, event });
-    }, {
-      onUserInputRequest: (...args) => requests.push(args),
-    });
+    monitor = new CodexLogMonitor(
+      makeConfig(tmpDir),
+      (sid, state, event) => {
+        states.push({ state, event });
+      },
+      {
+        onUserInputRequest: (...args) => requests.push(args),
+      }
+    );
     monitor.start();
 
     setTimeout(() => {
       assert.strictEqual(requests.length, 1);
       assert.strictEqual(requests[0][1].callId, "call_amid_history");
-      assert.deepStrictEqual(states, [], "task_started/task_complete history must stay silent, only the pending question surfaces");
+      assert.deepStrictEqual(
+        states,
+        [],
+        "task_started/task_complete history must stay silent, only the pending question surfaces"
+      );
       done();
     }, 300);
   });
@@ -584,57 +717,74 @@ describe("CodexLogMonitor", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const timestamp = new Date().toISOString();
     const resetAt = Math.floor((Date.now() + 60 * 60 * 1000) / 1000);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ timestamp, type: "session_meta", payload: { cwd: "/projects/pending-quota" } }),
-      JSON.stringify({ timestamp, type: "event_msg", payload: { type: "task_started" } }),
-      JSON.stringify({
-        timestamp,
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            limit_id: "codex",
-            primary: { used_percent: 12, resets_at: resetAt },
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          timestamp,
+          type: "session_meta",
+          payload: { cwd: "/projects/pending-quota" },
+        }),
+        JSON.stringify({ timestamp, type: "event_msg", payload: { type: "task_started" } }),
+        JSON.stringify({
+          timestamp,
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              limit_id: "codex",
+              primary: { used_percent: 12, resets_at: resetAt },
+            },
           },
-        },
-      }),
-      JSON.stringify({
-        timestamp,
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            limit_id: "codex_bengalfox",
-            limit_name: "GPT-5.3-Codex-Spark",
-            primary: { used_percent: 7, window_minutes: 10080, resets_at: resetAt },
+        }),
+        JSON.stringify({
+          timestamp,
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              limit_id: "codex_bengalfox",
+              limit_name: "GPT-5.3-Codex-Spark",
+              primary: { used_percent: 7, window_minutes: 10080, resets_at: resetAt },
+            },
           },
-        },
-      }),
-      JSON.stringify({
-        timestamp,
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_pending_quota",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+        JSON.stringify({
+          timestamp,
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_pending_quota",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 60000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
     const states = [];
     const requests = [];
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
-      states.push({ sid, state, event, extra });
-    }, {
-      onUserInputRequest: (...args) => requests.push(args),
-    });
+    monitor = new CodexLogMonitor(
+      makeConfig(tmpDir),
+      (sid, state, event, extra) => {
+        states.push({ sid, state, event, extra });
+      },
+      {
+        onUserInputRequest: (...args) => requests.push(args),
+      }
+    );
     monitor._pollFile(testFile, path.basename(testFile));
 
     assert.strictEqual(requests.length, 1);
-    assert.strictEqual(states.length, 1, "only quota metadata should emit beside the question card");
+    assert.strictEqual(
+      states.length,
+      1,
+      "only quota metadata should emit beside the question card"
+    );
     assert.strictEqual(states[0].event, "event_msg:token_count");
     assert.strictEqual(states[0].state, "idle");
     assert.strictEqual(states[0].extra.codexQuota.codexFiveHour.usedPercent, 12);
@@ -646,37 +796,48 @@ describe("CodexLogMonitor", () => {
     // the normal slow-write-cadence path, so it runs the full _pollFile
     // pipeline and _emitBackfillSnapshot's subagent carve-out applies.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "session_meta",
-        payload: {
-          cwd: "/projects/sub",
-          source: { subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } } },
-          agent_role: "explorer",
-        },
-      }),
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_sub_pending",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "session_meta",
+          payload: {
+            cwd: "/projects/sub",
+            source: {
+              subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } },
+            },
+            agent_role: "explorer",
+          },
+        }),
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_sub_pending",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const recent = new Date(Date.now() - 3 * 60 * 1000);
     fs.utimesSync(testFile, recent, recent);
 
     const states = [];
     const requests = [];
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
-      states.push({ state, event, headless: extra.headless });
-    }, {
-      onUserInputRequest: (...args) => requests.push(args),
-    });
+    monitor = new CodexLogMonitor(
+      makeConfig(tmpDir),
+      (sid, state, event, extra) => {
+        states.push({ state, event, headless: extra.headless });
+      },
+      {
+        onUserInputRequest: (...args) => requests.push(args),
+      }
+    );
     monitor.start();
 
     setTimeout(() => {
@@ -695,25 +856,32 @@ describe("CodexLogMonitor", () => {
     // active-window path above does. It only decides card-or-not, and a
     // subagent must never get a card either way.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "session_meta",
-        payload: {
-          cwd: "/projects/sub",
-          source: { subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } } },
-          agent_role: "explorer",
-        },
-      }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_sub_stale",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "session_meta",
+          payload: {
+            cwd: "/projects/sub",
+            source: {
+              subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } },
+            },
+            agent_role: "explorer",
+          },
+        }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_sub_stale",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -734,19 +902,24 @@ describe("CodexLogMonitor", () => {
     // same "turn ended -> question moot" rule the live path applies, or a
     // long-dead request survives every future restart forever.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_ended_before_restart",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_ended_before_restart",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -755,24 +928,33 @@ describe("CodexLogMonitor", () => {
       onUserInputRequest: (...args) => requests.push(args),
     });
     const recovered = monitor._recoverStalePendingUserInput(testFile, path.basename(testFile));
-    assert.strictEqual(recovered, null, "task_complete after the request must prevent recovery, not just live clearing");
+    assert.strictEqual(
+      recovered,
+      null,
+      "task_complete after the request must prevent recovery, not just live clearing"
+    );
   });
 
   it("does not resurrect a request_user_input a turn_aborted already abandoned before the restart that recovers it", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_aborted_before_restart",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-      '{"type":"event_msg","payload":{"type":"turn_aborted"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_aborted_before_restart",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+        '{"type":"event_msg","payload":{"type":"turn_aborted"}}',
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -783,21 +965,32 @@ describe("CodexLogMonitor", () => {
 
   it("recovers a request that begins exactly at the 1 MiB tail boundary", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const sessionMetaLine = JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/boundary" } }) + "\n";
-    const requestLine = JSON.stringify({
-      type: "response_item",
-      payload: {
-        type: "function_call",
-        name: "request_user_input",
-        call_id: "call_exact_tail_boundary",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-      },
-    }) + "\n";
+    const sessionMetaLine =
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/boundary" } }) + "\n";
+    const requestLine =
+      JSON.stringify({
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "request_user_input",
+          call_id: "call_exact_tail_boundary",
+          arguments: JSON.stringify({
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          }),
+        },
+      }) + "\n";
     const tailWindow = 1024 * 1024;
     const fillerLength = tailWindow - Buffer.byteLength(requestLine, "utf8") - 1;
     assert.ok(fillerLength > 0);
-    fs.writeFileSync(testFile, sessionMetaLine + requestLine + "x".repeat(fillerLength) + "\n", "utf8");
-    assert.strictEqual(fs.statSync(testFile).size - tailWindow, Buffer.byteLength(sessionMetaLine, "utf8"));
+    fs.writeFileSync(
+      testFile,
+      sessionMetaLine + requestLine + "x".repeat(fillerLength) + "\n",
+      "utf8"
+    );
+    assert.strictEqual(
+      fs.statSync(testFile).size - tailWindow,
+      Buffer.byteLength(sessionMetaLine, "utf8")
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -813,15 +1006,20 @@ describe("CodexLogMonitor", () => {
     // with an unanswered question resurrects as a permanent ghost card on
     // every future restart. This bounds the damage.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      payload: {
-        type: "function_call",
-        name: "request_user_input",
-        call_id: "call_ancient",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-      },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "request_user_input",
+          call_id: "call_ancient",
+          arguments: JSON.stringify({
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          }),
+        },
+      }) + "\n"
+    );
     const ancient = new Date(Date.now() - 25 * 60 * 60 * 1000); // 25h — past the 24h cap
     fs.utimesSync(testFile, ancient, ancient);
 
@@ -838,21 +1036,28 @@ describe("CodexLogMonitor", () => {
     // whole), so recovery must follow the same convention instead of
     // consuming through true EOF and stashing the fragment separately.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const sessionMetaLine = JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } });
+    const sessionMetaLine = JSON.stringify({
+      type: "session_meta",
+      payload: { cwd: "/projects/foo" },
+    });
     const requestLine = JSON.stringify({
       type: "response_item",
       payload: {
         type: "function_call",
         name: "request_user_input",
         call_id: "call_partial_tail",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
+        arguments: JSON.stringify({
+          questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+        }),
       },
     });
     fs.writeFileSync(
       testFile,
-      sessionMetaLine + "\n"
-      + requestLine + "\n"
-      + '{"type":"response_item","payload":{"type":"function_call_output","call_id":"call_partial_ta' // deliberately unterminated
+      sessionMetaLine +
+        "\n" +
+        requestLine +
+        "\n" +
+        '{"type":"response_item","payload":{"type":"function_call_output","call_id":"call_partial_ta' // deliberately unterminated
     );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
@@ -861,7 +1066,8 @@ describe("CodexLogMonitor", () => {
     const recovered = monitor._recoverStalePendingUserInput(testFile, path.basename(testFile));
     assert.ok(recovered, "the request itself is still genuinely pending");
     assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(recovered, "partial"), false,
+      Object.prototype.hasOwnProperty.call(recovered, "partial"),
+      false,
       "#700's tracker shape has no `partial` field — the incomplete tail stays on disk instead"
     );
     assert.strictEqual(
@@ -879,7 +1085,18 @@ describe("CodexLogMonitor", () => {
     const resolved = [];
     monitor._onUserInputResolved = (...args) => resolved.push(args);
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.deepStrictEqual(resolved, [[recovered.sessionId, "call_partial_tail", { source: "function-call-output", turnId: null, recapOccurredAt: null, userInputReplay: true }]]);
+    assert.deepStrictEqual(resolved, [
+      [
+        recovered.sessionId,
+        "call_partial_tail",
+        {
+          source: "function-call-output",
+          turnId: null,
+          recapOccurredAt: null,
+          userInputReplay: true,
+        },
+      ],
+    ]);
   });
 
   it("seeds fileIdentity on the recovered tracker and mirrors it into the read-position ledger", () => {
@@ -892,31 +1109,42 @@ describe("CodexLogMonitor", () => {
     // ledger unseeded defeats #700's own fix the next time this tracker is
     // evicted from both LRUs.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_identity_check",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_identity_check",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {}, {});
     const expectedIdentity = monitor._getFileIdentity(readStats(fs.statSync, testFile));
-    assert.notStrictEqual(expectedIdentity, null, "sanity: this file must have a real dev/ino identity");
+    assert.notStrictEqual(
+      expectedIdentity,
+      null,
+      "sanity: this file must have a real dev/ino identity"
+    );
 
-    monitor._runRecoverySweep([{
-      filePath: testFile,
-      file: path.basename(testFile),
-      mtimeMs: oldTime.getTime(),
-      size: fs.statSync(testFile).size,
-    }]);
+    monitor._runRecoverySweep([
+      {
+        filePath: testFile,
+        file: path.basename(testFile),
+        mtimeMs: oldTime.getTime(),
+        size: fs.statSync(testFile).size,
+      },
+    ]);
     const tracked = monitor._tracked.get(testFile);
     assert.ok(tracked);
     assert.strictEqual(tracked.fileIdentity, expectedIdentity);
@@ -928,14 +1156,28 @@ describe("CodexLogMonitor", () => {
     // Prove the fix actually matters: a normal poll right after recovery
     // must not misfire the identityChanged guard and skip freshly appended
     // bytes.
-    fs.appendFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      payload: { type: "function_call_output", call_id: "call_identity_check", output: "{}" },
-    }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        payload: { type: "function_call_output", call_id: "call_identity_check", output: "{}" },
+      }) + "\n"
+    );
     const resolved = [];
     monitor._onUserInputResolved = (...args) => resolved.push(args);
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.deepStrictEqual(resolved, [[tracked.sessionId, "call_identity_check", { source: "function-call-output", turnId: null, recapOccurredAt: null, userInputReplay: true }]]);
+    assert.deepStrictEqual(resolved, [
+      [
+        tracked.sessionId,
+        "call_identity_check",
+        {
+          source: "function-call-output",
+          turnId: null,
+          recapOccurredAt: null,
+          userInputReplay: true,
+        },
+      ],
+    ]);
   });
 
   it("resets the recovery sweep on every real start(), not just the first one this instance ever saw", (_, done) => {
@@ -949,18 +1191,23 @@ describe("CodexLogMonitor", () => {
     assert.strictEqual(monitor._interval, null);
 
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_after_restart",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_after_restart",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -985,23 +1232,30 @@ describe("CodexLogMonitor", () => {
       type: "session_meta",
       payload: {
         cwd: "/projects/sub-big",
-        source: { subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } } },
+        source: {
+          subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } },
+        },
         agent_role: "explorer",
         _pad: "p".repeat(20000), // pushes this single line past the old fixed 16KB window
       },
     });
-    fs.writeFileSync(testFile, [
-      bigSessionMeta,
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_big_meta_sub",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        bigSessionMeta,
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_big_meta_sub",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -1012,7 +1266,11 @@ describe("CodexLogMonitor", () => {
     monitor.start();
 
     setTimeout(() => {
-      assert.deepStrictEqual(requests, [], "a subagent must not get a card even with an oversized session_meta line");
+      assert.deepStrictEqual(
+        requests,
+        [],
+        "a subagent must not get a card even with an oversized session_meta line"
+      );
       done();
     }, 300);
   });
@@ -1023,18 +1281,23 @@ describe("CodexLogMonitor", () => {
       type: "session_meta",
       payload: { cwd: "/projects/root-big", _pad: "p".repeat(20000) },
     });
-    fs.writeFileSync(testFile, [
-      bigSessionMeta,
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_big_meta_root",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        bigSessionMeta,
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_big_meta_root",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -1058,25 +1321,31 @@ describe("CodexLogMonitor", () => {
       type: "session_meta",
       payload: { cwd: "/projects/huge", _pad: "p".repeat(400 * 1024) }, // past RECOVERY_HEAD_LINE_MAX_BYTES (256KB)
     });
-    fs.writeFileSync(testFile, [
-      hugeSessionMeta,
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_huge_meta",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        hugeSessionMeta,
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_huge_meta",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 600000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {}, {});
     const recovered = monitor._recoverStalePendingUserInput(testFile, path.basename(testFile));
     assert.strictEqual(
-      recovered, null,
+      recovered,
+      null,
       "must fail closed rather than guess a role when session_meta can't be read completely within budget"
     );
   });
@@ -1094,7 +1363,8 @@ describe("CodexLogMonitor", () => {
     const { text, bytesRead } = monitor._readByteRange(testFile, 1, 30);
     assert.strictEqual(bytesRead, 30, "bytesRead must equal the raw byte count requested");
     assert.notStrictEqual(
-      Buffer.byteLength(text, "utf8"), bytesRead,
+      Buffer.byteLength(text, "utf8"),
+      bytesRead,
       "sanity check: this exact case is where byteLength(text) would have been wrong"
     );
   });
@@ -1175,7 +1445,11 @@ describe("CodexLogMonitor", () => {
       fs.readSync = originalReadSync;
     }
     assert.ok(requested[0].length > 4097, "the first read must actually be short");
-    assert.strictEqual(requested[1].position, 4097, "the next read must resume at bytesRead, not requestLength");
+    assert.strictEqual(
+      requested[1].position,
+      4097,
+      "the next read must resume at bytesRead, not requestLength"
+    );
     assert.ok(calls <= 8);
   });
 
@@ -1189,16 +1463,20 @@ describe("CodexLogMonitor", () => {
     const CJK = "中";
     const CJK_BYTES = Buffer.byteLength(CJK, "utf8");
     assert.strictEqual(CJK_BYTES, 3);
-    const sessionMetaLine = JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }) + "\n";
-    const requestLine = JSON.stringify({
-      type: "response_item",
-      payload: {
-        type: "function_call",
-        name: "request_user_input",
-        call_id: "call_utf8_boundary",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-      },
-    }) + "\n";
+    const sessionMetaLine =
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }) + "\n";
+    const requestLine =
+      JSON.stringify({
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "request_user_input",
+          call_id: "call_utf8_boundary",
+          arguments: JSON.stringify({
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          }),
+        },
+      }) + "\n";
     const TAIL_WINDOW = 1024 * 1024;
     const sessionMetaBytes = Buffer.byteLength(sessionMetaLine, "utf8");
     const paddingCharCount = Math.ceil(TAIL_WINDOW / CJK_BYTES) + 1000;
@@ -1212,7 +1490,12 @@ describe("CodexLogMonitor", () => {
     let filler = "";
     for (let k = 0; k < CJK_BYTES; k++) {
       const candidateFiller = "X".repeat(k);
-      const totalSize = sessionMetaBytes + paddingBytes + candidateFiller.length + 1 /* \n */ + Buffer.byteLength(requestLine, "utf8");
+      const totalSize =
+        sessionMetaBytes +
+        paddingBytes +
+        candidateFiller.length +
+        1 /* \n */ +
+        Buffer.byteLength(requestLine, "utf8");
       const tailStart = totalSize - TAIL_WINDOW;
       const offsetIntoPadding = tailStart - sessionMetaBytes;
       if (((offsetIntoPadding % CJK_BYTES) + CJK_BYTES) % CJK_BYTES !== 0) {
@@ -1221,12 +1504,17 @@ describe("CodexLogMonitor", () => {
       }
     }
 
-    fs.writeFileSync(testFile, sessionMetaLine + CJK.repeat(paddingCharCount) + filler + "\n" + requestLine, "utf8");
+    fs.writeFileSync(
+      testFile,
+      sessionMetaLine + CJK.repeat(paddingCharCount) + filler + "\n" + requestLine,
+      "utf8"
+    );
     const stat = fs.statSync(testFile);
     const tailStart = stat.size - TAIL_WINDOW;
     const offsetIntoPadding = tailStart - sessionMetaBytes;
     assert.notStrictEqual(
-      offsetIntoPadding % CJK_BYTES, 0,
+      offsetIntoPadding % CJK_BYTES,
+      0,
       "test construction sanity check: the tail window must start mid-character or this isn't exercising the bug"
     );
     const oldTime = new Date(Date.now() - 600000);
@@ -1236,17 +1524,34 @@ describe("CodexLogMonitor", () => {
     const recovered = monitor._recoverStalePendingUserInput(testFile, path.basename(testFile));
     assert.ok(recovered, "the request must still be found despite the mid-character tail cut");
     assert.strictEqual(recovered.pendingUserInputs.size, 1);
-    assert.ok(recovered.offset <= stat.size, `offset (${recovered.offset}) must not overshoot true EOF (${stat.size})`);
+    assert.ok(
+      recovered.offset <= stat.size,
+      `offset (${recovered.offset}) must not overshoot true EOF (${stat.size})`
+    );
 
     monitor._tracked.set(testFile, recovered);
-    fs.appendFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      payload: { type: "function_call_output", call_id: "call_utf8_boundary", output: "{}" },
-    }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        payload: { type: "function_call_output", call_id: "call_utf8_boundary", output: "{}" },
+      }) + "\n"
+    );
     const resolved = [];
     monitor._onUserInputResolved = (...args) => resolved.push(args);
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.deepStrictEqual(resolved, [[recovered.sessionId, "call_utf8_boundary", { source: "function-call-output", turnId: null, recapOccurredAt: null, userInputReplay: true }]]);
+    assert.deepStrictEqual(resolved, [
+      [
+        recovered.sessionId,
+        "call_utf8_boundary",
+        {
+          source: "function-call-output",
+          turnId: null,
+          recapOccurredAt: null,
+          userInputReplay: true,
+        },
+      ],
+    ]);
   });
 
   it("caps the recovery sweep to RECOVERY_SWEEP_MAX_FILES, prioritizing the most recently modified candidates", (_, done) => {
@@ -1257,18 +1562,23 @@ describe("CodexLogMonitor", () => {
     for (let i = 0; i < CANDIDATE_COUNT; i++) {
       const uniqueName = `rollout-2026-03-25T15-10-51-${String(i).padStart(8, "0")}-f1a9-7633-b9c7-758327137228.jsonl`;
       const filePath = path.join(dateDir, uniqueName);
-      fs.writeFileSync(filePath, [
-        JSON.stringify({ type: "session_meta", payload: { cwd: `/projects/n${i}` } }),
-        JSON.stringify({
-          type: "response_item",
-          payload: {
-            type: "function_call",
-            name: "request_user_input",
-            call_id: `call_budget_${i}`,
-            arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-          },
-        }),
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        filePath,
+        [
+          JSON.stringify({ type: "session_meta", payload: { cwd: `/projects/n${i}` } }),
+          JSON.stringify({
+            type: "response_item",
+            payload: {
+              type: "function_call",
+              name: "request_user_input",
+              call_id: `call_budget_${i}`,
+              arguments: JSON.stringify({
+                questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+              }),
+            },
+          }),
+        ].join("\n") + "\n"
+      );
       // Spread mtimes across the recoverable range (10min .. ~24h ago); i=0
       // is the MOST recent and must always survive a budget cut.
       const ageMs = 600000 + i * 60 * 60 * 1000;
@@ -1283,7 +1593,10 @@ describe("CodexLogMonitor", () => {
     monitor.start();
 
     setTimeout(() => {
-      assert.ok(requests.length <= 20, `sweep must not exceed RECOVERY_SWEEP_MAX_FILES, got ${requests.length}`);
+      assert.ok(
+        requests.length <= 20,
+        `sweep must not exceed RECOVERY_SWEEP_MAX_FILES, got ${requests.length}`
+      );
       assert.ok(requests.length > 0, "at least the most recent candidates must still be recovered");
       const recoveredCallIds = requests.map((args) => args[1].callId);
       assert.ok(
@@ -1302,20 +1615,25 @@ describe("CodexLogMonitor", () => {
     // check at all.
     const testFile = path.join(dateDir, TEST_FILENAME);
     const oldTimestamp = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        timestamp: oldTimestamp,
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_desktop_refresh_bypass",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-      JSON.stringify({ type: "event_msg", payload: { type: "token_count" } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          timestamp: oldTimestamp,
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_desktop_refresh_bypass",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+        JSON.stringify({ type: "event_msg", payload: { type: "token_count" } }),
+      ].join("\n") + "\n"
+    );
     // mtime is "now" (just written) — well inside the active window, so this
     // attaches via the normal live path, not the recovery sweep.
 
@@ -1327,7 +1645,8 @@ describe("CodexLogMonitor", () => {
 
     setTimeout(() => {
       assert.deepStrictEqual(
-        requests, [],
+        requests,
+        [],
         "a 48h-old request must not flash a card just because the file's mtime is fresh"
       );
       done();
@@ -1337,19 +1656,24 @@ describe("CodexLogMonitor", () => {
   it("does not reject a request with a genuinely recent embedded timestamp on the fresh-mtime attach path", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const recentTimestamp = new Date(Date.now() - 60 * 1000).toISOString();
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        timestamp: recentTimestamp,
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_recent_ts",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          timestamp: recentTimestamp,
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_recent_ts",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const requests = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {}, {
@@ -1380,16 +1704,20 @@ describe("CodexLogMonitor", () => {
         dateDir,
         `rollout-2026-03-25T15-10-51-${String(i).padStart(8, "0")}-f1a9-7633-b9c7-758327137228.jsonl`
       );
-      const head = JSON.stringify({ type: "session_meta", payload: { cwd: `/projects/n${i}` } }) + "\n";
-      const request = JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: `call_ledger_${i}`,
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }) + "\n";
+      const head =
+        JSON.stringify({ type: "session_meta", payload: { cwd: `/projects/n${i}` } }) + "\n";
+      const request =
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: `call_ledger_${i}`,
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }) + "\n";
       const fillerBytes = perCandidateSize - Buffer.byteLength(head) - Buffer.byteLength(request);
       fs.writeFileSync(testFile, head + "x".repeat(fillerBytes - 1) + "\n" + request);
       const stat = fs.statSync(testFile);
@@ -1408,7 +1736,10 @@ describe("CodexLogMonitor", () => {
       monitor._tracked.size <= maxCandidatesUnderBudget,
       `expected at most ${maxCandidatesUnderBudget} candidates processed within the 20MB budget, got ${monitor._tracked.size}`
     );
-    assert.ok(monitor._tracked.size > 0, "at least some candidates within budget must still be recovered");
+    assert.ok(
+      monitor._tracked.size > 0,
+      "at least some candidates within budget must still be recovered"
+    );
   });
 
   it("accounts overlapping recovery head and tail reads against the real 20 MiB I/O budget", () => {
@@ -1416,22 +1747,26 @@ describe("CodexLogMonitor", () => {
     const fileSize = 2 * 1024 * 1024;
     const headPrefix = '{"type":"session_meta","payload":{"cwd":"';
     const headSuffix = '"}}\n';
-    const head = headPrefix
-      + "h".repeat(256 * 1024 - Buffer.byteLength(headPrefix) - Buffer.byteLength(headSuffix))
-      + headSuffix;
+    const head =
+      headPrefix +
+      "h".repeat(256 * 1024 - Buffer.byteLength(headPrefix) - Buffer.byteLength(headSuffix)) +
+      headSuffix;
     const candidates = [];
     for (let i = 0; i < 17; i++) {
       const file = uniqueRolloutName(i + 300);
       const filePath = path.join(dateDir, file);
-      const request = JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: `call_physical_budget_${i}`,
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }) + "\n";
+      const request =
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: `call_physical_budget_${i}`,
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }) + "\n";
       const fillerBytes = fileSize - Buffer.byteLength(head) - Buffer.byteLength(request);
       fs.writeFileSync(filePath, head + "x".repeat(fillerBytes - 1) + "\n" + request);
       const stat = fs.statSync(filePath);
@@ -1492,7 +1827,8 @@ describe("CodexLogMonitor", () => {
       });
     }
     const originalStatSync = fs.statSync;
-    fs.statSync = (filePath, ...args) => fakeStats.get(filePath) || originalStatSync(filePath, ...args);
+    fs.statSync = (filePath, ...args) =>
+      fakeStats.get(filePath) || originalStatSync(filePath, ...args);
     try {
       monitor._startupRecoveryReady = true;
       monitor._runReadyStartupRecovery({ remainingAttempts: 9 });
@@ -1502,7 +1838,11 @@ describe("CodexLogMonitor", () => {
 
       monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
       assert.strictEqual(calls.length, Math.floor((20 * 1024 * 1024) / candidateCost));
-      assert.strictEqual(new Set(calls).size, calls.length, "resuming must not recover a candidate twice");
+      assert.strictEqual(
+        new Set(calls).size,
+        calls.length,
+        "resuming must not recover a candidate twice"
+      );
       assert.strictEqual(monitor._didInitialRecoveryScan, true);
     } finally {
       fs.statSync = originalStatSync;
@@ -1511,18 +1851,23 @@ describe("CodexLogMonitor", () => {
 
   it("revalidates a cached startup recovery candidate before replacing a live tracker", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/recovery-race" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_recovery_race",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/recovery-race" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_recovery_race",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const old = new Date(Date.now() - 10 * 60 * 1000);
     fs.utimesSync(testFile, old, old);
     const requests = [];
@@ -1543,17 +1888,28 @@ describe("CodexLogMonitor", () => {
     monitor._startupRecoveryReady = true;
     monitor._runReadyStartupRecovery({ remainingAttempts: 64 });
 
-    assert.strictEqual(requests.length, 1, "ready recovery must not publish the same pending request twice");
-    assert.strictEqual(monitor._tracked.get(testFile), liveTracker, "ready recovery must preserve the newer tracker");
+    assert.strictEqual(
+      requests.length,
+      1,
+      "ready recovery must not publish the same pending request twice"
+    );
+    assert.strictEqual(
+      monitor._tracked.get(testFile),
+      liveTracker,
+      "ready recovery must preserve the newer tracker"
+    );
     assert.strictEqual(monitor._startupRecoveryCandidates.has(testFile), false);
   });
 
   it("keeps a frozen-mtime candidate when it grows after the pinned recovery stat", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, JSON.stringify({
-      type: "session_meta",
-      payload: { cwd: "/frozen-growth" },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        type: "session_meta",
+        payload: { cwd: "/frozen-growth" },
+      }) + "\n"
+    );
     const frozen = new Date(Date.now() - 10 * 60 * 1000);
     fs.utimesSync(testFile, frozen, frozen);
     const admissionStat = fs.statSync(testFile);
@@ -1575,15 +1931,20 @@ describe("CodexLogMonitor", () => {
       const result = originalReadByteRange(...args);
       if (!appended) {
         appended = true;
-        fs.appendFileSync(testFile, JSON.stringify({
-          type: "response_item",
-          payload: {
-            type: "function_call",
-            name: "request_user_input",
-            call_id: "call_frozen_growth",
-            arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-          },
-        }) + "\n");
+        fs.appendFileSync(
+          testFile,
+          JSON.stringify({
+            type: "response_item",
+            payload: {
+              type: "function_call",
+              name: "request_user_input",
+              call_id: "call_frozen_growth",
+              arguments: JSON.stringify({
+                questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+              }),
+            },
+          }) + "\n"
+        );
         fs.utimesSync(testFile, frozen, frozen);
       }
       return result;
@@ -1624,7 +1985,9 @@ describe("CodexLogMonitor", () => {
       type: "session_meta",
       payload: {
         cwd: "/old-subagent",
-        source: { subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } } },
+        source: {
+          subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } },
+        },
       },
     });
     const rootRequest = JSON.stringify({
@@ -1633,13 +1996,19 @@ describe("CodexLogMonitor", () => {
         type: "function_call",
         name: "request_user_input",
         call_id: "call_replaced_root",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
+        arguments: JSON.stringify({
+          questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+        }),
       },
     });
-    writeSized(replacement, {
-      type: "session_meta",
-      payload: { cwd: "/replacement-root" },
-    }, rootRequest);
+    writeSized(
+      replacement,
+      {
+        type: "session_meta",
+        payload: { cwd: "/replacement-root" },
+      },
+      rootRequest
+    );
     const frozen = new Date(Date.now() - 10 * 60 * 1000);
     fs.utimesSync(testFile, frozen, frozen);
     fs.utimesSync(replacement, frozen, frozen);
@@ -1686,15 +2055,18 @@ describe("CodexLogMonitor", () => {
   it("fails closed and releases a recovery candidate after an in-place shrink stabilizes", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const metaLine = JSON.stringify({ type: "session_meta", payload: { cwd: "/shrink" } }) + "\n";
-    const requestLine = JSON.stringify({
-      type: "response_item",
-      payload: {
-        type: "function_call",
-        name: "request_user_input",
-        call_id: "call_truncated_away",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-      },
-    }) + "\n";
+    const requestLine =
+      JSON.stringify({
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "request_user_input",
+          call_id: "call_truncated_away",
+          arguments: JSON.stringify({
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          }),
+        },
+      }) + "\n";
     fs.writeFileSync(testFile, metaLine + "x".repeat(1024 * 1024) + "\n" + requestLine);
     const frozen = new Date(Date.now() - 10 * 60 * 1000);
     fs.utimesSync(testFile, frozen, frozen);
@@ -1750,18 +2122,23 @@ describe("CodexLogMonitor", () => {
     }
     const validFile = uniqueRolloutName(899);
     const validPath = path.join(dateDir, validFile);
-    fs.writeFileSync(validPath, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/tiny-valid" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_tiny_valid",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      validPath,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/tiny-valid" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_tiny_valid",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const validStamp = new Date(oldBase - 60_000);
     fs.utimesSync(validPath, validStamp, validStamp);
     const validStat = fs.statSync(validPath);
@@ -1782,18 +2159,23 @@ describe("CodexLogMonitor", () => {
 
   it("clears a pending question's card on task_complete even without a matching function_call_output", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_abandoned",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_abandoned",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const requests = [];
     const resolved = [];
@@ -1808,26 +2190,37 @@ describe("CodexLogMonitor", () => {
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_complete"}}\n');
     monitor._pollFile(testFile, path.basename(testFile));
 
-    assert.deepStrictEqual(resolved, [[EXPECTED_SID, "call_abandoned", {
-      source: "turn-terminal",
-      reason: "turn-complete",
-    }]]);
+    assert.deepStrictEqual(resolved, [
+      [
+        EXPECTED_SID,
+        "call_abandoned",
+        {
+          source: "turn-terminal",
+          reason: "turn-complete",
+        },
+      ],
+    ]);
   });
 
   it("clears a pending question's card on turn_aborted even without a matching function_call_output", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_aborted",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_aborted",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const resolved = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {}, {
@@ -1840,23 +2233,32 @@ describe("CodexLogMonitor", () => {
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"turn_aborted"}}\n');
     monitor._pollFile(testFile, path.basename(testFile));
 
-    assert.deepStrictEqual(resolved, [[EXPECTED_SID, "call_aborted", {
-      source: "turn-terminal",
-      reason: "turn-aborted",
-    }]]);
+    assert.deepStrictEqual(resolved, [
+      [
+        EXPECTED_SID,
+        "call_aborted",
+        {
+          source: "turn-terminal",
+          reason: "turn-aborted",
+        },
+      ],
+    ]);
   });
 
   it("uses stale Codex Desktop session_meta for later live events without replaying it", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, JSON.stringify({
-      timestamp: new Date(Date.now() - 60 * 1000).toISOString(),
-      type: "session_meta",
-      payload: {
-        cwd: "/projects/foo",
-        originator: "Codex Desktop",
-        source: "vscode",
-      },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        timestamp: new Date(Date.now() - 60 * 1000).toISOString(),
+        type: "session_meta",
+        payload: {
+          cwd: "/projects/foo",
+          originator: "Codex Desktop",
+          source: "vscode",
+        },
+      }) + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -1880,14 +2282,17 @@ describe("CodexLogMonitor", () => {
 
   it("preserves Codex Desktop session metadata across tracker retirement and resume", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, JSON.stringify({
-      type: "session_meta",
-      payload: {
-        cwd: "/projects/foo",
-        originator: "Codex Desktop",
-        source: "vscode",
-      },
-    }) + "\n");
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({
+        type: "session_meta",
+        payload: {
+          cwd: "/projects/foo",
+          originator: "Codex Desktop",
+          source: "vscode",
+        },
+      }) + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -1911,10 +2316,13 @@ describe("CodexLogMonitor", () => {
 
   it("should map task_started to thinking", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -1931,20 +2339,32 @@ describe("CodexLogMonitor", () => {
 
   for (const [format, payload] of Object.entries({
     legacy: { type: "context_compacted" },
-    "item-completed": { type: "item_completed", item: { type: "ContextCompaction", id: "compaction-1" } },
+    "item-completed": {
+      type: "item_completed",
+      item: { type: "ContextCompaction", id: "compaction-1" },
+    },
   })) {
     it(`emits live ${format} compaction without ending the turn or resolving a question`, () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        { type: "session_meta", payload: { cwd: "/projects/compaction" } },
-        { type: "event_msg", payload: { type: "task_started", turn_id: "turn-compaction" } },
-        { type: "response_item", payload: { type: "function_call", name: "shell_command" } },
-      ].map((record) => JSON.stringify(record)).join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          { type: "session_meta", payload: { cwd: "/projects/compaction" } },
+          { type: "event_msg", payload: { type: "task_started", turn_id: "turn-compaction" } },
+          { type: "response_item", payload: { type: "function_call", name: "shell_command" } },
+        ]
+          .map((record) => JSON.stringify(record))
+          .join("\n") + "\n"
+      );
       const events = [];
       const resolved = [];
-      monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
-        events.push({ sid, state, event, extra });
-      }, { onUserInputResolved: (...args) => resolved.push(args) });
+      monitor = new CodexLogMonitor(
+        makeConfig(tmpDir),
+        (sid, state, event, extra) => {
+          events.push({ sid, state, event, extra });
+        },
+        { onUserInputResolved: (...args) => resolved.push(args) }
+      );
       monitor._findCodexWriterPid = () => null;
       monitor._pollFile(testFile, TEST_FILENAME);
       assert.strictEqual(events.at(-1).state, "working");
@@ -1956,9 +2376,10 @@ describe("CodexLogMonitor", () => {
       fs.appendFileSync(testFile, JSON.stringify({ type: "event_msg", timestamp, payload }) + "\n");
       monitor._pollFile(testFile, TEST_FILENAME);
 
-      assert.deepStrictEqual(events.map(({ state, event }) => ({ state, event })), [
-        { state: "sweeping", event: "event_msg:context_compacted" },
-      ]);
+      assert.deepStrictEqual(
+        events.map(({ state, event }) => ({ state, event })),
+        [{ state: "sweeping", event: "event_msg:context_compacted" }]
+      );
       assert.strictEqual(events[0].sid, EXPECTED_SID);
       assert.strictEqual(events[0].extra.turnId, "turn-compaction");
       assert.strictEqual(events[0].extra.recapOccurredAt, Date.parse(timestamp));
@@ -1984,10 +2405,14 @@ describe("CodexLogMonitor", () => {
         events.push({ state, event });
       });
       monitor._findCodexWriterPid = () => null;
-      fs.writeFileSync(testFile, JSON.stringify({
-        type: "event_msg", payload,
-        timestamp: new Date(monitor._startedAtMs - 60_000).toISOString(),
-      }) + "\n");
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({
+          type: "event_msg",
+          payload,
+          timestamp: new Date(monitor._startedAtMs - 60_000).toISOString(),
+        }) + "\n"
+      );
       monitor._pollFile(testFile, TEST_FILENAME);
       assert.deepStrictEqual(events, []);
 
@@ -1998,12 +2423,17 @@ describe("CodexLogMonitor", () => {
 
     it(`backfills ${format} compaction silently, then accepts a live append`, () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        { type: "session_meta", payload: { cwd: "/projects/compaction" } },
-        { type: "event_msg", payload: { type: "task_started" } },
-        { type: "response_item", payload: { type: "function_call" } },
-        { type: "event_msg", payload },
-      ].map((record) => JSON.stringify(record)).join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          { type: "session_meta", payload: { cwd: "/projects/compaction" } },
+          { type: "event_msg", payload: { type: "task_started" } },
+          { type: "response_item", payload: { type: "function_call" } },
+          { type: "event_msg", payload },
+        ]
+          .map((record) => JSON.stringify(record))
+          .join("\n") + "\n"
+      );
       const oldTime = new Date(Date.now() - 10_000);
       fs.utimesSync(testFile, oldTime, oldTime);
       const events = [];
@@ -2036,7 +2466,10 @@ describe("CodexLogMonitor", () => {
       { type: "compacted", payload: {} },
       { type: "response_item", payload: { type: "compaction" } },
       { type: "event_msg", payload: { type: "item_started", item: { type: "ContextCompaction" } } },
-      { type: "response_item", payload: { type: "item_completed", item: { type: "ContextCompaction" } } },
+      {
+        type: "response_item",
+        payload: { type: "item_completed", item: { type: "ContextCompaction" } },
+      },
       { type: "event_msg", payload: { type: "item_completed", item: { type: "AgentMessage" } } },
       { type: "event_msg", payload: { type: "item_completed", item: null } },
       { type: "event_msg", payload: { type: "item_completed" } },
@@ -2050,12 +2483,15 @@ describe("CodexLogMonitor", () => {
 
   it("normalizes, inherits, and clears JSONL turn identity around terminal emission", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started","turn_id":"  turn-A  "}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-terminal"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started","turn_id":"  turn-A  "}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete","turn_id":"turn-terminal"}}',
+      ].join("\n") + "\n"
+    );
 
     const events = [];
     let activeDuringTerminal = null;
@@ -2067,10 +2503,23 @@ describe("CodexLogMonitor", () => {
     });
     monitor._pollFile(testFile, path.basename(testFile));
 
-    assert.strictEqual(events.find((entry) => entry.event === "event_msg:task_started").extra.turnId, "turn-A");
-    assert.strictEqual(events.find((entry) => entry.event === "response_item:function_call").extra.turnId, "turn-A");
-    assert.strictEqual(events.find((entry) => entry.event === "event_msg:task_complete").extra.turnId, "turn-terminal");
-    assert.strictEqual(activeDuringTerminal, "turn-A", "terminal callback must run before tracker clear");
+    assert.strictEqual(
+      events.find((entry) => entry.event === "event_msg:task_started").extra.turnId,
+      "turn-A"
+    );
+    assert.strictEqual(
+      events.find((entry) => entry.event === "response_item:function_call").extra.turnId,
+      "turn-A"
+    );
+    assert.strictEqual(
+      events.find((entry) => entry.event === "event_msg:task_complete").extra.turnId,
+      "turn-terminal"
+    );
+    assert.strictEqual(
+      activeDuringTerminal,
+      "turn-A",
+      "terminal callback must run before tracker clear"
+    );
     assert.strictEqual(monitor._tracked.get(testFile).activeTurnId, null);
     assert.strictEqual(monitor._tracked.get(testFile).turnBoundaryOpen, false);
   });
@@ -2079,12 +2528,27 @@ describe("CodexLogMonitor", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const oldTimestamp = new Date(Date.now() - 60_000).toISOString();
     const liveTimestamp = new Date().toISOString();
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", timestamp: oldTimestamp, payload: { cwd: "/tmp" } }),
-      JSON.stringify({ type: "event_msg", timestamp: oldTimestamp, payload: { type: "task_started", turn_id: "old-turn" } }),
-      JSON.stringify({ type: "event_msg", timestamp: oldTimestamp, payload: { type: "task_complete", turn_id: "old-turn" } }),
-      JSON.stringify({ type: "response_item", timestamp: liveTimestamp, payload: { type: "function_call", name: "shell_command", call_id: "live-call" } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", timestamp: oldTimestamp, payload: { cwd: "/tmp" } }),
+        JSON.stringify({
+          type: "event_msg",
+          timestamp: oldTimestamp,
+          payload: { type: "task_started", turn_id: "old-turn" },
+        }),
+        JSON.stringify({
+          type: "event_msg",
+          timestamp: oldTimestamp,
+          payload: { type: "task_complete", turn_id: "old-turn" },
+        }),
+        JSON.stringify({
+          type: "response_item",
+          timestamp: liveTimestamp,
+          payload: { type: "function_call", name: "shell_command", call_id: "live-call" },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
@@ -2092,7 +2556,10 @@ describe("CodexLogMonitor", () => {
     });
     monitor._pollFile(testFile, path.basename(testFile));
 
-    assert.deepStrictEqual(events.map((entry) => entry.event), ["response_item:function_call"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.event),
+      ["response_item:function_call"]
+    );
     assert.strictEqual(events[0].extra.turnId, undefined);
     assert.strictEqual(events[0].extra.recapOccurredAt, Date.parse(liveTimestamp));
     assert.strictEqual(events[0].extra.toolUseId, "live-call");
@@ -2102,10 +2569,13 @@ describe("CodexLogMonitor", () => {
 
   it("marks an active-turn backfill snapshot with its recovered turn identity", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started","turn_id":"turn-backfill"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started","turn_id":"turn-backfill"}}',
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 10_000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -2124,12 +2594,15 @@ describe("CodexLogMonitor", () => {
 
   it("emits every JSONL tool boundary even while the visual state stays working", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","call_id":"call-1"}}',
-      '{"type":"response_item","payload":{"type":"custom_tool_call","name":"custom","call_id":"call-2"}}',
-      '{"type":"response_item","payload":{"type":"web_search_call","id":"call-3"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","call_id":"call-1"}}',
+        '{"type":"response_item","payload":{"type":"custom_tool_call","name":"custom","call_id":"call-2"}}',
+        '{"type":"response_item","payload":{"type":"web_search_call","id":"call-3"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -2150,11 +2623,14 @@ describe("CodexLogMonitor", () => {
 
   it("should map task_complete to idle when no tools were used", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -2170,12 +2646,15 @@ describe("CodexLogMonitor", () => {
 
   it("should map no-tool task_complete to attention when assistant output is present", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"event_msg","payload":{"type":"agent_message","message":"Short answer."}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"event_msg","payload":{"type":"agent_message","message":"Short answer."}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -2192,13 +2671,16 @@ describe("CodexLogMonitor", () => {
 
   it("should map task_complete to attention when tools were used", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
-      '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
+        '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -2214,21 +2696,24 @@ describe("CodexLogMonitor", () => {
 
   it("carries Codex assistant output on task_complete", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
-      '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "message",
-          role: "assistant",
-          content: [{ type: "output_text", text: "Implemented the Codex fix." }],
-        },
-      }),
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
+        '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "message",
+            role: "assistant",
+            content: [{ type: "output_text", text: "Implemented the Codex fix." }],
+          },
+        }),
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     monitor = new CodexLogMonitor(config, (sid, state, event, extra) => {
@@ -2244,16 +2729,19 @@ describe("CodexLogMonitor", () => {
 
   it("clears Codex assistant output on a new task_started turn", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"event_msg","payload":{"type":"agent_message","message":"Previous answer"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
-      '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"event_msg","payload":{"type":"agent_message","message":"Previous answer"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
+        '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const completions = [];
@@ -2262,7 +2750,10 @@ describe("CodexLogMonitor", () => {
       completions.push(extra);
       if (completions.length === 2) {
         assert.strictEqual(completions[0].assistantLastOutput, "Previous answer");
-        assert.strictEqual(Object.prototype.hasOwnProperty.call(completions[1], "assistantLastOutput"), false);
+        assert.strictEqual(
+          Object.prototype.hasOwnProperty.call(completions[1], "assistantLastOutput"),
+          false
+        );
         done();
       }
     });
@@ -2271,27 +2762,35 @@ describe("CodexLogMonitor", () => {
 
   it("marks subagent emits headless and resolves task_complete to idle", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        type: "session_meta",
-        payload: {
-          cwd: "/projects/sub",
-          source: { subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } } },
-          agent_role: "explorer",
-        },
-      }),
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
-      '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          type: "session_meta",
+          payload: {
+            cwd: "/projects/sub",
+            source: {
+              subagent: { thread_spawn: { parent_thread_id: "root", agent_role: "explorer" } },
+            },
+            agent_role: "explorer",
+          },
+        }),
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
+        '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
     monitor = new CodexLogMonitor(config, (sid, state, event, extra) => {
       events.push({ state, event, headless: extra.headless, cwd: extra.cwd });
       if (event === "event_msg:task_complete") {
-        assert.deepStrictEqual(events.map((entry) => entry.state), ["idle", "thinking", "working", "idle"]);
+        assert.deepStrictEqual(
+          events.map((entry) => entry.state),
+          ["idle", "thinking", "working", "idle"]
+        );
         assert.ok(events.every((entry) => entry.headless === true));
         assert.ok(events.every((entry) => entry.cwd === "/projects/sub"));
         done();
@@ -2302,11 +2801,14 @@ describe("CodexLogMonitor", () => {
 
   it("should map turn_aborted to idle", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-      '{"type":"event_msg","payload":{"type":"turn_aborted"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+        '{"type":"event_msg","payload":{"type":"turn_aborted"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -2322,14 +2824,17 @@ describe("CodexLogMonitor", () => {
 
   it("dedups repeated non-boundary working states without dropping the tool boundary", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-      '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
-      '{"type":"event_msg","payload":{"type":"patch_apply_end"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+        '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
+        '{"type":"event_msg","payload":{"type":"patch_apply_end"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -2369,8 +2874,10 @@ describe("CodexLogMonitor", () => {
   it("advances only by bytesRead when a poll encounters a short read", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const firstLine = '{"type":"session_meta","payload":{"cwd":"/tmp"}}\n';
-    fs.writeFileSync(testFile, firstLine +
-      '{"type":"event_msg","payload":{"type":"task_started"}}\n');
+    fs.writeFileSync(
+      testFile,
+      firstLine + '{"type":"event_msg","payload":{"type":"task_started"}}\n'
+    );
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
       events.push({ sid, state, event });
@@ -2378,24 +2885,39 @@ describe("CodexLogMonitor", () => {
 
     const originalReadSync = fs.readSync;
     fs.readSync = (fd, buffer, offset, length, position) =>
-      originalReadSync(fd, buffer, offset, Math.min(length, Buffer.byteLength(firstLine)), position);
+      originalReadSync(
+        fd,
+        buffer,
+        offset,
+        Math.min(length, Buffer.byteLength(firstLine)),
+        position
+      );
     try {
       monitor._poll();
     } finally {
       fs.readSync = originalReadSync;
     }
-    assert.deepStrictEqual(events.map((entry) => entry.state), ["idle"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.state),
+      ["idle"]
+    );
 
     monitor._poll();
-    assert.deepStrictEqual(events.map((entry) => entry.state), ["idle", "thinking"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.state),
+      ["idle", "thinking"]
+    );
   });
 
   it("caps one rollout read at 4 MiB and keeps replay initialization until snapshot EOF", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const line = "x".repeat(1023) + "\n";
-    fs.writeFileSync(testFile,
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/large" } }) + "\n" +
-      line.repeat(5200));
+    fs.writeFileSync(
+      testFile,
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/large" } }) +
+        "\n" +
+        line.repeat(5200)
+    );
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {});
 
     const first = monitor._pollFile(testFile, path.basename(testFile));
@@ -2420,7 +2942,9 @@ describe("CodexLogMonitor", () => {
         type: "function_call",
         name: "request_user_input",
         call_id: "call_cross_quantum",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick", options: [] }] }),
+        arguments: JSON.stringify({
+          questions: [{ id: "q", header: "Choice", question: "Pick", options: [] }],
+        }),
       },
     });
     const resolution = JSON.stringify({
@@ -2428,12 +2952,15 @@ describe("CodexLogMonitor", () => {
       payload: { type: "function_call_output", call_id: "call_cross_quantum", output: "{}" },
     });
     const fillerLine = "x".repeat(1023) + "\n";
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/cross-quantum" } }),
-      request,
-      fillerLine.repeat(4200).slice(0, -1),
-      resolution,
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/cross-quantum" } }),
+        request,
+        fillerLine.repeat(4200).slice(0, -1),
+        resolution,
+      ].join("\n") + "\n"
+    );
     const requests = [];
     const resolved = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {}, {
@@ -2452,10 +2979,11 @@ describe("CodexLogMonitor", () => {
 
   it("does not discard a >64 KiB short read that has not reached snapshot EOF", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const record = JSON.stringify({
-      type: "session_meta",
-      payload: { cwd: "/short", blob: "界".repeat(80 * 1024) },
-    }) + "\n";
+    const record =
+      JSON.stringify({
+        type: "session_meta",
+        payload: { cwd: "/short", blob: "界".repeat(80 * 1024) },
+      }) + "\n";
     fs.writeFileSync(testFile, record);
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {});
 
@@ -2490,20 +3018,29 @@ describe("CodexLogMonitor", () => {
 
     fs.appendFileSync(testFile, 'started"}}\n');
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.deepStrictEqual(events.map((entry) => entry.event), ["event_msg:task_started"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.event),
+      ["event_msg:task_started"]
+    );
   });
 
   it("abandons a stuck replay at validated EOF without replaying emitted lifecycle", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const prefix = [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/stuck" } }),
-      JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }),
-      JSON.stringify({ type: "response_item", payload: { type: "function_call", name: "shell_command" } }),
-    ].join("\n") + "\n";
+    const prefix =
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/stuck" } }),
+        JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: { type: "function_call", name: "shell_command" },
+        }),
+      ].join("\n") + "\n";
     const fillerLine = "x".repeat(1023) + "\n";
-    const filler = fillerLine.repeat(Math.ceil(
-      (4 * 1024 * 1024 + 4096 - Buffer.byteLength(prefix)) / Buffer.byteLength(fillerLine)
-    ));
+    const filler = fillerLine.repeat(
+      Math.ceil(
+        (4 * 1024 * 1024 + 4096 - Buffer.byteLength(prefix)) / Buffer.byteLength(fillerLine)
+      )
+    );
     fs.writeFileSync(testFile, prefix + filler);
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
@@ -2534,24 +3071,34 @@ describe("CodexLogMonitor", () => {
     assert.ok(ledger.readBackoffUntil > Date.now());
     assert.deepStrictEqual(events, []);
 
-    fs.appendFileSync(testFile,
-      JSON.stringify({ type: "event_msg", payload: { type: "task_complete" } }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({ type: "event_msg", payload: { type: "task_complete" } }) + "\n"
+    );
     assert.strictEqual(monitor._pollFile(testFile, path.basename(testFile)).kind, "backoff");
     ledger.readBackoffUntil = Date.now() - 1;
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.deepStrictEqual(events.map((entry) => ({ state: entry.state, event: entry.event })), [{
-      state: "attention",
-      event: "event_msg:task_complete",
-    }]);
+    assert.deepStrictEqual(
+      events.map((entry) => ({ state: entry.state, event: entry.event })),
+      [
+        {
+          state: "attention",
+          event: "event_msg:task_complete",
+        },
+      ]
+    );
   });
 
   it("continues exponential backoff when a validated baseline keeps failing", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const prefix = JSON.stringify({ type: "session_meta", payload: { cwd: "/stuck-again" } }) + "\n";
+    const prefix =
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/stuck-again" } }) + "\n";
     const fillerLine = "x".repeat(1023) + "\n";
-    const filler = fillerLine.repeat(Math.ceil(
-      (4 * 1024 * 1024 + 4096 - Buffer.byteLength(prefix)) / Buffer.byteLength(fillerLine)
-    ));
+    const filler = fillerLine.repeat(
+      Math.ceil(
+        (4 * 1024 * 1024 + 4096 - Buffer.byteLength(prefix)) / Buffer.byteLength(fillerLine)
+      )
+    );
     fs.writeFileSync(testFile, prefix + filler);
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {});
 
@@ -2568,12 +3115,17 @@ describe("CodexLogMonitor", () => {
 
     const ledger = monitor._readPositions.get(testFile);
     assert.strictEqual(ledger.readBackoffLevel, 1);
-    fs.appendFileSync(testFile,
-      JSON.stringify({ type: "event_msg", payload: { type: "task_complete" } }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({ type: "event_msg", payload: { type: "task_complete" } }) + "\n"
+    );
     ledger.readBackoffUntil = Date.now() - 1;
     const secondFailureStartedAt = Date.now();
     let reads = 0;
-    fs.readSync = () => { reads += 1; return 0; };
+    fs.readSync = () => {
+      reads += 1;
+      return 0;
+    };
     try {
       assert.strictEqual(monitor._pollFile(testFile, path.basename(testFile)).kind, "no-progress");
       assert.strictEqual(monitor._readPositions.get(testFile).readBackoffLevel, 2);
@@ -2626,21 +3178,30 @@ describe("CodexLogMonitor", () => {
 
     assert.ok(requested.length > 0);
     assert.ok(requested.every((length) => length <= 4 * 1024 * 1024));
-    assert.strictEqual(requested.reduce((sum, length) => sum + length, 0), 16 * 1024 * 1024);
+    assert.strictEqual(
+      requested.reduce((sum, length) => sum + length, 0),
+      16 * 1024 * 1024
+    );
     assert.ok(allocations.every((length) => length <= 4 * 1024 * 1024));
-    assert.strictEqual(allocations.reduce((sum, length) => sum + length, 0), 16 * 1024 * 1024);
+    assert.strictEqual(
+      allocations.reduce((sum, length) => sum + length, 0),
+      16 * 1024 * 1024
+    );
     assert.ok(rolloutStats <= 64, `expected at most 64 rollout stat attempts, got ${rolloutStats}`);
-    const firstOffsets = new Map(filePaths.map((filePath) => [
-      filePath,
-      monitor._tracked.get(filePath) ? monitor._tracked.get(filePath).offset : 0,
-    ]));
+    const firstOffsets = new Map(
+      filePaths.map((filePath) => [
+        filePath,
+        monitor._tracked.get(filePath) ? monitor._tracked.get(filePath).offset : 0,
+      ])
+    );
 
     monitor._poll();
     assert.ok(
-      filePaths.some((filePath) => (
-        (monitor._tracked.get(filePath) ? monitor._tracked.get(filePath).offset : 0)
-        > firstOffsets.get(filePath)
-      )),
+      filePaths.some(
+        (filePath) =>
+          (monitor._tracked.get(filePath) ? monitor._tracked.get(filePath).offset : 0) >
+          firstOffsets.get(filePath)
+      ),
       "a later poll must continue the cyclic backlog instead of restarting at the first file"
     );
   });
@@ -2660,11 +3221,16 @@ describe("CodexLogMonitor", () => {
     };
     try {
       const constrained = { remainingRequestBytes: 1024 * 1024 };
+      assert.deepStrictEqual(monitor._pollFile(testFile, path.basename(testFile), constrained), {
+        kind: "budget",
+        requestedBytes: 0,
+        bytesRead: 0,
+      });
       assert.deepStrictEqual(
-        monitor._pollFile(testFile, path.basename(testFile), constrained),
-        { kind: "budget", requestedBytes: 0, bytesRead: 0 }
+        requested,
+        [],
+        "an undersized remainder must not issue a fragmentary read"
       );
-      assert.deepStrictEqual(requested, [], "an undersized remainder must not issue a fragmentary read");
       assert.strictEqual(constrained.remainingRequestBytes, 1024 * 1024);
       assert.strictEqual(monitor._tracked.get(testFile).offset, 0);
 
@@ -2724,7 +3290,10 @@ describe("CodexLogMonitor", () => {
   }
 
   function preparePollingMonitor(onStateChange = () => {}, options = {}) {
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), onStateChange, { codexDir: tmpDir, ...options });
+    monitor = new CodexLogMonitor(makeConfig(tmpDir), onStateChange, {
+      codexDir: tmpDir,
+      ...options,
+    });
     // Isolate scheduling from the independent startup and old-directory walks.
     monitor._didInitialRecoveryScan = true;
     monitor._activeDayDirsCache = [];
@@ -2735,8 +3304,13 @@ describe("CodexLogMonitor", () => {
     const originalStatSync = fs.statSync;
     const visited = [];
     fs.statSync = (filePath, ...args) => {
-      if (typeof filePath === "string" && filePath.startsWith(tmpDir + path.sep)
-        && path.basename(filePath).startsWith("rollout-") && filePath.endsWith(".jsonl")) visited.push(filePath);
+      if (
+        typeof filePath === "string" &&
+        filePath.startsWith(tmpDir + path.sep) &&
+        path.basename(filePath).startsWith("rollout-") &&
+        filePath.endsWith(".jsonl")
+      )
+        visited.push(filePath);
       return originalStatSync(filePath, ...args);
     };
     try {
@@ -2750,7 +3324,10 @@ describe("CodexLogMonitor", () => {
   function readHotRollouts(count) {
     return Array.from({ length: count }, (_, index) => {
       const filePath = path.join(dateDir, uniqueRolloutName(1000 + index));
-      fs.writeFileSync(filePath, JSON.stringify({ type: "session_meta", payload: { cwd: "/hot" } }) + "\n");
+      fs.writeFileSync(
+        filePath,
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/hot" } }) + "\n"
+      );
       monitor._pollFile(filePath, path.basename(filePath));
       return filePath;
     });
@@ -2763,14 +3340,29 @@ describe("CodexLogMonitor", () => {
 
   function delegatedRolloutText() {
     const timestamp = new Date().toISOString();
-    return [
-      JSON.stringify({ timestamp, type: "session_meta", payload: {
-        cwd: "/child", source: { subagent: { thread_spawn: {
-          parent_thread_id: "00000000-0000-4000-8000-000000000099",
-        } } },
-      } }),
-      JSON.stringify({ timestamp, type: "event_msg", payload: { type: "task_started", turn_id: "child-turn" } }),
-    ].join("\n") + "\n";
+    return (
+      [
+        JSON.stringify({
+          timestamp,
+          type: "session_meta",
+          payload: {
+            cwd: "/child",
+            source: {
+              subagent: {
+                thread_spawn: {
+                  parent_thread_id: "00000000-0000-4000-8000-000000000099",
+                },
+              },
+            },
+          },
+        }),
+        JSON.stringify({
+          timestamp,
+          type: "event_msg",
+          payload: { type: "task_started", turn_id: "child-turn" },
+        }),
+      ].join("\n") + "\n"
+    );
   }
 
   it("rollout polling: reads and publishes a hot append next poll at any cold cursor", () => {
@@ -2782,10 +3374,17 @@ describe("CodexLogMonitor", () => {
     const files = fs.readdirSync(dateDir);
     const afterHot = (files.indexOf(path.basename(hot)) + 1) % files.length;
 
-    for (const cursor of [afterHot, (afterHot + 65) % files.length, (afterHot + 130) % files.length]) {
+    for (const cursor of [
+      afterHot,
+      (afterHot + 65) % files.length,
+      (afterHot + 130) % files.length,
+    ]) {
       monitor._pollCursor = cursor;
       events.length = 0;
-      fs.appendFileSync(hot, JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n");
+      fs.appendFileSync(
+        hot,
+        JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n"
+      );
       const visited = pollRolloutStats();
       assert.strictEqual(visited.filter((filePath) => filePath === hot).length, 1);
       assert.ok(events.some((entry) => entry.event === "event_msg:task_started"));
@@ -2795,18 +3394,37 @@ describe("CodexLogMonitor", () => {
   it("rollout polling: discovers a new delegated rollout and publishes start next poll", () => {
     makeColdRollouts(200);
     const children = [];
-    preparePollingMonitor(() => {}, { onSubagentActivity: (parentId, entry) => children.push({ parentId, ...entry }) });
+    preparePollingMonitor(() => {}, {
+      onSubagentActivity: (parentId, entry) => children.push({ parentId, ...entry }),
+    });
     monitor._poll();
     const child = path.join(dateDir, uniqueRolloutName(9000));
     const timestamp = new Date().toISOString();
-    fs.writeFileSync(child, [
-      JSON.stringify({ timestamp, type: "session_meta", payload: {
-        cwd: "/child", source: { subagent: { thread_spawn: {
-          parent_thread_id: "019d23d4-f1a9-7633-b9c7-758327137228", depth: 1,
-        } } },
-      } }),
-      JSON.stringify({ timestamp, type: "event_msg", payload: { type: "task_started", turn_id: "new-child-turn" } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      child,
+      [
+        JSON.stringify({
+          timestamp,
+          type: "session_meta",
+          payload: {
+            cwd: "/child",
+            source: {
+              subagent: {
+                thread_spawn: {
+                  parent_thread_id: "019d23d4-f1a9-7633-b9c7-758327137228",
+                  depth: 1,
+                },
+              },
+            },
+          },
+        }),
+        JSON.stringify({
+          timestamp,
+          type: "event_msg",
+          payload: { type: "task_started", turn_id: "new-child-turn" },
+        }),
+      ].join("\n") + "\n"
+    );
     const files = fs.readdirSync(dateDir);
     monitor._pollCursor = (files.indexOf(path.basename(child)) + 1) % files.length;
 
@@ -2817,15 +3435,18 @@ describe("CodexLogMonitor", () => {
   it("rollout polling: drops missing priority paths but retains transient stat failures", () => {
     preparePollingMonitor();
     monitor._poll();
-    const failures = new Map(["ENOENT", "ENOTDIR", "EBUSY"].map((code, index) => {
-      const filePath = path.join(dateDir, uniqueRolloutName(9000 + index));
-      // Keep each entry visible to readdir, as a dangling symlink would be.
-      fs.writeFileSync(filePath, "");
-      return [filePath, code];
-    }));
+    const failures = new Map(
+      ["ENOENT", "ENOTDIR", "EBUSY"].map((code, index) => {
+        const filePath = path.join(dateDir, uniqueRolloutName(9000 + index));
+        // Keep each entry visible to readdir, as a dangling symlink would be.
+        fs.writeFileSync(filePath, "");
+        return [filePath, code];
+      })
+    );
     const originalStatSync = fs.statSync;
     fs.statSync = (filePath, ...args) => {
-      if (failures.has(filePath)) throw Object.assign(new Error("simulated stat failure"), { code: failures.get(filePath) });
+      if (failures.has(filePath))
+        throw Object.assign(new Error("simulated stat failure"), { code: failures.get(filePath) });
       return originalStatSync(filePath, ...args);
     };
     try {
@@ -2861,14 +3482,18 @@ describe("CodexLogMonitor", () => {
     const visitedNew = new Set();
     for (let round = 0; round < 2; round++) {
       // Already-attempted old-mtime paths may be visited again by cold polling.
-      const visited = pollRolloutStats().filter((filePath) => added.has(filePath) && !visitedNew.has(filePath));
+      const visited = pollRolloutStats().filter(
+        (filePath) => added.has(filePath) && !visitedNew.has(filePath)
+      );
       assert.ok(visited.length <= 24);
       if (round === 0) assert.strictEqual(visited.length, 24);
       for (const filePath of visited) visitedNew.add(filePath);
     }
     assert.strictEqual(visitedNew.size, 40);
-    assert.ok([...added].every((filePath) => !monitor._tracked.has(filePath)),
-      "old-mtime newcomers must only establish a growth baseline");
+    assert.ok(
+      [...added].every((filePath) => !monitor._tracked.has(filePath)),
+      "old-mtime newcomers must only establish a growth baseline"
+    );
   });
 
   it("rollout polling: baselines existing paths and continues the cold cursor on poll two", () => {
@@ -2878,23 +3503,40 @@ describe("CodexLogMonitor", () => {
     const second = pollRolloutStats();
     assert.strictEqual(first.length, 64);
     assert.strictEqual(second.length, 64);
-    assert.strictEqual(new Set([...first, ...second]).size, 128,
-      "existing paths must stay cold while their cursor advances");
+    assert.strictEqual(
+      new Set([...first, ...second]).size,
+      128,
+      "existing paths must stay cold while their cursor advances"
+    );
   });
 
   it("rollout polling: skips deferred backoff without reducing cold stat attempts", () => {
     makeColdRollouts(200);
     preparePollingMonitor();
     monitor._poll();
-    const blocked = new Set(fs.readdirSync(dateDir).slice(0, 80).map((file) => path.join(dateDir, file)));
+    const blocked = new Set(
+      fs
+        .readdirSync(dateDir)
+        .slice(0, 80)
+        .map((file) => path.join(dateDir, file))
+    );
     for (const filePath of blocked) {
-      monitor._enqueueDeferred(filePath, path.basename(filePath), readStats(fs.statSync, filePath), "recent",
-        { notBefore: Date.now() + 60_000 });
+      monitor._enqueueDeferred(
+        filePath,
+        path.basename(filePath),
+        readStats(fs.statSync, filePath),
+        "recent",
+        { notBefore: Date.now() + 60_000 }
+      );
     }
     monitor._pollCursor = 0;
 
     const visited = pollRolloutStats();
-    assert.strictEqual(visited.length, 64, "skipping deferred candidates must leave the stat budget available");
+    assert.strictEqual(
+      visited.length,
+      64,
+      "skipping deferred candidates must leave the stat budget available"
+    );
     assert.strictEqual(new Set(visited).size, 64);
     assert.ok(visited.every((filePath) => !blocked.has(filePath)));
   });
@@ -2908,9 +3550,14 @@ describe("CodexLogMonitor", () => {
     const quantum = " ".repeat(4 * 1024 * 1024 - 1) + "\n";
     for (const filePath of hot) fs.appendFileSync(filePath, quantum);
     const added = path.join(dateDir, uniqueRolloutName(9000));
-    fs.writeFileSync(added, JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n");
+    fs.writeFileSync(
+      added,
+      JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n"
+    );
     const hotPaths = new Set([...hot, added]);
-    const hotOrder = fs.readdirSync(dateDir).map((file) => path.join(dateDir, file))
+    const hotOrder = fs
+      .readdirSync(dateDir)
+      .map((file) => path.join(dateDir, file))
       .filter((filePath) => hotPaths.has(filePath));
     // Read the four full quanta first, leaving the newcomer no byte budget.
     monitor._hotPollCursor = (hotOrder.indexOf(added) + 1) % hotOrder.length;
@@ -2934,18 +3581,26 @@ describe("CodexLogMonitor", () => {
     const events = [];
     preparePollingMonitor((sid, state, event) => events.push({ sid, state, event }));
     const cold = path.join(dateDir, uniqueRolloutName(9000));
-    fs.writeFileSync(cold, JSON.stringify({ type: "session_meta", payload: { cwd: "/cold" } }) + "\n");
+    fs.writeFileSync(
+      cold,
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/cold" } }) + "\n"
+    );
     monitor._pollFile(cold, path.basename(cold));
     monitor._poll();
     const hot = new Set(readHotRollouts(4));
     const quantum = " ".repeat(4 * 1024 * 1024 - 1) + "\n";
     for (const filePath of hot) fs.appendFileSync(filePath, quantum);
-    fs.appendFileSync(cold, JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n");
+    fs.appendFileSync(
+      cold,
+      JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n"
+    );
     const old = Date.now() - 10 * 60 * 1000;
     fs.utimesSync(cold, new Date(old), new Date(old));
     monitor._tracked.get(cold).lastReadAt = old;
     const offset = monitor._tracked.get(cold).offset;
-    const coldOrder = fs.readdirSync(dateDir).map((file) => path.join(dateDir, file))
+    const coldOrder = fs
+      .readdirSync(dateDir)
+      .map((file) => path.join(dateDir, file))
       .filter((filePath) => !hot.has(filePath));
     monitor._pollCursor = coldOrder.indexOf(cold);
     events.length = 0;
@@ -2965,7 +3620,9 @@ describe("CodexLogMonitor", () => {
     it(`rollout polling: keeps an initially ${initial} rollout hot until its first records arrive`, () => {
       makeColdRollouts(200);
       const children = [];
-      preparePollingMonitor(() => {}, { onSubagentActivity: (parentId, entry) => children.push({ parentId, ...entry }) });
+      preparePollingMonitor(() => {}, {
+        onSubagentActivity: (parentId, entry) => children.push({ parentId, ...entry }),
+      });
       monitor._poll();
       const added = path.join(dateDir, uniqueRolloutName(9000));
       const content = delegatedRolloutText();
@@ -2989,7 +3646,11 @@ describe("CodexLogMonitor", () => {
     const [added] = makeColdRollouts(1, 9000);
 
     assert.ok(pollRolloutStats().includes(added));
-    assert.strictEqual(monitor._tracked.has(added), false, "old mtime must only establish a growth baseline");
+    assert.strictEqual(
+      monitor._tracked.has(added),
+      false,
+      "old mtime must only establish a growth baseline"
+    );
     skipColdFileNextPoll(added);
     assert.ok(!pollRolloutStats().includes(added), "old empty paths must return to cold rotation");
   });
@@ -3006,9 +3667,15 @@ describe("CodexLogMonitor", () => {
     Date.now = () => later;
     try {
       monitor._activeDayDirsCacheAt = later;
-      assert.ok(pollRolloutStats().includes(added), "an aged pending path needs one final stat to expire");
+      assert.ok(
+        pollRolloutStats().includes(added),
+        "an aged pending path needs one final stat to expire"
+      );
       skipColdFileNextPoll(added);
-      assert.ok(!pollRolloutStats().includes(added), "an empty path must not reserve priority indefinitely");
+      assert.ok(
+        !pollRolloutStats().includes(added),
+        "an empty path must not reserve priority indefinitely"
+      );
     } finally {
       Date.now = originalNow;
     }
@@ -3032,7 +3699,10 @@ describe("CodexLogMonitor", () => {
       now = readAt + 5 * 60 * 1000 + 1;
       monitor._activeDayDirsCacheAt = now;
       skipColdFileNextPoll(hot);
-      assert.ok(!pollRolloutStats().includes(hot), "EOF must not make an inactive rollout stay hot");
+      assert.ok(
+        !pollRolloutStats().includes(hot),
+        "EOF must not make an inactive rollout stay hot"
+      );
     } finally {
       Date.now = originalNow;
     }
@@ -3048,7 +3718,10 @@ describe("CodexLogMonitor", () => {
     monitor._poll();
 
     skipColdFileNextPoll(hot);
-    fs.appendFileSync(hot, JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n");
+    fs.appendFileSync(
+      hot,
+      JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n"
+    );
     assert.ok(pollRolloutStats().includes(hot));
     assert.ok(events.some((entry) => entry.event === "event_msg:task_started"));
   });
@@ -3058,7 +3731,9 @@ describe("CodexLogMonitor", () => {
     preparePollingMonitor();
     const hot = new Set(readHotRollouts(5));
     monitor._poll();
-    const order = fs.readdirSync(dateDir).map((file) => path.join(dateDir, file))
+    const order = fs
+      .readdirSync(dateDir)
+      .map((file) => path.join(dateDir, file))
       .filter((filePath) => hot.has(filePath));
     const quantum = " ".repeat(4 * 1024 * 1024 - 1) + "\n";
     for (const filePath of order.slice(0, 4)) fs.appendFileSync(filePath, quantum);
@@ -3068,7 +3743,11 @@ describe("CodexLogMonitor", () => {
     monitor._hotPollCursor = 0;
 
     const visited = pollRolloutStats();
-    assert.strictEqual(monitor._tracked.get(blocked).offset, offset, "the fifth quantum must hit the byte budget");
+    assert.strictEqual(
+      monitor._tracked.get(blocked).offset,
+      offset,
+      "the fifth quantum must hit the byte budget"
+    );
     assert.strictEqual(visited.length, 5, "cold files must wait after a hot byte-budget stop");
     assert.ok(visited.every((filePath) => hot.has(filePath)));
   });
@@ -3076,15 +3755,21 @@ describe("CodexLogMonitor", () => {
   it("rollout polling: deferred backoff retains pending priority until the request is due", () => {
     makeColdRollouts(200);
     const children = [];
-    preparePollingMonitor(() => {}, { onSubagentActivity: (parentId, entry) => children.push({ parentId, ...entry }) });
+    preparePollingMonitor(() => {}, {
+      onSubagentActivity: (parentId, entry) => children.push({ parentId, ...entry }),
+    });
     monitor._poll();
     const added = path.join(dateDir, uniqueRolloutName(9000));
     fs.writeFileSync(added, delegatedRolloutText());
-    monitor._enqueueDeferred(added, path.basename(added), readStats(fs.statSync, added), "recent",
-      { notBefore: Date.now() + 60_000 });
+    monitor._enqueueDeferred(added, path.basename(added), readStats(fs.statSync, added), "recent", {
+      notBefore: Date.now() + 60_000,
+    });
     for (let round = 0; round < 2; round++) {
       assert.ok(!pollRolloutStats().includes(added));
-      assert.ok(monitor._pendingPriorityFiles.has(added), "backoff is not a completed priority attempt");
+      assert.ok(
+        monitor._pendingPriorityFiles.has(added),
+        "backoff is not a completed priority attempt"
+      );
     }
 
     monitor._deferredRecent.get(added).notBefore = Date.now() - 1;
@@ -3119,9 +3804,16 @@ describe("CodexLogMonitor", () => {
     monitor._recentDayDirsCacheAt = Date.now();
     monitor._recentDayDirsDateKey = monitor._getLocalDateKey();
     monitor._activeDayWalker = {
-      years: ["2000"], yearIndex: 0, months: ["01"], monthIndex: 0,
-      days: ["01"], dayIndex: 0, files: [...discovery].map((filePath) => path.basename(filePath)),
-      fileIndex: 0, found: new Set(), complete: false,
+      years: ["2000"],
+      yearIndex: 0,
+      months: ["01"],
+      monthIndex: 0,
+      days: ["01"],
+      dayIndex: 0,
+      files: [...discovery].map((filePath) => path.basename(filePath)),
+      fileIndex: 0,
+      found: new Set(),
+      complete: false,
     };
 
     const visited = pollRolloutStats();
@@ -3157,13 +3849,21 @@ describe("CodexLogMonitor", () => {
     fs.writeFileSync(replay, "x".repeat(1023) + "\n");
     fs.truncateSync(replay, 5 * 1024 * 1024);
     const [deferred] = makeColdRollouts(1, 1001);
-    fs.writeFileSync(deferred, JSON.stringify({ type: "session_meta", payload: { cwd: "/deferred" } }) + "\n");
+    fs.writeFileSync(
+      deferred,
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/deferred" } }) + "\n"
+    );
     const old = new Date(Date.now() - 10 * 60 * 1000);
     fs.utimesSync(replay, old, old);
     fs.utimesSync(deferred, old, old);
     monitor._pollFile(replay, path.basename(replay));
-    monitor._enqueueDeferred(deferred, path.basename(deferred), readStats(fs.statSync, deferred), "background",
-      { notBefore: Date.now() + 60_000 });
+    monitor._enqueueDeferred(
+      deferred,
+      path.basename(deferred),
+      readStats(fs.statSync, deferred),
+      "background",
+      { notBefore: Date.now() + 60_000 }
+    );
     const offset = monitor._tracked.get(replay).offset;
 
     const first = pollRolloutStats();
@@ -3176,8 +3876,11 @@ describe("CodexLogMonitor", () => {
     monitor._pollCursor = 0;
     const second = pollRolloutStats();
     assert.strictEqual(second.filter((filePath) => filePath === deferred).length, 1);
-    assert.strictEqual(monitor._tracked.get(deferred).offset, fs.statSync(deferred).size,
-      "a due deferred source must bypass the normal old-mtime pickup gate");
+    assert.strictEqual(
+      monitor._tracked.get(deferred).offset,
+      fs.statSync(deferred).size,
+      "a due deferred source must bypass the normal old-mtime pickup gate"
+    );
   });
 
   it("deduplicates one admitted replay that is also found by normal discovery", () => {
@@ -3204,19 +3907,22 @@ describe("CodexLogMonitor", () => {
 
   it("keeps an unfinished admitted replay out of both active and retired LRU eviction", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const prefix = [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/lru-replay" } }),
-      JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "request_user_input",
-          call_id: "call_lru_replay",
-          arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-        },
-      }),
-    ].join("\n") + "\n";
+    const prefix =
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/lru-replay" } }),
+        JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "request_user_input",
+            call_id: "call_lru_replay",
+            arguments: JSON.stringify({
+              questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+            }),
+          },
+        }),
+      ].join("\n") + "\n";
     fs.writeFileSync(testFile, prefix);
     fs.truncateSync(testFile, 5 * 1024 * 1024);
     const oldTime = new Date(Date.now() - 10 * 60 * 1000);
@@ -3259,7 +3965,11 @@ describe("CodexLogMonitor", () => {
       monitor._retireTrackedFile = originalRetire;
     }
 
-    assert.strictEqual(retirementAttempts.includes(testFile), false, "pruning must not target admitted replay work");
+    assert.strictEqual(
+      retirementAttempts.includes(testFile),
+      false,
+      "pruning must not target admitted replay work"
+    );
     assert.strictEqual(monitor._tracked.get(testFile), replay);
     assert.strictEqual(monitor._tracked.has("ordinary-lru-0"), false);
     assert.strictEqual(replay.offset, replayOffset);
@@ -3267,7 +3977,11 @@ describe("CodexLogMonitor", () => {
     assert.ok(replay.pendingUserInputs.has("call_lru_replay"));
 
     originalRetire.call(monitor, testFile, replay);
-    assert.strictEqual(monitor._tracked.get(testFile), replay, "the retire guard must independently preserve admitted replay");
+    assert.strictEqual(
+      monitor._tracked.get(testFile),
+      replay,
+      "the retire guard must independently preserve admitted replay"
+    );
     assert.strictEqual(monitor._retiredTracked.has(testFile), false);
   });
 
@@ -3293,7 +4007,10 @@ describe("CodexLogMonitor", () => {
     fs.truncateSync(testFile, 5 * 1024 * 1024);
     const originalReadSync = fs.readSync;
     let reads = 0;
-    fs.readSync = () => { reads += 1; return 0; };
+    fs.readSync = () => {
+      reads += 1;
+      return 0;
+    };
     try {
       assert.strictEqual(monitor._pollFile(testFile, TEST_FILENAME).kind, "deferred");
     } finally {
@@ -3302,7 +4019,11 @@ describe("CodexLogMonitor", () => {
     assert.strictEqual(reads, 0, "a file without a work slot must not be read partially");
     assert.strictEqual(monitor._tracked.has(testFile), false);
     assert.strictEqual(monitor._tracked.size, 50);
-    assert.strictEqual(monitor._tracked.has("ordinary-0"), true, "failed admission must not evict live state");
+    assert.strictEqual(
+      monitor._tracked.has("ordinary-0"),
+      true,
+      "failed admission must not evict live state"
+    );
     assert.strictEqual(monitor._deferredRecent.has(testFile), true);
 
     monitor.stop();
@@ -3360,7 +4081,11 @@ describe("CodexLogMonitor", () => {
       fs.utimesSync(testFile, now, now);
       const beforePoll = openAttempts;
       monitor._poll();
-      assert.strictEqual(openAttempts, beforePoll, "normal discovery must honor the deferred backoff");
+      assert.strictEqual(
+        openAttempts,
+        beforePoll,
+        "normal discovery must honor the deferred backoff"
+      );
 
       deferred.notBefore = Date.now() - 1;
       const secondFailureStartedAt = Date.now();
@@ -3381,11 +4106,16 @@ describe("CodexLogMonitor", () => {
   it("backs off a deferred path whose latest stat fails", () => {
     const missingFile = path.join(dateDir, uniqueRolloutName(777));
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {});
-    monitor._enqueueDeferred(missingFile, path.basename(missingFile), {
-      mtimeMs: Date.now(),
-      dev: 1,
-      ino: 777,
-    }, "recent");
+    monitor._enqueueDeferred(
+      missingFile,
+      path.basename(missingFile),
+      {
+        mtimeMs: Date.now(),
+        dev: 1,
+        ino: 777,
+      },
+      "recent"
+    );
     const originalStatSync = fs.statSync;
     let missingStats = 0;
     fs.statSync = (filePath, ...args) => {
@@ -3436,7 +4166,8 @@ describe("CodexLogMonitor", () => {
 
   it("finalizes replay when pre-stat is larger but opened fstat is exactly at offset", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const contents = JSON.stringify({ type: "session_meta", payload: { cwd: "/post-fstat-eof" } }) + "\n";
+    const contents =
+      JSON.stringify({ type: "session_meta", payload: { cwd: "/post-fstat-eof" } }) + "\n";
     fs.writeFileSync(testFile, contents);
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
@@ -3476,7 +4207,10 @@ describe("CodexLogMonitor", () => {
     assert.strictEqual(tracker.backfilling, false);
     assert.strictEqual(tracker.initializingUserInputs, false);
     assert.strictEqual(monitor._replayWork.has(testFile), false);
-    assert.deepStrictEqual(events.map((entry) => entry.state), ["thinking"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.state),
+      ["thinking"]
+    );
   });
 
   it("keeps read backoff after both rich tracker tiers evict the path", () => {
@@ -3519,7 +4253,9 @@ describe("CodexLogMonitor", () => {
       fs.statSync = originalStatSync;
     }
     assert.strictEqual(monitor._readPositions.get(testFile).readBackoffLevel, 2);
-    assert.ok(monitor._readPositions.get(testFile).readBackoffUntil >= secondFailureStartedAt + 59_000);
+    assert.ok(
+      monitor._readPositions.get(testFile).readBackoffUntil >= secondFailureStartedAt + 59_000
+    );
   });
 
   it("keeps an LF-inclusive 4 MiB record and deterministically discards one byte over", () => {
@@ -3527,7 +4263,8 @@ describe("CodexLogMonitor", () => {
     const prefix = '{"type":"session_meta","payload":{"cwd":"/boundary","blob":"';
     const suffix = '"}}\n';
     const exactFile = path.join(dateDir, TEST_FILENAME);
-    const exactRecord = prefix + "a".repeat(cap - Buffer.byteLength(prefix) - Buffer.byteLength(suffix)) + suffix;
+    const exactRecord =
+      prefix + "a".repeat(cap - Buffer.byteLength(prefix) - Buffer.byteLength(suffix)) + suffix;
     assert.strictEqual(Buffer.byteLength(exactRecord), cap);
     fs.writeFileSync(exactFile, exactRecord);
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {});
@@ -3537,10 +4274,14 @@ describe("CodexLogMonitor", () => {
     monitor.stop();
     monitor = new CodexLogMonitor(makeConfig(tmpDir), () => {});
     const oversizedFile = path.join(dateDir, uniqueRolloutName(999));
-    const oversizedRecord = prefix + "a".repeat(cap + 1 - Buffer.byteLength(prefix) - Buffer.byteLength(suffix)) + suffix;
+    const oversizedRecord =
+      prefix + "a".repeat(cap + 1 - Buffer.byteLength(prefix) - Buffer.byteLength(suffix)) + suffix;
     assert.strictEqual(Buffer.byteLength(oversizedRecord), cap + 1);
     fs.writeFileSync(oversizedFile, oversizedRecord);
-    assert.strictEqual(monitor._pollFile(oversizedFile, path.basename(oversizedFile)).kind, "discarded");
+    assert.strictEqual(
+      monitor._pollFile(oversizedFile, path.basename(oversizedFile)).kind,
+      "discarded"
+    );
     assert.strictEqual(monitor._tracked.get(oversizedFile).offset, cap);
     monitor._pollFile(oversizedFile, path.basename(oversizedFile));
     assert.strictEqual(monitor._tracked.get(oversizedFile).offset, cap + 1);
@@ -3555,7 +4296,9 @@ describe("CodexLogMonitor", () => {
     const originalReadSync = fs.readSync;
     const originalCloseSync = fs.closeSync;
     let closes = 0;
-    fs.readSync = () => { throw new Error("simulated read failure"); };
+    fs.readSync = () => {
+      throw new Error("simulated read failure");
+    };
     fs.closeSync = (fd) => {
       closes += 1;
       return originalCloseSync(fd);
@@ -3570,7 +4313,10 @@ describe("CodexLogMonitor", () => {
     assert.deepStrictEqual(events, []);
 
     monitor._poll();
-    assert.deepStrictEqual(events.map((entry) => entry.state), ["idle"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.state),
+      ["idle"]
+    );
   });
 
   it("keeps successfully read bytes when closeSync reports an error", () => {
@@ -3589,7 +4335,10 @@ describe("CodexLogMonitor", () => {
     } finally {
       fs.closeSync = originalCloseSync;
     }
-    assert.deepStrictEqual(events.map((entry) => entry.state), ["idle"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.state),
+      ["idle"]
+    );
   });
 
   it("recovers when a rollout is truncated between statSync and readSync", () => {
@@ -3618,11 +4367,13 @@ describe("CodexLogMonitor", () => {
     monitor._poll();
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     monitor._poll();
-    assert.deepStrictEqual(events, [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(events, [
+      {
+        sid: EXPECTED_SID,
+        state: "thinking",
+        event: "event_msg:task_started",
+      },
+    ]);
   });
 
   it("uses birthtime identity when Windows reports dev and ino as zero", () => {
@@ -3651,12 +4402,18 @@ describe("CodexLogMonitor", () => {
       events.length = 0;
       fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
       monitor._poll();
-      assert.deepStrictEqual(events.map((entry) => entry.state), ["thinking"]);
+      assert.deepStrictEqual(
+        events.map((entry) => entry.state),
+        ["thinking"]
+      );
       events.length = 0;
 
       const replacement = path.join(dateDir, "windows-zero-identity.jsonl");
-      fs.writeFileSync(replacement, " ".repeat(Buffer.byteLength(initial)) +
-        '{"type":"event_msg","payload":{"type":"task_started"}}\n');
+      fs.writeFileSync(
+        replacement,
+        " ".repeat(Buffer.byteLength(initial)) +
+          '{"type":"event_msg","payload":{"type":"task_started"}}\n'
+      );
       fs.renameSync(replacement, testFile);
       simulatedBirthtime = 2000;
       monitor._poll();
@@ -3664,7 +4421,10 @@ describe("CodexLogMonitor", () => {
 
       fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
       monitor._poll();
-      assert.deepStrictEqual(events.map((entry) => entry.state), ["thinking"]);
+      assert.deepStrictEqual(
+        events.map((entry) => entry.state),
+        ["thinking"]
+      );
     } finally {
       fs.statSync = originalStatSync;
       fs.fstatSync = originalFstatSync;
@@ -3673,11 +4433,14 @@ describe("CodexLogMonitor", () => {
 
   it("silently rebaselines an actively tracked rollout after truncation", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/old"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/old"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+      ].join("\n") + "\n"
+    );
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
       events.push({ sid, state, event });
@@ -3691,11 +4454,13 @@ describe("CodexLogMonitor", () => {
 
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     monitor._poll();
-    assert.deepStrictEqual(events, [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(events, [
+      {
+        sid: EXPECTED_SID,
+        state: "thinking",
+        event: "event_msg:task_started",
+      },
+    ]);
   });
 
   it("silently rebaselines an actively tracked rollout after inode replacement", () => {
@@ -3710,19 +4475,24 @@ describe("CodexLogMonitor", () => {
     events.length = 0;
 
     const replacement = path.join(dateDir, "active-replacement.jsonl");
-    fs.writeFileSync(replacement, " ".repeat(Buffer.byteLength(initial)) +
-      '{"type":"event_msg","payload":{"type":"task_started"}}\n');
+    fs.writeFileSync(
+      replacement,
+      " ".repeat(Buffer.byteLength(initial)) +
+        '{"type":"event_msg","payload":{"type":"task_started"}}\n'
+    );
     fs.renameSync(replacement, testFile);
     monitor._poll();
     assert.deepStrictEqual(events, []);
 
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     monitor._poll();
-    assert.deepStrictEqual(events, [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(events, [
+      {
+        sid: EXPECTED_SID,
+        state: "thinking",
+        event: "event_msg:task_started",
+      },
+    ]);
   });
 
   it("silently rebaselines when a rollout is replaced between statSync and openSync", () => {
@@ -3759,11 +4529,13 @@ describe("CodexLogMonitor", () => {
 
     fs.appendFileSync(testFile, taskStarted);
     monitor._poll();
-    assert.deepStrictEqual(events, [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(events, [
+      {
+        sid: EXPECTED_SID,
+        state: "thinking",
+        event: "event_msg:task_started",
+      },
+    ]);
   });
 
   it("closes the rollout fd without advancing when fstatSync fails", () => {
@@ -3805,18 +4577,24 @@ describe("CodexLogMonitor", () => {
     assert.strictEqual(monitor._tracked.get(testFile).offset, 0);
 
     monitor._poll();
-    assert.deepStrictEqual(events.map((entry) => entry.state), ["idle"]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.state),
+      ["idle"]
+    );
   });
 
   it("should ignore unmapped event types", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"event_msg","payload":{"type":"token_count"}}',
-      '{"type":"response_item","payload":{"type":"reasoning"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"event_msg","payload":{"type":"token_count"}}',
+        '{"type":"response_item","payload":{"type":"reasoning"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -3833,22 +4611,25 @@ describe("CodexLogMonitor", () => {
 
   it("carries token_count context usage on the next mapped state update", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      JSON.stringify({
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          info: {
-            total_token_usage: { total_tokens: 999999 },
-            last_token_usage: { total_tokens: 24846 },
-            model_context_window: 258400,
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            info: {
+              total_token_usage: { total_tokens: 999999 },
+              last_token_usage: { total_tokens: 24846 },
+              model_context_window: 258400,
+            },
           },
-        },
-      }),
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+        }),
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -3858,12 +4639,10 @@ describe("CodexLogMonitor", () => {
 
     monitor._pollFile(testFile, path.basename(testFile));
 
-    assert.deepStrictEqual(events.map((entry) => entry.event), [
-      "session_meta",
-      "event_msg:task_started",
-      "event_msg:token_count",
-      "event_msg:task_complete",
-    ]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.event),
+      ["session_meta", "event_msg:task_started", "event_msg:token_count", "event_msg:task_complete"]
+    );
     assert.deepStrictEqual(events[2].extra.contextUsage, {
       used: 24846,
       limit: 258400,
@@ -3889,12 +4668,15 @@ describe("CodexLogMonitor", () => {
     // (`attention` is in ONESHOT_STATE_NAMES). So a stored-idle session still
     // animates unless the carry is filtered here.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{}"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{}"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -3903,42 +4685,54 @@ describe("CodexLogMonitor", () => {
     });
 
     monitor._pollFile(testFile, path.basename(testFile));
-    assert.strictEqual(events[events.length - 1].state, "attention",
-      "the real turn end must still celebrate once");
+    assert.strictEqual(
+      events[events.length - 1].state,
+      "attention",
+      "the real turn end must still celebrate once"
+    );
 
     // Desktop refreshes token_count against the now-idle session.
-    fs.appendFileSync(testFile, JSON.stringify({
-      type: "event_msg",
-      payload: {
-        type: "token_count",
-        info: { last_token_usage: { total_tokens: 2000 }, model_context_window: 200000 },
-      },
-    }) + "\n");
-    monitor._pollFile(testFile, path.basename(testFile));
-
-    const last = events[events.length - 1];
-    assert.strictEqual(last.event, "event_msg:token_count");
-    assert.strictEqual(last.state, "idle",
-      `token_count must not re-emit the one-shot attention, got: ${last.state}`);
-  });
-
-  it("does not treat cumulative Codex total_token_usage as context-window usage", () => {
-    const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
+    fs.appendFileSync(
+      testFile,
       JSON.stringify({
         type: "event_msg",
         payload: {
           type: "token_count",
-          info: {
-            total_token_usage: { total_tokens: 27799148 },
-            model_context_window: 258400,
-          },
+          info: { last_token_usage: { total_tokens: 2000 }, model_context_window: 200000 },
         },
-      }),
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+      }) + "\n"
+    );
+    monitor._pollFile(testFile, path.basename(testFile));
+
+    const last = events[events.length - 1];
+    assert.strictEqual(last.event, "event_msg:token_count");
+    assert.strictEqual(
+      last.state,
+      "idle",
+      `token_count must not re-emit the one-shot attention, got: ${last.state}`
+    );
+  });
+
+  it("does not treat cumulative Codex total_token_usage as context-window usage", () => {
+    const testFile = path.join(dateDir, TEST_FILENAME);
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            info: {
+              total_token_usage: { total_tokens: 27799148 },
+              model_context_window: 258400,
+            },
+          },
+        }),
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -3949,31 +4743,33 @@ describe("CodexLogMonitor", () => {
     monitor._pollFile(testFile, path.basename(testFile));
 
     assert.strictEqual(events.length, 3);
-    assert.deepStrictEqual(events.map((entry) => entry.event), [
-      "session_meta",
-      "event_msg:task_started",
-      "event_msg:task_complete",
-    ]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.event),
+      ["session_meta", "event_msg:task_started", "event_msg:task_complete"]
+    );
     assert.strictEqual(events[2].extra.contextUsage, undefined);
   });
 
   it("emits token_count context usage even when token_count is the final live record", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      JSON.stringify({
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          info: {
-            total_token_usage: { total_tokens: 8118607 },
-            last_token_usage: { total_tokens: 23959 },
-            model_context_window: 258400,
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        JSON.stringify({
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            info: {
+              total_token_usage: { total_tokens: 8118607 },
+              last_token_usage: { total_tokens: 23959 },
+              model_context_window: 258400,
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -3983,11 +4779,10 @@ describe("CodexLogMonitor", () => {
 
     monitor._pollFile(testFile, path.basename(testFile));
 
-    assert.deepStrictEqual(events.map((entry) => entry.event), [
-      "session_meta",
-      "event_msg:task_started",
-      "event_msg:token_count",
-    ]);
+    assert.deepStrictEqual(
+      events.map((entry) => entry.event),
+      ["session_meta", "event_msg:task_started", "event_msg:token_count"]
+    );
     assert.deepStrictEqual(events[2].extra.contextUsage, {
       used: 23959,
       limit: 258400,
@@ -3999,21 +4794,24 @@ describe("CodexLogMonitor", () => {
   it("carries token_count subscription quota with a fresh line timestamp", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const lineTimestamp = new Date().toISOString();
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      JSON.stringify({
-        type: "event_msg",
-        timestamp: lineTimestamp,
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            primary: { used_percent: 1.0, window_minutes: 300, resets_at: 1783669570 },
-            secondary: { used_percent: 42.6, window_minutes: 10080, resets_at: 1784256370 },
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        JSON.stringify({
+          type: "event_msg",
+          timestamp: lineTimestamp,
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              primary: { used_percent: 1.0, window_minutes: 300, resets_at: 1783669570 },
+              secondary: { used_percent: 42.6, window_minutes: 10080, resets_at: 1784256370 },
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -4047,21 +4845,24 @@ describe("CodexLogMonitor", () => {
   it("routes fresh Spark quota separately without attaching it as generic quota", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const lineTimestamp = new Date().toISOString();
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      JSON.stringify({
-        type: "event_msg",
-        timestamp: lineTimestamp,
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            limit_id: "codex_bengalfox",
-            limit_name: "GPT-5.3-Codex-Spark",
-            primary: { used_percent: 7, window_minutes: 10080, resets_at: 1784256370 },
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        JSON.stringify({
+          type: "event_msg",
+          timestamp: lineTimestamp,
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              limit_id: "codex_bengalfox",
+              limit_name: "GPT-5.3-Codex-Spark",
+              primary: { used_percent: 7, window_minutes: 10080, resets_at: 1784256370 },
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
 
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
@@ -4086,41 +4887,44 @@ describe("CodexLogMonitor", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const sparkTimestamp = new Date(Date.now() - 1000).toISOString();
     const mainTimestamp = new Date().toISOString();
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      JSON.stringify({
-        type: "turn_context",
-        timestamp: sparkTimestamp,
-        payload: { model: "gpt-5.3-codex-spark", effort: "low" },
-      }),
-      JSON.stringify({
-        type: "event_msg",
-        timestamp: sparkTimestamp,
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            limit_id: "codex",
-            primary: { used_percent: 0, window_minutes: 10080 },
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        JSON.stringify({
+          type: "turn_context",
+          timestamp: sparkTimestamp,
+          payload: { model: "gpt-5.3-codex-spark", effort: "low" },
+        }),
+        JSON.stringify({
+          type: "event_msg",
+          timestamp: sparkTimestamp,
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              limit_id: "codex",
+              primary: { used_percent: 0, window_minutes: 10080 },
+            },
           },
-        },
-      }),
-      JSON.stringify({
-        type: "turn_context",
-        timestamp: mainTimestamp,
-        payload: { model: "gpt-5.6-sol", effort: "xhigh" },
-      }),
-      JSON.stringify({
-        type: "event_msg",
-        timestamp: mainTimestamp,
-        payload: {
-          type: "token_count",
-          rate_limits: {
-            limit_id: "codex",
-            primary: { used_percent: 14, window_minutes: 10080 },
+        }),
+        JSON.stringify({
+          type: "turn_context",
+          timestamp: mainTimestamp,
+          payload: { model: "gpt-5.6-sol", effort: "xhigh" },
+        }),
+        JSON.stringify({
+          type: "event_msg",
+          timestamp: mainTimestamp,
+          payload: {
+            type: "token_count",
+            rate_limits: {
+              limit_id: "codex",
+              primary: { used_percent: 14, window_minutes: 10080 },
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
 
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event, extra) => {
@@ -4139,23 +4943,26 @@ describe("CodexLogMonitor", () => {
 
   it("drops token_count subscription quota from stale backfill replays but keeps context usage", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      JSON.stringify({
-        type: "event_msg",
-        // Older than CODEX_QUOTA_MAX_AGE_MS — a restart replay, not live data.
-        // Posting it would stamp fresh arbitration metadata on stale quota.
-        timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-        payload: {
-          type: "token_count",
-          info: { last_token_usage: { total_tokens: 23959 }, model_context_window: 258400 },
-          rate_limits: {
-            primary: { used_percent: 1.0, window_minutes: 300, resets_at: 1783669570 },
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        JSON.stringify({
+          type: "event_msg",
+          // Older than CODEX_QUOTA_MAX_AGE_MS — a restart replay, not live data.
+          // Posting it would stamp fresh arbitration metadata on stale quota.
+          timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
+          payload: {
+            type: "token_count",
+            info: { last_token_usage: { total_tokens: 23959 }, model_context_window: 258400 },
+            rate_limits: {
+              primary: { used_percent: 1.0, window_minutes: 300, resets_at: 1783669570 },
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
     // Backdate mtime past BACKFILL_GRACE_MS so the file replays as history:
     // backfill bypasses the line-level timestamp guard, which is exactly the
     // path where the quota freshness gate has to hold the line.
@@ -4189,7 +4996,9 @@ describe("CodexLogMonitor", () => {
 
     const config = makeConfig(tmpDir);
     let called = false;
-    monitor = new CodexLogMonitor(config, () => { called = true; });
+    monitor = new CodexLogMonitor(config, () => {
+      called = true;
+    });
     monitor.start();
 
     setTimeout(() => {
@@ -4218,7 +5027,11 @@ describe("CodexLogMonitor", () => {
       if (state === "thinking") {
         // Historical session_meta must not appear; only the live task_started
         // after the append should fire.
-        assert.strictEqual(seen.length, 1, `expected a single live emit, got: ${JSON.stringify(seen)}`);
+        assert.strictEqual(
+          seen.length,
+          1,
+          `expected a single live emit, got: ${JSON.stringify(seen)}`
+        );
         assert.strictEqual(extra.cwd, "/projects/slow");
         done();
       }
@@ -4238,13 +5051,16 @@ describe("CodexLogMonitor", () => {
     // sequence must NOT emit — those states belong to the past. Only
     // content appended after monitor start should reach the callback.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
-      '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command","arguments":"{\\"command\\":\\"ls\\"}"}}',
+        '{"type":"event_msg","payload":{"type":"exec_command_end"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
     // Backdate past the grace window so backfill engages.
     const recent = new Date(Date.now() - 60 * 1000);
     fs.utimesSync(testFile, recent, recent);
@@ -4269,10 +5085,13 @@ describe("CodexLogMonitor", () => {
 
   it("emits the current thinking state once when attaching to a stale in-progress turn", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+      ].join("\n") + "\n"
+    );
     const recent = new Date(Date.now() - 60 * 1000);
     fs.utimesSync(testFile, recent, recent);
 
@@ -4291,18 +5110,21 @@ describe("CodexLogMonitor", () => {
 
   it("emits working before attention when attaching mid-turn to a stale shell call", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/tmp" } }),
-      JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "shell_command",
-          arguments: JSON.stringify({ command: "echo hi" }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/tmp" } }),
+        JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "shell_command",
+            arguments: JSON.stringify({ command: "echo hi" }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
     const recent = new Date(Date.now() - 60 * 1000);
     fs.utimesSync(testFile, recent, recent);
 
@@ -4324,10 +5146,13 @@ describe("CodexLogMonitor", () => {
 
   it("keeps history-only backfills instead of timing them out", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
     const recent = new Date(Date.now() - 60 * 1000);
     fs.utimesSync(testFile, recent, recent);
 
@@ -4349,10 +5174,13 @@ describe("CodexLogMonitor", () => {
 
   it("does not synthesize SessionEnd from a 5 minute idle log timeout", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const events = [];
@@ -4364,7 +5192,10 @@ describe("CodexLogMonitor", () => {
         }
         monitor._pruneTrackedFilesIfNeeded();
 
-        assert.strictEqual(events.some((entry) => entry.event === "SessionEnd"), false);
+        assert.strictEqual(
+          events.some((entry) => entry.event === "SessionEnd"),
+          false
+        );
         assert.strictEqual(monitor._tracked.size, 1);
         done();
       }
@@ -4430,23 +5261,28 @@ describe("CodexLogMonitor", () => {
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     monitor._pollFile(testFile, TEST_FILENAME);
 
-    assert.deepStrictEqual(events, [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-      cwd: "/tmp",
-      contextUsage: { used: 1200, limit: 12000, percent: 10, source: "codex" },
-    }]);
+    assert.deepStrictEqual(events, [
+      {
+        sid: EXPECTED_SID,
+        state: "thinking",
+        event: "event_msg:task_started",
+        cwd: "/tmp",
+        contextUsage: { used: 1200, limit: 12000, percent: 10, source: "codex" },
+      },
+    ]);
   });
 
   it("does not replay a rollout after its active and retired trackers are both evicted", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/target"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/target"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
@@ -4475,11 +5311,16 @@ describe("CodexLogMonitor", () => {
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     monitor._poll();
 
-    assert.deepStrictEqual(events.filter((entry) => entry.sid === EXPECTED_SID), [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(
+      events.filter((entry) => entry.sid === EXPECTED_SID),
+      [
+        {
+          sid: EXPECTED_SID,
+          state: "thinking",
+          event: "event_msg:task_started",
+        },
+      ]
+    );
   });
 
   it("emits exactly one request when a pending question arrives after both trackers are evicted", () => {
@@ -4492,20 +5333,27 @@ describe("CodexLogMonitor", () => {
     // and not duplicated by initializingUserInputs' deferred-emit firing on
     // top of an inline one.
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/target"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-      '{"type":"event_msg","payload":{"type":"task_complete"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/target"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+        '{"type":"event_msg","payload":{"type":"task_complete"}}',
+      ].join("\n") + "\n"
+    );
 
     const states = [];
     const requests = [];
-    monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
-      states.push({ sid, state, event });
-    }, {
-      onUserInputRequest: (...args) => requests.push(args),
-    });
+    monitor = new CodexLogMonitor(
+      makeConfig(tmpDir),
+      (sid, state, event) => {
+        states.push({ sid, state, event });
+      },
+      {
+        onUserInputRequest: (...args) => requests.push(args),
+      }
+    );
     monitor._findCodexWriterPid = () => null;
 
     monitor._poll();
@@ -4521,23 +5369,33 @@ describe("CodexLogMonitor", () => {
 
     assert.strictEqual(monitor._tracked.has(testFile), false);
     assert.strictEqual(monitor._retiredTracked.has(testFile), false);
-    assert.strictEqual(monitor._readPositions.has(testFile), true, "the ledger must survive double eviction");
+    assert.strictEqual(
+      monitor._readPositions.has(testFile),
+      true,
+      "the ledger must survive double eviction"
+    );
     states.length = 0;
     requests.length = 0;
 
-    fs.appendFileSync(testFile, JSON.stringify({
-      type: "response_item",
-      payload: {
-        type: "function_call",
-        name: "request_user_input",
-        call_id: "call_after_double_eviction",
-        arguments: JSON.stringify({ questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }] }),
-      },
-    }) + "\n");
+    fs.appendFileSync(
+      testFile,
+      JSON.stringify({
+        type: "response_item",
+        payload: {
+          type: "function_call",
+          name: "request_user_input",
+          call_id: "call_after_double_eviction",
+          arguments: JSON.stringify({
+            questions: [{ id: "q", header: "Choice", question: "Pick one", options: [] }],
+          }),
+        },
+      }) + "\n"
+    );
     monitor._poll();
 
     assert.deepStrictEqual(
-      states.filter((entry) => entry.sid === EXPECTED_SID), [],
+      states.filter((entry) => entry.sid === EXPECTED_SID),
+      [],
       "the historical turn must not replay"
     );
     assert.strictEqual(requests.length, 1, "the fresh request must fire exactly once");
@@ -4547,9 +5405,11 @@ describe("CodexLogMonitor", () => {
 
   it("preserves an incomplete JSONL record across 150-file tracker churn", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile,
+    fs.writeFileSync(
+      testFile,
       '{"type":"session_meta","payload":{"cwd":"/target"}}\n' +
-      '{"type":"event_msg","payload":{"type":"task_');
+        '{"type":"event_msg","payload":{"type":"task_'
+    );
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
       events.push({ sid, state, event });
@@ -4569,20 +5429,28 @@ describe("CodexLogMonitor", () => {
 
     fs.appendFileSync(testFile, 'started"}}\n');
     monitor._poll();
-    assert.deepStrictEqual(events.filter((entry) => entry.sid === EXPECTED_SID), [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(
+      events.filter((entry) => entry.sid === EXPECTED_SID),
+      [
+        {
+          sid: EXPECTED_SID,
+          state: "thinking",
+          event: "event_msg:task_started",
+        },
+      ]
+    );
   });
 
   it("silently rebaselines a truncated rollout after its rich trackers are evicted", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/old"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-      '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/old"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+        '{"type":"response_item","payload":{"type":"function_call","name":"shell_command"}}',
+      ].join("\n") + "\n"
+    );
 
     const events = [];
     monitor = new CodexLogMonitor(makeConfig(tmpDir), (sid, state, event) => {
@@ -4602,23 +5470,32 @@ describe("CodexLogMonitor", () => {
 
     fs.writeFileSync(testFile, '{"type":"session_meta","payload":{"cwd":"/replacement"}}\n');
     monitor._poll();
-    assert.deepStrictEqual(events.filter((entry) => entry.sid === EXPECTED_SID), []);
+    assert.deepStrictEqual(
+      events.filter((entry) => entry.sid === EXPECTED_SID),
+      []
+    );
 
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     for (let i = 0; i < 10 && events.length === 0; i++) monitor._poll();
-    assert.deepStrictEqual(events.filter((entry) => entry.sid === EXPECTED_SID), [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(
+      events.filter((entry) => entry.sid === EXPECTED_SID),
+      [
+        {
+          sid: EXPECTED_SID,
+          state: "thinking",
+          event: "event_msg:task_started",
+        },
+      ]
+    );
   });
 
   it("silently rebaselines a replaced rollout after its rich trackers are evicted", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    const initial = [
-      '{"type":"session_meta","payload":{"cwd":"/old"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-    ].join("\n") + "\n";
+    const initial =
+      [
+        '{"type":"session_meta","payload":{"cwd":"/old"}}',
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+      ].join("\n") + "\n";
     fs.writeFileSync(testFile, initial);
 
     const events = [];
@@ -4640,49 +5517,65 @@ describe("CodexLogMonitor", () => {
     // Replace the inode with a larger file whose valid events begin exactly
     // at the old offset. Offset-only recovery would replay these records.
     const replacement = path.join(dateDir, "replacement.jsonl");
-    fs.writeFileSync(replacement, " ".repeat(Buffer.byteLength(initial)) + [
-      '{"type":"session_meta","payload":{"cwd":"/replacement"}}',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      replacement,
+      " ".repeat(Buffer.byteLength(initial)) +
+        [
+          '{"type":"session_meta","payload":{"cwd":"/replacement"}}',
+          '{"type":"event_msg","payload":{"type":"task_started"}}',
+        ].join("\n") +
+        "\n"
+    );
     fs.renameSync(replacement, testFile);
     monitor._poll();
-    assert.deepStrictEqual(events.filter((entry) => entry.sid === EXPECTED_SID), []);
+    assert.deepStrictEqual(
+      events.filter((entry) => entry.sid === EXPECTED_SID),
+      []
+    );
 
     fs.appendFileSync(testFile, '{"type":"event_msg","payload":{"type":"task_started"}}\n');
     for (let i = 0; i < 10 && events.length === 0; i++) monitor._poll();
-    assert.deepStrictEqual(events.filter((entry) => entry.sid === EXPECTED_SID), [{
-      sid: EXPECTED_SID,
-      state: "thinking",
-      event: "event_msg:task_started",
-    }]);
+    assert.deepStrictEqual(
+      events.filter((entry) => entry.sid === EXPECTED_SID),
+      [
+        {
+          sid: EXPECTED_SID,
+          state: "thinking",
+          event: "event_msg:task_started",
+        },
+      ]
+    );
   });
 
   it("includes token_count context usage in backfill snapshots", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const oldTimestamp = new Date(Date.now() - 60 * 1000).toISOString();
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        timestamp: oldTimestamp,
-        type: "session_meta",
-        payload: { cwd: "/tmp" },
-      }),
-      JSON.stringify({
-        timestamp: oldTimestamp,
-        type: "event_msg",
-        payload: { type: "task_started" },
-      }),
-      JSON.stringify({
-        timestamp: oldTimestamp,
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          info: {
-            last_token_usage: { total_tokens: 50000 },
-            model_context_window: 200000,
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          timestamp: oldTimestamp,
+          type: "session_meta",
+          payload: { cwd: "/tmp" },
+        }),
+        JSON.stringify({
+          timestamp: oldTimestamp,
+          type: "event_msg",
+          payload: { type: "task_started" },
+        }),
+        JSON.stringify({
+          timestamp: oldTimestamp,
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            info: {
+              last_token_usage: { total_tokens: 50000 },
+              model_context_window: 200000,
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 60 * 1000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -4707,24 +5600,27 @@ describe("CodexLogMonitor", () => {
   it("emits token_count metadata when backfill has context usage but no sustained state", () => {
     const testFile = path.join(dateDir, TEST_FILENAME);
     const oldTimestamp = new Date(Date.now() - 60 * 1000).toISOString();
-    fs.writeFileSync(testFile, [
-      JSON.stringify({
-        timestamp: oldTimestamp,
-        type: "session_meta",
-        payload: { cwd: "/tmp" },
-      }),
-      JSON.stringify({
-        timestamp: oldTimestamp,
-        type: "event_msg",
-        payload: {
-          type: "token_count",
-          info: {
-            last_token_usage: { total_tokens: 64027 },
-            model_context_window: 258400,
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({
+          timestamp: oldTimestamp,
+          type: "session_meta",
+          payload: { cwd: "/tmp" },
+        }),
+        JSON.stringify({
+          timestamp: oldTimestamp,
+          type: "event_msg",
+          payload: {
+            type: "token_count",
+            info: {
+              last_token_usage: { total_tokens: 64027 },
+              model_context_window: 258400,
+            },
           },
-        },
-      }),
-    ].join("\n") + "\n");
+        }),
+      ].join("\n") + "\n"
+    );
     const oldTime = new Date(Date.now() - 60 * 1000);
     fs.utimesSync(testFile, oldTime, oldTime);
 
@@ -4749,11 +5645,14 @@ describe("CodexLogMonitor", () => {
 
   it("should handle corrupted JSON lines gracefully", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      'THIS IS NOT JSON',
-      '{"type":"event_msg","payload":{"type":"task_started"}}',
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        "THIS IS NOT JSON",
+        '{"type":"event_msg","payload":{"type":"task_started"}}',
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -4772,17 +5671,20 @@ describe("CodexLogMonitor", () => {
 
   it("should map shell function_call to working without inferring codex-permission", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "shell_command",
-          arguments: JSON.stringify({ command: "rm -rf node_modules" }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "shell_command",
+            arguments: JSON.stringify({ command: "rm -rf node_modules" }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -4794,26 +5696,35 @@ describe("CodexLogMonitor", () => {
 
     setTimeout(() => {
       assert.deepStrictEqual(states, ["idle", "working"]);
-      assert.ok(!states.includes("codex-permission"), "JSONL must not synthesize approval notifications");
+      assert.ok(
+        !states.includes("codex-permission"),
+        "JSONL must not synthesize approval notifications"
+      );
       done();
     }, 2300);
   });
 
   it("should keep command completion and guardian activity as working signals", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/tmp" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "shell_command",
-          arguments: JSON.stringify({ command: "npm run build" }),
-        },
-      }),
-      JSON.stringify({ type: "event_msg", payload: { type: "guardian_assessment", status: "in_progress" } }),
-      JSON.stringify({ type: "event_msg", payload: { type: "exec_command_end" } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/tmp" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "shell_command",
+            arguments: JSON.stringify({ command: "npm run build" }),
+          },
+        }),
+        JSON.stringify({
+          type: "event_msg",
+          payload: { type: "guardian_assessment", status: "in_progress" },
+        }),
+        JSON.stringify({ type: "event_msg", payload: { type: "exec_command_end" } }),
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -4831,21 +5742,24 @@ describe("CodexLogMonitor", () => {
 
   it("should map explicit escalated exec_command JSONL records to working only", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "exec_command",
-          arguments: JSON.stringify({
-            cmd: "git push",
-            sandbox_permissions: "require_escalated",
-            justification: "needs network",
-          }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/foo" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "exec_command",
+            arguments: JSON.stringify({
+              cmd: "git push",
+              sandbox_permissions: "require_escalated",
+              justification: "needs network",
+            }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const states = [];
@@ -4863,17 +5777,20 @@ describe("CodexLogMonitor", () => {
 
   it("should map non-shell function_call records to working without approval detail", (_, done) => {
     const testFile = path.join(dateDir, TEST_FILENAME);
-    fs.writeFileSync(testFile, [
-      JSON.stringify({ type: "session_meta", payload: { cwd: "/tmp" } }),
-      JSON.stringify({
-        type: "response_item",
-        payload: {
-          type: "function_call",
-          name: "web_search",
-          arguments: JSON.stringify({ query: "private-query-marker" }),
-        },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      testFile,
+      [
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/tmp" } }),
+        JSON.stringify({
+          type: "response_item",
+          payload: {
+            type: "function_call",
+            name: "web_search",
+            arguments: JSON.stringify({ query: "private-query-marker" }),
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     const config = makeConfig(tmpDir);
     const observed = [];
@@ -4884,7 +5801,10 @@ describe("CodexLogMonitor", () => {
     monitor.start();
 
     setTimeout(() => {
-      assert.deepStrictEqual(observed.map((entry) => entry.state), ["idle", "working"]);
+      assert.deepStrictEqual(
+        observed.map((entry) => entry.state),
+        ["idle", "working"]
+      );
       assert.strictEqual(observed[1].event, "response_item:function_call");
       assert.strictEqual(observed[1].extra.recapIsWebSearch, true);
       assert.strictEqual(JSON.stringify(observed[1].extra).includes("private-query-marker"), false);
@@ -4897,10 +5817,13 @@ describe("CodexLogMonitor", () => {
     it("captures sessionTitle on next state emit after turn_context", (_, done) => {
       const testFile = path.join(dateDir, TEST_FILENAME);
       // turn_context carries the summary; session_meta (emitted after) triggers idle
-      fs.writeFileSync(testFile, [
-        '{"type":"turn_context","payload":{"summary":"Fix auth bug"}}',
-        '{"type":"session_meta","payload":{"cwd":"/projects/foo"}}',
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          '{"type":"turn_context","payload":{"summary":"Fix auth bug"}}',
+          '{"type":"session_meta","payload":{"cwd":"/projects/foo"}}',
+        ].join("\n") + "\n"
+      );
 
       const config = makeConfig(tmpDir);
       monitor = new CodexLogMonitor(config, (sid, state, event, extra) => {
@@ -4913,10 +5836,13 @@ describe("CodexLogMonitor", () => {
 
     it("ignores 'none' placeholder summary", (_, done) => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        '{"type":"turn_context","payload":{"summary":"none"}}',
-        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          '{"type":"turn_context","payload":{"summary":"none"}}',
+          '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        ].join("\n") + "\n"
+      );
 
       const config = makeConfig(tmpDir);
       monitor = new CodexLogMonitor(config, (sid, state, event, extra) => {
@@ -4929,10 +5855,13 @@ describe("CodexLogMonitor", () => {
 
     it("ignores 'auto' placeholder summary", (_, done) => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        '{"type":"turn_context","payload":{"summary":"auto"}}',
-        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          '{"type":"turn_context","payload":{"summary":"auto"}}',
+          '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+        ].join("\n") + "\n"
+      );
 
       const config = makeConfig(tmpDir);
       monitor = new CodexLogMonitor(config, (sid, state, event, extra) => {
@@ -4947,13 +5876,16 @@ describe("CodexLogMonitor", () => {
       // Writing turn_context alone (with no followed mapped event) must NOT
       // trigger _onStateChange. Title delivery rides on the next mapped event.
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        '{"type":"turn_context","payload":{"summary":"Title Only"}}',
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        ['{"type":"turn_context","payload":{"summary":"Title Only"}}'].join("\n") + "\n"
+      );
 
       const config = makeConfig(tmpDir);
       let emittedCount = 0;
-      monitor = new CodexLogMonitor(config, () => { emittedCount++; });
+      monitor = new CodexLogMonitor(config, () => {
+        emittedCount++;
+      });
       monitor.start();
 
       // Give the monitor a poll cycle (pollIntervalMs=100ms) to prove nothing fires
@@ -4965,12 +5897,15 @@ describe("CodexLogMonitor", () => {
 
     it("updates sessionTitle when a later turn_context replaces an earlier one", (_, done) => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        '{"type":"turn_context","payload":{"summary":"Old Title"}}',
-        '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
-        '{"type":"turn_context","payload":{"summary":"New Title"}}',
-        '{"type":"event_msg","payload":{"type":"task_started"}}',
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          '{"type":"turn_context","payload":{"summary":"Old Title"}}',
+          '{"type":"session_meta","payload":{"cwd":"/tmp"}}',
+          '{"type":"turn_context","payload":{"summary":"New Title"}}',
+          '{"type":"event_msg","payload":{"type":"task_started"}}',
+        ].join("\n") + "\n"
+      );
 
       const config = makeConfig(tmpDir);
       const observed = [];
@@ -4987,21 +5922,36 @@ describe("CodexLogMonitor", () => {
 
     it("issue #1103: re-sends a restored index title after another title source displaced it", () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, JSON.stringify({
-        type: "session_meta", payload: { cwd: "/projects/title-fixture" },
-      }) + "\n");
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({
+          type: "session_meta",
+          payload: { cwd: "/projects/title-fixture" },
+        }) + "\n"
+      );
       const events = [];
-      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), { codexDir: tmpDir });
+      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), {
+        codexDir: tmpDir,
+      });
       monitor._poll();
       const tracked = monitor._tracked.get(testFile);
       let before = { state: tracked.lastState, at: tracked.lastEventTime, offset: tracked.offset };
       events.length = 0;
-      fs.writeFileSync(path.join(tmpDir, "session_index.jsonl"), JSON.stringify({
-        id: EXPECTED_SID.slice("codex:".length), thread_name: "A",
-      }) + "\n");
+      fs.writeFileSync(
+        path.join(tmpDir, "session_index.jsonl"),
+        JSON.stringify({
+          id: EXPECTED_SID.slice("codex:".length),
+          thread_name: "A",
+        }) + "\n"
+      );
       monitor._poll();
-      assert.deepStrictEqual(events, [[EXPECTED_SID, null, "session_index:title", { sessionTitle: "A" }]]);
-      assert.deepStrictEqual({ state: tracked.lastState, at: tracked.lastEventTime, offset: tracked.offset }, before);
+      assert.deepStrictEqual(events, [
+        [EXPECTED_SID, null, "session_index:title", { sessionTitle: "A" }],
+      ]);
+      assert.deepStrictEqual(
+        { state: tracked.lastState, at: tracked.lastEventTime, offset: tracked.offset },
+        before
+      );
       assert.strictEqual(tracked.sessionTitle, "A");
       events.length = 0;
       monitor._poll();
@@ -5011,25 +5961,43 @@ describe("CodexLogMonitor", () => {
       assert.strictEqual(events.length, 0, "missing index must not erase a known title");
       assert.strictEqual(tracked.sessionTitle, "A");
       // _extractSessionTitle() displaces via summary; adjust if that source is removed.
-      fs.appendFileSync(testFile, [
-        { type: "turn_context", payload: { summary: "detailed" } },
-        { type: "event_msg", payload: { type: "task_started" } },
-      ].map((record) => JSON.stringify(record)).join("\n") + "\n");
+      fs.appendFileSync(
+        testFile,
+        [
+          { type: "turn_context", payload: { summary: "detailed" } },
+          { type: "event_msg", payload: { type: "task_started" } },
+        ]
+          .map((record) => JSON.stringify(record))
+          .join("\n") + "\n"
+      );
       monitor._poll();
       before = { state: tracked.lastState, at: tracked.lastEventTime, offset: tracked.offset };
       events.length = 0;
-      fs.writeFileSync(path.join(tmpDir, "session_index.jsonl"), JSON.stringify({
-        id: EXPECTED_SID.slice("codex:".length), thread_name: "A",
-      }) + "\n");
+      fs.writeFileSync(
+        path.join(tmpDir, "session_index.jsonl"),
+        JSON.stringify({
+          id: EXPECTED_SID.slice("codex:".length),
+          thread_name: "A",
+        }) + "\n"
+      );
       monitor._poll();
-      assert.deepStrictEqual(events, [[EXPECTED_SID, null, "session_index:title", { sessionTitle: "A" }]]);
-      assert.deepStrictEqual({ state: tracked.lastState, at: tracked.lastEventTime, offset: tracked.offset }, before);
+      assert.deepStrictEqual(events, [
+        [EXPECTED_SID, null, "session_index:title", { sessionTitle: "A" }],
+      ]);
+      assert.deepStrictEqual(
+        { state: tracked.lastState, at: tracked.lastEventTime, offset: tracked.offset },
+        before
+      );
       events.length = 0;
       monitor._poll();
       assert.deepStrictEqual(events, []);
-      fs.writeFileSync(path.join(tmpDir, "session_index.jsonl"), JSON.stringify({
-        id: EXPECTED_SID.slice("codex:".length), thread_name: "Renamed title",
-      }) + "\n");
+      fs.writeFileSync(
+        path.join(tmpDir, "session_index.jsonl"),
+        JSON.stringify({
+          id: EXPECTED_SID.slice("codex:".length),
+          thread_name: "Renamed title",
+        }) + "\n"
+      );
       monitor._poll();
       assert.strictEqual(events.length, 1);
       assert.strictEqual(events[0][3].sessionTitle, "Renamed title");
@@ -5037,36 +6005,64 @@ describe("CodexLogMonitor", () => {
 
     it("issue #1103: does not repeat an index title after tracker retirement and reattachment", () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n");
-      fs.writeFileSync(path.join(tmpDir, "session_index.jsonl"), JSON.stringify({
-        id: EXPECTED_SID.slice("codex:".length), thread_name: "A",
-      }) + "\n");
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n"
+      );
+      fs.writeFileSync(
+        path.join(tmpDir, "session_index.jsonl"),
+        JSON.stringify({
+          id: EXPECTED_SID.slice("codex:".length),
+          thread_name: "A",
+        }) + "\n"
+      );
       const events = [];
-      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), { codexDir: tmpDir });
+      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), {
+        codexDir: tmpDir,
+      });
       monitor._findCodexWriterPid = () => null;
       monitor._poll();
-      assert.deepStrictEqual(events.filter((entry) => entry[2] === "session_index:title"), [
-        [EXPECTED_SID, null, "session_index:title", { sessionTitle: "A" }],
-      ]);
+      assert.deepStrictEqual(
+        events.filter((entry) => entry[2] === "session_index:title"),
+        [[EXPECTED_SID, null, "session_index:title", { sessionTitle: "A" }]]
+      );
       monitor._retireTrackedFile(testFile, monitor._tracked.get(testFile));
       assert.strictEqual(monitor._tracked.has(testFile), false);
       events.length = 0;
       monitor._poll();
       assert.strictEqual(monitor._tracked.has(testFile), true);
-      assert.strictEqual(monitor._retiredTracked.has(testFile), false, "ordinary reattachment must consume the retired record");
-      assert.deepStrictEqual(events, [], "an unchanged title must remain delivered after reattachment");
+      assert.strictEqual(
+        monitor._retiredTracked.has(testFile),
+        false,
+        "ordinary reattachment must consume the retired record"
+      );
+      assert.deepStrictEqual(
+        events,
+        [],
+        "an unchanged title must remain delivered after reattachment"
+      );
     });
 
     it("issue #1103: prefers the active tracker when startup recovery leaves a retired copy", () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
       const indexFile = path.join(tmpDir, "session_index.jsonl");
-      const writeTitle = (title) => fs.writeFileSync(indexFile, JSON.stringify({
-        id: EXPECTED_SID.slice("codex:".length), thread_name: title,
-      }) + "\n");
-      fs.writeFileSync(testFile, JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n");
+      const writeTitle = (title) =>
+        fs.writeFileSync(
+          indexFile,
+          JSON.stringify({
+            id: EXPECTED_SID.slice("codex:".length),
+            thread_name: title,
+          }) + "\n"
+        );
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n"
+      );
       writeTitle("A");
       const events = [];
-      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), { codexDir: tmpDir });
+      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), {
+        codexDir: tmpDir,
+      });
       monitor._findCodexWriterPid = () => null;
       monitor._poll();
       const active = monitor._tracked.get(testFile);
@@ -5076,7 +6072,9 @@ describe("CodexLogMonitor", () => {
       events.length = 0;
       writeTitle("B");
       monitor._poll();
-      assert.deepStrictEqual(events, [[EXPECTED_SID, null, "session_index:title", { sessionTitle: "B" }]]);
+      assert.deepStrictEqual(events, [
+        [EXPECTED_SID, null, "session_index:title", { sessionTitle: "B" }],
+      ]);
       assert.strictEqual(active.sessionTitle, "B");
       assert.strictEqual(active.reportedIndexTitle, "B");
       assert.strictEqual(retired.sessionTitle, "A");
@@ -5090,13 +6088,23 @@ describe("CodexLogMonitor", () => {
     it("issue #1103: refreshes an observed retired tracker title without reattachment", () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
       const indexFile = path.join(tmpDir, "session_index.jsonl");
-      const writeTitle = (title) => fs.writeFileSync(indexFile, JSON.stringify({
-        id: EXPECTED_SID.slice("codex:".length), thread_name: title,
-      }) + "\n");
-      fs.writeFileSync(testFile, JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n");
+      const writeTitle = (title) =>
+        fs.writeFileSync(
+          indexFile,
+          JSON.stringify({
+            id: EXPECTED_SID.slice("codex:".length),
+            thread_name: title,
+          }) + "\n"
+        );
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n"
+      );
       writeTitle("A");
       const events = [];
-      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), { codexDir: tmpDir });
+      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), {
+        codexDir: tmpDir,
+      });
       monitor._findCodexWriterPid = () => null;
       monitor._poll();
       monitor._retireTrackedFile(testFile, monitor._tracked.get(testFile));
@@ -5107,7 +6115,9 @@ describe("CodexLogMonitor", () => {
       writeTitle("B");
       monitor._poll();
       assert.strictEqual(monitor._tracked.has(testFile), false);
-      assert.deepStrictEqual(events, [[EXPECTED_SID, null, "session_index:title", { sessionTitle: "B" }]]);
+      assert.deepStrictEqual(events, [
+        [EXPECTED_SID, null, "session_index:title", { sessionTitle: "B" }],
+      ]);
       assert.strictEqual(retired.sessionTitle, "B");
       assert.strictEqual(retired.reportedIndexTitle, "B");
       events.length = 0;
@@ -5118,48 +6128,74 @@ describe("CodexLogMonitor", () => {
     it("issue #1103: separately delivers an index title read by a lifecycle event in the same poll", () => {
       const testFile = path.join(dateDir, TEST_FILENAME);
       const indexFile = path.join(tmpDir, "session_index.jsonl");
-      fs.writeFileSync(testFile, JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n");
-      fs.writeFileSync(indexFile, JSON.stringify({ id: EXPECTED_SID.slice("codex:".length), thread_name: "A" }) + "\n");
+      fs.writeFileSync(
+        testFile,
+        JSON.stringify({ type: "session_meta", payload: { cwd: "/projects/title-fixture" } }) + "\n"
+      );
+      fs.writeFileSync(
+        indexFile,
+        JSON.stringify({ id: EXPECTED_SID.slice("codex:".length), thread_name: "A" }) + "\n"
+      );
       const events = [];
-      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), { codexDir: tmpDir });
+      monitor = new CodexLogMonitor(makeConfig(tmpDir), (...args) => events.push(args), {
+        codexDir: tmpDir,
+      });
       monitor._findCodexWriterPid = () => null;
       monitor._poll();
       events.length = 0;
-      fs.writeFileSync(indexFile, JSON.stringify({ id: EXPECTED_SID.slice("codex:".length), thread_name: "B" }) + "\n");
-      fs.appendFileSync(testFile, JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n");
+      fs.writeFileSync(
+        indexFile,
+        JSON.stringify({ id: EXPECTED_SID.slice("codex:".length), thread_name: "B" }) + "\n"
+      );
+      fs.appendFileSync(
+        testFile,
+        JSON.stringify({ type: "event_msg", payload: { type: "task_started" } }) + "\n"
+      );
       monitor._poll();
       const lifecycle = events.filter((entry) => entry[2] === "event_msg:task_started");
       assert.strictEqual(lifecycle.length, 1);
       assert.strictEqual(lifecycle[0][3].sessionTitle, "B");
-      assert.deepStrictEqual(events.filter((entry) => entry[2] === "session_index:title"), [
-        [EXPECTED_SID, null, "session_index:title", { sessionTitle: "B" }],
-      ]);
+      assert.deepStrictEqual(
+        events.filter((entry) => entry[2] === "session_index:title"),
+        [[EXPECTED_SID, null, "session_index:title", { sessionTitle: "B" }]]
+      );
     });
 
     it("uses Codex /rename thread_name from session_index.jsonl", (_, done) => {
       const testFile = path.join(dateDir, TEST_FILENAME);
-      fs.writeFileSync(testFile, [
-        '{"type":"turn_context","payload":{"summary":"Auto Summary"}}',
-        '{"type":"session_meta","payload":{"cwd":"/projects/foo"}}',
-      ].join("\n") + "\n");
+      fs.writeFileSync(
+        testFile,
+        [
+          '{"type":"turn_context","payload":{"summary":"Auto Summary"}}',
+          '{"type":"session_meta","payload":{"cwd":"/projects/foo"}}',
+        ].join("\n") + "\n"
+      );
       const codexDir = fs.mkdtempSync(path.join(os.tmpdir(), "codex-index-"));
-      fs.writeFileSync(path.join(codexDir, "session_index.jsonl"), [
-        JSON.stringify({
-          id: "019d23d4-f1a9-7633-b9c7-758327137228",
-          thread_name: "요구사항개선",
-        }),
-      ].join("\n") + "\n", "utf8");
+      fs.writeFileSync(
+        path.join(codexDir, "session_index.jsonl"),
+        [
+          JSON.stringify({
+            id: "019d23d4-f1a9-7633-b9c7-758327137228",
+            thread_name: "요구사항개선",
+          }),
+        ].join("\n") + "\n",
+        "utf8"
+      );
 
       const config = makeConfig(tmpDir);
-      monitor = new CodexLogMonitor(config, (sid, state, event, extra) => {
-        if (state !== "idle") return;
-        try {
-          assert.strictEqual(extra.sessionTitle, "요구사항개선");
-          done();
-        } finally {
-          fs.rmSync(codexDir, { recursive: true, force: true });
-        }
-      }, { codexDir });
+      monitor = new CodexLogMonitor(
+        config,
+        (sid, state, event, extra) => {
+          if (state !== "idle") return;
+          try {
+            assert.strictEqual(extra.sessionTitle, "요구사항개선");
+            done();
+          } finally {
+            fs.rmSync(codexDir, { recursive: true, force: true });
+          }
+        },
+        { codexDir }
+      );
       monitor.start();
     });
   });

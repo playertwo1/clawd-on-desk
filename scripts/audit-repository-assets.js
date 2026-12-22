@@ -17,9 +17,26 @@ const KNOWN_TARGETS = new Set([
   "linux-arm64",
 ]);
 const BINARY_MEDIA_EXTENSIONS = new Set([
-  ".apng", ".avi", ".dll", ".dylib", ".exe", ".gif", ".ico", ".jpeg",
-  ".jpg", ".m4v", ".mkv", ".mov", ".mp3", ".mp4", ".node", ".png",
-  ".so", ".svg", ".webm", ".webp",
+  ".apng",
+  ".avi",
+  ".dll",
+  ".dylib",
+  ".exe",
+  ".gif",
+  ".ico",
+  ".jpeg",
+  ".jpg",
+  ".m4v",
+  ".mkv",
+  ".mov",
+  ".mp3",
+  ".mp4",
+  ".node",
+  ".png",
+  ".so",
+  ".svg",
+  ".webm",
+  ".webp",
 ]);
 const FAT_MACHO_MAGICS = new Map([
   [0xcafebabe, { endian: "be", recordBytes: 20 }],
@@ -32,7 +49,9 @@ const FAT_MACHO_MAGICS = new Map([
 const MAX_FAT_MACHO_ARCHITECTURES = 8;
 
 function normalizePath(value) {
-  return String(value || "").replace(/\\/g, "/").replace(/^\.\/+/, "");
+  return String(value || "")
+    .replace(/\\/g, "/")
+    .replace(/^\.\/+/, "");
 }
 
 function globToRegExp(glob) {
@@ -174,11 +193,15 @@ function parseBatchObjectSizes(output, expectedCount) {
   }
   return lines.map((line, index) => {
     if (!/^\d+$/.test(line)) {
-      throw new Error(`git cat-file returned a non-numeric size for object #${index}: ${JSON.stringify(line)}`);
+      throw new Error(
+        `git cat-file returned a non-numeric size for object #${index}: ${JSON.stringify(line)}`
+      );
     }
     const value = Number(line);
     if (!Number.isSafeInteger(value) || value < 0) {
-      throw new Error(`git cat-file returned an unsafe object size for object #${index}: ${JSON.stringify(line)}`);
+      throw new Error(
+        `git cat-file returned an unsafe object size for object #${index}: ${JSON.stringify(line)}`
+      );
     }
     return value;
   });
@@ -212,7 +235,12 @@ function readProspectiveTrackedTree(repoRoot) {
   fs.mkdirSync(env.GIT_OBJECT_DIRECTORY, { recursive: true });
   try {
     execFileSync("git", ["read-tree", "HEAD"], { cwd: repoRoot, env, stdio: "ignore" });
-    execFileSync("git", ["add", "-A"], { cwd: repoRoot, env, stdio: "ignore", maxBuffer: 64 * MIB });
+    execFileSync("git", ["add", "-A"], {
+      cwd: repoRoot,
+      env,
+      stdio: "ignore",
+      maxBuffer: 64 * MIB,
+    });
 
     const raw = execFileSync("git", ["ls-files", "-s", "-z"], {
       cwd: repoRoot,
@@ -255,14 +283,15 @@ function readProspectiveTrackedTree(repoRoot) {
 }
 
 function walkFiles(root, options = {}) {
-  const excluded = new Set(options.excludedDirectories || [
-    ".git", ".worktrees", "dist", "node_modules",
-  ]);
+  const excluded = new Set(
+    options.excludedDirectories || [".git", ".worktrees", "dist", "node_modules"]
+  );
   const files = [];
   if (!fs.existsSync(root)) return files;
 
   function visit(current, relative) {
-    const entries = fs.readdirSync(current, { withFileTypes: true })
+    const entries = fs
+      .readdirSync(current, { withFileTypes: true })
       .sort((a, b) => compareText(a.name, b.name));
     for (const entry of entries) {
       const rel = normalizePath(relative ? `${relative}/${entry.name}` : entry.name);
@@ -311,14 +340,15 @@ function buildSourcePackageManifest(repoRoot, build, revision) {
     appSources.set("package.json", { path: "package.json", fullPath: implicitPackageJson });
   }
 
-  const files = stableSort(Array.from(appSources.values()), (file) => file.path)
-    .map((file) => packageEntry(
+  const files = stableSort(Array.from(appSources.values()), (file) => file.path).map((file) =>
+    packageEntry(
       file.fullPath,
       file.path,
       `app/${file.path}`,
       "build.files",
-      matchesAnyGlob(file.path, unpackGlobs),
-    ));
+      matchesAnyGlob(file.path, unpackGlobs)
+    )
+  );
 
   const extraResources = (build.extraResources || []).map((entry) => ({
     from: normalizePath(entry && entry.from),
@@ -331,23 +361,27 @@ function buildSourcePackageManifest(repoRoot, build, revision) {
     if (!fs.existsSync(from)) continue;
     const stat = fs.statSync(from);
     if (stat.isFile()) {
-      files.push(packageEntry(
-        from,
-        entry.from,
-        `resources/${entry.to || path.posix.basename(entry.from)}`,
-        "extraResources",
-        false,
-      ));
+      files.push(
+        packageEntry(
+          from,
+          entry.from,
+          `resources/${entry.to || path.posix.basename(entry.from)}`,
+          "extraResources",
+          false
+        )
+      );
       continue;
     }
     for (const child of walkFiles(from, { excludedDirectories: [] })) {
-      files.push(packageEntry(
-        child.fullPath,
-        `${entry.from}/${child.path}`,
-        `resources/${entry.to}/${child.path}`,
-        "extraResources",
-        false,
-      ));
+      files.push(
+        packageEntry(
+          child.fullPath,
+          `${entry.from}/${child.path}`,
+          `resources/${entry.to}/${child.path}`,
+          "extraResources",
+          false
+        )
+      );
     }
   }
 
@@ -364,9 +398,9 @@ function buildSourcePackageManifest(repoRoot, build, revision) {
 }
 
 function buildExtractedPackageManifest(packageRoot, target, revision) {
-  const files = walkFiles(packageRoot, { excludedDirectories: [] }).map((file) => (
+  const files = walkFiles(packageRoot, { excludedDirectories: [] }).map((file) =>
     packageEntry(file.fullPath, file.path, file.path, "extracted-package", false)
-  ));
+  );
   return {
     schemaVersion: 1,
     revision,
@@ -399,13 +433,14 @@ function resolvePolicy(policy, filePath) {
         pattern,
       };
     })
-    .sort((a, b) => (
-      b.literalPrefixCharacters - a.literalPrefixCharacters
-      || b.literalCharacters - a.literalCharacters
-      || a.wildcards - b.wildcards
-      || b.pattern.length - a.pattern.length
-      || compareText(a.pattern, b.pattern)
-    ));
+    .sort(
+      (a, b) =>
+        b.literalPrefixCharacters - a.literalPrefixCharacters ||
+        b.literalCharacters - a.literalCharacters ||
+        a.wildcards - b.wildcards ||
+        b.pattern.length - a.pattern.length ||
+        compareText(a.pattern, b.pattern)
+    );
   return matchingRules.length ? matchingRules[0].rule : null;
 }
 
@@ -443,11 +478,13 @@ function validatePolicy(policy) {
       errors.push(`policy.thresholds.${key} must be a finite positive integer`);
     }
   }
-  if (Number.isSafeInteger(thresholds.trackedMediaWarningBytes)
-    && thresholds.trackedMediaWarningBytes > 0
-    && Number.isSafeInteger(thresholds.trackedMediaHardBytes)
-    && thresholds.trackedMediaHardBytes > 0
-    && thresholds.trackedMediaWarningBytes >= thresholds.trackedMediaHardBytes) {
+  if (
+    Number.isSafeInteger(thresholds.trackedMediaWarningBytes) &&
+    thresholds.trackedMediaWarningBytes > 0 &&
+    Number.isSafeInteger(thresholds.trackedMediaHardBytes) &&
+    thresholds.trackedMediaHardBytes > 0 &&
+    thresholds.trackedMediaWarningBytes >= thresholds.trackedMediaHardBytes
+  ) {
     errors.push(
       "policy.thresholds.trackedMediaWarningBytes must be less than policy.thresholds.trackedMediaHardBytes"
     );
@@ -481,8 +518,9 @@ function aggregateBy(items, key) {
     current.bytes += item.bytes;
     groups.set(name, current);
   }
-  return Array.from(groups.values())
-    .sort((a, b) => b.bytes - a.bytes || compareText(a.name, b.name));
+  return Array.from(groups.values()).sort(
+    (a, b) => b.bytes - a.bytes || compareText(a.name, b.name)
+  );
 }
 
 function groupDuplicates(items, hashKey, pathKey) {
@@ -519,7 +557,10 @@ function inspectNativeBuffer(buffer) {
 
   if (buffer[0] === 0x4d && buffer[1] === 0x5a && buffer.length >= 0x40) {
     const peOffset = buffer.readUInt32LE(0x3c);
-    if (peOffset + 6 <= buffer.length && buffer.toString("ascii", peOffset, peOffset + 4) === "PE\0\0") {
+    if (
+      peOffset + 6 <= buffer.length &&
+      buffer.toString("ascii", peOffset, peOffset + 4) === "PE\0\0"
+    ) {
       const machine = buffer.readUInt16LE(peOffset + 4);
       if (machine === 0x8664) return { os: "windows", arch: "x64", format: "pe" };
       if (machine === 0xaa64) return { os: "windows", arch: "arm64", format: "pe" };
@@ -543,12 +584,16 @@ function inspectNativeBuffer(buffer) {
     if (count === 0 || count > MAX_FAT_MACHO_ARCHITECTURES || headerBytes > buffer.length) {
       return null;
     }
-    const architectures = stableSort(Array.from(new Set(
-      Array.from({ length: count }, (_, index) => {
-        const offset = 8 + index * fatMagic.recordBytes;
-        return darwinArchForCpuType(readUInt32(buffer, offset, fatMagic.endian));
-      }),
-    )));
+    const architectures = stableSort(
+      Array.from(
+        new Set(
+          Array.from({ length: count }, (_, index) => {
+            const offset = 8 + index * fatMagic.recordBytes;
+            return darwinArchForCpuType(readUInt32(buffer, offset, fatMagic.endian));
+          })
+        )
+      )
+    );
     return {
       os: "darwin",
       arch: architectures.length === 1 ? architectures[0] : "universal",
@@ -584,10 +629,14 @@ function targetTaggedInPath(filePath) {
 }
 
 function isNativeCandidate(file) {
-  const basename = path.posix.basename(normalizePath(file.packagePath || file.sourcePath)).toLowerCase();
-  return basename === "cc-connect-clawd"
-    || basename === "cc-connect-clawd.exe"
-    || [".dll", ".dylib", ".exe", ".node", ".so"].includes(path.posix.extname(basename));
+  const basename = path.posix
+    .basename(normalizePath(file.packagePath || file.sourcePath))
+    .toLowerCase();
+  return (
+    basename === "cc-connect-clawd" ||
+    basename === "cc-connect-clawd.exe" ||
+    [".dll", ".dylib", ".exe", ".node", ".so"].includes(path.posix.extname(basename))
+  );
 }
 
 function findForeignNativeFiles(manifest, repoRoot, packageRoot) {
@@ -603,11 +652,11 @@ function findForeignNativeFiles(manifest, repoRoot, packageRoot) {
     if (fullPath && fs.existsSync(fullPath)) inspected = inspectNativeFile(fullPath);
     if (!namedCandidate && !inspected) continue;
     const tagged = targetTaggedInPath(file.packagePath) || targetTaggedInPath(file.sourcePath);
-    const inspectedArchitectures = inspected
-      ? (inspected.architectures || [inspected.arch])
-      : [];
+    const inspectedArchitectures = inspected ? inspected.architectures || [inspected.arch] : [];
     const inspectedTargets = inspectedArchitectures.map((arch) => `${inspected.os}-${arch}`);
-    const detectedTargets = stableSort(Array.from(new Set([tagged, ...inspectedTargets].filter(Boolean))));
+    const detectedTargets = stableSort(
+      Array.from(new Set([tagged, ...inspectedTargets].filter(Boolean)))
+    );
     if (detectedTargets.some((detected) => detected !== manifest.target)) {
       foreign.push({
         packagePath: file.packagePath,
@@ -620,8 +669,12 @@ function findForeignNativeFiles(manifest, repoRoot, packageRoot) {
 }
 
 function duplicateIsExempt(duplicate, manifest, policy) {
-  const sourceByPackagePath = new Map(manifest.files.map((file) => [file.packagePath, file.sourcePath]));
-  const sources = duplicate.paths.map((packagePath) => sourceByPackagePath.get(packagePath) || packagePath);
+  const sourceByPackagePath = new Map(
+    manifest.files.map((file) => [file.packagePath, file.sourcePath])
+  );
+  const sources = duplicate.paths.map(
+    (packagePath) => sourceByPackagePath.get(packagePath) || packagePath
+  );
   return (policy.duplicatePayloadExemptions || []).some((entry) => {
     const expected = stableSort((entry.paths || []).map(normalizePath));
     return JSON.stringify(expected) === JSON.stringify(stableSort(sources));
@@ -678,11 +731,17 @@ function analyzeAudit({
   }
 
   for (const file of trackedFiles) {
-    const largeMedia = file.bytes > Number(thresholds.largeTrackedBinaryMediaBytes || Infinity)
-      && isBinaryMediaFile(file);
+    const largeMedia =
+      file.bytes > Number(thresholds.largeTrackedBinaryMediaBytes || Infinity) &&
+      isBinaryMediaFile(file);
     if (largeMedia) {
       const resolved = resolvePolicy(policy, file.path);
-      if (!resolved || !resolved.owner || resolved.owner === "unknown" || !policy.owners[resolved.owner]) {
+      if (
+        !resolved ||
+        !resolved.owner ||
+        resolved.owner === "unknown" ||
+        !policy.owners[resolved.owner]
+      ) {
         findings.push({
           level: "error",
           rule: "large-tracked-file-owned",
@@ -691,8 +750,10 @@ function analyzeAudit({
         });
       }
     }
-    if (file.path.startsWith("bin/cc-connect-clawd/")
-      && /(?:^|\/)cc-connect-clawd(?:\.exe)?$/i.test(file.path)) {
+    if (
+      file.path.startsWith("bin/cc-connect-clawd/") &&
+      /(?:^|\/)cc-connect-clawd(?:\.exe)?$/i.test(file.path)
+    ) {
       findings.push({
         level: "error",
         rule: "sidecar-executable-untracked",
@@ -706,7 +767,11 @@ function analyzeAudit({
   for (const file of manifest.files) {
     const source = normalizePath(file.sourcePath);
     const packaged = normalizePath(file.packagePath);
-    if (source.startsWith("assets/source/") || packaged.includes("/assets/source/") || packaged.startsWith("assets/source/")) {
+    if (
+      source.startsWith("assets/source/") ||
+      packaged.includes("/assets/source/") ||
+      packaged.startsWith("assets/source/")
+    ) {
       findings.push({
         level: "error",
         rule: "source-assets-not-packaged",
@@ -752,14 +817,16 @@ function analyzeAudit({
   const packagedDuplicates = groupDuplicates(
     manifest.files,
     (file) => file.sha256,
-    (file) => file.packagePath,
+    (file) => file.packagePath
   ).map((duplicate) => ({
     ...duplicate,
     exempt: duplicateIsExempt(duplicate, manifest, policy),
   }));
   for (const duplicate of packagedDuplicates) {
-    if (duplicate.bytes > Number(thresholds.duplicatePackagedPayloadWarningBytes || Infinity)
-      && !duplicate.exempt) {
+    if (
+      duplicate.bytes > Number(thresholds.duplicatePackagedPayloadWarningBytes || Infinity) &&
+      !duplicate.exempt
+    ) {
       findings.push({
         level: "warning",
         rule: "duplicate-packaged-payload",
@@ -779,25 +846,27 @@ function analyzeAudit({
       addedBytes,
       addedRatio,
     };
-    if (addedBytes > Number(thresholds.artifactGrowthWarningBytes || Infinity)
-      || (addedRatio !== null && addedRatio > Number(thresholds.artifactGrowthWarningRatio || Infinity))) {
+    if (
+      addedBytes > Number(thresholds.artifactGrowthWarningBytes || Infinity) ||
+      (addedRatio !== null &&
+        addedRatio > Number(thresholds.artifactGrowthWarningRatio || Infinity))
+    ) {
       findings.push({
         level: "warning",
         rule: "package-growth-budget",
-        message: `Package manifest grew by ${addedBytes} bytes`
-          + `${addedRatio === null ? "" : ` (${(addedRatio * 100).toFixed(2)}%)`}.`,
+        message:
+          `Package manifest grew by ${addedBytes} bytes` +
+          `${addedRatio === null ? "" : ` (${(addedRatio * 100).toFixed(2)}%)`}.`,
       });
     }
   }
 
-  const sortedFindings = findings.sort((a, b) => (
-    compareText(a.level, b.level)
-    || compareText(a.rule, b.rule)
-    || compareText(
-      a.path || (a.paths || []).join("\0"),
-      b.path || (b.paths || []).join("\0"),
-    )
-  ));
+  const sortedFindings = findings.sort(
+    (a, b) =>
+      compareText(a.level, b.level) ||
+      compareText(a.rule, b.rule) ||
+      compareText(a.path || (a.paths || []).join("\0"), b.path || (b.paths || []).join("\0"))
+  );
 
   return {
     schemaVersion: 1,
@@ -808,14 +877,15 @@ function analyzeAudit({
       mediaBytes: trackedMediaBytes,
       byTopLevel: aggregateBy(trackedFiles, (file) => file.topLevel),
       byExtension: aggregateBy(trackedFiles, (file) => file.extension),
-      largestFiles: trackedFiles.slice()
+      largestFiles: trackedFiles
+        .slice()
         .sort((a, b) => b.bytes - a.bytes || compareText(a.path, b.path))
         .slice(0, 50)
         .map(({ path: filePath, bytes, gitBlob }) => ({ path: filePath, bytes, gitBlob })),
       duplicateBlobs: groupDuplicates(
         trackedFiles,
         (file) => file.gitBlob,
-        (file) => file.path,
+        (file) => file.path
       ),
     },
     package: {
@@ -850,38 +920,48 @@ function parseArgs(argv) {
     else throw new Error(`Unknown argument: ${value}`);
   }
   if (args.prospective && args.packageRoot) {
-    throw new Error("--prospective audits the tracked tree and cannot be combined with --package-root");
+    throw new Error(
+      "--prospective audits the tracked tree and cannot be combined with --package-root"
+    );
   }
   if (args.packageRoot && !args.target) {
     throw new Error("--package-root requires --target");
   }
   if (args.target && !KNOWN_TARGETS.has(args.target)) {
-    throw new Error(`Unsupported target ${args.target}; expected one of ${Array.from(KNOWN_TARGETS).join(", ")}`);
+    throw new Error(
+      `Unsupported target ${args.target}; expected one of ${Array.from(KNOWN_TARGETS).join(", ")}`
+    );
   }
   return args;
 }
 
 function runAudit(options = {}) {
   const repoRoot = path.resolve(options.repoRoot || path.join(__dirname, ".."));
-  const policyPath = path.resolve(options.policyPath || path.join(repoRoot, "tools", "repository-asset-policy.json"));
+  const policyPath = path.resolve(
+    options.policyPath || path.join(repoRoot, "tools", "repository-asset-policy.json")
+  );
   const outputDir = path.resolve(repoRoot, options.output || "dist/repository-asset-audit");
   const packageRoot = options.packageRoot ? path.resolve(repoRoot, options.packageRoot) : null;
   const revision = options.revision || readRevision(repoRoot);
-  const trackedFiles = options.trackedFiles
-    || (options.prospective ? readProspectiveTrackedTree(repoRoot) : readTrackedTree(repoRoot));
+  const trackedFiles =
+    options.trackedFiles ||
+    (options.prospective ? readProspectiveTrackedTree(repoRoot) : readTrackedTree(repoRoot));
   const policy = options.policy || JSON.parse(fs.readFileSync(policyPath, "utf8"));
   const build = options.build || readPackageConfig(repoRoot);
-  const manifest = options.manifest || (packageRoot
-    ? buildExtractedPackageManifest(packageRoot, options.target, revision)
-    : buildSourcePackageManifest(repoRoot, build, revision));
+  const manifest =
+    options.manifest ||
+    (packageRoot
+      ? buildExtractedPackageManifest(packageRoot, options.target, revision)
+      : buildSourcePackageManifest(repoRoot, build, revision));
   if (options.target && !manifest.target) manifest.target = options.target;
   let baselinePackageBytes = options.baselinePackageBytes;
   if (baselinePackageBytes === undefined && options.baselineManifest) {
     const baselinePath = path.resolve(repoRoot, options.baselineManifest);
     const baseline = JSON.parse(fs.readFileSync(baselinePath, "utf8"));
-    baselinePackageBytes = baseline.package && Number.isFinite(baseline.package.bytes)
-      ? baseline.package.bytes
-      : (baseline.files || []).reduce((sum, file) => sum + Number(file.bytes || 0), 0);
+    baselinePackageBytes =
+      baseline.package && Number.isFinite(baseline.package.bytes)
+        ? baseline.package.bytes
+        : (baseline.files || []).reduce((sum, file) => sum + Number(file.bytes || 0), 0);
   }
   const report = analyzeAudit({
     trackedFiles,
@@ -895,11 +975,15 @@ function runAudit(options = {}) {
 
   fs.mkdirSync(outputDir, { recursive: true });
   fs.writeFileSync(path.join(outputDir, "package-manifest.json"), stableJson(manifest), "utf8");
-  fs.writeFileSync(path.join(outputDir, "tracked-large-files.json"), stableJson({
-    schemaVersion: 1,
-    revision,
-    files: report.tracked.largestFiles,
-  }), "utf8");
+  fs.writeFileSync(
+    path.join(outputDir, "tracked-large-files.json"),
+    stableJson({
+      schemaVersion: 1,
+      revision,
+      files: report.tracked.largestFiles,
+    }),
+    "utf8"
+  );
   fs.writeFileSync(path.join(outputDir, "audit-report.json"), stableJson(report), "utf8");
 
   return { report, manifest, outputDir };
@@ -908,28 +992,32 @@ function runAudit(options = {}) {
 function printSummary(report) {
   const warnings = report.findings.filter((finding) => finding.level === "warning");
   const errors = report.findings.filter((finding) => finding.level === "error");
-  process.stdout.write([
-    `Repository asset audit @ ${report.revision}${report.prospective ? " (prospective working tree)" : ""}`,
-    `Tracked: ${report.tracked.files} files, ${report.tracked.bytes} bytes (${formatMiB(report.tracked.bytes)} MiB)`,
-    `Tracked binary/media: ${report.tracked.mediaBytes} bytes (${formatMiB(report.tracked.mediaBytes)} MiB)`,
-    `Package manifest (${report.package.scope}): ${report.package.files} files, ${report.package.bytes} bytes (${formatMiB(report.package.bytes)} MiB)`,
-    `Findings: ${errors.length} error(s), ${warnings.length} warning(s)`,
-    ...report.findings.map((finding) => {
-      const location = finding.path || (finding.paths || []).join(", ");
-      return `${finding.level.toUpperCase()} ${finding.rule}`
-        + `${location ? ` ${location}` : ""}: ${finding.message}`;
-    }),
-    "",
-  ].join("\n"));
+  process.stdout.write(
+    [
+      `Repository asset audit @ ${report.revision}${report.prospective ? " (prospective working tree)" : ""}`,
+      `Tracked: ${report.tracked.files} files, ${report.tracked.bytes} bytes (${formatMiB(report.tracked.bytes)} MiB)`,
+      `Tracked binary/media: ${report.tracked.mediaBytes} bytes (${formatMiB(report.tracked.mediaBytes)} MiB)`,
+      `Package manifest (${report.package.scope}): ${report.package.files} files, ${report.package.bytes} bytes (${formatMiB(report.package.bytes)} MiB)`,
+      `Findings: ${errors.length} error(s), ${warnings.length} warning(s)`,
+      ...report.findings.map((finding) => {
+        const location = finding.path || (finding.paths || []).join(", ");
+        return (
+          `${finding.level.toUpperCase()} ${finding.rule}` +
+          `${location ? ` ${location}` : ""}: ${finding.message}`
+        );
+      }),
+      "",
+    ].join("\n")
+  );
 }
 
 function printHelp() {
   process.stdout.write(
-    "Usage: node scripts/audit-repository-assets.js [--output DIR] [--prospective] "
-    + "[--baseline-manifest PREVIOUS_JSON] "
-    + "[--package-root EXTRACTED_DIR --target windows-x64|windows-arm64|darwin-x64|darwin-arm64|linux-x64]\n"
-    + "  --prospective  audit the tree that would be committed from the working tree\n"
-    + "                 (HEAD + non-ignored changes), not just the committed HEAD\n",
+    "Usage: node scripts/audit-repository-assets.js [--output DIR] [--prospective] " +
+      "[--baseline-manifest PREVIOUS_JSON] " +
+      "[--package-root EXTRACTED_DIR --target windows-x64|windows-arm64|darwin-x64|darwin-arm64|linux-x64]\n" +
+      "  --prospective  audit the tree that would be committed from the working tree\n" +
+      "                 (HEAD + non-ignored changes), not just the committed HEAD\n"
   );
 }
 
@@ -942,7 +1030,9 @@ if (require.main === module) {
     }
     const { report, outputDir } = runAudit(args);
     printSummary(report);
-    process.stdout.write(`Reports: ${normalizePath(path.relative(path.join(__dirname, ".."), outputDir))}\n`);
+    process.stdout.write(
+      `Reports: ${normalizePath(path.relative(path.join(__dirname, ".."), outputDir))}\n`
+    );
     process.exit(report.findings.some((finding) => finding.level === "error") ? 1 : 0);
   } catch (error) {
     process.stderr.write(`Repository asset audit failed: ${error.message}\n`);

@@ -32,19 +32,47 @@ class FakeWindow {
     this.destroyCount = 0;
     this.handlers = new Map();
   }
-  isDestroyed() { return this.destroyed; }
-  isVisible() { return this.visible; }
-  isFocused() { return this.focused; }
-  show() { this.visible = true; this.shownCount += 1; }
-  hide() { this.visible = false; this.hiddenCount += 1; }
-  focus() { this.focused = true; }
-  destroy() { this.destroyed = true; this.destroyCount += 1; }
-  getOpacity() { return this.opacity; }
-  setOpacity(value) { this.opacity = value; this.opacityCalls.push(value); }
-  setIgnoreMouseEvents(value) { this.ignoreMouseCalls.push(value); }
-  setBounds(bounds) { this.boundsCalls.push({ ...bounds }); }
+  isDestroyed() {
+    return this.destroyed;
+  }
+  isVisible() {
+    return this.visible;
+  }
+  isFocused() {
+    return this.focused;
+  }
+  show() {
+    this.visible = true;
+    this.shownCount += 1;
+  }
+  hide() {
+    this.visible = false;
+    this.hiddenCount += 1;
+  }
+  focus() {
+    this.focused = true;
+  }
+  destroy() {
+    this.destroyed = true;
+    this.destroyCount += 1;
+  }
+  getOpacity() {
+    return this.opacity;
+  }
+  setOpacity(value) {
+    this.opacity = value;
+    this.opacityCalls.push(value);
+  }
+  setIgnoreMouseEvents(value) {
+    this.ignoreMouseCalls.push(value);
+  }
+  setBounds(bounds) {
+    this.boundsCalls.push({ ...bounds });
+  }
   setMenuBarVisibility() {}
-  on(event, handler) { this.handlers.set(event, handler); }
+  on(event, handler) {
+    this.handlers.set(event, handler);
+  }
   emit(event, ...args) {
     const handler = this.handlers.get(event);
     if (handler) handler(...args);
@@ -71,20 +99,23 @@ function harness(options = {}) {
   const quick = createDashboardQuickMode({
     platform: options.platform || "darwin",
     electron: {
-      BaseWindow: class {
-        constructor(opts) {
-          const win = new FakeWindow("quick");
-          win.opts = opts;
-          if (options.onQuickFocus) {
-            const focus = win.focus.bind(win);
-            win.focus = () => { focus(); options.onQuickFocus(); };
-          }
-          if (options.quickShowThrows) {
-            win.show = () => { throw new Error("native show failed"); };
-          }
-          created.push(win);
-          return win;
+      BaseWindow: function BaseWindow(opts) {
+        const win = new FakeWindow("quick");
+        win.opts = opts;
+        if (options.onQuickFocus) {
+          const focus = win.focus.bind(win);
+          win.focus = () => {
+            focus();
+            options.onQuickFocus();
+          };
         }
+        if (options.quickShowThrows) {
+          win.show = () => {
+            throw new Error("native show failed");
+          };
+        }
+        created.push(win);
+        return win;
       },
     },
     t: (key) => key,
@@ -94,9 +125,12 @@ function harness(options = {}) {
     focusSession: options.focusSession || (() => ({ reason: "submitted" })),
     getNormalWindow: () => (options.noNormal ? null : normal),
     getWebContents: () => webContents,
-    ensurePage: () => { ensurePageCalls += 1; return options.noPage ? null : {}; },
-    getQuickHostBounds: options.getQuickHostBounds
-      || (() => ({ x: 10, y: 20, width: 480, height: 600 })),
+    ensurePage: () => {
+      ensurePageCalls += 1;
+      return options.noPage ? null : {};
+    },
+    getQuickHostBounds:
+      options.getQuickHostBounds || (() => ({ x: 10, y: 20, width: 480, height: 600 })),
     attachViewTo: (win) => {
       const name = win === normal ? "normal" : "quick";
       attachments.push(name);
@@ -120,7 +154,13 @@ function harness(options = {}) {
   };
 }
 
-const focusable = (id) => ({ id, canFocus: true, displayTitle: `T ${id}`, agentName: "Codex", badge: "idle" });
+const focusable = (id) => ({
+  id,
+  canFocus: true,
+  displayTitle: `T ${id}`,
+  agentName: "Codex",
+  badge: "idle",
+});
 const snapshotOf = (...ids) => ({
   sessions: ids.map(focusable),
   groups: [{ host: "local", ids }],
@@ -133,26 +173,47 @@ function nativeOriginHarness() {
   let foreground = "source-A";
   let sourceUsable = true;
   const restores = [];
-  const focus = createOriginFocus({ platform: "win32", bindings: {
-    foreground: () => foreground,
-    hwndOf: (win) => win.name,
-    same: (a, b) => a === b,
-    pid: () => 17,
-    visible: () => true,
-    minimized: (hwnd) => hwnd.startsWith("source") && !sourceUsable,
-    setForeground: (hwnd) => { restores.push(hwnd); foreground = hwnd; return true; },
-  } });
-  const h = harness({
-    platform: "win32", snapshot: snapshotOf("s1"), originFocus: focus,
-    onAttach: (name) => { if (name === "quick") foreground = "quick"; },
-    onQuickFocus: () => { foreground = "quick"; },
+  const focus = createOriginFocus({
+    platform: "win32",
+    bindings: {
+      foreground: () => foreground,
+      hwndOf: (win) => win.name,
+      same: (a, b) => a === b,
+      pid: () => 17,
+      visible: () => true,
+      minimized: (hwnd) => hwnd.startsWith("source") && !sourceUsable,
+      setForeground: (hwnd) => {
+        restores.push(hwnd);
+        foreground = hwnd;
+        return true;
+      },
+    },
   });
-  h.normal.focus = () => { h.normal.focused = true; foreground = "normal"; };
+  const h = harness({
+    platform: "win32",
+    snapshot: snapshotOf("s1"),
+    originFocus: focus,
+    onAttach: (name) => {
+      if (name === "quick") foreground = "quick";
+    },
+    onQuickFocus: () => {
+      foreground = "quick";
+    },
+  });
+  h.normal.focus = () => {
+    h.normal.focused = true;
+    foreground = "normal";
+  };
   return {
-    ...h, restores,
+    ...h,
+    restores,
     foreground: () => foreground,
-    setForeground: (value) => { foreground = value; },
-    disableSource: () => { sourceUsable = false; },
+    setForeground: (value) => {
+      foreground = value;
+    },
+    disableSource: () => {
+      sourceUsable = false;
+    },
     arm() {
       const round = h.quick.show();
       h.quick.enter({ revision: round.revision, busy: false });
@@ -268,10 +329,24 @@ test("a refused borrowed editor still returns or cleans up on lifecycle exits", 
     assert.equal(h.quick.isShown(), false, reason);
     assert.equal(h.quick.isParked(), false, reason);
     assert.equal(h.normal.opacity, 1, reason);
-    assert.ok(h.sent.some(message => message.channel === "dashboard:quick-dismissed"
-      && message.payload.revision === refused.revision), reason);
-    assert.equal(h.quick.dismissFromRenderer({ revision: refused.revision }).status, "stale", reason);
-    assert.equal(h.restores.includes("source-A"), ["navigation", "page-gone"].includes(reason), reason);
+    assert.ok(
+      h.sent.some(
+        (message) =>
+          message.channel === "dashboard:quick-dismissed" &&
+          message.payload.revision === refused.revision
+      ),
+      reason
+    );
+    assert.equal(
+      h.quick.dismissFromRenderer({ revision: refused.revision }).status,
+      "stale",
+      reason
+    );
+    assert.equal(
+      h.restores.includes("source-A"),
+      ["navigation", "page-gone"].includes(reason),
+      reason
+    );
   }
 });
 
@@ -283,7 +358,11 @@ test("a reused borrow whose host disappeared never arms a newly created empty wi
     if (lost === "destroyed") h.quickWindow().destroyed = true;
     else h.quickWindow().visible = false;
     h.quick.enter({ revision: replacement.revision, busy: false });
-    assert.equal(h.quick.ready({ revision: replacement.revision, busy: false }).status, "error", lost);
+    assert.equal(
+      h.quick.ready({ revision: replacement.revision, busy: false }).status,
+      "error",
+      lost
+    );
     assert.equal(h.quick.isReady(), false, lost);
     assert.equal(h.quick.isShown(), false, lost);
     assert.equal(h.quick.isParked(), false, lost);
@@ -536,7 +615,10 @@ test("submitted is handed off once and never hides the quick host early", () => 
   const calls = [];
   const h = harness({
     snapshot: snapshotOf("s1"),
-    focusSession: (id, opts) => { calls.push([id, opts.requestSource]); return true; },
+    focusSession: (id, opts) => {
+      calls.push([id, opts.requestSource]);
+      return true;
+    },
   });
   const started = h.quick.show();
   h.quick.enter({ revision: started.revision, busy: false });
@@ -559,10 +641,22 @@ test("submitted is handed off once and never hides the quick host early", () => 
 
 test("a session that left the snapshot keeps its digit but cannot be activated", () => {
   let snapshot = snapshotOf("s1", "s2");
-  const h = harness({ snapshot: { get sessions() { return snapshot.sessions; }, get groups() { return snapshot.groups; } } });
+  const h = harness({
+    snapshot: {
+      get sessions() {
+        return snapshot.sessions;
+      },
+      get groups() {
+        return snapshot.groups;
+      },
+    },
+  });
   const started = h.quick.show();
   const entered = h.quick.enter({ revision: started.revision, busy: false });
-  assert.deepEqual(entered.entries.map((e) => e.id), ["s1", "s2"]);
+  assert.deepEqual(
+    entered.entries.map((e) => e.id),
+    ["s1", "s2"]
+  );
   h.quick.ready({ revision: started.revision });
   h.quickWindow().focused = true;
 
@@ -571,7 +665,10 @@ test("a session that left the snapshot keeps its digit but cannot be activated",
   h.quick.broadcastSessionSnapshot(snapshot);
 
   const update = h.sent.filter((m) => m.channel === "dashboard:quick-entries").pop();
-  assert.deepEqual(update.payload.entries.map((e) => e.id), ["s1", "s2"]);
+  assert.deepEqual(
+    update.payload.entries.map((e) => e.id),
+    ["s1", "s2"]
+  );
   assert.equal(update.payload.entries[0].canFocus, false, "tombstone");
   assert.equal(
     h.quick.activate({ sessionId: "s1", revision: started.revision }).reason,
@@ -652,7 +749,10 @@ test("the borrowed foreground is returned on cancel but not after a jump", () =>
   const restores = [];
   const originFocus = {
     capture: () => "origin-hwnd",
-    restore: (origin) => { restores.push(origin); return true; },
+    restore: (origin) => {
+      restores.push(origin);
+      return true;
+    },
   };
 
   const cancel = harness({ snapshot: snapshotOf("s1"), platform: "win32", originFocus });
@@ -698,7 +798,10 @@ test("an accepted round cannot activate before it is ready", () => {
   h.quick.ready({ revision: started.revision });
   h.quickWindow().focused = true;
   assert.equal(h.quick.isReady(), true);
-  assert.equal(h.quick.activate({ sessionId: "s1", revision: started.revision }).status, "submitted");
+  assert.equal(
+    h.quick.activate({ sessionId: "s1", revision: started.revision }).status,
+    "submitted"
+  );
 });
 
 test("an in-place round must also be ready before it can activate", () => {
@@ -712,7 +815,10 @@ test("an in-place round must also be ready before it can activate", () => {
   );
 
   h.quick.ready({ revision: started.revision });
-  assert.equal(h.quick.activate({ sessionId: "s1", revision: started.revision }).status, "submitted");
+  assert.equal(
+    h.quick.activate({ sessionId: "s1", revision: started.revision }).status,
+    "submitted"
+  );
 });
 
 test("editing that starts before ready abandons the round without transferring", () => {
@@ -828,11 +934,7 @@ test("a failed attach rolls the attachment back to the ordinary host", () => {
   const result = h.quick.ready({ revision: started.revision });
 
   assert.equal(result.status, "error");
-  assert.deepEqual(
-    h.attachments.at(-1),
-    "normal",
-    "the page is re-parented, not left orphaned"
-  );
+  assert.deepEqual(h.attachments.at(-1), "normal", "the page is re-parented, not left orphaned");
   assert.deepEqual(h.normal.opacityCalls, [0, 1]);
   assert.deepEqual(h.normal.ignoreMouseCalls, [true, false]);
   assert.equal(h.quick.isShown(), false);

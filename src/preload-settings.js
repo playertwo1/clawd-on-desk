@@ -38,7 +38,8 @@ const { contextBridge, ipcRenderer } = require("electron");
 const DISCORD_DEFAULT_APP_ID_FLAG = "--discord-default-app-id-present=";
 const discordDefaultAppIdArg = process.argv.find((a) => a.startsWith(DISCORD_DEFAULT_APP_ID_FLAG));
 const discordDefaultAppIdPresent =
-  !!discordDefaultAppIdArg && discordDefaultAppIdArg.slice(DISCORD_DEFAULT_APP_ID_FLAG.length) === "1";
+  !!discordDefaultAppIdArg &&
+  discordDefaultAppIdArg.slice(DISCORD_DEFAULT_APP_ID_FLAG.length) === "1";
 
 const listeners = new Set();
 const shortcutFailureListeners = new Set();
@@ -58,32 +59,56 @@ const officialThemeProgressListeners = new Set();
 let pendingRequestedTab = null;
 ipcRenderer.on("settings-changed", (_event, payload) => {
   for (const cb of listeners) {
-    try { cb(payload); } catch (err) { console.warn("settings onChanged listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("settings onChanged listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("shortcut-failures-changed", (_event, payload) => {
   for (const cb of shortcutFailureListeners) {
-    try { cb(payload); } catch (err) { console.warn("shortcut failure listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("shortcut failure listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("shortcut-record-key", (_event, payload) => {
   for (const cb of shortcutRecordKeyListeners) {
-    try { cb(payload); } catch (err) { console.warn("shortcut record listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("shortcut record listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("remoteSsh:status-changed", (_event, payload) => {
   for (const cb of remoteSshStatusListeners) {
-    try { cb(payload); } catch (err) { console.warn("remoteSsh status listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("remoteSsh status listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("remoteSsh:progress", (_event, payload) => {
   for (const cb of remoteSshProgressListeners) {
-    try { cb(payload); } catch (err) { console.warn("remoteSsh progress listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("remoteSsh progress listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("remoteApproval:status-changed", (_event, payload) => {
   for (const cb of remoteApprovalStatusListeners) {
-    try { cb(payload); } catch (err) { console.warn("remote approval status listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("remote approval status listener threw:", err);
+    }
   }
 });
 // Fired by the settings-window runtime whenever the window's effective text
@@ -91,49 +116,85 @@ ipcRenderer.on("remoteApproval:status-changed", (_event, payload) => {
 // committed percent lives main-side, so the slider must re-pull it.
 ipcRenderer.on("settings:text-scale-context-changed", () => {
   for (const cb of textScaleContextListeners) {
-    try { cb(); } catch (err) { console.warn("text scale context listener threw:", err); }
+    try {
+      cb();
+    } catch (err) {
+      console.warn("text scale context listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:size-context-changed", () => {
   for (const cb of sizeContextListeners) {
-    try { cb(); } catch (err) { console.warn("size context listener threw:", err); }
+    try {
+      cb();
+    } catch (err) {
+      console.warn("size context listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:quota-ring-providers-changed", (_event, providers) => {
   for (const cb of quotaRingProvidersListeners) {
-    try { cb(providers); } catch (err) { console.warn("quota provider listener threw:", err); }
+    try {
+      cb(providers);
+    } catch (err) {
+      console.warn("quota provider listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:deepseek-balance-status-changed", (_event, status) => {
   for (const cb of deepseekBalanceStatusListeners) {
-    try { cb(status); } catch (err) { console.warn("DeepSeek balance status listener threw:", err); }
+    try {
+      cb(status);
+    } catch (err) {
+      console.warn("DeepSeek balance status listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:agent-activity", (_event, payload) => {
   for (const cb of agentActivityListeners) {
-    try { cb(payload); } catch (err) { console.warn("agent activity listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("agent activity listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:recap-changed", () => {
   for (const cb of recapChangedListeners) {
-    try { cb(); } catch (err) { console.warn("recap changed listener threw:", err); }
+    try {
+      cb();
+    } catch (err) {
+      console.warn("recap changed listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:update-check-status", (_event, payload) => {
   for (const cb of updateCheckStatusListeners) {
-    try { cb(payload); } catch (err) { console.warn("update check status listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("update check status listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("settings:select-tab", (_event, tab) => {
   if (typeof tab !== "string") return;
   pendingRequestedTab = tab;
   for (const cb of requestedTabListeners) {
-    try { cb(tab); } catch (err) { console.warn("settings requested-tab listener threw:", err); }
+    try {
+      cb(tab);
+    } catch (err) {
+      console.warn("settings requested-tab listener threw:", err);
+    }
   }
 });
 ipcRenderer.on("officialTheme:progress", (_event, payload) => {
   for (const cb of officialThemeProgressListeners) {
-    try { cb(payload); } catch (err) { console.warn("official theme progress listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("official theme progress listener threw:", err);
+    }
   }
 });
 
@@ -163,7 +224,8 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   disconnectKimiQuota: () => ipcRenderer.invoke("settings:kimi-quota-disconnect"),
   forgetKimiQuotaCredential: () => ipcRenderer.invoke("settings:kimi-quota-forget"),
   getDeepseekBalanceStatus: () => ipcRenderer.invoke("settings:deepseek-balance-status"),
-  connectDeepseekBalance: (apiKey) => ipcRenderer.invoke("settings:deepseek-balance-connect", { apiKey }),
+  connectDeepseekBalance: (apiKey) =>
+    ipcRenderer.invoke("settings:deepseek-balance-connect", { apiKey }),
   reconnectDeepseekBalance: () => ipcRenderer.invoke("settings:deepseek-balance-reconnect"),
   disconnectDeepseekBalance: () => ipcRenderer.invoke("settings:deepseek-balance-disconnect"),
   forgetDeepseekBalanceCredential: () => ipcRenderer.invoke("settings:deepseek-balance-forget"),
@@ -176,7 +238,8 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   getShortcutFailures: () => ipcRenderer.invoke("settings:getShortcutFailures"),
   getAnimationOverridesData: () => ipcRenderer.invoke("settings:get-animation-overrides-data"),
   openThemeAssetsDir: () => ipcRenderer.invoke("settings:open-theme-assets-dir"),
-  previewAnimationOverride: (payload) => ipcRenderer.invoke("settings:preview-animation-override", payload),
+  previewAnimationOverride: (payload) =>
+    ipcRenderer.invoke("settings:preview-animation-override", payload),
   previewReaction: (payload) => ipcRenderer.invoke("settings:preview-reaction", payload),
   pickSoundFile: (payload) => ipcRenderer.invoke("settings:pick-sound-file", payload),
   previewSound: (payload) => ipcRenderer.invoke("settings:preview-sound", payload),
@@ -200,7 +263,8 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   },
   exportAnimationOverrides: () => ipcRenderer.invoke("settings:export-animation-overrides"),
   importAnimationOverrides: () => ipcRenderer.invoke("settings:import-animation-overrides"),
-  enterShortcutRecording: (actionId) => ipcRenderer.invoke("settings:enterShortcutRecording", actionId),
+  enterShortcutRecording: (actionId) =>
+    ipcRenderer.invoke("settings:enterShortcutRecording", actionId),
   exitShortcutRecording: () => ipcRenderer.invoke("settings:exitShortcutRecording"),
   update: (key, value) => ipcRenderer.invoke("settings:update", { key, value }),
   testQuotaNotification: () => ipcRenderer.invoke("settings:quota-test-notification"),
@@ -208,12 +272,15 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   command: (action, payload) => ipcRenderer.invoke("settings:command", { action, payload }),
   openDashboard: () => ipcRenderer.send("settings:open-dashboard"),
   listAgents: () => ipcRenderer.invoke("settings:list-agents"),
-  pickAgentDiscoveryPath: (kind) => ipcRenderer.invoke("settings:pick-agent-discovery-path", { kind }),
+  pickAgentDiscoveryPath: (kind) =>
+    ipcRenderer.invoke("settings:pick-agent-discovery-path", { kind }),
   getClaudeConfigDirs: () => ipcRenderer.invoke("settings:claude-config-dirs"),
   pickClaudeConfigDir: () => ipcRenderer.invoke("settings:pick-claude-config-dir"),
-  detectAgentInstallations: (opts) => ipcRenderer.invoke("settings:detect-agent-installations", opts),
+  detectAgentInstallations: (opts) =>
+    ipcRenderer.invoke("settings:detect-agent-installations", opts),
   getDshNotices: () => ipcRenderer.invoke("settings:dsh-notices"),
-  acknowledgeDshNotice: (profile, id) => ipcRenderer.invoke("settings:dsh-notice-ack", { profile, id }),
+  acknowledgeDshNotice: (profile, id) =>
+    ipcRenderer.invoke("settings:dsh-notice-ack", { profile, id }),
   getAboutInfo: () => ipcRenderer.invoke("settings:get-about-info"),
   checkForUpdates: () => ipcRenderer.invoke("settings:check-for-updates"),
   clearUpdateError: () => ipcRenderer.invoke("settings:clear-update-error"),
@@ -225,7 +292,8 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   listOfficialThemes: () => ipcRenderer.invoke("settings:list-official-themes"),
   installOfficialTheme: (themeId) => ipcRenderer.invoke("settings:install-official-theme", themeId),
   cancelOfficialThemeInstall: () => ipcRenderer.invoke("settings:cancel-official-theme-install"),
-  uninstallOfficialTheme: (themeId) => ipcRenderer.invoke("settings:uninstall-official-theme", themeId),
+  uninstallOfficialTheme: (themeId) =>
+    ipcRenderer.invoke("settings:uninstall-official-theme", themeId),
   confirmUninstallOfficialTheme: (themeId) =>
     ipcRenderer.invoke("settings:confirm-uninstall-official-theme", themeId),
   onOfficialThemeProgress: (cb) => {
@@ -239,8 +307,7 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   openCodexPetsDir: () => ipcRenderer.invoke("settings:open-codex-pets-dir"),
   importCodexPetZip: () => ipcRenderer.invoke("settings:import-codex-pet-zip"),
   removeCodexPet: (themeId) => ipcRenderer.invoke("settings:remove-codex-pet", themeId),
-  confirmRemoveTheme: (themeId) =>
-    ipcRenderer.invoke("settings:confirm-remove-theme", themeId),
+  confirmRemoveTheme: (themeId) => ipcRenderer.invoke("settings:confirm-remove-theme", themeId),
   getMobileConnectionInfo: () => ipcRenderer.invoke("settings:mobile-connection-info"),
   getMobileDevices: () => ipcRenderer.invoke("settings:mobile-devices"),
   revokeMobileDevice: (id) => ipcRenderer.invoke("settings:revoke-mobile-device", id),
@@ -273,7 +340,11 @@ contextBridge.exposeInMainWorld("settingsAPI", {
   onAnimationPreviewPosterReady: (cb) => {
     if (typeof cb !== "function") return () => {};
     const listener = (_event, payload) => {
-      try { cb(payload); } catch (err) { console.warn("animation preview poster listener threw:", err); }
+      try {
+        cb(payload);
+      } catch (err) {
+        console.warn("animation preview poster listener threw:", err);
+      }
     };
     ipcRenderer.on("settings:animation-preview-poster-ready", listener);
     return () => ipcRenderer.removeListener("settings:animation-preview-poster-ready", listener);
@@ -332,18 +403,23 @@ contextBridge.exposeInMainWorld("remoteSsh", {
   connect: (profileId) => ipcRenderer.invoke("remoteSsh:connect", profileId),
   disconnect: (profileId) => ipcRenderer.invoke("remoteSsh:disconnect", profileId),
   cleanup: (profileId) => ipcRenderer.invoke("remoteSsh:cleanup", profileId),
-  deploy: (profileId, options = {}) => ipcRenderer.invoke("remoteSsh:deploy", {
-    profileId,
-    legacyMigrationConfirmed: options.legacyMigrationConfirmed === true,
-  }),
-  setRuntimeMode: (profileId, runtimeMode, confirmed) => ipcRenderer.invoke(
-    "remoteSsh:set-runtime-mode",
-    { profileId, runtimeMode, confirmed: confirmed === true }
-  ),
-  forceRevoke: (profileId, mode, confirmed) => ipcRenderer.invoke(
-    "remoteSsh:force-revoke",
-    { profileId, mode, confirmed: confirmed === true }
-  ),
+  deploy: (profileId, options = {}) =>
+    ipcRenderer.invoke("remoteSsh:deploy", {
+      profileId,
+      legacyMigrationConfirmed: options.legacyMigrationConfirmed === true,
+    }),
+  setRuntimeMode: (profileId, runtimeMode, confirmed) =>
+    ipcRenderer.invoke("remoteSsh:set-runtime-mode", {
+      profileId,
+      runtimeMode,
+      confirmed: confirmed === true,
+    }),
+  forceRevoke: (profileId, mode, confirmed) =>
+    ipcRenderer.invoke("remoteSsh:force-revoke", {
+      profileId,
+      mode,
+      confirmed: confirmed === true,
+    }),
   authenticate: (profileId) => ipcRenderer.invoke("remoteSsh:authenticate", profileId),
   openTerminal: (profileId) => ipcRenderer.invoke("remoteSsh:open-terminal", profileId),
   onStatusChanged: (cb) => {

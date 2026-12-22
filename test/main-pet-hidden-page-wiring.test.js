@@ -12,7 +12,9 @@ it("hidden pet page: resends effective visibility after load before any early re
   const end = source.indexOf("return;", start);
   assert.ok(start >= 0 && end > start, "missing renderer load synchronization");
   const syncBeforeReturn = source.slice(start, end);
-  assert.ok(syncBeforeReturn.includes(
-    'sendToRenderer("pet-hidden-change", petWindowRuntime.isPetEffectivelyHidden());'
-  ));
+  assert.ok(
+    syncBeforeReturn.includes(
+      'sendToRenderer("pet-hidden-change", petWindowRuntime.isPetEffectivelyHidden());'
+    )
+  );
 });

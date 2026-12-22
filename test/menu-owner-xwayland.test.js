@@ -35,7 +35,9 @@ function createHarness({ focused = true } = {}) {
     setBounds() {},
     show() {},
     focus() {},
-    hide() { state.hides += 1; },
+    hide() {
+      state.hides += 1;
+    },
   });
   const ctx = {
     win: { isDestroyed: () => false, showInactive() {}, setAlwaysOnTop() {} },
@@ -49,7 +51,14 @@ function createHarness({ focused = true } = {}) {
     BrowserWindow: function BrowserWindow() {},
     Menu: { buildFromTemplate: () => ({}) },
     Tray: function Tray() {},
-    nativeImage: { createFromPath: () => ({ resize() { return this; }, setTemplateImage() {} }) },
+    nativeImage: {
+      createFromPath: () => ({
+        resize() {
+          return this;
+        },
+        setTemplateImage() {},
+      }),
+    },
     screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
   });
   const menu = initMenu(ctx);
@@ -123,7 +132,9 @@ describe("pet menu owner on Linux", { skip: process.platform !== "linux" }, () =
   it("leaves unrelated focus listeners attached", () => {
     const h = createHarness({ focused: false });
     let unrelated = 0;
-    h.owner.on("focus", () => { unrelated += 1; });
+    h.owner.on("focus", () => {
+      unrelated += 1;
+    });
     h.open();
     h.fireFocus();
     assert.equal(h.popups.length, 1);

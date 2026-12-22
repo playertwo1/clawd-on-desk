@@ -38,7 +38,10 @@ test("auto-start does not launch Clawd when invoked from a Grok hook", async () 
   });
 
   // Passive stdout, then exit — never a discovery probe or an app launch.
-  assert.deepStrictEqual(calls, [["stdout", "{}\n"], ["exit", 0]]);
+  assert.deepStrictEqual(calls, [
+    ["stdout", "{}\n"],
+    ["exit", 0],
+  ]);
 });
 
 test("the packaged auto-start script emits passive stdout under GROK_HOOK_EVENT", () => {
@@ -48,11 +51,15 @@ test("the packaged auto-start script emits passive stdout under GROK_HOOK_EVENT"
   const path = require("node:path");
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-auto-start-"));
   try {
-    const result = spawnSync(process.execPath, [path.join(__dirname, "..", "hooks", "auto-start.js")], {
-      encoding: "utf8",
-      timeout: 5000,
-      env: { ...process.env, HOME: home, USERPROFILE: home, GROK_HOOK_EVENT: "session_start" },
-    });
+    const result = spawnSync(
+      process.execPath,
+      [path.join(__dirname, "..", "hooks", "auto-start.js")],
+      {
+        encoding: "utf8",
+        timeout: 5000,
+        env: { ...process.env, HOME: home, USERPROFILE: home, GROK_HOOK_EVENT: "session_start" },
+      }
+    );
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout, "{}\n");
   } finally {
@@ -136,25 +143,28 @@ test("waitForClawdPort gives up after the startup deadline", async () => {
   let now = 0;
 
   await new Promise((resolve) => {
-    waitForClawdPort({
-      timeoutMs: 250,
-      intervalMs: 100,
-      discoverTimeoutMs: 10,
-      now: () => now,
-      discoverClawdPort(options, callback) {
-        calls.push(["discover", options.timeoutMs, now]);
-        callback(null);
+    waitForClawdPort(
+      {
+        timeoutMs: 250,
+        intervalMs: 100,
+        discoverTimeoutMs: 10,
+        now: () => now,
+        discoverClawdPort(options, callback) {
+          calls.push(["discover", options.timeoutMs, now]);
+          callback(null);
+        },
+        setTimeout(callback, delayMs) {
+          calls.push(["timer", delayMs]);
+          now += delayMs;
+          callback();
+          return 1;
+        },
       },
-      setTimeout(callback, delayMs) {
-        calls.push(["timer", delayMs]);
-        now += delayMs;
-        callback();
-        return 1;
-      },
-    }, (port) => {
-      calls.push(["done", port, now]);
-      resolve();
-    });
+      (port) => {
+        calls.push(["done", port, now]);
+        resolve();
+      }
+    );
   });
 
   assert.deepStrictEqual(calls, [
@@ -207,7 +217,7 @@ test("packaged macOS auto-start survives a renamed outer app bundle", () => {
         assert.strictEqual(filePath, `${appBundle}/Contents/Info.plist`);
         assert.strictEqual(encoding, "utf8");
         return [
-          "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
+          '<?xml version="1.0" encoding="UTF-8"?>',
           "<plist><dict>",
           "<key>CFBundleExecutable</key>",
           "<string>Clawd on Desk</string>",
@@ -221,21 +231,26 @@ test("packaged macOS auto-start survives a renamed outer app bundle", () => {
     },
   });
 
-  assert.deepStrictEqual(calls, [{
-    command: `${appBundle}/Contents/MacOS/Clawd on Desk`,
-    args: [],
-    options: { detached: true, stdio: "ignore" },
-  }]);
+  assert.deepStrictEqual(calls, [
+    {
+      command: `${appBundle}/Contents/MacOS/Clawd on Desk`,
+      args: [],
+      options: { detached: true, stdio: "ignore" },
+    },
+  ]);
 });
 
 test("macOS executable resolution fails closed to the stable product executable", () => {
-  assert.strictEqual(resolveMacBundleExecutable("/tmp/Renamed.app", {
-    fs: {
-      readFileSync() {
-        throw new Error("unreadable plist");
+  assert.strictEqual(
+    resolveMacBundleExecutable("/tmp/Renamed.app", {
+      fs: {
+        readFileSync() {
+          throw new Error("unreadable plist");
+        },
       },
-    },
-}), "/tmp/Renamed.app/Contents/MacOS/Clawd on Desk");
+    }),
+    "/tmp/Renamed.app/Contents/MacOS/Clawd on Desk"
+  );
 });
 
 test("materialized AppImage hooks launch the persistent on-disk AppImage", () => {
@@ -250,10 +265,13 @@ test("materialized AppImage hooks launch the persistent on-disk AppImage", () =>
     },
   };
 
-  assert.strictEqual(resolveAppImageExecutable(hooksDir, {
-    env: {},
-    fs: fsApi,
-  }), appImagePath);
+  assert.strictEqual(
+    resolveAppImageExecutable(hooksDir, {
+      env: {},
+      fs: fsApi,
+    }),
+    appImagePath
+  );
 
   launchApp({
     platform: "linux",
@@ -266,11 +284,13 @@ test("materialized AppImage hooks launch the persistent on-disk AppImage", () =>
     },
   });
 
-  assert.deepStrictEqual(calls, [{
-    command: appImagePath,
-    args: [],
-    options: { detached: true, stdio: "ignore" },
-  }]);
+  assert.deepStrictEqual(calls, [
+    {
+      command: appImagePath,
+      args: [],
+      options: { detached: true, stdio: "ignore" },
+    },
+  ]);
 });
 
 test("detached app launch handles asynchronous spawn errors", () => {

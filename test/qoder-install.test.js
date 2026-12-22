@@ -58,15 +58,22 @@ describe("Qoder hook installer", () => {
     const foreign = { matcher: "Bash", hooks: [{ type: "command", command: "my-hook" }] };
     for (const dirname of [".qoder", ".qoder-cn"]) {
       fs.mkdirSync(path.join(homeDir, dirname));
-      fs.writeFileSync(path.join(homeDir, dirname, "settings.json"), JSON.stringify({
-        language: dirname,
-        hooks: { Stop: [foreign] },
-        hooksConfig: { disabled: ["clawd"] },
-      }));
+      fs.writeFileSync(
+        path.join(homeDir, dirname, "settings.json"),
+        JSON.stringify({
+          language: dirname,
+          hooks: { Stop: [foreign] },
+          hooksConfig: { disabled: ["clawd"] },
+        })
+      );
     }
     const options = { homeDir, env: {}, silent: true, nodeBin: "/node", platform: "linux" };
     assert.strictEqual(registerQoderHooks(options).added, QODER_HOOK_EVENTS.length * 2);
-    assert.deepStrictEqual(registerQoderHooks(options), { added: 0, updated: 0, skipped: QODER_HOOK_EVENTS.length * 2 });
+    assert.deepStrictEqual(registerQoderHooks(options), {
+      added: 0,
+      updated: 0,
+      skipped: QODER_HOOK_EVENTS.length * 2,
+    });
     assert.strictEqual(unregisterQoderHooks(options).removed, QODER_HOOK_EVENTS.length * 2);
     for (const dirname of [".qoder", ".qoder-cn"]) {
       const settings = readJson(path.join(homeDir, dirname, "settings.json"));
@@ -83,8 +90,14 @@ describe("Qoder hook installer", () => {
     fs.mkdirSync(parentDir);
     const env = { QODER_CONFIG_DIR: parentDir, QODERCN_CONFIG_DIR: parentDir };
     assert.strictEqual(resolveQoderConfigTargets({ homeDir, env }).length, 1);
-    assert.strictEqual(registerQoderHooks({ homeDir, env, silent: true, nodeBin: "/node" }).added, QODER_HOOK_EVENTS.length);
-    assert.strictEqual(unregisterQoderHooks({ homeDir, env, silent: true }).removed, QODER_HOOK_EVENTS.length);
+    assert.strictEqual(
+      registerQoderHooks({ homeDir, env, silent: true, nodeBin: "/node" }).added,
+      QODER_HOOK_EVENTS.length
+    );
+    assert.strictEqual(
+      unregisterQoderHooks({ homeDir, env, silent: true }).removed,
+      QODER_HOOK_EVENTS.length
+    );
     assert.strictEqual(fs.existsSync(path.join(homeDir, ".qoder-cn")), false);
     assert.strictEqual(fs.existsSync(path.join(homeDir, ".qoder")), false);
   });
@@ -204,10 +217,12 @@ describe("Qoder hook installer", () => {
     const legacy = buildWindowsEncodedNodeHookCommand(
       "C:\\Program Files\\nodejs\\node.exe",
       "D:/app/hooks/qoder-hook.js",
-      ["Stop"],
+      ["Stop"]
     );
     const settingsPath = makeTempSettingsFile({
-      hooks: { Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: legacy }] }] },
+      hooks: {
+        Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: legacy }] }],
+      },
     });
 
     const result = registerQoderHooks({
@@ -228,10 +243,20 @@ describe("Qoder hook installer", () => {
 
   it("is idempotent on second run", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQoderHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerQoderHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     const before = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerQoderHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    const result = registerQoderHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -240,10 +265,18 @@ describe("Qoder hook installer", () => {
   });
 
   it("preserves third-party hooks", () => {
-    const thirdParty = { matcher: "*", hooks: [{ type: "command", command: "other-tool --flag", name: "other" }] };
+    const thirdParty = {
+      matcher: "*",
+      hooks: [{ type: "command", command: "other-tool --flag", name: "other" }],
+    };
     const settingsPath = makeTempSettingsFile({ hooks: { SessionStart: [thirdParty] } });
 
-    registerQoderHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerQoderHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.hooks.SessionStart.length, 2);
@@ -256,7 +289,12 @@ describe("Qoder hook installer", () => {
       hooks: { Stop: [{ matcher: "*", command: 'node "/old/path/qoder-hook.js" "Stop"' }] },
     });
 
-    const result = registerQoderHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    const result = registerQoderHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     assert.ok(result.updated >= 1);
 
     const stop = readJson(settingsPath).hooks.Stop;
@@ -271,7 +309,12 @@ describe("Qoder hook installer", () => {
       hooksConfig: { disabled: ['node "/x/qoder-hook.js" "Stop"', "user-hook"] },
     });
 
-    registerQoderHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerQoderHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const disabled = readJson(settingsPath).hooksConfig.disabled;
     assert.ok(disabled.includes("clawd"));
@@ -282,7 +325,11 @@ describe("Qoder hook installer", () => {
   it("skips when ~/.qoder/ does not exist", () => {
     const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-qoder-home-"));
     tempDirs.push(fakeHome);
-    const result = registerQoderHooks({ silent: true, nodeBin: "/usr/local/bin/node", homeDir: fakeHome });
+    const result = registerQoderHooks({
+      silent: true,
+      nodeBin: "/usr/local/bin/node",
+      homeDir: fakeHome,
+    });
 
     assert.deepStrictEqual(result, { added: 0, skipped: 0, updated: 0 });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".qoder", "settings.json")), false);
@@ -291,17 +338,28 @@ describe("Qoder hook installer", () => {
   it("uninstall removes only clawd entries (incl. legacy Windows-encoded) and keeps third-party", () => {
     const { buildWindowsEncodedNodeHookCommand } = require("../hooks/json-utils");
     const settingsPath = makeTempSettingsFile({});
-    registerQoderHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "win32" });
+    registerQoderHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "win32",
+    });
 
     let settings = readJson(settingsPath);
     // Seed one legacy encoded entry so uninstall must decode to detect the marker.
     settings.hooks.Stop.push({
       matcher: "*",
-      hooks: [{
-        name: "clawd",
-        type: "command",
-        command: buildWindowsEncodedNodeHookCommand("C:\\nodejs\\node.exe", "D:/app/hooks/qoder-hook.js", ["Stop"]),
-      }],
+      hooks: [
+        {
+          name: "clawd",
+          type: "command",
+          command: buildWindowsEncodedNodeHookCommand(
+            "C:\\nodejs\\node.exe",
+            "D:/app/hooks/qoder-hook.js",
+            ["Stop"]
+          ),
+        },
+      ],
     });
     settings.hooks.SessionStart.unshift({
       matcher: "*",

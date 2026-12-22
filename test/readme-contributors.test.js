@@ -140,8 +140,16 @@ function extractContributorSection(markdown, filename) {
 test("every README shows the generated maintainer and contributor images", () => {
   for (const filename of ALL_READMES) {
     const markdown = fs.readFileSync(path.join(ROOT, filename), "utf8");
-    assert.match(markdown, /<img src="assets\/readme\/maintainers\.svg"/, `${filename} should show maintainers`);
-    assert.match(markdown, /<img src="assets\/readme\/contributors\.svg"/, `${filename} should show contributors`);
+    assert.match(
+      markdown,
+      /<img src="assets\/readme\/maintainers\.svg"/,
+      `${filename} should show maintainers`
+    );
+    assert.match(
+      markdown,
+      /<img src="assets\/readme\/contributors\.svg"/,
+      `${filename} should show contributors`
+    );
   }
 });
 
@@ -163,7 +171,19 @@ test("contributor image includes verified GitHub contributors", () => {
 
 test("README avatar images exactly match Settings About (run npm run generate:readme-contributors)", () => {
   const { maintainers, contributors } = loadSettingsLists();
-  assert.strictEqual(new Set(contributors).size, contributors.length, "Settings contributors should not contain duplicates");
-  assert.deepStrictEqual(svgLogins(MAINTAINERS_SVG), maintainers, "maintainers.svg should match Settings About");
-  assert.deepStrictEqual(svgLogins(CONTRIBUTORS_SVG), contributors, "contributors.svg should match Settings About");
+  assert.strictEqual(
+    new Set(contributors).size,
+    contributors.length,
+    "Settings contributors should not contain duplicates"
+  );
+  assert.deepStrictEqual(
+    svgLogins(MAINTAINERS_SVG),
+    maintainers,
+    "maintainers.svg should match Settings About"
+  );
+  assert.deepStrictEqual(
+    svgLogins(CONTRIBUTORS_SVG),
+    contributors,
+    "contributors.svg should match Settings About"
+  );
 });

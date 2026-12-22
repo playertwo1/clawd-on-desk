@@ -1,16 +1,20 @@
 const { describe, it, beforeEach, mock } = require("node:test");
 const assert = require("node:assert");
 const path = require("node:path");
-const { createHttpError, HttpExecutor, newError } = require(require.resolve("builder-util-runtime", {
-  paths: [path.dirname(require.resolve("electron-updater"))],
-}));
+const { createHttpError, HttpExecutor, newError } = require(
+  require.resolve("builder-util-runtime", {
+    paths: [path.dirname(require.resolve("electron-updater"))],
+  })
+);
 
 let initUpdater = require("../src/updater");
 
 it("configures packaged updates to use the fork's release feed", () => {
   const [feed] = require("../package.json").build.publish;
   assert.deepStrictEqual(feed, {
-    provider: "github", owner: "playertwo1", repo: "clawd-on-desk",
+    provider: "github",
+    owner: "playertwo1",
+    repo: "clawd-on-desk",
   });
 });
 
@@ -20,42 +24,83 @@ it("allows ten minutes for git-source dependency installation", () => {
 
 it("classifies stable update error codes from codes, HTTP status, phase, and confirmed releases", () => {
   const classify = initUpdater.__test.classifyUpdateError;
-  assert.equal(classify(Object.assign(new Error("offline"), { code: "ENETUNREACH" })), "NETWORK_OFFLINE");
+  assert.equal(
+    classify(Object.assign(new Error("offline"), { code: "ENETUNREACH" })),
+    "NETWORK_OFFLINE"
+  );
   assert.equal(classify(Object.assign(new Error("dns"), { code: "ENOTFOUND" })), "DNS_FAILED");
-  assert.equal(classify(Object.assign(new Error("slow"), { code: "ETIMEDOUT" })), "CONNECTION_TIMEOUT");
-  assert.equal(classify(Object.assign(new Error("rate"), { statusCode: 429 })), "GITHUB_RATE_LIMIT");
-  assert.equal(classify(new Error("fetch failed"), { phase: "git-fetch", mode: "git" }), "GIT_FETCH_FAILED");
-  assert.equal(classify(new Error("checksum mismatch"), { phase: "integrity" }), "INTEGRITY_FAILED");
-  assert.equal(classify(new Error("Cannot find latest.yml (404)"), {
-    phase: "availability-check",
-    releaseConfirmed: true,
-  }), "NO_COMPATIBLE_ASSET");
-  assert.equal(classify(Object.assign(
-    new Error("ZIP file is missing even though metadata contains sha512: example"),
-    { code: "ERR_UPDATER_ZIP_FILE_NOT_FOUND" }
-  ), { phase: "integrity" }), "NO_COMPATIBLE_ASSET");
-  assert.equal(classify(Object.assign(
-    new Error("No compatible update files were provided"),
-    { code: "ERR_UPDATER_NO_FILES_PROVIDED" }
-  )), "NO_COMPATIBLE_ASSET");
-  assert.equal(initUpdater.__test.isUpdate404Error(new Error("Cannot find latest-mac.yml (404)")), true);
+  assert.equal(
+    classify(Object.assign(new Error("slow"), { code: "ETIMEDOUT" })),
+    "CONNECTION_TIMEOUT"
+  );
+  assert.equal(
+    classify(Object.assign(new Error("rate"), { statusCode: 429 })),
+    "GITHUB_RATE_LIMIT"
+  );
+  assert.equal(
+    classify(new Error("fetch failed"), { phase: "git-fetch", mode: "git" }),
+    "GIT_FETCH_FAILED"
+  );
+  assert.equal(
+    classify(new Error("checksum mismatch"), { phase: "integrity" }),
+    "INTEGRITY_FAILED"
+  );
+  assert.equal(
+    classify(new Error("Cannot find latest.yml (404)"), {
+      phase: "availability-check",
+      releaseConfirmed: true,
+    }),
+    "NO_COMPATIBLE_ASSET"
+  );
+  assert.equal(
+    classify(
+      Object.assign(
+        new Error("ZIP file is missing even though metadata contains sha512: example"),
+        { code: "ERR_UPDATER_ZIP_FILE_NOT_FOUND" }
+      ),
+      { phase: "integrity" }
+    ),
+    "NO_COMPATIBLE_ASSET"
+  );
+  assert.equal(
+    classify(
+      Object.assign(new Error("No compatible update files were provided"), {
+        code: "ERR_UPDATER_NO_FILES_PROVIDED",
+      })
+    ),
+    "NO_COMPATIBLE_ASSET"
+  );
+  assert.equal(
+    initUpdater.__test.isUpdate404Error(new Error("Cannot find latest-mac.yml (404)")),
+    true
+  );
 });
 
 function makeGatewayTimeoutError() {
-  return Object.assign(new Error([
-    "504",
-    'method: GET url: https://example.test/releases/download/v9.9.9/latest.yml',
-    '<html><body><h1>504 Gateway Time-out</h1></body></html>',
-    'Headers: { "x-github-request-id": "F404:EXAMPLE" }',
-  ].join("\n")), { code: "HTTP_ERROR_504", statusCode: 504 });
+  return Object.assign(
+    new Error(
+      [
+        "504",
+        "method: GET url: https://example.test/releases/download/v9.9.9/latest.yml",
+        "<html><body><h1>504 Gateway Time-out</h1></body></html>",
+        'Headers: { "x-github-request-id": "F404:EXAMPLE" }',
+      ].join("\n")
+    ),
+    { code: "HTTP_ERROR_504", statusCode: 504 }
+  );
 }
 
 it("reports a gateway timeout whose response headers contain 404 as a service error", () => {
   const err = makeGatewayTimeoutError();
   assert.equal(initUpdater.__test.isUpdate404Error(err), false);
-  assert.equal(initUpdater.__test.classifyUpdateError(err, {
-    phase: "availability-check", mode: "packaged", releaseConfirmed: true,
-  }), "HTTP_SERVICE_ERROR");
+  assert.equal(
+    initUpdater.__test.classifyUpdateError(err, {
+      phase: "availability-check",
+      mode: "packaged",
+      releaseConfirmed: true,
+    }),
+    "HTTP_SERVICE_ERROR"
+  );
 });
 
 it("uses structured HTTP status before missing-channel text", () => {
@@ -67,9 +112,13 @@ it("uses structured HTTP status before missing-channel text", () => {
   ]) {
     const err = Object.assign(new Error("Cannot find latest.yml (404)"), fields);
     assert.equal(initUpdater.__test.isUpdate404Error(err), false, JSON.stringify(fields));
-    assert.equal(initUpdater.__test.classifyUpdateError(err, {
-      releaseConfirmed: true,
-    }), "HTTP_SERVICE_ERROR", JSON.stringify(fields));
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, {
+        releaseConfirmed: true,
+      }),
+      "HTTP_SERVICE_ERROR",
+      JSON.stringify(fields)
+    );
   }
 });
 
@@ -82,9 +131,13 @@ it("does not infer missing updater metadata from 404 in diagnostic data", () => 
   ]) {
     const err = new Error(message);
     assert.equal(initUpdater.__test.isUpdate404Error(err), false, message);
-    assert.notEqual(initUpdater.__test.classifyUpdateError(err, {
-      releaseConfirmed: true,
-    }), "NO_COMPATIBLE_ASSET", message);
+    assert.notEqual(
+      initUpdater.__test.classifyUpdateError(err, {
+        releaseConfirmed: true,
+      }),
+      "NO_COMPATIBLE_ASSET",
+      message
+    );
   }
 });
 
@@ -101,32 +154,46 @@ it("keeps genuine HTTP 404 and explicit missing-channel errors compatible", () =
     new Error("Cannot find latest-mac.yml (404)"),
   ]) {
     assert.equal(initUpdater.__test.isUpdate404Error(err), true, err.message);
-    assert.equal(initUpdater.__test.classifyUpdateError(err, {
-      releaseConfirmed: true,
-    }), "NO_COMPATIBLE_ASSET", err.message);
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, {
+        releaseConfirmed: true,
+      }),
+      "NO_COMPATIBLE_ASSET",
+      err.message
+    );
   }
 });
 
 // doDownload is internal to electron-updater's dependency; if this helper fails,
 // recheck its download error format against getUpdateHttpStatus.
 function makeDownloadError(statusCode, statusMessage) {
-  const executor = new class extends HttpExecutor {
+  const executor = new (class extends HttpExecutor {
     createRequest(_options, callback) {
       callback({ statusCode, statusMessage });
       return {
-        on() { return this; },
+        on() {
+          return this;
+        },
         end() {},
         setTimeout() {},
         abort() {},
       };
     }
-  }();
+  })();
   let error;
   // builder-util-runtime HttpExecutor.doDownload creates the real error before any file IO.
-  executor.doDownload({
-    hostname: "github.com",
-    path: "/example/clawd/releases/download/v1.0.0/Clawd.exe",
-  }, { callback: (err) => { error = err; } }, 0);
+  executor.doDownload(
+    {
+      hostname: "github.com",
+      path: "/example/clawd/releases/download/v1.0.0/Clawd.exe",
+    },
+    {
+      callback: (err) => {
+        error = err;
+      },
+    },
+    0
+  );
   assert.ok(error instanceof Error);
   return error;
 }
@@ -136,14 +203,18 @@ function makeDownloadError(statusCode, statusMessage) {
 function makeLatestVersionError(err) {
   const url = "https://github.com/example/clawd/releases/latest";
   // electron-updater GitHubProvider.getLatestTagName ("Unable to find latest version on GitHub ...").
-  return newError(`Unable to find latest version on GitHub (${url}), please ensure a production release exists: ${err.name}: ${err.message}`,
-    "ERR_UPDATER_LATEST_VERSION_NOT_FOUND");
+  return newError(
+    `Unable to find latest version on GitHub (${url}), please ensure a production release exists: ${err.name}: ${err.message}`,
+    "ERR_UPDATER_LATEST_VERSION_NOT_FOUND"
+  );
 }
 
 function makeReleaseFeedError(err, feedXml = "<feed/>") {
   // electron-updater GitHubProvider.getLatestVersion ("Cannot parse releases feed: ...").
-  return newError(`Cannot parse releases feed: ${err.name}: ${err.message},\nXML:\n${feedXml}`,
-    "ERR_UPDATER_INVALID_RELEASE_FEED");
+  return newError(
+    `Cannot parse releases feed: ${err.name}: ${err.message},\nXML:\n${feedXml}`,
+    "ERR_UPDATER_INVALID_RELEASE_FEED"
+  );
 }
 
 describe("dependency HTTP update errors", () => {
@@ -168,41 +239,72 @@ describe("dependency HTTP update errors", () => {
 
   it("prioritizes HttpError 504 over Gateway Timeout and keep-alive timeout text", () => {
     const err = createHttpError({
-      statusCode: 504, statusMessage: "Gateway Timeout", headers: { "keep-alive": "timeout=5" },
+      statusCode: 504,
+      statusMessage: "Gateway Timeout",
+      headers: { "keep-alive": "timeout=5" },
     });
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "HTTP_SERVICE_ERROR");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "HTTP_SERVICE_ERROR"
+    );
   });
 
   it("prioritizes HttpError 429 over keep-alive timeout text", () => {
     const err = createHttpError({
-      statusCode: 429, statusMessage: "Too Many Requests", headers: { "keep-alive": "timeout=5" },
+      statusCode: 429,
+      statusMessage: "Too Many Requests",
+      headers: { "keep-alive": "timeout=5" },
     });
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "GITHUB_RATE_LIMIT");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "GITHUB_RATE_LIMIT"
+    );
   });
 
   it("recovers HTTP 504 through both GitHubProvider wrappers", () => {
-    const inner = createHttpError({ statusCode: 504, statusMessage: "Gateway Time-out", headers: {} });
-    const err = makeReleaseFeedError(makeLatestVersionError(inner),
-      "<feed><entry>offline proxy timeout download</entry></feed>");
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "HTTP_SERVICE_ERROR");
+    const inner = createHttpError({
+      statusCode: 504,
+      statusMessage: "Gateway Time-out",
+      headers: {},
+    });
+    const err = makeReleaseFeedError(
+      makeLatestVersionError(inner),
+      "<feed><entry>offline proxy timeout download</entry></feed>"
+    );
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "HTTP_SERVICE_ERROR"
+    );
   });
 
   it("recovers HTTP 404 through both GitHubProvider wrappers", () => {
     const inner = createHttpError({ statusCode: 404, statusMessage: "Not Found", headers: {} });
     const err = makeReleaseFeedError(makeLatestVersionError(inner));
     assert.equal(initUpdater.__test.isUpdate404Error(err), true);
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "NO_COMPATIBLE_ASSET");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "NO_COMPATIBLE_ASSET"
+    );
   });
 
   it("recovers HTTP 503 from the latest-version wrapper alone", () => {
-    const inner = createHttpError({ statusCode: 503, statusMessage: "Service Unavailable", headers: {} });
+    const inner = createHttpError({
+      statusCode: 503,
+      statusMessage: "Service Unavailable",
+      headers: {},
+    });
     const err = makeLatestVersionError(inner);
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "HTTP_SERVICE_ERROR");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "HTTP_SERVICE_ERROR"
+    );
   });
 
   it("ignores offline and HttpError text in feed XML around a DNS failure", () => {
-    const err = makeReleaseFeedError(makeLatestVersionError(new Error("getaddrinfo ENOTFOUND github.com")),
-      "<feed><entry>offline HttpError: 404</entry></feed>");
+    const err = makeReleaseFeedError(
+      makeLatestVersionError(new Error("getaddrinfo ENOTFOUND github.com")),
+      "<feed><entry>offline HttpError: 404</entry></feed>"
+    );
     assert.equal(initUpdater.__test.isUpdate404Error(err), false);
     assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "DNS_FAILED");
   });
@@ -214,8 +316,10 @@ describe("dependency HTTP update errors", () => {
 
   it("ignores a wrapped HttpError appearing only on the second line", () => {
     const inner = createHttpError({ statusCode: 404, statusMessage: "Not Found", headers: {} });
-    const err = newError(`Cannot parse releases feed\n: ${inner.name}: ${inner.message}`,
-      "ERR_UPDATER_INVALID_RELEASE_FEED");
+    const err = newError(
+      `Cannot parse releases feed\n: ${inner.name}: ${inner.message}`,
+      "ERR_UPDATER_INVALID_RELEASE_FEED"
+    );
     assert.equal(initUpdater.__test.isUpdate404Error(err), false);
   });
 
@@ -236,8 +340,8 @@ describe("dependency HTTP update errors", () => {
   it("ignores quoted wrapped HttpError text inside an invalid version", () => {
     // electron-updater AppUpdater.isUpdateAvailable uses this message for an invalid version.
     const err = newError(
-      'This file could not be downloaded, or the latest version (from update server) '
-        + 'does not have a valid semver version: "x: HttpError: 404"',
+      "This file could not be downloaded, or the latest version (from update server) " +
+        'does not have a valid semver version: "x: HttpError: 404"',
       "ERR_UPDATER_INVALID_VERSION"
     );
     assert.equal(initUpdater.__test.isUpdate404Error(err), false);
@@ -247,12 +351,18 @@ describe("dependency HTTP update errors", () => {
   it("recovers wrapped HTTP 503 with an empty reason phrase", () => {
     const inner = createHttpError({ statusCode: 503, statusMessage: "", headers: {} });
     const err = makeReleaseFeedError(makeLatestVersionError(inner));
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "HTTP_SERVICE_ERROR");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "HTTP_SERVICE_ERROR"
+    );
   });
 
   it("keeps HTTP 408 Request Timeout classified as a timeout", () => {
     const err = createHttpError({ statusCode: 408, statusMessage: "Request Timeout", headers: {} });
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "CONNECTION_TIMEOUT");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "CONNECTION_TIMEOUT"
+    );
   });
 
   it("keeps download 408 Request Timeout classified as a timeout", () => {
@@ -262,15 +372,22 @@ describe("dependency HTTP update errors", () => {
 
   it("keeps HTTP 407 Proxy Authentication Required classified as a proxy error", () => {
     const err = createHttpError({
-      statusCode: 407, statusMessage: "Proxy Authentication Required", headers: {},
+      statusCode: 407,
+      statusMessage: "Proxy Authentication Required",
+      headers: {},
     });
     assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "TLS_OR_PROXY");
   });
 
   it("prioritizes Forbidden by proxy over the GitHub 403 rate-limit rule", () => {
-    const err = createHttpError({
-      statusCode: 403, statusMessage: "Forbidden by proxy", headers: {},
-    }, "method: GET url: https://github.com/example/clawd/releases/download/v1.0.0/latest.yml");
+    const err = createHttpError(
+      {
+        statusCode: 403,
+        statusMessage: "Forbidden by proxy",
+        headers: {},
+      },
+      "method: GET url: https://github.com/example/clawd/releases/download/v1.0.0/latest.yml"
+    );
     assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "TLS_OR_PROXY");
   });
 
@@ -280,38 +397,52 @@ describe("dependency HTTP update errors", () => {
   });
 
   it("classifies a GitHub check-stage 403 as rate limiting without rate text", () => {
-    const err = createHttpError({ statusCode: 403, statusMessage: "Forbidden", headers: {} },
-      { url: "https://github.com/example/clawd/releases/latest" });
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "GITHUB_RATE_LIMIT");
+    const err = createHttpError(
+      { statusCode: 403, statusMessage: "Forbidden", headers: {} },
+      { url: "https://github.com/example/clawd/releases/latest" }
+    );
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "GITHUB_RATE_LIMIT"
+    );
   });
 
   it("recognizes a wrapped HttpError even when the outer error has no updater code", () => {
-    const inner = createHttpError({ statusCode: 503, statusMessage: "Service Unavailable", headers: {} });
+    const inner = createHttpError({
+      statusCode: 503,
+      statusMessage: "Service Unavailable",
+      headers: {},
+    });
     const err = new Error(makeLatestVersionError(inner).message);
-    assert.equal(initUpdater.__test.classifyUpdateError(err, availabilityMeta), "HTTP_SERVICE_ERROR");
+    assert.equal(
+      initUpdater.__test.classifyUpdateError(err, availabilityMeta),
+      "HTTP_SERVICE_ERROR"
+    );
   });
 });
 
 it("redacts credentials and URL queries and bounds copied update details", () => {
   const sanitize = initUpdater.__test.sanitizeUpdateErrorDetail;
   const secret = "super-secret-value";
-  const output = sanitize([
-    "Authorization: Bearer abc123",
-    "Cookie: session=abc123",
-    `token=${secret}`,
-    "GITHUB_TOKEN=ghp_SUPERSECRET",
-    "OPENAI_API_KEY=sk-supersecret",
-    "AWS_SECRET_ACCESS_KEY=aws-supersecret",
-    '"company_api_token": "quoted secret with spaces"',
-    "customCredential='single quoted credential'",
-    "raw provider token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ",
-    "remote=https://alice:password123@example.test/repo.git",
-    "proxy=socks5://bob:p@ssword@proxy.example.test:1080",
-    "`https://carol:backtick-password@example.test/private?token=hidden#fragment`",
-    '`company_api_token="backticked secret phrase"`',
-    "https://example.test/releases/latest?token=abc123#private",
-    "x".repeat(20_000),
-  ].join("\n"));
+  const output = sanitize(
+    [
+      "Authorization: Bearer abc123",
+      "Cookie: session=abc123",
+      `token=${secret}`,
+      "GITHUB_TOKEN=ghp_SUPERSECRET",
+      "OPENAI_API_KEY=sk-supersecret",
+      "AWS_SECRET_ACCESS_KEY=aws-supersecret",
+      '"company_api_token": "quoted secret with spaces"',
+      "customCredential='single quoted credential'",
+      "raw provider token ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+      "remote=https://alice:password123@example.test/repo.git",
+      "proxy=socks5://bob:p@ssword@proxy.example.test:1080",
+      "`https://carol:backtick-password@example.test/private?token=hidden#fragment`",
+      '`company_api_token="backticked secret phrase"`',
+      "https://example.test/releases/latest?token=abc123#private",
+      "x".repeat(20_000),
+    ].join("\n")
+  );
   assert.doesNotMatch(
     output,
     /Bearer abc123|session=abc123|super-secret-value|ghp_SUPERSECRET|sk-supersecret|aws-supersecret|quoted secret with spaces|single quoted credential|backticked secret phrase|ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ|alice|password123|bob|p@ssword|carol|backtick-password|\?token=|#private|#fragment/
@@ -329,7 +460,9 @@ it("redacts credentials and URL queries and bounds copied update details", () =>
   assert.match(output, /truncated/);
 });
 
-it("sanitizes punctuation-heavy diagnostics without pathological backtracking", { timeout: 250 }, () => {
+it("sanitizes punctuation-heavy diagnostics without pathological backtracking", {
+  timeout: 250,
+}, () => {
   const sanitize = initUpdater.__test.sanitizeUpdateErrorDetail;
   for (const input of ["a-".repeat(10_000), "a.".repeat(10_000)]) {
     const output = sanitize(input);
@@ -400,7 +533,12 @@ function makeLatestReleaseResponse(release) {
       },
     };
     cb(res);
-    return { on() { return this; }, setTimeout() {} };
+    return {
+      on() {
+        return this;
+      },
+      setTimeout() {},
+    };
   };
 }
 
@@ -417,7 +555,12 @@ function makePendingReleaseResponse(queue) {
       };
       cb(res);
     });
-    return { on() { return this; }, setTimeout() {} };
+    return {
+      on() {
+        return this;
+      },
+      setTimeout() {},
+    };
   };
 }
 
@@ -427,16 +570,35 @@ describe("Linux package update routing", () => {
     const opened = [];
     let factoryCalls = 0;
     const ctx = makeCtx({
-      showUpdateBubble: async (payload) => { bubbles.push(payload); return { action: "primary", source: "user" }; },
+      showUpdateBubble: async (payload) => {
+        bubbles.push(payload);
+        return { action: "primary", source: "user" };
+      },
       ...context,
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "linux", resourcesPath: "/opt/Clawd/resources", env,
-      fsImpl: { existsSync: () => false, readFileSync: () => marker },
-      shell: { openExternal: async (url) => { opened.push(url); if (openExternal) await openExternal(url); } },
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v1.4.0", html_url: "https://untrusted.invalid" }),
-      autoUpdaterFactory: () => { factoryCalls++; throw new Error("Unexpected updater construction"); },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "linux",
+        resourcesPath: "/opt/Clawd/resources",
+        env,
+        fsImpl: { existsSync: () => false, readFileSync: () => marker },
+        shell: {
+          openExternal: async (url) => {
+            opened.push(url);
+            if (openExternal) await openExternal(url);
+          },
+        },
+        httpsGetImpl: makeLatestReleaseResponse({
+          tag_name: "v1.4.0",
+          html_url: "https://untrusted.invalid",
+        }),
+        autoUpdaterFactory: () => {
+          factoryCalls++;
+          throw new Error("Unexpected updater construction");
+        },
+      })
+    );
     return { ctx, updater, bubbles, opened, factoryCalls: () => factoryCalls };
   }
 
@@ -474,7 +636,11 @@ describe("Linux package update routing", () => {
   });
 
   it("a browser-open error releases the active check for retry", async () => {
-    const f = externalFixture({ openExternal: async () => { throw new Error("No browser"); } });
+    const f = externalFixture({
+      openExternal: async () => {
+        throw new Error("No browser");
+      },
+    });
     await f.updater.checkForUpdates({ trigger: "manual", intent: "download" });
     assert.equal(f.updater.getUpdateMenuItem().enabled, true);
     assert.equal(f.factoryCalls(), 0);
@@ -482,7 +648,10 @@ describe("Linux package update routing", () => {
   });
 
   it("unknown Linux formats never guess DebUpdater or an inherited AppImage", async () => {
-    const f = externalFixture({ marker: "rpm", env: { APPIMAGE: "/other.AppImage", APPDIR: "/tmp/other" } });
+    const f = externalFixture({
+      marker: "rpm",
+      env: { APPIMAGE: "/other.AppImage", APPDIR: "/tmp/other" },
+    });
     f.updater.setupAutoUpdater();
     await f.updater.checkForUpdates(true);
     assert.deepEqual(f.opened, ["https://github.com/playertwo1/clawd-on-desk/releases/latest"]);
@@ -495,17 +664,30 @@ describe("Linux package update routing", () => {
     const selected = [];
     let downloads = 0;
     const autoUpdater = {
-      on: (event, callback) => { events[event] = callback; },
-      checkForUpdates: async () => { await events["update-available"]({ version: "1.4.0" }); },
-      downloadUpdate: () => { downloads++; },
+      on: (event, callback) => {
+        events[event] = callback;
+      },
+      checkForUpdates: async () => {
+        await events["update-available"]({ version: "1.4.0" });
+      },
+      downloadUpdate: () => {
+        downloads++;
+      },
     };
-    const updater = initUpdater(makeCtx({ showUpdateBubble: async () => "primary" }), makeDeps({
-      platform: "linux", resourcesPath: "/tmp/.mount_Clawd/resources",
-      env: { APPIMAGE: "/home/me/Clawd.AppImage", APPDIR: "/tmp/.mount_Clawd" },
-      fsImpl: { existsSync: () => false, readFileSync: () => "deb" },
-      autoUpdaterFactory: (options) => { selected.push(options.format); return autoUpdater; },
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v1.4.0" }),
-    }));
+    const updater = initUpdater(
+      makeCtx({ showUpdateBubble: async () => "primary" }),
+      makeDeps({
+        platform: "linux",
+        resourcesPath: "/tmp/.mount_Clawd/resources",
+        env: { APPIMAGE: "/home/me/Clawd.AppImage", APPDIR: "/tmp/.mount_Clawd" },
+        fsImpl: { existsSync: () => false, readFileSync: () => "deb" },
+        autoUpdaterFactory: (options) => {
+          selected.push(options.format);
+          return autoUpdater;
+        },
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v1.4.0" }),
+      })
+    );
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
     assert.deepEqual(selected, ["appimage"]);
@@ -544,7 +726,12 @@ function makeSequencedHttpsGet(responses, requests = []) {
       };
     }
     cb(makeHttpResponse(next));
-    return { on() { return this; }, setTimeout() {} };
+    return {
+      on() {
+        return this;
+      },
+      setTimeout() {},
+    };
   };
 }
 
@@ -566,31 +753,45 @@ describe("updater visual flow", () => {
         overlayState = state;
       },
       applyState: (state, svgOverride) => applied.push({ state, svgOverride }),
-      resolveDisplayState: () => overlayState === "checking" ? "thinking" : (overlayState ? "notification" : "idle"),
-      getSvgOverride: (state) => state === "thinking" ? "clawd-working-debugger.svg" : null,
+      resolveDisplayState: () =>
+        overlayState === "checking" ? "thinking" : overlayState ? "notification" : "idle",
+      getSvgOverride: (state) => (state === "thinking" ? "clawd-working-debugger.svg" : null),
       showUpdateBubble: (payload) => bubbles.push(payload),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      httpsGetImpl: (options, cb) => {
-        const res = {
-          statusCode: 200,
-          on(event, handler) {
-            if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.10" })));
-            if (event === "end") handler();
-            return this;
-          },
-        };
-        cb(res);
-        return { on() { return this; }, setTimeout() {} };
-      },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        httpsGetImpl: (options, cb) => {
+          const res = {
+            statusCode: 200,
+            on(event, handler) {
+              if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.10" })));
+              if (event === "end") handler();
+              return this;
+            },
+          };
+          cb(res);
+          return {
+            on() {
+              return this;
+            },
+            setTimeout() {},
+          };
+        },
+      })
+    );
 
     await updater.checkForUpdates(true);
 
     assert.deepStrictEqual(visualStates, ["checking", null]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "up-to-date"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "up-to-date"]
+    );
     assert.ok(
-      applied.some((entry) => entry.state === "thinking" && entry.svgOverride === "clawd-working-debugger.svg")
+      applied.some(
+        (entry) => entry.state === "thinking" && entry.svgOverride === "clawd-working-debugger.svg"
+      )
     );
   });
 
@@ -605,32 +806,42 @@ describe("updater visual flow", () => {
         overlayState = state;
       },
       applyState: (state, svgOverride) => applied.push({ state, svgOverride }),
-      resolveDisplayState: () => overlayState === "checking" ? "thinking" : (overlayState ? "notification" : "idle"),
+      resolveDisplayState: () =>
+        overlayState === "checking" ? "thinking" : overlayState ? "notification" : "idle",
       getSvgOverride: () => null,
       showUpdateBubble: (payload) => bubbles.push(payload),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      httpsGetImpl: (options, cb) => {
-        const res = {
-          statusCode: 200,
-          on(event, handler) {
-            if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.10" })));
-            if (event === "end") handler();
-            return this;
-          },
-        };
-        cb(res);
-        return { on() { return this; }, setTimeout() {} };
-      },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        httpsGetImpl: (options, cb) => {
+          const res = {
+            statusCode: 200,
+            on(event, handler) {
+              if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.10" })));
+              if (event === "end") handler();
+              return this;
+            },
+          };
+          cb(res);
+          return {
+            on() {
+              return this;
+            },
+            setTimeout() {},
+          };
+        },
+      })
+    );
 
     await updater.checkForUpdates(true);
 
     assert.deepStrictEqual(visualStates, ["checking", null]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "up-to-date"]);
-    assert.ok(
-      applied.some((entry) => entry.state === "thinking" && entry.svgOverride == null)
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "up-to-date"]
     );
+    assert.ok(applied.some((entry) => entry.state === "thinking" && entry.svgOverride == null));
   });
 
   it("switches to available -> notification when a newer packaged release is found", async () => {
@@ -650,43 +861,60 @@ describe("updater visual flow", () => {
         if (overlayState === "available") return "notification";
         return overlayState || "idle";
       },
-      getSvgOverride: (state) => state === "thinking" ? "clawd-working-debugger.svg" : null,
+      getSvgOverride: (state) => (state === "thinking" ? "clawd-working-debugger.svg" : null),
       showUpdateBubble: async (payload) => {
         bubbles.push(payload);
         if (payload.mode === "available") return "later";
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-        quitAndInstall() {},
-        downloadUpdate() {},
-      }),
-      httpsGetImpl: (options, cb) => {
-        const res = {
-          statusCode: 200,
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
           on(event, handler) {
-            if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.11" })));
-            if (event === "end") handler();
-            return this;
+            handlers[event] = handler;
           },
-        };
-        cb(res);
-        return { on() { return this; }, setTimeout() {} };
-      },
-    }));
+          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: (options, cb) => {
+          const res = {
+            statusCode: 200,
+            on(event, handler) {
+              if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.11" })));
+              if (event === "end") handler();
+              return this;
+            },
+          };
+          cb(res);
+          return {
+            on() {
+              return this;
+            },
+            setTimeout() {},
+          };
+        },
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
     await handlers["update-available"]({ version: "0.5.11" });
 
     assert.deepStrictEqual(visualStates, ["checking", "available", null]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available"]);
-    assert.ok(applied.some((entry) => entry.state === "thinking" && entry.svgOverride === "clawd-working-debugger.svg"));
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available"]
+    );
+    assert.ok(
+      applied.some(
+        (entry) => entry.state === "thinking" && entry.svgOverride === "clawd-working-debugger.svg"
+      )
+    );
     assert.ok(applied.some((entry) => entry.state === "notification" && entry.svgOverride == null));
   });
 
@@ -695,29 +923,36 @@ describe("updater visual flow", () => {
     let releaseLookups = 0;
     let updaterChecks = 0;
     let resolveAvailable;
-    const availableResult = new Promise((resolve) => { resolveAvailable = resolve; });
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: (payload) => {
-        if (payload.mode === "available") return availableResult;
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => {
-          updaterChecks += 1;
-          return { updateInfo: { version: "0.5.11" } };
+    const availableResult = new Promise((resolve) => {
+      resolveAvailable = resolve;
+    });
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: (payload) => {
+          if (payload.mode === "available") return availableResult;
+          return payload.defaultAction || null;
         },
-        quitAndInstall() {},
-        downloadUpdate() {},
       }),
-      httpsGetImpl: (options, cb) => {
-        releaseLookups += 1;
-        return makeLatestReleaseResponse({ tag_name: "v0.5.11" })(options, cb);
-      },
-    }));
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => {
+            updaterChecks += 1;
+            return { updateInfo: { version: "0.5.11" } };
+          },
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: (options, cb) => {
+          releaseLookups += 1;
+          return makeLatestReleaseResponse({ tag_name: "v0.5.11" })(options, cb);
+        },
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
@@ -748,42 +983,58 @@ describe("updater visual flow", () => {
         visualStates.push(state);
         overlayState = state;
       },
-      resolveDisplayState: () => overlayState === "checking" ? "thinking" : (overlayState || "idle"),
+      resolveDisplayState: () =>
+        overlayState === "checking" ? "thinking" : overlayState || "idle",
       showUpdateBubble: async (payload) => {
         bubbles.push(payload);
         return payload.defaultAction || null;
       },
-      hideUpdateBubble: () => { hideCount += 1; },
-    });
-    const updater = initUpdater(ctx, makeDeps({
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-        quitAndInstall() {},
-        downloadUpdate() {},
-      }),
-      httpsGetImpl: (options, cb) => {
-        const res = {
-          statusCode: 200,
-          on(event, handler) {
-            if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.11" })));
-            if (event === "end") handler();
-            return this;
-          },
-        };
-        cb(res);
-        return { on() { return this; }, setTimeout() {} };
+      hideUpdateBubble: () => {
+        hideCount += 1;
       },
-    }));
+    });
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: (options, cb) => {
+          const res = {
+            statusCode: 200,
+            on(event, handler) {
+              if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.11" })));
+              if (event === "end") handler();
+              return this;
+            },
+          };
+          cb(res);
+          return {
+            on() {
+              return this;
+            },
+            setTimeout() {},
+          };
+        },
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(false);
     await handlers["update-available"]({ version: "0.5.11" });
 
     assert.deepStrictEqual(visualStates, ["checking", null]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking"]
+    );
     assert.strictEqual(hideCount, 1);
   });
 
@@ -803,12 +1054,15 @@ describe("updater visual flow", () => {
         visualStates.push(state);
         overlayState = state;
       },
-      resolveDisplayState: () => overlayState === "checking" ? "thinking" : (overlayState || "idle"),
+      resolveDisplayState: () =>
+        overlayState === "checking" ? "thinking" : overlayState || "idle",
       showUpdateBubble: async (payload) => {
         bubbles.push(payload);
         return payload.defaultAction || null;
       },
-      hideUpdateBubble: () => { hideCount += 1; },
+      hideUpdateBubble: () => {
+        hideCount += 1;
+      },
     });
     const stdoutByArgs = new Map([
       ["rev-parse --abbrev-ref HEAD", "main"],
@@ -817,26 +1071,32 @@ describe("updater visual flow", () => {
       ["rev-parse origin/main", "bbbbbbbb"],
       ["show origin/main:package.json", JSON.stringify({ version: "0.5.11" })],
     ]);
-    updater = initUpdater(ctx, makeDeps({
-      app: {
-        isPackaged: false,
-        getVersion: () => "0.5.10",
-        relaunch() {},
-        exit() {},
-      },
-      fsImpl: {
-        statSync: () => ({ isDirectory: () => true }),
-      },
-      execFileImpl: (_cmd, args, _options, cb) => {
-        const key = args.join(" ");
-        process.nextTick(() => cb(null, stdoutByArgs.get(key) || ""));
-      },
-    }));
+    updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: {
+          isPackaged: false,
+          getVersion: () => "0.5.10",
+          relaunch() {},
+          exit() {},
+        },
+        fsImpl: {
+          statSync: () => ({ isDirectory: () => true }),
+        },
+        execFileImpl: (_cmd, args, _options, cb) => {
+          const key = args.join(" ");
+          process.nextTick(() => cb(null, stdoutByArgs.get(key) || ""));
+        },
+      })
+    );
 
     await updater.checkForUpdates(false);
 
     assert.deepStrictEqual(visualStates, ["checking", null]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking"]
+    );
     assert.strictEqual(hideCount, 1);
     assert.strictEqual(menuLabels[menuLabels.length - 1], "Check for Updates");
   });
@@ -851,9 +1111,12 @@ describe("updater visual flow", () => {
       applyState: (state) => appliedStates.push(state),
       showUpdateBubble: (payload) => bubbles.push(payload),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      httpsGetImpl: makeSequencedHttpsGet([new Error("network down")], requests),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        httpsGetImpl: makeSequencedHttpsGet([new Error("network down")], requests),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
@@ -862,10 +1125,16 @@ describe("updater visual flow", () => {
     assert.deepStrictEqual(requests, [
       "api.github.com/repos/playertwo1/clawd-on-desk/releases/latest",
     ]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "error"]
+    );
     assert.match(bubbles[1].detail, /Code: NETWORK_OFFLINE/);
     assert.match(bubbles[1].detail, /network down/);
-    assert.deepStrictEqual(bubbles[1].actions.map((action) => action.id), ["copy-error", "dismiss"]);
+    assert.deepStrictEqual(
+      bubbles[1].actions.map((action) => action.id),
+      ["copy-error", "dismiss"]
+    );
     assert.match(bubbles[1].copyText, /NETWORK_OFFLINE/);
     assert.equal(updater.getUpdateCheckSnapshot().error.code, "NETWORK_OFFLINE");
   });
@@ -876,24 +1145,30 @@ describe("updater visual flow", () => {
     const ctx = makeCtx({
       showUpdateBubble: (payload) => bubbles.push(payload),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      httpsGetImpl: makeSequencedHttpsGet([
-        {
-          statusCode: 403,
-          headers: {
-            "x-ratelimit-remaining": "0",
-            "x-ratelimit-limit": "60",
-          },
-          body: JSON.stringify({ message: "API rate limit exceeded" }),
-        },
-        {
-          statusCode: 302,
-          headers: {
-            location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.5.10",
-          },
-        },
-      ], requests),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            {
+              statusCode: 403,
+              headers: {
+                "x-ratelimit-remaining": "0",
+                "x-ratelimit-limit": "60",
+              },
+              body: JSON.stringify({ message: "API rate limit exceeded" }),
+            },
+            {
+              statusCode: 302,
+              headers: {
+                location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.5.10",
+              },
+            },
+          ],
+          requests
+        ),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
@@ -901,24 +1176,33 @@ describe("updater visual flow", () => {
       "api.github.com/repos/playertwo1/clawd-on-desk/releases/latest",
       "github.com/playertwo1/clawd-on-desk/releases/latest",
     ]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "up-to-date"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "up-to-date"]
+    );
   });
 
   it("reports rate limiting when GitHub API and redirect fallback both return 403", async () => {
     const bubbles = [];
     const requests = [];
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: (payload) => bubbles.push(payload),
-    }), makeDeps({
-      httpsGetImpl: makeSequencedHttpsGet([
-        {
-          statusCode: 403,
-          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
-          body: JSON.stringify({ message: "API rate limit exceeded" }),
-        },
-        { statusCode: 403, body: "Forbidden" },
-      ], requests),
-    }));
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: (payload) => bubbles.push(payload),
+      }),
+      makeDeps({
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            {
+              statusCode: 403,
+              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
+              body: JSON.stringify({ message: "API rate limit exceeded" }),
+            },
+            { statusCode: 403, body: "Forbidden" },
+          ],
+          requests
+        ),
+      })
+    );
 
     const snapshot = await updater.checkForUpdates(true);
 
@@ -929,7 +1213,10 @@ describe("updater visual flow", () => {
     assert.equal(snapshot.state, "error");
     assert.equal(snapshot.error.code, "GITHUB_RATE_LIMIT");
     assert.equal(snapshot.error.phase, "release-lookup");
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "error"]
+    );
   });
 
   it("continues into electron-updater when redirect fallback finds a newer version", async () => {
@@ -944,32 +1231,40 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => {
-          updateChecks += 1;
-          return { updateInfo: { version: "0.5.11" } };
-        },
-        quitAndInstall() {},
-        downloadUpdate() {},
-      }),
-      httpsGetImpl: makeSequencedHttpsGet([
-        {
-          statusCode: 403,
-          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
-          body: JSON.stringify({ message: "API rate limit exceeded" }),
-        },
-        {
-          statusCode: 302,
-          headers: {
-            location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.5.11",
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
           },
-        },
-      ], requests),
-    }));
+          checkForUpdates: async () => {
+            updateChecks += 1;
+            return { updateInfo: { version: "0.5.11" } };
+          },
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            {
+              statusCode: 403,
+              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
+              body: JSON.stringify({ message: "API rate limit exceeded" }),
+            },
+            {
+              statusCode: 302,
+              headers: {
+                location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.5.11",
+              },
+            },
+          ],
+          requests
+        ),
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
@@ -980,7 +1275,10 @@ describe("updater visual flow", () => {
       "api.github.com/repos/playertwo1/clawd-on-desk/releases/latest",
       "github.com/playertwo1/clawd-on-desk/releases/latest",
     ]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available"]
+    );
   });
 
   it("shows an error when the GitHub API and redirect fallback both fail", async () => {
@@ -989,20 +1287,26 @@ describe("updater visual flow", () => {
     const ctx = makeCtx({
       showUpdateBubble: (payload) => bubbles.push(payload),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      httpsGetImpl: makeSequencedHttpsGet([
-        {
-          statusCode: 403,
-          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
-          body: JSON.stringify({ message: "API rate limit exceeded" }),
-        },
-        {
-          statusCode: 200,
-          headers: {},
-          body: "<html>no redirect</html>",
-        },
-      ], requests),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            {
+              statusCode: 403,
+              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
+              body: JSON.stringify({ message: "API rate limit exceeded" }),
+            },
+            {
+              statusCode: 200,
+              headers: {},
+              body: "<html>no redirect</html>",
+            },
+          ],
+          requests
+        ),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
@@ -1010,21 +1314,30 @@ describe("updater visual flow", () => {
       "api.github.com/repos/playertwo1/clawd-on-desk/releases/latest",
       "github.com/playertwo1/clawd-on-desk/releases/latest",
     ]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "error"]
+    );
     assert.match(bubbles[1].detail, /GitHub releases redirect returned 200/);
   });
 
   it("reports a service error when GitHub API and redirect fallback both return 503", async () => {
     const bubbles = [];
     const requests = [];
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: (payload) => bubbles.push(payload),
-    }), makeDeps({
-      httpsGetImpl: makeSequencedHttpsGet([
-        { statusCode: 503, body: "Service Unavailable" },
-        { statusCode: 503, body: "Service Unavailable" },
-      ], requests),
-    }));
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: (payload) => bubbles.push(payload),
+      }),
+      makeDeps({
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            { statusCode: 503, body: "Service Unavailable" },
+            { statusCode: 503, body: "Service Unavailable" },
+          ],
+          requests
+        ),
+      })
+    );
 
     const snapshot = await updater.checkForUpdates(true);
 
@@ -1035,7 +1348,10 @@ describe("updater visual flow", () => {
     assert.equal(snapshot.state, "error");
     assert.equal(snapshot.error.phase, "release-lookup");
     assert.equal(snapshot.error.code, "HTTP_SERVICE_ERROR");
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "error"]
+    );
     assert.match(bubbles[1].detail, /Code: HTTP_SERVICE_ERROR/);
   });
 
@@ -1045,47 +1361,57 @@ describe("updater visual flow", () => {
     const ctx = makeCtx({
       showUpdateBubble: (payload) => bubbles.push(payload),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      httpsGetImpl: makeSequencedHttpsGet([
-        { statusCode: 404, headers: {} },
-      ], requests),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        httpsGetImpl: makeSequencedHttpsGet([{ statusCode: 404, headers: {} }], requests),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
     assert.deepStrictEqual(requests, [
       "api.github.com/repos/playertwo1/clawd-on-desk/releases/latest",
     ]);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "error"]
+    );
     assert.match(bubbles[1].detail, /Code: UNKNOWN/);
     assert.match(bubbles[1].detail, /No releases found/);
   });
 
   it("reports a confirmed newer release with missing updater metadata as no compatible asset", async () => {
     const bubbles = [];
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: (payload) => bubbles.push(payload),
-    }), makeDeps({
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on() {},
-        checkForUpdates: async () => {
-          const err = new Error("Cannot find latest.yml (404)");
-          err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
-          throw err;
-        },
-        quitAndInstall() {},
-        downloadUpdate() {},
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: (payload) => bubbles.push(payload),
       }),
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-    }));
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on() {},
+          checkForUpdates: async () => {
+            const err = new Error("Cannot find latest.yml (404)");
+            err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
+            throw err;
+          },
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+      })
+    );
 
     const snapshot = await updater.checkForUpdates(true);
 
     assert.equal(snapshot.state, "error");
     assert.equal(snapshot.error.code, "NO_COMPATIBLE_ASSET");
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "error"]
+    );
     assert.match(bubbles[1].detail, /NO_COMPATIBLE_ASSET/);
   });
 
@@ -1093,19 +1419,24 @@ describe("updater visual flow", () => {
     it(`shows a service error for a confirmed release's HTTP 504${emitError ? " emitted before rejection" : " rejection"}`, async () => {
       const bubbles = [];
       const handlers = {};
-      const updater = initUpdater(makeCtx({
-        showUpdateBubble: (payload) => bubbles.push(payload),
-      }), makeDeps({
-        autoUpdaterFactory: () => ({
-          on(event, handler) { handlers[event] = handler; },
-          async checkForUpdates() {
-            const err = makeGatewayTimeoutError();
-            if (emitError) await handlers.error(err);
-            throw err;
-          },
+      const updater = initUpdater(
+        makeCtx({
+          showUpdateBubble: (payload) => bubbles.push(payload),
         }),
-        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-      }));
+        makeDeps({
+          autoUpdaterFactory: () => ({
+            on(event, handler) {
+              handlers[event] = handler;
+            },
+            async checkForUpdates() {
+              const err = makeGatewayTimeoutError();
+              if (emitError) await handlers.error(err);
+              throw err;
+            },
+          }),
+          httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+        })
+      );
       updater.setupAutoUpdater();
 
       const snapshot = await updater.checkForUpdates(true);
@@ -1137,31 +1468,41 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-        quitAndInstall() {},
-        downloadUpdate() {
-          return Promise.resolve().then(() => handlers.error(new Error("download exploded")));
-        },
-      }),
-      httpsGetImpl: (options, cb) => {
-        const res = {
-          statusCode: 200,
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
           on(event, handler) {
-            if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.11" })));
-            if (event === "end") handler();
-            return this;
+            handlers[event] = handler;
           },
-        };
-        cb(res);
-        return { on() { return this; }, setTimeout() {} };
-      },
-    }));
+          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+          quitAndInstall() {},
+          downloadUpdate() {
+            return Promise.resolve().then(() => handlers.error(new Error("download exploded")));
+          },
+        }),
+        httpsGetImpl: (options, cb) => {
+          const res = {
+            statusCode: 200,
+            on(event, handler) {
+              if (event === "data") handler(Buffer.from(JSON.stringify({ tag_name: "v0.5.11" })));
+              if (event === "end") handler();
+              return this;
+            },
+          };
+          cb(res);
+          return {
+            on() {
+              return this;
+            },
+            setTimeout() {},
+          };
+        },
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
@@ -1169,7 +1510,10 @@ describe("updater visual flow", () => {
     await Promise.resolve();
     await Promise.resolve();
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available", "downloading", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available", "downloading", "error"]
+    );
     assert.match(bubbles[3].detail, /download exploded/);
   });
 
@@ -1177,31 +1521,37 @@ describe("updater visual flow", () => {
     const bubbles = [];
     const handlers = {};
     const downloadError = makeDownloadError(404, "Not Found");
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "available") return "primary";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      autoUpdaterFactory: () => ({
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-        downloadUpdate() {
-          return Promise.resolve().then(() => handlers.error(downloadError));
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "available") return "primary";
+          return payload.defaultAction || null;
         },
       }),
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-    }));
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+          downloadUpdate() {
+            return Promise.resolve().then(() => handlers.error(downloadError));
+          },
+        }),
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
     await handlers["update-available"]({ version: "0.5.11" });
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), [
-      "checking", "available", "downloading", "error",
-    ]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available", "downloading", "error"]
+    );
     const snapshot = updater.getUpdateCheckSnapshot();
     assert.equal(snapshot.state, "error");
     assert.equal(snapshot.error.phase, "download");
@@ -1212,42 +1562,45 @@ describe("updater visual flow", () => {
   it("keeps confirmed-release context when a packaged download fails with 404", async () => {
     const bubbles = [];
     const handlers = {};
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "available") return "primary";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "win32",
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-        quitAndInstall() {},
-        downloadUpdate() {
-          return Promise.resolve().then(() => {
-            const err = new Error("Cannot find latest.yml (404)");
-            err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
-            return handlers.error(err);
-          });
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "available") return "primary";
+          return payload.defaultAction || null;
         },
       }),
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-    }));
+      makeDeps({
+        platform: "win32",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+          quitAndInstall() {},
+          downloadUpdate() {
+            return Promise.resolve().then(() => {
+              const err = new Error("Cannot find latest.yml (404)");
+              err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
+              return handlers.error(err);
+            });
+          },
+        }),
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
     await handlers["update-available"]({ version: "0.5.11" });
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), [
-      "checking",
-      "available",
-      "downloading",
-      "error",
-    ]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available", "downloading", "error"]
+    );
     assert.equal(updater.getUpdateCheckSnapshot().state, "error");
     assert.equal(updater.getUpdateCheckSnapshot().error.code, "NO_COMPATIBLE_ASSET");
   });
@@ -1264,52 +1617,58 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.1",
-        relaunch() {},
-        exit() {},
-      },
-      shell: {
-        openExternal(url) {
-          openedUrls.push(url);
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.1",
+          relaunch() {},
+          exit() {},
         },
-      },
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on() {},
-        checkForUpdates: async () => {
-          autoUpdateChecks += 1;
-          return null;
+        shell: {
+          openExternal(url) {
+            openedUrls.push(url);
+          },
         },
-        quitAndInstall() {},
-        downloadUpdate() {},
-      }),
-      httpsGetImpl: makeLatestReleaseResponse({
-        tag_name: "v0.6.1",
-        assets: [
-          {
-            name: "Clawd-on-Desk-Setup-0.6.1-x64.exe",
-            browser_download_url: "https://example.invalid/x64.exe",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on() {},
+          checkForUpdates: async () => {
+            autoUpdateChecks += 1;
+            return null;
           },
-          {
-            name: "Clawd-on-Desk-Setup-0.6.1-arm64.exe",
-            browser_download_url: "https://example.invalid/arm64.exe",
-          },
-        ],
-      }),
-    }));
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: makeLatestReleaseResponse({
+          tag_name: "v0.6.1",
+          assets: [
+            {
+              name: "Clawd-on-Desk-Setup-0.6.1-x64.exe",
+              browser_download_url: "https://example.invalid/x64.exe",
+            },
+            {
+              name: "Clawd-on-Desk-Setup-0.6.1-arm64.exe",
+              browser_download_url: "https://example.invalid/arm64.exe",
+            },
+          ],
+        }),
+      })
+    );
 
     const snapshot = await updater.checkForUpdates(true);
     assert.equal(snapshot.state, "available");
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available", "ready"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available", "ready"]
+    );
     assert.match(bubbles[1].title, /ARM64/);
     assert.match(bubbles[1].message, /native Windows ARM64 installer/i);
     assert.match(bubbles[1].message, /Clawd v0\.6\.1/);
@@ -1321,38 +1680,48 @@ describe("updater visual flow", () => {
   it("does not advertise an older ARM64 release to a newer x64-on-ARM build", async () => {
     const bubbles = [];
     const openedUrls = [];
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.2",
-        relaunch() {},
-        exit() {},
-      },
-      shell: {
-        openExternal(url) { openedUrls.push(url); },
-      },
-      httpsGetImpl: makeLatestReleaseResponse({
-        tag_name: "v0.6.1",
-        assets: [{
-          name: "Clawd-on-Desk-Setup-0.6.1-arm64.exe",
-          browser_download_url: "https://example.invalid/arm64.exe",
-        }],
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          return payload.defaultAction || null;
+        },
       }),
-    }));
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.2",
+          relaunch() {},
+          exit() {},
+        },
+        shell: {
+          openExternal(url) {
+            openedUrls.push(url);
+          },
+        },
+        httpsGetImpl: makeLatestReleaseResponse({
+          tag_name: "v0.6.1",
+          assets: [
+            {
+              name: "Clawd-on-Desk-Setup-0.6.1-arm64.exe",
+              browser_download_url: "https://example.invalid/arm64.exe",
+            },
+          ],
+        }),
+      })
+    );
 
     const snapshot = await updater.checkForUpdates(true);
     await new Promise((resolve) => setImmediate(resolve));
 
     assert.equal(snapshot.state, "up-to-date");
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "up-to-date"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "up-to-date"]
+    );
     assert.deepStrictEqual(openedUrls, []);
   });
 
@@ -1364,30 +1733,36 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.1",
-        relaunch() {},
-        exit() {},
-      },
-      httpsGetImpl: makeLatestReleaseResponse({
-        tag_name: "v0.6.1",
-        assets: [
-          {
-            name: "Clawd-on-Desk-Setup-0.6.1-x64.exe",
-            browser_download_url: "https://example.invalid/x64.exe",
-          },
-        ],
-      }),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.1",
+          relaunch() {},
+          exit() {},
+        },
+        httpsGetImpl: makeLatestReleaseResponse({
+          tag_name: "v0.6.1",
+          assets: [
+            {
+              name: "Clawd-on-Desk-Setup-0.6.1-x64.exe",
+              browser_download_url: "https://example.invalid/x64.exe",
+            },
+          ],
+        }),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "up-to-date"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "up-to-date"]
+    );
   });
 
   it("lets Windows-on-ARM64 fall back to the normal updater when redirect fallback has no asset metadata", async () => {
@@ -1400,35 +1775,41 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.1",
-        relaunch() {},
-        exit() {},
-      },
-      shell: {
-        openExternal(url) {
-          openedUrls.push(url);
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.1",
+          relaunch() {},
+          exit() {},
         },
-      },
-      httpsGetImpl: makeSequencedHttpsGet([
-        {
-          statusCode: 403,
-          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
-          body: JSON.stringify({ message: "API rate limit exceeded" }),
-        },
-        {
-          statusCode: 302,
-          headers: {
-            location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.6.1",
+        shell: {
+          openExternal(url) {
+            openedUrls.push(url);
           },
         },
-      ], requests),
-    }));
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            {
+              statusCode: 403,
+              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
+              body: JSON.stringify({ message: "API rate limit exceeded" }),
+            },
+            {
+              statusCode: 302,
+              headers: {
+                location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.6.1",
+              },
+            },
+          ],
+          requests
+        ),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
@@ -1437,7 +1818,10 @@ describe("updater visual flow", () => {
       "github.com/playertwo1/clawd-on-desk/releases/latest",
     ]);
     assert.deepStrictEqual(openedUrls, []);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "up-to-date"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "up-to-date"]
+    );
   });
 
   it("lets Windows-on-ARM64 use the normal updater for newer redirect fallback releases without asset metadata", async () => {
@@ -1451,46 +1835,52 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.0",
-        relaunch() {},
-        exit() {},
-      },
-      shell: {
-        openExternal(url) {
-          openedUrls.push(url);
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.0",
+          relaunch() {},
+          exit() {},
         },
-      },
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on() {},
-        checkForUpdates: async () => {
-          updateChecks += 1;
-          return { updateInfo: { version: "0.6.1" } };
-        },
-        quitAndInstall() {},
-        downloadUpdate() {},
-      }),
-      httpsGetImpl: makeSequencedHttpsGet([
-        {
-          statusCode: 403,
-          headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
-          body: JSON.stringify({ message: "API rate limit exceeded" }),
-        },
-        {
-          statusCode: 302,
-          headers: {
-            location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.6.1",
+        shell: {
+          openExternal(url) {
+            openedUrls.push(url);
           },
         },
-      ], requests),
-    }));
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on() {},
+          checkForUpdates: async () => {
+            updateChecks += 1;
+            return { updateInfo: { version: "0.6.1" } };
+          },
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+        httpsGetImpl: makeSequencedHttpsGet(
+          [
+            {
+              statusCode: 403,
+              headers: { "x-ratelimit-remaining": "0", "x-ratelimit-limit": "60" },
+              body: JSON.stringify({ message: "API rate limit exceeded" }),
+            },
+            {
+              statusCode: 302,
+              headers: {
+                location: "https://github.com/playertwo1/clawd-on-desk/releases/tag/v0.6.1",
+              },
+            },
+          ],
+          requests
+        ),
+      })
+    );
 
     await updater.checkForUpdates(true);
 
@@ -1500,7 +1890,10 @@ describe("updater visual flow", () => {
       "github.com/playertwo1/clawd-on-desk/releases/latest",
     ]);
     assert.deepStrictEqual(openedUrls, []);
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking"]
+    );
   });
 
   it("auto-prompts translated x64 Windows-on-ARM users during updater setup", async () => {
@@ -1511,32 +1904,38 @@ describe("updater visual flow", () => {
         return "later";
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.1",
-        relaunch() {},
-        exit() {},
-      },
-      httpsGetImpl: makeLatestReleaseResponse({
-        tag_name: "v0.6.1",
-        assets: [
-          {
-            name: "Clawd-on-Desk-Setup-0.6.1-arm64.exe",
-            browser_download_url: "https://example.invalid/arm64.exe",
-          },
-        ],
-      }),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.1",
+          relaunch() {},
+          exit() {},
+        },
+        httpsGetImpl: makeLatestReleaseResponse({
+          tag_name: "v0.6.1",
+          assets: [
+            {
+              name: "Clawd-on-Desk-Setup-0.6.1-arm64.exe",
+              browser_download_url: "https://example.invalid/arm64.exe",
+            },
+          ],
+        }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await new Promise((resolve) => setImmediate(resolve));
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["available"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["available"]
+    );
   });
 
   it("does not let the startup ARM64 prompt overwrite an active manual update check", async () => {
@@ -1548,18 +1947,21 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.1",
-        relaunch() {},
-        exit() {},
-      },
-      httpsGetImpl: makePendingReleaseResponse(pendingResponses),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.1",
+          relaunch() {},
+          exit() {},
+        },
+        httpsGetImpl: makePendingReleaseResponse(pendingResponses),
+      })
+    );
 
     updater.setupAutoUpdater();
     await Promise.resolve();
@@ -1580,7 +1982,10 @@ describe("updater visual flow", () => {
     });
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking"]
+    );
 
     pendingResponses[1]({
       tag_name: "v0.6.1",
@@ -1593,7 +1998,10 @@ describe("updater visual flow", () => {
     });
     await manualCheck;
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available"]
+    );
   });
 
   it("does not let a visible startup ARM64 prompt clear a later manual update check", async () => {
@@ -1605,12 +2013,15 @@ describe("updater visual flow", () => {
     let hideCount = 0;
     const ctx = makeCtx({
       setUpdateVisualState: (state) => visualStates.push(state),
-      hideUpdateBubble: () => { hideCount += 1; },
+      hideUpdateBubble: () => {
+        hideCount += 1;
+      },
       showUpdateBubble: (payload) => {
         if (activeAction) {
-          const fallback = activePayload && activePayload.defaultAction != null
-            ? activePayload.defaultAction
-            : null;
+          const fallback =
+            activePayload && activePayload.defaultAction != null
+              ? activePayload.defaultAction
+              : null;
           const resolve = activeAction;
           activeAction = null;
           activePayload = null;
@@ -1626,18 +2037,21 @@ describe("updater visual flow", () => {
         });
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      platform: "win32",
-      arch: "x64",
-      app: {
-        isPackaged: true,
-        runningUnderARM64Translation: true,
-        getVersion: () => "0.6.1",
-        relaunch() {},
-        exit() {},
-      },
-      httpsGetImpl: makePendingReleaseResponse(pendingResponses),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform: "win32",
+        arch: "x64",
+        app: {
+          isPackaged: true,
+          runningUnderARM64Translation: true,
+          getVersion: () => "0.6.1",
+          relaunch() {},
+          exit() {},
+        },
+        httpsGetImpl: makePendingReleaseResponse(pendingResponses),
+      })
+    );
 
     updater.setupAutoUpdater();
     await Promise.resolve();
@@ -1652,12 +2066,18 @@ describe("updater visual flow", () => {
     });
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["available"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["available"]
+    );
     assert.deepStrictEqual(visualStates, ["available"]);
 
     const manualCheck = updater.checkForUpdates(true);
     await Promise.resolve();
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["available", "checking"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["available", "checking"]
+    );
     assert.deepStrictEqual(visualStates, ["available", "checking"]);
     assert.strictEqual(hideCount, 0);
     assert.strictEqual(pendingResponses.length, 2);
@@ -1673,7 +2093,10 @@ describe("updater visual flow", () => {
     });
     await manualCheck;
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["available", "checking", "up-to-date"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["available", "checking", "up-to-date"]
+    );
     assert.deepStrictEqual(visualStates, ["available", "checking", null]);
     assert.strictEqual(hideCount, 0);
   });
@@ -1686,33 +2109,43 @@ describe("updater visual flow", () => {
     const autoUpdater = {
       autoDownload: true,
       autoInstallOnAppQuit: false,
-      on(event, handler) { handlers[event] = handler; },
+      on(event, handler) {
+        handlers[event] = handler;
+      },
       checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
       quitAndInstall() {},
-      downloadUpdate() { downloadCalls += 1; },
+      downloadUpdate() {
+        downloadCalls += 1;
+      },
     };
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "available") return "primary";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      shell: {
-        openExternal(url) {
-          openedUrls.push(url);
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "available") return "primary";
+          return payload.defaultAction || null;
         },
-      },
-      autoUpdaterFactory: () => autoUpdater,
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-    }));
+      }),
+      makeDeps({
+        platform: "darwin",
+        shell: {
+          openExternal(url) {
+            openedUrls.push(url);
+          },
+        },
+        autoUpdaterFactory: () => autoUpdater,
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
     await handlers["update-available"]({ version: "0.5.11" });
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available", "downloading"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available", "downloading"]
+    );
     assert.strictEqual(downloadCalls, 1);
     assert.deepStrictEqual(openedUrls, []);
     assert.strictEqual(autoUpdater.autoDownload, false);
@@ -1723,85 +2156,95 @@ describe("updater visual flow", () => {
     const bubbles = [];
     const handlers = {};
     let downloadCalls = 0;
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "available") return "later";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-        quitAndInstall() {},
-        downloadUpdate() { downloadCalls += 1; },
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "available") return "later";
+          return payload.defaultAction || null;
+        },
       }),
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-    }));
+      makeDeps({
+        platform: "darwin",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+          quitAndInstall() {},
+          downloadUpdate() {
+            downloadCalls += 1;
+          },
+        }),
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.checkForUpdates(true);
     await handlers["update-available"]({ version: "0.5.11" });
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available"]
+    );
     assert.strictEqual(downloadCalls, 0);
     assert.strictEqual(updater.getUpdateCheckSnapshot().state, "idle");
   });
 
   it("shows macOS missing-ZIP download failures as no compatible asset errors", async () => {
     const cases = [
-      Object.assign(
-        new Error("Cannot locate ZIP payload; metadata contains sha512: example"),
-        { code: "ERR_UPDATER_ZIP_FILE_NOT_FOUND" }
-      ),
-      Object.assign(
-        new Error("No compatible update files were provided"),
-        { code: "ERR_UPDATER_NO_FILES_PROVIDED" }
-      ),
-      Object.assign(
-        new Error("Cannot find latest-mac.yml (404)"),
-        { code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" }
-      ),
+      Object.assign(new Error("Cannot locate ZIP payload; metadata contains sha512: example"), {
+        code: "ERR_UPDATER_ZIP_FILE_NOT_FOUND",
+      }),
+      Object.assign(new Error("No compatible update files were provided"), {
+        code: "ERR_UPDATER_NO_FILES_PROVIDED",
+      }),
+      Object.assign(new Error("Cannot find latest-mac.yml (404)"), {
+        code: "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND",
+      }),
     ];
 
     for (const downloadError of cases) {
       const bubbles = [];
       const handlers = {};
-      const updater = initUpdater(makeCtx({
-        showUpdateBubble: async (payload) => {
-          bubbles.push(payload);
-          if (payload.mode === "available") return "primary";
-          return payload.defaultAction || null;
-        },
-      }), makeDeps({
-        platform: "darwin",
-        autoUpdaterFactory: () => ({
-          autoDownload: false,
-          autoInstallOnAppQuit: true,
-          on(event, handler) { handlers[event] = handler; },
-          checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
-          quitAndInstall() {},
-          downloadUpdate() {
-            return Promise.resolve().then(() => handlers.error(downloadError));
+      const updater = initUpdater(
+        makeCtx({
+          showUpdateBubble: async (payload) => {
+            bubbles.push(payload);
+            if (payload.mode === "available") return "primary";
+            return payload.defaultAction || null;
           },
         }),
-        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
-      }));
+        makeDeps({
+          platform: "darwin",
+          autoUpdaterFactory: () => ({
+            autoDownload: false,
+            autoInstallOnAppQuit: true,
+            on(event, handler) {
+              handlers[event] = handler;
+            },
+            checkForUpdates: async () => ({ updateInfo: { version: "0.5.11" } }),
+            quitAndInstall() {},
+            downloadUpdate() {
+              return Promise.resolve().then(() => handlers.error(downloadError));
+            },
+          }),
+          httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.11" }),
+        })
+      );
 
       updater.setupAutoUpdater();
       await updater.checkForUpdates(true);
       await handlers["update-available"]({ version: "0.5.11" });
       await new Promise((resolve) => setImmediate(resolve));
 
-      assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), [
-        "checking",
-        "available",
-        "downloading",
-        "error",
-      ]);
+      assert.deepStrictEqual(
+        bubbles.map((bubble) => bubble.mode),
+        ["checking", "available", "downloading", "error"]
+      );
       assert.strictEqual(updater.getUpdateCheckSnapshot().state, "error");
       assert.strictEqual(updater.getUpdateCheckSnapshot().error.code, "NO_COMPATIBLE_ASSET");
       assert.ok(!bubbles.some((bubble) => bubble.mode === "up-to-date"));
@@ -1813,33 +2256,41 @@ describe("updater visual flow", () => {
     const events = [];
     const handlers = {};
     let quitAndInstallCalls = 0;
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        events.push(`bubble:${payload.mode}`);
-        if (payload.mode === "ready") return "primary";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => null,
-        quitAndInstall() {
-          quitAndInstallCalls += 1;
-          events.push("quitAndInstall");
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          events.push(`bubble:${payload.mode}`);
+          if (payload.mode === "ready") return "primary";
+          return payload.defaultAction || null;
         },
-        downloadUpdate() {},
       }),
-    }));
+      makeDeps({
+        platform: "darwin",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => null,
+          quitAndInstall() {
+            quitAndInstallCalls += 1;
+            events.push("quitAndInstall");
+          },
+          downloadUpdate() {},
+        }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await handlers["update-downloaded"]({ version: "0.5.11" });
     await updater.getUpdateMenuItem().click();
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["ready", "downloading"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["ready", "downloading"]
+    );
     assert.match(bubbles[1].title, /Installing/i);
     assert.ok(events.indexOf("bubble:downloading") < events.indexOf("quitAndInstall"));
     assert.strictEqual(quitAndInstallCalls, 1);
@@ -1849,24 +2300,33 @@ describe("updater visual flow", () => {
     const handlers = {};
     let resolveReady;
     let quitAndInstallCalls = 0;
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble(payload) {
-        if (payload.mode === "ready") {
-          return new Promise((resolve) => { resolveReady = resolve; });
-        }
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => null,
-        quitAndInstall() { quitAndInstallCalls += 1; },
-        downloadUpdate() {},
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble(payload) {
+          if (payload.mode === "ready") {
+            return new Promise((resolve) => {
+              resolveReady = resolve;
+            });
+          }
+          return payload.defaultAction || null;
+        },
       }),
-    }));
+      makeDeps({
+        platform: "darwin",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => null,
+          quitAndInstall() {
+            quitAndInstallCalls += 1;
+          },
+          downloadUpdate() {},
+        }),
+      })
+    );
 
     updater.setupAutoUpdater();
     const downloaded = handlers["update-downloaded"]({ version: "0.5.11" });
@@ -1885,21 +2345,28 @@ describe("updater visual flow", () => {
     const autoUpdater = {
       autoDownload: true,
       autoInstallOnAppQuit: false,
-      on(event, handler) { handlers[event] = handler; },
+      on(event, handler) {
+        handlers[event] = handler;
+      },
       checkForUpdates: async () => null,
-      quitAndInstall() { quitAndInstallCalls += 1; },
+      quitAndInstall() {
+        quitAndInstallCalls += 1;
+      },
       downloadUpdate() {},
     };
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "ready") return "later";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      autoUpdaterFactory: () => autoUpdater,
-    }));
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "ready") return "later";
+          return payload.defaultAction || null;
+        },
+      }),
+      makeDeps({
+        platform: "darwin",
+        autoUpdaterFactory: () => autoUpdater,
+      })
+    );
 
     updater.setupAutoUpdater();
     await handlers["update-downloaded"]({ version: "0.5.11" });
@@ -1913,35 +2380,43 @@ describe("updater visual flow", () => {
   it("shows a visible error instead of up-to-date when macOS staging fails with 404", async () => {
     const bubbles = [];
     const handlers = {};
-    const updater = initUpdater(makeCtx({
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "ready") return "primary";
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => null,
-        quitAndInstall() {
-          return Promise.resolve().then(() => {
-            const err = new Error("Cannot find latest-mac.yml during native staging (404)");
-            err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
-            return handlers.error(err);
-          });
+    const updater = initUpdater(
+      makeCtx({
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "ready") return "primary";
+          return payload.defaultAction || null;
         },
-        downloadUpdate() {},
       }),
-    }));
+      makeDeps({
+        platform: "darwin",
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => null,
+          quitAndInstall() {
+            return Promise.resolve().then(() => {
+              const err = new Error("Cannot find latest-mac.yml during native staging (404)");
+              err.code = "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND";
+              return handlers.error(err);
+            });
+          },
+          downloadUpdate() {},
+        }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await handlers["update-downloaded"]({ version: "0.5.11" });
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["ready", "downloading", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["ready", "downloading", "error"]
+    );
     assert.strictEqual(updater.getUpdateCheckSnapshot().state, "error");
     assert.strictEqual(updater.getUpdateCheckSnapshot().error.code, "NO_COMPATIBLE_ASSET");
     assert.ok(!bubbles.some((bubble) => bubble.mode === "up-to-date"));
@@ -1957,38 +2432,46 @@ describe("updater visual flow", () => {
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: {
-        isPackaged: false,
-        getVersion: () => "0.5.10",
-        relaunch() {},
-        exit() {},
-      },
-      fsImpl: {
-        statSync(file) {
-          if (String(file).endsWith("\\.git") || String(file).endsWith("/.git")) {
-            return { isDirectory: () => true };
-          }
-          throw new Error("unexpected stat");
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: {
+          isPackaged: false,
+          getVersion: () => "0.5.10",
+          relaunch() {},
+          exit() {},
         },
-      },
-      execFileImpl(command, args, options, callback) {
-        const key = `${command} ${args.join(" ")}`;
-        if (key === "git rev-parse --abbrev-ref HEAD") return callback(null, "main");
-        if (key === "git fetch origin main") return callback(null, "");
-        if (key === "git rev-parse HEAD") return callback(null, "localsha");
-        if (key === "git rev-parse origin/main") return callback(null, "remotesha");
-        if (key === "git show origin/main:package.json") return callback(null, JSON.stringify({ version: "0.5.11" }));
-        if (key === "git status --porcelain") return callback(null, "M package-lock.json\nM src/main.js");
-        return callback(new Error(`unexpected command: ${key}`));
-      },
-    }));
+        fsImpl: {
+          statSync(file) {
+            if (String(file).endsWith("\\.git") || String(file).endsWith("/.git")) {
+              return { isDirectory: () => true };
+            }
+            throw new Error("unexpected stat");
+          },
+        },
+        execFileImpl(command, args, options, callback) {
+          const key = `${command} ${args.join(" ")}`;
+          if (key === "git rev-parse --abbrev-ref HEAD") return callback(null, "main");
+          if (key === "git fetch origin main") return callback(null, "");
+          if (key === "git rev-parse HEAD") return callback(null, "localsha");
+          if (key === "git rev-parse origin/main") return callback(null, "remotesha");
+          if (key === "git show origin/main:package.json")
+            return callback(null, JSON.stringify({ version: "0.5.11" }));
+          if (key === "git status --porcelain")
+            return callback(null, "M package-lock.json\nM src/main.js");
+          return callback(new Error(`unexpected command: ${key}`));
+        },
+      })
+    );
 
     const snapshot = await updater.checkForUpdates(true);
     assert.equal(snapshot.state, "available");
     await new Promise((resolve) => setImmediate(resolve));
 
-    assert.deepStrictEqual(bubbles.map((bubble) => bubble.mode), ["checking", "available", "error"]);
+    assert.deepStrictEqual(
+      bubbles.map((bubble) => bubble.mode),
+      ["checking", "available", "error"]
+    );
     assert.match(bubbles[2].message, /modified|commit|stash/i);
     assert.match(bubbles[2].detail, /GIT_DIRTY_WORKTREE/);
     assert.match(bubbles[2].detail, /package-lock\.json/);
@@ -1999,23 +2482,30 @@ describe("updater visual flow", () => {
     let resetSoundCooldownCalls = 0;
     const handlers = {};
     const ctx = makeCtx({
-      resetSoundCooldown: () => { resetSoundCooldownCalls++; },
+      resetSoundCooldown: () => {
+        resetSoundCooldownCalls++;
+      },
       applyState: (state) => appliedStates.push(state),
       showUpdateBubble: async (payload) => {
         if (payload.mode === "ready") return "later";
         return payload.defaultAction || null;
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        checkForUpdates: async () => null,
-        quitAndInstall() {},
-        downloadUpdate() {},
-      }),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          checkForUpdates: async () => null,
+          quitAndInstall() {},
+          downloadUpdate() {},
+        }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await handlers["update-downloaded"]({ version: "0.5.11" });
@@ -2026,18 +2516,28 @@ describe("updater visual flow", () => {
 });
 
 describe("downloaded update reuse after the ready bubble closes", () => {
-  function readyFixture({ platform = "win32", deferredRelease = false, deferredModes = ["ready"], install } = {}) {
-    const handlers = {}, bubbles = [], prompts = [], requests = [];
+  function readyFixture({
+    platform = "win32",
+    deferredRelease = false,
+    deferredModes = ["ready"],
+    install,
+  } = {}) {
+    const handlers = {},
+      bubbles = [],
+      prompts = [],
+      requests = [];
     const counts = { release: 0, checks: 0, downloads: 0, installs: 0, hides: 0, celebrations: 0 };
     let visiblePrompt = null;
     const ctx = makeCtx({
       showUpdateBubble(payload) {
-        if (visiblePrompt) visiblePrompt.resolve({ action: payload.defaultAction || null, source: "closed" });
+        if (visiblePrompt)
+          visiblePrompt.resolve({ action: payload.defaultAction || null, source: "closed" });
         bubbles.push(payload);
-        if (!deferredModes.includes(payload.mode)) return { action: payload.defaultAction || null, source: "autoClose" };
+        if (!deferredModes.includes(payload.mode))
+          return { action: payload.defaultAction || null, source: "autoClose" };
         const prompt = { payload };
-        prompt.promise = new Promise(resolve => {
-          prompt.resolve = result => {
+        prompt.promise = new Promise((resolve) => {
+          prompt.resolve = (result) => {
             if (visiblePrompt === prompt) visiblePrompt = null;
             resolve(result);
           };
@@ -2046,38 +2546,70 @@ describe("downloaded update reuse after the ready bubble closes", () => {
         prompts.push(prompt);
         return prompt.promise;
       },
-      hideUpdateBubble() { counts.hides += 1; },
-      resetSoundCooldown() { counts.celebrations += 1; },
+      hideUpdateBubble() {
+        counts.hides += 1;
+      },
+      resetSoundCooldown() {
+        counts.celebrations += 1;
+      },
     });
     const autoUpdater = {
       autoDownload: true,
       autoInstallOnAppQuit: false,
-      on(event, handler) { handlers[event] = handler; },
-      async checkForUpdates() { counts.checks += 1; return { updateInfo: { version: "0.5.11" } }; },
-      downloadUpdate() { counts.downloads += 1; },
+      on(event, handler) {
+        handlers[event] = handler;
+      },
+      async checkForUpdates() {
+        counts.checks += 1;
+        return { updateInfo: { version: "0.5.11" } };
+      },
+      downloadUpdate() {
+        counts.downloads += 1;
+      },
       quitAndInstall() {
         counts.installs += 1;
         if (install) return install({ counts, handlers });
       },
     };
-    const updater = initUpdater(ctx, makeDeps({
-      platform,
-      autoUpdaterFactory: () => autoUpdater,
-      httpsGetImpl(options, callback) {
-        counts.release += 1;
-        if (!deferredRelease) return makeLatestReleaseResponse({ tag_name: "v0.5.11" })(options, callback);
-        let rejectRequest;
-        requests.push({
-          resolve(release = { tag_name: "v0.5.11" }) { makeLatestReleaseResponse(release)(options, callback); },
-          reject(error) { rejectRequest(error); },
-        });
-        return { on(event, handler) { if (event === "error") rejectRequest = handler; return this; }, setTimeout() {} };
-      },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        platform,
+        autoUpdaterFactory: () => autoUpdater,
+        httpsGetImpl(options, callback) {
+          counts.release += 1;
+          if (!deferredRelease)
+            return makeLatestReleaseResponse({ tag_name: "v0.5.11" })(options, callback);
+          let rejectRequest;
+          requests.push({
+            resolve(release = { tag_name: "v0.5.11" }) {
+              makeLatestReleaseResponse(release)(options, callback);
+            },
+            reject(error) {
+              rejectRequest(error);
+            },
+          });
+          return {
+            on(event, handler) {
+              if (event === "error") rejectRequest = handler;
+              return this;
+            },
+            setTimeout() {},
+          };
+        },
+      })
+    );
     updater.setupAutoUpdater();
-    return { updater, handlers, bubbles, prompts, requests, counts, autoUpdater,
-      downloaded: version => handlers["update-downloaded"]({ version: version || "0.5.11" }),
-      settle: result => visiblePrompt.resolve(result),
+    return {
+      updater,
+      handlers,
+      bubbles,
+      prompts,
+      requests,
+      counts,
+      autoUpdater,
+      downloaded: (version) => handlers["update-downloaded"]({ version: version || "0.5.11" }),
+      settle: (result) => visiblePrompt.resolve(result),
       visible: () => visiblePrompt,
     };
   }
@@ -2088,7 +2620,10 @@ describe("downloaded update reuse after the ready bubble closes", () => {
       const completed = h.downloaded();
       h.settle({ action: "later", source });
       await completed;
-      assert.deepStrictEqual(h.updater.getUpdateCheckSnapshot(), { state: "ready", version: "0.5.11" });
+      assert.deepStrictEqual(h.updater.getUpdateCheckSnapshot(), {
+        state: "ready",
+        version: "0.5.11",
+      });
       assert.strictEqual(h.updater.getUpdateMenuLabel(), "Update Ready");
       assert.strictEqual(h.updater.getUpdateMenuItem().enabled, true);
       assert.strictEqual(h.autoUpdater.autoInstallOnAppQuit, true);
@@ -2096,14 +2631,25 @@ describe("downloaded update reuse after the ready bubble closes", () => {
 
       const first = await h.updater.checkForUpdates(true);
       const second = await h.updater.checkForUpdates({ trigger: "manual", intent: "check" });
-      assert.strictEqual(first.state, "ready"); assert.strictEqual(second.state, "ready");
-      assert.strictEqual(h.bubbles.filter(p => p.mode === "ready").length, 2, "concurrent manual entries reuse one open prompt");
+      assert.strictEqual(first.state, "ready");
+      assert.strictEqual(second.state, "ready");
+      assert.strictEqual(
+        h.bubbles.filter((p) => p.mode === "ready").length,
+        2,
+        "concurrent manual entries reuse one open prompt"
+      );
       assert.strictEqual(h.counts.celebrations, 1, "reopening does not replay completion");
-      assert.strictEqual(h.counts.release, 0); assert.strictEqual(h.counts.checks, 0); assert.strictEqual(h.counts.downloads, 0);
+      assert.strictEqual(h.counts.release, 0);
+      assert.strictEqual(h.counts.checks, 0);
+      assert.strictEqual(h.counts.downloads, 0);
       h.settle({ action: "primary", source: "user" });
-      await new Promise(resolve => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
       await h.updater.getUpdateMenuItem().click();
-      assert.strictEqual(h.counts.installs, 1, "only an explicit install action requests the cached installer once");
+      assert.strictEqual(
+        h.counts.installs,
+        1,
+        "only an explicit install action requests the cached installer once"
+      );
     });
   }
 
@@ -2126,7 +2672,10 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     assert.strictEqual(h.counts.celebrations, 1);
     const current = h.downloaded("0.5.12");
     await old;
-    assert.deepStrictEqual(h.updater.getUpdateCheckSnapshot(), { state: "ready", version: "0.5.12" });
+    assert.deepStrictEqual(h.updater.getUpdateCheckSnapshot(), {
+      state: "ready",
+      version: "0.5.12",
+    });
     assert.strictEqual(h.visible().payload.version, "0.5.12");
     assert.strictEqual(h.counts.hides, 0, "the closed old prompt cannot hide the new one");
     h.settle({ action: "later", source: "user" });
@@ -2143,10 +2692,16 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     await h.updater.handlePendingVersion("v0.5.12", { tag_name: "v0.5.12" });
     await h.handlers["update-available"]({ version: "0.5.12" });
     await h.handlers["update-not-available"]();
-    assert.deepStrictEqual(h.bubbles.map(p => p.mode), ["ready"]);
-    assert.strictEqual(h.counts.release, 1); assert.strictEqual(h.counts.checks, 0); assert.strictEqual(h.counts.downloads, 0);
+    assert.deepStrictEqual(
+      h.bubbles.map((p) => p.mode),
+      ["ready"]
+    );
+    assert.strictEqual(h.counts.release, 1);
+    assert.strictEqual(h.counts.checks, 0);
+    assert.strictEqual(h.counts.downloads, 0);
     assert.strictEqual(h.updater.getPendingUpdateVersion(), "");
-    h.settle({ action: "later", source: "autoClose" }); await completed;
+    h.settle({ action: "later", source: "autoClose" });
+    await completed;
   });
 
   it("does not let background discovery or duplicate availability replace an in-progress download", async () => {
@@ -2155,13 +2710,24 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     h.settle({ action: "primary", source: "user" });
     await available;
     assert.strictEqual(h.updater.getUpdateCheckSnapshot().state, "downloading");
-    assert.strictEqual(h.counts.downloads, 1, "the first download must not be blocked by its own progress state");
+    assert.strictEqual(
+      h.counts.downloads,
+      1,
+      "the first download must not be blocked by its own progress state"
+    );
     assert.deepStrictEqual(await h.updater.quietDiscover(), { status: "busy" });
     await h.updater.handlePendingVersion("v0.5.12", { tag_name: "v0.5.12" });
     await h.handlers["update-available"]({ version: "0.5.12" });
-    assert.deepStrictEqual(h.bubbles.map(p => p.mode), ["available", "downloading"]);
-    assert.strictEqual(h.counts.release, 0); assert.strictEqual(h.counts.downloads, 1);
-    assert.deepStrictEqual(h.updater.getUpdateCheckSnapshot(), { state: "downloading", version: "0.5.11" });
+    assert.deepStrictEqual(
+      h.bubbles.map((p) => p.mode),
+      ["available", "downloading"]
+    );
+    assert.strictEqual(h.counts.release, 0);
+    assert.strictEqual(h.counts.downloads, 1);
+    assert.deepStrictEqual(h.updater.getUpdateCheckSnapshot(), {
+      state: "downloading",
+      version: "0.5.11",
+    });
   });
 
   it("ignores a quiet lookup result if an explicit download started while it was in flight", async () => {
@@ -2172,8 +2738,12 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     await available;
     h.requests[0].resolve({ tag_name: "v0.5.12" });
     assert.deepStrictEqual(await discovery, { status: "busy" });
-    assert.strictEqual(h.counts.release, 1); assert.strictEqual(h.counts.downloads, 1);
-    assert.deepStrictEqual(h.bubbles.map(p => p.mode), ["available", "downloading"]);
+    assert.strictEqual(h.counts.release, 1);
+    assert.strictEqual(h.counts.downloads, 1);
+    assert.deepStrictEqual(
+      h.bubbles.map((p) => p.mode),
+      ["available", "downloading"]
+    );
     assert.strictEqual(h.updater.getUpdateCheckSnapshot().state, "downloading");
   });
 
@@ -2181,14 +2751,20 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     it(`ignores a manual lookup's late ${outcome} once download completion has established ready`, async () => {
       const h = readyFixture({ deferredRelease: true });
       const checking = h.updater.checkForUpdates(true);
-      await new Promise(resolve => setImmediate(resolve));
+      await new Promise((resolve) => setImmediate(resolve));
       const completed = h.downloaded();
       if (outcome === "success") h.requests[0].resolve();
-      else h.requests[0].reject(Object.assign(new Error("fixture offline"), { code: "ENETUNREACH" }));
+      else
+        h.requests[0].reject(Object.assign(new Error("fixture offline"), { code: "ENETUNREACH" }));
       assert.deepStrictEqual(await checking, { state: "ready", version: "0.5.11" });
-      assert.deepStrictEqual(h.bubbles.map(p => p.mode), ["checking", "ready"]);
-      assert.strictEqual(h.counts.checks, 0); assert.strictEqual(h.counts.downloads, 0);
-      h.settle({ action: "later", source: "user" }); await completed;
+      assert.deepStrictEqual(
+        h.bubbles.map((p) => p.mode),
+        ["checking", "ready"]
+      );
+      assert.strictEqual(h.counts.checks, 0);
+      assert.strictEqual(h.counts.downloads, 0);
+      h.settle({ action: "later", source: "user" });
+      await completed;
     });
   }
 
@@ -2200,7 +2776,8 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     assert.strictEqual(h.updater.getUpdateCheckSnapshot().state, "ready");
     assert.strictEqual(h.visible().payload.mode, "ready");
     assert.strictEqual(h.counts.hides, 0);
-    h.settle({ action: "later", source: "user" }); await completed;
+    h.settle({ action: "later", source: "user" });
+    await completed;
   });
 
   it("keeps an error replacing ready visible and checks and downloads again on retry", async () => {
@@ -2213,7 +2790,8 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     assert.strictEqual(h.counts.hides, 0);
     assert.strictEqual(h.updater.clearUpdateError().state, "idle");
     await h.updater.checkForUpdates(true);
-    assert.strictEqual(h.counts.release, 1); assert.strictEqual(h.counts.checks, 1);
+    assert.strictEqual(h.counts.release, 1);
+    assert.strictEqual(h.counts.checks, 1);
     const available = h.handlers["update-available"]({ version: "0.5.11" });
     h.settle({ action: "primary", source: "user" });
     await available;
@@ -2233,21 +2811,28 @@ describe("downloaded update reuse after the ready bubble closes", () => {
     assert.strictEqual(h.updater.getUpdateCheckSnapshot().state, "error");
     await h.updater.getUpdateMenuItem().click();
     assert.strictEqual(h.counts.installs, 0);
-    assert.strictEqual(h.counts.checks, 1); assert.strictEqual(h.counts.release, 1);
+    assert.strictEqual(h.counts.checks, 1);
+    assert.strictEqual(h.counts.release, 1);
     assert.strictEqual(h.counts.downloads, 0);
   });
 
   it("can retry an installer failure without another release check or download", async () => {
-    const h = readyFixture({ install({ counts }) { if (counts.installs === 1) throw new Error("fixture temporary install failure"); } });
+    const h = readyFixture({
+      install({ counts }) {
+        if (counts.installs === 1) throw new Error("fixture temporary install failure");
+      },
+    });
     const completed = h.downloaded();
     h.settle({ action: "primary", source: "user" });
     await completed;
     assert.strictEqual(h.updater.getUpdateCheckSnapshot().state, "error");
     await h.updater.checkForUpdates(true);
     h.settle({ action: "primary", source: "user" });
-    await new Promise(resolve => setImmediate(resolve));
+    await new Promise((resolve) => setImmediate(resolve));
     assert.strictEqual(h.counts.installs, 2);
-    assert.strictEqual(h.counts.release, 0); assert.strictEqual(h.counts.checks, 0); assert.strictEqual(h.counts.downloads, 0);
+    assert.strictEqual(h.counts.release, 0);
+    assert.strictEqual(h.counts.checks, 0);
+    assert.strictEqual(h.counts.downloads, 0);
   });
 });
 
@@ -2261,30 +2846,42 @@ describe("updater Windows ARM64 migration helpers", () => {
   it("detects only packaged Windows x64 apps running under ARM64 translation", () => {
     const { shouldPromptNativeArm64 } = initUpdater.__test;
 
-    assert.strictEqual(shouldPromptNativeArm64({
-      platform: "win32",
-      arch: "x64",
-      isPackaged: true,
-      runningUnderARM64Translation: true,
-    }), true);
-    assert.strictEqual(shouldPromptNativeArm64({
-      platform: "win32",
-      arch: "arm64",
-      isPackaged: true,
-      runningUnderARM64Translation: false,
-    }), false);
-    assert.strictEqual(shouldPromptNativeArm64({
-      platform: "darwin",
-      arch: "x64",
-      isPackaged: true,
-      runningUnderARM64Translation: true,
-    }), false);
-    assert.strictEqual(shouldPromptNativeArm64({
-      platform: "win32",
-      arch: "x64",
-      isPackaged: false,
-      runningUnderARM64Translation: true,
-    }), false);
+    assert.strictEqual(
+      shouldPromptNativeArm64({
+        platform: "win32",
+        arch: "x64",
+        isPackaged: true,
+        runningUnderARM64Translation: true,
+      }),
+      true
+    );
+    assert.strictEqual(
+      shouldPromptNativeArm64({
+        platform: "win32",
+        arch: "arm64",
+        isPackaged: true,
+        runningUnderARM64Translation: false,
+      }),
+      false
+    );
+    assert.strictEqual(
+      shouldPromptNativeArm64({
+        platform: "darwin",
+        arch: "x64",
+        isPackaged: true,
+        runningUnderARM64Translation: true,
+      }),
+      false
+    );
+    assert.strictEqual(
+      shouldPromptNativeArm64({
+        platform: "win32",
+        arch: "x64",
+        isPackaged: false,
+        runningUnderARM64Translation: true,
+      }),
+      false
+    );
   });
 
   it("formats release tags for messages with a single hard-coded v prefix", () => {
@@ -2326,10 +2923,17 @@ describe("updater #329 background scheduler", () => {
   // Tiny in-memory prefs store. Mirrors the controller API surface the
   // updater touches (get / applyUpdate via setUpdatePref shim).
   function makePrefs(initial = {}) {
-    const store = { autoUpdateCheck: true, pendingUpdateVersion: "", dismissedUpdateVersions: {}, ...initial };
+    const store = {
+      autoUpdateCheck: true,
+      pendingUpdateVersion: "",
+      dismissedUpdateVersions: {},
+      ...initial,
+    };
     return {
       get: (k) => store[k],
-      set: (k, v) => { store[k] = v; },
+      set: (k, v) => {
+        store[k] = v;
+      },
       snapshot: () => ({ ...store }),
     };
   }
@@ -2351,10 +2955,13 @@ describe("updater #329 background scheduler", () => {
       applyState: (s) => applied.push(s),
       showUpdateBubble: (p) => bubbles.push(p),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.9.0", assets: [] }),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.9.0", assets: [] }),
+      })
+    );
 
     const result = await updater.quietDiscover();
     assert.strictEqual(result.status, "new-update");
@@ -2366,10 +2973,13 @@ describe("updater #329 background scheduler", () => {
 
   it("quietDiscover() returns no-update when running version is newer", async () => {
     const ctx = makeCtxWithPrefs(makePrefs());
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.9.0", relaunch() {}, exit() {} },
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.8.0", assets: [] }),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.9.0", relaunch() {}, exit() {} },
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.8.0", assets: [] }),
+      })
+    );
     const result = await updater.quietDiscover();
     assert.strictEqual(result.status, "no-update");
   });
@@ -2377,10 +2987,16 @@ describe("updater #329 background scheduler", () => {
   it("startUpdateScheduler() skips when !app.isPackaged", () => {
     const ctx = makeCtxWithPrefs(makePrefs());
     const setTimeoutCalls = [];
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: false, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      setTimeoutImpl: (fn, ms) => { setTimeoutCalls.push(ms); return { id: 1 }; },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: false, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        setTimeoutImpl: (fn, ms) => {
+          setTimeoutCalls.push(ms);
+          return { id: 1 };
+        },
+      })
+    );
     updater.startUpdateScheduler();
     assert.strictEqual(updater.isSchedulerRunning(), false);
     assert.strictEqual(setTimeoutCalls.length, 0);
@@ -2390,11 +3006,17 @@ describe("updater #329 background scheduler", () => {
     const ctx = makeCtxWithPrefs(makePrefs());
     const setTimeoutCalls = [];
     // Packaged build but pretend there's a .git dir adjacent (defensive guard).
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: false, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      fsImpl: { statSync: () => ({ isDirectory: () => true }) },
-      setTimeoutImpl: (fn, ms) => { setTimeoutCalls.push(ms); return { id: 1 }; },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: false, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        fsImpl: { statSync: () => ({ isDirectory: () => true }) },
+        setTimeoutImpl: (fn, ms) => {
+          setTimeoutCalls.push(ms);
+          return { id: 1 };
+        },
+      })
+    );
     updater.startUpdateScheduler();
     assert.strictEqual(updater.isSchedulerRunning(), false);
     assert.strictEqual(setTimeoutCalls.length, 0);
@@ -2404,10 +3026,16 @@ describe("updater #329 background scheduler", () => {
     const prefs = makePrefs({ autoUpdateCheck: false });
     const ctx = makeCtxWithPrefs(prefs);
     const setTimeoutCalls = [];
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      setTimeoutImpl: (fn, ms) => { setTimeoutCalls.push(ms); return { id: 1 }; },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        setTimeoutImpl: (fn, ms) => {
+          setTimeoutCalls.push(ms);
+          return { id: 1 };
+        },
+      })
+    );
     updater.startUpdateScheduler();
     assert.strictEqual(updater.isSchedulerRunning(), false);
     assert.strictEqual(setTimeoutCalls.length, 0);
@@ -2416,11 +3044,17 @@ describe("updater #329 background scheduler", () => {
   it("startUpdateScheduler() first-delay is in [2,5] minutes", () => {
     const ctx = makeCtxWithPrefs(makePrefs());
     const setTimeoutCalls = [];
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      setTimeoutImpl: (fn, ms) => { setTimeoutCalls.push(ms); return { id: 1 }; },
-      randomImpl: () => 0,  // min boundary
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        setTimeoutImpl: (fn, ms) => {
+          setTimeoutCalls.push(ms);
+          return { id: 1 };
+        },
+        randomImpl: () => 0, // min boundary
+      })
+    );
     updater.startUpdateScheduler();
     assert.strictEqual(setTimeoutCalls.length, 1);
     assert.ok(setTimeoutCalls[0] >= 2 * 60 * 1000, `first delay too short: ${setTimeoutCalls[0]}`);
@@ -2429,11 +3063,17 @@ describe("updater #329 background scheduler", () => {
     delete require.cache[require.resolve("../src/updater")];
     initUpdater = require("../src/updater");
     const setTimeoutCalls2 = [];
-    const updater2 = initUpdater(makeCtxWithPrefs(makePrefs()), makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      setTimeoutImpl: (fn, ms) => { setTimeoutCalls2.push(ms); return { id: 2 }; },
-      randomImpl: () => 0.999999,  // max boundary
-    }));
+    const updater2 = initUpdater(
+      makeCtxWithPrefs(makePrefs()),
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        setTimeoutImpl: (fn, ms) => {
+          setTimeoutCalls2.push(ms);
+          return { id: 2 };
+        },
+        randomImpl: () => 0.999999, // max boundary
+      })
+    );
     updater2.startUpdateScheduler();
     assert.ok(setTimeoutCalls2[0] >= 2 * 60 * 1000);
     assert.ok(setTimeoutCalls2[0] <= 5 * 60 * 1000);
@@ -2442,10 +3082,16 @@ describe("updater #329 background scheduler", () => {
   it("startUpdateScheduler() is idempotent under repeat calls", () => {
     const ctx = makeCtxWithPrefs(makePrefs());
     const setTimeoutCalls = [];
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      setTimeoutImpl: (fn, ms) => { setTimeoutCalls.push(ms); return { id: setTimeoutCalls.length }; },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        setTimeoutImpl: (fn, ms) => {
+          setTimeoutCalls.push(ms);
+          return { id: setTimeoutCalls.length };
+        },
+      })
+    );
     updater.startUpdateScheduler();
     updater.startUpdateScheduler();
     updater.startUpdateScheduler();
@@ -2455,11 +3101,14 @@ describe("updater #329 background scheduler", () => {
   it("stopUpdateScheduler() cancels the pending timer", () => {
     const ctx = makeCtxWithPrefs(makePrefs());
     const cancelled = [];
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      setTimeoutImpl: () => ({ id: 1 }),
-      clearTimeoutImpl: (t) => cancelled.push(t),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        setTimeoutImpl: () => ({ id: 1 }),
+        clearTimeoutImpl: (t) => cancelled.push(t),
+      })
+    );
     updater.startUpdateScheduler();
     updater.stopUpdateScheduler();
     assert.strictEqual(updater.isSchedulerRunning(), false);
@@ -2472,20 +3121,24 @@ describe("updater #329 background scheduler", () => {
     const ctx = makeCtxWithPrefs(prefs, {
       showUpdateBubble: (payload) => {
         bubbles.push(payload);
-        if (!payload.requireAction) return Promise.resolve({ action: payload.defaultAction || null, source: "autoClose" });
+        if (!payload.requireAction)
+          return Promise.resolve({ action: payload.defaultAction || null, source: "autoClose" });
         return Promise.resolve({ action: "later", source: "user" });
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
 
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
     assert.strictEqual(bubbles.length, 1);
     assert.deepStrictEqual(prefs.snapshot().dismissedUpdateVersions, { "v0.9.0": true });
 
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
-    assert.strictEqual(bubbles.length, 1);  // no second bubble
+    assert.strictEqual(bubbles.length, 1); // no second bubble
   });
 
   it("handlePendingVersion: source=autoClose later → NO dedupe entry", async () => {
@@ -2497,9 +3150,12 @@ describe("updater #329 background scheduler", () => {
         return Promise.resolve({ action: "later", source: "autoClose" });
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
 
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
     assert.deepStrictEqual(prefs.snapshot().dismissedUpdateVersions, {});
@@ -2512,28 +3168,35 @@ describe("updater #329 background scheduler", () => {
     const bubbles = [];
     const handlers = {};
     let downloadCalls = 0;
-    const updater = initUpdater(makeCtxWithPrefs(prefs, {
-      showUpdateBubble: async (payload) => {
-        bubbles.push(payload);
-        if (payload.mode === "available") return { action: "primary", source: "user" };
-        return payload.defaultAction || null;
-      },
-    }), makeDeps({
-      platform: "darwin",
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.9.0", assets: [] }),
-      autoUpdaterFactory: () => ({
-        autoDownload: false,
-        autoInstallOnAppQuit: true,
-        on(event, handler) { handlers[event] = handler; },
-        async checkForUpdates() {
-          await handlers["update-available"]({ version: "0.9.0" });
-          return { updateInfo: { version: "0.9.0" } };
+    const updater = initUpdater(
+      makeCtxWithPrefs(prefs, {
+        showUpdateBubble: async (payload) => {
+          bubbles.push(payload);
+          if (payload.mode === "available") return { action: "primary", source: "user" };
+          return payload.defaultAction || null;
         },
-        quitAndInstall() {},
-        downloadUpdate() { downloadCalls += 1; },
       }),
-    }));
+      makeDeps({
+        platform: "darwin",
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.9.0", assets: [] }),
+        autoUpdaterFactory: () => ({
+          autoDownload: false,
+          autoInstallOnAppQuit: true,
+          on(event, handler) {
+            handlers[event] = handler;
+          },
+          async checkForUpdates() {
+            await handlers["update-available"]({ version: "0.9.0" });
+            return { updateInfo: { version: "0.9.0" } };
+          },
+          quitAndInstall() {},
+          downloadUpdate() {
+            downloadCalls += 1;
+          },
+        }),
+      })
+    );
 
     updater.setupAutoUpdater();
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
@@ -2549,15 +3212,18 @@ describe("updater #329 background scheduler", () => {
     const prefs = makePrefs();
     const bubbles = [];
     const ctx = makeCtxWithPrefs(prefs, {
-      t: (key) => key === "checkForUpdatesPending" ? "有新版本 · v{version}" : key,
+      t: (key) => (key === "checkForUpdatesPending" ? "有新版本 · v{version}" : key),
       showUpdateBubble: (payload) => {
         bubbles.push(payload);
         return Promise.resolve({ action: "later", source: "autoClose" });
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
 
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
 
@@ -2573,9 +3239,12 @@ describe("updater #329 background scheduler", () => {
     const ctx = makeCtxWithPrefs(prefs, {
       showUpdateBubble: () => Promise.resolve({ action: "later", source: "policy" }),
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
     assert.deepStrictEqual(prefs.snapshot().dismissedUpdateVersions, {});
     assert.strictEqual(prefs.snapshot().pendingUpdateVersion, "v0.9.0");
@@ -2591,12 +3260,15 @@ describe("updater #329 background scheduler", () => {
         return Promise.resolve({ action: "later", source: "user" });
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
 
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
-    assert.strictEqual(bubbles.length, 0);  // deferred, not shown
+    assert.strictEqual(bubbles.length, 0); // deferred, not shown
     assert.strictEqual(prefs.snapshot().pendingUpdateVersion, "v0.9.0");
 
     ctx.doNotDisturb = false;
@@ -2617,9 +3289,12 @@ describe("updater #329 background scheduler", () => {
         return Promise.resolve({ action: "later", source: "user" });
       },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
 
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
     assert.strictEqual(bubbles.length, 0);
@@ -2643,11 +3318,17 @@ describe("updater #329 background scheduler", () => {
     const prefs = makePrefs({ dismissedUpdateVersions: { "v0.9.0": true } });
     const bubbles = [];
     const ctx = makeCtxWithPrefs(prefs, {
-      showUpdateBubble: (p) => { bubbles.push(p); return Promise.resolve({ action: "later", source: "user" }); },
+      showUpdateBubble: (p) => {
+        bubbles.push(p);
+        return Promise.resolve({ action: "later", source: "user" });
+      },
     });
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+      })
+    );
     await updater.handlePendingVersion("v0.9.0", { tag_name: "v0.9.0" }, { trigger: "scheduled" });
     assert.strictEqual(bubbles.length, 0);
     assert.strictEqual(prefs.snapshot().pendingUpdateVersion, "v0.9.0");
@@ -2660,20 +3341,29 @@ describe("updater #329 background scheduler", () => {
     // so the tray badge stops lying.
     const prefs = makePrefs({ pendingUpdateVersion: "v0.9.0" });
     const ctx = makeCtxWithPrefs(prefs);
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "1.0.0", relaunch() {}, exit() {} },
-      httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.0", assets: [] }),
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "1.0.0", relaunch() {}, exit() {} },
+        httpsGetImpl: makeLatestReleaseResponse({ tag_name: "v0.5.0", assets: [] }),
+      })
+    );
     await updater.checkForUpdates({ trigger: "manual", intent: "download" });
     assert.strictEqual(prefs.snapshot().pendingUpdateVersion, "");
   });
 
   it("reconcilePendingOnStartup: clears pending when current >= pending", () => {
-    const prefs = makePrefs({ pendingUpdateVersion: "v0.7.0", dismissedUpdateVersions: { "v0.6.0": true, "v0.8.0": true } });
+    const prefs = makePrefs({
+      pendingUpdateVersion: "v0.7.0",
+      dismissedUpdateVersions: { "v0.6.0": true, "v0.8.0": true },
+    });
     const ctx = makeCtxWithPrefs(prefs);
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "v0.7.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "v0.7.0", relaunch() {}, exit() {} },
+      })
+    );
     updater.reconcilePendingOnStartup();
     assert.strictEqual(prefs.snapshot().pendingUpdateVersion, "");
     // v0.6.0 <= 0.7.0 dropped; v0.8.0 still pending so kept.
@@ -2683,9 +3373,12 @@ describe("updater #329 background scheduler", () => {
   it("reconcilePendingOnStartup: leaves pending when current < pending", () => {
     const prefs = makePrefs({ pendingUpdateVersion: "v0.9.0" });
     const ctx = makeCtxWithPrefs(prefs);
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "v0.7.0", relaunch() {}, exit() {} },
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "v0.7.0", relaunch() {}, exit() {} },
+      })
+    );
     updater.reconcilePendingOnStartup();
     assert.strictEqual(prefs.snapshot().pendingUpdateVersion, "v0.9.0");
   });
@@ -2709,14 +3402,22 @@ describe("updater #329 background scheduler", () => {
         resume() {},
       };
       cb(res);
-      return { on() { return this; }, setTimeout() {} };
+      return {
+        on() {
+          return this;
+        },
+        setTimeout() {},
+      };
     };
 
     const ctx = makeCtxWithPrefs(makePrefs());
-    const updater = initUpdater(ctx, makeDeps({
-      app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
-      httpsGetImpl,
-    }));
+    const updater = initUpdater(
+      ctx,
+      makeDeps({
+        app: { isPackaged: true, getVersion: () => "0.5.0", relaunch() {}, exit() {} },
+        httpsGetImpl,
+      })
+    );
 
     const first = await updater.quietDiscover();
     assert.strictEqual(first.status, "new-update");

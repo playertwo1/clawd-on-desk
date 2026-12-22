@@ -18,6 +18,7 @@ const MAX_CLAUDE_CONFIG_DIRS = 8;
 const MAX_CLAUDE_CONFIG_DIR_LENGTH = 1024;
 const MAX_CLAUDE_CONFIG_DIR_LABEL_LENGTH = 24;
 // eslint-disable-next-line no-control-regex
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
 
 function pathApiFor(platform) {
@@ -31,7 +32,8 @@ function currentPlatform(options) {
 function normalizeClaudeConfigDir(value, options = {}) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > MAX_CLAUDE_CONFIG_DIR_LENGTH || CONTROL_CHARS.test(trimmed)) return null;
+  if (!trimmed || trimmed.length > MAX_CLAUDE_CONFIG_DIR_LENGTH || CONTROL_CHARS.test(trimmed))
+    return null;
   const pathApi = pathApiFor(currentPlatform(options));
   if (!pathApi.isAbsolute(trimmed)) return null;
   let normalized = pathApi.normalize(trimmed);
@@ -58,7 +60,11 @@ function sameClaudeConfigDir(a, b, options = {}) {
 
 function normalizeClaudeConfigDirLabel(value) {
   if (typeof value !== "string") return "";
-  const collapsed = value.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim();
+  const collapsed = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+    .replace(/[\u0000-\u001f\u007f]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   return Array.from(collapsed).slice(0, MAX_CLAUDE_CONFIG_DIR_LABEL_LENGTH).join("").trim();
 }
 
@@ -81,7 +87,8 @@ function normalizeClaudeConfigDirEntries(value, options = {}) {
 }
 
 function defaultClaudeConfigDir(options = {}) {
-  const homeDir = typeof options.homeDir === "string" && options.homeDir ? options.homeDir : os.homedir();
+  const homeDir =
+    typeof options.homeDir === "string" && options.homeDir ? options.homeDir : os.homedir();
   return pathApiFor(currentPlatform(options)).join(homeDir, ".claude");
 }
 
@@ -89,10 +96,13 @@ function defaultClaudeConfigDir(options = {}) {
 // Mirrors hooks/install.js resolveClaudeHome().
 function resolvePrimaryClaudeConfigDir(options = {}) {
   const env = options.env || process.env;
-  const fromEnv = env && typeof env.CLAUDE_CONFIG_DIR === "string" ? env.CLAUDE_CONFIG_DIR.trim() : "";
-  return normalizeClaudeConfigDir(fromEnv, options)
-    || normalizeClaudeConfigDir(defaultClaudeConfigDir(options), options)
-    || defaultClaudeConfigDir(options);
+  const fromEnv =
+    env && typeof env.CLAUDE_CONFIG_DIR === "string" ? env.CLAUDE_CONFIG_DIR.trim() : "";
+  return (
+    normalizeClaudeConfigDir(fromEnv, options) ||
+    normalizeClaudeConfigDir(defaultClaudeConfigDir(options), options) ||
+    defaultClaudeConfigDir(options)
+  );
 }
 
 // "~/.claude" -> "default", "~/.claude-work" -> "work", "~/.claude_personal"
@@ -109,22 +119,33 @@ function deriveClaudeProfileLabel(dir, options = {}) {
 // Primary folder first, then the extra folders, each with its display label.
 function effectiveClaudeConfigDirs(entries, options = {}) {
   const normalizedEntries = normalizeClaudeConfigDirEntries(entries, options);
-  const primaryDir = normalizeClaudeConfigDir(options.primaryDir, options) || resolvePrimaryClaudeConfigDir(options);
-  const primaryEntry = normalizedEntries.find((entry) => sameClaudeConfigDir(entry.dir, primaryDir, options));
-  const out = [{
-    dir: primaryDir,
-    label: (primaryEntry && primaryEntry.label) || deriveClaudeProfileLabel(primaryDir, options),
-    primary: true,
-  }];
+  const primaryDir =
+    normalizeClaudeConfigDir(options.primaryDir, options) || resolvePrimaryClaudeConfigDir(options);
+  const primaryEntry = normalizedEntries.find((entry) =>
+    sameClaudeConfigDir(entry.dir, primaryDir, options)
+  );
+  const out = [
+    {
+      dir: primaryDir,
+      label: (primaryEntry && primaryEntry.label) || deriveClaudeProfileLabel(primaryDir, options),
+      primary: true,
+    },
+  ];
   for (const entry of normalizedEntries) {
     if (entry === primaryEntry) continue;
-    out.push({ dir: entry.dir, label: entry.label || deriveClaudeProfileLabel(entry.dir, options), primary: false });
+    out.push({
+      dir: entry.dir,
+      label: entry.label || deriveClaudeProfileLabel(entry.dir, options),
+      primary: false,
+    });
   }
   return out;
 }
 
 function extraClaudeConfigDirs(entries, options = {}) {
-  return effectiveClaudeConfigDirs(entries, options).filter((entry) => !entry.primary).map((entry) => entry.dir);
+  return effectiveClaudeConfigDirs(entries, options)
+    .filter((entry) => !entry.primary)
+    .map((entry) => entry.dir);
 }
 
 // Label for a session's folder. A null/empty dir means the session ran

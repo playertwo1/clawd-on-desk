@@ -8,10 +8,17 @@ const { CODEX_QUOTA_FIELDS } = require("../hooks/codex-rate-limits");
 
 function isCodexMonitorMetadataOnlyEvent(event, extra) {
   if (event === "session_index:title") return true;
-  return event === "event_msg:token_count"
-    && !!(extra && typeof extra === "object"
-      && (extra.contextUsage || extra.codexQuota || extra.codexSparkQuota
-        || Object.prototype.hasOwnProperty.call(extra, "planProgress")));
+  return (
+    event === "event_msg:token_count" &&
+    !!(
+      extra &&
+      typeof extra === "object" &&
+      (extra.contextUsage ||
+        extra.codexQuota ||
+        extra.codexSparkQuota ||
+        Object.prototype.hasOwnProperty.call(extra, "planProgress"))
+    )
+  );
 }
 
 function normalizeContextUsage(value) {
@@ -44,12 +51,16 @@ function buildCodexMonitorSessionOptions(extra, options = {}) {
   if (Object.prototype.hasOwnProperty.call(input, "sourcePid")) out.sourcePid = input.sourcePid;
   if (Object.prototype.hasOwnProperty.call(input, "agentPid")) out.agentPid = input.agentPid;
   if (Object.prototype.hasOwnProperty.call(input, "pidChain")) out.pidChain = input.pidChain;
-  if (Object.prototype.hasOwnProperty.call(input, "transcriptPath")) out.transcriptPath = input.transcriptPath;
-  if (Object.prototype.hasOwnProperty.call(input, "codexOriginator")) out.codexOriginator = input.codexOriginator;
-  if (Object.prototype.hasOwnProperty.call(input, "codexSource")) out.codexSource = input.codexSource;
+  if (Object.prototype.hasOwnProperty.call(input, "transcriptPath"))
+    out.transcriptPath = input.transcriptPath;
+  if (Object.prototype.hasOwnProperty.call(input, "codexOriginator"))
+    out.codexOriginator = input.codexOriginator;
+  if (Object.prototype.hasOwnProperty.call(input, "codexSource"))
+    out.codexSource = input.codexSource;
   if (Object.prototype.hasOwnProperty.call(input, "turnId")) out.turnId = input.turnId;
   if (options.includeRecap === true) {
-    const hasTrustedRecapTime = Number.isSafeInteger(input.recapOccurredAt) && input.recapOccurredAt >= 0;
+    const hasTrustedRecapTime =
+      Number.isSafeInteger(input.recapOccurredAt) && input.recapOccurredAt >= 0;
     if (hasTrustedRecapTime) out.recapOccurredAt = input.recapOccurredAt;
     if (typeof input.recapDedupeId === "string" && input.recapDedupeId) {
       out.recapDedupeId = input.recapDedupeId;

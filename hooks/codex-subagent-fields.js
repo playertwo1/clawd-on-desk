@@ -39,7 +39,8 @@ function classifySource(source) {
     const normalized = source.trim().toLowerCase();
     if (!normalized) return ROLE_UNKNOWN;
     if (normalized === "subagent" || normalized === "agent-subagent") return ROLE_SUBAGENT;
-    if (normalized === "cli" || normalized === "codex-cli" || normalized === "codex-tui") return ROLE_ROOT;
+    if (normalized === "cli" || normalized === "codex-cli" || normalized === "codex-tui")
+      return ROLE_ROOT;
   }
   return ROLE_UNKNOWN;
 }
@@ -59,10 +60,16 @@ function classifySessionMeta(sessionMetaPayload) {
   const agentType = normalizeRole(sessionMetaPayload.agent_type);
   if (agentType !== ROLE_UNKNOWN) return agentType;
 
-  if (typeof sessionMetaPayload.parent_session_id === "string" && sessionMetaPayload.parent_session_id.trim()) {
+  if (
+    typeof sessionMetaPayload.parent_session_id === "string" &&
+    sessionMetaPayload.parent_session_id.trim()
+  ) {
     return ROLE_SUBAGENT;
   }
-  if (typeof sessionMetaPayload.parent_thread_id === "string" && sessionMetaPayload.parent_thread_id.trim()) {
+  if (
+    typeof sessionMetaPayload.parent_thread_id === "string" &&
+    sessionMetaPayload.parent_thread_id.trim()
+  ) {
     return ROLE_SUBAGENT;
   }
 
@@ -84,10 +91,16 @@ function classifyHookPayload(hookStdinPayload) {
   const agentType = normalizeRole(hookStdinPayload.agent_type);
   if (agentType !== ROLE_UNKNOWN) return agentType;
 
-  if (typeof hookStdinPayload.parent_session_id === "string" && hookStdinPayload.parent_session_id.trim()) {
+  if (
+    typeof hookStdinPayload.parent_session_id === "string" &&
+    hookStdinPayload.parent_session_id.trim()
+  ) {
     return ROLE_SUBAGENT;
   }
-  if (typeof hookStdinPayload.parent_thread_id === "string" && hookStdinPayload.parent_thread_id.trim()) {
+  if (
+    typeof hookStdinPayload.parent_thread_id === "string" &&
+    hookStdinPayload.parent_thread_id.trim()
+  ) {
     return ROLE_SUBAGENT;
   }
 

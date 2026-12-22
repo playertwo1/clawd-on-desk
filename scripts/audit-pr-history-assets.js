@@ -45,14 +45,16 @@ const OFFICIAL_THEME_ASSET_RULES = [
 const DEFAULT_HEAD = "HEAD";
 
 function normalizePath(value) {
-  return String(value || "").replace(/\\/g, "/").replace(/^\.\/+/, "");
+  return String(value || "")
+    .replace(/\\/g, "/")
+    .replace(/^\.\/+/, "");
 }
 
 function validateBaseSha(raw) {
   if (typeof raw !== "string" || !SHA_PATTERN.test(raw)) {
     throw new Error(
-      `PR base SHA must be a 40-character lowercase hex string; got ${JSON.stringify(raw)}. `
-      + `Pass it via ${BASE_SHA_ENV} (the workflow gives github.event.pull_request.base.sha).`,
+      `PR base SHA must be a 40-character lowercase hex string; got ${JSON.stringify(raw)}. ` +
+        `Pass it via ${BASE_SHA_ENV} (the workflow gives github.event.pull_request.base.sha).`
     );
   }
   return raw;
@@ -62,8 +64,8 @@ function validateHeadRef(raw) {
   if (raw === DEFAULT_HEAD) return raw;
   if (typeof raw !== "string" || !SHA_PATTERN.test(raw)) {
     throw new Error(
-      `PR head must be HEAD or a 40-character lowercase hex string; got ${JSON.stringify(raw)}. `
-      + `Pass the pull request head SHA via ${HEAD_SHA_ENV}.`,
+      `PR head must be HEAD or a 40-character lowercase hex string; got ${JSON.stringify(raw)}. ` +
+        `Pass the pull request head SHA via ${HEAD_SHA_ENV}.`
     );
   }
   return raw;
@@ -193,15 +195,18 @@ function collectIntroducedBlobs(repoRoot, baseSha, headRef = DEFAULT_HEAD) {
   const byKey = new Map();
   for (const commit of commits) {
     const parents = readCommitParents(repoRoot, commit);
-    const comparisons = parents.length === 0
-      ? [["--root", commit]]
-      : parents.map((parent) => [parent, commit]);
+    const comparisons =
+      parents.length === 0 ? [["--root", commit]] : parents.map((parent) => [parent, commit]);
     for (const pair of comparisons) {
-      const raw = execFileSync("git", ["diff-tree", "-r", "-M", "--raw", "-z", "--no-commit-id", ...pair], {
-        cwd: repoRoot,
-        encoding: "utf8",
-        maxBuffer: 64 * 1024 * 1024,
-      });
+      const raw = execFileSync(
+        "git",
+        ["diff-tree", "-r", "-M", "--raw", "-z", "--no-commit-id", ...pair],
+        {
+          cwd: repoRoot,
+          encoding: "utf8",
+          maxBuffer: 64 * 1024 * 1024,
+        }
+      );
       for (const entry of parseDiffTreeRaw(raw)) {
         const key = `${entry.oid}\0${entry.path}`;
         if (!byKey.has(key)) byKey.set(key, entry);
@@ -227,7 +232,9 @@ function readObjectMetadata(repoRoot, oids) {
     const lines = output.split("\n");
     if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
     if (lines.length !== chunk.length) {
-      throw new Error(`git cat-file returned ${lines.length} line(s) for ${chunk.length} object(s)`);
+      throw new Error(
+        `git cat-file returned ${lines.length} line(s) for ${chunk.length} object(s)`
+      );
     }
     for (let i = 0; i < chunk.length; i += 1) {
       const match = lines[i].match(/^([a-z-]+) (\d+)$/);
@@ -257,9 +264,11 @@ function collectBlobs(rangeEntries, objectMeta) {
 const OID_PATTERN = /^[0-9a-f]{40,64}$/;
 
 function normalizeAllowlist(allowlist) {
-  return (allowlist || []).map((entry) => (entry && typeof entry === "object"
-    ? { ...entry, path: normalizePath(entry.path) }
-    : { path: normalizePath(entry) }));
+  return (allowlist || []).map((entry) =>
+    entry && typeof entry === "object"
+      ? { ...entry, path: normalizePath(entry.path) }
+      : { path: normalizePath(entry) }
+  );
 }
 
 // An allowlist entry only ever authorizes the exact (path, oid, bytes) it names.
@@ -273,8 +282,10 @@ function validateAllowlistEntries(allow, owners) {
     if (typeof entry.path !== "string" || !entry.path) problems.push("path");
     if (typeof entry.oid !== "string" || !OID_PATTERN.test(entry.oid)) problems.push("oid");
     if (!Number.isInteger(entry.bytes) || entry.bytes <= 0) problems.push("bytes");
-    if (typeof entry.owner !== "string" || !entry.owner || entry.owner === "unknown") problems.push("owner");
-    else if (owners && !Object.prototype.hasOwnProperty.call(owners, entry.owner)) problems.push("owner-unregistered");
+    if (typeof entry.owner !== "string" || !entry.owner || entry.owner === "unknown")
+      problems.push("owner");
+    else if (owners && !Object.prototype.hasOwnProperty.call(owners, entry.owner))
+      problems.push("owner-unregistered");
     if (typeof entry.reason !== "string" || !entry.reason.trim()) problems.push("reason");
     if (problems.length > 0) {
       findings.push({
@@ -291,19 +302,27 @@ function validateAllowlistEntries(allow, owners) {
 }
 
 function findAllowlistMatch(blob, allowlist) {
-  return allowlist.find((entry) => entry.path === blob.path && entry.oid === blob.oid && entry.bytes === blob.bytes) || null;
+  return (
+    allowlist.find(
+      (entry) => entry.path === blob.path && entry.oid === blob.oid && entry.bytes === blob.bytes
+    ) || null
+  );
 }
 
 // Pure analysis so the test suite drives it with synthetic ranges.
 function analyzePrHistoryAssets({ blobs, allowlist = [], policy, owners } = {}) {
   const findings = [];
   const threshold = Number(
-    policy && policy.thresholds && policy.thresholds.largeTrackedBinaryMediaBytes,
+    policy && policy.thresholds && policy.thresholds.largeTrackedBinaryMediaBytes
   );
   if (!Number.isFinite(threshold) || threshold <= 0) {
-    findings.push({ level: "error", rule: "asset-policy-invalid", message: "policy.thresholds.largeTrackedBinaryMediaBytes is missing or invalid" });
+    findings.push({
+      level: "error",
+      rule: "asset-policy-invalid",
+      message: "policy.thresholds.largeTrackedBinaryMediaBytes is missing or invalid",
+    });
   }
-  const registrationOwners = owners !== undefined ? owners : (policy && policy.owners);
+  const registrationOwners = owners !== undefined ? owners : policy && policy.owners;
   const allowResult = validateAllowlistEntries(normalizeAllowlist(allowlist), registrationOwners);
   const allow = allowResult.valid;
   findings.push(...allowResult.findings);
@@ -341,9 +360,10 @@ function analyzePrHistoryAssets({ blobs, allowlist = [], policy, owners } = {}) 
     schemaVersion: 1,
     range: null,
     findingCount: findings.length,
-    findings: findings.sort((a, b) => (
-      String(a.rule).localeCompare(String(b.rule)) || String(a.path).localeCompare(String(b.path))
-    )),
+    findings: findings.sort(
+      (a, b) =>
+        String(a.rule).localeCompare(String(b.rule)) || String(a.path).localeCompare(String(b.path))
+    ),
   };
 }
 
@@ -367,10 +387,12 @@ function parseArgs(argv) {
 }
 
 function loadPolicy(repoRoot, policyPath) {
-  return JSON.parse(fs.readFileSync(
-    policyPath || path.join(repoRoot, "tools", "repository-asset-policy.json"),
-    "utf8",
-  ));
+  return JSON.parse(
+    fs.readFileSync(
+      policyPath || path.join(repoRoot, "tools", "repository-asset-policy.json"),
+      "utf8"
+    )
+  );
 }
 
 function runAudit(options = {}) {
@@ -380,7 +402,10 @@ function runAudit(options = {}) {
   const resolvedHead = revParse(repoRoot, headRef);
   const rangeBase = resolveMergeBase(repoRoot, baseSha, resolvedHead);
   const introduced = collectIntroducedBlobs(repoRoot, rangeBase, resolvedHead);
-  const objectMeta = readObjectMetadata(repoRoot, introduced.map((entry) => entry.oid));
+  const objectMeta = readObjectMetadata(
+    repoRoot,
+    introduced.map((entry) => entry.oid)
+  );
   const baseTree = readBaseTreeEntries(repoRoot, rangeBase);
   const blobs = [];
   const seen = new Set();
@@ -398,19 +423,25 @@ function runAudit(options = {}) {
   const policy = options.policy || loadPolicy(repoRoot, options.policyPath);
   const allowlist = Array.isArray(options.allowlist)
     ? options.allowlist
-    : (Array.isArray(policy.prHistoryAssetAllowlist) ? policy.prHistoryAssetAllowlist : []);
+    : Array.isArray(policy.prHistoryAssetAllowlist)
+      ? policy.prHistoryAssetAllowlist
+      : [];
   const report = analyzePrHistoryAssets({ blobs, allowlist, policy });
   report.range = { base: rangeBase, head: resolvedHead, eventBase: baseSha };
   return report;
 }
 
 function printSummary(report) {
-  process.stdout.write([
-    `PR history asset audit ${report.range ? `${report.range.base}..${report.range.head}` : ""}`,
-    `Findings: ${report.findings.length}`,
-    ...report.findings.map((finding) => `ERROR ${finding.rule} ${finding.path || ""}: ${finding.message}`),
-    "",
-  ].join("\n"));
+  process.stdout.write(
+    [
+      `PR history asset audit ${report.range ? `${report.range.base}..${report.range.head}` : ""}`,
+      `Findings: ${report.findings.length}`,
+      ...report.findings.map(
+        (finding) => `ERROR ${finding.rule} ${finding.path || ""}: ${finding.message}`
+      ),
+      "",
+    ].join("\n")
+  );
 }
 
 if (require.main === module) {
@@ -418,8 +449,8 @@ if (require.main === module) {
     const args = parseArgs(process.argv.slice(2));
     if (args.help) {
       process.stdout.write(
-        "Usage: node scripts/audit-pr-history-assets.js --base <40-hex-sha> [--head <40-hex-sha>] [--output FILE]\n"
-        + "       (or set PR_BASE_SHA and PR_HEAD_SHA)\n",
+        "Usage: node scripts/audit-pr-history-assets.js --base <40-hex-sha> [--head <40-hex-sha>] [--output FILE]\n" +
+          "       (or set PR_BASE_SHA and PR_HEAD_SHA)\n"
       );
       process.exit(0);
     }

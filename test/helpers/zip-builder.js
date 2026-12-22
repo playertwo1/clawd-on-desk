@@ -31,9 +31,7 @@ function buildZip(entries) {
     const name = Buffer.from(entry.name, "utf8");
     const raw = isDir ? Buffer.alloc(0) : Buffer.from(entry.data || "");
     unpackedBytes += raw.length;
-    const mode = entry.mode !== undefined
-      ? entry.mode
-      : (isDir ? S_IFDIR | 0o755 : S_IFREG | 0o644);
+    const mode = entry.mode !== undefined ? entry.mode : isDir ? S_IFDIR | 0o755 : S_IFREG | 0o644;
     const method = entry.method === "store" || isDir ? 0 : 8;
     const compressed = method === 8 ? zlib.deflateRawSync(raw) : raw;
     const crc = crc32(raw);
@@ -113,7 +111,8 @@ function hashSageFixture(overrides = {}) {
       sleeping: ["sleeping.svg"],
     },
   };
-  const svg = (text) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text>${text}</text></svg>`;
+  const svg = (text) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text>${text}</text></svg>`;
   const entries = [
     { name: "hash-sage/", dir: true },
     { name: "hash-sage/theme.json", data: JSON.stringify(overrides.themeJson || themeJson) },

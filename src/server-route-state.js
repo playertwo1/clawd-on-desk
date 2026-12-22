@@ -5,9 +5,7 @@ const path = require("path");
 const { resolveSessionIdentity } = require("./session-key");
 const { codexProfileIdentity, resolveExtraCodexHookProfile } = require("./codex-profiles");
 const { normalizeOpencodeAttachUrl } = require("./opencode-attach-target");
-const {
-  assessSessionAutomationIdentity,
-} = require("./session-automation-identity");
+const { assessSessionAutomationIdentity } = require("./session-automation-identity");
 const {
   CLAWD_SERVER_HEADER,
   CLAWD_SERVER_ID,
@@ -16,9 +14,7 @@ const {
   CLAWD_PROCESS_INSTANCE_HEADER,
 } = require("../hooks/server-config");
 const { isCodexDesktopOriginator } = require("../hooks/codex-originator");
-const {
-  isCodexInternalThread,
-} = require("../hooks/codex-internal-worker");
+const { isCodexInternalThread } = require("../hooks/codex-internal-worker");
 const {
   assessWindowsProcessChainRequest,
   buildShadowComparison,
@@ -51,15 +47,20 @@ const {
   resolveHookAgentId,
 } = require("./server-agent-id");
 const { resolveCodexOfficialHookState } = require("./server-codex-official-turns");
-const { normalizeClaudePhaseId, normalizeClaudeBatchToolUseIds } = require("../hooks/claude-tool-batch");
+const {
+  normalizeClaudePhaseId,
+  normalizeClaudeBatchToolUseIds,
+} = require("../hooks/claude-tool-batch");
 const { normalizeTranscriptPath } = require("./transcript-path");
 const { normalizeClaudeConfigDir } = require("../hooks/claude-config-dirs");
 
 // CLAUDE_CONFIG_DIR as the Claude hook saw it. Remote and WSL hosts report
 // their own paths, so accept either path flavour; it is only used as a label.
 function normalizeReportedClaudeConfigDir(value) {
-  return normalizeClaudeConfigDir(value, { platform: "linux" })
-    || normalizeClaudeConfigDir(value, { platform: "win32" });
+  return (
+    normalizeClaudeConfigDir(value, { platform: "linux" }) ||
+    normalizeClaudeConfigDir(value, { platform: "win32" })
+  );
 }
 
 // Mirrors hooks/clawd-hook.js normalizeClaudeEntrypoint: both ends accept only
@@ -71,7 +72,11 @@ const CLAUDE_ENTRYPOINT_RE = /^[A-Za-z0-9._-]+$/;
 function normalizeClaudeEntrypoint(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > CLAUDE_ENTRYPOINT_MAX_LENGTH || !CLAUDE_ENTRYPOINT_RE.test(trimmed)) {
+  if (
+    !trimmed ||
+    trimmed.length > CLAUDE_ENTRYPOINT_MAX_LENGTH ||
+    !CLAUDE_ENTRYPOINT_RE.test(trimmed)
+  ) {
     return null;
   }
   return trimmed;
@@ -103,11 +108,7 @@ const SESSION_ENDED_OPTIONS = Object.freeze({
 // not an Internet DoS concern.
 const MAX_STATE_BODY_BYTES = 16 * 1024;
 const ASSISTANT_LAST_OUTPUT_MAX = 2400;
-const RECAP_PERMISSION_BOUNDARY_AGENT_IDS = new Set([
-  "qoder",
-  "qoderwork",
-  "qwenwork",
-]);
+const RECAP_PERMISSION_BOUNDARY_AGENT_IDS = new Set(["qoder", "qoderwork", "qwenwork"]);
 // Transport recognition and metadata acceptance are distinct wire facts.
 // A recognized 204 may still mean "unknown session" or another designed
 // metadata drop; only this header allows a metadata sender to advance its
@@ -119,11 +120,15 @@ function hasExplicitPermissionLifecycleSessionIdentity(rawSessionId, agentId) {
   if (typeof rawSessionId !== "string") return false;
   const normalized = rawSessionId.trim();
   if (!normalized || normalized.length > MAX_PERMISSION_LIFECYCLE_SESSION_ID_LENGTH) return false;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (/[\u0000-\u001f\u007f]/u.test(normalized)) return false;
   const lowered = normalized.toLowerCase();
   if (lowered === "default") return false;
   const normalizedAgentId = typeof agentId === "string" ? agentId.trim().toLowerCase() : "";
-  if (normalizedAgentId && (lowered === `${normalizedAgentId}:default` || lowered === `${normalizedAgentId}:`)) {
+  if (
+    normalizedAgentId &&
+    (lowered === `${normalizedAgentId}:default` || lowered === `${normalizedAgentId}:`)
+  ) {
     return false;
   }
   return true;
@@ -177,13 +182,12 @@ function normalizeAssistantLastOutput(value) {
   if (typeof value !== "string") return null;
   const text = value
     .replace(/\r\n?/g, "\n")
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
     .replace(/[ \t]+\n/g, "\n")
     .trim();
   if (!text) return null;
-  return text.length > ASSISTANT_LAST_OUTPUT_MAX
-    ? text.slice(0, ASSISTANT_LAST_OUTPUT_MAX)
-    : text;
+  return text.length > ASSISTANT_LAST_OUTPUT_MAX ? text.slice(0, ASSISTANT_LAST_OUTPUT_MAX) : text;
 }
 
 function normalizeContextUsage(value) {
@@ -202,7 +206,14 @@ function normalizeContextUsage(value) {
     out.percent = Math.max(0, Math.min(100, Math.round((used / out.limit) * 100)));
   }
 
-  if (value.source === "claude" || value.source === "codex" || value.source === "antigravity" || value.source === "opencode" || value.source === "workbuddy") out.source = value.source;
+  if (
+    value.source === "claude" ||
+    value.source === "codex" ||
+    value.source === "antigravity" ||
+    value.source === "opencode" ||
+    value.source === "workbuddy"
+  )
+    out.source = value.source;
   return out;
 }
 
@@ -214,7 +225,8 @@ const OPENCODE_FAMILY_AGENT_IDS = new Set(["opencode", "mimocode"]);
 function resolveMetadataContextUsageOrigin(agentId, contextUsage) {
   if (!contextUsage || typeof contextUsage !== "object") return null;
   if (agentId === "claude-code" && contextUsage.source === "claude") return "claude-statusline";
-  if (OPENCODE_FAMILY_AGENT_IDS.has(agentId) && contextUsage.source === "opencode") return "opencode-statusline";
+  if (OPENCODE_FAMILY_AGENT_IDS.has(agentId) && contextUsage.source === "opencode")
+    return "opencode-statusline";
   return null;
 }
 
@@ -225,7 +237,8 @@ function resolveMetadataContextUsageOrigin(agentId, contextUsage) {
 function resolveStateContextUsageOrigin(agentId, contextUsage) {
   if (!contextUsage || typeof contextUsage !== "object") return null;
   if (agentId === "claude-code" && contextUsage.source === "claude") return "claude-transcript";
-  if (OPENCODE_FAMILY_AGENT_IDS.has(agentId) && contextUsage.source === "opencode") return "opencode-statusline";
+  if (OPENCODE_FAMILY_AGENT_IDS.has(agentId) && contextUsage.source === "opencode")
+    return "opencode-statusline";
   return null;
 }
 
@@ -245,7 +258,11 @@ function normalizeCodexQuota(value) {
 }
 
 function sendStateHealthResponse(res, options) {
-  const body = JSON.stringify({ ok: true, app: CLAWD_SERVER_ID, port: options.getHookServerPort() });
+  const body = JSON.stringify({
+    ok: true,
+    app: CLAWD_SERVER_ID,
+    port: options.getHookServerPort(),
+  });
   res.writeHead(200, {
     "Content-Type": "application/json",
     [CLAWD_SERVER_HEADER]: CLAWD_SERVER_ID,
@@ -278,7 +295,10 @@ function handleStatePost(req, res, options) {
   req.on("data", (chunk) => {
     if (tooLarge) return;
     bodySize += chunk.length;
-    if (bodySize > MAX_STATE_BODY_BYTES) { tooLarge = true; return; }
+    if (bodySize > MAX_STATE_BODY_BYTES) {
+      tooLarge = true;
+      return;
+    }
     body += chunk;
   });
   req.on("end", () => {
@@ -289,9 +309,8 @@ function handleStatePost(req, res, options) {
     }
     try {
       const data = JSON.parse(body);
-      const requestHeaders = req && req.headers && typeof req.headers === "object"
-        ? req.headers
-        : {};
+      const requestHeaders =
+        req && req.headers && typeof req.headers === "object" ? req.headers : {};
       const agentIdentity = resolveHookAgentId(data, {
         customAgentIds: typeof ctx.getCustomAgentIds === "function" ? ctx.getCustomAgentIds() : [],
       });
@@ -305,7 +324,8 @@ function handleStatePost(req, res, options) {
       let { state, svg, session_id, event } = data;
       let display_svg;
       if (data.display_svg === null) display_svg = null;
-      else if (typeof data.display_svg === "string") display_svg = pathApi.basename(data.display_svg);
+      else if (typeof data.display_svg === "string")
+        display_svg = pathApi.basename(data.display_svg);
       else display_svg = undefined;
       const rawWtHwnd = normalizeHwndString(data.wt_hwnd ?? data.wtHwnd);
       const cwd = typeof data.cwd === "string" ? data.cwd : "";
@@ -328,35 +348,53 @@ function handleStatePost(req, res, options) {
         tmuxClient,
         herdrPaneId,
         herdrSocket,
-      } = stripRemoteProcessMetadata({
-        sourcePid: Number.isFinite(data.source_pid) && data.source_pid > 0 ? Math.floor(data.source_pid) : null,
-        wtHwnd: rawWtHwnd,
-        agentPid: Number.isFinite(rawAgentPid) && rawAgentPid > 0 ? Math.floor(rawAgentPid) : null,
-        pidChain: Array.isArray(data.pid_chain) ? data.pid_chain.filter(n => Number.isFinite(n) && n > 0) : null,
-        editor: (data.editor === "code" || data.editor === "cursor") ? data.editor : null,
-        tmuxSocket: normalizeTmuxSocket(data.tmux_socket),
-        tmuxClient: normalizeTmuxClient(data.tmux_client),
-        herdrPaneId: normalizeHerdrPaneId(data.herdr_pane_id),
-        herdrSocket: normalizeHerdrSocket(data.herdr_socket),
-      }, remoteProfile, wslSourced);
+      } = stripRemoteProcessMetadata(
+        {
+          sourcePid:
+            Number.isFinite(data.source_pid) && data.source_pid > 0
+              ? Math.floor(data.source_pid)
+              : null,
+          wtHwnd: rawWtHwnd,
+          agentPid:
+            Number.isFinite(rawAgentPid) && rawAgentPid > 0 ? Math.floor(rawAgentPid) : null,
+          pidChain: Array.isArray(data.pid_chain)
+            ? data.pid_chain.filter((n) => Number.isFinite(n) && n > 0)
+            : null,
+          editor: data.editor === "code" || data.editor === "cursor" ? data.editor : null,
+          tmuxSocket: normalizeTmuxSocket(data.tmux_socket),
+          tmuxClient: normalizeTmuxClient(data.tmux_client),
+          herdrPaneId: normalizeHerdrPaneId(data.herdr_pane_id),
+          herdrSocket: normalizeHerdrSocket(data.herdr_socket),
+        },
+        remoteProfile,
+        wslSourced
+      );
       // Intentional exception to the WSL PID strip: per-session automation
       // eligibility only strips Remote SSH, never WSL, to preserve the pre-fix
       // user-visible automation. Its trust therefore ends on session timeout,
       // not process exit (known gap, tracked).
       const automationAgentPid = stripRemoteProcessMetadata(
-        { agentPid: Number.isFinite(rawAgentPid) && rawAgentPid > 0 ? Math.floor(rawAgentPid) : null },
+        {
+          agentPid:
+            Number.isFinite(rawAgentPid) && rawAgentPid > 0 ? Math.floor(rawAgentPid) : null,
+        },
         remoteProfile
       ).agentPid;
       const orcaPaneKey = normalizeOrcaPaneKey(data.orca_pane_key);
       const agentId = agentIdentity.agentId;
       const hasExplicitPermissionLifecycleSession = hasExplicitPermissionLifecycleSessionIdentity(
         session_id,
-        agentId,
+        agentId
       );
-      const trustedProfileId = remoteProfile && typeof remoteProfile.profileId === "string"
-        ? remoteProfile.profileId
-        : "local";
-      const codexProfile = resolveExtraCodexHookProfile(ctx, data, { agentId, remoteProfile, wslSourced });
+      const trustedProfileId =
+        remoteProfile && typeof remoteProfile.profileId === "string"
+          ? remoteProfile.profileId
+          : "local";
+      const codexProfile = resolveExtraCodexHookProfile(ctx, data, {
+        agentId,
+        remoteProfile,
+        wslSourced,
+      });
       const sessionAutomationIdentity = assessSessionAutomationIdentity({
         agentId,
         channel: "state",
@@ -371,18 +409,17 @@ function handleStatePost(req, res, options) {
         codexSource: data.codex_source,
         agentPid: automationAgentPid,
       });
-      const reportedSubagentId = agentId === "claude-code"
-        ? normalizeSubagentMetadata(data.subagent_id, MAX_SUBAGENT_ID_LENGTH)
-        : null;
+      const reportedSubagentId =
+        agentId === "claude-code"
+          ? normalizeSubagentMetadata(data.subagent_id, MAX_SUBAGENT_ID_LENGTH)
+          : null;
       const reportedSubagentType = reportedSubagentId
         ? normalizeSubagentMetadata(data.subagent_type, MAX_SUBAGENT_TYPE_LENGTH)
         : null;
-      const subagentId = agentIdentity.source === "subagent"
-        ? agentIdentity.subagentId
-        : reportedSubagentId;
-      const subagentType = agentIdentity.source === "subagent"
-        ? agentIdentity.subagentType
-        : reportedSubagentType;
+      const subagentId =
+        agentIdentity.source === "subagent" ? agentIdentity.subagentId : reportedSubagentId;
+      const subagentType =
+        agentIdentity.source === "subagent" ? agentIdentity.subagentType : reportedSubagentType;
       // Invalid wire identities may still contribute bounded lifecycle state,
       // but they must not create attacker-chosen state buckets. Permission
       // cleanup remains gated by the original verdict captured above.
@@ -394,9 +431,8 @@ function handleStatePost(req, res, options) {
       // prevent two custom apps (or a custom app and a built-in agent) from
       // overwriting or ending each other's sessions.
       if (agentIdentity.source === "custom") {
-        const rawCustomSessionId = typeof session_id === "string" && session_id.trim()
-          ? session_id.trim()
-          : "default";
+        const rawCustomSessionId =
+          typeof session_id === "string" && session_id.trim() ? session_id.trim() : "default";
         const customSessionPrefix = `${agentId}:`;
         session_id = rawCustomSessionId.startsWith(customSessionPrefix)
           ? rawCustomSessionId
@@ -416,92 +452,126 @@ function handleStatePost(req, res, options) {
         ? "default"
         : sessionIdentity.rawSessionId;
       session_id = sessionIdentity.sessionId;
-      const host = remoteProfile && typeof remoteProfile.displayHost === "string"
-        ? remoteProfile.displayHost
-        : (typeof data.host === "string" ? data.host : null);
-      const wslDistro = typeof data.wsl_distro === "string" && data.wsl_distro.trim()
-        ? data.wsl_distro.trim()
-        : null;
+      const host =
+        remoteProfile && typeof remoteProfile.displayHost === "string"
+          ? remoteProfile.displayHost
+          : typeof data.host === "string"
+            ? data.host
+            : null;
+      const wslDistro =
+        typeof data.wsl_distro === "string" && data.wsl_distro.trim()
+          ? data.wsl_distro.trim()
+          : null;
       const claudeConfigDir = normalizeReportedClaudeConfigDir(data.claude_config_dir);
       const claudeEntrypoint = normalizeClaudeEntrypoint(data.claude_entrypoint);
       const headless = data.headless === true;
-      const platform = typeof data.platform === "string" && data.platform.trim()
-        ? data.platform.trim()
-        : null;
-      const model = typeof data.model === "string" && data.model.trim()
-        ? data.model.trim()
-        : null;
-      const provider = typeof data.provider === "string" && data.provider.trim()
-        ? data.provider.trim()
-        : null;
-      const codexOriginator = typeof data.codex_originator === "string" && data.codex_originator.trim()
-        ? data.codex_originator.trim()
-        : null;
-      const codexSource = typeof data.codex_source === "string" && data.codex_source.trim()
-        ? data.codex_source.trim()
-        : null;
-      const ghosttyTerminalId = typeof data.ghostty_terminal_id === "string" && data.ghostty_terminal_id.trim()
-        ? data.ghostty_terminal_id.trim()
-        : null;
+      const platform =
+        typeof data.platform === "string" && data.platform.trim() ? data.platform.trim() : null;
+      const model = typeof data.model === "string" && data.model.trim() ? data.model.trim() : null;
+      const provider =
+        typeof data.provider === "string" && data.provider.trim() ? data.provider.trim() : null;
+      const codexOriginator =
+        typeof data.codex_originator === "string" && data.codex_originator.trim()
+          ? data.codex_originator.trim()
+          : null;
+      const codexSource =
+        typeof data.codex_source === "string" && data.codex_source.trim()
+          ? data.codex_source.trim()
+          : null;
+      const ghosttyTerminalId =
+        typeof data.ghostty_terminal_id === "string" && data.ghostty_terminal_id.trim()
+          ? data.ghostty_terminal_id.trim()
+          : null;
       const toolName = typeof data.tool_name === "string" && data.tool_name ? data.tool_name : null;
-      const subagentLifecycleSource = (
-        data.subagent_lifecycle_source === "native"
-        || ["synthetic-tool", "synthetic-task"].includes(data.subagent_lifecycle_source)
-        || data.subagent_lifecycle_source === "anonymous"
-      ) ? data.subagent_lifecycle_source : null;
-      const sessionStartSource = (
-        data.session_start_source === "startup"
-        || data.session_start_source === "resume"
-        || data.session_start_source === "clear"
-        || data.session_start_source === "compact"
-      ) ? data.session_start_source : null;
+      const subagentLifecycleSource =
+        data.subagent_lifecycle_source === "native" ||
+        ["synthetic-tool", "synthetic-task"].includes(data.subagent_lifecycle_source) ||
+        data.subagent_lifecycle_source === "anonymous"
+          ? data.subagent_lifecycle_source
+          : null;
+      const sessionStartSource =
+        data.session_start_source === "startup" ||
+        data.session_start_source === "resume" ||
+        data.session_start_source === "clear" ||
+        data.session_start_source === "compact"
+          ? data.session_start_source
+          : null;
       // Closed provenance used only by recap metric mapping. Never forward a
       // free-form upstream event name into state, snapshots or future storage.
-      const recapBoundary = data.recap_boundary === "permission"
-        && RECAP_PERMISSION_BOUNDARY_AGENT_IDS.has(agentId)
-        ? "permission"
-        : (data.recap_boundary === "tool-call"
-            && agentId === "kimi-cli"
-            && event === "PermissionRequest"
-            && data.permission_gate_open === true
-          ? "tool-call"
-          : null);
-      const recapIsSubagent = data.recap_is_subagent === true
-        && agentId === "deepseek-harness"
-        && data.hook_source === "dsh-plugin";
+      const recapBoundary =
+        data.recap_boundary === "permission" && RECAP_PERMISSION_BOUNDARY_AGENT_IDS.has(agentId)
+          ? "permission"
+          : data.recap_boundary === "tool-call" &&
+              agentId === "kimi-cli" &&
+              event === "PermissionRequest" &&
+              data.permission_gate_open === true
+            ? "tool-call"
+            : null;
+      const recapIsSubagent =
+        data.recap_is_subagent === true &&
+        agentId === "deepseek-harness" &&
+        data.hook_source === "dsh-plugin";
       // #583: hook-reported stdin diagnostics, attached only when the hook's
       // stdin payload carried no session_id. Normalized here so state.js can
       // log it without trusting hook-side shapes.
-      const stdinDiag = data.stdin_diag && typeof data.stdin_diag === "object"
-        ? {
-            bytes: Number.isFinite(data.stdin_diag.bytes) ? Math.max(0, Math.floor(data.stdin_diag.bytes)) : null,
-            timedOut: data.stdin_diag.timed_out === true,
-            durationMs: Number.isFinite(data.stdin_diag.duration_ms) ? Math.max(0, Math.floor(data.stdin_diag.duration_ms)) : null,
-            parseError: typeof data.stdin_diag.parse_error === "string" && data.stdin_diag.parse_error
-              ? data.stdin_diag.parse_error.slice(0, 120)
-              : null,
-          }
-        : null;
+      const stdinDiag =
+        data.stdin_diag && typeof data.stdin_diag === "object"
+          ? {
+              bytes: Number.isFinite(data.stdin_diag.bytes)
+                ? Math.max(0, Math.floor(data.stdin_diag.bytes))
+                : null,
+              timedOut: data.stdin_diag.timed_out === true,
+              durationMs: Number.isFinite(data.stdin_diag.duration_ms)
+                ? Math.max(0, Math.floor(data.stdin_diag.duration_ms))
+                : null,
+              parseError:
+                typeof data.stdin_diag.parse_error === "string" && data.stdin_diag.parse_error
+                  ? data.stdin_diag.parse_error.slice(0, 120)
+                  : null,
+            }
+          : null;
       const toolUseId = normalizeHookToolUseId(
         data.tool_use_id ?? data.toolUseId ?? data.toolUseID
       );
-      const toolInputFingerprint = typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
-        ? data.tool_input_fingerprint
-        : null;
-      const isCopilotWaitKey = value => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
-      const copilotWaitKey = agentId === "copilot-cli" && isCopilotWaitKey(data.copilot_wait_key)
-        ? data.copilot_wait_key : null;
-      const copilotToolKeys = agentId === "copilot-cli" && Array.isArray(data.copilot_tool_keys)
-        && data.copilot_tool_keys.length <= 4 && data.copilot_tool_keys.every(isCopilotWaitKey)
-        ? [...new Set(data.copilot_tool_keys)] : null;
-      const copilotEventTs = agentId === "copilot-cli" && Number.isFinite(data.copilot_event_ts)
-        && data.copilot_event_ts > 0 ? data.copilot_event_ts : null;
-      const claudePromptId = agentId === "claude-code" ? normalizeClaudePhaseId(data.prompt_id) : null;
-      const batchToolUseIds = event === "PostToolBatch" ? normalizeClaudeBatchToolUseIds(data.tool_use_ids) : null;
-      if (event === "PostToolBatch" && (agentId !== "claude-code" || !claudePromptId
-        || !batchToolUseIds || subagentId || svg || state !== "thinking"
-        || (ctx.pendingPermissions || []).some((perm) => perm && perm.res
-          && perm.sessionId === session_id && perm.agentId === "claude-code"))) {
+      const toolInputFingerprint =
+        typeof data.tool_input_fingerprint === "string" && data.tool_input_fingerprint
+          ? data.tool_input_fingerprint
+          : null;
+      const isCopilotWaitKey = (value) => typeof value === "string" && /^[a-f0-9]{32}$/.test(value);
+      const copilotWaitKey =
+        agentId === "copilot-cli" && isCopilotWaitKey(data.copilot_wait_key)
+          ? data.copilot_wait_key
+          : null;
+      const copilotToolKeys =
+        agentId === "copilot-cli" &&
+        Array.isArray(data.copilot_tool_keys) &&
+        data.copilot_tool_keys.length <= 4 &&
+        data.copilot_tool_keys.every(isCopilotWaitKey)
+          ? [...new Set(data.copilot_tool_keys)]
+          : null;
+      const copilotEventTs =
+        agentId === "copilot-cli" &&
+        Number.isFinite(data.copilot_event_ts) &&
+        data.copilot_event_ts > 0
+          ? data.copilot_event_ts
+          : null;
+      const claudePromptId =
+        agentId === "claude-code" ? normalizeClaudePhaseId(data.prompt_id) : null;
+      const batchToolUseIds =
+        event === "PostToolBatch" ? normalizeClaudeBatchToolUseIds(data.tool_use_ids) : null;
+      if (
+        event === "PostToolBatch" &&
+        (agentId !== "claude-code" ||
+          !claudePromptId ||
+          !batchToolUseIds ||
+          subagentId ||
+          svg ||
+          state !== "thinking" ||
+          (ctx.pendingPermissions || []).some(
+            (perm) =>
+              perm && perm.res && perm.sessionId === session_id && perm.agentId === "claude-code"
+          ))
+      ) {
         res.writeHead(204, { [CLAWD_SERVER_HEADER]: CLAWD_SERVER_ID });
         res.end();
         return;
@@ -529,12 +599,14 @@ function handleStatePost(req, res, options) {
       // #563: Kimi Code native PermissionRequest carries a human-readable
       // action ("Running: echo hi") and the real command; the passive bubble
       // shows them instead of the generic "check the terminal" line.
-      const permissionAction = typeof data.permission_action === "string" && data.permission_action.trim()
-        ? data.permission_action.trim().slice(0, 300)
-        : null;
-      const permissionCommand = typeof data.permission_command === "string" && data.permission_command.trim()
-        ? data.permission_command.trim().slice(0, 500)
-        : null;
+      const permissionAction =
+        typeof data.permission_action === "string" && data.permission_action.trim()
+          ? data.permission_action.trim().slice(0, 300)
+          : null;
+      const permissionCommand =
+        typeof data.permission_command === "string" && data.permission_command.trim()
+          ? data.permission_command.trim().slice(0, 500)
+          : null;
       // Whitelisted tool_input subset from a Kimi Code native
       // PermissionRequest. Same validator the hook runs before POSTing —
       // re-run here at the trust boundary rather than trusted from the hook,
@@ -545,15 +617,17 @@ function handleStatePost(req, res, options) {
       // permission_suspect above — the hook's word alone is not enough.
       const permissionGateOpen = data.permission_gate_open === true;
       const permissionGated = data.permission_gated === true;
-      const permissionGateId = typeof data.permission_gate_id === "string" && data.permission_gate_id.trim()
-        ? data.permission_gate_id.trim().slice(0, 100)
-        : null;
+      const permissionGateId =
+        typeof data.permission_gate_id === "string" && data.permission_gate_id.trim()
+          ? data.permission_gate_id.trim().slice(0, 100)
+          : null;
       const preserveState = data.preserve_state === true;
-      const testResult = (
-        (agentId === "claude-code" || agentId === "cursor-agent")
-        && (event === "PostToolUse" || event === "PostToolUseFailure")
-        && (data.test_result === "pass" || data.test_result === "fail")
-      ) ? data.test_result : null;
+      const testResult =
+        (agentId === "claude-code" || agentId === "cursor-agent") &&
+        (event === "PostToolUse" || event === "PostToolUseFailure") &&
+        (data.test_result === "pass" || data.test_result === "fail")
+          ? data.test_result
+          : null;
       // Statusline refresh POSTs are metadata, not lifecycle (#590 B2): they
       // may only annotate an existing session with quota/context and must
       // never create one, touch recentEvents, or bump updatedAt. state.js
@@ -561,36 +635,51 @@ function handleStatePost(req, res, options) {
       // around the full updateSession lifecycle machine.
       const metadataOnly = data.metadata_only === true;
       const hookSource = typeof data.hook_source === "string" ? data.hook_source : null;
-      const codexClientEphemeral = readCodexClientEphemeral(data,
-        agentId === "codex" && hookSource === "codex-official"
-        && trustedProfileId === "local" && !host && !wslDistro);
+      const codexClientEphemeral = readCodexClientEphemeral(
+        data,
+        agentId === "codex" &&
+          hookSource === "codex-official" &&
+          trustedProfileId === "local" &&
+          !host &&
+          !wslDistro
+      );
       // Only distinguishes an IDE conversation from a terminal; app ownership
       // is verified at click time from the live process.
-      const codebuddyClient = agentId === "codebuddy" && typeof data.codebuddy_client === "string" && data.codebuddy_client.trim()
-        ? data.codebuddy_client.trim().slice(0, 64)
-        : null;
-      const attachMetadata = agentId === "opencode" && hookSource === "opencode-plugin"
-        && trustedProfileId === "local" && !host && !wslDistro && !headless
-        && Object.hasOwn(data, "opencode_attach_url")
-        ? { opencodeAttachUrl: normalizeOpencodeAttachUrl(data.opencode_attach_url) }
-        : {};
+      const codebuddyClient =
+        agentId === "codebuddy" &&
+        typeof data.codebuddy_client === "string" &&
+        data.codebuddy_client.trim()
+          ? data.codebuddy_client.trim().slice(0, 64)
+          : null;
+      const attachMetadata =
+        agentId === "opencode" &&
+        hookSource === "opencode-plugin" &&
+        trustedProfileId === "local" &&
+        !host &&
+        !wslDistro &&
+        !headless &&
+        Object.hasOwn(data, "opencode_attach_url")
+          ? { opencodeAttachUrl: normalizeOpencodeAttachUrl(data.opencode_attach_url) }
+          : {};
       // The hook tags recognized Codex Desktop ambient/title-refresh threads.
       // Only a local, official Codex state event may carry it — remote/WSL and
       // other agents never do — and the value is re-validated at this trust
       // boundary rather than trusted from the hook.
-      const codexInternalThread = isCodexInternalThread(data.codex_internal_thread)
-        && agentId === "codex"
-        && hookSource === "codex-official"
-        && trustedProfileId === "local"
-        && !host
-        && !wslDistro
-        ? data.codex_internal_thread
-        : null;
-      const clearDshContextUsage = metadataOnly
-        && agentId === "deepseek-harness"
-        && hookSource === "dsh-plugin"
-        && Object.hasOwn(data, "context_usage")
-        && data.context_usage === null;
+      const codexInternalThread =
+        isCodexInternalThread(data.codex_internal_thread) &&
+        agentId === "codex" &&
+        hookSource === "codex-official" &&
+        trustedProfileId === "local" &&
+        !host &&
+        !wslDistro
+          ? data.codex_internal_thread
+          : null;
+      const clearDshContextUsage =
+        metadataOnly &&
+        agentId === "deepseek-harness" &&
+        hookSource === "dsh-plugin" &&
+        Object.hasOwn(data, "context_usage") &&
+        data.context_usage === null;
       // The desktop app's bridge marks its traffic with a carrier. Only the DSH
       // bridge's own local, non-WSL requests may carry it (shared rule below);
       // metadata-only requests never reach the lifecycle update, so they can
@@ -605,13 +694,16 @@ function handleStatePost(req, res, options) {
       // #406 completion-gate inputs from the Claude Stop hook. Counts / boolean
       // only — the hook never forwards task command or description text.
       const backgroundTasksCount = Number.isFinite(data.background_tasks_count)
-        ? data.background_tasks_count : 0;
-      const backgroundSubagentsCount = Number.isSafeInteger(data.background_subagents_count)
-        && data.background_subagents_count >= 0
-        ? data.background_subagents_count
-        : null;
+        ? data.background_tasks_count
+        : 0;
+      const backgroundSubagentsCount =
+        Number.isSafeInteger(data.background_subagents_count) &&
+        data.background_subagents_count >= 0
+          ? data.background_subagents_count
+          : null;
       const sessionCronsCount = Number.isFinite(data.session_crons_count)
-        ? data.session_crons_count : 0;
+        ? data.session_crons_count
+        : 0;
       const stopHookActive = data.stop_hook_active === true;
       const codexUserInput = normalizeCodexUserInputWire(data.codex_user_input);
       // Agent gate: user disabled this agent in the settings panel. Drop
@@ -624,10 +716,12 @@ function handleStatePost(req, res, options) {
         res.end();
         return;
       }
-      if (agentId === "deepseek-harness" && metadataOnly && (
-        hookSource !== "dsh-plugin"
-        || !sessionIdentity.rawSessionId.startsWith("deepseek-harness:")
-      )) {
+      if (
+        agentId === "deepseek-harness" &&
+        metadataOnly &&
+        (hookSource !== "dsh-plugin" ||
+          !sessionIdentity.rawSessionId.startsWith("deepseek-harness:"))
+      ) {
         recordRequestHookEvent.droppedUnsupported();
         res.writeHead(204, { [CLAWD_SERVER_HEADER]: CLAWD_SERVER_ID });
         res.end();
@@ -637,21 +731,21 @@ function handleStatePost(req, res, options) {
       // seq with a mapped turn/tool event. Only the lifecycle path advances the
       // DSH fence; metadata_only can annotate an existing session below.
       if (agentId === "deepseek-harness" && !metadataOnly) {
-        const sequenceResult = dshStateSequenceFence
-          && typeof dshStateSequenceFence.accept === "function"
-          ? dshStateSequenceFence.accept({
-              // The fence keeps DSH's raw canonical id. A remote session also
-              // needs its own namespace: profile ids are only unique per
-              // upstream profile, so two machines may legitimately use the
-              // same raw id. Local sessions pass no remoteProfile and keep
-              // their existing key and capacity.
-              sessionId: sessionIdentity.rawSessionId,
-              event,
-              eventSeq: data.event_seq,
-              sessionSeq: data.session_seq,
-              remoteProfile,
-            })
-          : { accepted: false, reason: "sequence-fence-unavailable" };
+        const sequenceResult =
+          dshStateSequenceFence && typeof dshStateSequenceFence.accept === "function"
+            ? dshStateSequenceFence.accept({
+                // The fence keeps DSH's raw canonical id. A remote session also
+                // needs its own namespace: profile ids are only unique per
+                // upstream profile, so two machines may legitimately use the
+                // same raw id. Local sessions pass no remoteProfile and keep
+                // their existing key and capacity.
+                sessionId: sessionIdentity.rawSessionId,
+                event,
+                eventSeq: data.event_seq,
+                sessionSeq: data.session_seq,
+                remoteProfile,
+              })
+            : { accepted: false, reason: "sequence-fence-unavailable" };
         if (!sequenceResult.accepted) {
           recordRequestHookEvent.droppedUnsupported();
           res.writeHead(204, { [CLAWD_SERVER_HEADER]: CLAWD_SERVER_ID });
@@ -664,9 +758,10 @@ function handleStatePost(req, res, options) {
       // and must keep reporting even when this machine's local statusline is
       // disabled. A WSL session still belongs to profileId="local" — its
       // client-supplied host label must not bypass the local gate.
-      const localClaudeStatuslineMetadataAllowed = agentId !== "claude-code"
-        || trustedProfileId !== "local"
-        || isClaudeStatuslineMetadataAllowed() === true;
+      const localClaudeStatuslineMetadataAllowed =
+        agentId !== "claude-code" ||
+        trustedProfileId !== "local" ||
+        isClaudeStatuslineMetadataAllowed() === true;
       // Account quota goes to the session-independent per-source store,
       // regardless of POST shape — it must survive with no live session at
       // all ("check the remote's quota before starting work"), so it is
@@ -677,11 +772,15 @@ function handleStatePost(req, res, options) {
       // model as the session cards' host grouping: machines the user
       // deployed Clawd hooks to. The store shape-sanitizes the label.
       const acceptedClaudeQuota = localClaudeStatuslineMetadataAllowed ? claudeQuota : null;
-      if (typeof ctx.updateAccountQuota === "function"
-        && (antigravityQuota || acceptedClaudeQuota || codexQuota || codexSparkQuota)) {
+      if (
+        typeof ctx.updateAccountQuota === "function" &&
+        (antigravityQuota || acceptedClaudeQuota || codexQuota || codexSparkQuota)
+      ) {
         const quotaSource = codexProfile
           ? codexProfile.quotaSource
-          : (trustedProfileId === "local" ? host : `remote:${trustedProfileId}`);
+          : trustedProfileId === "local"
+            ? host
+            : `remote:${trustedProfileId}`;
         ctx.updateAccountQuota(quotaSource, {
           antigravityQuota,
           claudeQuota: acceptedClaudeQuota,
@@ -689,7 +788,9 @@ function handleStatePost(req, res, options) {
           ...(codexSparkQuota ? { codexSparkQuota } : {}),
           ...(codexProfile
             ? { displayHost: codexProfile.label }
-            : (trustedProfileId === "local" ? {} : { displayHost: host })),
+            : trustedProfileId === "local"
+              ? {}
+              : { displayHost: host }),
         });
       }
       // Local Codex archive lifecycle (#655): once the local task's rollout is
@@ -697,14 +798,15 @@ function handleStatePost(req, res, options) {
       // must not recreate its card/focus entry. Quota/context above already
       // landed, so this only drops session lifecycle. Remote SSH and WSL
       // sessions are excluded even when their raw id collides.
-      const codexArchiveSuppressed = agentId === "codex"
-        && trustedProfileId === "local"
-        && !host
-        && !wslDistro
-        && !metadataOnly
-        && !(codexUserInput && codexUserInput.phase === "resolved")
-        && typeof ctx.shouldSuppressCodexArchive === "function"
-        && ctx.shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
+      const codexArchiveSuppressed =
+        agentId === "codex" &&
+        trustedProfileId === "local" &&
+        !host &&
+        !wslDistro &&
+        !metadataOnly &&
+        !(codexUserInput && codexUserInput.phase === "resolved") &&
+        typeof ctx.shouldSuppressCodexArchive === "function" &&
+        ctx.shouldSuppressCodexArchive(sessionIdentity.rawSessionId, {
           agentId,
           profileId: trustedProfileId,
           ...(codexProfile ? { codexProfileId: codexProfile.id } : {}),
@@ -733,8 +835,9 @@ function handleStatePost(req, res, options) {
           res.end();
           return;
         }
-        const shown = typeof ctx.showCodexUserInputBubble === "function"
-          && ctx.showCodexUserInputBubble({
+        const shown =
+          typeof ctx.showCodexUserInputBubble === "function" &&
+          ctx.showCodexUserInputBubble({
             sessionId: sid,
             callId: codexUserInput.callId,
             questions: codexUserInput.questions,
@@ -765,12 +868,12 @@ function handleStatePost(req, res, options) {
         let metadataAccepted = false;
         if (typeof ctx.updateSessionMetadata === "function") {
           const metaUpdate = {};
-          if (
-            contextUsage
-            && localClaudeStatuslineMetadataAllowed
-          ) {
+          if (contextUsage && localClaudeStatuslineMetadataAllowed) {
             metaUpdate.contextUsage = contextUsage;
-            metaUpdate.contextUsageOrigin = resolveMetadataContextUsageOrigin(agentId, contextUsage);
+            metaUpdate.contextUsageOrigin = resolveMetadataContextUsageOrigin(
+              agentId,
+              contextUsage
+            );
           }
           if (clearDshContextUsage) metaUpdate.clearContextUsage = true;
           if (model && localClaudeStatuslineMetadataAllowed) metaUpdate.model = model;
@@ -783,7 +886,10 @@ function handleStatePost(req, res, options) {
           // request, so any marker here is ignored.
           if (sessionTitle) metaUpdate.sessionTitle = sessionTitle;
           if (Object.hasOwn(attachMetadata, "opencodeAttachUrl")) {
-            Object.assign(metaUpdate, attachMetadata, { expectedAgentId: "opencode", opencodeAttachSource: hookSource });
+            Object.assign(metaUpdate, attachMetadata, {
+              expectedAgentId: "opencode",
+              opencodeAttachSource: hookSource,
+            });
           }
           // DSH metadata bypasses the lifecycle sequence fence, so it must
           // only ever annotate DSH's own session. Pass the expected owner so
@@ -793,7 +899,8 @@ function handleStatePost(req, res, options) {
             metaUpdate.expectedAgentId = "deepseek-harness";
           }
           if (Object.keys(metaUpdate).length > 0) {
-            metadataAccepted = ctx.updateSessionMetadata(session_id || "default", metaUpdate) === true;
+            metadataAccepted =
+              ctx.updateSessionMetadata(session_id || "default", metaUpdate) === true;
           }
         }
         res.writeHead(204, {
@@ -815,7 +922,8 @@ function handleStatePost(req, res, options) {
           event,
           state,
           promptId: typeof data.prompt_id === "string" ? data.prompt_id : null,
-          notificationType: typeof data.notification_type === "string" ? data.notification_type : null,
+          notificationType:
+            typeof data.notification_type === "string" ? data.notification_type : null,
         });
         if (!grokFenceDecision.accept) {
           recordRequestHookEvent.droppedUnsupported();
@@ -834,15 +942,18 @@ function handleStatePost(req, res, options) {
           state,
           codexOfficialTurns,
           ctx.codexSubagentClassifier,
-          sid,
+          sid
         );
         // Remote Codex fallback notices are cleared by the same lifecycle
         // events that finish a native request. This runs after the identity
         // gates (metadata-only returned above) and before state-machine drops,
         // so a turn's Stop still releases its notice even when the visual
         // state is dropped as a continuation.
-        if (remoteProfile && agentId === "codex"
-          && typeof ctx.onCodexRemoteStateEvent === "function") {
+        if (
+          remoteProfile &&
+          agentId === "codex" &&
+          typeof ctx.onCodexRemoteStateEvent === "function"
+        ) {
           ctx.onCodexRemoteStateEvent({
             sessionId: sessionIdentity.sessionId,
             rawSessionId: sessionIdentity.rawSessionId,
@@ -891,17 +1002,22 @@ function handleStatePost(req, res, options) {
         // body would misjudge an already-known headless/remote session as
         // interactive and sample a Windows Terminal window that has nothing
         // to do with it. See docs/plans/plan-issue-627-residual-userprompt-flash.md §4.2.
-        const existingSession = ctx.sessions && typeof ctx.sessions.get === "function"
-          ? ctx.sessions.get(sid)
-          : null;
+        const existingSession =
+          ctx.sessions && typeof ctx.sessions.get === "function" ? ctx.sessions.get(sid) : null;
         const effHost = host || (existingSession && existingSession.host) || null;
         const effWslDistro = wslDistro || (existingSession && existingSession.wslDistro) || null;
         const effPlatform = platform || (existingSession && existingSession.platform) || null;
-        const effHeadless = headless === true
-          || codexHookState.headless === true
-          || (existingSession && existingSession.headless) === true;
+        const effHeadless =
+          headless === true ||
+          codexHookState.headless === true ||
+          (existingSession && existingSession.headless) === true;
         const processChainAssessment = codexUserInput
-          ? { eligible: false, reason: "codex-user-input-outside-b1a", mode: "legacy", hookPid: null }
+          ? {
+              eligible: false,
+              reason: "codex-user-input-outside-b1a",
+              mode: "legacy",
+              hookPid: null,
+            }
           : assessWindowsProcessChainRequest({
               agentId,
               runtime: windowsProcessChainRuntime,
@@ -915,7 +1031,10 @@ function handleStatePost(req, res, options) {
               instanceGeneration: requestHeaders[CLAWD_PROCESS_INSTANCE_HEADER.toLowerCase()],
             });
         let processChainResult = null;
-        if (processChainAssessment.eligible && typeof resolveWindowsProcessMetadata === "function") {
+        if (
+          processChainAssessment.eligible &&
+          typeof resolveWindowsProcessMetadata === "function"
+        ) {
           try {
             processChainResult = resolveWindowsProcessMetadata({
               agentId,
@@ -941,16 +1060,16 @@ function handleStatePost(req, res, options) {
         };
         const authoritativeProcessMetadata = processMetadataForState(processChainResult);
         if (
-          processChainAssessment.mode === "b1a-authoritative"
-          && agentId === "cursor-agent"
-          && !authoritativeProcessMetadata.editor
+          processChainAssessment.mode === "b1a-authoritative" &&
+          agentId === "cursor-agent" &&
+          !authoritativeProcessMetadata.editor
         ) {
           // Cursor's editor label is an adapter-owned constant, not ancestry
           // output. Preserve it even when the authoritative walk fails.
           authoritativeProcessMetadata.editor = "cursor";
         }
-        const replaceProcessMetadata = processChainAssessment.eligible
-          && processChainAssessment.mode === "b1a-authoritative";
+        const replaceProcessMetadata =
+          processChainAssessment.eligible && processChainAssessment.mode === "b1a-authoritative";
         const effectiveProcessMetadata = replaceProcessMetadata
           ? authoritativeProcessMetadata
           : legacyProcessMetadata;
@@ -959,31 +1078,36 @@ function handleStatePost(req, res, options) {
             channel: "state",
             agentId,
             event,
-            status: processChainResult && processChainResult.status || "unavailable",
-            reason: processChainResult && processChainResult.reason || "resolver-unavailable",
-            comparisonClass: processChainResult && processChainResult.comparisonClass || null,
-            agentSeenBeforeFailure: processChainResult && processChainResult.agentSeenBeforeFailure === true,
-            failureStage: processChainResult && processChainResult.failureStage || null,
-            errorKind: processChainResult && processChainResult.errorKind || null,
-            depth: processChainResult && processChainResult.depth || 0,
-            durationMs: processChainResult && processChainResult.durationMs || 0,
+            status: (processChainResult && processChainResult.status) || "unavailable",
+            reason: (processChainResult && processChainResult.reason) || "resolver-unavailable",
+            comparisonClass: (processChainResult && processChainResult.comparisonClass) || null,
+            agentSeenBeforeFailure:
+              processChainResult && processChainResult.agentSeenBeforeFailure === true,
+            failureStage: (processChainResult && processChainResult.failureStage) || null,
+            errorKind: (processChainResult && processChainResult.errorKind) || null,
+            depth: (processChainResult && processChainResult.depth) || 0,
+            durationMs: (processChainResult && processChainResult.durationMs) || 0,
             cacheSource: requestHeaders[CLAWD_LEGACY_PROCESS_CACHE_HEADER.toLowerCase()] || null,
-            rawEditor: processChainResult && processChainResult.rawEditor || null,
+            rawEditor: (processChainResult && processChainResult.rawEditor) || null,
             effectiveEditor: authoritativeProcessMetadata.editor,
             legacyMetadata: legacyProcessMetadata,
             candidateMetadata: authoritativeProcessMetadata,
             comparison: buildShadowComparison(legacyProcessMetadata, processChainResult),
           };
           if (typeof recordWindowsProcessChainShadow === "function") {
-            try { recordWindowsProcessChainShadow(shadowRecord); } catch {}
+            try {
+              recordWindowsProcessChainShadow(shadowRecord);
+            } catch {}
           } else if (typeof ctx.debugLog === "function") {
             const safeShadowRecord = sanitizeShadowRecord(shadowRecord);
-            if (safeShadowRecord) ctx.debugLog(`win-chain-shadow ${JSON.stringify(safeShadowRecord)}`);
+            if (safeShadowRecord)
+              ctx.debugLog(`win-chain-shadow ${JSON.stringify(safeShadowRecord)}`);
           }
         }
-        const effSourcePid = effectiveProcessMetadata.sourcePid
-          || (!replaceProcessMetadata && existingSession && existingSession.sourcePid)
-          || null;
+        const effSourcePid =
+          effectiveProcessMetadata.sourcePid ||
+          (!replaceProcessMetadata && existingSession && existingSession.sourcePid) ||
+          null;
         // effectiveSourcePid gate: the focus entry point is a hard sourcePid
         // requirement (src/session-focus.js:41, src/main.js:1668) — sampling
         // for a session nobody can focus yet risks mis-attributing whatever
@@ -991,39 +1115,47 @@ function handleStatePost(req, res, options) {
         // session. A cache HIT (server already knows sourcePid) still samples
         // normally; only a miss on a completely unknown session skips.
         let sampledWtHwnd = null;
-        const authoritativeCodexSessionStart = replaceProcessMetadata
-          && agentId === "codex"
-          && event === "SessionStart";
+        const authoritativeCodexSessionStart =
+          replaceProcessMetadata && agentId === "codex" && event === "SessionStart";
         const trustedIncomingWtHwnd = replaceProcessMetadata ? null : wtHwnd;
-        const wtHwndSamplingEligible = !trustedIncomingWtHwnd
-          && (event === "UserPromptSubmit" || authoritativeCodexSessionStart)
-          && isWinHost
-          && !effHost
-          && !effWslDistro
-          && effPlatform !== "webui"
-          && !effHeadless
-          && !!effSourcePid;
+        const wtHwndSamplingEligible =
+          !trustedIncomingWtHwnd &&
+          (event === "UserPromptSubmit" || authoritativeCodexSessionStart) &&
+          isWinHost &&
+          !effHost &&
+          !effWslDistro &&
+          effPlatform !== "webui" &&
+          !effHeadless &&
+          !!effSourcePid;
         if (wtHwndSamplingEligible) {
-          try { sampledWtHwnd = captureForegroundWindowsTerminal(); } catch { sampledWtHwnd = null; }
+          try {
+            sampledWtHwnd = captureForegroundWindowsTerminal();
+          } catch {
+            sampledWtHwnd = null;
+          }
         }
         // Shadow SessionStart comparison intentionally bypasses the legacy
         // `!wtHwnd` gate: the point is to compare a server-side sample with
         // the hook-provided HWND. A foreground change between the two sample
         // times is diagnostic, not a strict parity failure.
         if (
-          processChainAssessment.eligible
-          && processChainAssessment.mode === "shadow"
-          && agentId === "codex"
-          && event === "SessionStart"
-          && isWinHost
-          && !effHost
-          && !effWslDistro
-          && effPlatform !== "webui"
-          && !effHeadless
-          && !!effSourcePid
+          processChainAssessment.eligible &&
+          processChainAssessment.mode === "shadow" &&
+          agentId === "codex" &&
+          event === "SessionStart" &&
+          isWinHost &&
+          !effHost &&
+          !effWslDistro &&
+          effPlatform !== "webui" &&
+          !effHeadless &&
+          !!effSourcePid
         ) {
           let shadowWtHwnd = null;
-          try { shadowWtHwnd = captureForegroundWindowsTerminal(); } catch { shadowWtHwnd = null; }
+          try {
+            shadowWtHwnd = captureForegroundWindowsTerminal();
+          } catch {
+            shadowWtHwnd = null;
+          }
           const hwndShadowRecord = {
             channel: "state",
             agentId,
@@ -1035,7 +1167,9 @@ function handleStatePost(req, res, options) {
             timingSensitive: true,
           };
           if (typeof recordWindowsProcessChainShadow === "function") {
-            try { recordWindowsProcessChainShadow(hwndShadowRecord); } catch {}
+            try {
+              recordWindowsProcessChainShadow(hwndShadowRecord);
+            } catch {}
           } else if (typeof ctx.debugLog === "function") {
             ctx.debugLog(`win-chain-shadow ${JSON.stringify(hwndShadowRecord)}`);
           }
@@ -1045,9 +1179,11 @@ function handleStatePost(req, res, options) {
         const effectiveWtHwnd = trustedIncomingWtHwnd || sampledWtHwnd || null;
         const wtHwndSource = trustedIncomingWtHwnd
           ? "hook"
-          : (sampledWtHwnd
+          : sampledWtHwnd
             ? "server"
-            : ((existingSession && existingSession.wtHwnd) ? "previous" : "none"));
+            : existingSession && existingSession.wtHwnd
+              ? "previous"
+              : "none";
         // Provenance is only meaningful where sampling can happen; logging it
         // on every PreToolUse/PostToolUse would flood session-debug.log
         // (sessionLog is unconditionally enabled once the app is ready).
@@ -1056,11 +1192,18 @@ function handleStatePost(req, res, options) {
         }
         // Consume phase evidence only after enablement, metadata-only and
         // state validation gates, and before any permission-side effects.
-        const claudeToolPhaseDecision = agentId === "claude-code"
-          && typeof ctx.observeClaudeToolPhase === "function"
-          ? ctx.observeClaudeToolPhase(sid, event, { agentId, toolUseId,
-              claudePromptId, batchToolUseIds, subagentId, subagentLifecycleSource, headless: effHeadless })
-          : null;
+        const claudeToolPhaseDecision =
+          agentId === "claude-code" && typeof ctx.observeClaudeToolPhase === "function"
+            ? ctx.observeClaudeToolPhase(sid, event, {
+                agentId,
+                toolUseId,
+                claudePromptId,
+                batchToolUseIds,
+                subagentId,
+                subagentLifecycleSource,
+                headless: effHeadless,
+              })
+            : null;
         if (claudeToolPhaseDecision && !claudeToolPhaseDecision.accept) {
           res.writeHead(204, { [CLAWD_SERVER_HEADER]: CLAWD_SERVER_ID });
           res.end();
@@ -1071,15 +1214,12 @@ function handleStatePost(req, res, options) {
           agentId,
           toolName,
         });
-        const pendingForSessionAgent = () => ctx.pendingPermissions.filter((perm) => (
-          perm
-          && perm.res
-          && perm.sessionId === sid
-          && perm.agentId === agentId
-        ));
-        const pendingForSource = () => pendingForSessionAgent().filter(
-          (perm) => (perm.subagentId || null) === subagentId
-        );
+        const pendingForSessionAgent = () =>
+          ctx.pendingPermissions.filter(
+            (perm) => perm && perm.res && perm.sessionId === sid && perm.agentId === agentId
+          );
+        const pendingForSource = () =>
+          pendingForSessionAgent().filter((perm) => (perm.subagentId || null) === subagentId);
         // Native-fallback adapters (codex, qwen-code, zcode, deepseek-harness) answer
         // their hook with "{}"/no-decision when Clawd has no real user
         // decision, and the agent falls back to its own permission UI. For
@@ -1087,22 +1227,20 @@ function handleStatePost(req, res, options) {
         // user merely answered in the agent's native terminal. CC/CodeBuddy
         // keep the explicit deny: their hook transport treats the missing
         // answer as a denial of that tool call.
-        const stateSweepBehaviorFor = (perm) => (
-          perm.isCodex || perm.isQwenCode || perm.isZcode || perm.isDsh ? "no-decision" : "deny"
-        );
+        const stateSweepBehaviorFor = (perm) =>
+          perm.isCodex || perm.isQwenCode || perm.isZcode || perm.isDsh ? "no-decision" : "deny";
         const resolveOnlyUnambiguous = (candidates, behaviorFor, message) => {
           if (candidates.length !== 1) {
             if (candidates.length > 1 && typeof ctx.permLog === "function") {
               ctx.permLog(
-                `decision sweep ambiguous: event=${event} session=${sid} agent=${agentId}`
-                + ` subagent=${subagentId || "main"} candidates=${candidates.length}`
+                `decision sweep ambiguous: event=${event} session=${sid} agent=${agentId}` +
+                  ` subagent=${subagentId || "main"} candidates=${candidates.length}`
               );
             }
             return;
           }
-          const behavior = typeof behaviorFor === "function"
-            ? behaviorFor(candidates[0])
-            : behaviorFor;
+          const behavior =
+            typeof behaviorFor === "function" ? behaviorFor(candidates[0]) : behaviorFor;
           ctx.resolvePermissionEntry(
             candidates[0],
             behavior,
@@ -1110,18 +1248,24 @@ function handleStatePost(req, res, options) {
             NATIVE_TERMINAL_ANSWER_OPTIONS
           );
         };
-        const permissionLifecycleEvent = event === "PostToolUse"
-          || event === "PostToolUseFailure"
-          || event === "Stop"
-          || event === "SessionEnd"
-          || event === "UserPromptSubmit"
-          || event === "PreToolUse";
-        if (!hasExplicitPermissionLifecycleSession && permissionLifecycleEvent
-          && typeof ctx.debugLog === "function") {
+        const permissionLifecycleEvent =
+          event === "PostToolUse" ||
+          event === "PostToolUseFailure" ||
+          event === "Stop" ||
+          event === "SessionEnd" ||
+          event === "UserPromptSubmit" ||
+          event === "PreToolUse";
+        if (
+          !hasExplicitPermissionLifecycleSession &&
+          permissionLifecycleEvent &&
+          typeof ctx.debugLog === "function"
+        ) {
           ctx.debugLog("state-permission-cleanup-skipped reason=missing-or-invalid-session-id");
         }
-        if (hasExplicitPermissionLifecycleSession
-          && (event === "PostToolUse" || event === "PostToolUseFailure" || event === "Stop")) {
+        if (
+          hasExplicitPermissionLifecycleSession &&
+          (event === "PostToolUse" || event === "PostToolUseFailure" || event === "Stop")
+        ) {
           const perm = findPendingPermissionForStateEvent(ctx.pendingPermissions, {
             sessionId: sid,
             agentId,
@@ -1147,9 +1291,9 @@ function handleStatePost(req, res, options) {
           // not infer that a sibling decision from the same session/subagent
           // also completed — concurrent questions can legitimately coexist.
           if (!isRetiredClaudePhase && (!perm || !isDecisionInteraction(perm.interaction))) {
-            const staleDecisions = pendingForSource().filter((stale) => (
-              stale !== perm && isDecisionInteraction(stale.interaction)
-            ));
+            const staleDecisions = pendingForSource().filter(
+              (stale) => stale !== perm && isDecisionInteraction(stale.interaction)
+            );
             resolveOnlyUnambiguous(
               staleDecisions,
               stateSweepBehaviorFor,
@@ -1167,12 +1311,10 @@ function handleStatePost(req, res, options) {
           // session and must clear requests from every subagent. A SessionEnd
           // emitted by a subagent only closes that subagent's own requests; its
           // siblings and parent session can still be live.
-          const sessionEndPending = subagentId
-            ? pendingForSource()
-            : pendingForSessionAgent();
-          for (const stale of sessionEndPending.filter((entry) => (
+          const sessionEndPending = subagentId ? pendingForSource() : pendingForSessionAgent();
+          for (const stale of sessionEndPending.filter((entry) =>
             isDecisionInteraction(entry.interaction)
-          ))) {
+          )) {
             ctx.resolvePermissionEntry(
               stale,
               "no-decision",
@@ -1180,17 +1322,17 @@ function handleStatePost(req, res, options) {
               SESSION_ENDED_OPTIONS
             );
           }
-        } else if (hasExplicitPermissionLifecycleSession && !isRetiredClaudePhase && (
-          event === "UserPromptSubmit"
-          || (
-            event === "PreToolUse"
-            && stateEventInteraction.intent !== INTERACTION_INTENT.PLAN_REVIEW
-          )
-        )) {
-          const stalePlans = pendingForSource().filter((entry) => (
-            entry.interaction
-            && entry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-          ));
+        } else if (
+          hasExplicitPermissionLifecycleSession &&
+          !isRetiredClaudePhase &&
+          (event === "UserPromptSubmit" ||
+            (event === "PreToolUse" &&
+              stateEventInteraction.intent !== INTERACTION_INTENT.PLAN_REVIEW))
+        ) {
+          const stalePlans = pendingForSource().filter(
+            (entry) =>
+              entry.interaction && entry.interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
+          );
           resolveOnlyUnambiguous(
             stalePlans,
             stateSweepBehaviorFor,
@@ -1202,13 +1344,16 @@ function handleStatePost(req, res, options) {
         // claude-turn-ask.js. A non-empty subagentId excludes a child or a
         // prompt-suggestion phantom that carries a fresh agent_id, and a
         // retired phase excludes stale tool evidence from an older turn.
-        if (hasExplicitPermissionLifecycleSession
-          && agentId === "claude-code"
-          && !subagentId
-          && !isRetiredClaudePhase) {
-          const claudeTurnAsk = event === "PreToolUse" && toolName === CLAUDE_WRAP_UP_TOOL_NAME
-            ? normalizeClaudeTurnAsk(data.claude_turn_ask)
-            : null;
+        if (
+          hasExplicitPermissionLifecycleSession &&
+          agentId === "claude-code" &&
+          !subagentId &&
+          !isRetiredClaudePhase
+        ) {
+          const claudeTurnAsk =
+            event === "PreToolUse" && toolName === CLAUDE_WRAP_UP_TOOL_NAME
+              ? normalizeClaudeTurnAsk(data.claude_turn_ask)
+              : null;
           const turnAskAction = decideClaudeTurnAskAction({
             event,
             toolName,
@@ -1226,15 +1371,18 @@ function handleStatePost(req, res, options) {
               cwd,
               host,
             };
-            if (typeof ctx.showClaudeTurnAskBubble === "function") ctx.showClaudeTurnAskBubble(turnAskPayload);
+            if (typeof ctx.showClaudeTurnAskBubble === "function")
+              ctx.showClaudeTurnAskBubble(turnAskPayload);
             // Opt-in "still unanswered" reminder; the countdown runs even if the
             // card is dismissed, until the session actually moves on.
-            if (typeof ctx.trackClaudeTurnAskReminder === "function") ctx.trackClaudeTurnAskReminder(turnAskPayload);
+            if (typeof ctx.trackClaudeTurnAskReminder === "function")
+              ctx.trackClaudeTurnAskReminder(turnAskPayload);
           } else if (turnAskAction === "clear") {
             if (typeof ctx.clearClaudeTurnAskBubbles === "function") {
               ctx.clearClaudeTurnAskBubbles(sid, `claude-turn-ask:${event}`);
             }
-            if (typeof ctx.resolveClaudeTurnAskReminder === "function") ctx.resolveClaudeTurnAskReminder(sid);
+            if (typeof ctx.resolveClaudeTurnAskReminder === "function")
+              ctx.resolveClaudeTurnAskReminder(sid);
           }
         }
         recordRequestHookEvent.acceptedUnlessDnd(shouldDropForDnd());
@@ -1243,100 +1391,124 @@ function handleStatePost(req, res, options) {
           const safeSvg = pathApi.basename(svg);
           ctx.setState(state, safeSvg, { notificationCue: state === "notification" });
         } else {
-          sessionUpdateApplied = ctx.updateSession(sid, state, event, {
-            sourcePid: effectiveProcessMetadata.sourcePid,
-            wtHwnd: effectiveWtHwnd,
-            cwd,
-            editor: effectiveProcessMetadata.editor,
-            pidChain: effectiveProcessMetadata.pidChain,
-            tmuxSocket,
-            tmuxClient,
-            orcaPaneKey,
-            herdrPaneId,
-            herdrSocket,
-            agentPid: effectiveProcessMetadata.agentPid,
-            agentId,
-            ...(subagentId ? { subagentId } : {}),
-            ...(subagentType ? { subagentType } : {}),
-            ...(subagentLifecycleSource ? { subagentLifecycleSource } : {}),
-            ...(sessionStartSource ? { sessionStartSource } : {}),
-            ...(recapBoundary ? { recapBoundary } : {}),
-            ...((recapIsSubagent || codexHookState.headless === true) ? { recapIsSubagent: true } : {}),
-            profileId: sessionIdentity.profileId,
-            ...(codexProfile ? { codexProfileId: codexProfile.id, codexProfileLabel: codexProfile.label } : {}),
-            rawSessionId: rawStateSessionId,
-            host,
-            wslDistro,
-            ...(agentId === "claude-code" && claudeConfigDir ? { claudeConfigDir } : {}),
-            ...(agentId === "claude-code" && claudeEntrypoint ? { claudeEntrypoint } : {}),
-            headless: headless || codexHookState.headless === true,
-            platform,
-            model,
-            provider,
-            codexOriginator,
-            codexSource,
-            dshCarrier,
-            ...(codebuddyClient ? { codebuddyClient } : {}),
-            ghosttyTerminalId,
-            displayHint: display_svg,
-            sessionTitle,
-            sessionTitleFromPrompt,
-            ...attachMetadata,
-            ...(agentId === "codex" && hookSource === "codex-official"
-              && event === "PostToolUse" && isCodexPlanTool(toolName) && codexHookState.turnId
-              && trustedProfileId === "local" && !effHost && !effWslDistro && data.wsl_sourced !== true && !effHeadless
-              && (!existingSession || existingSession.agentId === "codex")
-              && Object.hasOwn(data, "plan_progress")
-              ? { planProgress: normalizePlanProgress(data.plan_progress),
-                planProgressTurnId: codexHookState.turnId, planProgressSource: "codex-official" }
-              : {}),
-            contextUsage,
-            contextUsageOrigin: resolveStateContextUsageOrigin(agentId, contextUsage),
-            assistantLastOutput,
-            assistantLastOutputTruncated,
-            toolName,
-            ...(toolUseId ? { toolUseId } : {}),
-            ...(copilotWaitKey ? { copilotWaitKey } : {}),
-            ...(copilotToolKeys ? { copilotToolKeys } : {}),
-            ...(copilotEventTs ? { copilotEventTs } : {}),
-            ...(claudePromptId ? { claudePromptId } : {}),
-            ...(batchToolUseIds ? { batchToolUseIds } : {}),
-            ...(claudeToolPhaseDecision ? { claudeToolPhaseDecision } : {}),
-            transcriptPath,
-            permissionSuspect,
-            permissionAction,
-            permissionCommand,
-            permissionToolInput,
-            permissionGateOpen,
-            permissionGated,
-            permissionGateId,
-            preserveState,
-            hookSource,
-            ...(typeof codexClientEphemeral === "boolean" ? { codexClientEphemeral } : {}),
-            ...(codexInternalThread ? { codexInternalThread } : {}),
-            ...(codexHookState.turnId ? { turnId: codexHookState.turnId } : {}),
-            ...(codexHookState.turnId ? { recapDedupeId: codexHookState.turnId } : {}),
-            backgroundTasksCount,
-            ...(backgroundSubagentsCount !== null ? { backgroundSubagentsCount } : {}),
-            sessionCronsCount,
-            stopHookActive,
-            stdinDiag,
-            sessionAutomationIdentity,
-            ...(codexUserInput ? { transientPermissionEvent: true } : {}),
-            ...(agentIdentity.defaulted ? { agentIdDefaulted: true } : {}),
-            ...(replaceProcessMetadata ? { replaceProcessMetadata: true } : {}),
-          }) !== false;
+          sessionUpdateApplied =
+            ctx.updateSession(sid, state, event, {
+              sourcePid: effectiveProcessMetadata.sourcePid,
+              wtHwnd: effectiveWtHwnd,
+              cwd,
+              editor: effectiveProcessMetadata.editor,
+              pidChain: effectiveProcessMetadata.pidChain,
+              tmuxSocket,
+              tmuxClient,
+              orcaPaneKey,
+              herdrPaneId,
+              herdrSocket,
+              agentPid: effectiveProcessMetadata.agentPid,
+              agentId,
+              ...(subagentId ? { subagentId } : {}),
+              ...(subagentType ? { subagentType } : {}),
+              ...(subagentLifecycleSource ? { subagentLifecycleSource } : {}),
+              ...(sessionStartSource ? { sessionStartSource } : {}),
+              ...(recapBoundary ? { recapBoundary } : {}),
+              ...(recapIsSubagent || codexHookState.headless === true
+                ? { recapIsSubagent: true }
+                : {}),
+              profileId: sessionIdentity.profileId,
+              ...(codexProfile
+                ? { codexProfileId: codexProfile.id, codexProfileLabel: codexProfile.label }
+                : {}),
+              rawSessionId: rawStateSessionId,
+              host,
+              wslDistro,
+              ...(agentId === "claude-code" && claudeConfigDir ? { claudeConfigDir } : {}),
+              ...(agentId === "claude-code" && claudeEntrypoint ? { claudeEntrypoint } : {}),
+              headless: headless || codexHookState.headless === true,
+              platform,
+              model,
+              provider,
+              codexOriginator,
+              codexSource,
+              dshCarrier,
+              ...(codebuddyClient ? { codebuddyClient } : {}),
+              ghosttyTerminalId,
+              displayHint: display_svg,
+              sessionTitle,
+              sessionTitleFromPrompt,
+              ...attachMetadata,
+              ...(agentId === "codex" &&
+              hookSource === "codex-official" &&
+              event === "PostToolUse" &&
+              isCodexPlanTool(toolName) &&
+              codexHookState.turnId &&
+              trustedProfileId === "local" &&
+              !effHost &&
+              !effWslDistro &&
+              data.wsl_sourced !== true &&
+              !effHeadless &&
+              (!existingSession || existingSession.agentId === "codex") &&
+              Object.hasOwn(data, "plan_progress")
+                ? {
+                    planProgress: normalizePlanProgress(data.plan_progress),
+                    planProgressTurnId: codexHookState.turnId,
+                    planProgressSource: "codex-official",
+                  }
+                : {}),
+              contextUsage,
+              contextUsageOrigin: resolveStateContextUsageOrigin(agentId, contextUsage),
+              assistantLastOutput,
+              assistantLastOutputTruncated,
+              toolName,
+              ...(toolUseId ? { toolUseId } : {}),
+              ...(copilotWaitKey ? { copilotWaitKey } : {}),
+              ...(copilotToolKeys ? { copilotToolKeys } : {}),
+              ...(copilotEventTs ? { copilotEventTs } : {}),
+              ...(claudePromptId ? { claudePromptId } : {}),
+              ...(batchToolUseIds ? { batchToolUseIds } : {}),
+              ...(claudeToolPhaseDecision ? { claudeToolPhaseDecision } : {}),
+              transcriptPath,
+              permissionSuspect,
+              permissionAction,
+              permissionCommand,
+              permissionToolInput,
+              permissionGateOpen,
+              permissionGated,
+              permissionGateId,
+              preserveState,
+              hookSource,
+              ...(typeof codexClientEphemeral === "boolean" ? { codexClientEphemeral } : {}),
+              ...(codexInternalThread ? { codexInternalThread } : {}),
+              ...(codexHookState.turnId ? { turnId: codexHookState.turnId } : {}),
+              ...(codexHookState.turnId ? { recapDedupeId: codexHookState.turnId } : {}),
+              backgroundTasksCount,
+              ...(backgroundSubagentsCount !== null ? { backgroundSubagentsCount } : {}),
+              sessionCronsCount,
+              stopHookActive,
+              stdinDiag,
+              sessionAutomationIdentity,
+              ...(codexUserInput ? { transientPermissionEvent: true } : {}),
+              ...(agentIdentity.defaulted ? { agentIdDefaulted: true } : {}),
+              ...(replaceProcessMetadata ? { replaceProcessMetadata: true } : {}),
+            }) !== false;
         }
-        if (grokFenceDecision && typeof grokFenceDecision.commit === "function" && sessionUpdateApplied) {
+        if (
+          grokFenceDecision &&
+          typeof grokFenceDecision.commit === "function" &&
+          sessionUpdateApplied
+        ) {
           grokFenceDecision.commit();
         }
         // Same card for Codex / Antigravity: a main-thread Stop whose last
         // message ends with a question (claude-turn-ask.js). Headless Codex
         // threads (subagents, internal workers) never ask the user anything.
-        if (sessionUpdateApplied && !svg && hasExplicitPermissionLifecycleSession
-          && TURN_END_QUESTION_AGENTS.has(agentId)
-          && !subagentId
-          && !effHeadless && !codexInternalThread) {
+        if (
+          sessionUpdateApplied &&
+          !svg &&
+          hasExplicitPermissionLifecycleSession &&
+          TURN_END_QUESTION_AGENTS.has(agentId) &&
+          !subagentId &&
+          !effHeadless &&
+          !codexInternalThread
+        ) {
           const turnEndAction = decideTurnEndQuestionAction({ event, assistantLastOutput });
           if (turnEndAction === "show") {
             const turnAskPayload = {
@@ -1350,19 +1522,28 @@ function handleStatePost(req, res, options) {
               cwd,
               host,
             };
-            if (typeof ctx.showClaudeTurnAskBubble === "function") ctx.showClaudeTurnAskBubble(turnAskPayload);
-            if (typeof ctx.trackClaudeTurnAskReminder === "function") ctx.trackClaudeTurnAskReminder(turnAskPayload);
+            if (typeof ctx.showClaudeTurnAskBubble === "function")
+              ctx.showClaudeTurnAskBubble(turnAskPayload);
+            if (typeof ctx.trackClaudeTurnAskReminder === "function")
+              ctx.trackClaudeTurnAskReminder(turnAskPayload);
           } else if (turnEndAction === "clear") {
             if (typeof ctx.clearClaudeTurnAskBubbles === "function") {
               ctx.clearClaudeTurnAskBubbles(sid, `turn-end-question:${event}`);
             }
-            if (typeof ctx.resolveClaudeTurnAskReminder === "function") ctx.resolveClaudeTurnAskReminder(sid);
+            if (typeof ctx.resolveClaudeTurnAskReminder === "function")
+              ctx.resolveClaudeTurnAskReminder(sid);
             // Their Stop is the completion: the snapshot "done" badge is not
             // reliable for Codex Desktop threads, so the task-done card is
             // raised here instead (src/completion-bubble.js skips them).
             if (event === "Stop" && typeof ctx.showTaskDoneBubble === "function") {
               const card = buildCompletionCard({
-                id: sid, agentId, assistantLastOutput, badge: "done", orcaPaneKey, cwd, host,
+                id: sid,
+                agentId,
+                assistantLastOutput,
+                badge: "done",
+                orcaPaneKey,
+                cwd,
+                host,
               });
               if (card) ctx.showTaskDoneBubble(card);
             }

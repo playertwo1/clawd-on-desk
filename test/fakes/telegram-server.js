@@ -53,7 +53,7 @@ function createFakeTelegramServer() {
     // Race the scripted response against the abort signal so mid-flight
     // cancellation surfaces as AbortError (matching real fetch semantics).
     const responsePromise = Promise.resolve(
-      typeof next.response === "function" ? next.response(payload) : next.response,
+      typeof next.response === "function" ? next.response(payload) : next.response
     );
     if (!signal) return responsePromise;
 
@@ -78,7 +78,7 @@ function createFakeTelegramServer() {
           settled = true;
           signal.removeEventListener("abort", onAbort);
           reject(err);
-        },
+        }
       );
     });
   }

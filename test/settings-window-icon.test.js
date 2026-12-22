@@ -42,7 +42,13 @@ describe("settings window icon path", () => {
 
   it("prefers unpacked packaged assets before falling back to icon.ico", () => {
     const resourcesPath = "C:\\Program Files\\Clawd on Desk\\resources";
-    const expected = path.join(resourcesPath, "app.asar.unpacked", "assets", "icons", "256x256.png");
+    const expected = path.join(
+      resourcesPath,
+      "app.asar.unpacked",
+      "assets",
+      "icons",
+      "256x256.png"
+    );
     const actual = getSettingsWindowIconPath({
       platform: "win32",
       isPackaged: true,
@@ -61,17 +67,27 @@ describe("settings window icon path", () => {
 describe("windows app user model id", () => {
   it("applies the project app id on Windows", () => {
     let appId = null;
-    applyWindowsAppUserModelId({
-      setAppUserModelId(value) { appId = value; },
-    }, "win32");
+    applyWindowsAppUserModelId(
+      {
+        setAppUserModelId(value) {
+          appId = value;
+        },
+      },
+      "win32"
+    );
     assert.strictEqual(appId, WINDOWS_APP_USER_MODEL_ID);
   });
 
   it("does nothing on non-Windows platforms", () => {
     let called = false;
-    applyWindowsAppUserModelId({
-      setAppUserModelId() { called = true; },
-    }, "darwin");
+    applyWindowsAppUserModelId(
+      {
+        setAppUserModelId() {
+          called = true;
+        },
+      },
+      "darwin"
+    );
     assert.strictEqual(called, false);
   });
 });
@@ -183,10 +199,7 @@ describe("settings window launch arg", () => {
   });
 
   it("ignores argv that do not request the settings window", () => {
-    assert.strictEqual(
-      shouldOpenSettingsWindowFromArgv(["electron.exe", "."]),
-      false
-    );
+    assert.strictEqual(shouldOpenSettingsWindowFromArgv(["electron.exe", "."]), false);
     assert.strictEqual(shouldOpenSettingsWindowFromArgv(null), false);
   });
 });

@@ -50,9 +50,15 @@ describe("bucketAgentsForTutorial", () => {
       },
     });
 
-    assert.deepStrictEqual(result.active, [{ agentId: "claude-code", label: "Claude Code", iconUrl: null }]);
-    assert.deepStrictEqual(result.cleanup, [{ agentId: "qwen-code", label: "Qwen Code", iconUrl: null }]);
-    assert.deepStrictEqual(result.install, [{ agentId: "gemini-cli", label: "Gemini CLI", iconUrl: null }]);
+    assert.deepStrictEqual(result.active, [
+      { agentId: "claude-code", label: "Claude Code", iconUrl: null },
+    ]);
+    assert.deepStrictEqual(result.cleanup, [
+      { agentId: "qwen-code", label: "Qwen Code", iconUrl: null },
+    ]);
+    assert.deepStrictEqual(result.install, [
+      { agentId: "gemini-cli", label: "Gemini CLI", iconUrl: null },
+    ]);
   });
 
   // #895 T5 / T5b: the tutorial told users with a genuinely installed Codex to
@@ -93,7 +99,10 @@ describe("bucketAgentsForTutorial", () => {
       ],
       agentsPref: {},
     });
-    assert.deepStrictEqual(result.install.map((a) => a.agentId), ["gemini-cli"]);
+    assert.deepStrictEqual(
+      result.install.map((a) => a.agentId),
+      ["gemini-cli"]
+    );
     assert.strictEqual(result.cleanup.length, 0);
     assert.strictEqual(result.active.length, 0);
   });
@@ -130,7 +139,11 @@ describe("bucketAgentsForTutorial", () => {
         detectionAgents: [entry],
         agentsPref: { "qwen-code": { integrationInstalled: true } },
       });
-      assert.deepStrictEqual(result.cleanup, [], `detectedInstalled=${value} must not propose cleanup`);
+      assert.deepStrictEqual(
+        result.cleanup,
+        [],
+        `detectedInstalled=${value} must not propose cleanup`
+      );
     }
   });
 
@@ -187,18 +200,23 @@ describe("bucketAgentsForTutorial", () => {
           "qwen-code": { integrationInstalled: true },
         },
       });
-      assert.deepStrictEqual(result.cleanup, [], `detectionAgents=${detectionAgents} must propose no cleanup`);
+      assert.deepStrictEqual(
+        result.cleanup,
+        [],
+        `detectionAgents=${detectionAgents} must propose no cleanup`
+      );
     }
   });
 
   it("tolerates missing/empty inputs without throwing", () => {
+    assert.deepStrictEqual(bucketAgentsForTutorial(), { install: [], cleanup: [], active: [] });
     assert.deepStrictEqual(
-      bucketAgentsForTutorial(),
-      { install: [], cleanup: [], active: [] },
-    );
-    assert.deepStrictEqual(
-      bucketAgentsForTutorial({ installableIds: ["codex"], detectionAgents: null, agentsPref: null }),
-      { install: [], cleanup: [], active: [] },
+      bucketAgentsForTutorial({
+        installableIds: ["codex"],
+        detectionAgents: null,
+        agentsPref: null,
+      }),
+      { install: [], cleanup: [], active: [] }
     );
   });
 
@@ -210,18 +228,22 @@ describe("bucketAgentsForTutorial", () => {
       getAgentIconUrl: (agentId) => `file:///icons/${agentId}.png`,
     });
 
-    assert.deepStrictEqual(result.install, [{
-      agentId: "codex",
-      label: "Codex",
-      iconUrl: "file:///icons/codex.png",
-    }]);
+    assert.deepStrictEqual(result.install, [
+      {
+        agentId: "codex",
+        label: "Codex",
+        iconUrl: "file:///icons/codex.png",
+      },
+    ]);
   });
 
   it("fails closed when icon resolution throws or returns a non-string", () => {
     const throwing = bucketAgentsForTutorial({
       installableIds: ["codex"],
       detectionAgents: [detect("codex", "Codex", true, "high")],
-      getAgentIconUrl: () => { throw new Error("icon lookup failed"); },
+      getAgentIconUrl: () => {
+        throw new Error("icon lookup failed");
+      },
     });
     const invalid = bucketAgentsForTutorial({
       installableIds: ["gemini-cli"],

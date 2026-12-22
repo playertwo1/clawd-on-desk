@@ -54,27 +54,31 @@ function joinGroups(groups) {
 module.exports = function initMenu(ctx) {
   // ── Translation helper (bound to ctx.lang via the shared i18n module) ──
   const t = createTranslator(() => ctx.lang);
-  const macDockVisibility = isMac ? createMacDockVisibilityCoordinator({
-    app,
-    dock: app.dock,
-    dockIconPath: path.join(__dirname, "../assets/dock-icon.png"),
-    shouldInstallDockIcon: () => resolveRuntimeDockIconPolicy({
-      platform,
-      isPackaged: app.isPackaged === true,
-      getSystemVersion: () => {
-        if (typeof ctx.getSystemVersion === "function") return ctx.getSystemVersion();
-        if (typeof process.getSystemVersion === "function") return process.getSystemVersion();
-        return "";
-      },
-    }),
-    getSettingsWindow: ctx.getSettingsWindow,
-    reapplyMacVisibility: ctx.reapplyMacVisibility,
-  }) : null;
+  const macDockVisibility = isMac
+    ? createMacDockVisibilityCoordinator({
+        app,
+        dock: app.dock,
+        dockIconPath: path.join(__dirname, "../assets/dock-icon.png"),
+        shouldInstallDockIcon: () =>
+          resolveRuntimeDockIconPolicy({
+            platform,
+            isPackaged: app.isPackaged === true,
+            getSystemVersion: () => {
+              if (typeof ctx.getSystemVersion === "function") return ctx.getSystemVersion();
+              if (typeof process.getSystemVersion === "function") return process.getSystemVersion();
+              return "";
+            },
+          }),
+        getSettingsWindow: ctx.getSettingsWindow,
+        reapplyMacVisibility: ctx.reapplyMacVisibility,
+      })
+    : null;
 
   function isMiniSupported() {
-    const caps = typeof ctx.getActiveThemeCapabilities === "function"
-      ? ctx.getActiveThemeCapabilities()
-      : null;
+    const caps =
+      typeof ctx.getActiveThemeCapabilities === "function"
+        ? ctx.getActiveThemeCapabilities()
+        : null;
     if (caps && typeof caps.miniMode === "boolean") return caps.miniMode;
     return true;
   }
@@ -85,8 +89,9 @@ module.exports = function initMenu(ctx) {
     const miniDisabled = typeof ctx.getDisableMiniMode === "function" && ctx.getDisableMiniMode();
     return {
       label: inMiniMode ? t("exitMiniMode") : t("miniMode"),
-      enabled: !ctx.getMiniTransitioning()
-        && (inMiniMode || (!miniDisabled && miniSupported && !(ctx.doNotDisturb && !inMiniMode))),
+      enabled:
+        !ctx.getMiniTransitioning() &&
+        (inMiniMode || (!miniDisabled && miniSupported && !(ctx.doNotDisturb && !inMiniMode))),
       click: () => {
         if (inMiniMode) return ctx.exitMiniMode();
         if (miniDisabled) return undefined;
@@ -107,22 +112,29 @@ module.exports = function initMenu(ctx) {
   }
 
   function isPermissionAutomationWarningDismissed(mode) {
-    return typeof ctx.isPermissionAutomationWarningDismissed === "function"
-      && ctx.isPermissionAutomationWarningDismissed(mode) === true;
+    return (
+      typeof ctx.isPermissionAutomationWarningDismissed === "function" &&
+      ctx.isPermissionAutomationWarningDismissed(mode) === true
+    );
   }
 
   function reportPermissionAutomationFailure(reason) {
-    const message = reason && reason.message
-      ? reason.message
-      : (typeof reason === "string" ? reason : "Unknown error");
+    const message =
+      reason && reason.message
+        ? reason.message
+        : typeof reason === "string"
+          ? reason
+          : "Unknown error";
     console.warn("Clawd: permission automation mode change failed:", message);
     try {
-      return Promise.resolve(ctx.showPermissionAutomationError({
-        lang: ctx.lang,
-        title: t("menuPermissionAutomation"),
-        detail: message,
-        dismissLabel: t("dismiss"),
-      })).catch((err) => {
+      return Promise.resolve(
+        ctx.showPermissionAutomationError({
+          lang: ctx.lang,
+          title: t("menuPermissionAutomation"),
+          detail: message,
+          dismissLabel: t("dismiss"),
+        })
+      ).catch((err) => {
         console.warn("Clawd: permission automation error window failed:", err && err.message);
       });
     } catch (err) {
@@ -152,47 +164,56 @@ module.exports = function initMenu(ctx) {
     const setMode = (mode) => {
       if (mode === current) return;
       if (mode === "off") {
-        applyPermissionAutomationMode("off", { confirmed: false })
-          .finally(() => rebuildAllMenus());
+        applyPermissionAutomationMode("off", { confirmed: false }).finally(() => rebuildAllMenus());
         return;
       }
       const unattended = mode === "unattended";
       if (isPermissionAutomationWarningDismissed(mode)) {
-        applyPermissionAutomationMode(mode, { confirmed: false })
-          .finally(() => rebuildAllMenus());
+        applyPermissionAutomationMode(mode, { confirmed: false }).finally(() => rebuildAllMenus());
         return;
       }
       Promise.resolve(
         ctx.confirmPermissionAutomation({
           mode,
           lang: ctx.lang,
-          title: t(unattended
-            ? "permissionAutomationUnattendedConfirmTitle"
-            : "permissionAutomationAutoToolsConfirmTitle"),
-          detail: t(unattended
-            ? "permissionAutomationUnattendedConfirmDetail"
-            : "permissionAutomationAutoToolsConfirmDetail"),
-          checkboxLabel: t(unattended
-            ? "permissionAutomationUnattendedDontShowAgain"
-            : "permissionAutomationAutoToolsDontShowAgain"),
-          confirmLabel: t(unattended
-            ? "permissionAutomationEnableUnattended"
-            : "permissionAutomationEnableAutoTools"),
+          title: t(
+            unattended
+              ? "permissionAutomationUnattendedConfirmTitle"
+              : "permissionAutomationAutoToolsConfirmTitle"
+          ),
+          detail: t(
+            unattended
+              ? "permissionAutomationUnattendedConfirmDetail"
+              : "permissionAutomationAutoToolsConfirmDetail"
+          ),
+          checkboxLabel: t(
+            unattended
+              ? "permissionAutomationUnattendedDontShowAgain"
+              : "permissionAutomationAutoToolsDontShowAgain"
+          ),
+          confirmLabel: t(
+            unattended
+              ? "permissionAutomationEnableUnattended"
+              : "permissionAutomationEnableAutoTools"
+          ),
           cancelLabel: t("permissionAutomationCancel"),
         })
-      ).then((res) => {
-        if (res && res.confirmed === true) {
-          return applyPermissionAutomationMode(mode, {
-            confirmed: true,
-            suppressFutureConfirmation: res.suppressFutureConfirmation === true,
-          });
-        }
-        return undefined;
-      }).catch((err) => {
-        return reportPermissionAutomationFailure(err);
-      }).finally(() => {
-        rebuildAllMenus();
-      });
+      )
+        .then((res) => {
+          if (res && res.confirmed === true) {
+            return applyPermissionAutomationMode(mode, {
+              confirmed: true,
+              suppressFutureConfirmation: res.suppressFutureConfirmation === true,
+            });
+          }
+          return undefined;
+        })
+        .catch((err) => {
+          return reportPermissionAutomationFailure(err);
+        })
+        .finally(() => {
+          rebuildAllMenus();
+        });
     };
 
     return {
@@ -209,9 +230,10 @@ module.exports = function initMenu(ctx) {
   function buildBringToPrimaryDisplayMenuItem() {
     return {
       label: t("bringPetToPrimaryDisplay"),
-      enabled: typeof ctx.bringPetToPrimaryDisplay === "function"
-        && !ctx.getMiniMode()
-        && !ctx.getMiniTransitioning(),
+      enabled:
+        typeof ctx.bringPetToPrimaryDisplay === "function" &&
+        !ctx.getMiniMode() &&
+        !ctx.getMiniTransitioning(),
       click: () => {
         if (typeof ctx.bringPetToPrimaryDisplay === "function") {
           ctx.bringPetToPrimaryDisplay();
@@ -257,7 +279,8 @@ module.exports = function initMenu(ctx) {
 
   function buildMeetingModeMenuItem() {
     const state = getMeetingModeState();
-    const transitioning = typeof ctx.getMiniTransitioning === "function" && ctx.getMiniTransitioning();
+    const transitioning =
+      typeof ctx.getMiniTransitioning === "function" && ctx.getMiniTransitioning();
     if (state) {
       return {
         label: t("meetingModeEnd").replace("{time}", formatMeetingEndTime(state.endsAt, ctx.lang)),
@@ -279,15 +302,20 @@ module.exports = function initMenu(ctx) {
     if (!ctx.tray || typeof ctx.tray.setToolTip !== "function") return;
     const state = getMeetingModeState();
     if (state) {
-      ctx.tray.setToolTip(t("meetingModeTooltip").replace("{time}", formatMeetingEndTime(state.endsAt, ctx.lang)));
+      ctx.tray.setToolTip(
+        t("meetingModeTooltip").replace("{time}", formatMeetingEndTime(state.endsAt, ctx.lang))
+      );
       return;
     }
-    const waitingCount = typeof ctx.getTrayWaitingCount === "function" ? ctx.getTrayWaitingCount() : 0;
-    ctx.tray.setToolTip(formatTrayWaitingTooltip({
-      count: waitingCount,
-      t,
-      defaultTooltip: TRAY_TOOLTIP,
-    }));
+    const waitingCount =
+      typeof ctx.getTrayWaitingCount === "function" ? ctx.getTrayWaitingCount() : 0;
+    ctx.tray.setToolTip(
+      formatTrayWaitingTooltip({
+        count: waitingCount,
+        t,
+        defaultTooltip: TRAY_TOOLTIP,
+      })
+    );
   }
 
   function buildTrayMenu() {
@@ -301,7 +329,7 @@ module.exports = function initMenu(ctx) {
     const stateGroup = [
       {
         label: ctx.doNotDisturb ? t("wake") : t("sleep"),
-        click: () => ctx.doNotDisturb ? ctx.disableDoNotDisturb() : ctx.enableDoNotDisturb(),
+        click: () => (ctx.doNotDisturb ? ctx.disableDoNotDisturb() : ctx.enableDoNotDisturb()),
       },
       buildMeetingModeMenuItem(),
       buildMiniModeMenuItem(),
@@ -313,13 +341,17 @@ module.exports = function initMenu(ctx) {
         label: t("hideBubbles"),
         type: "checkbox",
         checked: ctx.hideBubbles,
-        click: (menuItem) => { ctx.hideBubbles = menuItem.checked; },
+        click: (menuItem) => {
+          ctx.hideBubbles = menuItem.checked;
+        },
       },
       {
         label: t("soundEffects"),
         type: "checkbox",
         checked: !ctx.soundMuted,
-        click: (menuItem) => { ctx.soundMuted = !menuItem.checked; },
+        click: (menuItem) => {
+          ctx.soundMuted = !menuItem.checked;
+        },
       },
     ];
 
@@ -337,9 +369,7 @@ module.exports = function initMenu(ctx) {
 
     // OS-integration / placement group: bring-to-primary, mac dock/menu-bar,
     // start-on-login.
-    const systemGroup = [
-      buildBringToPrimaryDisplayMenuItem(),
-    ];
+    const systemGroup = [buildBringToPrimaryDisplayMenuItem()];
     if (isMac) {
       systemGroup.push(
         {
@@ -347,15 +377,19 @@ module.exports = function initMenu(ctx) {
           type: "checkbox",
           checked: ctx.showTray,
           enabled: ctx.showTray ? ctx.showDock : true, // can't uncheck if Dock is already hidden
-          click: (menuItem) => { ctx.showTray = menuItem.checked; },
+          click: (menuItem) => {
+            ctx.showTray = menuItem.checked;
+          },
         },
         {
           label: t("showInDock"),
           type: "checkbox",
           checked: ctx.showDock,
           enabled: ctx.showDock ? ctx.showTray : true, // can't uncheck if Menu Bar is already hidden
-          click: (menuItem) => { ctx.showDock = menuItem.checked; },
-        },
+          click: (menuItem) => {
+            ctx.showDock = menuItem.checked;
+          },
+        }
       );
     }
     systemGroup.push({
@@ -366,7 +400,9 @@ module.exports = function initMenu(ctx) {
       // OS API. Subscriber in main.js rebuilds the menu on commit, so the
       // checkbox updates without explicit buildTrayMenu/buildContextMenu().
       checked: ctx.openAtLogin,
-      click: (menuItem) => { ctx.openAtLogin = menuItem.checked; },
+      click: (menuItem) => {
+        ctx.openAtLogin = menuItem.checked;
+      },
     });
 
     const appGroup = [
@@ -394,9 +430,7 @@ module.exports = function initMenu(ctx) {
       click: () => ctx.setPetVisibility(petHiddenAtBuild),
     });
 
-    const quitGroup = [
-      { label: t("quit"), click: () => requestAppQuit() },
-    ];
+    const quitGroup = [{ label: t("quit"), click: () => requestAppQuit() }];
 
     const items = joinGroups([stateGroup, noiseGroup, workGroup, systemGroup, appGroup, quitGroup]);
     ctx.tray.setContextMenu(Menu.buildFromTemplate(items));
@@ -521,57 +555,62 @@ module.exports = function initMenu(ctx) {
     owner.focus();
 
     ctx.menuOpen = true;
-    whenOwnerFocused(owner, () => menu.popup({
-      window: owner,
-      callback: () => {
-        ctx.menuOpen = false;
-        if (owner && !owner.isDestroyed()) hideOwnerAfterMenu(owner);
-        // #1260 backstop: the normal renderer path ends any active drag
-        // before asking for this menu, so a lock still held at close time
-        // was stranded by the menu's modal loop swallowing the closing
-        // pointerup. Release through the shared recovery entry — it also
-        // pushes force-drag-release so the renderer unwinds its gesture
-        // state and the input window re-syncs.
-        if (ctx.dragLocked && typeof ctx.releaseStrandedDragLock === "function") {
-          ctx.releaseStrandedDragLock();
-        }
-        // ctx.petHidden guard: the menu's own Hide item may have just hidden
-        // the pet, and the click handler can fire on either side of this close
-        // callback — an unconditional showInactive() would resurrect a window
-        // setPetHidden() just hid. Skipping is safe: showPetWindows() re-asserts
-        // taskbar/mac flags on the next show, and Windows topmost is held by
-        // the window's alwaysOnTop flag plus the topmost-runtime watchdog, not
-        // by this callback.
-        if (ctx.win && !ctx.win.isDestroyed() && !ctx.petHidden) {
-          ctx.win.showInactive();
-          keepOutOfTaskbar(ctx.win);
-          if (isMac) {
-            ctx.reapplyMacVisibility();
-          } else if (isWin) {
-            if (ctx.petAlwaysOnTop === false) {
-              ctx.raisePetWindows();
-            } else {
-              ctx.win.setAlwaysOnTop(true, WIN_TOPMOST_LEVEL);
+    whenOwnerFocused(owner, () =>
+      menu.popup({
+        window: owner,
+        callback: () => {
+          ctx.menuOpen = false;
+          if (owner && !owner.isDestroyed()) hideOwnerAfterMenu(owner);
+          // #1260 backstop: the normal renderer path ends any active drag
+          // before asking for this menu, so a lock still held at close time
+          // was stranded by the menu's modal loop swallowing the closing
+          // pointerup. Release through the shared recovery entry — it also
+          // pushes force-drag-release so the renderer unwinds its gesture
+          // state and the input window re-syncs.
+          if (ctx.dragLocked && typeof ctx.releaseStrandedDragLock === "function") {
+            ctx.releaseStrandedDragLock();
+          }
+          // ctx.petHidden guard: the menu's own Hide item may have just hidden
+          // the pet, and the click handler can fire on either side of this close
+          // callback — an unconditional showInactive() would resurrect a window
+          // setPetHidden() just hid. Skipping is safe: showPetWindows() re-asserts
+          // taskbar/mac flags on the next show, and Windows topmost is held by
+          // the window's alwaysOnTop flag plus the topmost-runtime watchdog, not
+          // by this callback.
+          if (ctx.win && !ctx.win.isDestroyed() && !ctx.petHidden) {
+            ctx.win.showInactive();
+            keepOutOfTaskbar(ctx.win);
+            if (isMac) {
+              ctx.reapplyMacVisibility();
+            } else if (isWin) {
+              if (ctx.petAlwaysOnTop === false) {
+                ctx.raisePetWindows();
+              } else {
+                ctx.win.setAlwaysOnTop(true, WIN_TOPMOST_LEVEL);
+              }
             }
           }
-        }
-      },
-    }));
+        },
+      })
+    );
   }
 
   function buildDisplaySubmenu(displays = screen.getAllDisplays()) {
-    if (displays.length <= 1) return [{ label: t("displayLabel").replace("{n}", 1), enabled: false }];
+    if (displays.length <= 1)
+      return [{ label: t("displayLabel").replace("{n}", 1), enabled: false }];
     const currentBounds = ctx.getPetWindowBounds ? ctx.getPetWindowBounds() : null;
     const current = currentBounds
       ? screen.getDisplayNearestPoint({
-        x: Math.round(currentBounds.x + currentBounds.width / 2),
-        y: Math.round(currentBounds.y + currentBounds.height / 2),
-      })
+          x: Math.round(currentBounds.x + currentBounds.width / 2),
+          y: Math.round(currentBounds.y + currentBounds.height / 2),
+        })
       : null;
     return displays.map((d, i) => {
       const isPrimary = d.bounds.x === 0 && d.bounds.y === 0;
       const labelKey = isPrimary ? "displayLabelPrimary" : "displayLabel";
-      const res = t("displayResolution").replace("{w}", d.bounds.width).replace("{h}", d.bounds.height);
+      const res = t("displayResolution")
+        .replace("{w}", d.bounds.width)
+        .replace("{h}", d.bounds.height);
       const isCurrent = current && current.id === d.id;
       return {
         label: `${t(labelKey).replace("{n}", i + 1)}  ${res}`,
@@ -589,9 +628,10 @@ module.exports = function initMenu(ctx) {
     // a live drag only loses its follow until its own pointerup completes.
     if (typeof ctx.releaseStrandedDragLock === "function") ctx.releaseStrandedDragLock();
     const wa = display.workArea;
-    const size = typeof ctx.getEffectiveCurrentPixelSize === "function"
-      ? ctx.getEffectiveCurrentPixelSize(wa)
-      : (SIZES[ctx.currentSize] || ctx.getCurrentPixelSize(wa));
+    const size =
+      typeof ctx.getEffectiveCurrentPixelSize === "function"
+        ? ctx.getEffectiveCurrentPixelSize(wa)
+        : SIZES[ctx.currentSize] || ctx.getCurrentPixelSize(wa);
     const x = Math.round(wa.x + (wa.width - size.width) / 2);
     const y = Math.round(wa.y + (wa.height - size.height) / 2);
     ctx.applyPetWindowBounds({ x, y, width: size.width, height: size.height });
@@ -612,7 +652,7 @@ module.exports = function initMenu(ctx) {
       { ...buildMiniModeMenuItem() },
       {
         label: ctx.doNotDisturb ? t("wake") : t("sleep"),
-        click: () => ctx.doNotDisturb ? ctx.disableDoNotDisturb() : ctx.enableDoNotDisturb(),
+        click: () => (ctx.doNotDisturb ? ctx.disableDoNotDisturb() : ctx.enableDoNotDisturb()),
       },
       buildMeetingModeMenuItem(),
     ];
@@ -692,9 +732,7 @@ module.exports = function initMenu(ctx) {
     // Quit stands alone as the final group so it is always set off by a
     // separator (native-menu convention), which also keeps Hide/Show Pet
     // directly above the Quit separator (see menu-hide-pet test, #460).
-    const quitGroup = [
-      { label: t("quit"), click: () => requestAppQuit() },
-    ];
+    const quitGroup = [{ label: t("quit"), click: () => requestAppQuit() }];
 
     const template = joinGroups([stateGroup, workGroup, displayGroup, appGroup, quitGroup]);
     ctx.contextMenu = Menu.buildFromTemplate(template);
@@ -722,9 +760,10 @@ module.exports = function initMenu(ctx) {
       // have resized the window on a different display.
       if (typeof ctx.resetKeepSizeFrozen === "function") ctx.resetKeepSizeFrozen();
     }
-    const size = (typeof ctx.getPixelSizeFor === "function")
-      ? ctx.getPixelSizeFor(sizeKey)
-      : (SIZES[sizeKey] || ctx.getCurrentPixelSize());
+    const size =
+      typeof ctx.getPixelSizeFor === "function"
+        ? ctx.getPixelSizeFor(sizeKey)
+        : SIZES[sizeKey] || ctx.getCurrentPixelSize();
     if (!ctx.miniHandleResize(sizeKey)) {
       if (ctx.win && !ctx.win.isDestroyed()) {
         const { x, y } = ctx.getPetWindowBounds();

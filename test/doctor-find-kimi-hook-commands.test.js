@@ -10,10 +10,9 @@ event = "PreToolUse"
 command = 'CLAWD_KIMI_PERMISSION_MODE=suspect "/usr/local/bin/node" "/app/hooks/kimi-hook.js"'
 `;
 
-    assert.deepStrictEqual(
-      findKimiHookCommands(text, "kimi-hook.js"),
-      ['CLAWD_KIMI_PERMISSION_MODE=suspect "/usr/local/bin/node" "/app/hooks/kimi-hook.js"']
-    );
+    assert.deepStrictEqual(findKimiHookCommands(text, "kimi-hook.js"), [
+      'CLAWD_KIMI_PERMISSION_MODE=suspect "/usr/local/bin/node" "/app/hooks/kimi-hook.js"',
+    ]);
   });
 
   it("returns multiple matching hook commands", () => {
@@ -27,13 +26,10 @@ event = "Stop"
 command = '"/node-b" "/app/hooks/kimi-hook.js"'
 `;
 
-    assert.deepStrictEqual(
-      findKimiHookCommands(text, "kimi-hook.js"),
-      [
-        '"/node-a" "/app/hooks/kimi-hook.js"',
-        '"/node-b" "/app/hooks/kimi-hook.js"',
-      ]
-    );
+    assert.deepStrictEqual(findKimiHookCommands(text, "kimi-hook.js"), [
+      '"/node-a" "/app/hooks/kimi-hook.js"',
+      '"/node-b" "/app/hooks/kimi-hook.js"',
+    ]);
   });
 
   it("ignores hook commands without the marker", () => {
@@ -53,10 +49,9 @@ event = "PreToolUse"
 command = "CLAWD_KIMI_PERMISSION_MODE=suspect \\"/usr/local/bin/node\\" \\"/app/hooks/kimi-hook.js\\""
 `;
 
-    assert.deepStrictEqual(
-      findKimiHookCommands(text, "kimi-hook.js"),
-      ['CLAWD_KIMI_PERMISSION_MODE=suspect "/usr/local/bin/node" "/app/hooks/kimi-hook.js"']
-    );
+    assert.deepStrictEqual(findKimiHookCommands(text, "kimi-hook.js"), [
+      'CLAWD_KIMI_PERMISSION_MODE=suspect "/usr/local/bin/node" "/app/hooks/kimi-hook.js"',
+    ]);
   });
 
   it("does not match marker text outside command values", () => {

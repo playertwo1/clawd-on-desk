@@ -14,14 +14,14 @@ function normalizeOpencodeFamilyBridgeUrl(value) {
     return null;
   }
   if (
-    parsed.protocol !== "http:"
-    || parsed.hostname !== "127.0.0.1"
-    || !parsed.port
-    || parsed.username
-    || parsed.password
-    || parsed.search
-    || parsed.hash
-    || (parsed.pathname !== "" && parsed.pathname !== "/")
+    parsed.protocol !== "http:" ||
+    parsed.hostname !== "127.0.0.1" ||
+    !parsed.port ||
+    parsed.username ||
+    parsed.password ||
+    parsed.search ||
+    parsed.hash ||
+    (parsed.pathname !== "" && parsed.pathname !== "/")
   ) {
     return null;
   }

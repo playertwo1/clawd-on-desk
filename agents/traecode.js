@@ -21,12 +21,12 @@ module.exports = {
   },
   eventSource: "hook",
   eventMap: {
-    SessionStart:     "idle",
+    SessionStart: "idle",
     UserPromptSubmit: "thinking",
-    PreToolUse:       "working",
-    PostToolUse:      "working",
-    Stop:             "attention",
-    Notification:     "notification",
+    PreToolUse: "working",
+    PostToolUse: "working",
+    Stop: "attention",
+    Notification: "notification",
   },
   capabilities: {
     httpHook: false,

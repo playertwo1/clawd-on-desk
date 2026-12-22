@@ -50,9 +50,7 @@ describe("elicitation updated input builder", () => {
 
   it("drops unknown or blank answers", () => {
     const input = {
-      questions: [
-        { question: "Proceed?", options: [{ label: "Yes" }, { label: "No" }] },
-      ],
+      questions: [{ question: "Proceed?", options: [{ label: "Yes" }, { label: "No" }] }],
       mode: "prompt",
     };
 
@@ -80,7 +78,7 @@ describe("indexed elicitation answer remapping", () => {
       ],
     };
 
-    assert.deepStrictEqual(remapIndexedElicitationAnswers(input, { "0": "A", "1": "B" }), {
+    assert.deepStrictEqual(remapIndexedElicitationAnswers(input, { 0: "A", 1: "B" }), {
       [longQuestion]: "A",
       [crlfQuestion]: "B",
     });
@@ -88,19 +86,15 @@ describe("indexed elicitation answer remapping", () => {
 
   it("skips indices without answers, invalid questions, and non-object answer maps", () => {
     const input = {
-      questions: [
-        { question: "First?" },
-        { header: "no question text" },
-        { question: "Third?" },
-      ],
+      questions: [{ question: "First?" }, { header: "no question text" }, { question: "Third?" }],
     };
 
-    assert.deepStrictEqual(remapIndexedElicitationAnswers(input, { "1": "lost", "2": "kept" }), {
+    assert.deepStrictEqual(remapIndexedElicitationAnswers(input, { 1: "lost", 2: "kept" }), {
       "Third?": "kept",
     });
     assert.deepStrictEqual(remapIndexedElicitationAnswers(input, null), {});
     assert.deepStrictEqual(remapIndexedElicitationAnswers(input, ["array", "not", "map"]), {});
-    assert.deepStrictEqual(remapIndexedElicitationAnswers(null, { "0": "A" }), {});
+    assert.deepStrictEqual(remapIndexedElicitationAnswers(null, { 0: "A" }), {});
   });
 
   it("round-trips through buildElicitationUpdatedInput without losing answers", () => {
@@ -109,7 +103,7 @@ describe("indexed elicitation answer remapping", () => {
 
     const updatedInput = buildElicitationUpdatedInput(
       input,
-      remapIndexedElicitationAnswers(input, { "0": " prod " })
+      remapIndexedElicitationAnswers(input, { 0: " prod " })
     );
 
     assert.deepStrictEqual(updatedInput.answers, { [longQuestion]: "prod" });
@@ -117,15 +111,12 @@ describe("indexed elicitation answer remapping", () => {
 
   it("accepts only a complete, exact, non-empty answer map", () => {
     const input = {
-      questions: [
-        { question: "First?" },
-        { question: "Second?" },
-      ],
+      questions: [{ question: "First?" }, { question: "Second?" }],
     };
     assert.deepStrictEqual(
       validateAndRemapIndexedElicitationAnswers(input, {
-        "0": " yes ",
-        "1": "no",
+        0: " yes ",
+        1: "no",
       }),
       {
         ok: true,
@@ -137,23 +128,20 @@ describe("indexed elicitation answer remapping", () => {
     );
 
     for (const invalid of [
-      { "0": "yes" },
-      { "0": "yes", "1": " " },
-      { "0": "yes", "1": "no", "2": "extra" },
+      { 0: "yes" },
+      { 0: "yes", 1: " " },
+      { 0: "yes", 1: "no", 2: "extra" },
       ["yes", "no"],
       null,
     ]) {
-      assert.strictEqual(
-        validateAndRemapIndexedElicitationAnswers(input, invalid).ok,
-        false
-      );
+      assert.strictEqual(validateAndRemapIndexedElicitationAnswers(input, invalid).ok, false);
     }
   });
 
   it("rejects duplicate upstream question keys instead of overwriting an answer", () => {
     const result = validateAndRemapIndexedElicitationAnswers(
       { questions: [{ question: "Same?" }, { question: "Same?" }] },
-      { "0": "A", "1": "B" }
+      { 0: "A", 1: "B" }
     );
     assert.strictEqual(result.ok, false);
     assert.match(result.reason, /duplicate/);

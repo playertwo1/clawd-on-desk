@@ -14,8 +14,10 @@ const SESSION_KEY_PREFIX = "s1.";
 // Keep names bounded and free of command-line control characters while still
 // allowing the Unicode, spaces, punctuation, and emoji used by real titles.
 const CODEX_THREAD_NAME_MAX_LENGTH = 512;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const CODEX_THREAD_NAME_INVALID_RE = /[\u0000-\u001f\u007f\ufffd]/u;
 const CODEX_PATH_MAX_LENGTH = 4096;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const CODEX_PATH_INVALID_RE = /[\u0000-\u001f\u007f\ufffd]/u;
 
 function normalizeString(value) {
@@ -32,7 +34,8 @@ function normalizeCodexThreadId(value) {
   if (text.toLowerCase().startsWith(CODEX_PREFIX)) {
     text = text.slice(CODEX_PREFIX.length).trim();
   }
-  if (!text || isCodexPlaceholderSessionId(text) || text.length > CODEX_THREAD_NAME_MAX_LENGTH) return null;
+  if (!text || isCodexPlaceholderSessionId(text) || text.length > CODEX_THREAD_NAME_MAX_LENGTH)
+    return null;
   return CODEX_THREAD_ID_RE.test(text) ? text.toLowerCase() : text;
 }
 
@@ -57,10 +60,12 @@ function deriveCodexHomeFromTranscriptPath(value, platform = process.platform) {
   const monthDir = pathModule.dirname(dayDir);
   const yearDir = pathModule.dirname(monthDir);
   const sessionsDir = pathModule.dirname(yearDir);
-  if (!/^\d{2}$/.test(pathModule.basename(dayDir))
-    || !/^\d{2}$/.test(pathModule.basename(monthDir))
-    || !/^\d{4}$/.test(pathModule.basename(yearDir))
-    || pathModule.basename(sessionsDir).toLowerCase() !== "sessions") {
+  if (
+    !/^\d{2}$/.test(pathModule.basename(dayDir)) ||
+    !/^\d{2}$/.test(pathModule.basename(monthDir)) ||
+    !/^\d{4}$/.test(pathModule.basename(yearDir)) ||
+    pathModule.basename(sessionsDir).toLowerCase() !== "sessions"
+  ) {
     return null;
   }
   return normalizeCodexHome(pathModule.dirname(sessionsDir), platform);
@@ -88,9 +93,7 @@ function getCodexThreadId(entry) {
   // present. Do not silently switch to a stale canonical key when metadata
   // disagrees; that could enqueue text into a different thread after a reuse.
   const rawSessionId = normalizeString(entry.rawSessionId);
-  const candidates = rawSessionId
-    ? [rawSessionId]
-    : [normalizeString(entry.id)];
+  const candidates = rawSessionId ? [rawSessionId] : [normalizeString(entry.id)];
   for (const candidate of candidates) {
     // Profile-scoped keys are opaque storage ids, not queue targets. Decode
     // them before the broad thread-name validator; otherwise a key such as
@@ -107,21 +110,25 @@ function getCodexThreadId(entry) {
 
 function isCodexQueueTarget(entry, options = {}) {
   const platform = options.platform || process.platform;
-  return !!getCodexThreadId(entry)
-    && !!entry
-    && entry.codexClientEphemeral !== true
-    && !!normalizeCodexHome(entry.codexHome, platform)
-    && !entry.host
+  return (
+    !!getCodexThreadId(entry) &&
+    !!entry &&
+    entry.codexClientEphemeral !== true &&
+    !!normalizeCodexHome(entry.codexHome, platform) &&
+    !entry.host &&
     // A WSL hook can report a Codex Desktop originator while its rollout and
     // queue store live in Linux. Running the Windows queue CLI here would
     // acknowledge success against the wrong store, so keep WSL on clipboard
     // fallback until a remote queue transport exists.
-    && !normalizeString(entry.wslDistro)
-    && String(entry.platform || "").trim().toLowerCase() !== "wsl"
-    && entry.platform !== "webui"
-    && entry.headless !== true
-    && entry.hiddenFromHud !== true
-    && entry.state !== "sleeping";
+    !normalizeString(entry.wslDistro) &&
+    String(entry.platform || "")
+      .trim()
+      .toLowerCase() !== "wsl" &&
+    entry.platform !== "webui" &&
+    entry.headless !== true &&
+    entry.hiddenFromHud !== true &&
+    entry.state !== "sleeping"
+  );
 }
 
 module.exports = {

@@ -6,7 +6,11 @@
 const PORTRAIT_BOOST = 1.6;
 const PORTRAIT_MAX_WIDTH_RATIO = 0.6;
 const {
-  SIZE_UI_MIN, SIZE_UI_MAX, uiSizeToPrefs, prefsSizeToUi, clampSizeUi,
+  SIZE_UI_MIN,
+  SIZE_UI_MAX,
+  uiSizeToPrefs,
+  prefsSizeToUi,
+  clampSizeUi,
 } = require("./settings-size-slider");
 
 function getProportionalBasePx(workArea) {
@@ -21,7 +25,7 @@ function getProportionalPixelSize(ratio, workArea) {
   const width = Number(workArea?.width) || 0;
   const height = Number(workArea?.height) || 0;
   const basePx = getProportionalBasePx(workArea);
-  let px = Math.round(basePx * safeRatio / 100);
+  let px = Math.round((basePx * safeRatio) / 100);
 
   if (height > width && width > 0) {
     const boostedPx = Math.round(px * PORTRAIT_BOOST);
@@ -40,11 +44,18 @@ function resolveSizeSliderContext(sizeKey, effectiveSize, workArea, keepSizeActi
   const height = Number(effectiveSize?.height);
   const waWidth = Number(workArea?.width);
   const waHeight = Number(workArea?.height);
-  if (!Number.isFinite(ratio) || ratio <= 0
-    || !Number.isFinite(width) || width <= 0
-    || !Number.isFinite(height) || height <= 0
-    || !Number.isFinite(waWidth) || waWidth <= 0
-    || !Number.isFinite(waHeight) || waHeight <= 0) {
+  if (
+    !Number.isFinite(ratio) ||
+    ratio <= 0 ||
+    !Number.isFinite(width) ||
+    width <= 0 ||
+    !Number.isFinite(height) ||
+    height <= 0 ||
+    !Number.isFinite(waWidth) ||
+    waWidth <= 0 ||
+    !Number.isFinite(waHeight) ||
+    waHeight <= 0
+  ) {
     return { ui: fallbackUi, overMax: false, synced: true };
   }
   if (!keepSizeActive || getProportionalPixelSize(ratio, workArea).width === width) {
@@ -56,7 +67,9 @@ function resolveSizeSliderContext(sizeKey, effectiveSize, workArea, keepSizeActi
   let bestUi = SIZE_UI_MIN;
   let bestDifference = Infinity;
   for (let ui = SIZE_UI_MIN; ui <= SIZE_UI_MAX; ui++) {
-    const difference = Math.abs(getProportionalPixelSize(uiSizeToPrefs(ui), workArea).width - width);
+    const difference = Math.abs(
+      getProportionalPixelSize(uiSizeToPrefs(ui), workArea).width - width
+    );
     if (difference < bestDifference) {
       bestUi = ui;
       bestDifference = difference;

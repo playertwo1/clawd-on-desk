@@ -3,7 +3,14 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
-const { formatDetail, formatAntigravityDetail, formatReminderReason, truncate, firstStringValue, parseMcpToolName } = require("../src/bubble-format");
+const {
+  formatDetail,
+  formatAntigravityDetail,
+  formatReminderReason,
+  truncate,
+  firstStringValue,
+  parseMcpToolName,
+} = require("../src/bubble-format");
 const { SUPPORTED_LANGS } = require("../src/i18n");
 
 describe("bubble-format reminder reason labels", () => {
@@ -54,7 +61,10 @@ describe("bubble-format firstStringValue", () => {
 
 describe("bubble-format formatDetail builtin tools", () => {
   it("uses input.description before anything else", () => {
-    assert.strictEqual(formatDetail("Bash", { description: " run tests ", command: "npm test" }), "run tests");
+    assert.strictEqual(
+      formatDetail("Bash", { description: " run tests ", command: "npm test" }),
+      "run tests"
+    );
   });
 
   it("formats Bash command", () => {
@@ -80,7 +90,11 @@ describe("bubble-format formatDetail builtin tools", () => {
 
   it("uses readable JSON for unknown tools in detail mode", () => {
     assert.strictEqual(
-      formatDetail("mcp__server__tool", { first: "a", nested: { second: "b" } }, { mode: "detail" }),
+      formatDetail(
+        "mcp__server__tool",
+        { first: "a", nested: { second: "b" } },
+        { mode: "detail" }
+      ),
       '{\n  "first": "a",\n  "nested": {\n    "second": "b"\n  }\n}'
     );
   });
@@ -132,7 +146,10 @@ describe("bubble-format formatDetail antigravity gating", () => {
   it("does NOT produce Antigravity composite for write_to_file when isAntigravity is false", () => {
     // The Antigravity formatter would return "/repo/a.txt: create". The generic fallback
     // returns the first string value, which is /repo/a.txt.
-    const detail = formatDetail("write_to_file", { TargetFile: "/repo/a.txt", Description: "create" });
+    const detail = formatDetail("write_to_file", {
+      TargetFile: "/repo/a.txt",
+      Description: "create",
+    });
     assert.strictEqual(detail, "/repo/a.txt");
   });
 
@@ -160,14 +177,23 @@ describe("bubble-format formatAntigravityDetail tool coverage", () => {
 
   it("formats write_to_file with TargetFile and Description", () => {
     assert.strictEqual(
-      formatAntigravityDetail("write_to_file", { TargetFile: "/repo/a.txt", Description: "create" }),
+      formatAntigravityDetail("write_to_file", {
+        TargetFile: "/repo/a.txt",
+        Description: "create",
+      }),
       "/repo/a.txt: create"
     );
   });
 
   it("formats view_file/read with AbsolutePath", () => {
-    assert.strictEqual(formatAntigravityDetail("view_file", { AbsolutePath: "/repo/a.txt" }), "/repo/a.txt");
-    assert.strictEqual(formatAntigravityDetail("READ", { AbsolutePath: "/repo/a.txt" }), "/repo/a.txt");
+    assert.strictEqual(
+      formatAntigravityDetail("view_file", { AbsolutePath: "/repo/a.txt" }),
+      "/repo/a.txt"
+    );
+    assert.strictEqual(
+      formatAntigravityDetail("READ", { AbsolutePath: "/repo/a.txt" }),
+      "/repo/a.txt"
+    );
   });
 
   it("formats grep_search with SearchPath and Query", () => {
@@ -192,10 +218,11 @@ describe("bubble-format formatAntigravityDetail tool coverage", () => {
 
 describe("bubble-format parseMcpToolName (issue #445)", () => {
   it("parses the reported Codex Vercel MCP names to server · tool", () => {
-    assert.deepStrictEqual(
-      parseMcpToolName("MCP__CODEX_APPS__VERCEL__LIST_PROJECTS"),
-      { server: "vercel", tool: "list_projects", display: "vercel · list_projects" }
-    );
+    assert.deepStrictEqual(parseMcpToolName("MCP__CODEX_APPS__VERCEL__LIST_PROJECTS"), {
+      server: "vercel",
+      tool: "list_projects",
+      display: "vercel · list_projects",
+    });
     assert.strictEqual(
       parseMcpToolName("MCP__CODEX_APPS__VERCEL__LIST_TOOLBAR_THREADS").display,
       "vercel · list_toolbar_threads"
@@ -203,33 +230,57 @@ describe("bubble-format parseMcpToolName (issue #445)", () => {
   });
 
   it("handles Claude Code lower-case 3-segment names too", () => {
-    assert.strictEqual(parseMcpToolName("mcp__github__list_issues").display, "github · list_issues");
+    assert.strictEqual(
+      parseMcpToolName("mcp__github__list_issues").display,
+      "github · list_issues"
+    );
     assert.strictEqual(parseMcpToolName("mcp__server__tool").display, "server · tool");
   });
 
   it("uses the last two segments regardless of namespace depth", () => {
     // server is always second-to-last, tool is last — robust to extra prefixes.
-    assert.deepStrictEqual(
-      parseMcpToolName("MCP__NS__SUB__SERVER__DO_THING"),
-      { server: "server", tool: "do_thing", display: "server · do_thing" }
-    );
+    assert.deepStrictEqual(parseMcpToolName("MCP__NS__SUB__SERVER__DO_THING"), {
+      server: "server",
+      tool: "do_thing",
+      display: "server · do_thing",
+    });
   });
 
   it("returns tool-only display when there is no server segment", () => {
-    assert.deepStrictEqual(
-      parseMcpToolName("mcp__solo"),
-      { server: null, tool: "solo", display: "solo" }
-    );
+    assert.deepStrictEqual(parseMcpToolName("mcp__solo"), {
+      server: null,
+      tool: "solo",
+      display: "solo",
+    });
   });
 
   it("returns null for non-MCP tool names (raw fallback path)", () => {
-    for (const name of ["Bash", "Edit", "CodexExec", "KimiPermission", "ExitPlanMode", "AskUserQuestion"]) {
+    for (const name of [
+      "Bash",
+      "Edit",
+      "CodexExec",
+      "KimiPermission",
+      "ExitPlanMode",
+      "AskUserQuestion",
+    ]) {
       assert.strictEqual(parseMcpToolName(name), null, `${name} must not be treated as MCP`);
     }
   });
 
   it("never throws and falls back to null for malformed / empty input", () => {
-    for (const bad of ["", "MCP__", "mcp__", "MCP", "mcp", "__", "MCP____", null, undefined, 42, {}]) {
+    for (const bad of [
+      "",
+      "MCP__",
+      "mcp__",
+      "MCP",
+      "mcp",
+      "__",
+      "MCP____",
+      null,
+      undefined,
+      42,
+      {},
+    ]) {
       assert.strictEqual(parseMcpToolName(bad), null, `${JSON.stringify(bad)} must return null`);
     }
   });
@@ -239,11 +290,15 @@ describe("bubble-format parseMcpToolName (issue #445)", () => {
     // real tool segment and show a misleading "server · server" style label.
     for (const bad of [
       "MCP__CODEX_APPS__VERCEL__", // trailing "__" — would have shown "codex_apps · vercel"
-      "mcp__github__",            // trailing "__" — would have shown "github"
+      "mcp__github__", // trailing "__" — would have shown "github"
       "MCP__CODEX_APPS____VERCEL", // empty middle segment
-      "mcp____tool",              // empty middle segment
+      "mcp____tool", // empty middle segment
     ]) {
-      assert.strictEqual(parseMcpToolName(bad), null, `${JSON.stringify(bad)} must be raw fallback (null)`);
+      assert.strictEqual(
+        parseMcpToolName(bad),
+        null,
+        `${JSON.stringify(bad)} must be raw fallback (null)`
+      );
     }
   });
 });

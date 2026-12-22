@@ -47,7 +47,12 @@ function buildSettingsAgentOrderExports() {
 
   function isAgentCollapsible(agent) {
     const caps = agent && agent.capabilities ? agent.capabilities : {};
-    return !!(caps.permissionApproval || caps.interactiveBubble || caps.notificationHook || caps.approvalReminder);
+    return !!(
+      caps.permissionApproval ||
+      caps.interactiveBubble ||
+      caps.notificationHook ||
+      caps.approvalReminder
+    );
   }
 
   function getAgentEventSourceBadgeKey(agent) {
@@ -67,9 +72,7 @@ function buildSettingsAgentOrderExports() {
   }
 
   function getAgentPriorityIndex(agent, collapsible) {
-    const map = collapsible
-      ? COLLAPSIBLE_AGENT_PRIORITY_MAP
-      : NON_COLLAPSIBLE_AGENT_PRIORITY_MAP;
+    const map = collapsible ? COLLAPSIBLE_AGENT_PRIORITY_MAP : NON_COLLAPSIBLE_AGENT_PRIORITY_MAP;
     if (!agent || typeof agent.id !== "string") return Number.POSITIVE_INFINITY;
     return map.has(agent.id) ? map.get(agent.id) : Number.POSITIVE_INFINITY;
   }

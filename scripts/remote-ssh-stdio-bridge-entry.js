@@ -16,8 +16,7 @@ const HEARTBEAT_CHECK_INTERVAL_MS = 5000;
 
 const port = Number(process.argv[2]);
 const challenge = String(process.argv[3] || "");
-if (!Number.isInteger(port) || port < 1 || port > 65535
-  || !/^[a-f0-9]{32}$/.test(challenge)) {
+if (!Number.isInteger(port) || port < 1 || port > 65535 || !/^[a-f0-9]{32}$/.test(challenge)) {
   process.exit(64);
 }
 
@@ -27,7 +26,9 @@ let heartbeatTimer = null;
 
 const mux = multiplex({ chunked: true, halfOpen: true }, (stream, id) => {
   if (id === STREAM_HEARTBEAT) {
-    stream.on("data", () => { lastHeartbeatAt = Date.now(); });
+    stream.on("data", () => {
+      lastHeartbeatAt = Date.now();
+    });
     stream.on("error", () => {});
     return;
   }
@@ -48,10 +49,14 @@ const server = net.createServer((socket) => {
   socket.setNoDelay?.(true);
   const stream = mux.createStream();
   socket.on("error", () => {
-    try { stream.destroy(); } catch {}
+    try {
+      stream.destroy();
+    } catch {}
   });
   stream.on("error", () => {
-    try { socket.destroy(); } catch {}
+    try {
+      socket.destroy();
+    } catch {}
   });
   socket.pipe(stream).pipe(socket);
 });
@@ -61,8 +66,12 @@ function shutdown(code) {
   stopping = true;
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   heartbeatTimer = null;
-  try { server.close(); } catch {}
-  try { mux.end(); } catch {}
+  try {
+    server.close();
+  } catch {}
+  try {
+    mux.end();
+  } catch {}
   process.exitCode = code;
   setTimeout(() => process.exit(code), 50);
 }

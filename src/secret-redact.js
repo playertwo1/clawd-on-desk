@@ -24,7 +24,10 @@ function redactSecrets(value) {
   // Authorization / Proxy-Authorization header: whole scheme + credential. This
   // is the ONLY place Bearer/Basic is redacted, so a bare "the bearer" / "basic
   // auth" in ordinary prose is never touched.
-  text = text.replace(/\b(?:proxy-)?authorization\b\s*[:=]\s*[^\r\n]*/gi, "authorization=<redacted>");
+  text = text.replace(
+    /\b(?:proxy-)?authorization\b\s*[:=]\s*[^\r\n]*/gi,
+    "authorization=<redacted>"
+  );
   // A Slack Incoming Webhook URL is itself the credential — anyone holding it
   // can post to that channel. This matters more than usual for the Slack
   // notifier, which posts *into* the very channel the URL unlocks, so an agent
@@ -35,12 +38,15 @@ function redactSecrets(value) {
   // readable so setup instructions survive.
   text = text.replace(
     /\bhttps?:\/\/hooks\.slack\.com(?::\d{1,5})?\/[^\s<>"']+/gi,
-    "<redacted:slack-webhook>",
+    "<redacted:slack-webhook>"
   );
   // High-confidence provider token shapes (explicit prefixes only).
   text = text.replace(/\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{12,}\b/g, "<redacted:token>");
   text = text.replace(/\bxox[abprs]-[A-Za-z0-9-]{10,}\b/g, "<redacted:token>");
-  text = text.replace(/\b(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b/g, "<redacted:token>");
+  text = text.replace(
+    /\b(?:github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{20,})\b/g,
+    "<redacted:token>"
+  );
   text = text.replace(/\bglpat-[A-Za-z0-9_-]{16,}\b/g, "<redacted:token>");
   text = text.replace(/\bAIza[A-Za-z0-9_-]{20,}\b/g, "<redacted:token>");
   text = text.replace(/\bAKIA[A-Z0-9]{12,}\b/g, "<redacted:token>");
@@ -52,11 +58,11 @@ function redactSecrets(value) {
   //  (b) an ALL-UPPERCASE env var with any prefix (ANTHROPIC_API_KEY, GITHUB_TOKEN).
   text = text.replace(
     /\b(api[_-]?key|access[_-]?key|secret[_-]?access[_-]?key|secret[_-]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|api[_-]?token|private[_-]?key|client[_-]?secret|password|passwd|secret|token|cookie)"?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s"',;}{]+)/gi,
-    "$1=<redacted>",
+    "$1=<redacted>"
   );
   text = text.replace(
     /\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*_(?:API_KEY|ACCESS_KEY|SECRET_ACCESS_KEY|SECRET_KEY|ACCESS_TOKEN|REFRESH_TOKEN|AUTH_TOKEN|API_TOKEN|TOKEN|SECRET|PASSWORD|PASSWD|PRIVATE_KEY|CLIENT_SECRET|COOKIE|CREDENTIALS?))"?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s"',;}{]+)/g,
-    "$1=<redacted>",
+    "$1=<redacted>"
   );
   // General long numeric IDs.
   text = text.replace(/\b(?:telegram:)?-?\d{7,}(?::\d+){0,2}\b/g, "<redacted:id>");

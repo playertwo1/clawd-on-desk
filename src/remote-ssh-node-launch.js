@@ -43,6 +43,7 @@ function encodeNodeFrame(code, args) {
 }
 
 function buildNodeProgramFrame(code, args, execPath) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (typeof execPath !== "string" || !execPath || /[\x00-\x1f\x7f]/.test(execPath)) {
     throw new TypeError("A probed Node execPath is required");
   }
@@ -58,7 +59,10 @@ function buildNodeProgramFrame(code, args, execPath) {
 }
 
 function buildNodeDiscoveryFrame() {
-  return encodeNodeFrame("console.log(JSON.stringify({platform:process.platform,execPath:process.execPath,homedir:require('os').homedir(),version:process.version}));", {});
+  return encodeNodeFrame(
+    "console.log(JSON.stringify({platform:process.platform,execPath:process.execPath,homedir:require('os').homedir(),version:process.version}));",
+    {}
+  );
 }
 
 function writeNodeFrame(child, frame, { persistent = false } = {}) {

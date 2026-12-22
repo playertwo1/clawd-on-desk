@@ -24,30 +24,45 @@ function assertPrivatePosixMode(filePath) {
 
 describe("Claude subagent D0 event sampler", () => {
   it("records only the approved field whitelist and redacts the session id", () => {
-    const record = buildRecord("PreToolUse", {
-      hook_event_name: "PreToolUse",
-      session_id: "secret-session",
-      agent_id: "agent-child",
-      agent_type: "Explore",
-      tool_name: "Agent",
-      tool_use_id: "tool-1",
-      source: "startup",
-      stop_hook_active: true,
-      prompt: "must not leak",
-      tool_input: { prompt: "must not leak" },
-      cwd: "/private/project",
-      transcript_path: "/private/transcript.jsonl",
-    }, {
-      caseId: "nested",
-      salt: "test-salt",
-      timestamp: "2026-08-14T00:00:00.000Z",
-      monotonicNs: 123n,
-    });
+    const record = buildRecord(
+      "PreToolUse",
+      {
+        hook_event_name: "PreToolUse",
+        session_id: "secret-session",
+        agent_id: "agent-child",
+        agent_type: "Explore",
+        tool_name: "Agent",
+        tool_use_id: "tool-1",
+        source: "startup",
+        stop_hook_active: true,
+        prompt: "must not leak",
+        tool_input: { prompt: "must not leak" },
+        cwd: "/private/project",
+        transcript_path: "/private/transcript.jsonl",
+      },
+      {
+        caseId: "nested",
+        salt: "test-salt",
+        timestamp: "2026-08-14T00:00:00.000Z",
+        monotonicNs: 123n,
+      }
+    );
 
     assert.deepStrictEqual(Object.keys(record), [
-      "format_version", "case_id", "sequence_ns", "timestamp", "argv_event",
-      "payload_event", "session", "agent_id", "agent_type", "tool_name",
-      "tool_use_id", "source", "reason", "stop_hook_active",
+      "format_version",
+      "case_id",
+      "sequence_ns",
+      "timestamp",
+      "argv_event",
+      "payload_event",
+      "session",
+      "agent_id",
+      "agent_type",
+      "tool_name",
+      "tool_use_id",
+      "source",
+      "reason",
+      "stop_hook_active",
     ]);
     assert.notStrictEqual(record.session, "secret-session");
     assert.strictEqual(record.session.length, 16);
@@ -110,10 +125,9 @@ describe("Claude subagent D0 event sampler", () => {
       assert.strictEqual(appendRecord(logPath, { ok: true }, 1024), true);
       assertPrivatePosixMode(logPath);
       assert.strictEqual(appendRecord(logPath, { payload: "x".repeat(1024) }, 32), false);
-      assert.deepStrictEqual(
-        fs.readFileSync(logPath, "utf8").trim().split("\n").map(JSON.parse),
-        [{ ok: true }]
-      );
+      assert.deepStrictEqual(fs.readFileSync(logPath, "utf8").trim().split("\n").map(JSON.parse), [
+        { ok: true },
+      ]);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

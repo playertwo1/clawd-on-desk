@@ -17,11 +17,8 @@ const SWP_NOMOVE = 0x0002;
 const SWP_NOZORDER = 0x0004;
 const SWP_NOACTIVATE = 0x0010;
 const SWP_FRAMECHANGED = 0x0020;
-const STYLE_REFRESH_FLAGS = SWP_NOSIZE
-  | SWP_NOMOVE
-  | SWP_NOZORDER
-  | SWP_NOACTIVATE
-  | SWP_FRAMECHANGED;
+const STYLE_REFRESH_FLAGS =
+  SWP_NOSIZE | SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED;
 
 function asUnsignedStyle(value, pointerBits) {
   const raw = typeof value === "bigint" ? value : BigInt(value);
@@ -32,7 +29,9 @@ function createHitWindowActivationController(options = {}) {
   const isWin = options.isWin != null ? !!options.isWin : process.platform === "win32";
   const onError = typeof options.onError === "function" ? options.onError : () => {};
   const reportError = (error) => {
-    try { onError(error); } catch {}
+    try {
+      onError(error);
+    } catch {}
   };
 
   let bindings = options.bindings || null;
@@ -51,20 +50,18 @@ function createHitWindowActivationController(options = {}) {
       const ptrSize = koffi.sizeof("void *");
       pointerBits = ptrSize * 8;
       const GetWindowLongPtrW = user32.func(
-        "intptr_t __stdcall GetWindowLongPtrW(void* hWnd, int nIndex)",
+        "intptr_t __stdcall GetWindowLongPtrW(void* hWnd, int nIndex)"
       );
       const SetWindowLongPtrW = user32.func(
-        "intptr_t __stdcall SetWindowLongPtrW(void* hWnd, int nIndex, intptr_t dwNewLong)",
+        "intptr_t __stdcall SetWindowLongPtrW(void* hWnd, int nIndex, intptr_t dwNewLong)"
       );
       const SetWindowPos = user32.func(
-        "bool __stdcall SetWindowPos(void* hWnd, void* hWndInsertAfter, int X, int Y, int cx, int cy, uint32 uFlags)",
+        "bool __stdcall SetWindowPos(void* hWnd, void* hWndInsertAfter, int X, int Y, int cx, int cy, uint32 uFlags)"
       );
       const SetPropW = user32.func(
-        "bool __stdcall SetPropW(void* hWnd, str16 lpString, void* hData)",
+        "bool __stdcall SetPropW(void* hWnd, str16 lpString, void* hData)"
       );
-      const RemovePropW = user32.func(
-        "void* __stdcall RemovePropW(void* hWnd, str16 lpString)",
-      );
+      const RemovePropW = user32.func("void* __stdcall RemovePropW(void* hWnd, str16 lpString)");
       bindings = {
         getStyle: (hwnd) => GetWindowLongPtrW(hwnd, GWL_EXSTYLE),
         setStyle: (hwnd, value) => SetWindowLongPtrW(hwnd, GWL_EXSTYLE, value),
@@ -87,14 +84,14 @@ function createHitWindowActivationController(options = {}) {
 
   if (!pointerBits) pointerBits = 64;
   const available = !!(
-    isWin
-    && bindings
-    && typeof bindings.getStyle === "function"
-    && typeof bindings.setStyle === "function"
-    && typeof bindings.refreshStyle === "function"
-    && typeof bindings.armMouseActivate === "function"
-    && typeof bindings.clearMouseActivate === "function"
-    && typeof hwndOf === "function"
+    isWin &&
+    bindings &&
+    typeof bindings.getStyle === "function" &&
+    typeof bindings.setStyle === "function" &&
+    typeof bindings.refreshStyle === "function" &&
+    typeof bindings.armMouseActivate === "function" &&
+    typeof bindings.clearMouseActivate === "function" &&
+    typeof hwndOf === "function"
   );
 
   function liveHwnd(win) {
@@ -125,15 +122,12 @@ function createHitWindowActivationController(options = {}) {
     if (!hwnd) return false;
     try {
       const current = asUnsignedStyle(bindings.getStyle(hwnd), pointerBits);
-      const next = enabled
-        ? current | WS_EX_NOACTIVATE
-        : current & ~WS_EX_NOACTIVATE;
+      const next = enabled ? current | WS_EX_NOACTIVATE : current & ~WS_EX_NOACTIVATE;
       if (next === current && !styleRefreshPending) return true;
 
       if (next !== current) {
-        const nativeNext = pointerBits > 32
-          ? BigInt.asIntN(pointerBits, next)
-          : Number(BigInt.asIntN(32, next));
+        const nativeNext =
+          pointerBits > 32 ? BigInt.asIntN(pointerBits, next) : Number(BigInt.asIntN(32, next));
         bindings.setStyle(hwnd, nativeNext);
       }
       // If SetWindowPos fails after the style write, remember that the frame
@@ -203,7 +197,9 @@ function createHitWindowActivationController(options = {}) {
     const hwnd = liveHwnd(win);
     if (!hwnd || typeof win.hookWindowMessage !== "function") return false;
     try {
-      win.hookWindowMessage(WM_MOUSEACTIVATE, () => { armMouseActivate(hwnd, win); });
+      win.hookWindowMessage(WM_MOUSEACTIVATE, () => {
+        armMouseActivate(hwnd, win);
+      });
       hookedWindow = win;
       if (!armMouseActivate(hwnd, win)) {
         removeMouseActivateHook(win);
@@ -236,9 +232,7 @@ function createHitWindowActivationController(options = {}) {
     // Do not short-circuit: fullscreen style safety still matters if the
     // delivery guard cannot be re-armed on an already visible window.
     const next = !!focusable;
-    const styleReady = next
-      ? available && setNoActivate(win, false)
-      : setNoActivate(win, true);
+    const styleReady = next ? available && setNoActivate(win, false) : setNoActivate(win, true);
     return hookReady && styleReady;
   }
 
@@ -261,9 +255,8 @@ function createHitWindowActivationController(options = {}) {
 function createHitWindowFocusableSetter(options = {}) {
   const isWin = !!options.isWin;
   const controller = options.controller;
-  const getHitWindow = typeof options.getHitWindow === "function"
-    ? options.getHitWindow
-    : () => null;
+  const getHitWindow =
+    typeof options.getHitWindow === "function" ? options.getHitWindow : () => null;
   return function setHitWinFocusable(focusable) {
     if (!isWin || !controller || typeof controller.setFocusable !== "function") return false;
     return controller.setFocusable(getHitWindow(), focusable);

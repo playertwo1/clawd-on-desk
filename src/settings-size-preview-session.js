@@ -9,7 +9,8 @@ function createSettingsSizePreviewSession({
   const startProtection = typeof beginProtection === "function" ? beginProtection : async () => {};
   const stopProtection = typeof endProtection === "function" ? endProtection : async () => {};
   const runPreview = typeof applyPreview === "function" ? applyPreview : async () => {};
-  const runCommit = typeof commitFinal === "function" ? commitFinal : async () => ({ status: "ok" });
+  const runCommit =
+    typeof commitFinal === "function" ? commitFinal : async () => ({ status: "ok" });
 
   let protectionActive = false;
   let beginPromise = null;
@@ -25,7 +26,9 @@ function createSettingsSizePreviewSession({
         await startProtection();
       } catch (error) {
         // Start may have applied part of the protection before failing.
-        try { await stopProtection(); } catch {}
+        try {
+          await stopProtection();
+        } catch {}
         throw error;
       }
       protectionActive = true;

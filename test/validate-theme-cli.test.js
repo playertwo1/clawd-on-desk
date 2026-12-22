@@ -72,7 +72,10 @@ describe("validate-theme.js CLI (real process, spawnSync)", () => {
     assert.match(result.stdout, /idleVisualOptions entry dropped: missing asset missing\.apng/);
     assert.match(result.stdout, /idleVisualOptions\[2\] dropped/);
     assert.match(result.stdout, /idleVisualOptions\[3\] dropped/);
-    assert.match(result.stdout, /variant "lounge" idleVisualOptions entry dropped: missing asset variant-missing\.apng/);
+    assert.match(
+      result.stdout,
+      /variant "lounge" idleVisualOptions entry dropped: missing asset variant-missing\.apng/
+    );
     assert.match(result.stdout, /Passed.*warning\(s\)/);
   });
 
@@ -90,7 +93,10 @@ describe("validate-theme.js CLI (real process, spawnSync)", () => {
     const result = runValidateTheme([dir]);
     assert.strictEqual(result.status, 1, result.stderr || result.stdout);
     assert.match(result.stdout, /Missing asset: pool-missing\.apng/);
-    assert.match(result.stdout, /jugglingTiers\[0\]\.files must be a non-empty array of file names when present/);
+    assert.match(
+      result.stdout,
+      /jugglingTiers\[0\]\.files must be a non-empty array of file names when present/
+    );
     // Only reported once the pools themselves are well formed.
     assert.doesNotMatch(result.stdout, /"file" is ignored next to "files"/);
   });
@@ -207,7 +213,7 @@ describe("validate-theme.js CLI (real process, spawnSync)", () => {
     assert.doesNotMatch(result.stdout, /error\(s\)/);
   });
 
-  it("--assets whose parent is a file reports the real error, not \"not found\"", {
+  it('--assets whose parent is a file reports the real error, not "not found"', {
     // stat() on a path whose parent component is a file gives ENOTDIR here.
     // Whether Windows spells it the same way is UNMEASURED -- ENOENT is the
     // plausible candidate, but nobody here has a Windows host to check, so this
@@ -215,7 +221,10 @@ describe("validate-theme.js CLI (real process, spawnSync)", () => {
     // that happens to be wrong would go
     // red in the release-tag lane, which is the one place a red test costs a
     // build. The macOS and Linux lanes keep the guarantee.
-    skip: process.platform === "win32" ? "stat() errno for a file-as-parent component is unmeasured on Windows" : false,
+    skip:
+      process.platform === "win32"
+        ? "stat() errno for a file-as-parent component is unmeasured on Windows"
+        : false,
   }, () => {
     // ENOTDIR, not ENOENT. Collapsing every stat failure into "not found" tells
     // the author to create a directory that cannot exist at that path.
@@ -377,7 +386,9 @@ describe("validate-theme.js CLI (real process, spawnSync)", () => {
     // Refusing unknown options must not make a legal directory name unreachable.
     // Relative, from a cwd we control, so the leading "-" is really in argv.
     const parent = mkTempThemeDir();
-    fs.cpSync(path.join(CALICO, "assets"), path.join(parent, "-dashed", "assets"), { recursive: true });
+    fs.cpSync(path.join(CALICO, "assets"), path.join(parent, "-dashed", "assets"), {
+      recursive: true,
+    });
     const result = runValidateTheme([CALICO, "--assets", "-dashed/assets"], { cwd: parent });
     assert.strictEqual(result.status, 0, result.stderr || result.stdout);
   });

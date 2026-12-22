@@ -11,9 +11,10 @@ contextBridge.exposeInMainWorld("roamFencePickerAPI", {
     ipcRenderer.on("roam-fence-picker:state", listener);
     return () => ipcRenderer.removeListener("roam-fence-picker:state", listener);
   },
-  confirm: (selection) => ipcRenderer.send("roam-fence-picker:result", {
-    action: "confirm",
-    selection,
-  }),
+  confirm: (selection) =>
+    ipcRenderer.send("roam-fence-picker:result", {
+      action: "confirm",
+      selection,
+    }),
   cancel: () => ipcRenderer.send("roam-fence-picker:result", { action: "cancel" }),
 });

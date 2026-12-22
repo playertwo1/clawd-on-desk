@@ -52,15 +52,15 @@ function replaceEntry(target, source) {
 
 function isDesiredGeminiHookEntry(entry, desiredCommand) {
   return !!(
-    entry
-    && typeof entry === "object"
-    && entry.matcher === "*"
-    && Array.isArray(entry.hooks)
-    && entry.hooks.length === 1
-    && entry.hooks[0]
-    && entry.hooks[0].name === "clawd"
-    && entry.hooks[0].type === "command"
-    && entry.hooks[0].command === desiredCommand
+    entry &&
+    typeof entry === "object" &&
+    entry.matcher === "*" &&
+    Array.isArray(entry.hooks) &&
+    entry.hooks.length === 1 &&
+    entry.hooks[0] &&
+    entry.hooks[0].name === "clawd" &&
+    entry.hooks[0].type === "command" &&
+    entry.hooks[0].command === desiredCommand
   );
 }
 
@@ -139,7 +139,8 @@ function normalizeGeminiHookEntries(entries, desiredCommand) {
 
 function normalizeGeminiDisabledHooks(settings) {
   const hooksConfig = settings && typeof settings === "object" ? settings.hooksConfig : null;
-  if (!hooksConfig || typeof hooksConfig !== "object" || !Array.isArray(hooksConfig.disabled)) return false;
+  if (!hooksConfig || typeof hooksConfig !== "object" || !Array.isArray(hooksConfig.disabled))
+    return false;
 
   let changed = false;
   let sawClawd = false;
@@ -187,11 +188,14 @@ function registerGeminiHooks(options = {}) {
   // Skip if ~/.gemini/ doesn't exist (Gemini CLI not installed)
   const geminiDir = path.dirname(settingsPath);
   if (!options.settingsPath && !fs.existsSync(geminiDir)) {
-    if (!options.silent) console.log("Clawd: ~/.gemini/ not found — skipping Gemini hook registration");
+    if (!options.silent)
+      console.log("Clawd: ~/.gemini/ not found — skipping Gemini hook registration");
     return { added: 0, skipped: 0, updated: 0 };
   }
 
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "gemini-hook.js").replace(/\\/g, "/"));
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "gemini-hook.js").replace(/\\/g, "/")
+  );
 
   let settings = {};
   try {
@@ -204,9 +208,7 @@ function registerGeminiHooks(options = {}) {
 
   // Resolve node path; if detection fails, preserve existing absolute path
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER, { nested: true }) || "node";
 
   let added = 0;
   let skipped = 0;
@@ -276,7 +278,9 @@ function unregisterGeminiHooks(options = {}) {
   for (const event of GEMINI_HOOK_EVENTS) {
     const entries = settings.hooks[event];
     if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
+    const result = removeMatchingCommandHooks(entries, (command) =>
+      commandMatchesMarker(command, MARKER)
+    );
     if (!result.changed) continue;
     removed += result.removed;
     changed = true;

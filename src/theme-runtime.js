@@ -82,7 +82,9 @@ function createThemeRuntime(options = {}) {
   function resolveReloadWaiters(value) {
     for (const entry of [...reloadWaiters]) {
       reloadWaiters.delete(entry);
-      try { entry.resolve(value); } catch {}
+      try {
+        entry.resolve(value);
+      } catch {}
     }
   }
 
@@ -107,8 +109,7 @@ function createThemeRuntime(options = {}) {
 
   // The appearance the user/system asked for, before capability normalization.
   function getRawAppearanceRequest(themeId) {
-    return getThemeAppearancePreference(themeId)
-      || (getSystemPrefersDark() ? "dark" : "light");
+    return getThemeAppearancePreference(themeId) || (getSystemPrefersDark() ? "dark" : "light");
   }
 
   // Preference first, system second. A theme known to lack dark support is
@@ -189,11 +190,13 @@ function createThemeRuntime(options = {}) {
 
     const activateOptions = arguments.length >= 4 ? arguments[3] : null;
     const currentVariantMap = settingsController.get("themeVariant") || {};
-    const targetVariant = (typeof variantId === "string" && variantId)
-      ? variantId
-      : (currentVariantMap[themeId] || "default");
+    const targetVariant =
+      typeof variantId === "string" && variantId
+        ? variantId
+        : currentVariantMap[themeId] || "default";
     const currentOverrides = settingsController.get("themeOverrides") || {};
-    const targetOverrideMap = arguments.length >= 3 ? arguments[2] : (currentOverrides[themeId] || null);
+    const targetOverrideMap =
+      arguments.length >= 3 ? arguments[2] : currentOverrides[themeId] || null;
     const targetOverrideSignature = JSON.stringify(targetOverrideMap || {});
     // The early return compares the normalized request (old capabilities).
     // The actual load uses the raw request so a theme whose resources were
@@ -235,9 +238,9 @@ function createThemeRuntime(options = {}) {
       animationOverrides.clearPreviewTimer();
     }
     if (
-      !activeTheme
-      || activeTheme._id !== newTheme._id
-      || activeTheme._appearance !== newTheme._appearance
+      !activeTheme ||
+      activeTheme._id !== newTheme._id ||
+      activeTheme._appearance !== newTheme._appearance
     ) {
       bumpAnimationOverridePreviewPosterGeneration();
     }
@@ -281,7 +284,10 @@ function createThemeRuntime(options = {}) {
       resolveReloadWaiters({ status: "settled" });
       if (
         preservedVirtualBounds &&
-        !(typeof miniRuntime.getMiniTransitioning === "function" && miniRuntime.getMiniTransitioning()) &&
+        !(
+          typeof miniRuntime.getMiniTransitioning === "function" &&
+          miniRuntime.getMiniTransitioning()
+        ) &&
         isLiveWindow(getRenderWindow())
       ) {
         applyPetWindowBounds(preservedVirtualBounds);
@@ -299,7 +305,10 @@ function createThemeRuntime(options = {}) {
       }
       syncSessionHudVisibility();
       if (isLiveWindow(getRenderWindow())) startMainTick();
-      if (animationOverrides && typeof animationOverrides.runPendingPostReloadTasks === "function") {
+      if (
+        animationOverrides &&
+        typeof animationOverrides.runPendingPostReloadTasks === "function"
+      ) {
         animationOverrides.runPendingPostReloadTasks();
       }
       if (pendingAppearanceSync) {
@@ -319,7 +328,10 @@ function createThemeRuntime(options = {}) {
       // switched (windows not ready, animation setup failure). The theme is
       // active either way, so complete the no-fade fallback and report success
       // — returning an error here would leave prefs contradicting the runtime.
-      console.warn("Clawd: theme fade sequencer failed; applying without fade:", err && err.message);
+      console.warn(
+        "Clawd: theme fade sequencer failed; applying without fade:",
+        err && err.message
+      );
       finishThemeReload();
     }
 
@@ -395,9 +407,10 @@ function createThemeRuntime(options = {}) {
       builtin: !!entry.builtin,
       active: activeTheme && activeTheme._id === themeId,
       managedCodexPet: isManagedTheme(themeId),
-      managedOfficialTheme: typeof options.isOfficialManagedTheme === "function"
-        ? options.isOfficialManagedTheme(themeId)
-        : false,
+      managedOfficialTheme:
+        typeof options.isOfficialManagedTheme === "function"
+          ? options.isOfficialManagedTheme(themeId)
+          : false,
     };
   }
 
@@ -413,7 +426,9 @@ function createThemeRuntime(options = {}) {
     if (typeof themeLoader.removeThemeCacheDir === "function") {
       themeLoader.removeThemeCacheDir(themeId);
     }
-    try { rebuildAllMenus(); } catch {}
+    try {
+      rebuildAllMenus();
+    } catch {}
   }
 
   function isReloadInProgress() {

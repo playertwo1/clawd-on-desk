@@ -15,8 +15,12 @@ const delegate = (reason) => ({ owner: "codex", reason });
 
 function inside(root, file) {
   const relative = path.relative(root, file);
-  return relative !== "" && !relative.startsWith(".." + path.sep)
-    && relative !== ".." && !path.isAbsolute(relative);
+  return (
+    relative !== "" &&
+    !relative.startsWith(".." + path.sep) &&
+    relative !== ".." &&
+    !path.isAbsolute(relative)
+  );
 }
 function readHead(fd, size) {
   const chunks = [];
@@ -60,16 +64,21 @@ function resolveCodexApprovalRoute(data = {}, options = {}) {
   if (!HUMAN_TOOLS.has(data.tool_name)) return delegate("request-reviewer-unavailable");
   if (isNonlocalCodexRequest(data)) return delegate("nonlocal");
   if (data.permission_mode !== "default") return delegate("noninteractive-or-unknown-mode");
-  const session = typeof data.session_id === "string"
-    ? data.session_id.replace(/^codex:/, "") : "";
-  if (!UUID.test(session) || typeof data.turn_id !== "string"
-    || !data.turn_id || data.turn_id.length > 128) return delegate("missing-identity");
+  const session = typeof data.session_id === "string" ? data.session_id.replace(/^codex:/, "") : "";
+  if (
+    !UUID.test(session) ||
+    typeof data.turn_id !== "string" ||
+    !data.turn_id ||
+    data.turn_id.length > 128
+  )
+    return delegate("missing-identity");
   if (typeof data.transcript_path !== "string" || !path.isAbsolute(data.transcript_path)) {
     return delegate("missing-transcript");
   }
   let fd;
   try {
-    const configuredHome = options.codexHome || process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
+    const configuredHome =
+      options.codexHome || process.env.CODEX_HOME || path.join(os.homedir(), ".codex");
     if (!path.isAbsolute(configuredHome)) return delegate("nonabsolute-codex-home");
     // Windows Codex supplies \\?\ paths. Node's JS realpath walker can
     // fail on their drive root (EISDIR on "C:"); the native API resolves the
@@ -77,15 +86,21 @@ function resolveCodexApprovalRoute(data = {}, options = {}) {
     const home = fs.realpathSync.native(configuredHome);
     const file = fs.realpathSync.native(data.transcript_path);
     const roots = ["sessions", "archived_sessions"].flatMap((name) => {
-      try { return [fs.realpathSync.native(path.join(home, name))]; } catch { return []; }
+      try {
+        return [fs.realpathSync.native(path.join(home, name))];
+      } catch {
+        return [];
+      }
     });
     if (!roots.some((root) => inside(root, file))) return delegate("foreign-transcript");
     fd = fs.openSync(file, "r");
     const before = readStats(fs.fstatSync, fd);
     if (!before.isFile()) return delegate("not-a-file");
     const head = readHead(fd, before.size);
-    const metaId = head && head.type === "session_meta" && head.payload
-      ? (head.payload.session_id || head.payload.id) : null;
+    const metaId =
+      head && head.type === "session_meta" && head.payload
+        ? head.payload.session_id || head.payload.id
+        : null;
     if (typeof metaId !== "string" || metaId.toLowerCase() !== session.toLowerCase()) {
       return delegate("session-mismatch");
     }
@@ -100,15 +115,21 @@ function resolveCodexApprovalRoute(data = {}, options = {}) {
     while (readOffset > 0 && !foundContext) {
       const count = Math.min(SCAN_CHUNK_BYTES, readOffset);
       readOffset -= count;
-      if (fs.readSync(fd, buffer, readOffset, count, start + readOffset) !== count) return delegate("incomplete-read");
+      if (fs.readSync(fd, buffer, readOffset, count, start + readOffset) !== count)
+        return delegate("incomplete-read");
       // A partial final record could be a settings change, so it invalidates
       // rather than reuses older evidence.
       if (buffer[length - 1] !== 10) return delegate("partial-record");
       const first = start + readOffset ? buffer.indexOf(10, readOffset) + 1 : readOffset;
-      for (let pos = first; pos < scanEnd;) {
+      for (let pos = first; pos < scanEnd; ) {
         const end = buffer.indexOf(10, pos);
         const record = readApprovalRecord(buffer, pos, end);
-        if (record && record.type === "turn_context" && record.payload && typeof record.payload === "object") {
+        if (
+          record &&
+          record.type === "turn_context" &&
+          record.payload &&
+          typeof record.payload === "object"
+        ) {
           foundContext = true;
           break;
         }
@@ -121,7 +142,7 @@ function resolveCodexApprovalRoute(data = {}, options = {}) {
     const firstRecordOffset = start + readOffset ? buffer.indexOf(10, readOffset) + 1 : readOffset;
     if (start && firstRecordOffset === 0) return delegate("no-complete-record");
     let context = null;
-    for (let pos = firstRecordOffset; pos < length;) {
+    for (let pos = firstRecordOffset; pos < length; ) {
       const end = buffer.indexOf(10, pos);
       const record = readApprovalRecord(buffer, pos, end);
       pos = end + 1;
@@ -134,15 +155,24 @@ function resolveCodexApprovalRoute(data = {}, options = {}) {
         const settings = payload.thread_settings;
         // Repeated settings keep evidence only when both approval fields match.
         // Policy can be an object, so compare its contents rather than its identity.
-        if (!context || !settings || typeof settings !== "object"
-          || !Object.hasOwn(settings, "approvals_reviewer") || !Object.hasOwn(settings, "approval_policy")
-          || settings.approvals_reviewer !== context.approvals_reviewer
-          || !isDeepStrictEqual(settings.approval_policy, context.approval_policy)) {
+        if (
+          !context ||
+          !settings ||
+          typeof settings !== "object" ||
+          !Object.hasOwn(settings, "approvals_reviewer") ||
+          !Object.hasOwn(settings, "approval_policy") ||
+          settings.approvals_reviewer !== context.approvals_reviewer ||
+          !isDeepStrictEqual(settings.approval_policy, context.approval_policy)
+        ) {
           context = null;
         }
-      } else if (context && record.type === "event_msg"
-        && (payload.type === "task_complete" || payload.type === "turn_aborted"
-          || (payload.type === "task_started" && payload.turn_id !== data.turn_id))) {
+      } else if (
+        context &&
+        record.type === "event_msg" &&
+        (payload.type === "task_complete" ||
+          payload.type === "turn_aborted" ||
+          (payload.type === "task_started" && payload.turn_id !== data.turn_id))
+      ) {
         context = null;
       }
     }
@@ -150,13 +180,22 @@ function resolveCodexApprovalRoute(data = {}, options = {}) {
     const current = readStats(fs.statSync, file);
     const beforeIdentity = fileIdentity(before);
     const currentIdentity = fileIdentity(current);
-    if (beforeIdentity === null || currentIdentity === null || beforeIdentity !== currentIdentity
-      || before.size !== after.size || before.mtimeMs !== after.mtimeMs
-      || after.size !== current.size || after.mtimeMs !== current.mtimeMs) {
+    if (
+      beforeIdentity === null ||
+      currentIdentity === null ||
+      beforeIdentity !== currentIdentity ||
+      before.size !== after.size ||
+      before.mtimeMs !== after.mtimeMs ||
+      after.size !== current.size ||
+      after.mtimeMs !== current.mtimeMs
+    ) {
       return delegate("transcript-changed");
     }
-    if (!context || context.approvals_reviewer !== "user"
-      || !["on-request", "untrusted", "on-failure"].includes(context.approval_policy)) {
+    if (
+      !context ||
+      context.approvals_reviewer !== "user" ||
+      !["on-request", "untrusted", "on-failure"].includes(context.approval_policy)
+    ) {
       return delegate("automatic-or-unknown-reviewer");
     }
     return { owner: "clawd", reason: "current-human-reviewer" };

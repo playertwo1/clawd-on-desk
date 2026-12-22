@@ -18,7 +18,12 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { readJsonFile, writeJsonAtomic, writeJsonAtomicWithBackup, asarUnpackedPath } = require("./json-utils");
+const {
+  readJsonFile,
+  writeJsonAtomic,
+  writeJsonAtomicWithBackup,
+  asarUnpackedPath,
+} = require("./json-utils");
 const { getFamilyConfig } = require("../agents/opencode-family");
 const managedGeneration = require("./opencode-family-managed-generation");
 const entryOwnership = require("./opencode-family-entry-ownership");
@@ -50,7 +55,7 @@ function readV2CandidatesSafe(cfg, configPath) {
 }
 
 function v2ReadErrorMessage(err) {
-  return err && err.message ? err.message : "opencode config has an ambiguous \"plugins\" key";
+  return err && err.message ? err.message : 'opencode config has an ambiguous "plugins" key';
 }
 
 // Upstream PR #1045 review: opencode <= 1.18.15 rejects unknown top-level
@@ -69,7 +74,9 @@ function normalizePluginEntry(value) {
 }
 
 function entryIsExactManagedPlugin(entry, pluginDir) {
-  return typeof entry === "string" && normalizePluginEntry(entry) === normalizePluginEntry(pluginDir);
+  return (
+    typeof entry === "string" && normalizePluginEntry(entry) === normalizePluginEntry(pluginDir)
+  );
 }
 
 // JSONC members lazily load the family JSONC editor so the JSON-only path
@@ -160,34 +167,47 @@ function makeFamilyInstaller(agentId) {
   function resolveManagedOperation(options) {
     const fsImpl = options.fs || fs;
     const platform = options.platform || process.platform;
-    const rootUnknown = Boolean(options.configPath)
-      && !options.homeDir && !options.managedRoot && !options.pluginDir;
+    const rootUnknown =
+      Boolean(options.configPath) && !options.homeDir && !options.managedRoot && !options.pluginDir;
     const target = resolveManagedTarget(options);
     const configPath = options.configPath || path.join(target.configDir, cfg.configFileName);
     return { fsImpl, platform, rootUnknown, target, configPath };
   }
 
-  function logRegister(options, editedPath, pluginDir, created, added, skipped, legacySwept = false) {
+  function logRegister(
+    options,
+    editedPath,
+    pluginDir,
+    created,
+    added,
+    skipped,
+    legacySwept = false
+  ) {
     if (options.silent) return;
     console.log(`Clawd ${agentId} plugin → ${editedPath}`);
     if (created) console.log(`  Created ${cfg.configFileName}`);
     if (added) console.log(`  Registered: ${pluginDir}`);
     if (skipped) console.log(`  Already registered: ${pluginDir}`);
-    if (legacySwept) console.log(`  Removed the legacy v1 "plugin" entry (opencode 2.x rejects it)`);
+    if (legacySwept)
+      console.log(`  Removed the legacy v1 "plugin" entry (opencode 2.x rejects it)`);
     // opencode v2 (issue #1039): plugins run in the shared background service,
     // so a newly materialized generation needs a service restart (or a fresh
     // `opencode` run, which starts one) to be picked up. The same holds for a
     // swept legacy entry: the running service keeps reporting it as failed
     // until it restarts.
     if (familyHasV2Entry(cfg) && (added || legacySwept) && !options.pluginDir) {
-      console.log(`  opencode v2: restart the opencode service (or start a new opencode session) to load the updated plugin`);
+      console.log(
+        `  opencode v2: restart the opencode service (or start a new opencode session) to load the updated plugin`
+      );
     }
   }
 
   // Does this owner record already claim THIS live source?
   function ownerClaimsSource(ownerState, sourceRoot, fsImpl, platform) {
-    return ownerState.state === "owned"
-      && canonicalEqual(ownerState.record.activeSourceRoot, sourceRoot, fsImpl, platform);
+    return (
+      ownerState.state === "owned" &&
+      canonicalEqual(ownerState.record.activeSourceRoot, sourceRoot, fsImpl, platform)
+    );
   }
 
   // Surface a failed lock release without rolling back an already-applied
@@ -196,7 +216,12 @@ function makeFamilyInstaller(agentId) {
   function attachLockReleaseFailure(result, target) {
     const warning = `managed target lock at ${target.lockPath} could not be released cleanly; inspect it before the next operation`;
     if (!result || typeof result !== "object") {
-      return { status: "ok", warnings: [warning], lockReleaseFailed: true, residualPaths: [target.lockPath] };
+      return {
+        status: "ok",
+        warnings: [warning],
+        lockReleaseFailed: true,
+        residualPaths: [target.lockPath],
+      };
     }
     return {
       ...result,
@@ -234,7 +259,11 @@ function makeFamilyInstaller(agentId) {
     const jsonc = getJsoncEditor();
     const fsImpl = options.fs || fs;
     const platform = options.platform || process.platform;
-    const expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(options.pluginDir, platform, fsImpl);
+    const expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(
+      options.pluginDir,
+      platform,
+      fsImpl
+    );
     const canonicalEntry = toEntryPath(options.pluginDir);
     let sourceFiles = null;
     try {
@@ -242,20 +271,27 @@ function makeFamilyInstaller(agentId) {
     } catch {
       sourceFiles = null;
     }
-    const makeContext = () => jsonc.buildManagedContext({
-      cfg,
-      target: { agentId, targetRoot: "", generationsDir: "" },
-      expectedCanonicalDir,
-      expectedGeneration: () => ({ ok: true }),
-      sourceFiles,
-      ownerRecord: null,
-      fsImpl,
-      platform,
-      managedBoundary: false,
-    });
+    const makeContext = () =>
+      jsonc.buildManagedContext({
+        cfg,
+        target: { agentId, targetRoot: "", generationsDir: "" },
+        expectedCanonicalDir,
+        expectedGeneration: () => ({ ok: true }),
+        sourceFiles,
+        ownerRecord: null,
+        fsImpl,
+        platform,
+        managedBoundary: false,
+      });
 
     const candidates = jsonc.readCandidates(cfg, configPath);
-    const pre = jsonc.inspectManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry });
+    const pre = jsonc.inspectManagedRegister({
+      cfg,
+      configPath,
+      candidates,
+      makeContext,
+      canonicalEntry,
+    });
     if (pre.needsReview) {
       return {
         status: "error",
@@ -268,27 +304,70 @@ function makeFamilyInstaller(agentId) {
       };
     }
     if (!pre.needsMutation) {
-      logRegister(options, pre.effective ? pre.effective.path : configPath, canonicalEntry, false, false, true);
+      logRegister(
+        options,
+        pre.effective ? pre.effective.path : configPath,
+        canonicalEntry,
+        false,
+        false,
+        true
+      );
       return {
-        status: "ok", added: false, skipped: true, created: false,
+        status: "ok",
+        added: false,
+        skipped: true,
+        created: false,
         configPath: pre.effective ? pre.effective.path : configPath,
-        pluginDir: canonicalEntry, warnings: pre.warnings, mutatedPaths: [],
+        pluginDir: canonicalEntry,
+        warnings: pre.warnings,
+        mutatedPaths: [],
       };
     }
-    const apply = jsonc.applyManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry, options });
+    const apply = jsonc.applyManagedRegister({
+      cfg,
+      configPath,
+      candidates,
+      makeContext,
+      canonicalEntry,
+      options,
+    });
     if (apply.status !== "ok") {
-      return { status: "error", reason: apply.reason, message: apply.message, configPath, pluginDir: canonicalEntry, warnings: apply.warnings };
+      return {
+        status: "error",
+        reason: apply.reason,
+        message: apply.message,
+        configPath,
+        pluginDir: canonicalEntry,
+        warnings: apply.warnings,
+      };
     }
-    const verify = jsonc.verifyManagedRegisterPostcondition({ cfg, configPath, makeContext, legacyLiterals: apply.legacyLiterals });
+    const verify = jsonc.verifyManagedRegisterPostcondition({
+      cfg,
+      configPath,
+      makeContext,
+      legacyLiterals: apply.legacyLiterals,
+    });
     if (!verify.ok) {
-      return { status: "error", reason: "postcondition-failed", message: `config postcondition not met after write: ${verify.reason}`, configPath, pluginDir: canonicalEntry, mutatedPaths: apply.mutatedPaths };
+      return {
+        status: "error",
+        reason: "postcondition-failed",
+        message: `config postcondition not met after write: ${verify.reason}`,
+        configPath,
+        pluginDir: canonicalEntry,
+        mutatedPaths: apply.mutatedPaths,
+      };
     }
     const effectivePath = apply.mutatedPaths[apply.mutatedPaths.length - 1] || configPath;
     logRegister(options, effectivePath, canonicalEntry, apply.created, apply.added, false);
     return {
-      status: "ok", added: apply.added, skipped: false, created: apply.created,
-      configPath: effectivePath, pluginDir: canonicalEntry,
-      warnings: pre.warnings, mutatedPaths: apply.mutatedPaths,
+      status: "ok",
+      added: apply.added,
+      skipped: false,
+      created: apply.created,
+      configPath: effectivePath,
+      pluginDir: canonicalEntry,
+      warnings: pre.warnings,
+      mutatedPaths: apply.mutatedPaths,
     };
   }
 
@@ -296,26 +375,37 @@ function makeFamilyInstaller(agentId) {
     const jsonc = getJsoncEditor();
     const fsImpl = options.fs || fs;
     const platform = options.platform || process.platform;
-    const expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(options.pluginDir, platform, fsImpl);
+    const expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(
+      options.pluginDir,
+      platform,
+      fsImpl
+    );
     let sourceFiles = null;
     try {
       sourceFiles = managedGeneration.readSourceBundle(cfg, sourcePluginDir, fsImpl).files;
     } catch {
       sourceFiles = null;
     }
-    const makeContext = () => jsonc.buildManagedContext({
-      cfg,
-      target: { agentId, targetRoot: "", generationsDir: "" },
-      expectedCanonicalDir,
-      expectedGeneration: () => ({ ok: true }),
-      sourceFiles,
-      ownerRecord: null,
-      fsImpl,
-      platform,
-      managedBoundary: false,
-    });
+    const makeContext = () =>
+      jsonc.buildManagedContext({
+        cfg,
+        target: { agentId, targetRoot: "", generationsDir: "" },
+        expectedCanonicalDir,
+        expectedGeneration: () => ({ ok: true }),
+        sourceFiles,
+        ownerRecord: null,
+        fsImpl,
+        platform,
+        managedBoundary: false,
+      });
     const candidates = jsonc.readCandidates(cfg, configPath);
-    const apply = jsonc.applyManagedUnregister({ cfg, configPath, candidates, makeContext, options });
+    const apply = jsonc.applyManagedUnregister({
+      cfg,
+      configPath,
+      candidates,
+      makeContext,
+      options,
+    });
     const base = {
       removed: apply.removed,
       changed: apply.changed,
@@ -353,7 +443,8 @@ function makeFamilyInstaller(agentId) {
       return {
         status: "error",
         reason: "managed-root-required-for-config-override",
-        message: "configPath override requires homeDir, managedRoot or pluginDir so managed writes never land in the real profile",
+        message:
+          "configPath override requires homeDir, managedRoot or pluginDir so managed writes never land in the real profile",
         configPath,
         pluginDir: toEntryPath(sourcePluginDir),
       };
@@ -371,10 +462,14 @@ function makeFamilyInstaller(agentId) {
 
     if (!options.configPath) {
       let exists = false;
-      try { exists = fsImpl.statSync(target.configDir).isDirectory(); } catch {}
+      try {
+        exists = fsImpl.statSync(target.configDir).isDirectory();
+      } catch {}
       if (!exists) {
         if (!options.silent) {
-          console.log(`Clawd: ${PARENT_DIR_DISPLAY} not found — skipping ${agentId} plugin registration`);
+          console.log(
+            `Clawd: ${PARENT_DIR_DISPLAY} not found — skipping ${agentId} plugin registration`
+          );
         }
         return {
           added: false,
@@ -414,7 +509,11 @@ function makeFamilyInstaller(agentId) {
 
     let expectedCanonicalDir = isOverride
       ? managedGeneration.canonicalizeTargetPath(options.pluginDir, platform, fsImpl)
-      : managedGeneration.canonicalizeTargetPath(resolveManagedPluginDir(target, bundleHash), platform, fsImpl);
+      : managedGeneration.canonicalizeTargetPath(
+          resolveManagedPluginDir(target, bundleHash),
+          platform,
+          fsImpl
+        );
     let canonicalEntry = isOverride
       ? toEntryPath(options.pluginDir)
       : toEntryPath(resolveManagedPluginDir(target, bundleHash));
@@ -444,7 +543,9 @@ function makeFamilyInstaller(agentId) {
     if (v2Mode !== "skip") {
       const genDir = managedGeneration.generationDir(target, bundleHash);
       expectedCanonicalV2Dir = managedGeneration.canonicalizeTargetPath(
-        path.join(genDir, cfg.v2PluginDirName), platform, fsImpl,
+        path.join(genDir, cfg.v2PluginDirName),
+        platform,
+        fsImpl
       );
       canonicalV2Entry = toEntryPath(path.join(genDir, cfg.v2PluginDirName));
     }
@@ -468,7 +569,11 @@ function makeFamilyInstaller(agentId) {
       return managedGeneration.readOwnerRecord(target, agentId, fsImpl, ownerOptions);
     };
     const ownerState = readOwner();
-    if (ownerState.state === "foreign" || ownerState.state === "mismatch" || ownerState.state === "corrupt") {
+    if (
+      ownerState.state === "foreign" ||
+      ownerState.state === "mismatch" ||
+      ownerState.state === "corrupt"
+    ) {
       return {
         status: "error",
         reason: "owner-inspection-required",
@@ -484,7 +589,10 @@ function makeFamilyInstaller(agentId) {
       ownerRecord = ownerState.record;
       if (!canonicalEqual(ownerState.record.activeSourceRoot, sourceRoot, fsImpl, platform)) {
         // A directory / dangling symlink / unreadable marker is not live.
-        const markerAlive = managedGeneration.isLiveSourceMarker(ownerState.record.activeSourceMarker, fsImpl);
+        const markerAlive = managedGeneration.isLiveSourceMarker(
+          ownerState.record.activeSourceMarker,
+          fsImpl
+        );
         if (markerAlive) {
           ownerConflict = {
             status: "error",
@@ -505,7 +613,10 @@ function makeFamilyInstaller(agentId) {
       if (!bundleHash) return { ok: false, reason: "generation-missing" };
       const genDir = managedGeneration.generationDir(target, bundleHash);
       if (!fsImpl.existsSync(genDir)) return { ok: false, reason: "generation-missing" };
-      const inspected = managedGeneration.inspectGeneration(genDir, cfg, agentId, { fs: fsImpl, files: sourceFiles || undefined });
+      const inspected = managedGeneration.inspectGeneration(genDir, cfg, agentId, {
+        fs: fsImpl,
+        files: sourceFiles || undefined,
+      });
       return inspected.ok ? { ok: true } : { ok: false, reason: inspected.reason };
     };
     const makeContext = () => {
@@ -521,23 +632,26 @@ function makeFamilyInstaller(agentId) {
         managedBoundary: !isOverride,
       });
     };
-    const makeV2Context = v2Mode !== "skip"
-      ? () => getV2Registrar().buildV2ManagedContext({
-        cfg,
-        target,
-        expectedCanonicalDir: expectedCanonicalV2Dir,
-        // Sweep classification never re-verifies the generation (same
-        // contract as unregisterManaged): a leftover entry from an older
-        // bundle must stay removable even if the current generation moved.
-        expectedGeneration: v2Mode === "register" ? expectedGeneration : () => ({ ok: true }),
-        sourceFiles,
-        ownerRecord,
-        fsImpl,
-        platform,
-        managedBoundary: !isOverride,
-      })
-      : null;
-    const v2Warnings = (v2Pre) => (v2Pre && Array.isArray(v2Pre.warnings) ? v2Pre.warnings : []);
+    const makeV2Context =
+      v2Mode !== "skip"
+        ? () =>
+            getV2Registrar().buildV2ManagedContext({
+              cfg,
+              target,
+              expectedCanonicalDir: expectedCanonicalV2Dir,
+              // Sweep classification never re-verifies the generation (same
+              // contract as unregisterManaged): a leftover entry from an older
+              // bundle must stay removable even if the current generation moved.
+              expectedGeneration: v2Mode === "register" ? expectedGeneration : () => ({ ok: true }),
+              sourceFiles,
+              ownerRecord,
+              fsImpl,
+              platform,
+              managedBoundary: !isOverride,
+            })
+        : null;
+    const v2Warnings = (v2Result) =>
+      v2Result && Array.isArray(v2Result.warnings) ? v2Result.warnings : [];
 
     // Read-only pre-scan. The v2 candidates are read up front too, so an
     // ambiguous `plugins` key aborts register with ZERO config change instead
@@ -555,19 +669,40 @@ function makeFamilyInstaller(agentId) {
       };
     }
     const v2Candidates = v2Read && v2Read.ok ? v2Read.states : null;
-    const v2ReadWarning = v2Read && !v2Read.ok
-      ? `v2 plugins-key leftover sweep skipped: ${v2ReadErrorMessage(v2Read.error)}`
-      : null;
-    const pre = jsonc.inspectManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry, sweepOnly: v1SweepOnly });
-    const v2Pre = v2Mode === "register"
-      ? getV2Registrar().inspectV2Register({ cfg, configPath, candidates: v2Candidates, makeContext: makeV2Context, canonicalV2Entry })
-      : null;
-    const v2SweepPre = v2Mode === "sweep" && v2Candidates
-      ? getV2Registrar().inspectV2Unregister({ candidates: v2Candidates, makeContext: makeV2Context })
-      : null;
+    const v2ReadWarning =
+      v2Read && !v2Read.ok
+        ? `v2 plugins-key leftover sweep skipped: ${v2ReadErrorMessage(v2Read.error)}`
+        : null;
+    const pre = jsonc.inspectManagedRegister({
+      cfg,
+      configPath,
+      candidates,
+      makeContext,
+      canonicalEntry,
+      sweepOnly: v1SweepOnly,
+    });
+    const v2Pre =
+      v2Mode === "register"
+        ? getV2Registrar().inspectV2Register({
+            cfg,
+            configPath,
+            candidates: v2Candidates,
+            makeContext: makeV2Context,
+            canonicalV2Entry,
+          })
+        : null;
+    const v2SweepPre =
+      v2Mode === "sweep" && v2Candidates
+        ? getV2Registrar().inspectV2Unregister({
+            candidates: v2Candidates,
+            makeContext: makeV2Context,
+          })
+        : null;
     const v2NeedsMutation = v2Pre
       ? v2Pre.needsMutation
-      : (v2SweepPre ? v2SweepPre.hasRemovable : false);
+      : v2SweepPre
+        ? v2SweepPre.hasRemovable
+        : false;
     const preNeedsMutation = pre.needsMutation || v2NeedsMutation;
     const preWarnings = [...pre.warnings, ...v2Warnings(v2Pre), ...v2Warnings(v2SweepPre)];
     if (v2ReadWarning) preWarnings.push(v2ReadWarning);
@@ -586,10 +721,17 @@ function makeFamilyInstaller(agentId) {
 
     // A missing/released record OR an owned record that claims a DIFFERENT
     // source whose marker is no longer live still needs a (takeover) write.
-    const ownerNeedsMutation = !isOverride
-      && !ownerClaimsSource(ownerState, sourceRoot, fsImpl, platform);
+    const ownerNeedsMutation =
+      !isOverride && !ownerClaimsSource(ownerState, sourceRoot, fsImpl, platform);
     if (!preNeedsMutation && !ownerNeedsMutation) {
-      logRegister(options, pre.effective ? pre.effective.path : configPath, canonicalEntry, false, false, true);
+      logRegister(
+        options,
+        pre.effective ? pre.effective.path : configPath,
+        canonicalEntry,
+        false,
+        false,
+        true
+      );
       return {
         status: "ok",
         added: false,
@@ -648,12 +790,20 @@ function makeFamilyInstaller(agentId) {
         };
       }
       const lockedV2Candidates = lockedV2Read && lockedV2Read.ok ? lockedV2Read.states : null;
-      const lockedV2ReadWarning = lockedV2Read && !lockedV2Read.ok
-        ? `v2 plugins-key leftover sweep skipped: ${v2ReadErrorMessage(lockedV2Read.error)}`
-        : null;
+      const lockedV2ReadWarning =
+        lockedV2Read && !lockedV2Read.ok
+          ? `v2 plugins-key leftover sweep skipped: ${v2ReadErrorMessage(lockedV2Read.error)}`
+          : null;
       const lockedOwner = readOwner();
-      ownerRecord = (lockedOwner.state === "owned" || lockedOwner.state === "released") ? lockedOwner.record : null;
-      if (lockedOwner.state === "foreign" || lockedOwner.state === "mismatch" || lockedOwner.state === "corrupt") {
+      ownerRecord =
+        lockedOwner.state === "owned" || lockedOwner.state === "released"
+          ? lockedOwner.record
+          : null;
+      if (
+        lockedOwner.state === "foreign" ||
+        lockedOwner.state === "mismatch" ||
+        lockedOwner.state === "corrupt"
+      ) {
         return {
           status: "error",
           reason: "owner-inspection-required",
@@ -662,8 +812,14 @@ function makeFamilyInstaller(agentId) {
           pluginDir: canonicalEntry,
         };
       }
-      if (lockedOwner.state === "owned" && !canonicalEqual(lockedOwner.record.activeSourceRoot, sourceRoot, fsImpl, platform)) {
-        const markerAlive = managedGeneration.isLiveSourceMarker(lockedOwner.record.activeSourceMarker, fsImpl);
+      if (
+        lockedOwner.state === "owned" &&
+        !canonicalEqual(lockedOwner.record.activeSourceRoot, sourceRoot, fsImpl, platform)
+      ) {
+        const markerAlive = managedGeneration.isLiveSourceMarker(
+          lockedOwner.record.activeSourceMarker,
+          fsImpl
+        );
         if (markerAlive) {
           return {
             status: "error",
@@ -676,18 +832,42 @@ function makeFamilyInstaller(agentId) {
           };
         }
       }
-      const lockedPre = jsonc.inspectManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry, sweepOnly: v1SweepOnly });
-      const lockedV2Pre = v2Mode === "register"
-        ? getV2Registrar().inspectV2Register({ cfg, configPath, candidates: lockedV2Candidates, makeContext: makeV2Context, canonicalV2Entry })
-        : null;
-      const lockedV2SweepPre = v2Mode === "sweep" && lockedV2Candidates
-        ? getV2Registrar().inspectV2Unregister({ candidates: lockedV2Candidates, makeContext: makeV2Context })
-        : null;
+      const lockedPre = jsonc.inspectManagedRegister({
+        cfg,
+        configPath,
+        candidates,
+        makeContext,
+        canonicalEntry,
+        sweepOnly: v1SweepOnly,
+      });
+      const lockedV2Pre =
+        v2Mode === "register"
+          ? getV2Registrar().inspectV2Register({
+              cfg,
+              configPath,
+              candidates: lockedV2Candidates,
+              makeContext: makeV2Context,
+              canonicalV2Entry,
+            })
+          : null;
+      const lockedV2SweepPre =
+        v2Mode === "sweep" && lockedV2Candidates
+          ? getV2Registrar().inspectV2Unregister({
+              candidates: lockedV2Candidates,
+              makeContext: makeV2Context,
+            })
+          : null;
       const lockedV2NeedsMutation = lockedV2Pre
         ? lockedV2Pre.needsMutation
-        : (lockedV2SweepPre ? lockedV2SweepPre.hasRemovable : false);
+        : lockedV2SweepPre
+          ? lockedV2SweepPre.hasRemovable
+          : false;
       const lockedNeedsMutation = lockedPre.needsMutation || lockedV2NeedsMutation;
-      const lockedWarnings = [...lockedPre.warnings, ...v2Warnings(lockedV2Pre), ...v2Warnings(lockedV2SweepPre)];
+      const lockedWarnings = [
+        ...lockedPre.warnings,
+        ...v2Warnings(lockedV2Pre),
+        ...v2Warnings(lockedV2SweepPre),
+      ];
       if (lockedV2ReadWarning) lockedWarnings.push(lockedV2ReadWarning);
       if (lockedPre.needsReview || (lockedV2Pre && lockedV2Pre.needsReview)) {
         const review = lockedPre.needsReview || lockedV2Pre.needsReview;
@@ -705,10 +885,17 @@ function makeFamilyInstaller(agentId) {
       // Race-to-no-op: if another process already converged BOTH config and
       // this source's owner while we waited for the lock, do nothing at all
       // (no materialize, no owner.updatedAt rewrite, no config write).
-      const lockedOwnerNeedsMutation = !isOverride
-        && !ownerClaimsSource(lockedOwner, sourceRoot, fsImpl, platform);
+      const lockedOwnerNeedsMutation =
+        !isOverride && !ownerClaimsSource(lockedOwner, sourceRoot, fsImpl, platform);
       if (!lockedNeedsMutation && !lockedOwnerNeedsMutation) {
-        logRegister(options, lockedPre.effective ? lockedPre.effective.path : configPath, canonicalEntry, false, false, true);
+        logRegister(
+          options,
+          lockedPre.effective ? lockedPre.effective.path : configPath,
+          canonicalEntry,
+          false,
+          false,
+          true
+        );
         return {
           status: "ok",
           added: false,
@@ -724,17 +911,22 @@ function makeFamilyInstaller(agentId) {
 
       const recoveryWarnings = [];
       const recoveryResidualPaths = [];
-      if (!isOverride && lockedNeedsMutation && fsImpl.existsSync(managedGeneration.generationDir(target, bundleHash))) {
+      if (
+        !isOverride &&
+        lockedNeedsMutation &&
+        fsImpl.existsSync(managedGeneration.generationDir(target, bundleHash))
+      ) {
         const genDir = managedGeneration.generationDir(target, bundleHash);
         const inspected = managedGeneration.inspectGeneration(genDir, cfg, agentId, {
           fs: fsImpl,
           files: sourceFiles || undefined,
         });
-        const knownCurrentPath = lockedOwner.state === "released"
-          && Array.isArray(lockedOwner.record.knownRegisteredPaths)
-          && lockedOwner.record.knownRegisteredPaths.some((knownPath) => (
+        const knownCurrentPath =
+          lockedOwner.state === "released" &&
+          Array.isArray(lockedOwner.record.knownRegisteredPaths) &&
+          lockedOwner.record.knownRegisteredPaths.some((knownPath) =>
             canonicalEqual(knownPath, canonicalEntry, fsImpl, platform)
-          ));
+          );
         const unregisterScan = jsonc.inspectManagedUnregister({ candidates, makeContext });
         // A previous uninstall can remove the config entry successfully but
         // be interrupted halfway through deleting the generation (notably by
@@ -752,7 +944,8 @@ function makeFamilyInstaller(agentId) {
             return {
               status: "error",
               reason: quarantine.reason,
-              message: quarantine.message || `failed to quarantine released residual generation ${genDir}`,
+              message:
+                quarantine.message || `failed to quarantine released residual generation ${genDir}`,
               configPath,
               pluginDir: canonicalEntry,
             };
@@ -767,8 +960,8 @@ function makeFamilyInstaller(agentId) {
       // may be no v1 register to create it), or an owner claim. A v2 SWEEP of
       // leftover entries targets the already-verified current generation, so it
       // must not trigger a spurious re-materialization.
-      const needsMaterialization = lockedPre.needsMutation
-        || (v2Mode === "register" && lockedV2Pre.needsMutation);
+      const needsMaterialization =
+        lockedPre.needsMutation || (v2Mode === "register" && lockedV2Pre.needsMutation);
       if (!isOverride && needsMaterialization) {
         const materialized = managedGeneration.materializeGeneration(target, cfg, sourcePluginDir, {
           fs: fsImpl,
@@ -787,7 +980,11 @@ function makeFamilyInstaller(agentId) {
           };
         }
         bundleHash = materialized.bundleHash;
-        expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(materialized.pluginDir, platform, fsImpl);
+        expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(
+          materialized.pluginDir,
+          platform,
+          fsImpl
+        );
         canonicalEntry = toEntryPath(materialized.pluginDir);
       }
 
@@ -796,17 +993,37 @@ function makeFamilyInstaller(agentId) {
       // source already returned owner-conflict above.
       const ownerUpdated = !isOverride && (needsMaterialization || lockedOwnerNeedsMutation);
       if (ownerUpdated) {
-        managedGeneration.writeOwnerRecord(target, {
-          agentId,
-          activeSourceRoot: sourceRoot,
-          activeSourceMarker: sourceMarker,
-          knownRegisteredPaths: [canonicalEntry],
-        }, fsImpl, ownerOptions);
+        managedGeneration.writeOwnerRecord(
+          target,
+          {
+            agentId,
+            activeSourceRoot: sourceRoot,
+            activeSourceMarker: sourceMarker,
+            knownRegisteredPaths: [canonicalEntry],
+          },
+          fsImpl,
+          ownerOptions
+        );
       }
 
-      let apply = { status: "ok", added: false, created: false, mutatedPaths: [], warnings: [], legacyLiterals: [] };
+      let apply = {
+        status: "ok",
+        added: false,
+        created: false,
+        mutatedPaths: [],
+        warnings: [],
+        legacyLiterals: [],
+      };
       if (lockedPre.needsMutation) {
-        apply = jsonc.applyManagedRegister({ cfg, configPath, candidates, makeContext, canonicalEntry, options, sweepOnly: v1SweepOnly });
+        apply = jsonc.applyManagedRegister({
+          cfg,
+          configPath,
+          candidates,
+          makeContext,
+          canonicalEntry,
+          options,
+          sweepOnly: v1SweepOnly,
+        });
         if (apply.status !== "ok") {
           return {
             status: "error",
@@ -887,7 +1104,12 @@ function makeFamilyInstaller(agentId) {
             pluginDir: canonicalEntry,
             mutatedPaths: [...apply.mutatedPaths, ...v2Apply.mutatedPaths],
             residualPaths: recoveryResidualPaths,
-            warnings: [...recoveryWarnings, ...lockedWarnings, ...(apply.warnings || []), ...(v2Apply.warnings || [])],
+            warnings: [
+              ...recoveryWarnings,
+              ...lockedWarnings,
+              ...(apply.warnings || []),
+              ...(v2Apply.warnings || []),
+            ],
           };
         }
         const v2Verify = getV2Registrar().verifyV2RegisterPostcondition({
@@ -904,7 +1126,12 @@ function makeFamilyInstaller(agentId) {
             pluginDir: canonicalEntry,
             mutatedPaths: [...apply.mutatedPaths, ...v2Apply.mutatedPaths],
             residualPaths: recoveryResidualPaths,
-            warnings: [...recoveryWarnings, ...lockedWarnings, ...(apply.warnings || []), ...(v2Apply.warnings || [])],
+            warnings: [
+              ...recoveryWarnings,
+              ...lockedWarnings,
+              ...(apply.warnings || []),
+              ...(v2Apply.warnings || []),
+            ],
           };
         }
       }
@@ -927,19 +1154,25 @@ function makeFamilyInstaller(agentId) {
             options,
           });
         } else {
-          lockedWarnings.push(`v2 plugins-key leftover sweep skipped: ${v2ReadErrorMessage(freshV2.error)}`);
+          lockedWarnings.push(
+            `v2 plugins-key leftover sweep skipped: ${v2ReadErrorMessage(freshV2.error)}`
+          );
         }
       }
       const v2SweepWarnings = (v2SweepResult) => {
         if (!v2SweepResult) return [];
         const out = [];
         if (v2SweepResult.removed > 0) {
-          out.push(`swept ${v2SweepResult.removed} leftover v2 plugins-key entr${v2SweepResult.removed === 1 ? "y" : "ies"} (no opencode v2 host detected)`);
+          out.push(
+            `swept ${v2SweepResult.removed} leftover v2 plugins-key entr${v2SweepResult.removed === 1 ? "y" : "ies"} (no opencode v2 host detected)`
+          );
         }
         if (v2SweepResult.error) {
           out.push(`v2 plugins-key leftover sweep failed: ${v2SweepResult.error.reason}`);
         } else if (v2SweepResult.activeEntryRemaining) {
-          out.push("v2 plugins-key leftover sweep retained a fail-closed entry; manual review required");
+          out.push(
+            "v2 plugins-key leftover sweep retained a fail-closed entry; manual review required"
+          );
         }
         return out;
       };
@@ -957,11 +1190,14 @@ function makeFamilyInstaller(agentId) {
       ];
       const effectivePath = allMutatedPaths.length
         ? allMutatedPaths[allMutatedPaths.length - 1]
-        : (lockedPre.effective ? lockedPre.effective.path : configPath);
+        : lockedPre.effective
+          ? lockedPre.effective.path
+          : configPath;
       const added = apply.added || v2Apply.added;
       // On a v2 host the entry opencode actually loads is the v2 sibling, so the
       // "Registered:" line must name that path, not the swept v1 entry dir.
-      const registeredDir = (v2Mode === "register" && v2Apply.added) ? canonicalV2Entry : canonicalEntry;
+      const registeredDir =
+        v2Mode === "register" && v2Apply.added ? canonicalV2Entry : canonicalEntry;
       const legacySwept = v1SweepOnly && apply.mutatedPaths.length > 0 && !apply.created;
       logRegister(options, effectivePath, registeredDir, apply.created, added, false, legacySwept);
       return {
@@ -1014,15 +1250,19 @@ function makeFamilyInstaller(agentId) {
     } catch {
       sourceFiles = null;
     }
-    const ownerRead = (isOverride || rootUnknown || !cleanupAllowed)
-      ? { state: "unmanaged", record: null }
-      : managedGeneration.readOwnerRecord(target, agentId, fsImpl, ownerOptions);
-    let ownerRecord = (ownerRead.state === "owned" || ownerRead.state === "released") ? ownerRead.record : null;
+    const ownerRead =
+      isOverride || rootUnknown || !cleanupAllowed
+        ? { state: "unmanaged", record: null }
+        : managedGeneration.readOwnerRecord(target, agentId, fsImpl, ownerOptions);
+    let ownerRecord =
+      ownerRead.state === "owned" || ownerRead.state === "released" ? ownerRead.record : null;
     const sourceRoot = path.dirname(sourcePluginDir);
     const liveOtherSourceConflict = (ownerState) => {
       if (!ownerState || ownerState.state !== "owned" || !ownerState.record) return null;
-      if (canonicalEqual(ownerState.record.activeSourceRoot, sourceRoot, fsImpl, platform)) return null;
-      if (!managedGeneration.isLiveSourceMarker(ownerState.record.activeSourceMarker, fsImpl)) return null;
+      if (canonicalEqual(ownerState.record.activeSourceRoot, sourceRoot, fsImpl, platform))
+        return null;
+      if (!managedGeneration.isLiveSourceMarker(ownerState.record.activeSourceMarker, fsImpl))
+        return null;
       return {
         status: "error",
         reason: "owner-conflict",
@@ -1045,48 +1285,60 @@ function makeFamilyInstaller(agentId) {
 
     let expectedCanonicalDir = null;
     if (isOverride) {
-      expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(options.pluginDir, platform, fsImpl);
+      expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(
+        options.pluginDir,
+        platform,
+        fsImpl
+      );
     } else if (options.managedRoot || options.homeDir) {
       try {
         const bundle = managedGeneration.readSourceBundle(cfg, sourcePluginDir, fsImpl);
         const bundleHash = managedGeneration.computeBundleHash(agentId, bundle.files);
-        expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(resolveManagedPluginDir(target, bundleHash), platform, fsImpl);
+        expectedCanonicalDir = managedGeneration.canonicalizeTargetPath(
+          resolveManagedPluginDir(target, bundleHash),
+          platform,
+          fsImpl
+        );
       } catch {
         expectedCanonicalDir = null;
       }
     }
 
-    const makeContext = () => getJsoncEditor().buildManagedContext({
-      cfg,
-      target,
-      expectedCanonicalDir,
-      expectedGeneration: () => ({ ok: true }),
-      sourceFiles,
-      ownerRecord,
-      fsImpl,
-      platform,
-      managedBoundary: !isOverride && !rootUnknown,
-    });
-
-    const v2Enabled = familyHasV2Entry(cfg);
-    let expectedCanonicalV2Dir = null;
-    if (v2Enabled && expectedCanonicalDir) {
-      expectedCanonicalV2Dir = managedGeneration.canonicalizeTargetPath(
-        path.join(path.dirname(expectedCanonicalDir), cfg.v2PluginDirName), platform, fsImpl,
-      );
-    }
-    const makeV2Context = v2Enabled
-      ? () => getV2Registrar().buildV2ManagedContext({
+    const makeContext = () =>
+      getJsoncEditor().buildManagedContext({
         cfg,
         target,
-        expectedCanonicalDir: expectedCanonicalV2Dir,
+        expectedCanonicalDir,
         expectedGeneration: () => ({ ok: true }),
         sourceFiles,
         ownerRecord,
         fsImpl,
         platform,
         managedBoundary: !isOverride && !rootUnknown,
-      })
+      });
+
+    const v2Enabled = familyHasV2Entry(cfg);
+    let expectedCanonicalV2Dir = null;
+    if (v2Enabled && expectedCanonicalDir) {
+      expectedCanonicalV2Dir = managedGeneration.canonicalizeTargetPath(
+        path.join(path.dirname(expectedCanonicalDir), cfg.v2PluginDirName),
+        platform,
+        fsImpl
+      );
+    }
+    const makeV2Context = v2Enabled
+      ? () =>
+          getV2Registrar().buildV2ManagedContext({
+            cfg,
+            target,
+            expectedCanonicalDir: expectedCanonicalV2Dir,
+            expectedGeneration: () => ({ ok: true }),
+            sourceFiles,
+            ownerRecord,
+            fsImpl,
+            platform,
+            managedBoundary: !isOverride && !rootUnknown,
+          })
       : null;
 
     let candidates = jsonc.readCandidates(cfg, configPath);
@@ -1097,7 +1349,9 @@ function makeFamilyInstaller(agentId) {
     if (v2Read && !v2Read.ok) {
       return configCorruptResult({
         configPath,
-        pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+        pluginDir: expectedCanonicalDir
+          ? toEntryPath(expectedCanonicalDir)
+          : toEntryPath(sourcePluginDir),
         message: `refusing to edit ${configPath}: ${v2ReadErrorMessage(v2Read.error)}`,
       });
     }
@@ -1105,18 +1359,32 @@ function makeFamilyInstaller(agentId) {
     // Read-only scan derives `registrationRemoved` from the effective config.
     const scan = jsonc.inspectManagedUnregister({ candidates, makeContext });
     const v2Scan = v2Enabled
-      ? getV2Registrar().inspectV2Unregister({ candidates: v2Candidates, makeContext: makeV2Context })
+      ? getV2Registrar().inspectV2Unregister({
+          candidates: v2Candidates,
+          makeContext: makeV2Context,
+        })
       : null;
     const scanHasRemovable = scan.hasRemovable || (v2Scan ? v2Scan.hasRemovable : false);
-    const scanActiveRemaining = scan.activeEntryRemaining || (v2Scan ? v2Scan.activeEntryRemaining : false);
+    const scanActiveRemaining =
+      scan.activeEntryRemaining || (v2Scan ? v2Scan.activeEntryRemaining : false);
     const scanWarnings = [...scan.warnings, ...(v2Scan ? v2Scan.warnings : [])];
-    const scanFailClosedActive = [...scan.failClosedActive, ...(v2Scan ? v2Scan.failClosedActive.map((item) => ({ ...item, v2Key: true })) : [])];
+    const scanFailClosedActive = [
+      ...scan.failClosedActive,
+      ...(v2Scan ? v2Scan.failClosedActive.map((item) => ({ ...item, v2Key: true })) : []),
+    ];
 
     if (rootUnknown) {
       // configPath-only (e.g. Windows NSIS cleanup): sweep the config without
       // ever resolving or touching a managed root / lock.
       return unregisterConfigSweepOnly({
-        jsonc, cfg, agentId, configPath, makeContext, makeV2Context, options, fsImpl,
+        jsonc,
+        cfg,
+        agentId,
+        configPath,
+        makeContext,
+        makeV2Context,
+        options,
+        fsImpl,
         warning: "managed-root-unknown: configPath-only unregister skipped managed-file cleanup",
       });
     }
@@ -1126,7 +1394,9 @@ function makeFamilyInstaller(agentId) {
         return failClosedUnregisterResult({
           agentId,
           configPath: scan.effective ? scan.effective.path : configPath,
-          pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+          pluginDir: expectedCanonicalDir
+            ? toEntryPath(expectedCanonicalDir)
+            : toEntryPath(sourcePluginDir),
           reason: "active-entry-remaining",
           failClosedActive: scanFailClosedActive,
           warnings: scanWarnings,
@@ -1139,7 +1409,9 @@ function makeFamilyInstaller(agentId) {
         skipped: true,
         created: false,
         configPath,
-        pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+        pluginDir: expectedCanonicalDir
+          ? toEntryPath(expectedCanonicalDir)
+          : toEntryPath(sourcePluginDir),
         registrationRemoved: true,
         activeEntryRemaining: false,
         managedFilesRemoved: false,
@@ -1159,7 +1431,14 @@ function makeFamilyInstaller(agentId) {
         // configPath-only callers (Windows NSIS cleanup) must not fail just
         // because we cannot locate a managed root.
         return unregisterConfigSweepOnly({
-          jsonc, cfg, agentId, configPath, makeContext, makeV2Context, options, fsImpl,
+          jsonc,
+          cfg,
+          agentId,
+          configPath,
+          makeContext,
+          makeV2Context,
+          options,
+          fsImpl,
           warning: "managed-root-unknown: configPath-only unregister skipped managed-file cleanup",
         });
       }
@@ -1170,7 +1449,9 @@ function makeFamilyInstaller(agentId) {
         message: `another Clawd operation holds ${target.lockPath}`,
         lockPath: target.lockPath,
         configPath,
-        pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+        pluginDir: expectedCanonicalDir
+          ? toEntryPath(expectedCanonicalDir)
+          : toEntryPath(sourcePluginDir),
         registrationRemoved: null,
         activeEntryRemaining: null,
         managedFilesRemoved: false,
@@ -1186,19 +1467,39 @@ function makeFamilyInstaller(agentId) {
       if (lockedV2Read && !lockedV2Read.ok) {
         return configCorruptResult({
           configPath,
-          pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+          pluginDir: expectedCanonicalDir
+            ? toEntryPath(expectedCanonicalDir)
+            : toEntryPath(sourcePluginDir),
           message: `refusing to edit ${configPath}: ${v2ReadErrorMessage(lockedV2Read.error)}`,
         });
       }
-      const lockedOwner = (cleanupAllowed)
+      const lockedOwner = cleanupAllowed
         ? managedGeneration.readOwnerRecord(target, agentId, fsImpl, ownerOptions)
         : { state: "unmanaged", record: null };
       const lockedConflict = liveOtherSourceConflict(lockedOwner);
       if (lockedConflict) return lockedConflict;
-      ownerRecord = (lockedOwner.state === "owned" || lockedOwner.state === "released") ? lockedOwner.record : null;
+      ownerRecord =
+        lockedOwner.state === "owned" || lockedOwner.state === "released"
+          ? lockedOwner.record
+          : null;
 
-      const apply = jsonc.applyManagedUnregister({ cfg, configPath, candidates, makeContext, options });
-      let v2Apply = { removed: 0, changed: false, mutatedPaths: [], warnings: [], activeEntryRemaining: false, effectivePath: configPath, failClosedActive: [], error: null };
+      const apply = jsonc.applyManagedUnregister({
+        cfg,
+        configPath,
+        candidates,
+        makeContext,
+        options,
+      });
+      let v2Apply = {
+        removed: 0,
+        changed: false,
+        mutatedPaths: [],
+        warnings: [],
+        activeEntryRemaining: false,
+        effectivePath: configPath,
+        failClosedActive: [],
+        error: null,
+      };
       if (v2Enabled) {
         // Re-read after the v1 sweep: the v1 write may have shifted offsets in
         // the same file. The lock-held guard already proved the key parseable.
@@ -1206,7 +1507,9 @@ function makeFamilyInstaller(agentId) {
         if (!freshV2.ok) {
           return configCorruptResult({
             configPath,
-            pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+            pluginDir: expectedCanonicalDir
+              ? toEntryPath(expectedCanonicalDir)
+              : toEntryPath(sourcePluginDir),
             message: `refusing to edit ${configPath}: ${v2ReadErrorMessage(freshV2.error)}`,
             mutatedPaths: apply.mutatedPaths,
           });
@@ -1223,9 +1526,10 @@ function makeFamilyInstaller(agentId) {
       let managedFilesRemoved = false;
       const residualPaths = [];
       let ownerReleased = false;
-      const combinedActiveRemaining = apply.activeEntryRemaining !== false
-        ? apply.activeEntryRemaining
-        : v2Apply.activeEntryRemaining;
+      const combinedActiveRemaining =
+        apply.activeEntryRemaining !== false
+          ? apply.activeEntryRemaining
+          : v2Apply.activeEntryRemaining;
 
       // An active fail-closed entry (modified/corrupt/unknown) or an
       // unconfirmable legacy-missing candidate must never be reported as a
@@ -1234,9 +1538,17 @@ function makeFamilyInstaller(agentId) {
         return failClosedUnregisterResult({
           agentId,
           configPath: apply.effectivePath || v2Apply.effectivePath || configPath,
-          pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
-          reason: (apply.error && apply.error.reason) || (v2Apply.error && v2Apply.error.reason) || "active-entry-remaining",
-          failClosedActive: [...apply.failClosedActive, ...v2Apply.failClosedActive.map((item) => ({ ...item, v2Key: true }))],
+          pluginDir: expectedCanonicalDir
+            ? toEntryPath(expectedCanonicalDir)
+            : toEntryPath(sourcePluginDir),
+          reason:
+            (apply.error && apply.error.reason) ||
+            (v2Apply.error && v2Apply.error.reason) ||
+            "active-entry-remaining",
+          failClosedActive: [
+            ...apply.failClosedActive,
+            ...v2Apply.failClosedActive.map((item) => ({ ...item, v2Key: true })),
+          ],
           warnings,
           removed: apply.removed,
           changed: apply.changed,
@@ -1249,14 +1561,25 @@ function makeFamilyInstaller(agentId) {
         managedFilesRemoved = cleanup.removed > 0;
         residualPaths.push(...cleanup.residual);
         if (cleanup.residual.length > 0) {
-          warnings.push(`managed generation cleanup incomplete; residual retained at ${cleanup.residual.join(", ")}`);
+          warnings.push(
+            `managed generation cleanup incomplete; residual retained at ${cleanup.residual.join(", ")}`
+          );
         }
         ownerRecord = null;
         try {
-          const release = managedGeneration.releaseOwnerRecord(target, agentId, path.dirname(sourcePluginDir), sourcePluginDir ? path.join(sourcePluginDir, "index.mjs") : "", fsImpl, ownerOptions);
+          const release = managedGeneration.releaseOwnerRecord(
+            target,
+            agentId,
+            path.dirname(sourcePluginDir),
+            sourcePluginDir ? path.join(sourcePluginDir, "index.mjs") : "",
+            fsImpl,
+            ownerOptions
+          );
           ownerReleased = release.released;
           if (release.state === "other-source") {
-            warnings.push(`managed owner record belongs to another live source; left byte-identical (${target.ownerPath})`);
+            warnings.push(
+              `managed owner record belongs to another live source; left byte-identical (${target.ownerPath})`
+            );
           }
         } catch (err) {
           warnings.push(`owner release failed: ${err && err.message}`);
@@ -1265,7 +1588,9 @@ function makeFamilyInstaller(agentId) {
           removeEmptyManagedDirs({ target, fsImpl });
         }
       } else if (rootUnknown) {
-        warnings.push("managed-root-unknown: configPath-only unregister skipped managed-file cleanup");
+        warnings.push(
+          "managed-root-unknown: configPath-only unregister skipped managed-file cleanup"
+        );
       } else if (!cleanupAllowed) {
         warnings.push("managed-root-unknown: pluginDir override skipped managed-file cleanup");
       } else if (combinedActiveRemaining) {
@@ -1282,7 +1607,9 @@ function makeFamilyInstaller(agentId) {
         skipped: !allChanged,
         created: false,
         configPath: apply.effectivePath || v2Apply.effectivePath || configPath,
-        pluginDir: expectedCanonicalDir ? toEntryPath(expectedCanonicalDir) : toEntryPath(sourcePluginDir),
+        pluginDir: expectedCanonicalDir
+          ? toEntryPath(expectedCanonicalDir)
+          : toEntryPath(sourcePluginDir),
         registrationRemoved: combinedActiveRemaining === false,
         activeEntryRemaining: combinedActiveRemaining,
         managedFilesRemoved,
@@ -1297,12 +1624,22 @@ function makeFamilyInstaller(agentId) {
   }
 
   // configPath-only unregister: sweep the config, never touch a managed root.
-  function unregisterConfigSweepOnly({ jsonc, cfg, agentId, configPath, makeContext, makeV2Context, options, fsImpl, warning }) {
-    const v2Enabled = familyHasV2Entry(cfg) && typeof makeV2Context === "function";
-    const candidates = jsonc.readCandidates(cfg, configPath);
+  function unregisterConfigSweepOnly({
+    jsonc,
+    cfg: sweepCfg,
+    agentId: sweepAgentId,
+    configPath,
+    makeContext,
+    makeV2Context,
+    options,
+    fsImpl,
+    warning,
+  }) {
+    const v2Enabled = familyHasV2Entry(sweepCfg) && typeof makeV2Context === "function";
+    const candidates = jsonc.readCandidates(sweepCfg, configPath);
     // Abort before the v1 sweep if the v2 key is ambiguous/unreadable; never
     // report a removed registration from a config we cannot fully understand.
-    const v2Read = v2Enabled ? readV2CandidatesSafe(cfg, configPath) : null;
+    const v2Read = v2Enabled ? readV2CandidatesSafe(sweepCfg, configPath) : null;
     if (v2Read && !v2Read.ok) {
       return configCorruptResult({
         configPath,
@@ -1311,10 +1648,25 @@ function makeFamilyInstaller(agentId) {
       });
     }
     const scan = jsonc.inspectManagedUnregister({ candidates, makeContext });
-    const apply = jsonc.applyManagedUnregister({ cfg, configPath, candidates, makeContext, options });
-    let v2Apply = { removed: 0, changed: false, mutatedPaths: [], warnings: [], activeEntryRemaining: false, effectivePath: configPath, failClosedActive: [], error: null };
+    const apply = jsonc.applyManagedUnregister({
+      cfg: sweepCfg,
+      configPath,
+      candidates,
+      makeContext,
+      options,
+    });
+    let v2Apply = {
+      removed: 0,
+      changed: false,
+      mutatedPaths: [],
+      warnings: [],
+      activeEntryRemaining: false,
+      effectivePath: configPath,
+      failClosedActive: [],
+      error: null,
+    };
     if (v2Enabled) {
-      const freshV2 = readV2CandidatesSafe(cfg, configPath);
+      const freshV2 = readV2CandidatesSafe(sweepCfg, configPath);
       if (!freshV2.ok) {
         return configCorruptResult({
           configPath,
@@ -1324,25 +1676,36 @@ function makeFamilyInstaller(agentId) {
         });
       }
       v2Apply = getV2Registrar().applyV2Unregister({
-        cfg,
+        cfg: sweepCfg,
         configPath,
         candidates: freshV2.states,
         makeContext: makeV2Context,
         options,
       });
     }
-    const warnings = [...(scan.warnings || []), ...(apply.warnings || []), ...(v2Apply.warnings || [])];
+    const warnings = [
+      ...(scan.warnings || []),
+      ...(apply.warnings || []),
+      ...(v2Apply.warnings || []),
+    ];
     if (warning) warnings.push(warning);
-    const combinedActiveRemaining = apply.activeEntryRemaining !== false
-      ? apply.activeEntryRemaining
-      : v2Apply.activeEntryRemaining;
+    const combinedActiveRemaining =
+      apply.activeEntryRemaining !== false
+        ? apply.activeEntryRemaining
+        : v2Apply.activeEntryRemaining;
     if (apply.error || v2Apply.error || combinedActiveRemaining !== false) {
       return failClosedUnregisterResult({
-        agentId,
+        agentId: sweepAgentId,
         configPath: apply.effectivePath || configPath,
         pluginDir: "",
-        reason: (apply.error && apply.error.reason) || (v2Apply.error && v2Apply.error.reason) || "active-entry-remaining",
-        failClosedActive: [...apply.failClosedActive, ...v2Apply.failClosedActive.map((item) => ({ ...item, v2Key: true }))],
+        reason:
+          (apply.error && apply.error.reason) ||
+          (v2Apply.error && v2Apply.error.reason) ||
+          "active-entry-remaining",
+        failClosedActive: [
+          ...apply.failClosedActive,
+          ...v2Apply.failClosedActive.map((item) => ({ ...item, v2Key: true })),
+        ],
         warnings,
         removed: apply.removed,
         changed: apply.changed,
@@ -1366,14 +1729,20 @@ function makeFamilyInstaller(agentId) {
       warnings,
       mutatedPaths: [...apply.mutatedPaths, ...v2Apply.mutatedPaths],
     };
-    if (!options.silent) console.log(`Clawd ${agentId} plugin entries removed: ${allRemoved}`);
+    if (!options.silent) console.log(`Clawd ${sweepAgentId} plugin entries removed: ${allRemoved}`);
     return result;
   }
 
   // Uninstall aborted because a config could not be parsed/edited safely
   // (e.g. duplicate top-level "plugins" keys). Zero config mutation; the
   // registration is explicitly NOT reported removed.
-  function configCorruptResult({ configPath, pluginDir, message, warnings = [], mutatedPaths = [] }) {
+  function configCorruptResult({
+    configPath,
+    pluginDir,
+    message,
+    warnings = [],
+    mutatedPaths = [],
+  }) {
     return {
       status: "error",
       reason: "config-corrupt",
@@ -1395,21 +1764,34 @@ function makeFamilyInstaller(agentId) {
 
   // Exact, machine-usable remediation for a fail-closed active entry. v2
   // `plugins`-key entries get their own remediation text (the key differs).
-  function failClosedUnregisterResult({ agentId, configPath, pluginDir, reason, failClosedActive = [], warnings = [], removed = 0, changed = false, mutatedPaths = [] }) {
+  function failClosedUnregisterResult({
+    agentId: targetAgentId,
+    configPath,
+    pluginDir,
+    reason,
+    failClosedActive = [],
+    warnings = [],
+    removed = 0,
+    changed = false,
+    mutatedPaths = [],
+  }) {
     const v2Registrar = familyHasV2Entry(cfg) ? getV2Registrar() : null;
     const details = (failClosedActive || []).map(({ path: entryPath, entry, v2Key }) => ({
       category: entry.category,
       reason: entry.reason || null,
-      remediation: v2Key && v2Registrar
-        ? v2Registrar.describeV2Remediation(entry, entryPath)
-        : entryOwnership.describeRemediation(entry, entryPath),
+      remediation:
+        v2Key && v2Registrar
+          ? v2Registrar.describeV2Remediation(entry, entryPath)
+          : entryOwnership.describeRemediation(entry, entryPath),
     }));
     const first = details[0];
-    const manual = first ? ` Manual fix: ${first.remediation.configPath} plugin[${first.remediation.index}] = ${first.remediation.literal}.` : "";
+    const manual = first
+      ? ` Manual fix: ${first.remediation.configPath} plugin[${first.remediation.index}] = ${first.remediation.literal}.`
+      : "";
     return {
       status: "error",
       reason,
-      message: `refusing to report ${agentId} uninstalled: an active Clawd entry remains.${manual}`,
+      message: `refusing to report ${targetAgentId} uninstalled: an active Clawd entry remains.${manual}`,
       removed,
       changed,
       skipped: !changed,
@@ -1426,14 +1808,18 @@ function makeFamilyInstaller(agentId) {
     };
   }
 
-  function cleanupManagedGenerations({ cfg, target, fsImpl, platform }) {
+  function cleanupManagedGenerations({ cfg: genCfg, target, fsImpl, platform }) {
     let entries;
     try {
       entries = fsImpl.readdirSync(target.generationsDir);
     } catch {
       return { removed: 0, residual: [] };
     }
-    const generationsCanonical = managedGeneration.canonicalizeTargetPath(target.generationsDir, platform, fsImpl);
+    const generationsCanonical = managedGeneration.canonicalizeTargetPath(
+      target.generationsDir,
+      platform,
+      fsImpl
+    );
     let removed = 0;
     const residual = [];
     for (const name of entries) {
@@ -1443,7 +1829,9 @@ function makeFamilyInstaller(agentId) {
         residual.push(genDir);
         continue;
       }
-      const inspected = managedGeneration.inspectGeneration(genDir, cfg, agentId, { fs: fsImpl });
+      const inspected = managedGeneration.inspectGeneration(genDir, genCfg, agentId, {
+        fs: fsImpl,
+      });
       if (!inspected.ok) {
         residual.push(genDir);
         continue;
@@ -1460,7 +1848,7 @@ function makeFamilyInstaller(agentId) {
       try {
         fsImpl.rmSync(quarantine.path, { recursive: true, force: true });
         removed++;
-      } catch (err) {
+      } catch (_err) {
         residual.push(quarantine.path);
       }
     }
@@ -1476,7 +1864,9 @@ function makeFamilyInstaller(agentId) {
       target.agentRoot,
     ];
     for (const dir of candidates) {
-      try { fsImpl.rmdirSync(dir); } catch {}
+      try {
+        fsImpl.rmdirSync(dir);
+      } catch {}
     }
   }
 
@@ -1513,10 +1903,14 @@ function makeFamilyInstaller(agentId) {
     // Skip if the host's config dir doesn't exist (host not installed) — unless caller overrides
     if (!options.configPath) {
       let exists = false;
-      try { exists = fs.statSync(configDir).isDirectory(); } catch {}
+      try {
+        exists = fs.statSync(configDir).isDirectory();
+      } catch {}
       if (!exists) {
         if (!options.silent) {
-          console.log(`Clawd: ${PARENT_DIR_DISPLAY} not found — skipping ${agentId} plugin registration`);
+          console.log(
+            `Clawd: ${PARENT_DIR_DISPLAY} not found — skipping ${agentId} plugin registration`
+          );
         }
         return {
           added: false,
@@ -1621,7 +2015,8 @@ function makeFamilyInstaller(agentId) {
       settings = readJsonFile(configPath);
       if (!settings || typeof settings !== "object") settings = {};
     } catch (err) {
-      if (err.code === "ENOENT") return { removed: 0, changed: false, skipped: true, configPath, pluginDir };
+      if (err.code === "ENOENT")
+        return { removed: 0, changed: false, skipped: true, configPath, pluginDir };
       throw new Error(`Failed to read ${configPath}: ${err.message}`);
     }
 
@@ -1630,7 +2025,9 @@ function makeFamilyInstaller(agentId) {
     }
 
     const before = settings.plugin.length;
-    settings.plugin = settings.plugin.filter((entry) => !entryIsExactManagedPlugin(entry, pluginDir));
+    settings.plugin = settings.plugin.filter(
+      (entry) => !entryIsExactManagedPlugin(entry, pluginDir)
+    );
     const removed = before - settings.plugin.length;
     const changed = removed > 0;
 

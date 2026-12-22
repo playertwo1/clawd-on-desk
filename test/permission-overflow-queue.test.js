@@ -12,15 +12,23 @@ class FakeWebContents extends EventEmitter {
     this.__window = owner;
     this.sent = [];
   }
-  send(channel, payload) { this.sent.push([channel, payload]); }
-  insertCSS() { return undefined; }
+  send(channel, payload) {
+    this.sent.push([channel, payload]);
+  }
+  insertCSS() {
+    return undefined;
+  }
   setZoomFactor() {}
-  isDestroyed() { return false; }
+  isDestroyed() {
+    return false;
+  }
 }
 
 class FakeBrowserWindow extends EventEmitter {
   static instances = [];
-  static fromWebContents(sender) { return sender && sender.__window || null; }
+  static fromWebContents(sender) {
+    return (sender && sender.__window) || null;
+  }
 
   constructor(options = {}) {
     super();
@@ -37,15 +45,33 @@ class FakeBrowserWindow extends EventEmitter {
     this.webContents = new FakeWebContents(this);
     FakeBrowserWindow.instances.push(this);
   }
-  isDestroyed() { return this.destroyed; }
-  isVisible() { return this.visible; }
-  setBounds(bounds) { this.bounds = { ...bounds }; }
-  getBounds() { return { ...this.bounds }; }
-  showInactive() { this.visible = true; }
-  hide() { this.visible = false; }
-  focus() { this.focusCount += 1; this.visible = true; }
+  isDestroyed() {
+    return this.destroyed;
+  }
+  isVisible() {
+    return this.visible;
+  }
+  setBounds(bounds) {
+    this.bounds = { ...bounds };
+  }
+  getBounds() {
+    return { ...this.bounds };
+  }
+  showInactive() {
+    this.visible = true;
+  }
+  hide() {
+    this.visible = false;
+  }
+  focus() {
+    this.focusCount += 1;
+    this.visible = true;
+  }
   setAlwaysOnTop() {}
-  loadFile(file) { this.loadedFile = file; return Promise.resolve(); }
+  loadFile(file) {
+    this.loadedFile = file;
+    return Promise.resolve();
+  }
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
@@ -57,9 +83,16 @@ class FakeBrowserWindow extends EventEmitter {
 function loadPermission() {
   const registered = new Map();
   const globalShortcut = {
-    register(accelerator, handler) { registered.set(accelerator, handler); return true; },
-    unregister(accelerator) { registered.delete(accelerator); },
-    isRegistered(accelerator) { return registered.has(accelerator); },
+    register(accelerator, handler) {
+      registered.set(accelerator, handler);
+      return true;
+    },
+    unregister(accelerator) {
+      registered.delete(accelerator);
+    },
+    isRegistered(accelerator) {
+      return registered.has(accelerator);
+    },
   };
   const modulePath = require.resolve("../src/permission");
   delete require.cache[modulePath];
@@ -135,14 +168,16 @@ function askEntry(index) {
     agentId: "claude-code",
     toolName: "AskUserQuestion",
     toolInput: {
-      questions: [{
-        id: "0",
-        question: `Question ${index}?`,
-        options: [
-          { label: "One", description: "First option" },
-          { label: "Two", description: "Second option" },
-        ],
-      }],
+      questions: [
+        {
+          id: "0",
+          question: `Question ${index}?`,
+          options: [
+            { label: "One", description: "First option" },
+            { label: "Two", description: "Second option" },
+          ],
+        },
+      ],
     },
     interaction: askInteraction(),
     isElicitation: true,
@@ -151,7 +186,9 @@ function askEntry(index) {
 }
 
 function lastQueuePayload(queueWindow) {
-  const sent = queueWindow.webContents.sent.filter(([channel]) => channel === "permission-queue-show");
+  const sent = queueWindow.webContents.sent.filter(
+    ([channel]) => channel === "permission-queue-show"
+  );
   return sent.at(-1) && sent.at(-1)[1];
 }
 
@@ -182,20 +219,23 @@ function makeCtx(overrides = {}) {
 }
 
 function findQueueWindow() {
-  return FakeBrowserWindow.instances.find((win) => (
-    win.options.webPreferences
-    && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-  ));
+  return FakeBrowserWindow.instances.find(
+    (win) =>
+      win.options.webPreferences &&
+      path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+  );
 }
 
 describe("permission Ask default expansion", () => {
   it("expands only the first safe Ask before its initial payload without focusing", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+      })
+    );
 
     const first = askEntry(1);
     permission.addPendingPermission(first);
@@ -204,22 +244,28 @@ describe("permission Ask default expansion", () => {
     assert.strictEqual(first.expanded, true);
     assert.strictEqual(first.measurementEpoch, 0);
     assert.strictEqual(first.bubble.focusCount, 0);
-    assert.ok(!first.bubble.webContents.sent.some(([channel]) => (
-      channel === "permission-restore-active-control"
-    )), "arrival must not carry explicit focus intent");
+    assert.ok(
+      !first.bubble.webContents.sent.some(
+        ([channel]) => channel === "permission-restore-active-control"
+      ),
+      "arrival must not carry explicit focus intent"
+    );
 
     first.bubble.webContents.emit("did-finish-load");
-    const firstPayload = first.bubble.webContents.sent.find(([channel]) => (
-      channel === "permission-show"
-    ));
+    const firstPayload = first.bubble.webContents.sent.find(
+      ([channel]) => channel === "permission-show"
+    );
     assert.strictEqual(firstPayload[1].presentation.expanded, true);
     assert.strictEqual(firstPayload[1].presentation.measurementEpoch, 0);
     permission.handleBubbleHeight(
       { sender: first.bubble.webContents },
       { state: "expanded", measurementEpoch: 0, height: 420 }
     );
-    assert.strictEqual(first.expandedMeasuredHeight, 420,
-      "the initial expanded height ACK must use the unchanged creation epoch");
+    assert.strictEqual(
+      first.expandedMeasuredHeight,
+      420,
+      "the initial expanded height ACK must use the unchanged creation epoch"
+    );
     assert.strictEqual(first.measurementEpoch, 0);
 
     const second = askEntry(2);
@@ -233,25 +279,33 @@ describe("permission Ask default expansion", () => {
     permission.handleBubbleExpanded({ sender: first.bubble.webContents }, false);
     permission.reconcilePermissionPresentation("collapsed-stays-compact");
     assert.strictEqual(first.expanded, false);
-    assert.strictEqual(second.expanded, false,
-      "ordinary reconciliation must not promote an already-present Ask");
+    assert.strictEqual(
+      second.expanded,
+      false,
+      "ordinary reconciliation must not promote an already-present Ask"
+    );
 
     const third = askEntry(3);
     permission.addPendingPermission(third);
     permission.showPermissionBubble(third);
     assert.strictEqual(first.expanded, false, "the collapsed Ask must never reopen itself");
     assert.strictEqual(second.expanded, false, "an already-present Ask is not promoted");
-    assert.strictEqual(third.expanded, true,
-      "a genuinely new Ask may independently use the safe arrival transition");
+    assert.strictEqual(
+      third.expanded,
+      true,
+      "a genuinely new Ask may independently use the safe arrival transition"
+    );
   });
 
   it("clears a removed owner without promoting an already-present Ask", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+      })
+    );
     const first = askEntry(1);
     const second = askEntry(2);
     permission.addPendingPermission(first);
@@ -264,8 +318,11 @@ describe("permission Ask default expansion", () => {
     permission.removePendingPermission(first, "owner-resolved");
     permission.reconcilePermissionPresentation("owner-resolved");
 
-    assert.strictEqual(second.expanded, false,
-      "owner removal only clears stale ownership; it never auto-promotes a sibling");
+    assert.strictEqual(
+      second.expanded,
+      false,
+      "owner removal only clears stale ownership; it never auto-promotes a sibling"
+    );
   });
 
   it("uses the shared Ask capability boundary without agent or tool-name special cases", () => {
@@ -273,7 +330,10 @@ describe("permission Ask default expansion", () => {
       {
         name: "Hermes clarify",
         expected: true,
-        mutate(entry) { entry.agentId = "hermes"; entry.toolName = "clarify"; },
+        mutate(entry) {
+          entry.agentId = "hermes";
+          entry.toolName = "clarify";
+        },
       },
       {
         name: "ZCode non-answerable Ask",
@@ -312,17 +372,21 @@ describe("permission Ask default expansion", () => {
       {
         name: "remote-only answerable Ask",
         expected: false,
-        mutate(entry) { entry.remoteOnly = true; },
+        mutate(entry) {
+          entry.remoteOnly = true;
+        },
       },
     ];
 
     for (const testCase of cases) {
       FakeBrowserWindow.instances = [];
       const { initPermission } = loadPermission();
-      const permission = initPermission(makeCtx({
-        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-        getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
-      }));
+      const permission = initPermission(
+        makeCtx({
+          getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+          getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
+        })
+      );
       const entry = askEntry(1);
       testCase.mutate(entry);
       permission.addPendingPermission(entry);
@@ -334,20 +398,28 @@ describe("permission Ask default expansion", () => {
   it("keeps arrival compact when only the hypothetical expanded stack is unsafe", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 420 }),
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 420 }),
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 420 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 420 }),
+      })
+    );
     const sibling = requestEntry(1, requestBubble());
     permission.pendingPermissions.push(sibling);
     const ask = askEntry(2);
     permission.addPendingPermission(ask);
     permission.showPermissionBubble(ask);
 
-    assert.strictEqual(ask.expanded, false,
-      "the live new entry and its sibling must both participate in the safety preflight");
-    assert.strictEqual(findQueueWindow(), undefined,
-      "the same stack remains a safe normal presentation when the Ask is compact");
+    assert.strictEqual(
+      ask.expanded,
+      false,
+      "the live new entry and its sibling must both participate in the safety preflight"
+    );
+    assert.strictEqual(
+      findQueueWindow(),
+      undefined,
+      "the same stack remains a safe normal presentation when the Ask is compact"
+    );
   });
 
   it("keeps a newly arrived Ask compact while the first overflow revision is pending", () => {
@@ -368,8 +440,11 @@ describe("permission Ask default expansion", () => {
     permission.showPermissionBubble(ask);
 
     assert.strictEqual(ask.expanded, false);
-    assert.strictEqual(ask.bubble.isVisible(), true,
-      "before the first ACK, #944 keeps request windows accessible instead of hiding them early");
+    assert.strictEqual(
+      ask.bubble.isVisible(),
+      true,
+      "before the first ACK, #944 keeps request windows accessible instead of hiding them early"
+    );
   });
 
   it("keeps a newly arrived Ask compact behind an ACKed overflow representation", () => {
@@ -392,8 +467,11 @@ describe("permission Ask default expansion", () => {
     permission.showPermissionBubble(ask);
 
     assert.strictEqual(ask.expanded, false);
-    assert.strictEqual(ask.bubble.isVisible(), false,
-      "the old ACKed representation owns visibility until the new revision is acknowledged");
+    assert.strictEqual(
+      ask.bubble.isVisible(),
+      false,
+      "the old ACKed representation owns visibility until the new revision is acknowledged"
+    );
   });
 
   it("caps an expanded representative so it shares the work area with the launcher", () => {
@@ -425,20 +503,26 @@ describe("permission Ask default expansion", () => {
     assert.ok(expanded.bubble.bounds.y + expanded.bubble.bounds.height <= workAreaBottom);
     assert.ok(queueWindow.bounds.y >= 0);
     assert.ok(queueWindow.bounds.y + queueWindow.bounds.height <= workAreaBottom);
-    assert.ok(expanded.bubble.bounds.y + expanded.bubble.bounds.height <= queueWindow.bounds.y,
-      "the protected Ask and launcher must not overlap");
-    assert.ok(expanded.bubble.bounds.height < 334,
-      "the overflow-only cap reserves launcher height instead of using the full work-area cap");
+    assert.ok(
+      expanded.bubble.bounds.y + expanded.bubble.bounds.height <= queueWindow.bounds.y,
+      "the protected Ask and launcher must not overlap"
+    );
+    assert.ok(
+      expanded.bubble.bounds.height < 334,
+      "the overflow-only cap reserves launcher height instead of using the full work-area cap"
+    );
   });
 
   it("keeps optional representatives from squeezing the expanded owner below its selection budget", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1200, height: 1104 }),
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 1200, height: 1104 }),
-      getTextScale: () => 1.25,
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 1200, height: 1104 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 1200, height: 1104 }),
+        getTextScale: () => 1.25,
+      })
+    );
     const expanded = requestEntry(1, requestBubble());
     expanded.sessionId = "expanded";
     expanded.expanded = true;
@@ -463,10 +547,16 @@ describe("permission Ask default expansion", () => {
     );
 
     const visibleSiblings = siblings.filter((entry) => entry.bubble.isVisible());
-    assert.strictEqual(visibleSiblings.length, 1,
-      "optional session representatives go to the launcher before they can shrink the protected Ask");
-    assert.strictEqual(expanded.bubble.bounds.height, 662,
-      "the 125% Ask keeps its 60% work-area budget instead of collapsing below the readable floor");
+    assert.strictEqual(
+      visibleSiblings.length,
+      1,
+      "optional session representatives go to the launcher before they can shrink the protected Ask"
+    );
+    assert.strictEqual(
+      expanded.bubble.bounds.height,
+      662,
+      "the 125% Ask keeps its 60% work-area budget instead of collapsing below the readable floor"
+    );
     const visibleBounds = [expanded, ...visibleSiblings]
       .map((entry) => entry.bubble.getBounds())
       .concat(queueWindow.getBounds());
@@ -477,9 +567,11 @@ describe("permission Ask default expansion", () => {
     FakeBrowserWindow.instances = [];
     let hudBounds = { x: 0, y: 0, width: 800, height: 360 };
     const { initPermission } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getSessionHudBounds: () => hudBounds,
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getSessionHudBounds: () => hudBounds,
+      })
+    );
     const expanded = requestEntry(1, requestBubble());
     expanded.expanded = true;
     expanded.measurementEpoch = 7;
@@ -493,30 +585,41 @@ describe("permission Ask default expansion", () => {
 
     permission.showPermissionBubble(arriving);
 
-    assert.strictEqual(findQueueWindow(), undefined,
-      "an unsafe representation must not enter the queue commit protocol");
+    assert.strictEqual(
+      findQueueWindow(),
+      undefined,
+      "an unsafe representation must not enter the queue commit protocol"
+    );
     assert.strictEqual(arriving.bubble.isVisible(), true);
     assert.notDeepStrictEqual(
       { x: arriving.bubble.bounds.x, y: arriving.bubble.bounds.y },
       { x: 0, y: 0 },
       "the normal-mode defensive fallback must replace the constructor's temporary top-left bounds"
     );
-    assert.strictEqual(expanded.measurementEpoch, 7,
-      "a rejected speculative representative set must not bump the committed presentation epoch");
+    assert.strictEqual(
+      expanded.measurementEpoch,
+      7,
+      "a rejected speculative representative set must not bump the committed presentation epoch"
+    );
 
     hudBounds = null;
     permission.reconcilePermissionPresentation("unsafe-first-overflow-cleared");
-    assert.strictEqual(arriving.bubble.isVisible(), true,
-      "normal fallback ownership includes the newly positioned request");
+    assert.strictEqual(
+      arriving.bubble.isVisible(),
+      true,
+      "normal fallback ownership includes the newly positioned request"
+    );
   });
 
   it("preserves an ACKed representation when an expanded candidate later becomes unsafe", () => {
     FakeBrowserWindow.instances = [];
     let hudBounds = null;
     const { initPermission } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getSessionHudBounds: () => hudBounds,
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getSessionHudBounds: () => hudBounds,
+      })
+    );
     const expanded = requestEntry(1, requestBubble());
     expanded.expanded = true;
     expanded.expandedMeasuredHeight = 620;
@@ -531,9 +634,9 @@ describe("permission Ask default expansion", () => {
       { revision: committed.revision }
     );
     const before = {
-      payloadCount: queueWindow.webContents.sent.filter(([channel]) => (
-        channel === "permission-queue-show"
-      )).length,
+      payloadCount: queueWindow.webContents.sent.filter(
+        ([channel]) => channel === "permission-queue-show"
+      ).length,
       queueBounds: queueWindow.getBounds(),
       requests: permission.pendingPermissions.map((entry) => ({
         visible: entry.bubble.isVisible(),
@@ -544,14 +647,21 @@ describe("permission Ask default expansion", () => {
     hudBounds = { x: 0, y: 0, width: 800, height: 360 };
     permission.reconcilePermissionPresentation("unsafe-expanded-overflow");
 
-    assert.strictEqual(queueWindow.webContents.sent.filter(([channel]) => (
-      channel === "permission-queue-show"
-    )).length, before.payloadCount, "unsafe geometry must not publish a new revision");
+    assert.strictEqual(
+      queueWindow.webContents.sent.filter(([channel]) => channel === "permission-queue-show")
+        .length,
+      before.payloadCount,
+      "unsafe geometry must not publish a new revision"
+    );
     assert.deepStrictEqual(queueWindow.getBounds(), before.queueBounds);
-    assert.deepStrictEqual(permission.pendingPermissions.map((entry) => ({
-      visible: entry.bubble.isVisible(),
-      bounds: entry.bubble.getBounds(),
-    })), before.requests, "the ACKed ownership and window presentation stay unchanged");
+    assert.deepStrictEqual(
+      permission.pendingPermissions.map((entry) => ({
+        visible: entry.bubble.isVisible(),
+        bounds: entry.bubble.getBounds(),
+      })),
+      before.requests,
+      "the ACKed ownership and window presentation stay unchanged"
+    );
   });
 });
 
@@ -569,7 +679,9 @@ describe("permission overflow queue", () => {
       bubbleFixedCorner: "bottom-right",
       doNotDisturb: false,
       petHidden: false,
-      getSettingsSnapshot: () => ({ shortcuts: { permissionAllow: "CommandOrControl+Enter", permissionDeny: "Escape" } }),
+      getSettingsSnapshot: () => ({
+        shortcuts: { permissionAllow: "CommandOrControl+Enter", permissionDeny: "Escape" },
+      }),
       subscribeShortcuts: () => () => {},
       getBubblePolicy: () => ({ enabled: true, autoCloseMs: permissionAutoCloseMs }),
       getPetWindowBounds: () => ({ x: 0, y: 0, width: 80, height: 80 }),
@@ -582,7 +694,9 @@ describe("permission overflow queue", () => {
       reapplyMacVisibility() {},
       repositionUpdateBubble() {},
       repositionSessionHud() {},
-      notifySlackPermission(payload) { announced.push(payload); },
+      notifySlackPermission(payload) {
+        announced.push(payload);
+      },
     };
     const permission = initPermission(ctx);
     const entries = [1, 2, 3].map((index) => requestEntry(index, requestBubble()));
@@ -592,16 +706,22 @@ describe("permission overflow queue", () => {
     assert.strictEqual(registered.size, 0, "not-yet-visible windows are not shortcut targets");
 
     permission.reconcilePermissionPresentation("test-overflow");
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     assert.ok(queueWindow, "overflow creates the navigation window");
-    assert.ok(entries.every((entry) => entry.bubble.isVisible()),
-      "request cards remain visible until the queue renderer proves delivery");
+    assert.ok(
+      entries.every((entry) => entry.bubble.isVisible()),
+      "request cards remain visible until the queue renderer proves delivery"
+    );
     assert.strictEqual(queueWindow.isVisible(), false);
-    assert.strictEqual(registered.size, 0,
-      "overflow cannot decide a clipped fallback card before the queue ACK");
+    assert.strictEqual(
+      registered.size,
+      0,
+      "overflow cannot decide a clipped fallback card before the queue ACK"
+    );
 
     queueWindow.webContents.emit("did-finish-load");
     const firstPayload = lastQueuePayload(queueWindow);
@@ -644,14 +764,20 @@ describe("permission overflow queue", () => {
       { sender: lateEntry.bubble.webContents },
       { height: 150, state: "compact", measurementEpoch: 0 }
     );
-    assert.strictEqual(announced.length, 2,
-      "a never-visible request height ACK cannot announce before the queue represents it");
+    assert.strictEqual(
+      announced.length,
+      2,
+      "a never-visible request height ACK cannot announce before the queue represents it"
+    );
     permission.handleQueuePresentationAck(
       { sender: queueWindow.webContents },
       { revision: latePayload.revision }
     );
-    assert.strictEqual(announced.length, 3,
-      "the late hidden request announces from the queue ACK exactly once");
+    assert.strictEqual(
+      announced.length,
+      3,
+      "the late hidden request announces from the queue ACK exactly once"
+    );
 
     const lateVisibleEntry = requestEntry(5, requestBubble());
     lateVisibleEntry.sessionId = "second-session";
@@ -669,22 +795,30 @@ describe("permission overflow queue", () => {
       { sender: lateVisibleEntry.bubble.webContents },
       { height: 60, state: "compact", measurementEpoch: 0 }
     );
-    assert.strictEqual(announced.length, 3,
-      "a future representative still cannot announce while the old commit keeps it hidden");
+    assert.strictEqual(
+      announced.length,
+      3,
+      "a future representative still cannot announce while the old commit keeps it hidden"
+    );
     permission.handleQueuePresentationAck(
       { sender: queueWindow.webContents },
       { revision: lateVisiblePayload.revision }
     );
     assert.ok(
-      lateVisibleEntry.bubble.webContents.sent.some(([channel]) => channel === "permission-presentation"),
+      lateVisibleEntry.bubble.webContents.sent.some(
+        ([channel]) => channel === "permission-presentation"
+      ),
       "the committed visible representative is asked for a fresh local height acknowledgement"
     );
     permission.handleBubbleHeight(
       { sender: lateVisibleEntry.bubble.webContents },
       { height: 60, state: "compact", measurementEpoch: 0 }
     );
-    assert.strictEqual(announced.length, 4,
-      "the newly visible representative announces through the normal visible-window path");
+    assert.strictEqual(
+      announced.length,
+      4,
+      "the newly visible representative announces through the normal visible-window path"
+    );
 
     entries[0].compositionActive = true;
     permission.reconcilePermissionPresentation("composition-started");
@@ -715,17 +849,26 @@ describe("permission overflow queue", () => {
       { sender: queueWindow.webContents },
       { revision: drawerPayload.revision, height: 300 }
     );
-    assert.ok(entries.every((entry) => !entry.bubble.isVisible()),
-      "the open drawer is the only visible permission surface");
-    assert.strictEqual(registered.size, 0,
-      "the open drawer disables shortcuts because no request card is visible");
+    assert.ok(
+      entries.every((entry) => !entry.bubble.isVisible()),
+      "the open drawer is the only visible permission surface"
+    );
+    assert.strictEqual(
+      registered.size,
+      0,
+      "the open drawer disables shortcuts because no request card is visible"
+    );
 
     permission.handleQueueSelect(
       { sender: queueWindow.webContents },
       { uiEntryId: entries[1].uiEntryId, intent: "view" }
     );
     assert.strictEqual(entries[1].bubble.isVisible(), true, "the selected original window returns");
-    assert.strictEqual(entries[0].bubble.isVisible(), false, "the old same-session representative is replaced");
+    assert.strictEqual(
+      entries[0].bubble.isVisible(),
+      false,
+      "the old same-session representative is replaced"
+    );
 
     const selectedPayload = lastQueuePayload(queueWindow);
     permission.handleQueuePresentationAck(
@@ -733,10 +876,15 @@ describe("permission overflow queue", () => {
       { revision: selectedPayload.revision }
     );
     queueWindow.webContents.emit("render-process-gone", {}, { reason: "crashed" });
-    assert.ok(entries.every((entry) => entry.bubble.isVisible()),
-      "queue failure restores the first-stage request stack");
-    assert.strictEqual(permission.pendingPermissions.length, 5,
-      "queue failure never decides or releases requests");
+    assert.ok(
+      entries.every((entry) => entry.bubble.isVisible()),
+      "queue failure restores the first-stage request stack"
+    );
+    assert.strictEqual(
+      permission.pendingPermissions.length,
+      5,
+      "queue failure never decides or releases requests"
+    );
   });
 
   for (const phase of ["before-ack", "load-failure", "ack-timeout", "native-clamp"]) {
@@ -744,22 +892,31 @@ describe("permission overflow queue", () => {
       mock.timers.enable({ apis: ["setTimeout"] });
       FakeBrowserWindow.instances = [];
       const { initPermission, registered } = loadPermission();
-      const permission = initPermission(makeCtx({
-        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
-        getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
-        getSettingsSnapshot: () => ({ shortcuts: { permissionAllow: "CommandOrControl+Enter", permissionDeny: "Escape" } }),
-      }));
+      const permission = initPermission(
+        makeCtx({
+          getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
+          getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
+          getSettingsSnapshot: () => ({
+            shortcuts: { permissionAllow: "CommandOrControl+Enter", permissionDeny: "Escape" },
+          }),
+        })
+      );
       try {
         const entries = [1, 2, 3, 4, 5, 6].map((index) => requestEntry(index, requestBubble()));
-        entries.forEach((entry) => entry.bubble.showInactive());
+        entries.forEach((entry) => {
+          entry.bubble.showInactive();
+        });
         permission.pendingPermissions.push(...entries);
         permission.syncPermissionShortcuts();
         const queuedKeypress = registered.get("CommandOrControl+Enter");
         assert.strictEqual(typeof queuedKeypress, "function");
         permission.reconcilePermissionPresentation("crowded-test");
-        const queue = FakeBrowserWindow.instances.find((win) => win.loadedFile && win.loadedFile.endsWith("permission-queue.html"));
+        const queue = FakeBrowserWindow.instances.find(
+          (win) => win.loadedFile && win.loadedFile.endsWith("permission-queue.html")
+        );
         assert.ok(queue);
-        if (phase === "load-failure") queue.webContents.emit("did-fail-load", {}, -1, "fixture failure");
+        if (phase === "load-failure")
+          queue.webContents.emit("did-fail-load", {}, -1, "fixture failure");
         if (phase === "ack-timeout") mock.timers.tick(1600);
         if (phase === "native-clamp") {
           // Native placement can clamp every overflowing top edge to the same
@@ -774,7 +931,10 @@ describe("permission overflow queue", () => {
         assert.strictEqual(permission.pendingPermissions.length, 6);
         permission.syncPermissionShortcuts();
         assert.strictEqual(registered.size, 0);
-      } finally { permission.cleanup(); mock.timers.reset(); }
+      } finally {
+        permission.cleanup();
+        mock.timers.reset();
+      }
     });
   }
 
@@ -782,19 +942,25 @@ describe("permission overflow queue", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission, registered } = loadPermission();
     let hud = null;
-    const permission = initPermission(makeCtx({
-      getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
-      getSessionHudBounds: () => hud,
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 400 }),
+        getSessionHudBounds: () => hud,
+      })
+    );
     const show = (entry, height) => {
       permission.addPendingPermission(entry);
       permission.showPermissionBubble(entry);
       entry.bubble.webContents.emit("did-finish-load");
-      permission.handleBubbleHeight({ sender: entry.bubble.webContents }, {
-        state: entry.expanded ? "expanded" : "compact",
-        measurementEpoch: entry.measurementEpoch, height,
-      });
+      permission.handleBubbleHeight(
+        { sender: entry.bubble.webContents },
+        {
+          state: entry.expanded ? "expanded" : "compact",
+          measurementEpoch: entry.measurementEpoch,
+          height,
+        }
+      );
     };
     try {
       const ask = askEntry("protected");
@@ -810,22 +976,26 @@ describe("permission overflow queue", () => {
       permission.syncPermissionShortcuts();
       assert.strictEqual(registered.size, 0);
       assert.strictEqual(permission.pendingPermissions.length, 2);
-    } finally { permission.cleanup(); }
+    } finally {
+      permission.cleanup();
+    }
   });
 
   it("hotkeys resolve only the bottommost visible request and wait for hidden requests", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission, registered } = loadPermission();
-    const permission = initPermission(makeCtx({
-      getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 550 }),
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 550 }),
-      getSettingsSnapshot: () => ({
-        shortcuts: {
-          permissionAllow: "CommandOrControl+Enter",
-          permissionDeny: "Escape",
-        },
-      }),
-    }));
+    const permission = initPermission(
+      makeCtx({
+        getBubbleWorkArea: () => ({ x: 0, y: 0, width: 800, height: 550 }),
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 800, height: 550 }),
+        getSettingsSnapshot: () => ({
+          shortcuts: {
+            permissionAllow: "CommandOrControl+Enter",
+            permissionDeny: "Escape",
+          },
+        }),
+      })
+    );
     const entries = [1, 2, 3, 4].map((index) => {
       const entry = requestEntry(index, requestBubble());
       entry.sessionId = `session-${index}`;
@@ -834,10 +1004,11 @@ describe("permission overflow queue", () => {
     permission.pendingPermissions.push(...entries);
     permission.reconcilePermissionPresentation("hotkey-overflow");
 
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     queueWindow.webContents.emit("did-finish-load");
     const payload = lastQueuePayload(queueWindow);
     permission.handleQueuePresentationAck(
@@ -852,16 +1023,28 @@ describe("permission overflow queue", () => {
     assert.strictEqual(registered.size, 2);
 
     registered.get("CommandOrControl+Enter")();
-    assert.strictEqual(permission.pendingPermissions.includes(entries[2]), false,
-      "the shortcut resolves the bottommost visible request");
-    assert.strictEqual(permission.pendingPermissions.includes(entries[3]), true,
-      "a hidden newer request is not resolved early");
-    assert.strictEqual(entries[3].bubble.isVisible(), true,
-      "the hidden request becomes eligible only after it is represented on screen");
+    assert.strictEqual(
+      permission.pendingPermissions.includes(entries[2]),
+      false,
+      "the shortcut resolves the bottommost visible request"
+    );
+    assert.strictEqual(
+      permission.pendingPermissions.includes(entries[3]),
+      true,
+      "a hidden newer request is not resolved early"
+    );
+    assert.strictEqual(
+      entries[3].bubble.isVisible(),
+      true,
+      "the hidden request becomes eligible only after it is represented on screen"
+    );
 
     registered.get("CommandOrControl+Enter")();
-    assert.strictEqual(permission.pendingPermissions.includes(entries[3]), false,
-      "the next shortcut may resolve the request after it becomes visible");
+    assert.strictEqual(
+      permission.pendingPermissions.includes(entries[3]),
+      false,
+      "the next shortcut may resolve the request after it becomes visible"
+    );
     permission.cleanup();
   });
 
@@ -894,10 +1077,11 @@ describe("permission overflow queue", () => {
     const oldEntries = [1, 2, 3].map((index) => requestEntry(index, requestBubble()));
     permission.pendingPermissions.push(...oldEntries);
     permission.reconcilePermissionPresentation("old-overflow");
-    let queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    let queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     queueWindow.webContents.emit("did-finish-load");
     let payload = lastQueuePayload(queueWindow);
     permission.handleQueuePresentationAck(
@@ -921,16 +1105,21 @@ describe("permission overflow queue", () => {
     const newEntries = [4, 5, 6].map((index) => requestEntry(index, requestBubble()));
     permission.pendingPermissions.push(...newEntries);
     permission.reconcilePermissionPresentation("new-while-hidden");
-    queueWindow = FakeBrowserWindow.instances.filter((win) => (
-      !win.isDestroyed()
-      && win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    )).at(-1);
+    queueWindow = FakeBrowserWindow.instances
+      .filter(
+        (win) =>
+          !win.isDestroyed() &&
+          win.options.webPreferences &&
+          path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+      )
+      .at(-1);
     queueWindow.webContents.emit("did-finish-load");
     payload = lastQueuePayload(queueWindow);
     assert.strictEqual(payload.totalCount, 3);
-    assert.ok(payload.sessions[0].entries.every((entry) => /request-[456]/.test(entry.summary)),
-      "the queue shown while the pet is hidden must not leak old summaries");
+    assert.ok(
+      payload.sessions[0].entries.every((entry) => /request-[456]/.test(entry.summary)),
+      "the queue shown while the pet is hidden must not leak old summaries"
+    );
     permission.handleQueuePresentationAck(
       { sender: queueWindow.webContents },
       { revision: payload.revision }
@@ -942,8 +1131,11 @@ describe("permission overflow queue", () => {
     const restoredSelection = payload.sessions
       .flatMap((session) => session.entries)
       .find((entry) => entry.uiEntryId === oldEntries[1].uiEntryId);
-    assert.strictEqual(restoredSelection.selected, true,
-      "petHidden must not clear the user's still-pending representative selection");
+    assert.strictEqual(
+      restoredSelection.selected,
+      true,
+      "petHidden must not clear the user's still-pending representative selection"
+    );
     permission.handleQueuePresentationAck(
       { sender: queueWindow.webContents },
       { revision: payload.revision }
@@ -989,22 +1181,29 @@ describe("permission overflow queue", () => {
       permission.pendingPermissions.push(entry);
       permission.showPermissionBubble(entry);
     }
-    assert.ok(newEntries.every((entry) => !entry.bubble.isVisible()),
-      "the real bubble-creation path must stay local-surface silent in fullscreen");
-    const liveQueueWhileSuppressed = FakeBrowserWindow.instances.find((win) => (
-      !win.isDestroyed()
-      && win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
-    assert.equal(liveQueueWhileSuppressed, undefined,
-      "fullscreen suppression must not replace hidden cards with a queue launcher");
+    assert.ok(
+      newEntries.every((entry) => !entry.bubble.isVisible()),
+      "the real bubble-creation path must stay local-surface silent in fullscreen"
+    );
+    const liveQueueWhileSuppressed = FakeBrowserWindow.instances.find(
+      (win) =>
+        !win.isDestroyed() &&
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
+    assert.equal(
+      liveQueueWhileSuppressed,
+      undefined,
+      "fullscreen suppression must not replace hidden cards with a queue launcher"
+    );
 
     permission.setPermissionSurfacesFullscreenSuppressed(false);
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      !win.isDestroyed()
-      && win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        !win.isDestroyed() &&
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     assert.ok(queueWindow, "pending requests should return after fullscreen exits");
     queueWindow.webContents.emit("did-finish-load");
     const payload = lastQueuePayload(queueWindow);
@@ -1062,10 +1261,11 @@ describe("permission overflow queue", () => {
       }
       permission.pendingPermissions.push(...entries);
       permission.reconcilePermissionPresentation("auto-close-overflow");
-      const queueWindow = FakeBrowserWindow.instances.find((win) => (
-        win.options.webPreferences
-        && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-      ));
+      const queueWindow = FakeBrowserWindow.instances.find(
+        (win) =>
+          win.options.webPreferences &&
+          path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+      );
       queueWindow.webContents.emit("did-finish-load");
       const initialPayload = lastQueuePayload(queueWindow);
       permission.handleQueuePresentationAck(
@@ -1077,10 +1277,15 @@ describe("permission overflow queue", () => {
       permissionAutoCloseMs = 1_000;
       permission.refreshPermissionAutoCloseForPolicy();
       assert.ok(hiddenTarget.autoCloseTimer, "the hidden ordinary request owns the timer");
-      assert.ok(entries.filter((entry) => entry !== hiddenTarget).every((entry) => !entry.autoCloseTimer));
+      assert.ok(
+        entries.filter((entry) => entry !== hiddenTarget).every((entry) => !entry.autoCloseTimer)
+      );
       mock.timers.tick(1_000);
 
-      assert.deepStrictEqual(permission.pendingPermissions, entries.filter((entry) => entry !== hiddenTarget));
+      assert.deepStrictEqual(
+        permission.pendingPermissions,
+        entries.filter((entry) => entry !== hiddenTarget)
+      );
       assert.strictEqual(lastQueuePayload(queueWindow).totalCount, 3);
     } finally {
       if (permission) permission.cleanup();
@@ -1098,10 +1303,11 @@ describe("permission overflow queue", () => {
       const entries = [1, 2, 3].map((index) => requestEntry(index, requestBubble()));
       permission.pendingPermissions.push(...entries);
       permission.reconcilePermissionPresentation("ack-timeout");
-      const queueWindow = FakeBrowserWindow.instances.find((win) => (
-        win.options.webPreferences
-        && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-      ));
+      const queueWindow = FakeBrowserWindow.instances.find(
+        (win) =>
+          win.options.webPreferences &&
+          path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+      );
       queueWindow.webContents.emit("did-finish-load");
       assert.ok(lastQueuePayload(queueWindow), "the unacknowledged revision was delivered");
 
@@ -1109,16 +1315,27 @@ describe("permission overflow queue", () => {
       assert.strictEqual(queueWindow.isDestroyed(), false);
       mock.timers.tick(1);
 
-      assert.strictEqual(queueWindow.isDestroyed(), true, "the missed ACK abandons this queue episode");
-      assert.deepStrictEqual(permission.pendingPermissions, entries, "fallback never decides a request");
-      assert.ok(entries.every((entry) => entry.bubble.isVisible()),
-        "every original request window remains available after fallback");
       assert.strictEqual(
-        FakeBrowserWindow.instances.filter((win) => (
-          !win.isDestroyed()
-          && win.options.webPreferences
-          && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-        )).length,
+        queueWindow.isDestroyed(),
+        true,
+        "the missed ACK abandons this queue episode"
+      );
+      assert.deepStrictEqual(
+        permission.pendingPermissions,
+        entries,
+        "fallback never decides a request"
+      );
+      assert.ok(
+        entries.every((entry) => entry.bubble.isVisible()),
+        "every original request window remains available after fallback"
+      );
+      assert.strictEqual(
+        FakeBrowserWindow.instances.filter(
+          (win) =>
+            !win.isDestroyed() &&
+            win.options.webPreferences &&
+            path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+        ).length,
         0,
         "the same overflow episode does not retry the failed queue"
       );
@@ -1136,15 +1353,16 @@ describe("permission overflow queue", () => {
     entries[1].compositionActive = true;
     permission.pendingPermissions.push(...entries);
     permission.reconcilePermissionPresentation("composition-protected");
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     queueWindow.webContents.emit("did-finish-load");
     const payload = lastQueuePayload(queueWindow);
-    const composingRow = payload.sessions[0].entries.find((row) => (
-      row.uiEntryId === entries[1].uiEntryId
-    ));
+    const composingRow = payload.sessions[0].entries.find(
+      (row) => row.uiEntryId === entries[1].uiEntryId
+    );
     assert.strictEqual(composingRow.visible, true);
     permission.handleQueuePresentationAck(
       { sender: queueWindow.webContents },
@@ -1161,10 +1379,11 @@ describe("permission overflow queue", () => {
     const entries = [1, 2, 3].map((index) => requestEntry(index, requestBubble()));
     permission.pendingPermissions.push(...entries);
     permission.reconcilePermissionPresentation("composition-race");
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     queueWindow.webContents.emit("did-finish-load");
     let payload = lastQueuePayload(queueWindow);
     permission.handleQueuePresentationAck(
@@ -1174,10 +1393,7 @@ describe("permission overflow queue", () => {
     assert.strictEqual(entries[0].bubble.isVisible(), true);
 
     permission.handleQueueDrawerOpen({ sender: queueWindow.webContents });
-    permission.handleCompositionActive(
-      { sender: entries[0].bubble.webContents },
-      true
-    );
+    permission.handleCompositionActive({ sender: entries[0].bubble.webContents }, true);
     payload = lastQueuePayload(queueWindow);
     assert.strictEqual(payload.drawerOpen, true);
     assert.strictEqual(payload.switchingLocked, true);
@@ -1186,8 +1402,11 @@ describe("permission overflow queue", () => {
       { revision: payload.revision, height: 300 }
     );
 
-    assert.strictEqual(entries[0].bubble.isVisible(), true,
-      "a late composition start wins over the drawer's hide-all commit");
+    assert.strictEqual(
+      entries[0].bubble.isVisible(),
+      true,
+      "a late composition start wins over the drawer's hide-all commit"
+    );
     queueWindow.webContents.emit("render-process-gone", {}, { reason: "cleanup" });
   });
 
@@ -1195,16 +1414,21 @@ describe("permission overflow queue", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission } = loadPermission();
     const announced = [];
-    const permission = initPermission(makeCtx({
-      notifySlackPermission(payload) { announced.push(payload); },
-    }));
+    const permission = initPermission(
+      makeCtx({
+        notifySlackPermission(notificationPayload) {
+          announced.push(notificationPayload);
+        },
+      })
+    );
     const entries = [1, 2, 3].map((index) => requestEntry(index, requestBubble()));
     permission.pendingPermissions.push(...entries);
     permission.reconcilePermissionPresentation("slack-initial");
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     queueWindow.webContents.emit("did-finish-load");
     let payload = lastQueuePayload(queueWindow);
     permission.handleQueuePresentationAck(
@@ -1238,16 +1462,21 @@ describe("permission overflow queue", () => {
     FakeBrowserWindow.instances = [];
     const { initPermission } = loadPermission();
     const announced = [];
-    const permission = initPermission(makeCtx({
-      notifySlackPermission(payload) { announced.push(payload); },
-    }));
+    const permission = initPermission(
+      makeCtx({
+        notifySlackPermission(notificationPayload) {
+          announced.push(notificationPayload);
+        },
+      })
+    );
     const entries = [1, 2, 3].map((index) => requestEntry(index, requestBubble()));
     permission.pendingPermissions.push(...entries);
     permission.reconcilePermissionPresentation("slack-normal-initial");
-    const queueWindow = FakeBrowserWindow.instances.find((win) => (
-      win.options.webPreferences
-      && path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
-    ));
+    const queueWindow = FakeBrowserWindow.instances.find(
+      (win) =>
+        win.options.webPreferences &&
+        path.basename(win.options.webPreferences.preload) === "preload-permission-queue.js"
+    );
     queueWindow.webContents.emit("did-finish-load");
     let payload = lastQueuePayload(queueWindow);
     permission.handleQueuePresentationAck(

@@ -17,23 +17,50 @@ const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 function parseRecord(line, sessionId, cwd, earliestTimestamp) {
   let record;
-  try { record = JSON.parse(line); } catch { return null; }
-  const timestamp = typeof record?.timestamp === "number" ? record.timestamp : Date.parse(record?.timestamp);
+  try {
+    record = JSON.parse(line);
+  } catch {
+    return null;
+  }
+  const timestamp =
+    typeof record?.timestamp === "number" ? record.timestamp : Date.parse(record?.timestamp);
   if (!Number.isFinite(timestamp) || timestamp < earliestTimestamp) return null;
   const payload = record.payload;
   if (!payload || typeof payload.executionId !== "string" || !payload.executionId) return null;
   const { type, executionId, toolCallId, consentRound } = payload;
   if (type === RECORD_TYPES.TURN_END) {
-    if (typeof payload.stopReason !== "string" || typeof payload.boundarySource !== "string") return null;
-    return { type, sessionId, executionId, stopReason: payload.stopReason, boundarySource: payload.boundarySource };
+    if (typeof payload.stopReason !== "string" || typeof payload.boundarySource !== "string")
+      return null;
+    return {
+      type,
+      sessionId,
+      executionId,
+      stopReason: payload.stopReason,
+      boundarySource: payload.boundarySource,
+    };
   }
-  if (typeof toolCallId !== "string" || !toolCallId || !Number.isInteger(consentRound) || consentRound < 0) return null;
+  if (
+    typeof toolCallId !== "string" ||
+    !toolCallId ||
+    !Number.isInteger(consentRound) ||
+    consentRound < 0
+  )
+    return null;
   const info = { type, sessionId, executionId, toolCallId, consentRound };
   if (type === RECORD_TYPES.RESOLVED) return info;
   if (type !== RECORD_TYPES.PENDING) return null;
-  if (!["tool_approval", "user_input"].includes(payload.interactionType) || typeof payload.question !== "string") return null;
-  return { ...info, interactionType: payload.interactionType,
-    question: payload.question.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").slice(0, 200), cwd };
+  if (
+    !["tool_approval", "user_input"].includes(payload.interactionType) ||
+    typeof payload.question !== "string"
+  )
+    return null;
+  return {
+    ...info,
+    interactionType: payload.interactionType,
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+    question: payload.question.replace(/[\u0000-\u001f\u007f-\u009f]/g, "").slice(0, 200),
+    cwd,
+  };
 }
 
 class KiroDesktopLogMonitor {
@@ -70,11 +97,18 @@ class KiroDesktopLogMonitor {
     this.retired.clear();
   }
 
-  emit(record) { if (this.running) this.onRecord(record); }
+  emit(record) {
+    if (this.running) this.onRecord(record);
+  }
 
   listDirectories(directory) {
-    try { return fs.readdirSync(directory, { withFileTypes: true }).filter(entry => entry.isDirectory()); }
-    catch { return []; }
+    try {
+      return fs
+        .readdirSync(directory, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory());
+    } catch {
+      return [];
+    }
   }
 
   discover() {
@@ -89,12 +123,16 @@ class KiroDesktopLogMonitor {
           if (stat.isFile() && this.now() - stat.mtimeMs <= MAX_AGE_MS) {
             candidates.push({ filename, sessionId: session.name, stat });
           }
-        } catch { /* A session may disappear during discovery. */ }
+        } catch {
+          /* A session may disappear during discovery. */
+        }
       }
     }
-    candidates.sort((a, b) => b.stat.mtimeMs - a.stat.mtimeMs || a.filename.localeCompare(b.filename));
+    candidates.sort(
+      (a, b) => b.stat.mtimeMs - a.stat.mtimeMs || a.filename.localeCompare(b.filename)
+    );
     const selected = candidates.slice(0, 64);
-    const selectedPaths = new Set(selected.map(entry => entry.filename));
+    const selectedPaths = new Set(selected.map((entry) => entry.filename));
     for (const [filename, file] of this.files) {
       if (selectedPaths.has(filename)) continue;
       this.files.delete(filename);
@@ -108,10 +146,19 @@ class KiroDesktopLogMonitor {
       let file = this.retired.get(candidate.filename);
       this.retired.delete(candidate.filename);
       if (!file) {
-        file = { ...candidate, identity: fileIdentity(candidate.stat), offset: 0, discarding: false };
+        file = {
+          ...candidate,
+          identity: fileIdentity(candidate.stat),
+          offset: 0,
+          discarding: false,
+        };
         if (this.firstDiscovery) {
-          try { this.baseline(file, candidate.stat); }
-          catch (err) { this.log(`Kiro IDE session baseline failed: ${err.message}`); continue; }
+          try {
+            this.baseline(file, candidate.stat);
+          } catch (err) {
+            this.log(`Kiro IDE session baseline failed: ${err.message}`);
+            continue;
+          }
         }
       }
       this.files.set(candidate.filename, file);
@@ -125,8 +172,11 @@ class KiroDesktopLogMonitor {
     const length = Math.min(stat.size, MAX_LINE_BYTES + 1);
     const buffer = Buffer.alloc(length);
     const fd = fs.openSync(file.filename, "r");
-    try { fs.readSync(fd, buffer, 0, length, stat.size - length); }
-    finally { fs.closeSync(fd); }
+    try {
+      fs.readSync(fd, buffer, 0, length, stat.size - length);
+    } finally {
+      fs.closeSync(fd);
+    }
     const newline = buffer.lastIndexOf(10);
     file.offset = newline >= 0 ? stat.size - length + newline + 1 : Math.max(0, stat.size - length);
     file.discarding = newline < 0 && stat.size > MAX_LINE_BYTES;
@@ -136,16 +186,23 @@ class KiroDesktopLogMonitor {
 
   readWorkspace(file) {
     try {
-      const data = JSON.parse(fs.readFileSync(path.join(path.dirname(file.filename), "session.json"), "utf8"));
+      const data = JSON.parse(
+        fs.readFileSync(path.join(path.dirname(file.filename), "session.json"), "utf8")
+      );
       return typeof data.workspacePaths?.[0] === "string" ? data.workspacePaths[0] : "";
-    } catch { return ""; }
+    } catch {
+      return "";
+    }
   }
 
   poll() {
     if (!this.running) return;
     for (const file of this.files.values()) {
-      try { this.readFile(file); }
-      catch (err) { this.log(`Kiro IDE session read failed: ${err.message}`); }
+      try {
+        this.readFile(file);
+      } catch (err) {
+        this.log(`Kiro IDE session read failed: ${err.message}`);
+      }
     }
   }
 
@@ -173,8 +230,12 @@ class KiroDesktopLogMonitor {
       for (let index = 0; index < bytesRead; index++) {
         if (buffer[index] !== 10) continue;
         if (!file.discarding && index - start <= MAX_LINE_BYTES) {
-          const record = parseRecord(buffer.subarray(start, index).toString("utf8"), file.sessionId,
-            cwd, this.startedAt - 5000);
+          const record = parseRecord(
+            buffer.subarray(start, index).toString("utf8"),
+            file.sessionId,
+            cwd,
+            this.startedAt - 5000
+          );
           if (record) this.emit(record);
         }
         file.discarding = false;
@@ -185,7 +246,9 @@ class KiroDesktopLogMonitor {
         file.discarding = true;
         file.offset += bytesRead - start;
       }
-    } finally { fs.closeSync(fd); }
+    } finally {
+      fs.closeSync(fd);
+    }
   }
 }
 

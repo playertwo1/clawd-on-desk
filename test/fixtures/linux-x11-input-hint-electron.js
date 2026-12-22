@@ -28,7 +28,9 @@ app.whenReady().then(() => {
   for (let i = 0; i < ROUNDS; i++) {
     if (hint.applyNoInputHint(missingWindow) === false) refused++;
   }
-  const badWindow = errors.filter((message) => message === "X11 WM_HINTS write failed (error code 3)").length;
+  const badWindow = errors.filter(
+    (message) => message === "X11 WM_HINTS write failed (error code 3)"
+  ).length;
   if (refused !== ROUNDS || badWindow !== ROUNDS) {
     console.error(`refused=${refused} badWindow=${badWindow} first=${errors[0]}`);
     app.exit(1);

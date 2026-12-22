@@ -68,7 +68,8 @@ function sanitizeShadowRecord(record) {
     out.agentSeenBeforeFailure = record.agentSeenBeforeFailure;
   }
   if (record.legacyMetadata) out.legacyMetadata = safeProcessMetadata(record.legacyMetadata);
-  if (record.candidateMetadata) out.candidateMetadata = safeProcessMetadata(record.candidateMetadata);
+  if (record.candidateMetadata)
+    out.candidateMetadata = safeProcessMetadata(record.candidateMetadata);
   if (record.comparison && typeof record.comparison === "object") {
     out.comparison = {};
     for (const key of ["sourcePid", "agentPid", "pidChain", "editor", "all"]) {
@@ -84,12 +85,14 @@ function sanitizeShadowRecord(record) {
 function createWindowsProcessChainShadowLogger(options = {}) {
   const filePath = options.filePath;
   const append = typeof options.append === "function" ? options.append : rotatedAppend;
-  const sampleLimit = Number.isInteger(options.sampleLimit) && options.sampleLimit > 0
-    ? options.sampleLimit
-    : DEFAULT_SAMPLE_LIMIT;
-  const maxBytes = Number.isFinite(options.maxBytes) && options.maxBytes > 0
-    ? Math.floor(options.maxBytes)
-    : DEFAULT_MAX_BYTES;
+  const sampleLimit =
+    Number.isInteger(options.sampleLimit) && options.sampleLimit > 0
+      ? options.sampleLimit
+      : DEFAULT_SAMPLE_LIMIT;
+  const maxBytes =
+    Number.isFinite(options.maxBytes) && options.maxBytes > 0
+      ? Math.floor(options.maxBytes)
+      : DEFAULT_MAX_BYTES;
   const counts = new Map();
 
   return (record) => {

@@ -7,10 +7,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 
-test("theme pickers stay anchored and bounded under real Settings CSS zoom", { timeout: 45_000 }, (t) => {
+test("theme pickers stay anchored and bounded under real Settings CSS zoom", {
+  timeout: 45_000,
+}, (t) => {
   let executable;
-  try { executable = require("electron"); } catch { /* Optional local dependency. */ }
-  if (typeof executable !== "string" || !executable) return t.skip("Electron executable is not installed");
+  try {
+    executable = require("electron");
+  } catch {
+    /* Optional local dependency. */
+  }
+  if (typeof executable !== "string" || !executable)
+    return t.skip("Electron executable is not installed");
   if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
     return t.skip("Electron layout audit needs a display (CI can use xvfb-run)");
   }
@@ -36,7 +43,11 @@ test("theme pickers stay anchored and bounded under real Settings CSS zoom", { t
     assert.ok(path.basename(profile).startsWith("clawd-picker-layout-"));
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-  assert.equal(result.status, 0,
-    [result.error && result.error.message, result.stdout, result.stderr].filter(Boolean).join("\n")
-      || `Electron exited ${result.status}`);
+  assert.equal(
+    result.status,
+    0,
+    [result.error && result.error.message, result.stdout, result.stderr]
+      .filter(Boolean)
+      .join("\n") || `Electron exited ${result.status}`
+  );
 });

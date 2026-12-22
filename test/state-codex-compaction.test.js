@@ -8,27 +8,54 @@ loader.init(path.join(__dirname, "..", "src"));
 
 describe("Codex compaction across desktop conversations", () => {
   let state, ctx, calls, theme, processAlive;
-  const opts = { agentId: "codex", agentPid: 42, sourcePid: 42,
-    codexOriginator: "Codex Desktop", headless: false };
+  const opts = {
+    agentId: "codex",
+    agentPid: 42,
+    sourcePid: 42,
+    codexOriginator: "Codex Desktop",
+    headless: false,
+  };
   const noop = () => {};
   beforeEach(() => {
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
     theme = structuredClone(loader.loadTheme("clawd"));
     calls = [];
     processAlive = true;
-    ctx = { theme, doNotDisturb: false, miniMode: false, miniTransitioning: false,
-      mouseOverPet: false, mouseStillSince: Date.now(), pendingPermissions: [],
-      playSound: name => calls.push(["sound", name]), sendToRenderer: (...args) => calls.push(args), syncHitWin: noop,
-      sendToHitWin: noop, miniPeekIn: noop, miniPeekOut: noop, buildContextMenu: noop,
-      buildTrayMenu: noop, resolvePermissionEntry: noop, dismissPermissionsForDnd: noop,
-      focusTerminalWindow: noop, processKill: () => {
+    ctx = {
+      theme,
+      doNotDisturb: false,
+      miniMode: false,
+      miniTransitioning: false,
+      mouseOverPet: false,
+      mouseStillSince: Date.now(),
+      pendingPermissions: [],
+      playSound: (name) => calls.push(["sound", name]),
+      sendToRenderer: (...args) => calls.push(args),
+      syncHitWin: noop,
+      sendToHitWin: noop,
+      miniPeekIn: noop,
+      miniPeekOut: noop,
+      buildContextMenu: noop,
+      buildTrayMenu: noop,
+      resolvePermissionEntry: noop,
+      dismissPermissionsForDnd: noop,
+      focusTerminalWindow: noop,
+      processKill: () => {
         if (processAlive) return true;
-        const e = new Error("ESRCH"); e.code = "ESRCH"; throw e;
-      }, t: key => key };
+        const e = new Error("ESRCH");
+        e.code = "ESRCH";
+        throw e;
+      },
+      t: (key) => key,
+    };
     state = require("../src/state")(ctx);
   });
-  afterEach(() => { state.cleanup(); mock.timers.reset(); });
-  const send = (id, value, event, extra = {}) => state.updateSession(id, value, event, { ...opts, ...extra });
+  afterEach(() => {
+    state.cleanup();
+    mock.timers.reset();
+  });
+  const send = (id, value, event, extra = {}) =>
+    state.updateSession(id, value, event, { ...opts, ...extra });
 
   it("yields to another conversation's work and completion, then resumes sweeping", () => {
     send("compacting", "sweeping", "PreCompact");
@@ -40,7 +67,7 @@ describe("Codex compaction across desktop conversations", () => {
     send("other", "working", "PostToolUse");
     assert.equal(state.getCurrentState(), "working");
     send("other", "attention", "Stop", { agentId: "claude-code", agentPid: null, sourcePid: null });
-    assert.ok(calls.some(call => call[0] === "sound" && call[1] === "complete"));
+    assert.ok(calls.some((call) => call[0] === "sound" && call[1] === "complete"));
     mock.timers.tick(7000);
     assert.equal(state.getCurrentState(), "sweeping");
     send("compacting", "sweeping", "event_msg:context_compacted");
@@ -54,19 +81,27 @@ describe("Codex compaction across desktop conversations", () => {
   it("plays WorkBuddy completion queued behind sweeping even when compaction finishes first", () => {
     send("compacting", "sweeping", "PreCompact");
     mock.timers.tick(1000);
-    send("workbuddy", "thinking", "UserPromptSubmit", { agentId: "workbuddy", agentPid: 77, sourcePid: 77 });
+    send("workbuddy", "thinking", "UserPromptSubmit", {
+      agentId: "workbuddy",
+      agentPid: 77,
+      sourcePid: 77,
+    });
     send("workbuddy", "attention", "Stop", { agentId: "workbuddy", agentPid: 77, sourcePid: 77 });
     assert.equal(state.deriveSessionBadge(state.sessions.get("workbuddy")), "done");
     mock.timers.tick(1000);
     send("compacting", "sweeping", "event_msg:context_compacted");
     mock.timers.tick(theme.timings.minDisplay.sweeping - 2000);
     assert.equal(state.getCurrentState(), "attention");
-    assert.equal(calls.filter(call => call[0] === "sound" && call[1] === "complete").length, 1);
+    assert.equal(calls.filter((call) => call[0] === "sound" && call[1] === "complete").length, 1);
   });
 
   for (const event of ["PreCompact", "event_msg:context_compacted"]) {
     it(`lets active WorkBuddy work win over a new Codex ${event} cue`, () => {
-      send("workbuddy", "working", "PreToolUse", { agentId: "workbuddy", agentPid: 77, sourcePid: 77 });
+      send("workbuddy", "working", "PreToolUse", {
+        agentId: "workbuddy",
+        agentPid: 77,
+        sourcePid: 77,
+      });
       mock.timers.tick(2000);
       send("compacting", "sweeping", event);
       mock.timers.tick(10000);
@@ -83,7 +118,7 @@ describe("Codex compaction across desktop conversations", () => {
     send("compacting-b", "sweeping", "event_msg:context_compacted");
     mock.timers.tick(theme.timings.minDisplay.sweeping - 2000);
     assert.equal(state.getCurrentState(), "attention");
-    assert.ok(calls.some(call => call[0] === "sound" && call[1] === "complete"));
+    assert.ok(calls.some((call) => call[0] === "sound" && call[1] === "complete"));
     mock.timers.tick(theme.timings.autoReturn.attention);
     assert.equal(state.getCurrentState(), "sweeping");
   });
@@ -98,7 +133,7 @@ describe("Codex compaction across desktop conversations", () => {
     send("workbuddy", "attention", "Stop", buddy);
     mock.timers.tick(theme.timings.minDisplay.working - 100);
     assert.equal(state.getCurrentState(), "attention");
-    assert.equal(calls.filter(call => call[0] === "sound" && call[1] === "complete").length, 1);
+    assert.equal(calls.filter((call) => call[0] === "sound" && call[1] === "complete").length, 1);
   });
 
   it("keeps each compaction independent when two conversations compact", () => {
@@ -119,8 +154,12 @@ describe("Codex compaction across desktop conversations", () => {
     assert.equal(state.resolveDisplayState(), "idle");
   });
 
-  for (const [value, event] of [["working", "PreToolUse"], ["thinking", "UserPromptSubmit"],
-    ["idle", "event_msg:turn_aborted"], ["idle", "SessionStart"]]) {
+  for (const [value, event] of [
+    ["working", "PreToolUse"],
+    ["thinking", "UserPromptSubmit"],
+    ["idle", "event_msg:turn_aborted"],
+    ["idle", "SessionStart"],
+  ]) {
     it(`releases a missed completion when the same conversation emits ${event}`, () => {
       send("first", "sweeping", "PreCompact");
       mock.timers.tick(7000);
@@ -142,12 +181,24 @@ describe("Codex compaction across desktop conversations", () => {
         processAlive = false;
         state.cleanStaleSessions();
       }
-      send("other", "working", "PreToolUse", { agentId: "claude-code", agentPid: null, sourcePid: null });
+      send("other", "working", "PreToolUse", {
+        agentId: "claude-code",
+        agentPid: null,
+        sourcePid: null,
+      });
       mock.timers.tick(7000);
       assert.equal(state.getCurrentState(), "working");
-      send("other", "attention", "Stop", { agentId: "claude-code", agentPid: null, sourcePid: null });
+      send("other", "attention", "Stop", {
+        agentId: "claude-code",
+        agentPid: null,
+        sourcePid: null,
+      });
       mock.timers.tick(7000);
-      assert.equal(state.resolveDisplayState(), "idle", "a released owner must not leave a latent sweep");
+      assert.equal(
+        state.resolveDisplayState(),
+        "idle",
+        "a released owner must not leave a latent sweep"
+      );
     });
   }
 
@@ -184,7 +235,7 @@ describe("Codex compaction across desktop conversations", () => {
   });
 
   it("honors disabled sweeping and DND while tracking the real lifecycle", () => {
-    ctx.isOneshotDisabled = value => value === "sweeping";
+    ctx.isOneshotDisabled = (value) => value === "sweeping";
     send("first", "sweeping", "PreCompact");
     send("other", "working", "PreToolUse");
     assert.equal(state.getCurrentState(), "working");

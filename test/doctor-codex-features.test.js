@@ -9,24 +9,24 @@ const {
 
 describe("Codex hooks feature check", () => {
   it("returns enabled when [features].hooks is true", () => {
-    assert.deepStrictEqual(
-      checkCodexHooksFeatureText("[features]\nhooks = true\n"),
-      { value: "enabled", detail: "hooks=true" }
-    );
+    assert.deepStrictEqual(checkCodexHooksFeatureText("[features]\nhooks = true\n"), {
+      value: "enabled",
+      detail: "hooks=true",
+    });
   });
 
   it("returns disabled when [features].hooks is false", () => {
-    assert.deepStrictEqual(
-      checkCodexHooksFeatureText("[features]\nhooks = false\n"),
-      { value: "disabled", detail: "hooks=false" }
-    );
+    assert.deepStrictEqual(checkCodexHooksFeatureText("[features]\nhooks = false\n"), {
+      value: "disabled",
+      detail: "hooks=false",
+    });
   });
 
   it("falls back to deprecated codex_hooks when hooks is absent", () => {
-    assert.deepStrictEqual(
-      checkCodexHooksFeatureText("[features]\ncodex_hooks = true\n"),
-      { value: "enabled", detail: "codex_hooks=true (deprecated)" }
-    );
+    assert.deepStrictEqual(checkCodexHooksFeatureText("[features]\ncodex_hooks = true\n"), {
+      value: "enabled",
+      detail: "codex_hooks=true (deprecated)",
+    });
   });
 
   it("prefers hooks over deprecated codex_hooks", () => {
@@ -37,10 +37,10 @@ describe("Codex hooks feature check", () => {
   });
 
   it("ignores hooks outside the features table", () => {
-    assert.deepStrictEqual(
-      checkCodexHooksFeatureText("hooks = true\n[other]\nhooks = false\n"),
-      { value: "uncertain", detail: "hooks not found" }
-    );
+    assert.deepStrictEqual(checkCodexHooksFeatureText("hooks = true\n[other]\nhooks = false\n"), {
+      value: "uncertain",
+      detail: "hooks not found",
+    });
   });
 
   it("stops scanning at the next table", () => {
@@ -51,10 +51,10 @@ describe("Codex hooks feature check", () => {
   });
 
   it("returns uncertain for non-boolean hooks values", () => {
-    assert.deepStrictEqual(
-      checkCodexHooksFeatureText("[features]\nhooks = \"true\"\n"),
-      { value: "uncertain", detail: "hooks is not a boolean" }
-    );
+    assert.deepStrictEqual(checkCodexHooksFeatureText('[features]\nhooks = "true"\n'), {
+      value: "uncertain",
+      detail: "hooks is not a boolean",
+    });
   });
 
   it("allows comments around the feature setting", () => {
@@ -65,14 +65,16 @@ describe("Codex hooks feature check", () => {
   });
 
   it("collects Codex trusted hook ids without treating comments in strings as comments", () => {
-    const ids = collectTrustedCodexHookIds([
-      "[features]",
-      "hooks = true",
-      "[hooks.state.'C:\\\\Users\\\\Alice\\\\.codex\\\\hooks.json:stop:0:0'] # trailing comment",
-      'trusted_hash = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
-      '[hooks.state."C:\\\\Users\\\\Alice\\\\#codex\\\\hooks.json:permission_request:0:0"]',
-      'trusted_hash = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"',
-    ].join("\n"));
+    const ids = collectTrustedCodexHookIds(
+      [
+        "[features]",
+        "hooks = true",
+        "[hooks.state.'C:\\\\Users\\\\Alice\\\\.codex\\\\hooks.json:stop:0:0'] # trailing comment",
+        'trusted_hash = "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"',
+        '[hooks.state."C:\\\\Users\\\\Alice\\\\#codex\\\\hooks.json:permission_request:0:0"]',
+        'trusted_hash = "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"',
+      ].join("\n")
+    );
 
     assert.ok(ids.has("C:\\\\Users\\\\Alice\\\\.codex\\\\hooks.json:stop:0:0"));
     assert.ok(ids.has("C:\\Users\\Alice\\#codex\\hooks.json:permission_request:0:0"));
@@ -123,19 +125,22 @@ describe("Codex hooks feature check", () => {
   it("only matches commandWindows markers on Windows", () => {
     const settings = {
       hooks: {
-        PreToolUse: [{ hooks: [{
-          command: '"/node" "/third-party/hook.js"',
-          commandWindows: '& "C:\\node.exe" "C:\\app\\codex-hook.js"',
-        }] }],
+        PreToolUse: [
+          {
+            hooks: [
+              {
+                command: '"/node" "/third-party/hook.js"',
+                commandWindows: '& "C:\\node.exe" "C:\\app\\codex-hook.js"',
+              },
+            ],
+          },
+        ],
       },
     };
 
-    const posixTrust = checkCodexHookTrustText(
-      "",
-      settings,
-      "/home/alice/.codex/hooks.json",
-      { platform: "linux" }
-    );
+    const posixTrust = checkCodexHookTrustText("", settings, "/home/alice/.codex/hooks.json", {
+      platform: "linux",
+    });
     const windowsTrust = checkCodexHookTrustText(
       "",
       settings,
@@ -152,11 +157,17 @@ describe("Codex hooks feature check", () => {
     const hooksPath = "/home/alice/.codex/hooks.json";
     const settings = {
       hooks: {
-        Stop: [{ hooks: [{
-          type: "command",
-          command: '"/node" "/app/hooks/codex-hook.js"',
-          timeout: 30,
-        }] }],
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command: '"/node" "/app/hooks/codex-hook.js"',
+                timeout: 30,
+              },
+            ],
+          },
+        ],
       },
     };
     const hook = settings.hooks.Stop[0].hooks[0];
@@ -164,10 +175,7 @@ describe("Codex hooks feature check", () => {
     hook.command = '"/other-node" "/app/hooks/codex-hook.js"';
 
     const trust = checkCodexHookTrustText(
-      [
-        `[hooks.state.'${hooksPath}:stop:0:0']`,
-        `trusted_hash = "${trustedHash}"`,
-      ].join("\n"),
+      [`[hooks.state.'${hooksPath}:stop:0:0']`, `trusted_hash = "${trustedHash}"`].join("\n"),
       settings,
       hooksPath,
       { platform: "linux" }

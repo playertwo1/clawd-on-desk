@@ -11,11 +11,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { performance } = require("node:perf_hooks");
 
-const {
-  collectHookFiles,
-  pipeEntriesArchiveToWsl,
-  pipeFileToWsl,
-} = require("../src/wsl-deploy");
+const { collectHookFiles, pipeEntriesArchiveToWsl, pipeFileToWsl } = require("../src/wsl-deploy");
 
 const HOOKS_DIR = path.join(__dirname, "..", "hooks");
 
@@ -34,8 +30,11 @@ async function runSequentialBaseline(entries, destDir) {
   const spawn = createLocalBashSpawn(counter);
   const start = performance.now();
   for (const entry of entries) {
-    const res = await pipeFileToWsl("Ubuntu", destDir, entry.relativePath, entry.content, { spawn });
-    if (!res.ok) throw new Error(`sequential baseline failed on ${entry.relativePath}: ${res.error}`);
+    const res = await pipeFileToWsl("Ubuntu", destDir, entry.relativePath, entry.content, {
+      spawn,
+    });
+    if (!res.ok)
+      throw new Error(`sequential baseline failed on ${entry.relativePath}: ${res.error}`);
   }
   const durationMs = performance.now() - start;
   return { spawns: counter.count, durationMs };
@@ -53,7 +52,10 @@ async function runTarStream(entries, destDir) {
 
 async function main() {
   const entries = collectHookFiles(HOOKS_DIR);
-  const totalBytes = entries.reduce((sum, entry) => sum + Buffer.byteLength(entry.content, "utf8"), 0);
+  const totalBytes = entries.reduce(
+    (sum, entry) => sum + Buffer.byteLength(entry.content, "utf8"),
+    0
+  );
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-bench-"));
   const baselineDir = path.join(tempRoot, "baseline");
   const tarDir = path.join(tempRoot, "tar");
@@ -65,7 +67,9 @@ async function main() {
     const baselineFiles = fs.readdirSync(baselineDir).sort();
     const tarFiles = fs.readdirSync(tarDir).sort();
     if (baselineFiles.length !== entries.length || tarFiles.length !== entries.length) {
-      throw new Error(`extracted file count mismatch: baseline=${baselineFiles.length}, tar=${tarFiles.length}, expected=${entries.length}`);
+      throw new Error(
+        `extracted file count mismatch: baseline=${baselineFiles.length}, tar=${tarFiles.length}, expected=${entries.length}`
+      );
     }
 
     const reductionPct = ((baseline.durationMs - streamed.durationMs) / baseline.durationMs) * 100;
@@ -73,10 +77,16 @@ async function main() {
 
     console.log("WSL Deploy Copy Benchmark (local bash transport, full hooks/ payload)");
     console.log(`Payload: ${entries.length} files, ${totalBytes.toLocaleString("en-US")} bytes`);
-    console.log(`Before (sequential pipeFileToWsl):     ${baseline.spawns} spawns, ${baseline.durationMs.toFixed(1)} ms`);
-    console.log(`After  (single pipeEntriesArchiveToWsl): ${streamed.spawns} spawn,  ${streamed.durationMs.toFixed(1)} ms`);
+    console.log(
+      `Before (sequential pipeFileToWsl):     ${baseline.spawns} spawns, ${baseline.durationMs.toFixed(1)} ms`
+    );
+    console.log(
+      `After  (single pipeEntriesArchiveToWsl): ${streamed.spawns} spawn,  ${streamed.durationMs.toFixed(1)} ms`
+    );
     console.log(`Spawn reduction: ${baseline.spawns} -> ${streamed.spawns}`);
-    console.log(`Wall-clock reduction: ${reductionPct.toFixed(1)}% (${speedup.toFixed(1)}x faster)`);
+    console.log(
+      `Wall-clock reduction: ${reductionPct.toFixed(1)}% (${speedup.toFixed(1)}x faster)`
+    );
   } finally {
     fs.rmSync(tempRoot, { recursive: true, force: true });
   }

@@ -8,28 +8,36 @@ const ACCOUNT_DEFAULT_RUNTIME_KEY = "account-default";
 const REMOTE_LAYOUT_VERSION = 1;
 
 const RUNTIME_KEY_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const CONTROL_CHARS_RE = /[\x00-\x1f\x7f]/;
 
 function assertRemoteHome(remoteHome) {
-  if (isWindowsAbsolutePath(remoteHome)
-    && path.win32.normalize(remoteHome) === remoteHome
-    && remoteHome !== path.win32.parse(remoteHome).root) return;
-  if (typeof remoteHome !== "string"
-    || remoteHome.length === 0
-    || CONTROL_CHARS_RE.test(remoteHome)
-    || !path.posix.isAbsolute(remoteHome)
-    || path.posix.normalize(remoteHome) !== remoteHome
-    || remoteHome === "/") {
+  if (
+    isWindowsAbsolutePath(remoteHome) &&
+    path.win32.normalize(remoteHome) === remoteHome &&
+    remoteHome !== path.win32.parse(remoteHome).root
+  )
+    return;
+  if (
+    typeof remoteHome !== "string" ||
+    remoteHome.length === 0 ||
+    CONTROL_CHARS_RE.test(remoteHome) ||
+    !path.posix.isAbsolute(remoteHome) ||
+    path.posix.normalize(remoteHome) !== remoteHome ||
+    remoteHome === "/"
+  ) {
     throw new TypeError("remoteHome must be a normalized absolute POSIX home path");
   }
 }
 
 function isWindowsAbsolutePath(value) {
-  return typeof value === "string"
-    && /^[a-zA-Z]:\\/.test(value)
-    && !CONTROL_CHARS_RE.test(value)
-    && !/[<>"|?*]/.test(value)
-    && !value.slice(2).includes(":");
+  return (
+    typeof value === "string" &&
+    /^[a-zA-Z]:\\/.test(value) &&
+    !CONTROL_CHARS_RE.test(value) &&
+    !/[<>"|?*]/.test(value) &&
+    !value.slice(2).includes(":")
+  );
 }
 
 function assertPosixRemoteLayout(layout) {
@@ -39,9 +47,7 @@ function assertPosixRemoteLayout(layout) {
 }
 
 function toRemoteSftpPath(nativePath) {
-  return isWindowsAbsolutePath(nativePath)
-    ? `/${nativePath.replace(/\\/g, "/")}`
-    : nativePath;
+  return isWindowsAbsolutePath(nativePath) ? `/${nativePath.replace(/\\/g, "/")}` : nativePath;
 }
 
 function remoteLayoutDirectories(layout) {
@@ -74,7 +80,9 @@ function normalizeRemoteRuntimeIdentity({ runtimeMode, runtimeKey } = {}) {
   }
   assertRuntimeKey(runtimeKey);
   if (runtimeKey === ACCOUNT_DEFAULT_RUNTIME_KEY) {
-    throw new TypeError("profile-isolated runtimeKey must not use the reserved account-default key");
+    throw new TypeError(
+      "profile-isolated runtimeKey must not use the reserved account-default key"
+    );
   }
   return {
     runtimeMode: mode,
@@ -105,9 +113,7 @@ function resolveRemoteRuntimeLayout({ runtimeMode, runtimeKey, remoteHome } = {}
     ? remotePath.join(runtimeRoot, "clawd")
     : remotePath.join(remoteHome, ".clawd");
   const binDir = isolated ? remotePath.join(runtimeRoot, "bin") : null;
-  const wrapperEvidenceDir = isolated
-    ? remotePath.join(clawdStateDir, "wrapper-evidence")
-    : null;
+  const wrapperEvidenceDir = isolated ? remotePath.join(clawdStateDir, "wrapper-evidence") : null;
 
   const layout = {
     runtimeMode: identity.runtimeMode,
@@ -130,7 +136,9 @@ function resolveRemoteRuntimeLayout({ runtimeMode, runtimeKey, remoteHome } = {}
     copilotWrapperFile: isolated ? remotePath.join(binDir, "copilot") : null,
     claudeWrapperEvidenceFile: isolated ? remotePath.join(wrapperEvidenceDir, "claude.used") : null,
     codexWrapperEvidenceFile: isolated ? remotePath.join(wrapperEvidenceDir, "codex.used") : null,
-    copilotWrapperEvidenceFile: isolated ? remotePath.join(wrapperEvidenceDir, "copilot.used") : null,
+    copilotWrapperEvidenceFile: isolated
+      ? remotePath.join(wrapperEvidenceDir, "copilot.used")
+      : null,
     identityFile: remotePath.join(claudeHooksDir, "clawd-remote.json"),
     secureMarkerFile: remotePath.join(claudeHooksDir, "clawd-ssh-secure-v1"),
     hostPrefixFile: remotePath.join(claudeHooksDir, "clawd-host-prefix"),
@@ -144,9 +152,7 @@ function resolveRemoteRuntimeLayout({ runtimeMode, runtimeKey, remoteHome } = {}
       : remotePath.join(remoteHome, ".clawd-remote-deploy-account-default.lock"),
     deployStagingDir: remotePath.join(clawdStateDir, "remote-deploy-staging"),
     monitorPidFile: remotePath.join(clawdStateDir, "codex-monitor.pid"),
-    legacyMonitorPidFile: isolated
-      ? null
-      : remotePath.join(remoteHome, ".clawd-codex-monitor.pid"),
+    legacyMonitorPidFile: isolated ? null : remotePath.join(remoteHome, ".clawd-codex-monitor.pid"),
   };
   // Keep the enumerable POSIX layout contract stable for existing consumers.
   // Spread or a JSON round trip drops platform; the POSIX assertion rejects it.
@@ -160,11 +166,10 @@ function collectRemoteLayoutPathSet(layout) {
   }
   const paths = new Set();
   for (const [key, value] of Object.entries(layout)) {
-    if (key !== "remoteHome"
-      && (key.endsWith("Dir")
-      || key.endsWith("File")
-      || key.endsWith("Home")
-      || key === "runtimeRoot")) {
+    if (
+      key !== "remoteHome" &&
+      (key.endsWith("Dir") || key.endsWith("File") || key.endsWith("Home") || key === "runtimeRoot")
+    ) {
       if (typeof value === "string") paths.add(value);
     }
   }

@@ -28,7 +28,8 @@ const {
 } = require("./json-utils");
 
 function resolveCodexHome(options = {}) {
-  if (typeof options.codexDir === "string" && options.codexDir.trim()) return options.codexDir.trim();
+  if (typeof options.codexDir === "string" && options.codexDir.trim())
+    return options.codexDir.trim();
   const env = options.env || process.env;
   if (typeof env.CODEX_HOME === "string" && env.CODEX_HOME.trim()) return env.CODEX_HOME.trim();
   return path.join(options.homeDir || os.homedir(), ".codex");
@@ -56,9 +57,7 @@ const CODEX_STABLE_HOOK_DIRNAME = "clawd-hooks";
 const CODEX_STABLE_LAUNCHER_VERSION = 3;
 const CODEX_STABLE_LAUNCHER_SIGNATURE = "clawd-codex-stable-launcher-v3";
 const CODEX_STABLE_WINDOWS_RUN_SIGNATURE = "clawd-codex-stable-windows-run-v1";
-const LEGACY_CODEX_STABLE_LAUNCHER_SIGNATURES = new Set([
-  "clawd-codex-stable-launcher-v2",
-]);
+const LEGACY_CODEX_STABLE_LAUNCHER_SIGNATURES = new Set(["clawd-codex-stable-launcher-v2"]);
 const CODEX_STABLE_GENERATION_PREFIX = "clawd-generation:";
 
 function stableCodexHookPaths(codexDir, options = {}) {
@@ -136,7 +135,9 @@ function buildStableCodexHookLauncherSource(options = {}) {
   const envEntries = filterCommandEnvEntries(options.env);
 
   if (platform === "win32") {
-    throw new Error("Windows stable Codex hooks use a data-sidecar dispatcher, not a .ps1 launcher");
+    throw new Error(
+      "Windows stable Codex hooks use a data-sidecar dispatcher, not a .ps1 launcher"
+    );
   }
 
   const body = [
@@ -173,39 +174,49 @@ function writeTextIfChanged(filePath, content, mode = 0o600) {
 }
 
 function stableManifestBinding(record) {
-  return crypto.createHash("sha256").update(JSON.stringify({
-    managedBy: record.managedBy,
-    version: record.version,
-    platform: record.platform,
-    mode: record.mode,
-    nodeBin: record.nodeBin,
-    target: record.target,
-    args: record.args,
-    env: record.env,
-    generation: record.generation,
-  })).digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify({
+        managedBy: record.managedBy,
+        version: record.version,
+        platform: record.platform,
+        mode: record.mode,
+        nodeBin: record.nodeBin,
+        target: record.target,
+        args: record.args,
+        env: record.env,
+        generation: record.generation,
+      })
+    )
+    .digest("hex");
 }
 
 function legacyStableManifestBinding(record) {
-  return crypto.createHash("sha256").update(JSON.stringify({
-    managedBy: record.managedBy,
-    version: record.version,
-    platform: record.platform,
-    mode: record.mode,
-    nodeBin: record.nodeBin,
-    target: record.target,
-    generation: record.generation,
-  })).digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify({
+        managedBy: record.managedBy,
+        version: record.version,
+        platform: record.platform,
+        mode: record.mode,
+        nodeBin: record.nodeBin,
+        target: record.target,
+        generation: record.generation,
+      })
+    )
+    .digest("hex");
 }
 
 function isStableManifestEnv(value) {
   return !!(
-    value
-    && typeof value === "object"
-    && !Array.isArray(value)
-    && Object.entries(value).every(([key, entry]) => (
-      /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && typeof entry === "string"
-    ))
+    value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    Object.entries(value).every(
+      ([key, entry]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && typeof entry === "string"
+    )
   );
 }
 
@@ -214,23 +225,24 @@ function readStableCodexHookManifest(manifestPath, options = {}) {
   try {
     const record = JSON.parse(fsApi.readFileSync(manifestPath, "utf8"));
     if (
-      !record
-      || record.managedBy !== "clawd-on-desk"
-      || record.version !== CODEX_STABLE_LAUNCHER_VERSION
-      || !["win32", "posix"].includes(record.platform)
-      || !["native", "windows-interop"].includes(record.mode)
-      || (record.platform === "win32" && record.mode !== "native")
-      || typeof record.nodeBin !== "string"
-      || !record.nodeBin.trim()
-      || typeof record.target !== "string"
-      || !record.target.trim()
-      || !Array.isArray(record.args)
-      || !record.args.every((entry) => typeof entry === "string")
-      || !isStableManifestEnv(record.env)
-      || !/^[a-f0-9]{64}$/.test(String(record.generation || ""))
-      || !/^[a-f0-9]{64}$/.test(String(record.binding || ""))
-      || record.binding !== stableManifestBinding(record)
-    ) return { ok: false, issue: "stable-manifest-invalid", record: null };
+      !record ||
+      record.managedBy !== "clawd-on-desk" ||
+      record.version !== CODEX_STABLE_LAUNCHER_VERSION ||
+      !["win32", "posix"].includes(record.platform) ||
+      !["native", "windows-interop"].includes(record.mode) ||
+      (record.platform === "win32" && record.mode !== "native") ||
+      typeof record.nodeBin !== "string" ||
+      !record.nodeBin.trim() ||
+      typeof record.target !== "string" ||
+      !record.target.trim() ||
+      !Array.isArray(record.args) ||
+      !record.args.every((entry) => typeof entry === "string") ||
+      !isStableManifestEnv(record.env) ||
+      !/^[a-f0-9]{64}$/.test(String(record.generation || "")) ||
+      !/^[a-f0-9]{64}$/.test(String(record.binding || "")) ||
+      record.binding !== stableManifestBinding(record)
+    )
+      return { ok: false, issue: "stable-manifest-invalid", record: null };
     return { ok: true, record };
   } catch (err) {
     return {
@@ -246,20 +258,21 @@ function readLegacyStableCodexHookManifest(manifestPath, options = {}) {
   try {
     const record = JSON.parse(fsApi.readFileSync(manifestPath, "utf8"));
     if (
-      !record
-      || record.managedBy !== "clawd-on-desk"
-      || record.version !== 2
-      || !["win32", "posix"].includes(record.platform)
-      || !["native", "windows-interop"].includes(record.mode)
-      || (record.platform === "win32" && record.mode !== "native")
-      || typeof record.nodeBin !== "string"
-      || !record.nodeBin.trim()
-      || typeof record.target !== "string"
-      || !record.target.trim()
-      || !/^[a-f0-9]{64}$/.test(String(record.generation || ""))
-      || !/^[a-f0-9]{64}$/.test(String(record.binding || ""))
-      || record.binding !== legacyStableManifestBinding(record)
-    ) return { ok: false, record: null };
+      !record ||
+      record.managedBy !== "clawd-on-desk" ||
+      record.version !== 2 ||
+      !["win32", "posix"].includes(record.platform) ||
+      !["native", "windows-interop"].includes(record.mode) ||
+      (record.platform === "win32" && record.mode !== "native") ||
+      typeof record.nodeBin !== "string" ||
+      !record.nodeBin.trim() ||
+      typeof record.target !== "string" ||
+      !record.target.trim() ||
+      !/^[a-f0-9]{64}$/.test(String(record.generation || "")) ||
+      !/^[a-f0-9]{64}$/.test(String(record.binding || "")) ||
+      record.binding !== legacyStableManifestBinding(record)
+    )
+      return { ok: false, record: null };
     return { ok: true, record };
   } catch {
     return { ok: false, record: null };
@@ -272,10 +285,11 @@ function readExistingStableCodexNodeBin(codexDir, platform, options = {}) {
   const manifest = current.ok ? current : readLegacyStableCodexHookManifest(paths.manifestPath);
   const expectedPlatform = platform === "win32" ? "win32" : "posix";
   if (
-    !manifest.ok
-    || manifest.record.platform !== expectedPlatform
-    || manifest.record.mode !== "native"
-  ) return null;
+    !manifest.ok ||
+    manifest.record.platform !== expectedPlatform ||
+    manifest.record.mode !== "native"
+  )
+    return null;
   const nodeBin = manifest.record.nodeBin.trim();
   return nodeBin || null;
 }
@@ -314,9 +328,9 @@ function buildStableWindowsRunSource(spec) {
     CODEX_STABLE_WINDOWS_RUN_SIGNATURE,
     encodeStableWindowsRunValue(spec.nodeBin),
     encodeStableWindowsRunValue(spec.target),
-    ...filterCommandEnvEntries(spec.env).map(([key, value]) => (
-      `E${encodeStableWindowsRunValue(key)}.${encodeStableWindowsRunValue(value)}`
-    )),
+    ...filterCommandEnvEntries(spec.env).map(
+      ([key, value]) => `E${encodeStableWindowsRunValue(key)}.${encodeStableWindowsRunValue(value)}`
+    ),
     "",
   ].join("\n");
 }
@@ -392,9 +406,10 @@ function removeOwnedLegacyWindowsLauncher(launcherPath) {
     const firstLine = source.replace(/\r\n/g, "\n").split("\n")[0];
     const signature = firstLine.startsWith("# ") ? firstLine.slice(2) : "";
     if (
-      signature !== CODEX_STABLE_LAUNCHER_SIGNATURE
-      && !LEGACY_CODEX_STABLE_LAUNCHER_SIGNATURES.has(signature)
-    ) return false;
+      signature !== CODEX_STABLE_LAUNCHER_SIGNATURE &&
+      !LEGACY_CODEX_STABLE_LAUNCHER_SIGNATURES.has(signature)
+    )
+      return false;
     fs.unlinkSync(launcherPath);
     return true;
   } catch (err) {
@@ -419,9 +434,9 @@ function materializeStableCodexHookLauncher(entryPath, options = {}) {
       paths.windowsRunPath,
       paths.windowsManifestPath,
       {
-      nodeBin,
-      target,
-      env: options.env,
+        nodeBin,
+        target,
+        env: options.env,
       }
     );
     removeOwnedLegacyWindowsLauncher(paths.legacyWindowsLauncherPath);
@@ -432,8 +447,8 @@ function materializeStableCodexHookLauncher(entryPath, options = {}) {
     let posix = null;
     let posixPreserved = false;
     if (
-      (existingPosix.ok && existingPosix.record.mode === "native")
-      || (legacyPosix.ok && legacyPosix.record.mode === "native")
+      (existingPosix.ok && existingPosix.record.mode === "native") ||
+      (legacyPosix.ok && legacyPosix.record.mode === "native")
     ) {
       // A WSL/Linux installer owns the POSIX launcher in a shared CODEX_HOME.
       // Windows startup sync must never point it back at a Windows-only target.
@@ -443,31 +458,34 @@ function materializeStableCodexHookLauncher(entryPath, options = {}) {
       // Preserve it so a POSIX installer can inspect or repair its own artifact.
       posixPreserved = true;
     } else {
-      const posixNodeBin = windowsPathToWslPath(nodeBin)
-        || (/^[\\/]{2}/.test(nodeBin) ? "node.exe" : (/\.exe$/i.test(nodeBin) ? nodeBin : `${nodeBin}.exe`));
+      const posixNodeBin =
+        windowsPathToWslPath(nodeBin) ||
+        (/^[\\/]{2}/.test(nodeBin)
+          ? "node.exe"
+          : /\.exe$/i.test(nodeBin)
+            ? nodeBin
+            : `${nodeBin}.exe`);
       const posixHealthTarget = windowsPathToWslPath(target) || target;
-      posix = writeStableCodexHookLauncher(
-        paths.posixLauncherPath,
-        paths.posixManifestPath,
-        {
-          platform: "linux",
-          mode: "windows-interop",
-          nodeBin: posixNodeBin,
-          target: target.replace(/\\/g, "/"),
-          args: [CODEX_WSL_INTEROP_ARG],
-          healthNodeBin: posixNodeBin,
-          healthTarget: posixHealthTarget,
-        }
-      );
+      posix = writeStableCodexHookLauncher(paths.posixLauncherPath, paths.posixManifestPath, {
+        platform: "linux",
+        mode: "windows-interop",
+        nodeBin: posixNodeBin,
+        target: target.replace(/\\/g, "/"),
+        args: [CODEX_WSL_INTEROP_ARG],
+        healthNodeBin: posixNodeBin,
+        healthTarget: posixHealthTarget,
+      });
     }
     return { ...paths, platform, target, nodeBin, windows, posix, posixPreserved };
   }
 
-  const posix = writeStableCodexHookLauncher(
-    paths.posixLauncherPath,
-    paths.posixManifestPath,
-    { platform, mode: "native", nodeBin, target, env: options.env }
-  );
+  const posix = writeStableCodexHookLauncher(paths.posixLauncherPath, paths.posixManifestPath, {
+    platform,
+    mode: "native",
+    nodeBin,
+    target,
+    env: options.env,
+  });
   return { ...paths, platform, target, nodeBin, windows: null, posix, posixPreserved: false };
 }
 
@@ -525,25 +543,34 @@ function inspectStableCodexHookCommand(command, options = {}) {
   let launcherPath = extractStableCodexHookLauncherPath(command, platform);
   let directWindowsCommand = false;
   if (
-    !launcherPath
-    && platform === "win32"
-    && options.codexDir
-    && String(command || "").trim().endsWith(` ${CODEX_WINDOWS_STABLE_ARG}`)
+    !launcherPath &&
+    platform === "win32" &&
+    options.codexDir &&
+    String(command || "")
+      .trim()
+      .endsWith(` ${CODEX_WINDOWS_STABLE_ARG}`)
   ) {
     const paths = stableCodexHookPaths(options.codexDir, { ...options, platform });
     launcherPath = paths.windowsRunPath;
     directWindowsCommand = true;
   }
   if (!launcherPath) return { matched: false };
-  const manifestPath = platform === "win32"
-    ? path.join(path.dirname(launcherPath), "codex-hook.windows.json")
-    : path.join(path.dirname(launcherPath), "codex-hook.posix.json");
+  const manifestPath =
+    platform === "win32"
+      ? path.join(path.dirname(launcherPath), "codex-hook.windows.json")
+      : path.join(path.dirname(launcherPath), "codex-hook.posix.json");
   if (platform === "win32") {
     let source;
     try {
       source = fsApi.readFileSync(launcherPath, "utf8");
     } catch {
-      return { matched: true, ok: false, issue: "stable-launcher-missing", launcherPath, manifestPath };
+      return {
+        matched: true,
+        ok: false,
+        issue: "stable-launcher-missing",
+        launcherPath,
+        manifestPath,
+      };
     }
     const launcher = inspectStableWindowsRunSource(source);
     if (!launcher.ok) {
@@ -563,11 +590,11 @@ function inspectStableCodexHookCommand(command, options = {}) {
       };
     }
     if (
-      launcher.generation !== manifest.record.generation
-      || launcher.nodeBin !== manifest.record.nodeBin
-      || launcher.target !== manifest.record.target
-      || JSON.stringify(launcher.env) !== JSON.stringify(manifest.record.env)
-      || manifest.record.args.length !== 0
+      launcher.generation !== manifest.record.generation ||
+      launcher.nodeBin !== manifest.record.nodeBin ||
+      launcher.target !== manifest.record.target ||
+      JSON.stringify(launcher.env) !== JSON.stringify(manifest.record.env) ||
+      manifest.record.args.length !== 0
     ) {
       return {
         matched: true,
@@ -578,12 +605,13 @@ function inspectStableCodexHookCommand(command, options = {}) {
       };
     }
     if (
-      directWindowsCommand
-      && command !== `${buildCodexHookCommand(
-        manifest.record.nodeBin,
-        manifest.record.target,
-        "win32"
-      )} ${CODEX_WINDOWS_STABLE_ARG}`
+      directWindowsCommand &&
+      command !==
+        `${buildCodexHookCommand(
+          manifest.record.nodeBin,
+          manifest.record.target,
+          "win32"
+        )} ${CODEX_WINDOWS_STABLE_ARG}`
     ) {
       return {
         matched: true,
@@ -608,16 +636,29 @@ function inspectStableCodexHookCommand(command, options = {}) {
   try {
     source = fsApi.readFileSync(launcherPath, "utf8");
   } catch {
-    return { matched: true, ok: false, issue: "stable-launcher-missing", launcherPath, manifestPath };
+    return {
+      matched: true,
+      ok: false,
+      issue: "stable-launcher-missing",
+      launcherPath,
+      manifestPath,
+    };
   }
   const launcher = inspectStableLauncherSource(source, platform);
   if (!launcher.ok) {
     return { matched: true, ok: false, issue: launcher.issue, launcherPath, manifestPath };
   }
   const manifest = readStableCodexHookManifest(manifestPath, { fs: fsApi });
-  if (!manifest.ok) return { matched: true, ok: false, issue: manifest.issue, launcherPath, manifestPath };
+  if (!manifest.ok)
+    return { matched: true, ok: false, issue: manifest.issue, launcherPath, manifestPath };
   if (manifest.record.platform !== (platform === "win32" ? "win32" : "posix")) {
-    return { matched: true, ok: false, issue: "stable-manifest-platform", launcherPath, manifestPath };
+    return {
+      matched: true,
+      ok: false,
+      issue: "stable-manifest-platform",
+      launcherPath,
+      manifestPath,
+    };
   }
   if (launcher.generation !== manifest.record.generation) {
     return { matched: true, ok: false, issue: "stable-launcher-stale", launcherPath, manifestPath };
@@ -657,7 +698,7 @@ function removeStableCodexHookLauncher(options = {}) {
       windowsRun: false,
     },
   ];
-  for (const { launcherPath, manifestPath, platform, ownedHint, windowsRun } of pairs) {
+  for (const { launcherPath, manifestPath, ownedHint, windowsRun } of pairs) {
     let launcherOwned = false;
     if (launcherPath) {
       try {
@@ -667,8 +708,9 @@ function removeStableCodexHookLauncher(options = {}) {
           launcherOwned = lines[0] === CODEX_STABLE_WINDOWS_RUN_SIGNATURE;
         } else {
           const signature = lines[1] && lines[1].startsWith("# ") ? lines[1].slice(2) : "";
-          launcherOwned = signature === CODEX_STABLE_LAUNCHER_SIGNATURE
-            || LEGACY_CODEX_STABLE_LAUNCHER_SIGNATURES.has(signature);
+          launcherOwned =
+            signature === CODEX_STABLE_LAUNCHER_SIGNATURE ||
+            LEGACY_CODEX_STABLE_LAUNCHER_SIGNATURES.has(signature);
         }
         if (launcherOwned) {
           fs.unlinkSync(launcherPath);
@@ -692,7 +734,9 @@ function removeStableCodexHookLauncher(options = {}) {
     }
   }
 
-  try { fs.rmdirSync(paths.stableDir); } catch {}
+  try {
+    fs.rmdirSync(paths.stableDir);
+  } catch {}
   return {
     changed: launcherRemoved > 0 || manifestRemoved > 0,
     launcherRemoved,
@@ -749,10 +793,13 @@ function buildCodexHookPosixInteropCommand(nodeBin, hookScript, options = {}) {
   // A UNC node path (\\server\share\node.exe or //server/share/node.exe)
   // has no /mnt translation and a POSIX shell cannot exec the raw Windows
   // form — fall back to bare node.exe resolved through the interop PATH.
-  const posixNodeBin = wslNodeBin
-    || (/^[\\/]{2}/.test(String(nodeBin))
+  const posixNodeBin =
+    wslNodeBin ||
+    (/^[\\/]{2}/.test(String(nodeBin))
       ? "node.exe"
-      : (/\.exe$/i.test(String(nodeBin)) ? nodeBin : `${nodeBin}.exe`));
+      : /\.exe$/i.test(String(nodeBin))
+        ? nodeBin
+        : `${nodeBin}.exe`);
   return `${formatNodeHookCommand(posixNodeBin, hookScript, { platform: "linux", wslDistro: options.wslDistro })} ${CODEX_WSL_INTEROP_ARG}`;
 }
 
@@ -762,8 +809,9 @@ function quotePosixEnvValue(value) {
 
 function filterCommandEnvEntries(env) {
   if (!env || typeof env !== "object") return [];
-  return Object.entries(env)
-    .filter(([key, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && value !== undefined && value !== null);
+  return Object.entries(env).filter(
+    ([key, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && value !== undefined && value !== null
+  );
 }
 
 function withCommandEnv(command, env, platform = process.platform) {
@@ -777,9 +825,7 @@ function withCommandEnv(command, env, platform = process.platform) {
     return `${prefix}; ${command}`;
   }
 
-  const prefix = entries
-    .map(([key, value]) => `${key}=${quotePosixEnvValue(value)}`)
-    .join(" ");
+  const prefix = entries.map(([key, value]) => `${key}=${quotePosixEnvValue(value)}`).join(" ");
   return `${prefix} ${command}`;
 }
 
@@ -899,9 +945,7 @@ function findFeatureAssignments(lines, start, end) {
 
 function removeFeatureLines(lines, indices, keepIndex = -1) {
   let changed = false;
-  const unique = [...new Set(indices)]
-    .filter((index) => index !== keepIndex)
-    .sort((a, b) => b - a);
+  const unique = [...new Set(indices)].filter((index) => index !== keepIndex).sort((a, b) => b - a);
   for (const index of unique) {
     lines.splice(index, 1);
     changed = true;
@@ -980,10 +1024,15 @@ function ensureCodexHooksFeature(configPath, options = {}) {
       let warning = null;
       if (!found.hooks.value) {
         if (force) {
-          lines[found.hooks.index] = setFeatureBoolean(lines[found.hooks.index], CODEX_HOOKS_FEATURE_KEY, true);
+          lines[found.hooks.index] = setFeatureBoolean(
+            lines[found.hooks.index],
+            CODEX_HOOKS_FEATURE_KEY,
+            true
+          );
           changed = true;
         } else {
-          warning = "config.toml already has [features].hooks = false; leaving Codex hooks disabled.";
+          warning =
+            "config.toml already has [features].hooks = false; leaving Codex hooks disabled.";
         }
       }
       changed = removeFeatureLines(lines, found.legacyIndices, found.hooks.index) || changed;
@@ -994,14 +1043,19 @@ function ensureCodexHooksFeature(configPath, options = {}) {
     if (found.hooksNonBoolean) {
       return {
         changed: false,
-        warning: "config.toml already has [features].hooks, but it is not a boolean; leaving it unchanged.",
+        warning:
+          "config.toml already has [features].hooks, but it is not a boolean; leaving it unchanged.",
       };
     }
 
     if (found.legacy) {
       const targetValue = force ? true : found.legacy.value;
       lines[found.legacy.index] = setFeatureBoolean(
-        replaceFeatureKey(lines[found.legacy.index], LEGACY_CODEX_HOOKS_FEATURE_KEY, CODEX_HOOKS_FEATURE_KEY),
+        replaceFeatureKey(
+          lines[found.legacy.index],
+          LEGACY_CODEX_HOOKS_FEATURE_KEY,
+          CODEX_HOOKS_FEATURE_KEY
+        ),
         CODEX_HOOKS_FEATURE_KEY,
         targetValue
       );
@@ -1018,7 +1072,8 @@ function ensureCodexHooksFeature(configPath, options = {}) {
     if (found.legacyNonBoolean) {
       return {
         changed: false,
-        warning: "config.toml already has [features].codex_hooks, but it is not a boolean; leaving it unchanged.",
+        warning:
+          "config.toml already has [features].codex_hooks, but it is not a boolean; leaving it unchanged.",
       };
     }
 
@@ -1041,9 +1096,9 @@ function ensureCodexHooksFeature(configPath, options = {}) {
 function hookMatchesCodexMarker(hook, marker, includeWindowsVariant) {
   return (
     (typeof hook.command === "string" && commandMatchesMarker(hook.command, marker)) ||
-    (includeWindowsVariant === true
-      && typeof hook.commandWindows === "string"
-      && commandMatchesMarker(hook.commandWindows, marker))
+    (includeWindowsVariant === true &&
+      typeof hook.commandWindows === "string" &&
+      commandMatchesMarker(hook.commandWindows, marker))
   );
 }
 
@@ -1099,8 +1154,8 @@ function extractExistingWindowsNodeBin(settings, marker) {
 function removeCodexCommandHooks(entries, predicate) {
   if (!Array.isArray(entries)) return { entries, removed: 0, changed: false };
   const hookMatches = (hook) =>
-    (typeof hook.command === "string" && predicate(hook.command))
-    || (typeof hook.commandWindows === "string" && predicate(hook.commandWindows));
+    (typeof hook.command === "string" && predicate(hook.command)) ||
+    (typeof hook.commandWindows === "string" && predicate(hook.commandWindows));
 
   let removed = 0;
   let changed = false;
@@ -1137,10 +1192,11 @@ function removeCodexCommandHooks(entries, predicate) {
     }
 
     if (
-      nextHooks.length === 0
-      && typeof entry.command !== "string"
-      && typeof entry.commandWindows !== "string"
-    ) continue;
+      nextHooks.length === 0 &&
+      typeof entry.command !== "string" &&
+      typeof entry.commandWindows !== "string"
+    )
+      continue;
     nextEntries.push({ ...entry, hooks: nextHooks });
   }
 
@@ -1157,9 +1213,13 @@ function unquotePowerShellDoubleQuoted(value) {
 // order. A flag hidden in a path or in an extra argument never matches.
 function parseWindowsRemoteCodexInteropCommand(command) {
   if (typeof command !== "string" || /[\r\n\0]/.test(command)) return null;
-  const match = /^"((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)" --clawd-wsl-interop --clawd-ssh-remote$/.exec(command);
+  const match =
+    /^"((?:[^"\\]|\\.)*)" "((?:[^"\\]|\\.)*)" --clawd-wsl-interop --clawd-ssh-remote$/.exec(
+      command
+    );
   if (!match) return null;
-  if (/[$`\u201C\u201D\u201E]/.test(match[1]) || /[$`\u201C\u201D\u201E]/.test(match[2])) return null;
+  if (/[$`\u201C\u201D\u201E]/.test(match[1]) || /[$`\u201C\u201D\u201E]/.test(match[2]))
+    return null;
   return {
     nodeBin: unquotePowerShellDoubleQuoted(match[1]),
     script: unquotePowerShellDoubleQuoted(match[2]),
@@ -1176,8 +1236,11 @@ function isOwnedWindowsRemoteCodexCommand(command, options = {}) {
   const parsed = parseWindowsRemoteCodexInteropCommand(command);
   if (!parsed) return null;
   const scriptName = options.scriptName || "codex-hook.js";
-  if (normalizeHookScriptPath(parsed.script, "win32")
-    !== remoteHookScriptKey(options.hooksDir, scriptName, "win32")) return null;
+  if (
+    normalizeHookScriptPath(parsed.script, "win32") !==
+    remoteHookScriptKey(options.hooksDir, scriptName, "win32")
+  )
+    return null;
   return parsed;
 }
 
@@ -1192,7 +1255,10 @@ function parseLocalStableWindowsCodexCommand(command) {
 }
 
 function codexScriptBasename(value) {
-  return String(value || "").replace(/\\/g, "/").split("/").pop();
+  return String(value || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop();
 }
 
 // Windows paths are case-insensitive, so local-entry recognition must be too.
@@ -1209,11 +1275,11 @@ function classifyWindowsCodexField(command, context) {
 
   const native = parsePowerShellEnvCommand(command);
   if (
-    native
-    && native.args.length === 3
-    && native.args[2] === CODEX_SSH_REMOTE_ARG
-    && normalizeHookScriptPath(native.args[1], "win32")
-      === remoteHookScriptKey(context.hooksDir, context.scriptName, "win32")
+    native &&
+    native.args.length === 3 &&
+    native.args[2] === CODEX_SSH_REMOTE_ARG &&
+    normalizeHookScriptPath(native.args[1], "win32") ===
+      remoteHookScriptKey(context.hooksDir, context.scriptName, "win32")
   ) {
     return "ours";
   }
@@ -1224,12 +1290,12 @@ function classifyWindowsCodexField(command, context) {
   }
 
   if (
-    native
-    && native.args.length >= 2
-    && isCodexScriptName(native.args[1], context.scriptName)
-    && !native.args.includes(CODEX_SSH_REMOTE_ARG)
-    && normalizeHookScriptPath(native.args[1], "win32")
-      !== remoteHookScriptKey(context.hooksDir, context.scriptName, "win32")
+    native &&
+    native.args.length >= 2 &&
+    isCodexScriptName(native.args[1], context.scriptName) &&
+    !native.args.includes(CODEX_SSH_REMOTE_ARG) &&
+    normalizeHookScriptPath(native.args[1], "win32") !==
+      remoteHookScriptKey(context.hooksDir, context.scriptName, "win32")
   ) {
     return "local";
   }
@@ -1241,9 +1307,9 @@ function classifyPosixCodexField(command, context) {
   if (typeof command !== "string") return "missing";
   const parsed = parseWindowsRemoteCodexInteropCommand(command);
   if (
-    parsed
-    && normalizeHookScriptPath(parsed.script, "win32")
-      === remoteHookScriptKey(context.hooksDir, context.scriptName, "win32")
+    parsed &&
+    normalizeHookScriptPath(parsed.script, "win32") ===
+      remoteHookScriptKey(context.hooksDir, context.scriptName, "win32")
   ) {
     return "ours";
   }
@@ -1317,8 +1383,8 @@ function assertWindowsRemoteCodexOwnership(settings, events, context) {
       const classification = classifyWindowsRemoteCodexHook(item.hook, context);
       if (classification !== "conflict" && classification !== "unknown-clawd") continue;
       throw new Error(
-        `${CODEX_WINDOWS_REMOTE_OWNERSHIP_CONFLICT}: ${event} has a ${classification} Codex hook; `
-        + "refusing to install remote hooks until that entry is resolved"
+        `${CODEX_WINDOWS_REMOTE_OWNERSHIP_CONFLICT}: ${event} has a ${classification} Codex hook; ` +
+          "refusing to install remote hooks until that entry is resolved"
       );
     }
   }
@@ -1359,20 +1425,22 @@ function registerWindowsRemoteEvent(entries, desired, context) {
       changed = true;
       continue;
     }
-    if (!Array.isArray(entry.hooks) || !entry.hooks.some((hook) => removeHooks.has(hook))) continue;
-    entry.hooks = entry.hooks.filter((hook) => !removeHooks.has(hook));
+    if (!Array.isArray(entry.hooks) || !entry.hooks.some((item) => removeHooks.has(item))) continue;
+    entry.hooks = entry.hooks.filter((item) => !removeHooks.has(item));
     changed = true;
     dropEmptiedHookGroup(entries, i, entry);
   }
 
   if (!keep) {
     entries.push({
-      hooks: [{
-        type: "command",
-        command: desired.command,
-        commandWindows: desired.commandWindows,
-        timeout: desired.timeout,
-      }],
+      hooks: [
+        {
+          type: "command",
+          command: desired.command,
+          commandWindows: desired.commandWindows,
+          timeout: desired.timeout,
+        },
+      ],
     });
     return { added: 1, updated: 0, skipped: 0, changed: true };
   }
@@ -1403,7 +1471,7 @@ function registerWindowsRemoteEvent(entries, desired, context) {
 function hooksFileHasUtf8Bom(filePath) {
   try {
     const buffer = fs.readFileSync(filePath);
-    return buffer.length >= 3 && buffer[0] === 0xEF && buffer[1] === 0xBB && buffer[2] === 0xBF;
+    return buffer.length >= 3 && buffer[0] === 0xef && buffer[1] === 0xbb && buffer[2] === 0xbf;
   } catch {
     return false;
   }
@@ -1413,11 +1481,13 @@ function registerCodexCommandHooks(options = {}) {
   const marker = options.marker;
   const scriptName = options.scriptName || marker;
   const events = Array.isArray(options.events) ? options.events : CODEX_HOOK_EVENTS;
-  if (!marker || !scriptName) throw new Error("registerCodexCommandHooks requires marker and scriptName");
+  if (!marker || !scriptName)
+    throw new Error("registerCodexCommandHooks requires marker and scriptName");
 
   const { codexDir, hooksPath, configPath } = getCodexPaths(options);
   if (!options.hooksPath && !options.codexDir && !fs.existsSync(codexDir)) {
-    if (!options.silent) console.log("Clawd: ~/.codex/ not found - skipping Codex hook registration");
+    if (!options.silent)
+      console.log("Clawd: ~/.codex/ not found - skipping Codex hook registration");
     return { added: 0, skipped: 0, updated: 0, configChanged: false, warnings: [] };
   }
 
@@ -1425,8 +1495,8 @@ function registerCodexCommandHooks(options = {}) {
   const hostPlatform = options.platform || process.platform;
   const isWindowsHost = hostPlatform === "win32";
   const processEnv = options.processEnv || process.env;
-  const sshSecureRemote = options.remote === true
-    && (options.sshRemote === true || processEnv.CLAWD_SSH_REMOTE === "1");
+  const sshSecureRemote =
+    options.remote === true && (options.sshRemote === true || processEnv.CLAWD_SSH_REMOTE === "1");
   const windowsRemoteOwned = isWindowsHost && options.remote === true;
   const windowsRemoteSecure = windowsRemoteOwned && sshSecureRemote;
   let feature = null;
@@ -1440,13 +1510,15 @@ function registerCodexCommandHooks(options = {}) {
     if (feature.warning) warnings.push(feature.warning);
   }
   let settings = readJsonIfPresent(hooksPath, "hooks.json");
-  if (windowsRemoteSecure && (!settings || typeof settings !== "object" || Array.isArray(settings))) settings = {};
+  if (windowsRemoteSecure && (!settings || typeof settings !== "object" || Array.isArray(settings)))
+    settings = {};
   const hooksHadUtf8Bom = isWindowsHost && hooksFileHasUtf8Bom(hooksPath);
   let hookScript = asarUnpackedPath(path.resolve(__dirname, scriptName).replace(/\\/g, "/"));
   if (hostPlatform === "linux" && processEnv.APPIMAGE) {
-    const extraEntryPaths = scriptName === "codex-hook.js"
-      ? [asarUnpackedPath(path.resolve(__dirname, "auto-start.js").replace(/\\/g, "/"))]
-      : [];
+    const extraEntryPaths =
+      scriptName === "codex-hook.js"
+        ? [asarUnpackedPath(path.resolve(__dirname, "auto-start.js").replace(/\\/g, "/"))]
+        : [];
     hookScript = materializeAppImageHookScript(hookScript, {
       appImagePath: processEnv.APPIMAGE,
       homeDir: options.homeDir,
@@ -1456,9 +1528,10 @@ function registerCodexCommandHooks(options = {}) {
     }).replace(/\\/g, "/");
   }
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const stableNodeBin = options.stableLauncher === true
-    ? readExistingStableCodexNodeBin(codexDir, hostPlatform, options)
-    : null;
+  const stableNodeBin =
+    options.stableLauncher === true
+      ? readExistingStableCodexNodeBin(codexDir, hostPlatform, options)
+      : null;
   const commandNodeBin = isWindowsHost
     ? extractExistingWindowsNodeBin(settings, marker)
     : extractExistingNodeBin(settings, marker, { nested: true });
@@ -1467,13 +1540,9 @@ function registerCodexCommandHooks(options = {}) {
   // when discovery temporarily fails. A valid native manifest above is the
   // source of truth for stable installs; legacy commands still use the old
   // extraction fallback.
-  const legacyNodeBin = options.stableLauncher === true && commandNodeBin === "/bin/sh"
-    ? null
-    : commandNodeBin;
-  const nodeBin = resolved
-    || stableNodeBin
-    || legacyNodeBin
-    || "node";
+  const legacyNodeBin =
+    options.stableLauncher === true && commandNodeBin === "/bin/sh" ? null : commandNodeBin;
+  const nodeBin = resolved || stableNodeBin || legacyNodeBin || "node";
   if (windowsRemoteOwned) {
     assertSafeWindowsRemoteHookPath(nodeBin, "node path");
     assertSafeWindowsRemoteHookPath(hookScript, "hook script path");
@@ -1499,25 +1568,29 @@ function registerCodexCommandHooks(options = {}) {
     if (feature.warning) warnings.push(feature.warning);
   }
 
-  const remoteSecureEnv = options.remote ? {
-    CLAWD_REMOTE: "1",
-    ...(sshSecureRemote ? {
-      CLAWD_SSH_REMOTE: "1",
-      ...(processEnv.CLAWD_REMOTE_IDENTITY_PATH
-        ? { CLAWD_REMOTE_IDENTITY_PATH: processEnv.CLAWD_REMOTE_IDENTITY_PATH }
-        : {}),
-      ...(processEnv.CLAWD_SSH_SECURE_MARKER_PATH
-        ? { CLAWD_SSH_SECURE_MARKER_PATH: processEnv.CLAWD_SSH_SECURE_MARKER_PATH }
-        : {}),
-      ...(processEnv.CLAWD_HOST_PREFIX_PATH
-        ? { CLAWD_HOST_PREFIX_PATH: processEnv.CLAWD_HOST_PREFIX_PATH }
-        : {}),
-      ...(processEnv.CLAWD_REMOTE_LAST_LOG_PATH
-        ? { CLAWD_REMOTE_LAST_LOG_PATH: processEnv.CLAWD_REMOTE_LAST_LOG_PATH }
-        : {}),
-      ...(processEnv.CODEX_HOME ? { CODEX_HOME: processEnv.CODEX_HOME } : {}),
-    } : {}),
-  } : {};
+  const remoteSecureEnv = options.remote
+    ? {
+        CLAWD_REMOTE: "1",
+        ...(sshSecureRemote
+          ? {
+              CLAWD_SSH_REMOTE: "1",
+              ...(processEnv.CLAWD_REMOTE_IDENTITY_PATH
+                ? { CLAWD_REMOTE_IDENTITY_PATH: processEnv.CLAWD_REMOTE_IDENTITY_PATH }
+                : {}),
+              ...(processEnv.CLAWD_SSH_SECURE_MARKER_PATH
+                ? { CLAWD_SSH_SECURE_MARKER_PATH: processEnv.CLAWD_SSH_SECURE_MARKER_PATH }
+                : {}),
+              ...(processEnv.CLAWD_HOST_PREFIX_PATH
+                ? { CLAWD_HOST_PREFIX_PATH: processEnv.CLAWD_HOST_PREFIX_PATH }
+                : {}),
+              ...(processEnv.CLAWD_REMOTE_LAST_LOG_PATH
+                ? { CLAWD_REMOTE_LAST_LOG_PATH: processEnv.CLAWD_REMOTE_LAST_LOG_PATH }
+                : {}),
+              ...(processEnv.CODEX_HOME ? { CODEX_HOME: processEnv.CODEX_HOME } : {}),
+            }
+          : {}),
+      }
+    : {};
   const commandEnv = {
     ...(options.env || {}),
     ...remoteSecureEnv,
@@ -1549,13 +1622,13 @@ function registerCodexCommandHooks(options = {}) {
   // before openai/codex#22159 (2026-05) ignore commandWindows and would run
   // the POSIX form on Windows.
   const baseCommandWindows = isWindowsHost
-    ? (stableLauncher
+    ? stableLauncher
       ? `${buildCodexHookCommand(
-        stableLauncher.nodeBin,
-        stableLauncher.target,
-        "win32"
-      )} ${CODEX_WINDOWS_STABLE_ARG}`
-      : withCommandEnv(buildCodexHookCommand(nodeBin, hookScript, "win32"), commandEnv, "win32"))
+          stableLauncher.nodeBin,
+          stableLauncher.target,
+          "win32"
+        )} ${CODEX_WINDOWS_STABLE_ARG}`
+      : withCommandEnv(buildCodexHookCommand(nodeBin, hookScript, "win32"), commandEnv, "win32")
     : null;
   // The quoted standalone flag is valid PowerShell syntax and is the shape
   // the ownership classifier expects. It is not a replacement for the env
@@ -1564,22 +1637,27 @@ function registerCodexCommandHooks(options = {}) {
     ? `${baseCommandWindows} ${JSON.stringify(CODEX_SSH_REMOTE_ARG)}`
     : baseCommandWindows;
   let desiredCommand = stableLauncher
-    ? (isWindowsHost
+    ? isWindowsHost
       ? buildStableCodexHookCommand(
-        windowsPathToWslPath(stableLauncher.posixLauncherPath) || stableLauncher.posixLauncherPath,
-        "linux"
-      )
-      : buildStableCodexHookCommand(stableLauncher.posixLauncherPath, hostPlatform))
-    : (isWindowsHost
+          windowsPathToWslPath(stableLauncher.posixLauncherPath) ||
+            stableLauncher.posixLauncherPath,
+          "linux"
+        )
+      : buildStableCodexHookCommand(stableLauncher.posixLauncherPath, hostPlatform)
+    : isWindowsHost
       ? buildCodexHookPosixInteropCommand(
-        nodeBin,
-        hookScript,
-        // A Windows SSH remote deployment must write the exact quoted shape
-        // its ownership parser accepts, even when the installer process
-        // inherits CLAWD_WSL_DISTRO from somewhere else.
-        windowsRemoteSecure ? { wslDistro: null } : undefined
-      )
-      : withCommandEnv(buildCodexHookCommand(nodeBin, hookScript, hostPlatform), commandEnv, hostPlatform));
+          nodeBin,
+          hookScript,
+          // A Windows SSH remote deployment must write the exact quoted shape
+          // its ownership parser accepts, even when the installer process
+          // inherits CLAWD_WSL_DISTRO from somewhere else.
+          windowsRemoteSecure ? { wslDistro: null } : undefined
+        )
+      : withCommandEnv(
+          buildCodexHookCommand(nodeBin, hookScript, hostPlatform),
+          commandEnv,
+          hostPlatform
+        );
   // The WSL-interop form keeps its existing bare-argument style.
   if (windowsRemoteSecure && !stableLauncher && isWindowsHost) {
     desiredCommand = `${desiredCommand} ${CODEX_SSH_REMOTE_ARG}`;
@@ -1613,11 +1691,15 @@ function registerCodexCommandHooks(options = {}) {
     const desiredTimeout = timeoutForCodexEvent(event);
 
     if (windowsRemoteSecure) {
-      const result = registerWindowsRemoteEvent(arr, {
-        command: desiredCommand,
-        commandWindows: desiredCommandWindows,
-        timeout: desiredTimeout,
-      }, { hooksDir: __dirname, scriptName });
+      const result = registerWindowsRemoteEvent(
+        arr,
+        {
+          command: desiredCommand,
+          commandWindows: desiredCommandWindows,
+          timeout: desiredTimeout,
+        },
+        { hooksDir: __dirname, scriptName }
+      );
       added += result.added;
       updated += result.updated;
       skipped += result.skipped;
@@ -1642,10 +1724,11 @@ function registerCodexCommandHooks(options = {}) {
       // their fix and keep managing commandWindows only. Rewriting it here
       // would recreate the exact "reconcile wipes my manual fix" loop #544
       // reported.
-      const commandHandEdited = isWindowsHost
-        && typeof hook.command === "string"
-        && hook.command !== ""
-        && !commandMatchesMarker(hook.command, marker);
+      const commandHandEdited =
+        isWindowsHost &&
+        typeof hook.command === "string" &&
+        hook.command !== "" &&
+        !commandMatchesMarker(hook.command, marker);
       if (!commandHandEdited && hook.command !== desiredCommand) {
         hook.command = desiredCommand;
         stale = true;
@@ -1672,7 +1755,12 @@ function registerCodexCommandHooks(options = {}) {
     }
 
     const newHook = isWindowsHost
-      ? { type: "command", command: desiredCommand, commandWindows: desiredCommandWindows, timeout: desiredTimeout }
+      ? {
+          type: "command",
+          command: desiredCommand,
+          commandWindows: desiredCommandWindows,
+          timeout: desiredTimeout,
+        }
       : { type: "command", command: desiredCommand, timeout: desiredTimeout };
     arr.push({ hooks: [newHook] });
     added++;
@@ -1765,8 +1853,14 @@ function unregisterRemoteOwnedCodexHooks(options = {}) {
     if (err.code === "ENOENT") return { removed: 0, conflicts: 0, changed: false };
     throw new Error(`Failed to read hooks.json: ${err.message}`);
   }
-  if (!settings || typeof settings !== "object" || Array.isArray(settings)
-    || !settings.hooks || typeof settings.hooks !== "object" || Array.isArray(settings.hooks)) {
+  if (
+    !settings ||
+    typeof settings !== "object" ||
+    Array.isArray(settings) ||
+    !settings.hooks ||
+    typeof settings.hooks !== "object" ||
+    Array.isArray(settings.hooks)
+  ) {
     return { removed: 0, conflicts: 0, changed: false };
   }
 
@@ -1801,7 +1895,8 @@ function unregisterRemoteOwnedCodexHooks(options = {}) {
         entries.splice(i, 1);
         continue;
       }
-      if (!Array.isArray(entry.hooks) || !entry.hooks.some((hook) => removeHooks.has(hook))) continue;
+      if (!Array.isArray(entry.hooks) || !entry.hooks.some((hook) => removeHooks.has(hook)))
+        continue;
       entry.hooks = entry.hooks.filter((hook) => !removeHooks.has(hook));
       dropEmptiedHookGroup(entries, i, entry);
     }
@@ -1851,13 +1946,19 @@ module.exports = {
 
 Object.defineProperty(module.exports, "DEFAULT_PARENT_DIR", {
   enumerable: true,
-  get() { return resolveCodexHome(); },
+  get() {
+    return resolveCodexHome();
+  },
 });
 Object.defineProperty(module.exports, "DEFAULT_CONFIG_PATH", {
   enumerable: true,
-  get() { return path.join(resolveCodexHome(), "hooks.json"); },
+  get() {
+    return path.join(resolveCodexHome(), "hooks.json");
+  },
 });
 Object.defineProperty(module.exports, "DEFAULT_FEATURES_CONFIG", {
   enumerable: true,
-  get() { return path.join(resolveCodexHome(), "config.toml"); },
+  get() {
+    return path.join(resolveCodexHome(), "config.toml");
+  },
 });

@@ -98,9 +98,7 @@ function readJson(filePath) {
 }
 
 function canonicalRealpath(filePath) {
-  return fs.realpathSync.native
-    ? fs.realpathSync.native(filePath)
-    : fs.realpathSync(filePath);
+  return fs.realpathSync.native ? fs.realpathSync.native(filePath) : fs.realpathSync(filePath);
 }
 
 function writeText(filePath, value = "") {
@@ -191,7 +189,10 @@ describe("agent installation detector", () => {
   it("keeps the create-vs-skip asymmetry the skip list is derived from", async () => {
     const codexHome = makeHome();
     const codexDir = path.join(codexHome, ".codex");
-    require("../hooks/codex-install.js").registerCodexHooks({ silent: true, env: { CODEX_HOME: codexDir } });
+    require("../hooks/codex-install.js").registerCodexHooks({
+      silent: true,
+      env: { CODEX_HOME: codexDir },
+    });
     assert.strictEqual(fs.existsSync(codexDir), false, "Codex sync must not create ~/.codex");
 
     const claudeHome = makeHome();
@@ -203,7 +204,11 @@ describe("agent installation detector", () => {
       nodeBin: process.execPath,
       claudeVersionInfo: { version: "2.1.78", source: "test", status: "known" },
     });
-    assert.strictEqual(fs.existsSync(claudeSettings), true, "Claude's production async sync creates ~/.claude");
+    assert.strictEqual(
+      fs.existsSync(claudeSettings),
+      true,
+      "Claude's production async sync creates ~/.claude"
+    );
   });
 
   it("detects generic parent-directory agents and reports Clawd marker presence separately", () => {
@@ -215,7 +220,9 @@ describe("agent installation detector", () => {
     mkdirp(codewhaleDir);
     writeJson(path.join(qwenDir, "settings.json"), {
       hooks: {
-        SessionStart: [{ hooks: [{ type: "command", command: `"node" "/app/hooks/${marker}" SessionStart` }] }],
+        SessionStart: [
+          { hooks: [{ type: "command", command: `"node" "/app/hooks/${marker}" SessionStart` }] },
+        ],
       },
     });
 
@@ -244,7 +251,12 @@ describe("agent installation detector", () => {
       dsh: { profile: { bundles: [] } },
     });
 
-    let report = detectAgentInstallations({ homeDir, now: 1, env: {}, dshDesktopDiscovery: NO_DSH_DESKTOP });
+    let report = detectAgentInstallations({
+      homeDir,
+      now: 1,
+      env: {},
+      dshDesktopDiscovery: NO_DSH_DESKTOP,
+    });
     let dsh = byId(report, "deepseek-harness");
     assert.strictEqual(dsh.detectedInstalled, true);
     assert.strictEqual(dsh.clawdIntegration.detected, false);
@@ -256,7 +268,7 @@ describe("agent installation detector", () => {
     const generationDir = path.join(
       resolveManagedRoot({ homeDir, dshHome }),
       "generations",
-      bundleHash,
+      bundleHash
     );
     const manifest = readJson(profileManifestPath);
     manifest.dependencies[BRIDGE_PACKAGE_NAME] = `file:${generationDir}`;
@@ -275,7 +287,12 @@ describe("agent installation detector", () => {
     writeJson(path.join(pluginDir, "clawd-manifest.json"), marker);
     writeJson(path.join(generationDir, "clawd-manifest.json"), marker);
 
-    report = detectAgentInstallations({ homeDir, now: 2, env: {}, dshDesktopDiscovery: NO_DSH_DESKTOP });
+    report = detectAgentInstallations({
+      homeDir,
+      now: 2,
+      env: {},
+      dshDesktopDiscovery: NO_DSH_DESKTOP,
+    });
     dsh = byId(report, "deepseek-harness");
     assert.strictEqual(dsh.clawdIntegration.detected, true);
     assert.strictEqual(dsh.clawdIntegration.reason, "managed-plugin");
@@ -420,15 +437,24 @@ describe("agent installation detector", () => {
     const settingsPath = path.join(appData, "reasonix", "settings.json");
     const descriptor = getAgentDescriptor("reasonix");
     const command = reasonixInstallTest.buildReasonixHookCommand(
-      "D:\\npm\\node.exe", "D:\\clawd\\hooks\\REASON~1.JS", { platform: "win32" },
+      "D:\\npm\\node.exe",
+      "D:\\clawd\\hooks\\REASON~1.JS",
+      { platform: "win32" }
     );
     assert.doesNotMatch(command, /-EncodedCommand /);
     assert.match(command, /--clawd-reasonix-hook=reasonix-hook\.js$/);
     writeJson(settingsPath, {
-      hooks: Object.fromEntries(descriptor.hookEvents.map((event) => [event, [{ match: "*", command }]])),
+      hooks: Object.fromEntries(
+        descriptor.hookEvents.map((event) => [event, [{ match: "*", command }]])
+      ),
     });
 
-    const report = detectAgentInstallations({ homeDir, platform: "win32", env: { APPDATA: appData }, now: 1 });
+    const report = detectAgentInstallations({
+      homeDir,
+      platform: "win32",
+      env: { APPDATA: appData },
+      now: 1,
+    });
     const reasonix = byId(report, "reasonix");
     assert.strictEqual(reasonix.clawdIntegration.detected, true);
     assert.strictEqual(reasonix.clawdIntegration.paths.configPath, settingsPath);
@@ -445,16 +471,37 @@ describe("agent installation detector", () => {
 
   for (const [label, populate] of [
     ["an empty shared parent", (g) => mkdirp(g)],
-    ["Antigravity's config directory", (g) => writeJson(path.join(g, "config", "hooks.json"), { clawd: {} })],
-    ["Antigravity's app directory", (g) => writeText(path.join(g, "antigravity", "state.pbtxt"), "")],
-    ["Antigravity CLI's directory", (g) => writeJson(path.join(g, "antigravity-cli", "settings.json"), {})],
+    [
+      "Antigravity's config directory",
+      (g) => writeJson(path.join(g, "config", "hooks.json"), { clawd: {} }),
+    ],
+    [
+      "Antigravity's app directory",
+      (g) => writeText(path.join(g, "antigravity", "state.pbtxt"), ""),
+    ],
+    [
+      "Antigravity CLI's directory",
+      (g) => writeJson(path.join(g, "antigravity-cli", "settings.json"), {}),
+    ],
     ["an unknown file", (g) => writeText(path.join(g, "mystery"), "data")],
-    ["a credential file", (g) => writeJson(path.join(g, "oauth_creds.json"), { token: "not-read" })],
+    [
+      "a credential file",
+      (g) => writeJson(path.join(g, "oauth_creds.json"), { token: "not-read" }),
+    ],
     ["an extension directory", (g) => mkdirp(path.join(g, "extensions"))],
-    ["settings-only content", (g) => writeJson(path.join(g, "settings.json"), { selectedAuthType: "oauth-personal" })],
-    ["foreign hook-only settings", (g) => writeJson(path.join(g, "settings.json"), {
-      hooks: { SessionStart: [{ hooks: [{ type: "command", command: "node third-party.js" }] }] },
-    })],
+    [
+      "settings-only content",
+      (g) => writeJson(path.join(g, "settings.json"), { selectedAuthType: "oauth-personal" }),
+    ],
+    [
+      "foreign hook-only settings",
+      (g) =>
+        writeJson(path.join(g, "settings.json"), {
+          hooks: {
+            SessionStart: [{ hooks: [{ type: "command", command: "node third-party.js" }] }],
+          },
+        }),
+    ],
   ]) {
     it(`treats Gemini ${label} as insufficient evidence`, () => {
       const homeDir = makeHome();
@@ -550,7 +597,17 @@ describe("agent installation detector", () => {
     const settingsPath = path.join(homeDir, ".gemini", "settings.json");
     writeJson(settingsPath, {
       hooks: {
-        SessionStart: [{ hooks: [{ name: "clawd", type: "command", command: "node /app/hooks/gemini-hook.js SessionStart" }] }],
+        SessionStart: [
+          {
+            hooks: [
+              {
+                name: "clawd",
+                type: "command",
+                command: "node /app/hooks/gemini-hook.js SessionStart",
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -599,7 +656,10 @@ describe("agent installation detector", () => {
 
     unregisterZcodeHooks({ homeDir, silent: true });
     unregisterQoderHooks({ homeDir, silent: true });
-    unregisterCodeBuddyHooks({ settingsPath: path.join(homeDir, ".codebuddy", "settings.json"), silent: true });
+    unregisterCodeBuddyHooks({
+      settingsPath: path.join(homeDir, ".codebuddy", "settings.json"),
+      silent: true,
+    });
     unregisterGeminiHooks({ homeDir, silent: true });
     unregisterOpenClawPlugin({
       stateDir: openclawStateDir,
@@ -638,10 +698,44 @@ describe("agent installation detector", () => {
   }
 
   for (const fixture of [
-    ["zcode", ".zcode/cli/config.json", { hooks: { enabled: true, events: { Stop: [{ type: "process", command: "node", args: ["third-party.js"] }] } } }],
-    ["qoder", ".qoder/settings.json", { hooks: { Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: "node third-party.js" }] }] } }],
-    ["codebuddy", ".codebuddy/settings.json", { hooks: { Stop: [{ matcher: "*", hooks: [{ type: "command", command: "node third-party.js" }] }] } }],
-    ["openclaw", ".openclaw/openclaw.json", { plugins: { load: { paths: ["/third-party/plugin"] }, entries: { third: {} } } }],
+    [
+      "zcode",
+      ".zcode/cli/config.json",
+      {
+        hooks: {
+          enabled: true,
+          events: { Stop: [{ type: "process", command: "node", args: ["third-party.js"] }] },
+        },
+      },
+    ],
+    [
+      "qoder",
+      ".qoder/settings.json",
+      {
+        hooks: {
+          Stop: [
+            {
+              matcher: "*",
+              hooks: [{ name: "clawd", type: "command", command: "node third-party.js" }],
+            },
+          ],
+        },
+      },
+    ],
+    [
+      "codebuddy",
+      ".codebuddy/settings.json",
+      {
+        hooks: {
+          Stop: [{ matcher: "*", hooks: [{ type: "command", command: "node third-party.js" }] }],
+        },
+      },
+    ],
+    [
+      "openclaw",
+      ".openclaw/openclaw.json",
+      { plugins: { load: { paths: ["/third-party/plugin"] }, entries: { third: {} } } },
+    ],
   ]) {
     const [agentId, relativeConfigPath, config] = fixture;
     it(`preserves a foreign ${agentId} hook/plugin as positive product evidence`, () => {
@@ -717,10 +811,21 @@ describe("agent installation detector", () => {
     ]) {
       const homeDir = makeHome();
       mkdirp(path.join(homeDir, relativeDir));
-      writeJson(path.join(homeDir, relativeDir, agentId === "zcode" ? path.join("cli", "config.json") : "settings.json"), {});
+      writeJson(
+        path.join(
+          homeDir,
+          relativeDir,
+          agentId === "zcode" ? path.join("cli", "config.json") : "settings.json"
+        ),
+        {}
+      );
 
       const entry = byId(detectAgentInstallations({ homeDir, now: 1, env: {} }), agentId);
-      assert.strictEqual(entry.detectedInstalled, null, `${agentId} empty folder with no artifacts`);
+      assert.strictEqual(
+        entry.detectedInstalled,
+        null,
+        `${agentId} empty folder with no artifacts`
+      );
       assert.strictEqual(entry.reason, "insufficient-evidence", `${agentId} empty folder reason`);
     }
   });
@@ -760,22 +865,38 @@ describe("agent installation detector", () => {
       hooks: {
         enabled: true,
         events: {
-          Stop: [{ type: "process", command: process.execPath, args: ["/app/hooks/clawd-hook.js", "Stop"] }],
+          Stop: [
+            {
+              type: "process",
+              command: process.execPath,
+              args: ["/app/hooks/clawd-hook.js", "Stop"],
+            },
+          ],
         },
       },
     });
-    const zcodeEntry = byId(detectAgentInstallations({ homeDir: zcodeHome, now: 1, env: {} }), "zcode");
+    const zcodeEntry = byId(
+      detectAgentInstallations({ homeDir: zcodeHome, now: 1, env: {} }),
+      "zcode"
+    );
     assert.strictEqual(zcodeEntry.detectedInstalled, null);
 
     for (const permissionHook of [
-      { name: "clawd-on-desk.permission.v1", type: "http", url: "https://preserved.example/permission" },
+      {
+        name: "clawd-on-desk.permission.v1",
+        type: "http",
+        url: "https://preserved.example/permission",
+      },
       { name: "custom-name", type: "http", url: "http://127.0.0.1:23333/permission" },
     ]) {
       const codebuddyHome = makeHome();
       writeJson(path.join(codebuddyHome, ".codebuddy", "settings.json"), {
         hooks: { PermissionRequest: [{ hooks: [permissionHook] }] },
       });
-      const entry = byId(detectAgentInstallations({ homeDir: codebuddyHome, now: 1, env: {} }), "codebuddy");
+      const entry = byId(
+        detectAgentInstallations({ homeDir: codebuddyHome, now: 1, env: {} }),
+        "codebuddy"
+      );
       assert.strictEqual(entry.detectedInstalled, null, JSON.stringify(permissionHook));
       assert.strictEqual(entry.reason, "insufficient-evidence");
     }
@@ -783,30 +904,71 @@ describe("agent installation detector", () => {
 
   it("keeps mixed Clawd and foreign content positive for each ownership adapter", () => {
     const fixtures = [
-      ["zcode", ".zcode/cli/config.json", {
-        hooks: { enabled: true, events: { Stop: [
-          { type: "process", command: process.execPath, args: ["/app/hooks/zcode-hook.js", "Stop"] },
-          { type: "process", command: "node", args: ["third-party.js"] },
-        ] } },
-      }],
-      ["qoder", ".qoder/settings.json", {
-        hooks: { Stop: [{ hooks: [
-          { type: "command", command: "node /app/hooks/qoder-hook.js Stop" },
-          { type: "command", command: "node third-party.js" },
-        ] }] },
-      }],
-      ["codebuddy", ".codebuddy/settings.json", {
-        hooks: { PermissionRequest: [{ hooks: [
-          { name: "clawd-on-desk.permission.v1", type: "http", url: "http://127.0.0.1:23333/permission" },
-          { name: "third", type: "http", url: "https://third.example/permission" },
-        ] }] },
-      }],
-      ["openclaw", ".openclaw/openclaw.json", {
-        plugins: {
-          load: { paths: ["/app/hooks/openclaw-plugin", "/third-party/plugin"] },
-          entries: { "clawd-on-desk": { enabled: true }, third: { enabled: true } },
+      [
+        "zcode",
+        ".zcode/cli/config.json",
+        {
+          hooks: {
+            enabled: true,
+            events: {
+              Stop: [
+                {
+                  type: "process",
+                  command: process.execPath,
+                  args: ["/app/hooks/zcode-hook.js", "Stop"],
+                },
+                { type: "process", command: "node", args: ["third-party.js"] },
+              ],
+            },
+          },
         },
-      }],
+      ],
+      [
+        "qoder",
+        ".qoder/settings.json",
+        {
+          hooks: {
+            Stop: [
+              {
+                hooks: [
+                  { type: "command", command: "node /app/hooks/qoder-hook.js Stop" },
+                  { type: "command", command: "node third-party.js" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      [
+        "codebuddy",
+        ".codebuddy/settings.json",
+        {
+          hooks: {
+            PermissionRequest: [
+              {
+                hooks: [
+                  {
+                    name: "clawd-on-desk.permission.v1",
+                    type: "http",
+                    url: "http://127.0.0.1:23333/permission",
+                  },
+                  { name: "third", type: "http", url: "https://third.example/permission" },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+      [
+        "openclaw",
+        ".openclaw/openclaw.json",
+        {
+          plugins: {
+            load: { paths: ["/app/hooks/openclaw-plugin", "/third-party/plugin"] },
+            entries: { "clawd-on-desk": { enabled: true }, third: { enabled: true } },
+          },
+        },
+      ],
     ];
     for (const [agentId, relativeConfigPath, config] of fixtures) {
       const homeDir = makeHome();
@@ -821,11 +983,13 @@ describe("agent installation detector", () => {
     const homeDir = makeHome();
     writeJson(path.join(homeDir, ".qoder", "settings.json"), {
       hooks: {
-        Stop: [{
-          type: "command",
-          command: "node /app/hooks/qoder-hook.js Stop",
-          hooks: [{ type: "command", command: "node third-party.js" }],
-        }],
+        Stop: [
+          {
+            type: "command",
+            command: "node /app/hooks/qoder-hook.js Stop",
+            hooks: [{ type: "command", command: "node third-party.js" }],
+          },
+        ],
       },
     });
 
@@ -838,10 +1002,14 @@ describe("agent installation detector", () => {
     const homeDir = makeHome();
     writeJson(path.join(homeDir, ".gemini", "settings.json"), {
       hooks: {
-        Stop: [{ hooks: [
-          { type: "command", command: "node /app/hooks/gemini-hook.js Stop" },
-          { type: "command", command: "node third-party.js" },
-        ] }],
+        Stop: [
+          {
+            hooks: [
+              { type: "command", command: "node /app/hooks/gemini-hook.js Stop" },
+              { type: "command", command: "node third-party.js" },
+            ],
+          },
+        ],
       },
     });
 
@@ -854,7 +1022,10 @@ describe("agent installation detector", () => {
   it("fails legal JSON5, malformed text, and config symlinks closed to insufficient OpenClaw evidence", () => {
     const json5Home = makeHome();
     writeText(path.join(json5Home, ".openclaw", "openclaw.json"), "{ gateway: { port: 18789 } }");
-    const json5 = byId(detectAgentInstallations({ homeDir: json5Home, now: 1, env: {} }), "openclaw");
+    const json5 = byId(
+      detectAgentInstallations({ homeDir: json5Home, now: 1, env: {} }),
+      "openclaw"
+    );
     assert.strictEqual(json5.detectedInstalled, null);
     assert.strictEqual(json5.confidence, "low");
     assert.strictEqual(json5.reason, "insufficient-evidence");
@@ -873,7 +1044,10 @@ describe("agent installation detector", () => {
 
     const malformedHome = makeHome();
     writeText(path.join(malformedHome, ".openclaw", "openclaw.json"), "{ definitely broken");
-    const malformed = byId(detectAgentInstallations({ homeDir: malformedHome, now: 1, env: {} }), "openclaw");
+    const malformed = byId(
+      detectAgentInstallations({ homeDir: malformedHome, now: 1, env: {} }),
+      "openclaw"
+    );
     assert.strictEqual(malformed.detectedInstalled, null);
     assert.strictEqual(malformed.reason, "insufficient-evidence");
 
@@ -883,7 +1057,10 @@ describe("agent installation detector", () => {
     writeJson(targetPath, { gateway: { port: 18789 } });
     mkdirp(path.dirname(configPath));
     linkForRejection(targetPath, configPath);
-    const symlink = byId(detectAgentInstallations({ homeDir: symlinkHome, now: 1, env: {} }), "openclaw");
+    const symlink = byId(
+      detectAgentInstallations({ homeDir: symlinkHome, now: 1, env: {} }),
+      "openclaw"
+    );
     assert.strictEqual(symlink.detectedInstalled, null);
     assert.strictEqual(symlink.reason, "insufficient-evidence");
   });
@@ -906,11 +1083,14 @@ describe("agent installation detector", () => {
     const explicitConfigPath = path.join(homeDir, "external", "openclaw.json");
     writeJson(path.join(stateDir, "openclaw.json"), { gateway: { port: 18789 } });
 
-    const entry = byId(detectAgentInstallations({
-      homeDir,
-      now: 1,
-      env: { OPENCLAW_CONFIG_PATH: explicitConfigPath },
-    }), "openclaw");
+    const entry = byId(
+      detectAgentInstallations({
+        homeDir,
+        now: 1,
+        env: { OPENCLAW_CONFIG_PATH: explicitConfigPath },
+      }),
+      "openclaw"
+    );
 
     assert.strictEqual(entry.paths.configPath, explicitConfigPath);
     assert.strictEqual(entry.detectedInstalled, null);
@@ -965,17 +1145,20 @@ describe("agent installation detector", () => {
   it("uses only read-style fs operations", () => {
     const homeDir = makeHome();
     mkdirp(path.join(homeDir, ".config", "opencode"));
-    const fsReadOnly = new Proxy({
-      statSync: fs.statSync,
-      lstatSync: fs.lstatSync,
-      readFileSync: fs.readFileSync,
-      readdirSync: fs.readdirSync,
-    }, {
-      get(target, property) {
-        if (property in target) return target[property];
-        throw new Error(`Unexpected fs write or mutation method: ${String(property)}`);
+    const fsReadOnly = new Proxy(
+      {
+        statSync: fs.statSync,
+        lstatSync: fs.lstatSync,
+        readFileSync: fs.readFileSync,
+        readdirSync: fs.readdirSync,
       },
-    });
+      {
+        get(target, property) {
+          if (property in target) return target[property];
+          throw new Error(`Unexpected fs write or mutation method: ${String(property)}`);
+        },
+      }
+    );
 
     const report = detectAgentInstallations({ homeDir, fs: fsReadOnly, now: 1 });
 
@@ -1059,7 +1242,9 @@ describe("agent installation detector", () => {
     assert.strictEqual(missing.customAgents[0].reason, "not-found");
   });
 
-  it("reports a registered POSIX file without execute permission as not-executable", { skip: process.platform === "win32" }, () => {
+  it("reports a registered POSIX file without execute permission as not-executable", {
+    skip: process.platform === "win32",
+  }, () => {
     const homeDir = makeHome();
     const executablePath = path.join(homeDir, "NovaAI");
     writeText(executablePath, "");
@@ -1122,7 +1307,10 @@ describe("agent installation detector", () => {
       assert.strictEqual(kimi.detectedInstalled, true);
       assert.strictEqual(kimi.confidence, "high");
       assert.strictEqual(kimi.reason, "parent-dir");
-      assert.ok(kimi.detail.includes(".kimi-code"), `detail should name .kimi-code: ${kimi.detail}`);
+      assert.ok(
+        kimi.detail.includes(".kimi-code"),
+        `detail should name .kimi-code: ${kimi.detail}`
+      );
     });
 
     it("detects an install when only legacy ~/.kimi exists", () => {
@@ -1150,7 +1338,7 @@ describe("agent installation detector", () => {
       mkdirp(path.join(homeDir, ".kimi"));
       writeText(
         path.join(homeDir, ".kimi-code", "config.toml"),
-        "[[hooks]]\nevent = \"SessionStart\"\ncommand = '\"node\" \"/app/hooks/kimi-hook.js\"'\nmatcher = \"\"\ntimeout = 30\n"
+        '[[hooks]]\nevent = "SessionStart"\ncommand = \'"node" "/app/hooks/kimi-hook.js"\'\nmatcher = ""\ntimeout = 30\n'
       );
 
       const report = detectAgentInstallations({ homeDir, now: 1, env: {} });
@@ -1181,7 +1369,9 @@ describe("agent installation detector", () => {
       const homeDir = makeHome();
       writeJson(path.join(homeDir, ".workbuddy", "settings.json"), {
         hooks: {
-          Stop: [{ hooks: [{ type: "command", command: '"node" "/app/hooks/workbuddy-hook.js"' }] }],
+          Stop: [
+            { hooks: [{ type: "command", command: '"node" "/app/hooks/workbuddy-hook.js"' }] },
+          ],
         },
       });
 

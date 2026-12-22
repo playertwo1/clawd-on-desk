@@ -51,9 +51,10 @@ function truncateToUtf8Bytes(str, maxBytes) {
 //  - fitted: whether bytes <= targetBytes
 //  - assistantTruncated / assistantDropped: what happened to assistant_last_output
 function fitStateBodyToByteBudget(body, options = {}) {
-  const targetBytes = Number.isInteger(options.targetBytes) && options.targetBytes > 0
-    ? options.targetBytes
-    : DEFAULT_TARGET_BYTES;
+  const targetBytes =
+    Number.isInteger(options.targetBytes) && options.targetBytes > 0
+      ? options.targetBytes
+      : DEFAULT_TARGET_BYTES;
 
   const bytes = utf8ByteLength(JSON.stringify(body));
   if (bytes <= targetBytes) {
@@ -77,14 +78,19 @@ function fitStateBodyToByteBudget(body, options = {}) {
   // Reserve overhead for the JSON key, quotes, and the truncated flag. Escaping
   // (\n, \", \\) can still inflate the value, so re-measure after trimming and
   // fall back to dropping if it bounced back over budget.
-  const overhead = utf8ByteLength(',"assistant_last_output":""')
-    + utf8ByteLength(',"assistant_last_output_truncated":true');
+  const overhead =
+    utf8ByteLength(',"assistant_last_output":""') +
+    utf8ByteLength(',"assistant_last_output_truncated":true');
   const room = targetBytes - baseBytes - overhead;
 
   if (room >= MIN_ASSISTANT_BYTES) {
     const trimmed = truncateToUtf8Bytes(body.assistant_last_output, room);
     if (trimmed) {
-      const next = { ...body, assistant_last_output: trimmed, assistant_last_output_truncated: true };
+      const next = {
+        ...body,
+        assistant_last_output: trimmed,
+        assistant_last_output_truncated: true,
+      };
       const nextBytes = utf8ByteLength(JSON.stringify(next));
       if (nextBytes <= targetBytes) {
         return {

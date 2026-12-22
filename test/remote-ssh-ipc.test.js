@@ -18,7 +18,11 @@ function registerRemoteSshIpc(options) {
     getInstallationIdentity: () => ({ installId: TEST_INSTALL_ID }),
     enableProfileIsolation: true,
     finalizeRetiredRemoteLayoutFn: async () => ({ ok: true }),
-    probeRemotePlatformFn: async () => ({ ok: true, remotePlatform: "posix", shell: { shell: "posix", os: "Linux" } }),
+    probeRemotePlatformFn: async () => ({
+      ok: true,
+      remotePlatform: "posix",
+      shell: { shell: "posix", os: "Linux" },
+    }),
     ...options,
   });
 }
@@ -84,28 +88,32 @@ function mockSettingsController(profiles = [], applyCommandImpl = null) {
     applyCommand: async (action, args) => {
       commandCalls.push({ action, args });
       if (action === "remoteSsh.beginIdentityRotation") {
-        currentProfiles = currentProfiles.map((profile) => profile.id === args.id
-          ? {
-              ...profile,
-              runtimeMode: profile.runtimeMode || "account-default",
-              runtimeKey: profile.runtimeKey || "account-default",
-              layoutVersion: profile.layoutVersion || 1,
-              identityTxn: {
+        currentProfiles = currentProfiles.map((profile) =>
+          profile.id === args.id
+            ? {
+                ...profile,
+                runtimeMode: profile.runtimeMode || "account-default",
                 runtimeKey: profile.runtimeKey || "account-default",
                 layoutVersion: profile.layoutVersion || 1,
-                phase: "rotating",
-                fromNonce: null,
-                toNonce: "b".repeat(32),
-                startedAt: 1,
-                previousExpiresAt: 900001,
-                steps: {},
-              },
-            }
-          : profile);
+                identityTxn: {
+                  runtimeKey: profile.runtimeKey || "account-default",
+                  layoutVersion: profile.layoutVersion || 1,
+                  phase: "rotating",
+                  fromNonce: null,
+                  toNonce: "b".repeat(32),
+                  startedAt: 1,
+                  previousExpiresAt: 900001,
+                  steps: {},
+                },
+              }
+            : profile
+        );
         return { status: "ok" };
       }
-      if (action === "remoteSsh.updateIdentityStep"
-        || action === "remoteSsh.commitIdentityRotation") {
+      if (
+        action === "remoteSsh.updateIdentityStep" ||
+        action === "remoteSsh.commitIdentityRotation"
+      ) {
         return { status: "ok" };
       }
       if (action === "remoteSsh.beginRuntimeModeSwitch") {
@@ -127,15 +135,17 @@ function mockSettingsController(profiles = [], applyCommandImpl = null) {
         return { status: "ok" };
       }
       if (action === "remoteSsh.advanceRuntimeModeSwitch") {
-        currentProfiles = currentProfiles.map((profile) => profile.id === args.id
-          ? {
-              ...profile,
-              runtimeModeTxn: {
-                ...profile.runtimeModeTxn,
-                phase: args.phase,
-              },
-            }
-          : profile);
+        currentProfiles = currentProfiles.map((profile) =>
+          profile.id === args.id
+            ? {
+                ...profile,
+                runtimeModeTxn: {
+                  ...profile.runtimeModeTxn,
+                  phase: args.phase,
+                },
+              }
+            : profile
+        );
         return { status: "ok" };
       }
       if (action === "remoteSsh.switchRuntimeMode") {
@@ -283,7 +293,10 @@ test("registerRemoteSshIpc requires ipcMain", () => {
 test("issue #1316: missing local hooks fail verify before transport, platform discovery or identity rotation", async (t) => {
   const hooksDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-missing-hooks-"));
   t.after(() => fs.rmSync(hooksDir, { recursive: true, force: true }));
-  const { HOOK_FILES, __test: { secureDeploy } } = require("../src/remote-ssh-deploy");
+  const {
+    HOOK_FILES,
+    __test: { secureDeploy },
+  } = require("../src/remote-ssh-deploy");
   const missingNames = [HOOK_FILES[0], HOOK_FILES.at(-1)];
   for (const name of HOOK_FILES) {
     if (!missingNames.includes(name)) fs.writeFileSync(path.join(hooksDir, name), "");
@@ -296,29 +309,60 @@ test("issue #1316: missing local hooks fail verify before transport, platform di
   let spawnCalls = 0;
   let transportCalls = 0;
   let probeCalls = 0;
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: rt,
-    BrowserWindow: mockBrowserWindow().BrowserWindow, hooksDir,
-    transportCoordinator: { acquireOperation() { transportCalls++; throw new Error("unexpected transport preparation"); } },
-    spawn() { spawnCalls++; throw new Error("unexpected SSH"); },
-    probeRemotePlatformFn: async () => { probeCalls++; return { ok: false }; },
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: rt,
+    BrowserWindow: mockBrowserWindow().BrowserWindow,
+    hooksDir,
+    transportCoordinator: {
+      acquireOperation() {
+        transportCalls++;
+        throw new Error("unexpected transport preparation");
+      },
+    },
+    spawn() {
+      spawnCalls++;
+      throw new Error("unexpected SSH");
+    },
+    probeRemotePlatformFn: async () => {
+      probeCalls++;
+      return { ok: false };
+    },
     deployFn: () => assert.fail("missing hooks must stop before deployment"),
   });
   t.after(() => ipc.dispose());
   const message = `Missing files: ${missingNames.map((name) => path.join(hooksDir, name)).join(", ")}`;
   assert.deepEqual(await ipcMain.invoke("remoteSsh:deploy", "p1"), {
-    status: "error", step: "verify", message, reason: null, hint: null,
+    status: "error",
+    step: "verify",
+    message,
+    reason: null,
+    hint: null,
   });
   assert.equal(spawnCalls, 0);
   assert.equal(transportCalls, 0);
   assert.equal(probeCalls, 0);
-  assert.equal(controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"), false);
-  assert.deepEqual(progress, [{ profileId: "p1", step: "verify", status: "fail", message, hint: null }]);
+  assert.equal(
+    controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"),
+    false
+  );
+  assert.deepEqual(progress, [
+    { profileId: "p1", step: "verify", status: "fail", message, hint: null },
+  ]);
 
   const directProgress = [];
   const directRuntime = { emit: (_name, event) => directProgress.push(event) };
-  assert.deepEqual(await secureDeploy({ profile: readyProfile, installId: TEST_INSTALL_ID,
-    identityTxn: { toNonce: "b".repeat(32) }, runtime: directRuntime, deps: { hooksDir },
-  }), { ok: false, step: "verify", message, reason: null });
+  assert.deepEqual(
+    await secureDeploy({
+      profile: readyProfile,
+      installId: TEST_INSTALL_ID,
+      identityTxn: { toNonce: "b".repeat(32) },
+      runtime: directRuntime,
+      deps: { hooksDir },
+    }),
+    { ok: false, step: "verify", message, reason: null }
+  );
   assert.deepEqual(directProgress, progress);
 });
 
@@ -329,9 +373,16 @@ test("issue #1316: complete local hooks allow platform discovery without duplica
   const progress = [];
   rt.on("progress", (event) => progress.push(event));
   let probeCalls = 0;
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: rt,
-    BrowserWindow: mockBrowserWindow().BrowserWindow, hooksDir: path.join(__dirname, "..", "hooks"),
-    probeRemotePlatformFn: async () => { probeCalls++; return require("../src/remote-ssh-platform").windowsPlatformFailure(); },
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: rt,
+    BrowserWindow: mockBrowserWindow().BrowserWindow,
+    hooksDir: path.join(__dirname, "..", "hooks"),
+    probeRemotePlatformFn: async () => {
+      probeCalls++;
+      return require("../src/remote-ssh-platform").windowsPlatformFailure();
+    },
     deployFn: () => assert.fail("missing Node must stop deployment"),
   });
   t.after(() => ipc.dispose());
@@ -344,29 +395,51 @@ test("issue #1316: Windows discovery reaches identity rotation, secure deploy an
   const ipcMain = mockIpcMain();
   const controller = actionBackedSettingsController([readyProfile]);
   const commands = [];
-  const responses = [{ code: 1 }, { stdout: "Microsoft Windows [Version 10.0]\n" }, {
-    stdout: JSON.stringify({ platform: "win32", execPath: "C:\\Node\\node.exe", homedir: "C:\\Users\\remote", version: "v20.0.0" }),
-  }];
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+  const responses = [
+    { code: 1 },
+    { stdout: "Microsoft Windows [Version 10.0]\n" },
+    {
+      stdout: JSON.stringify({
+        platform: "win32",
+        execPath: "C:\\Node\\node.exe",
+        homedir: "C:\\Users\\remote",
+        version: "v20.0.0",
+      }),
+    },
+  ];
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: mockRuntime(),
     BrowserWindow: mockBrowserWindow().BrowserWindow,
     probeRemotePlatformFn: require("../src/remote-ssh-platform").probeRemotePlatform,
     deployFn: async (options) => {
       assert.equal(options.platformSnapshot.remotePlatform, "win32");
       assert.equal(options.identityTxn.remotePlatform, "win32");
       assert.equal(options.platformSnapshot.node.execPath, "C:\\Node\\node.exe");
-      for (const step of REMOTE_IDENTITY_STEP_NAMES) await options.deps.onIdentityStep(step, { status: "done", evidence: "verified" });
-      return { ok: true, transactionReady: true,
-        layout: require("../src/remote-ssh-layout").resolveRemoteRuntimeLayout({ remoteHome: "C:\\Users\\remote" }),
-        remoteNode: options.platformSnapshot.remoteNode };
+      for (const step of REMOTE_IDENTITY_STEP_NAMES)
+        await options.deps.onIdentityStep(step, { status: "done", evidence: "verified" });
+      return {
+        ok: true,
+        transactionReady: true,
+        layout: require("../src/remote-ssh-layout").resolveRemoteRuntimeLayout({
+          remoteHome: "C:\\Users\\remote",
+        }),
+        remoteNode: options.platformSnapshot.remoteNode,
+      };
     },
     spawn(_tool, args) {
       const response = responses[commands.length];
       assert.ok(response);
       commands.push(args.at(-1));
       const child = new EventEmitter();
-      child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
       child.stdin = { end() {} };
-      queueMicrotask(() => { if (response.stdout) child.stdout.emit("data", Buffer.from(response.stdout)); child.emit("close", response.code || 0, null); });
+      queueMicrotask(() => {
+        if (response.stdout) child.stdout.emit("data", Buffer.from(response.stdout));
+        child.emit("close", response.code || 0, null);
+      });
       return child;
     },
   });
@@ -376,8 +449,16 @@ test("issue #1316: Windows discovery reaches identity rotation, secure deploy an
   assert.equal(commands[0], "uname -s");
   assert.equal(commands[1], "ver");
   assert.equal(commands[2], require("../src/remote-ssh-node-launch").REMOTE_NODE_LAUNCH_COMMAND);
-  assert.equal(controller._commandCalls.find((call) => call.action === "remoteSsh.beginIdentityRotation").args.remotePlatform, "win32");
-  assert.equal(controller._commandCalls.find((call) => call.action === "remoteSsh.markDeployed").args.remotePlatform, "win32");
+  assert.equal(
+    controller._commandCalls.find((call) => call.action === "remoteSsh.beginIdentityRotation").args
+      .remotePlatform,
+    "win32"
+  );
+  assert.equal(
+    controller._commandCalls.find((call) => call.action === "remoteSsh.markDeployed").args
+      .remotePlatform,
+    "win32"
+  );
   assert.equal(controller.getSnapshot().remoteSsh.profiles[0].remotePlatform, "win32");
   assert.equal(controller.getSnapshot().remoteSsh.profiles[0].identityTxn.phase, "committed");
   ipc.dispose();
@@ -386,9 +467,13 @@ test("issue #1316: Windows discovery reaches identity rotation, secure deploy an
 test("issue #1316: Windows Node failures preserve the localized hint without rotating identity", async () => {
   const ipcMain = mockIpcMain();
   const controller = actionBackedSettingsController([readyProfile]);
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: mockRuntime(),
     BrowserWindow: mockBrowserWindow().BrowserWindow,
-    probeRemotePlatformFn: async () => require("../src/remote-ssh-platform").windowsPlatformFailure(),
+    probeRemotePlatformFn: async () =>
+      require("../src/remote-ssh-platform").windowsPlatformFailure(),
     deployFn: () => assert.fail("probe failure must stop deployment"),
     spawn: () => assert.fail("no remote mutation"),
   });
@@ -398,7 +483,12 @@ test("issue #1316: Windows Node failures preserve the localized hint without rot
   ipc.dispose();
 });
 
-for (const edit of [{ host: "new-host" }, { port: 2222 }, { identityFile: "/tmp/new-key" }, { sshTransportMode: "serialized" }]) {
+for (const edit of [
+  { host: "new-host" },
+  { port: 2222 },
+  { identityFile: "/tmp/new-key" },
+  { sshTransportMode: "serialized" },
+]) {
   test(`issue #1316: a ${Object.keys(edit)[0]} edit during discovery rejects the platform snapshot`, async () => {
     const ipcMain = mockIpcMain();
     const pending = deferred();
@@ -408,10 +498,18 @@ for (const edit of [{ host: "new-host" }, { port: 2222 }, { identityFile: "/tmp/
       applyCommand: () => assert.fail("target drift must precede identity persistence"),
     };
     let probed;
-    const started = new Promise((resolve) => { probed = resolve; });
-    const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+    const started = new Promise((resolve) => {
+      probed = resolve;
+    });
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: controller,
+      remoteSshRuntime: mockRuntime(),
       BrowserWindow: mockBrowserWindow().BrowserWindow,
-      probeRemotePlatformFn: () => { probed(); return pending.promise; },
+      probeRemotePlatformFn: () => {
+        probed();
+        return pending.promise;
+      },
       deployFn: () => assert.fail("target drift must precede deploy"),
       spawn: () => assert.fail("no remote mutation"),
     });
@@ -431,9 +529,15 @@ test("issue #1316: platform discovery finishes before begin and its snapshot rea
   const started = deferred();
   const snapshot = { ok: true, remotePlatform: "posix", shell: { shell: "posix", os: "Linux" } };
   let deployCalls = 0;
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: mockRuntime(),
     BrowserWindow: mockBrowserWindow().BrowserWindow,
-    probeRemotePlatformFn: () => { started.resolve(); return pending.promise; },
+    probeRemotePlatformFn: () => {
+      started.resolve();
+      return pending.promise;
+    },
     deployFn: async (options) => {
       deployCalls++;
       assert.equal(options.platformSnapshot, snapshot);
@@ -443,7 +547,10 @@ test("issue #1316: platform discovery finishes before begin and its snapshot rea
   });
   const resultPromise = ipcMain.invoke("remoteSsh:deploy", "p1");
   await started.promise;
-  assert.equal(controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"), false);
+  assert.equal(
+    controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"),
+    false
+  );
   pending.resolve(snapshot);
   await resultPromise;
   assert.equal(deployCalls, 1);
@@ -454,7 +561,15 @@ for (const editTiming of ["before reducer", "after reducer"]) {
   test(`issue #1316: a queued target edit ${editTiming} cannot deploy a stale platform snapshot`, async () => {
     const ipcMain = mockIpcMain();
     let snapshot = { remoteSsh: { installId: TEST_INSTALL_ID, profiles: [{ ...readyProfile }] } };
-    const edit = () => { snapshot = { ...snapshot, remoteSsh: { ...snapshot.remoteSsh, profiles: [{ ...snapshot.remoteSsh.profiles[0], host: "new-host" }] } }; };
+    const edit = () => {
+      snapshot = {
+        ...snapshot,
+        remoteSsh: {
+          ...snapshot.remoteSsh,
+          profiles: [{ ...snapshot.remoteSsh.profiles[0], host: "new-host" }],
+        },
+      };
+    };
     const controller = {
       getSnapshot: () => snapshot,
       applyCommand: async (action, payload) => {
@@ -465,13 +580,17 @@ for (const editTiming of ["before reducer", "after reducer"]) {
         return result;
       },
     };
-    const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: controller,
+      remoteSshRuntime: mockRuntime(),
       BrowserWindow: mockBrowserWindow().BrowserWindow,
       deployFn: () => assert.fail("stale snapshot must never reach deploy"),
     });
     const result = await ipcMain.invoke("remoteSsh:deploy", "p1");
     assert.equal(result.reason, "profile_changed");
-    if (editTiming === "before reducer") assert.equal(snapshot.remoteSsh.profiles[0].identityTxn, undefined);
+    if (editTiming === "before reducer")
+      assert.equal(snapshot.remoteSsh.profiles[0].identityTxn, undefined);
     ipc.dispose();
   });
 }
@@ -484,8 +603,12 @@ for (const disconnectDuringProbe of [false, true]) {
     const rt = managedMockRuntime(events);
     rt._coordinator = coordinator;
     const controller = mockSettingsController([{ ...readyProfile, autoStartCodexMonitor: true }]);
-    const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: rt,
-      BrowserWindow: mockBrowserWindow().BrowserWindow, transportCoordinator: coordinator,
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: controller,
+      remoteSshRuntime: rt,
+      BrowserWindow: mockBrowserWindow().BrowserWindow,
+      transportCoordinator: coordinator,
       probeRemotePlatformFn: async () => {
         if (disconnectDuringProbe) coordinator.recordDisconnectIntent("p1");
         return require("../src/remote-ssh-platform").windowsPlatformFailure();
@@ -498,7 +621,10 @@ for (const disconnectDuringProbe of [false, true]) {
     const result = await ipcMain.invoke("remoteSsh:deploy", "p1");
     assert.equal(result.reason, "windows_node_missing");
     assert.equal(events.filter((event) => event.type === "connect").length, 1);
-    assert.equal(controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"), false);
+    assert.equal(
+      controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"),
+      false
+    );
     ipc.dispose();
   });
 }
@@ -573,7 +699,9 @@ test("remoteSsh:list-statuses waits for the lazy installation identity", async (
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();
   let resolveIdentity;
-  const identityPending = new Promise((resolve) => { resolveIdentity = resolve; });
+  const identityPending = new Promise((resolve) => {
+    resolveIdentity = resolve;
+  });
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([readyProfile]),
@@ -583,9 +711,9 @@ test("remoteSsh:list-statuses waits for the lazy installation identity", async (
   });
 
   let settled = false;
-  const statuses = ipcMain.invoke("remoteSsh:list-statuses").then((result) => {
+  const statuses = ipcMain.invoke("remoteSsh:list-statuses").then((statusResult) => {
     settled = true;
-    return result;
+    return statusResult;
   });
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(settled, false);
@@ -612,7 +740,9 @@ test("remoteSsh:list-statuses degrades to unavailable when lazy identity access 
     settingsController: mockSettingsController([readyProfile]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
-    getInstallationIdentity: async () => { throw new Error("keychain denied"); },
+    getInstallationIdentity: async () => {
+      throw new Error("keychain denied");
+    },
     log: (...args) => logs.push(args.join(" ")),
   });
 
@@ -621,7 +751,10 @@ test("remoteSsh:list-statuses degrades to unavailable when lazy identity access 
     strongStorage: false,
     storageBackend: "unavailable",
   });
-  assert.equal(logs.some((line) => line.includes("keychain denied")), true);
+  assert.equal(
+    logs.some((line) => line.includes("keychain denied")),
+    true
+  );
   ipc.dispose();
 });
 
@@ -683,8 +816,8 @@ test("remoteSsh:list-statuses sees authority persisted during transport inspecti
     remoteSshRuntime: mockRuntime(),
     BrowserWindow: mockBrowserWindow().BrowserWindow,
     transportCoordinator: {
-      refreshProfileInspections: (profiles) => {
-        inspectedProfiles = profiles;
+      refreshProfileInspections: (nextProfiles) => {
+        inspectedProfiles = nextProfiles;
         return inspection.promise;
       },
     },
@@ -790,7 +923,7 @@ test("remoteSsh fresh install: the first deploy creates and binds the identity l
 function freshlyAddedProfile() {
   const added = commandRegistry["remoteSsh.add"](
     { id: "p1", label: "My Pi", host: "user@pi", remoteForwardPort: 23333 },
-    { snapshot: { remoteSsh: { profiles: [] } } },
+    { snapshot: { remoteSsh: { profiles: [] } } }
   );
   assert.equal(added.status, "ok", added.message);
   return added.commit.remoteSsh.profiles[0];
@@ -847,10 +980,12 @@ test("remoteSsh clone recovery: list-statuses stops reading the identity, cleanu
   // side may still hold an owner record from the source installation. The
   // passive page read follows the local evidence; cleanup must not.
   const ipcMain = mockIpcMain();
-  const controller = actionBackedSettingsController([{
-    ...readyProfile,
-    managedDeployTargets: [ownedTarget()],
-  }]);
+  const controller = actionBackedSettingsController([
+    {
+      ...readyProfile,
+      managedDeployTargets: [ownedTarget()],
+    },
+  ]);
   const RECOVERED_INSTALL_ID = "e".repeat(64);
   let identity = null;
   let identityCalls = 0;
@@ -869,7 +1004,11 @@ test("remoteSsh clone recovery: list-statuses stops reading the identity, cleanu
         cloneRecoveryRequired: true,
       });
       assert.equal(applied.status, "ok");
-      identity = { installId: RECOVERED_INSTALL_ID, strongStorage: true, storageBackend: "kwallet6" };
+      identity = {
+        installId: RECOVERED_INSTALL_ID,
+        strongStorage: true,
+        storageBackend: "kwallet6",
+      };
       return identity;
     },
   });
@@ -917,7 +1056,10 @@ test("remoteSsh:list-statuses still reports binding security after a deploy whos
       }
       // The user edits the target while the deploy is still running.
       const current = controller.getSnapshot().remoteSsh.profiles[0];
-      const edited = await controller.applyCommand("remoteSsh.update", { ...current, host: "user@pi2" });
+      const edited = await controller.applyCommand("remoteSsh.update", {
+        ...current,
+        host: "user@pi2",
+      });
       assert.equal(edited.status, "ok", edited.message);
       return {
         ok: true,
@@ -935,7 +1077,10 @@ test("remoteSsh:list-statuses still reports binding security after a deploy whos
   const profile = controller.getSnapshot().remoteSsh.profiles[0];
   assert.equal(profile.lastDeployedAt, undefined);
   assert.equal(profile.host, "user@pi2");
-  assert.deepEqual((profile.managedDeployTargets || []).map((target) => target.host), ["user@pi"]);
+  assert.deepEqual(
+    (profile.managedDeployTargets || []).map((target) => target.host),
+    ["user@pi"]
+  );
   assert.equal(typeof profile.routingNonce, "string");
   assert.equal(profile.identityTxn && profile.identityTxn.phase, "committed");
   assert.deepEqual((await ipcMain.invoke("remoteSsh:list-statuses")).bindingSecurity, {
@@ -1022,7 +1167,9 @@ test("remoteSsh:connect calls runtime.connect with the resolved profile", async 
   const { BrowserWindow } = mockBrowserWindow();
   const rt = mockRuntime();
   let connectArg = null;
-  rt.connect = (p) => { connectArg = p; };
+  rt.connect = (p) => {
+    connectArg = p;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([readyProfile]),
@@ -1042,8 +1189,12 @@ test("remoteSsh:connect waits for lazy identity verification before starting SSH
   const rt = mockRuntime();
   let resolveIdentity;
   let connects = 0;
-  rt.connect = () => { connects += 1; };
-  const identityPending = new Promise((resolve) => { resolveIdentity = resolve; });
+  rt.connect = () => {
+    connects += 1;
+  };
+  const identityPending = new Promise((resolve) => {
+    resolveIdentity = resolve;
+  });
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([readyProfile]),
@@ -1068,7 +1219,9 @@ test("remoteSsh:connect fails closed when lazy identity verification mismatches 
   const { BrowserWindow } = mockBrowserWindow();
   const rt = mockRuntime();
   let connects = 0;
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([readyProfile]),
@@ -1091,17 +1244,22 @@ test("remoteSsh:connect re-reads clone-recovered profile authority after lazy id
   const settingsController = actionBackedSettingsController([readyProfile]);
   const rt = mockRuntime();
   let connects = 0;
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController,
     remoteSshRuntime: rt,
     BrowserWindow,
     getInstallationIdentity: async () => {
-      const recovered = await settingsController.applyCommand("remoteSsh.applyInstallationIdentity", {
-        installId: recoveredInstallId,
-        cloneRecoveryRequired: true,
-      });
+      const recovered = await settingsController.applyCommand(
+        "remoteSsh.applyInstallationIdentity",
+        {
+          installId: recoveredInstallId,
+          cloneRecoveryRequired: true,
+        }
+      );
       assert.equal(recovered.status, "ok");
       return { installId: recoveredInstallId };
     },
@@ -1136,7 +1294,9 @@ test("remoteSsh:connect 404 when profile not in snapshot", async () => {
 test("serialized Deploy suspends the owned tunnel before mutation and resumes only the latest desired connection", async () => {
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();
-  const settingsController = mockSettingsController([{ ...readyProfile, sshTransportMode: "auto" }]);
+  const settingsController = mockSettingsController([
+    { ...readyProfile, sshTransportMode: "auto" },
+  ]);
   const coordinator = serializedCoordinator();
   const events = [];
   const rt = managedMockRuntime(events);
@@ -1161,16 +1321,19 @@ test("serialized Deploy suspends the owned tunnel before mutation and resumes on
   assert.equal((await ipcMain.invoke("remoteSsh:connect", { profileId: "p1" })).status, "ok");
   const result = await ipcMain.invoke("remoteSsh:deploy", { profileId: "p1" });
   assert.equal(result.status, "ok");
-  assert.deepEqual(events.map((event) => event.type), ["connect", "suspend", "deploy", "connect"]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["connect", "suspend", "deploy", "connect"]
+  );
   assert.equal(events.find((event) => event.type === "suspend").options.closeIngress, false);
   assert.equal(coordinator.getIntent("p1").desiredConnected, true);
 
   const repairedAgain = await ipcMain.invoke("remoteSsh:deploy", { profileId: "p1" });
   assert.equal(repairedAgain.status, "ok", JSON.stringify(repairedAgain));
-  assert.deepEqual(events.map((event) => event.type), [
-    "connect", "suspend", "deploy", "connect",
-    "suspend", "deploy", "connect",
-  ]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["connect", "suspend", "deploy", "connect", "suspend", "deploy", "connect"]
+  );
 });
 
 test("ordinary Deploy is per-profile single-flight before remote lock acquisition", async () => {
@@ -1188,7 +1351,9 @@ test("ordinary Deploy is per-profile single-flight before remote lock acquisitio
     }),
   });
   let finishDeploy;
-  const pendingDeploy = new Promise((resolve) => { finishDeploy = resolve; });
+  const pendingDeploy = new Promise((resolve) => {
+    finishDeploy = resolve;
+  });
   let deployCalls = 0;
   registerRemoteSshIpc({
     ipcMain,
@@ -1230,7 +1395,9 @@ test("Disconnect during serialized Deploy records intent without invalidating th
   const rt = managedMockRuntime(events);
   rt._coordinator = coordinator;
   let finishDeploy;
-  const deployResult = new Promise((resolve) => { finishDeploy = resolve; });
+  const deployResult = new Promise((resolve) => {
+    finishDeploy = resolve;
+  });
   registerRemoteSshIpc({
     ipcMain,
     settingsController,
@@ -1254,18 +1421,24 @@ test("Disconnect during serialized Deploy records intent without invalidating th
   assert.equal(disconnect.disconnectPending, true);
   assert.equal(disconnect.state.transportDesiredConnected, false);
   assert.equal(coordinator.getIntent("p1").desiredConnected, false);
-  assert.ok(sentMessages.some(({ channel, payload }) => (
-    channel === "remoteSsh:status-changed"
-      && payload.profileId === "p1"
-      && payload.transportDesiredConnected === false
-  )));
+  assert.ok(
+    sentMessages.some(
+      ({ channel, payload }) =>
+        channel === "remoteSsh:status-changed" &&
+        payload.profileId === "p1" &&
+        payload.transportDesiredConnected === false
+    )
+  );
   finishDeploy({
     ok: true,
     remoteNode: { nodeBin: "/usr/bin/node", version: "20.1.0", source: "path" },
     layout: { remoteHome: "/home/user" },
   });
   assert.equal((await deploying).status, "ok");
-  assert.deepEqual(events.map((event) => event.type), ["connect", "suspend", "deploy", "finalize"]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["connect", "suspend", "deploy", "finalize"]
+  );
 });
 
 test("Disconnect during Deploy stops the configured remote Codex monitor before finalizing", async () => {
@@ -1277,7 +1450,9 @@ test("Disconnect during Deploy stops the configured remote Codex monitor before 
   const rt = managedMockRuntime(events);
   rt._coordinator = coordinator;
   let finishDeploy;
-  const deployResult = new Promise((resolve) => { finishDeploy = resolve; });
+  const deployResult = new Promise((resolve) => {
+    finishDeploy = resolve;
+  });
   registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([profile]),
@@ -1308,9 +1483,10 @@ test("Disconnect during Deploy stops the configured remote Codex monitor before 
     layout: { remoteHome: "/home/user" },
   });
   assert.equal((await deploying).status, "ok");
-  assert.deepEqual(events.map((event) => event.type), [
-    "connect", "suspend", "deploy", "monitor-stop", "finalize",
-  ]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["connect", "suspend", "deploy", "monitor-stop", "finalize"]
+  );
 });
 
 test("Disconnect during Deploy never stops a monitor after the effective transport drifts", async () => {
@@ -1333,7 +1509,9 @@ test("Disconnect during Deploy never stops a monitor after the effective transpo
   const rt = managedMockRuntime(events);
   rt._coordinator = coordinator;
   let finishDeploy;
-  const deployResult = new Promise((resolve) => { finishDeploy = resolve; });
+  const deployResult = new Promise((resolve) => {
+    finishDeploy = resolve;
+  });
   let monitorStops = 0;
   registerRemoteSshIpc({
     ipcMain,
@@ -1366,9 +1544,16 @@ test("Disconnect during Deploy never stops a monitor after the effective transpo
   const result = await deploying;
 
   assert.equal(result.status, "ok");
-  assert.equal(monitorStops, 0, "the original reservation must not mutate the newly resolved target");
+  assert.equal(
+    monitorStops,
+    0,
+    "the original reservation must not mutate the newly resolved target"
+  );
   assert.equal(result.disconnectWarning.reason, "profile_changed");
-  assert.deepEqual(events.map((event) => event.type), ["connect", "suspend", "deploy", "finalize"]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["connect", "suspend", "deploy", "finalize"]
+  );
 });
 
 test("post-drain effective transport drift aborts before identity rotation or remote mutation", async () => {
@@ -1410,10 +1595,15 @@ test("post-drain effective transport drift aborts before identity rotation or re
   assert.equal(result.reason, "profile_changed");
   assert.equal(deployCalls, 0);
   assert.equal(
-    settingsController._commandCalls.some(({ action }) => action === "remoteSsh.beginIdentityRotation"),
-    false,
+    settingsController._commandCalls.some(
+      ({ action }) => action === "remoteSsh.beginIdentityRotation"
+    ),
+    false
   );
-  assert.equal(events.some((event) => event.type === "connect"), false);
+  assert.equal(
+    events.some((event) => event.type === "connect"),
+    false
+  );
 });
 
 test("a live ordinary runtime blocks serialized Deploy and Connect admission after config drift", async () => {
@@ -1426,7 +1616,9 @@ test("a live ordinary runtime blocks serialized Deploy and Connect admission aft
   rt.getProfileStatus = (id) => ({ profileId: id, status: "connected" });
   let deployCalls = 0;
   let connectCalls = 0;
-  rt.connect = () => { connectCalls += 1; };
+  rt.connect = () => {
+    connectCalls += 1;
+  };
   registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([readyProfile]),
@@ -1549,7 +1741,10 @@ test("interactive terminal stays blocked after a live serialized target drifts t
     spawn: terminal.spawn,
   });
 
-  assert.equal((await ipcMain.invoke("remoteSsh:connect", { profileId: readyProfile.id })).status, "ok");
+  assert.equal(
+    (await ipcMain.invoke("remoteSsh:connect", { profileId: readyProfile.id })).status,
+    "ok"
+  );
   const result = await ipcMain.invoke("remoteSsh:open-terminal", { profileId: readyProfile.id });
   assert.equal(result.status, "error");
   assert.equal(result.reason, "profile_changed");
@@ -1568,14 +1763,18 @@ test("remoteSsh:connect returns a structured deployment_required error before ru
     const rt = mockRuntime();
     let connects = 0;
     let monitors = 0;
-    rt.connect = () => { connects += 1; };
+    rt.connect = () => {
+      connects += 1;
+    };
     const ipc = registerRemoteSshIpc({
       ipcMain,
       settingsController: mockSettingsController([{ ...profile, autoStartCodexMonitor: true }]),
       remoteSshRuntime: rt,
       BrowserWindow,
       spawn: makeSucceedingSpawn().spawn,
-      startCodexMonitorFn: async () => { monitors += 1; },
+      startCodexMonitorFn: async () => {
+        monitors += 1;
+      },
     });
 
     const r = await ipcMain.invoke("remoteSsh:connect", "p1");
@@ -1633,8 +1832,11 @@ test("settings remoteSsh updates refresh cached runtime profiles and stop remove
   assert.equal(updated.status, "ok");
   assert.equal(refreshed.length, 1);
   assert.equal(refreshed[0].remoteForwardPort, 23334);
-  assert.equal(refreshed[0].lastDeployedAt, undefined,
-    "the queued runtime must see that the edited target requires deployment");
+  assert.equal(
+    refreshed[0].lastDeployedAt,
+    undefined,
+    "the queued runtime must see that the edited target requires deployment"
+  );
   assert.deepEqual(disconnected, []);
 
   const deleted = await controller.applyCommand("remoteSsh.delete", "p1");
@@ -1675,7 +1877,9 @@ test("connectOnLaunchProfiles attempts denied identity only once for several pro
   const rt = mockRuntime();
   let identityLoads = 0;
   let connects = 0;
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([
@@ -1707,7 +1911,9 @@ test("connectOnLaunchProfiles re-reads launch intent after lazy identity load", 
   };
   const rt = mockRuntime();
   let connects = 0;
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController,
@@ -1729,7 +1935,9 @@ test("connectOnLaunchProfiles connects only flagged profiles", async () => {
   const { BrowserWindow } = mockBrowserWindow();
   const rt = mockRuntime();
   const connected = [];
-  rt.connect = (p) => { connected.push(p.id); };
+  rt.connect = (p) => {
+    connected.push(p.id);
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([
@@ -1778,17 +1986,23 @@ test("connectOnLaunchProfiles skips profiles that require deployment", async () 
   const rt = mockRuntime();
   let connects = 0;
   let monitors = 0;
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      connectOnLaunch: true,
-      autoStartCodexMonitor: true,
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        connectOnLaunch: true,
+        autoStartCodexMonitor: true,
+      },
+    ]),
     remoteSshRuntime: rt,
     BrowserWindow,
-    startCodexMonitorFn: async () => { monitors += 1; },
+    startCodexMonitorFn: async () => {
+      monitors += 1;
+    },
   });
 
   assert.deepEqual(await ipc.connectOnLaunchProfiles(), []);
@@ -1817,7 +2031,10 @@ test("remoteSsh:disconnect calls runtime.disconnect with id", async () => {
   const { BrowserWindow } = mockBrowserWindow();
   const rt = mockRuntime();
   let disconnectId = null;
-  rt.disconnect = (id) => { disconnectId = id; return { profileId: id, status: "idle" }; };
+  rt.disconnect = (id) => {
+    disconnectId = id;
+    return { profileId: id, status: "idle" };
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([baseProfile]),
@@ -1836,7 +2053,10 @@ test("ordinary connected Disconnect bypasses fresh transport inspection", async 
   const rt = mockRuntime();
   let disconnectId = null;
   rt.getProfileTransportMode = () => "parallel";
-  rt.disconnect = (id) => { disconnectId = id; return { profileId: id, status: "idle" }; };
+  rt.disconnect = (id) => {
+    disconnectId = id;
+    return { profileId: id, status: "idle" };
+  };
   let inspections = 0;
   const coordinator = createRemoteSshTransportCoordinator({
     inspectEffectiveTransport: async () => {
@@ -1867,13 +2087,18 @@ test("ordinary Disconnect remains a local safety valve when installation binding
   let disconnectId = null;
   let monitorStops = 0;
   rt.getProfileTransportMode = () => "parallel";
-  rt.disconnect = (id) => { disconnectId = id; return { profileId: id, status: "idle" }; };
+  rt.disconnect = (id) => {
+    disconnectId = id;
+    return { profileId: id, status: "idle" };
+  };
   registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...readyProfile,
-      autoStartCodexMonitor: true,
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...readyProfile,
+        autoStartCodexMonitor: true,
+      },
+    ]),
     remoteSshRuntime: rt,
     transportCoordinator: serializedCoordinator(),
     BrowserWindow,
@@ -1922,13 +2147,18 @@ test("ordinary Disconnect never bypasses a serialized target owner for monitor c
     key: "parallel:previous",
     ...effective,
   });
-  rt.disconnect = (id) => { disconnectId = id; return { profileId: id, status: "idle" }; };
+  rt.disconnect = (id) => {
+    disconnectId = id;
+    return { profileId: id, status: "idle" };
+  };
   registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...readyProfile,
-      autoStartCodexMonitor: true,
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...readyProfile,
+        autoStartCodexMonitor: true,
+      },
+    ]),
     remoteSshRuntime: rt,
     transportCoordinator: coordinator,
     BrowserWindow,
@@ -1978,7 +2208,9 @@ test("a new Connect supersedes deferred ordinary Disconnect monitor cleanup", as
     disconnects += 1;
     return { profileId: id, status: "idle" };
   };
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([{ ...readyProfile, autoStartCodexMonitor: true }]),
@@ -1986,8 +2218,14 @@ test("a new Connect supersedes deferred ordinary Disconnect monitor cleanup", as
     transportCoordinator: coordinator,
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
-    startCodexMonitorFn: async () => { monitorStarts += 1; return { ok: true }; },
-    stopCodexMonitorFn: async () => { monitorStops += 1; return { ok: true }; },
+    startCodexMonitorFn: async () => {
+      monitorStarts += 1;
+      return { ok: true };
+    },
+    stopCodexMonitorFn: async () => {
+      monitorStops += 1;
+      return { ok: true };
+    },
   });
 
   const disconnecting = ipcMain.invoke("remoteSsh:disconnect", { profileId: readyProfile.id });
@@ -2026,7 +2264,9 @@ test("a quick new Connect waits for an already-started ordinary monitor stop", a
   let monitorStops = 0;
   rt.getProfileTransportMode = () => "parallel";
   rt.getProfileTransportInspection = () => effective;
-  rt.connect = () => { connects += 1; };
+  rt.connect = () => {
+    connects += 1;
+  };
   registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([{ ...readyProfile, autoStartCodexMonitor: true }]),
@@ -2034,7 +2274,10 @@ test("a quick new Connect waits for an already-started ordinary monitor stop", a
     transportCoordinator: coordinator,
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
-    startCodexMonitorFn: async () => { monitorStarts += 1; return { ok: true }; },
+    startCodexMonitorFn: async () => {
+      monitorStarts += 1;
+      return { ok: true };
+    },
     stopCodexMonitorFn: async () => {
       monitorStops += 1;
       return stopDeferred.promise;
@@ -2133,8 +2376,13 @@ test("a deferred ordinary Connect cannot restore intent after a newer Disconnect
   let connects = 0;
   let disconnects = 0;
   rt.getProfileTransportMode = () => "parallel";
-  rt.connect = () => { connects += 1; };
-  rt.disconnect = () => { disconnects += 1; return { profileId: readyProfile.id, status: "idle" }; };
+  rt.connect = () => {
+    connects += 1;
+  };
+  rt.disconnect = () => {
+    disconnects += 1;
+    return { profileId: readyProfile.id, status: "idle" };
+  };
   registerRemoteSshIpc({
     ipcMain,
     settingsController: mockSettingsController([readyProfile]),
@@ -2184,7 +2432,9 @@ test("rejected ordinary monitor queue tasks are handled and do not leave the que
   try {
     registerRemoteSshIpc({
       ipcMain,
-      settingsController: mockSettingsController([{ ...readyProfile, autoStartCodexMonitor: true }]),
+      settingsController: mockSettingsController([
+        { ...readyProfile, autoStartCodexMonitor: true },
+      ]),
       remoteSshRuntime: rt,
       transportCoordinator: coordinator,
       BrowserWindow,
@@ -2198,13 +2448,21 @@ test("rejected ordinary monitor queue tasks are handled and do not leave the que
         throw new Error("stop rejected");
       },
     });
-    assert.equal((await ipcMain.invoke("remoteSsh:connect", { profileId: readyProfile.id })).status, "ok");
+    assert.equal(
+      (await ipcMain.invoke("remoteSsh:connect", { profileId: readyProfile.id })).status,
+      "ok"
+    );
     await new Promise((resolve) => setImmediate(resolve));
-    const disconnected = await ipcMain.invoke("remoteSsh:disconnect", { profileId: readyProfile.id });
+    const disconnected = await ipcMain.invoke("remoteSsh:disconnect", {
+      profileId: readyProfile.id,
+    });
     assert.equal(disconnected.status, "ok");
     assert.equal(disconnected.warning.reason, "monitor_stop_skipped");
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal((await ipcMain.invoke("remoteSsh:connect", { profileId: readyProfile.id })).status, "ok");
+    assert.equal(
+      (await ipcMain.invoke("remoteSsh:connect", { profileId: readyProfile.id })).status,
+      "ok"
+    );
     await new Promise((resolve) => setImmediate(resolve));
   } finally {
     process.off("unhandledRejection", onUnhandled);
@@ -2249,7 +2507,10 @@ test("serialized Disconnect drains the owned target but skips monitor mutation a
   assert.equal(result.status, "ok");
   assert.equal(result.warning.reason, "profile_changed");
   assert.equal(stopCalls, 0);
-  assert.deepEqual(events.map((event) => event.type), ["suspend", "finalize"]);
+  assert.deepEqual(
+    events.map((event) => event.type),
+    ["suspend", "finalize"]
+  );
   assert.equal(coordinator.snapshotForProfile(profile.id).transportPhase, "idle");
 });
 
@@ -2271,7 +2532,10 @@ test("Disconnect reports pre-lock quarantine as drain timeout, not manual lock r
       child.kill = () => {};
       return child;
     },
-    setTimeout: (fn) => { timers.push(fn); return fn; },
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return fn;
+    },
     clearTimeout: () => {},
   });
   const operation = await coordinator.acquireOperation(readyProfile, "deploy");
@@ -2307,18 +2571,26 @@ test("remoteSsh:cleanup disconnects and runs one ownership-gated uninstall trans
   const { BrowserWindow } = mockBrowserWindow();
   const rt = mockRuntime();
   let disconnectId = null;
-  rt.disconnect = (id) => { disconnectId = id; return { profileId: id, status: "idle" }; };
+  rt.disconnect = (id) => {
+    disconnectId = id;
+    return { profileId: id, status: "idle" };
+  };
   const uninstalled = [];
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      managedDeployTargets: [ownedTarget()],
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        managedDeployTargets: [ownedTarget()],
+      },
+    ]),
     remoteSshRuntime: rt,
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
-    uninstallRemoteIntegrationsFn: async ({ profile }) => { uninstalled.push(profile.id); return { ok: true }; },
+    uninstallRemoteIntegrationsFn: async ({ profile }) => {
+      uninstalled.push(profile.id);
+      return { ok: true };
+    },
   });
 
   const r = await ipcMain.invoke("remoteSsh:cleanup", "p1");
@@ -2335,15 +2607,19 @@ test("remoteSsh:cleanup stays ok when the remote uninstall fails (best-effort)",
   const { BrowserWindow } = mockBrowserWindow();
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      managedDeployTargets: [ownedTarget()],
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        managedDeployTargets: [ownedTarget()],
+      },
+    ]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
     stopCodexMonitorFn: async () => ({ ok: true }),
-    uninstallRemoteIntegrationsFn: async () => { throw new Error("host unreachable"); },
+    uninstallRemoteIntegrationsFn: async () => {
+      throw new Error("host unreachable");
+    },
   });
 
   const r = await ipcMain.invoke("remoteSsh:cleanup", "p1");
@@ -2359,9 +2635,17 @@ test("remoteSsh:cleanup reports the precise Hermes residual path to the delete d
   const detail = "/home/pi/.hermes/plugins/clawd-on-desk/foreign.txt: ownership conflict";
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{ ...baseProfile, managedDeployTargets: [ownedTarget()] }]),
-    remoteSshRuntime: mockRuntime(), BrowserWindow, spawn: makeSucceedingSpawn().spawn,
-    uninstallRemoteIntegrationsFn: async () => ({ ok: false, reason: "hermes_cleanup_incomplete", stderr: detail }),
+    settingsController: mockSettingsController([
+      { ...baseProfile, managedDeployTargets: [ownedTarget()] },
+    ]),
+    remoteSshRuntime: mockRuntime(),
+    BrowserWindow,
+    spawn: makeSucceedingSpawn().spawn,
+    uninstallRemoteIntegrationsFn: async () => ({
+      ok: false,
+      reason: "hermes_cleanup_incomplete",
+      stderr: detail,
+    }),
   });
   try {
     const result = await ipcMain.invoke("remoteSsh:cleanup", "p1");
@@ -2369,7 +2653,9 @@ test("remoteSsh:cleanup reports the precise Hermes residual path to the delete d
     assert.equal(result.uninstalled, false);
     assert.equal(result.message, detail);
     assert.deepEqual(result.warnings, [detail]);
-  } finally { ipc.dispose(); }
+  } finally {
+    ipc.dispose();
+  }
 });
 
 test("issue #1316: remoteSsh:cleanup shows the precise Codex residual reason", async () => {
@@ -2378,9 +2664,17 @@ test("issue #1316: remoteSsh:cleanup shows the precise Codex residual reason", a
   const detail = "2 conflicting Codex hook entries remain in hooks.json";
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{ ...baseProfile, managedDeployTargets: [ownedTarget()] }]),
-    remoteSshRuntime: mockRuntime(), BrowserWindow, spawn: makeSucceedingSpawn().spawn,
-    uninstallRemoteIntegrationsFn: async () => ({ ok: false, reason: "windows_codex_cleanup_incomplete", stderr: detail }),
+    settingsController: mockSettingsController([
+      { ...baseProfile, managedDeployTargets: [ownedTarget()] },
+    ]),
+    remoteSshRuntime: mockRuntime(),
+    BrowserWindow,
+    spawn: makeSucceedingSpawn().spawn,
+    uninstallRemoteIntegrationsFn: async () => ({
+      ok: false,
+      reason: "windows_codex_cleanup_incomplete",
+      stderr: detail,
+    }),
   });
   try {
     const result = await ipcMain.invoke("remoteSsh:cleanup", "p1");
@@ -2388,7 +2682,9 @@ test("issue #1316: remoteSsh:cleanup shows the precise Codex residual reason", a
     assert.equal(result.uninstalled, false);
     assert.equal(result.message, detail);
     assert.deepEqual(result.warnings, [detail]);
-  } finally { ipc.dispose(); }
+  } finally {
+    ipc.dispose();
+  }
 });
 
 test("remoteSsh:cleanup never mutates a never-deployed remote", async () => {
@@ -2402,8 +2698,14 @@ test("remoteSsh:cleanup never mutates a never-deployed remote", async () => {
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
-    stopCodexMonitorFn: async () => { stopped += 1; return { ok: true }; },
-    uninstallRemoteIntegrationsFn: async () => { uninstalled += 1; return { ok: true }; },
+    stopCodexMonitorFn: async () => {
+      stopped += 1;
+      return { ok: true };
+    },
+    uninstallRemoteIntegrationsFn: async () => {
+      uninstalled += 1;
+      return { ok: true };
+    },
   });
 
   const r = await ipcMain.invoke("remoteSsh:cleanup", "p1");
@@ -2434,7 +2736,10 @@ test("remoteSsh:cleanup preserves a shared remote still owned by another profile
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
-    uninstallRemoteIntegrationsFn: async () => { uninstalled += 1; return { ok: true }; },
+    uninstallRemoteIntegrationsFn: async () => {
+      uninstalled += 1;
+      return { ok: true };
+    },
   });
 
   const r = await ipcMain.invoke("remoteSsh:cleanup", "p1");
@@ -2504,11 +2809,13 @@ test("remoteSsh:cleanup uses the deployed target after the profile was edited", 
   const cleanedHosts = [];
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      host: "user@new-host",
-      managedDeployTargets: [ownedTarget({ host: "user@old-host" })],
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        host: "user@new-host",
+        managedDeployTargets: [ownedTarget({ host: "user@old-host" })],
+      },
+    ]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
@@ -2545,7 +2852,9 @@ test("remoteSsh:cleanup rejects an active identity transaction before remote mut
   const { BrowserWindow } = mockBrowserWindow();
   let disconnected = false;
   const runtime = mockRuntime();
-  runtime.disconnect = () => { disconnected = true; };
+  runtime.disconnect = () => {
+    disconnected = true;
+  };
   const profile = {
     ...baseProfile,
     runtimeMode: "account-default",
@@ -2582,10 +2891,12 @@ test("remoteSsh:cleanup never treats a copied deployment ledger as current-insta
   let uninstalled = 0;
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      managedDeployTargets: [ownedTarget({ installId: "d".repeat(64) })],
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        managedDeployTargets: [ownedTarget({ installId: "d".repeat(64) })],
+      },
+    ]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     uninstallRemoteIntegrationsFn: async () => {
@@ -2608,27 +2919,34 @@ test("remoteSsh:force-revoke disconnects first, persists revocation, and refresh
   const runtime = mockRuntime();
   const disconnected = [];
   const refreshed = [];
-  runtime.disconnect = (id) => { disconnected.push(id); };
-  runtime.refreshProfile = (profile) => { refreshed.push(profile); return true; };
-  const controller = actionBackedSettingsController([{
-    ...baseProfile,
-    runtimeMode: "account-default",
-    runtimeKey: "account-default",
-    layoutVersion: 1,
-    routingNonce: "b".repeat(32),
-    previousNonce: "a".repeat(32),
-    previousExpiresAt: Date.now() + 60_000,
-    identityTxn: {
+  runtime.disconnect = (id) => {
+    disconnected.push(id);
+  };
+  runtime.refreshProfile = (profile) => {
+    refreshed.push(profile);
+    return true;
+  };
+  const controller = actionBackedSettingsController([
+    {
+      ...baseProfile,
+      runtimeMode: "account-default",
       runtimeKey: "account-default",
       layoutVersion: 1,
-      phase: "rotating",
-      fromNonce: "a".repeat(32),
-      toNonce: "b".repeat(32),
-      startedAt: 1,
+      routingNonce: "b".repeat(32),
+      previousNonce: "a".repeat(32),
       previousExpiresAt: Date.now() + 60_000,
-      steps: {},
+      identityTxn: {
+        runtimeKey: "account-default",
+        layoutVersion: 1,
+        phase: "rotating",
+        fromNonce: "a".repeat(32),
+        toNonce: "b".repeat(32),
+        startedAt: 1,
+        previousExpiresAt: Date.now() + 60_000,
+        steps: {},
+      },
     },
-  }]);
+  ]);
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController: controller,
@@ -2663,23 +2981,30 @@ test("remoteSsh:force-revoke all commits through the real controller and drops b
   const disconnected = [];
   const refreshed = [];
   const runtime = mockRuntime();
-  runtime.disconnect = (id) => { disconnected.push(id); };
-  runtime.refreshProfile = (profile) => { refreshed.push(profile); return true; };
+  runtime.disconnect = (id) => {
+    disconnected.push(id);
+  };
+  runtime.refreshProfile = (profile) => {
+    refreshed.push(profile);
+    return true;
+  };
   const controller = createSettingsController({
     loadResult: {
       snapshot: {
         ...prefs.getDefaults(),
         remoteSsh: {
           installId: TEST_INSTALL_ID,
-          profiles: [{
-            ...baseProfile,
-            runtimeMode: "account-default",
-            runtimeKey: "account-default",
-            layoutVersion: 1,
-            routingNonce: "b".repeat(32),
-            previousNonce: "a".repeat(32),
-            previousExpiresAt: Date.now() + 60_000,
-          }],
+          profiles: [
+            {
+              ...baseProfile,
+              runtimeMode: "account-default",
+              runtimeKey: "account-default",
+              layoutVersion: 1,
+              routingNonce: "b".repeat(32),
+              previousNonce: "a".repeat(32),
+              previousExpiresAt: Date.now() + 60_000,
+            },
+          ],
         },
       },
       locked: false,
@@ -2713,13 +3038,15 @@ test("remoteSsh:force-revoke all commits through the real controller and drops b
 test("runtime mode switch cleans the owned old layout, bootstraps a fresh isolated root, then persists", async () => {
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();
-  const settingsController = mockSettingsController([{
-    ...baseProfile,
-    runtimeMode: "account-default",
-    runtimeKey: "account-default",
-    layoutVersion: 1,
-    managedDeployTargets: [ownedTarget()],
-  }]);
+  const settingsController = mockSettingsController([
+    {
+      ...baseProfile,
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: 1,
+      managedDeployTargets: [ownedTarget()],
+    },
+  ]);
   const runtime = mockRuntime();
   const disconnected = [];
   runtime.disconnect = (id) => {
@@ -2757,7 +3084,7 @@ test("runtime mode switch cleans the owned old layout, bootstraps a fresh isolat
   assert.equal(cleanups.length, 1);
   assert.equal(cleanups[0].runtimeKey, "account-default");
   const switchCall = settingsController._commandCalls.find(
-    (call) => call.action === "remoteSsh.switchRuntimeMode",
+    (call) => call.action === "remoteSsh.switchRuntimeMode"
   );
   assert.deepEqual(switchCall.args, {
     id: "p1",
@@ -2781,7 +3108,9 @@ test("runtime mode switch is confirmation-gated, transaction-gated, and single-f
     finishBootstrap = resolve;
   });
   let notifyStarted;
-  const started = new Promise((resolve) => { notifyStarted = resolve; });
+  const started = new Promise((resolve) => {
+    notifyStarted = resolve;
+  });
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController,
@@ -2823,10 +3152,12 @@ test("runtime mode switch is confirmation-gated, transaction-gated, and single-f
   ipc.dispose();
 
   const txnIpcMain = mockIpcMain();
-  const txnController = mockSettingsController([{
-    ...profile,
-    identityTxn: { phase: "rotating" },
-  }]);
+  const txnController = mockSettingsController([
+    {
+      ...profile,
+      identityTxn: { phase: "rotating" },
+    },
+  ]);
   const txnIpc = registerRemoteSshIpc({
     ipcMain: txnIpcMain,
     settingsController: txnController,
@@ -2850,12 +3181,14 @@ test("runtime mode switch refuses to orphan an old layout without an ownership l
   let bootstrapCalls = 0;
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      runtimeMode: "account-default",
-      runtimeKey: "account-default",
-      layoutVersion: 1,
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        runtimeMode: "account-default",
+        runtimeKey: "account-default",
+        layoutVersion: 1,
+      },
+    ]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     bootstrapIsolatedRuntimeFn: async () => {
@@ -2883,10 +3216,12 @@ test("remoteSsh:cleanup stops after an unknown result and preserves recovery gui
   const second = ownedTarget({ host: "user@z-host", runtimeKey: "second-runtime" });
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      managedDeployTargets: [second, first],
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        managedDeployTargets: [second, first],
+      },
+    ]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
@@ -3000,8 +3335,7 @@ test("runtime mode switch resumes the same runtimeKey after bootstrap-to-prefs i
   };
   const settingsController = actionBackedSettingsController([profile], {
     failOnce: (action, args) =>
-      action === "remoteSsh.advanceRuntimeModeSwitch"
-      && args.phase === "bootstrap-done",
+      action === "remoteSsh.advanceRuntimeModeSwitch" && args.phase === "bootstrap-done",
   });
   let cleanupCalls = 0;
   const bootstrapKeys = [];
@@ -3054,10 +3388,11 @@ test("runtime mode switch resumes the same runtimeKey after bootstrap-to-prefs i
   assert.equal(switched.runtimeKey, pending.toKey);
   assert.equal(switched.runtimeModeTxn, undefined);
   assert.equal(
-    settingsController._commandCalls.filter((call) =>
-      call.action === "remoteSsh.beginRuntimeModeSwitch").length,
+    settingsController._commandCalls.filter(
+      (call) => call.action === "remoteSsh.beginRuntimeModeSwitch"
+    ).length,
     1,
-    "retry must resume instead of minting a second transaction",
+    "retry must resume instead of minting a second transaction"
   );
   secondIpc.dispose();
 });
@@ -3070,14 +3405,16 @@ test("isolated to account-default cleanup never deletes the retained runtime roo
     runtimeKey: "rt_existing",
     remoteHome: "/home/user",
   });
-  const settingsController = mockSettingsController([{
-    ...baseProfile,
-    runtimeMode: "profile-isolated",
-    runtimeKey: "rt_existing",
-    layoutVersion: 1,
-    isolatedActive: true,
-    managedDeployTargets: [target],
-  }]);
+  const settingsController = mockSettingsController([
+    {
+      ...baseProfile,
+      runtimeMode: "profile-isolated",
+      runtimeKey: "rt_existing",
+      layoutVersion: 1,
+      isolatedActive: true,
+      managedDeployTargets: [target],
+    },
+  ]);
   const seen = [];
   const ipc = registerRemoteSshIpc({
     ipcMain,
@@ -3136,7 +3473,9 @@ test("profile isolation stays release-gated until the real SSH and CLI matrix is
   const isolatedRuntime = mockRuntime();
   let connects = 0;
   let deploys = 0;
-  isolatedRuntime.connect = () => { connects += 1; };
+  isolatedRuntime.connect = () => {
+    connects += 1;
+  };
   const isolated = {
     ...profile,
     runtimeMode: "profile-isolated",
@@ -3180,7 +3519,9 @@ test("remoteSsh:deploy fails before admission when lazy identity access is denie
     settingsController,
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
-    getInstallationIdentity: async () => { throw new Error("keychain denied"); },
+    getInstallationIdentity: async () => {
+      throw new Error("keychain denied");
+    },
     deployFn: async () => {
       deploys += 1;
       return { ok: true };
@@ -3192,8 +3533,10 @@ test("remoteSsh:deploy fails before admission when lazy identity access is denie
   assert.match(result.message, /keychain denied/);
   assert.equal(deploys, 0);
   assert.equal(
-    settingsController._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"),
-    false,
+    settingsController._commandCalls.some(
+      (call) => call.action === "remoteSsh.beginIdentityRotation"
+    ),
+    false
   );
   ipc.dispose();
 });
@@ -3227,7 +3570,9 @@ test("remoteSsh:deploy stamps via markDeployed (not full update) on success", as
   const r = await ipcMain.invoke("remoteSsh:deploy", "p1");
   assert.equal(r.status, "ok");
   assert.equal(deployInstallId, TEST_INSTALL_ID);
-  const markCall = settingsController._commandCalls.find((call) => call.action === "remoteSsh.markDeployed");
+  const markCall = settingsController._commandCalls.find(
+    (call) => call.action === "remoteSsh.markDeployed"
+  );
   assert.ok(markCall, "secure deploy must stamp with markDeployed before transaction commit");
   const markIndex = settingsController._commandCalls.findIndex(
     (call) => call.action === "remoteSsh.markDeployed"
@@ -3235,11 +3580,19 @@ test("remoteSsh:deploy stamps via markDeployed (not full update) on success", as
   const commitIndex = settingsController._commandCalls.findIndex(
     (call) => call.action === "remoteSsh.commitIdentityRotation"
   );
-  assert.ok(markIndex >= 0 && commitIndex > markIndex,
-    "deployment ownership must be durable before the identity transaction commits");
-  assert.equal(settingsController._commandCalls.some((call) => call.action === "remoteSsh.update"), false);
-  assert.equal(markCall.action, "remoteSsh.markDeployed",
-    "deploy stamp must use markDeployed, not full-profile update");
+  assert.ok(
+    markIndex >= 0 && commitIndex > markIndex,
+    "deployment ownership must be durable before the identity transaction commits"
+  );
+  assert.equal(
+    settingsController._commandCalls.some((call) => call.action === "remoteSsh.update"),
+    false
+  );
+  assert.equal(
+    markCall.action,
+    "remoteSsh.markDeployed",
+    "deploy stamp must use markDeployed, not full-profile update"
+  );
   const args = markCall.args;
   assert.equal(args.id, "p1");
   assert.ok(Number.isFinite(args.deployedAt));
@@ -3253,8 +3606,11 @@ test("remoteSsh:deploy stamps via markDeployed (not full update) on success", as
   assert.equal(args.remoteNode.version, "v20.10.0");
   // The full profile snapshot must NOT be in the args — that would defeat
   // the lost-update fix.
-  assert.equal(args.label, undefined,
-    "markDeployed args must not carry full profile fields like label");
+  assert.equal(
+    args.label,
+    undefined,
+    "markDeployed args must not carry full profile fields like label"
+  );
   ipc.dispose();
 });
 
@@ -3262,12 +3618,15 @@ test("PR #1366 follow-up: deploy receives the selected profile without automatic
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();
   const ipc = registerRemoteSshIpc({
-    platform: "linux", ipcMain, BrowserWindow,
+    platform: "linux",
+    ipcMain,
+    BrowserWindow,
     settingsController: mockSettingsController([{ ...baseProfile, tunnelMode: "stdio" }]),
     remoteSshRuntime: mockRuntime(),
     deployFn: async ({ profile, deps }) => {
       assert.equal(profile.tunnelMode, "stdio");
-      for (const key of ["activeTunnelMode", "enableTunnelProbe", "transportInspection"]) assert.equal(key in deps, false, key);
+      for (const key of ["activeTunnelMode", "enableTunnelProbe", "transportInspection"])
+        assert.equal(key in deps, false, key);
       return { ok: false, message: "captured" };
     },
   });
@@ -3278,15 +3637,19 @@ test("PR #1366 follow-up: deploy receives the selected profile without automatic
 test("a real deploy reducer preserves installation binding so connect works without restart", async () => {
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();
-  const settingsController = actionBackedSettingsController([{
-    ...baseProfile,
-    runtimeMode: "account-default",
-    runtimeKey: "account-default",
-    layoutVersion: 1,
-  }]);
+  const settingsController = actionBackedSettingsController([
+    {
+      ...baseProfile,
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: 1,
+    },
+  ]);
   const runtime = mockRuntime();
   let connects = 0;
-  runtime.connect = () => { connects += 1; };
+  runtime.connect = () => {
+    connects += 1;
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController,
@@ -3346,7 +3709,10 @@ test("remoteSsh:deploy expectedTarget carries every deploy-target field (chainSt
     );
   }
   assert.equal(
-    deployTargetDrift(deployTargetFingerprint(args.expectedTarget), deployTargetFingerprint(profile)),
+    deployTargetDrift(
+      deployTargetFingerprint(args.expectedTarget),
+      deployTargetFingerprint(profile)
+    ),
     null,
     "expectedTarget must fingerprint identically to the unchanged profile"
   );
@@ -3381,7 +3747,10 @@ test("runtime remote-node-detected event stamps profile node metadata", async ()
 
   assert.equal(settingsController._commandCalls.length, 1);
   assert.equal(settingsController._commandCalls[0].action, "remoteSsh.markRemoteNode");
-  assert.equal(settingsController._commandCalls[0].args.nodeBin, "/home/me/.nvm/versions/node/v22/bin/node");
+  assert.equal(
+    settingsController._commandCalls[0].args.nodeBin,
+    "/home/me/.nvm/versions/node/v22/bin/node"
+  );
   ipc.dispose();
 });
 
@@ -3414,8 +3783,11 @@ test("remoteSsh:deploy returns target_drift warning when markDeployed sees drift
   });
   const r = await ipcMain.invoke("remoteSsh:deploy", "p1");
   assert.equal(r.status, "ok");
-  assert.equal(r.warning, "target_drift",
-    "drift must be surfaced as warning so UI can prompt redeploy");
+  assert.equal(
+    r.warning,
+    "target_drift",
+    "drift must be surfaced as warning so UI can prompt redeploy"
+  );
   assert.equal(r.driftedField, "host");
   ipc.dispose();
 });
@@ -3446,7 +3818,9 @@ test("remoteSsh:deploy keeps the identity transaction resumable when markDeploye
   assert.equal(r.step, "deployment-stamp");
   assert.match(r.message, /persist failed/);
   assert.equal(
-    settingsController._commandCalls.some((call) => call.action === "remoteSsh.commitIdentityRotation"),
+    settingsController._commandCalls.some(
+      (call) => call.action === "remoteSsh.commitIdentityRotation"
+    ),
     false,
     "A→B must not commit until deployment ownership is durable"
   );
@@ -3472,14 +3846,15 @@ test("remoteSsh:deploy keeps the identity transaction resumable when markDeploye
   assert.equal(r.step, "deployment-stamp");
   assert.match(r.message, /controller exploded/);
   assert.equal(
-    settingsController._commandCalls.some((call) => call.action === "remoteSsh.commitIdentityRotation"),
+    settingsController._commandCalls.some(
+      (call) => call.action === "remoteSsh.commitIdentityRotation"
+    ),
     false
   );
   ipc.dispose();
 });
 
 test("remoteSsh:deploy retries the same nonce after deployment ownership persistence fails", async () => {
-  const { REMOTE_IDENTITY_STEP_NAMES } = require("../src/remote-ssh-profile");
   const profile = {
     ...baseProfile,
     runtimeMode: "account-default",
@@ -3524,7 +3899,11 @@ test("remoteSsh:deploy retries the same nonce after deployment ownership persist
   const second = await ipcMain.invoke("remoteSsh:deploy", "p1");
   assert.equal(second.status, "ok");
   assert.equal(attemptedNonces.length, 2);
-  assert.equal(attemptedNonces[1], attemptedNonces[0], "retry must resume A→B instead of minting C");
+  assert.equal(
+    attemptedNonces[1],
+    attemptedNonces[0],
+    "retry must resume A→B instead of minting C"
+  );
   persisted = settingsController.getSnapshot().remoteSsh.profiles[0];
   assert.equal(persisted.routingNonce, attemptedNonces[0]);
   assert.equal(persisted.identityTxn.phase, "committed");
@@ -3552,7 +3931,7 @@ test("remoteSsh:deploy on failure does NOT stamp lastDeployedAt", async () => {
   // may be written until every component verifies.
   assert.equal(
     settingsController._commandCalls.some((call) => call.action === "remoteSsh.markDeployed"),
-    false,
+    false
   );
   ipc.dispose();
 });
@@ -3637,8 +4016,11 @@ test("remoteSsh:authenticate spawns interactive ssh args (no -T, only BatchMode=
   // Interactive base is empty, so BatchMode=no from extraOpts is the ONLY
   // BatchMode token AND the first one ssh sees → effective config allows
   // password / passphrase / host-key prompts. This is the #348 fix.
-  assert.equal((command.match(/BatchMode=/g) || []).length, 1,
-    "interactive must carry only the explicit BatchMode=no");
+  assert.equal(
+    (command.match(/BatchMode=/g) || []).length,
+    1,
+    "interactive must carry only the explicit BatchMode=no"
+  );
   assert.match(command, /BatchMode=no/);
   // ConnectTimeout must NOT be in the interactive base — user controls the
   // pace, and we don't want a 15s ssh-level timeout fighting their typing.
@@ -3699,9 +4081,9 @@ test("Windows: waits for the START command before reporting a conhost launch", a
     execFile,
   });
   let settled = false;
-  const pending = ipcMain.invoke("remoteSsh:authenticate", "p1").then((r) => {
+  const pending = ipcMain.invoke("remoteSsh:authenticate", "p1").then((authResult) => {
     settled = true;
-    return r;
+    return authResult;
   });
   await new Promise(setImmediate);
   assert.equal(settled, false);
@@ -3711,8 +4093,10 @@ test("Windows: waits for the START command before reporting a conhost launch", a
   assert.equal(r.terminal, "conhost");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].cmd, "cmd.exe");
-  assert.equal(calls[0].args[4],
-    'start "" conhost.exe cmd.exe /d /v:off /s /k ^%CLAWD_REMOTE_SSH_COMMAND^%');
+  assert.equal(
+    calls[0].args[4],
+    'start "" conhost.exe cmd.exe /d /v:off /s /k ^%CLAWD_REMOTE_SSH_COMMAND^%'
+  );
   assert.equal(calls[0].opts.windowsHide, true, "only the short-lived starter is hidden");
   assert.equal(calls[0].opts.shell, false);
   ipc.dispose();
@@ -3729,10 +4113,12 @@ test("Windows: passes escaped SSH args through a child-only environment", async 
   };
   const ipc = registerRemoteSshIpc({
     ipcMain,
-    settingsController: mockSettingsController([{
-      ...baseProfile,
-      identityFile: "C:\\Keys\\%CLAWD_QUOTE_TEST%\\id",
-    }]),
+    settingsController: mockSettingsController([
+      {
+        ...baseProfile,
+        identityFile: "C:\\Keys\\%CLAWD_QUOTE_TEST%\\id",
+      },
+    ]),
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     platform: "win32",
@@ -3749,27 +4135,27 @@ test("Windows: passes escaped SSH args through a child-only environment", async 
 });
 
 for (const failure of ["missing", "start-failed", "sync-throw"]) {
-test(`Windows: ${failure} returns a launch error`, async () => {
-  const ipcMain = mockIpcMain();
-  const { BrowserWindow } = mockBrowserWindow();
-  const execFile = (_cmd, _args, _opts, callback) => {
-    const error = new Error(failure === "missing" ? "ENOENT" : "START failed");
-    if (failure === "sync-throw") throw error;
-    queueMicrotask(() => callback(error));
-  };
-  const ipc = registerRemoteSshIpc({
-    ipcMain,
-    settingsController: mockSettingsController([baseProfile]),
-    remoteSshRuntime: mockRuntime(),
-    BrowserWindow,
-    platform: "win32",
-    execFile,
+  test(`Windows: ${failure} returns a launch error`, async () => {
+    const ipcMain = mockIpcMain();
+    const { BrowserWindow } = mockBrowserWindow();
+    const execFile = (_cmd, _args, _opts, callback) => {
+      const error = new Error(failure === "missing" ? "ENOENT" : "START failed");
+      if (failure === "sync-throw") throw error;
+      queueMicrotask(() => callback(error));
+    };
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: mockSettingsController([baseProfile]),
+      remoteSshRuntime: mockRuntime(),
+      BrowserWindow,
+      platform: "win32",
+      execFile,
+    });
+    const r = await ipcMain.invoke("remoteSsh:authenticate", "p1");
+    assert.equal(r.status, "error");
+    assert.match(r.message, /ENOENT|START failed/);
+    ipc.dispose();
   });
-  const r = await ipcMain.invoke("remoteSsh:authenticate", "p1");
-  assert.equal(r.status, "error");
-  assert.match(r.message, /ENOENT|START failed/);
-  ipc.dispose();
-});
 }
 
 test("Linux: first candidate ENOENT → tries next candidate (no silent success)", async () => {
@@ -3899,60 +4285,118 @@ test("dispose unregisters all handlers and detaches event listeners", () => {
 for (const enableProfileIsolation of [true, false]) {
   test(`issue #1316: Windows mode switch rejects before any drain or cleanup with isolation gate ${enableProfileIsolation}`, async (t) => {
     const ipcMain = mockIpcMain();
-    const controller = mockSettingsController([{ ...readyProfile, remotePlatform: "win32", remoteHome: "C:\\Users\\remote" }]);
+    const controller = mockSettingsController([
+      { ...readyProfile, remotePlatform: "win32", remoteHome: "C:\\Users\\remote" },
+    ]);
     const runtime = mockRuntime();
     let disconnects = 0;
-    runtime.disconnect = () => { disconnects++; return { status: "idle" }; };
+    runtime.disconnect = () => {
+      disconnects++;
+      return { status: "idle" };
+    };
     runtime.suspendForOperation = () => assert.fail("must not drain");
-    const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: runtime,
-      BrowserWindow: mockBrowserWindow().BrowserWindow, enableProfileIsolation,
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: controller,
+      remoteSshRuntime: runtime,
+      BrowserWindow: mockBrowserWindow().BrowserWindow,
+      enableProfileIsolation,
       spawn: () => assert.fail("must not spawn"),
       uninstallRemoteIntegrationsFn: () => assert.fail("must not uninstall"),
       bootstrapIsolatedRuntimeFn: () => assert.fail("must not bootstrap"),
       finalizeRetiredRemoteLayoutFn: () => assert.fail("must not retire"),
     });
     t.after(() => ipc.dispose());
-    assert.deepEqual(await ipcMain.invoke("remoteSsh:set-runtime-mode", { profileId: "p1", runtimeMode: "profile-isolated", confirmed: true }),
-      { status: "error", reason: "windows_profile_isolated_unsupported", hint: "remoteSshErrWindowsProfileIsolatedUnsupported" });
-    assert.equal(disconnects, 0); assert.equal(controller._commandCalls.length, 0);
+    assert.deepEqual(
+      await ipcMain.invoke("remoteSsh:set-runtime-mode", {
+        profileId: "p1",
+        runtimeMode: "profile-isolated",
+        confirmed: true,
+      }),
+      {
+        status: "error",
+        reason: "windows_profile_isolated_unsupported",
+        hint: "remoteSshErrWindowsProfileIsolatedUnsupported",
+      }
+    );
+    assert.equal(disconnects, 0);
+    assert.equal(controller._commandCalls.length, 0);
   });
 }
 for (const edited of [false, true]) {
   test(`issue #1316: Windows disconnect skips real monitor transport after profile edit=${edited}`, async (t) => {
     const ipcMain = mockIpcMain();
-    const profile = { ...readyProfile, remotePlatform: "win32", remoteHome: "C:\\Users\\remote", autoStartCodexMonitor: true };
+    const profile = {
+      ...readyProfile,
+      remotePlatform: "win32",
+      remoteHome: "C:\\Users\\remote",
+      autoStartCodexMonitor: true,
+    };
     if (edited) profile.host = "user@edited-host";
-    let monitorCalls = 0; let sshCalls = 0;
-    const ipc = registerRemoteSshIpc({ ipcMain, settingsController: mockSettingsController([profile]), remoteSshRuntime: mockRuntime(),
+    let monitorCalls = 0;
+    let sshCalls = 0;
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: mockSettingsController([profile]),
+      remoteSshRuntime: mockRuntime(),
       BrowserWindow: mockBrowserWindow().BrowserWindow,
-      spawn: () => { sshCalls++; throw new Error("no SSH expected"); },
+      spawn: () => {
+        sshCalls++;
+        throw new Error("no SSH expected");
+      },
       stopCodexMonitorFn: async (options) => {
         monitorCalls++;
         return require("../src/remote-ssh-deploy").stopCodexMonitor(options);
       },
     });
     t.after(() => ipc.dispose());
-    assert.equal((await ipcMain.invoke("remoteSsh:disconnect", { profileId: profile.id })).status, "ok");
+    assert.equal(
+      (await ipcMain.invoke("remoteSsh:disconnect", { profileId: profile.id })).status,
+      "ok"
+    );
     await new Promise((resolve) => setImmediate(resolve));
-    assert.equal(monitorCalls, 1); assert.equal(sshCalls, 0);
+    assert.equal(monitorCalls, 1);
+    assert.equal(sshCalls, 0);
   });
 }
 
 test("issue #1316: Windows local Clawd conflict returns the same hint through IPC and progress", async (t) => {
-  const ipcMain = mockIpcMain(), rt = mockRuntime();
-  const progress = []; rt.on("progress", (event) => progress.push(event));
+  const ipcMain = mockIpcMain(),
+    rt = mockRuntime();
+  const progress = [];
+  rt.on("progress", (event) => progress.push(event));
   const controller = actionBackedSettingsController([readyProfile]);
-  const node = { platform: "win32", execPath: "C:\\Node\\node.exe", homedir: "C:\\Users\\remote", version: "v22.0.0" };
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: rt,
+  const node = {
+    platform: "win32",
+    execPath: "C:\\Node\\node.exe",
+    homedir: "C:\\Users\\remote",
+    version: "v22.0.0",
+  };
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: rt,
     BrowserWindow: mockBrowserWindow().BrowserWindow,
-    probeRemotePlatformFn: async () => ({ ok: true, remotePlatform: "win32", node, remoteNode: { ok: true, nodeBin: node.execPath, version: node.version } }),
+    probeRemotePlatformFn: async () => ({
+      ok: true,
+      remotePlatform: "win32",
+      node,
+      remoteNode: { ok: true, nodeBin: node.execPath, version: node.version },
+    }),
     spawn: () => assert.fail("in-memory transport only"),
-    deployFn: (options) => require("../src/remote-ssh-deploy").deploy({ ...options, deps: { ...options.deps,
-      transportWait: async (_spawn, _tool, _args, opts) => {
-        const operation = JSON.parse(opts.stdin).args.operation;
-        return operation === "preflight" ? { code: 1, stderr: "local_clawd_conflict: runtime.json" }
-          : { code: 0, stdout: JSON.stringify({ ok: true }) };
-      } } }),
+    deployFn: (options) =>
+      require("../src/remote-ssh-deploy").deploy({
+        ...options,
+        deps: {
+          ...options.deps,
+          transportWait: async (_spawn, _tool, _args, opts) => {
+            const operation = JSON.parse(opts.stdin).args.operation;
+            return operation === "preflight"
+              ? { code: 1, stderr: "local_clawd_conflict: runtime.json" }
+              : { code: 0, stdout: JSON.stringify({ ok: true }) };
+          },
+        },
+      }),
   });
   t.after(() => ipc.dispose());
   const result = await ipcMain.invoke("remoteSsh:deploy", "p1");
@@ -3962,14 +4406,23 @@ test("issue #1316: Windows local Clawd conflict returns the same hint through IP
 });
 
 test("issue #1316: platform transaction mismatch exposes the force-revoke hint in IPC and progress", async (t) => {
-  const ipcMain = mockIpcMain(), rt = mockRuntime();
+  const ipcMain = mockIpcMain(),
+    rt = mockRuntime();
   const controller = mockSettingsController([readyProfile]);
   const apply = controller.applyCommand;
-  controller.applyCommand = (action, args) => action === "remoteSsh.beginIdentityRotation"
-    ? { status: "error", reason: "identity_txn_platform_mismatch", message: "different platform" } : apply(action, args);
-  const progress = []; rt.on("progress", (event) => progress.push(event));
-  const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: rt,
-    BrowserWindow: mockBrowserWindow().BrowserWindow, deployFn: () => assert.fail("no deploy") });
+  controller.applyCommand = (action, args) =>
+    action === "remoteSsh.beginIdentityRotation"
+      ? { status: "error", reason: "identity_txn_platform_mismatch", message: "different platform" }
+      : apply(action, args);
+  const progress = [];
+  rt.on("progress", (event) => progress.push(event));
+  const ipc = registerRemoteSshIpc({
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: rt,
+    BrowserWindow: mockBrowserWindow().BrowserWindow,
+    deployFn: () => assert.fail("no deploy"),
+  });
   t.after(() => ipc.dispose());
   const result = await ipcMain.invoke("remoteSsh:deploy", "p1");
   assert.equal(result.hint, "remoteSshErrIdentityTxnPlatformMismatch");
@@ -3981,21 +4434,40 @@ test("issue #1316: IPC retires the pending Windows gate", () => {
   assert.doesNotMatch(source, /windows_remote_pending/);
 });
 
-for (const reason of ["windows_node_missing", "windows_node_changed", "windows_profile_isolated_unsupported",
-  "windows_platform_snapshot_required", "local_clawd_conflict", "runtime_invalid", "runtime_owner_unknown"]) {
+for (const reason of [
+  "windows_node_missing",
+  "windows_node_changed",
+  "windows_profile_isolated_unsupported",
+  "windows_platform_snapshot_required",
+  "local_clawd_conflict",
+  "runtime_invalid",
+  "runtime_owner_unknown",
+]) {
   for (const disconnectDuringProbe of [false, true]) {
     test(`issue #1316: serialized ${reason} blocks resume and monitor cleanup (${disconnectDuringProbe ? "disconnect" : "connected"})`, async (t) => {
-      const ipcMain = mockIpcMain(), coordinator = serializedCoordinator(), events = [];
-      const rt = managedMockRuntime(events); rt._coordinator = coordinator;
+      const ipcMain = mockIpcMain(),
+        coordinator = serializedCoordinator(),
+        events = [];
+      const rt = managedMockRuntime(events);
+      rt._coordinator = coordinator;
       const controller = mockSettingsController([{ ...readyProfile, autoStartCodexMonitor: true }]);
-      const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: rt,
-        BrowserWindow: mockBrowserWindow().BrowserWindow, transportCoordinator: coordinator,
+      const ipc = registerRemoteSshIpc({
+        ipcMain,
+        settingsController: controller,
+        remoteSshRuntime: rt,
+        BrowserWindow: mockBrowserWindow().BrowserWindow,
+        transportCoordinator: coordinator,
         probeRemotePlatformFn: async () => {
           if (disconnectDuringProbe) coordinator.recordDisconnectIntent("p1");
           return { ok: true, remotePlatform: "win32" };
         },
-        deployFn: async () => ({ ok: false, reason, hint: require("../src/remote-ssh-platform").windowsFailureHint(reason) }),
-        stopCodexMonitorFn: () => assert.fail("blocked Windows deployment must not clean a monitor"),
+        deployFn: async () => ({
+          ok: false,
+          reason,
+          hint: require("../src/remote-ssh-platform").windowsFailureHint(reason),
+        }),
+        stopCodexMonitorFn: () =>
+          assert.fail("blocked Windows deployment must not clean a monitor"),
         startCodexMonitorFn: async () => ({ ok: true }),
       });
       t.after(() => ipc.dispose());
@@ -4010,7 +4482,10 @@ for (const installed of [false, true]) {
   test(`issue #1316: deployment IPC forwards actual Codex installation ${installed}`, async (t) => {
     const ipcMain = mockIpcMain();
     const controller = mockSettingsController([readyProfile]);
-    const ipc = registerRemoteSshIpc({ ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+    const ipc = registerRemoteSshIpc({
+      ipcMain,
+      settingsController: controller,
+      remoteSshRuntime: mockRuntime(),
       BrowserWindow: mockBrowserWindow().BrowserWindow,
       deployFn: async () => ({ ok: true, codexHooksInstalled: installed }),
     });
@@ -4042,7 +4517,9 @@ test("DSH remote: deploy opens DSH locally, sets the expectation marker and retu
   assert.equal(result.status, "ok");
   assert.equal(result.dshBridgeInstalled, true);
   assert.equal(result.dshRestartRequired, true);
-  const stamp = settingsController._commandCalls.find((call) => call.action === "remoteSsh.markDeployed");
+  const stamp = settingsController._commandCalls.find(
+    (call) => call.action === "remoteSsh.markDeployed"
+  );
   assert.equal(stamp.args.expectedTarget.dshInstalled, true);
   const enabled = settingsController._commandCalls.find((call) => call.action === "setAgentFlag");
   assert.deepEqual(enabled.args, { agentId: "deepseek-harness", flag: "enabled", value: true });
@@ -4053,7 +4530,10 @@ test("DSH remote: an incomplete discovery warning is passed through without bloc
   const ipcMain = mockIpcMain();
   const { BrowserWindow } = mockBrowserWindow();
   const settingsController = mockSettingsController([baseProfile]);
-  const warning = { reason: "dsh_discovery_incomplete", hint: "remoteSshWarnDshDiscoveryIncomplete" };
+  const warning = {
+    reason: "dsh_discovery_incomplete",
+    hint: "remoteSshWarnDshDiscoveryIncomplete",
+  };
   const ipc = registerRemoteSshIpc({
     ipcMain,
     settingsController,
@@ -4078,15 +4558,23 @@ test("DSH remote: deploy without DSH neither marks nor enables it", async () => 
     remoteSshRuntime: mockRuntime(),
     BrowserWindow,
     spawn: makeSucceedingSpawn().spawn,
-    deployFn: async () => ({ ok: true, remoteNode: { nodeBin: "/usr/local/bin/node", version: "v20.10.0", source: "path" } }),
+    deployFn: async () => ({
+      ok: true,
+      remoteNode: { nodeBin: "/usr/local/bin/node", version: "v20.10.0", source: "path" },
+    }),
   });
   const result = await ipcMain.invoke("remoteSsh:deploy", "p1");
   assert.equal(result.status, "ok");
   assert.equal(result.dshBridgeInstalled, false);
   assert.equal(result.dshRestartRequired, false);
-  const stamp = settingsController._commandCalls.find((call) => call.action === "remoteSsh.markDeployed");
+  const stamp = settingsController._commandCalls.find(
+    (call) => call.action === "remoteSsh.markDeployed"
+  );
   assert.equal(stamp.args.expectedTarget.dshInstalled, false);
-  assert.equal(settingsController._commandCalls.some((call) => call.action === "setAgentFlag"), false);
+  assert.equal(
+    settingsController._commandCalls.some((call) => call.action === "setAgentFlag"),
+    false
+  );
   ipc.dispose();
 });
 
@@ -4094,13 +4582,17 @@ for (const dshInstalled of [true, false, undefined]) {
   test(`DSH remote: IPC cleanup reaches owned uninstall with stored DSH flag ${dshInstalled}`, async () => {
     const ipcMain = mockIpcMain();
     const { BrowserWindow } = mockBrowserWindow();
-    const settingsController = mockSettingsController([{
-      ...readyProfile,
-      remotePlatform: "win32",
-      remoteHome: "C:\\Users\\pc",
-      detectedRemoteNodeBin: "C:\\Node\\node.exe",
-      managedDeployTargets: [ownedTarget({ remotePlatform: "win32", remoteHome: "C:\\Users\\pc", dshInstalled })],
-    }]);
+    const settingsController = mockSettingsController([
+      {
+        ...readyProfile,
+        remotePlatform: "win32",
+        remoteHome: "C:\\Users\\pc",
+        detectedRemoteNodeBin: "C:\\Node\\node.exe",
+        managedDeployTargets: [
+          ownedTarget({ remotePlatform: "win32", remoteHome: "C:\\Users\\pc", dshInstalled }),
+        ],
+      },
+    ]);
     const seen = [];
     const { uninstallRemoteIntegrations: realUninstall } = require("../src/remote-ssh-deploy");
     const ipc = registerRemoteSshIpc({
@@ -4118,14 +4610,22 @@ for (const dshInstalled of [true, false, undefined]) {
     });
     const result = await ipcMain.invoke("remoteSsh:cleanup", { profileId: "p1" });
     assert.equal(result.status, "ok");
-    assert.equal(result.uninstalled, true, JSON.stringify({ result, operations: seen.map((call) => call.operation) }));
-    assert.equal(seen.some((call) => call.operation === "dshCleanupPreflight"), true);
-    assert.equal(seen.some((call) => call.operation === "runInstallerAsUser"), true);
+    assert.equal(
+      result.uninstalled,
+      true,
+      JSON.stringify({ result, operations: seen.map((call) => call.operation) })
+    );
+    assert.equal(
+      seen.some((call) => call.operation === "dshCleanupPreflight"),
+      true
+    );
+    assert.equal(
+      seen.some((call) => call.operation === "runInstallerAsUser"),
+      true
+    );
     ipc.dispose();
   });
 }
-
-
 
 function makeDshCleanupSpawn(seen) {
   return function spawn(tool, args) {
@@ -4133,31 +4633,68 @@ function makeDshCleanupSpawn(seen) {
     child.stdout = new EventEmitter();
     child.stderr = new EventEmitter();
     child.kill = () => {};
-    child.stdin = { end(input) {
-      const frame = input ? JSON.parse(input) : null;
-      const operation = tool === "scp" ? "upload" : (frame && frame.args && frame.args.operation) || "discovery";
-      seen.push({ tool, operation, frame });
-      let detail = { ok: true };
-      if (operation === "discovery") detail = { platform: "win32", homedir: "C:\\Users\\pc", execPath: "C:\\Node\\node.exe", version: "v22.0.0" };
-      if (operation === "readIdentity") detail = { identity: { version: 2, installId: TEST_INSTALL_ID, profileId: "p1", runtimeKey: "account-default", layoutVersion: 1, routingNonce: "d".repeat(32), remotePort: 23333, deployedAt: 100 } };
-      if (operation === "dshCleanupPreflight") detail = {
-        ok: true, assetPresent: true, assetUnreadable: false,
-        recordExists: true, recordReadable: true, recordInvalid: false, recordPhase: "installed",
-        installerCapable: true, installerLoadFailed: false, dshHome: "C:\\Users\\pc\\.dsh",
-        desktop: { state: "present", referenced: true, unreadable: false },
-        web: { state: "missing", referenced: false, unreadable: false },
-      };
-      if (operation === "runInstallerAsUser") detail = {
-        ok: true, status: 0,
-        installerResult: { schemaVersion: 1, operation: "remote-uninstall-owned", status: "ok", registrationRemoved: true, conflicts: [] },
-      };
-      const response = { code: 0, stdout: `banner\n${JSON.stringify(detail)}\n` };
-      queueMicrotask(() => {
-        if (response.stdout) child.stdout.emit("data", Buffer.from(response.stdout));
-        child.emit("exit", response.code, null);
-        child.emit("close", response.code, null);
-      });
-    } };
+    child.stdin = {
+      end(input) {
+        const frame = input ? JSON.parse(input) : null;
+        const operation =
+          tool === "scp" ? "upload" : (frame && frame.args && frame.args.operation) || "discovery";
+        seen.push({ tool, operation, frame });
+        let detail = { ok: true };
+        if (operation === "discovery")
+          detail = {
+            platform: "win32",
+            homedir: "C:\\Users\\pc",
+            execPath: "C:\\Node\\node.exe",
+            version: "v22.0.0",
+          };
+        if (operation === "readIdentity")
+          detail = {
+            identity: {
+              version: 2,
+              installId: TEST_INSTALL_ID,
+              profileId: "p1",
+              runtimeKey: "account-default",
+              layoutVersion: 1,
+              routingNonce: "d".repeat(32),
+              remotePort: 23333,
+              deployedAt: 100,
+            },
+          };
+        if (operation === "dshCleanupPreflight")
+          detail = {
+            ok: true,
+            assetPresent: true,
+            assetUnreadable: false,
+            recordExists: true,
+            recordReadable: true,
+            recordInvalid: false,
+            recordPhase: "installed",
+            installerCapable: true,
+            installerLoadFailed: false,
+            dshHome: "C:\\Users\\pc\\.dsh",
+            desktop: { state: "present", referenced: true, unreadable: false },
+            web: { state: "missing", referenced: false, unreadable: false },
+          };
+        if (operation === "runInstallerAsUser")
+          detail = {
+            ok: true,
+            status: 0,
+            installerResult: {
+              schemaVersion: 1,
+              operation: "remote-uninstall-owned",
+              status: "ok",
+              registrationRemoved: true,
+              conflicts: [],
+            },
+          };
+        const response = { code: 0, stdout: `banner\n${JSON.stringify(detail)}\n` };
+        queueMicrotask(() => {
+          if (response.stdout) child.stdout.emit("data", Buffer.from(response.stdout));
+          child.emit("exit", response.code, null);
+          child.emit("close", response.code, null);
+        });
+      },
+    };
     return child;
   };
 }
@@ -4169,17 +4706,30 @@ test("PR #1366 follow-up: unsupported jump host targets are rejected before iden
     const coordinator = createRemoteSshTransportCoordinator({
       inspectEffectiveTransport: async () => ({
         mode: target === "windows" ? "parallel" : "serialized",
-        kind: target === "codespaces" ? "codespaces-stdio" : (target === "serialized" ? "explicit-serialized" : "standard"),
-        key: "gateway-unsupported", fingerprint: "gateway-fp",
+        kind:
+          target === "codespaces"
+            ? "codespaces-stdio"
+            : target === "serialized"
+              ? "explicit-serialized"
+              : "standard",
+        key: "gateway-unsupported",
+        fingerprint: "gateway-fp",
       }),
     });
     const runtime = managedMockRuntime();
     const progress = [];
     runtime.on("progress", (event) => progress.push(event));
     const ipc = registerRemoteSshIpc({
-      platform: "linux", ipcMain, settingsController: controller, transportCoordinator: coordinator,
-      BrowserWindow: mockBrowserWindow().BrowserWindow, remoteSshRuntime: runtime,
-      probeRemotePlatformFn: async () => ({ ok: true, remotePlatform: target === "windows" ? "win32" : "posix" }),
+      platform: "linux",
+      ipcMain,
+      settingsController: controller,
+      transportCoordinator: coordinator,
+      BrowserWindow: mockBrowserWindow().BrowserWindow,
+      remoteSshRuntime: runtime,
+      probeRemotePlatformFn: async () => ({
+        ok: true,
+        remotePlatform: target === "windows" ? "win32" : "posix",
+      }),
       deployFn: () => assert.fail("unsupported target must not deploy"),
     });
     const result = await ipcMain.invoke("remoteSsh:deploy", "p1");
@@ -4189,22 +4739,35 @@ test("PR #1366 follow-up: unsupported jump host targets are rejected before iden
     assert.equal(progress.at(-1).status, "fail");
     assert.equal(progress.at(-1).message, result.message);
     assert.equal(progress.at(-1).hint, result.hint);
-    assert.equal(controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"), false);
+    assert.equal(
+      controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"),
+      false
+    );
     ipc.dispose();
   }
 });
 
 test("PR #1366 follow-up: jump host deployment and runtime Node stamps use the complete target", async () => {
-  const profile = { ...baseProfile, tunnelMode: "stdio", chainStatusline: true,
-    runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1 };
+  const profile = {
+    ...baseProfile,
+    tunnelMode: "stdio",
+    chainStatusline: true,
+    runtimeMode: "account-default",
+    runtimeKey: "account-default",
+    layoutVersion: 1,
+  };
   const controller = actionBackedSettingsController([profile]);
   const ipcMain = mockIpcMain();
   const runtime = mockRuntime();
   const ipc = registerRemoteSshIpc({
-    platform: "linux", ipcMain, settingsController: controller, remoteSshRuntime: runtime,
+    platform: "linux",
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: runtime,
     BrowserWindow: mockBrowserWindow().BrowserWindow,
     deployFn: async ({ deps }) => {
-      for (const name of REMOTE_IDENTITY_STEP_NAMES) await deps.onIdentityStep(name, { status: "done" });
+      for (const name of REMOTE_IDENTITY_STEP_NAMES)
+        await deps.onIdentityStep(name, { status: "done" });
       return { ok: true, layout: { remoteHome: "/home/user" } };
     },
   });
@@ -4219,16 +4782,28 @@ test("PR #1366 follow-up: jump host deployment and runtime Node stamps use the c
 
 test("PR #1366 follow-up: deletion cleans A using its recorded mode after editing the profile to B", async () => {
   const { normalizeRemoteSsh } = require("../src/remote-ssh-profile");
-  const profile = normalizeRemoteSsh({ profiles: [{
-    ...baseProfile, host: "user@new-host", tunnelMode: "reverse",
-    managedDeployTargets: [ownedTarget({ host: "user@old-host", tunnelMode: "stdio" })],
-  }] }).profiles[0];
+  const profile = normalizeRemoteSsh({
+    profiles: [
+      {
+        ...baseProfile,
+        host: "user@new-host",
+        tunnelMode: "reverse",
+        managedDeployTargets: [ownedTarget({ host: "user@old-host", tunnelMode: "stdio" })],
+      },
+    ],
+  }).profiles[0];
   const ipcMain = mockIpcMain();
   let cleanupProfile;
   const ipc = registerRemoteSshIpc({
-    platform: "linux", ipcMain, settingsController: mockSettingsController([profile]),
-    BrowserWindow: mockBrowserWindow().BrowserWindow, remoteSshRuntime: mockRuntime(),
-    uninstallRemoteIntegrationsFn: async ({ profile }) => { cleanupProfile = profile; return { ok: true }; },
+    platform: "linux",
+    ipcMain,
+    settingsController: mockSettingsController([profile]),
+    BrowserWindow: mockBrowserWindow().BrowserWindow,
+    remoteSshRuntime: mockRuntime(),
+    uninstallRemoteIntegrationsFn: async ({ profile: targetProfile }) => {
+      cleanupProfile = targetProfile;
+      return { ok: true };
+    },
   });
   const result = await ipcMain.invoke("remoteSsh:cleanup", "p1");
   assert.equal(result.status, "ok");
@@ -4238,47 +4813,97 @@ test("PR #1366 follow-up: deletion cleans A using its recorded mode after editin
 });
 
 test("PR #1366 follow-up: runtime layout cleanup and retirement use historical mode", async () => {
-  const profile = { ...baseProfile, tunnelMode: "reverse", runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1,
-    managedDeployTargets: [ownedTarget({ tunnelMode: "stdio" })] };
+  const profile = {
+    ...baseProfile,
+    tunnelMode: "reverse",
+    runtimeMode: "account-default",
+    runtimeKey: "account-default",
+    layoutVersion: 1,
+    managedDeployTargets: [ownedTarget({ tunnelMode: "stdio" })],
+  };
   const ipcMain = mockIpcMain();
   const modes = [];
   const ipc = registerRemoteSshIpc({
-    platform: "linux", ipcMain, settingsController: mockSettingsController([profile]),
-    remoteSshRuntime: mockRuntime(), BrowserWindow: mockBrowserWindow().BrowserWindow,
-    uninstallRemoteIntegrationsFn: async ({ profile }) => { modes.push(["cleanup", profile.tunnelMode]); return { ok: true }; },
-    finalizeRetiredRemoteLayoutFn: async ({ profile }) => { modes.push(["finalize", profile.tunnelMode]); return { ok: true }; },
-    bootstrapIsolatedRuntimeFn: async ({ profile, runtimeKey }) => {
-      modes.push(["bootstrap", profile.tunnelMode]);
+    platform: "linux",
+    ipcMain,
+    settingsController: mockSettingsController([profile]),
+    remoteSshRuntime: mockRuntime(),
+    BrowserWindow: mockBrowserWindow().BrowserWindow,
+    uninstallRemoteIntegrationsFn: async ({ profile: targetProfile }) => {
+      modes.push(["cleanup", targetProfile.tunnelMode]);
+      return { ok: true };
+    },
+    finalizeRetiredRemoteLayoutFn: async ({ profile: targetProfile }) => {
+      modes.push(["finalize", targetProfile.tunnelMode]);
+      return { ok: true };
+    },
+    bootstrapIsolatedRuntimeFn: async ({ profile: targetProfile, runtimeKey }) => {
+      modes.push(["bootstrap", targetProfile.tunnelMode]);
       return { ok: true, layout: { runtimeRoot: `/home/user/.clawd/profiles/${runtimeKey}` } };
     },
   });
-  const result = await ipcMain.invoke("remoteSsh:set-runtime-mode", { profileId: "p1", runtimeMode: "profile-isolated", confirmed: true });
+  const result = await ipcMain.invoke("remoteSsh:set-runtime-mode", {
+    profileId: "p1",
+    runtimeMode: "profile-isolated",
+    confirmed: true,
+  });
   assert.equal(result.status, "ok", JSON.stringify(result));
-  assert.deepEqual(modes, [["cleanup", "stdio"], ["finalize", "stdio"], ["bootstrap", "reverse"]]);
+  assert.deepEqual(modes, [
+    ["cleanup", "stdio"],
+    ["finalize", "stdio"],
+    ["bootstrap", "reverse"],
+  ]);
   ipc.dispose();
 });
 
 for (const step of ["check-node", "remote-shell"]) {
   test(`PR #1366 follow-up: platform ${step} failures preserve conditional gateway guidance`, async () => {
     const cases = [
-      { label: "gateway rejection", code: 19, stderr: "gateway rejects multiline commands", expected: undefined, helpHint: "remoteSshGatewayHelp" },
-      ...(step === "check-node" ? [{ label: "Node missing", code: 127, stderr: "", expected: undefined }] : []),
+      {
+        label: "gateway rejection",
+        code: 19,
+        stderr: "gateway rejects multiline commands",
+        expected: undefined,
+        helpHint: "remoteSshGatewayHelp",
+      },
+      ...(step === "check-node"
+        ? [{ label: "Node missing", code: 127, stderr: "", expected: undefined }]
+        : []),
       { label: "authentication", stderr: "Permission denied (publickey)", expected: undefined },
       { label: "network", stderr: "Connection timed out", expected: undefined },
-      { label: "jump host selected", stderr: "gateway rejects multiline commands", tunnelMode: "stdio", expected: undefined },
-      { label: "existing hint", stderr: "gateway rejects multiline commands", hint: "remoteSshProbeNodeMissing", expected: "remoteSshProbeNodeMissing" },
+      {
+        label: "jump host selected",
+        stderr: "gateway rejects multiline commands",
+        tunnelMode: "stdio",
+        expected: undefined,
+      },
+      {
+        label: "existing hint",
+        stderr: "gateway rejects multiline commands",
+        hint: "remoteSshProbeNodeMissing",
+        expected: "remoteSshProbeNodeMissing",
+      },
     ];
     for (const item of cases) {
       const ipcMain = mockIpcMain();
-      const controller = mockSettingsController([{ ...baseProfile, tunnelMode: item.tunnelMode || "reverse" }]);
+      const controller = mockSettingsController([
+        { ...baseProfile, tunnelMode: item.tunnelMode || "reverse" },
+      ]);
       const runtime = mockRuntime();
       const progress = [];
       runtime.on("progress", (event) => progress.push(event));
       const ipc = registerRemoteSshIpc({
-        platform: "linux", ipcMain, settingsController: controller, remoteSshRuntime: runtime,
+        platform: "linux",
+        ipcMain,
+        settingsController: controller,
+        remoteSshRuntime: runtime,
         BrowserWindow: mockBrowserWindow().BrowserWindow,
         probeRemotePlatformFn: async () => ({
-          ok: false, step, code: item.code, message: "Remote discovery failed", stderr: item.stderr,
+          ok: false,
+          step,
+          code: item.code,
+          message: "Remote discovery failed",
+          stderr: item.stderr,
           ...(item.hint ? { hint: item.hint } : {}),
         }),
         spawn: () => assert.fail("discovery failure must not start another SSH connection"),
@@ -4293,7 +4918,13 @@ for (const step of ["check-node", "remote-shell"]) {
         assert.equal(progress.at(-1).helpHint, item.helpHint, item.label);
         assert.equal(result.stderr, item.stderr, item.label);
         assert.equal(progress.at(-1).hint, item.expected, item.label);
-        assert.equal(controller._commandCalls.some((call) => call.action === "remoteSsh.beginIdentityRotation"), false, item.label);
+        assert.equal(
+          controller._commandCalls.some(
+            (call) => call.action === "remoteSsh.beginIdentityRotation"
+          ),
+          false,
+          item.label
+        );
       } finally {
         ipc.dispose();
       }
@@ -4301,17 +4932,33 @@ for (const step of ["check-node", "remote-shell"]) {
   });
 }
 
-
 test("PR #1366 follow-up: deploy IPC preserves the original error and additive help for the toast", async () => {
   const ipcMain = mockIpcMain();
-  const controller = actionBackedSettingsController([{
-    ...baseProfile, runtimeMode: "account-default", runtimeKey: "account-default", layoutVersion: 1,
-  }]);
-  const failure = { ok: false, step: "check-node", message: "Gateway rejected the remote command", helpHint: "remoteSshGatewayHelp" };
+  const controller = actionBackedSettingsController([
+    {
+      ...baseProfile,
+      runtimeMode: "account-default",
+      runtimeKey: "account-default",
+      layoutVersion: 1,
+    },
+  ]);
+  const failure = {
+    ok: false,
+    step: "check-node",
+    message: "Gateway rejected the remote command",
+    helpHint: "remoteSshGatewayHelp",
+  };
   const ipc = registerRemoteSshIpc({
-    platform: "linux", ipcMain, settingsController: controller, remoteSshRuntime: mockRuntime(),
+    platform: "linux",
+    ipcMain,
+    settingsController: controller,
+    remoteSshRuntime: mockRuntime(),
     BrowserWindow: mockBrowserWindow().BrowserWindow,
-    probeRemotePlatformFn: async () => ({ ok: true, remotePlatform: "posix", shell: { shell: "posix", os: "Linux" } }),
+    probeRemotePlatformFn: async () => ({
+      ok: true,
+      remotePlatform: "posix",
+      shell: { shell: "posix", os: "Linux" },
+    }),
     deployFn: async () => failure,
     spawn: () => assert.fail("fake discovery and deploy must not spawn"),
   });

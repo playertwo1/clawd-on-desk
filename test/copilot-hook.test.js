@@ -125,10 +125,7 @@ describe("readCopilotSessionTitle", () => {
   it("returns name from workspace.yaml under fake home", () => {
     const sid = "81301938-900f-47e2-b28d-25717f6eeafd";
     const home = makeFakeHome(sid, "id: x\nname: Hello World\nuser_named: true\n");
-    assert.strictEqual(
-      readCopilotSessionTitle(sid, { homeDir: home }),
-      "Hello World"
-    );
+    assert.strictEqual(readCopilotSessionTitle(sid, { homeDir: home }), "Hello World");
   });
 
   it("returns null when file missing", () => {
@@ -284,14 +281,18 @@ describe("buildStateBody (Copilot)", () => {
 describe("buildStateBody notification (Copilot)", () => {
   for (const notificationType of ["permission_prompt", "elicitation_dialog"]) {
     it(`maps ${notificationType} to Notification with session and local PID fields`, () => {
-      const body = buildStateBody("notification", {
-        notificationType,
-        sessionId: "copilot-notification-1",
-        cwd: "/repo",
-        sessionTitle: "Waiting Copilot",
-        message: "Fetch URL: https://example.invalid/private",
-        title: "Permission needed",
-      }, mockResolve);
+      const body = buildStateBody(
+        "notification",
+        {
+          notificationType,
+          sessionId: "copilot-notification-1",
+          cwd: "/repo",
+          sessionTitle: "Waiting Copilot",
+          message: "Fetch URL: https://example.invalid/private",
+          title: "Permission needed",
+        },
+        mockResolve
+      );
 
       assert.deepStrictEqual(body, {
         state: "notification",
@@ -303,7 +304,11 @@ describe("buildStateBody notification (Copilot)", () => {
         source_pid: 1234,
         agent_pid: 5678,
         pid_chain: [1234, 5678],
-        copilot_wait_key: crypto.createHash("sha256").update("url\0https://example.invalid/private").digest("hex").slice(0, 32),
+        copilot_wait_key: crypto
+          .createHash("sha256")
+          .update("url\0https://example.invalid/private")
+          .digest("hex")
+          .slice(0, 32),
       });
       assert.strictEqual("message" in body, false);
       assert.strictEqual("title" in body, false);
@@ -312,12 +317,16 @@ describe("buildStateBody notification (Copilot)", () => {
 
   it("accepts snake_case notification_type when notificationType is not a string", () => {
     for (const notificationType of [undefined, null, false, 42, [], {}]) {
-      const body = buildStateBody("notification", {
-        notificationType,
-        notification_type: "elicitation_dialog",
-        session_id: "copilot-snake-1",
-        session_title: "Snake Case Copilot",
-      }, mockResolve);
+      const body = buildStateBody(
+        "notification",
+        {
+          notificationType,
+          notification_type: "elicitation_dialog",
+          session_id: "copilot-snake-1",
+          session_title: "Snake Case Copilot",
+        },
+        mockResolve
+      );
 
       assert.strictEqual(body.state, "notification");
       assert.strictEqual(body.event, "Notification");
@@ -326,41 +335,75 @@ describe("buildStateBody notification (Copilot)", () => {
   });
 
   it("prefers a string notificationType over notification_type even when it is not allowed", () => {
-    const body = buildStateBody("notification", {
-      notificationType: "permission_prompt",
-      notification_type: "agent_idle",
-      sessionTitle: "Camel Case Copilot",
-    }, mockResolve);
+    const body = buildStateBody(
+      "notification",
+      {
+        notificationType: "permission_prompt",
+        notification_type: "agent_idle",
+        sessionTitle: "Camel Case Copilot",
+      },
+      mockResolve
+    );
     assert.strictEqual(body.event, "Notification");
 
     for (const notificationType of ["agent_idle", "", "unknown"]) {
-      assert.strictEqual(buildStateBody("notification", {
-        notificationType,
-        notification_type: "permission_prompt",
-      }, mockResolve), null);
+      assert.strictEqual(
+        buildStateBody(
+          "notification",
+          {
+            notificationType,
+            notification_type: "permission_prompt",
+          },
+          mockResolve
+        ),
+        null
+      );
     }
   });
 
   it("returns null for missing or non-string notification types", () => {
     assert.strictEqual(buildStateBody("notification", {}, mockResolve), null);
     for (const value of [undefined, null, false, 42, [], {}]) {
-      assert.strictEqual(buildStateBody("notification", { notificationType: value }, mockResolve), null);
-      assert.strictEqual(buildStateBody("notification", { notification_type: value }, mockResolve), null);
-      assert.strictEqual(buildStateBody("notification", {
-        notificationType: value,
-        notification_type: value,
-      }, mockResolve), null);
+      assert.strictEqual(
+        buildStateBody("notification", { notificationType: value }, mockResolve),
+        null
+      );
+      assert.strictEqual(
+        buildStateBody("notification", { notification_type: value }, mockResolve),
+        null
+      );
+      assert.strictEqual(
+        buildStateBody(
+          "notification",
+          {
+            notificationType: value,
+            notification_type: value,
+          },
+          mockResolve
+        ),
+        null
+      );
     }
   });
 
   for (const notificationType of [
-    "shell_completed", "shell_detached_completed", "agent_completed", "agent_idle",
-    "unknown", "", " permission_prompt", "permission_prompt ", "PERMISSION_PROMPT",
+    "shell_completed",
+    "shell_detached_completed",
+    "agent_completed",
+    "agent_idle",
+    "unknown",
+    "",
+    " permission_prompt",
+    "permission_prompt ",
+    "PERMISSION_PROMPT",
   ]) {
     it(`returns null for notification type ${JSON.stringify(notificationType)}`, () => {
       const resolve = () => assert.fail("discarded notifications must not resolve PIDs");
       assert.strictEqual(buildStateBody("notification", { notificationType }, resolve), null);
-      assert.strictEqual(buildStateBody("notification", { notification_type: notificationType }, resolve), null);
+      assert.strictEqual(
+        buildStateBody("notification", { notification_type: notificationType }, resolve),
+        null
+      );
     });
   }
 
@@ -368,16 +411,21 @@ describe("buildStateBody notification (Copilot)", () => {
     const oldRemote = process.env.CLAWD_REMOTE;
     process.env.CLAWD_REMOTE = "1";
     try {
-      const body = buildStateBody("notification", {
-        notificationType: "permission_prompt",
-        sessionId: "copilot-remote-1",
-        cwd: "/remote/repo",
-        session_title: "Remote Copilot",
-        message: "Read /private/file",
-        title: "Permission needed",
-      }, () => assert.fail("remote notifications must not resolve local PIDs"), {
-        readHostPrefix: () => "remote-box",
-      });
+      const body = buildStateBody(
+        "notification",
+        {
+          notificationType: "permission_prompt",
+          sessionId: "copilot-remote-1",
+          cwd: "/remote/repo",
+          session_title: "Remote Copilot",
+          message: "Read /private/file",
+          title: "Permission needed",
+        },
+        () => assert.fail("remote notifications must not resolve local PIDs"),
+        {
+          readHostPrefix: () => "remote-box",
+        }
+      );
 
       assert.deepStrictEqual(body, {
         state: "notification",
@@ -396,8 +444,17 @@ describe("buildStateBody notification (Copilot)", () => {
 
   it("keeps every other state event in its original camelCase form", () => {
     for (const event of [
-      "sessionStart", "sessionEnd", "userPromptSubmitted", "preToolUse", "postToolUse", "postToolUseFailure",
-      "errorOccurred", "agentStop", "subagentStart", "subagentStop", "preCompact",
+      "sessionStart",
+      "sessionEnd",
+      "userPromptSubmitted",
+      "preToolUse",
+      "postToolUse",
+      "postToolUseFailure",
+      "errorOccurred",
+      "agentStop",
+      "subagentStart",
+      "subagentStop",
+      "preCompact",
     ]) {
       const body = buildStateBody(event, { sessionTitle: "Copilot" }, mockResolve);
       assert.strictEqual(body.event, event);
@@ -440,14 +497,16 @@ describe("readCopilotSessionTitle + COPILOT_HOME", () => {
   it("reads workspace.yaml from env.COPILOT_HOME, not homeDir/.copilot", () => {
     const sessionId = "abc-123";
     const { tmpDir, copilotHome } = makeFakeCopilotHomeWithSession(
-      "custom-cli", sessionId, "name: \"Env Title\"\n"
+      "custom-cli",
+      sessionId,
+      'name: "Env Title"\n'
     );
     try {
       // Decoy: default location has a different name; reader must not pick it.
       const decoyHome = fs.mkdtempSync(path.join(os.tmpdir(), "copilot-hook-decoy-"));
       const decoySession = path.join(decoyHome, ".copilot", "session-state", sessionId);
       fs.mkdirSync(decoySession, { recursive: true });
-      fs.writeFileSync(path.join(decoySession, "workspace.yaml"), "name: \"Decoy Title\"\n");
+      fs.writeFileSync(path.join(decoySession, "workspace.yaml"), 'name: "Decoy Title"\n');
 
       const title = readCopilotSessionTitle(sessionId, {
         env: { COPILOT_HOME: copilotHome },
@@ -548,7 +607,7 @@ const SAMPLE_POWERSHELL_PAYLOAD = {
   timestamp: 1779974767932,
   cwd: "D:\\animation",
   toolName: "powershell",
-  toolInput: { command: "Get-ChildItem -Directory -Name \"D:\\\\animation\"" },
+  toolInput: { command: 'Get-ChildItem -Directory -Name "D:\\\\animation"' },
   permissionSuggestions: [],
 };
 
@@ -580,23 +639,29 @@ describe("buildPermissionBody", () => {
   });
 
   it("accepts snake_case fallbacks (session_id, tool_name, tool_input) for defensive fwd-compat", () => {
-    const body = buildPermissionBody({
-      session_id: "snake-session",
-      tool_name: "shell",
-      tool_input: { command: "ls" },
-    }, mockResolve);
+    const body = buildPermissionBody(
+      {
+        session_id: "snake-session",
+        tool_name: "shell",
+        tool_input: { command: "ls" },
+      },
+      mockResolve
+    );
     assert.strictEqual(body.session_id, "snake-session");
     assert.strictEqual(body.tool_name, "shell");
     assert.deepStrictEqual(body.tool_input, { command: "ls" });
   });
 
   it("camelCase permissionSuggestions normalizes to snake_case permission_suggestions", () => {
-    const body = buildPermissionBody({
-      sessionId: "s",
-      toolName: "t",
-      toolInput: {},
-      permissionSuggestions: [{ kind: "allow-once" }],
-    }, mockResolve);
+    const body = buildPermissionBody(
+      {
+        sessionId: "s",
+        toolName: "t",
+        toolInput: {},
+        permissionSuggestions: [{ kind: "allow-once" }],
+      },
+      mockResolve
+    );
     assert.deepStrictEqual(body.permission_suggestions, [{ kind: "allow-once" }]);
   });
 
@@ -638,29 +703,33 @@ describe("buildPermissionBody", () => {
   it("throws when sessionId is missing", () => {
     assert.throws(
       () => buildPermissionBody({ toolName: "edit", toolInput: { file: "a" } }, mockResolve),
-      /missing sessionId/,
+      /missing sessionId/
     );
   });
 
   it("throws when toolName is missing", () => {
     assert.throws(
       () => buildPermissionBody({ sessionId: "s1", toolInput: { file: "a" } }, mockResolve),
-      /missing toolName/,
+      /missing toolName/
     );
   });
 
   it("throws when toolInput is missing or non-object", () => {
     assert.throws(
       () => buildPermissionBody({ sessionId: "s1", toolName: "edit" }, mockResolve),
-      /missing or non-object toolInput/,
+      /missing or non-object toolInput/
     );
     assert.throws(
       () => buildPermissionBody({ sessionId: "s1", toolName: "edit", toolInput: [] }, mockResolve),
-      /missing or non-object toolInput/,
+      /missing or non-object toolInput/
     );
     assert.throws(
-      () => buildPermissionBody({ sessionId: "s1", toolName: "edit", toolInput: "string" }, mockResolve),
-      /missing or non-object toolInput/,
+      () =>
+        buildPermissionBody(
+          { sessionId: "s1", toolName: "edit", toolInput: "string" },
+          mockResolve
+        ),
+      /missing or non-object toolInput/
     );
   });
 });
@@ -790,50 +859,72 @@ describe("parseClawdPermissionResponse", () => {
 describe("writeCopilotDecision", () => {
   it("null decision → empty stdout (Phase 0 locked: no output = native fallback)", () => {
     let written = "";
-    writeCopilotDecision(null, (chunk) => { written += chunk; });
+    writeCopilotDecision(null, (chunk) => {
+      written += chunk;
+    });
     assert.strictEqual(written, "");
   });
 
   it("undefined / non-object → empty stdout", () => {
     let written = "";
-    writeCopilotDecision(undefined, (chunk) => { written += chunk; });
-    writeCopilotDecision("string", (chunk) => { written += chunk; });
+    writeCopilotDecision(undefined, (chunk) => {
+      written += chunk;
+    });
+    writeCopilotDecision("string", (chunk) => {
+      written += chunk;
+    });
     assert.strictEqual(written, "");
   });
 
-  it("allow → {\"behavior\":\"allow\"}", () => {
+  it('allow → {"behavior":"allow"}', () => {
     let written = "";
-    writeCopilotDecision({ behavior: "allow" }, (chunk) => { written += chunk; });
+    writeCopilotDecision({ behavior: "allow" }, (chunk) => {
+      written += chunk;
+    });
     assert.strictEqual(written, '{"behavior":"allow"}');
   });
 
-  it("deny with message → {\"behavior\":\"deny\",\"message\":...}", () => {
+  it('deny with message → {"behavior":"deny","message":...}', () => {
     let written = "";
-    writeCopilotDecision({ behavior: "deny", message: "blocked" }, (chunk) => { written += chunk; });
+    writeCopilotDecision({ behavior: "deny", message: "blocked" }, (chunk) => {
+      written += chunk;
+    });
     assert.strictEqual(written, '{"behavior":"deny","message":"blocked"}');
   });
 
   it("strips unknown fields (Copilot contract: only behavior/message/interrupt)", () => {
     let written = "";
-    writeCopilotDecision({
-      behavior: "allow",
-      message: "should NOT be written for allow",
-      extra: "drop me",
-      reason: "drop me too",
-    }, (chunk) => { written += chunk; });
-    assert.strictEqual(written, '{"behavior":"allow"}',
-      "allow path must not emit message; unknown fields must be stripped");
+    writeCopilotDecision(
+      {
+        behavior: "allow",
+        message: "should NOT be written for allow",
+        extra: "drop me",
+        reason: "drop me too",
+      },
+      (chunk) => {
+        written += chunk;
+      }
+    );
+    assert.strictEqual(
+      written,
+      '{"behavior":"allow"}',
+      "allow path must not emit message; unknown fields must be stripped"
+    );
   });
 
   it("unknown behavior → empty stdout (don't pass it on)", () => {
     let written = "";
-    writeCopilotDecision({ behavior: "maybe" }, (chunk) => { written += chunk; });
+    writeCopilotDecision({ behavior: "maybe" }, (chunk) => {
+      written += chunk;
+    });
     assert.strictEqual(written, "");
   });
 
   it("interrupt:true passes through when set on a deny", () => {
     let written = "";
-    writeCopilotDecision({ behavior: "deny", message: "x", interrupt: true }, (chunk) => { written += chunk; });
+    writeCopilotDecision({ behavior: "deny", message: "x", interrupt: true }, (chunk) => {
+      written += chunk;
+    });
     const parsed = JSON.parse(written);
     assert.strictEqual(parsed.interrupt, true);
   });
@@ -865,37 +956,55 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
     try {
       fsTest.rmSync(pathTest.join(root, ".github"), { recursive: true, force: true });
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), false);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when .github/hooks/ contains no permissionRequest entries", () => {
     const { root, hooksDir } = makeTmpRepo();
     try {
-      fsTest.writeFileSync(pathTest.join(hooksDir, "state-only.json"),
-        JSON.stringify({ version: 1, hooks: { preToolUse: [{ type: "command", bash: "echo p" }] } }));
+      fsTest.writeFileSync(
+        pathTest.join(hooksDir, "state-only.json"),
+        JSON.stringify({ version: 1, hooks: { preToolUse: [{ type: "command", bash: "echo p" }] } })
+      );
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), false);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns true when ANY .github/hooks/*.json declares a permissionRequest", () => {
     const { root, hooksDir } = makeTmpRepo();
     try {
-      fsTest.writeFileSync(pathTest.join(hooksDir, "audit.json"),
-        JSON.stringify({ version: 1, hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] } }));
+      fsTest.writeFileSync(
+        pathTest.join(hooksDir, "audit.json"),
+        JSON.stringify({
+          version: 1,
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), true);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("parses repo hooks with a UTF-8 BOM (regression for PowerShell-edited audit hooks)", () => {
     const { root, hooksDir } = makeTmpRepo();
     try {
-      const bom = Buffer.from([0xEF, 0xBB, 0xBF]);
-      const body = Buffer.from(JSON.stringify({
-        version: 1, hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
-      }));
+      const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+      const body = Buffer.from(
+        JSON.stringify({
+          version: 1,
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       fsTest.writeFileSync(pathTest.join(hooksDir, "audit.json"), Buffer.concat([bom, body]));
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), true);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("ignores non-json files in .github/hooks/", () => {
@@ -903,7 +1012,9 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
     try {
       fsTest.writeFileSync(pathTest.join(hooksDir, "README.md"), "permissionRequest");
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), false);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false on malformed JSON (transient FS hiccup must not block Clawd)", () => {
@@ -911,16 +1022,22 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
     try {
       fsTest.writeFileSync(pathTest.join(hooksDir, "broken.json"), "{ not valid");
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), false);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("treats an empty permissionRequest array as 'no hook'", () => {
     const { root, hooksDir } = makeTmpRepo();
     try {
-      fsTest.writeFileSync(pathTest.join(hooksDir, "empty.json"),
-        JSON.stringify({ hooks: { permissionRequest: [] } }));
+      fsTest.writeFileSync(
+        pathTest.join(hooksDir, "empty.json"),
+        JSON.stringify({ hooks: { permissionRequest: [] } })
+      );
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), false);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("finds .github/hooks/*.json declared at an ANCESTOR of cwd (subdir invocation)", () => {
@@ -929,12 +1046,18 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
     // The helper must walk upward.
     const { root, hooksDir } = makeTmpRepo();
     try {
-      fsTest.writeFileSync(pathTest.join(hooksDir, "audit.json"),
-        JSON.stringify({ hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] } }));
+      fsTest.writeFileSync(
+        pathTest.join(hooksDir, "audit.json"),
+        JSON.stringify({
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       const nestedCwd = pathTest.join(root, "packages", "web", "src");
       fsTest.mkdirSync(nestedCwd, { recursive: true });
       assert.strictEqual(hasUserPermissionHookInRepoHooks(nestedCwd), true);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when no ancestor up to fs root declares a permissionRequest", () => {
@@ -945,7 +1068,9 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
       const deepDir = pathTest.join(tmpRoot, "a", "b", "c");
       fsTest.mkdirSync(deepDir, { recursive: true });
       assert.strictEqual(hasUserPermissionHookInRepoHooks(deepDir), false);
-    } finally { fsTest.rmSync(tmpRoot, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 
   for (const inline of [
@@ -963,12 +1088,16 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
         fsTest.mkdirSync(targetDir, { recursive: true });
         fsTest.writeFileSync(
           pathTest.join(tmpRoot, ...inline),
-          JSON.stringify({ hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] } }),
+          JSON.stringify({
+            hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+          })
         );
         const nestedCwd = pathTest.join(tmpRoot, "deep", "nested", "subdir");
         fsTest.mkdirSync(nestedCwd, { recursive: true });
         assert.strictEqual(hasUserPermissionHookInRepoHooks(nestedCwd), true);
-      } finally { fsTest.rmSync(tmpRoot, { recursive: true, force: true }); }
+      } finally {
+        fsTest.rmSync(tmpRoot, { recursive: true, force: true });
+      }
     });
   }
 
@@ -977,13 +1106,17 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
     try {
       const claudeDir = pathTest.join(tmpRoot, ".claude");
       fsTest.mkdirSync(claudeDir, { recursive: true });
-      const bom = Buffer.from([0xEF, 0xBB, 0xBF]);
-      const body = Buffer.from(JSON.stringify({
-        hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
-      }));
+      const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+      const body = Buffer.from(
+        JSON.stringify({
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       fsTest.writeFileSync(pathTest.join(claudeDir, "settings.json"), Buffer.concat([bom, body]));
       assert.strictEqual(hasUserPermissionHookInRepoHooks(tmpRoot), true);
-    } finally { fsTest.rmSync(tmpRoot, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 
   it("returns false for malformed inline settings (transient FS hiccup must not block Clawd)", () => {
@@ -993,7 +1126,9 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
       fsTest.mkdirSync(claudeDir, { recursive: true });
       fsTest.writeFileSync(pathTest.join(claudeDir, "settings.json"), "{ not valid");
       assert.strictEqual(hasUserPermissionHookInRepoHooks(tmpRoot), false);
-    } finally { fsTest.rmSync(tmpRoot, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(tmpRoot, { recursive: true, force: true });
+    }
   });
 
   it("early-exits when the FIRST level matched (does not unnecessarily walk up)", () => {
@@ -1002,37 +1137,73 @@ describe("hasUserPermissionHookInRepoHooks — repo-level safe-v1 (codex review 
     // an audit hook RIGHT IN cwd is the most common case and must work.
     const { root, hooksDir } = makeTmpRepo();
     try {
-      fsTest.writeFileSync(pathTest.join(hooksDir, "audit.json"),
-        JSON.stringify({ hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] } }));
+      fsTest.writeFileSync(
+        pathTest.join(hooksDir, "audit.json"),
+        JSON.stringify({
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInRepoHooks(root), true);
-    } finally { fsTest.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fsTest.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
-
 describe("buildStateBody terminal wait correlation", () => {
-  const fingerprint = (kind, value) => crypto.createHash("sha256").update(`${kind}\0${value}`).digest("hex").slice(0, 32);
+  const fingerprint = (kind, value) =>
+    crypto.createHash("sha256").update(`${kind}\0${value}`).digest("hex").slice(0, 32);
   for (const [kind, value, message, toolName, toolArgs] of [
-    ["path", "D:\\Images\\a.png", "Path permission needed: D:\\Images\\a.png", "view", { path: "D:\\Images\\a.png" }],
-    ["url", "https://example.invalid/Private?q=X", "Fetch URL: https://example.invalid/Private?q=X", "web_fetch", { url: "https://example.invalid/Private?q=X" }],
+    [
+      "path",
+      "D:\\Images\\a.png",
+      "Path permission needed: D:\\Images\\a.png",
+      "view",
+      { path: "D:\\Images\\a.png" },
+    ],
+    [
+      "url",
+      "https://example.invalid/Private?q=X",
+      "Fetch URL: https://example.invalid/Private?q=X",
+      "web_fetch",
+      { url: "https://example.invalid/Private?q=X" },
+    ],
     ["ask_user", "", "Information requested", "ask_user", { question: "private question" }],
   ]) {
     it(`matches ${kind} notification with successful and failed tool completion without forwarding content`, () => {
       const key = fingerprint(kind, value);
-      const notice = buildStateBody("notification", {
-        sessionId: "correlation", sessionTitle: "Copilot", notificationType: "permission_prompt", message, timestamp: 100,
-      }, mockResolve);
+      const notice = buildStateBody(
+        "notification",
+        {
+          sessionId: "correlation",
+          sessionTitle: "Copilot",
+          notificationType: "permission_prompt",
+          message,
+          timestamp: 100,
+        },
+        mockResolve
+      );
       assert.strictEqual(notice.copilot_wait_key, key);
       assert.strictEqual(notice.copilot_event_ts, 100);
       for (const event of ["postToolUse", "postToolUseFailure"]) {
-        const body = buildStateBody(event, {
-          sessionId: "correlation", sessionTitle: "Copilot", toolName, toolArgs, timestamp: 200,
-          toolResult: "private result", error: "private error",
-        }, mockResolve);
+        const body = buildStateBody(
+          event,
+          {
+            sessionId: "correlation",
+            sessionTitle: "Copilot",
+            toolName,
+            toolArgs,
+            timestamp: 200,
+            toolResult: "private result",
+            error: "private error",
+          },
+          mockResolve
+        );
         assert.strictEqual(body.state, "working");
         assert.deepStrictEqual(body.copilot_tool_keys, [key]);
         assert.strictEqual(body.copilot_event_ts, 200);
-        for (const field of ["toolArgs", "toolResult", "error", "message", "title"]) assert.strictEqual(field in body, false);
+        for (const field of ["toolArgs", "toolResult", "error", "message", "title"])
+          assert.strictEqual(field in body, false);
         assert.strictEqual(JSON.stringify(body).includes("private"), false);
       }
       assert.strictEqual(JSON.stringify(notice).includes(message), false);
@@ -1040,30 +1211,89 @@ describe("buildStateBody terminal wait correlation", () => {
   }
 
   it("keeps command and unknown notifications as one-shot alerts", () => {
-    for (const message of ["Run command: sleep 3600", "New prompt format", "Path permission needed: ", "Fetch URL: ", undefined, 42]) {
-      const body = buildStateBody("notification", { sessionTitle: "Copilot", notificationType: "permission_prompt", message }, mockResolve);
+    for (const message of [
+      "Run command: sleep 3600",
+      "New prompt format",
+      "Path permission needed: ",
+      "Fetch URL: ",
+      undefined,
+      42,
+    ]) {
+      const body = buildStateBody(
+        "notification",
+        { sessionTitle: "Copilot", notificationType: "permission_prompt", message },
+        mockResolve
+      );
       assert.strictEqual(body.event, "Notification");
       assert.strictEqual("copilot_wait_key" in body, false);
     }
   });
 
   it("hashes values exactly and only forwards path, url and ask_user keys", () => {
-    const toolArgs = { path: " D:\\Images\\A.png ", url: "https://EXAMPLE.invalid/", command: "private command" };
-    const body = buildStateBody("postToolUse", { sessionTitle: "Copilot", toolName: "ask_user", toolArgs }, mockResolve);
-    assert.deepStrictEqual(body.copilot_tool_keys, [fingerprint("path", toolArgs.path), fingerprint("url", toolArgs.url), fingerprint("ask_user", "")]);
-    const empty = buildStateBody("postToolUse", { sessionTitle: "Copilot", toolArgs: { path: 42, url: null, command: "sleep 3600" } }, mockResolve);
+    const toolArgs = {
+      path: " D:\\Images\\A.png ",
+      url: "https://EXAMPLE.invalid/",
+      command: "private command",
+    };
+    const body = buildStateBody(
+      "postToolUse",
+      { sessionTitle: "Copilot", toolName: "ask_user", toolArgs },
+      mockResolve
+    );
+    assert.deepStrictEqual(body.copilot_tool_keys, [
+      fingerprint("path", toolArgs.path),
+      fingerprint("url", toolArgs.url),
+      fingerprint("ask_user", ""),
+    ]);
+    const empty = buildStateBody(
+      "postToolUse",
+      { sessionTitle: "Copilot", toolArgs: { path: 42, url: null, command: "sleep 3600" } },
+      mockResolve
+    );
     assert.strictEqual("copilot_tool_keys" in empty, false);
   });
 
   it("only sends finite numeric timestamps on the six correlation events", () => {
-    for (const event of ["notification", "postToolUse", "postToolUseFailure", "userPromptSubmitted", "agentStop", "sessionEnd", "sessionStart", "preToolUse", "errorOccurred", "preCompact", "subagentStart", "subagentStop"]) {
-      const payload = { sessionTitle: "Copilot", notificationType: "elicitation_dialog", timestamp: 123 };
+    for (const event of [
+      "notification",
+      "postToolUse",
+      "postToolUseFailure",
+      "userPromptSubmitted",
+      "agentStop",
+      "sessionEnd",
+      "sessionStart",
+      "preToolUse",
+      "errorOccurred",
+      "preCompact",
+      "subagentStart",
+      "subagentStop",
+    ]) {
+      const payload = {
+        sessionTitle: "Copilot",
+        notificationType: "elicitation_dialog",
+        timestamp: 123,
+      };
       const body = buildStateBody(event, payload, mockResolve);
-      assert.strictEqual(body.copilot_event_ts, ["sessionStart", "preToolUse", "errorOccurred", "preCompact", "subagentStart", "subagentStop"].includes(event) ? undefined : 123);
+      assert.strictEqual(
+        body.copilot_event_ts,
+        [
+          "sessionStart",
+          "preToolUse",
+          "errorOccurred",
+          "preCompact",
+          "subagentStart",
+          "subagentStop",
+        ].includes(event)
+          ? undefined
+          : 123
+      );
       assert.strictEqual("copilot_wait_key" in body, false);
       assert.strictEqual("copilot_tool_keys" in body, false);
       for (const timestamp of [undefined, null, "123", NaN, Infinity, -Infinity]) {
-        assert.strictEqual("copilot_event_ts" in buildStateBody(event, { ...payload, timestamp }, mockResolve), false);
+        assert.strictEqual(
+          "copilot_event_ts" in buildStateBody(event, { ...payload, timestamp }, mockResolve),
+          false
+        );
       }
     }
   });

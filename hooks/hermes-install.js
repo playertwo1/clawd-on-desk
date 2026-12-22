@@ -95,7 +95,8 @@ function parseHermesCliArgs(argv) {
   }
   if (parsed.remote && !parsed.uninstall) {
     if (!parsed.sourceDir) parsed.errors.push("Remote install requires --source-dir");
-    if (!parsed.targetHomes.length) parsed.errors.push("Remote install requires at least one --target-home");
+    if (!parsed.targetHomes.length)
+      parsed.errors.push("Remote install requires at least one --target-home");
   }
   if (parsed.targetHomes.length > 2) {
     parsed.targetHomes = [parsed.targetHomes[0], ...parsed.targetHomes.slice(1).sort()];
@@ -225,7 +226,9 @@ function hermesCommandCandidates(options = {}, hermesHome = resolveHermesHome(op
   if (platform === "win32") {
     candidates.push(path.join(hermesHome, "hermes-agent", "venv", "Scripts", "hermes.exe"));
     if (typeof env.LOCALAPPDATA === "string" && env.LOCALAPPDATA.trim()) {
-      candidates.push(path.join(env.LOCALAPPDATA, "hermes", "hermes-agent", "venv", "Scripts", "hermes.exe"));
+      candidates.push(
+        path.join(env.LOCALAPPDATA, "hermes", "hermes-agent", "venv", "Scripts", "hermes.exe")
+      );
     }
   } else {
     candidates.push(path.join(hermesHome, "hermes-agent", "venv", "bin", "hermes"));
@@ -322,11 +325,7 @@ function classifyManagedPluginDir(pluginDir) {
   if (pluginStat.isSymbolicLink()) return "symlink";
   if (!pluginStat.isDirectory()) return "foreign";
 
-  const knownPaths = [
-    ...MANAGED_PLUGIN_FILES,
-    SSH_SECURE_MARKER_FILENAME,
-    "__pycache__",
-  ];
+  const knownPaths = [...MANAGED_PLUGIN_FILES, SSH_SECURE_MARKER_FILENAME, "__pycache__"];
   try {
     for (const name of knownPaths) {
       const stat = lstatIfPresent(path.join(pluginDir, name));
@@ -386,7 +385,8 @@ function describePluginOwnershipConflict(pluginDir) {
     const pycacheStat = lstatIfPresent(pycachePath);
     if (pycacheStat && pycacheStat.isDirectory()) {
       for (const entry of fs.readdirSync(pycachePath, { withFileTypes: true })) {
-        if (!entry.isFile() || !entry.name.endsWith(".pyc")) return path.join(pycachePath, entry.name);
+        if (!entry.isFile() || !entry.name.endsWith(".pyc"))
+          return path.join(pycachePath, entry.name);
       }
     }
   } catch {}
@@ -448,7 +448,9 @@ function writeManagedFileAtomic(filePath, content, options = {}) {
     writeFileSync(tempPath, content, { flag: "wx", mode: 0o600 });
     renameSync(tempPath, filePath);
   } catch (err) {
-    try { unlinkSync(tempPath); } catch {}
+    try {
+      unlinkSync(tempPath);
+    } catch {}
     throw err;
   }
 }
@@ -502,7 +504,8 @@ function installNewRemotePlugin(options, sourceHashes) {
     if (MANAGED_PLUGIN_FILES.some((name) => hashes[name] !== sourceHashes[name])) {
       throw new Error("Hermes plugin file readback did not match the staged source");
     }
-    if (lstatIfPresent(pluginDir)) throw new Error(`Hermes plugin path appeared during install: ${pluginDir}`);
+    if (lstatIfPresent(pluginDir))
+      throw new Error(`Hermes plugin path appeared during install: ${pluginDir}`);
     fs.renameSync(stageDir, pluginDir);
     return copied;
   } catch (err) {
@@ -511,16 +514,24 @@ function installNewRemotePlugin(options, sourceHashes) {
     try {
       // Keep IDs exact here too; the shared helper is absent from the explicit remote file list.
       const current = fs.lstatSync(stageDir, { bigint: true });
-      if (current.isSymbolicLink() || !current.isDirectory()
-        || current.dev !== stageStat.dev || current.ino !== stageStat.ino) {
+      if (
+        current.isSymbolicLink() ||
+        !current.isDirectory() ||
+        current.dev !== stageStat.dev ||
+        current.ino !== stageStat.ino
+      ) {
         throw new Error("staging directory changed");
       }
       const names = fs.readdirSync(stageDir);
       for (const name of names) {
         const filePath = path.join(stageDir, name);
         const stat = fs.lstatSync(filePath);
-        if (!MANAGED_PLUGIN_FILES.includes(name) || !stat.isFile() || stat.isSymbolicLink()
-          || sha256(fs.readFileSync(filePath)) !== sourceHashes[name]) {
+        if (
+          !MANAGED_PLUGIN_FILES.includes(name) ||
+          !stat.isFile() ||
+          stat.isSymbolicLink() ||
+          sha256(fs.readFileSync(filePath)) !== sourceHashes[name]
+        ) {
           throw new Error("staging content changed");
         }
       }
@@ -537,9 +548,10 @@ function runHermesCli(args, options = {}) {
   const hermesHome = options.hermesHome || resolveHermesHome(options);
   const command = resolveHermesCommand({ ...options, hermesHome });
   const displayCommand = formatHermesCommand(command || "hermes", args);
-  const timeout = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
-    ? Math.floor(options.timeoutMs)
-    : 5000;
+  const timeout =
+    Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.floor(options.timeoutMs)
+      : 5000;
   if (!command) {
     return {
       ok: false,
@@ -576,7 +588,8 @@ function runHermesCli(args, options = {}) {
       command,
       displayCommand,
       status: result ? result.status : null,
-      message: stderr || stdout || `Hermes CLI exited with status ${result ? result.status : "unknown"}`,
+      message:
+        stderr || stdout || `Hermes CLI exited with status ${result ? result.status : "unknown"}`,
       stderr,
       stdout,
     };
@@ -616,28 +629,27 @@ function parsePluginListEntry(stdout) {
   }
   const candidates = Array.isArray(parsed)
     ? parsed
-    : (parsed && Array.isArray(parsed.plugins)
+    : parsed && Array.isArray(parsed.plugins)
       ? parsed.plugins
-      : (parsed && Array.isArray(parsed.data) ? parsed.data : []));
+      : parsed && Array.isArray(parsed.data)
+        ? parsed.data
+        : [];
   const entry = candidates.find((item) => item && item.name === PLUGIN_ID) || null;
   return { parsed: true, entry };
 }
 
 function inspectActiveGatewayUnits(options = {}) {
   const spawn = options.spawnSync || spawnSync;
-  const result = spawn("systemctl", [
-    "--user",
-    "list-units",
-    "--type=service",
-    "--no-legend",
-    "--plain",
-    "hermes*",
-  ], {
-    encoding: "utf8",
-    env: options.env || process.env,
-    timeout: 2000,
-    windowsHide: true,
-  });
+  const result = spawn(
+    "systemctl",
+    ["--user", "list-units", "--type=service", "--no-legend", "--plain", "hermes*"],
+    {
+      encoding: "utf8",
+      env: options.env || process.env,
+      timeout: 2000,
+      windowsHide: true,
+    }
+  );
   if (!result || result.error || result.status !== 0) {
     return { units: null, warning: "Could not inspect active Hermes gateway services" };
   }
@@ -659,18 +671,19 @@ function summarizeRemoteOperation(operation, targets) {
   const restartCount = targets.filter((target) => target.activation === "restart-required").length;
   const prefix = operation === "uninstall" ? "Hermes plugin removal" : "Hermes plugin installed";
   return boundedResultText(
-    `${prefix} on ${targets.length} target${targets.length === 1 ? "" : "s"}${details ? ` (${details})` : ""}`
-      + (restartCount ? `; gateway restart required for ${restartCount}` : "")
+    `${prefix} on ${targets.length} target${targets.length === 1 ? "" : "s"}${details ? ` (${details})` : ""}` +
+      (restartCount ? `; gateway restart required for ${restartCount}` : "")
   );
 }
 
 function remoteAggregate(operation, targets, options = {}) {
   const warnings = Array.isArray(options.warnings) ? options.warnings.filter(Boolean) : [];
-  for (const target of targets) warnings.push(...target.warnings.map((warning) => `${target.home}: ${warning}`));
+  for (const target of targets)
+    warnings.push(...target.warnings.map((warning) => `${target.home}: ${warning}`));
   const firstError = targets.find((target) => target.status === "error");
   const hasWarning = warnings.length > 0 || targets.some((target) => target.status === "warning");
   return {
-    status: firstError ? "error" : (hasWarning ? "warning" : "ok"),
+    status: firstError ? "error" : hasWarning ? "warning" : "ok",
     reason: firstError ? firstError.reason : null,
     message: summarizeRemoteOperation(operation, targets),
     warnings,
@@ -678,7 +691,8 @@ function remoteAggregate(operation, targets, options = {}) {
     remote: true,
     cliCommand: options.cliCommand ? formatHermesCommand(options.cliCommand, []) : null,
     targets,
-    activeGatewayUnits: options.activeGatewayUnits === undefined ? null : options.activeGatewayUnits,
+    activeGatewayUnits:
+      options.activeGatewayUnits === undefined ? null : options.activeGatewayUnits,
   };
 }
 
@@ -697,16 +711,17 @@ function unavailableRemoteInstall(targetHomes, cliCommand, message) {
 function registerHermesPluginRemote(options = {}) {
   const targetHomes = Array.isArray(options.targetHomes) ? options.targetHomes.slice() : [];
   const rootHome = targetHomes[0];
-  const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
-    ? Math.floor(options.timeoutMs)
-    : 15000;
+  const timeoutMs =
+    Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.floor(options.timeoutMs)
+      : 15000;
   const cliCommand = rootHome
     ? resolveHermesCommand({
-      env: options.env,
-      hermesCommand: options.hermesCommand,
-      hermesHome: rootHome,
-      remote: true,
-    })
+        env: options.env,
+        hermesCommand: options.hermesCommand,
+        hermesHome: rootHome,
+        remote: true,
+      })
     : null;
   if (!cliCommand) {
     return unavailableRemoteInstall(targetHomes, null, "Hermes CLI is unavailable");
@@ -763,13 +778,12 @@ function registerHermesPluginRemote(options = {}) {
         renameSync: options.renameSync,
         unlinkSync: options.unlinkSync,
       };
-      const copied = classification === "absent"
-        ? installNewRemotePlugin(copyOptions, sourceHashes)
-        : copyManagedPluginFiles(copyOptions);
+      const copied =
+        classification === "absent"
+          ? installNewRemotePlugin(copyOptions, sourceHashes)
+          : copyManagedPluginFiles(copyOptions);
       const changed = copied.installed + copied.updated;
-      target.action = classification === "absent"
-        ? "installed"
-        : (changed ? "updated" : "unchanged");
+      target.action = classification === "absent" ? "installed" : changed ? "updated" : "unchanged";
 
       const hashes = readManagedPluginHashes(pluginDir);
       if (MANAGED_PLUGIN_FILES.some((name) => hashes[name] !== sourceHashes[name])) {
@@ -821,7 +835,11 @@ function registerHermesPluginRemote(options = {}) {
         });
         const markerStat = fs.lstatSync(markerPath);
         const markerContent = fs.readFileSync(markerPath, "utf8");
-        if (!markerStat.isFile() || markerStat.isSymbolicLink() || markerContent !== SSH_SECURE_MARKER_CONTENT) {
+        if (
+          !markerStat.isFile() ||
+          markerStat.isSymbolicLink() ||
+          markerContent !== SSH_SECURE_MARKER_CONTENT
+        ) {
           throw new Error("marker readback mismatch");
         }
         if (process.platform !== "win32" && (markerStat.mode & 0o777) !== 0o600) {
@@ -837,14 +855,18 @@ function registerHermesPluginRemote(options = {}) {
       target.marker = true;
       target.status = "ok";
       target.reason = null;
-      target.activation = target.action === "installed"
-        ? "next-session"
-        : (target.action === "updated" ? "restart-required" : "unchanged");
-      target.message = target.activation === "restart-required"
-        ? "Hermes plugin module replaced; gateway restart required"
-        : (target.activation === "next-session"
-          ? "Hermes plugin enabled; effective on next session"
-          : "Hermes plugin already installed and enabled");
+      target.activation =
+        target.action === "installed"
+          ? "next-session"
+          : target.action === "updated"
+            ? "restart-required"
+            : "unchanged";
+      target.message =
+        target.activation === "restart-required"
+          ? "Hermes plugin module replaced; gateway restart required"
+          : target.activation === "next-session"
+            ? "Hermes plugin enabled; effective on next session"
+            : "Hermes plugin already installed and enabled";
     } catch (err) {
       target.action = "failed";
       target.reason = "hermes-readback-mismatch";
@@ -871,7 +893,9 @@ function registerHermesPluginRemote(options = {}) {
 
 function registerHermesPlugin(options = {}) {
   const hermesHome = resolveHermesHome(options);
-  const syncHomes = options.pluginDir ? [hermesHome] : hermesHomesForSync({ ...options, hermesHome });
+  const syncHomes = options.pluginDir
+    ? [hermesHome]
+    : hermesHomesForSync({ ...options, hermesHome });
   const primaryCommand = resolveHermesCommand({ ...options, hermesHome });
   const results = [];
   let firstError = null;
@@ -881,9 +905,10 @@ function registerHermesPlugin(options = {}) {
   let primaryResult = null;
 
   for (const targetHome of syncHomes) {
-    const pluginDir = options.pluginDir && targetHome === hermesHome
-      ? options.pluginDir
-      : path.join(targetHome, "plugins", PLUGIN_ID);
+    const pluginDir =
+      options.pluginDir && targetHome === hermesHome
+        ? options.pluginDir
+        : path.join(targetHome, "plugins", PLUGIN_ID);
     const copied = copyManagedPluginFiles({
       baseDir: options.baseDir,
       sourcePluginDir: options.sourcePluginDir,
@@ -901,8 +926,12 @@ function registerHermesPlugin(options = {}) {
       // plugins.enabled allow-list.
       hermesCommand: options.hermesCommand || primaryCommand,
     });
-    const enableCommand = enableResult.displayCommand
-      || formatHermesCommand(resolveHermesCommand({ ...options, hermesHome: targetHome }) || "hermes", ["plugins", "enable", PLUGIN_ID]);
+    const enableCommand =
+      enableResult.displayCommand ||
+      formatHermesCommand(
+        resolveHermesCommand({ ...options, hermesHome: targetHome }) || "hermes",
+        ["plugins", "enable", PLUGIN_ID]
+      );
 
     const base = {
       ...copied,
@@ -915,7 +944,9 @@ function registerHermesPlugin(options = {}) {
 
     let entry;
     if (!enableResult.ok) {
-      const reason = enableResult.unavailable ? "hermes-cli-unavailable" : "hermes-cli-enable-failed";
+      const reason = enableResult.unavailable
+        ? "hermes-cli-unavailable"
+        : "hermes-cli-enable-failed";
       entry = {
         ...base,
         status: "error",
@@ -929,7 +960,10 @@ function registerHermesPlugin(options = {}) {
       entry = {
         ...base,
         status: "ok",
-        message: copied.installed || copied.updated ? "Hermes plugin installed" : "Hermes plugin already installed",
+        message:
+          copied.installed || copied.updated
+            ? "Hermes plugin installed"
+            : "Hermes plugin already installed",
       };
     }
     results.push(entry);
@@ -955,9 +989,10 @@ function registerHermesPlugin(options = {}) {
         profileStatus: "partial",
         profileErrorCount: profileErrors.length,
         profileWarning: firstError.message,
-        message: installed || updated
-          ? "Hermes plugin installed; some profiles failed to enable"
-          : "Hermes plugin already installed; some profiles failed to enable",
+        message:
+          installed || updated
+            ? "Hermes plugin installed; some profiles failed to enable"
+            : "Hermes plugin already installed; some profiles failed to enable",
       };
     }
     return {
@@ -994,9 +1029,10 @@ function unregisterHermesPlugin(options = {}) {
   let firstError = null;
 
   for (const targetHome of targetHomes) {
-    const pluginDir = options.pluginDir && targetHome === hermesHome
-      ? options.pluginDir
-      : path.join(targetHome, "plugins", PLUGIN_ID);
+    const pluginDir =
+      options.pluginDir && targetHome === hermesHome
+        ? options.pluginDir
+        : path.join(targetHome, "plugins", PLUGIN_ID);
     const hasConfig = pathExists(path.join(targetHome, "config.yaml"));
     const targetWarnings = [];
     let disableCommand = null;
@@ -1009,8 +1045,9 @@ function unregisterHermesPlugin(options = {}) {
         hermesHome: targetHome,
         hermesCommand: options.hermesCommand || primaryCommand,
       });
-      disableCommand = disableResult.displayCommand
-        || formatHermesCommand(
+      disableCommand =
+        disableResult.displayCommand ||
+        formatHermesCommand(
           resolveHermesCommand({ ...options, hermesHome: targetHome }) || "hermes",
           ["plugins", "disable", PLUGIN_ID]
         );
@@ -1039,7 +1076,7 @@ function unregisterHermesPlugin(options = {}) {
     }
 
     const entry = {
-      status: removeError ? "error" : (targetWarnings.length ? "warning" : "ok"),
+      status: removeError ? "error" : targetWarnings.length ? "warning" : "ok",
       hermesHome: targetHome,
       pluginDir,
       disableCommand,
@@ -1047,7 +1084,9 @@ function unregisterHermesPlugin(options = {}) {
       warnings: targetWarnings,
       message: removeError
         ? `Failed to remove Hermes plugin directory: ${removeError.message}`
-        : (targetWarnings.length ? "Hermes plugin removed with warnings" : "Hermes plugin removed"),
+        : targetWarnings.length
+          ? "Hermes plugin removed with warnings"
+          : "Hermes plugin removed",
     };
     profileResults.push(entry);
     warnings.push(...targetWarnings.map((warning) => `${targetHome}: ${warning}`));
@@ -1081,9 +1120,7 @@ function unregisterHermesPlugin(options = {}) {
   return {
     ...base,
     status: "ok",
-    message: warnings.length
-      ? "Hermes plugin removed with warnings"
-      : "Hermes plugin removed",
+    message: warnings.length ? "Hermes plugin removed with warnings" : "Hermes plugin removed",
   };
 }
 
@@ -1110,17 +1147,19 @@ function removeRemotePluginDirectory(pluginDir, options = {}) {
 
 function unregisterHermesPluginRemote(options = {}) {
   const requestedHomes = Array.isArray(options.targetHomes) ? options.targetHomes : [];
-  const rootHome = requestedHomes[0]
-    || resolveHermesHome({
+  const rootHome =
+    requestedHomes[0] ||
+    resolveHermesHome({
       env: options.env,
       hermesHome: options.env && options.env.HERMES_HOME,
     });
   const targetHomes = requestedHomes.length
     ? requestedHomes.slice()
     : hermesHomesForRemoval({ env: options.env, hermesHome: rootHome });
-  const timeoutMs = Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
-    ? Math.floor(options.timeoutMs)
-    : 15000;
+  const timeoutMs =
+    Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+      ? Math.floor(options.timeoutMs)
+      : 15000;
   const cliCommand = resolveHermesCommand({
     env: options.env,
     hermesCommand: options.hermesCommand,
@@ -1210,28 +1249,41 @@ function toHermesCliResult(result, operation) {
   const source = result && typeof result === "object" ? result : {};
   const warningCount = Array.isArray(source.warnings)
     ? source.warnings.length
-    : (Number.isInteger(source.profileErrorCount) ? source.profileErrorCount : 0);
-  const warningText = Array.isArray(source.warnings) && source.warnings.length
-    ? source.warnings.join("\n")
-    : source.profileWarning;
-  const status = source.status === "error"
-    ? "error"
-    : ((source.profileStatus === "partial" || warningCount > 0) ? "warning" : "ok");
+    : Number.isInteger(source.profileErrorCount)
+      ? source.profileErrorCount
+      : 0;
+  const warningText =
+    Array.isArray(source.warnings) && source.warnings.length
+      ? source.warnings.join("\n")
+      : source.profileWarning;
+  const status =
+    source.status === "error"
+      ? "error"
+      : source.profileStatus === "partial" || warningCount > 0
+        ? "warning"
+        : "ok";
   return {
     schemaVersion: HERMES_RESULT_SCHEMA_VERSION,
     operation,
     status,
-    message: boundedResultText(source.message, status === "error" ? "Hermes plugin operation failed" : "Hermes plugin operation completed"),
+    message: boundedResultText(
+      source.message,
+      status === "error" ? "Hermes plugin operation failed" : "Hermes plugin operation completed"
+    ),
     reason: boundedResultText(source.reason, "") || null,
     warning: boundedResultText(warningText, "") || null,
     profileWarningCount: warningCount,
     profileErrorCount: Number.isInteger(source.profileErrorCount) ? source.profileErrorCount : 0,
-    ...(source.remote ? {
-      remote: true,
-      cliCommand: typeof source.cliCommand === "string" ? source.cliCommand : null,
-      targets: Array.isArray(source.targets) ? source.targets : [],
-      activeGatewayUnits: Array.isArray(source.activeGatewayUnits) ? source.activeGatewayUnits : null,
-    } : {}),
+    ...(source.remote
+      ? {
+          remote: true,
+          cliCommand: typeof source.cliCommand === "string" ? source.cliCommand : null,
+          targets: Array.isArray(source.targets) ? source.targets : [],
+          activeGatewayUnits: Array.isArray(source.activeGatewayUnits)
+            ? source.activeGatewayUnits
+            : null,
+        }
+      : {}),
   };
 }
 
@@ -1276,12 +1328,14 @@ if (require.main === module) {
       status: "error",
       reason: "invalid-arguments",
       message: parsed.errors.join("; "),
-      ...(parsed.remote ? {
-        remote: true,
-        cliCommand: null,
-        targets: [],
-        activeGatewayUnits: null,
-      } : {}),
+      ...(parsed.remote
+        ? {
+            remote: true,
+            cliCommand: null,
+            targets: [],
+            activeGatewayUnits: null,
+          }
+        : {}),
     };
   } else {
     try {
@@ -1304,17 +1358,21 @@ if (require.main === module) {
         status: "error",
         reason: "hermes-plugin-operation-threw",
         message: err && err.message ? err.message : "Hermes plugin operation failed",
-        ...(parsed.remote ? {
-          remote: true,
-          cliCommand: null,
-          targets: [],
-          activeGatewayUnits: null,
-        } : {}),
+        ...(parsed.remote
+          ? {
+              remote: true,
+              cliCommand: null,
+              targets: [],
+              activeGatewayUnits: null,
+            }
+          : {}),
       };
     }
   }
   if (jsonMode) {
-    console.log(`${HERMES_RESULT_SENTINEL}${JSON.stringify(toHermesCliResult(result, uninstall ? "uninstall" : "install"))}`);
+    console.log(
+      `${HERMES_RESULT_SENTINEL}${JSON.stringify(toHermesCliResult(result, uninstall ? "uninstall" : "install"))}`
+    );
   }
   if (result && result.status === "error") {
     if (!jsonMode) console.error(result.message || "Hermes plugin install failed");

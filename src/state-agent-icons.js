@@ -5,7 +5,11 @@ const fs = require("fs");
 const { pathToFileURL } = require("url");
 
 let nativeImage;
-try { ({ nativeImage } = require("electron")); } catch { nativeImage = null; }
+try {
+  ({ nativeImage } = require("electron"));
+} catch {
+  nativeImage = null;
+}
 
 // Official logos from assets/icons/agents/.
 const AGENT_ICON_DIR = path.join(__dirname, "..", "assets", "icons", "agents");

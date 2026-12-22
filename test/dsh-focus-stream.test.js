@@ -4,11 +4,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
 
-const {
-  createDshFocusStream,
-  REPLAY_WINDOW_MS,
-  MAX_ID_CHARS,
-} = require("../src/dsh-focus-stream");
+const { createDshFocusStream, REPLAY_WINDOW_MS, MAX_ID_CHARS } = require("../src/dsh-focus-stream");
 
 // Exercise real status, headers and SSE framing on an ephemeral test port.
 async function listen(t, stream) {
@@ -26,14 +22,20 @@ async function listen(t, stream) {
     const headers = origin === null ? {} : { origin };
     if (host !== undefined) headers.host = host;
     return new Promise((resolve, reject) => {
-      const req = http.request({
-        port: server.address().port, host: "127.0.0.1", path: "/dsh/focus-stream", headers,
-      }, (res) => {
-        const chunks = [];
-        res.setEncoding("utf8");
-        res.on("data", (chunk) => chunks.push(chunk));
-        resolve({ req, res, body: () => chunks.join("") });
-      });
+      const req = http.request(
+        {
+          port: server.address().port,
+          host: "127.0.0.1",
+          path: "/dsh/focus-stream",
+          headers,
+        },
+        (res) => {
+          const chunks = [];
+          res.setEncoding("utf8");
+          res.on("data", (chunk) => chunks.push(chunk));
+          resolve({ req, res, body: () => chunks.join("") });
+        }
+      );
       requests.push(req);
       req.on("error", reject);
       req.end();
@@ -54,7 +56,9 @@ function waitFor(predicate, timeoutMs = 1000) {
 }
 
 function frames(connection) {
-  return connection.body().split("\n\n")
+  return connection
+    .body()
+    .split("\n\n")
     .filter((frame) => frame.startsWith("event: focus\ndata: "))
     .map((frame) => JSON.parse(frame.slice("event: focus\ndata: ".length)));
 }
@@ -83,8 +87,15 @@ describe("dsh focus stream", () => {
     assert.notEqual(first.clickId, second.clickId);
   });
 
-  for (const origin of ["http://127.0.0.1:8307", "http://localhost:8307", "dsh-app://shell",
-    "http://evil.example", "dsh-app://app/", "null", null]) {
+  for (const origin of [
+    "http://127.0.0.1:8307",
+    "http://localhost:8307",
+    "dsh-app://shell",
+    "http://evil.example",
+    "dsh-app://app/",
+    "null",
+    null,
+  ]) {
     it(`refuses ${origin === null ? "a missing Origin" : origin} without CORS or a subscriber`, async (t) => {
       const stream = createDshFocusStream();
       const subscribe = await listen(t, stream);
@@ -95,8 +106,15 @@ describe("dsh focus stream", () => {
     });
   }
 
-  for (const host of ["example.test:23333", "127.0.0.1:70000", "127.0.0.1:0",
-    "localhost:65536", "localhost:abc", "[::1]:70000", "127.0.0.1.evil.test"]) {
+  for (const host of [
+    "example.test:23333",
+    "127.0.0.1:70000",
+    "127.0.0.1:0",
+    "localhost:65536",
+    "localhost:abc",
+    "[::1]:70000",
+    "127.0.0.1.evil.test",
+  ]) {
     it(`refuses invalid Host ${JSON.stringify(host)} without granting CORS`, async (t) => {
       const stream = createDshFocusStream();
       const subscribe = await listen(t, stream);
@@ -109,10 +127,7 @@ describe("dsh focus stream", () => {
 
   it("refuses an empty or missing Host without granting CORS or subscribing", () => {
     // Node fills an empty outgoing Host, so exercise the handler directly.
-    for (const headers of [
-      { origin: "dsh-app://app", host: "" },
-      { origin: "dsh-app://app" },
-    ]) {
+    for (const headers of [{ origin: "dsh-app://app", host: "" }, { origin: "dsh-app://app" }]) {
       const stream = createDshFocusStream();
       const res = {
         writeHead(status, responseHeaders) {

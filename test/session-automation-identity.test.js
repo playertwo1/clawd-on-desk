@@ -7,9 +7,7 @@ const {
   ADAPTER_POLICY,
   assessSessionAutomationIdentity,
 } = require("../src/session-automation-identity");
-const {
-  CODEX_PLACEHOLDER_SESSION_IDS,
-} = require("../hooks/codex-originator");
+const { CODEX_PLACEHOLDER_SESSION_IDS } = require("../hooks/codex-originator");
 
 function assess(agentId, rawSessionId, overrides = {}) {
   return assessSessionAutomationIdentity({
@@ -37,10 +35,10 @@ describe("session automation identity", () => {
 
   it("fails closed for missing and blank raw session ids", () => {
     for (const rawSessionId of [undefined, null, "", "   "]) {
-      assert.deepStrictEqual(
-        assess("claude-code", rawSessionId),
-        { eligible: false, reason: "missing-session-id" }
-      );
+      assert.deepStrictEqual(assess("claude-code", rawSessionId), {
+        eligible: false,
+        reason: "missing-session-id",
+      });
     }
   });
 
@@ -57,10 +55,10 @@ describe("session automation identity", () => {
           assess(agentId, rawSessionId),
           {
             eligible: false,
-            reason: rawSessionId === `${agentId}:`
-              && !policy.placeholders.includes(rawSessionId)
-              ? "prefix-only-session-id"
-              : "placeholder-session-id",
+            reason:
+              rawSessionId === `${agentId}:` && !policy.placeholders.includes(rawSessionId)
+                ? "prefix-only-session-id"
+                : "placeholder-session-id",
           },
           `${agentId}:${rawSessionId}`
         );
@@ -115,13 +113,10 @@ describe("session automation identity", () => {
 
   it("keeps opencode and MiMo independently closed for non-authoritative permission association", () => {
     for (const agentId of ["opencode", "mimocode"]) {
-      assert.deepStrictEqual(
-        assess(agentId, `${agentId}:ses-real-looking`),
-        {
-          eligible: false,
-          reason: "permission-session-association-not-authoritative",
-        }
-      );
+      assert.deepStrictEqual(assess(agentId, `${agentId}:ses-real-looking`), {
+        eligible: false,
+        reason: "permission-session-association-not-authoritative",
+      });
     }
   });
 
@@ -132,13 +127,13 @@ describe("session automation identity", () => {
       }),
       { eligible: false, reason: "identity-verification-required" }
     );
-    assert.deepStrictEqual(
-      assess("custom-example", "real-id"),
-      { eligible: false, reason: "unsupported-adapter" }
-    );
-    assert.deepStrictEqual(
-      assess("claude-code", "real-id", { channel: "renderer" }),
-      { eligible: false, reason: "unsupported-channel" }
-    );
+    assert.deepStrictEqual(assess("custom-example", "real-id"), {
+      eligible: false,
+      reason: "unsupported-adapter",
+    });
+    assert.deepStrictEqual(assess("claude-code", "real-id", { channel: "renderer" }), {
+      eligible: false,
+      reason: "unsupported-channel",
+    });
   });
 });

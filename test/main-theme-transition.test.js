@@ -23,8 +23,11 @@ describe("main theme transition wiring", () => {
     assert.match(mainSource, /THEME_SWITCH_FADE_IN_MS\s*=\s*180/);
 
     const activateIndex = runtimeSource.indexOf("function activateTheme(");
-    const runIndex = runtimeSource.indexOf("callMethod(sequencer, \"run\", {", activateIndex);
-    const syncIndex = runtimeSource.indexOf("syncRendererStateAfterLoad({ includeStartupRecovery: false })", activateIndex);
+    const runIndex = runtimeSource.indexOf('callMethod(sequencer, "run", {', activateIndex);
+    const syncIndex = runtimeSource.indexOf(
+      "syncRendererStateAfterLoad({ includeStartupRecovery: false })",
+      activateIndex
+    );
     const finishIndex = runtimeSource.indexOf("const finishThemeReload = ", activateIndex);
 
     assert.ok(runIndex > activateIndex, "activateTheme should run the theme fade sequencer");

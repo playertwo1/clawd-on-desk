@@ -10,12 +10,9 @@ const {
 } = require("../src/feishu-approval-migration-nudge");
 
 function decisionFor(reason, previous = "") {
-  return decideFeishuApprovalMigrationNudge(
-    { enabled: true },
-    {},
-    previous,
-    { readiness: () => ({ ready: false, reason }) },
-  );
+  return decideFeishuApprovalMigrationNudge({ enabled: true }, {}, previous, {
+    readiness: () => ({ ready: false, reason }),
+  });
 }
 
 test("legacy credential and approver provenance share one upgrade signature", () => {
@@ -26,7 +23,7 @@ test("legacy credential and approver provenance share one upgrade signature", ()
   }
   assert.strictEqual(
     decisionFor("approver-provenance-unknown", LEGACY_PROVENANCE_SIGNATURE).shouldNotify,
-    false,
+    false
   );
 });
 
@@ -35,17 +32,22 @@ test("disabled or repaired approval clears the persisted migration signature", (
     { enabled: false },
     {},
     LEGACY_PROVENANCE_SIGNATURE,
-    { readiness: () => ({ ready: false, reason: "disabled" }) },
+    { readiness: () => ({ ready: false, reason: "disabled" }) }
   );
   const repaired = decideFeishuApprovalMigrationNudge(
     { enabled: true },
     {},
     LEGACY_PROVENANCE_SIGNATURE,
-    { readiness: () => ({ ready: true }) },
+    { readiness: () => ({ ready: true }) }
   );
   assert.deepStrictEqual(
-    [disabled.shouldPersist, disabled.nextSignature, repaired.shouldPersist, repaired.nextSignature],
-    [true, "", true, ""],
+    [
+      disabled.shouldPersist,
+      disabled.nextSignature,
+      repaired.shouldPersist,
+      repaired.nextSignature,
+    ],
+    [true, "", true, ""]
   );
 });
 
@@ -62,13 +64,17 @@ test("startup nudge persists only after delivery and opens Settings", async () =
     getConfig: () => ({ enabled: true }),
     getSecrets: () => ({}),
     getLastSignature: () => signature,
-    setLastSignature: async (value) => { signature = value; },
+    setLastSignature: async (value) => {
+      signature = value;
+    },
     readiness: () => ({ ready: false, reason: "credential-provenance-unknown" }),
     showNotification: ({ onClick }) => {
       onClick();
       return true;
     },
-    openSettings: () => { opened += 1; },
+    openSettings: () => {
+      opened += 1;
+    },
   });
 
   assert.strictEqual((await runtime.sync({ allowNotify: true })).notified, true);

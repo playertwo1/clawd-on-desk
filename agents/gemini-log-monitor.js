@@ -42,10 +42,7 @@ class GeminiLogMonitor {
   start() {
     if (this._interval) return;
     this._poll();
-    this._interval = setInterval(
-      () => this._poll(),
-      this._config.logConfig.pollIntervalMs || 1500
-    );
+    this._interval = setInterval(() => this._poll(), this._config.logConfig.pollIntervalMs || 1500);
   }
 
   stop() {
@@ -159,16 +156,23 @@ class GeminiLogMonitor {
     if (last.type === "user") {
       this._cancelPending(filePath);
       if (tracked) tracked.turnHasTools = false;
-      this._emitState(filePath, data, projectDir, mtime, msgs.length, false,
-        "thinking", "UserPromptSubmit");
+      this._emitState(
+        filePath,
+        data,
+        projectDir,
+        mtime,
+        msgs.length,
+        false,
+        "thinking",
+        "UserPromptSubmit"
+      );
     } else if (last.type === "gemini") {
       if (hasTools) {
         this._cancelPending(filePath);
         const lastTool = tools[tools.length - 1];
         const state = lastTool.status === "error" ? "error" : "attention";
         const event = lastTool.status === "error" ? "PostToolUseFailure" : "Stop";
-        this._emitState(filePath, data, projectDir, mtime, msgs.length, true,
-          state, event);
+        this._emitState(filePath, data, projectDir, mtime, msgs.length, true, state, event);
         const t = this._tracked.get(filePath);
         if (t) t.turnHasTools = true;
       } else if (tracked && tracked.turnHasTools) {
@@ -185,8 +189,12 @@ class GeminiLogMonitor {
 
   _emitState(filePath, data, projectDir, mtime, msgCount, hasTools, state, event) {
     const tracked = this._tracked.get(filePath);
-    if (tracked && tracked.lastState === state
-        && tracked.msgCount === msgCount && tracked.hasTools === hasTools) {
+    if (
+      tracked &&
+      tracked.lastState === state &&
+      tracked.msgCount === msgCount &&
+      tracked.hasTools === hasTools
+    ) {
       tracked.mtime = mtime;
       tracked.lastEventTime = Date.now();
       return;
@@ -197,12 +205,20 @@ class GeminiLogMonitor {
 
     const prev = this._tracked.get(filePath);
     this._tracked.set(filePath, {
-      mtime, sessionId, lastState: state, lastEventTime: Date.now(),
-      msgCount, hasTools, cwd, turnHasTools: (prev && prev.turnHasTools) || false,
+      mtime,
+      sessionId,
+      lastState: state,
+      lastEventTime: Date.now(),
+      msgCount,
+      hasTools,
+      cwd,
+      turnHasTools: (prev && prev.turnHasTools) || false,
     });
 
     this._onStateChange(sessionId, state, event, {
-      cwd, sourcePid: null, agentPid: null,
+      cwd,
+      sourcePid: null,
+      agentPid: null,
     });
   }
 
@@ -213,8 +229,12 @@ class GeminiLogMonitor {
     const cwd = (this._cwdMap && this._cwdMap[projectDir]) || "";
 
     const existing = this._tracked.get(filePath);
-    if (existing && existing.lastState === "attention"
-        && existing.msgCount === msgCount && !existing.hasTools) {
+    if (
+      existing &&
+      existing.lastState === "attention" &&
+      existing.msgCount === msgCount &&
+      !existing.hasTools
+    ) {
       existing.mtime = mtime;
       existing.lastEventTime = Date.now();
       return;
@@ -225,19 +245,33 @@ class GeminiLogMonitor {
       existing.lastEventTime = Date.now();
     } else {
       this._tracked.set(filePath, {
-        mtime, sessionId, lastState: null, lastEventTime: Date.now(),
-        msgCount, hasTools: false, cwd, turnHasTools: false,
+        mtime,
+        sessionId,
+        lastState: null,
+        lastEventTime: Date.now(),
+        msgCount,
+        hasTools: false,
+        cwd,
+        turnHasTools: false,
       });
     }
 
     const timer = setTimeout(() => {
       this._pendingCompletions.delete(filePath);
       this._tracked.set(filePath, {
-        mtime, sessionId, lastState: "attention", lastEventTime: Date.now(),
-        msgCount, hasTools: false, cwd, turnHasTools: false,
+        mtime,
+        sessionId,
+        lastState: "attention",
+        lastEventTime: Date.now(),
+        msgCount,
+        hasTools: false,
+        cwd,
+        turnHasTools: false,
       });
       this._onStateChange(sessionId, "attention", "Stop", {
-        cwd, sourcePid: null, agentPid: null,
+        cwd,
+        sourcePid: null,
+        agentPid: null,
       });
     }, DEFER_COMPLETION_MS);
 
@@ -255,22 +289,27 @@ class GeminiLogMonitor {
   _debugLog(msgCount, lastMsg) {
     if (!this._debugLogPath) {
       const dir = path.join(os.homedir(), ".clawd");
-      try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+      try {
+        fs.mkdirSync(dir, { recursive: true });
+      } catch {}
       this._debugLogPath = path.join(dir, "gemini-debug.log");
     }
     const tools = lastMsg.toolCalls;
     const toolInfo = tools
-      ? tools.map(t => `${t.name}(status=${JSON.stringify(t.status)})`).join(", ")
+      ? tools.map((t) => `${t.name}(status=${JSON.stringify(t.status)})`).join(", ")
       : "none";
-    const contentPreview = typeof lastMsg.content === "string"
-      ? lastMsg.content.slice(0, 80).replace(/\n/g, "\\n")
-      : JSON.stringify(lastMsg.content || "").slice(0, 80);
+    const contentPreview =
+      typeof lastMsg.content === "string"
+        ? lastMsg.content.slice(0, 80).replace(/\n/g, "\\n")
+        : JSON.stringify(lastMsg.content || "").slice(0, 80);
     const line = `[${new Date().toISOString()}] msgs=${msgCount} type=${lastMsg.type} tools=[${toolInfo}] | ${contentPreview}\n`;
     try {
       const { rotatedAppend } = require("../src/log-rotate");
       rotatedAppend(this._debugLogPath, line);
     } catch {
-      try { fs.appendFileSync(this._debugLogPath, line); } catch {}
+      try {
+        fs.appendFileSync(this._debugLogPath, line);
+      } catch {}
     }
   }
 
@@ -280,7 +319,9 @@ class GeminiLogMonitor {
       if (now - tracked.lastEventTime > 300000) {
         this._cancelPending(filePath);
         this._onStateChange(tracked.sessionId, "sleeping", "SessionEnd", {
-          cwd: tracked.cwd, sourcePid: null, agentPid: null,
+          cwd: tracked.cwd,
+          sourcePid: null,
+          agentPid: null,
         });
         this._tracked.delete(filePath);
       }

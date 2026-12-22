@@ -27,7 +27,12 @@ const {
   applyWslSourceFields,
   isRemoteHookRuntime,
 } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
 
 // PERMISSION_HTTP_TIMEOUT_MS is the internal Clawd /permission HTTP timeout.
 // It MUST stay strictly below `permissionRequest` hook `timeoutSec * 1000` so
@@ -44,16 +49,14 @@ const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } 
 // deadlock path (Phase 0 §4.2).
 const PERMISSION_HTTP_TIMEOUT_MS = 540000;
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
 const SESSION_TITLE_MAX = 80;
 const WORKSPACE_YAML_MAX_BYTES = 16384; // 16 KB — workspace.yaml is tiny
 
 function normalizeTitle(value) {
   if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
   if (!collapsed) return null;
   return collapsed.length > SESSION_TITLE_MAX
     ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
@@ -146,7 +149,9 @@ function readCopilotSessionTitle(sessionId, options = {}) {
     return null;
   } finally {
     if (fd !== null) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
   return normalizeTitle(parseWorkspaceYamlName(data));
@@ -201,17 +206,16 @@ function pidCacheContext(event, sessionId, cwd) {
 // multi-MB file — confirmed worst-case carrier in Phase 0) would silently
 // fall back to native flow. Cap aggressively here so the bubble still
 // gets a useful preview while staying well under the route limit.
-const HOOK_TOOL_INPUT_STRING_MAX = 32768;       // 32 KB per string
+const HOOK_TOOL_INPUT_STRING_MAX = 32768; // 32 KB per string
 const HOOK_TOOL_INPUT_ARRAY_MAX = 64;
 const HOOK_TOOL_INPUT_KEYS_MAX = 64;
 const HOOK_TOOL_INPUT_DEPTH_MAX = 6;
-const HOOK_PERMISSION_BODY_MAX_BYTES = 262144;  // 256 KB final serialized body
+const HOOK_PERMISSION_BODY_MAX_BYTES = 262144; // 256 KB final serialized body
 
 function capToolInput(value, depth) {
   if ((depth || 0) > HOOK_TOOL_INPUT_DEPTH_MAX) return null;
   if (Array.isArray(value)) {
-    return value.slice(0, HOOK_TOOL_INPUT_ARRAY_MAX)
-      .map((v) => capToolInput(v, (depth || 0) + 1));
+    return value.slice(0, HOOK_TOOL_INPUT_ARRAY_MAX).map((v) => capToolInput(v, (depth || 0) + 1));
   }
   if (value && typeof value === "object") {
     const entries = Object.entries(value).slice(0, HOOK_TOOL_INPUT_KEYS_MAX);
@@ -274,9 +278,10 @@ function buildPermissionBody(payload, resolve, options = {}) {
   }
   const safe = payload;
 
-  const sessionId = (typeof safe.sessionId === "string" && safe.sessionId)
-    || (typeof safe.session_id === "string" && safe.session_id)
-    || null;
+  const sessionId =
+    (typeof safe.sessionId === "string" && safe.sessionId) ||
+    (typeof safe.session_id === "string" && safe.session_id) ||
+    null;
   if (!sessionId) {
     throw new Error("copilot permissionRequest: missing sessionId");
   }
@@ -284,18 +289,20 @@ function buildPermissionBody(payload, resolve, options = {}) {
   // Copilot toolName is lowercase on the wire (e.g. `edit`, `powershell`).
   // Display-layer casing/normalization happens in Clawd's bubble formatter,
   // not here — keep the wire shape unchanged.
-  const toolName = (typeof safe.toolName === "string" && safe.toolName)
-    || (typeof safe.tool_name === "string" && safe.tool_name)
-    || null;
+  const toolName =
+    (typeof safe.toolName === "string" && safe.toolName) ||
+    (typeof safe.tool_name === "string" && safe.tool_name) ||
+    null;
   if (!toolName) {
     throw new Error("copilot permissionRequest: missing toolName");
   }
 
-  const rawToolInput = (safe.toolInput && typeof safe.toolInput === "object" && !Array.isArray(safe.toolInput))
-    ? safe.toolInput
-    : ((safe.tool_input && typeof safe.tool_input === "object" && !Array.isArray(safe.tool_input))
-      ? safe.tool_input
-      : null);
+  const rawToolInput =
+    safe.toolInput && typeof safe.toolInput === "object" && !Array.isArray(safe.toolInput)
+      ? safe.toolInput
+      : safe.tool_input && typeof safe.tool_input === "object" && !Array.isArray(safe.tool_input)
+        ? safe.tool_input
+        : null;
   if (!rawToolInput) {
     throw new Error("copilot permissionRequest: missing or non-object toolInput");
   }
@@ -321,8 +328,9 @@ function buildPermissionBody(payload, resolve, options = {}) {
     applyWslSourceFields(body, { remote: true });
     applyOrcaPaneKey(body);
   } else if (typeof resolve === "function") {
-    const { stablePid, agentPid, pidChain, tmuxSocket, tmuxClient } =
-      resolve(pidCacheContext("permissionRequest", sessionId, cwd));
+    const { stablePid, agentPid, pidChain, tmuxSocket, tmuxClient } = resolve(
+      pidCacheContext("permissionRequest", sessionId, cwd)
+    );
     if (stablePid) body.source_pid = stablePid;
     if (agentPid) body.agent_pid = agentPid;
     if (Array.isArray(pidChain) && pidChain.length) body.pid_chain = pidChain;
@@ -346,14 +354,17 @@ function parseClawdPermissionResponse(ok, responseBody, statusCode) {
   if (typeof statusCode !== "number" || statusCode < 200 || statusCode >= 300) return null;
   if (typeof responseBody !== "string" || responseBody.length === 0) return null;
   let parsed;
-  try { parsed = JSON.parse(responseBody); } catch { return null; }
+  try {
+    parsed = JSON.parse(responseBody);
+  } catch {
+    return null;
+  }
   if (!parsed || typeof parsed !== "object") return null;
   const behavior = parsed.behavior;
   if (behavior === "allow") return { behavior: "allow" };
   if (behavior === "deny") {
-    const message = typeof parsed.message === "string" && parsed.message
-      ? parsed.message
-      : "Denied by Clawd";
+    const message =
+      typeof parsed.message === "string" && parsed.message ? parsed.message : "Denied by Clawd";
     return { behavior: "deny", message };
   }
   return null;
@@ -372,11 +383,14 @@ function parseClawdPermissionResponse(ok, responseBody, statusCode) {
 // empty stdout / native fallback. fs.writeSync(1, ...) is a direct syscall
 // on fd 1 and bypasses the Node stdout async buffer entirely.
 function writeCopilotDecision(decision, stdoutWrite) {
-  const write = typeof stdoutWrite === "function"
-    ? stdoutWrite
-    : (chunk) => {
-        try { fs.writeSync(1, chunk); } catch {}
-      };
+  const write =
+    typeof stdoutWrite === "function"
+      ? stdoutWrite
+      : (chunk) => {
+          try {
+            fs.writeSync(1, chunk);
+          } catch {}
+        };
   if (!decision || typeof decision !== "object") return; // empty stdout
   if (decision.behavior !== "allow" && decision.behavior !== "deny") return;
   const out = { behavior: decision.behavior };
@@ -396,7 +410,10 @@ function waitFingerprint(kind, value) {
 function notificationWaitKey(message) {
   if (message === "Information requested") return waitFingerprint("ask_user", "");
   if (typeof message !== "string") return null;
-  for (const [prefix, kind] of [["Path permission needed: ", "path"], ["Fetch URL: ", "url"]]) {
+  for (const [prefix, kind] of [
+    ["Path permission needed: ", "path"],
+    ["Fetch URL: ", "url"],
+  ]) {
     if (message.startsWith(prefix) && message.length > prefix.length) {
       return waitFingerprint(kind, message.slice(prefix.length));
     }
@@ -411,7 +428,8 @@ function buildStateBody(event, payload, resolve, options = {}) {
   if (event === "notification") {
     let notificationType = payload.notificationType;
     if (typeof notificationType !== "string") notificationType = payload.notification_type;
-    if (typeof notificationType !== "string" || !ALERT_NOTIFICATION_TYPES.has(notificationType)) return null;
+    if (typeof notificationType !== "string" || !ALERT_NOTIFICATION_TYPES.has(notificationType))
+      return null;
   }
 
   // Copilot CLI uses camelCase: sessionId, not session_id
@@ -421,8 +439,18 @@ function buildStateBody(event, payload, resolve, options = {}) {
   const body = { state, session_id: sessionId, event: EVENT_TO_BODY_EVENT[event] || event };
   body.agent_id = "copilot-cli";
   if (cwd) body.cwd = cwd;
-  if (["notification", "postToolUse", "postToolUseFailure", "userPromptSubmitted", "agentStop", "sessionEnd"].includes(event)
-    && Number.isFinite(payload.timestamp)) body.copilot_event_ts = payload.timestamp;
+  if (
+    [
+      "notification",
+      "postToolUse",
+      "postToolUseFailure",
+      "userPromptSubmitted",
+      "agentStop",
+      "sessionEnd",
+    ].includes(event) &&
+    Number.isFinite(payload.timestamp)
+  )
+    body.copilot_event_ts = payload.timestamp;
   if (event === "notification") {
     const key = notificationWaitKey(payload.message);
     if (key) body.copilot_wait_key = key;
@@ -453,8 +481,9 @@ function buildStateBody(event, payload, resolve, options = {}) {
     applyOrcaPaneKey(body);
   } else {
     applyWslSourceFields(body);
-    const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } =
-      resolve(pidCacheContext(event, sessionId, cwd));
+    const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = resolve(
+      pidCacheContext(event, sessionId, cwd)
+    );
     body.source_pid = stablePid;
     if (detectedEditor) body.editor = detectedEditor;
     if (agentPid) body.agent_pid = agentPid;
@@ -495,10 +524,18 @@ function buildStateBody(event, payload, resolve, options = {}) {
 
 function fileDeclaresPermissionHook(filePath, fsImpl) {
   let raw;
-  try { raw = fsImpl.readFileSync(filePath, "utf8"); } catch { return false; }
-  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+  try {
+    raw = fsImpl.readFileSync(filePath, "utf8");
+  } catch {
+    return false;
+  }
+  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   let parsed;
-  try { parsed = JSON.parse(raw); } catch { return false; }
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return false;
+  }
   if (!parsed || typeof parsed !== "object") return false;
   const hooks = parsed.hooks;
   if (!hooks || typeof hooks !== "object") return false;
@@ -508,7 +545,11 @@ function fileDeclaresPermissionHook(filePath, fsImpl) {
 
 function dirHasPermissionHookJson(dir, fsImpl, pathImpl) {
   let entries;
-  try { entries = fsImpl.readdirSync(dir); } catch { return false; }
+  try {
+    entries = fsImpl.readdirSync(dir);
+  } catch {
+    return false;
+  }
   for (const name of entries) {
     if (!name.endsWith(".json")) continue;
     if (fileDeclaresPermissionHook(pathImpl.join(dir, name), fsImpl)) return true;
@@ -518,7 +559,8 @@ function dirHasPermissionHookJson(dir, fsImpl, pathImpl) {
 
 function levelDeclaresPermissionHook(level, fsImpl, pathImpl) {
   // 1. <level>/.github/hooks/*.json
-  if (dirHasPermissionHookJson(pathImpl.join(level, ".github", "hooks"), fsImpl, pathImpl)) return true;
+  if (dirHasPermissionHookJson(pathImpl.join(level, ".github", "hooks"), fsImpl, pathImpl))
+    return true;
   // 2-5. inline `hooks` blocks across .github/copilot/* and cross-tool .claude/*
   const inlineFiles = [
     pathImpl.join(level, ".github", "copilot", "settings.json"),
@@ -573,61 +615,67 @@ function runStatePath(event, resolve, safeExit) {
   // remote PIDs are meaningless on the local machine.
   if (event === "sessionStart" && !isRemoteHookRuntime()) resolve();
 
-  readStdinJson().then((payload) => {
-    let body = null;
-    try { body = buildStateBody(event, payload || {}, resolve); } catch {}
-    if (!body) { safeExit(0); return; }
-    try {
-      postStateToRunningServer(
-        JSON.stringify(body),
-        { timeoutMs: 100 },
-        () => safeExit(0)
-      );
-    } catch {
-      safeExit(0);
-    }
-  }).catch(() => safeExit(0));
+  readStdinJson()
+    .then((payload) => {
+      let body = null;
+      try {
+        body = buildStateBody(event, payload || {}, resolve);
+      } catch {}
+      if (!body) {
+        safeExit(0);
+        return;
+      }
+      try {
+        postStateToRunningServer(JSON.stringify(body), { timeoutMs: 100 }, () => safeExit(0));
+      } catch {
+        safeExit(0);
+      }
+    })
+    .catch(() => safeExit(0));
 }
 
 function runPermissionPath(resolve, safeExit) {
-  readStdinJson().then((payload) => {
-    // Repo-level safe-v1: if the workspace ships its own permissionRequest
-    // hook in .github/hooks/*.json, fall open into Copilot's native chain
-    // so a project-authored audit/deny rule isn't silently overridden.
-    const cwdField = (payload && typeof payload === "object" && typeof payload.cwd === "string")
-      ? payload.cwd
-      : "";
-    if (cwdField && hasUserPermissionHookInRepoHooks(cwdField)) {
-      safeExit(0);
-      return;
-    }
+  readStdinJson()
+    .then((payload) => {
+      // Repo-level safe-v1: if the workspace ships its own permissionRequest
+      // hook in .github/hooks/*.json, fall open into Copilot's native chain
+      // so a project-authored audit/deny rule isn't silently overridden.
+      const cwdField =
+        payload && typeof payload === "object" && typeof payload.cwd === "string"
+          ? payload.cwd
+          : "";
+      if (cwdField && hasUserPermissionHookInRepoHooks(cwdField)) {
+        safeExit(0);
+        return;
+      }
 
-    let body;
-    try {
-      body = buildPermissionBody(payload || {}, resolve);
-    } catch {
-      // Body construction failed → no-decision, let Copilot's native flow run.
-      safeExit(0);
-      return;
-    }
-    const capped = enforceBodySizeCap(body);
+      let body;
+      try {
+        body = buildPermissionBody(payload || {}, resolve);
+      } catch {
+        // Body construction failed → no-decision, let Copilot's native flow run.
+        safeExit(0);
+        return;
+      }
+      const capped = enforceBodySizeCap(body);
 
-    try {
-      postPermissionToRunningServer(
-        capped.serialized,
-        { timeoutMs: PERMISSION_HTTP_TIMEOUT_MS },
-        (ok, _confirmedPort, responseBody, statusCode) => {
-          try {
-            const decision = parseClawdPermissionResponse(ok, responseBody, statusCode);
-            writeCopilotDecision(decision);
-          } catch {}
-          safeExit(0);
-        }
-      );
-    } catch {
-      safeExit(0);
-    }
-  }).catch(() => safeExit(0));
+      try {
+        postPermissionToRunningServer(
+          capped.serialized,
+          { timeoutMs: PERMISSION_HTTP_TIMEOUT_MS },
+          (ok, _confirmedPort, responseBody, statusCode) => {
+            try {
+              const decision = parseClawdPermissionResponse(ok, responseBody, statusCode);
+              writeCopilotDecision(decision);
+            } catch {}
+            safeExit(0);
+          }
+        );
+      } catch {
+        safeExit(0);
+      }
+    })
+    .catch(() => safeExit(0));
 }
 
 function main() {

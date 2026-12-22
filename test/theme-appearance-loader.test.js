@@ -104,7 +104,10 @@ describe("issue #1323: loader dark appearance", () => {
     const light = themeLoader.loadTheme("night", { appearance: "light", strict: true });
     assert.strictEqual(light._appearance, "light");
     assert.strictEqual(light._assetsSourceDir, path.join(themeDir, "assets"));
-    assert.strictEqual(light._assetsDir, path.join(fixture.userData, "theme-cache", "night", "assets"));
+    assert.strictEqual(
+      light._assetsDir,
+      path.join(fixture.userData, "theme-cache", "night", "assets")
+    );
   });
 
   it("issue #1323: an incomplete or unsafe dark directory falls back to light with one warning", async (t) => {
@@ -160,7 +163,9 @@ describe("issue #1323: loader dark appearance", () => {
       assert.strictEqual(theme._assetsSourceDir, path.join(themeDir, "assets"), testCase.name);
       const warnings = warn.mock.calls
         .map((call) => call.arguments.join(" "))
-        .filter((message) => message.includes(id) && message.includes("dark appearance unavailable"));
+        .filter(
+          (message) => message.includes(id) && message.includes("dark appearance unavailable")
+        );
       assert.strictEqual(warnings.length, 1, `${testCase.name}: ${warnings.join(" | ")}`);
       warn.mock.restore();
     }
@@ -227,12 +232,16 @@ describe("issue #1323: loader dark appearance", () => {
     assert.strictEqual(theme._capabilities.darkAppearance, false);
     assert.strictEqual(theme._assetsSourceDir, path.join(themeDir, "assets"));
     const warnings = warn.mock.calls.map((call) => call.arguments.join(" "));
-    assert.ok(warnings.some((message) => (
-      message.includes("dark appearance unavailable")
-      && /EEXIST|ENOTDIR/.test(message)
-      && message.includes("mkdir")
-      && message.includes(darkCacheDir)
-    )), warnings.join("\n"));
+    assert.ok(
+      warnings.some(
+        (message) =>
+          message.includes("dark appearance unavailable") &&
+          /EEXIST|ENOTDIR/.test(message) &&
+          message.includes("mkdir") &&
+          message.includes(darkCacheDir)
+      ),
+      warnings.join("\n")
+    );
   });
 
   it("still throws when a file occupies the light cache directory", () => {
@@ -247,41 +256,68 @@ describe("issue #1323: loader dark appearance", () => {
     fs.mkdirSync(cacheRoot, { recursive: true });
     fs.writeFileSync(lightCacheDir, "occupied");
 
-    assert.throws(
-      () => themeLoader.loadTheme("night", { appearance: "light" }),
-      { syscall: "mkdir", path: lightCacheDir }
-    );
+    assert.throws(() => themeLoader.loadTheme("night", { appearance: "light" }), {
+      syscall: "mkdir",
+      path: lightCacheDir,
+    });
   });
 
   for (const { appearance, cacheSubdir } of [
     { appearance: "dark", cacheSubdir: "assets-dark" },
     { appearance: "light", cacheSubdir: "assets" },
   ]) {
-    it(appearance === "dark"
-      ? "falls back to light when a dark raster cannot be copied into the cache"
-      : "keeps loading in strict light mode when a raster cannot be copied into the cache", () => {
-      const fixture = makeFixture();
-      const assets = mirroredAssets({
-        "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="sheet.png"/></svg>',
-        "sheet.png": "raster",
-      });
-      writeTheme(fixture.themesDir, "night", { json: darkThemeJson(), assets, darkAssets: assets });
-      const rasterTarget = path.join(fixture.userData, "theme-cache", "night", cacheSubdir, "sheet.png");
-      // A directory at the destination makes the final placement fail on every platform.
-      fs.mkdirSync(rasterTarget, { recursive: true });
-      const error = mock.method(console, "error", () => {});
-      const warn = mock.method(console, "warn", () => {});
+    it(
+      appearance === "dark"
+        ? "falls back to light when a dark raster cannot be copied into the cache"
+        : "keeps loading in strict light mode when a raster cannot be copied into the cache",
+      () => {
+        const fixture = makeFixture();
+        const assets = mirroredAssets({
+          "idle.svg": '<svg xmlns="http://www.w3.org/2000/svg"><image href="sheet.png"/></svg>',
+          "sheet.png": "raster",
+        });
+        writeTheme(fixture.themesDir, "night", {
+          json: darkThemeJson(),
+          assets,
+          darkAssets: assets,
+        });
+        const rasterTarget = path.join(
+          fixture.userData,
+          "theme-cache",
+          "night",
+          cacheSubdir,
+          "sheet.png"
+        );
+        // A directory at the destination makes the final placement fail on every platform.
+        fs.mkdirSync(rasterTarget, { recursive: true });
+        const error = mock.method(console, "error", () => {});
+        const warn = mock.method(console, "warn", () => {});
 
-      const theme = themeLoader.loadTheme("night", { appearance, strict: appearance === "light" });
+        const theme = themeLoader.loadTheme("night", {
+          appearance,
+          strict: appearance === "light",
+        });
 
-      assert.ok(error.mock.calls.some((call) => call.arguments.join(" ").includes("Failed to cache raster sheet.png")));
-      assert.strictEqual(theme._appearance, "light");
-      if (appearance === "dark") {
-        assert.strictEqual(theme._darkAppearanceUnavailable, true);
-        assert.strictEqual(fs.readFileSync(path.join(theme._assetsDir, "sheet.png"), "utf8"), "raster");
-        assert.ok(warn.mock.calls.some((call) => call.arguments.join(" ").includes("MISSING_RASTER_DEPENDENCIES")));
+        assert.ok(
+          error.mock.calls.some((call) =>
+            call.arguments.join(" ").includes("Failed to cache raster sheet.png")
+          )
+        );
+        assert.strictEqual(theme._appearance, "light");
+        if (appearance === "dark") {
+          assert.strictEqual(theme._darkAppearanceUnavailable, true);
+          assert.strictEqual(
+            fs.readFileSync(path.join(theme._assetsDir, "sheet.png"), "utf8"),
+            "raster"
+          );
+          assert.ok(
+            warn.mock.calls.some((call) =>
+              call.arguments.join(" ").includes("MISSING_RASTER_DEPENDENCIES")
+            )
+          );
+        }
       }
-    });
+    );
   }
 
   describe("PR #1361 follow-up: SVG cache failures", () => {
@@ -292,7 +328,13 @@ describe("issue #1323: loader dark appearance", () => {
         assets: mirroredAssets(),
         darkAssets: mirroredAssets(),
       });
-      const blockedSvg = path.join(fixture.userData, "theme-cache", "night", "assets-dark", "idle.svg");
+      const blockedSvg = path.join(
+        fixture.userData,
+        "theme-cache",
+        "night",
+        "assets-dark",
+        "idle.svg"
+      );
       fs.mkdirSync(blockedSvg, { recursive: true });
       mock.method(console, "error", () => {});
       const warn = mock.method(console, "warn", () => {});
@@ -303,11 +345,15 @@ describe("issue #1323: loader dark appearance", () => {
       assert.strictEqual(theme._darkAppearanceUnavailable, true);
       assert.strictEqual(fs.readFileSync(path.join(theme._assetsDir, "idle.svg"), "utf8"), SVG);
       const warnings = warn.mock.calls.map((call) => call.arguments.join(" "));
-      assert.ok(warnings.some((message) => (
-        message.includes("dark appearance unavailable")
-        && message.includes(blockedSvg)
-        && /EISDIR|EACCES|EPERM/.test(message)
-      )), warnings.join("\n"));
+      assert.ok(
+        warnings.some(
+          (message) =>
+            message.includes("dark appearance unavailable") &&
+            message.includes(blockedSvg) &&
+            /EISDIR|EACCES|EPERM/.test(message)
+        ),
+        warnings.join("\n")
+      );
     });
 
     it("names the dark SVG in the warning when parsing fails", () => {
@@ -321,12 +367,14 @@ describe("issue #1323: loader dark appearance", () => {
       const parseError = new Error("fixture parser failure");
       // Only the dark SVG throws when the parser reads its first character.
       const svgWithParserFailure = Object.assign(new String(SVG), {
-        charCodeAt() { throw parseError; },
+        charCodeAt() {
+          throw parseError;
+        },
       });
       const readFileSync = fs.readFileSync;
-      mock.method(fs, "readFileSync", (file, ...args) => (
+      mock.method(fs, "readFileSync", (file, ...args) =>
         file === darkSvg ? svgWithParserFailure : readFileSync(file, ...args)
-      ));
+      );
       const warn = mock.method(console, "warn", () => {});
 
       const theme = themeLoader.loadTheme("night", { appearance: "dark" });
@@ -355,7 +403,11 @@ describe("issue #1323: loader dark appearance", () => {
       assert.strictEqual(theme._appearance, "light");
       assert.strictEqual(theme._assetsDir, cacheDir);
       assert.strictEqual(fs.readFileSync(path.join(cacheDir, "working.svg"), "utf8"), SVG);
-      assert.ok(error.mock.calls.some((call) => call.arguments.join(" ").includes("Failed to sanitize idle.svg")));
+      assert.ok(
+        error.mock.calls.some((call) =>
+          call.arguments.join(" ").includes("Failed to sanitize idle.svg")
+        )
+      );
     });
 
     it("falls back to light when scanning the dark assets fails", () => {
@@ -369,7 +421,9 @@ describe("issue #1323: loader dark appearance", () => {
       const readdirSync = fs.readdirSync;
       mock.method(fs, "readdirSync", (directory, ...args) => {
         if (directory === darkDir) {
-          throw Object.assign(new Error("EACCES: permission denied, scandir '" + darkDir + "'"), { code: "EACCES" });
+          throw Object.assign(new Error("EACCES: permission denied, scandir '" + darkDir + "'"), {
+            code: "EACCES",
+          });
         }
         return readdirSync(directory, ...args);
       });
@@ -380,10 +434,14 @@ describe("issue #1323: loader dark appearance", () => {
 
       assert.strictEqual(theme._appearance, "light");
       assert.strictEqual(theme._darkAppearanceUnavailable, true);
-      assert.ok(warn.mock.calls.some((call) => {
-        const message = call.arguments.join(" ");
-        return message.includes("EACCES") && message.includes("scandir") && message.includes(darkDir);
-      }));
+      assert.ok(
+        warn.mock.calls.some((call) => {
+          const message = call.arguments.join(" ");
+          return (
+            message.includes("EACCES") && message.includes("scandir") && message.includes(darkDir)
+          );
+        })
+      );
     });
   });
 
@@ -463,7 +521,9 @@ describe("issue #1323: loader dark appearance", () => {
     const cacheRoot = path.join(fixture.userData, "theme-cache", "night");
 
     assert.strictEqual(
-      resolveExternalAssetsDir("night", themeDir, { themeCacheDir: path.join(fixture.userData, "theme-cache") }),
+      resolveExternalAssetsDir("night", themeDir, {
+        themeCacheDir: path.join(fixture.userData, "theme-cache"),
+      }),
       path.join(cacheRoot, "assets"),
       "the default cache subdirectory must stay assets"
     );
@@ -480,8 +540,16 @@ describe("issue #1323: loader dark appearance", () => {
     themeLoader.loadTheme("night", { appearance: "light", strict: true });
     const lightSvgAgain = fs.statSync(path.join(cacheRoot, "assets", "idle.svg"), { bigint: true });
     const lightMetaAgain = fs.statSync(path.join(cacheRoot, ".cache-meta.json"), { bigint: true });
-    assert.strictEqual(lightSvgAgain.mtimeNs, lightSvg.mtimeNs, "light SVG cache must not be rewritten");
-    assert.strictEqual(lightMetaAgain.mtimeNs, lightMeta.mtimeNs, "light meta cache must not be rewritten");
+    assert.strictEqual(
+      lightSvgAgain.mtimeNs,
+      lightSvg.mtimeNs,
+      "light SVG cache must not be rewritten"
+    );
+    assert.strictEqual(
+      lightMetaAgain.mtimeNs,
+      lightMeta.mtimeNs,
+      "light meta cache must not be rewritten"
+    );
     assert.ok(themeDir);
   });
 
@@ -527,8 +595,14 @@ describe("issue #1323: loader dark appearance", () => {
       assetsSoundsDir: path.join(fixture.tmp, "assets", "sounds"),
     });
 
-    assert.strictEqual(context.resolveAssetPath("idle.svg"), path.join(theme._assetsDir, "idle.svg"));
-    assert.strictEqual(context.resolveAssetPath("idle.apng"), path.join(themeDir, "assets-dark", "idle.apng"));
+    assert.strictEqual(
+      context.resolveAssetPath("idle.svg"),
+      path.join(theme._assetsDir, "idle.svg")
+    );
+    assert.strictEqual(
+      context.resolveAssetPath("idle.apng"),
+      path.join(themeDir, "assets-dark", "idle.apng")
+    );
     assert.strictEqual(
       context.getRendererSourceAssetsPath(),
       require("node:url").pathToFileURL(path.join(themeDir, "assets-dark")).href

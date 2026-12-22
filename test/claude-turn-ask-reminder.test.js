@@ -21,11 +21,18 @@ function makeFakeTimers() {
   const timers = new Map();
   return {
     setTimeout(fn, ms) {
-      const id = { id: nextId++, unref() { unrefCalls++; } };
+      const id = {
+        id: nextId++,
+        unref() {
+          unrefCalls++;
+        },
+      };
       timers.set(id, { fn, at: now + ms });
       return id;
     },
-    clearTimeout(id) { timers.delete(id); },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
     advance(ms) {
       now += ms;
       for (const [id, timer] of [...timers]) {
@@ -35,9 +42,15 @@ function makeFakeTimers() {
         }
       }
     },
-    get size() { return timers.size; },
-    get unrefCount() { return unrefCalls; },
-    pending() { return [...timers.entries()].map(([id, timer]) => ({ id, ...timer })); },
+    get size() {
+      return timers.size;
+    },
+    get unrefCount() {
+      return unrefCalls;
+    },
+    pending() {
+      return [...timers.entries()].map(([id, timer]) => ({ id, ...timer }));
+    },
   };
 }
 
@@ -89,7 +102,11 @@ describe("createClaudeTurnAskReminder", () => {
     assert.strictEqual(reminder.isPending("other"), false);
 
     state.enabled = false;
-    assert.strictEqual(reminder.isPending("s1"), false, "a disabled reminder does not need its session kept");
+    assert.strictEqual(
+      reminder.isPending("s1"),
+      false,
+      "a disabled reminder does not need its session kept"
+    );
   });
 
   it("issue #1365: stops reporting pending after resolve or after it fired", () => {
@@ -101,7 +118,11 @@ describe("createClaudeTurnAskReminder", () => {
 
     reminder.track(QUESTION);
     timers.advance(60_000);
-    assert.strictEqual(reminder.isPending("s1"), false, "a consumed reminder no longer holds the session");
+    assert.strictEqual(
+      reminder.isPending("s1"),
+      false,
+      "a consumed reminder no longer holds the session"
+    );
   });
 
   it("does not remind when canRemind rejects the payload at expiry", () => {
@@ -137,7 +158,10 @@ describe("createClaudeTurnAskReminder", () => {
     timers.advance(40_000);
     assert.equal(reminded.length, 0, "the first question's timer was replaced");
     timers.advance(20_000);
-    assert.deepStrictEqual(reminded.map((payload) => payload.ask), ["Push the fix?"]);
+    assert.deepStrictEqual(
+      reminded.map((payload) => payload.ask),
+      ["Push the fix?"]
+    );
   });
 
   it("unrefs every timer so a waiting reminder never holds the process open", () => {
@@ -155,7 +179,10 @@ describe("createClaudeTurnAskReminder", () => {
     reminder.resolve("s1");
     assert.equal(reminder.track({ ask: "no session" }), false);
     timers.advance(60_000);
-    assert.deepStrictEqual(reminded.map((payload) => payload.sessionId), ["s2"]);
+    assert.deepStrictEqual(
+      reminded.map((payload) => payload.sessionId),
+      ["s2"]
+    );
   });
 
   it("swallows a failing onRemind and clears everything on dispose", () => {
@@ -163,7 +190,9 @@ describe("createClaudeTurnAskReminder", () => {
     const reminder = createClaudeTurnAskReminder({
       isEnabled: () => true,
       getDelayMs: () => 1000,
-      onRemind: () => { throw new Error("bubble unavailable"); },
+      onRemind: () => {
+        throw new Error("bubble unavailable");
+      },
       setTimeout: timers.setTimeout,
       clearTimeout: timers.clearTimeout,
     });
@@ -206,7 +235,7 @@ describe("main wiring", () => {
     );
     assert.match(
       source,
-      /canRemind: \(payload\) => _runtimeAgentGate\.isAgentEnabled\(payload\.agentId \|\| "claude-code"\)\s*&& sessions\.has\(payload\.sessionId\)/
+      /canRemind: \(payload\) =>\s*_runtimeAgentGate\.isAgentEnabled\(payload\.agentId \|\| "claude-code"\)\s*&&\s*sessions\.has\(payload\.sessionId\)/
     );
   });
 

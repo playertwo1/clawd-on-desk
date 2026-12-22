@@ -8,9 +8,13 @@ const os = require("node:os");
 const path = require("node:path");
 
 const installer = require("../src/official-theme-installer");
-const { buildZip, hashSageFixture, S_IFDIR, S_IFREG } = require("./helpers/zip-builder");
+const { buildZip, hashSageFixture, S_IFREG } = require("./helpers/zip-builder");
 
-const LIMITS = { maxEntries: 256, perEntryMaxBytes: 48 * 1024 * 1024, totalMaxBytes: 256 * 1024 * 1024 };
+const LIMITS = {
+  maxEntries: 256,
+  perEntryMaxBytes: 48 * 1024 * 1024,
+  totalMaxBytes: 256 * 1024 * 1024,
+};
 
 let tmp;
 let partPath;
@@ -57,8 +61,12 @@ function entryPack(extraEntries) {
 
 function expectCode(fn, code) {
   return fn().then(
-    () => { throw new Error(`expected rejection with ${code}`); },
-    (err) => { assert.strictEqual(err.code, code, err.message); },
+    () => {
+      throw new Error(`expected rejection with ${code}`);
+    },
+    (err) => {
+      assert.strictEqual(err.code, code, err.message);
+    }
   );
 }
 
@@ -75,17 +83,30 @@ describe("official theme installer extraction", () => {
   it("rejects zip-slip, absolute, backslash and cross-top-level paths", async () => {
     // The pure gate is asserted directly; yauzl may also reject some of these
     // earlier with its own ZIP_INVALID, which is equally safe.
-    assert.strictEqual(installer.resolveArchiveEntryPath("hash-sage/../evil.txt", "hash-sage").ok, false);
+    assert.strictEqual(
+      installer.resolveArchiveEntryPath("hash-sage/../evil.txt", "hash-sage").ok,
+      false
+    );
     assert.strictEqual(installer.resolveArchiveEntryPath("/abs.txt", "hash-sage").ok, false);
-    assert.strictEqual(installer.resolveArchiveEntryPath("hash-sage\\evil.txt", "hash-sage").ok, false);
-    assert.strictEqual(installer.resolveArchiveEntryPath("other-theme/theme.json", "hash-sage").ok, false);
+    assert.strictEqual(
+      installer.resolveArchiveEntryPath("hash-sage\\evil.txt", "hash-sage").ok,
+      false
+    );
+    assert.strictEqual(
+      installer.resolveArchiveEntryPath("other-theme/theme.json", "hash-sage").ok,
+      false
+    );
     assert.strictEqual(installer.resolveArchiveEntryPath("top-level.txt", "hash-sage").ok, false);
 
-    const acceptable = new Set([installer.INSTALL_ERROR_CODES.ZIP_ENTRY_PATH, installer.INSTALL_ERROR_CODES.ZIP_INVALID]);
-    const rejects = (entries) => assert.rejects(extract(), (err) => {
-      assert.ok(acceptable.has(err.code), `unexpected code ${err.code}: ${err.message}`);
-      return true;
-    });
+    const acceptable = new Set([
+      installer.INSTALL_ERROR_CODES.ZIP_ENTRY_PATH,
+      installer.INSTALL_ERROR_CODES.ZIP_INVALID,
+    ]);
+    const rejects = (entries) =>
+      assert.rejects(extract(), (err) => {
+        assert.ok(acceptable.has(err.code), `unexpected code ${err.code}: ${err.message}`);
+        return true;
+      });
     writePart(entryPack([{ name: "hash-sage/../evil.txt", data: "x" }]));
     await rejects();
     writePart(entryPack([{ name: "/abs.txt", data: "x" }]));
@@ -100,18 +121,29 @@ describe("official theme installer extraction", () => {
 
   it("rejects duplicate and case-colliding entries", async () => {
     await expectCode(async () => {
-      writePart(entryPack([
-        { name: "hash-sage/a.txt", data: "1" },
-        { name: "hash-sage/A.txt", data: "2" },
-      ]));
+      writePart(
+        entryPack([
+          { name: "hash-sage/a.txt", data: "1" },
+          { name: "hash-sage/A.txt", data: "2" },
+        ])
+      );
       await extract();
     }, installer.INSTALL_ERROR_CODES.ZIP_DUPLICATE);
   });
 
   it("rejects symlinks, special files and missing modes", async () => {
-    await expectCode(async () => { writePart(entryPack([{ name: "hash-sage/link", data: "x", mode: S_IFLNK | 0o777 }])); await extract(); }, installer.INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE);
-    await expectCode(async () => { writePart(entryPack([{ name: "hash-sage/fifo", data: "x", mode: S_IFIFO | 0o644 }])); await extract(); }, installer.INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE);
-    await expectCode(async () => { writePart(entryPack([{ name: "hash-sage/file.txt", data: "x", mode: 0 }])); await extract(); }, installer.INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE);
+    await expectCode(async () => {
+      writePart(entryPack([{ name: "hash-sage/link", data: "x", mode: S_IFLNK | 0o777 }]));
+      await extract();
+    }, installer.INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE);
+    await expectCode(async () => {
+      writePart(entryPack([{ name: "hash-sage/fifo", data: "x", mode: S_IFIFO | 0o644 }]));
+      await extract();
+    }, installer.INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE);
+    await expectCode(async () => {
+      writePart(entryPack([{ name: "hash-sage/file.txt", data: "x", mode: 0 }]));
+      await extract();
+    }, installer.INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE);
     // directory marked with a regular-file mode
     await expectCode(async () => {
       writePart(entryPack([{ name: "hash-sage/dir/", mode: S_IFREG | 0o644 }]));
@@ -120,16 +152,24 @@ describe("official theme installer extraction", () => {
   });
 
   it("rejects encrypted and ZIP64 entries", async () => {
-    await expectCode(async () => { writePart(entryPack([{ name: "hash-sage/enc.txt", data: "x", encrypted: true }])); await extract(); }, installer.INSTALL_ERROR_CODES.ZIP_ENCRYPTED);
-    await expectCode(async () => { writePart(entryPack([{ name: "hash-sage/z64.txt", data: "x", extraZip64: true }])); await extract(); }, installer.INSTALL_ERROR_CODES.ZIP64_UNSUPPORTED);
+    await expectCode(async () => {
+      writePart(entryPack([{ name: "hash-sage/enc.txt", data: "x", encrypted: true }]));
+      await extract();
+    }, installer.INSTALL_ERROR_CODES.ZIP_ENCRYPTED);
+    await expectCode(async () => {
+      writePart(entryPack([{ name: "hash-sage/z64.txt", data: "x", extraZip64: true }]));
+      await extract();
+    }, installer.INSTALL_ERROR_CODES.ZIP64_UNSUPPORTED);
   });
 
   it("enforces entry-count, per-entry and total byte limits", async () => {
     await expectCode(async () => {
-      writePart(entryPack([
-        { name: "hash-sage/a.txt", data: "1" },
-        { name: "hash-sage/b.txt", data: "2" },
-      ]));
+      writePart(
+        entryPack([
+          { name: "hash-sage/a.txt", data: "1" },
+          { name: "hash-sage/b.txt", data: "2" },
+        ])
+      );
       await extract({ maxEntries: 2 });
     }, installer.INSTALL_ERROR_CODES.ZIP_LIMIT);
 
@@ -147,16 +187,20 @@ describe("official theme installer extraction", () => {
   it("aborts a mid-entry extraction promptly and deterministically", async () => {
     const zipfile = new EventEmitter();
     let readCount = 0;
-    zipfile.close = () => { zipfile.closed = true; };
+    zipfile.close = () => {
+      zipfile.closed = true;
+    };
     zipfile.readEntry = () => {
       if (readCount++ === 0) {
-        setImmediate(() => zipfile.emit("entry", {
-          fileName: "hash-sage/assets/idle.svg",
-          externalFileAttributes: (((S_IFREG | 0o644) << 16) >>> 0),
-          uncompressedSize: 10,
-          generalPurposeBitFlag: 0,
-          extraFields: [],
-        }));
+        setImmediate(() =>
+          zipfile.emit("entry", {
+            fileName: "hash-sage/assets/idle.svg",
+            externalFileAttributes: ((S_IFREG | 0o644) << 16) >>> 0,
+            uncompressedSize: 10,
+            generalPurposeBitFlag: 0,
+            extraFields: [],
+          })
+        );
       }
       // deliberately never emits "end": the entry stream stays open
     };
@@ -188,10 +232,7 @@ describe("official theme installer extraction", () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     const started = Date.now();
     controller.abort();
-    await assert.rejects(
-      promise,
-      (err) => err.code === installer.INSTALL_ERROR_CODES.CANCELLED,
-    );
+    await assert.rejects(promise, (err) => err.code === installer.INSTALL_ERROR_CODES.CANCELLED);
     assert.ok(Date.now() - started < 2000, "abort must settle promptly");
     assert.strictEqual(fs.existsSync(stagingDir), false, "staging removed");
     assert.strictEqual(zipfile.closed, true, "zip closed");
@@ -199,7 +240,9 @@ describe("official theme installer extraction", () => {
 
   it("aborts while the zip is still opening without hanging", async () => {
     let resolveOpen;
-    const openPromise = new Promise((resolve) => { resolveOpen = resolve; });
+    const openPromise = new Promise((resolve) => {
+      resolveOpen = resolve;
+    });
     const controller = new AbortController();
     const promise = installer.extractArchiveToStaging({
       fs,
@@ -215,7 +258,9 @@ describe("official theme installer extraction", () => {
     controller.abort();
 
     const zipfile = new EventEmitter();
-    zipfile.close = () => { zipfile.closed = true; };
+    zipfile.close = () => {
+      zipfile.closed = true;
+    };
     resolveOpen(zipfile);
 
     await assert.rejects(promise, (err) => err.code === installer.INSTALL_ERROR_CODES.CANCELLED);
@@ -249,7 +294,11 @@ describe("official theme marker", () => {
     fs.writeFileSync(path.join(themeDir, installer.MARKER_FILENAME), "{not json", "utf8");
     assert.strictEqual(installer.readOfficialThemeMarker(themeDir, { fs, path }), null);
 
-    fs.writeFileSync(path.join(themeDir, installer.MARKER_FILENAME), JSON.stringify({ schemaVersion: 1, managedBy: "someone-else" }), "utf8");
+    fs.writeFileSync(
+      path.join(themeDir, installer.MARKER_FILENAME),
+      JSON.stringify({ schemaVersion: 1, managedBy: "someone-else" }),
+      "utf8"
+    );
     assert.strictEqual(installer.readOfficialThemeMarker(themeDir, { fs, path }), null);
   });
 
@@ -278,7 +327,7 @@ describe("official theme marker", () => {
       fs.writeFileSync(
         path.join(themeDir, installer.MARKER_FILENAME),
         JSON.stringify({ ...valid, ...override }),
-        "utf8",
+        "utf8"
       );
       assert.strictEqual(installer.readOfficialThemeMarker(themeDir, { fs, path }), null);
     }
@@ -290,7 +339,7 @@ describe("official theme marker", () => {
       fs.writeFileSync(
         path.join(themeDir, installer.MARKER_FILENAME),
         JSON.stringify({ ...valid, installedAt }),
-        "utf8",
+        "utf8"
       );
       assert.strictEqual(installer.readOfficialThemeMarker(themeDir, { fs, path }), null);
     }
@@ -345,11 +394,19 @@ describe("official theme commit", () => {
     fs.mkdirSync(targetDir, { recursive: true });
     const marker = setupStaging();
     assert.throws(
-      () => installer.commitStagedInstall({
-        fs, path, stagingRoot, stagingDir, targetDir, id: "hash-sage", marker,
-        validateStaging: () => ({ ok: true }), validateTarget: () => ({ ok: true }),
-      }),
-      (err) => err.code === installer.INSTALL_ERROR_CODES.TARGET_CONFLICT,
+      () =>
+        installer.commitStagedInstall({
+          fs,
+          path,
+          stagingRoot,
+          stagingDir,
+          targetDir,
+          id: "hash-sage",
+          marker,
+          validateStaging: () => ({ ok: true }),
+          validateTarget: () => ({ ok: true }),
+        }),
+      (err) => err.code === installer.INSTALL_ERROR_CODES.TARGET_CONFLICT
     );
   });
 
@@ -358,7 +415,13 @@ describe("official theme commit", () => {
     const targetDir = path.join(tmp, "themes", "hash-sage");
     const marker = setupStaging();
     const result = installer.commitStagedInstall({
-      fs, path, stagingRoot, stagingDir, targetDir, id: "hash-sage", marker,
+      fs,
+      path,
+      stagingRoot,
+      stagingDir,
+      targetDir,
+      id: "hash-sage",
+      marker,
       validateStaging: () => ({ ok: true }),
       validateTarget: () => ({ ok: false, errors: ["readback failed"] }),
     });
@@ -373,12 +436,19 @@ describe("official theme commit", () => {
     const marker = setupStaging();
     const realRm = fs.rmSync;
     fs.rmSync = (target, options) => {
-      if (String(target).startsWith(targetDir)) throw Object.assign(new Error("busy"), { code: "EBUSY" });
+      if (String(target).startsWith(targetDir))
+        throw Object.assign(new Error("busy"), { code: "EBUSY" });
       return realRm.call(fs, target, options);
     };
     try {
       const result = installer.commitStagedInstall({
-        fs, path, stagingRoot, stagingDir, targetDir, id: "hash-sage", marker,
+        fs,
+        path,
+        stagingRoot,
+        stagingDir,
+        targetDir,
+        id: "hash-sage",
+        marker,
         validateStaging: () => ({ ok: true }),
         validateTarget: () => ({ ok: false, errors: ["readback failed"] }),
       });
@@ -396,31 +466,44 @@ describe("official theme commit", () => {
     const marker = setupStaging();
     fs.rmSync(path.join(stagingDir, installer.MARKER_FILENAME));
     assert.throws(
-      () => installer.commitStagedInstall({
-        fs, path, stagingRoot, stagingDir, targetDir, id: "hash-sage", marker,
-        validateStaging: () => ({ ok: true }), validateTarget: () => ({ ok: true }),
-      }),
-      (err) => err.code === installer.INSTALL_ERROR_CODES.MARKER_INVALID,
+      () =>
+        installer.commitStagedInstall({
+          fs,
+          path,
+          stagingRoot,
+          stagingDir,
+          targetDir,
+          id: "hash-sage",
+          marker,
+          validateStaging: () => ({ ok: true }),
+          validateTarget: () => ({ ok: true }),
+        }),
+      (err) => err.code === installer.INSTALL_ERROR_CODES.MARKER_INVALID
     );
     assert.strictEqual(fs.existsSync(targetDir), false);
   });
 
   it("rejects staging outside the manager staging root", () => {
     const marker = installer.buildMarker({
-      id: "hash-sage", version: "1.0.0", archiveSha256: "a".repeat(64),
-      sourceRepository: "rullerzhou-afk/clawd-themes", installedAt: new Date(0).toISOString(),
+      id: "hash-sage",
+      version: "1.0.0",
+      archiveSha256: "a".repeat(64),
+      sourceRepository: "rullerzhou-afk/clawd-themes",
+      installedAt: new Date(0).toISOString(),
     });
     fs.mkdirSync(stagingDir, { recursive: true });
     assert.throws(
-      () => installer.commitStagedInstall({
-        fs, path,
-        stagingRoot: path.join(tmp, "elsewhere"),
-        stagingDir,
-        targetDir: path.join(tmp, "themes", "hash-sage"),
-        id: "hash-sage",
-        marker,
-      }),
-      (err) => err.code === installer.INSTALL_ERROR_CODES.COMMIT_FAILED,
+      () =>
+        installer.commitStagedInstall({
+          fs,
+          path,
+          stagingRoot: path.join(tmp, "elsewhere"),
+          stagingDir,
+          targetDir: path.join(tmp, "themes", "hash-sage"),
+          id: "hash-sage",
+          marker,
+        }),
+      (err) => err.code === installer.INSTALL_ERROR_CODES.COMMIT_FAILED
     );
   });
 });

@@ -53,8 +53,7 @@ function extractExistingZcodeNodeBin(settings, marker) {
 // node is NOT the first token.
 function extractNodeBinFromCommand(command) {
   const tokenRegex = /"([^"]+node(?:\.exe)?)"|'([^']+node(?:\.exe)?)'|(\S*node(?:\.exe)?)/gi;
-  let match;
-  while ((match = tokenRegex.exec(command)) !== null) {
+  for (const match of command.matchAll(tokenRegex)) {
     const candidate = match[1] || match[2] || match[3];
     if (candidate) return candidate;
   }
@@ -92,8 +91,8 @@ function isAbsoluteNodeBin(value) {
   const normalized = value.replace(/\\/g, "/");
   const base = path.posix.basename(normalized).toLowerCase();
   return (
-    (path.posix.isAbsolute(value) || path.win32.isAbsolute(value))
-    && (base === "node" || base === "node.exe")
+    (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) &&
+    (base === "node" || base === "node.exe")
   );
 }
 
@@ -133,9 +132,9 @@ function isClawdHookCommand(command) {
 
 function hookArgsContainMarker(hook, marker) {
   return !!(
-    hook
-    && Array.isArray(hook.args)
-    && hook.args.some((arg) => typeof arg === "string" && arg.includes(marker))
+    hook &&
+    Array.isArray(hook.args) &&
+    hook.args.some((arg) => typeof arg === "string" && arg.includes(marker))
   );
 }
 
@@ -147,9 +146,9 @@ function isClawdZcodeHook(hook) {
 function extractZcodeHookTarget(hook, marker = MARKER) {
   if (!hook || typeof hook !== "object") return null;
   if (
-    hook.type === "process"
-    && typeof hook.command === "string"
-    && hookArgsContainMarker(hook, marker)
+    hook.type === "process" &&
+    typeof hook.command === "string" &&
+    hookArgsContainMarker(hook, marker)
   ) {
     const scriptPath = hook.args.find((arg) => typeof arg === "string" && arg.includes(marker));
     return {
@@ -179,12 +178,9 @@ function isClaudeHookCommand(command) {
 
 function isClawdClaudeHook(hook) {
   return !!(
-    hook
-    && typeof hook === "object"
-    && (
-      isClaudeHookCommand(hook.command)
-      || hookArgsContainMarker(hook, CLAUDE_MARKER)
-    )
+    hook &&
+    typeof hook === "object" &&
+    (isClaudeHookCommand(hook.command) || hookArgsContainMarker(hook, CLAUDE_MARKER))
   );
 }
 
@@ -296,30 +292,31 @@ function isDesiredHookEntry(entry, desiredHook, event, options = {}) {
   }
   const hook = Array.isArray(entry.hooks) ? entry.hooks[0] : null;
   return !!(
-    Array.isArray(entry.hooks)
-    && entry.hooks.length === 1
-    && hook
+    Array.isArray(entry.hooks) &&
+    entry.hooks.length === 1 &&
+    hook &&
     // ZCode's hook schema is strict — a "name" key makes config.json fail to
     // load. Treat any entry still carrying "name" as not-desired so a re-run
     // strips it (migration from the pre-fix form).
-    && !Object.keys(hook).some((key) => (
-      key !== "type"
-      && key !== "command"
-      && key !== "args"
-      && key !== "enabled"
-      && key !== "timeoutMs"
-    ))
-    && hook.type === "process"
-    && hook.command === desiredHook.command
-    && Array.isArray(hook.args)
-    && hook.args.length === desiredHook.args.length
-    && hook.args.every((arg, index) => arg === desiredHook.args[index])
-    && (hook.enabled === false) === (options.enabled === false)
+    !Object.keys(hook).some(
+      (key) =>
+        key !== "type" &&
+        key !== "command" &&
+        key !== "args" &&
+        key !== "enabled" &&
+        key !== "timeoutMs"
+    ) &&
+    hook.type === "process" &&
+    hook.command === desiredHook.command &&
+    Array.isArray(hook.args) &&
+    hook.args.length === desiredHook.args.length &&
+    hook.args.every((arg, index) => arg === desiredHook.args[index]) &&
+    (hook.enabled === false) === (options.enabled === false) &&
     // Must use the per-event timeoutMs (ms). A pre-fix entry carrying
     // `timeout: 30000` (8.3h under ZCode's seconds-semantics) — or a state
     // timeout on PermissionRequest — is treated as not-desired so a re-run
     // rewrites it into the correct timeoutMs form.
-    && hook.timeoutMs === timeoutMsForZcodeEvent(event)
+    hook.timeoutMs === timeoutMsForZcodeEvent(event)
   );
 }
 
@@ -473,7 +470,8 @@ function registerZcodeHooks(options = {}) {
   const settingsPath = options.settingsPath || path.join(parentDir, "cli", "config.json");
 
   if (!options.settingsPath && !fs.existsSync(parentDir)) {
-    if (!options.silent) console.log("Clawd: ~/.zcode/ not found - skipping ZCode hook registration");
+    if (!options.silent)
+      console.log("Clawd: ~/.zcode/ not found - skipping ZCode hook registration");
     return { added: 0, skipped: 0, updated: 0, warnings: [] };
   }
 
@@ -482,12 +480,9 @@ function registerZcodeHooks(options = {}) {
 
   const hookScript = asarUnpackedPath(path.resolve(__dirname, MARKER).replace(/\\/g, "/"));
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingZcodeNodeBin(settings, MARKER);
+  const nodeBin = resolved || extractExistingZcodeNodeBin(settings, MARKER);
   if (!isAbsoluteNodeBin(nodeBin)) {
-    throw new Error(
-      "Unable to register ZCode hooks: an absolute Node executable path is required"
-    );
+    throw new Error("Unable to register ZCode hooks: an absolute Node executable path is required");
   }
 
   let changed = false;
@@ -502,7 +497,9 @@ function registerZcodeHooks(options = {}) {
     changed = true;
   }
   if (settings.hooks.enabled === false) {
-    warnings.push("hooks.enabled=false; Clawd preserves this ZCode-wide user setting, so config-file hooks will not fire.");
+    warnings.push(
+      "hooks.enabled=false; Clawd preserves this ZCode-wide user setting, so config-file hooks will not fire."
+    );
   }
   if (!settings.hooks.events || typeof settings.hooks.events !== "object") {
     settings.hooks.events = {};
@@ -561,11 +558,7 @@ function registerZcodeHooks(options = {}) {
   };
 
   for (const event of ZCODE_HOOK_EVENTS) {
-    const desiredHook = buildZcodeProcessHook(
-      nodeBin,
-      hookScript,
-      event
-    );
+    const desiredHook = buildZcodeProcessHook(nodeBin, hookScript, event);
 
     if (event === "PermissionRequest") {
       const foreign = foreignPermissionRequestHooks();
@@ -617,9 +610,9 @@ function registerZcodeHooks(options = {}) {
       // PermissionRequest hook too (idempotent — an already-disabled hook is
       // left untouched).
       if (event === "PermissionRequest" && allPhase1StateHooksExplicitlyDisabled()) {
-        const managedHook = events.PermissionRequest
-          .flatMap((entry) => (Array.isArray(entry.hooks) ? entry.hooks : []))
-          .find((hook) => isClawdZcodeHook(hook));
+        const managedHook = events.PermissionRequest.flatMap((entry) =>
+          Array.isArray(entry.hooks) ? entry.hooks : []
+        ).find((hook) => isClawdZcodeHook(hook));
         if (managedHook && managedHook.enabled !== false) {
           managedHook.enabled = false;
           changed = true;
@@ -653,7 +646,9 @@ function registerZcodeHooks(options = {}) {
     console.log(`Clawd ZCode hooks -> ${settingsPath}`);
     console.log(`  Added: ${added}, updated: ${updated}, skipped: ${skipped}`);
     if (migrated.removed > 0) {
-      console.log(`  Migrated: removed ${migrated.removed} stale Clawd Claude hook(s) imported from Claude config`);
+      console.log(
+        `  Migrated: removed ${migrated.removed} stale Clawd Claude hook(s) imported from Claude config`
+      );
     }
     for (const warning of warnings) console.warn(`  Warning: ${warning}`);
   }
@@ -710,7 +705,9 @@ function unregisterZcodeHooks(options = {}) {
   // hooks wrapper (drop the enabled flag + empty events object) so the user's
   // config.json is left pristine, not carrying a stale "enabled": true.
   if (changed) {
-    const remainingEvents = Object.keys(events).filter((k) => Array.isArray(events[k]) && events[k].length > 0);
+    const remainingEvents = Object.keys(events).filter(
+      (k) => Array.isArray(events[k]) && events[k].length > 0
+    );
     if (remainingEvents.length === 0) {
       delete settings.hooks.events;
       // Only drop `enabled` if nothing else references it; since the runner is

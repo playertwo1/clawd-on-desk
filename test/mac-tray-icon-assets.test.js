@@ -20,7 +20,13 @@ const SOURCE = {
   normal: path.join(ROOT, "assets", "source", "tray-icon-project-mark.svg"),
   flash: path.join(ROOT, "assets", "source", "tray-icon-project-mark-complete.svg"),
   legacyNormal1x: path.join(ROOT, "assets", "source", "legacy-tray-icons", "tray-iconTemplate.png"),
-  legacyNormal2x: path.join(ROOT, "assets", "source", "legacy-tray-icons", "tray-iconTemplate@2x.png"),
+  legacyNormal2x: path.join(
+    ROOT,
+    "assets",
+    "source",
+    "legacy-tray-icons",
+    "tray-iconTemplate@2x.png"
+  ),
   legacyFlash: path.join(ROOT, "assets", "source", "legacy-tray-icons", "tray-icon-flash.png"),
 };
 const LEGACY_RUNTIME_HASHES = new Set([
@@ -73,9 +79,8 @@ function decodeRgbaPng(file) {
       const value = raw[cursor++];
       const left = x >= bytesPerPixel ? rgba[y * stride + x - bytesPerPixel] : 0;
       const up = y > 0 ? rgba[(y - 1) * stride + x] : 0;
-      const upperLeft = x >= bytesPerPixel && y > 0
-        ? rgba[(y - 1) * stride + x - bytesPerPixel]
-        : 0;
+      const upperLeft =
+        x >= bytesPerPixel && y > 0 ? rgba[(y - 1) * stride + x - bytesPerPixel] : 0;
       let reconstructed = value;
       if (filter === 1) reconstructed += left;
       else if (filter === 2) reconstructed += up;
@@ -115,14 +120,26 @@ function sha256(file) {
 
 describe("macOS tray Template assets", () => {
   it("keeps reproducible project-mark sources and the legacy runtime evidence", () => {
-    for (const file of Object.values(SOURCE)) assert.ok(fs.existsSync(file), `${file} should exist`);
-    assert.strictEqual(sha256(SOURCE.legacyNormal1x), "e5f1db1525fcbf5f93ad7850f1c0e3b5bc4e71c051b33da0b4e879bf1fc87383");
-    assert.strictEqual(sha256(SOURCE.legacyNormal2x), "240bdd4ed812b17fa89b7e856c979082daf1f5f9a3f925108e0ad15554257e12");
-    assert.strictEqual(sha256(SOURCE.legacyFlash), "2e930db0fdceb17c3cf46d569a04461849561cc1749c772119e6f8d379854e6f");
+    for (const file of Object.values(SOURCE))
+      assert.ok(fs.existsSync(file), `${file} should exist`);
+    assert.strictEqual(
+      sha256(SOURCE.legacyNormal1x),
+      "e5f1db1525fcbf5f93ad7850f1c0e3b5bc4e71c051b33da0b4e879bf1fc87383"
+    );
+    assert.strictEqual(
+      sha256(SOURCE.legacyNormal2x),
+      "240bdd4ed812b17fa89b7e856c979082daf1f5f9a3f925108e0ad15554257e12"
+    );
+    assert.strictEqual(
+      sha256(SOURCE.legacyFlash),
+      "2e930db0fdceb17c3cf46d569a04461849561cc1749c772119e6f8d379854e6f"
+    );
   });
 
   it("ships normal and completion Template pairs at 18px and 36px", () => {
-    const decoded = Object.fromEntries(Object.entries(RUNTIME).map(([key, file]) => [key, decodeRgbaPng(file)]));
+    const decoded = Object.fromEntries(
+      Object.entries(RUNTIME).map(([key, file]) => [key, decodeRgbaPng(file)])
+    );
     assert.deepStrictEqual([decoded.normal1x.width, decoded.normal1x.height], [18, 18]);
     assert.deepStrictEqual([decoded.flash1x.width, decoded.flash1x.height], [18, 18]);
     assert.deepStrictEqual([decoded.normal2x.width, decoded.normal2x.height], [36, 36]);
@@ -141,7 +158,11 @@ describe("macOS tray Template assets", () => {
     const image = decodeRgbaPng(RUNTIME.normal2x);
     for (let y = 15; y <= 21; y += 1) {
       for (let x = 15; x <= 20; x += 1) {
-        assert.strictEqual(image.alpha[y * image.width + x], 0, `center gap should stay empty at ${x},${y}`);
+        assert.strictEqual(
+          image.alpha[y * image.width + x],
+          0,
+          `center gap should stay empty at ${x},${y}`
+        );
       }
     }
   });
@@ -165,19 +186,25 @@ describe("macOS tray Template assets", () => {
       assert.deepStrictEqual(
         [bounds.minX, bounds.minY, bounds.maxX, bounds.maxY],
         [0, 0, image.width - 1, image.height - 1],
-        `${key} should consume the canvas edge pixels for visual balance`,
+        `${key} should consume the canvas edge pixels for visual balance`
       );
     }
   });
 
   it("keeps the complete mark geometry and only adds a bounded completion cue", () => {
-    for (const [normalKey, flashKey] of [["normal1x", "flash1x"], ["normal2x", "flash2x"]]) {
+    for (const [normalKey, flashKey] of [
+      ["normal1x", "flash1x"],
+      ["normal2x", "flash2x"],
+    ]) {
       const normal = decodeRgbaPng(RUNTIME[normalKey]);
       const flash = decodeRgbaPng(RUNTIME[flashKey]);
       let added = 0;
       const newlyVisible = [];
       for (let index = 0; index < normal.alpha.length; index += 1) {
-        assert.ok(flash.alpha[index] >= normal.alpha[index], `${flashKey} must preserve the normal mark`);
+        assert.ok(
+          flash.alpha[index] >= normal.alpha[index],
+          `${flashKey} must preserve the normal mark`
+        );
         if (flash.alpha[index] > normal.alpha[index]) added += 1;
         if (normal.alpha[index] === 0 && flash.alpha[index] > 0) newlyVisible.push(index);
       }
@@ -186,14 +213,14 @@ describe("macOS tray Template assets", () => {
       const minimumNewPixels = normal.width === 18 ? 6 : 18;
       assert.ok(
         newlyVisible.length >= minimumNewPixels,
-        `${flashKey} should add at least ${minimumNewPixels} newly visible pixels`,
+        `${flashKey} should add at least ${minimumNewPixels} newly visible pixels`
       );
       for (const index of newlyVisible) {
         const x = index % normal.width;
         const y = Math.floor(index / normal.width);
         assert.ok(
           x >= normal.width / 2 && y < normal.height / 2,
-          `${flashKey} completion cue should stay in the top-right quadrant at ${x},${y}`,
+          `${flashKey} completion cue should stay in the top-right quadrant at ${x},${y}`
         );
       }
     }

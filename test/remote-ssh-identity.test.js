@@ -6,10 +6,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 
-const {
-  REMOTE_IDENTITY_STEP_NAMES,
-  sanitizeIdentityTxn,
-} = require("../src/remote-ssh-profile");
+const { REMOTE_IDENTITY_STEP_NAMES, sanitizeIdentityTxn } = require("../src/remote-ssh-profile");
 const {
   deriveInstallId,
   installationIdentityPath,
@@ -60,17 +57,14 @@ test("main startup defers Remote SSH installation identity until IPC use", () =>
   assert.notEqual(beforeQuit, -1);
   assert.doesNotMatch(
     mainSource.slice(readyStart, beforeQuit),
-    /(?:initialize|ensure)RemoteSshInstallationIdentity\s*\(/,
+    /(?:initialize|ensure)RemoteSshInstallationIdentity\s*\(/
   );
   assert.equal(
     (mainSource.match(/ensureRemoteSshInstallationIdentity\s*\(/g) || []).length,
     1,
     "the function declaration must be the only direct call-shaped occurrence; runtime access stays lazy"
   );
-  assert.match(
-    mainSource,
-    /getInstallationIdentity:\s*ensureRemoteSshInstallationIdentity/,
-  );
+  assert.match(mainSource, /getInstallationIdentity:\s*ensureRemoteSshInstallationIdentity/);
 });
 
 test("installation binding is separate from prefs and derives a stable public install id", () => {
@@ -113,10 +107,13 @@ test("safe storage ciphertext is used and basic_text is reported as weak", () =>
     const disk = fs.readFileSync(identity.recordPath, "utf8");
     assert.equal(disk.includes(Buffer.alloc(32, 0x51).toString("base64")), false);
     assert.equal(identity.strongStorage, false);
-    assert.equal(readInstallationIdentity({
-      recordPath: identity.recordPath,
-      safeStorage,
-    }).installId, identity.installId);
+    assert.equal(
+      readInstallationIdentity({
+        recordPath: identity.recordPath,
+        safeStorage,
+      }).installId,
+      identity.installId
+    );
   });
 });
 
@@ -150,11 +147,14 @@ test("missing binding with copied remote authority triggers recovery even after 
 test("corrupt records and public-id mismatch rotate atomically into clone recovery", () => {
   for (const [label, mutate] of [
     ["malformed json", (recordPath) => fs.writeFileSync(recordPath, "{broken", { mode: 0o600 })],
-    ["public id mismatch", (recordPath) => {
-      const record = JSON.parse(fs.readFileSync(recordPath, "utf8"));
-      record.installId = "f".repeat(64);
-      fs.writeFileSync(recordPath, `${JSON.stringify(record)}\n`, { mode: 0o600 });
-    }],
+    [
+      "public id mismatch",
+      (recordPath) => {
+        const record = JSON.parse(fs.readFileSync(recordPath, "utf8"));
+        record.installId = "f".repeat(64);
+        fs.writeFileSync(recordPath, `${JSON.stringify(record)}\n`, { mode: 0o600 });
+      },
+    ],
   ]) {
     withTempDir((userDataDir) => {
       const original = loadOrCreateInstallationIdentity({
@@ -176,7 +176,7 @@ test("corrupt records and public-id mismatch rotate atomically into clone recove
       assert.equal(
         readInstallationIdentity({ recordPath: original.recordPath }).installId,
         recovered.installId,
-        label,
+        label
       );
       const residue = fs.readdirSync(userDataDir).filter((name) => name.includes(".tmp-"));
       assert.deepEqual(residue, [], label);
@@ -207,13 +207,17 @@ test("unreadable binding fails closed without replacing the installation identit
       },
     };
 
-    assert.throws(() => loadOrCreateInstallationIdentity({
-      userDataDir,
-      expectedInstallId: original.installId,
-      fsImpl: unreadableFs,
-      randomBytes: deterministicRandom(0x74),
-      now: () => 200,
-    }), (err) => err && err.code === "EACCES");
+    assert.throws(
+      () =>
+        loadOrCreateInstallationIdentity({
+          userDataDir,
+          expectedInstallId: original.installId,
+          fsImpl: unreadableFs,
+          randomBytes: deterministicRandom(0x74),
+          now: () => 200,
+        }),
+      (err) => err && err.code === "EACCES"
+    );
     assert.equal(fs.readFileSync(original.recordPath, "utf8"), before);
   });
 });
@@ -239,13 +243,17 @@ test("transient safeStorage decryption failure preserves ciphertext for a later 
     const before = fs.readFileSync(original.recordPath, "utf8");
     decryptAvailable = false;
 
-    assert.throws(() => loadOrCreateInstallationIdentity({
-      userDataDir,
-      expectedInstallId: original.installId,
-      safeStorage,
-      randomBytes: deterministicRandom(0x76),
-      now: () => 200,
-    }), (err) => err && err.code === "CLAWD_IDENTITY_STORAGE_UNAVAILABLE");
+    assert.throws(
+      () =>
+        loadOrCreateInstallationIdentity({
+          userDataDir,
+          expectedInstallId: original.installId,
+          safeStorage,
+          randomBytes: deterministicRandom(0x76),
+          now: () => 200,
+        }),
+      (err) => err && err.code === "CLAWD_IDENTITY_STORAGE_UNAVAILABLE"
+    );
     assert.equal(fs.readFileSync(original.recordPath, "utf8"), before);
 
     decryptAvailable = true;
@@ -268,9 +276,16 @@ test("A to B transaction resumes one nonce and commits only after every componen
   });
   assert.equal(txn.fromNonce, a);
   assert.equal(txn.toNonce, "bb".repeat(16));
-  assert.throws(() => createIdentityTxn({ ...original, identityTxn: txn }, {
-    randomBytes: deterministicRandom(0xcc),
-  }), /resume/);
+  assert.throws(
+    () =>
+      createIdentityTxn(
+        { ...original, identityTxn: txn },
+        {
+          randomBytes: deterministicRandom(0xcc),
+        }
+      ),
+    /resume/
+  );
 
   for (const name of REMOTE_IDENTITY_STEP_NAMES) {
     txn = updateIdentityTxnStep(
@@ -279,7 +294,7 @@ test("A to B transaction resumes one nonce and commits only after every componen
       name === "installCopilot"
         ? { status: "not-applicable", evidence: "agent-not-installed" }
         : { status: "done", evidence: `verified-${name}` },
-      original,
+      original
     );
   }
   assert.equal(canCommitIdentityTxn(txn), true);
@@ -305,18 +320,19 @@ test("active rotation accepts only B and unexpired A, never the stale profile no
       startedAt: 1_000,
       previousExpiresAt: 2_000,
       steps: Object.fromEntries(
-        REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }]),
+        REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }])
       ),
     },
   });
-  assert.deepEqual(
-    acceptedRoutingNonces(rotating, 1_999),
-    ["b".repeat(32), "a".repeat(32), "9".repeat(32)],
-  );
+  assert.deepEqual(acceptedRoutingNonces(rotating, 1_999), [
+    "b".repeat(32),
+    "a".repeat(32),
+    "9".repeat(32),
+  ]);
   assert.deepEqual(
     acceptedRoutingNonces(rotating, 2_001),
     ["b".repeat(32), "9".repeat(32)],
-    "the profile routingNonce must not silently keep A alive after the txn TTL",
+    "the profile routingNonce must not silently keep A alive after the txn TTL"
   );
 });
 
@@ -334,7 +350,7 @@ test("force-revoke A and emergency A/B to C both fail closed for revoked generat
       startedAt: 1_000,
       previousExpiresAt: 20_000,
       steps: Object.fromEntries(
-        REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }]),
+        REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }])
       ),
     },
   });
@@ -358,19 +374,24 @@ test("force-revoke A and emergency A/B to C both fail closed for revoked generat
 });
 
 test("clone recovery clears all copied routing authority before activation", () => {
-  const recovered = cloneRecoverRemoteSsh({
-    installId: "a".repeat(64),
-    profiles: [profile({
-      routingNonce: "b".repeat(32),
-      previousNonce: "c".repeat(32),
-      previousExpiresAt: 999999,
-      identityTxn: { phase: "rotating" },
-      isolatedActive: true,
-      isolatedRuntime: { active: true },
-      managedDeployTargets: [{ installId: "a".repeat(64) }],
-      lastDeployedAt: 12345,
-    })],
-  }, "d".repeat(64));
+  const recovered = cloneRecoverRemoteSsh(
+    {
+      installId: "a".repeat(64),
+      profiles: [
+        profile({
+          routingNonce: "b".repeat(32),
+          previousNonce: "c".repeat(32),
+          previousExpiresAt: 999999,
+          identityTxn: { phase: "rotating" },
+          isolatedActive: true,
+          isolatedRuntime: { active: true },
+          managedDeployTargets: [{ installId: "a".repeat(64) }],
+          lastDeployedAt: 12345,
+        }),
+      ],
+    },
+    "d".repeat(64)
+  );
   assert.equal(recovered.installId, "d".repeat(64));
   const next = recovered.profiles[0];
   assert.equal(next.routingNonce, undefined);
@@ -411,15 +432,18 @@ test("hasPersistedRemoteAuthority is false for no profiles or freshly added ones
   assert.equal(hasPersistedRemoteAuthority([null]), false);
   // remoteSsh.add strips the fields that only deploys write, even when the
   // renderer sends them.
-  const added = commandRegistry["remoteSsh.add"]({
-    id: "p1",
-    label: "My Pi",
-    host: "user@pi",
-    remoteForwardPort: 23333,
-    routingNonce: "a".repeat(32),
-    lastDeployedAt: 12345,
-    managedDeployTargets: [{ host: "user@pi" }],
-  }, { snapshot: { remoteSsh: { profiles: [] } } });
+  const added = commandRegistry["remoteSsh.add"](
+    {
+      id: "p1",
+      label: "My Pi",
+      host: "user@pi",
+      remoteForwardPort: 23333,
+      routingNonce: "a".repeat(32),
+      lastDeployedAt: 12345,
+      managedDeployTargets: [{ host: "user@pi" }],
+    },
+    { snapshot: { remoteSsh: { profiles: [] } } }
+  );
   assert.equal(added.status, "ok");
   assert.equal(hasPersistedRemoteAuthority(added.commit.remoteSsh.profiles), false);
 });
@@ -437,12 +461,23 @@ test("hasPersistedRemoteAuthority is true once any profile carries deploy or ide
   ];
   for (const fields of bound) {
     assert.equal(
-      hasPersistedRemoteAuthority([{ ...base, id: "p0" }, { ...base, ...fields }]),
+      hasPersistedRemoteAuthority([
+        { ...base, id: "p0" },
+        { ...base, ...fields },
+      ]),
       true,
-      JSON.stringify(fields),
+      JSON.stringify(fields)
     );
   }
-  for (const fields of [{ managedDeployTargets: [] }, { lastDeployedAt: 0 }, { isolatedActive: false }]) {
-    assert.equal(hasPersistedRemoteAuthority([{ ...base, ...fields }]), false, JSON.stringify(fields));
+  for (const fields of [
+    { managedDeployTargets: [] },
+    { lastDeployedAt: 0 },
+    { isolatedActive: false },
+  ]) {
+    assert.equal(
+      hasPersistedRemoteAuthority([{ ...base, ...fields }]),
+      false,
+      JSON.stringify(fields)
+    );
   }
 });

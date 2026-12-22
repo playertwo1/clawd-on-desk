@@ -44,17 +44,38 @@ describe("permission session-scoped archive retirement", () => {
     const entry = { sessionId: "codex:fixture", agentId: "codex", sourcePid: 731 };
     const { buildPermissionFocusEntry } = initPermission.__test;
     assert.equal(Object.hasOwn(buildPermissionFocusEntry(entry), "codexProfileId"), false);
-    assert.equal(buildPermissionFocusEntry({ ...entry, codexProfileId: "company" }).codexProfileId, "company");
+    assert.equal(
+      buildPermissionFocusEntry({ ...entry, codexProfileId: "company" }).codexProfileId,
+      "company"
+    );
   });
 
   it("keeps explicit ephemeral focus metadata on permission fallback entries", () => {
     const perm = initPermission(makeCtx());
     try {
-      const entry = { sessionId: "codex:fixture", agentId: "codex", codexOriginator: "Codex Desktop", sourcePid: 731 };
-      assert.strictEqual(initPermission.__test.buildPermissionFocusEntry({ ...entry, codexClientEphemeral: true }).codexClientEphemeral, true);
-      assert.strictEqual(initPermission.__test.buildPermissionFocusEntry({ ...entry, codexClientEphemeral: false }).codexClientEphemeral, false);
-      assert.strictEqual(initPermission.__test.buildPermissionFocusEntry(entry).codexClientEphemeral, undefined);
-    } finally { perm.cleanup(); }
+      const entry = {
+        sessionId: "codex:fixture",
+        agentId: "codex",
+        codexOriginator: "Codex Desktop",
+        sourcePid: 731,
+      };
+      assert.strictEqual(
+        initPermission.__test.buildPermissionFocusEntry({ ...entry, codexClientEphemeral: true })
+          .codexClientEphemeral,
+        true
+      );
+      assert.strictEqual(
+        initPermission.__test.buildPermissionFocusEntry({ ...entry, codexClientEphemeral: false })
+          .codexClientEphemeral,
+        false
+      );
+      assert.strictEqual(
+        initPermission.__test.buildPermissionFocusEntry(entry).codexClientEphemeral,
+        undefined
+      );
+    } finally {
+      perm.cleanup();
+    }
   });
 
   it("dismisses only the matching session and hands interactive prompts back with no-decision", () => {
@@ -71,7 +92,9 @@ describe("permission session-scoped archive retirement", () => {
         this.headersSent = true;
         captured.push([label, code]);
       },
-      end() { this.writableEnded = true; },
+      end() {
+        this.writableEnded = true;
+      },
       on() {},
       removeListener() {},
     });
@@ -93,12 +116,25 @@ describe("permission session-scoped archive retirement", () => {
       eventKind: "permission",
       toolName: "Bash",
     });
-    const passive = { sessionId: "sid-A", isCodexUserInputNotify: true, bubble: null, autoExpireTimer: null };
-    const other = { sessionId: "sid-B", isCodexUserInputNotify: true, bubble: null, autoExpireTimer: null };
+    const passive = {
+      sessionId: "sid-A",
+      isCodexUserInputNotify: true,
+      bubble: null,
+      autoExpireTimer: null,
+    };
+    const other = {
+      sessionId: "sid-B",
+      isCodexUserInputNotify: true,
+      bubble: null,
+      autoExpireTimer: null,
+    };
     perm.pendingPermissions.push(interactive, passive, other);
 
     assert.strictEqual(perm.dismissPermissionsForSession("sid-A", "codex-session-archived"), 2);
-    assert.deepStrictEqual(perm.pendingPermissions.map((entry) => entry), [other]);
+    assert.deepStrictEqual(
+      perm.pendingPermissions.map((entry) => entry),
+      [other]
+    );
     assert.deepStrictEqual(captured, [["interactive", 204]], "no allow/deny is fabricated");
     assert.strictEqual(perm.dismissPermissionsForSession("", "reason"), 0);
     assert.strictEqual(perm.dismissPermissionsForSession("sid-missing", "reason"), 0);

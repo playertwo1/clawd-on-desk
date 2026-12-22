@@ -12,7 +12,10 @@ const { loadFocusWithMock } = require("./helpers/load-focus-with-mock");
 function makeMock(handlers) {
   const calls = [];
   function mock(cmd, args, opts, cb) {
-    if (typeof opts === "function") { cb = opts; opts = {}; }
+    if (typeof opts === "function") {
+      cb = opts;
+      opts = {};
+    }
     calls.push({ cmd, args: [...args] });
     const handler = handlers[cmd];
     if (handler) {
@@ -45,16 +48,24 @@ describe("scheduleTmuxPaneFocus", () => {
     const { initFocus, cleanup } = loadFocusWithMock(mock, { platform: "linux" });
     const focusInstance = initFocus({});
     focusInstance.__test.__setTmuxBin("/usr/bin/tmux");
-    focusInstance.__test.scheduleTmuxPaneFocus([100, 200, 300], "/tmp/tmux-1000/default", "/dev/pts/7");
+    focusInstance.__test.scheduleTmuxPaneFocus(
+      [100, 200, 300],
+      "/tmp/tmux-1000/default",
+      "/dev/pts/7"
+    );
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
-      const switchClient = tmuxCalls.find(c => c.args.includes("switch-client"));
-      const selectWindow = tmuxCalls.find(c => c.args.includes("select-window"));
-      const selectPane = tmuxCalls.find(c => c.args.includes("select-pane"));
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
+      const switchClient = tmuxCalls.find((c) => c.args.includes("switch-client"));
+      const selectWindow = tmuxCalls.find((c) => c.args.includes("select-window"));
+      const selectPane = tmuxCalls.find((c) => c.args.includes("select-pane"));
       assert.ok(switchClient, "switch-client should run");
-      assert.deepStrictEqual(switchClient.args.slice(0, 2), ["-S", "/tmp/tmux-1000/default"], "switch-client uses full socket path");
+      assert.deepStrictEqual(
+        switchClient.args.slice(0, 2),
+        ["-S", "/tmp/tmux-1000/default"],
+        "switch-client uses full socket path"
+      );
       assert.ok(switchClient.args.includes("-c"), "switch-client should specify target client");
       assert.ok(switchClient.args.includes("/dev/pts/7"), "switch-client -c client tty");
       assert.ok(switchClient.args.includes("work"), "switch-client -t work");
@@ -86,16 +97,24 @@ describe("scheduleTmuxPaneFocus", () => {
     const { initFocus, cleanup } = loadFocusWithMock(mock, { platform: "linux" });
     const focusInstance = initFocus({});
     focusInstance.__test.__setTmuxBin("/usr/bin/tmux");
-    focusInstance.__test.scheduleTmuxPaneFocus([100, 200, 300], "/tmp/tmux-1000/default", "/dev/pts/7");
+    focusInstance.__test.scheduleTmuxPaneFocus(
+      [100, 200, 300],
+      "/tmp/tmux-1000/default",
+      "/dev/pts/7"
+    );
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
-      const switchClient = tmuxCalls.find(c => c.args.includes("switch-client"));
-      const selectWindow = tmuxCalls.find(c => c.args.includes("select-window"));
-      const selectPane = tmuxCalls.find(c => c.args.includes("select-pane"));
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
+      const switchClient = tmuxCalls.find((c) => c.args.includes("switch-client"));
+      const selectWindow = tmuxCalls.find((c) => c.args.includes("select-window"));
+      const selectPane = tmuxCalls.find((c) => c.args.includes("select-pane"));
       assert.ok(switchClient, "switch-client should run");
-      assert.deepStrictEqual(switchClient.args.slice(0, 2), ["-S", "/tmp/tmux-1000/default"], "switch-client uses full socket path");
+      assert.deepStrictEqual(
+        switchClient.args.slice(0, 2),
+        ["-S", "/tmp/tmux-1000/default"],
+        "switch-client uses full socket path"
+      );
       assert.ok(switchClient.args.includes("-c"), "switch-client should specify target client");
       assert.ok(switchClient.args.includes("/dev/pts/7"), "switch-client -c client tty");
       assert.ok(switchClient.args.includes("work"), "switch-client -t work");
@@ -127,16 +146,24 @@ describe("scheduleTmuxPaneFocus", () => {
     const { initFocus, cleanup } = loadFocusWithMock(mock, { platform: "darwin" });
     const focusInstance = initFocus({});
     focusInstance.__test.__setTmuxBin("/opt/homebrew/bin/tmux");
-    focusInstance.__test.scheduleTmuxPaneFocus([100, 200, 300], "/tmp/tmux-1000/default", "/dev/ttys007");
+    focusInstance.__test.scheduleTmuxPaneFocus(
+      [100, 200, 300],
+      "/tmp/tmux-1000/default",
+      "/dev/ttys007"
+    );
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/opt/homebrew/bin/tmux");
-      const switchClient = tmuxCalls.find(c => c.args.includes("switch-client"));
-      const selectWindow = tmuxCalls.find(c => c.args.includes("select-window"));
-      const selectPane = tmuxCalls.find(c => c.args.includes("select-pane"));
+      const tmuxCalls = calls.filter((c) => c.cmd === "/opt/homebrew/bin/tmux");
+      const switchClient = tmuxCalls.find((c) => c.args.includes("switch-client"));
+      const selectWindow = tmuxCalls.find((c) => c.args.includes("select-window"));
+      const selectPane = tmuxCalls.find((c) => c.args.includes("select-pane"));
       assert.ok(switchClient, "switch-client should run");
-      assert.deepStrictEqual(switchClient.args.slice(0, 2), ["-S", "/tmp/tmux-1000/default"], "switch-client uses full socket path");
+      assert.deepStrictEqual(
+        switchClient.args.slice(0, 2),
+        ["-S", "/tmp/tmux-1000/default"],
+        "switch-client uses full socket path"
+      );
       assert.ok(switchClient.args.includes("-c"), "switch-client should specify target client");
       assert.ok(switchClient.args.includes("/dev/ttys007"), "switch-client -c client tty");
       assert.ok(switchClient.args.includes("work"), "switch-client -t work");
@@ -159,7 +186,7 @@ describe("scheduleTmuxPaneFocus", () => {
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
       assert.strictEqual(tmuxCalls.length, 0, "No tmux CLI calls for tmuxinator or not-tmux: x");
       done();
     }, 700);
@@ -176,7 +203,7 @@ describe("scheduleTmuxPaneFocus", () => {
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
       assert.strictEqual(tmuxCalls.length, 0, "No tmux CLI calls when chain has no tmux");
       done();
     }, 700);
@@ -200,11 +227,14 @@ describe("scheduleTmuxPaneFocus", () => {
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
-      assert.ok(tmuxCalls.some(c => c.args.includes("list-panes")), "list-panes ran");
-      assert.ok(!tmuxCalls.some(c => c.args.includes("select-window")), "no select-window");
-      assert.ok(!tmuxCalls.some(c => c.args.includes("select-pane")), "no select-pane");
-      assert.ok(!tmuxCalls.some(c => c.args.includes("switch-client")), "no switch-client");
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
+      assert.ok(
+        tmuxCalls.some((c) => c.args.includes("list-panes")),
+        "list-panes ran"
+      );
+      assert.ok(!tmuxCalls.some((c) => c.args.includes("select-window")), "no select-window");
+      assert.ok(!tmuxCalls.some((c) => c.args.includes("select-pane")), "no select-pane");
+      assert.ok(!tmuxCalls.some((c) => c.args.includes("switch-client")), "no switch-client");
       done();
     }, 700);
   });
@@ -241,7 +271,7 @@ describe("scheduleTmuxPaneFocus", () => {
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
       assert.ok(tmuxCalls.length > 0, "tmux ran at least once");
       for (const c of tmuxCalls) {
         assert.strictEqual(c.args[0], "-S", "every tmux call leads with -S");
@@ -269,7 +299,7 @@ describe("scheduleTmuxPaneFocus", () => {
 
     setTimeout(() => {
       cleanup();
-      const tmuxCalls = calls.filter(c => c.cmd === "/usr/bin/tmux");
+      const tmuxCalls = calls.filter((c) => c.cmd === "/usr/bin/tmux");
       assert.ok(tmuxCalls.length > 0, "tmux ran at least once");
       for (const c of tmuxCalls) {
         assert.strictEqual(c.args[0], "-L", "legacy socket names still use -L");

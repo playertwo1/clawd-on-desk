@@ -13,16 +13,20 @@ const {
 
 describe("ntfy message formatting & redaction", () => {
   it("omits sensitive session output and full paths in default off mode", () => {
-    const msg = buildCompletionMessage({
-      id: "sess-1",
-      agentId: "claude-code",
-      agentName: "Claude Code",
-      badge: "done",
-      displayFolder: "clawd-on-desk",
-      cwd: "C:/Users/secret-user/private/clawd-on-desk",
-      sessionTitle: "Fix password=hunter2 bug",
-      assistantLastOutput: "Used sk-1234567890abcdef1234567890abcdef and Bearer mysecrettokenvalue123",
-    }, { lang: "en", includeOutput: false });
+    const msg = buildCompletionMessage(
+      {
+        id: "sess-1",
+        agentId: "claude-code",
+        agentName: "Claude Code",
+        badge: "done",
+        displayFolder: "clawd-on-desk",
+        cwd: "C:/Users/secret-user/private/clawd-on-desk",
+        sessionTitle: "Fix password=hunter2 bug",
+        assistantLastOutput:
+          "Used sk-1234567890abcdef1234567890abcdef and Bearer mysecrettokenvalue123",
+      },
+      { lang: "en", includeOutput: false }
+    );
 
     assert.strictEqual(msg.carriesOutput, false);
     assert.ok(msg.title.includes("Claude Code"));
@@ -44,14 +48,17 @@ describe("ntfy message formatting & redaction", () => {
       "A".repeat(700) + "😀",
     ].join(" ");
 
-    const msg = buildCompletionMessage({
-      id: "sess-2",
-      agentId: "codex",
-      agentName: "Codex\n\rExtra",
-      badge: "interrupted",
-      displayFolder: "B".repeat(140),
-      assistantLastOutput: longSecretOutput,
-    }, { lang: "pt-BR", includeOutput: true });
+    const msg = buildCompletionMessage(
+      {
+        id: "sess-2",
+        agentId: "codex",
+        agentName: "Codex\n\rExtra",
+        badge: "interrupted",
+        displayFolder: "B".repeat(140),
+        assistantLastOutput: longSecretOutput,
+      },
+      { lang: "pt-BR", includeOutput: true }
+    );
 
     assert.strictEqual(msg.priority, "high");
     assert.strictEqual(msg.carriesOutput, true);

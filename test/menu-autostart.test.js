@@ -44,5 +44,4 @@ describe("login item settings", () => {
       args: ["D:\\clawd-on-desk"],
     });
   });
-
 });

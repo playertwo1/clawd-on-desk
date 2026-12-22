@@ -6,11 +6,14 @@ const { getCodexLogEventKey } = require("../hooks/codex-log-event");
 
 describe("getCodexLogEventKey", () => {
   it("normalizes a ContextCompaction item completion to the existing compaction key", () => {
-    assert.equal(getCodexLogEventKey("event_msg", {
-      type: "item_completed",
-      turn_id: "turn-1",
-      item: { type: "ContextCompaction", id: "compaction-1" },
-    }), "event_msg:context_compacted");
+    assert.equal(
+      getCodexLogEventKey("event_msg", {
+        type: "item_completed",
+        turn_id: "turn-1",
+        item: { type: "ContextCompaction", id: "compaction-1" },
+      }),
+      "event_msg:context_compacted"
+    );
   });
 
   it("preserves legacy compaction and ordinary JSONL event keys", () => {
@@ -29,13 +32,25 @@ describe("getCodexLogEventKey", () => {
 
   it("leaves other and malformed item completions unmapped", () => {
     for (const item of [
-      undefined, null, false, 1, "ContextCompaction", [], {},
-      { type: "AgentMessage" }, { type: "Reasoning" },
-      { type: "contextCompaction" }, { type: "ContextCompaction " },
+      undefined,
+      null,
+      false,
+      1,
+      "ContextCompaction",
+      [],
+      {},
+      { type: "AgentMessage" },
+      { type: "Reasoning" },
+      { type: "contextCompaction" },
+      { type: "ContextCompaction " },
     ]) {
-      assert.equal(getCodexLogEventKey("event_msg", {
-        type: "item_completed", item,
-      }), "event_msg:item_completed");
+      assert.equal(
+        getCodexLogEventKey("event_msg", {
+          type: "item_completed",
+          item,
+        }),
+        "event_msg:item_completed"
+      );
     }
     for (const payload of [undefined, null, false, 1, "item_completed", []]) {
       assert.equal(getCodexLogEventKey("event_msg", payload), "event_msg");

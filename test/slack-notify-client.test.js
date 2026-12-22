@@ -116,7 +116,11 @@ test("sendTest posts a webhook payload and reports ok", async () => {
 });
 
 test("bot transport posts to chat.postMessage with auth + channel", async () => {
-  const fetchImpl = makeFetch(() => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) }));
+  const fetchImpl = makeFetch(() => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: true, ts: "1.2" }),
+  }));
   const client = baseClient({
     config: { channelId: "C99" },
     secrets: { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" },
@@ -132,7 +136,11 @@ test("bot transport posts to chat.postMessage with auth + channel", async () => 
 });
 
 test("chat.postMessage ok:false surfaces the slack error", async () => {
-  const fetchImpl = makeFetch(() => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: false, error: "channel_not_found" }) }));
+  const fetchImpl = makeFetch(() => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: false, error: "channel_not_found" }),
+  }));
   const client = baseClient({
     config: { channelId: "C99" },
     secrets: { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" },
@@ -154,8 +162,8 @@ test("unconfigured client degrades without throwing", async () => {
   assert.equal(res.ok, false);
   assert.equal(res.errorClass, "missing-secret");
   assert.equal(fetchImpl.calls.length, 0); // never hit the network
-  const test = await client.sendTest();
-  assert.equal(test.status, "error");
+  const testRes = await client.sendTest();
+  assert.equal(testRes.status, "error");
 });
 
 // A 3xx from either endpoint would otherwise move the request — and, on the bot
@@ -166,7 +174,11 @@ test("outbound requests refuse to follow redirects", async () => {
   await client.sendMessage({ text: "x", blocks: [] });
   assert.equal(fetchImpl.calls[0].opts.redirect, "error");
 
-  const botFetch = makeFetch(() => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) }));
+  const botFetch = makeFetch(() => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: true, ts: "1.2" }),
+  }));
   const bot = baseClient({
     config: { channelId: "C99" },
     secrets: { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" },
@@ -178,7 +190,9 @@ test("outbound requests refuse to follow redirects", async () => {
 
 test("a redirect rejection is caught like any other transport failure", async () => {
   // What fetch actually does with redirect: "error" — reject, not resolve.
-  const fetchImpl = makeFetch(() => { throw new TypeError("unexpected redirect"); });
+  const fetchImpl = makeFetch(() => {
+    throw new TypeError("unexpected redirect");
+  });
   const client = baseClient({ fetchImpl });
   const res = await client.sendMessage({ text: "x", blocks: [] });
   assert.equal(res.ok, false);
@@ -186,7 +200,9 @@ test("a redirect rejection is caught like any other transport failure", async ()
 });
 
 test("network failure is caught and classified", async () => {
-  const fetchImpl = makeFetch(() => { throw new Error("boom"); });
+  const fetchImpl = makeFetch(() => {
+    throw new Error("boom");
+  });
   const client = baseClient({ fetchImpl });
   const res = await client.sendMessage({ text: "x", blocks: [] });
   assert.equal(res.ok, false);
@@ -196,7 +212,9 @@ test("network failure is caught and classified", async () => {
 test("onSnapshot primes on first call, then sends once per new event", async () => {
   const fetchImpl = makeFetch(okWebhook);
   const client = baseClient({ fetchImpl });
-  const snap = (at) => ({ sessions: [{ id: "s1", badge: "done", displayTitle: "T", lastEvent: { rawEvent: "Stop", at } }] });
+  const snap = (at) => ({
+    sessions: [{ id: "s1", badge: "done", displayTitle: "T", lastEvent: { rawEvent: "Stop", at } }],
+  });
   client.onSnapshot(snap(1)); // prime — no send
   client.onSnapshot(snap(1)); // same event — deduped
   client.onSnapshot(snap(2)); // new event — one send
@@ -210,10 +228,24 @@ test("onSnapshot sends full completion output only for user-facing sessions", as
   const completion = { badge: "done", lastEvent: { rawEvent: "event_msg:task_complete", at: 1 } };
 
   client.onSnapshot({ sessions: [] });
-  client.onSnapshot({ sessions: [
-    { ...completion, id: "child", headless: true, displayTitle: "Child", assistantLastOutput: "Child output" },
-    { ...completion, id: "parent", headless: false, displayTitle: "Parent", assistantLastOutput: "Parent output" },
-  ] });
+  client.onSnapshot({
+    sessions: [
+      {
+        ...completion,
+        id: "child",
+        headless: true,
+        displayTitle: "Child",
+        assistantLastOutput: "Child output",
+      },
+      {
+        ...completion,
+        id: "parent",
+        headless: false,
+        displayTitle: "Parent",
+        assistantLastOutput: "Parent output",
+      },
+    ],
+  });
   await client.drained();
 
   assert.equal(fetchImpl.calls.length, 1);
@@ -225,7 +257,16 @@ test("onSnapshot honors per-event gating", async () => {
   const client = baseClient({ config: { notifyOnError: false }, fetchImpl });
   // prime with an unrelated running session so the map is primed
   client.onSnapshot({ sessions: [] });
-  client.onSnapshot({ sessions: [{ id: "e1", badge: "interrupted", displayTitle: "T", lastEvent: { rawEvent: "ApiError", at: 1 } }] });
+  client.onSnapshot({
+    sessions: [
+      {
+        id: "e1",
+        badge: "interrupted",
+        displayTitle: "T",
+        lastEvent: { rawEvent: "ApiError", at: 1 },
+      },
+    ],
+  });
   await new Promise((r) => setTimeout(r, 30));
   assert.equal(fetchImpl.calls.length, 0); // error notifications disabled
 });
@@ -255,9 +296,10 @@ test("the configured webhook never survives into the outbound body", async () =>
   const client = baseClient({ fetchImpl });
   // Straight into sendMessage, so the formatter's redaction is bypassed
   // entirely and only the last-mile scrub can catch it.
-  await client.sendMessage({ text: `deploy ${WEBHOOK} now`, blocks: [
-    { type: "section", text: { type: "mrkdwn", text: `see ${WEBHOOK}` } },
-  ] });
+  await client.sendMessage({
+    text: `deploy ${WEBHOOK} now`,
+    blocks: [{ type: "section", text: { type: "mrkdwn", text: `see ${WEBHOOK}` } }],
+  });
 
   const raw = JSON.stringify(fetchImpl.calls[0].body);
   assert.ok(!raw.includes(WEBHOOK), "the webhook URL must not appear in the body");
@@ -268,7 +310,11 @@ test("the configured webhook never survives into the outbound body", async () =>
 
 test("the configured bot token never survives into the outbound body", async () => {
   const token = "xoxb-123456789-abcdefghij";
-  const fetchImpl = makeFetch(() => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) }));
+  const fetchImpl = makeFetch(() => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: true, ts: "1.2" }),
+  }));
   const client = baseClient({
     config: { channelId: "C99" },
     secrets: { webhookUrl: "", botToken: token },
@@ -293,7 +339,11 @@ test("link and media unfurling are disabled on both transports", async () => {
   assert.equal(fetchImpl.calls[0].body.unfurl_links, false);
   assert.equal(fetchImpl.calls[0].body.unfurl_media, false);
 
-  const botFetch = makeFetch(() => ({ ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) }));
+  const botFetch = makeFetch(() => ({
+    ok: true,
+    status: 200,
+    text: async () => JSON.stringify({ ok: true, ts: "1.2" }),
+  }));
   const bot = baseClient({
     config: { channelId: "C99" },
     secrets: { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" },
@@ -312,16 +362,20 @@ test("no field can carry the webhook out — title, output, metadata, permission
   const client = baseClient({ config: { outputMode: "full" }, fetchImpl });
 
   client.onSnapshot({ sessions: [] }); // prime
-  client.onSnapshot({ sessions: [{
-    id: "s1",
-    badge: "done",
-    displayTitle: `ship ${WEBHOOK}`,
-    cwd: `/srv/${WEBHOOK}`,
-    host: WEBHOOK,
-    agentId: "claude-code",
-    assistantLastOutput: `curl -X POST ${WEBHOOK}`,
-    lastEvent: { rawEvent: "Stop", at: 2 },
-  }] });
+  client.onSnapshot({
+    sessions: [
+      {
+        id: "s1",
+        badge: "done",
+        displayTitle: `ship ${WEBHOOK}`,
+        cwd: `/srv/${WEBHOOK}`,
+        host: WEBHOOK,
+        agentId: "claude-code",
+        assistantLastOutput: `curl -X POST ${WEBHOOK}`,
+        lastEvent: { rawEvent: "Stop", at: 2 },
+      },
+    ],
+  });
   await new Promise((r) => setTimeout(r, 30));
 
   await client.notifyPermissionRequest({
@@ -348,8 +402,14 @@ test("no field can carry the webhook out — title, output, metadata, permission
 
 function queueClient(overrides = {}) {
   return createSlackNotifyClient({
-    getConfig: () => ({ enabled: true, notifyOnDone: true, notifyOnError: true,
-      notifyOnPermission: true, outputMode: "off", ...overrides.config }),
+    getConfig: () => ({
+      enabled: true,
+      notifyOnDone: true,
+      notifyOnError: true,
+      notifyOnPermission: true,
+      outputMode: "off",
+      ...overrides.config,
+    }),
     getSecrets: () => ({ webhookUrl: WEBHOOK, botToken: "" }),
     getLang: () => "en",
     retryBaseMs: 0, // deterministic: no real waiting in tests
@@ -358,7 +418,12 @@ function queueClient(overrides = {}) {
 }
 
 const doneSnap = (ids, at = 1) => ({
-  sessions: ids.map((id) => ({ id, badge: "done", displayTitle: id, lastEvent: { rawEvent: "Stop", at } })),
+  sessions: ids.map((id) => ({
+    id,
+    badge: "done",
+    displayTitle: id,
+    lastEvent: { rawEvent: "Stop", at },
+  })),
 });
 
 // doneSnap entries carry NO assistant output, so buildCompletionMessage renders
@@ -366,7 +431,9 @@ const doneSnap = (ids, at = 1) => ({
 // is about the output section itself.
 const doneSnapWithOutput = (ids, at = 1) => ({
   sessions: ids.map((id) => ({
-    id, badge: "done", displayTitle: id,
+    id,
+    badge: "done",
+    displayTitle: id,
     assistantLastOutput: `answer for ${id}`,
     lastEvent: { rawEvent: "Stop", at },
   })),
@@ -377,7 +444,9 @@ const doneSnapWithOutput = (ids, at = 1) => ({
 // governed by notifyOnError, exactly like a done notification.
 const errorSnap = (ids, at = 1) => ({
   sessions: ids.map((id) => ({
-    id, badge: "interrupted", displayTitle: id,
+    id,
+    badge: "interrupted",
+    displayTitle: id,
     lastEvent: { rawEvent: "StopFailure", at },
   })),
 });
@@ -422,11 +491,22 @@ test("429 waits for Retry-After before retrying", async () => {
   const fetchImpl = makeFetch(() => {
     n += 1;
     if (n === 1) {
-      return { ok: false, status: 429, headers: { get: (h) => (h.toLowerCase() === "retry-after" ? "2" : null) }, text: async () => "" };
+      return {
+        ok: false,
+        status: 429,
+        headers: { get: (h) => (h.toLowerCase() === "retry-after" ? "2" : null) },
+        text: async () => "",
+      };
     }
     return okWebhook();
   });
-  const client = queueClient({ fetchImpl, sleepImpl: (ms) => { waits.push(ms); return Promise.resolve(); } });
+  const client = queueClient({
+    fetchImpl,
+    sleepImpl: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
+  });
   client.onSnapshot({ sessions: [] });
   client.onSnapshot(doneSnap(["s1"], 2));
   await client.drained();
@@ -461,24 +541,37 @@ test("retries are capped, and a give-up does not re-enqueue forever", async () =
 
 test("the queue is bounded and drops the oldest rather than growing without limit", async () => {
   const warnings = [];
-  const fetchImpl = makeFetch(async () => { await new Promise((r) => setTimeout(r, 3)); return okWebhook(); });
+  const fetchImpl = makeFetch(async () => {
+    await new Promise((r) => setTimeout(r, 3));
+    return okWebhook();
+  });
   const client = queueClient({
     fetchImpl,
     maxQueue: 3,
-    log: (level, message) => { if (level === "warn") warnings.push(message); },
+    log: (level, message) => {
+      if (level === "warn") warnings.push(message);
+    },
   });
   client.onSnapshot({ sessions: [] });
   client.onSnapshot(doneSnap(["a", "b", "c", "d", "e", "f", "g", "h"], 2));
   await client.drained();
 
   assert.ok(fetchImpl.calls.length <= 4, `bounded, got ${fetchImpl.calls.length}`);
-  assert.ok(warnings.some((w) => /queue/i.test(w)), "dropping must be visible, not silent");
+  assert.ok(
+    warnings.some((w) => /queue/i.test(w)),
+    "dropping must be visible, not silent"
+  );
 });
 
 test("a repeat snapshot does not enqueue an event that is still in flight", async () => {
   let release;
-  const gate = new Promise((r) => { release = r; });
-  const fetchImpl = makeFetch(async () => { await gate; return okWebhook(); });
+  const gate = new Promise((r) => {
+    release = r;
+  });
+  const fetchImpl = makeFetch(async () => {
+    await gate;
+    return okWebhook();
+  });
   const client = queueClient({ fetchImpl });
   client.onSnapshot({ sessions: [] });
   client.onSnapshot(doneSnap(["s1"], 2));
@@ -491,7 +584,9 @@ test("a repeat snapshot does not enqueue an event that is still in flight", asyn
 
 test("queue overflow never removes the active item or silently leaks the next dedupe key", async () => {
   let releaseFirst;
-  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
   let calls = 0;
   const fetchImpl = makeFetch(async () => {
     calls += 1;
@@ -513,7 +608,11 @@ test("queue overflow never removes the active item or silently leaks the next de
   releaseFirst();
   await client.drained();
 
-  assert.equal(fetchImpl.calls.length, 2, "strict capacity=2 retains the active item plus the newest pending item");
+  assert.equal(
+    fetchImpl.calls.length,
+    2,
+    "strict capacity=2 retains the active item plus the newest pending item"
+  );
   assert.match(fetchImpl.calls[0].body.text, /a/);
   assert.match(fetchImpl.calls[1].body.text, /d/);
   assert.deepEqual(
@@ -532,7 +631,9 @@ test("queue overflow never removes the active item or silently leaks the next de
 // permission lane's only slot. On a shared queue this returned queue-full.
 test("B3 maxQueue one: an in-flight completion leaves the permission lane its own slot", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   const fetchImpl = makeFetch(async (_url, opts) => {
     const body = opts && opts.body ? JSON.parse(opts.body) : null;
     if (body && /Permission needed/.test(body.text || "")) return okWebhook();
@@ -547,7 +648,7 @@ test("B3 maxQueue one: an in-flight completion leaves the permission lane its ow
     const permission = await within(
       2000,
       client.notifyPermissionRequest({ title: "not dropped", toolName: "Bash" }),
-      "B3 permission",
+      "B3 permission"
     );
     assert.equal(permission.ok, true, "the permission lane has its own capacity");
   } finally {
@@ -577,8 +678,16 @@ test("B9 a permission transient failure is retried in place", async () => {
   assert.equal(results[1].ok, true);
   assert.equal(fetchImpl.calls.length, 3);
   assert.match(fetchImpl.calls[0].body.text, /needs approval/);
-  assert.equal(fetchImpl.calls[0].body.text, fetchImpl.calls[1].body.text, "permission is retried in place");
-  assert.match(fetchImpl.calls[2].body.text, /second permission/, "the next permission follows the retry");
+  assert.equal(
+    fetchImpl.calls[0].body.text,
+    fetchImpl.calls[1].body.text,
+    "permission is retried in place"
+  );
+  assert.match(
+    fetchImpl.calls[2].body.text,
+    /second permission/,
+    "the next permission follows the retry"
+  );
 });
 
 // ── Defect two: permission heads-ups get their own lane ──────────────────────
@@ -587,7 +696,9 @@ test("B9 a permission transient failure is retried in place", async () => {
 // permission heads-up behind it. On a shared queue this times out here.
 test("B1 a stalled completion does not hold back a permission heads-up", async () => {
   let releaseCompletion;
-  const gate = new Promise((resolve) => { releaseCompletion = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseCompletion = resolve;
+  });
   let permissionLeftFirst = false;
   const fetchImpl = makeFetch(async (_url, opts) => {
     const body = opts && opts.body ? JSON.parse(opts.body) : null;
@@ -606,10 +717,14 @@ test("B1 a stalled completion does not hold back a permission heads-up", async (
     const permission = await within(
       2000,
       client.notifyPermissionRequest({ title: "comes first", toolName: "Bash" }),
-      "B1 permission",
+      "B1 permission"
     );
     assert.equal(permission.ok, true);
-    assert.equal(permissionLeftFirst, true, "the permission request left before the completion was released");
+    assert.equal(
+      permissionLeftFirst,
+      true,
+      "the permission request left before the completion was released"
+    );
   } finally {
     releaseCompletion();
   }
@@ -621,7 +736,9 @@ test("B1 a stalled completion does not hold back a permission heads-up", async (
 // permission lane and re-create half of defect two.
 test("F1 a stalled error completion also leaves the permission lane alone", async () => {
   let releaseCompletion;
-  const gate = new Promise((resolve) => { releaseCompletion = resolve; });
+  const gate = new Promise((resolve) => {
+    releaseCompletion = resolve;
+  });
   let permissionLeftFirst = false;
   const fetchImpl = makeFetch(async (_url, opts) => {
     const body = opts && opts.body ? JSON.parse(opts.body) : null;
@@ -640,10 +757,14 @@ test("F1 a stalled error completion also leaves the permission lane alone", asyn
     const permission = await within(
       2000,
       client.notifyPermissionRequest({ title: "error comes first", toolName: "Bash" }),
-      "F1 permission",
+      "F1 permission"
     );
     assert.equal(permission.ok, true);
-    assert.equal(permissionLeftFirst, true, "the permission left before the error completion was released");
+    assert.equal(
+      permissionLeftFirst,
+      true,
+      "the permission left before the error completion was released"
+    );
   } finally {
     releaseCompletion();
   }
@@ -653,19 +774,26 @@ test("F1 a stalled error completion also leaves the permission lane alone", asyn
 // Y1: error completions are governed by notifyOnError, not notifyOnDone.
 // automaticGateAllows must branch on kind, not reuse the done switch.
 test("Y1 an error completion is cancelled when only notifyOnError is turned off", async () => {
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
-  let calls = 0;
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
+  let _calls = 0;
   const warnings = [];
   const fetchImpl = makeFetch(() => {
-    calls += 1;
+    _calls += 1;
     config = { ...config, notifyOnError: false }; // notifyOnDone stays on
     return { ok: false, status: 503, text: async () => "busy" };
   });
   const client = queueClient({
     getConfig: () => config,
     fetchImpl,
-    log: (level, message) => { if (level === "warn") warnings.push(message); },
+    log: (level, message) => {
+      if (level === "warn") warnings.push(message);
+    },
   });
   client.prime({ sessions: [] });
   client.onSnapshot(errorSnap(["error-off"], 2));
@@ -673,7 +801,10 @@ test("Y1 an error completion is cancelled when only notifyOnError is turned off"
 
   assert.equal(fetchImpl.calls.length, 1, "the retry is stopped by the error switch");
   assert.equal(client._lastNotified.get("error-off"), "error-off:StopFailure:2");
-  assert.ok(warnings.some((message) => /disabled/.test(message)), "the cancel is logged as disabled");
+  assert.ok(
+    warnings.some((message) => /disabled/.test(message)),
+    "the cancel is logged as disabled"
+  );
 });
 
 // B2: behind two completions that are permanently rate-limited the permission
@@ -693,15 +824,22 @@ test("B2 a permission queued behind rate-limited completions goes out immediatel
   const client = queueClient({
     fetchImpl,
     maxAttempts: 4,
-    sleepImpl: (ms) => { now += ms; return Promise.resolve(); },
+    sleepImpl: (ms) => {
+      now += ms;
+      return Promise.resolve();
+    },
   });
   client.prime({ sessions: [] });
   client.onSnapshot(doneSnap(["slow-1", "slow-2"], 2));
 
-  const permission = await within(2000, client.notifyPermissionRequest(
-    { title: "urgent", toolName: "Bash" },
-    { isStillRelevant: () => now < 60000 }, // the user answers at virtual t=60s
-  ), "B2 permission");
+  const permission = await within(
+    2000,
+    client.notifyPermissionRequest(
+      { title: "urgent", toolName: "Bash" },
+      { isStillRelevant: () => now < 60000 } // the user answers at virtual t=60s
+    ),
+    "B2 permission"
+  );
 
   assert.equal(permission.ok, true, "it must not wait behind the completion backlog");
   assert.equal(permissionSentAt, 0, "it goes out at virtual t=0");
@@ -712,13 +850,20 @@ test("B2 a permission queued behind rate-limited completions goes out immediatel
 // pending permission is dropped and the drop is logged.
 test("B4 the permission lane has its own bounded capacity", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  const fetchImpl = makeFetch(async () => { await gate; return okWebhook(); });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const fetchImpl = makeFetch(async () => {
+    await gate;
+    return okWebhook();
+  });
   const warnings = [];
   const client = queueClient({
     fetchImpl,
     maxQueue: 2,
-    log: (level, message, meta) => { if (level === "warn") warnings.push({ message, meta }); },
+    log: (level, message, meta) => {
+      if (level === "warn") warnings.push({ message, meta });
+    },
   });
   client.prime({ sessions: [] });
 
@@ -735,8 +880,10 @@ test("B4 the permission lane has its own bounded capacity", async () => {
   assert.equal(results[2].ok, true);
   await within(2000, client.drained(), "B4 drain");
   assert.ok(
-    warnings.some((entry) => /queue full/i.test(entry.message) && entry.meta && entry.meta.kind === "permission"),
-    "the drop is visible and attributed to the permission lane",
+    warnings.some(
+      (entry) => /queue full/i.test(entry.message) && entry.meta && entry.meta.kind === "permission"
+    ),
+    "the drop is visible and attributed to the permission lane"
   );
   assert.equal(fetchImpl.calls.length, 2);
 });
@@ -745,17 +892,25 @@ test("B4 the permission lane has its own bounded capacity", async () => {
 // and settles it. That branch is live on both lanes and easy to leave untested.
 test("B5 maxQueue one: each lane drops and settles the incoming item", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
-  const fetchImpl = makeFetch(async () => { await gate; return okWebhook(); });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  const fetchImpl = makeFetch(async () => {
+    await gate;
+    return okWebhook();
+  });
   const client = queueClient({ fetchImpl, maxQueue: 1 });
   client.prime({ sessions: [] });
 
   // Permission lane: the first holds the lane, the second has no slot.
-  const firstPermission = client.notifyPermissionRequest({ title: "holds-permission-lane", toolName: "Bash" });
+  const firstPermission = client.notifyPermissionRequest({
+    title: "holds-permission-lane",
+    toolName: "Bash",
+  });
   const secondPermission = await within(
     2000,
     client.notifyPermissionRequest({ title: "no-permission-slot", toolName: "Bash" }),
-    "B5 permission",
+    "B5 permission"
   );
   assert.equal(secondPermission.errorClass, "queue-full");
 
@@ -776,7 +931,7 @@ test("B5 maxQueue one: each lane drops and settles the incoming item", async () 
 
   assert.ok(
     fetchImpl.calls.some((call) => /no-completion-slot/.test(call.body.text)),
-    "a settled drop must not stay in flight, or the replay could never send",
+    "a settled drop must not stay in flight, or the replay could never send"
   );
 });
 
@@ -805,8 +960,13 @@ test("R1 a settled error completion also leaves the in-flight set", async () => 
 // used to leave every test green.
 test("B6 drained() waits for the permission lane, not just the completion lane", async () => {
   let releasePermission;
-  const gate = new Promise((resolve) => { releasePermission = resolve; });
-  const fetchImpl = makeFetch(async () => { await gate; return okWebhook(); });
+  const gate = new Promise((resolve) => {
+    releasePermission = resolve;
+  });
+  const fetchImpl = makeFetch(async () => {
+    await gate;
+    return okWebhook();
+  });
   const client = queueClient({ fetchImpl });
   client.prime({ sessions: [] });
   const pending = client.notifyPermissionRequest({ title: "in flight", toolName: "Bash" });
@@ -815,7 +975,11 @@ test("B6 drained() waits for the permission lane, not just the completion lane",
     client.drained().then(() => "returned"),
     new Promise((resolve) => setTimeout(() => resolve("still waiting"), 40)),
   ]);
-  assert.equal(outcome, "still waiting", "drained() must not return while a permission is in flight");
+  assert.equal(
+    outcome,
+    "still waiting",
+    "drained() must not return while a permission is in flight"
+  );
 
   releasePermission();
   await within(2000, Promise.all([pending, client.drained()]), "B6 drain");
@@ -829,7 +993,8 @@ test("B6 drained() waits for the permission lane, not just the completion lane",
 test("B7 the permission lane restarts from its finally when a continuation enqueues", async () => {
   const fetchImpl = makeFetch(okWebhook);
   const client = queueClient({ fetchImpl, maxQueue: 3 });
-  const chained = client.notifyPermissionRequest({ title: "restart-one", toolName: "Bash" })
+  const chained = client
+    .notifyPermissionRequest({ title: "restart-one", toolName: "Bash" })
     .then(() => client.notifyPermissionRequest({ title: "restart-two", toolName: "Bash" }));
 
   const second = await within(2000, chained, "B7 chained permission");
@@ -858,10 +1023,16 @@ test("bot HTTP 429 is classified before its JSON body and honours Retry-After", 
     config: { channelId: "C99" },
     getSecrets: () => ({ webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" }),
     fetchImpl,
-    sleepImpl: (ms) => { waits.push(ms); return Promise.resolve(); },
+    sleepImpl: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
   });
 
-  const result = await client.notifyPermissionRequest({ title: "needs approval", toolName: "Bash" });
+  const result = await client.notifyPermissionRequest({
+    title: "needs approval",
+    toolName: "Bash",
+  });
   assert.equal(result.ok, true);
   assert.equal(fetchImpl.calls.length, 2);
   assert.deepEqual(waits, [2000]);
@@ -872,7 +1043,11 @@ test("bot JSON ratelimited on HTTP 200 is normalized into the retry class", asyn
   const fetchImpl = makeFetch(() => {
     call += 1;
     if (call === 1) {
-      return { ok: true, status: 200, text: async () => JSON.stringify({ ok: false, error: "ratelimited" }) };
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ ok: false, error: "ratelimited" }),
+      };
     }
     return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) };
   });
@@ -891,7 +1066,11 @@ test("bot HTTP 5xx remains retryable even when Slack also returns an error body"
   const fetchImpl = makeFetch(() => {
     call += 1;
     if (call === 1) {
-      return { ok: false, status: 500, text: async () => JSON.stringify({ ok: false, error: "fatal_error" }) };
+      return {
+        ok: false,
+        status: 500,
+        text: async () => JSON.stringify({ ok: false, error: "fatal_error" }),
+      };
     }
     return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) };
   });
@@ -940,8 +1119,13 @@ test("an automatic retry is cancelled instead of crossing to a changed webhook",
 // bumped the revision, and a revision compare threw away the whole backlog.
 test("A1 an unrelated preference change keeps the queued completions", async () => {
   let revision = 0;
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
   let calls = 0;
   const fetchImpl = makeFetch(() => {
     calls += 1;
@@ -970,7 +1154,7 @@ test("A1 an unrelated preference change keeps the queued completions", async () 
   for (const id of ids) {
     assert.ok(
       fetchImpl.calls.some((call) => call.body.text.includes(id)),
-      `${id} was delivered`,
+      `${id} was delivered`
     );
     assert.equal(client._lastNotified.get(id), `${id}:Stop:2`);
   }
@@ -980,8 +1164,13 @@ test("A1 an unrelated preference change keeps the queued completions", async () 
 // The secret bytes never change, so only a revision compare could cancel it.
 test("A2 re-saving the same webhook during a 429 wait delivers every item exactly once", async () => {
   let revision = 0;
-  const config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
+  const config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
   let calls = 0;
   const delivered = [];
   const fetchImpl = makeFetch(() => {
@@ -1021,8 +1210,13 @@ test("A2 re-saving the same webhook during a 429 wait delivers every item exactl
 // "6 queued, 4 dropped" into "6 queued, 6 dropped".
 test("A3 narrowing outputMode keeps a queued body that carries no output", async () => {
   let revision = 0;
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "full" };
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "full",
+  };
   let calls = 0;
   const fetchImpl = makeFetch(() => {
     calls += 1;
@@ -1048,7 +1242,7 @@ test("A3 narrowing outputMode keeps a queued body that carries no output", async
   assert.equal(
     JSON.stringify(fetchImpl.calls[0].body).includes("Assistant output"),
     false,
-    "premise: this body never carried assistant output",
+    "premise: this body never carried assistant output"
   );
   assert.equal(fetchImpl.calls.length, 2, "a body with nothing to protect must still be retried");
 });
@@ -1057,8 +1251,13 @@ test("A3 narrowing outputMode keeps a queued body that carries no output", async
 // carries it after the user turns output off, so narrowing must cancel it.
 test("A4 narrowing outputMode cancels a queued body that already carries the output", async () => {
   let revision = 0;
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "full" };
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "full",
+  };
   let calls = 0;
   const fetchImpl = makeFetch(() => {
     calls += 1;
@@ -1084,7 +1283,7 @@ test("A4 narrowing outputMode cancels a queued body that already carries the out
   assert.match(
     JSON.stringify(fetchImpl.calls[0].body),
     /answer for carries-output/,
-    "premise: this body really carried the assistant output",
+    "premise: this body really carried the assistant output"
   );
   assert.equal(fetchImpl.calls.length, 1, "the opted-out body must not be retried");
   assert.equal(client._lastNotified.get("carries-output"), "carries-output:Stop:2");
@@ -1093,8 +1292,13 @@ test("A4 narrowing outputMode cancels a queued body that already carries the out
 // A5: widening is a pure loss, so the backlog must survive it.
 test("A5 widening outputMode does not discard the queued backlog", async () => {
   let revision = 0;
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
   let calls = 0;
   const fetchImpl = makeFetch(() => {
     calls += 1;
@@ -1133,18 +1337,27 @@ test("F2 outputMode off still delivers a completion that has assistant output", 
 
   assert.equal(fetchImpl.calls.length, 1);
   const body = JSON.stringify(fetchImpl.calls[0].body);
-  assert.equal(body.includes("Assistant output"), false, "premise: outputMode off omits the section");
+  assert.equal(
+    body.includes("Assistant output"),
+    false,
+    "premise: outputMode off omits the section"
+  );
   assert.equal(body.includes("answer for has-output"), false, "premise: the output text is absent");
 });
 
 // A7: with the revision gone, the per-send automaticGateAllows check is the
 // only thing that stops a queued item after its switch is turned off.
 test("A7a a queued completion is cancelled when the master switch goes off", async () => {
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
-  let calls = 0;
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
+  let _calls = 0;
   const fetchImpl = makeFetch(() => {
-    calls += 1;
+    _calls += 1;
     config = { ...config, enabled: false };
     return { ok: false, status: 503, text: async () => "busy" };
   });
@@ -1161,11 +1374,16 @@ test("A7a a queued completion is cancelled when the master switch goes off", asy
 });
 
 test("A7b a queued completion is cancelled when its class switch goes off", async () => {
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
-  let calls = 0;
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
+  let _calls = 0;
   const fetchImpl = makeFetch(() => {
-    calls += 1;
+    _calls += 1;
     config = { ...config, notifyOnDone: false };
     return { ok: false, status: 503, text: async () => "busy" };
   });
@@ -1180,11 +1398,16 @@ test("A7b a queued completion is cancelled when its class switch goes off", asyn
 });
 
 test("A7c a queued permission is cancelled when its class switch goes off", async () => {
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
-  let calls = 0;
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
+  let _calls = 0;
   const fetchImpl = makeFetch(() => {
-    calls += 1;
+    _calls += 1;
     config = { ...config, notifyOnPermission: false };
     return { ok: false, status: 503, text: async () => "busy" };
   });
@@ -1194,7 +1417,7 @@ test("A7c a queued permission is cancelled when its class switch goes off", asyn
   const result = await within(
     2000,
     client.notifyPermissionRequest({ title: "cancel-permission", toolName: "Bash" }),
-    "A7c permission",
+    "A7c permission"
   );
   assert.equal(result.errorClass, "disabled");
   assert.equal(fetchImpl.calls.length, 1);
@@ -1211,8 +1434,13 @@ test("A7c a queued permission is cancelled when its class switch goes off", asyn
 // revision compare turns this test red.
 test("A6 a master-switch cycle inside a retry backoff is delivered, by design", async () => {
   let revision = 0;
-  let config = { enabled: true, notifyOnDone: true, notifyOnError: true,
-    notifyOnPermission: true, outputMode: "off" };
+  let config = {
+    enabled: true,
+    notifyOnDone: true,
+    notifyOnError: true,
+    notifyOnPermission: true,
+    outputMode: "off",
+  };
   let calls = 0;
   const fetchImpl = makeFetch(() => {
     calls += 1;
@@ -1273,7 +1501,11 @@ test("an enabled notifier settles completions while transport is missing instead
   secrets = { webhookUrl: WEBHOOK, botToken: "" };
   client.onSnapshot(doneSnap(["while-unconfigured"], 2));
   await client.drained();
-  assert.equal(fetchImpl.calls.length, 0, "restoring credentials must not replay historical completion events");
+  assert.equal(
+    fetchImpl.calls.length,
+    0,
+    "restoring credentials must not replay historical completion events"
+  );
 
   client.onSnapshot(doneSnap(["while-unconfigured"], 3));
   await client.drained();
@@ -1284,16 +1516,28 @@ test("permission relevance is checked before its first send and a throwing predi
   const fetchImpl = makeFetch(okWebhook);
   const client = queueClient({ fetchImpl });
 
-  const irrelevant = await within(2000, client.notifyPermissionRequest(
-    { title: "already resolved", toolName: "Bash" },
-    { isStillRelevant: () => false },
-  ), "irrelevant permission");
+  const irrelevant = await within(
+    2000,
+    client.notifyPermissionRequest(
+      { title: "already resolved", toolName: "Bash" },
+      { isStillRelevant: () => false }
+    ),
+    "irrelevant permission"
+  );
   // Second in the same lane: it only settles if the lane restarts after the
   // first one drains, so a bare await would hang the whole run on a regression.
-  const throwing = await within(2000, client.notifyPermissionRequest(
-    { title: "predicate failed", toolName: "Bash" },
-    { isStillRelevant: () => { throw new Error("stale entry lookup failed"); } },
-  ), "throwing predicate");
+  const throwing = await within(
+    2000,
+    client.notifyPermissionRequest(
+      { title: "predicate failed", toolName: "Bash" },
+      {
+        isStillRelevant: () => {
+          throw new Error("stale entry lookup failed");
+        },
+      }
+    ),
+    "throwing predicate"
+  );
 
   assert.equal(irrelevant.errorClass, "cancelled");
   assert.equal(throwing.errorClass, "cancelled");
@@ -1305,24 +1549,40 @@ test("permission relevance is checked again before retry", async () => {
   const fetchImpl = makeFetch(() => ({ ok: false, status: 503, text: async () => "busy" }));
   const client = queueClient({
     fetchImpl,
-    sleepImpl: () => { relevant = false; return Promise.resolve(); },
+    sleepImpl: () => {
+      relevant = false;
+      return Promise.resolve();
+    },
   });
 
-  const result = await within(2000, client.notifyPermissionRequest(
-    { title: "resolved during backoff", toolName: "Bash" },
-    { isStillRelevant: () => relevant },
-  ), "relevance on retry");
+  const result = await within(
+    2000,
+    client.notifyPermissionRequest(
+      { title: "resolved during backoff", toolName: "Bash" },
+      { isStillRelevant: () => relevant }
+    ),
+    "relevance on retry"
+  );
   assert.equal(result.errorClass, "cancelled");
   assert.equal(fetchImpl.calls.length, 1, "the stale request must not make its retry attempt");
 });
 
 test("Slack transient JSON errors retry on HTTP 200", async () => {
-  for (const slackError of ["internal_error", "service_unavailable", "fatal_error", "request_timeout"]) {
+  for (const slackError of [
+    "internal_error",
+    "service_unavailable",
+    "fatal_error",
+    "request_timeout",
+  ]) {
     let call = 0;
     const fetchImpl = makeFetch(() => {
       call += 1;
       if (call === 1) {
-        return { ok: true, status: 200, text: async () => JSON.stringify({ ok: false, error: slackError }) };
+        return {
+          ok: true,
+          status: 200,
+          text: async () => JSON.stringify({ ok: false, error: slackError }),
+        };
       }
       return { ok: true, status: 200, text: async () => JSON.stringify({ ok: true, ts: "1.2" }) };
     });
@@ -1347,7 +1607,9 @@ test("a 2xx response body read failure retries consistently for webhook and bot"
         return {
           ok: true,
           status: 200,
-          text: async () => { throw new Error("body stream reset"); },
+          text: async () => {
+            throw new Error("body stream reset");
+          },
         };
       }
       return transport === "webhook"
@@ -1356,14 +1618,22 @@ test("a 2xx response body read failure retries consistently for webhook and bot"
     });
     const client = queueClient({
       config: transport === "bot" ? { channelId: "C99" } : {},
-      getSecrets: () => transport === "bot"
-        ? { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" }
-        : { webhookUrl: WEBHOOK, botToken: "" },
+      getSecrets: () =>
+        transport === "bot"
+          ? { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" }
+          : { webhookUrl: WEBHOOK, botToken: "" },
       fetchImpl,
     });
 
-    assert.equal((await client.notifyPermissionRequest({ title: transport, toolName: "Bash" })).ok, true);
-    assert.equal(fetchImpl.calls.length, 2, `${transport} should retry an unreadable successful response`);
+    assert.equal(
+      (await client.notifyPermissionRequest({ title: transport, toolName: "Bash" })).ok,
+      true
+    );
+    assert.equal(
+      fetchImpl.calls.length,
+      2,
+      `${transport} should retry an unreadable successful response`
+    );
   }
 });
 
@@ -1372,19 +1642,29 @@ test("HTTP failure status remains authoritative when its body cannot be read", a
     const fetchImpl = makeFetch(() => ({
       ok: false,
       status: 404,
-      text: async () => { throw new Error("body stream reset"); },
+      text: async () => {
+        throw new Error("body stream reset");
+      },
     }));
     const client = queueClient({
       config: transport === "bot" ? { channelId: "C99" } : {},
-      getSecrets: () => transport === "bot"
-        ? { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" }
-        : { webhookUrl: WEBHOOK, botToken: "" },
+      getSecrets: () =>
+        transport === "bot"
+          ? { webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" }
+          : { webhookUrl: WEBHOOK, botToken: "" },
       fetchImpl,
     });
 
-    const result = await client.notifyPermissionRequest({ title: `deleted ${transport}`, toolName: "Bash" });
+    const result = await client.notifyPermissionRequest({
+      title: `deleted ${transport}`,
+      toolName: "Bash",
+    });
     assert.equal(result.errorClass, "not-found");
-    assert.equal(fetchImpl.calls.length, 1, `${transport} permanent HTTP status must not become a body-read retry`);
+    assert.equal(
+      fetchImpl.calls.length,
+      1,
+      `${transport} permanent HTTP status must not become a body-read retry`
+    );
   }
 });
 
@@ -1393,7 +1673,9 @@ test("HTTP failure status remains authoritative when its body cannot be read", a
 // backlogged at once keep exactly two requests in flight, one per lane.
 test("B8 both lanes together keep at most two requests in flight", async () => {
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   let inFlight = 0;
   let maxConcurrent = 0;
   const order = [];
@@ -1440,7 +1722,9 @@ test("B8 both lanes together keep at most two requests in flight", async () => {
 
 test("capacity three keeps the active item and exact newest pending survivor ids", async () => {
   let releaseFirst;
-  const firstGate = new Promise((resolve) => { releaseFirst = resolve; });
+  const firstGate = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
   let call = 0;
   const fetchImpl = makeFetch(async () => {
     call += 1;
@@ -1486,45 +1770,68 @@ test("permanent completion failure settles, advances FIFO, and clears in-flight 
   client.onSnapshot(doneSnap(["permanent-a", "after-permanent"], 2));
   await client.drained();
 
-  assert.equal(fetchImpl.calls.length, 2, "the permanent item is attempted once and does not block its successor");
+  assert.equal(
+    fetchImpl.calls.length,
+    2,
+    "the permanent item is attempted once and does not block its successor"
+  );
   assert.equal(client._lastNotified.get("permanent-a"), "permanent-a:Stop:2");
   assert.equal(client._lastNotified.get("after-permanent"), "after-permanent:Stop:2");
 
   client.onSnapshot({ sessions: [] });
   client.onSnapshot(doneSnap(["permanent-a"], 2));
   await client.drained();
-  assert.equal(fetchImpl.calls.length, 3, "after history pruning, the key can enqueue again only if in-flight was cleared");
+  assert.equal(
+    fetchImpl.calls.length,
+    3,
+    "after history pruning, the key can enqueue again only if in-flight was cleared"
+  );
 });
 
 test("timeout aborts each fetch and bounded retry settles with timeout", async () => {
   const signals = [];
-  const fetchImpl = makeFetch((_url, opts) => new Promise((_resolve, reject) => {
-    signals.push(opts.signal);
-    opts.signal.addEventListener("abort", () => {
-      const err = new Error("aborted");
-      err.name = "AbortError";
-      reject(err);
-    }, { once: true });
-  }));
+  const fetchImpl = makeFetch(
+    (_url, opts) =>
+      new Promise((_resolve, reject) => {
+        signals.push(opts.signal);
+        opts.signal.addEventListener(
+          "abort",
+          () => {
+            const err = new Error("aborted");
+            err.name = "AbortError";
+            reject(err);
+          },
+          { once: true }
+        );
+      })
+  );
   const client = queueClient({ fetchImpl, timeoutMs: 5, maxAttempts: 2 });
 
   const result = await client.notifyPermissionRequest({ title: "timeout", toolName: "Bash" });
   assert.equal(result.errorClass, "timeout");
   assert.equal(fetchImpl.calls.length, 2);
-  assert.ok(signals.every((signal) => signal && signal.aborted), "each attempt owns an aborted signal");
+  assert.ok(
+    signals.every((signal) => signal && signal.aborted),
+    "each attempt owns an aborted signal"
+  );
 });
 
 test("an abort while reading a successful response body is still classified as timeout", async () => {
   const fetchImpl = makeFetch((_url, opts) => ({
     ok: true,
     status: 200,
-    text: () => new Promise((_resolve, reject) => {
-      opts.signal.addEventListener("abort", () => {
-        const err = new Error("body aborted");
-        err.name = "AbortError";
-        reject(err);
-      }, { once: true });
-    }),
+    text: () =>
+      new Promise((_resolve, reject) => {
+        opts.signal.addEventListener(
+          "abort",
+          () => {
+            const err = new Error("body aborted");
+            err.name = "AbortError";
+            reject(err);
+          },
+          { once: true }
+        );
+      }),
   }));
   const client = queueClient({ fetchImpl, timeoutMs: 5, maxAttempts: 1 });
 
@@ -1552,17 +1859,24 @@ test("Retry-After is clamped to the configured maximum delay", async () => {
   const client = queueClient({
     fetchImpl,
     maxRetryDelayMs: 75,
-    sleepImpl: (ms) => { waits.push(ms); return Promise.resolve(); },
+    sleepImpl: (ms) => {
+      waits.push(ms);
+      return Promise.resolve();
+    },
   });
 
-  assert.equal((await client.notifyPermissionRequest({ title: "clamp", toolName: "Bash" })).ok, true);
+  assert.equal(
+    (await client.notifyPermissionRequest({ title: "clamp", toolName: "Bash" })).ok,
+    true
+  );
   assert.deepEqual(waits, [75]);
 });
 
 test("drained follows work enqueued by a settle continuation into the restarted drain", async () => {
   const fetchImpl = makeFetch(okWebhook);
   const client = queueClient({ fetchImpl, maxQueue: 3 });
-  const chained = client.notifyPermissionRequest({ title: "restart-one", toolName: "Bash" })
+  const chained = client
+    .notifyPermissionRequest({ title: "restart-one", toolName: "Bash" })
     .then(() => client.notifyPermissionRequest({ title: "restart-two", toolName: "Bash" }));
 
   await within(2000, client.drained(), "restarted drain");
@@ -1592,15 +1906,26 @@ test("bot destination digest includes the channel id", async () => {
     getSecrets: () => ({ webhookUrl: "", botToken: "xoxb-123456789-abcdefghij" }),
     fetchImpl,
     retryBaseMs: 0,
-    sleepImpl: () => { channelId = "C-NEW"; return Promise.resolve(); },
+    sleepImpl: () => {
+      channelId = "C-NEW";
+      return Promise.resolve();
+    },
   });
 
-  const old = await within(2000, client.notifyPermissionRequest({ title: "old channel", toolName: "Bash" }), "old channel");
+  const old = await within(
+    2000,
+    client.notifyPermissionRequest({ title: "old channel", toolName: "Bash" }),
+    "old channel"
+  );
   assert.equal(old.errorClass, "stale-config");
   assert.equal(fetchImpl.calls.length, 1);
   assert.equal(fetchImpl.calls[0].body.channel, "C-OLD");
 
-  const fresh = await within(2000, client.notifyPermissionRequest({ title: "new channel", toolName: "Bash" }), "new channel");
+  const fresh = await within(
+    2000,
+    client.notifyPermissionRequest({ title: "new channel", toolName: "Bash" }),
+    "new channel"
+  );
   assert.equal(fresh.ok, true);
   assert.equal(fetchImpl.calls.length, 2);
   assert.equal(fetchImpl.calls[1].body.channel, "C-NEW");
@@ -1627,11 +1952,24 @@ test("a session recovered as working still notifies when it later stops", async 
   const fetchImpl = makeFetch(okWebhook);
   const client = queueClient({ fetchImpl });
   // What startup recovery actually produces: live sessions, not completions.
-  client.prime({ sessions: [{ id: "s1", badge: "working", displayTitle: "T", lastEvent: { rawEvent: "PreToolUse", at: 1 } }] });
+  client.prime({
+    sessions: [
+      {
+        id: "s1",
+        badge: "working",
+        displayTitle: "T",
+        lastEvent: { rawEvent: "PreToolUse", at: 1 },
+      },
+    ],
+  });
   client.onSnapshot(doneSnap(["s1"], 5));
   await client.drained();
 
-  assert.equal(fetchImpl.calls.length, 1, "the first real completion after startup must be delivered");
+  assert.equal(
+    fetchImpl.calls.length,
+    1,
+    "the first real completion after startup must be delivered"
+  );
 });
 
 test("startup recovery actually primes the notifier in main.js", () => {
@@ -1656,7 +1994,13 @@ test("Send Test works while continuous notifications are still switched off", as
   // Testing the connection is exactly what you do *before* turning sending on.
   const fetchImpl = makeFetch(okWebhook);
   const client = createSlackNotifyClient({
-    getConfig: () => ({ enabled: false, notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" }),
+    getConfig: () => ({
+      enabled: false,
+      notifyOnDone: true,
+      notifyOnError: true,
+      notifyOnPermission: true,
+      outputMode: "off",
+    }),
     getSecrets: () => ({ webhookUrl: WEBHOOK, botToken: "" }),
     getLang: () => "en",
     fetchImpl,
@@ -1688,13 +2032,23 @@ test("a disabled notifier still sends nothing on its own", async () => {
   // completions and permissions are not.
   const fetchImpl = makeFetch(okWebhook);
   const client = createSlackNotifyClient({
-    getConfig: () => ({ enabled: false, notifyOnDone: true, notifyOnError: true, notifyOnPermission: true, outputMode: "off" }),
+    getConfig: () => ({
+      enabled: false,
+      notifyOnDone: true,
+      notifyOnError: true,
+      notifyOnPermission: true,
+      outputMode: "off",
+    }),
     getSecrets: () => ({ webhookUrl: WEBHOOK, botToken: "" }),
     fetchImpl,
     retryBaseMs: 0,
   });
   client.prime({ sessions: [] });
-  client.onSnapshot({ sessions: [{ id: "s1", badge: "done", displayTitle: "T", lastEvent: { rawEvent: "Stop", at: 2 } }] });
+  client.onSnapshot({
+    sessions: [
+      { id: "s1", badge: "done", displayTitle: "T", lastEvent: { rawEvent: "Stop", at: 2 } },
+    ],
+  });
   await client.drained();
   await client.notifyPermissionRequest({ title: "x", toolName: "Bash" });
 
@@ -1716,6 +2070,9 @@ test("Send Test reports a stable code the UI can localize", async () => {
     assert.equal(res.code, expected, `HTTP ${response.status} should surface as ${expected}`);
   }
 
-  const unconfigured = createSlackNotifyClient({ getConfig: () => ({ enabled: true }), getSecrets: () => ({}) });
+  const unconfigured = createSlackNotifyClient({
+    getConfig: () => ({ enabled: true }),
+    getSecrets: () => ({}),
+  });
   assert.equal((await unconfigured.sendTest()).code, "missing-secret");
 });

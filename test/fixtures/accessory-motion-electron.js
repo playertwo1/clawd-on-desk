@@ -5,10 +5,9 @@ const path = require("node:path");
 const { app, BrowserWindow } = require("electron");
 
 const ROOT = path.resolve(__dirname, "..", "..");
-const {
-  PET_ACCESSORY_CATALOG,
-  PET_MOUTH_ACCESSORY_CATALOG,
-} = require(path.join(ROOT, "src", "pet-customization-catalog"));
+const { PET_ACCESSORY_CATALOG, PET_MOUTH_ACCESSORY_CATALOG } = require(
+  path.join(ROOT, "src", "pet-customization-catalog")
+);
 const { computeDynamicAccessoryLayout } = require(path.join(ROOT, "src", "pet-accessory-layout"));
 const { isAccessoryMirrored } = require(path.join(ROOT, "src", "pet-accessory-mirror"));
 const { resolveAccessoryDescriptor } = require(path.join(ROOT, "src", "pet-accessory-descriptor"));
@@ -23,8 +22,16 @@ const themeLoader = require(path.join(ROOT, "src", "theme-loader"));
 themeLoader.init(path.join(ROOT, "src"));
 
 const BUILTINS = [
-  { id: "clawd", theme: path.join(ROOT, "themes", "clawd", "theme.json"), assets: path.join(ROOT, "assets", "svg") },
-  { id: "cloudling", theme: path.join(ROOT, "themes", "cloudling", "theme.json"), assets: path.join(ROOT, "themes", "cloudling", "assets") },
+  {
+    id: "clawd",
+    theme: path.join(ROOT, "themes", "clawd", "theme.json"),
+    assets: path.join(ROOT, "assets", "svg"),
+  },
+  {
+    id: "cloudling",
+    theme: path.join(ROOT, "themes", "cloudling", "theme.json"),
+    assets: path.join(ROOT, "themes", "cloudling", "assets"),
+  },
 ];
 const SLOT_AUDITS = Object.freeze([
   Object.freeze({
@@ -81,9 +88,11 @@ function stateForFile(file) {
 }
 
 function baseHitBoxFor(theme, file) {
-  return (theme.fileHitBoxes && theme.fileHitBoxes[file])
-    || (theme.hitBoxes && theme.hitBoxes.default)
-    || null;
+  return (
+    (theme.fileHitBoxes && theme.fileHitBoxes[file]) ||
+    (theme.hitBoxes && theme.hitBoxes.default) ||
+    null
+  );
 }
 
 function mirrorRectX(rect, viewBox) {
@@ -151,10 +160,12 @@ function clipMiniAtSyntheticSeam(hit, actual, edge) {
 }
 
 function containsScreenRect(hit, actual) {
-  return hit.left <= actual.left + SCREEN_EPSILON
-    && hit.top <= actual.top + SCREEN_EPSILON
-    && hit.right + SCREEN_EPSILON >= actual.right
-    && hit.bottom + SCREEN_EPSILON >= actual.bottom;
+  return (
+    hit.left <= actual.left + SCREEN_EPSILON &&
+    hit.top <= actual.top + SCREEN_EPSILON &&
+    hit.right + SCREEN_EPSILON >= actual.right &&
+    hit.bottom + SCREEN_EPSILON >= actual.bottom
+  );
 }
 
 async function sampleMatrices(win, targetId, options = {}) {
@@ -311,7 +322,7 @@ async function sampleMatrices(win, targetId, options = {}) {
 async function auditTheme(win, builtin) {
   const raw = JSON.parse(fs.readFileSync(builtin.theme, "utf8"));
   const theme = themeLoader.loadTheme(builtin.id, { strict: true });
-  const scriptedCycles = raw.trustedRuntime && raw.trustedRuntime.scriptedSvgCycleMs || {};
+  const scriptedCycles = (raw.trustedRuntime && raw.trustedRuntime.scriptedSvgCycleMs) || {};
   const failures = [];
   const matrixCache = new Map();
 
@@ -340,7 +351,8 @@ async function auditTheme(win, builtin) {
       const state = stateForFile(file);
       const viewBox = hitGeometry.resolveViewBox(theme, state, file);
       const baseHitBox = baseHitBoxFor(theme, file);
-      if (!viewBox || !baseHitBox) throw new Error(`${builtin.id}/${file}: missing viewBox/base hitbox`);
+      if (!viewBox || !baseHitBox)
+        throw new Error(`${builtin.id}/${file}: missing viewBox/base hitbox`);
       const mini = state.startsWith("mini-");
       const edges = mini ? ["right", "left"] : [null];
 
@@ -353,16 +365,18 @@ async function auditTheme(win, builtin) {
           state,
         });
         if (
-          !descriptor
-          || descriptor.visibility === "hidden"
-          || !descriptor.followTarget
-          || !descriptor.staticFrame
-        ) continue;
+          !descriptor ||
+          descriptor.visibility === "hidden" ||
+          !descriptor.followTarget ||
+          !descriptor.staticFrame
+        )
+          continue;
         const matrices = await matricesFor(file, descriptor.followTarget.id);
         const authored = descriptor.hitBoxPadding || emptyPadding();
-        const measuredByTheme = slotAudit.slot === "mouth"
-          ? BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING
-          : BUILTIN_ACCESSORY_MOTION_PADDING;
+        const measuredByTheme =
+          slotAudit.slot === "mouth"
+            ? BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING
+            : BUILTIN_ACCESSORY_MOTION_PADDING;
         const measured = (measuredByTheme[builtin.id] || {})[file] || emptyPadding();
         const configured = maxPadding(authored, measured);
         const required = emptyPadding();
@@ -388,7 +402,10 @@ async function auditTheme(win, builtin) {
             mediaOffset: { x: 0, y: 0 },
             stageSize: { width: 1000, height: 1000 },
           });
-          if (!layout) throw new Error(`${builtin.id}/${file}/${accessory.id}: dynamic layout rejected sampled CTM`);
+          if (!layout)
+            throw new Error(
+              `${builtin.id}/${file}/${accessory.id}: dynamic layout rejected sampled CTM`
+            );
           const b = layout.bounds;
           required.left = Math.max(required.left, staticRect.left - b.x);
           required.top = Math.max(required.top, staticRect.top - b.y);
@@ -396,73 +413,79 @@ async function auditTheme(win, builtin) {
           required.bottom = Math.max(required.bottom, b.y + b.height - staticRect.bottom);
 
           for (const edge of edges) {
-          // Same rule the renderer applies and reports; do not re-derive it
-          // here, or the audit certifies a facing production never produces.
-          const mirrorX = isAccessoryMirrored(state, {
-            miniLeftFlip: edge === "left",
-            miniFlipAssets: !!(theme.miniMode && theme.miniMode.flipAssets),
-            inMiniMode: mini,
-            miniPreEntryMode: false,
-            hasRoamVisual: false,
-            roamHeadingLeft: false,
-            roamFlipAssets: false,
-          });
-          const slotPayloads = slotAudit.slot === "head"
-            ? { head: payload, mouth: null }
-            : { head: null, mouth: payload };
-          const hitBox = resolveAccessoryAwareHitBox(
-            theme,
-            state,
-            file,
-            baseHitBox,
-            slotPayloads,
-            { viewBox, mirrorX }
-          );
-          let finalHit = hitGeometry.getHitRectScreen(
-            theme,
-            LARGE_SCREEN_BOUNDS,
-            state,
-            file,
-            hitBox,
-            { padX: mini ? MINI_PAD_X : 0, padY: mini ? MINI_PAD_Y : 0 }
-          );
-          if (!finalHit) throw new Error(`${builtin.id}/${file}/${accessory.id}: screen hit projection failed`);
-          finalHit = outwardRound(finalHit);
-
-          let visibleThemeRect = {
-            x: b.x,
-            y: b.y,
-            width: b.width,
-            height: b.height,
-          };
-          if (mirrorX) visibleThemeRect = mirrorRectX(visibleThemeRect, viewBox);
-          visibleThemeRect = intersectThemeRect(visibleThemeRect, viewBox);
-          if (!visibleThemeRect) continue;
-          let visibleScreenRect = projectThemeRectToScreen(theme, state, file, visibleThemeRect);
-          if (!visibleScreenRect) throw new Error(`${builtin.id}/${file}/${accessory.id}: sampled screen projection failed`);
-
-          if (mini) {
-            const clipped = clipMiniAtSyntheticSeam(finalHit, visibleScreenRect, edge);
-            finalHit = clipped.hit;
-            visibleScreenRect = clipped.actual;
-          }
-
-          if (!screenFailure && !containsScreenRect(finalHit, visibleScreenRect)) {
-            screenFailure = (
-              `${builtin.id}/${slotAudit.slot}/${file}/${accessory.id}${edge ? `/${edge}` : ""} final-screen miss: `
-              + `hit=${JSON.stringify(finalHit)} actual=${JSON.stringify(visibleScreenRect)}`
+            // Same rule the renderer applies and reports; do not re-derive it
+            // here, or the audit certifies a facing production never produces.
+            const mirrorX = isAccessoryMirrored(state, {
+              miniLeftFlip: edge === "left",
+              miniFlipAssets: !!(theme.miniMode && theme.miniMode.flipAssets),
+              inMiniMode: mini,
+              miniPreEntryMode: false,
+              hasRoamVisual: false,
+              roamHeadingLeft: false,
+              roamFlipAssets: false,
+            });
+            const slotPayloads =
+              slotAudit.slot === "head"
+                ? { head: payload, mouth: null }
+                : { head: null, mouth: payload };
+            const hitBox = resolveAccessoryAwareHitBox(
+              theme,
+              state,
+              file,
+              baseHitBox,
+              slotPayloads,
+              { viewBox, mirrorX }
             );
+            let finalHit = hitGeometry.getHitRectScreen(
+              theme,
+              LARGE_SCREEN_BOUNDS,
+              state,
+              file,
+              hitBox,
+              { padX: mini ? MINI_PAD_X : 0, padY: mini ? MINI_PAD_Y : 0 }
+            );
+            if (!finalHit)
+              throw new Error(
+                `${builtin.id}/${file}/${accessory.id}: screen hit projection failed`
+              );
+            finalHit = outwardRound(finalHit);
+
+            let visibleThemeRect = {
+              x: b.x,
+              y: b.y,
+              width: b.width,
+              height: b.height,
+            };
+            if (mirrorX) visibleThemeRect = mirrorRectX(visibleThemeRect, viewBox);
+            visibleThemeRect = intersectThemeRect(visibleThemeRect, viewBox);
+            if (!visibleThemeRect) continue;
+            let visibleScreenRect = projectThemeRectToScreen(theme, state, file, visibleThemeRect);
+            if (!visibleScreenRect)
+              throw new Error(
+                `${builtin.id}/${file}/${accessory.id}: sampled screen projection failed`
+              );
+
+            if (mini) {
+              const clipped = clipMiniAtSyntheticSeam(finalHit, visibleScreenRect, edge);
+              finalHit = clipped.hit;
+              visibleScreenRect = clipped.actual;
+            }
+
+            if (!screenFailure && !containsScreenRect(finalHit, visibleScreenRect)) {
+              screenFailure =
+                `${builtin.id}/${slotAudit.slot}/${file}/${accessory.id}${edge ? `/${edge}` : ""} final-screen miss: ` +
+                `hit=${JSON.stringify(finalHit)} actual=${JSON.stringify(visibleScreenRect)}`;
+            }
           }
         }
-      }
         if (screenFailure) failures.push(screenFailure);
         // A pointer-driven visual that measured no horizontal travel means the
         // probes never engaged — which reads identically to "this animation barely
         // moves" and silently certifies a far-too-small envelope.
         if (POINTER_DRIVEN.has(file) && required.left < 1 && required.right < 1) {
           failures.push(
-            `${builtin.id}/${slotAudit.slot}/${file}: pointer probes produced no rotation `
-            + `(required=${JSON.stringify(required)}) — the sweep measured the idle subspace only`
+            `${builtin.id}/${slotAudit.slot}/${file}: pointer probes produced no rotation ` +
+              `(required=${JSON.stringify(required)}) — the sweep measured the idle subspace only`
           );
         }
 
@@ -470,15 +493,15 @@ async function auditTheme(win, builtin) {
           const need = Math.max(0, required[side]);
           if (need > configured[side] + MOTION_EPSILON) {
             failures.push(
-              `${builtin.id}/${slotAudit.slot}/${file}/${accessory.id} ${side}: `
-              + `need ${need.toFixed(3)}, configured ${configured[side].toFixed(3)}`
+              `${builtin.id}/${slotAudit.slot}/${file}/${accessory.id} ${side}: ` +
+                `need ${need.toFixed(3)}, configured ${configured[side].toFixed(3)}`
             );
           }
         }
         process.stdout.write(
-          `${builtin.id}/${slotAudit.slot}/${file}/${accessory.id}: `
-          + `samples=${matrices.length} required=${JSON.stringify(required)} `
-          + `configured=${JSON.stringify(configured)}\n`
+          `${builtin.id}/${slotAudit.slot}/${file}/${accessory.id}: ` +
+            `samples=${matrices.length} required=${JSON.stringify(required)} ` +
+            `configured=${JSON.stringify(configured)}\n`
         );
       }
     }
@@ -496,16 +519,17 @@ async function main() {
   });
   const failures = [];
   try {
-    for (const builtin of BUILTINS) failures.push(...await auditTheme(win, builtin));
+    for (const builtin of BUILTINS) failures.push(...(await auditTheme(win, builtin)));
   } finally {
     if (!win.isDestroyed()) win.destroy();
   }
-  if (failures.length > 0) throw new Error(`Accessory motion audit failed:\n${failures.join("\n")}`);
+  if (failures.length > 0)
+    throw new Error(`Accessory motion audit failed:\n${failures.join("\n")}`);
 }
 
 main()
   .then(() => app.quit())
   .catch((err) => {
-    console.error(err && err.stack || err);
+    console.error((err && err.stack) || err);
     app.exit(1);
   });

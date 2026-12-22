@@ -10,7 +10,11 @@ const {
   unregisterReasonixHooks,
   __test,
 } = require("../hooks/reasonix-install");
-const { decodeWindowsEncodedCommand, extractExistingNodeBinFromCommands, formatNodeHookCommand } = require("../hooks/json-utils");
+const {
+  decodeWindowsEncodedCommand,
+  extractExistingNodeBinFromCommands,
+  formatNodeHookCommand,
+} = require("../hooks/json-utils");
 
 const tempDirs = [];
 
@@ -45,7 +49,11 @@ describe("Reasonix hook installer", () => {
       path.join(userHomeDir, "AppData", "Roaming", "reasonix")
     );
     assert.strictEqual(
-      __test.resolveReasonixHome({ platform: "win32", env: { REASONIX_HOME: "~/portable-reasonix" }, userHomeDir }),
+      __test.resolveReasonixHome({
+        platform: "win32",
+        env: { REASONIX_HOME: "~/portable-reasonix" },
+        userHomeDir,
+      }),
       path.resolve(userHomeDir, "portable-reasonix")
     );
   });
@@ -126,7 +134,7 @@ describe("Reasonix hook installer", () => {
       assert.deepStrictEqual(
         require("../hooks/reasonix-install").resolveReasonixConfigTargets(options),
         [],
-        configuredHome,
+        configuredHome
       );
     }
   });
@@ -140,7 +148,7 @@ describe("Reasonix hook installer", () => {
         userHomeDir,
         env: { REASONIX_HOME: "$PORTABLE/reasonix", PORTABLE: portable },
       }),
-      path.join(portable, "reasonix"),
+      path.join(portable, "reasonix")
     );
     assert.strictEqual(
       __test.resolveReasonixHome({
@@ -148,7 +156,7 @@ describe("Reasonix hook installer", () => {
         userHomeDir,
         env: { REASONIX_HOME: "${MISSING:-fallback}/reasonix" },
       }),
-      path.resolve("fallback/reasonix"),
+      path.resolve("fallback/reasonix")
     );
   });
 
@@ -238,9 +246,12 @@ describe("Reasonix hook installer", () => {
     const legacySettings = path.join(userHomeDir, ".reasonix", "settings.json");
     fs.mkdirSync(currentHome, { recursive: true });
     fs.mkdirSync(path.dirname(legacySettings), { recursive: true });
-    fs.writeFileSync(legacySettings, JSON.stringify({
-      hooks: { Stop: [{ match: "*", command: "echo user-hook" }] },
-    }));
+    fs.writeFileSync(
+      legacySettings,
+      JSON.stringify({
+        hooks: { Stop: [{ match: "*", command: "echo user-hook" }] },
+      })
+    );
 
     registerReasonixHooks({
       silent: true,
@@ -254,9 +265,11 @@ describe("Reasonix hook installer", () => {
     assert.ok(!fs.existsSync(path.join(currentHome, "settings.json")));
     const stopCommands = readJson(legacySettings).hooks.Stop.map((entry) => entry.command);
     assert.ok(stopCommands.includes("echo user-hook"));
-    assert.ok(stopCommands.some((command) =>
-      (decodeWindowsEncodedCommand(command) || command).includes(MARKER)
-    ));
+    assert.ok(
+      stopCommands.some((command) =>
+        (decodeWindowsEncodedCommand(command) || command).includes(MARKER)
+      )
+    );
   });
 
   it("installs all hook events with reasonix-hook.js marker", () => {
@@ -330,15 +343,18 @@ describe("Reasonix hook installer", () => {
       "C:/old-clawd/hooks/reasonix-hook.js",
       { ...options, windowsWrapper: "encoded" }
     );
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      hooks: {
-        Stop: [
-          { match: "*", command: staleCommand },
-          { match: "*", command: "echo user-hook" },
-          { match: "*", command: staleCommand },
-        ],
-      },
-    }));
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            { match: "*", command: staleCommand },
+            { match: "*", command: "echo user-hook" },
+            { match: "*", command: staleCommand },
+          ],
+        },
+      })
+    );
 
     const result = registerReasonixHooks(options);
 
@@ -363,11 +379,10 @@ describe("Reasonix hook installer", () => {
   it("uses the exact absolute Node directly when Windows paths need no quotes", () => {
     const nodeBin = "C:\\nodejs\\node.exe";
     const scriptPath = "C:/hooks/reasonix-hook.js";
-    const command = __test.buildReasonixHookCommand(
-      nodeBin,
-      scriptPath,
-      { platform: "win32", powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" }
-    );
+    const command = __test.buildReasonixHookCommand(nodeBin, scriptPath, {
+      platform: "win32",
+      powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    });
 
     assert.strictEqual(command, `${nodeBin} ${scriptPath} --clawd-reasonix-hook=${MARKER}`);
   });
@@ -375,11 +390,10 @@ describe("Reasonix hook installer", () => {
   it("preserves the encoded fallback when quoted Node paths cannot be resolved", () => {
     const nodeBin = "C:\\Program Files\\nodejs\\node.exe";
     const scriptPath = "D:/clawd/Clawd on Desk/resources/hooks/reasonix-hook.js";
-    const command = __test.buildReasonixHookCommand(
-      nodeBin,
-      scriptPath,
-      { platform: "win32", powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" }
-    );
+    const command = __test.buildReasonixHookCommand(nodeBin, scriptPath, {
+      platform: "win32",
+      powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    });
 
     assert.ok(
       command.includes("-EncodedCommand"),
@@ -396,11 +410,10 @@ describe("Reasonix hook installer", () => {
   it("preserves the encoded fallback when quoted script paths cannot be resolved", () => {
     const nodeBin = "C:\\nodejs\\node.exe";
     const scriptPath = "D:/Clawd on Desk/hooks/reasonix-hook.js";
-    const command = __test.buildReasonixHookCommand(
-      nodeBin,
-      scriptPath,
-      { platform: "win32", powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" }
-    );
+    const command = __test.buildReasonixHookCommand(nodeBin, scriptPath, {
+      platform: "win32",
+      powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+    });
 
     assert.ok(command.includes("-EncodedCommand"));
     const decoded = decodeWindowsEncodedCommand(command);
@@ -424,13 +437,14 @@ describe("Reasonix hook installer", () => {
   it("uninstall removes only Clawd entries", () => {
     const homeDir = makeTempHome();
     const settingsPath = path.join(homeDir, ".reasonix", "settings.json");
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      hooks: {
-        Stop: [
-          { match: "*", command: "echo user-hook" },
-        ],
-      },
-    }));
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        hooks: {
+          Stop: [{ match: "*", command: "echo user-hook" }],
+        },
+      })
+    );
 
     registerReasonixHooks({ silent: true, homeDir, nodeBin: "/usr/local/bin/node" });
 
@@ -452,14 +466,17 @@ describe("Reasonix hook installer", () => {
     const clawdCommand = '"D:\\npm\\node.exe" "D:/Clawd on Desk/hooks/reasonix-hook.js"';
     for (const settingsPath of [currentSettings, legacySettings]) {
       fs.mkdirSync(path.dirname(settingsPath), { recursive: true });
-      fs.writeFileSync(settingsPath, JSON.stringify({
-        hooks: {
-          Stop: [
-            { match: "*", command: clawdCommand },
-            { match: "*", command: "echo user-hook" },
-          ],
-        },
-      }));
+      fs.writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          hooks: {
+            Stop: [
+              { match: "*", command: clawdCommand },
+              { match: "*", command: "echo user-hook" },
+            ],
+          },
+        })
+      );
     }
 
     const result = unregisterReasonixHooks({
@@ -489,14 +506,17 @@ describe("Reasonix hook installer", () => {
     fs.mkdirSync(path.dirname(currentSettings), { recursive: true });
     fs.writeFileSync(currentSettings, "{ invalid json", "utf8");
     fs.mkdirSync(path.dirname(legacySettings), { recursive: true });
-    fs.writeFileSync(legacySettings, JSON.stringify({
-      hooks: {
-        Stop: [
-          { match: "*", command: 'node "C:/clawd/hooks/reasonix-hook.js"' },
-          { match: "*", command: "echo user-hook" },
-        ],
-      },
-    }));
+    fs.writeFileSync(
+      legacySettings,
+      JSON.stringify({
+        hooks: {
+          Stop: [
+            { match: "*", command: 'node "C:/clawd/hooks/reasonix-hook.js"' },
+            { match: "*", command: "echo user-hook" },
+          ],
+        },
+      })
+    );
 
     const result = unregisterReasonixHooks({
       silent: true,

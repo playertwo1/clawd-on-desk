@@ -32,7 +32,9 @@ function makeFakeServerFactory({ occupied = [] } = {}) {
         server.emit("listening");
       });
     };
-    server.close = function close() { server.listening = false; };
+    server.close = function close() {
+      server.listening = false;
+    };
     server.address = function address() {
       return server.listening
         ? { address: "127.0.0.1", port: listenCalls[listenCalls.length - 1] || 45000 }
@@ -95,9 +97,13 @@ test("startHttpServer resolves null when listen() throws synchronously", async (
   // .catch() the returned Promise.
   function createHttpServer() {
     const server = new EventEmitter();
-    server.listen = function listen() { throw new Error("EINVAL: invalid listen args"); };
+    server.listen = function listen() {
+      throw new Error("EINVAL: invalid listen args");
+    };
     server.close = function close() {};
-    server.address = function address() { return null; };
+    server.address = function address() {
+      return null;
+    };
     return server;
   }
   const api = initServer({

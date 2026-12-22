@@ -9,14 +9,20 @@ describe("CodexSubagentClassifier", () => {
   it("registers root and subagent sessions from session metadata", () => {
     const classifier = new CodexSubagentClassifier();
 
-    assert.strictEqual(classifier.registerSession("codex:root", {
-      sessionMeta: { source: "cli" },
-    }), "root");
+    assert.strictEqual(
+      classifier.registerSession("codex:root", {
+        sessionMeta: { source: "cli" },
+      }),
+      "root"
+    );
     assert.strictEqual(classifier.classify("codex:root"), "root");
 
-    assert.strictEqual(classifier.registerSession("codex:sub", {
-      sessionMeta: { source: { subagent: { thread_spawn: { agent_role: "explorer" } } } },
-    }), "subagent");
+    assert.strictEqual(
+      classifier.registerSession("codex:sub", {
+        sessionMeta: { source: { subagent: { thread_spawn: { agent_role: "explorer" } } } },
+      }),
+      "subagent"
+    );
     assert.strictEqual(classifier.classify("codex:sub"), "subagent");
   });
 
@@ -30,21 +36,30 @@ describe("CodexSubagentClassifier", () => {
     const classifier = new CodexSubagentClassifier();
 
     classifier.registerSession("codex:s1", { sessionMeta: {} });
-    assert.strictEqual(classifier.registerSession("codex:s1", {
-      sessionMeta: { source: "cli" },
-    }), "root");
-    assert.strictEqual(classifier.registerSession("codex:s1", {
-      hookRole: "subagent",
-    }), "subagent");
+    assert.strictEqual(
+      classifier.registerSession("codex:s1", {
+        sessionMeta: { source: "cli" },
+      }),
+      "root"
+    );
+    assert.strictEqual(
+      classifier.registerSession("codex:s1", {
+        hookRole: "subagent",
+      }),
+      "subagent"
+    );
   });
 
   it("does not downgrade subagent sessions to root", () => {
     const classifier = new CodexSubagentClassifier();
 
     classifier.registerSession("codex:s1", { hookRole: "subagent" });
-    assert.strictEqual(classifier.registerSession("codex:s1", {
-      sessionMeta: { source: "cli" },
-    }), "subagent");
+    assert.strictEqual(
+      classifier.registerSession("codex:s1", {
+        sessionMeta: { source: "cli" },
+      }),
+      "subagent"
+    );
     assert.strictEqual(classifier.classify("codex:s1"), "subagent");
   });
 

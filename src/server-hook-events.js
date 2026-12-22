@@ -17,9 +17,10 @@ function normalizeHookEventIdentity(identity) {
   if (identity && identity.rejected === true) {
     return {
       agentId: REJECTED_CUSTOM_AGENT_ID,
-      rawAgentId: typeof identity.rawAgentId === "string"
-        ? identity.rawAgentId.slice(0, MAX_REJECTED_AGENT_ID_LENGTH)
-        : undefined,
+      rawAgentId:
+        typeof identity.rawAgentId === "string"
+          ? identity.rawAgentId.slice(0, MAX_REJECTED_AGENT_ID_LENGTH)
+          : undefined,
     };
   }
   if (!identity || typeof identity.agentId !== "string" || !identity.agentId) return null;
@@ -28,9 +29,7 @@ function normalizeHookEventIdentity(identity) {
 
 function normalizeHookEventType(data, route) {
   if (route === "permission") return "PermissionRequest";
-  return data && typeof data.event === "string" && data.event
-    ? data.event
-    : null;
+  return data && typeof data.event === "string" && data.event ? data.event : null;
 }
 
 function recordHookEventInBuffer(buffer, identity, data, route, outcome, options = {}) {
@@ -48,9 +47,10 @@ function recordHookEventInBuffer(buffer, identity, data, route, outcome, options
       outcome,
       ...(rawAgentId ? { rawAgentId } : {}),
     };
-    const ringSize = Number.isInteger(options.ringSize) && options.ringSize > 0
-      ? options.ringSize
-      : HOOK_EVENT_RING_SIZE_PER_AGENT;
+    const ringSize =
+      Number.isInteger(options.ringSize) && options.ringSize > 0
+        ? options.ringSize
+        : HOOK_EVENT_RING_SIZE_PER_AGENT;
     const list = buffer.get(agentId) || [];
     list.push(event);
     while (list.length > ringSize) list.shift();
@@ -67,7 +67,7 @@ function getRecentHookEventsFromBuffer(buffer, options = {}) {
   const agentId = typeof options.agentId === "string" && options.agentId ? options.agentId : null;
   const source = agentId ? [buffer.get(agentId) || []] : [...buffer.values()];
   return source
-    .flatMap((events) => Array.isArray(events) ? events : [])
+    .flatMap((events) => (Array.isArray(events) ? events : []))
     .filter((event) => !since || event.timestamp >= since)
     .map((event) => ({ ...event }))
     .sort((a, b) => a.timestamp - b.timestamp);
@@ -78,10 +78,10 @@ function createSingleRequestHookEventRecorder(recordFn, identity, data, defaultR
   function record(route, outcome) {
     const routeToUse = route || defaultRoute;
     if (
-      recorded
-      || typeof recordFn !== "function"
-      || !HOOK_EVENT_ROUTES.has(routeToUse)
-      || !HOOK_EVENT_OUTCOMES.has(outcome)
+      recorded ||
+      typeof recordFn !== "function" ||
+      !HOOK_EVENT_ROUTES.has(routeToUse) ||
+      !HOOK_EVENT_OUTCOMES.has(outcome)
     ) {
       // Invalid route/outcome values stay no-op without consuming the single-flight slot.
       return null;
@@ -96,9 +96,8 @@ function createSingleRequestHookEventRecorder(recordFn, identity, data, defaultR
     droppedByDnd: (route) => record(route, "dropped-by-dnd"),
     droppedInvalidAgent: (route) => record(route, "dropped-invalid-agent"),
     droppedUnsupported: (route) => record(route, "dropped-unsupported"),
-    acceptedUnlessDnd: (dropForDnd, route) => (
-      dropForDnd ? record(route, "dropped-by-dnd") : record(route, "accepted")
-    ),
+    acceptedUnlessDnd: (dropForDnd, route) =>
+      dropForDnd ? record(route, "dropped-by-dnd") : record(route, "accepted"),
   };
 }
 

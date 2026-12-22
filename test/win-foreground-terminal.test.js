@@ -6,10 +6,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
 const { createForegroundWindowsTerminalProbe } = require("../src/win-foreground-terminal");
-const {
-  WINDOWS_TERMINAL_WINDOW_CLASS,
-  WINDOWS_TERMINAL_PROCESS_NAMES,
-} = require("../hooks/shared-process");
+const { WINDOWS_TERMINAL_WINDOW_CLASS } = require("../hooks/shared-process");
 
 // A koffi stand-in mirroring the real ABI shape this module declares:
 // user32!GetForegroundWindow/GetAncestor/GetClassNameW/GetWindowThreadProcessId,
@@ -43,7 +40,9 @@ function fakeKoffi(behavior) {
                 if (b.classNameThrows) throw new Error("GetClassNameW boom");
                 const cls = b.className || "";
                 for (let i = 0; i < cls.length && i < maxCount; i++) buf[i] = cls.charCodeAt(i);
-                return b.classLenOverride !== undefined ? b.classLenOverride : Math.min(cls.length, maxCount);
+                return b.classLenOverride !== undefined
+                  ? b.classLenOverride
+                  : Math.min(cls.length, maxCount);
               };
             }
             if (signature.includes("GetWindowThreadProcessId")) {
@@ -93,7 +92,11 @@ function fakeKoffi(behavior) {
 
 describe("createForegroundWindowsTerminalProbe — platform / init gating", () => {
   it("returns a constant-null probe off Windows and never touches koffi", () => {
-    const koffi = { load() { throw new Error("must not be called off Windows"); } };
+    const koffi = {
+      load() {
+        throw new Error("must not be called off Windows");
+      },
+    };
     const probe = createForegroundWindowsTerminalProbe({ isWin: false, koffi });
     assert.strictEqual(typeof probe, "function");
     assert.strictEqual(probe(), null);
@@ -104,8 +107,15 @@ describe("createForegroundWindowsTerminalProbe — platform / init gating", () =
     let reported = null;
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
-      koffi: { load() { throw new Error("user32 unavailable"); } },
-      onError: (err) => { calls++; reported = err; },
+      koffi: {
+        load() {
+          throw new Error("user32 unavailable");
+        },
+      },
+      onError: (err) => {
+        calls++;
+        reported = err;
+      },
     });
     assert.strictEqual(probe(), null);
     assert.strictEqual(calls, 1, "onError must fire exactly once for an init failure");
@@ -127,7 +137,9 @@ describe("createForegroundWindowsTerminalProbe — platform / init gating", () =
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
       koffi: badKoffi,
-      onError: () => { calls++; },
+      onError: () => {
+        calls++;
+      },
     });
     assert.strictEqual(probe(), null);
     assert.strictEqual(calls, 1);
@@ -137,10 +149,18 @@ describe("createForegroundWindowsTerminalProbe — platform / init gating", () =
     let calls = 0;
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
-      koffi: { load() { throw new Error("nope"); } },
-      onError: () => { calls++; },
+      koffi: {
+        load() {
+          throw new Error("nope");
+        },
+      },
+      onError: () => {
+        calls++;
+      },
     });
-    probe(); probe(); probe();
+    probe();
+    probe();
+    probe();
     assert.strictEqual(calls, 1);
   });
 });
@@ -151,7 +171,9 @@ describe("createForegroundWindowsTerminalProbe — happy path", () => {
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
       koffi: fakeKoffi({}),
-      onError: () => { onErrorCalls++; },
+      onError: () => {
+        onErrorCalls++;
+      },
     });
     const result = probe();
     assert.strictEqual(result, "12345");
@@ -162,7 +184,9 @@ describe("createForegroundWindowsTerminalProbe — happy path", () => {
   it("accepts the WindowsTerminalPreview.exe process name case-insensitively", () => {
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
-      koffi: fakeKoffi({ imagePath: "C:\\Program Files\\WindowsTerminal\\WindowsTerminalPreview.EXE" }),
+      koffi: fakeKoffi({
+        imagePath: "C:\\Program Files\\WindowsTerminal\\WindowsTerminalPreview.EXE",
+      }),
     });
     assert.strictEqual(probe(), "12345");
   });
@@ -197,7 +221,9 @@ describe("createForegroundWindowsTerminalProbe — expected misses (no onError)"
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
       koffi: fakeKoffi(behaviorOverrides),
-      onError: () => { onErrorCalls++; },
+      onError: () => {
+        onErrorCalls++;
+      },
     });
     assert.strictEqual(probe(), null);
     assert.strictEqual(onErrorCalls, 0, "an expected miss must never call onError");
@@ -237,8 +263,12 @@ describe("createForegroundWindowsTerminalProbe — expected misses (no onError)"
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
       koffi: fakeKoffi({ classNameThrows: true }),
-      onError: () => { initErrors++; },
-      onCallError: () => { callErrors++; },
+      onError: () => {
+        initErrors++;
+      },
+      onCallError: () => {
+        callErrors++;
+      },
     });
     assert.strictEqual(probe(), null);
     assert.strictEqual(initErrors, 0);
@@ -249,7 +279,11 @@ describe("createForegroundWindowsTerminalProbe — expected misses (no onError)"
     const koffi = fakeKoffi({ queryImageThrows: true });
     const probe = createForegroundWindowsTerminalProbe({ isWin: true, koffi });
     assert.strictEqual(probe(), null);
-    assert.strictEqual(koffi.__behavior.closeHandleCalls, 1, "CloseHandle must run even when the query throws");
+    assert.strictEqual(
+      koffi.__behavior.closeHandleCalls,
+      1,
+      "CloseHandle must run even when the query throws"
+    );
   });
 });
 
@@ -280,7 +314,9 @@ describe("createForegroundWindowsTerminalProbe — path.win32.basename usage", (
     // must succeed even when the unit test itself runs on a POSIX host.
     const probe = createForegroundWindowsTerminalProbe({
       isWin: true,
-      koffi: fakeKoffi({ imagePath: "C:\\Users\\tester\\AppData\\Local\\Microsoft\\WindowsApps\\WindowsTerminal.exe" }),
+      koffi: fakeKoffi({
+        imagePath: "C:\\Users\\tester\\AppData\\Local\\Microsoft\\WindowsApps\\WindowsTerminal.exe",
+      }),
     });
     assert.strictEqual(probe(), "12345");
   });
@@ -309,32 +345,38 @@ try {
   koffiAvailable = false;
 }
 
-describe(
-  "createForegroundWindowsTerminalProbe — Windows ABI smoke",
-  { skip: process.platform !== "win32" || !koffiAvailable },
-  () => {
-    it("really calls GetForegroundWindow + GetClassNameW (+ the rest of the chain) without throwing", () => {
-      let onErrorCalls = 0;
-      const probe = createForegroundWindowsTerminalProbe({
-        onError: () => { onErrorCalls++; },
-      });
-      let result;
-      assert.doesNotThrow(() => { result = probe(); });
-      // The foreground window during a test run is not guaranteed to be
-      // Windows Terminal, so the only assertable invariant is the return
-      // contract: null, or a positive base-10 HWND string.
-      assert.ok(
-        result === null || /^[1-9]\d*$/.test(result),
-        `expected null or a decimal HWND string, got ${JSON.stringify(result)}`
-      );
-      assert.strictEqual(onErrorCalls, 0, "the real ABI must init cleanly on this machine (koffi 2.15.2 confirmed available)");
+describe("createForegroundWindowsTerminalProbe — Windows ABI smoke", {
+  skip: process.platform !== "win32" || !koffiAvailable,
+}, () => {
+  it("really calls GetForegroundWindow + GetClassNameW (+ the rest of the chain) without throwing", () => {
+    let onErrorCalls = 0;
+    const probe = createForegroundWindowsTerminalProbe({
+      onError: () => {
+        onErrorCalls++;
+      },
     });
+    let result;
+    assert.doesNotThrow(() => {
+      result = probe();
+    });
+    // The foreground window during a test run is not guaranteed to be
+    // Windows Terminal, so the only assertable invariant is the return
+    // contract: null, or a positive base-10 HWND string.
+    assert.ok(
+      result === null || /^[1-9]\d*$/.test(result),
+      `expected null or a decimal HWND string, got ${JSON.stringify(result)}`
+    );
+    assert.strictEqual(
+      onErrorCalls,
+      0,
+      "the real ABI must init cleanly on this machine (koffi 2.15.2 confirmed available)"
+    );
+  });
 
-    it("calling it repeatedly is stable and side-effect free (no handle leak crash)", () => {
-      const probe = createForegroundWindowsTerminalProbe({});
-      for (let i = 0; i < 20; i++) {
-        assert.doesNotThrow(() => probe());
-      }
-    });
-  }
-);
+  it("calling it repeatedly is stable and side-effect free (no handle leak crash)", () => {
+    const probe = createForegroundWindowsTerminalProbe({});
+    for (let i = 0; i < 20; i++) {
+      assert.doesNotThrow(() => probe());
+    }
+  });
+});

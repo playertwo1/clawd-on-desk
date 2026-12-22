@@ -7,7 +7,9 @@ const os = require("node:os");
 const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
-test("browser permission POST has no approval UI; native A/B decisions stay separate", { timeout: 35000 }, (t) => {
+test("browser permission POST has no approval UI; native A/B decisions stay separate", {
+  timeout: 35000,
+}, (t) => {
   if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
     return t.skip("Electron permission smoke needs an X11/Wayland display");
   }
@@ -23,8 +25,12 @@ test("browser permission POST has no approval UI; native A/B decisions stay sepa
   // Match the other Electron fixtures on Ubuntu CI, where the workspace's
   // Chromium setuid helper cannot satisfy the sandbox ownership contract.
   if (process.platform === "linux") args.push("--no-sandbox");
-  const result = spawnSync(require("electron"), args,
-    { env, encoding: "utf8", timeout: 30000, windowsHide: true });
+  const result = spawnSync(require("electron"), args, {
+    env,
+    encoding: "utf8",
+    timeout: 30000,
+    windowsHide: true,
+  });
   assert.ifError(result.error);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /PERMISSION_INGRESS_ELECTRON_OK/);

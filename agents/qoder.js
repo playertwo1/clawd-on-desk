@@ -16,7 +16,14 @@ module.exports = {
   // deliberately watches only the CLI names — an idle open IDE must not look
   // like active agent work.
   processNames: {
-    win: ["qoder.exe", "qodercli.exe", "qoder-cli.exe", "qoder cn.exe", "qodercn.exe", "qoderclicn.exe"],
+    win: [
+      "qoder.exe",
+      "qodercli.exe",
+      "qoder-cli.exe",
+      "qoder cn.exe",
+      "qodercn.exe",
+      "qoderclicn.exe",
+    ],
     mac: ["qoder", "qodercli", "qoder-cli", "qoder cn", "qodercn", "qoderclicn"],
     linux: ["qoder", "qodercli", "qoder-cli", "qoder cn", "qodercn", "qoderclicn"],
   },

@@ -122,7 +122,9 @@ function createDashboardHost(config = {}) {
       const contents = view && view.webContents;
       if (!contents) return;
       if (typeof contents.isDestroyed === "function" && contents.isDestroyed()) return;
-      try { contents.close(); } catch {}
+      try {
+        contents.close();
+      } catch {}
     },
   };
 }

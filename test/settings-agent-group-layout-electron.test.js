@@ -7,10 +7,17 @@ const fs = require("node:fs");
 const os = require("node:os");
 const { spawnSync } = require("node:child_process");
 
-test("agent card group labels clear their rows in every language under the real Settings CSS", { timeout: 45_000 }, (t) => {
+test("agent card group labels clear their rows in every language under the real Settings CSS", {
+  timeout: 45_000,
+}, (t) => {
   let executable;
-  try { executable = require("electron"); } catch { /* Optional local dependency. */ }
-  if (typeof executable !== "string" || !executable) return t.skip("Electron executable is not installed");
+  try {
+    executable = require("electron");
+  } catch {
+    /* Optional local dependency. */
+  }
+  if (typeof executable !== "string" || !executable)
+    return t.skip("Electron executable is not installed");
   if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
     return t.skip("Electron layout audit needs a display (CI can use xvfb-run)");
   }
@@ -36,7 +43,11 @@ test("agent card group labels clear their rows in every language under the real 
     assert.ok(path.basename(profile).startsWith("clawd-agent-group-layout-"));
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 3 });
   }
-  assert.equal(result.status, 0,
-    [result.error && result.error.message, result.stdout, result.stderr].filter(Boolean).join("\n")
-      || `Electron exited ${result.status}`);
+  assert.equal(
+    result.status,
+    0,
+    [result.error && result.error.message, result.stdout, result.stderr]
+      .filter(Boolean)
+      .join("\n") || `Electron exited ${result.status}`
+  );
 });

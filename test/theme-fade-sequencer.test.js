@@ -171,7 +171,9 @@ describe("theme fade sequencer", () => {
   });
 
   it("uses fallback if fade-out never settles", async () => {
-    const { animations, renderWin, sequencer, timers } = createHarness({ autoResolveAnimation: false });
+    const { animations, renderWin, sequencer, timers } = createHarness({
+      autoResolveAnimation: false,
+    });
     const events = [];
 
     sequencer.run({
@@ -191,7 +193,9 @@ describe("theme fade sequencer", () => {
   });
 
   it("does not leak prior opacity writes after mid-ramp cancellation", async () => {
-    const { animations, hitWin, renderWin, sequencer } = createHarness({ autoResolveAnimation: false });
+    const { animations, hitWin, renderWin, sequencer } = createHarness({
+      autoResolveAnimation: false,
+    });
 
     sequencer.run();
     const oldFade = animations[0];
@@ -205,7 +209,9 @@ describe("theme fade sequencer", () => {
   });
 
   it("cleanup removes listeners and clears fallback timer", async () => {
-    const { animations, hitWin, renderWin, sequencer, timers } = createHarness({ autoResolveAnimation: false });
+    const { animations, hitWin, renderWin, sequencer, timers } = createHarness({
+      autoResolveAnimation: false,
+    });
 
     sequencer.run();
     animations[0].resolve(true);
@@ -248,8 +254,11 @@ describe("theme fade sequencer restore opacity (#640)", () => {
     hitWin.webContents.emit("did-finish-load");
     await flushMicrotasks();
 
-    assert.strictEqual(animations[1].targetOpacity, 0.18,
-      "fade-in must land on the dodge baseline, not full opacity");
+    assert.strictEqual(
+      animations[1].targetOpacity,
+      0.18,
+      "fade-in must land on the dodge baseline, not full opacity"
+    );
   });
 
   it("fallback fade-in also lands on getRestoreOpacity", async () => {
@@ -298,15 +307,21 @@ describe("theme fade sequencer restore opacity (#640)", () => {
     hitWin.webContents.emit("did-finish-load");
     await flushMicrotasks();
 
-    assert.strictEqual(animations[1].targetOpacity, 1,
-      "fade-in starts toward the baseline read at start");
+    assert.strictEqual(
+      animations[1].targetOpacity,
+      1,
+      "fade-in starts toward the baseline read at start"
+    );
 
-    base = 0.18;                 // dodge engages while the fade-in is running
+    base = 0.18; // dodge engages while the fade-in is running
     animations[1].resolve(true); // fade-in loop finishes (has written 1)
     await flushMicrotasks();
 
-    assert.deepStrictEqual(renderWin.opacityWrites, [0.18],
-      "completion must re-read the baseline and converge");
+    assert.deepStrictEqual(
+      renderWin.opacityWrites,
+      [0.18],
+      "completion must re-read the baseline and converge"
+    );
   });
 
   it("does not double-write when the baseline held still through the fade-in", async () => {
@@ -324,13 +339,18 @@ describe("theme fade sequencer restore opacity (#640)", () => {
     animations[1].resolve(true);
     await flushMicrotasks();
 
-    assert.deepStrictEqual(renderWin.opacityWrites, [],
-      "an unchanged baseline needs no converge write");
+    assert.deepStrictEqual(
+      renderWin.opacityWrites,
+      [],
+      "an unchanged baseline needs no converge write"
+    );
   });
 
   it("clamps garbage restore values back to 1", async () => {
     const { animations, hitWin, renderWin, sequencer } = createHarness({
-      getRestoreOpacity: () => { throw new Error("boom"); },
+      getRestoreOpacity: () => {
+        throw new Error("boom");
+      },
     });
 
     sequencer.run();

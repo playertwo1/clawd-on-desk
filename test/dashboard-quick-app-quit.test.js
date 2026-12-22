@@ -72,22 +72,38 @@ function harness(options = {}) {
       this.closeCount = 0;
       this.focusCount = 0;
     }
-    isDestroyed() { return this.destroyed; }
-    isCrashed() { return this.crashed; }
-    send(channel, payload) { this.sent.push({ channel, payload }); }
-    focus() { this.focusCount += 1; }
-    insertCSS() { return Promise.resolve("key"); }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isCrashed() {
+      return this.crashed;
+    }
+    send(channel, payload) {
+      this.sent.push({ channel, payload });
+    }
+    focus() {
+      this.focusCount += 1;
+    }
+    insertCSS() {
+      return Promise.resolve("key");
+    }
     setZoomFactor() {}
-    loadFile() { return Promise.resolve(); }
+    loadFile() {
+      return Promise.resolve();
+    }
     close() {
       this.closeCount += 1;
       this.destroyed = true;
       for (const win of windows) {
-        win.contentView.children = win.contentView.children.filter(view => view.webContents !== this);
+        win.contentView.children = win.contentView.children.filter(
+          (view) => view.webContents !== this
+        );
       }
       this.emit("destroyed");
     }
-    once(name, callback) { this.onceCallbacks.set(name, callback); }
+    once(name, callback) {
+      this.onceCallbacks.set(name, callback);
+    }
     on(name, callback) {
       const list = this.onCallbacks.get(name) || [];
       list.push(callback);
@@ -145,26 +161,46 @@ function harness(options = {}) {
             throw Error("view cannot be attached");
           }
           self.addedViews.push(view);
-          for (const win of windows) win.contentView.children = win.contentView.children.filter(child => child !== view);
+          for (const win of windows)
+            win.contentView.children = win.contentView.children.filter((child) => child !== view);
           this.children.push(view);
         },
         removeChildView(view) {
           self.removedViews.push(view);
-          this.children = this.children.filter(child => child !== view);
+          this.children = this.children.filter((child) => child !== view);
         },
       };
       windows.push(this);
     }
-    isDestroyed() { return this.destroyed; }
-    isMinimized() { return false; }
-    isMaximized() { return false; }
-    isFullScreen() { return false; }
-    isVisible() { return this.visible; }
-    isFocused() { return this.focused; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    isMinimized() {
+      return false;
+    }
+    isMaximized() {
+      return false;
+    }
+    isFullScreen() {
+      return false;
+    }
+    isVisible() {
+      return this.visible;
+    }
+    isFocused() {
+      return this.focused;
+    }
     restore() {}
-    show() { this.visible = true; }
-    hide() { this.visible = false; this.hiddenCount += 1; }
-    focus() { this.focused = true; }
+    show() {
+      this.visible = true;
+    }
+    hide() {
+      this.visible = false;
+      this.hiddenCount += 1;
+    }
+    focus() {
+      this.focused = true;
+    }
     destroy() {
       if (this.destroyed) return;
       this.destroyed = true;
@@ -172,13 +208,28 @@ function harness(options = {}) {
       // Electron's destroy() force-closes: no `close`, only `closed`.
       this.emit("closed");
     }
-    getOpacity() { return this.opacity; }
-    setOpacity(value) { this.opacity = value; this.opacityCalls.push(value); }
-    setIgnoreMouseEvents(value) { this.ignoreMouseCalls.push(value); }
-    getContentSize() { return [this.bounds.width, this.bounds.height]; }
-    getBounds() { return { ...this.bounds }; }
-    getNormalBounds() { return { ...this.bounds }; }
-    setBounds(bounds) { this.bounds = { ...bounds }; }
+    getOpacity() {
+      return this.opacity;
+    }
+    setOpacity(value) {
+      this.opacity = value;
+      this.opacityCalls.push(value);
+    }
+    setIgnoreMouseEvents(value) {
+      this.ignoreMouseCalls.push(value);
+    }
+    getContentSize() {
+      return [this.bounds.width, this.bounds.height];
+    }
+    getBounds() {
+      return { ...this.bounds };
+    }
+    getNormalBounds() {
+      return { ...this.bounds };
+    }
+    setBounds(bounds) {
+      this.bounds = { ...bounds };
+    }
     setBackgroundColor() {}
     setMenuBarVisibility() {}
     setMinimumSize() {}
@@ -187,7 +238,9 @@ function harness(options = {}) {
       list.push(callback);
       this.onCallbacks.set(name, list);
     }
-    once(name, callback) { this.onceCallbacks.set(name, callback); }
+    once(name, callback) {
+      this.onceCallbacks.set(name, callback);
+    }
     emit(name, ...args) {
       for (const callback of this.onCallbacks.get(name) || []) callback(...args);
     }
@@ -196,7 +249,11 @@ function harness(options = {}) {
       if (this.destroyed) return true;
       this.closeEvents += 1;
       let prevented = false;
-      this.emit("close", { preventDefault() { prevented = true; } });
+      this.emit("close", {
+        preventDefault() {
+          prevented = true;
+        },
+      });
       if (prevented) {
         this.closePrevented += 1;
         return false;
@@ -256,7 +313,9 @@ function harness(options = {}) {
     dashboard,
     windows,
     quitApp,
-    setQuitting: (value) => { quitting = value; },
+    setQuitting: (value) => {
+      quitting = value;
+    },
     page: () => createdView.webContents,
     ordinary: () => windows[0] || null,
     quickWindow: () => dashboard.quick.getQuickWindow(),
@@ -327,11 +386,14 @@ test("a quit during a live borrow returns the page and un-parks before closing",
 
 test("destroying the borrowed page retires the empty Windows shell through the real owner wiring", () => {
   let nativeForeground = null;
-  const h = harness({ platform: "win32", originFocus: {
-    capture: () => "minimized-source",
-    restore: () => false,
-    holdsForeground: win => win === nativeForeground,
-  } });
+  const h = harness({
+    platform: "win32",
+    originFocus: {
+      capture: () => "minimized-source",
+      restore: () => false,
+      holdsForeground: (win) => win === nativeForeground,
+    },
+  });
   h.borrow();
   const shell = h.quickWindow();
   const ordinary = h.ordinary();
@@ -340,10 +402,18 @@ test("destroying the borrowed page retires the empty Windows shell through the r
   const focusedBefore = page.focusCount;
   page.close(); // real dashboard destroyed listener, not a direct quick-mode call
   assert.equal(page.isDestroyed(), true);
-  assert.equal(ordinary.rejectedViews.length, 2, "both native reattach and rollback rejected the dead view");
+  assert.equal(
+    ordinary.rejectedViews.length,
+    2,
+    "both native reattach and rollback rejected the dead view"
+  );
   assert.deepEqual(shell.contentView.children, []);
   assert.deepEqual(ordinary.contentView.children, []);
-  assert.equal(shell.destroyCount, 1, "pageReturned=false must not strand a proven-dead page's empty shell");
+  assert.equal(
+    shell.destroyCount,
+    1,
+    "pageReturned=false must not strand a proven-dead page's empty shell"
+  );
   assert.equal(h.quickWindow(), null);
   assert.equal(ordinary.isVisible(), false);
   assert.equal(page.focusCount, focusedBefore, "there is no page left to focus");
@@ -355,11 +425,14 @@ test("destroying the borrowed page retires the empty Windows shell through the r
 
 test("a crashed but live page cannot bypass a failed return through the real owner wiring", () => {
   let nativeForeground = null;
-  const h = harness({ platform: "win32", originFocus: {
-    capture: () => "minimized-source",
-    restore: () => false,
-    holdsForeground: win => win === nativeForeground,
-  } });
+  const h = harness({
+    platform: "win32",
+    originFocus: {
+      capture: () => "minimized-source",
+      restore: () => false,
+      holdsForeground: (win) => win === nativeForeground,
+    },
+  });
   h.borrow();
   const shell = h.quickWindow();
   const page = h.page();
@@ -371,7 +444,11 @@ test("a crashed but live page cannot bypass a failed return through the real own
   assert.equal(page.isDestroyed(), false);
   assert.equal(h.ordinary().rejectedViews.length, 2);
   assert.deepEqual(shell.contentView.children, []);
-  assert.equal(shell.destroyCount, 0, "crashed is not destroyed; the live page still needs a safe return");
+  assert.equal(
+    shell.destroyCount,
+    0,
+    "crashed is not destroyed; the live page still needs a safe return"
+  );
   assert.equal(h.quickWindow(), shell);
   assert.equal(page.focusCount, focusedBefore);
   assert.equal(h.quitApp(), true);
@@ -379,11 +456,14 @@ test("a crashed but live page cannot bypass a failed return through the real own
 
 test("a crashed but live page that returned safely still allows empty-shell retirement", () => {
   let nativeForeground = null;
-  const h = harness({ platform: "win32", originFocus: {
-    capture: () => "minimized-source",
-    restore: () => false,
-    holdsForeground: win => win === nativeForeground,
-  } });
+  const h = harness({
+    platform: "win32",
+    originFocus: {
+      capture: () => "minimized-source",
+      restore: () => false,
+      holdsForeground: (win) => win === nativeForeground,
+    },
+  });
   h.borrow();
   const shell = h.quickWindow();
   const page = h.page();
@@ -396,7 +476,11 @@ test("a crashed but live page that returned safely still allows empty-shell reti
   assert.equal(h.ordinary().rejectedViews.length, 0);
   assert.equal(h.ordinary().contentView.children[0].webContents, page);
   assert.deepEqual(shell.contentView.children, []);
-  assert.equal(shell.destroyCount, 1, "a successful return does not need the new death-proof exception");
+  assert.equal(
+    shell.destroyCount,
+    1,
+    "a successful return does not need the new death-proof exception"
+  );
   assert.equal(h.quickWindow(), null);
   assert.equal(page.focusCount, focusedBefore, "the crashed page is not focused");
   assert.equal(h.quitApp(), true);
@@ -405,11 +489,14 @@ test("a crashed but live page that returned safely still allows empty-shell reti
 test("closing the ordinary owner during a borrow cannot poison later empty-shell retirement", () => {
   // The source stays unavailable; model only the native ownership needed for
   // retirement. This test exercises the real dashboard and host teardown.
-  const h = harness({ platform: "win32", originFocus: {
-    capture: () => "minimized-source",
-    restore: () => false,
-    holdsForeground: () => true,
-  } });
+  const h = harness({
+    platform: "win32",
+    originFocus: {
+      capture: () => "minimized-source",
+      restore: () => false,
+      holdsForeground: () => true,
+    },
+  });
   const ordinary = h.openDashboard();
   h.borrow();
   const shell = h.quickWindow();
@@ -418,7 +505,11 @@ test("closing the ordinary owner during a borrow cannot poison later empty-shell
   assert.equal(ordinary.requestClose(), true);
   assert.equal(oldPage.isDestroyed(), true);
   assert.equal(oldPage.closeCount, 1);
-  assert.equal(shell.destroyCount, 1, "closing the Dashboard owner also disposes its obsolete shell");
+  assert.equal(
+    shell.destroyCount,
+    1,
+    "closing the Dashboard owner also disposes its obsolete shell"
+  );
   assert.equal(h.quickWindow(), null);
 
   const next = h.borrow();
@@ -426,8 +517,10 @@ test("closing the ordinary owner during a borrow cannot poison later empty-shell
   assert.notEqual(nextShell, shell);
   assert.notEqual(h.page(), oldPage, "only a closed Dashboard needs a new page");
   assert.equal(nextShell.contentView.children.length, 1, "no stale view accompanies the new page");
-  const newOrdinary = h.dashboard.quick.getActiveHost() === nextShell
-    ? h.windows.find(win => win !== nextShell && !win.isDestroyed()) : null;
+  const newOrdinary =
+    h.dashboard.quick.getActiveHost() === nextShell
+      ? h.windows.find((win) => win !== nextShell && !win.isDestroyed())
+      : null;
   assert.ok(newOrdinary);
   assert.equal(newOrdinary.isVisible(), false, "re-created ordinary host stays hidden");
   h.dashboard.quick.dismissFromRenderer({ revision: next.revision });

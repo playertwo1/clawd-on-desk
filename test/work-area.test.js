@@ -23,7 +23,12 @@ const display = (x, y, w, h) => ({ bounds: wa(x, y, w, h), workArea: wa(x, y, w,
 describe("getDisplayInsets", () => {
   it("returns zeros when display is missing or incomplete", () => {
     assert.deepStrictEqual(getDisplayInsets(null), { top: 0, right: 0, bottom: 0, left: 0 });
-    assert.deepStrictEqual(getDisplayInsets({ bounds: wa(0, 0, 100, 100) }), { top: 0, right: 0, bottom: 0, left: 0 });
+    assert.deepStrictEqual(getDisplayInsets({ bounds: wa(0, 0, 100, 100) }), {
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    });
   });
 
   it("measures a bottom taskbar as a bottom inset", () => {
@@ -209,14 +214,14 @@ describe("buildDisplaySnapshot", () => {
 });
 
 describe("findMatchingDisplay", () => {
-  const display = (x, y, w, h, extras = {}) => ({
+  const makeDisplay = (x, y, w, h, extras = {}) => ({
     bounds: { x, y, width: w, height: h },
     workArea: { x, y, width: w, height: h },
     ...extras,
   });
 
   it("returns null when snapshot or displays is empty", () => {
-    assert.strictEqual(findMatchingDisplay(null, [display(0, 0, 1920, 1080)]), null);
+    assert.strictEqual(findMatchingDisplay(null, [makeDisplay(0, 0, 1920, 1080)]), null);
     assert.strictEqual(
       findMatchingDisplay({ bounds: { x: 0, y: 0, width: 1920, height: 1080 } }, []),
       null
@@ -224,7 +229,7 @@ describe("findMatchingDisplay", () => {
   });
 
   it("matches on exact bounds equality", () => {
-    const displays = [display(0, 0, 1920, 1080), display(1920, 0, 2560, 1440, { id: 7 })];
+    const displays = [makeDisplay(0, 0, 1920, 1080), makeDisplay(1920, 0, 2560, 1440, { id: 7 })];
     const match = findMatchingDisplay(
       { bounds: { x: 1920, y: 0, width: 2560, height: 1440 } },
       displays
@@ -233,7 +238,7 @@ describe("findMatchingDisplay", () => {
   });
 
   it("falls back to display.id when bounds shifted", () => {
-    const displays = [display(0, 0, 1920, 1080, { id: 3 })];
+    const displays = [makeDisplay(0, 0, 1920, 1080, { id: 3 })];
     const match = findMatchingDisplay(
       { id: 3, bounds: { x: 100, y: 100, width: 1920, height: 1080 } },
       displays
@@ -252,41 +257,32 @@ describe("findMatchingDisplay", () => {
 });
 
 describe("isPointInAnyWorkArea", () => {
-  const display = (x, y, w, h) => ({
+  const makeDisplay = (x, y, w, h) => ({
     bounds: { x, y, width: w, height: h },
     workArea: { x, y, width: w, height: h },
   });
 
   it("returns true when the point is inside a workArea", () => {
-    assert.strictEqual(
-      isPointInAnyWorkArea(100, 100, [display(0, 0, 1920, 1080)]),
-      true
-    );
+    assert.strictEqual(isPointInAnyWorkArea(100, 100, [makeDisplay(0, 0, 1920, 1080)]), true);
   });
 
   it("returns false when the point is outside every workArea", () => {
-    assert.strictEqual(
-      isPointInAnyWorkArea(-500, 100, [display(0, 0, 1920, 1080)]),
-      false
-    );
+    assert.strictEqual(isPointInAnyWorkArea(-500, 100, [makeDisplay(0, 0, 1920, 1080)]), false);
   });
 
   it("returns true when the point lies on a secondary display's workArea", () => {
-    const displays = [display(0, 0, 1920, 1080), display(-1920, 0, 1920, 1080)];
+    const displays = [makeDisplay(0, 0, 1920, 1080), makeDisplay(-1920, 0, 1920, 1080)];
     assert.strictEqual(isPointInAnyWorkArea(-900, 500, displays), true);
   });
 
   it("treats bottom-right edge as outside (exclusive upper bound)", () => {
     // workArea is [x, x+width); the x+width edge pixel belongs to neighbors.
-    assert.strictEqual(
-      isPointInAnyWorkArea(1920, 100, [display(0, 0, 1920, 1080)]),
-      false
-    );
+    assert.strictEqual(isPointInAnyWorkArea(1920, 100, [makeDisplay(0, 0, 1920, 1080)]), false);
   });
 
   it("returns false for non-finite coordinates or missing displays", () => {
-    assert.strictEqual(isPointInAnyWorkArea(NaN, 0, [display(0, 0, 1920, 1080)]), false);
-    assert.strictEqual(isPointInAnyWorkArea(0, Infinity, [display(0, 0, 1920, 1080)]), false);
+    assert.strictEqual(isPointInAnyWorkArea(NaN, 0, [makeDisplay(0, 0, 1920, 1080)]), false);
+    assert.strictEqual(isPointInAnyWorkArea(0, Infinity, [makeDisplay(0, 0, 1920, 1080)]), false);
     assert.strictEqual(isPointInAnyWorkArea(0, 0, []), false);
     assert.strictEqual(isPointInAnyWorkArea(0, 0, null), false);
   });

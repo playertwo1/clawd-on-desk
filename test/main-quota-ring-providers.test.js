@@ -32,7 +32,9 @@ function loadBroadcaster() {
   vm.runInContext(source.slice(start, end), context);
   return {
     push: context.broadcastQuotaRingProviders,
-    setWindow: value => { currentWindow = value; },
+    setWindow: (value) => {
+      currentWindow = value;
+    },
     computations,
     pushes,
   };
@@ -65,6 +67,9 @@ describe("quota ring settings broadcasts", () => {
     harness.push({ providers: [{ ...first, coinCount: 2, shownCoinCount: 2 }] });
     assert.equal(harness.pushes.length, 3);
     assert.equal(harness.pushes[0].channel, "settings:quota-ring-providers-changed");
-    assert.match(source, /broadcastSessionHudSnapshot\(snapshot\);\s*broadcastQuotaRingProviders\(snapshot\);/);
+    assert.match(
+      source,
+      /broadcastSessionHudSnapshot\(snapshot\);\s*broadcastQuotaRingProviders\(snapshot\);/
+    );
   });
 });

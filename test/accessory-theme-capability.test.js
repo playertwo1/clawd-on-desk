@@ -7,10 +7,7 @@ const path = require("node:path");
 
 const themeLoader = require("../src/theme-loader");
 const { buildThemeMetadata } = require("../src/theme-metadata");
-const {
-  collectRequiredAssetFiles,
-  projectThemeVisualUsages,
-} = require("../src/theme-schema");
+const { collectRequiredAssetFiles, projectThemeVisualUsages } = require("../src/theme-schema");
 
 const ROOT = path.join(__dirname, "..");
 const THEMES_DIR = path.join(ROOT, "themes");
@@ -18,9 +15,7 @@ const THEMES_DIR = path.join(ROOT, "themes");
 themeLoader.init(path.join(ROOT, "src"));
 
 function readRawTheme(themeId) {
-  return JSON.parse(
-    fs.readFileSync(path.join(THEMES_DIR, themeId, "theme.json"), "utf8")
-  );
+  return JSON.parse(fs.readFileSync(path.join(THEMES_DIR, themeId, "theme.json"), "utf8"));
 }
 
 function capabilityPair(themeId) {
@@ -37,9 +32,7 @@ function assertDeclaredTargetsExist(themeId, raw) {
     const targetId = descriptor.followTarget && descriptor.followTarget.id;
     if (!targetId) continue;
     const localPath = path.join(THEMES_DIR, themeId, "assets", file);
-    const assetPath = fs.existsSync(localPath)
-      ? localPath
-      : path.join(ROOT, "assets", "svg", file);
+    const assetPath = fs.existsSync(localPath) ? localPath : path.join(ROOT, "assets", "svg", file);
     const source = fs.readFileSync(assetPath, "utf8");
     assert.ok(
       source.includes(`id="${targetId}"`) || source.includes(`id='${targetId}'`),
@@ -75,7 +68,9 @@ describe("built-in accessory capability contracts", () => {
     assert.strictEqual(files.length, 50);
     assert.deepStrictEqual(
       new Set(files),
-      new Set(fs.readdirSync(path.join(ROOT, "assets", "svg")).filter((file) => file.endsWith(".svg"))),
+      new Set(
+        fs.readdirSync(path.join(ROOT, "assets", "svg")).filter((file) => file.endsWith(".svg"))
+      ),
       "every SVG exposed by the animation picker must have an audited attachment policy"
     );
     assert.ok(files.includes("clawd-outlaw-bender.svg"));
@@ -98,7 +93,10 @@ describe("built-in accessory capability contracts", () => {
       "clawd-mini-sleep.svg",
     ]) {
       assert.strictEqual(raw.customization.accessories.files[hidden].visibility, "hidden");
-      assert.ok(usages.some((usage) => usage.file === hidden), `${hidden} should be reachable`);
+      assert.ok(
+        usages.some((usage) => usage.file === hidden),
+        `${hidden} should be reachable`
+      );
     }
 
     const buildingTier = raw.workingTiers.find(({ minSessions }) => minSessions === 3);
@@ -106,18 +104,14 @@ describe("built-in accessory capability contracts", () => {
       minSessions: 3,
       file: "clawd-working-building.svg",
     });
-    const buildingAccessory =
-      raw.customization.accessories.files[buildingTier.file];
+    const buildingAccessory = raw.customization.accessories.files[buildingTier.file];
     assert.deepStrictEqual(
       buildingAccessory.staticFrame,
       { cx: 7.5, baseY: 1, width: 16 },
       "the 3+ session accessory should sit on top of the built-in safety helmet"
     );
     assert.strictEqual(buildingAccessory.followTarget.id, "accessory-anchor");
-    assert.deepStrictEqual(
-      buildingAccessory.followTarget.frame,
-      buildingAccessory.staticFrame
-    );
+    assert.deepStrictEqual(buildingAccessory.followTarget.frame, buildingAccessory.staticFrame);
     const headphonesTier = raw.workingTiers.find(({ minSessions }) => minSessions === 2);
     assert.deepStrictEqual(headphonesTier, {
       minSessions: 2,
@@ -136,7 +130,10 @@ describe("built-in accessory capability contracts", () => {
       );
     }
     assert.deepStrictEqual(raw.fileHitBoxes["clawd-working-typing.svg"], {
-      x: -2, y: -7, w: 20, h: 24,
+      x: -2,
+      y: -7,
+      w: 20,
+      h: 24,
     });
     assert.strictEqual(
       raw.fileHitBoxes["clawd-headphones-groove.svg"],
@@ -144,7 +141,10 @@ describe("built-in accessory capability contracts", () => {
       "the 2-session base hitbox must not reserve empty accessory space"
     );
     assert.deepStrictEqual(raw.fileHitBoxes["clawd-working-building.svg"], {
-      x: -1, y: -2, w: 17, h: 19,
+      x: -1,
+      y: -2,
+      w: 17,
+      h: 19,
     });
 
     const sleeping = raw.customization.accessories.files["clawd-sleeping.svg"];
@@ -155,8 +155,7 @@ describe("built-in accessory capability contracts", () => {
 
   it("anchors Clawd idle accessories inside the breathing transform", () => {
     const raw = readRawTheme("clawd");
-    const idleDescriptor =
-      raw.customization.accessories.files["clawd-idle-follow.svg"];
+    const idleDescriptor = raw.customization.accessories.files["clawd-idle-follow.svg"];
     assert.strictEqual(idleDescriptor.followTarget.id, "torso");
 
     const source = fs.readFileSync(
@@ -180,10 +179,11 @@ describe("built-in accessory capability contracts", () => {
     assert.strictEqual(normalized._capabilities.accessories, true);
     assert.ok(files.includes("cloudling-idle-to-sleeping.svg"));
     assert.ok(
-      usages.some((usage) => (
-        usage.file === "cloudling-idle-to-sleeping.svg"
-        && usage.source === "timings.dndSleepTransitionSvg"
-      ))
+      usages.some(
+        (usage) =>
+          usage.file === "cloudling-idle-to-sleeping.svg" &&
+          usage.source === "timings.dndSleepTransitionSvg"
+      )
     );
     assertDeclaredTargetsExist("cloudling", raw);
 
@@ -197,7 +197,10 @@ describe("built-in accessory capability contracts", () => {
       "cloudling-mini-sleep.svg",
     ]) {
       assert.strictEqual(raw.customization.accessories.files[hidden].visibility, "hidden");
-      assert.ok(usages.some((usage) => usage.file === hidden), `${hidden} should be reachable`);
+      assert.ok(
+        usages.some((usage) => usage.file === hidden),
+        `${hidden} should be reachable`
+      );
     }
   });
 });

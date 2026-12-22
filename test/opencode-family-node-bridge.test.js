@@ -18,11 +18,15 @@ process.env.USERPROFILE = TMP_HOME;
 const runtimeDir = path.join(TMP_HOME, ".clawd");
 fs.mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
 const runtimePath = path.join(runtimeDir, "runtime.json");
-fs.writeFileSync(runtimePath, JSON.stringify({
-  app: "clawd-on-desk",
-  port: 23333,
-  ownerPid: process.pid,
-}), { mode: 0o600 });
+fs.writeFileSync(
+  runtimePath,
+  JSON.stringify({
+    app: "clawd-on-desk",
+    port: 23333,
+    ownerPid: process.pid,
+  }),
+  { mode: 0o600 }
+);
 if (process.platform !== "win32") fs.chmodSync(runtimePath, 0o600);
 
 let createOpencodeFamilyPlugin;
@@ -46,9 +50,10 @@ before(async () => {
     return {
       status: 200,
       headers: {
-        get: (name) => clawdResponseRecognized && String(name).toLowerCase() === "x-clawd-server"
-          ? "clawd-on-desk"
-          : null,
+        get: (name) =>
+          clawdResponseRecognized && String(name).toLowerCase() === "x-clawd-server"
+            ? "clawd-on-desk"
+            : null,
       },
       text: async () => "",
     };
@@ -62,7 +67,12 @@ after(async () => {
   try {
     await Promise.all([...trackedPlugins].map((plugin) => plugin.__test.flushDebugLog()));
   } finally {
-    await fs.promises.rm(TMP_HOME, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    await fs.promises.rm(TMP_HOME, {
+      recursive: true,
+      force: true,
+      maxRetries: 3,
+      retryDelay: 100,
+    });
   }
 });
 
@@ -88,7 +98,10 @@ function createContext(directory, sdkCalls) {
   };
 }
 
-async function initNodeInstance({ plugin = trackPlugin(createOpencodeFamilyPlugin(OC)), directory = "/tmp/node-project" } = {}) {
+async function initNodeInstance({
+  plugin = trackPlugin(createOpencodeFamilyPlugin(OC)),
+  directory = "/tmp/node-project",
+} = {}) {
   const sdkCalls = [];
   const hooks = await plugin(createContext(directory, sdkCalls));
   return { plugin, hooks, sdkCalls, directory };
@@ -132,10 +145,12 @@ function requestBridge(url, { token, body, rawBody, chunked = false } = {}) {
     const req = http.request(target, { method: "POST", headers }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => resolve({
-        status: res.statusCode,
-        body: Buffer.concat(chunks).toString("utf8"),
-      }));
+      res.on("end", () =>
+        resolve({
+          status: res.statusCode,
+          body: Buffer.concat(chunks).toString("utf8"),
+        })
+      );
     });
     req.on("error", reject);
     if (!chunked) {
@@ -160,8 +175,10 @@ describe("opencode-family Node reverse bridge", () => {
     assert.ok(address && typeof address === "object", "node bridge must expose its bound address");
     assert.strictEqual(address.address, "127.0.0.1");
     assert.strictEqual(address.port, Number(new URL(instance.plugin.__test._bridgeUrl).port));
-    assert.ok(instance.plugin.__test._bridgeErrorListenerCount > 0,
-      "node bridge must retain an error listener after binding");
+    assert.ok(
+      instance.plugin.__test._bridgeErrorListenerCount > 0,
+      "node bridge must retain an error listener after binding"
+    );
 
     fetchCalls.length = 0;
     await emitPermission(instance, "per_node_once");
@@ -184,12 +201,14 @@ describe("opencode-family Node reverse bridge", () => {
     });
     assert.strictEqual(accepted.status, 200);
     assert.deepStrictEqual(JSON.parse(accepted.body), { ok: true });
-    assert.deepStrictEqual(instance.sdkCalls, [{
-      url: "/permission/per_node_once/reply",
-      query: { directory: "/tmp/node-project" },
-      body: { reply: "once" },
-      headers: { "Content-Type": "application/json" },
-    }]);
+    assert.deepStrictEqual(instance.sdkCalls, [
+      {
+        url: "/permission/per_node_once/reply",
+        query: { directory: "/tmp/node-project" },
+        body: { reply: "once" },
+        headers: { "Content-Type": "application/json" },
+      },
+    ]);
   });
 
   it("rejects malformed and oversized bodies without poisoning the listener", async (t) => {
@@ -229,7 +248,7 @@ describe("opencode-family Node reverse bridge", () => {
     const plugin = trackPlugin(createOpencodeFamilyPlugin(OC));
     const callsA = [];
     const callsB = [];
-    const [hooksA, hooksB] = await Promise.all([
+    const [hooksA, _hooksB] = await Promise.all([
       plugin(createContext("/tmp/project-a", callsA)),
       plugin(createContext("/tmp/project-b", callsB)),
     ]);
@@ -255,7 +274,8 @@ describe("opencode-family Node reverse bridge", () => {
     t.after(() => instance.plugin.__test.closeBridgeForTest());
     try {
       await emitPermission(instance, "per_node_lifecycle", "ses_node_lifecycle");
-      const askedTail = instance.plugin.__test._permissionPostTailByRequestId.get("per_node_lifecycle");
+      const askedTail =
+        instance.plugin.__test._permissionPostTailByRequestId.get("per_node_lifecycle");
       if (askedTail) await askedTail;
       fetchCalls.length = 0;
 
@@ -284,7 +304,11 @@ describe("opencode-family Node reverse bridge", () => {
         _client: {
           post: () => {
             const bomb = {};
-            Object.defineProperty(bomb, "message", { get() { throw new Error("getter bomb"); } });
+            Object.defineProperty(bomb, "message", {
+              get() {
+                throw new Error("getter bomb");
+              },
+            });
             throw bomb;
           },
         },
@@ -294,7 +318,12 @@ describe("opencode-family Node reverse bridge", () => {
     await hooks.event({
       event: {
         type: "permission.asked",
-        properties: { id: "per_node_throw", sessionID: "ses_node", permission: "bash", metadata: { command: "pwd" } },
+        properties: {
+          id: "per_node_throw",
+          sessionID: "ses_node",
+          permission: "bash",
+          metadata: { command: "pwd" },
+        },
       },
     });
     const response = await requestBridge(plugin.__test._bridgeUrl, {

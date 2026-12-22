@@ -9,7 +9,13 @@ const path = require("node:path");
 const ROOT = path.join(__dirname, "..");
 const NSIS_INCLUDE = path.join(ROOT, "build", "installer.nsh");
 const TEMPLATE = path.join(
-  ROOT, "node_modules", "app-builder-lib", "templates", "nsis", "include", "allowOnlyOneInstallerInstance.nsh"
+  ROOT,
+  "node_modules",
+  "app-builder-lib",
+  "templates",
+  "nsis",
+  "include",
+  "allowOnlyOneInstallerInstance.nsh"
 );
 const SYNC_MESSAGE = "electron-builder NSIS template changed; resync build/installer.nsh with it";
 // 32-bit PowerShell cold start can take over 30s on a loaded CI runner.
@@ -35,18 +41,15 @@ function getMacroBody(text, name) {
 function getPowerShellCommand(macro, installDir) {
   const command = macro.match(/^\s*nsExec::Exec `"\$PowerShellPath" -C "([^"\n]+)"`\s*$/m);
   assert.ok(command, `${SYNC_MESSAGE} (PowerShell command)`);
-  return command[1]
-    .replace(/\$\$/g, "$")
-    .replace(/\$INSTDIR/g, () => installDir);
+  return command[1].replace(/\$\$/g, "$").replace(/\$INSTDIR/g, () => installDir);
 }
 
 function runPowerShell(executable, macro, installDir) {
-  return childProcess.spawnSync(executable, [
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    getPowerShellCommand(macro, installDir),
-  ], { encoding: "utf8", windowsHide: true, timeout: POWERSHELL_TIMEOUT_MS });
+  return childProcess.spawnSync(
+    executable,
+    ["-NoProfile", "-NonInteractive", "-Command", getPowerShellCommand(macro, installDir)],
+    { encoding: "utf8", windowsHide: true, timeout: POWERSHELL_TIMEOUT_MS }
+  );
 }
 
 describe("Windows NSIS running app check", {
@@ -98,7 +101,10 @@ describe("Windows NSIS running app check", {
     assert.strictEqual(
       getMacroBody(installer, "customCheckAppRunning")
         .replace(/^[ \t]*;[^\n]*\n/gm, "")
-        .replace(/\n  !ifndef BUILD_UNINSTALLER\n    !insertmacro CLAWD_CHECK_OLD_INSTALL_REMOVABLE\n  !endif$/, "")
+        .replace(
+          /\n  !ifndef BUILD_UNINSTALLER\n    !insertmacro CLAWD_CHECK_OLD_INSTALL_REMOVABLE\n  !endif$/,
+          ""
+        )
         .replace(/\n/g, "\n  "),
       fallback[1].replace(/\b_CHECK_APP_RUNNING\b/g, "CLAWD_CHECK_APP_RUNNING").trim(),
       SYNC_MESSAGE
@@ -125,7 +131,11 @@ describe("Windows NSIS running app check", {
     }, async (t) => {
       assert.ok(process.env.SystemRoot, "SystemRoot should identify the Windows directory");
       const powershell = path.join(
-        process.env.SystemRoot, systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"
+        process.env.SystemRoot,
+        systemDirectory,
+        "WindowsPowerShell",
+        "v1.0",
+        "powershell.exe"
       );
       if (systemDirectory === "SysWOW64" && !fs.existsSync(powershell)) {
         t.skip("32-bit Windows PowerShell is not installed");
@@ -134,17 +144,16 @@ describe("Windows NSIS running app check", {
       assert.ok(fs.existsSync(powershell), `${powershell} should exist`);
 
       // Warm up the executable so the detection calls don't pay the slow cold start.
-      const warmup = childProcess.spawnSync(powershell, [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        "exit 0",
-      ], { encoding: "utf8", windowsHide: true, timeout: POWERSHELL_WARMUP_TIMEOUT_MS });
+      const warmup = childProcess.spawnSync(
+        powershell,
+        ["-NoProfile", "-NonInteractive", "-Command", "exit 0"],
+        { encoding: "utf8", windowsHide: true, timeout: POWERSHELL_WARMUP_TIMEOUT_MS }
+      );
       assert.strictEqual(
         warmup.status,
         0,
         `${systemDirectory}: PowerShell warm-up failed: error=${warmup.error?.message || "none"}, ` +
-        `signal=${warmup.signal}`
+          `signal=${warmup.signal}`
       );
 
       const root = fs.realpathSync.native(
@@ -173,7 +182,7 @@ describe("Windows NSIS running app check", {
             const original = runPowerShell(powershell, upstream, installDir);
             t.diagnostic(
               `${systemDirectory}, ${processCount} process(es): template exit=${original.status}, ` +
-              `error=${original.error?.message || "none"}\nstdout:\n${original.stdout}\nstderr:\n${original.stderr}`
+                `error=${original.error?.message || "none"}\nstdout:\n${original.stdout}\nstderr:\n${original.stderr}`
             );
           }
 
@@ -182,17 +191,19 @@ describe("Windows NSIS running app check", {
             result.status,
             processCount === 0 ? 1 : 0,
             `${systemDirectory}, ${processCount} process(es): error=${result.error?.message || "none"}, ` +
-            `signal=${result.signal}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`
+              `signal=${result.signal}\nstdout:\n${result.stdout}\nstderr:\n${result.stderr}`
           );
         }
       } finally {
-        await Promise.all(children.map(async (child) => {
-          if (child.pid && child.exitCode === null && child.signalCode === null) {
-            const closed = once(child, "close");
-            child.kill();
-            await closed;
-          }
-        }));
+        await Promise.all(
+          children.map(async (child) => {
+            if (child.pid && child.exitCode === null && child.signalCode === null) {
+              const closed = once(child, "close");
+              child.kill();
+              await closed;
+            }
+          })
+        );
         fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
       }
     });

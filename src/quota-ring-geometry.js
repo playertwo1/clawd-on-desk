@@ -37,7 +37,13 @@ const RING_PROVIDERS = [
   { key: "claudeQuota", label: "Claude", outer: ["claudeFiveHour"], inner: ["claudeWeekly"] },
   { key: "codexQuota", label: "Codex", outer: ["codexFiveHour"], inner: ["codexWeekly"] },
   { key: "kimiQuota", label: "Kimi", outer: ["kimiFiveHour"], inner: ["kimiWeekly"] },
-  { key: "deepseekQuota", label: "DeepSeek", kind: "balance", outer: ["deepseekBalance"], inner: [] },
+  {
+    key: "deepseekQuota",
+    label: "DeepSeek",
+    kind: "balance",
+    outer: ["deepseekBalance"],
+    inner: [],
+  },
 ];
 
 // Layout constants in CSS px (scaled by textScale by the caller, exactly like
@@ -57,11 +63,13 @@ const RING_MAX_COINS = 3;
 const RING_SHELL = Object.freeze({ top: 6, right: 6, bottom: 8, left: 6 });
 
 function isScreenRect(rect) {
-  return !!rect
-    && Number.isFinite(rect.left)
-    && Number.isFinite(rect.top)
-    && Number.isFinite(rect.right)
-    && Number.isFinite(rect.bottom);
+  return (
+    !!rect &&
+    Number.isFinite(rect.left) &&
+    Number.isFinite(rect.top) &&
+    Number.isFinite(rect.right) &&
+    Number.isFinite(rect.bottom)
+  );
 }
 
 function clamp(value, min, max) {
@@ -71,9 +79,14 @@ function clamp(value, min, max) {
 
 function normalizeAvoidRect(rect) {
   if (!rect || typeof rect !== "object") return null;
-  if (Number.isFinite(rect.x) && Number.isFinite(rect.y)
-    && Number.isFinite(rect.width) && Number.isFinite(rect.height)
-    && rect.width > 0 && rect.height > 0) {
+  if (
+    Number.isFinite(rect.x) &&
+    Number.isFinite(rect.y) &&
+    Number.isFinite(rect.width) &&
+    Number.isFinite(rect.height) &&
+    rect.width > 0 &&
+    rect.height > 0
+  ) {
     return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
   }
   if (isScreenRect(rect) && rect.right > rect.left && rect.bottom > rect.top) {
@@ -122,9 +135,11 @@ function providerHasDrawableQuota(source, def) {
   const entry = source && source[def.key];
   const group = entry && entry.group;
   if (!group) return false;
-  if (def.kind === "balance") return def.outer.some((field) => isDrawableBalanceBucket(group[field]));
-  return [...def.outer, ...def.inner].some((field) =>
-    group[field] && typeof group[field] === "object");
+  if (def.kind === "balance")
+    return def.outer.some((field) => isDrawableBalanceBucket(group[field]));
+  return [...def.outer, ...def.inner].some(
+    (field) => group[field] && typeof group[field] === "object"
+  );
 }
 
 // Manual selections ignore the legacy hidden list. Data only determines which
@@ -150,7 +165,9 @@ function collectQuotaCoins(snapshot, hiddenProviders, shownProviders) {
 }
 
 function countQuotaCoins(snapshot, showQuota, hiddenProviders, shownProviders) {
-  return showQuota === false ? 0 : collectQuotaCoins(snapshot, hiddenProviders, shownProviders).length;
+  return showQuota === false
+    ? 0
+    : collectQuotaCoins(snapshot, hiddenProviders, shownProviders).length;
 }
 
 // Include selected providers without data so the user can release their choice
@@ -211,9 +228,7 @@ function ringClusterContentSize(coinCount) {
   const rows = Math.max(1, visible);
 
   const width = CLUSTER_PAD * 2 + READOUT_W + COIN_READOUT_GAP + COIN_SIZE;
-  const height = CLUSTER_PAD * 2
-    + rows * COIN_SIZE
-    + Math.max(0, rows - 1) * COIN_GAP;
+  const height = CLUSTER_PAD * 2 + rows * COIN_SIZE + Math.max(0, rows - 1) * COIN_GAP;
   return { width, height, visible };
 }
 
@@ -221,11 +236,18 @@ function ringClusterContentSize(coinCount) {
 // left flank keeps them apart). Flip to the right only when the left cannot fit
 // the cluster; if neither side fits, keep the side with more room and let the
 // caller clamp.
-function resolveRingSide({ petLeft, petRight, workArea, clusterWidth, gap = RING_PET_GAP, margin = RING_EDGE_MARGIN }) {
+function resolveRingSide({
+  petLeft,
+  petRight,
+  workArea,
+  clusterWidth,
+  gap = RING_PET_GAP,
+  margin = RING_EDGE_MARGIN,
+}) {
   if (!workArea) return "left";
   const need = clusterWidth + gap + margin;
   const leftRoom = petLeft - workArea.x;
-  const rightRoom = (workArea.x + workArea.width) - petRight;
+  const rightRoom = workArea.x + workArea.width - petRight;
   if (leftRoom >= need) return "left";
   if (rightRoom >= need) return "right";
   return leftRoom >= rightRoom ? "left" : "right";
@@ -267,9 +289,10 @@ function computeQuotaRingBounds({
   const petRight = Math.round(followRect.right);
   const petCy = Math.round((followRect.top + followRect.bottom) / 2);
 
-  const side = sidePreference === "left" || sidePreference === "right"
-    ? sidePreference
-    : resolveRingSide({ petLeft, petRight, workArea, clusterWidth: contentW, gap, margin });
+  const side =
+    sidePreference === "left" || sidePreference === "right"
+      ? sidePreference
+      : resolveRingSide({ petLeft, petRight, workArea, clusterWidth: contentW, gap, margin });
 
   const minX = Math.round(workArea.x + margin);
   const maxX = Math.round(workArea.x + workArea.width - margin - contentW);

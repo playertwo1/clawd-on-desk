@@ -73,9 +73,9 @@ test("mouth policy covers the approved 38 stock sprites exactly", () => {
   const theme = themeLoader.loadTheme("clawd", { strict: true });
   const files = theme.customization.mouthAccessories.files;
   const stockFiles = Object.fromEntries(
-    Object.entries(files).filter(([file]) => (
-      file !== "clawd-outlaw-bender.svg" && !OPTIONAL_LIBRARY_FILES.includes(file)
-    ))
+    Object.entries(files).filter(
+      ([file]) => file !== "clawd-outlaw-bender.svg" && !OPTIONAL_LIBRARY_FILES.includes(file)
+    )
   );
 
   assert.strictEqual(theme._capabilities.mouthAccessories, true);
@@ -90,10 +90,9 @@ test("mouth policy covers the approved 38 stock sprites exactly", () => {
     { visibility: "hidden" },
     "the boss sprite already draws its own cigar and code smoke"
   );
-  assert.deepStrictEqual(
-    theme.customization.accessories.files["clawd-outlaw-bender.svg"],
-    { visibility: "hidden" }
-  );
+  assert.deepStrictEqual(theme.customization.accessories.files["clawd-outlaw-bender.svg"], {
+    visibility: "hidden",
+  });
 
   for (const file of VISIBLE_MOUTH_FILES) {
     assert.ok(files[file].staticFrame, `${file} must keep a static fallback`);
@@ -120,8 +119,7 @@ test("the boss extra keeps its authored cigar and never receives a second cigare
     { visibility: "hidden" }
   );
   assert.strictEqual(
-    theme.customization.accessories.files["clawd-working-typing-boss.svg"]
-      .followTarget.id,
+    theme.customization.accessories.files["clawd-working-typing-boss.svg"].followTarget.id,
     "accessory-anchor"
   );
 });
@@ -182,10 +180,7 @@ test("head pose policy keeps headphones hatless and limits western-hat-only over
   assert.ok(western["clawd-error.svg"].staticFrame);
   assert.ok(western["clawd-wake.svg"].staticFrame);
   assert.strictEqual(western["clawd-error.svg"].staticFrame.baseY, 10.5);
-  assert.deepStrictEqual(
-    base["clawd-headphones-groove.svg"],
-    { visibility: "hidden" }
-  );
+  assert.deepStrictEqual(base["clawd-headphones-groove.svg"], { visibility: "hidden" });
   assert.strictEqual(western["clawd-headphones-groove.svg"], undefined);
   assert.ok(
     theme.customization.mouthAccessories.files["clawd-headphones-groove.svg"].followTarget,
@@ -207,10 +202,7 @@ test("notification and wake anchors are named on the elements that own their mot
     path.join(ROOT, "assets", "svg", "clawd-notification.svg"),
     "utf8"
   );
-  const wake = fs.readFileSync(
-    path.join(ROOT, "assets", "svg", "clawd-wake.svg"),
-    "utf8"
-  );
+  const wake = fs.readFileSync(path.join(ROOT, "assets", "svg", "clawd-wake.svg"), "utf8");
   const theme = themeLoader.loadTheme("clawd", { strict: true });
   const notificationDescriptor =
     theme.customization.mouthAccessories.files["clawd-notification.svg"];
@@ -229,10 +221,7 @@ test("notification and wake anchors are named on the elements that own their mot
     baseY: 11,
     width: 5,
   });
-  assert.match(
-    wake,
-    /<g id="accessory-anchor" class="once torso-shift">/
-  );
+  assert.match(wake, /<g id="accessory-anchor" class="once torso-shift">/);
 });
 
 test("the canonical cigarette frame reproduces the pinned standard-pose coordinates", () => {
@@ -254,8 +243,8 @@ test("the canonical cigarette frame reproduces the pinned standard-pose coordina
 test("every visible animated cigarette has a measured or authored hit envelope", () => {
   const theme = themeLoader.loadTheme("clawd", { strict: true });
   const files = theme.customization.mouthAccessories.files;
-  const measured = require("../src/pet-accessory-hitbox")
-    .BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING.clawd;
+  const measured = require("../src/pet-accessory-hitbox").BUILTIN_MOUTH_ACCESSORY_MOTION_PADDING
+    .clawd;
 
   for (const file of VISIBLE_MOUTH_FILES) {
     assert.ok(
@@ -330,13 +319,15 @@ test("Clawd caps its long-lived object-channel animations to 24 discrete steps p
 
 test("bender uses the one-unit anti-crop viewBox and its measured face-plant hitbox", () => {
   const theme = themeLoader.loadTheme("clawd", { strict: true });
-  assert.deepStrictEqual(theme.idleEasterEggs, [{
-    file: "clawd-outlaw-bender.svg",
-    duration: 15000,
-    chance: 0.5,
-    cooldownMs: 1800000,
-    requiresAccessories: { head: "western-cowboy-hat", mouth: "cigarette" },
-  }]);
+  assert.deepStrictEqual(theme.idleEasterEggs, [
+    {
+      file: "clawd-outlaw-bender.svg",
+      duration: 15000,
+      chance: 0.5,
+      cooldownMs: 1800000,
+      requiresAccessories: { head: "western-cowboy-hat", mouth: "cigarette" },
+    },
+  ]);
   assert.deepStrictEqual(theme.fileViewBoxes["clawd-outlaw-bender.svg"], {
     x: -15,
     y: -25,

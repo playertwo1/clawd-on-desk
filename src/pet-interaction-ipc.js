@@ -21,7 +21,10 @@ function registerPetInteractionIpc(options = {}) {
   const showContextMenu = requiredDependency(options.showContextMenu, "showContextMenu");
   const moveWindowForDrag = requiredDependency(options.moveWindowForDrag, "moveWindowForDrag");
   const setIdlePaused = requiredDependency(options.setIdlePaused, "setIdlePaused");
-  const isMiniTransitioning = requiredDependency(options.isMiniTransitioning, "isMiniTransitioning");
+  const isMiniTransitioning = requiredDependency(
+    options.isMiniTransitioning,
+    "isMiniTransitioning"
+  );
   const getCurrentState = requiredDependency(options.getCurrentState, "getCurrentState");
   const getCurrentSvg = requiredDependency(options.getCurrentSvg, "getCurrentSvg");
   const sendToRenderer = requiredDependency(options.sendToRenderer, "sendToRenderer");
@@ -42,18 +45,30 @@ function registerPetInteractionIpc(options = {}) {
   const checkMiniModeSnap = requiredDependency(options.checkMiniModeSnap, "checkMiniModeSnap");
   const hasPetWindow = requiredDependency(options.hasPetWindow, "hasPetWindow");
   const getPetWindowBounds = requiredDependency(options.getPetWindowBounds, "getPetWindowBounds");
-  const getCurrentPixelSize = requiredDependency(options.getCurrentPixelSize, "getCurrentPixelSize");
+  const getCurrentPixelSize = requiredDependency(
+    options.getCurrentPixelSize,
+    "getCurrentPixelSize"
+  );
   // #408: prefer the effective (frozen, when keepSizeAcrossDisplays) size over
   // re-reading live bounds; falls back to proportional when not provided.
   const getEffectiveCurrentPixelSize = options.getEffectiveCurrentPixelSize || getCurrentPixelSize;
-  const computeDragEndBounds = requiredDependency(options.computeDragEndBounds, "computeDragEndBounds");
-  const applyPetWindowBounds = requiredDependency(options.applyPetWindowBounds, "applyPetWindowBounds");
+  const computeDragEndBounds = requiredDependency(
+    options.computeDragEndBounds,
+    "computeDragEndBounds"
+  );
+  const applyPetWindowBounds = requiredDependency(
+    options.applyPetWindowBounds,
+    "applyPetWindowBounds"
+  );
   const flushRuntimeStateToPrefs = requiredDependency(
     options.flushRuntimeStateToPrefs,
     "flushRuntimeStateToPrefs"
   );
   const reassertWinTopmost = requiredDependency(options.reassertWinTopmost, "reassertWinTopmost");
-  const scheduleHwndRecovery = requiredDependency(options.scheduleHwndRecovery, "scheduleHwndRecovery");
+  const scheduleHwndRecovery = requiredDependency(
+    options.scheduleHwndRecovery,
+    "scheduleHwndRecovery"
+  );
   const repositionFloatingBubbles = requiredDependency(
     options.repositionFloatingBubbles,
     "repositionFloatingBubbles"
@@ -90,9 +105,8 @@ function registerPetInteractionIpc(options = {}) {
   const statPath = requiredDependency(options.statPath, "statPath");
   const openTerminalAt = requiredDependency(options.openTerminalAt, "openTerminalAt");
   const dropLog = options.dropLog || (() => {});
-  const isMacPlatform = options.isMacPlatform != null
-    ? !!options.isMacPlatform
-    : process.platform === "darwin";
+  const isMacPlatform =
+    options.isMacPlatform != null ? !!options.isMacPlatform : process.platform === "darwin";
   const disposers = [];
 
   // The pet keeps its drag pose while falling: the hit window's
@@ -266,7 +280,11 @@ function registerPetInteractionIpc(options = {}) {
       if (result && result.ok) {
         dropLog(`drop opened terminal=${result.terminal} dir=${dir}`);
         const sender = event && event.sender;
-        if (sender && typeof sender.send === "function" && !(typeof sender.isDestroyed === "function" && sender.isDestroyed())) {
+        if (
+          sender &&
+          typeof sender.send === "function" &&
+          !(typeof sender.isDestroyed === "function" && sender.isDestroyed())
+        ) {
           sender.send("pet-drop-accepted");
         }
       } else {
@@ -281,7 +299,9 @@ function registerPetInteractionIpc(options = {}) {
     const focusableIds = getFocusableLocalHudSessionIds();
     focusLog(`focus request source=pet-body sid=- focusableCount=${focusableIds.length}`);
     if (focusableIds.length > 1) {
-      focusLog(`focus result branch=none reason=multi-session-open-dashboard count=${focusableIds.length}`);
+      focusLog(
+        `focus result branch=none reason=multi-session-open-dashboard count=${focusableIds.length}`
+      );
       showDashboard();
       return;
     }

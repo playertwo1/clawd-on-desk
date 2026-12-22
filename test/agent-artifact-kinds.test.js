@@ -45,14 +45,23 @@ function makeFixture(t, agentId, dirname = `.${agentId}`) {
   const parentDir = path.join(homeDir, dirname);
   fs.mkdirSync(parentDir, { recursive: true });
   const descriptor = getAgentDescriptor(agentId);
-  const configPath = path.join(parentDir, agentId === "zcode" ? "cli/config.json" : "settings.json");
+  const configPath = path.join(
+    parentDir,
+    agentId === "zcode" ? "cli/config.json" : "settings.json"
+  );
   // The injected filesystem must retain its full interface. Guard contents,
   // rather than replacing lstat: these tests exercise real filesystem kinds.
   const guardedFs = Object.create(fs);
   guardedFs.readFileSync = (filePath, ...args) => {
     const resolved = path.resolve(filePath);
-    assert.ok(resolved.startsWith(`${path.resolve(homeDir)}${path.sep}`), `external read: ${resolved}`);
-    assert.ok(resolved.endsWith("settings.json") || resolved.endsWith(path.join("cli", "config.json")), `artifact contents read: ${resolved}`);
+    assert.ok(
+      resolved.startsWith(`${path.resolve(homeDir)}${path.sep}`),
+      `external read: ${resolved}`
+    );
+    assert.ok(
+      resolved.endsWith("settings.json") || resolved.endsWith(path.join("cli", "config.json")),
+      `artifact contents read: ${resolved}`
+    );
     return fs.readFileSync(filePath, ...args);
   };
   return {
@@ -120,10 +129,14 @@ for (const agentId of ["qoder", "zcode", "codebuddy"]) {
     createArtifact(f.parentDir, "agents", "dir");
     createArtifact(f.parentDir, "AGENTS.md", "file");
     assert.equal(f.detect().detectedInstalled, null);
-    const hook = { type: "command", command: `node ${agentId === "zcode" ? "zcode" : agentId}-hook.js` };
-    const config = agentId === "zcode"
-      ? { hooks: { enabled: true, events: { Stop: [hook] } } }
-      : { hooks: { Stop: [{ matcher: "*", hooks: [hook] }] } };
+    const hook = {
+      type: "command",
+      command: `node ${agentId === "zcode" ? "zcode" : agentId}-hook.js`,
+    };
+    const config =
+      agentId === "zcode"
+        ? { hooks: { enabled: true, events: { Stop: [hook] } } }
+        : { hooks: { Stop: [{ matcher: "*", hooks: [hook] }] } };
     fs.mkdirSync(path.dirname(f.configPath), { recursive: true });
     fs.writeFileSync(f.configPath, JSON.stringify(config));
     assert.equal(f.detect().detectedInstalled, null);
@@ -134,13 +147,18 @@ for (const agentId of ["qoder", "zcode", "codebuddy"]) {
 
 // Windows CI may not permit real file symlinks. This seam only asserts the
 // pre-existing link policy is preserved; it is not a production defect claim.
-for (const [agentId, artifact] of [["qoder", "state.json"], ["zcode", "v2/credentials.json"], ["codebuddy", "history.jsonl"]]) {
+for (const [agentId, artifact] of [
+  ["qoder", "state.json"],
+  ["zcode", "v2/credentials.json"],
+  ["codebuddy", "history.jsonl"],
+]) {
   test(`${agentId} preserves existing artifact symlink policy`, (t) => {
     const f = makeFixture(t, agentId);
     const target = path.join(f.parentDir, artifact);
-    f.guardedFs.lstatSync = (filePath, ...args) => path.resolve(filePath) === target
-      ? { isSymbolicLink: () => true, isDirectory: () => false, isFile: () => false, size: 0 }
-      : fs.lstatSync(filePath, ...args);
+    f.guardedFs.lstatSync = (filePath, ...args) =>
+      path.resolve(filePath) === target
+        ? { isSymbolicLink: () => true, isDirectory: () => false, isFile: () => false, size: 0 }
+        : fs.lstatSync(filePath, ...args);
     assert.equal(f.detect().reason, "product-artifact");
   });
 }

@@ -5,12 +5,22 @@ const test = require("node:test");
 
 const fmt = require("../src/slack-message-format");
 const { resolveSessionIdentity } = require("../src/session-key");
-const { buildSessionSnapshot, buildSessionSnapshotEntry } = require("../src/state-session-snapshot");
+const {
+  buildSessionSnapshot,
+  buildSessionSnapshotEntry,
+} = require("../src/state-session-snapshot");
 
 test("buildCompletionMessage renders a done card with fallback text", () => {
   const msg = fmt.buildCompletionMessage(
-    { id: "abc123def", displaySessionTag: "deadbeef00", displayTitle: "Build", badge: "done", cwd: "/x/proj", agentId: "claude" },
-    { lang: "en" },
+    {
+      id: "abc123def",
+      displaySessionTag: "deadbeef00",
+      displayTitle: "Build",
+      badge: "done",
+      cwd: "/x/proj",
+      agentId: "claude",
+    },
+    { lang: "en" }
   );
   assert.ok(msg.text.startsWith("✅"));
   assert.equal(msg.blocks[0].type, "header");
@@ -24,20 +34,26 @@ test("buildCompletionMessage renders a done card with fallback text", () => {
 });
 
 test("completion cards identify an additional Codex profile", () => {
-  const msg = fmt.buildCompletionMessage({
-    id: "company-session",
-    displayTitle: "Build",
-    badge: "done",
-    agentId: "codex",
-    codexProfileId: "company",
-    codexProfileLabel: "Company",
-  }, { lang: "en" });
+  const msg = fmt.buildCompletionMessage(
+    {
+      id: "company-session",
+      displayTitle: "Build",
+      badge: "done",
+      agentId: "codex",
+      codexProfileId: "company",
+      codexProfileLabel: "Company",
+    },
+    { lang: "en" }
+  );
   assert.ok(msg.text.includes("Company · Build"));
   assert.ok(msg.blocks[0].text.text.includes("Company · Build"));
 });
 
 test("interrupted sessions use the warning icon", () => {
-  const msg = fmt.buildCompletionMessage({ id: "s1", badge: "interrupted", displayTitle: "T" }, { lang: "en" });
+  const msg = fmt.buildCompletionMessage(
+    { id: "s1", badge: "interrupted", displayTitle: "T" },
+    { lang: "en" }
+  );
   assert.ok(msg.text.startsWith("⚠️"));
 });
 
@@ -49,7 +65,7 @@ test("includeOutput appends a fenced, redacted, fence-safe code block", () => {
       displayTitle: "T",
       assistantLastOutput: "token xoxb-123456789-abcdefghij and ```danger``` here",
     },
-    { lang: "en", includeOutput: true },
+    { lang: "en", includeOutput: true }
   );
   const joined = msg.blocks.map((b) => (b.text ? b.text.text : "")).join("\n");
   assert.ok(joined.includes("```")); // a code block was added
@@ -63,8 +79,13 @@ test("includeOutput appends a fenced, redacted, fence-safe code block", () => {
 
 test("assistant output cannot smuggle a broadcast out of the code fence", () => {
   const msg = fmt.buildCompletionMessage(
-    { id: "s1", badge: "done", displayTitle: "T", assistantLastOutput: "ping <!channel> and <@U123>" },
-    { lang: "en", includeOutput: true },
+    {
+      id: "s1",
+      badge: "done",
+      displayTitle: "T",
+      assistantLastOutput: "ping <!channel> and <@U123>",
+    },
+    { lang: "en", includeOutput: true }
   );
   const joined = msg.blocks.map((b) => (b.text ? b.text.text : "")).join("\n");
   assert.ok(!joined.includes("<!channel>"));
@@ -75,7 +96,7 @@ test("assistant output cannot smuggle a broadcast out of the code fence", () => 
 test("output is omitted when includeOutput is false", () => {
   const withOut = fmt.buildCompletionMessage(
     { id: "s1", badge: "done", displayTitle: "T", assistantLastOutput: "hello" },
-    { lang: "en", includeOutput: false },
+    { lang: "en", includeOutput: false }
   );
   const joined = withOut.blocks.map((b) => (b.text ? b.text.text : "")).join("\n");
   assert.ok(!joined.includes("hello"));
@@ -83,21 +104,32 @@ test("output is omitted when includeOutput is false", () => {
 
 test("buildPermissionMessage announces and points at the desktop app", () => {
   const msg = fmt.buildPermissionMessage(
-    { title: "claude needs approval", toolName: "Bash", agentId: "claude", folder: "/x/proj", detail: "rm -rf" },
-    { lang: "en" },
+    {
+      title: "claude needs approval",
+      toolName: "Bash",
+      agentId: "claude",
+      folder: "/x/proj",
+      detail: "rm -rf",
+    },
+    { lang: "en" }
   );
   assert.ok(msg.text.startsWith("⏳"));
-  const joined = msg.blocks.map((b) => {
-    if (b.text) return b.text.text;
-    if (b.elements) return b.elements.map((e) => e.text).join(" ");
-    return "";
-  }).join("\n");
+  const joined = msg.blocks
+    .map((b) => {
+      if (b.text) return b.text.text;
+      if (b.elements) return b.elements.map((e) => e.text).join(" ");
+      return "";
+    })
+    .join("\n");
   assert.ok(joined.includes("Bash"));
   assert.ok(/desktop app/i.test(joined));
 });
 
 test("mrkdwn special characters are escaped", () => {
-  const msg = fmt.buildCompletionMessage({ id: "s1", badge: "done", displayTitle: "a<b>&c" }, { lang: "en" });
+  const msg = fmt.buildCompletionMessage(
+    { id: "s1", badge: "done", displayTitle: "a<b>&c" },
+    { lang: "en" }
+  );
   const header = msg.blocks[0].text.text; // plain_text header is not escaped
   assert.ok(header.includes("a<b>&c"));
   assert.equal(fmt.escapeMrkdwn("a<b>&c"), "a&lt;b&gt;&amp;c");
@@ -114,7 +146,7 @@ test("the session title is redacted in the header and escaped in the fallback te
       displayTitle: "deploy with xoxb-123456789-abcdefghij <!channel>",
       cwd: "/x/proj",
     },
-    { lang: "en" },
+    { lang: "en" }
   );
   // Header: plain_text, so the secret is gone but nothing is HTML-escaped.
   const header = msg.blocks[0].text.text;
@@ -136,7 +168,7 @@ test("session metadata (folder, host, agent) is redacted and escaped", () => {
       cwd: "/srv/xoxb-123456789-abcdefghij",
       host: "box<&>1",
     },
-    { lang: "en" },
+    { lang: "en" }
   );
   const section = msg.blocks[1].text.text;
   assert.ok(!section.includes("xoxb-123456789-abcdefghij"));
@@ -148,7 +180,7 @@ test("session metadata (folder, host, agent) is redacted and escaped", () => {
 test("the completion fallback text carries no raw folder either", () => {
   const msg = fmt.buildCompletionMessage(
     { id: "s1", badge: "done", displayTitle: "T", cwd: "/srv/<!channel>" },
-    { lang: "en" },
+    { lang: "en" }
   );
   assert.ok(!msg.text.includes("<!channel>"));
   assert.ok(msg.text.includes("&lt;!channel&gt;"));
@@ -156,13 +188,20 @@ test("the completion fallback text carries no raw folder either", () => {
 
 test("a real snapshot entry suppresses an internal workspace id end to end", () => {
   const opaqueId = "mqgw60jiigjsjcid";
-  const snapshot = buildSessionSnapshot(new Map([["qwenwork:abc123", {
-    state: "idle",
-    updatedAt: 1,
-    recentEvents: [],
-    cwd: `/Users/me/.QwenWorkCN/workspace/${opaqueId}`,
-    agentId: "qwenwork",
-  }]]));
+  const snapshot = buildSessionSnapshot(
+    new Map([
+      [
+        "qwenwork:abc123",
+        {
+          state: "idle",
+          updatedAt: 1,
+          recentEvents: [],
+          cwd: `/Users/me/.QwenWorkCN/workspace/${opaqueId}`,
+          agentId: "qwenwork",
+        },
+      ],
+    ])
+  );
   const entry = {
     ...snapshot.sessions[0],
     badge: "done",
@@ -171,8 +210,10 @@ test("a real snapshot entry suppresses an internal workspace id end to end", () 
 
   const msg = fmt.buildCompletionMessage(entry, { lang: "en" });
 
-  assert.ok(!JSON.stringify(msg).includes(opaqueId),
-    "empty displayFolder must not fall back to raw cwd");
+  assert.ok(
+    !JSON.stringify(msg).includes(opaqueId),
+    "empty displayFolder must not fall back to raw cwd"
+  );
 });
 
 test("completion uses the snapshot display tag instead of raw or canonical id prefixes", () => {
@@ -183,7 +224,7 @@ test("completion uses the snapshot display tag instead of raw or canonical id pr
       displaySessionTag: "deadbeef00",
       badge: "done",
     },
-    { lang: "en" },
+    { lang: "en" }
   );
   const all = JSON.stringify(msg);
   assert.match(msg.blocks[0].text.text, /session/);
@@ -198,7 +239,7 @@ test("completion does not expose qoder or qwenwork raw prefixes as Slack tags", 
   for (const rawId of ["qoder:abc123456", "qwenwork:xyz987654"]) {
     const msg = fmt.buildCompletionMessage(
       { id: rawId, displaySessionTag: "1122334455", badge: "done" },
-      { lang: "en" },
+      { lang: "en" }
     );
     const all = JSON.stringify(msg);
     assert.match(all, /#1122334455/);
@@ -222,7 +263,7 @@ test("completion drops malformed snapshot display tags instead of publishing the
         displaySessionTag,
         badge: "done",
       },
-      { lang: "en" },
+      { lang: "en" }
     );
     const all = JSON.stringify(msg);
     assert.equal(msg.text, "✅ Build (done)", displaySessionTag);
@@ -264,12 +305,15 @@ test("real Codex ids render distinct snapshot-owned Slack tags", () => {
 });
 
 test("older formatter callers without displayFolder keep the cwd basename fallback", () => {
-  const msg = fmt.buildCompletionMessage({
-    id: "s1",
-    badge: "done",
-    displayTitle: "T",
-    cwd: "/srv/project",
-  }, { lang: "en" });
+  const msg = fmt.buildCompletionMessage(
+    {
+      id: "s1",
+      badge: "done",
+      displayTitle: "T",
+      cwd: "/srv/project",
+    },
+    { lang: "en" }
+  );
   assert.match(JSON.stringify(msg), /project/);
 });
 
@@ -282,13 +326,16 @@ test("permission announcements redact and escape every agent-derived field", () 
       folder: "/x/<!here>",
       detail: "curl -H 'authorization: Bearer sk-ant-abcdefghijkl'",
     },
-    { lang: "en" },
+    { lang: "en" }
   );
-  const joined = [msg.text, ...msg.blocks.map((b) => {
-    if (b.text) return b.text.text;
-    if (b.elements) return b.elements.map((e) => e.text).join(" ");
-    return "";
-  })].join("\n");
+  const joined = [
+    msg.text,
+    ...msg.blocks.map((b) => {
+      if (b.text) return b.text.text;
+      if (b.elements) return b.elements.map((e) => e.text).join(" ");
+      return "";
+    }),
+  ].join("\n");
   assert.ok(!joined.includes("xoxb-123456789-abcdefghij"));
   assert.ok(!joined.includes("sk-ant-abcdefghijkl"));
   assert.ok(!joined.includes("<!channel>"));
@@ -311,7 +358,7 @@ test("truncation never leaves a half-written escape entity", () => {
       // section limit is guaranteed to fall inside one.
       assistantLastOutput: "<".repeat(2000),
     },
-    { lang: "en", includeOutput: true },
+    { lang: "en", includeOutput: true }
   );
   for (const block of msg.blocks) {
     const text = block.text ? block.text.text : "";
@@ -333,9 +380,15 @@ test("locales fall back to English and translate the status word", () => {
   assert.equal(fmt.getLocale("zz").done, "done");
   assert.deepEqual(Object.keys(fmt.getLocale("es")), Object.keys(fmt.getLocale("en")));
   assert.equal(typeof fmt.getLocale("es").wrapStatus, "function");
-  const zh = fmt.buildCompletionMessage({ id: "s1", badge: "done", displayTitle: "T" }, { lang: "zh" });
+  const zh = fmt.buildCompletionMessage(
+    { id: "s1", badge: "done", displayTitle: "T" },
+    { lang: "zh" }
+  );
   assert.ok(zh.blocks[1].text.text.includes("已完成"));
-  const es = fmt.buildCompletionMessage({ id: "s1", badge: "done", displayTitle: "T" }, { lang: "es" });
+  const es = fmt.buildCompletionMessage(
+    { id: "s1", badge: "done", displayTitle: "T" },
+    { lang: "es" }
+  );
   assert.ok(es.blocks[1].text.text.includes("completada"));
 });
 
@@ -356,7 +409,7 @@ test("null entry yields null (caller skips)", () => {
 test("truncation is reported after escaping and the final clip, not before", () => {
   const msg = fmt.buildCompletionMessage(
     { id: "s1", badge: "done", displayTitle: "T", assistantLastOutput: "<".repeat(2500) },
-    { lang: "en", includeOutput: true },
+    { lang: "en", includeOutput: true }
   );
   const texts = msg.blocks.map((b) => (b.text ? b.text.text : ""));
   const label = texts.find((t) => /Assistant output/.test(t));
@@ -366,9 +419,11 @@ test("truncation is reported after escaping and the final clip, not before", () 
 test("output that survives escaping intact is not labelled truncated", () => {
   const msg = fmt.buildCompletionMessage(
     { id: "s1", badge: "done", displayTitle: "T", assistantLastOutput: "all fine" },
-    { lang: "en", includeOutput: true },
+    { lang: "en", includeOutput: true }
   );
-  const label = msg.blocks.map((b) => (b.text ? b.text.text : "")).find((t) => /Assistant output/.test(t));
+  const label = msg.blocks
+    .map((b) => (b.text ? b.text.text : ""))
+    .find((t) => /Assistant output/.test(t));
   assert.doesNotMatch(label, /truncated/i);
 });
 
@@ -383,8 +438,11 @@ const QUESTION_PAYLOAD = {
   agentId: "claude-code",
   folder: "clawd-on-desk",
   questions: [
-    { header: "Rollout", question: "Which environment should I deploy to?",
-      options: [{ label: "staging" }, { label: "production" }] },
+    {
+      header: "Rollout",
+      question: "Which environment should I deploy to?",
+      options: [{ label: "staging" }, { label: "production" }],
+    },
     { question: "Run the migration first?", options: [{ label: "yes" }, { label: "no" }] },
   ],
 };
@@ -413,22 +471,27 @@ test("a question card never talks about approving or denying", () => {
 });
 
 test("the hint names where the answer or decision actually happens", () => {
-  const hintOf = (msg) => msg.blocks
-    .map((b) => (b.elements ? b.elements.map((e) => e.text).join(" ") : ""))
-    .join(" ");
+  const hintOf = (msg) =>
+    msg.blocks.map((b) => (b.elements ? b.elements.map((e) => e.text).join(" ") : "")).join(" ");
 
   const localApproval = fmt.buildPermissionMessage(
-    { toolName: "Bash", agentId: "claude-code", actionTarget: "desktop" }, { lang: "en" });
+    { toolName: "Bash", agentId: "claude-code", actionTarget: "desktop" },
+    { lang: "en" }
+  );
   assert.match(hintOf(localApproval), /desktop app/i);
 
   // Bubbles disabled: there is no desktop bubble to act in, by construction.
   const remoteApproval = fmt.buildPermissionMessage(
-    { toolName: "Bash", agentId: "claude-code", actionTarget: "remote" }, { lang: "en" });
+    { toolName: "Bash", agentId: "claude-code", actionTarget: "remote" },
+    { lang: "en" }
+  );
   assert.doesNotMatch(hintOf(remoteApproval), /desktop app/i);
   assert.match(hintOf(remoteApproval), /Telegram|Feishu/i);
 
   const remoteQuestion = fmt.buildPermissionMessage(
-    { ...QUESTION_PAYLOAD, actionTarget: "remote" }, { lang: "en" });
+    { ...QUESTION_PAYLOAD, actionTarget: "remote" },
+    { lang: "en" }
+  );
   assert.match(hintOf(remoteQuestion), /Telegram|Feishu/i);
   assert.match(hintOf(remoteQuestion), /answer/i);
 });
@@ -436,48 +499,65 @@ test("the hint names where the answer or decision actually happens", () => {
 test("question text is redacted and escaped like every other agent-derived field", () => {
   // buildRemoteElicitationPayload hands the questions array through raw —
   // Telegram and Feishu each sanitise on their own side, so Slack must too.
-  const msg = fmt.buildPermissionMessage({
-    kind: "question",
-    agentId: "claude-code",
-    questions: [{
-      header: "<!channel>",
-      question: "deploy with xoxb-123456789-abcdefghij?",
-      options: [{ label: "<!here> yes" }],
-    }],
-  }, { lang: "en" });
+  const msg = fmt.buildPermissionMessage(
+    {
+      kind: "question",
+      agentId: "claude-code",
+      questions: [
+        {
+          header: "<!channel>",
+          question: "deploy with xoxb-123456789-abcdefghij?",
+          options: [{ label: "<!here> yes" }],
+        },
+      ],
+    },
+    { lang: "en" }
+  );
 
   const all = JSON.stringify(msg);
-  assert.ok(!all.includes("xoxb-123456789-abcdefghij"), "a secret in a question must not reach Slack");
+  assert.ok(
+    !all.includes("xoxb-123456789-abcdefghij"),
+    "a secret in a question must not reach Slack"
+  );
   assert.ok(!all.includes("<!channel>"), "mention syntax in a header must be inert");
   assert.ok(!all.includes("<!here>"), "mention syntax in an option must be inert");
 });
 
 test("question header clipping never leaves a partial mrkdwn entity", () => {
-  const msg = fmt.buildPermissionMessage({
-    kind: "question",
-    agentId: "claude-code",
-    questions: [{
-      // The prefix makes the 80-character clip land inside a later &lt; entity
-      // unless the entity-aware clipping path removes the incomplete suffix.
-      header: `x${"<".repeat(100)}`,
-      question: "Proceed?",
-    }],
-  }, { lang: "en" });
+  const msg = fmt.buildPermissionMessage(
+    {
+      kind: "question",
+      agentId: "claude-code",
+      questions: [
+        {
+          // The prefix makes the 80-character clip land inside a later &lt; entity
+          // unless the entity-aware clipping path removes the incomplete suffix.
+          header: `x${"<".repeat(100)}`,
+          question: "Proceed?",
+        },
+      ],
+    },
+    { lang: "en" }
+  );
 
-  const section = msg.blocks.find((block) => block.type === "section" && block.text.text.includes("Proceed?")).text.text;
-  assert.ok(!/&[A-Za-z]{0,4}\*/.test(section),
-    `partial entity before emphasis marker: ${section}`);
+  const section = msg.blocks.find(
+    (block) => block.type === "section" && block.text.text.includes("Proceed?")
+  ).text.text;
+  assert.ok(!/&[A-Za-z]{0,4}\*/.test(section), `partial entity before emphasis marker: ${section}`);
 });
 
 test("question and option counts are capped like the other channels", () => {
-  const msg = fmt.buildPermissionMessage({
-    kind: "question",
-    agentId: "claude-code",
-    questions: Array.from({ length: 9 }, (_, i) => ({
-      question: `Q${i}`,
-      options: Array.from({ length: 9 }, (_, j) => ({ label: `opt${i}-${j}` })),
-    })),
-  }, { lang: "en" });
+  const msg = fmt.buildPermissionMessage(
+    {
+      kind: "question",
+      agentId: "claude-code",
+      questions: Array.from({ length: 9 }, (_, i) => ({
+        question: `Q${i}`,
+        options: Array.from({ length: 9 }, (_unused, j) => ({ label: `opt${i}-${j}` })),
+      })),
+    },
+    { lang: "en" }
+  );
 
   const all = JSON.stringify(msg);
   assert.match(all, /Q0/);
@@ -487,18 +567,24 @@ test("question and option counts are capped like the other channels", () => {
 });
 
 test("large question cards use one bounded section per complete question", () => {
-  const msg = fmt.buildPermissionMessage({
-    kind: "question",
-    agentId: "claude-code",
-    questions: Array.from({ length: 7 }, (_, i) => ({
-      header: `header-${i}-${"h".repeat(90)}`,
-      question: `question-${i}-${"q".repeat(300)}`,
-      options: Array.from({ length: 6 }, (_, j) => ({ label: `option-${i}-${j}-${"o".repeat(90)}` })),
-    })),
-  }, { lang: "en" });
+  const msg = fmt.buildPermissionMessage(
+    {
+      kind: "question",
+      agentId: "claude-code",
+      questions: Array.from({ length: 7 }, (_, i) => ({
+        header: `header-${i}-${"h".repeat(90)}`,
+        question: `question-${i}-${"q".repeat(300)}`,
+        options: Array.from({ length: 6 }, (_unused, j) => ({
+          label: `option-${i}-${j}-${"o".repeat(90)}`,
+        })),
+      })),
+    },
+    { lang: "en" }
+  );
 
-  const questionSections = msg.blocks.filter((block) =>
-    block.type === "section" && /question-\d-/.test(block.text.text));
+  const questionSections = msg.blocks.filter(
+    (block) => block.type === "section" && /question-\d-/.test(block.text.text)
+  );
   assert.equal(questionSections.length, 5, "the card renders at most five complete questions");
   for (let i = 0; i < questionSections.length; i += 1) {
     const text = questionSections[i].text.text;
@@ -507,19 +593,31 @@ test("large question cards use one bounded section per complete question", () =>
     for (let j = 0; j < 5; j += 1) assert.match(text, new RegExp(`option-${i}-${j}-`));
     assert.match(text, /\+1 more/, "each question reports its omitted options");
   }
-  assert.match(questionSections[4].text.text, /\+1 more/, "the final question reports its omitted option");
-  assert.match(questionSections[4].text.text, /\+2 more/, "the final section separately reports omitted questions");
+  assert.match(
+    questionSections[4].text.text,
+    /\+1 more/,
+    "the final question reports its omitted option"
+  );
+  assert.match(
+    questionSections[4].text.text,
+    /\+2 more/,
+    "the final section separately reports omitted questions"
+  );
   assert.ok(!JSON.stringify(msg).includes("question-5-"));
 });
 
 test("an overlong option is bounded before section admission", () => {
   const enormous = `start-${"x".repeat(fmt.SECTION_MAX)}-end`;
-  const msg = fmt.buildPermissionMessage({
-    kind: "question",
-    questions: [{ question: "Choose one", options: [{ label: enormous }, { label: "small" }] }],
-  }, { lang: "en" });
-  const section = msg.blocks.find((block) =>
-    block.type === "section" && block.text.text.includes("Choose one")).text.text;
+  const msg = fmt.buildPermissionMessage(
+    {
+      kind: "question",
+      questions: [{ question: "Choose one", options: [{ label: enormous }, { label: "small" }] }],
+    },
+    { lang: "en" }
+  );
+  const section = msg.blocks.find(
+    (block) => block.type === "section" && block.text.text.includes("Choose one")
+  ).text.text;
   assert.ok(section.includes("start-"), "the bounded preview keeps useful leading context");
   assert.ok(!section.includes("-end"), "the exported formatter clamps labels defensively");
   assert.ok(section.includes("small"), "one oversized label cannot hide later choices");
@@ -528,8 +626,15 @@ test("an overlong option is bounded before section admission", () => {
 
 test("an approval card is unchanged by the new fields", () => {
   const msg = fmt.buildPermissionMessage(
-    { title: "claude-code requests Bash", toolName: "Bash", agentId: "claude-code",
-      folder: "proj", detail: "run the tests" }, { lang: "en" });
+    {
+      title: "claude-code requests Bash",
+      toolName: "Bash",
+      agentId: "claude-code",
+      folder: "proj",
+      detail: "run the tests",
+    },
+    { lang: "en" }
+  );
   const all = JSON.stringify(msg);
   assert.match(all, /Bash/);
   assert.match(all, /run the tests/);
@@ -542,7 +647,9 @@ test("a question card does not leak the untranslated elicitation title", () => {
   // already name the agent, so repeating it added nothing except an English
   // sentence in the middle of a translated card.
   const zh = fmt.buildPermissionMessage(
-    { ...QUESTION_PAYLOAD, title: "claude-code needs input" }, { lang: "zh" });
+    { ...QUESTION_PAYLOAD, title: "claude-code needs input" },
+    { lang: "zh" }
+  );
   const body = zh.blocks.map((b) => (b.text ? b.text.text : "")).join("\n");
   assert.ok(!body.includes("needs input"), "the English template must not appear in a zh card");
   assert.ok(!zh.text.includes("needs input"), "nor in the push preview");

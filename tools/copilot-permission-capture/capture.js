@@ -33,8 +33,7 @@ function resolveDebugPath() {
   if (process.env.CLAWD_COPILOT_HOOK_DEBUG_PATH) {
     return process.env.CLAWD_COPILOT_HOOK_DEBUG_PATH;
   }
-  const appData = process.env.APPDATA
-    || path.join(os.homedir(), "AppData", "Roaming");
+  const appData = process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming");
   return path.join(appData, "clawd-on-desk", "debug.log");
 }
 
@@ -68,14 +67,27 @@ function readStdinUtf8() {
   return new Promise((resolve) => {
     let buf = "";
     let done = false;
-    const finish = () => { if (!done) { done = true; resolve(buf); } };
+    const finish = () => {
+      if (!done) {
+        done = true;
+        resolve(buf);
+      }
+    };
     // If Copilot doesn't pipe stdin (shouldn't happen for permissionRequest
     // but defend anyway), exit after a short window.
     const guard = setTimeout(finish, 5000);
     process.stdin.setEncoding("utf8");
-    process.stdin.on("data", (chunk) => { buf += chunk; });
-    process.stdin.on("end", () => { clearTimeout(guard); finish(); });
-    process.stdin.on("error", () => { clearTimeout(guard); finish(); });
+    process.stdin.on("data", (chunk) => {
+      buf += chunk;
+    });
+    process.stdin.on("end", () => {
+      clearTimeout(guard);
+      finish();
+    });
+    process.stdin.on("error", () => {
+      clearTimeout(guard);
+      finish();
+    });
   });
 }
 

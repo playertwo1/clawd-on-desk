@@ -18,7 +18,9 @@ test("expanded Ask progress stays after overflowing form content", { timeout: 30
   const executable = electronExecutable();
   if (!executable) return t.skip("Electron executable is not installed");
   if (process.platform === "linux" && !process.env.DISPLAY && !process.env.WAYLAND_DISPLAY) {
-    return t.skip("Electron bubble layout audit needs an X11/Wayland display (CI can use xvfb-run)");
+    return t.skip(
+      "Electron bubble layout audit needs an X11/Wayland display (CI can use xvfb-run)"
+    );
   }
 
   const fixture = path.join(__dirname, "fixtures", "bubble-elicitation-layout-electron.js");

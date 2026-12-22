@@ -3,9 +3,7 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
-const {
-  createSettingsSizePreviewSession,
-} = require("../src/settings-size-preview-session");
+const { createSettingsSizePreviewSession } = require("../src/settings-size-preview-session");
 
 function deferred() {
   let resolve;
@@ -44,10 +42,18 @@ describe("settings size preview session", () => {
   it("commits the final size once and always restores protection", async () => {
     const calls = [];
     const session = createSettingsSizePreviewSession({
-      beginProtection: async () => { calls.push("begin"); },
-      endProtection: async () => { calls.push("end"); },
-      applyPreview: async (sizeKey) => { calls.push(`preview:${sizeKey}`); },
-      commitFinal: async (sizeKey) => { calls.push(`commit:${sizeKey}`); },
+      beginProtection: async () => {
+        calls.push("begin");
+      },
+      endProtection: async () => {
+        calls.push("end");
+      },
+      applyPreview: async (sizeKey) => {
+        calls.push(`preview:${sizeKey}`);
+      },
+      commitFinal: async (sizeKey) => {
+        calls.push(`commit:${sizeKey}`);
+      },
     });
 
     await session.begin();
@@ -55,12 +61,7 @@ describe("settings size preview session", () => {
     await session.end("P:12");
     await session.cleanup();
 
-    assert.deepStrictEqual(calls, [
-      "begin",
-      "preview:P:9",
-      "commit:P:12",
-      "end",
-    ]);
+    assert.deepStrictEqual(calls, ["begin", "preview:P:9", "commit:P:12", "end"]);
   });
 
   it("clears partial protection after begin fails and can begin again", async () => {
@@ -97,8 +98,13 @@ describe("settings size preview session", () => {
     const stopError = new Error("stop failed");
     let stopCalls = 0;
     const session = createSettingsSizePreviewSession({
-      beginProtection: () => { throw startError; },
-      endProtection: () => { stopCalls += 1; throw stopError; },
+      beginProtection: () => {
+        throw startError;
+      },
+      endProtection: () => {
+        stopCalls += 1;
+        throw stopError;
+      },
     });
 
     await assert.rejects(session.begin(), (error) => error === startError);
@@ -109,8 +115,13 @@ describe("settings size preview session", () => {
     let protectedExternally = false;
     let stopCalls = 0;
     const session = createSettingsSizePreviewSession({
-      beginProtection: () => { protectedExternally = true; },
-      endProtection: () => { stopCalls += 1; protectedExternally = false; },
+      beginProtection: () => {
+        protectedExternally = true;
+      },
+      endProtection: () => {
+        stopCalls += 1;
+        protectedExternally = false;
+      },
     });
 
     await session.begin();

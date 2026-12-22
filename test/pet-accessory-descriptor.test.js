@@ -38,14 +38,27 @@ describe("pet accessory descriptor resolver", () => {
       mini: { staticFrame: { cx: 2, baseY: 2, width: 2 } },
     };
     assert.strictEqual(
-      resolveAccessoryDescriptor({ attachments: withDeadFallbacks, itemId: "cowboy-hat", file: "unknown.svg" }),
+      resolveAccessoryDescriptor({
+        attachments: withDeadFallbacks,
+        itemId: "cowboy-hat",
+        file: "unknown.svg",
+      }),
       null
     );
   });
 
   it("fails closed for unsafe ids, paths, and malformed attachment maps", () => {
-    assert.strictEqual(resolveAccessoryDescriptor({ attachments, itemId: "../hat", file: "idle.svg" }), null);
-    assert.strictEqual(resolveAccessoryDescriptor({ attachments, itemId: "cowboy-hat", file: "../idle.svg" }), null);
-    assert.strictEqual(resolveAccessoryDescriptor({ attachments: null, itemId: "cowboy-hat", file: "idle.svg" }), null);
+    assert.strictEqual(
+      resolveAccessoryDescriptor({ attachments, itemId: "../hat", file: "idle.svg" }),
+      null
+    );
+    assert.strictEqual(
+      resolveAccessoryDescriptor({ attachments, itemId: "cowboy-hat", file: "../idle.svg" }),
+      null
+    );
+    assert.strictEqual(
+      resolveAccessoryDescriptor({ attachments: null, itemId: "cowboy-hat", file: "idle.svg" }),
+      null
+    );
   });
 });

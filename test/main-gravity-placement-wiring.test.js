@@ -25,7 +25,10 @@ it("gravity: bringing the pet to the primary display drops it after centering it
   const start = source.indexOf("function bringPetToPrimaryDisplay() {");
   assert.ok(start >= 0, "missing bringPetToPrimaryDisplay");
   const body = source.slice(start, source.indexOf("\n}", start));
-  assert.match(body, /petWindowRuntime\.bringPetToPrimaryDisplay\(\);[\s\S]*_gravity\.startFall\(\);/);
+  assert.match(
+    body,
+    /petWindowRuntime\.bringPetToPrimaryDisplay\(\);[\s\S]*_gravity\.startFall\(\);/
+  );
 });
 
 for (const [event, handler] of [
@@ -36,10 +39,13 @@ for (const [event, handler] of [
     const start = source.indexOf(`screen.on("${event}", () => {`);
     assert.ok(start >= 0, `missing ${event} listener`);
     const body = source.slice(start, source.indexOf("\n  });", start));
-    assert.match(body, new RegExp(
-      String.raw`_gravity\.suspend\(\);\s*petWindowRuntime\.${handler}\(\);\s*`
-      + String.raw`settingsWindowRuntime\.notifySizeContextChanged\(\);\s*_gravity\.resumeSuspended\(\);`,
-    ));
+    assert.match(
+      body,
+      new RegExp(
+        String.raw`_gravity\.suspend\(\);\s*petWindowRuntime\.${handler}\(\);\s*` +
+          String.raw`settingsWindowRuntime\.notifySizeContextChanged\(\);\s*_gravity\.resumeSuspended\(\);`
+      )
+    );
   });
 }
 
@@ -48,9 +54,14 @@ it("gravity: a separate display metrics listener suspends the fall immediately",
 });
 
 it("gravity: debounced display metrics resume after size notification", () => {
-  const debounce = source.match(/displayMetricsGeometryTimer = setTimeout\(\(\) => \{([\s\S]*?)\n    \}, 400\);/);
+  const debounce = source.match(
+    /displayMetricsGeometryTimer = setTimeout\(\(\) => \{([\s\S]*?)\n      \}, 400\);/
+  );
   assert.ok(debounce, "missing debounced display metrics handler");
   assert.doesNotMatch(debounce[1], /_gravity\.suspend\s*\(/);
   assert.match(debounce[1], /petWindowRuntime\.handleDisplayMetricsChanged\(\);/);
-  assert.match(debounce[1], /settingsWindowRuntime\.notifySizeContextChanged\(\);\s*_gravity\.resumeSuspended\(\);/);
+  assert.match(
+    debounce[1],
+    /settingsWindowRuntime\.notifySizeContextChanged\(\);\s*_gravity\.resumeSuspended\(\);/
+  );
 });

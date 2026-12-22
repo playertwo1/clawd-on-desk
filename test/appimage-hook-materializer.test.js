@@ -40,7 +40,7 @@ describe("shared AppImage hook materializer — scanner", () => {
   it("recognizes whitespace, both quote styles and extensionless relative requires", () => {
     const source = [
       `require ( './a.js' );`,
-      "require(\n  \"./b\"\n);",
+      'require(\n  "./b"\n);',
       `require('./nested/c');`,
       `require("node:path");`,
     ].join("\n");
@@ -59,10 +59,7 @@ describe("shared AppImage hook materializer — closure", () => {
     const first = collectRelativeHookClosure([a, b]);
     const second = collectRelativeHookClosure([b, a]);
     assert.strictEqual(first.rootDir, root);
-    assert.deepStrictEqual(
-      [...first.files.keys()].sort(),
-      [...second.files.keys()].sort()
-    );
+    assert.deepStrictEqual([...first.files.keys()].sort(), [...second.files.keys()].sort());
     assert.deepStrictEqual(
       [...first.files.keys()].map((file) => path.relative(root, file)).sort(),
       ["auto-start.js", "dep.js", "other.js", "state.js"]
@@ -105,8 +102,16 @@ describe("shared AppImage hook materializer — closure", () => {
   it("fails closed when realpath verification errors; only ENOENT is tolerated", () => {
     const root = tempDir();
     const entry = write(root, "entry.js", "module.exports = 1;\n");
-    const denied = () => { const err = new Error("denied"); err.code = "EACCES"; throw err; };
-    const gone = () => { const err = new Error("gone"); err.code = "ENOENT"; throw err; };
+    const denied = () => {
+      const err = new Error("denied");
+      err.code = "EACCES";
+      throw err;
+    };
+    const gone = () => {
+      const err = new Error("gone");
+      err.code = "ENOENT";
+      throw err;
+    };
 
     assert.throws(
       () => collectRelativeHookClosure(entry, { realpathSync: denied }),
@@ -153,8 +158,14 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     const materializedRoot = path.join(root, "stable-hooks");
 
     const plan = planAppImageHookBundle([entry, extra], { appImagePath, materializedRoot });
-    assert.strictEqual(plan.entryTargets.get(path.resolve(entry)), path.join(plan.generationDir, "entry.js"));
-    assert.strictEqual(plan.entryTargets.get(path.resolve(extra)), path.join(plan.generationDir, "auto-start.js"));
+    assert.strictEqual(
+      plan.entryTargets.get(path.resolve(entry)),
+      path.join(plan.generationDir, "entry.js")
+    );
+    assert.strictEqual(
+      plan.entryTargets.get(path.resolve(extra)),
+      path.join(plan.generationDir, "auto-start.js")
+    );
 
     // Independently recompute the pre-refactor hash: canonical appimage path,
     // sorted relative names and bytes, NUL separators, no schema tag.
@@ -190,14 +201,20 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     assert.strictEqual(isAppImageHookBundleComplete(plan), false);
     materializeAppImageHookBundle(plan);
     assert.strictEqual(isAppImageHookBundleComplete(plan), true);
-    assert.strictEqual(fs.readFileSync(path.join(path.dirname(target), "dep.js"), "utf8"), "module.exports = 42;\n");
+    assert.strictEqual(
+      fs.readFileSync(path.join(path.dirname(target), "dep.js"), "utf8"),
+      "module.exports = 42;\n"
+    );
 
     // Wrong same-named content and marker drift are also repaired.
     fs.writeFileSync(path.join(path.dirname(target), "dep.js"), "module.exports = 99;\n");
     fs.writeFileSync(path.join(path.dirname(target), ".clawd-appimage-path"), "/other.AppImage\n");
     assert.strictEqual(isAppImageHookBundleComplete(plan), false);
     materializeAppImageHookBundle(plan);
-    assert.strictEqual(fs.readFileSync(path.join(path.dirname(target), ".clawd-appimage-path"), "utf8"), "/opt/Clawd.AppImage\n");
+    assert.strictEqual(
+      fs.readFileSync(path.join(path.dirname(target), ".clawd-appimage-path"), "utf8"),
+      "/opt/Clawd.AppImage\n"
+    );
     assert.ok(isAppImageHookBundleComplete(plan));
   });
 
@@ -205,7 +222,11 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     const root = tempDir();
     const entry = write(root, "entry.js", "module.exports = true;\n");
     assert.throws(
-      () => planAppImageHookBundle(entry, { appImagePath: "relative/Clawd.AppImage", materializedRoot: path.join(root, "out") }),
+      () =>
+        planAppImageHookBundle(entry, {
+          appImagePath: "relative/Clawd.AppImage",
+          materializedRoot: path.join(root, "out"),
+        }),
       (err) => err instanceof AppImageHookMaterializerError && err.code === "INVALID_APPIMAGE_PATH"
     );
   });
@@ -215,7 +236,11 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     const entry = write(root, "entry.js", "module.exports = true;\n");
     const synthesized = process.platform === "linux" ? "darwin" : "linux";
     assert.throws(
-      () => planAppImageHookBundle(entry, { appImagePath: "/opt/Clawd.AppImage", platform: synthesized }),
+      () =>
+        planAppImageHookBundle(entry, {
+          appImagePath: "/opt/Clawd.AppImage",
+          platform: synthesized,
+        }),
       (err) => err instanceof AppImageHookMaterializerError && err.code === "UNCONTROLLED_ROOT"
     );
   });
@@ -240,7 +265,10 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     const entry = write(root, "entry.js", 'require("./dep");\n');
     write(root, "dep.js", "module.exports = 1;\n");
     const materializedRoot = path.join(root, "stable-hooks");
-    const plan = planAppImageHookBundle(entry, { appImagePath: "/opt/Clawd.AppImage", materializedRoot });
+    const plan = planAppImageHookBundle(entry, {
+      appImagePath: "/opt/Clawd.AppImage",
+      materializedRoot,
+    });
 
     const winner = materializeAppImageHookBundle(plan);
     assert.strictEqual(winner.wrote, true);
@@ -264,7 +292,10 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     const entry = write(root, "entry.js", 'require("./dep");\n');
     write(root, "dep.js", "module.exports = 1;\n");
     const materializedRoot = path.join(root, "stable-hooks");
-    const plan = planAppImageHookBundle(entry, { appImagePath: "/opt/Clawd.AppImage", materializedRoot });
+    const plan = planAppImageHookBundle(entry, {
+      appImagePath: "/opt/Clawd.AppImage",
+      materializedRoot,
+    });
     assert.strictEqual(fs.existsSync(plan.generationDir), false);
 
     // Deterministic rename collision: the first staging->generation rename
@@ -282,7 +313,9 @@ describe("shared AppImage hook materializer — planning and generation", () => 
             fs.mkdirSync(path.dirname(target), { recursive: true });
             fs.writeFileSync(target, file.content);
           }
-          fs.writeFileSync(path.join(to, ".clawd-appimage-path"), `${plan.appImagePath}\n`, { mode: 0o600 });
+          fs.writeFileSync(path.join(to, ".clawd-appimage-path"), `${plan.appImagePath}\n`, {
+            mode: 0o600,
+          });
           const err = new Error("EEXIST: file already exists, rename");
           err.code = "EEXIST";
           throw err;
@@ -320,10 +353,16 @@ describe("shared AppImage hook materializer — planning and generation", () => 
     fs.chmodSync(materializedRoot, 0o755);
 
     materializeAppImageHookScript(entry, { appImagePath: "/opt/Clawd.AppImage", materializedRoot });
-    const plan = planAppImageHookBundle(entry, { appImagePath: "/opt/Clawd.AppImage", materializedRoot });
+    const plan = planAppImageHookBundle(entry, {
+      appImagePath: "/opt/Clawd.AppImage",
+      materializedRoot,
+    });
     assert.strictEqual(fs.statSync(materializedRoot).mode & 0o777, 0o700);
     assert.strictEqual(fs.statSync(plan.generationDir).mode & 0o777, 0o700);
-    assert.strictEqual(fs.statSync(path.join(plan.generationDir, ".clawd-appimage-path")).mode & 0o777, 0o600);
+    assert.strictEqual(
+      fs.statSync(path.join(plan.generationDir, ".clawd-appimage-path")).mode & 0o777,
+      0o600
+    );
     assert.deepStrictEqual(
       fs.readdirSync(materializedRoot).filter((name) => name.includes(".tmp-")),
       []

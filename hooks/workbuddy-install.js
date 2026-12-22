@@ -6,10 +6,7 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const {
-  resolveNodeBin,
-  isManagedPermissionUrl,
-} = require("./server-config");
+const { resolveNodeBin, isManagedPermissionUrl } = require("./server-config");
 const {
   readJsonFile,
   writeJsonAtomic,
@@ -91,11 +88,14 @@ function registerWorkBuddyHooks(options = {}) {
   // Skip if neither current nor legacy WorkBuddy config directory exists.
   const workbuddyDir = path.dirname(settingsPath);
   if (!options.settingsPath && !fs.existsSync(workbuddyDir)) {
-    if (!options.silent) console.log("Clawd: WorkBuddy config directory not found — skipping hook registration");
+    if (!options.silent)
+      console.log("Clawd: WorkBuddy config directory not found — skipping hook registration");
     return { added: 0, skipped: 0, updated: 0, settingsPath };
   }
 
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "workbuddy-hook.js").replace(/\\/g, "/"));
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "workbuddy-hook.js").replace(/\\/g, "/")
+  );
 
   let settings = {};
   try {
@@ -108,9 +108,7 @@ function registerWorkBuddyHooks(options = {}) {
 
   // Resolve node path; if detection fails, preserve existing absolute path
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER, { nested: true }) || "node";
   const desiredCommand = `"${nodeBin}" "${hookScript}"`;
 
   if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
@@ -185,8 +183,9 @@ function registerWorkBuddyHooks(options = {}) {
   // (isManagedPermissionUrl) are removed; a user's own foreign PermissionRequest
   // endpoint is left completely untouched.
   if (Array.isArray(settings.hooks.PermissionRequest)) {
-    const cleanup = removeMatchingHttpHooks(settings.hooks.PermissionRequest, (hook) =>
-      hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
+    const cleanup = removeMatchingHttpHooks(
+      settings.hooks.PermissionRequest,
+      (hook) => hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
     );
     if (cleanup.changed) {
       updated += cleanup.removed;
@@ -229,14 +228,16 @@ function registerWorkBuddyHooks(options = {}) {
       } catch (err) {
         if (err && err.code === "INVALID_JSON") {
           migrationSkippedPaths.push(inactivePath);
-          if (!options.silent) console.warn(`Clawd: skipped invalid inactive WorkBuddy config ${inactivePath}`);
+          if (!options.silent)
+            console.warn(`Clawd: skipped invalid inactive WorkBuddy config ${inactivePath}`);
         } else {
           migrationFailedPaths.push({
             settingsPath: inactivePath,
             code: err && err.code ? err.code : "UNKNOWN",
             message: err && err.message ? err.message : String(err),
           });
-          if (!options.silent) console.warn(`Clawd: could not clean inactive WorkBuddy config ${inactivePath}`);
+          if (!options.silent)
+            console.warn(`Clawd: could not clean inactive WorkBuddy config ${inactivePath}`);
         }
       }
     }
@@ -256,8 +257,9 @@ function registerWorkBuddyHooks(options = {}) {
     migrationBackupPaths,
     migrationSkippedPaths,
     migrationFailedPaths,
-    warnings: migrationFailedPaths.map((failure) =>
-      `Could not clean inactive WorkBuddy config ${failure.settingsPath}: ${failure.message}`
+    warnings: migrationFailedPaths.map(
+      (failure) =>
+        `Could not clean inactive WorkBuddy config ${failure.settingsPath}: ${failure.message}`
     ),
   };
 }
@@ -283,7 +285,9 @@ function unregisterWorkBuddyHooksAtPath(settingsPath, options = {}) {
   for (const event of WORKBUDDY_HOOK_EVENTS) {
     const entries = settings.hooks[event];
     if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
+    const result = removeMatchingCommandHooks(entries, (command) =>
+      commandMatchesMarker(command, MARKER)
+    );
     if (!result.changed) continue;
     removed += result.removed;
     changed = true;
@@ -292,8 +296,9 @@ function unregisterWorkBuddyHooksAtPath(settingsPath, options = {}) {
   }
 
   if (Array.isArray(settings.hooks.PermissionRequest)) {
-    const result = removeMatchingHttpHooks(settings.hooks.PermissionRequest, (hook) =>
-      hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
+    const result = removeMatchingHttpHooks(
+      settings.hooks.PermissionRequest,
+      (hook) => hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
     );
     if (result.changed) {
       removed += result.removed;
@@ -315,13 +320,16 @@ function unregisterWorkBuddyHooksAtPath(settingsPath, options = {}) {
  * and legacy generations. options.settingsPaths/settingsPath can narrow it.
  */
 function unregisterWorkBuddyHooks(options = {}) {
-  const paths = Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
-    ? options.settingsPaths
-    : options.settingsPath
-      ? [options.settingsPath]
-      : workBuddySettingsCandidates(options).map((candidate) => candidate.settingsPath);
+  const paths =
+    Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
+      ? options.settingsPaths
+      : options.settingsPath
+        ? [options.settingsPath]
+        : workBuddySettingsCandidates(options).map((candidate) => candidate.settingsPath);
   const uniquePaths = [...new Set(paths)];
-  const results = uniquePaths.map((settingsPath) => unregisterWorkBuddyHooksAtPath(settingsPath, options));
+  const results = uniquePaths.map((settingsPath) =>
+    unregisterWorkBuddyHooksAtPath(settingsPath, options)
+  );
   const removed = results.reduce((sum, result) => sum + (result.removed || 0), 0);
   const changed = results.some((result) => result.changed);
   if (!options.silent) console.log(`Clawd WorkBuddy hooks removed: ${removed}`);

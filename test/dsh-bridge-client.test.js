@@ -24,7 +24,9 @@ function fakeClock() {
       scheduled.push({ delay, at: now });
       return id;
     },
-    clearTimeout(id) { timers.delete(id); },
+    clearTimeout(id) {
+      timers.delete(id);
+    },
     advance(ms) {
       const end = now + ms;
       for (;;) {
@@ -39,7 +41,12 @@ function fakeClock() {
   };
 }
 
-function harness({ protocol = "dsh-app:", phase = "ready", readyOnSubscribe = false, throwOnOpen = false } = {}) {
+function harness({
+  protocol = "dsh-app:",
+  phase = "ready",
+  readyOnSubscribe = false,
+  throwOnOpen = false,
+} = {}) {
   const clock = fakeClock();
   const sources = [];
   const opened = [];
@@ -54,17 +61,26 @@ function harness({ protocol = "dsh-app:", phase = "ready", readyOnSubscribe = fa
       this.listeners = new Map();
       sources.push(this);
     }
-    addEventListener(name, fn) { this.listeners.set(name, fn); }
+    addEventListener(name, fn) {
+      this.listeners.set(name, fn);
+    }
     // Closed sources can still deliver queued callbacks; exercise the guards.
-    emit(name, data) { this.listeners.get(name)?.({ data }); }
-    close() { this.closed = true; }
+    emit(name, data) {
+      this.listeners.get(name)?.({ data });
+    }
+    close() {
+      this.closed = true;
+    }
   }
   const list = {
     getSnapshot: () => ({ phase }),
     subscribe(fn) {
       subscribers.add(fn);
       if (readyOnSubscribe) phase = "ready";
-      return () => { subscribers.delete(fn); unsubscribed += 1; };
+      return () => {
+        subscribers.delete(fn);
+        unsubscribed += 1;
+      };
     },
   };
   const workspace = {
@@ -73,14 +89,26 @@ function harness({ protocol = "dsh-app:", phase = "ready", readyOnSubscribe = fa
       if (throwOnOpen) throw new Error("unknown session");
     },
   };
-  vm.runInNewContext(code, {
-    window: { __ModuleLoader__: { load: (def) => { definition = def; } } },
-    location: { protocol },
-    EventSource,
-    setTimeout: clock.setTimeout,
-    clearTimeout: clock.clearTimeout,
-  }, { filename });
-  const plugin = definition.factory(() => { throw new Error("unexpected dependency"); });
+  vm.runInNewContext(
+    code,
+    {
+      window: {
+        __ModuleLoader__: {
+          load: (def) => {
+            definition = def;
+          },
+        },
+      },
+      location: { protocol },
+      EventSource,
+      setTimeout: clock.setTimeout,
+      clearTimeout: clock.clearTimeout,
+    },
+    { filename }
+  );
+  const plugin = definition.factory(() => {
+    throw new Error("unexpected dependency");
+  });
   assert.deepEqual(Array.from(plugin.inject), ["uiWorkspace", "sessions"]);
   plugin.apply({
     get(name) {
@@ -88,14 +116,24 @@ function harness({ protocol = "dsh-app:", phase = "ready", readyOnSubscribe = fa
       if (name === "sessions") return { list };
       assert.fail(`unexpected service ${name}`);
     },
-    effect(fn) { cleanups.push(fn()); },
+    effect(fn) {
+      cleanups.push(fn());
+    },
   });
   return {
-    clock, sources, opened, subscribers,
+    clock,
+    sources,
+    opened,
+    subscribers,
     unsubscribed: () => unsubscribed,
     latest: () => sources.at(-1),
-    setPhase(value) { phase = value; for (const fn of [...subscribers]) fn(); },
-    unload() { for (const fn of cleanups) fn(); },
+    setPhase(value) {
+      phase = value;
+      for (const fn of [...subscribers]) fn();
+    },
+    unload() {
+      for (const fn of cleanups) fn();
+    },
   };
 }
 
@@ -290,12 +328,20 @@ describe("DSH browser session focus", () => {
     const h = harness({ phase: "pending" });
     h.latest().emit("open");
     sendFocus(h.latest(), "session-waiting", "click-waiting");
-    for (const data of ["{bad", "null", "{}", JSON.stringify({ sessionId: "session-missing-click" })]) {
+    for (const data of [
+      "{bad",
+      "null",
+      "{}",
+      JSON.stringify({ sessionId: "session-missing-click" }),
+    ]) {
       assert.doesNotThrow(() => h.latest().emit("focus", data));
     }
     const invalidIds = ["", " ", 1, null, {}, []];
-    invalidIds.forEach((sessionId, index) => sendFocus(h.latest(), sessionId, `click-invalid-${index}`));
-    for (const clickId of ["", " ", 1, null, {}, []]) sendFocus(h.latest(), "session-invalid-click", clickId);
+    invalidIds.forEach((sessionId, index) => {
+      sendFocus(h.latest(), sessionId, `click-invalid-${index}`);
+    });
+    for (const clickId of ["", " ", 1, null, {}, []])
+      sendFocus(h.latest(), "session-invalid-click", clickId);
     assert.equal(h.subscribers.size, 1);
     assert.equal(h.unsubscribed(), 0);
     assert.deepEqual(h.opened, []);

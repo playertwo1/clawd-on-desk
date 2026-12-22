@@ -45,8 +45,7 @@ const ROLLOUT_SUFFIX = ".jsonl";
 // UUID v7 rollout ids are lowercase hex; a filename-derived candidate that does
 // not match this shape (or contains a path separator / traversal token) is
 // rejected before any filesystem access.
-const CANONICAL_SESSION_ID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CANONICAL_SESSION_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const FIRST_LINE_MAX_BYTES = 256 * 1024;
 const FIRST_LINE_MAX_READS = 8;
 const DEFAULT_POLL_INTERVAL_MS = 5000;
@@ -139,7 +138,11 @@ async function defaultReadFirstLine(filePath) {
   try {
     const buf = Buffer.alloc(FIRST_LINE_MAX_BYTES);
     let total = 0;
-    for (let attempt = 0; attempt < FIRST_LINE_MAX_READS && total < FIRST_LINE_MAX_BYTES; attempt += 1) {
+    for (
+      let attempt = 0;
+      attempt < FIRST_LINE_MAX_READS && total < FIRST_LINE_MAX_BYTES;
+      attempt += 1
+    ) {
       const { bytesRead } = await handle.read(buf, total, FIRST_LINE_MAX_BYTES - total, total);
       if (!Number.isFinite(bytesRead) || bytesRead <= 0) break;
       total += bytesRead;
@@ -151,7 +154,9 @@ async function defaultReadFirstLine(filePath) {
     if (newline === -1) return null;
     return slice.subarray(0, newline).toString("utf8");
   } finally {
-    try { await handle.close(); } catch {}
+    try {
+      await handle.close();
+    } catch {}
   }
 }
 
@@ -163,29 +168,32 @@ function createCodexArchiveTracker(options = {}) {
   const readFirstLine = options.readFirstLine || defaultReadFirstLine;
   const setIntervalFn = options.setInterval || setInterval;
   const clearIntervalFn = options.clearInterval || clearInterval;
-  const pollIntervalMs = Number.isFinite(options.pollIntervalMs) && options.pollIntervalMs > 0
-    ? options.pollIntervalMs
-    : DEFAULT_POLL_INTERVAL_MS;
-  const validateBatchSize = Number.isInteger(options.validateBatchSize) && options.validateBatchSize > 0
-    ? options.validateBatchSize
-    : DEFAULT_VALIDATE_BATCH_SIZE;
-  const maxEvidenceEntries = Number.isInteger(options.maxEvidenceEntries) && options.maxEvidenceEntries > 0
-    ? options.maxEvidenceEntries
-    : DEFAULT_MAX_EVIDENCE_ENTRIES;
-  const maxFailedEntries = Number.isInteger(options.maxFailedEntries) && options.maxFailedEntries > 0
-    ? options.maxFailedEntries
-    : DEFAULT_MAX_FAILED_ENTRIES;
-  const getLiveCandidateIds = typeof options.getLiveCandidateIds === "function"
-    ? options.getLiveCandidateIds
-    : () => [];
-  const onArchiveConfirmed = typeof options.onArchiveConfirmed === "function"
-    ? options.onArchiveConfirmed
-    : () => {};
-  const codexHome = typeof options.codexHome === "string" && options.codexHome
-    ? options.codexHome
-    : (typeof options.resolveCodexHome === "function"
-      ? options.resolveCodexHome()
-      : resolveCodexHome());
+  const pollIntervalMs =
+    Number.isFinite(options.pollIntervalMs) && options.pollIntervalMs > 0
+      ? options.pollIntervalMs
+      : DEFAULT_POLL_INTERVAL_MS;
+  const validateBatchSize =
+    Number.isInteger(options.validateBatchSize) && options.validateBatchSize > 0
+      ? options.validateBatchSize
+      : DEFAULT_VALIDATE_BATCH_SIZE;
+  const maxEvidenceEntries =
+    Number.isInteger(options.maxEvidenceEntries) && options.maxEvidenceEntries > 0
+      ? options.maxEvidenceEntries
+      : DEFAULT_MAX_EVIDENCE_ENTRIES;
+  const maxFailedEntries =
+    Number.isInteger(options.maxFailedEntries) && options.maxFailedEntries > 0
+      ? options.maxFailedEntries
+      : DEFAULT_MAX_FAILED_ENTRIES;
+  const getLiveCandidateIds =
+    typeof options.getLiveCandidateIds === "function" ? options.getLiveCandidateIds : () => [];
+  const onArchiveConfirmed =
+    typeof options.onArchiveConfirmed === "function" ? options.onArchiveConfirmed : () => {};
+  const codexHome =
+    typeof options.codexHome === "string" && options.codexHome
+      ? options.codexHome
+      : typeof options.resolveCodexHome === "function"
+        ? options.resolveCodexHome()
+        : resolveCodexHome();
   const archiveDir = path.join(codexHome, ARCHIVE_DIR_NAME);
 
   let generation = 0;
@@ -266,7 +274,9 @@ function createCodexArchiveTracker(options = {}) {
       try {
         before = await statFile(filePath);
       } catch (err) {
-        debugLog(`codex-archive stat-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`);
+        debugLog(
+          `codex-archive stat-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`
+        );
         return { status: "unknown" };
       }
     }
@@ -280,7 +290,9 @@ function createCodexArchiveTracker(options = {}) {
     try {
       firstLine = await readFirstLine(filePath);
     } catch (err) {
-      debugLog(`codex-archive read-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`);
+      debugLog(
+        `codex-archive read-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`
+      );
       return { status: "unknown" };
     }
     if (typeof firstLine !== "string" || !firstLine) return { status: "invalid" };
@@ -310,7 +322,9 @@ function createCodexArchiveTracker(options = {}) {
     try {
       after = await statFile(filePath);
     } catch (err) {
-      debugLog(`codex-archive poststat-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`);
+      debugLog(
+        `codex-archive poststat-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`
+      );
       return { status: "unknown" };
     }
     if (after === null || after === undefined) return { status: "missing" };
@@ -354,7 +368,9 @@ function createCodexArchiveTracker(options = {}) {
     try {
       stat = await statFile(filePath);
     } catch (err) {
-      debugLog(`codex-archive stat-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`);
+      debugLog(
+        `codex-archive stat-unknown file=${fileName} reason=${err && err.code ? err.code : "error"}`
+      );
       return { status: "unknown" };
     }
     if (stat === null || stat === undefined) return { status: "missing" };
@@ -368,7 +384,11 @@ function createCodexArchiveTracker(options = {}) {
     // Compare mtime even when the inode matches: an in-place same-size rewrite
     // must trigger a full re-validation rather than being trusted from cache.
     if (size !== evidence.size) return { status: "changed", stat };
-    if (Number.isFinite(mtimeMs) && Number.isFinite(evidence.mtimeMs) && mtimeMs !== evidence.mtimeMs) {
+    if (
+      Number.isFinite(mtimeMs) &&
+      Number.isFinite(evidence.mtimeMs) &&
+      mtimeMs !== evidence.mtimeMs
+    ) {
       return { status: "changed", stat };
     }
     return { status: "stable", stat };
@@ -400,9 +420,9 @@ function createCodexArchiveTracker(options = {}) {
     }
     // More live candidates than one batch: rotate so a fixed-order bad head
     // cannot starve the tail across polls.
-    const start = liveCursor % liveCandidates.length;
-    const rotated = liveCandidates.slice(start).concat(liveCandidates.slice(0, start));
-    liveCursor = (start + validateBatchSize) % liveCandidates.length;
+    const startIndex = liveCursor % liveCandidates.length;
+    const rotated = liveCandidates.slice(startIndex).concat(liveCandidates.slice(0, startIndex));
+    liveCursor = (startIndex + validateBatchSize) % liveCandidates.length;
     return { queue: rotated.slice(0, validateBatchSize) };
   }
 
@@ -413,7 +433,9 @@ function createCodexArchiveTracker(options = {}) {
     try {
       rootStat = await statFile(archiveDir);
     } catch (err) {
-      debugLog(`codex-archive root-unknown dir=${archiveDir} reason=${err && err.code ? err.code : "error"}`);
+      debugLog(
+        `codex-archive root-unknown dir=${archiveDir} reason=${err && err.code ? err.code : "error"}`
+      );
       return;
     }
     if (gen !== generation) return;
@@ -430,7 +452,9 @@ function createCodexArchiveTracker(options = {}) {
       } else {
         // Permission / transient I/O failure: keep the previous knowledge
         // rather than declaring everything unarchived.
-        debugLog(`codex-archive list-unknown dir=${archiveDir} reason=${err && err.code ? err.code : "error"}`);
+        debugLog(
+          `codex-archive list-unknown dir=${archiveDir} reason=${err && err.code ? err.code : "error"}`
+        );
         return;
       }
     }
@@ -461,7 +485,9 @@ function createCodexArchiveTracker(options = {}) {
       try {
         stat = await statFile(path.join(archiveDir, item.fileName));
       } catch (err) {
-        debugLog(`codex-archive stat-unknown file=${item.fileName} reason=${err && err.code ? err.code : "error"}`);
+        debugLog(
+          `codex-archive stat-unknown file=${item.fileName} reason=${err && err.code ? err.code : "error"}`
+        );
         continue;
       }
       if (gen !== generation) return;
@@ -488,7 +514,7 @@ function createCodexArchiveTracker(options = {}) {
         );
         const backoffMs = Math.min(
           FAILED_RETRY_MAX_MS,
-          FAILED_RETRY_BASE_MS * (2 ** (retryLevel - 1))
+          FAILED_RETRY_BASE_MS * 2 ** (retryLevel - 1)
         );
         setFailure(item.fileName, fingerprint, retryLevel, now() + backoffMs);
       } else {
@@ -542,7 +568,7 @@ function createCodexArchiveTracker(options = {}) {
             );
             const backoffMs = Math.min(
               FAILED_RETRY_MAX_MS,
-              FAILED_RETRY_BASE_MS * (2 ** (retryLevel - 1))
+              FAILED_RETRY_BASE_MS * 2 ** (retryLevel - 1)
             );
             setFailure(fileName, fingerprint, retryLevel, now() + backoffMs);
           }
@@ -575,7 +601,9 @@ function createCodexArchiveTracker(options = {}) {
   async function scanNow() {
     const current = inFlight;
     if (current) {
-      try { await current; } catch {}
+      try {
+        await current;
+      } catch {}
     }
     return scan();
   }
@@ -586,7 +614,9 @@ function createCodexArchiveTracker(options = {}) {
     generation += 1;
     liveCursor = 0;
     try {
-      timer = setIntervalFn(() => { scan(); }, pollIntervalMs);
+      timer = setIntervalFn(() => {
+        scan();
+      }, pollIntervalMs);
     } catch {
       timer = null;
     }
@@ -598,7 +628,9 @@ function createCodexArchiveTracker(options = {}) {
     started = false;
     generation += 1;
     if (timer !== null) {
-      try { clearIntervalFn(timer); } catch {}
+      try {
+        clearIntervalFn(timer);
+      } catch {}
       timer = null;
     }
     evidenceByFile.clear();
@@ -617,7 +649,7 @@ function createCodexArchiveTracker(options = {}) {
     const raw = bareCodexSessionId(rawSessionId);
     if (!raw || !CANONICAL_SESSION_ID_RE.test(raw)) return null;
     const fileName = indexById.get(raw);
-    return fileName ? (evidenceByFile.get(fileName) || null) : null;
+    return fileName ? evidenceByFile.get(fileName) || null : null;
   }
 
   return {
@@ -629,9 +661,15 @@ function createCodexArchiveTracker(options = {}) {
     scanNow,
     isArchived,
     getEvidence,
-    get started() { return started; },
-    get size() { return indexById.size; },
-    get failedSize() { return failedByFile.size; },
+    get started() {
+      return started;
+    },
+    get size() {
+      return indexById.size;
+    },
+    get failedSize() {
+      return failedByFile.size;
+    },
   };
 }
 

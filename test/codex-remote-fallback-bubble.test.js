@@ -10,10 +10,7 @@ const RENDERER_SRC = fs.readFileSync(
   path.join(__dirname, "..", "src", "bubble-renderer.js"),
   "utf8"
 );
-const PERMISSION_SRC = fs.readFileSync(
-  path.join(__dirname, "..", "src", "permission.js"),
-  "utf8"
-);
+const PERMISSION_SRC = fs.readFileSync(path.join(__dirname, "..", "src", "permission.js"), "utf8");
 
 function codexExecBranch() {
   const start = RENDERER_SRC.indexOf('if (data.toolName === "CodexExec")');
@@ -33,14 +30,8 @@ describe("Codex remote MCP: fallback notice rendering", () => {
 
   it("renders the real tool pill and detail when display fields are present", () => {
     const branch = codexExecBranch();
-    assert.match(
-      branch,
-      /typeof data\.displayToolName === "string" && data\.displayToolName/
-    );
-    assert.match(
-      branch,
-      /data\.displayToolInput && typeof data\.displayToolInput === "object"/
-    );
+    assert.match(branch, /typeof data\.displayToolName === "string" && data\.displayToolName/);
+    assert.match(branch, /data\.displayToolInput && typeof data\.displayToolInput === "object"/);
     assert.match(branch, /parseMcpToolName\(data\.displayToolName\)/);
     assert.match(branch, /formatDetail\(data\.displayToolName, data\.displayToolInput\)/);
     assert.match(branch, /toolPill\.setAttribute\("data-tool", data\.displayToolName\);/);
@@ -56,8 +47,11 @@ describe("Codex remote MCP: fallback notice rendering", () => {
 
   it("defines the remote waiting title in every supported language", () => {
     const count = (RENDERER_SRC.match(/codexRemoteWaiting:/g) || []).length;
-    assert.strictEqual(count, SUPPORTED_LANGS.length,
-      `expected codexRemoteWaiting in all ${SUPPORTED_LANGS.length} supported locales`);
+    assert.strictEqual(
+      count,
+      SUPPORTED_LANGS.length,
+      `expected codexRemoteWaiting in all ${SUPPORTED_LANGS.length} supported locales`
+    );
   });
 
   it("forwards display-only fields through the bubble payload", () => {

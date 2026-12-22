@@ -1,8 +1,6 @@
 "use strict";
 
-const {
-  resolveAccessoryDescriptor,
-} = require("./pet-accessory-descriptor");
+const { resolveAccessoryDescriptor } = require("./pet-accessory-descriptor");
 
 function basenameOnly(value) {
   return typeof value === "string" ? value.replace(/^.*[\/\\]/, "") : value;
@@ -23,27 +21,26 @@ function resolveViewBox(theme, state, file) {
 }
 
 function viewBoxEquals(a, b) {
-  return !!(a && b
-    && a.x === b.x
-    && a.y === b.y
-    && a.width === b.width
-    && a.height === b.height);
+  return !!(a && b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height);
 }
 
 function hasRootViewBoxFileOverride(theme, file) {
   const key = basenameOnly(file);
   return !!(
-    theme
-    && key
-    && theme.fileViewBoxes
-    && viewBoxEquals(theme.fileViewBoxes[key], theme.viewBox)
+    theme &&
+    key &&
+    theme.fileViewBoxes &&
+    viewBoxEquals(theme.fileViewBoxes[key], theme.viewBox)
   );
 }
 
 function selectedAccessoryNeedsFollow(theme, state, file, payloads) {
   if (!theme || !payloads || typeof payloads !== "object") return false;
   const basename = basenameOnly(file);
-  for (const [slot, field] of [["head", "accessories"], ["mouth", "mouthAccessories"]]) {
+  for (const [slot, field] of [
+    ["head", "accessories"],
+    ["mouth", "mouthAccessories"],
+  ]) {
     const payload = payloads[slot];
     if (!payload || typeof payload !== "object" || payload.id === "none") continue;
     const attachments = theme.customization && theme.customization[field];
@@ -62,25 +59,30 @@ function selectedAccessoryNeedsFollow(theme, state, file, payloads) {
 function usesObjectChannel(theme, state, file, options = {}) {
   if (!theme || !isSvgFile(file)) return false;
   if (theme.rendering && theme.rendering.svgChannel === "object") return true;
-  const objectChannelFiles = theme.rendering && Array.isArray(theme.rendering.objectChannelFiles)
-    ? theme.rendering.objectChannelFiles
-    : [];
-  const eyeStates = theme.eyeTracking && theme.eyeTracking.enabled
-    ? (theme.eyeTracking.states || [])
-    : [];
+  const objectChannelFiles =
+    theme.rendering && Array.isArray(theme.rendering.objectChannelFiles)
+      ? theme.rendering.objectChannelFiles
+      : [];
+  const eyeStates =
+    theme.eyeTracking && theme.eyeTracking.enabled ? theme.eyeTracking.states || [] : [];
   // Match theme-context's renderer alias so legacy object/image layouts use
   // the same geometry while executing reuses the working visual.
-  const executingTracksWorking = state === "executing" && eyeStates.includes("working")
-    && !(theme.states && Array.isArray(theme.states.executing) && theme.states.executing.length);
-  const trustedFiles = theme._builtin && theme.trustedRuntime && Array.isArray(theme.trustedRuntime.scriptedSvgFiles)
-    ? theme.trustedRuntime.scriptedSvgFiles
-    : [];
+  const executingTracksWorking =
+    state === "executing" &&
+    eyeStates.includes("working") &&
+    !(theme.states && Array.isArray(theme.states.executing) && theme.states.executing.length);
+  const trustedFiles =
+    theme._builtin && theme.trustedRuntime && Array.isArray(theme.trustedRuntime.scriptedSvgFiles)
+      ? theme.trustedRuntime.scriptedSvgFiles
+      : [];
   const basename = basenameOnly(file);
-  return eyeStates.includes(state)
-    || executingTracksWorking
-    || objectChannelFiles.includes(basename)
-    || trustedFiles.includes(basename)
-    || selectedAccessoryNeedsFollow(theme, state, basename, options.accessoryPayloads);
+  return (
+    eyeStates.includes(state) ||
+    executingTracksWorking ||
+    objectChannelFiles.includes(basename) ||
+    trustedFiles.includes(basename) ||
+    selectedAccessoryNeedsFollow(theme, state, basename, options.accessoryPayloads)
+  );
 }
 
 function usesNormalizedLayout(theme, state, file) {
@@ -100,8 +102,9 @@ function getFileLayout(theme, file) {
     heightRatio: os.heightRatio || 1.3,
     imgWidthRatio: os.imgWidthRatio || os.widthRatio || 1.9,
     offsetX: os.offsetX || 0,
-    imgOffsetX: os.imgOffsetX != null ? os.imgOffsetX : (os.offsetX || 0),
-    objBottom: os.objBottom != null ? os.objBottom : (1 - (os.offsetY || 0) - (os.heightRatio || 1.3)),
+    imgOffsetX: os.imgOffsetX != null ? os.imgOffsetX : os.offsetX || 0,
+    objBottom:
+      os.objBottom != null ? os.objBottom : 1 - (os.offsetY || 0) - (os.heightRatio || 1.3),
     imgBottom: os.imgBottom != null ? os.imgBottom : 0.05,
     fileScale: fileScales[file] || 1,
     offsetPxX: offset.x || 0,
@@ -123,8 +126,9 @@ function getNormalizedLayout(theme, state, file) {
   const unitRatio = (layout.visibleHeightRatio * fileScale) / contentBox.height;
 
   return {
-    leftRatio: layout.centerXRatio - ((layout.centerX - viewBox.x) * unitRatio),
-    bottomRatio: layout.baselineBottomRatio - ((viewBox.y + viewBox.height - layout.baselineY) * unitRatio),
+    leftRatio: layout.centerXRatio - (layout.centerX - viewBox.x) * unitRatio,
+    bottomRatio:
+      layout.baselineBottomRatio - (viewBox.y + viewBox.height - layout.baselineY) * unitRatio,
     widthRatio: viewBox.width * unitRatio,
     heightRatio: viewBox.height * unitRatio,
     offsetPxX: offset.x || 0,
@@ -155,10 +159,12 @@ function getAssetRectScreen(theme, bounds, state, file, options = {}) {
     if (!normalized) return null;
     return {
       x: bounds.x + bounds.width * normalized.leftRatio + normalized.offsetPxX,
-      y: bounds.y + bounds.height
-        - bounds.height * normalized.heightRatio
-        - bounds.height * normalized.bottomRatio
-        - normalized.offsetPxY,
+      y:
+        bounds.y +
+        bounds.height -
+        bounds.height * normalized.heightRatio -
+        bounds.height * normalized.bottomRatio -
+        normalized.offsetPxY,
       w: bounds.width * normalized.widthRatio,
       h: bounds.height * normalized.heightRatio,
     };
@@ -170,10 +176,12 @@ function getAssetRectScreen(theme, bounds, state, file, options = {}) {
   if (usesObjectChannel(theme, state, file, options)) {
     const outerRect = {
       x: left,
-      y: bounds.y + bounds.height
-        - bounds.height * layout.heightRatio
-        - bounds.height * layout.objBottom
-        - layout.offsetPxY,
+      y:
+        bounds.y +
+        bounds.height -
+        bounds.height * layout.heightRatio -
+        bounds.height * layout.objBottom -
+        layout.offsetPxY,
       w: bounds.width * layout.widthRatio,
       h: bounds.height * layout.heightRatio,
     };
@@ -241,10 +249,11 @@ function getAssetPointerPayload(theme, bounds, state, file, point, options = {})
   return {
     x: vb.x + ((point.x - artRect.x) / artRect.w) * vb.width,
     y: vb.y + ((point.y - artRect.y) / artRect.h) * vb.height,
-    inside: point.x >= artRect.x
-      && point.x <= artRect.x + artRect.w
-      && point.y >= artRect.y
-      && point.y <= artRect.y + artRect.h,
+    inside:
+      point.x >= artRect.x &&
+      point.x <= artRect.x + artRect.w &&
+      point.y >= artRect.y &&
+      point.y <= artRect.y + artRect.h,
   };
 }
 

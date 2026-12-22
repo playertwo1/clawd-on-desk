@@ -18,7 +18,6 @@ const {
   REMOTE_HOOK_HTTP_TIMEOUT_MS,
   resolveNodeBin,
   resolveNodeBinAsync,
-  SERVER_PORTS,
   ROUTING_NONCE_RE,
 } = require("./server-config");
 const {
@@ -57,9 +56,8 @@ const {
 
 function resolveClaudeHome(options = {}) {
   const env = options.env || process.env;
-  const configured = typeof options.claudeHome === "string"
-    ? options.claudeHome
-    : env.CLAUDE_CONFIG_DIR;
+  const configured =
+    typeof options.claudeHome === "string" ? options.claudeHome : env.CLAUDE_CONFIG_DIR;
   if (typeof configured === "string" && configured.trim()) {
     return configured.trim();
   }
@@ -98,7 +96,7 @@ const DEPRECATED_CORE_HOOKS = ["WorktreeCreate"];
 
 // Hooks that require a minimum Claude Code version
 const VERSIONED_HOOKS = [
-  { event: "PreCompact",  minVersion: "2.1.76" },
+  { event: "PreCompact", minVersion: "2.1.76" },
   { event: "PostCompact", minVersion: "2.1.76" },
   { event: "StopFailure", minVersion: "2.1.78" },
   // /design is a built-in skill in Claude Code 2.1.265+.
@@ -112,7 +110,12 @@ const VERSIONED_HOOKS = [
 const CLAUDE_EXEC_FORM_MIN_VERSION = "2.1.160";
 
 const CLAUDE_VERSION_PATTERN = /(\d+\.\d+\.\d+)/;
-const CLAUDE_PACKAGE_JSON_SEGMENTS = ["node_modules", "@anthropic-ai", "claude-code", "package.json"];
+const CLAUDE_PACKAGE_JSON_SEGMENTS = [
+  "node_modules",
+  "@anthropic-ai",
+  "claude-code",
+  "package.json",
+];
 const CLAUDE_SHIM_CLI_PATTERN = /node_modules[\\/]+@anthropic-ai[\\/]+claude-code[\\/]+cli\.js/i;
 const MAX_CLAUDE_SHIM_BYTES = 64 * 1024;
 const UNKNOWN_CLAUDE_VERSION = Object.freeze({
@@ -148,7 +151,9 @@ function getWindowsClaudePathSuffixes(pathExtEnv) {
     if (typeof value !== "string") return;
     const trimmed = value.trim();
     if (!trimmed) return;
-    const normalized = trimmed.startsWith(".") ? trimmed.toLowerCase() : `.${trimmed.toLowerCase()}`;
+    const normalized = trimmed.startsWith(".")
+      ? trimmed.toLowerCase()
+      : `.${trimmed.toLowerCase()}`;
     if (!suffixes.includes(normalized)) suffixes.push(normalized);
   };
 
@@ -179,9 +184,12 @@ function getClaudePathCandidates(options = {}) {
 
   if (typeof pathEnv !== "string" || !pathEnv) return [];
 
-  const suffixes = platform === "win32"
-    ? getWindowsClaudePathSuffixes(options.pathExt !== undefined ? options.pathExt : process.env.PATHEXT)
-    : [""];
+  const suffixes =
+    platform === "win32"
+      ? getWindowsClaudePathSuffixes(
+          options.pathExt !== undefined ? options.pathExt : process.env.PATHEXT
+        )
+      : [""];
   const delimiter = platform === "win32" ? ";" : ":";
   const candidates = [];
   const seen = new Set();
@@ -214,9 +222,12 @@ async function getClaudePathCandidatesAsync(options = {}) {
 
   if (typeof pathEnv !== "string" || !pathEnv) return [];
 
-  const suffixes = platform === "win32"
-    ? getWindowsClaudePathSuffixes(options.pathExt !== undefined ? options.pathExt : process.env.PATHEXT)
-    : [""];
+  const suffixes =
+    platform === "win32"
+      ? getWindowsClaudePathSuffixes(
+          options.pathExt !== undefined ? options.pathExt : process.env.PATHEXT
+        )
+      : [""];
   const delimiter = platform === "win32" ? ";" : ":";
   const candidates = [];
   const seen = new Set();
@@ -281,7 +292,10 @@ function getClaudePackageJsonCandidates(candidatePath, options = {}) {
       const shimSource = readFileSync(candidatePath, "utf8");
       const shimMatch = shimSource.match(CLAUDE_SHIM_CLI_PATTERN);
       if (shimMatch) {
-        const cliPath = platformPath.resolve(candidateDir, shimMatch[0].replace(/[\\/]/g, platformPath.sep));
+        const cliPath = platformPath.resolve(
+          candidateDir,
+          shimMatch[0].replace(/[\\/]/g, platformPath.sep)
+        );
         addCandidate(platformPath.join(platformPath.dirname(cliPath), "package.json"));
       }
     }
@@ -325,11 +339,18 @@ async function getClaudePackageJsonCandidatesAsync(candidatePath, options = {}) 
   try {
     const statResult = await stat(candidatePath);
     const isRegularFile = typeof statResult.isFile === "function" ? statResult.isFile() : true;
-    if (isRegularFile && typeof statResult.size === "number" && statResult.size <= MAX_CLAUDE_SHIM_BYTES) {
+    if (
+      isRegularFile &&
+      typeof statResult.size === "number" &&
+      statResult.size <= MAX_CLAUDE_SHIM_BYTES
+    ) {
       const shimSource = await readFile(candidatePath, "utf8");
       const shimMatch = String(shimSource).match(CLAUDE_SHIM_CLI_PATTERN);
       if (shimMatch) {
-        const cliPath = platformPath.resolve(candidateDir, shimMatch[0].replace(/[\\/]/g, platformPath.sep));
+        const cliPath = platformPath.resolve(
+          candidateDir,
+          shimMatch[0].replace(/[\\/]/g, platformPath.sep)
+        );
         await addCandidate(platformPath.join(platformPath.dirname(cliPath), "package.json"));
       }
     }
@@ -452,15 +473,16 @@ async function getClaudeVersionAsync(options = {}) {
     const platform = options.platform || process.platform;
     const platformPath = pathForPlatform(platform);
     const homeDir = options.homeDir || os.homedir();
-    const execFile = options.execFile || ((command, args, execOptions) => new Promise((resolve, reject) => {
-      childProcess.execFile(command, args, execOptions, (err, stdout, stderr) => {
-        if (err) reject(err);
-        else resolve({ stdout, stderr });
-      });
-    }));
-    const candidates = Array.isArray(options.candidates)
-      ? [...options.candidates]
-      : [];
+    const execFile =
+      options.execFile ||
+      ((command, args, execOptions) =>
+        new Promise((resolve, reject) => {
+          childProcess.execFile(command, args, execOptions, (err, stdout, stderr) => {
+            if (err) reject(err);
+            else resolve({ stdout, stderr });
+          });
+        }));
+    const candidates = Array.isArray(options.candidates) ? [...options.candidates] : [];
 
     if (!candidates.length) {
       if (platform === "darwin") {
@@ -471,7 +493,7 @@ async function getClaudeVersionAsync(options = {}) {
           "/usr/local/bin/claude"
         );
       }
-      candidates.push(...await getClaudePathCandidatesAsync(options));
+      candidates.push(...(await getClaudePathCandidatesAsync(options)));
       candidates.push("claude");
     }
 
@@ -487,7 +509,8 @@ async function getClaudeVersionAsync(options = {}) {
           timeout: 5000,
           windowsHide: true,
         });
-        const stdout = typeof out === "string" ? out : out && typeof out.stdout === "string" ? out.stdout : "";
+        const stdout =
+          typeof out === "string" ? out : out && typeof out.stdout === "string" ? out.stdout : "";
         const version = parseClaudeVersion(stdout);
         if (!version) continue;
         const result = {
@@ -515,7 +538,7 @@ async function getClaudeVersionAsync(options = {}) {
 const MARKER = "clawd-hook.js";
 const AUTO_START_MARKER = "auto-start.js";
 const LEGACY_AUTO_START_MARKER = "auto-start.sh";
-const HTTP_MARKER = PERMISSION_PATH;
+const _HTTP_MARKER = PERMISSION_PATH;
 const STATE_HOOK_TIMEOUT_SECONDS = 5;
 const REMOTE_STATE_HOOK_TIMEOUT_SECONDS = Math.ceil(REMOTE_HOOK_HTTP_TIMEOUT_MS / 1000) + 5;
 const AUTO_START_HOOK_TIMEOUT_SECONDS = 15;
@@ -556,9 +579,10 @@ function claudeSourceHookPaths() {
 // every consumer (resolver, AppImage decision, fs guard), otherwise the guard
 // could see a partial object and decide direct while the resolver materializes.
 function mergeClaudeSourcePaths(options = {}) {
-  const override = options && typeof options.sourcePaths === "object" && options.sourcePaths
-    ? options.sourcePaths
-    : null;
+  const override =
+    options && typeof options.sourcePaths === "object" && options.sourcePaths
+      ? options.sourcePaths
+      : null;
   return override ? { ...claudeSourceHookPaths(), ...override } : claudeSourceHookPaths();
 }
 
@@ -575,7 +599,9 @@ function isAbsoluteAnyPlatformPath(value) {
 // converted to forward slashes so a Windows-style separator/drive path cannot
 // sneak past.
 function isPosixPathInside(dir, target) {
-  const root = String(dir || "").replace(/\\/g, "/").replace(/\/+$/, "");
+  const root = String(dir || "")
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "");
   const child = String(target || "").replace(/\\/g, "/");
   if (!root || !child) return false;
   return child === root || child.startsWith(`${root}/`);
@@ -594,9 +620,11 @@ function isPosixPathInside(dir, target) {
 // APPDIR is set by the AppImage runtime to this process's mount, so a foreign
 // mount cannot contain our hooks. deb/source/direct all fail this check.
 function claudeSourcesInsideAppDir(sources, appDir) {
-  return isPosixPathInside(appDir, sources.state)
-    && isPosixPathInside(appDir, sources.autoStart)
-    && isPosixPathInside(appDir, sources.statusline);
+  return (
+    isPosixPathInside(appDir, sources.state) &&
+    isPosixPathInside(appDir, sources.autoStart) &&
+    isPosixPathInside(appDir, sources.statusline)
+  );
 }
 
 function evaluateClaudeAppImage(options = {}, sourcePaths) {
@@ -616,7 +644,8 @@ function evaluateClaudeAppImage(options = {}, sourcePaths) {
       materialize: false,
       error: {
         reason: "invalid-appimage-path",
-        message: "APPIMAGE is set but is not a non-empty string; refusing to materialize Claude hooks",
+        message:
+          "APPIMAGE is set but is not a non-empty string; refusing to materialize Claude hooks",
       },
     };
   }
@@ -629,7 +658,8 @@ function evaluateClaudeAppImage(options = {}, sourcePaths) {
       materialize: false,
       error: {
         reason: "invalid-appimage-path",
-        message: "APPIMAGE is set but is not an absolute POSIX path; refusing to materialize Claude hooks",
+        message:
+          "APPIMAGE is set but is not an absolute POSIX path; refusing to materialize Claude hooks",
       },
     };
   }
@@ -641,9 +671,8 @@ function evaluateClaudeAppImage(options = {}, sourcePaths) {
     // so synthetic platform:"linux" tests on a Windows host still work.
     return { materialize: false };
   }
-  const override = sourcePaths && typeof sourcePaths === "object"
-    ? sourcePaths
-    : options.sourcePaths;
+  const override =
+    sourcePaths && typeof sourcePaths === "object" ? sourcePaths : options.sourcePaths;
   const sources = mergeClaudeSourcePaths({ ...options, sourcePaths: override });
   if (!claudeSourcesInsideAppDir(sources, appDir.trim())) {
     return { materialize: false };
@@ -681,18 +710,15 @@ function resolveClaudeHookPaths(options = {}, config = {}) {
   }
   try {
     const platform = options.platform || process.platform;
-    const plan = planAppImageHookBundle(
-      [source.state, source.autoStart, source.statusline],
-      {
-        appImagePath: decision.appImagePath,
-        homeDir: options.homeDir,
-        materializedRoot: options.materializedRoot,
-        platform,
-        rootDir: path.dirname(source.state),
-        fs: options.fs,
-        realpathSync: options.realpathSync,
-      }
-    );
+    const plan = planAppImageHookBundle([source.state, source.autoStart, source.statusline], {
+      appImagePath: decision.appImagePath,
+      homeDir: options.homeDir,
+      materializedRoot: options.materializedRoot,
+      platform,
+      rootDir: path.dirname(source.state),
+      fs: options.fs,
+      realpathSync: options.realpathSync,
+    });
     if (shouldMaterialize) {
       materializeAppImageHookBundle(plan, { fs: options.fs });
     }
@@ -725,9 +751,10 @@ function resolveClaudeHookPaths(options = {}, config = {}) {
     };
   } catch (err) {
     const cause = err && err.details && err.details.cause;
-    const reason = err && err.code === "READ_FAILED" && (cause === "ENOENT" || cause === "EACCES")
-      ? "source-script-missing"
-      : ((err && err.code) || "appimage-materialize-failed");
+    const reason =
+      err && err.code === "READ_FAILED" && (cause === "ENOENT" || cause === "EACCES")
+        ? "source-script-missing"
+        : (err && err.code) || "appimage-materialize-failed";
     return {
       ok: false,
       reason,
@@ -766,7 +793,8 @@ function checkClaudeMaterializationFs(options = {}) {
   return {
     ok: false,
     reason: "resolver-fs-inconsistent",
-    message: "AppImage hook materialization always uses the real filesystem for the settings mutation; an injected fs cannot be shared with it",
+    message:
+      "AppImage hook materialization always uses the real filesystem for the settings mutation; an injected fs cannot be shared with it",
   };
 }
 
@@ -778,14 +806,24 @@ function checkClaudeMaterializationFs(options = {}) {
 function preflightClaudeRuntime(options = {}) {
   const resolved = resolveClaudeHookPaths(options, { materialize: true });
   if (!resolved || resolved.ok !== true) {
-    return resolved || { ok: false, reason: "resolver-failed", message: "Claude hook path resolution failed" };
+    return (
+      resolved || {
+        ok: false,
+        reason: "resolver-failed",
+        message: "Claude hook path resolution failed",
+      }
+    );
   }
   if (options.requireStatusline === true && resolved.mode === "direct") {
     const missing = findMissingHookDependencies(["claude-statusline.js"], {
       hooksDir: path.dirname(resolved.target.statusline),
     });
     if (missing.length) {
-      return { ok: false, reason: "source-script-missing", message: formatMissingHookDependencies(missing) };
+      return {
+        ok: false,
+        reason: "source-script-missing",
+        message: formatMissingHookDependencies(missing),
+      };
     }
   }
   return resolved;
@@ -794,15 +832,20 @@ function preflightClaudeRuntime(options = {}) {
 function shouldUseClaudeExecForm(nodeBin, settings, versionInfo, options) {
   if (options.platform !== "win32" || options.wslDistro) return false;
   if (
-    typeof nodeBin !== "string" || !/^(?:[A-Za-z]:[\\/]|\\\\)/.test(nodeBin)
-    || !/\.exe$/i.test(nodeBin)
-  ) return false;
+    typeof nodeBin !== "string" ||
+    !/^(?:[A-Za-z]:[\\/]|\\\\)/.test(nodeBin) ||
+    !/\.exe$/i.test(nodeBin)
+  )
+    return false;
   const env = options.env || process.env;
   const grokHome = typeof env.GROK_HOME === "string" ? env.GROK_HOME.trim() : "";
   // Grok 1.0.30 reads Claude hooks but drops args, so exec form would leave a
   // failing bare Node command in its scrollback. Keep PowerShell when present.
-  if ((grokHome && fs.existsSync(grokHome))
-    || fs.existsSync(path.join(options.homeDir || os.homedir(), ".grok"))) return false;
+  if (
+    (grokHome && fs.existsSync(grokHome)) ||
+    fs.existsSync(path.join(options.homeDir || os.homedir(), ".grok"))
+  )
+    return false;
   // The async probe caches known versions until Clawd restarts, so runtime downgrades need a restart.
   if (versionInfo.status === "known") {
     return !versionLessThan(versionInfo.version, CLAUDE_EXEC_FORM_MIN_VERSION);
@@ -861,13 +904,19 @@ function buildCommandHookSpec(nodeBin, scriptPath, args = "", options = {}) {
       return withHookOptions({
         type: "command",
         command: nodeBin,
-        args: [scriptPath, ...(args ? [args] : []), ...(options.remote ? ["--clawd-ssh-remote"] : [])],
+        args: [
+          scriptPath,
+          ...(args ? [args] : []),
+          ...(options.remote ? ["--clawd-ssh-remote"] : []),
+        ],
       });
     }
     if (options.remote) {
       for (const hookPath of [nodeBin, scriptPath]) {
         if (/[$`"\u201C\u201D\u201E]/.test(hookPath)) {
-          throw new Error(`Windows remote PowerShell hooks cannot use paths containing $, backtick or double quotes: ${hookPath}`);
+          throw new Error(
+            `Windows remote PowerShell hooks cannot use paths containing $, backtick or double quotes: ${hookPath}`
+          );
         }
       }
     }
@@ -906,23 +955,25 @@ function quotePosixEnvValue(value) {
 
 function isSshSecureRemoteInstall(options = {}) {
   const env = options.env || process.env;
-  return options.remote === true
-    && (options.sshRemote === true || env.CLAWD_SSH_REMOTE === "1");
+  return options.remote === true && (options.sshRemote === true || env.CLAWD_SSH_REMOTE === "1");
 }
 
 function resolveRemoteHookEnvironment(options = {}) {
   const identityPath = resolveRemoteIdentityPath(options);
   const markerPath = resolveSshSecureMarkerPath(options);
   const pathApi = options.platform === "win32" ? path.win32 : path;
-  const hostPrefixPath = options.hostPrefixPath
-    || (options.env || process.env).CLAWD_HOST_PREFIX_PATH
-    || pathApi.join(pathApi.dirname(identityPath), "clawd-host-prefix");
-  const remoteLastLogPath = options.remoteLastLogPath
-    || (options.env || process.env).CLAWD_REMOTE_LAST_LOG_PATH
-    || pathApi.join(pathApi.dirname(identityPath), "clawd-remote-last-error.log");
-  const statuslineSidecarPath = options.statuslineSidecarPath
-    || (options.env || process.env).CLAWD_STATUSLINE_SIDECAR_PATH
-    || pathApi.join(pathApi.dirname(identityPath), "clawd-statusline-chain.json");
+  const hostPrefixPath =
+    options.hostPrefixPath ||
+    (options.env || process.env).CLAWD_HOST_PREFIX_PATH ||
+    pathApi.join(pathApi.dirname(identityPath), "clawd-host-prefix");
+  const remoteLastLogPath =
+    options.remoteLastLogPath ||
+    (options.env || process.env).CLAWD_REMOTE_LAST_LOG_PATH ||
+    pathApi.join(pathApi.dirname(identityPath), "clawd-remote-last-error.log");
+  const statuslineSidecarPath =
+    options.statuslineSidecarPath ||
+    (options.env || process.env).CLAWD_STATUSLINE_SIDECAR_PATH ||
+    pathApi.join(pathApi.dirname(identityPath), "clawd-statusline-chain.json");
   return {
     CLAWD_REMOTE: "1",
     CLAWD_SSH_REMOTE: "1",
@@ -936,15 +987,18 @@ function resolveRemoteHookEnvironment(options = {}) {
 
 function buildRemoteHookEnvPrefix(options = {}) {
   if (!isSshSecureRemoteInstall(options)) return "CLAWD_REMOTE=1";
-  return Object.entries(resolveRemoteHookEnvironment(options)).map(([key, value]) =>
-    `${key}=${key === "CLAWD_REMOTE" || key === "CLAWD_SSH_REMOTE" ? value : quotePosixEnvValue(value)}`
-  ).join(" ");
+  return Object.entries(resolveRemoteHookEnvironment(options))
+    .map(
+      ([key, value]) =>
+        `${key}=${key === "CLAWD_REMOTE" || key === "CLAWD_SSH_REMOTE" ? value : quotePosixEnvValue(value)}`
+    )
+    .join(" ");
 }
 
 function buildRemotePowerShellEnvPrefix(options = {}) {
-  return Object.entries(resolveRemoteHookEnvironment(options)).map(([key, value]) =>
-    `$env:${key}=${quotePowerShellSingleArg(value)}`
-  ).join("; ");
+  return Object.entries(resolveRemoteHookEnvironment(options))
+    .map(([key, value]) => `$env:${key}=${quotePowerShellSingleArg(value)}`)
+    .join("; ");
 }
 
 function requireRemoteInstallIdentity(options = {}) {
@@ -953,9 +1007,10 @@ function requireRemoteInstallIdentity(options = {}) {
     throw new Error("Windows remote hooks require an SSH secure installation");
   }
   if (!sshSecure) return null;
-  const identity = options.remoteIdentity && options.remoteIdentity.ok !== undefined
-    ? options.remoteIdentity
-    : readRemoteIdentity(options);
+  const identity =
+    options.remoteIdentity && options.remoteIdentity.ok !== undefined
+      ? options.remoteIdentity
+      : readRemoteIdentity(options);
   if (!identity || identity.ok !== true) {
     const reason = identity && identity.reason ? identity.reason : "identity-invalid";
     throw new Error(`Secure Remote SSH identity is required before installing hooks (${reason})`);
@@ -965,9 +1020,10 @@ function requireRemoteInstallIdentity(options = {}) {
 
 function resolveRemotePermissionTransport(options = {}) {
   if (options.remote !== true) return "path";
-  const value = options.remotePermissionTransport
-    || (options.env || process.env).CLAWD_REMOTE_PERMISSION_TRANSPORT
-    || "path";
+  const value =
+    options.remotePermissionTransport ||
+    (options.env || process.env).CLAWD_REMOTE_PERMISSION_TRANSPORT ||
+    "path";
   return value === "query" || value === "native" ? value : "path";
 }
 
@@ -1020,12 +1076,22 @@ function syncCommandHook(entries, marker, expectedHook) {
   return { found, changed };
 }
 
-const STATE_HOOK_SYNC_FIELDS = Object.freeze(["type", "command", "args", "shell", "async", "timeout"]);
+const STATE_HOOK_SYNC_FIELDS = Object.freeze([
+  "type",
+  "command",
+  "args",
+  "shell",
+  "async",
+  "timeout",
+]);
 
 function hookFieldEquals(current, expected) {
   if (Array.isArray(expected)) {
-    return Array.isArray(current) && current.length === expected.length
-      && current.every((value, index) => value === expected[index]);
+    return (
+      Array.isArray(current) &&
+      current.length === expected.length &&
+      current.every((value, index) => value === expected[index])
+    );
   }
   return current === expected;
 }
@@ -1035,7 +1101,10 @@ function commandHookMatchesExpected(hook, expectedHook) {
   return STATE_HOOK_SYNC_FIELDS.every((field) => {
     const hasExpected = Object.prototype.hasOwnProperty.call(expectedHook, field);
     const hasCurrent = Object.prototype.hasOwnProperty.call(hook, field);
-    return hasExpected === hasCurrent && (!hasExpected || hookFieldEquals(hook[field], expectedHook[field]));
+    return (
+      hasExpected === hasCurrent &&
+      (!hasExpected || hookFieldEquals(hook[field], expectedHook[field]))
+    );
   });
 }
 
@@ -1066,14 +1135,22 @@ function collectManagedStateHookRecords(entries, settings, event) {
     const entry = entries[entryIndex];
     if (!entry || typeof entry !== "object") continue;
     if (typeof entry.command === "string") {
-      const kind = classifyManagedClaudeStateHookCommand(getClaudeHookCommand(entry, MARKER), settings, event);
+      const kind = classifyManagedClaudeStateHookCommand(
+        getClaudeHookCommand(entry, MARKER),
+        settings,
+        event
+      );
       if (kind) records.push({ entryIndex, hookIndex: null, hook: entry, kind });
     }
     if (!Array.isArray(entry.hooks)) continue;
     for (let hookIndex = 0; hookIndex < entry.hooks.length; hookIndex++) {
       const hook = entry.hooks[hookIndex];
       if (!hook || typeof hook !== "object" || typeof hook.command !== "string") continue;
-      const kind = classifyManagedClaudeStateHookCommand(getClaudeHookCommand(hook, MARKER), settings, event);
+      const kind = classifyManagedClaudeStateHookCommand(
+        getClaudeHookCommand(hook, MARKER),
+        settings,
+        event
+      );
       if (kind) records.push({ entryIndex, hookIndex, hook, kind });
     }
   }
@@ -1101,23 +1178,23 @@ function foldManagedStateHooks(entries, settings, event, expectedHook, options =
     // A working literal command is strictly better than an env command we
     // cannot safely migrate. Never delete the literal merely because an env
     // record happened to appear earlier in the event array.
-    survivor = literalRecords.find((record) => commandHookMatchesExpected(record.hook, expectedHook))
-      || literalRecords[0];
+    survivor =
+      literalRecords.find((record) => commandHookMatchesExpected(record.hook, expectedHook)) ||
+      literalRecords[0];
   } else if (envRecords.length > 0 && !canCanonicalizeEnv) {
     // With no literal fallback, preserve one env command unchanged instead of
     // degrading it to bare `node` under Claude Code's minimal macOS PATH.
     survivor = envRecords[0];
   } else {
-    survivor = records.find((record) => commandHookMatchesExpected(record.hook, expectedHook)) || records[0];
+    survivor =
+      records.find((record) => commandHookMatchesExpected(record.hook, expectedHook)) || records[0];
   }
 
   const shouldCanonicalize = survivor.kind !== "env" || canCanonicalizeEnv;
   const updated = shouldCanonicalize ? syncCommandHookFields(survivor.hook, expectedHook) : false;
   const survivorKey = stateHookRecordKey(survivor);
   const removedKeys = new Set(
-    records
-      .filter((record) => stateHookRecordKey(record) !== survivorKey)
-      .map(stateHookRecordKey)
+    records.filter((record) => stateHookRecordKey(record) !== survivorKey).map(stateHookRecordKey)
   );
 
   if (removedKeys.size === 0) {
@@ -1168,11 +1245,13 @@ function isClawdPermissionUrl(url) {
 }
 
 function isClawdPermissionHook(entry) {
-  return !!entry
-    && typeof entry === "object"
-    && entry.type === "http"
-    && typeof entry.url === "string"
-    && isClawdPermissionUrl(entry.url);
+  return (
+    !!entry &&
+    typeof entry === "object" &&
+    entry.type === "http" &&
+    typeof entry.url === "string" &&
+    isClawdPermissionUrl(entry.url)
+  );
 }
 
 function removeMatchingCommandHooks(entries, predicate, options = {}) {
@@ -1322,10 +1401,8 @@ function getSupportedVersionedHooks(versionInfo) {
   const unsupported = [];
 
   for (const hook of VERSIONED_HOOKS) {
-    const isSupported = (
-      versionInfo.status === "known" &&
-      !versionLessThan(versionInfo.version, hook.minVersion)
-    );
+    const isSupported =
+      versionInfo.status === "known" && !versionLessThan(versionInfo.version, hook.minVersion);
     if (isSupported) supported.push(hook);
     else unsupported.push(hook);
   }
@@ -1395,7 +1472,9 @@ function resolveInstallWslDistro(options = {}) {
 }
 
 function resolveWritePath(settingsPath) {
-  try { return fs.realpathSync(settingsPath); } catch (err) {
+  try {
+    return fs.realpathSync(settingsPath);
+  } catch (err) {
     // ENOENT: new file, no symlink yet — use the unresolved path.
     // Other errors (ELOOP, EACCES, EIO) — surface them rather than silently
     // replacing a symlink with a regular file.
@@ -1523,7 +1602,11 @@ function registerHooks(options = {}) {
   // Detect CC version for versioned hooks filtering
   const versionInfo = options.claudeVersionInfo || getClaudeVersion();
   const execForm = shouldUseClaudeExecForm(nodeBin, settings, versionInfo, {
-    platform, remote: options.remote, wslDistro, env: options.env, homeDir: options.homeDir,
+    platform,
+    remote: options.remote,
+    wslDistro,
+    env: options.env,
+    homeDir: options.homeDir,
   });
   const { supported: supportedVersionedHooks, unsupported: unsupportedVersionedHooks } =
     getSupportedVersionedHooks(versionInfo);
@@ -1560,7 +1643,7 @@ function registerHooks(options = {}) {
       // Preserve existing non-array config by wrapping it
       const existing = settings.hooks[event];
       settings.hooks[event] = existing && typeof existing === "object" ? [existing] : [];
-      changed = true;  // format was normalized, need to persist
+      changed = true; // format was normalized, need to persist
     }
 
     // Local Windows uses exec form on verified hosts to skip shell startup;
@@ -1576,20 +1659,18 @@ function registerHooks(options = {}) {
       remoteIdentityPath: options.remoteIdentityPath || (remoteIdentity && remoteIdentity.filePath),
       secureMarkerPath: options.secureMarkerPath,
       hostPrefixPath: options.hostPrefixPath,
-      ...(options.remote && platform === "win32" ? {
-        remoteIdentity,
-        env: options.env,
-        remoteLastLogPath: options.remoteLastLogPath,
-        statuslineSidecarPath: options.statuslineSidecarPath,
-      } : {}),
+      ...(options.remote && platform === "win32"
+        ? {
+            remoteIdentity,
+            env: options.env,
+            remoteLastLogPath: options.remoteLastLogPath,
+            statuslineSidecarPath: options.statuslineSidecarPath,
+          }
+        : {}),
     });
-    const commandSync = foldManagedStateHooks(
-      settings.hooks[event],
-      settings,
-      event,
-      desiredHook,
-      { canCanonicalizeEnv: nodeResolution.canCanonicalizeEnv }
-    );
+    const commandSync = foldManagedStateHooks(settings.hooks[event], settings, event, desiredHook, {
+      canCanonicalizeEnv: nodeResolution.canCanonicalizeEnv,
+    });
     if (commandSync.found) {
       settings.hooks[event] = commandSync.entries;
       removed += commandSync.removed;
@@ -1626,7 +1707,11 @@ function registerHooks(options = {}) {
       async: true,
       timeout: AUTO_START_HOOK_TIMEOUT_SECONDS,
     });
-    const autoStartSync = syncCommandHook(settings.hooks.SessionStart, AUTO_START_MARKER, autoStartHook);
+    const autoStartSync = syncCommandHook(
+      settings.hooks.SessionStart,
+      AUTO_START_MARKER,
+      autoStartHook
+    );
     if (!autoStartSync.found) {
       // Keep auto-start visible before the state hook in settings. Claude Code
       // runs matching hooks in parallel, so correctness must not depend on order.
@@ -1675,9 +1760,8 @@ function registerHooks(options = {}) {
   // Register HTTP hooks (permission decision collection)
   for (const [event, { matcher, hook }] of Object.entries(HTTP_HOOKS)) {
     if (remotePermissionTransport === "native") {
-      const removedHttp = removeMatchingHttpHooks(
-        settings.hooks[event],
-        (entry) => isManagedPermissionUrl(entry && entry.url),
+      const removedHttp = removeMatchingHttpHooks(settings.hooks[event], (entry) =>
+        isManagedPermissionUrl(entry && entry.url)
       );
       if (removedHttp.changed) {
         settings.hooks[event] = removedHttp.entries;
@@ -1696,7 +1780,7 @@ function registerHooks(options = {}) {
       url: buildPermissionUrl(
         hookPort,
         remoteIdentity && remoteIdentity.routingNonce,
-        remotePermissionTransport,
+        remotePermissionTransport
       ),
     };
     const httpSync = syncHttpHook(settings.hooks[event], desiredHook.url);
@@ -1752,9 +1836,10 @@ function registerHooks(options = {}) {
     if (removed > 0) console.log(`  Removed: ${removed} obsolete or incompatible managed hooks`);
     if (skipped > 0) console.log(`  Skipped: ${skipped} (already registered)`);
     if (versionSkipped > 0) {
-      const reason = versionInfo.status === "known"
-        ? `version too old for ${unsupportedVersionedHooks.map((hook) => hook.event).join(", ")}`
-        : "version unknown, versioned hooks disabled";
+      const reason =
+        versionInfo.status === "known"
+          ? `version too old for ${unsupportedVersionedHooks.map((hook) => hook.event).join(", ")}`
+          : "version unknown, versioned hooks disabled";
       console.log(`  Skipped: ${versionSkipped} (${reason})`);
     }
     console.log(`\nHook events: ${hookEvents.join(", ")}`);
@@ -1864,9 +1949,13 @@ async function registerHooksAsync(options = {}) {
   let removed = 0;
   let changed = false;
 
-  const versionInfo = options.claudeVersionInfo || await getClaudeVersionAsync(options);
+  const versionInfo = options.claudeVersionInfo || (await getClaudeVersionAsync(options));
   const execForm = shouldUseClaudeExecForm(nodeBin, settings, versionInfo, {
-    platform, remote: options.remote, wslDistro, env: options.env, homeDir: options.homeDir,
+    platform,
+    remote: options.remote,
+    wslDistro,
+    env: options.env,
+    homeDir: options.homeDir,
   });
   const { supported: supportedVersionedHooks, unsupported: unsupportedVersionedHooks } =
     getSupportedVersionedHooks(versionInfo);
@@ -1913,20 +2002,18 @@ async function registerHooksAsync(options = {}) {
       remoteIdentityPath: options.remoteIdentityPath || (remoteIdentity && remoteIdentity.filePath),
       secureMarkerPath: options.secureMarkerPath,
       hostPrefixPath: options.hostPrefixPath,
-      ...(options.remote && platform === "win32" ? {
-        remoteIdentity,
-        env: options.env,
-        remoteLastLogPath: options.remoteLastLogPath,
-        statuslineSidecarPath: options.statuslineSidecarPath,
-      } : {}),
+      ...(options.remote && platform === "win32"
+        ? {
+            remoteIdentity,
+            env: options.env,
+            remoteLastLogPath: options.remoteLastLogPath,
+            statuslineSidecarPath: options.statuslineSidecarPath,
+          }
+        : {}),
     });
-    const commandSync = foldManagedStateHooks(
-      settings.hooks[event],
-      settings,
-      event,
-      desiredHook,
-      { canCanonicalizeEnv: nodeResolution.canCanonicalizeEnv }
-    );
+    const commandSync = foldManagedStateHooks(settings.hooks[event], settings, event, desiredHook, {
+      canCanonicalizeEnv: nodeResolution.canCanonicalizeEnv,
+    });
     if (commandSync.found) {
       settings.hooks[event] = commandSync.entries;
       removed += commandSync.removed;
@@ -1961,7 +2048,11 @@ async function registerHooksAsync(options = {}) {
       async: true,
       timeout: AUTO_START_HOOK_TIMEOUT_SECONDS,
     });
-    const autoStartSync = syncCommandHook(settings.hooks.SessionStart, AUTO_START_MARKER, autoStartHook);
+    const autoStartSync = syncCommandHook(
+      settings.hooks.SessionStart,
+      AUTO_START_MARKER,
+      autoStartHook
+    );
     if (!autoStartSync.found) {
       settings.hooks.SessionStart.unshift({
         matcher: "",
@@ -2004,9 +2095,8 @@ async function registerHooksAsync(options = {}) {
 
   for (const [event, { matcher, hook }] of Object.entries(HTTP_HOOKS)) {
     if (remotePermissionTransport === "native") {
-      const removedHttp = removeMatchingHttpHooks(
-        settings.hooks[event],
-        (entry) => isManagedPermissionUrl(entry && entry.url),
+      const removedHttp = removeMatchingHttpHooks(settings.hooks[event], (entry) =>
+        isManagedPermissionUrl(entry && entry.url)
       );
       if (removedHttp.changed) {
         settings.hooks[event] = removedHttp.entries;
@@ -2025,7 +2115,7 @@ async function registerHooksAsync(options = {}) {
       url: buildPermissionUrl(
         hookPort,
         remoteIdentity && remoteIdentity.routingNonce,
-        remotePermissionTransport,
+        remotePermissionTransport
       ),
     };
     const httpSync = syncHttpHook(settings.hooks[event], desiredHook.url);
@@ -2078,9 +2168,10 @@ async function registerHooksAsync(options = {}) {
     if (removed > 0) console.log(`  Removed: ${removed} obsolete or incompatible managed hooks`);
     if (skipped > 0) console.log(`  Skipped: ${skipped} (already registered)`);
     if (versionSkipped > 0) {
-      const reason = versionInfo.status === "known"
-        ? `version too old for ${unsupportedVersionedHooks.map((hook) => hook.event).join(", ")}`
-        : "version unknown, versioned hooks disabled";
+      const reason =
+        versionInfo.status === "known"
+          ? `version too old for ${unsupportedVersionedHooks.map((hook) => hook.event).join(", ")}`
+          : "version unknown, versioned hooks disabled";
       console.log(`  Skipped: ${versionSkipped} (${reason})`);
     }
     console.log(`\nHook events: ${hookEvents.join(", ")}`);
@@ -2103,7 +2194,12 @@ async function registerHooksAsync(options = {}) {
 
 function unregisterRemoteOwnedHooks(options = {}) {
   const { hooksDir, routingNonce } = options;
-  if (typeof hooksDir !== "string" || !hooksDir || typeof routingNonce !== "string" || !ROUTING_NONCE_RE.test(routingNonce)) {
+  if (
+    typeof hooksDir !== "string" ||
+    !hooksDir ||
+    typeof routingNonce !== "string" ||
+    !ROUTING_NONCE_RE.test(routingNonce)
+  ) {
     throw new Error("Remote owned uninstall requires --hooks-dir and --routing-nonce");
   }
   const platform = options.platform || process.platform;
@@ -2111,27 +2207,37 @@ function unregisterRemoteOwnedHooks(options = {}) {
   const ownsCommand = (hook) => {
     if (!hook || hook.type !== "command" || typeof hook.command !== "string") return false;
     if (Array.isArray(hook.args)) {
-      return normalizeHookScriptPath(hook.args[0], platform) === script
-        && hook.args.slice(1).includes("--clawd-ssh-remote");
+      return (
+        normalizeHookScriptPath(hook.args[0], platform) === script &&
+        hook.args.slice(1).includes("--clawd-ssh-remote")
+      );
     }
     if (hook.shell !== "powershell") return false;
     const parsed = parsePowerShellEnvCommand(hook.command);
-    return !!parsed && parsed.args.length === 4
-      && normalizeHookScriptPath(parsed.args[1], platform) === script
-      && parsed.args[3] === "--clawd-ssh-remote";
+    return (
+      !!parsed &&
+      parsed.args.length === 4 &&
+      normalizeHookScriptPath(parsed.args[1], platform) === script &&
+      parsed.args[3] === "--clawd-ssh-remote"
+    );
   };
   const ownsHttp = (hook) => {
     try {
       const url = new URL(hook.url);
-      const nonce = url.pathname === "/permission"
-        ? url.searchParams.get("nonce")
-        : url.pathname.split("/").pop();
+      const nonce =
+        url.pathname === "/permission"
+          ? url.searchParams.get("nonce")
+          : url.pathname.split("/").pop();
       return nonce === routingNonce;
-    } catch { return false; }
+    } catch {
+      return false;
+    }
   };
   const settingsPath = resolveClaudeSettingsPath(options);
   let settings;
-  try { settings = readJsonFile(settingsPath); } catch (err) {
+  try {
+    settings = readJsonFile(settingsPath);
+  } catch (err) {
     if (err.code === "ENOENT") return { removed: 0, changed: false };
     throw new Error(`Failed to read settings.json: ${err.message}`);
   }
@@ -2170,13 +2276,13 @@ function unregisterHooks(options = {}) {
 
     const commandResult = removeMatchingCommandHooks(
       entries,
-      (command) => classifyManagedClaudeStateHookCommand(command, settings, event) !== null
-        || command.includes(AUTO_START_MARKER)
-        || command.includes(LEGACY_AUTO_START_MARKER)
+      (command) =>
+        classifyManagedClaudeStateHookCommand(command, settings, event) !== null ||
+        command.includes(AUTO_START_MARKER) ||
+        command.includes(LEGACY_AUTO_START_MARKER)
     );
-    const httpResult = removeMatchingHttpHooks(
-      commandResult.entries,
-      (hook) => isClawdPermissionHook(hook)
+    const httpResult = removeMatchingHttpHooks(commandResult.entries, (hook) =>
+      isClawdPermissionHook(hook)
     );
 
     if (!commandResult.changed && !httpResult.changed) continue;
@@ -2219,13 +2325,13 @@ async function unregisterHooksAsync(options = {}) {
 
     const commandResult = removeMatchingCommandHooks(
       entries,
-      (command) => classifyManagedClaudeStateHookCommand(command, settings, event) !== null
-        || command.includes(AUTO_START_MARKER)
-        || command.includes(LEGACY_AUTO_START_MARKER)
+      (command) =>
+        classifyManagedClaudeStateHookCommand(command, settings, event) !== null ||
+        command.includes(AUTO_START_MARKER) ||
+        command.includes(LEGACY_AUTO_START_MARKER)
     );
-    const httpResult = removeMatchingHttpHooks(
-      commandResult.entries,
-      (hook) => isClawdPermissionHook(hook)
+    const httpResult = removeMatchingHttpHooks(commandResult.entries, (hook) =>
+      isClawdPermissionHook(hook)
     );
 
     if (!commandResult.changed && !httpResult.changed) continue;
@@ -2326,8 +2432,13 @@ function readChainSidecarStatusLine(sidecarPath) {
   try {
     const raw = readJsonFile(sidecarPath);
     const statusLine = raw && typeof raw === "object" ? raw.statusLine : null;
-    if (statusLine && typeof statusLine === "object" && !Array.isArray(statusLine)
-      && typeof statusLine.command === "string" && statusLine.command.trim()) {
+    if (
+      statusLine &&
+      typeof statusLine === "object" &&
+      !Array.isArray(statusLine) &&
+      typeof statusLine.command === "string" &&
+      statusLine.command.trim()
+    ) {
       return statusLine;
     }
   } catch {}
@@ -2335,7 +2446,10 @@ function readChainSidecarStatusLine(sidecarPath) {
 }
 
 function canonicalStatuslinePath(value, platform = process.platform) {
-  let normalized = String(value || "").trim().replace(/\\/g, "/").replace(/\/+$/, "");
+  let normalized = String(value || "")
+    .trim()
+    .replace(/\\/g, "/")
+    .replace(/\/+$/, "");
   if (platform === "win32" || /^[A-Za-z]:\//.test(normalized) || normalized.startsWith("//")) {
     normalized = normalized.toLowerCase();
   }
@@ -2343,7 +2457,11 @@ function canonicalStatuslinePath(value, platform = process.platform) {
 }
 
 function isNodeStatuslineToken(value) {
-  const basename = String(value || "").replace(/\\/g, "/").split("/").pop().toLowerCase();
+  const basename = String(value || "")
+    .replace(/\\/g, "/")
+    .split("/")
+    .pop()
+    .toLowerCase();
   return basename === "node" || basename === "node.exe";
 }
 
@@ -2361,7 +2479,9 @@ function validateRemoteStatuslinePrefix(prefix) {
   ]);
   let sawRemote = false;
   while (rest) {
-    const match = rest.match(/^([A-Z_]+)=((?:'(?:'\\''|[^'])*')|(?:"(?:\\"|[^"])*")|(?:\S+))(?:\s+|$)/);
+    const match = rest.match(
+      /^([A-Z_]+)=((?:'(?:'\\''|[^'])*')|(?:"(?:\\"|[^"])*")|(?:\S+))(?:\s+|$)/
+    );
     if (!match || !allowed.has(match[1])) return { ok: false, remote: false };
     if (match[1] === "CLAWD_REMOTE") {
       if (match[2] !== "1") return { ok: false, remote: false };
@@ -2403,9 +2523,11 @@ function parseStrictClaudeStatuslineCommand(command, expectedScript, platform = 
   const prefix = validateRemoteStatuslinePrefix(head);
   if (!prefix.ok && head) return null;
   if (!isNodeStatuslineToken(nodeBin)) return null;
-  const exactScript = canonicalStatuslinePath(scriptPath, platform) === canonicalStatuslinePath(expectedScript, platform);
-  const legacyAppImage = platform === "linux" && !exactScript
-    && isLegacyAppImageHookPath(scriptPath, STATUSLINE_MARKER);
+  const exactScript =
+    canonicalStatuslinePath(scriptPath, platform) ===
+    canonicalStatuslinePath(expectedScript, platform);
+  const legacyAppImage =
+    platform === "linux" && !exactScript && isLegacyAppImageHookPath(scriptPath, STATUSLINE_MARKER);
   if (!exactScript && !legacyAppImage) return null;
   if (suffix === "local" && prefix.remote) return null;
   if (suffix === "remote-chain" && !prefix.remote) return null;
@@ -2413,15 +2535,20 @@ function parseStrictClaudeStatuslineCommand(command, expectedScript, platform = 
 }
 
 function hasExactStatuslineMarker(command) {
-  return new RegExp(`(?:^|[\\\\/])${STATUSLINE_MARKER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=["'\\s]|$)`, "i")
-    .test(String(command || ""));
+  return new RegExp(
+    `(?:^|[\\\\/])${STATUSLINE_MARKER.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?=["'\\s]|$)`,
+    "i"
+  ).test(String(command || ""));
 }
 
 function classifyManagedClaudeStatusline(existing, options = {}) {
   const {
-    LOCAL_CHAIN_FLAG, requireOwnedLocalChain,
-    PLAIN_OWNER, REMOTE_CHAIN_OWNER,
-    readStatuslineOwnerRecord, ownerRecordMatchesCommand,
+    LOCAL_CHAIN_FLAG,
+    requireOwnedLocalChain,
+    PLAIN_OWNER,
+    REMOTE_CHAIN_OWNER,
+    readStatuslineOwnerRecord,
+    ownerRecordMatchesCommand,
   } = require("./claude-statusline-local-chain");
   if (!existing || typeof existing.command !== "string" || !existing.command.trim()) {
     return { classification: "foreign", mode: null };
@@ -2440,8 +2567,16 @@ function classifyManagedClaudeStatusline(existing, options = {}) {
   let remoteRecord = null;
   let plainRecordError = null;
   let remoteRecordError = null;
-  try { plainRecord = readStatuslineOwnerRecord(options.plainOwnerPath, PLAIN_OWNER); } catch (error) { plainRecordError = error; }
-  try { remoteRecord = readStatuslineOwnerRecord(options.remoteSidecarPath, REMOTE_CHAIN_OWNER); } catch (error) { remoteRecordError = error; }
+  try {
+    plainRecord = readStatuslineOwnerRecord(options.plainOwnerPath, PLAIN_OWNER);
+  } catch (error) {
+    plainRecordError = error;
+  }
+  try {
+    remoteRecord = readStatuslineOwnerRecord(options.remoteSidecarPath, REMOTE_CHAIN_OWNER);
+  } catch (error) {
+    remoteRecordError = error;
+  }
   if (ownerRecordMatchesCommand(plainRecord, command)) {
     return { classification: "owned", mode: "plain", record: plainRecord };
   }
@@ -2449,7 +2584,11 @@ function classifyManagedClaudeStatusline(existing, options = {}) {
     return { classification: "owned", mode: "remote", record: remoteRecord };
   }
 
-  const parsed = parseStrictClaudeStatuslineCommand(command, options.expectedScript, options.platform);
+  const parsed = parseStrictClaudeStatuslineCommand(
+    command,
+    options.expectedScript,
+    options.platform
+  );
   if (parsed) {
     if (parsed.remote || parsed.suffix === "remote-chain") {
       if (remoteRecordError) {
@@ -2467,7 +2606,8 @@ function classifyManagedClaudeStatusline(existing, options = {}) {
       if (remoteRecord) return { classification: "ambiguous", mode: "remote" };
       return { classification: "owned", mode: "remote", legacy: !remoteRecord, parsed };
     }
-    if (plainRecordError) return { classification: "ambiguous", mode: "plain", error: plainRecordError };
+    if (plainRecordError)
+      return { classification: "ambiguous", mode: "plain", error: plainRecordError };
     if (plainRecord) return { classification: "ambiguous", mode: "plain" };
     return { classification: "owned", mode: "plain", legacy: !plainRecord, parsed };
   }
@@ -2486,10 +2626,19 @@ function registerClaudeStatusline(options = {}) {
   // Lazy load so a partial manual copy can still run the CLI dependency
   // preflight and report every missing runtime file before any mutation.
   const {
-    LOCAL_CHAIN_FLAG, LOCAL_CHAIN_FILE, statuslineFingerprint,
-    createLocalChainRecord, requireOwnedLocalChain, resolveLocalChainShell,
-    PLAIN_OWNER_FILE, PLAIN_OWNER, REMOTE_CHAIN_FILE, REMOTE_CHAIN_OWNER,
-    readStatuslineOwnerRecord, writeStatuslineOwnerRecord, ownerRecordMatchesCommand,
+    LOCAL_CHAIN_FLAG,
+    LOCAL_CHAIN_FILE,
+    statuslineFingerprint,
+    createLocalChainRecord,
+    requireOwnedLocalChain,
+    resolveLocalChainShell,
+    PLAIN_OWNER_FILE,
+    PLAIN_OWNER,
+    REMOTE_CHAIN_FILE,
+    REMOTE_CHAIN_OWNER,
+    readStatuslineOwnerRecord,
+    writeStatuslineOwnerRecord,
+    ownerRecordMatchesCommand,
   } = require("./claude-statusline-local-chain");
   const homeDir = options.homeDir || os.homedir();
   const settingsPath = resolveClaudeSettingsPath({ ...options, homeDir });
@@ -2497,7 +2646,8 @@ function registerClaudeStatusline(options = {}) {
   const remoteIdentity = requireRemoteInstallIdentity(options);
 
   if (!options.settingsPath && !hasClaudeSettingsDir(homeDir, options)) {
-    if (!options.silent) console.log("Clawd: Claude Code settings not found - skipping statusline registration");
+    if (!options.silent)
+      console.log("Clawd: Claude Code settings not found - skipping statusline registration");
     return { installed: false, changed: false, skippedExisting: false, settingsPath };
   }
 
@@ -2513,8 +2663,7 @@ function registerClaudeStatusline(options = {}) {
       settingsPath,
       error: {
         reason: resolvedHookPaths.reason,
-        message: resolvedHookPaths.message
-          || "Failed to prepare the Claude statusline runtime",
+        message: resolvedHookPaths.message || "Failed to prepare the Claude statusline runtime",
       },
     };
   }
@@ -2550,7 +2699,8 @@ function registerClaudeStatusline(options = {}) {
   }
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) settings = {};
 
-  const existing = settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
+  const existing =
+    settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
   const platform = options.platform || process.platform;
   const sidecarDir = options.settingsPath
     ? path.join(path.dirname(settingsPath), "hooks")
@@ -2566,18 +2716,27 @@ function registerClaudeStatusline(options = {}) {
     plainOwnerPath,
   });
   if (ownership.classification === "ambiguous") {
-    throw new Error(`Claude statusline ownership is ambiguous; kept unchanged${ownership.error ? `: ${ownership.error.message}` : ""}`);
+    throw new Error(
+      `Claude statusline ownership is ambiguous; kept unchanged${ownership.error ? `: ${ownership.error.message}` : ""}`
+    );
   }
   const existingIsOurs = ownership.classification === "owned";
 
   const requestedMode = options.remote === true ? "remote" : "plain";
-  if (existingIsOurs && (ownership.mode === "plain" || ownership.mode === "remote")
-    && ownership.mode !== requestedMode) {
-    throw new Error(`Claude statusline is owned by ${ownership.mode} mode; unregister that mode before registering ${requestedMode} mode. Recovery records kept unchanged`);
+  if (
+    existingIsOurs &&
+    (ownership.mode === "plain" || ownership.mode === "remote") &&
+    ownership.mode !== requestedMode
+  ) {
+    throw new Error(
+      `Claude statusline is owned by ${ownership.mode} mode; unregister that mode before registering ${requestedMode} mode. Recovery records kept unchanged`
+    );
   }
 
-  if (options.expectedStatuslineFingerprint !== undefined
-    && statuslineFingerprint(existing) !== options.expectedStatuslineFingerprint) {
+  if (
+    options.expectedStatuslineFingerprint !== undefined &&
+    statuslineFingerprint(existing) !== options.expectedStatuslineFingerprint
+  ) {
     throw new Error("Claude statusline changed while confirmation was open; please try again");
   }
   const localChainRequested = options.remote !== true && options.chainExisting === true;
@@ -2585,57 +2744,106 @@ function registerClaudeStatusline(options = {}) {
     // Local consent cannot authorize a remote routing/mode migration. Refuse
     // before refreshing either file; the two recovery records are independent.
     if (options.remote === true) {
-      throw new Error("Claude statusline uses local coexistence; turn off local Claude usage collection on this account before remote deployment. "
-        + `Statusline and local recovery record kept unchanged: ${localSidecar}`);
+      throw new Error(
+        "Claude statusline uses local coexistence; turn off local Claude usage collection on this account before remote deployment. " +
+          `Statusline and local recovery record kept unchanged: ${localSidecar}`
+      );
     }
     const record = requireOwnedLocalChain(localSidecar, existing);
-    if (record.platform !== platform) throw new Error("Statusline recovery record belongs to a different platform");
+    if (record.platform !== platform)
+      throw new Error("Statusline recovery record belongs to a different platform");
     const script = targetStatuslineScript;
     const nodeBin = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
     const command = `${buildPortableStatuslineCommand(nodeBin || "node", script, { platform })} ${LOCAL_CHAIN_FLAG} ${record.id}`;
     if (command === existing.command) {
-      return { installed: true, changed: false, skippedExisting: false, chained: true, localChained: true, settingsPath };
+      return {
+        installed: true,
+        changed: false,
+        skippedExisting: false,
+        chained: true,
+        localChained: true,
+        settingsPath,
+      };
     }
     // Keep both exact owned commands during a path refresh so a failed/crashed
     // settings write can still be restored. The original is never rewritten.
-    writeTextAtomic(localSidecar, JSON.stringify({ ...record, managedCommand: command, previousManagedCommand: existing.command }),
-      { encoding: "utf8", mode: 0o600 });
+    writeTextAtomic(
+      localSidecar,
+      JSON.stringify({
+        ...record,
+        managedCommand: command,
+        previousManagedCommand: existing.command,
+      }),
+      { encoding: "utf8", mode: 0o600 }
+    );
     const current = readJsonFile(settingsPath);
     if (statuslineFingerprint(current.statusLine || null) !== statuslineFingerprint(existing)) {
       throw new Error("Claude statusline changed during refresh; recovery record was retained");
     }
     current.statusLine = { ...existing, command };
     writeLocalStatuslineSettings(writePath, current, options);
-    return { installed: true, changed: true, skippedExisting: false, chained: true, localChained: true, settingsPath };
+    return {
+      installed: true,
+      changed: true,
+      skippedExisting: false,
+      chained: true,
+      localChained: true,
+      settingsPath,
+    };
   }
   if (localChainRequested && existing && !existingIsOurs) {
-    if (existing.type !== "command" || typeof existing.command !== "string" || !existing.command.trim()) {
+    if (
+      existing.type !== "command" ||
+      typeof existing.command !== "string" ||
+      !existing.command.trim()
+    ) {
       throw new Error("The existing Claude statusline is not a supported command; kept unchanged");
     }
-    const platform = options.platform || process.platform;
-    resolveLocalChainShell({ platform, env: options.env, exists: options.shellExists });
+    const targetPlatform = options.platform || process.platform;
+    resolveLocalChainShell({
+      platform: targetPlatform,
+      env: options.env,
+      exists: options.shellExists,
+    });
     const script = targetStatuslineScript;
     const nodeBin = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-    const portable = buildPortableStatuslineCommand(nodeBin || "node", script, { platform });
-    const record = createLocalChainRecord(localSidecar, existing, portable, platform);
+    const portable = buildPortableStatuslineCommand(nodeBin || "node", script, {
+      platform: targetPlatform,
+    });
+    const record = createLocalChainRecord(localSidecar, existing, portable, targetPlatform);
     // Re-read after saving recovery evidence, preserving unrelated changes
     // made by another application while we prepared this registration.
     const current = readJsonFile(settingsPath);
     if (statuslineFingerprint(current.statusLine || null) !== statuslineFingerprint(existing)) {
-      throw new Error("Claude statusline changed during registration; recovery record was retained");
+      throw new Error(
+        "Claude statusline changed during registration; recovery record was retained"
+      );
     }
     current.statusLine = { ...existing, command: record.managedCommand };
     writeLocalStatuslineSettings(writePath, current, options);
-    return { installed: true, changed: true, skippedExisting: false, chained: true, localChained: true, settingsPath };
+    return {
+      installed: true,
+      changed: true,
+      skippedExisting: false,
+      chained: true,
+      localChained: true,
+      settingsPath,
+    };
   }
 
   // Legacy remote chain is independent from the consent-bound local record.
   const chainRequested = options.remote === true && options.chainExisting === true;
   const chainExplicitlyDisabled = options.remote === true && options.chainExisting === false;
   if (existing && !existingIsOurs && !chainRequested) {
-    if (!options.silent) console.log(`Clawd: existing Claude Code statusline detected at ${settingsPath} - leaving it in place`);
+    if (!options.silent)
+      console.log(
+        `Clawd: existing Claude Code statusline detected at ${settingsPath} - leaving it in place`
+      );
     return {
-      installed: true, changed: false, skippedExisting: true, settingsPath,
+      installed: true,
+      changed: false,
+      skippedExisting: true,
+      settingsPath,
       statuslineFingerprint: statuslineFingerprint(existing),
     };
   }
@@ -2645,7 +2853,11 @@ function registerClaudeStatusline(options = {}) {
   if (existing && !existingIsOurs && chainRequested) {
     chainedOriginal = existing;
     chainActive = true;
-  } else if (existingIsOurs && ownership.mode === "remote" && existing.command.endsWith(` ${STATUSLINE_CHAIN_FLAG}`)) {
+  } else if (
+    existingIsOurs &&
+    ownership.mode === "remote" &&
+    existing.command.endsWith(` ${STATUSLINE_CHAIN_FLAG}`)
+  ) {
     chainedOriginal = ownership.record ? ownership.record.statusLine : ownership.legacyOriginal;
     if (chainExplicitlyDisabled && chainedOriginal) {
       // A profile toggle is an explicit deploy target, not an omitted repair
@@ -2654,12 +2866,17 @@ function registerClaudeStatusline(options = {}) {
       // off profile deployed while the remote silently kept --chain.
       const current = readJsonFile(settingsPath);
       if (statuslineFingerprint(current.statusLine || null) !== statuslineFingerprint(existing)) {
-        throw new Error("Claude statusline changed during remote restoration; recovery record was retained");
+        throw new Error(
+          "Claude statusline changed during remote restoration; recovery record was retained"
+        );
       }
       current.statusLine = chainedOriginal;
       writeJsonAtomic(writePath, current);
-      try { fs.unlinkSync(sidecarPath); } catch {}
-      if (!options.silent) console.log(`Clawd: restored existing Claude Code statusline at ${settingsPath}`);
+      try {
+        fs.unlinkSync(sidecarPath);
+      } catch {}
+      if (!options.silent)
+        console.log(`Clawd: restored existing Claude Code statusline at ${settingsPath}`);
       return {
         installed: true,
         changed: true,
@@ -2673,7 +2890,9 @@ function registerClaudeStatusline(options = {}) {
     // chain and never rewrite its sidecar. If the sidecar vanished (or an
     // explicit disable cannot restore it), degrade to our plain mode.
     if (chainExplicitlyDisabled) {
-      try { fs.unlinkSync(sidecarPath); } catch {}
+      try {
+        fs.unlinkSync(sidecarPath);
+      } catch {}
     }
     chainActive = !chainExplicitlyDisabled && !!chainedOriginal;
   }
@@ -2694,12 +2913,14 @@ function registerClaudeStatusline(options = {}) {
   // nodeBin needs no remote resolution here: this code already runs under
   // the remote's own node, so resolveNodeBin() IS the remote path.
   const portableCommand = buildPortableStatuslineCommand(nodeBin, scriptPath, { platform });
-  const prefixed = options.remote === true
-    ? `${buildRemoteHookEnvPrefix({
-        ...options,
-        remoteIdentityPath: options.remoteIdentityPath || (remoteIdentity && remoteIdentity.filePath),
-      })} ${portableCommand}`
-    : portableCommand;
+  const prefixed =
+    options.remote === true
+      ? `${buildRemoteHookEnvPrefix({
+          ...options,
+          remoteIdentityPath:
+            options.remoteIdentityPath || (remoteIdentity && remoteIdentity.filePath),
+        })} ${portableCommand}`
+      : portableCommand;
   const command = chainActive ? `${prefixed} ${STATUSLINE_CHAIN_FLAG}` : prefixed;
   const desired = { type: "command", command, padding: 0 };
 
@@ -2714,21 +2935,40 @@ function registerClaudeStatusline(options = {}) {
     // recognized; any other malformed/foreign record remains a hard conflict.
     if (!(options.remote === true && ownership.legacy === true && chainedOriginal)) throw error;
   }
-  if (priorOwner && existingIsOurs && ownership.mode === (options.remote === true ? "remote" : "plain")
-    && !ownerRecordMatchesCommand(priorOwner, existing.command)) {
-    throw new Error(`Claude statusline ownership record does not match; kept unchanged: ${ownerPath}`);
+  if (
+    priorOwner &&
+    existingIsOurs &&
+    ownership.mode === (options.remote === true ? "remote" : "plain") &&
+    !ownerRecordMatchesCommand(priorOwner, existing.command)
+  ) {
+    throw new Error(
+      `Claude statusline ownership record does not match; kept unchanged: ${ownerPath}`
+    );
   }
-  if (priorOwner && options.remote === true && chainActive
-    && statuslineFingerprint(priorOwner.statusLine || null) !== statuslineFingerprint(chainedOriginal || null)) {
-    throw new Error(`Claude statusline recovery record does not match; kept unchanged: ${ownerPath}`);
+  if (
+    priorOwner &&
+    options.remote === true &&
+    chainActive &&
+    statuslineFingerprint(priorOwner.statusLine || null) !==
+      statuslineFingerprint(chainedOriginal || null)
+  ) {
+    throw new Error(
+      `Claude statusline recovery record does not match; kept unchanged: ${ownerPath}`
+    );
   }
   const ownerRecord = {
     ...(priorOwner || {}),
     owner: ownerLiteral,
     version: 1,
-    ...(options.remote === true ? { statusLine: chainActive ? chainedOriginal : (priorOwner && priorOwner.statusLine) || null } : {}),
+    ...(options.remote === true
+      ? {
+          statusLine: chainActive ? chainedOriginal : (priorOwner && priorOwner.statusLine) || null,
+        }
+      : {}),
     managedCommand: command,
-    ...(existingIsOurs && existing.command !== command ? { previousManagedCommand: existing.command } : {}),
+    ...(existingIsOurs && existing.command !== command
+      ? { previousManagedCommand: existing.command }
+      : {}),
   };
   const ownerBefore = priorOwner ? statuslineFingerprint(priorOwner) : null;
   writeStatuslineOwnerRecord(ownerPath, ownerRecord);
@@ -2738,7 +2978,9 @@ function registerClaudeStatusline(options = {}) {
   if (changed) {
     const current = fs.existsSync(settingsPath) ? readJsonFile(settingsPath) : {};
     if (statuslineFingerprint(current.statusLine || null) !== statuslineFingerprint(existing)) {
-      throw new Error("Claude statusline changed during registration; ownership record was retained");
+      throw new Error(
+        "Claude statusline changed during registration; ownership record was retained"
+      );
     }
     current.statusLine = desired;
     if (fs.existsSync(writePath)) writeLocalStatuslineSettings(writePath, current, options);
@@ -2746,22 +2988,40 @@ function registerClaudeStatusline(options = {}) {
     // Consume only a record that classified the just-replaced slot. Stale or
     // foreign evidence is never deleted merely because the target mode changed.
     const obsoleteOwnerPath = options.remote === true ? plainOwnerPath : sidecarPath;
-    if (existingIsOurs && ownership.mode !== (options.remote === true ? "remote" : "plain") && ownership.record) {
-      try { fs.unlinkSync(obsoleteOwnerPath); } catch {}
+    if (
+      existingIsOurs &&
+      ownership.mode !== (options.remote === true ? "remote" : "plain") &&
+      ownership.record
+    ) {
+      try {
+        fs.unlinkSync(obsoleteOwnerPath);
+      } catch {}
     }
   }
 
   if (!options.silent) {
-    console.log(`Clawd Claude Code statusline -> ${settingsPath}${changed ? " (updated)" : " (already up to date)"}${chainActive ? " (chained)" : ""}`);
+    console.log(
+      `Clawd Claude Code statusline -> ${settingsPath}${changed ? " (updated)" : " (already up to date)"}${chainActive ? " (chained)" : ""}`
+    );
   }
 
-  return { installed: true, changed: changed || ownershipChanged, skippedExisting: false, chained: chainActive, settingsPath };
+  return {
+    installed: true,
+    changed: changed || ownershipChanged,
+    skippedExisting: false,
+    chained: chainActive,
+    settingsPath,
+  };
 }
 
 function unregisterClaudeStatusline(options = {}) {
   const {
-    LOCAL_CHAIN_FLAG, LOCAL_CHAIN_FILE, statuslineFingerprint, requireOwnedLocalChain,
-    PLAIN_OWNER_FILE, REMOTE_CHAIN_FILE,
+    LOCAL_CHAIN_FLAG,
+    LOCAL_CHAIN_FILE,
+    statuslineFingerprint,
+    requireOwnedLocalChain,
+    PLAIN_OWNER_FILE,
+    REMOTE_CHAIN_FILE,
   } = require("./claude-statusline-local-chain");
   const homeDir = options.homeDir || os.homedir();
   const settingsPath = resolveClaudeSettingsPath({ ...options, homeDir });
@@ -2774,12 +3034,12 @@ function unregisterClaudeStatusline(options = {}) {
   }
   if (!settings || typeof settings !== "object" || Array.isArray(settings)) settings = {};
 
-  const existing = settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
+  const existing =
+    settings.statusLine && typeof settings.statusLine === "object" ? settings.statusLine : null;
   const platform = options.platform || process.platform;
   const resolved = resolveClaudeHookPathsReadOnly({ ...options, homeDir });
-  const expectedScript = resolved && resolved.ok === true
-    ? resolved.target.statusline
-    : getClaudeStatuslineScriptPath();
+  const expectedScript =
+    resolved && resolved.ok === true ? resolved.target.statusline : getClaudeStatuslineScriptPath();
   const sidecarDir = options.settingsPath
     ? path.join(path.dirname(settingsPath), "hooks")
     : resolveClaudeHooksDir({ ...options, homeDir });
@@ -2796,12 +3056,19 @@ function unregisterClaudeStatusline(options = {}) {
 
   if (ownership.classification !== "owned") {
     if (ownership.classification === "ambiguous") {
-      throw new Error(`Claude statusline ownership is ambiguous; kept unchanged${ownership.error ? `: ${ownership.error.message}` : ""}`);
+      throw new Error(
+        `Claude statusline ownership is ambiguous; kept unchanged${ownership.error ? `: ${ownership.error.message}` : ""}`
+      );
     }
     return { installed: !!existing, removed: 0, changed: false, settingsPath };
   }
-  if (ownership.legacy === true && !(ownership.parsed && ownership.parsed.legacyAppImage === true)) {
-    throw new Error("Claude statusline ownership evidence is missing or legacy; run registration repair before uninstall");
+  if (
+    ownership.legacy === true &&
+    !(ownership.parsed && ownership.parsed.legacyAppImage === true)
+  ) {
+    throw new Error(
+      "Claude statusline ownership evidence is missing or legacy; run registration repair before uninstall"
+    );
   }
 
   if (ownership.mode === "local" && existing.command.includes(` ${LOCAL_CHAIN_FLAG} `)) {
@@ -2818,16 +3085,27 @@ function unregisterClaudeStatusline(options = {}) {
       if (statuslineFingerprint(readJsonFile(localSidecar)) !== statuslineFingerprint(record)) {
         recoveryRecordRetained = true;
       } else fs.unlinkSync(localSidecar);
-    } catch { recoveryRecordRetained = true; }
-    return { installed: true, removed: 1, changed: true, restoredChained: true, recoveryRecordRetained, settingsPath, backupPath };
+    } catch {
+      recoveryRecordRetained = true;
+    }
+    return {
+      installed: true,
+      removed: 1,
+      changed: true,
+      restoredChained: true,
+      recoveryRecordRetained,
+      settingsPath,
+      backupPath,
+    };
   }
 
   // A chained slot restores the user's original statusLine object from the
   // sidecar instead of leaving the slot empty; the sidecar is consumed
   // either way so no stale copy outlives the registration it served.
-  const chained = ownership.mode === "remote"
-    ? ((ownership.record && ownership.record.statusLine) || ownership.legacyOriginal || null)
-    : null;
+  const chained =
+    ownership.mode === "remote"
+      ? (ownership.record && ownership.record.statusLine) || ownership.legacyOriginal || null
+      : null;
   const current = readJsonFile(settingsPath);
   if (statuslineFingerprint(current.statusLine || null) !== statuslineFingerprint(existing)) {
     throw new Error("Claude statusline changed during removal; ownership record was retained");
@@ -2836,9 +3114,13 @@ function unregisterClaudeStatusline(options = {}) {
   else delete current.statusLine;
   const backupPath = writeJsonAtomicWithBackup(writePath, current, options);
   const ownerPath = ownership.mode === "remote" ? sidecarPath : plainOwnerPath;
-  try { fs.unlinkSync(ownerPath); } catch {}
+  try {
+    fs.unlinkSync(ownerPath);
+  } catch {}
   if (!options.silent) {
-    console.log(`Clawd Claude Code statusline ${chained ? "restored chained original" : "removed"} -> ${settingsPath}`);
+    console.log(
+      `Clawd Claude Code statusline ${chained ? "restored chained original" : "removed"} -> ${settingsPath}`
+    );
   }
   const result = { installed: true, removed: 1, changed: true, settingsPath };
   if (chained) result.restoredChained = true;
@@ -2856,7 +3138,8 @@ function parseClaudeInstallCliOptions(argv = [], platform = process.platform) {
     // installing/reinstalling command hooks must not silently opt the user into
     // the visible single-slot statusLine; Settings owns that preference unless
     // the debug CLI receives an explicit --statusline.
-    installStatusline: !(remote && platform === "win32") && (remote || args.includes("--statusline")),
+    installStatusline:
+      !(remote && platform === "win32") && (remote || args.includes("--statusline")),
   };
 }
 
@@ -2920,11 +3203,15 @@ module.exports = {
 // CLAUDE_CONFIG_DIR when this remote-capable module is loaded.
 Object.defineProperty(module.exports, "DEFAULT_PARENT_DIR", {
   enumerable: true,
-  get() { return resolveClaudeHome(); },
+  get() {
+    return resolveClaudeHome();
+  },
 });
 Object.defineProperty(module.exports, "DEFAULT_CONFIG_PATH", {
   enumerable: true,
-  get() { return resolveClaudeSettingsPath(); },
+  get() {
+    return resolveClaudeSettingsPath();
+  },
 });
 
 // CLI: run directly with `node hooks/install.js [--remote] [--statusline]`
@@ -2936,8 +3223,10 @@ if (require.main === module) {
         routingNonce: getCliOptionValue(process.argv, "--routing-nonce"),
       });
     } else {
-      const { remote, chainExisting, installStatusline } =
-        parseClaudeInstallCliOptions(process.argv.slice(2), process.platform);
+      const { remote, chainExisting, installStatusline } = parseClaudeInstallCliOptions(
+        process.argv.slice(2),
+        process.platform
+      );
       // Check only what this invocation requests. auto-start.js is opt-in and
       // is not registered by this CLI, so it must not become a prerequisite.
       const entryPoints = ["clawd-hook.js"];

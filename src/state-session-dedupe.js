@@ -37,9 +37,9 @@ function buildLatestLocalCodexProcessIds(sessions) {
     const updatedAt = sessionUpdatedAt(session);
     const current = latestByKey.get(key);
     if (
-      !current
-      || updatedAt > current.updatedAt
-      || (updatedAt === current.updatedAt && String(id) > String(current.id))
+      !current ||
+      updatedAt > current.updatedAt ||
+      (updatedAt === current.updatedAt && String(id) > String(current.id))
     ) {
       latestByKey.set(key, { id, updatedAt });
     }

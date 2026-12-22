@@ -37,14 +37,22 @@ describe("resolveLinuxOzonePlatform()", () => {
 
     it("=wayland overrides a differing --ozone-platform the user passed on argv", () => {
       assert.strictEqual(
-        resolve("linux", { CLAWD_OZONE_PLATFORM: "wayland", XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, "x11"),
+        resolve(
+          "linux",
+          { CLAWD_OZONE_PLATFORM: "wayland", XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" },
+          "x11"
+        ),
         "wayland"
       );
     });
 
     it("=auto leaves things untouched, even with a user argv switch", () => {
       assert.strictEqual(
-        resolve("linux", { CLAWD_OZONE_PLATFORM: "auto", XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }),
+        resolve("linux", {
+          CLAWD_OZONE_PLATFORM: "auto",
+          XDG_SESSION_TYPE: "wayland",
+          DISPLAY: ":0",
+        }),
         null
       );
       // auto must NOT erase a user's explicit argv choice
@@ -58,7 +66,11 @@ describe("resolveLinuxOzonePlatform()", () => {
 
     it("ignores an unrecognized override value and falls back to detection", () => {
       assert.strictEqual(
-        resolve("linux", { CLAWD_OZONE_PLATFORM: "garbage", XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }),
+        resolve("linux", {
+          CLAWD_OZONE_PLATFORM: "garbage",
+          XDG_SESSION_TYPE: "wayland",
+          DISPLAY: ":0",
+        }),
         "x11"
       );
     });
@@ -70,11 +82,17 @@ describe("resolveLinuxOzonePlatform()", () => {
         resolve("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, "wayland"),
         null
       );
-      assert.strictEqual(resolve("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, "x11"), null);
+      assert.strictEqual(
+        resolve("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, "x11"),
+        null
+      );
     });
 
     it("blank/whitespace user value is treated as absent → auto-detection runs", () => {
-      assert.strictEqual(resolve("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, "  "), "x11");
+      assert.strictEqual(
+        resolve("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, "  "),
+        "x11"
+      );
     });
   });
 
@@ -168,10 +186,9 @@ describe("planXWaylandRelaunch()", () => {
   const plan = (platform, env, argv) => planXWaylandRelaunch({ platform, env, argv });
 
   it("relaunches with --ozone-platform=x11 on a Wayland session with DISPLAY", () => {
-    assert.deepStrictEqual(
-      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [ARGV0]),
-      { args: ["--ozone-platform=x11"] }
-    );
+    assert.deepStrictEqual(plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [ARGV0]), {
+      args: ["--ozone-platform=x11"],
+    });
   });
 
   it("preserves passthrough args and appends our flag last", () => {
@@ -183,9 +200,22 @@ describe("planXWaylandRelaunch()", () => {
 
   it("inserts the flag BEFORE a -- marker and preserves app args after it", () => {
     assert.deepStrictEqual(
-      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" },
-        [ARGV0, "--enable-foo", "--", "positional", "--ozone-platform=appdoc"]),
-      { args: ["--enable-foo", "--ozone-platform=x11", "--", "positional", "--ozone-platform=appdoc"] }
+      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [
+        ARGV0,
+        "--enable-foo",
+        "--",
+        "positional",
+        "--ozone-platform=appdoc",
+      ]),
+      {
+        args: [
+          "--enable-foo",
+          "--ozone-platform=x11",
+          "--",
+          "positional",
+          "--ozone-platform=appdoc",
+        ],
+      }
     );
   });
 
@@ -197,16 +227,17 @@ describe("planXWaylandRelaunch()", () => {
   });
 
   it("relaunches when CLAWD_OZONE_PLATFORM=x11, even off a Wayland session", () => {
-    assert.deepStrictEqual(
-      plan("linux", { CLAWD_OZONE_PLATFORM: "x11" }, [ARGV0]),
-      { args: ["--ozone-platform=x11"] }
-    );
+    assert.deepStrictEqual(plan("linux", { CLAWD_OZONE_PLATFORM: "x11" }, [ARGV0]), {
+      args: ["--ozone-platform=x11"],
+    });
   });
 
   // ── loop guards ──
   it("guard 1: does NOT relaunch once CLAWD_OZONE_RELAUNCHED=1 is set", () => {
     assert.strictEqual(
-      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0", CLAWD_OZONE_RELAUNCHED: "1" }, [ARGV0]),
+      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0", CLAWD_OZONE_RELAUNCHED: "1" }, [
+        ARGV0,
+      ]),
       null
     );
     // backstop: even CLAWD_OZONE_PLATFORM=x11 can't loop once the sentinel is set
@@ -218,7 +249,10 @@ describe("planXWaylandRelaunch()", () => {
 
   it("guard 2: does NOT relaunch when --ozone-platform is already on argv", () => {
     assert.strictEqual(
-      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [ARGV0, "--ozone-platform=x11"]),
+      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [
+        ARGV0,
+        "--ozone-platform=x11",
+      ]),
       null
     );
   });
@@ -230,14 +264,21 @@ describe("planXWaylandRelaunch()", () => {
     assert.strictEqual(plan("linux", { XDG_SESSION_TYPE: "wayland" }, [ARGV0]), null);
     // CLAWD_OZONE_PLATFORM=wayland — native Wayland is already the default
     assert.strictEqual(
-      plan("linux", { CLAWD_OZONE_PLATFORM: "wayland", XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [ARGV0]),
+      plan(
+        "linux",
+        { CLAWD_OZONE_PLATFORM: "wayland", XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" },
+        [ARGV0]
+      ),
       null
     );
   });
 
   it("honors a user's explicit --ozone-platform=wayland (no relaunch)", () => {
     assert.strictEqual(
-      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [ARGV0, "--ozone-platform=wayland"]),
+      plan("linux", { XDG_SESSION_TYPE: "wayland", DISPLAY: ":0" }, [
+        ARGV0,
+        "--ozone-platform=wayland",
+      ]),
       null
     );
   });

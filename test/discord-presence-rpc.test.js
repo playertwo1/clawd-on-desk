@@ -29,8 +29,13 @@ class FakeIpcSocket extends EventEmitter {
     this.writes = [];
     this.destroyed = false;
   }
-  write(buf) { this.writes.push(buf); return true; }
-  destroy() { this.destroyed = true; }
+  write(buf) {
+    this.writes.push(buf);
+    return true;
+  }
+  destroy() {
+    this.destroyed = true;
+  }
 }
 
 function firstFrame(socket) {
@@ -63,8 +68,14 @@ test("resolvePresenceState maps active states and recovers done/error from the b
   // snapshot; the badge is how we recover them
   assert.strictEqual(resolvePresenceState({ state: "idle", badge: "interrupted" }), "error");
   assert.strictEqual(resolvePresenceState({ state: "idle", badge: "done" }), "attention");
-  assert.strictEqual(resolvePresenceState({ state: "idle", requiresCompletionAck: true }), "attention");
-  assert.strictEqual(resolvePresenceState({ state: "working", requiresCompletionAck: true }), "working"); // busy now wins
+  assert.strictEqual(
+    resolvePresenceState({ state: "idle", requiresCompletionAck: true }),
+    "attention"
+  );
+  assert.strictEqual(
+    resolvePresenceState({ state: "working", requiresCompletionAck: true }),
+    "working"
+  ); // busy now wins
   assert.strictEqual(resolvePresenceState({ state: "idle" }), "idle");
   assert.strictEqual(resolvePresenceState(null), "idle");
 });
@@ -79,9 +90,9 @@ test("buildPresencePayload exposes ONLY agent + coarse state + legacy icon by de
   const out = buildPresencePayload(session, { privacyShowProject: false });
   const blob = JSON.stringify(out);
   assert.strictEqual(blob.includes("secret-project"), false); // cwd / project never leaks by default
-  assert.strictEqual(blob.includes("fix the thing"), false);  // session title never leaks
-  assert.match(out.state, /working/i);            // coarse state present
-  assert.ok(out.details);                         // agent label present
+  assert.strictEqual(blob.includes("fix the thing"), false); // session title never leaks
+  assert.match(out.state, /working/i); // coarse state present
+  assert.ok(out.details); // agent label present
   assert.strictEqual(out.assets && out.assets.large_image, CLAWD_ICON_URL);
 });
 
@@ -134,7 +145,11 @@ test("buildPresencePayload adds the project name ONLY when privacyShowProject is
 test("buildPresencePayload publishes ONLY the folder name, never a full path, on any OS", () => {
   // POSIX path.basename can't split a Windows cwd, leaking the whole path; the
   // payload must surface just the folder name regardless of host platform.
-  const session = { agentId: "claude-code", state: "working", cwd: "C:\\Users\\alice\\Projects\\secret" };
+  const session = {
+    agentId: "claude-code",
+    state: "working",
+    cwd: "C:\\Users\\alice\\Projects\\secret",
+  };
   const out = buildPresencePayload(session, { privacyShowProject: true });
   assert.match(out.state, /secret/);
   assert.strictEqual(out.state.includes("alice"), false);
@@ -160,27 +175,35 @@ test("buildPresencePayload respects an explicitly hidden snapshot displayFolder"
 test("buildPresencePayload truncates state to Discord's 128-char activity limit", () => {
   // Discord rejects the whole SET_ACTIVITY frame when state exceeds 128 chars,
   // so an extra-long folder name must not silently kill presence updates.
-  const session = { agentId: "claude-code", state: "working", cwd: `D:\\repos\\${"x".repeat(300)}` };
+  const session = {
+    agentId: "claude-code",
+    state: "working",
+    cwd: `D:\\repos\\${"x".repeat(300)}`,
+  };
   const out = buildPresencePayload(session, { privacyShowProject: true });
   assert.ok(Array.from(out.state).length <= 128, `state too long: ${out.state.length}`);
   assert.match(out.state, /^Working · x/); // prefix intact, tail truncated
 });
 
 test("pickDominantSession skips headless, sleeping, and hiddenFromHud sessions (HUD-aligned)", () => {
-  const snapshot = { sessions: [
-    { id: "a", agentId: "codex", state: "working", hiddenFromHud: true },  // superseded -> skip despite high priority
-    { id: "b", agentId: "claude-code", state: "sleeping" },                // ended -> skip
-    { id: "c", agentId: "claude-code", state: "error", headless: true },   // headless -> skip
-    { id: "d", agentId: "claude-code", state: "thinking" },                // visible -> picked
-  ] };
+  const snapshot = {
+    sessions: [
+      { id: "a", agentId: "codex", state: "working", hiddenFromHud: true }, // superseded -> skip despite high priority
+      { id: "b", agentId: "claude-code", state: "sleeping" }, // ended -> skip
+      { id: "c", agentId: "claude-code", state: "error", headless: true }, // headless -> skip
+      { id: "d", agentId: "claude-code", state: "thinking" }, // visible -> picked
+    ],
+  };
   const picked = pickDominantSession(snapshot);
   assert.strictEqual(picked && picked.id, "d");
 
-  const allHidden = { sessions: [
-    { id: "x", state: "working", hiddenFromHud: true },
-    { id: "y", state: "sleeping" },
-    { id: "z", state: "error", headless: true },
-  ] };
+  const allHidden = {
+    sessions: [
+      { id: "x", state: "working", hiddenFromHud: true },
+      { id: "y", state: "sleeping" },
+      { id: "z", state: "error", headless: true },
+    ],
+  };
   assert.strictEqual(pickDominantSession(allHidden), null);
 });
 
@@ -190,21 +213,25 @@ test("bridge reconnects with the new client_id when the App ID changes while con
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
 
   bridge.start();
   assert.strictEqual(sockets.length, 1);
-  sockets[0].emit("connect");                       // pipe up -> HANDSHAKE sent
+  sockets[0].emit("connect"); // pipe up -> HANDSHAKE sent
   const hs1 = firstFrame(sockets[0]);
   assert.strictEqual(hs1.op, OP.HANDSHAKE);
   assert.strictEqual(hs1.data.client_id, "111111111111111111");
-  sockets[0].emit("data", READY_FRAME);             // READY -> connected
+  sockets[0].emit("data", READY_FRAME); // READY -> connected
 
   cfg.applicationId = "222222222222222222";
-  bridge.start();                                   // App ID changed while live
-  assert.strictEqual(sockets.length, 2);            // forced a fresh dial
-  assert.strictEqual(sockets[0].destroyed, true);   // old socket torn down, not leaked
+  bridge.start(); // App ID changed while live
+  assert.strictEqual(sockets.length, 2); // forced a fresh dial
+  assert.strictEqual(sockets[0].destroyed, true); // old socket torn down, not leaked
   sockets[1].emit("connect");
   assert.strictEqual(firstFrame(sockets[1]).data.client_id, "222222222222222222");
 
@@ -217,13 +244,17 @@ test("bridge does NOT reconnect when start() runs with an unchanged App ID", () 
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
 
   bridge.start();
   sockets[0].emit("connect");
   sockets[0].emit("data", READY_FRAME);
-  bridge.start();                                   // same config -> no-op
+  bridge.start(); // same config -> no-op
   assert.strictEqual(sockets.length, 1);
 
   bridge.stop();
@@ -235,16 +266,20 @@ test("bridge supersedes an in-flight dial when the App ID changes mid-connect (n
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
 
-  bridge.start();                       // dial #1 in flight, not yet connected
+  bridge.start(); // dial #1 in flight, not yet connected
   assert.strictEqual(sockets.length, 1);
 
   cfg.applicationId = "222222222222222222";
-  bridge.start();                       // App ID changed mid-dial -> supersede
+  bridge.start(); // App ID changed mid-dial -> supersede
   assert.strictEqual(sockets.length, 2);
-  assert.strictEqual(sockets[0].destroyed, true);  // in-flight dial torn down
+  assert.strictEqual(sockets[0].destroyed, true); // in-flight dial torn down
 
   // The superseded socket connecting late must NOT adopt or send a handshake.
   sockets[0].emit("connect");
@@ -262,7 +297,10 @@ test("bridge recovers when the dial throws synchronously (e.g. fd exhaustion)", 
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { dials += 1; throw new Error("EMFILE"); },
+    createConnection: () => {
+      dials += 1;
+      throw new Error("EMFILE");
+    },
   });
 
   // Must not throw, and must not wedge `connecting=true` — a later start() can re-dial.
@@ -303,26 +341,38 @@ test("before-quit stops the Discord presence bridge before tearing down session 
 
 test("main caches only ACK-committed visuals, filters reactions, and keeps the GIF override dev-only", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-  const projectionStart = source.indexOf("displayedVisualProjection = createDisplayedVisualProjection({");
+  const projectionStart = source.indexOf(
+    "displayedVisualProjection = createDisplayedVisualProjection({"
+  );
   const projectionEnd = source.indexOf("const _kimiQuotaCredentialStore", projectionStart);
   const commitBlock = source.slice(projectionStart, projectionEnd);
   const cacheWrite = commitBlock.indexOf("lastDiscordPresenceVisual = {");
   const bridgeFeed = commitBlock.indexOf("discordPresenceBridge.onVisual(");
-  assert.ok(cacheWrite !== -1 && bridgeFeed !== -1 && cacheWrite < bridgeFeed,
-    "a committed visual must be cached even before a bridge exists");
-  assert.ok(commitBlock.includes('if (visual.source === "reaction") return;'),
-    "reaction visuals must stay out of Presence");
-  assert.ok(commitBlock.includes("themeId: visual.themeId"),
-    "visual cache must carry the committed theme identity");
+  assert.ok(
+    cacheWrite !== -1 && bridgeFeed !== -1 && cacheWrite < bridgeFeed,
+    "a committed visual must be cached even before a bridge exists"
+  );
+  assert.ok(
+    commitBlock.includes('if (visual.source === "reaction") return;'),
+    "reaction visuals must stay out of Presence"
+  );
+  assert.ok(
+    commitBlock.includes("themeId: visual.themeId"),
+    "visual cache must carry the committed theme identity"
+  );
 
   const start = source.indexOf("function startDiscordPresence()");
   const end = source.indexOf("function syncDiscordPresence", start);
   const startBlock = source.slice(start, end);
-  assert.ok(startBlock.includes("const visual = lastDiscordPresenceVisual"),
-    "first enable must prefer the renderer-visible cache over state.currentSvg");
+  assert.ok(
+    startBlock.includes("const visual = lastDiscordPresenceVisual"),
+    "first enable must prefer the renderer-visible cache over state.currentSvg"
+  );
   assert.ok(startBlock.includes("visual.state, visual.svg, visual.themeId"));
-  assert.ok(startBlock.includes('gifBaseUrl: app.isPackaged ? "" : process.env.CLAWD_DISCORD_GIF_BASE_URL'),
-    "packaged builds must ignore the pre-merge QA override");
+  assert.ok(
+    startBlock.includes('gifBaseUrl: app.isPackaged ? "" : process.env.CLAWD_DISCORD_GIF_BASE_URL'),
+    "packaged builds must ignore the pre-merge QA override"
+  );
 });
 
 test("stop() resets the reconnect backoff so a later start() dials at the base delay", () => {
@@ -340,7 +390,11 @@ test("stop() resets the reconnect backoff so a later start() dials at the base d
     const bridge = createDiscordPresenceBridge({
       getConfig: () => cfg,
       ipcPaths: () => ["fake-pipe"], // single candidate -> one error exhausts the list -> backoff
-      createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+      createConnection: () => {
+        const s = new FakeIpcSocket();
+        sockets.push(s);
+        return s;
+      },
     });
     // Pre-connect error exhausts the candidate list and schedules a backoff dial.
     const dialAndFail = () => sockets[sockets.length - 1].emit("error");
@@ -349,7 +403,7 @@ test("stop() resets the reconnect backoff so a later start() dials at the base d
     dialAndFail();
     assert.strictEqual(scheduled.at(-1).delay, 2000, "attempt 1 -> 2s");
 
-    scheduled.at(-1).fn();   // fire reconnect -> re-dial
+    scheduled.at(-1).fn(); // fire reconnect -> re-dial
     dialAndFail();
     assert.strictEqual(scheduled.at(-1).delay, 4000, "attempt 2 -> 4s");
 
@@ -357,12 +411,16 @@ test("stop() resets the reconnect backoff so a later start() dials at the base d
     dialAndFail();
     assert.strictEqual(scheduled.at(-1).delay, 8000, "attempt 3 -> 8s");
 
-    bridge.stop();           // must reset reconnectAttempts to 0
+    bridge.stop(); // must reset reconnectAttempts to 0
     const before = scheduled.length;
     bridge.start();
     dialAndFail();
     assert.ok(scheduled.length > before, "restart should schedule a fresh reconnect");
-    assert.strictEqual(scheduled.at(-1).delay, 2000, "stop() must reset backoff to the base delay (not 16s)");
+    assert.strictEqual(
+      scheduled.at(-1).delay,
+      2000,
+      "stop() must reset backoff to the base delay (not 16s)"
+    );
 
     bridge.stop();
   } finally {
@@ -408,7 +466,8 @@ test("the animation mirror swaps a known Clawd visual only after the opt-in", ()
 });
 
 test("buildPresencePayload mirrors a known visual's sprite when the opt-in is on", () => {
-  const img = (visual, session = null) => buildPresencePayload(session, MIRROR_ON, visual).assets.large_image;
+  const img = (visual, session = null) =>
+    buildPresencePayload(session, MIRROR_ON, visual).assets.large_image;
   // idle variants keep state "idle" but swap the svg (tick.js idle rotation)
   assert.match(img(clawdVisual("idle", "clawd-idle-bubble.svg")), /clawd-bubble\.gif$/);
   assert.match(img(clawdVisual("idle", "clawd-idle-reading.svg")), /clawd-idle-reading\.gif$/);
@@ -417,7 +476,10 @@ test("buildPresencePayload mirrors a known visual's sprite when the opt-in is on
   // sleep chain: dozing shows the sleeping sprite
   assert.match(img(clawdVisual("dozing", "clawd-idle-doze.svg")), /clawd-sleeping\.gif$/);
   // one-shots
-  assert.match(img(clawdVisual("notification", "clawd-notification.svg")), /clawd-notification\.gif$/);
+  assert.match(
+    img(clawdVisual("notification", "clawd-notification.svg")),
+    /clawd-notification\.gif$/
+  );
   // svgs with no gif of their own fall back to the nearest sprite
   assert.match(img(clawdVisual("dizzy", "clawd-dizzy.svg")), /clawd-idle\.gif$/);
   assert.match(img(clawdVisual("waking", "clawd-wake.svg")), /clawd-idle\.gif$/);
@@ -429,14 +491,26 @@ test("buildPresencePayload mirrors a known visual's sprite when the opt-in is on
 test("activity text stays on the legacy coarse contract while the image mirrors", () => {
   // A transient pet visual must not caption an active working session as Idle.
   const session = { agentId: "claude-code", state: "working" };
-  const out = buildPresencePayload(session, MIRROR_ON, clawdVisual("mini-enter", "clawd-mini-enter.svg"));
+  const out = buildPresencePayload(
+    session,
+    MIRROR_ON,
+    clawdVisual("mini-enter", "clawd-mini-enter.svg")
+  );
   assert.strictEqual(out.state, "Working");
   assert.match(out.assets.large_image, /clawd-mini-enter\.gif$/);
   // Sticky done/interrupted badges may affect the fallback image but must not
   // turn into long-lived public text after the one-shot visual has returned.
-  const done = buildPresencePayload({ state: "idle", badge: "done" }, MIRROR_ON, clawdVisual("idle", "clawd-idle-bubble.svg"));
+  const done = buildPresencePayload(
+    { state: "idle", badge: "done" },
+    MIRROR_ON,
+    clawdVisual("idle", "clawd-idle-bubble.svg")
+  );
   assert.strictEqual(done.state, "Idle");
-  const interrupted = buildPresencePayload({ state: "idle", badge: "interrupted" }, MIRROR_ON, clawdVisual("idle", "clawd-idle-bubble.svg"));
+  const interrupted = buildPresencePayload(
+    { state: "idle", badge: "interrupted" },
+    MIRROR_ON,
+    clawdVisual("idle", "clawd-idle-bubble.svg")
+  );
   assert.strictEqual(interrupted.state, "Idle");
 });
 
@@ -448,9 +522,17 @@ test("other themes and unsupported visuals fall back to the session-derived spri
     themeId: "custom-clawd-clone",
   });
   assert.match(otherTheme.assets.large_image, /clawd-typing\.gif$/);
-  const unsupported = buildPresencePayload(session, MIRROR_ON, clawdVisual("working", "clawd-working-wizard.svg"));
+  const unsupported = buildPresencePayload(
+    session,
+    MIRROR_ON,
+    clawdVisual("working", "clawd-working-wizard.svg")
+  );
   assert.match(unsupported.assets.large_image, /clawd-typing\.gif$/);
-  const prototypeKey = buildPresencePayload(session, MIRROR_ON, clawdVisual("working", "constructor"));
+  const prototypeKey = buildPresencePayload(
+    session,
+    MIRROR_ON,
+    clawdVisual("working", "constructor")
+  );
   assert.match(prototypeKey.assets.large_image, /clawd-typing\.gif$/);
   assert.strictEqual(prototypeKey.assets.large_image.includes("function"), false);
   assert.strictEqual(otherTheme.state, "Working");
@@ -465,7 +547,11 @@ test("a mirrored visual renders even with no active session", () => {
 
 test("project-name opt-in composes with the mirrored image", () => {
   const session = { agentId: "claude-code", state: "idle", cwd: "D:\\Repos\\Apps\\demo" };
-  const out = buildPresencePayload(session, { privacyShowProject: true, ...MIRROR_ON }, clawdVisual("idle", "clawd-idle-reading.svg"));
+  const out = buildPresencePayload(
+    session,
+    { privacyShowProject: true, ...MIRROR_ON },
+    clawdVisual("idle", "clawd-idle-reading.svg")
+  );
   assert.strictEqual(out.state, "Idle · demo");
   assert.match(out.assets.large_image, /clawd-idle-reading\.gif$/);
 });
@@ -478,7 +564,11 @@ test("onVisual publishes the mirrored sprite over the live IPC socket", async ()
     getConfig: () => cfg,
     gifBaseUrl: devGifBaseUrl,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
   bridge.start();
   sockets[0].emit("connect");
@@ -502,12 +592,21 @@ test("a same-tick visual+snapshot update never pairs the new visual with the pre
   // (-> onSnapshot). A leading-edge send from onVisual used to publish the new
   // animation with the PREVIOUS agent/project; the deferred reconcile must let
   // the same-tick snapshot land first.
-  const cfg = { enabled: true, applicationId: "111111111111111111", privacyShowProject: true, mirrorPetAnimation: true };
+  const cfg = {
+    enabled: true,
+    applicationId: "111111111111111111",
+    privacyShowProject: true,
+    mirrorPetAnimation: true,
+  };
   const sockets = [];
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
   const realNow = Date.now;
   let now = realNow();
@@ -516,18 +615,34 @@ test("a same-tick visual+snapshot update never pairs the new visual with the pre
     bridge.start();
     sockets[0].emit("connect");
     sockets[0].emit("data", READY_FRAME);
-    bridge.onSnapshot({ sessions: [
-      { id: "a", agentId: "codex", agentName: "Codex", state: "working", cwd: "D:\\Repos\\old-project" },
-    ] });
+    bridge.onSnapshot({
+      sessions: [
+        {
+          id: "a",
+          agentId: "codex",
+          agentName: "Codex",
+          state: "working",
+          cwd: "D:\\Repos\\old-project",
+        },
+      ],
+    });
     await Promise.resolve();
 
     now += 5000; // past MIN_SEND_INTERVAL_MS: the next publish sends leading-edge
     // The new visual's sprite must differ from the already-published payload,
     // or the wrong pairing dedupes into a no-op and the race is invisible.
     bridge.onVisual("thinking", "clawd-working-thinking.svg", "clawd");
-    bridge.onSnapshot({ sessions: [
-      { id: "b", agentId: "claude-code", agentName: "Claude Code", state: "thinking", cwd: "D:\\Repos\\new-project" },
-    ] });
+    bridge.onSnapshot({
+      sessions: [
+        {
+          id: "b",
+          agentId: "claude-code",
+          agentName: "Claude Code",
+          state: "thinking",
+          cwd: "D:\\Repos\\new-project",
+        },
+      ],
+    });
     await Promise.resolve();
 
     const activities = sockets[0].writes
@@ -535,7 +650,11 @@ test("a same-tick visual+snapshot update never pairs the new visual with the pre
       .filter((f) => f.op === OP.FRAME && f.data.cmd === "SET_ACTIVITY")
       .map((f) => f.data.args.activity);
     for (const a of activities.slice(1)) {
-      assert.strictEqual(a.details, "Claude Code", "new visual must never ride with the old session");
+      assert.strictEqual(
+        a.details,
+        "Claude Code",
+        "new visual must never ride with the old session"
+      );
       assert.match(a.state, /new-project/);
     }
     const last = activities.at(-1);
@@ -555,7 +674,11 @@ test("a same-tick snapshot+visual completion never sends the new badge with the 
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
   const realNow = Date.now;
   let now = realNow();
@@ -569,13 +692,17 @@ test("a same-tick snapshot+visual completion never sends the new badge with the 
     await Promise.resolve();
 
     now += 5000; // make a stale leading-edge pairing observable
-    bridge.onSnapshot({ sessions: [{
-      id: "a",
-      agentId: "codex",
-      state: "idle",
-      badge: "done",
-      requiresCompletionAck: true,
-    }] });
+    bridge.onSnapshot({
+      sessions: [
+        {
+          id: "a",
+          agentId: "codex",
+          state: "idle",
+          badge: "done",
+          requiresCompletionAck: true,
+        },
+      ],
+    });
     bridge.onVisual("attention", "clawd-happy.svg", "clawd");
     await Promise.resolve();
 
@@ -599,7 +726,11 @@ test("a standalone visual change (idle rotation, no trailing snapshot) still pub
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
   const realNow = Date.now;
   let now = realNow();
@@ -632,7 +763,11 @@ test("rapid mirror updates leave headroom instead of sending again at four secon
   const bridge = createDiscordPresenceBridge({
     getConfig: () => cfg,
     ipcPaths: () => ["fake-pipe"],
-    createConnection: () => { const s = new FakeIpcSocket(); sockets.push(s); return s; },
+    createConnection: () => {
+      const s = new FakeIpcSocket();
+      sockets.push(s);
+      return s;
+    },
   });
   const realNow = Date.now;
   let now = realNow();
@@ -645,16 +780,21 @@ test("rapid mirror updates leave headroom instead of sending again at four secon
     bridge.onSnapshot({ sessions: [{ id: "a", agentId: "codex", state: "working" }] });
     await Promise.resolve();
 
-    const countActivities = () => sockets[0].writes
-      .map((b) => decodeFrames(b).frames[0])
-      .filter((f) => f.op === OP.FRAME && f.data.cmd === "SET_ACTIVITY").length;
+    const countActivities = () =>
+      sockets[0].writes
+        .map((b) => decodeFrames(b).frames[0])
+        .filter((f) => f.op === OP.FRAME && f.data.cmd === "SET_ACTIVITY").length;
     assert.strictEqual(countActivities(), 1);
 
     now += 4000;
     bridge.onVisual("thinking", "clawd-working-thinking.svg", "clawd");
     bridge.onSnapshot({ sessions: [{ id: "a", agentId: "codex", state: "thinking" }] });
     await Promise.resolve();
-    assert.strictEqual(countActivities(), 1, "four seconds must remain inside the coalescing window");
+    assert.strictEqual(
+      countActivities(),
+      1,
+      "four seconds must remain inside the coalescing window"
+    );
   } finally {
     Date.now = realNow;
     bridge.stop();
@@ -667,17 +807,27 @@ test("runtime GIF targets, the generator manifest, and committed assets stay in 
   const runtime = new Set([...Object.values(STATE_GIF), ...Object.values(SVG_GIF)]);
 
   const generatorSource = fs.readFileSync(
-    path.join(__dirname, "..", "tools", "build-discord-presence-gifs.py"), "utf8");
+    path.join(__dirname, "..", "tools", "build-discord-presence-gifs.py"),
+    "utf8"
+  );
   const filesBlock = generatorSource.match(/FILES = \[([\s\S]*?)\]/);
   assert.ok(filesBlock, "generator should declare a FILES manifest");
   const generated = new Set(Array.from(filesBlock[1].matchAll(/"([^"]+\.gif)"/g), (m) => m[1]));
 
   const committed = new Set(
-    fs.readdirSync(path.join(__dirname, "..", "assets", "discord-presence"))
-      .filter((f) => f.endsWith(".gif")));
+    fs
+      .readdirSync(path.join(__dirname, "..", "assets", "discord-presence"))
+      .filter((f) => f.endsWith(".gif"))
+  );
 
-  assert.deepStrictEqual([...runtime].sort(), [...generated].sort(),
-    "every runtime GIF must be produced by the generator, and the generator must not build dead sprites");
-  assert.deepStrictEqual([...generated].sort(), [...committed].sort(),
-    "committed assets must match the generator manifest exactly (no missing or orphaned GIFs)");
+  assert.deepStrictEqual(
+    [...runtime].sort(),
+    [...generated].sort(),
+    "every runtime GIF must be produced by the generator, and the generator must not build dead sprites"
+  );
+  assert.deepStrictEqual(
+    [...generated].sort(),
+    [...committed].sort(),
+    "committed assets must match the generator manifest exactly (no missing or orphaned GIFs)"
+  );
 });

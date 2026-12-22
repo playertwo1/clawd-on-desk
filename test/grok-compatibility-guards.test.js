@@ -42,8 +42,12 @@ function runHook(script, { args = [], input = "", env } = {}) {
     });
     let stdout = "";
     let stderr = "";
-    child.stdout.on("data", (chunk) => { stdout += chunk; });
-    child.stderr.on("data", (chunk) => { stderr += chunk; });
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
     child.on("error", (err) => resolve({ status: null, stdout, stderr: `${stderr}${err}` }));
     child.on("close", (code) => resolve({ status: code, stdout, stderr }));
     child.stdin.end(input);
@@ -57,10 +61,14 @@ function startStateEndpoint() {
     const posts = [];
     const handler = (req, res) => {
       let body = "";
-      req.on("data", (chunk) => { body += chunk; });
+      req.on("data", (chunk) => {
+        body += chunk;
+      });
       req.on("end", () => {
         let parsed = null;
-        try { parsed = JSON.parse(body); } catch {}
+        try {
+          parsed = JSON.parse(body);
+        } catch {}
         posts.push({ method: req.method, url: req.url, body: parsed });
         res.writeHead(200, {
           [CLAWD_SERVER_HEADER]: CLAWD_SERVER_ID,
@@ -151,7 +159,11 @@ describe("Grok compatibility guards", () => {
 
       // Grok's own adapter: exactly one state POST, passive stdout.
       const grok = await runHook(GROK_HOOK, {
-        input: JSON.stringify({ hookEventName: "pre_tool_use", sessionId: "s-1", promptId: "turn-1" }),
+        input: JSON.stringify({
+          hookEventName: "pre_tool_use",
+          sessionId: "s-1",
+          promptId: "turn-1",
+        }),
         env: isolatedEnv(home, { GROK_HOOK_EVENT: "pre_tool_use" }),
       });
       assert.strictEqual(grok.status, 0);

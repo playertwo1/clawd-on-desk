@@ -33,8 +33,20 @@ describe("permission input normalization", () => {
   it("caps suggestions at 20 and preserves a merged addRules entry", () => {
     const rawSuggestions = [
       ...Array.from({ length: 24 }, (_, index) => ({ type: "setMode", mode: `mode-${index}` })),
-      { type: "addRules", destination: "localSettings", behavior: "allow", toolName: "Read", ruleContent: "src/**" },
-      { type: "addRules", destination: "localSettings", behavior: "allow", toolName: "Edit", ruleContent: "docs/**" },
+      {
+        type: "addRules",
+        destination: "localSettings",
+        behavior: "allow",
+        toolName: "Read",
+        ruleContent: "src/**",
+      },
+      {
+        type: "addRules",
+        destination: "localSettings",
+        behavior: "allow",
+        toolName: "Edit",
+        ruleContent: "docs/**",
+      },
     ];
 
     const normalized = normalizePermissionSuggestions(rawSuggestions);
@@ -53,7 +65,7 @@ describe("permission input normalization", () => {
       questions: Array.from({ length: 7 }, (_, questionIndex) => ({
         header: `Header ${questionIndex} ${"h".repeat(80)}`,
         question: `Question ${questionIndex} ${"q".repeat(260)}`,
-        options: Array.from({ length: 7 }, (_, optionIndex) => ({
+        options: Array.from({ length: 7 }, (_unused, optionIndex) => ({
           label: `Option ${optionIndex} ${"l".repeat(100)}`,
           description: `Description ${optionIndex} ${"d".repeat(200)}`,
         })),
@@ -69,14 +81,18 @@ describe("permission input normalization", () => {
     const rawQuestion = `  ${"q".repeat(260)}  `;
     const rawInput = {
       mode: "prompt",
-      questions: [{
-        header: `Header ${"h".repeat(80)}`,
-        question: rawQuestion,
-        options: [{
-          label: "Option A",
-          description: `Description ${"d".repeat(200)}`,
-        }],
-      }],
+      questions: [
+        {
+          header: `Header ${"h".repeat(80)}`,
+          question: rawQuestion,
+          options: [
+            {
+              label: "Option A",
+              description: `Description ${"d".repeat(200)}`,
+            },
+          ],
+        },
+      ],
     };
     const prepared = prepareElicitationToolInput(rawInput);
 
@@ -99,11 +115,13 @@ describe("permission input normalization", () => {
 
   it("marks an Ask detail when the expanded question itself exceeds its local budget", () => {
     const prepared = prepareElicitationToolInput({
-      questions: [{
-        question: "q".repeat(140 * 1024),
-        header: "Long prompt",
-        options: [{ label: "Continue", description: "Proceed" }],
-      }],
+      questions: [
+        {
+          question: "q".repeat(140 * 1024),
+          header: "Long prompt",
+          options: [{ label: "Continue", description: "Proceed" }],
+        },
+      ],
     });
     assert.strictEqual(prepared.canAnswer, true);
     assert.strictEqual(prepared.detailTruncated, true);

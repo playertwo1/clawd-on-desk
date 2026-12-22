@@ -24,7 +24,8 @@ function hasSafeAggregateFanout(parsed) {
     const day = parsed.days[localDate];
     if (!isPlainObject(day)) return false;
     if (day.rows !== undefined) {
-      if (!isPlainObject(day.rows) || Object.keys(day.rows).length > MAX_AGGREGATE_ROWS_PER_DAY) return false;
+      if (!isPlainObject(day.rows) || Object.keys(day.rows).length > MAX_AGGREGATE_ROWS_PER_DAY)
+        return false;
     }
   }
   return true;
@@ -74,30 +75,32 @@ function normalizeRow(value) {
   const metrics = value.metrics || {};
   const support = value.support;
   if (
-    !support
-    || typeof support !== "object"
-    || typeof support.sessionsStarted !== "boolean"
-    || typeof support.turnsCompleted !== "boolean"
-    || typeof support.toolCalls !== "boolean"
-  ) return null;
+    !support ||
+    typeof support !== "object" ||
+    typeof support.sessionsStarted !== "boolean" ||
+    typeof support.turnsCompleted !== "boolean" ||
+    typeof support.toolCalls !== "boolean"
+  )
+    return null;
   const sessionsSupported = support.sessionsStarted;
   const turnsSupported = support.turnsCompleted;
   const toolsSupported = support.toolCalls;
   if (
-    !validCount(metrics.sessionsStarted, !sessionsSupported)
-    || (sessionsSupported && metrics.sessionsStarted === null)
-    || (!sessionsSupported && metrics.sessionsStarted !== null)
-    || !validCount(metrics.turnsCompleted, !turnsSupported)
-    || (turnsSupported && metrics.turnsCompleted === null)
-    || (!turnsSupported && metrics.turnsCompleted !== null)
-    || !validCount(metrics.toolCalls, !toolsSupported)
-    || (toolsSupported && metrics.toolCalls === null)
-    || (!toolsSupported && metrics.toolCalls !== null)
-    || !validCount(metrics.activityEvents)
-    || !Array.isArray(value.hours)
-    || value.hours.length !== 24
-    || !value.hours.every((count) => validCount(count))
-  ) return null;
+    !validCount(metrics.sessionsStarted, !sessionsSupported) ||
+    (sessionsSupported && metrics.sessionsStarted === null) ||
+    (!sessionsSupported && metrics.sessionsStarted !== null) ||
+    !validCount(metrics.turnsCompleted, !turnsSupported) ||
+    (turnsSupported && metrics.turnsCompleted === null) ||
+    (!turnsSupported && metrics.turnsCompleted !== null) ||
+    !validCount(metrics.toolCalls, !toolsSupported) ||
+    (toolsSupported && metrics.toolCalls === null) ||
+    (!toolsSupported && metrics.toolCalls !== null) ||
+    !validCount(metrics.activityEvents) ||
+    !Array.isArray(value.hours) ||
+    value.hours.length !== 24 ||
+    !value.hours.every((count) => validCount(count))
+  )
+    return null;
   return {
     agentId: value.agentId,
     scope: value.scope,
@@ -114,7 +117,11 @@ function normalizeRow(value) {
 }
 
 function normalizeDay(localDate, value) {
-  try { parseLocalDate(localDate); } catch { return null; }
+  try {
+    parseLocalDate(localDate);
+  } catch {
+    return null;
+  }
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const rows = {};
   for (const candidate of Object.values(value.rows || {})) {
@@ -138,11 +145,14 @@ function normalizeDay(localDate, value) {
     existing.sessionsStartedPartial ||= row.sessionsStartedPartial;
     for (let hour = 0; hour < 24; hour += 1) existing.hours[hour] += row.hours[hour];
   }
-  const hourCapacities = Array.isArray(value.hourCapacities)
-    && value.hourCapacities.length === 24
-    && value.hourCapacities.every((minutes) => Number.isInteger(minutes) && minutes >= 0 && minutes <= 24 * 60)
-    ? value.hourCapacities.slice()
-    : null;
+  const hourCapacities =
+    Array.isArray(value.hourCapacities) &&
+    value.hourCapacities.length === 24 &&
+    value.hourCapacities.every(
+      (minutes) => Number.isInteger(minutes) && minutes >= 0 && minutes <= 24 * 60
+    )
+      ? value.hourCapacities.slice()
+      : null;
   if (!hourCapacities) return null;
   return { rows, hourCapacities };
 }
@@ -151,12 +161,15 @@ function normalizeDay(localDate, value) {
 // throwaway hydration projection must produce identical days, so both route
 // through this function instead of repeating the support/hour bookkeeping.
 function applyRecordToDay(day, record) {
-  const capacities = describeLocalDay(record.localDate, record.timeZoneId).map((cell) => cell.minutes);
+  const capacities = describeLocalDay(record.localDate, record.timeZoneId).map(
+    (cell) => cell.minutes
+  );
   for (let hour = 0; hour < 24; hour += 1) {
     day.hourCapacities[hour] = Math.max(day.hourCapacities[hour] || 0, capacities[hour] || 0);
   }
   const key = rowKey(record);
-  const row = day.rows[key] || (day.rows[key] = createRow(record));
+  if (!day.rows[key]) day.rows[key] = createRow(record);
+  const row = day.rows[key];
   for (const metric of ["sessionsStarted", "turnsCompleted", "toolCalls"]) {
     if (row.support[metric] !== true || record.support[metric] !== true) {
       row.support[metric] = false;
@@ -239,7 +252,9 @@ function createRecapAggregate(options = {}) {
   function load() {
     months.clear();
     let names = [];
-    try { names = store.listDirectory(); } catch (err) {
+    try {
+      names = store.listDirectory();
+    } catch (err) {
       if (!err || err.code !== "ENOENT") throw err;
     }
     for (const name of names) {
@@ -247,10 +262,10 @@ function createRecapAggregate(options = {}) {
       if (!match) continue;
       const parsed = store.readJson(store.childPath(name));
       if (
-        !parsed
-        || parsed.schemaVersion !== 2
-        || parsed.month !== match[1]
-        || !hasSafeAggregateFanout(parsed)
+        !parsed ||
+        parsed.schemaVersion !== 2 ||
+        parsed.month !== match[1] ||
+        !hasSafeAggregateFanout(parsed)
       ) {
         try {
           store.quarantine(store.childPath(name), "invalid-daily");
@@ -279,7 +294,11 @@ function createRecapAggregate(options = {}) {
     if (flushTimer) return;
     flushTimer = setTimeout(() => {
       flushTimer = null;
-      try { flush(); } catch (err) { warn("Clawd: recap aggregate flush failed", err); }
+      try {
+        flush();
+      } catch (err) {
+        warn("Clawd: recap aggregate flush failed", err);
+      }
     }, flushDelayMs);
     if (flushTimer && typeof flushTimer.unref === "function") flushTimer.unref();
   }
@@ -295,28 +314,29 @@ function createRecapAggregate(options = {}) {
     flushTimer = null;
   }
 
-  function endBatch(options = {}) {
+  function endBatch(batchOptions = {}) {
     if (batchDepth > 0) batchDepth -= 1;
     if (batchDepth > 0 || dirtyMonths.size === 0) return;
-    if (options.flush === true) flush();
-    else if (options.schedule !== false) scheduleFlush();
+    if (batchOptions.flush === true) flush();
+    else if (batchOptions.schedule !== false) scheduleFlush();
   }
 
   function ensureDay(record) {
     const month = ensureMonth(monthOf(record.localDate));
     let day = month.days[record.localDate];
-    if (!day) day = month.days[record.localDate] = {
-      rows: {},
-      hourCapacities: Array(24).fill(0),
-    };
+    if (!day)
+      day = month.days[record.localDate] = {
+        rows: {},
+        hourCapacities: Array(24).fill(0),
+      };
     return { month, day };
   }
 
-  function apply(record, options = {}) {
+  function apply(record, applyOptions = {}) {
     const { month, day } = ensureDay(record);
     const row = applyRecordToDay(day, record);
     markDirty(month.month);
-    if (options.flush === true) flush();
+    if (applyOptions.flush === true) flush();
     return row;
   }
 
@@ -370,7 +390,9 @@ function createRecapAggregate(options = {}) {
     for (const monthName of [...dirtyMonths]) {
       const month = ensureMonth(monthName);
       if (Object.keys(month.days).length === 0) {
-        try { fs.unlinkSync(filePath(monthName)); } catch (err) {
+        try {
+          fs.unlinkSync(filePath(monthName));
+        } catch (err) {
           if (!err || err.code !== "ENOENT") throw err;
         }
       } else {
@@ -383,20 +405,27 @@ function createRecapAggregate(options = {}) {
   function query(startDate, endDate) {
     parseLocalDate(startDate);
     parseLocalDate(endDate);
-    if (compareLocalDates(startDate, endDate) > 0) throw new RangeError("recap query range is reversed");
+    if (compareLocalDates(startDate, endDate) > 0)
+      throw new RangeError("recap query range is reversed");
     const days = [];
-    for (let date = startDate; compareLocalDates(date, endDate) <= 0; date = addLocalDays(date, 1)) {
+    for (
+      let date = startDate;
+      compareLocalDates(date, endDate) <= 0;
+      date = addLocalDays(date, 1)
+    ) {
       const day = months.get(monthOf(date));
       const value = day && day.days[date];
       days.push({
         localDate: date,
         hourCapacities: value ? value.hourCapacities.slice() : Array(24).fill(0),
-        rows: value ? Object.values(value.rows).map((row) => ({
-          ...row,
-          metrics: { ...row.metrics },
-          support: { ...row.support },
-          hours: row.hours.slice(),
-        })) : [],
+        rows: value
+          ? Object.values(value.rows).map((row) => ({
+              ...row,
+              metrics: { ...row.metrics },
+              support: { ...row.support },
+              hours: row.hours.slice(),
+            }))
+          : [],
       });
     }
     return days;

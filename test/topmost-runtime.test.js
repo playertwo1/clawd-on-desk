@@ -105,7 +105,14 @@ function makeTimers() {
 
 describe("issue #1282: stand down for foreground screen capture", () => {
   function makeCaptureRuntime(overrides = {}) {
-    const state = { fullscreen: "4242", captureOverlay: true, overlay: true, alwaysOnTop: true, autoHide: false, ...overrides };
+    const state = {
+      fullscreen: "4242",
+      captureOverlay: true,
+      overlay: true,
+      alwaysOnTop: true,
+      autoHide: false,
+      ...overrides,
+    };
     const timers = makeTimers();
     const windows = Object.fromEntries(
       ["pet", "hit", "permission", "update", "hud", "quota"].map((name) => [name, new FakeWindow()])
@@ -130,9 +137,14 @@ describe("issue #1282: stand down for foreground screen capture", () => {
       getAlwaysOnTop: () => state.alwaysOnTop,
       getFullscreenAutoHide: () => state.autoHide,
       isFullscreenAutoHidden: () => autoHidden,
-      setFullscreenAutoHidden: (value) => { hidden.push(value); autoHidden = value; },
+      setFullscreenAutoHidden: (value) => {
+        hidden.push(value);
+        autoHidden = value;
+      },
       setHitWinFocusable: (value) => focusable.push(value),
-      recoverCloakedPet: () => { recoveryCalls++; },
+      recoverCloakedPet: () => {
+        recoveryCalls++;
+      },
       keepOutOfTaskbar: (win) => win.calls.push(["setSkipTaskbar", true]),
       getPetWindowBounds: () => ({ x: 10, y: 20, width: 100, height: 100 }),
       applyPetWindowPosition: (...args) => positions.push(args),
@@ -143,9 +155,18 @@ describe("issue #1282: stand down for foreground screen capture", () => {
     });
     runtime.startTopmostWatchdog();
     return {
-      state, runtime, windows, timers, focusable, hidden, positions,
-      watchdogTick: () => timers.intervals.find(({ ms }) => ms === createTopmostRuntime.TOPMOST_WATCHDOG_MS).fn(),
-      get recoveryCalls() { return recoveryCalls; },
+      state,
+      runtime,
+      windows,
+      timers,
+      focusable,
+      hidden,
+      positions,
+      watchdogTick: () =>
+        timers.intervals.find(({ ms }) => ms === createTopmostRuntime.TOPMOST_WATCHDOG_MS).fn(),
+      get recoveryCalls() {
+        return recoveryCalls;
+      },
     };
   }
 
@@ -158,7 +179,8 @@ describe("issue #1282: stand down for foreground screen capture", () => {
       assert.deepStrictEqual(fixture.windows[name].calls, [["setSkipTaskbar", true]], name);
     }
     assert.deepStrictEqual(fixture.windows.permission.calls, [
-      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL], ["setSkipTaskbar", true],
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+      ["setSkipTaskbar", true],
     ]);
     assert.strictEqual(fixture.recoveryCalls, 0);
     assert.deepStrictEqual(fixture.focusable, [false]);
@@ -188,7 +210,9 @@ describe("issue #1282: stand down for foreground screen capture", () => {
     const { runtime, windows } = makeCaptureRuntime();
     runtime.reassertWinTopmost(false);
     for (const win of [windows.pet, windows.hit]) {
-      assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+      assert.deepStrictEqual(win.calls, [
+        ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+      ]);
     }
   });
 
@@ -196,7 +220,10 @@ describe("issue #1282: stand down for foreground screen capture", () => {
     const { windows, watchdogTick } = makeCaptureRuntime({ alwaysOnTop: false });
     watchdogTick();
     for (const win of [windows.pet, windows.hit]) {
-      assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", false], ["setSkipTaskbar", true]]);
+      assert.deepStrictEqual(win.calls, [
+        ["setAlwaysOnTop", false],
+        ["setSkipTaskbar", true],
+      ]);
     }
     for (const name of ["update", "hud", "quota"]) {
       assert.deepStrictEqual(windows[name].calls, [["setSkipTaskbar", true]], name);
@@ -215,9 +242,14 @@ describe("issue #1282: stand down for foreground screen capture", () => {
     const { windows, watchdogTick } = makeCaptureRuntime({ captureOverlay: false });
     watchdogTick();
     for (const [name, win] of Object.entries(windows)) {
-      assert.deepStrictEqual(win.calls, [
-        ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL], ["setSkipTaskbar", true],
-      ], name);
+      assert.deepStrictEqual(
+        win.calls,
+        [
+          ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+          ["setSkipTaskbar", true],
+        ],
+        name
+      );
     }
   });
 
@@ -228,9 +260,14 @@ describe("issue #1282: stand down for foreground screen capture", () => {
     fixture.state.captureOverlay = false;
     fixture.watchdogTick();
     for (const [name, win] of Object.entries(fixture.windows)) {
-      assert.deepStrictEqual(win.calls, [
-        ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL], ["setSkipTaskbar", true],
-      ], name);
+      assert.deepStrictEqual(
+        win.calls,
+        [
+          ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+          ["setSkipTaskbar", true],
+        ],
+        name
+      );
     }
     assert.strictEqual(fixture.recoveryCalls, 1);
   });
@@ -257,8 +294,12 @@ describe("topmost runtime Windows recovery", () => {
 
     runtime.reassertWinTopmost();
 
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 
   it("reassertWinTopmost stands down while a fullscreen app is foreground (#538)", () => {
@@ -303,7 +344,9 @@ describe("topmost runtime Windows recovery", () => {
       getPetWindowBounds: () => ({ x: 10, y: 20, width: 100, height: 100 }),
       applyPetWindowPosition: (x, y, opts) => positions.push([x, y, opts]),
       setForceEyeResend: (value) => forceEye.push(value),
-      syncHitWin: () => { syncCount += 1; },
+      syncHitWin: () => {
+        syncCount += 1;
+      },
       setTimeout: timers.setTimeout,
       clearTimeout: timers.clearTimeout,
     });
@@ -311,8 +354,13 @@ describe("topmost runtime Windows recovery", () => {
     runtime.guardAlwaysOnTop(win);
     win.emit("always-on-top-changed", null, false);
 
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(positions, [[11, 20, { force: true }], [10, 20, { force: true }]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(positions, [
+      [11, 20, { force: true }],
+      [10, 20, { force: true }],
+    ]);
     assert.deepStrictEqual(forceEye, [true]);
     assert.strictEqual(syncCount, 1);
     assert.strictEqual(timers.timeouts.length, 1);
@@ -321,7 +369,10 @@ describe("topmost runtime Windows recovery", () => {
     timers.timeouts[0].fn();
     assert.deepStrictEqual(forceEye, [true, true]);
     assert.strictEqual(win.calls.length, 2);
-    assert.deepStrictEqual(positions, [[11, 20, { force: true }], [10, 20, { force: true }]]);
+    assert.deepStrictEqual(positions, [
+      [11, 20, { force: true }],
+      [10, 20, { force: true }],
+    ]);
   });
 
   it("re-tops the hit window when the render window loses topmost (no z-order inversion)", () => {
@@ -342,8 +393,12 @@ describe("topmost runtime Windows recovery", () => {
 
     // Render window re-topped, then the hit window re-topped above it — without
     // the fix only `win` would be re-asserted, leaving the hit layer beneath.
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 
   it("re-tops only the guarded window when a non-render window loses topmost", () => {
@@ -361,7 +416,9 @@ describe("topmost runtime Windows recovery", () => {
 
     // A bubble/HUD losing topmost must not drag the pet's render+hit pair into
     // a re-assert; only the bubble itself is re-topped.
-    assert.deepStrictEqual(bubble.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(bubble.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
     assert.deepStrictEqual(win.calls, []);
     assert.deepStrictEqual(hitWin.calls, []);
   });
@@ -425,7 +482,11 @@ describe("topmost runtime Windows recovery", () => {
     // The third entry is restorePendingNudge()'s own call
     // (src/topmost-runtime.js:418) — it passes no options at all (undefined),
     // unlike applyFreshNudge()'s two force:true calls above it.
-    assert.deepStrictEqual(positions, [[11, 20, { force: true }], [10, 20, { force: true }], [10, 20, undefined]]);
+    assert.deepStrictEqual(positions, [
+      [11, 20, { force: true }],
+      [10, 20, { force: true }],
+      [10, 20, undefined],
+    ]);
     assert.deepStrictEqual(current, { x: 10, y: 20, width: 100, height: 100 });
   });
 
@@ -453,7 +514,10 @@ describe("topmost runtime Windows recovery", () => {
     current.y = 500;
     timers.timeouts[0].fn();
 
-    assert.deepStrictEqual(positions, [[11, 20, { force: true }], [10, 20, { force: true }]]);
+    assert.deepStrictEqual(positions, [
+      [11, 20, { force: true }],
+      [10, 20, { force: true }],
+    ]);
     assert.deepStrictEqual(current, { x: 500, y: 500, width: 100, height: 100 });
   });
 
@@ -510,7 +574,10 @@ describe("topmost runtime Windows recovery", () => {
     dragging = true;
     timers.timeouts[0].fn();
 
-    assert.deepStrictEqual(positions, [[11, 20, { force: true }], [10, 20, { force: true }]]);
+    assert.deepStrictEqual(positions, [
+      [11, 20, { force: true }],
+      [10, 20, { force: true }],
+    ]);
   });
 
   it("skips the nudge path while dragging or mini transitions own movement", () => {
@@ -526,7 +593,9 @@ describe("topmost runtime Windows recovery", () => {
     runtime.guardAlwaysOnTop(win);
     win.emit("always-on-top-changed", null, false);
 
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
     assert.deepStrictEqual(positions, []);
   });
 
@@ -565,7 +634,11 @@ describe("topmost runtime Windows recovery", () => {
     applyPetWindowPosition(50, 60, { force: true });
     assert.deepStrictEqual(win.getBounds(), { x: 50, y: 60, width: 100, height: 100 });
     const setBoundsCallsAfterFirst = win.calls.filter((c) => c[0] === "setBounds").length;
-    assert.strictEqual(setBoundsCallsAfterFirst, 1, "sanity: the first call is a genuine rect change (10,20 -> 50,60)");
+    assert.strictEqual(
+      setBoundsCallsAfterFirst,
+      1,
+      "sanity: the first call is a genuine rect change (10,20 -> 50,60)"
+    );
 
     // Same exact (x, y, opts) again: the window is ALREADY at (50, 60), so
     // this is now a genuine same-rect case. Without force:true reaching the
@@ -574,7 +647,8 @@ describe("topmost runtime Windows recovery", () => {
     applyPetWindowPosition(50, 60, { force: true });
     const setBoundsCallsAfterSecond = win.calls.filter((c) => c[0] === "setBounds").length;
     assert.strictEqual(
-      setBoundsCallsAfterSecond, 2,
+      setBoundsCallsAfterSecond,
+      2,
       "force:true must reach the runtime through this wrapper shape and still issue a native setBounds on a same-rect call"
     );
   });
@@ -582,7 +656,9 @@ describe("topmost runtime Windows recovery", () => {
   it("main.js's actual applyPetWindowPosition wrapper still has the 3-arg (x, y, opts) shape the assembly test above mirrors", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
     assert.ok(
-      mainSource.includes("function applyPetWindowPosition(x, y, opts) { return petWindowRuntime.applyPetWindowPosition(x, y, opts); }"),
+      /function applyPetWindowPosition\(x, y, opts\) \{\s*return petWindowRuntime\.applyPetWindowPosition\(x, y, opts\);\s*\}/.test(
+        mainSource
+      ),
       "src/main.js's applyPetWindowPosition wrapper must keep forwarding all 3 arguments — a silent regression back to (x, y) would make force:true a no-op again, invisibly to every spy-based test in this file"
     );
   });
@@ -623,11 +699,21 @@ describe("topmost runtime Windows recovery", () => {
     timers.intervals[0].fn();
 
     for (const window of [win, hitWin, permissionBubble, updateBubble, sessionHud, quotaRing]) {
-      assert.deepStrictEqual(window.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+      assert.deepStrictEqual(window.calls, [
+        ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+      ]);
     }
     assert.deepStrictEqual(hiddenPermissionBubble.calls, []);
     assert.deepStrictEqual(contextMenuOwner.calls, []);
-    assert.deepStrictEqual(kept, [win, hitWin, permissionBubble, updateBubble, sessionHud, quotaRing, contextMenuOwner]);
+    assert.deepStrictEqual(kept, [
+      win,
+      hitWin,
+      permissionBubble,
+      updateBubble,
+      sessionHud,
+      quotaRing,
+      contextMenuOwner,
+    ]);
 
     runtime.stopTopmostWatchdog();
     assert.strictEqual(timers.intervals[0].cleared, true);
@@ -713,8 +799,12 @@ describe("topmost runtime Windows recovery", () => {
     runtime.startTopmostWatchdog();
     timers.intervals[0].fn();
 
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 
   it("watchdog tick runs the cloak self-heal hook on every normal tick (#525)", () => {
@@ -812,7 +902,7 @@ describe("topmost runtime Windows recovery", () => {
     const controller = createHitWindowActivationController({
       isWin: true,
       pointerBits: 64,
-      hwndOf: (candidate) => candidate === hitWin ? 42n : null,
+      hwndOf: (candidate) => (candidate === hitWin ? 42n : null),
       bindings: {
         getStyle: () => style,
         setStyle: (_hwnd, next) => {
@@ -846,9 +936,15 @@ describe("topmost runtime Windows recovery", () => {
     timers.intervals[0].fn();
     assert.equal((style & WS_EX_NOACTIVATE) !== 0n, false);
     assert.equal(nativeWrites.length, 2);
-    assert.equal(hitWin.calls.some((call) => call[0] === "setFocusable"), false);
+    assert.equal(
+      hitWin.calls.some((call) => call[0] === "setFocusable"),
+      false
+    );
     assert.equal(hitWin.calls.filter((call) => call[0] === "hookWindowMessage").length, 1);
-    assert.equal(hitWin.calls.some((call) => call[0] === "unhookWindowMessage"), false);
+    assert.equal(
+      hitWin.calls.some((call) => call[0] === "unhookWindowMessage"),
+      false
+    );
   });
 
   it("uses one fullscreen native observation for both focusability and auto-hide per poll tick", () => {
@@ -893,8 +989,12 @@ describe("topmost runtime Windows recovery", () => {
     runtime.reassertWinTopmost(false);
 
     assert.strictEqual(probeCalls, 0);
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 
   it("watchdog no longer toggles hit-window activation — that moved to the focusable poll (#562)", () => {
@@ -1004,8 +1104,12 @@ describe("topmost runtime Windows recovery", () => {
 
     // Overlay mode deliberately keeps re-topping over the fullscreen app rather
     // than standing down (#538), so the pet stays visible and draggable.
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 
   it("an explicit auto-hide Show stays topmost even when fullscreenOverlay is off (#935)", () => {
@@ -1026,21 +1130,32 @@ describe("topmost runtime Windows recovery", () => {
 
     runtime.noteFullscreenAutoHideOverride();
     runtime.reassertWinTopmost();
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
 
     win.calls.length = 0;
     hitWin.calls.length = 0;
     runtime.startTopmostWatchdog();
     timers.intervals[0].fn();
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
 
     hitWin.calls.length = 0;
     runtime.guardAlwaysOnTop(hitWin);
     hitWin.emit("always-on-top-changed", null, false);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]],
-      "the always-on-top guard must not turn an explicit Show into an invisible logical state");
+    assert.deepStrictEqual(
+      hitWin.calls,
+      [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]],
+      "the always-on-top guard must not turn an explicit Show into an invisible logical state"
+    );
   });
 
   it("watchdog floats the pet on top under fullscreen overlay (#562)", () => {
@@ -1063,8 +1178,12 @@ describe("topmost runtime Windows recovery", () => {
     // Topmost keeps re-asserting so the pet floats over the game (overlay opts
     // out of the #538 stand-down). The decoupled focusable decision rides the
     // focusable poll instead — see the overlay focusable-poll test below.
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 
   it("focusable poll keeps the hit window non-activating even in overlay mode (#562)", () => {
@@ -1108,7 +1227,9 @@ describe("topmost runtime Windows recovery", () => {
 
     // Unlike the #538 stand-down, overlay mode re-tops the hit layer back over
     // the fullscreen app so the pet stays on top and draggable.
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL]]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", true, createTopmostRuntime.WIN_TOPMOST_LEVEL],
+    ]);
   });
 });
 
@@ -1160,13 +1281,25 @@ describe("topmost runtime macOS visibility", () => {
 
     runtime.reapplyMacVisibility();
 
-    for (const window of [win, hitWin, permissionBubble, updateBubble, sessionHud, quotaRing, contextMenuOwner]) {
+    for (const window of [
+      win,
+      hitWin,
+      permissionBubble,
+      updateBubble,
+      sessionHud,
+      quotaRing,
+      contextMenuOwner,
+    ]) {
       assert.deepStrictEqual(window.calls, [
         ["setAlwaysOnTop", true, createTopmostRuntime.MAC_TOPMOST_LEVEL],
-        ["setVisibleOnAllWorkspaces", true, {
-          visibleOnFullScreen: true,
-          skipTransformProcessType: true,
-        }],
+        [
+          "setVisibleOnAllWorkspaces",
+          true,
+          {
+            visibleOnFullScreen: true,
+            skipTransformProcessType: true,
+          },
+        ],
       ]);
     }
     assert.strictEqual(stationaryCalls.length, 14);
@@ -1187,8 +1320,11 @@ describe("topmost runtime macOS visibility", () => {
 
     assert.ok(visibleBubble.calls.length > 0);
     assert.ok(queueWindow.calls.length > 0);
-    assert.deepStrictEqual(hiddenBubble.calls, [],
-      "overflow-hidden request windows must not be reasserted in the background");
+    assert.deepStrictEqual(
+      hiddenBubble.calls,
+      [],
+      "overflow-hidden request windows must not be reasserted in the background"
+    );
   });
 
   it("honors deferred macOS visibility markers", () => {
@@ -1228,7 +1364,11 @@ describe("topmost runtime macOS visibility", () => {
 
     assert.deepStrictEqual(bubble.calls, [
       ["setAlwaysOnTop", false],
-      ["setVisibleOnAllWorkspaces", true, { visibleOnFullScreen: true, skipTransformProcessType: true }],
+      [
+        "setVisibleOnAllWorkspaces",
+        true,
+        { visibleOnFullScreen: true, skipTransformProcessType: true },
+      ],
     ]);
     assert.deepStrictEqual(stationaryCalls, [], "must not run the native SkyLight path mid-edit");
   });
@@ -1271,7 +1411,11 @@ describe("topmost runtime macOS visibility", () => {
 
     assert.deepStrictEqual(bubble.calls, [
       ["setAlwaysOnTop", true, createTopmostRuntime.MAC_TOPMOST_LEVEL],
-      ["setVisibleOnAllWorkspaces", true, { visibleOnFullScreen: true, skipTransformProcessType: true }],
+      [
+        "setVisibleOnAllWorkspaces",
+        true,
+        { visibleOnFullScreen: true, skipTransformProcessType: true },
+      ],
     ]);
     assert.deepStrictEqual(stationaryCalls, []);
   });
@@ -1336,8 +1480,14 @@ describe("IME editing pet dodge (#640)", () => {
 
     // Native path: both pet windows de-delegated out of the private space
     // (behind the bubble); the render window stays fully opaque.
-    assert.deepStrictEqual(pet.calls, [["deDelegate", 0], ["setOpacity", 1]]);
-    assert.deepStrictEqual(hit.calls, [["deDelegate", 0], ["setIgnoreMouseEvents", true]]);
+    assert.deepStrictEqual(pet.calls, [
+      ["deDelegate", 0],
+      ["setOpacity", 1],
+    ]);
+    assert.deepStrictEqual(hit.calls, [
+      ["deDelegate", 0],
+      ["setIgnoreMouseEvents", true],
+    ]);
   });
 
   it("is edge-triggered: repeated syncs while overlapping do not repeat window calls", () => {
@@ -1354,16 +1504,22 @@ describe("IME editing pet dodge (#640)", () => {
   it("stays behind while the bubble is up regardless of field focus (blur does NOT restore)", () => {
     const { pet, hit, bubble, runtime } = makeDodgeSetup();
 
-    runtime.syncImeEditingPetDodge();          // bubble overlaps → pet drops behind
-    bubble.__clawdMacImeEditing = true;        // user focuses the field
+    runtime.syncImeEditingPetDodge(); // bubble overlaps → pet drops behind
+    bubble.__clawdMacImeEditing = true; // user focuses the field
     runtime.syncImeEditingPetDodge();
-    delete bubble.__clawdMacImeEditing;         // user blurs the field, bubble still up
+    delete bubble.__clawdMacImeEditing; // user blurs the field, bubble still up
     runtime.syncImeEditingPetDodge();
 
     // Focus/blur must not retrigger anything — the trigger is overlap, not focus.
     // The pet stepped back exactly once and stays there while the bubble is up.
-    assert.deepStrictEqual(pet.calls, [["deDelegate", 0], ["setOpacity", 1]]);
-    assert.deepStrictEqual(hit.calls, [["deDelegate", 0], ["setIgnoreMouseEvents", true]]);
+    assert.deepStrictEqual(pet.calls, [
+      ["deDelegate", 0],
+      ["setOpacity", 1],
+    ]);
+    assert.deepStrictEqual(hit.calls, [
+      ["deDelegate", 0],
+      ["setIgnoreMouseEvents", true],
+    ]);
   });
 
   it("restores the pet when the text-input bubble goes away (flag cleared)", () => {
@@ -1374,12 +1530,16 @@ describe("IME editing pet dodge (#640)", () => {
     runtime.syncImeEditingPetDodge();
 
     assert.deepStrictEqual(pet.calls, [
-      ["deDelegate", 0], ["setOpacity", 1],
-      ["applyStationary"], ["setOpacity", 1],
+      ["deDelegate", 0],
+      ["setOpacity", 1],
+      ["applyStationary"],
+      ["setOpacity", 1],
     ]);
     assert.deepStrictEqual(hit.calls, [
-      ["deDelegate", 0], ["setIgnoreMouseEvents", true],
-      ["applyStationary"], ["setIgnoreMouseEvents", false],
+      ["deDelegate", 0],
+      ["setIgnoreMouseEvents", true],
+      ["applyStationary"],
+      ["setIgnoreMouseEvents", false],
     ]);
   });
 
@@ -1421,7 +1581,10 @@ describe("IME editing pet dodge (#640)", () => {
 
     runtime.syncImeEditingPetDodge();
 
-    assert.deepStrictEqual(pet.calls, [["deDelegate", 0], ["setOpacity", 1]]);
+    assert.deepStrictEqual(pet.calls, [
+      ["deDelegate", 0],
+      ["setOpacity", 1],
+    ]);
   });
 
   it("does nothing off macOS", () => {
@@ -1457,10 +1620,10 @@ describe("IME editing pet dodge (#640)", () => {
   it("keeps the pet de-delegated on later passes instead of re-delegating it on top", () => {
     const { pet, hit, runtime } = makeDodgeSetup();
 
-    runtime.reapplyMacVisibility();  // establishes the overlap + de-delegation
+    runtime.reapplyMacVisibility(); // establishes the overlap + de-delegation
     pet.calls.length = 0;
     hit.calls.length = 0;
-    runtime.reapplyMacVisibility();  // second pass while still overlapping
+    runtime.reapplyMacVisibility(); // second pass while still overlapping
 
     // apply() must re-de-delegate the pet windows, NOT re-run applyStationary
     // (which would re-insert them into the private absolute-level space on top).
@@ -1480,10 +1643,19 @@ describe("IME editing pet dodge (#640)", () => {
 
       runtime.syncImeEditingPetDodge();
 
-      assert.deepStrictEqual(pet.calls, [["deDelegate", 0], ["setOpacity", 1]],
-        "the render window steps back mid-drag");
-      assert.deepStrictEqual(hit.calls, [["deDelegate", 0]],
-        "the hit window drops behind, but the ignore-mouse write waits for drag end");
+      assert.deepStrictEqual(
+        pet.calls,
+        [
+          ["deDelegate", 0],
+          ["setOpacity", 1],
+        ],
+        "the render window steps back mid-drag"
+      );
+      assert.deepStrictEqual(
+        hit.calls,
+        [["deDelegate", 0]],
+        "the hit window drops behind, but the ignore-mouse write waits for drag end"
+      );
     });
 
     it("applies the deferred click-through on the first sync after the drag ends", () => {
@@ -1494,9 +1666,15 @@ describe("IME editing pet dodge (#640)", () => {
       dragging = false;
       runtime.syncImeEditingPetDodge();
 
-      assert.deepStrictEqual(hit.calls, [["deDelegate", 0], ["setIgnoreMouseEvents", true]]);
-      assert.strictEqual(pet.calls.length, 2,
-        "the render step already ran mid-drag; the post-drag sync only applies the write");
+      assert.deepStrictEqual(hit.calls, [
+        ["deDelegate", 0],
+        ["setIgnoreMouseEvents", true],
+      ]);
+      assert.strictEqual(
+        pet.calls.length,
+        2,
+        "the render step already ran mid-drag; the post-drag sync only applies the write"
+      );
 
       runtime.syncImeEditingPetDodge();
       assert.strictEqual(hit.calls.length, 2, "the applied write is edge-triggered");
@@ -1506,16 +1684,20 @@ describe("IME editing pet dodge (#640)", () => {
       let dragging = true;
       const { pet, hit, bubble, runtime } = makeDodgeSetup({ isDragLocked: () => dragging });
 
-      runtime.syncImeEditingPetDodge();       // overlap while dragging → step back
+      runtime.syncImeEditingPetDodge(); // overlap while dragging → step back
       delete bubble.__clawdMacTextInputBubble; // bubble closes mid-drag
-      runtime.syncImeEditingPetDodge();       // restore, still no write
+      runtime.syncImeEditingPetDodge(); // restore, still no write
       dragging = false;
-      runtime.syncImeEditingPetDodge();       // drag ends: nothing left to apply
+      runtime.syncImeEditingPetDodge(); // drag ends: nothing left to apply
 
-      assert.deepStrictEqual(pet.calls.map((c) => c[0]),
-        ["deDelegate", "setOpacity", "applyStationary", "setOpacity"]);
-      assert.ok(!hit.calls.some((c) => c[0] === "setIgnoreMouseEvents"),
-        "never went click-through, so nothing to undo");
+      assert.deepStrictEqual(
+        pet.calls.map((c) => c[0]),
+        ["deDelegate", "setOpacity", "applyStationary", "setOpacity"]
+      );
+      assert.ok(
+        !hit.calls.some((c) => c[0] === "setIgnoreMouseEvents"),
+        "never went click-through, so nothing to undo"
+      );
     });
   });
 
@@ -1533,7 +1715,10 @@ describe("IME editing pet dodge (#640)", () => {
         ["deDelegate", 0],
         ["setOpacity", createTopmostRuntime.IME_EDIT_PET_FADE_OPACITY],
       ]);
-      assert.deepStrictEqual(hit.calls, [["deDelegate", 0], ["setIgnoreMouseEvents", true]]);
+      assert.deepStrictEqual(hit.calls, [
+        ["deDelegate", 0],
+        ["setIgnoreMouseEvents", true],
+      ]);
     });
 
     it("does not de-delegate pet windows on later passes in fallback mode", () => {
@@ -1571,12 +1756,18 @@ describe("IME editing pet dodge (#640)", () => {
   it("getPetTargetOpacity stays 1 when the pet is de-delegated behind the bubble", () => {
     const { bubble, runtime } = makeDodgeSetup();
 
-    assert.strictEqual(runtime.getPetTargetOpacity(), 1,
-      "before any sync the baseline is full opacity");
+    assert.strictEqual(
+      runtime.getPetTargetOpacity(),
+      1,
+      "before any sync the baseline is full opacity"
+    );
 
     runtime.syncImeEditingPetDodge();
-    assert.strictEqual(runtime.getPetTargetOpacity(), 1,
-      "de-delegated behind the bubble, the pet is fully opaque");
+    assert.strictEqual(
+      runtime.getPetTargetOpacity(),
+      1,
+      "de-delegated behind the bubble, the pet is fully opaque"
+    );
 
     delete bubble.__clawdMacTextInputBubble;
     runtime.syncImeEditingPetDodge();
@@ -1610,9 +1801,12 @@ describe("fullscreen auto-hide sync (#935)", () => {
       isForegroundFullscreen: () => state.fsApp || false,
       getForegroundFullscreenObservation: () => ({
         reliable: state.observationReliable,
-        foregroundId: state.foregroundId != null
-          ? state.foregroundId
-          : (typeof state.fsApp === "string" ? state.fsApp : null),
+        foregroundId:
+          state.foregroundId != null
+            ? state.foregroundId
+            : typeof state.fsApp === "string"
+              ? state.fsApp
+              : null,
         fullscreenId: state.fsApp || null,
       }),
       isFullscreenWindowAlive: isWindowAlive || (() => null),
@@ -1734,7 +1928,11 @@ describe("fullscreen auto-hide sync (#935)", () => {
     h.state.fsApp = "app-1";
     h.tick();
     h.tick();
-    assert.deepStrictEqual(h.setCalls, [true, false], "the override must survive the tray foreground blip");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true, false],
+      "the override must survive the tray foreground blip"
+    );
   });
 
   it("a tray Show still binds to the same fullscreen episode after the fallback grace window", () => {
@@ -1757,8 +1955,11 @@ describe("fullscreen auto-hide sync (#935)", () => {
     h.state.foregroundId = null;
     h.tick();
     h.tick();
-    assert.deepStrictEqual(h.setCalls, [true, false],
-      "the explicit Show must not expire while the original fullscreen episode is still alive");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true, false],
+      "the explicit Show must not expire while the original fullscreen episode is still alive"
+    );
   });
 
   it("drops a definitively dead remembered HWND before arming a Show override", () => {
@@ -1857,8 +2058,11 @@ describe("fullscreen auto-hide sync (#935)", () => {
 
     h.state.fsApp = "app-1";
     h.tick();
-    assert.deepStrictEqual(h.setCalls, [true, true],
-      "re-entering fullscreen in the same window is a new episode");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true, true],
+      "re-entering fullscreen in the same window is a new episode"
+    );
   });
 
   it("does not clear a bound override on unreliable non-fullscreen probe failures", () => {
@@ -1934,13 +2138,21 @@ describe("fullscreen auto-hide sync (#935)", () => {
 
     h.state.fsApp = "app-1";
     h.tick();
-    assert.deepStrictEqual(h.setCalls, [true], "identity recovery must not re-hide the same episode");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true],
+      "identity recovery must not re-hide the same episode"
+    );
 
     h.state.fsApp = null;
     h.tick();
     h.state.fsApp = "app-2";
     h.tick();
-    assert.deepStrictEqual(h.setCalls, [true, true], "the recovered identity must distinguish the next app");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true, true],
+      "the recovered identity must distinguish the next app"
+    );
   });
 
   it("turning the pref off mid-fullscreen restores the pet on the next tick", () => {
@@ -1970,19 +2182,31 @@ describe("fullscreen auto-hide sync (#935)", () => {
     h.runtime.clearFullscreenAutoHideOverride();
     h.state.pref = true;
     h.tick();
-    assert.deepStrictEqual(h.setCalls, [true, true],
-      "re-enabling the pref must not inherit an override from its prior lifetime");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true, true],
+      "re-enabling the pref must not inherit an override from its prior lifetime"
+    );
   });
 
   it("main clears the override and visibility layer synchronously when the pref is disabled", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-    assert.match(mainSource, /fullscreenAutoHide: \(v\) => \{[\s\S]*?fullscreenAutoHideCached = v;[\s\S]*?if \(!v\) \{[\s\S]*?topmostRuntime\.clearFullscreenAutoHideOverride\(\);[\s\S]*?petWindowRuntime\.setFullscreenAutoHidden\(false\);/);
+    assert.match(
+      mainSource,
+      /fullscreenAutoHide: \(v\) => \{[\s\S]*?fullscreenAutoHideCached = v;[\s\S]*?if \(!v\) \{[\s\S]*?topmostRuntime\.clearFullscreenAutoHideOverride\(\);[\s\S]*?petWindowRuntime\.setFullscreenAutoHidden\(false\);/
+    );
   });
 
   it("main forwards the poll observation through auto restore and cached topmost reassertion", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-    assert.match(mainSource, /setFullscreenAutoHidden: \(\.\.\.args\) => petWindowRuntime\.setFullscreenAutoHidden\(\.\.\.args\)/);
-    assert.match(mainSource, /reassertWinTopmost: \(\.\.\.args\) => reassertWinTopmost\(\.\.\.args\)/);
+    assert.match(
+      mainSource,
+      /setFullscreenAutoHidden: \(\.\.\.args\) => petWindowRuntime\.setFullscreenAutoHidden\(\.\.\.args\)/
+    );
+    assert.match(
+      mainSource,
+      /reassertWinTopmost: \(\.\.\.args\) => reassertWinTopmost\(\.\.\.args\)/
+    );
   });
 
   it("cleanup clears remembered fullscreen episode and override state", () => {
@@ -1997,8 +2221,11 @@ describe("fullscreen auto-hide sync (#935)", () => {
 
     h.runtime.cleanup();
     h.runtime.startFocusablePoll();
-    assert.deepStrictEqual(h.setCalls, [true, true],
-      "a restarted poll must not inherit an override from the cleaned-up runtime");
+    assert.deepStrictEqual(
+      h.setCalls,
+      [true, true],
+      "a restarted poll must not inherit an override from the cleaned-up runtime"
+    );
   });
 
   it("retries a deferred hide on the next tick instead of latching a false override", () => {
@@ -2049,7 +2276,10 @@ describe("topmost runtime master always-on-top pref (#1275)", () => {
     const order = [];
     const win = new FakeWindow();
     const hitWin = new FakeWindow();
-    for (const [name, w] of [["render", win], ["hit", hitWin]]) {
+    for (const [name, w] of [
+      ["render", win],
+      ["hit", hitWin],
+    ]) {
       const original = w.setAlwaysOnTop.bind(w);
       w.setAlwaysOnTop = (...args) => {
         order.push(name);
@@ -2194,8 +2424,11 @@ describe("topmost runtime master always-on-top pref (#1275)", () => {
       ["setAlwaysOnTop", false],
       ["setVisibleOnAllWorkspaces", true, { skipTransformProcessType: true }],
     ]);
-    assert.deepStrictEqual(stationaryCalls, [permissionBubble],
-      "floating surfaces keep the full topmost treatment");
+    assert.deepStrictEqual(
+      stationaryCalls,
+      [permissionBubble],
+      "floating surfaces keep the full topmost treatment"
+    );
   });
 
   it("#1275: macOS applyPetAlwaysOnTopPreference leaves both windows unchanged", () => {
@@ -2265,8 +2498,14 @@ describe("topmost runtime master always-on-top pref (#1275)", () => {
 
     alwaysOnTop = true;
     runtime.applyPetAlwaysOnTopPreference();
-    assert.deepStrictEqual(win.calls, [["setAlwaysOnTop", false], ["setAlwaysOnTop", true]]);
-    assert.deepStrictEqual(hitWin.calls, [["setAlwaysOnTop", false], ["setAlwaysOnTop", true]]);
+    assert.deepStrictEqual(win.calls, [
+      ["setAlwaysOnTop", false],
+      ["setAlwaysOnTop", true],
+    ]);
+    assert.deepStrictEqual(hitWin.calls, [
+      ["setAlwaysOnTop", false],
+      ["setAlwaysOnTop", true],
+    ]);
   });
 });
 
@@ -2284,15 +2523,29 @@ describe("#1275: macOS fullscreen auto-hide", () => {
       getWin: () => win,
       getHitWin: () => hitWin,
       getFullscreenAutoHide: () => state.pref,
-      isForegroundFullscreen: () => { state.probes++; return state.fullscreen; },
+      isForegroundFullscreen: () => {
+        state.probes++;
+        return state.fullscreen;
+      },
       isFullscreenAutoHidden: () => state.hidden,
-      setFullscreenAutoHidden: (value) => { state.hidden = value; visibility.push(value); },
+      setFullscreenAutoHidden: (value) => {
+        state.hidden = value;
+        visibility.push(value);
+      },
       setHitWinFocusable: (value) => focusable.push(value),
       setInterval: timers.setInterval,
       clearInterval: timers.clearInterval,
     });
-    return { state, win, hitWin, runtime, timers, visibility, focusable,
-      tick: () => timers.intervals[0].fn() };
+    return {
+      state,
+      win,
+      hitWin,
+      runtime,
+      timers,
+      visibility,
+      focusable,
+      tick: () => timers.intervals[0].fn(),
+    };
   }
 
   it("#1275: default Mac settings poll without probing or writing windows", () => {
@@ -2378,10 +2631,28 @@ describe("#1275: macOS fullscreen auto-hide", () => {
 
 describe("#1275: raise the non-topmost Windows pet windows together", () => {
   for (const { label, isWin, isMac, alwaysOnTop, expected } of [
-    { label: "Windows with topmost off", isWin: true, isMac: false, alwaysOnTop: false, expected: ["render", "input"] },
-    { label: "Windows with topmost on", isWin: true, isMac: false, alwaysOnTop: true, expected: [] },
+    {
+      label: "Windows with topmost off",
+      isWin: true,
+      isMac: false,
+      alwaysOnTop: false,
+      expected: ["render", "input"],
+    },
+    {
+      label: "Windows with topmost on",
+      isWin: true,
+      isMac: false,
+      alwaysOnTop: true,
+      expected: [],
+    },
     { label: "Mac with topmost off", isWin: false, isMac: true, alwaysOnTop: false, expected: [] },
-    { label: "Linux with topmost off", isWin: false, isMac: false, alwaysOnTop: false, expected: [] },
+    {
+      label: "Linux with topmost off",
+      isWin: false,
+      isMac: false,
+      alwaysOnTop: false,
+      expected: [],
+    },
   ]) {
     it(`#1275: raisePetWindows on ${label}`, () => {
       const calls = [];

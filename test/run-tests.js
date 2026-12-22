@@ -15,9 +15,8 @@ function resolveTimeoutArgs(env = process.env) {
   // override would silently remove the protection instead of falling back.
   const raw = env.CLAWD_TEST_TIMEOUT_MS;
   const configured = raw === undefined || String(raw).trim() === "" ? NaN : Number(raw);
-  const timeoutMs = Number.isFinite(configured) && configured >= 0
-    ? configured
-    : DEFAULT_TEST_TIMEOUT_MS;
+  const timeoutMs =
+    Number.isFinite(configured) && configured >= 0 ? configured : DEFAULT_TEST_TIMEOUT_MS;
   return timeoutMs > 0 ? [`--test-timeout=${timeoutMs}`] : [];
 }
 
@@ -88,38 +87,38 @@ module.exports = {
 };
 
 // Requiring this file must not scan the directory or exit the process.
-if (require.main !== module) return;
+if (require.main === module) {
+  const testDir = __dirname;
+  const files = readdirSync(testDir)
+    .filter((name) => name.endsWith(".test.js"))
+    .sort()
+    .map((name) => path.join(testDir, name));
 
-const testDir = __dirname;
-const files = readdirSync(testDir)
-  .filter((name) => name.endsWith(".test.js"))
-  .sort()
-  .map((name) => path.join(testDir, name));
+  if (files.length === 0) {
+    console.error("No test/*.test.js files found.");
+    process.exit(1);
+  }
 
-if (files.length === 0) {
-  console.error("No test/*.test.js files found.");
-  process.exit(1);
+  // Without a per-test timeout a hung test is not a failure: `node --test` waits
+  // on it forever, the remaining files never run, and no summary is printed -- so
+  // a regression that deadlocks one test reads as "the suite is still going"
+  // locally and as a stalled job in CI. A generous ceiling turns that into a
+  // normal red. Raise it with CLAWD_TEST_TIMEOUT_MS if a legitimately slow test
+  // ever needs more; 0 disables it.
+  const invocation = resolveTestRunnerInvocation();
+  const reportFilePath = resolveReportFilePath();
+  if (reportFilePath !== null) {
+    mkdirSync(path.dirname(reportFilePath), { recursive: true });
+  }
+  const result = spawnSync(process.execPath, invocation.args, {
+    cwd: invocation.cwd,
+    stdio: "inherit",
+  });
+
+  if (result.error) {
+    console.error(result.error.message);
+    process.exit(1);
+  }
+
+  process.exit(result.status == null ? 1 : result.status);
 }
-
-// Without a per-test timeout a hung test is not a failure: `node --test` waits
-// on it forever, the remaining files never run, and no summary is printed -- so
-// a regression that deadlocks one test reads as "the suite is still going"
-// locally and as a stalled job in CI. A generous ceiling turns that into a
-// normal red. Raise it with CLAWD_TEST_TIMEOUT_MS if a legitimately slow test
-// ever needs more; 0 disables it.
-const invocation = resolveTestRunnerInvocation();
-const reportFilePath = resolveReportFilePath();
-if (reportFilePath !== null) {
-  mkdirSync(path.dirname(reportFilePath), { recursive: true });
-}
-const result = spawnSync(process.execPath, invocation.args, {
-  cwd: invocation.cwd,
-  stdio: "inherit",
-});
-
-if (result.error) {
-  console.error(result.error.message);
-  process.exit(1);
-}
-
-process.exit(result.status == null ? 1 : result.status);

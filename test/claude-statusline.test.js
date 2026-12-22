@@ -79,7 +79,11 @@ describe("Claude Code statusline adapter", () => {
 
   it("carries the live model id so a /model switch reaches the session card", () => {
     assert.deepStrictEqual(
-      buildStateBody({ session_id: "switched", model: { id: "claude-opus-5", display_name: "Opus 5" } }, null, null),
+      buildStateBody(
+        { session_id: "switched", model: { id: "claude-opus-5", display_name: "Opus 5" } },
+        null,
+        null
+      ),
       {
         state: "idle",
         preserve_state: true,
@@ -101,7 +105,11 @@ describe("Claude Code statusline adapter", () => {
     );
     assert.strictEqual(body.model, undefined);
     assert.strictEqual(
-      buildStateBody({ session_id: "display-only", model: { display_name: "Claude Sonnet 5" } }, null, null),
+      buildStateBody(
+        { session_id: "display-only", model: { display_name: "Claude Sonnet 5" } },
+        null,
+        null
+      ),
       null
     );
   });
@@ -141,7 +149,10 @@ describe("Claude Code statusline adapter", () => {
     const writes = [];
     const posted = [];
     const originalWrite = process.stdout.write;
-    process.stdout.write = (chunk) => { writes.push(chunk); return true; };
+    process.stdout.write = (chunk) => {
+      writes.push(chunk);
+      return true;
+    };
     try {
       await main({
         payload: {
@@ -153,7 +164,10 @@ describe("Claude Code statusline adapter", () => {
             seven_day: { used_percentage: 41 },
           },
         },
-        postState: (body, options, callback) => { posted.push(JSON.parse(body)); callback(false); },
+        postState: (body, options, callback) => {
+          posted.push(JSON.parse(body));
+          callback(false);
+        },
       });
     } finally {
       process.stdout.write = originalWrite;
@@ -177,16 +191,26 @@ describe("Claude Code statusline adapter", () => {
         model: { display_name: "Remote Claude" },
         rate_limits: { seven_day: { used_percentage: 19 } },
       },
-      writeStdout: (chunk) => { events.push(["stdout", chunk]); return true; },
+      writeStdout: (chunk) => {
+        events.push(["stdout", chunk]);
+        return true;
+      },
       postState: (_body, options, callback) => {
         events.push(["post", options]);
         finishPost = callback;
       },
     });
 
-    assert.deepStrictEqual(events.map(([kind]) => kind), ["stdout", "post"]);
+    assert.deepStrictEqual(
+      events.map(([kind]) => kind),
+      ["stdout", "post"]
+    );
     assert.strictEqual(events[0][1], "Remote Claude · 19% weekly\n");
-    assert.strictEqual(events[1][1].remote, false, "statusline POST must skip the shared 5s remote timeout floor");
+    assert.strictEqual(
+      events[1][1].remote,
+      false,
+      "statusline POST must skip the shared 5s remote timeout floor"
+    );
     assert.strictEqual(events[1][1].timeoutMs, 150);
     finishPost(false);
     await run;
@@ -196,7 +220,10 @@ describe("Claude Code statusline adapter", () => {
     const writes = [];
     const posted = [];
     const originalWrite = process.stdout.write;
-    process.stdout.write = (chunk) => { writes.push(chunk); return true; };
+    process.stdout.write = (chunk) => {
+      writes.push(chunk);
+      return true;
+    };
     try {
       await main({
         payload: {
@@ -208,7 +235,10 @@ describe("Claude Code statusline adapter", () => {
             current_usage: { input_tokens: 80000 },
           },
         },
-        postState: (body, options, callback) => { posted.push(JSON.parse(body)); callback(true); },
+        postState: (body, options, callback) => {
+          posted.push(JSON.parse(body));
+          callback(true);
+        },
       });
     } finally {
       process.stdout.write = originalWrite;
@@ -229,7 +259,10 @@ describe("Claude Code statusline adapter", () => {
     await main({
       payload: { session_id: "abc123", model: { display_name: "Claude Sonnet 5" } },
       writeStdout: () => true,
-      postState: (_body, _options, callback) => { postCalled = true; callback(true); },
+      postState: (_body, _options, callback) => {
+        postCalled = true;
+        callback(true);
+      },
     });
     assert.strictEqual(postCalled, false);
   });
@@ -237,7 +270,10 @@ describe("Claude Code statusline adapter", () => {
   it("main() never throws and still writes stdout when stdin JSON read fails", async () => {
     const writes = [];
     const originalWrite = process.stdout.write;
-    process.stdout.write = (chunk) => { writes.push(chunk); return true; };
+    process.stdout.write = (chunk) => {
+      writes.push(chunk);
+      return true;
+    };
     try {
       await main({
         readStdinJson: () => Promise.reject(new Error("boom")),
@@ -265,9 +301,12 @@ describe("Claude Code statusline chain mode", () => {
   it("reads the chained command from the sidecar (statusLine object, trimmed)", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-chain-"));
     const sidecarPath = path.join(dir, "clawd-statusline-chain.json");
-    fs.writeFileSync(sidecarPath, JSON.stringify({
-      statusLine: { type: "command", command: "  ~/.claude/my-statusline.sh  ", padding: 0 },
-    }));
+    fs.writeFileSync(
+      sidecarPath,
+      JSON.stringify({
+        statusLine: { type: "command", command: "  ~/.claude/my-statusline.sh  ", padding: 0 },
+      })
+    );
     assert.strictEqual(readChainedCommand(sidecarPath), "~/.claude/my-statusline.sh");
     assert.strictEqual(readChainedCommand(path.join(dir, "missing.json")), null);
   });
@@ -280,10 +319,19 @@ describe("Claude Code statusline chain mode", () => {
     await main({
       payload,
       argv: ["--chain"],
-      writeStdout: (chunk) => { writes.push(chunk); return true; },
+      writeStdout: (chunk) => {
+        writes.push(chunk);
+        return true;
+      },
       readChainedCommand: () => "bash -c 'my statusline \"quoted\"'",
-      spawn: (cmd, args, opts) => { spawns.push({ cmd, args, opts }); return child; },
-      postState: (body, options, callback) => { posted.push(JSON.parse(body)); callback(true); },
+      spawn: (cmd, args, opts) => {
+        spawns.push({ cmd, args, opts });
+        return child;
+      },
+      postState: (body, options, callback) => {
+        posted.push(JSON.parse(body));
+        callback(true);
+      },
     });
 
     assert.strictEqual(spawns.length, 1);
@@ -305,9 +353,14 @@ describe("Claude Code statusline chain mode", () => {
     await main({
       payload,
       argv: ["--chain"],
-      writeStdout: (chunk) => { writes.push(chunk); return true; },
+      writeStdout: (chunk) => {
+        writes.push(chunk);
+        return true;
+      },
       readChainedCommand: () => null,
-      spawn: () => { throw new Error("must not spawn"); },
+      spawn: () => {
+        throw new Error("must not spawn");
+      },
       postState: (body, options, callback) => callback(true),
     });
     assert.strictEqual(writes.length, 1, "plain fallback must still render a line");
@@ -319,13 +372,18 @@ describe("Claude Code statusline chain mode", () => {
     child.stdin = new EventEmitter();
     child.stdin.end = () => {}; // never closes on its own
     let killed = null;
-    child.kill = (signal) => { killed = signal; };
+    child.kill = (signal) => {
+      killed = signal;
+    };
     const writes = [];
     await main({
       payload,
       argv: ["--chain"],
       chainCapMs: 20,
-      writeStdout: (chunk) => { writes.push(chunk); return true; },
+      writeStdout: (chunk) => {
+        writes.push(chunk);
+        return true;
+      },
       readChainedCommand: () => "sleep 9999",
       spawn: () => child,
       postState: (body, options, callback) => callback(true),
@@ -342,13 +400,18 @@ describe("Claude Code statusline chain mode", () => {
     // so a silent exit would leave the status line permanently blank.
     const child = new EventEmitter();
     child.stdin = new EventEmitter();
-    child.stdin.end = () => { setImmediate(() => child.emit("error", new Error("spawn sh ENOENT"))); };
+    child.stdin.end = () => {
+      setImmediate(() => child.emit("error", new Error("spawn sh ENOENT")));
+    };
     child.kill = () => {};
     const writes = [];
     await main({
       payload,
       argv: ["--chain"],
-      writeStdout: (chunk) => { writes.push(chunk); return true; },
+      writeStdout: (chunk) => {
+        writes.push(chunk);
+        return true;
+      },
       readChainedCommand: () => "gone-binary",
       spawn: () => child,
       postState: (body, options, callback) => callback(true),
@@ -357,30 +420,34 @@ describe("Claude Code statusline chain mode", () => {
     assert.ok(String(writes[0]).includes("ChainMarkerModel"));
   });
 
-  it("SIGKILLs the chained command's whole process group, not just the sh wrapper",
-    { skip: process.platform === "win32" }, async () => {
-      const { runChainedStatusLine } = __test;
-      const realSpawn = require("node:child_process").spawn;
-      let spawned = null;
-      // A pipeline forces real descendants under the sh wrapper — killing
-      // only sh would leave both sleeps running.
-      const result = await runChainedStatusLine("sleep 30 | sleep 30", "", {
-        spawn: (...args) => { spawned = realSpawn(...args); return spawned; },
-        chainCapMs: 100,
-      });
-      assert.strictEqual(result, "timeout");
-      assert.ok(spawned && spawned.pid > 0);
-      // The group must be gone: signal 0 to -pgid throws ESRCH once every
-      // member is dead. SIGKILL is not instantaneous — poll briefly.
-      let alive = true;
-      for (let i = 0; i < 100 && alive; i++) {
-        try {
-          process.kill(-spawned.pid, 0);
-          await new Promise((resolve) => setTimeout(resolve, 10));
-        } catch {
-          alive = false;
-        }
-      }
-      assert.strictEqual(alive, false, "process group members survived the cap kill");
+  it("SIGKILLs the chained command's whole process group, not just the sh wrapper", {
+    skip: process.platform === "win32",
+  }, async () => {
+    const { runChainedStatusLine } = __test;
+    const realSpawn = require("node:child_process").spawn;
+    let spawned = null;
+    // A pipeline forces real descendants under the sh wrapper — killing
+    // only sh would leave both sleeps running.
+    const result = await runChainedStatusLine("sleep 30 | sleep 30", "", {
+      spawn: (...args) => {
+        spawned = realSpawn(...args);
+        return spawned;
+      },
+      chainCapMs: 100,
     });
+    assert.strictEqual(result, "timeout");
+    assert.ok(spawned && spawned.pid > 0);
+    // The group must be gone: signal 0 to -pgid throws ESRCH once every
+    // member is dead. SIGKILL is not instantaneous — poll briefly.
+    let alive = true;
+    for (let i = 0; i < 100 && alive; i++) {
+      try {
+        process.kill(-spawned.pid, 0);
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      } catch {
+        alive = false;
+      }
+    }
+    assert.strictEqual(alive, false, "process group members survived the cap kill");
+  });
 });

@@ -49,7 +49,12 @@ describe("omp-install", () => {
 
       assert.deepStrictEqual(
         fs.readdirSync(extensionDir).sort(),
-        [ompInstall.MARKER_FILE, ompInstall.CORE_FILE, ompInstall.EXTENSION_FILE, ...ompInstall.SHARED_FILES].sort()
+        [
+          ompInstall.MARKER_FILE,
+          ompInstall.CORE_FILE,
+          ompInstall.EXTENSION_FILE,
+          ...ompInstall.SHARED_FILES,
+        ].sort()
       );
       const marker = readMarker();
       assert.strictEqual(marker.integration, "omp");
@@ -124,15 +129,20 @@ describe("omp-install", () => {
     // report the same events, so the copy Clawd wrote has to go.
     it("retires Clawd's own copy when the bridge appears afterwards", () => {
       assert.strictEqual(install().installed, true);
-      const installedEntry = fs.readFileSync(path.join(extensionDir, ompInstall.EXTENSION_FILE), "utf8");
+      const installedEntry = fs.readFileSync(
+        path.join(extensionDir, ompInstall.EXTENSION_FILE),
+        "utf8"
+      );
 
       fs.writeFileSync(bridgePath(), "// clawd-on-desk-omp\n");
       const result = install();
 
       assert.strictEqual(result.reason, "standalone-bridge-present");
       assert.strictEqual(result.removedOwnCopy, true);
-      assert.ok(!fs.existsSync(extensionDir),
-        "OMP would load both copies and POST twice for every event");
+      assert.ok(
+        !fs.existsSync(extensionDir),
+        "OMP would load both copies and POST twice for every event"
+      );
       assert.ok(fs.existsSync(bridgePath()), "the user's bridge must be left alone");
       assert.ok(installedEntry.length > 0);
     });
@@ -229,12 +239,17 @@ describe("omp-install", () => {
     it("follows PI_CODING_AGENT_DIR when no profile is active", () => {
       const elsewhere = path.join(homeDir, "custom-agent-dir");
       assert.strictEqual(resolve({ PI_CODING_AGENT_DIR: elsewhere }), elsewhere);
-      assert.strictEqual(extensionDirFor({ PI_CODING_AGENT_DIR: elsewhere }),
-        path.join(elsewhere, "extensions", "clawd-on-desk"));
+      assert.strictEqual(
+        extensionDirFor({ PI_CODING_AGENT_DIR: elsewhere }),
+        path.join(elsewhere, "extensions", "clawd-on-desk")
+      );
 
       const spaced = `${elsewhere} `;
-      assert.strictEqual(resolve({ PI_CODING_AGENT_DIR: spaced }), spaced,
-        "OMP treats surrounding whitespace as part of the directory value");
+      assert.strictEqual(
+        resolve({ PI_CODING_AGENT_DIR: spaced }),
+        spaced,
+        "OMP treats surrounding whitespace as part of the directory value"
+      );
     });
 
     it("follows a named profile, and derives it from PI_PROFILE when OMP_PROFILE is unset", () => {
@@ -269,19 +284,26 @@ describe("omp-install", () => {
       const inheritedProfileDir = path.join(homeDir, ".omp", "profiles", "work", "agent");
       const defaultDir = path.join(homeDir, ".omp", "agent");
       for (const ompProfile of ["default", ""]) {
-        assert.strictEqual(resolve({
-          OMP_PROFILE: ompProfile,
-          PI_PROFILE: "work",
-          PI_CODING_AGENT_DIR: inheritedProfileDir,
-        }), defaultDir);
+        assert.strictEqual(
+          resolve({
+            OMP_PROFILE: ompProfile,
+            PI_PROFILE: "work",
+            PI_CODING_AGENT_DIR: inheritedProfileDir,
+          }),
+          defaultDir
+        );
       }
 
       const customDir = path.join(homeDir, "genuinely-custom");
-      assert.strictEqual(resolve({
-        OMP_PROFILE: "default",
-        PI_PROFILE: "work",
-        PI_CODING_AGENT_DIR: customDir,
-      }), customDir, "a non-profile override remains valid in default mode");
+      assert.strictEqual(
+        resolve({
+          OMP_PROFILE: "default",
+          PI_PROFILE: "work",
+          PI_CODING_AGENT_DIR: customDir,
+        }),
+        customDir,
+        "a non-profile override remains valid in default mode"
+      );
     });
 
     it("ignores PI_CODING_AGENT_DIR while a profile is active", () => {
@@ -295,7 +317,10 @@ describe("omp-install", () => {
     });
 
     it("moves the config root with PI_CONFIG_DIR, keeping it under the home directory", () => {
-      assert.strictEqual(resolve({ PI_CONFIG_DIR: "omp-alt" }), path.join(homeDir, "omp-alt", "agent"));
+      assert.strictEqual(
+        resolve({ PI_CONFIG_DIR: "omp-alt" }),
+        path.join(homeDir, "omp-alt", "agent")
+      );
       assert.strictEqual(
         resolve({ PI_CONFIG_DIR: " omp-alt " }),
         path.join(homeDir, " omp-alt ", "agent"),
@@ -330,12 +355,20 @@ describe("omp-install", () => {
 
       assert.strictEqual(result.installed, true);
       const profileExtensionDir = path.join(
-        homeDir, ".omp", "profiles", "work", "agent", "extensions", "clawd-on-desk"
+        homeDir,
+        ".omp",
+        "profiles",
+        "work",
+        "agent",
+        "extensions",
+        "clawd-on-desk"
       );
       assert.strictEqual(result.extensionDir, profileExtensionDir);
       assert.ok(fs.existsSync(path.join(profileExtensionDir, ompInstall.EXTENSION_FILE)));
-      assert.ok(!fs.existsSync(path.join(homeDir, ".omp", "agent")),
-        "the default tree must not be created when a profile is active");
+      assert.ok(
+        !fs.existsSync(path.join(homeDir, ".omp", "agent")),
+        "the default tree must not be created when a profile is active"
+      );
     });
 
     it("installs the default sentinel into <home>/.omp/agent without creating a default profile tree", () => {
@@ -361,20 +394,21 @@ describe("omp-install", () => {
       fs.mkdirSync(path.join(profilesDir, "empty"), { recursive: true });
 
       assert.deepStrictEqual(
-        ompInstall.listOtherOmpProfileAgentDirs({ homeDir, env: {} })
-          .map((entry) => entry.profile),
+        ompInstall.listOtherOmpProfileAgentDirs({ homeDir, env: {} }).map((entry) => entry.profile),
         ["personal", "work"]
       );
       // The profile Clawd resolved for itself is not "other".
       assert.deepStrictEqual(
-        ompInstall.listOtherOmpProfileAgentDirs({ homeDir, env: { OMP_PROFILE: "work" } })
+        ompInstall
+          .listOtherOmpProfileAgentDirs({ homeDir, env: { OMP_PROFILE: "work" } })
           .map((entry) => entry.profile),
         ["personal"]
       );
 
       fs.mkdirSync(path.join(homeDir, ".omp", "agent"), { recursive: true });
       assert.deepStrictEqual(
-        ompInstall.listOtherOmpProfileAgentDirs({ homeDir, env: { OMP_PROFILE: "work" } })
+        ompInstall
+          .listOtherOmpProfileAgentDirs({ homeDir, env: { OMP_PROFILE: "work" } })
           .map((entry) => entry.profile),
         ["default", "personal"]
       );
@@ -385,8 +419,7 @@ describe("omp-install", () => {
       // entry can never be selected as profiles/"work ".
       fs.mkdirSync(path.join(profilesDir, "work ", "agent"), { recursive: true });
       assert.deepStrictEqual(
-        ompInstall.listOtherOmpProfileAgentDirs({ homeDir, env: {} })
-          .map((entry) => entry.profile),
+        ompInstall.listOtherOmpProfileAgentDirs({ homeDir, env: {} }).map((entry) => entry.profile),
         ["personal", "work"]
       );
     });

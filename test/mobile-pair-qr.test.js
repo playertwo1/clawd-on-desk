@@ -66,7 +66,10 @@ describe("buildPairQrSvg", () => {
   });
 
   it("falls back to default colors for malformed color options", () => {
-    const svg = buildPairQrSvg(PAIR_URL, { dark: 'black"><script>alert(1)</script>', light: "not-a-color" });
+    const svg = buildPairQrSvg(PAIR_URL, {
+      dark: 'black"><script>alert(1)</script>',
+      light: "not-a-color",
+    });
     assert.ok(!svg.includes("<script"));
     assert.ok(svg.includes(`fill="#000000"`));
     assert.ok(svg.includes(`fill="#ffffff"`));
@@ -81,7 +84,11 @@ describe("buildPairQrSvg", () => {
   });
 
   it("never emits script tags or inline event handlers", () => {
-    for (const url of [PAIR_URL, "http://[::1]:23334/mobile/?pair=K7Q29MXA", "http://10.0.0.9:80/mobile/"]) {
+    for (const url of [
+      PAIR_URL,
+      "http://[::1]:23334/mobile/?pair=K7Q29MXA",
+      "http://10.0.0.9:80/mobile/",
+    ]) {
       const svg = buildPairQrSvg(url);
       if (!svg) continue;
       assert.ok(!svg.includes("<script"));

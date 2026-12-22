@@ -157,10 +157,12 @@ describe("Claude context usage parser", () => {
 
   it("returns unknown when the transcript model is empty", () => {
     assert.strictEqual(resolveClaudeContextLimit(""), null);
-    const usage = extractClaudeContextUsageFromEntries([{
-      type: "assistant",
-      message: { usage: { input_tokens: 321 } },
-    }]);
+    const usage = extractClaudeContextUsageFromEntries([
+      {
+        type: "assistant",
+        message: { usage: { input_tokens: 321 } },
+      },
+    ]);
     assert.deepStrictEqual(usage, { used: 321, source: "claude" });
   });
 
@@ -200,17 +202,20 @@ describe("Claude context usage parser", () => {
   });
 
   it("skips sidechain sub-agent usage and falls back to the main-chain entry", () => {
-    const usage = extractClaudeContextUsageFromEntries([
-      {
-        type: "assistant",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 150000 } },
-      },
-      {
-        type: "assistant",
-        isSidechain: true,
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 12000 } },
-      },
-    ], "sess-1");
+    const usage = extractClaudeContextUsageFromEntries(
+      [
+        {
+          type: "assistant",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 150000 } },
+        },
+        {
+          type: "assistant",
+          isSidechain: true,
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 12000 } },
+        },
+      ],
+      "sess-1"
+    );
 
     assert.deepStrictEqual(usage, {
       used: 150000,
@@ -221,18 +226,21 @@ describe("Claude context usage parser", () => {
   });
 
   it("ignores usage from a different session", () => {
-    const usage = extractClaudeContextUsageFromEntries([
-      {
-        type: "assistant",
-        sessionId: "sess-1",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 90000 } },
-      },
-      {
-        type: "assistant",
-        sessionId: "other",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 1000 } },
-      },
-    ], "sess-1");
+    const usage = extractClaudeContextUsageFromEntries(
+      [
+        {
+          type: "assistant",
+          sessionId: "sess-1",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 90000 } },
+        },
+        {
+          type: "assistant",
+          sessionId: "other",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 1000 } },
+        },
+      ],
+      "sess-1"
+    );
 
     assert.deepStrictEqual(usage, {
       used: 90000,
@@ -243,17 +251,20 @@ describe("Claude context usage parser", () => {
   });
 
   it("skips API-error entries that carry a usage object", () => {
-    const usage = extractClaudeContextUsageFromEntries([
-      {
-        type: "assistant",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 50000 } },
-      },
-      {
-        type: "assistant",
-        isApiErrorMessage: true,
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 999 } },
-      },
-    ], "sess-1");
+    const usage = extractClaudeContextUsageFromEntries(
+      [
+        {
+          type: "assistant",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 50000 } },
+        },
+        {
+          type: "assistant",
+          isApiErrorMessage: true,
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 999 } },
+        },
+      ],
+      "sess-1"
+    );
 
     assert.deepStrictEqual(usage, {
       used: 50000,
@@ -264,12 +275,15 @@ describe("Claude context usage parser", () => {
   });
 
   it("counts entries without a sessionId field even when a session is given", () => {
-    const usage = extractClaudeContextUsageFromEntries([
-      {
-        type: "assistant",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 8000 } },
-      },
-    ], "sess-1");
+    const usage = extractClaudeContextUsageFromEntries(
+      [
+        {
+          type: "assistant",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 8000 } },
+        },
+      ],
+      "sess-1"
+    );
 
     assert.deepStrictEqual(usage, {
       used: 8000,
@@ -280,16 +294,19 @@ describe("Claude context usage parser", () => {
   });
 
   it("skips non-assistant entries that carry a usage object", () => {
-    const usage = extractClaudeContextUsageFromEntries([
-      {
-        type: "assistant",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 50000 } },
-      },
-      {
-        type: "summary",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 999 } },
-      },
-    ], "sess-1");
+    const usage = extractClaudeContextUsageFromEntries(
+      [
+        {
+          type: "assistant",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 50000 } },
+        },
+        {
+          type: "summary",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 999 } },
+        },
+      ],
+      "sess-1"
+    );
 
     assert.deepStrictEqual(usage, {
       used: 50000,
@@ -300,13 +317,16 @@ describe("Claude context usage parser", () => {
   });
 
   it("still counts a real-session entry when no session id is provided", () => {
-    const usage = extractClaudeContextUsageFromEntries([
-      {
-        type: "assistant",
-        sessionId: "real-uuid",
-        message: { model: "claude-sonnet-4-5", usage: { input_tokens: 2000 } },
-      },
-    ], null);
+    const usage = extractClaudeContextUsageFromEntries(
+      [
+        {
+          type: "assistant",
+          sessionId: "real-uuid",
+          message: { model: "claude-sonnet-4-5", usage: { input_tokens: 2000 } },
+        },
+      ],
+      null
+    );
 
     assert.deepStrictEqual(usage, {
       used: 2000,
@@ -336,52 +356,76 @@ describe("Claude context usage parser", () => {
   });
 
   it("extracts authoritative input-only context from a statusline payload", () => {
-    assert.deepStrictEqual(extractClaudeStatuslineContextUsage({
-      context_window: {
-        context_window_size: 1000000,
-        used_percentage: 20.2475,
-        current_usage: {
-          input_tokens: 475,
-          cache_read_input_tokens: 200000,
-          cache_creation_input_tokens: 2000,
-          output_tokens: 999999,
+    assert.deepStrictEqual(
+      extractClaudeStatuslineContextUsage({
+        context_window: {
+          context_window_size: 1000000,
+          used_percentage: 20.2475,
+          current_usage: {
+            input_tokens: 475,
+            cache_read_input_tokens: 200000,
+            cache_creation_input_tokens: 2000,
+            output_tokens: 999999,
+          },
         },
-      },
-    }), {
-      used: 202475,
-      limit: 1000000,
-      percent: 20,
-      source: "claude",
-    });
+      }),
+      {
+        used: 202475,
+        limit: 1000000,
+        percent: 20,
+        source: "claude",
+      }
+    );
   });
 
   it("accepts arbitrary positive statusline limits and computes a missing percent", () => {
-    assert.deepStrictEqual(extractClaudeStatuslineContextUsage({
-      context_window: {
-        context_window_size: 128000,
-        current_usage: { input_tokens: 32000 },
-      },
-    }), {
-      used: 32000,
-      limit: 128000,
-      percent: 25,
-      source: "claude",
-    });
+    assert.deepStrictEqual(
+      extractClaudeStatuslineContextUsage({
+        context_window: {
+          context_window_size: 128000,
+          current_usage: { input_tokens: 32000 },
+        },
+      }),
+      {
+        used: 32000,
+        limit: 128000,
+        percent: 25,
+        source: "claude",
+      }
+    );
   });
 
   it("rejects empty, zero, or malformed statusline context snapshots", () => {
-    assert.strictEqual(extractClaudeStatuslineContextUsage({ context_window: { current_usage: null } }), null);
-    assert.strictEqual(extractClaudeStatuslineContextUsage({
-      context_window: { context_window_size: 200000, current_usage: { input_tokens: 0 } },
-    }), null);
-    assert.strictEqual(extractClaudeStatuslineContextUsage({
-      context_window: { context_window_size: "200000", current_usage: { input_tokens: 1 } },
-    }), null);
-    assert.strictEqual(extractClaudeStatuslineContextUsage({
-      context_window: { context_window_size: 200000, current_usage: { input_tokens: "1" } },
-    }), null);
-    assert.strictEqual(extractClaudeStatuslineContextUsage({
-      context_window: { context_window_size: 200000, current_usage: { cache_read_input_tokens: -1 } },
-    }), null);
+    assert.strictEqual(
+      extractClaudeStatuslineContextUsage({ context_window: { current_usage: null } }),
+      null
+    );
+    assert.strictEqual(
+      extractClaudeStatuslineContextUsage({
+        context_window: { context_window_size: 200000, current_usage: { input_tokens: 0 } },
+      }),
+      null
+    );
+    assert.strictEqual(
+      extractClaudeStatuslineContextUsage({
+        context_window: { context_window_size: "200000", current_usage: { input_tokens: 1 } },
+      }),
+      null
+    );
+    assert.strictEqual(
+      extractClaudeStatuslineContextUsage({
+        context_window: { context_window_size: 200000, current_usage: { input_tokens: "1" } },
+      }),
+      null
+    );
+    assert.strictEqual(
+      extractClaudeStatuslineContextUsage({
+        context_window: {
+          context_window_size: 200000,
+          current_usage: { cache_read_input_tokens: -1 },
+        },
+      }),
+      null
+    );
   });
 });

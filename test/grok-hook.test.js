@@ -7,7 +7,6 @@ const path = require("node:path");
 const fs = require("node:fs");
 
 const {
-  AGENT_ID,
   HOOK_MAP,
   normalizeHookName,
   pickSessionId,
@@ -81,7 +80,10 @@ describe("Grok hook adapter", () => {
       assert.strictEqual(normalizeHookName({ hook_event_name: key }, {}), "", key);
       assert.strictEqual(normalizeHookName({ hookEventName: key }, {}), "", key);
       assert.strictEqual(normalizeHookName({}, { GROK_HOOK_EVENT: key }), "", key);
-      const decision = buildHookDecision({ hookEventName: key, sessionId: "s1", promptId: "p" }, {});
+      const decision = buildHookDecision(
+        { hookEventName: key, sessionId: "s1", promptId: "p" },
+        {}
+      );
       assert.strictEqual(decision.post, false, key);
       assert.strictEqual(decision.reason, "unsupported-event", key);
     }
@@ -123,12 +125,15 @@ describe("Grok hook adapter", () => {
   });
 
   it("posts the exact grok-build namespace and mapped state", () => {
-    const decision = buildHookDecision({
-      hookEventName: "user_prompt_submit",
-      sessionId: "s1",
-      promptId: "turn-1",
-      cwd: "/tmp/project",
-    }, {});
+    const decision = buildHookDecision(
+      {
+        hookEventName: "user_prompt_submit",
+        sessionId: "s1",
+        promptId: "turn-1",
+        cwd: "/tmp/project",
+      },
+      {}
+    );
     assert.strictEqual(decision.post, true);
     assert.deepStrictEqual(decision.body, {
       agent_id: "grok-build",
@@ -141,13 +146,16 @@ describe("Grok hook adapter", () => {
   });
 
   it("emits event=null and working for a continuation Stop", () => {
-    const decision = buildHookDecision({
-      hookEventName: "stop",
-      sessionId: "s1",
-      promptId: "turn-1",
-      reason: "end_turn",
-      stopHookActive: true,
-    }, {});
+    const decision = buildHookDecision(
+      {
+        hookEventName: "stop",
+        sessionId: "s1",
+        promptId: "turn-1",
+        reason: "end_turn",
+        stopHookActive: true,
+      },
+      {}
+    );
     assert.strictEqual(decision.post, true);
     assert.deepStrictEqual(decision.body, {
       agent_id: "grok-build",
@@ -166,9 +174,18 @@ describe("Grok hook adapter", () => {
       { hookEventName: "stop_cancelled" },
     ];
     for (const payload of turnScoped) {
-      for (const extra of [{}, { promptId: "" }, { promptId: "x".repeat(200) }, { promptId: "bad\nid" }]) {
+      for (const extra of [
+        {},
+        { promptId: "" },
+        { promptId: "x".repeat(200) },
+        { promptId: "bad\nid" },
+      ]) {
         const decision = buildHookDecision({ ...payload, sessionId: "s1", ...extra }, {});
-        assert.strictEqual(decision.post, false, `${payload.hookEventName} ${JSON.stringify(extra)}`);
+        assert.strictEqual(
+          decision.post,
+          false,
+          `${payload.hookEventName} ${JSON.stringify(extra)}`
+        );
       }
     }
     // A session-end-shaped Stop (the extra prompt-less Stop Grok emits after
@@ -187,12 +204,15 @@ describe("Grok hook adapter", () => {
       { hookEventName: "post_tool_use_failure", state: "error", event: "PostToolUseFailure" },
     ];
     for (const { hookEventName, state, event } of cases) {
-      const decision = buildHookDecision({
-        hookEventName,
-        sessionId,
-        toolName: "run_terminal_command",
-        promptId: "",
-      }, {});
+      const decision = buildHookDecision(
+        {
+          hookEventName,
+          sessionId,
+          toolName: "run_terminal_command",
+          promptId: "",
+        },
+        {}
+      );
       assert.strictEqual(decision.post, true, hookEventName);
       assert.deepStrictEqual(decision.body, {
         agent_id: "grok-build",
@@ -219,12 +239,15 @@ describe("Grok hook adapter", () => {
   });
 
   it("emits attention/Stop only for a genuine end_turn", () => {
-    const decision = buildHookDecision({
-      hook_event_name: "Stop",
-      sessionId: "s1",
-      promptId: "turn-1",
-      reason: "end_turn",
-    }, {});
+    const decision = buildHookDecision(
+      {
+        hook_event_name: "Stop",
+        sessionId: "s1",
+        promptId: "turn-1",
+        reason: "end_turn",
+      },
+      {}
+    );
     assert.strictEqual(decision.post, true);
     assert.strictEqual(decision.body.state, "attention");
     assert.strictEqual(decision.body.event, "Stop");
@@ -240,33 +263,48 @@ describe("Grok hook adapter", () => {
   });
 
   it("maps manual and auto PostCompact without a completion event", () => {
-    const manual = buildHookDecision({ hook_event_name: "PostCompact", sessionId: "s1", source: "manual" }, {});
+    const manual = buildHookDecision(
+      { hook_event_name: "PostCompact", sessionId: "s1", source: "manual" },
+      {}
+    );
     assert.strictEqual(manual.body.state, "idle");
-    const auto = buildHookDecision({ hook_event_name: "PostCompact", sessionId: "s1", source: "auto" }, {});
+    const auto = buildHookDecision(
+      { hook_event_name: "PostCompact", sessionId: "s1", source: "auto" },
+      {}
+    );
     assert.strictEqual(auto.body.state, "thinking");
   });
 
   it("marks only idle_prompt notifications for the fence settle", () => {
-    const idle = buildHookDecision({
-      hook_event_name: "Notification",
-      sessionId: "s1",
-      notificationType: "idle_prompt",
-    }, {});
+    const idle = buildHookDecision(
+      {
+        hook_event_name: "Notification",
+        sessionId: "s1",
+        notificationType: "idle_prompt",
+      },
+      {}
+    );
     assert.strictEqual(idle.body.notification_type, "idle_prompt");
-    const other = buildHookDecision({
-      hook_event_name: "Notification",
-      sessionId: "s1",
-      notificationType: "permission_prompt",
-    }, {});
+    const other = buildHookDecision(
+      {
+        hook_event_name: "Notification",
+        sessionId: "s1",
+        notificationType: "permission_prompt",
+      },
+      {}
+    );
     assert.strictEqual(other.body.notification_type, undefined);
   });
 
   it("drops subagent events before any POST", () => {
-    const decision = buildHookDecision({
-      hook_event_name: "PreToolUse",
-      sessionId: "s1",
-      subagentType: "explore",
-    }, {});
+    const decision = buildHookDecision(
+      {
+        hook_event_name: "PreToolUse",
+        sessionId: "s1",
+        subagentType: "explore",
+      },
+      {}
+    );
     assert.strictEqual(decision.post, false);
     assert.strictEqual(decision.reason, "subagent");
   });
@@ -274,52 +312,78 @@ describe("Grok hook adapter", () => {
   it("drops missing session, malformed payloads, and unsupported events", () => {
     assert.strictEqual(buildHookDecision({ hook_event_name: "Stop" }, {}).post, false);
     assert.strictEqual(buildHookDecision([], {}).post, false);
-    assert.strictEqual(buildHookDecision({ hook_event_name: "WorktreeCreate", sessionId: "s1" }, {}).post, false);
+    assert.strictEqual(
+      buildHookDecision({ hook_event_name: "WorktreeCreate", sessionId: "s1" }, {}).post,
+      false
+    );
   });
 
   it("forwards no content-bearing fields", () => {
-    const decision = buildHookDecision({
-      hook_event_name: "PreToolUse",
-      sessionId: "s1",
-      cwd: "/tmp/project",
-      prompt: "SECRET PROMPT",
-      toolInput: { secret: "INPUT" },
-      toolInputSecret: "NOPE",
-      toolResult: "RESULT",
-      errorDetails: "ERROR DETAIL",
-      session_title: "SECRET TITLE",
-      transcript_path: "/tmp/secret.jsonl",
-      backgroundTasks: [{ description: "SECRET TASK" }],
-      sessionCrons: [{ prompt: "SECRET CRON" }],
-      notificationMessage: "SECRET MESSAGE",
-      stopHookActive: false,
-      reason: "end_turn",
-      toolName: "Bash",
-      promptId: "turn-1",
-    }, {});
+    const decision = buildHookDecision(
+      {
+        hook_event_name: "PreToolUse",
+        sessionId: "s1",
+        cwd: "/tmp/project",
+        prompt: "SECRET PROMPT",
+        toolInput: { secret: "INPUT" },
+        toolInputSecret: "NOPE",
+        toolResult: "RESULT",
+        errorDetails: "ERROR DETAIL",
+        session_title: "SECRET TITLE",
+        transcript_path: "/tmp/secret.jsonl",
+        backgroundTasks: [{ description: "SECRET TASK" }],
+        sessionCrons: [{ prompt: "SECRET CRON" }],
+        notificationMessage: "SECRET MESSAGE",
+        stopHookActive: false,
+        reason: "end_turn",
+        toolName: "Bash",
+        promptId: "turn-1",
+      },
+      {}
+    );
     assert.strictEqual(decision.post, true);
     const serialized = JSON.stringify(decision.body);
     for (const forbidden of [
-      "SECRET PROMPT", "INPUT", "NOPE", "RESULT", "ERROR DETAIL", "SECRET TITLE",
-      "secret.jsonl", "SECRET TASK", "SECRET CRON", "SECRET MESSAGE",
+      "SECRET PROMPT",
+      "INPUT",
+      "NOPE",
+      "RESULT",
+      "ERROR DETAIL",
+      "SECRET TITLE",
+      "secret.jsonl",
+      "SECRET TASK",
+      "SECRET CRON",
+      "SECRET MESSAGE",
     ]) {
       assert.ok(!serialized.includes(forbidden), `body leaked ${forbidden}`);
     }
     assert.deepStrictEqual(Object.keys(decision.body).sort(), [
-      "agent_id", "cwd", "event", "prompt_id", "session_id", "state", "tool_name",
+      "agent_id",
+      "cwd",
+      "event",
+      "prompt_id",
+      "session_id",
+      "state",
+      "tool_name",
     ]);
   });
 
   it("contains no literal hook-server port and resolves through server-config", () => {
     const source = fs.readFileSync(HOOK_PATH, "utf8");
     assert.ok(!/\b2333[3-7]\b/.test(source), "adapter must not hardcode a hook-server port");
-    assert.ok(source.includes("postStateToRunningServer"), "adapter must use the shared runtime helper");
+    assert.ok(
+      source.includes("postStateToRunningServer"),
+      "adapter must use the shared runtime helper"
+    );
     assert.ok(!/require\("http"\)/.test(source), "adapter must not hand-roll HTTP");
     assert.ok(
       source.includes('const { postStateToRunningServer } = require("./server-config");'),
       "adapter must import only the state helper from server-config"
     );
-    assert.ok(!/postPermission|buildPermissionUrl|permissionUrl/.test(source), "adapter must not post a permission request");
+    assert.ok(
+      !/postPermission|buildPermissionUrl|permissionUrl/.test(source),
+      "adapter must not post a permission request"
+    );
   });
 
   it("always writes passive {} stdout and exits 0 for dropped inputs", () => {

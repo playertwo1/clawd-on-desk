@@ -32,7 +32,9 @@ function setupHermeticSupersetHome({ withDb = true } = {}) {
       else process.env.HOME = originalHome;
       if (originalUserProfile === undefined) delete process.env.USERPROFILE;
       else process.env.USERPROFILE = originalUserProfile;
-      try { fs.rmSync(tmpHome, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(tmpHome, { recursive: true, force: true });
+      } catch {}
     },
   };
 }
@@ -80,7 +82,10 @@ describe("Superset deep-link focus (macOS)", () => {
     const { restoreHome } = setupHermeticSupersetHome();
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps" && args.join(" ").includes("comm=")) {
         // Superset bundle exec resolves to ".../MacOS/Superset" → basename "Superset".
@@ -101,16 +106,22 @@ describe("Superset deep-link focus (macOS)", () => {
       cleanup();
       restoreHome();
 
-      const openCall = calls.find((c) =>
-        c.cmd === "/usr/bin/open" &&
-        c.args.includes("-b") &&
-        c.args.includes("com.superset.desktop") &&
-        c.args.some((a) => typeof a === "string" && a.startsWith("superset://workspace/"))
+      const openCall = calls.find(
+        (c) =>
+          c.cmd === "/usr/bin/open" &&
+          c.args.includes("-b") &&
+          c.args.includes("com.superset.desktop") &&
+          c.args.some((a) => typeof a === "string" && a.startsWith("superset://workspace/"))
       );
       assert.ok(openCall, "Should open superset://workspace/<id> with -b com.superset.desktop");
 
-      const url = openCall.args.find((a) => typeof a === "string" && a.startsWith("superset://workspace/"));
-      assert.ok(url.endsWith("ws-test-id"), `URL should carry the looked-up workspace id, got ${url}`);
+      const url = openCall.args.find(
+        (a) => typeof a === "string" && a.startsWith("superset://workspace/")
+      );
+      assert.ok(
+        url.endsWith("ws-test-id"),
+        `URL should carry the looked-up workspace id, got ${url}`
+      );
 
       done();
     }, 1500);
@@ -122,7 +133,10 @@ describe("Superset deep-link focus (macOS)", () => {
     const { restoreHome } = setupHermeticSupersetHome({ withDb: false });
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps" && args.join(" ").includes("comm=")) {
         if (cb) cb(null, commLine("Terminal"), "");
@@ -143,11 +157,15 @@ describe("Superset deep-link focus (macOS)", () => {
       cleanup();
       restoreHome();
 
-      const openCall = calls.find((c) =>
-        c.cmd === "/usr/bin/open" &&
-        c.args.some((a) => typeof a === "string" && a.startsWith("superset://"))
+      const openCall = calls.find(
+        (c) =>
+          c.cmd === "/usr/bin/open" &&
+          c.args.some((a) => typeof a === "string" && a.startsWith("superset://"))
       );
-      assert.ok(!openCall, "Should not invoke /usr/bin/open with a superset:// URL when source is not Superset");
+      assert.ok(
+        !openCall,
+        "Should not invoke /usr/bin/open with a superset:// URL when source is not Superset"
+      );
 
       const sqliteCall = calls.find((c) => c.cmd === "sqlite3");
       assert.ok(!sqliteCall, "Should not query Superset DB when source is not Superset");
@@ -160,7 +178,10 @@ describe("Superset deep-link focus (macOS)", () => {
     const { restoreHome } = setupHermeticSupersetHome({ withDb: false });
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cb) cb(null, "", "");
     });
@@ -173,9 +194,10 @@ describe("Superset deep-link focus (macOS)", () => {
       restoreHome();
       const sqliteCall = calls.find((c) => c.cmd === "sqlite3");
       assert.ok(!sqliteCall, "Should not query Superset DB when cwd is empty");
-      const openCall = calls.find((c) =>
-        c.cmd === "/usr/bin/open" &&
-        c.args.some((a) => typeof a === "string" && a.startsWith("superset://"))
+      const openCall = calls.find(
+        (c) =>
+          c.cmd === "/usr/bin/open" &&
+          c.args.some((a) => typeof a === "string" && a.startsWith("superset://"))
       );
       assert.ok(!openCall, "Should not open a superset:// URL when cwd is empty");
       done();
@@ -188,7 +210,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps" && args.join(" ").includes("comm=")) {
         if (cb) cb(null, commLine("ghostty"), "");
@@ -208,11 +233,12 @@ describe("Ghostty focus (macOS)", () => {
       cleanup();
       const osaCalls = calls.filter((c) => c.cmd === "osascript");
       const ghosttyScript = osaCalls.find((c) =>
-        c.args.some((a) =>
-          typeof a === "string" &&
-          a.includes('tell application "Ghostty"') &&
-          a.includes("working directory") &&
-          a.includes("/some/cwd-for-ghostty")
+        c.args.some(
+          (a) =>
+            typeof a === "string" &&
+            a.includes('tell application "Ghostty"') &&
+            a.includes("working directory") &&
+            a.includes("/some/cwd-for-ghostty")
         )
       );
       assert.ok(ghosttyScript, "Should run Ghostty AppleScript carrying the cwd literal");
@@ -232,7 +258,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps") {
         const joined = args.join(" ");
@@ -246,7 +275,8 @@ describe("Ghostty focus (macOS)", () => {
         }
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
         if (script.includes("targetId") && script.includes("term-42")) {
           if (cb) cb(null, "ok-id\n", "");
           return;
@@ -269,7 +299,11 @@ describe("Ghostty focus (macOS)", () => {
       cleanup();
       const ghosttyScripts = calls
         .filter((c) => c.cmd === "osascript")
-        .map((c) => c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "")
+        .map(
+          (c) =>
+            c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) ||
+            ""
+        )
         .filter((script) => script.includes('tell application "Ghostty"'));
       assert.ok(
         ghosttyScripts.some((script) => script.includes("targetId") && script.includes("term-42")),
@@ -295,7 +329,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps") {
         const joined = args.join(" ");
@@ -309,7 +346,8 @@ describe("Ghostty focus (macOS)", () => {
         }
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
         if (script.includes("targetId") && script.includes("term-42")) {
           if (cb) cb(null, "unsupported-id:-2753\n", "");
           return;
@@ -359,14 +397,18 @@ describe("Ghostty focus (macOS)", () => {
     const logs = [];
     let captured = null;
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps" && args.join(" ").includes("comm=")) {
         if (cb) cb(null, commLine("ghostty"), "");
         return;
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
         if (script.includes("focused terminal of selected tab of front window")) {
           if (cb) cb(null, "term-42\n", "");
           return;
@@ -376,17 +418,35 @@ describe("Ghostty focus (macOS)", () => {
     });
 
     const { captureGhosttyTerminalId } = initFocus({ focusLog: (msg) => logs.push(msg) });
-    assert.strictEqual(captureGhosttyTerminalId({ sourcePid: 11940, cwd: "/same/project" }, (id) => { captured = id; }), true);
+    assert.strictEqual(
+      captureGhosttyTerminalId({ sourcePid: 11940, cwd: "/same/project" }, (id) => {
+        captured = id;
+      }),
+      true
+    );
 
     setTimeout(() => {
       cleanup();
       assert.strictEqual(captured, "term-42");
       assert.ok(
-        calls.some((c) => c.cmd === "osascript" && c.args.some((a) => typeof a === "string" && a.includes("focused terminal"))),
+        calls.some(
+          (c) =>
+            c.cmd === "osascript" &&
+            c.args.some((a) => typeof a === "string" && a.includes("focused terminal"))
+        ),
         "Should query Ghostty focused terminal id"
       );
       assert.ok(
-        calls.some((c) => c.cmd === "osascript" && c.args.some((a) => typeof a === "string" && a.includes("working directory of terminalRef") && a.includes("/same/project"))),
+        calls.some(
+          (c) =>
+            c.cmd === "osascript" &&
+            c.args.some(
+              (a) =>
+                typeof a === "string" &&
+                a.includes("working directory of terminalRef") &&
+                a.includes("/same/project")
+            )
+        ),
         "Should require captured Ghostty terminal cwd to match the session cwd"
       );
       assert.ok(
@@ -400,13 +460,17 @@ describe("Ghostty focus (macOS)", () => {
   it("does not capture Ghostty terminal id when frontmost/cwd checks miss", (t, done) => {
     const results = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       if (cmd === "ps" && args.join(" ").includes("comm=")) {
         if (cb) cb(null, commLine("ghostty"), "");
         return;
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
         if (script.includes("/frontmost")) {
           if (cb) cb(null, "missing-frontmost\n", "");
           return;
@@ -432,7 +496,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps") {
         const joined = args.join(" ");
@@ -446,8 +513,12 @@ describe("Ghostty focus (macOS)", () => {
         }
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
-        if (script.includes('tell application "Ghostty"') && script.includes("whose tty ends with")) {
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        if (
+          script.includes('tell application "Ghostty"') &&
+          script.includes("whose tty ends with")
+        ) {
           if (cb) cb(null, "ok-tty\n", "");
           return;
         }
@@ -471,11 +542,14 @@ describe("Ghostty focus (macOS)", () => {
 
       const ghosttyScripts = calls
         .filter((c) => c.cmd === "osascript")
-        .map((c) => c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "")
+        .map(
+          (c) =>
+            c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) ||
+            ""
+        )
         .filter((script) => script.includes('tell application "Ghostty"'));
-      const precise = ghosttyScripts.find((script) =>
-        script.includes("whose tty ends with") &&
-        script.includes("ttys007")
+      const precise = ghosttyScripts.find(
+        (script) => script.includes("whose tty ends with") && script.includes("ttys007")
       );
       assert.ok(precise, "Should dispatch Ghostty tty precise AppleScript");
       assert.ok(
@@ -498,7 +572,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps") {
         const joined = args.join(" ");
@@ -512,8 +589,12 @@ describe("Ghostty focus (macOS)", () => {
         }
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
-        if (script.includes('tell application "Ghostty"') && script.includes("whose tty ends with")) {
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        if (
+          script.includes('tell application "Ghostty"') &&
+          script.includes("whose tty ends with")
+        ) {
           if (cb) cb(null, "miss\n", "");
           return;
         }
@@ -534,7 +615,11 @@ describe("Ghostty focus (macOS)", () => {
       cleanup();
       const ghosttyScripts = calls
         .filter((c) => c.cmd === "osascript")
-        .map((c) => c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "")
+        .map(
+          (c) =>
+            c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) ||
+            ""
+        )
         .filter((script) => script.includes('tell application "Ghostty"'));
       assert.ok(
         ghosttyScripts.some((script) => script.includes("whose tty ends with")),
@@ -568,7 +653,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps") {
         const joined = args.join(" ");
@@ -582,8 +670,12 @@ describe("Ghostty focus (macOS)", () => {
         }
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
-        if (script.includes('tell application "Ghostty"') && script.includes("whose tty ends with")) {
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        if (
+          script.includes('tell application "Ghostty"') &&
+          script.includes("whose tty ends with")
+        ) {
           if (cb) cb(new Error("Ghostty dictionary does not expose tty"), "", "");
           return;
         }
@@ -604,7 +696,11 @@ describe("Ghostty focus (macOS)", () => {
       cleanup();
       const ghosttyScripts = calls
         .filter((c) => c.cmd === "osascript")
-        .map((c) => c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "")
+        .map(
+          (c) =>
+            c.args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) ||
+            ""
+        )
         .filter((script) => script.includes('tell application "Ghostty"'));
       assert.ok(
         ghosttyScripts.some((script) => script.includes("whose tty ends with")),
@@ -615,9 +711,8 @@ describe("Ghostty focus (macOS)", () => {
         "Should try Ghostty pid focus before cwd fallback"
       );
       assert.ok(
-        ghosttyScripts.some((script) =>
-          script.includes("working directory") &&
-          script.includes("/same/project")
+        ghosttyScripts.some(
+          (script) => script.includes("working directory") && script.includes("/same/project")
         ),
         "Should fall back to cwd focus when precise Ghostty focus fails"
       );
@@ -645,7 +740,10 @@ describe("Ghostty focus (macOS)", () => {
     const calls = [];
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps") {
         const joined = args.join(" ");
@@ -659,8 +757,12 @@ describe("Ghostty focus (macOS)", () => {
         }
       }
       if (cmd === "osascript") {
-        const script = args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
-        if (script.includes('tell application "Ghostty"') && script.includes("whose tty ends with")) {
+        const script =
+          args.find((a) => typeof a === "string" && a.includes('tell application "Ghostty"')) || "";
+        if (
+          script.includes('tell application "Ghostty"') &&
+          script.includes("whose tty ends with")
+        ) {
           if (cb) cb(null, "unsupported-tty:-2753\n", "");
           return;
         }
@@ -680,7 +782,11 @@ describe("Ghostty focus (macOS)", () => {
     setTimeout(() => {
       cleanup();
       assert.ok(
-        calls.some((c) => c.cmd === "osascript" && c.args.some((a) => typeof a === "string" && a.includes("on error errMsg number errNum"))),
+        calls.some(
+          (c) =>
+            c.cmd === "osascript" &&
+            c.args.some((a) => typeof a === "string" && a.includes("on error errMsg number errNum"))
+        ),
         "Ghostty precise scripts should include AppleScript error capture"
       );
       assert.ok(
@@ -702,7 +808,10 @@ describe("Ghostty focus (macOS)", () => {
   it("does not dispatch Ghostty AppleScript when source process is not ghostty", (t, done) => {
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args] });
       if (cmd === "ps" && args.join(" ").includes("comm=")) {
         if (cb) cb(null, commLine("iTerm2"), "");
@@ -718,7 +827,9 @@ describe("Ghostty focus (macOS)", () => {
       cleanup();
       const ghosttyScript = calls
         .filter((c) => c.cmd === "osascript")
-        .find((c) => c.args.some((a) => typeof a === "string" && a.includes('tell application "Ghostty"')));
+        .find((c) =>
+          c.args.some((a) => typeof a === "string" && a.includes('tell application "Ghostty"'))
+        );
       assert.ok(!ghosttyScript, "Should not run Ghostty AppleScript when source is iTerm2");
       done();
     }, 1500);

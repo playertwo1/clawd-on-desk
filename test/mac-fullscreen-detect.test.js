@@ -38,7 +38,9 @@ describe("mac-fullscreen-detect", () => {
     assert.deepEqual(probe.getLastObservation(), unknown);
     assert.equal(probe(), "mac-space:528");
     assert.deepEqual(probe.getLastObservation(), {
-      reliable: true, foregroundId: "mac-space:528", fullscreenId: "mac-space:528",
+      reliable: true,
+      foregroundId: "mac-space:528",
+      fullscreenId: "mac-space:528",
     });
     const observation = probe.getLastObservation();
     observation.reliable = false;
@@ -46,7 +48,10 @@ describe("mac-fullscreen-detect", () => {
     state.active = 533n;
     assert.equal(probe(), "mac-space:533");
     assert.equal(state.loads, 1);
-    assert.deepEqual(calls, [[17, 528], [17, 533n]]);
+    assert.deepEqual(calls, [
+      [17, 528],
+      [17, 533n],
+    ]);
     assert.equal(probe.isWindowIdAlive("mac-space:528"), null);
   });
 
@@ -56,7 +61,9 @@ describe("mac-fullscreen-detect", () => {
       state.type = type;
       assert.equal(probe(), false);
       assert.deepEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "mac-space:528", fullscreenId: null,
+        reliable: true,
+        foregroundId: "mac-space:528",
+        fullscreenId: null,
       });
     }
   });
@@ -92,7 +99,10 @@ describe("mac-fullscreen-detect", () => {
     const errors = [];
     const probe = createMacFullscreenProbe({
       isMac: true,
-      loadSkyLight: () => { loads++; throw error; },
+      loadSkyLight: () => {
+        loads++;
+        throw error;
+      },
       onError: (err) => errors.push(err),
       onCallError: () => assert.fail("load failures use onError"),
     });

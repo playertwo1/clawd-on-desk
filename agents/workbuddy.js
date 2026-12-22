@@ -36,14 +36,14 @@ module.exports = {
   // is enough for the bell/attention cue — so WorkBuddy is notification-only,
   // like qoderwork.
   eventMap: {
-    SessionStart:     "idle",
-    SessionEnd:       "sleeping",
+    SessionStart: "idle",
+    SessionEnd: "sleeping",
     UserPromptSubmit: "thinking",
-    PreToolUse:       "working",
-    PostToolUse:      "working",
-    Stop:             "attention",
-    Notification:     "notification",
-    PreCompact:       "sweeping",
+    PreToolUse: "working",
+    PostToolUse: "working",
+    Stop: "attention",
+    Notification: "notification",
+    PreCompact: "sweeping",
   },
   capabilities: {
     httpHook: false,

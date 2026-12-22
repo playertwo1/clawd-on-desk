@@ -53,14 +53,23 @@ function writeFile(filePath, content = "x") {
 test("executing inherits working eye tracking only when it aliases working art", () => {
   const fixture = makeRoot();
   try {
-    const theme = makeTheme({ states: { idle: ["idle.svg"], working: ["working.svg"] },
-      eyeTracking: { enabled: true, states: ["working"] } });
-    assert.deepStrictEqual(createThemeContext(theme, fixture).getRendererConfig().eyeTrackingStates,
-      ["working", "executing"]);
+    const theme = makeTheme({
+      states: { idle: ["idle.svg"], working: ["working.svg"] },
+      eyeTracking: { enabled: true, states: ["working"] },
+    });
+    assert.deepStrictEqual(
+      createThemeContext(theme, fixture).getRendererConfig().eyeTrackingStates,
+      ["working", "executing"]
+    );
     assert.deepStrictEqual(theme.eyeTracking.states, ["working"], "do not mutate the theme");
     theme.states.executing = ["executing.svg"];
-    assert.deepStrictEqual(createThemeContext(theme, fixture).getRendererConfig().eyeTrackingStates, ["working"]);
-  } finally { fixture.cleanup(); }
+    assert.deepStrictEqual(
+      createThemeContext(theme, fixture).getRendererConfig().eyeTrackingStates,
+      ["working"]
+    );
+  } finally {
+    fixture.cleanup();
+  }
 });
 
 test("explicit contexts resolve independent external asset paths without active-theme state", () => {
@@ -93,12 +102,24 @@ test("explicit contexts resolve independent external asset paths without active-
 
     assert.strictEqual(ctxA.resolveAssetPath("idle.svg"), path.join(cacheA, "idle.svg"));
     assert.strictEqual(ctxB.resolveAssetPath("idle.svg"), path.join(cacheB, "idle.svg"));
-    assert.strictEqual(ctxA.resolveAssetPath("idle.apng"), path.join(themeADir, "assets", "idle.apng"));
-    assert.strictEqual(ctxB.resolveAssetPath("idle.apng"), path.join(themeBDir, "assets", "idle.apng"));
+    assert.strictEqual(
+      ctxA.resolveAssetPath("idle.apng"),
+      path.join(themeADir, "assets", "idle.apng")
+    );
+    assert.strictEqual(
+      ctxB.resolveAssetPath("idle.apng"),
+      path.join(themeBDir, "assets", "idle.apng")
+    );
     assert.strictEqual(ctxA.getRendererAssetsPath(), pathToFileURL(cacheA).href);
     assert.strictEqual(ctxB.getRendererAssetsPath(), pathToFileURL(cacheB).href);
-    assert.strictEqual(ctxA.getRendererSourceAssetsPath(), pathToFileURL(path.join(themeADir, "assets")).href);
-    assert.strictEqual(ctxB.getRendererSourceAssetsPath(), pathToFileURL(path.join(themeBDir, "assets")).href);
+    assert.strictEqual(
+      ctxA.getRendererSourceAssetsPath(),
+      pathToFileURL(path.join(themeADir, "assets")).href
+    );
+    assert.strictEqual(
+      ctxB.getRendererSourceAssetsPath(),
+      pathToFileURL(path.join(themeBDir, "assets")).href
+    );
   } finally {
     fixture.cleanup();
   }
@@ -109,7 +130,10 @@ test("null theme contexts return loader-compatible defaults", () => {
   try {
     const ctx = createThemeContext(null, fixture);
 
-    assert.strictEqual(ctx.resolveAssetPath("idle.svg"), path.join(fixture.assetsSvgDir, "idle.svg"));
+    assert.strictEqual(
+      ctx.resolveAssetPath("idle.svg"),
+      path.join(fixture.assetsSvgDir, "idle.svg")
+    );
     assert.strictEqual(ctx.getRendererAssetsPath(), "../assets/svg");
     assert.strictEqual(ctx.getRendererSourceAssetsPath(), null);
     assert.strictEqual(ctx.getRendererConfig(), null);
@@ -137,8 +161,14 @@ test("built-in contexts prefer theme-local assets and expose relative renderer p
     });
     const ctx = createThemeContext(theme, fixture);
 
-    assert.strictEqual(ctx.resolveAssetPath("idle.apng"), path.join(themeDir, "assets", "idle.apng"));
-    assert.strictEqual(ctx.resolveAssetPath("idle.svg"), path.join(fixture.assetsSvgDir, "idle.svg"));
+    assert.strictEqual(
+      ctx.resolveAssetPath("idle.apng"),
+      path.join(themeDir, "assets", "idle.apng")
+    );
+    assert.strictEqual(
+      ctx.resolveAssetPath("idle.svg"),
+      path.join(fixture.assetsSvgDir, "idle.svg")
+    );
     assert.strictEqual(ctx.getRendererAssetsPath(), "../themes/calico/assets");
     assert.strictEqual(ctx.getRendererSourceAssetsPath(), "../themes/calico/assets");
     assert.strictEqual(ctx.getRendererConfig().assetsPath, "../themes/calico/assets");
@@ -177,13 +207,22 @@ test("renderer config exposes normalized accessory attachments only for capable 
       customization: { petTint: true, accessories: attachments },
     });
 
-    assert.strictEqual(createThemeContext(capable, fixture).getRendererConfig().accessorySupported, true);
+    assert.strictEqual(
+      createThemeContext(capable, fixture).getRendererConfig().accessorySupported,
+      true
+    );
     assert.deepStrictEqual(
       createThemeContext(capable, fixture).getRendererConfig().accessoryAttachments,
       attachments
     );
-    assert.strictEqual(createThemeContext(disabled, fixture).getRendererConfig().accessorySupported, false);
-    assert.strictEqual(createThemeContext(disabled, fixture).getRendererConfig().accessoryAttachments, null);
+    assert.strictEqual(
+      createThemeContext(disabled, fixture).getRendererConfig().accessorySupported,
+      false
+    );
+    assert.strictEqual(
+      createThemeContext(disabled, fixture).getRendererConfig().accessoryAttachments,
+      null
+    );
   } finally {
     fixture.cleanup();
   }
@@ -251,7 +290,10 @@ test("sound URLs prefer overrides and external themes fall back to built-in soun
     const ctx = createThemeContext(theme, fixture);
 
     assert.strictEqual(ctx.getSoundUrl("confirm"), pathToFileURL(overridePath).href);
-    assert.strictEqual(ctx.getSoundUrl("complete"), pathToFileURL(path.join(fixture.assetsSoundsDir, "complete.mp3")).href);
+    assert.strictEqual(
+      ctx.getSoundUrl("complete"),
+      pathToFileURL(path.join(fixture.assetsSoundsDir, "complete.mp3")).href
+    );
     assert.strictEqual(ctx.getPreviewSoundUrl(), pathToFileURL(overridePath).href);
     assert.strictEqual(ctx.getSoundUrl("missing"), null);
   } finally {
@@ -299,28 +341,40 @@ test("getRendererConfig reports hasRoamVisual only for a dedicated roam binding"
 
     // Synthetic fallback shape (the visual resolver injects roam = [idle[0]])
     // — still not a dedicated visual, renderer keeps its roam-walk bob.
-    const ctxSynthetic = createThemeContext(makeTheme({
-      states: { idle: ["idle.svg"], roam: ["idle.svg"] },
-    }), fixture);
+    const ctxSynthetic = createThemeContext(
+      makeTheme({
+        states: { idle: ["idle.svg"], roam: ["idle.svg"] },
+      }),
+      fixture
+    );
     assert.strictEqual(ctxSynthetic.getRendererConfig().hasRoamVisual, false);
 
     // Dedicated roam visual — renderer drops the bob and enables heading flips.
-    const ctxDedicated = createThemeContext(makeTheme({
-      states: { idle: ["idle.svg"], roam: ["crabwalk.svg"] },
-    }), fixture);
+    const ctxDedicated = createThemeContext(
+      makeTheme({
+        states: { idle: ["idle.svg"], roam: ["crabwalk.svg"] },
+      }),
+      fixture
+    );
     assert.strictEqual(ctxDedicated.getRendererConfig().hasRoamVisual, true);
 
     // Multi-entry bindings are author intent, not the resolver's synthetic
     // single-entry fallback — dedicated regardless of entry order or an idle
     // file appearing among them (the resolver picks randomly from the array).
-    const ctxMultiTail = createThemeContext(makeTheme({
-      states: { idle: ["idle.svg"], roam: ["idle.svg", "walk.svg"] },
-    }), fixture);
+    const ctxMultiTail = createThemeContext(
+      makeTheme({
+        states: { idle: ["idle.svg"], roam: ["idle.svg", "walk.svg"] },
+      }),
+      fixture
+    );
     assert.strictEqual(ctxMultiTail.getRendererConfig().hasRoamVisual, true);
 
-    const ctxMultiHead = createThemeContext(makeTheme({
-      states: { idle: ["idle.svg"], roam: ["walk.svg", "idle.svg"] },
-    }), fixture);
+    const ctxMultiHead = createThemeContext(
+      makeTheme({
+        states: { idle: ["idle.svg"], roam: ["walk.svg", "idle.svg"] },
+      }),
+      fixture
+    );
     assert.strictEqual(ctxMultiHead.getRendererConfig().hasRoamVisual, true);
   } finally {
     fixture.cleanup();
@@ -330,12 +384,15 @@ test("getRendererConfig reports hasRoamVisual only for a dedicated roam binding"
 test("getRendererConfig lists idle animations that mirror on the right side", () => {
   const fixture = makeRoot();
   try {
-    const ctx = createThemeContext(makeTheme({
-      idleAnimations: [
-        { file: "look.svg", duration: 5000 },
-        { file: "bubble.svg", duration: 5000, mirrorOnRightSide: true },
-      ],
-    }), fixture);
+    const ctx = createThemeContext(
+      makeTheme({
+        idleAnimations: [
+          { file: "look.svg", duration: 5000 },
+          { file: "bubble.svg", duration: 5000, mirrorOnRightSide: true },
+        ],
+      }),
+      fixture
+    );
     assert.deepStrictEqual(ctx.getRendererConfig().rightSideMirrorFiles, ["bubble.svg"]);
   } finally {
     fixture.cleanup();
@@ -346,17 +403,23 @@ test("getRendererConfig passes roamFlipAssets through for left-facing roam art",
   const fixture = makeRoot();
   try {
     // Default: roam art is assumed right-facing, no inversion.
-    const ctxDefault = createThemeContext(makeTheme({
-      states: { idle: ["idle.svg"], roam: ["crabwalk.svg"] },
-    }), fixture);
+    const ctxDefault = createThemeContext(
+      makeTheme({
+        states: { idle: ["idle.svg"], roam: ["crabwalk.svg"] },
+      }),
+      fixture
+    );
     assert.strictEqual(ctxDefault.getRendererConfig().roamFlipAssets, false);
 
     // Theme declares its roam asset drawn facing left (e.g. calico) — the
     // renderer inverts the heading mirror.
-    const ctxFlipped = createThemeContext(makeTheme({
-      roamFlipAssets: true,
-      states: { idle: ["idle.svg"], roam: ["crabwalk.apng"] },
-    }), fixture);
+    const ctxFlipped = createThemeContext(
+      makeTheme({
+        roamFlipAssets: true,
+        states: { idle: ["idle.svg"], roam: ["crabwalk.apng"] },
+      }),
+      fixture
+    );
     assert.strictEqual(ctxFlipped.getRendererConfig().roamFlipAssets, true);
   } finally {
     fixture.cleanup();

@@ -35,13 +35,19 @@ function findNearestWorkArea(displays, primaryWa, cx, cy) {
     const dx = Math.max(wa.x - cx, 0, cx - (wa.x + wa.width));
     const dy = Math.max(wa.y - cy, 0, cy - (wa.y + wa.height));
     const dist = dx * dx + dy * dy;
-    if (dist < minDist) { minDist = dist; nearest = wa; }
+    if (dist < minDist) {
+      minDist = dist;
+      nearest = wa;
+    }
   }
   return nearest;
 }
 
 function computeLooseClamp(displays, primaryWa, x, y, w, h, options = {}) {
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  let minX = Infinity,
+    minY = Infinity,
+    maxX = -Infinity,
+    maxY = -Infinity;
   if (Array.isArray(displays)) {
     for (const d of displays) {
       const wa = d.workArea;
@@ -87,7 +93,13 @@ function buildDisplaySnapshot(display) {
     bounds: { x: b.x, y: b.y, width: b.width, height: b.height },
   };
   const wa = display.workArea;
-  if (wa && Number.isFinite(wa.x) && Number.isFinite(wa.y) && Number.isFinite(wa.width) && Number.isFinite(wa.height)) {
+  if (
+    wa &&
+    Number.isFinite(wa.x) &&
+    Number.isFinite(wa.y) &&
+    Number.isFinite(wa.width) &&
+    Number.isFinite(wa.height)
+  ) {
     snapshot.workArea = { x: wa.x, y: wa.y, width: wa.width, height: wa.height };
   }
   if (typeof display.id === "number" && Number.isFinite(display.id)) snapshot.id = display.id;
@@ -108,7 +120,8 @@ function boundsMatch(a, b) {
 // is display.id, which stays stable across sessions on macOS (CGDirectDisplayID)
 // and often on Windows, but can shift when monitors are rearranged.
 function findMatchingDisplay(snapshot, displays) {
-  if (!snapshot || !snapshot.bounds || !Array.isArray(displays) || displays.length === 0) return null;
+  if (!snapshot || !snapshot.bounds || !Array.isArray(displays) || displays.length === 0)
+    return null;
   for (const d of displays) {
     if (d && d.bounds && boundsMatch(d.bounds, snapshot.bounds)) return d;
   }

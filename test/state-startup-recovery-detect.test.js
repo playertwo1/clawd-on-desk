@@ -32,7 +32,11 @@ function makeCtx(overrides = {}) {
     pendingPermissions: [],
     resolvePermissionEntry: () => {},
     focusTerminalWindow: () => {},
-    processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+    processKill: () => {
+      const e = new Error("ESRCH");
+      e.code = "ESRCH";
+      throw e;
+    },
     getCursorScreenPoint: () => ({ x: 100, y: 100 }),
     ...overrides,
   };
@@ -113,10 +117,12 @@ describe("detectRunningAgentProcesses() agent coverage", () => {
     // only the cmdline token disambiguates it. The WQL must pair the two, not
     // match the bare shell (which would mis-credit the always-running app).
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      hasAnyEnabledAgent: () => true,
-      isAgentEnabled: (agentId) => agentId === "zcode",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        hasAnyEnabledAgent: () => true,
+        isAgentEnabled: (agentId) => agentId === "zcode",
+      })
+    );
     let seenScript = "";
     childProcess.execFile = (file, args, opts, cb) => {
       seenScript = args[args.length - 1];
@@ -179,10 +185,12 @@ describe("detectRunningAgentProcesses() agent coverage", () => {
 
   it("filters the process query to enabled agents", async () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      hasAnyEnabledAgent: () => true,
-      isAgentEnabled: (agentId) => agentId === "qoder",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        hasAnyEnabledAgent: () => true,
+        isAgentEnabled: (agentId) => agentId === "qoder",
+      })
+    );
     let seenScript = "";
     childProcess.execFile = (file, args, opts, cb) => {
       seenScript = args[args.length - 1];
@@ -208,10 +216,12 @@ describe("detectRunningAgentProcesses() agent coverage", () => {
   ]) {
     it(`keeps exact-name and node filters separate when only ${agentId} is enabled`, async () => {
       api.cleanup();
-      api = require("../src/state")(makeCtx({
-        hasAnyEnabledAgent: () => true,
-        isAgentEnabled: (enabledAgentId) => enabledAgentId === agentId,
-      }));
+      api = require("../src/state")(
+        makeCtx({
+          hasAnyEnabledAgent: () => true,
+          isAgentEnabled: (enabledAgentId) => enabledAgentId === agentId,
+        })
+      );
       let seenScript = "";
       childProcess.execFile = (file, args, opts, cb) => {
         seenScript = args[args.length - 1];
@@ -235,12 +245,16 @@ describe("detectRunningAgentProcesses() agent coverage", () => {
 
   it("does not scan when the only enabled agent has an empty process surface", async () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      hasAnyEnabledAgent: () => true,
-      isAgentEnabled: (agentId) => agentId === "cursor-agent",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        hasAnyEnabledAgent: () => true,
+        isAgentEnabled: (agentId) => agentId === "cursor-agent",
+      })
+    );
     let calls = 0;
-    childProcess.execFile = () => { calls++; };
+    childProcess.execFile = () => {
+      calls++;
+    };
     Object.defineProperty(process, "platform", { value: "win32" });
 
     const found = await new Promise((resolve) => {

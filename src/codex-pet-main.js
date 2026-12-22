@@ -39,8 +39,8 @@ function mergeCodexPetSyncSummaries(base, extra) {
     removed: (a.removed || 0) + (b.removed || 0),
     activeOrphanThemeIds: [
       ...new Set([
-        ...((a.activeOrphanThemeIds || []).map(String)),
-        ...((b.activeOrphanThemeIds || []).map(String)),
+        ...(a.activeOrphanThemeIds || []).map(String),
+        ...(b.activeOrphanThemeIds || []).map(String),
       ]),
     ],
     themes: [
@@ -57,10 +57,10 @@ function mergeCodexPetSyncSummaries(base, extra) {
 
 function summaryHasActiveCodexPetOrphan(summary, themeId) {
   return !!(
-    themeId
-    && summary
-    && Array.isArray(summary.activeOrphanThemeIds)
-    && summary.activeOrphanThemeIds.includes(themeId)
+    themeId &&
+    summary &&
+    Array.isArray(summary.activeOrphanThemeIds) &&
+    summary.activeOrphanThemeIds.includes(themeId)
   );
 }
 
@@ -84,7 +84,9 @@ function isFsPathInsideDir(rootDir, candidatePath, pathModule = defaultPath) {
 
 function extractClawdProtocolUrls(argv) {
   if (!Array.isArray(argv)) return [];
-  return argv.filter((arg) => typeof arg === "string" && arg.toLowerCase().startsWith(`${CLAWD_PROTOCOL_SCHEME}:`));
+  return argv.filter(
+    (arg) => typeof arg === "string" && arg.toLowerCase().startsWith(`${CLAWD_PROTOCOL_SCHEME}:`)
+  );
 }
 
 function requiredDependency(value, name) {
@@ -109,12 +111,14 @@ function createCodexPetMain(options = {}) {
   let lastSyncSummary = null;
 
   function getActiveThemeId() {
-    const activeTheme = typeof options.getActiveTheme === "function" ? options.getActiveTheme() : null;
-    return activeTheme ? activeTheme._id : (settingsController.get("theme") || "clawd");
+    const activeTheme =
+      typeof options.getActiveTheme === "function" ? options.getActiveTheme() : null;
+    return activeTheme ? activeTheme._id : settingsController.get("theme") || "clawd";
   }
 
   function getDialogParent() {
-    const settingsWindow = typeof options.getSettingsWindow === "function" ? options.getSettingsWindow() : null;
+    const settingsWindow =
+      typeof options.getSettingsWindow === "function" ? options.getSettingsWindow() : null;
     if (settingsWindow && !settingsWindow.isDestroyed()) return settingsWindow;
     const mainWindow = typeof options.getMainWindow === "function" ? options.getMainWindow() : null;
     if (mainWindow && !mainWindow.isDestroyed()) return mainWindow;
@@ -147,7 +151,11 @@ function createCodexPetMain(options = {}) {
     } catch (err) {
       const summary = emptyCodexPetSyncSummary({
         error: err && err.message ? err.message : String(err),
-        diagnostics: [{ errors: [`failed to sync Codex Pet themes: ${err && err.message ? err.message : err}`] }],
+        diagnostics: [
+          {
+            errors: [`failed to sync Codex Pet themes: ${err && err.message ? err.message : err}`],
+          },
+        ],
       });
       lastSyncSummary = summary;
       console.warn("Clawd: failed to sync Codex Pet themes:", err && err.message);
@@ -161,18 +169,16 @@ function createCodexPetMain(options = {}) {
 
   function reloadActiveThemeIfUpdated(summary, activeThemeId) {
     if (
-      !activeThemeId
-      || !summary
-      || !Array.isArray(summary.themes)
-      || typeof options.reloadActiveTheme !== "function"
+      !activeThemeId ||
+      !summary ||
+      !Array.isArray(summary.themes) ||
+      typeof options.reloadActiveTheme !== "function"
     ) {
       return false;
     }
-    const updatedActiveTheme = summary.themes.some((theme) => (
-      theme
-      && theme.themeId === activeThemeId
-      && theme.operation === "updated"
-    ));
+    const updatedActiveTheme = summary.themes.some(
+      (theme) => theme && theme.themeId === activeThemeId && theme.operation === "updated"
+    );
     if (!updatedActiveTheme) return false;
     options.reloadActiveTheme();
     return true;
@@ -192,8 +198,11 @@ function createCodexPetMain(options = {}) {
     const patch = {};
     for (const key of keys) {
       const current = settingsController.get(key);
-      if (!current || typeof current !== "object"
-          || !Object.prototype.hasOwnProperty.call(current, themeId)) {
+      if (
+        !current ||
+        typeof current !== "object" ||
+        !Object.prototype.hasOwnProperty.call(current, themeId)
+      ) {
         continue;
       }
       const next = { ...current };
@@ -256,16 +265,18 @@ function createCodexPetMain(options = {}) {
         sourcePackagePath: marker.sourcePackagePath || "",
         previewAtlasUrl: getPreviewAtlasUrl(theme.id, marker),
         adapterVersion: marker.adapterVersion || 0,
-        atlasColumns: Number.isInteger(marker.sourceAtlasColumns)
-          && marker.sourceAtlasColumns >= 1
-          && marker.sourceAtlasColumns <= 64
-          ? marker.sourceAtlasColumns
-          : 8,
-        atlasRows: Number.isInteger(marker.sourceAtlasRows)
-          && marker.sourceAtlasRows >= 1
-          && marker.sourceAtlasRows <= 64
-          ? marker.sourceAtlasRows
-          : 9,
+        atlasColumns:
+          Number.isInteger(marker.sourceAtlasColumns) &&
+          marker.sourceAtlasColumns >= 1 &&
+          marker.sourceAtlasColumns <= 64
+            ? marker.sourceAtlasColumns
+            : 8,
+        atlasRows:
+          Number.isInteger(marker.sourceAtlasRows) &&
+          marker.sourceAtlasRows >= 1 &&
+          marker.sourceAtlasRows <= 64
+            ? marker.sourceAtlasRows
+            : 9,
       },
     };
   }
@@ -280,11 +291,15 @@ function createCodexPetMain(options = {}) {
     }
 
     if (summaryHasActiveCodexPetOrphan(summary, activeId)) {
-      const result = await settingsController.applyCommand("setThemeSelection", { themeId: "clawd" });
+      const result = await settingsController.applyCommand("setThemeSelection", {
+        themeId: "clawd",
+      });
       if (!result || result.status !== "ok") {
         return {
           status: "error",
-          message: (result && result.message) || "failed to switch active orphan Codex Pet theme back to clawd",
+          message:
+            (result && result.message) ||
+            "failed to switch active orphan Codex Pet theme back to clawd",
           summary,
         };
       }
@@ -319,8 +334,14 @@ function createCodexPetMain(options = {}) {
     }
     const petsRoot = path.resolve(codexPetImporter.getDefaultCodexPetsDir());
     const packageDir = path.resolve(marker.sourcePackagePath || "");
-    if (!isFsPathInsideDir(petsRoot, packageDir, path) || !sameFsPath(path.dirname(packageDir), petsRoot, path)) {
-      return { status: "error", message: "managed Codex Pet source path is outside the pets folder" };
+    if (
+      !isFsPathInsideDir(petsRoot, packageDir, path) ||
+      !sameFsPath(path.dirname(packageDir), petsRoot, path)
+    ) {
+      return {
+        status: "error",
+        message: "managed Codex Pet source path is outside the pets folder",
+      };
     }
     return {
       status: "ok",
@@ -353,7 +374,10 @@ function createCodexPetMain(options = {}) {
       if (app.isPackaged) {
         return app.setAsDefaultProtocolClient(CLAWD_PROTOCOL_SCHEME);
       }
-      if (process.argv.includes(REGISTER_PROTOCOL_DEV_ARG) || process.env.CLAWD_REGISTER_PROTOCOL_DEV === "1") {
+      if (
+        process.argv.includes(REGISTER_PROTOCOL_DEV_ARG) ||
+        process.env.CLAWD_REGISTER_PROTOCOL_DEV === "1"
+      ) {
         const appRoot = path.resolve(__dirname, "..");
         return app.setAsDefaultProtocolClient(CLAWD_PROTOCOL_SCHEME, process.execPath, [appRoot]);
       }
@@ -383,9 +407,11 @@ function createCodexPetMain(options = {}) {
         cancel: "Cancel",
         ok: "OK",
         confirmMessage: (host) => `Import Codex Pet from ${host}?`,
-        confirmDetail: (url) => `Clawd will download, validate, and install this pet package before switching to it.\n\n${url}`,
+        confirmDetail: (url) =>
+          `Clawd will download, validate, and install this pet package before switching to it.\n\n${url}`,
         replaceMessage: (name) => `Replace existing local pet "${name}"?`,
-        replaceDetail: "A Codex Pet package with the same id already exists locally. Replacing it will overwrite that local package.",
+        replaceDetail:
+          "A Codex Pet package with the same id already exists locally. Replacing it will overwrite that local package.",
         successMessage: (name) => `Imported "${name}"`,
         successDetail: "The imported Codex Pet is now active.",
         failedMessage: "Couldn't import Codex Pet",
@@ -419,9 +445,11 @@ function createCodexPetMain(options = {}) {
         cancel: "취소",
         ok: "확인",
         confirmMessage: (host) => `${host}에서 Codex Pet을 가져올까요?`,
-        confirmDetail: (url) => `Clawd가 이 펫 패키지를 다운로드, 검증, 설치한 뒤 전환합니다.\n\n${url}`,
+        confirmDetail: (url) =>
+          `Clawd가 이 펫 패키지를 다운로드, 검증, 설치한 뒤 전환합니다.\n\n${url}`,
         replaceMessage: (name) => `기존 로컬 펫 "${name}"을(를) 교체할까요?`,
-        replaceDetail: "같은 id의 Codex Pet 패키지가 이미 로컬에 있습니다. 계속하면 해당 로컬 패키지를 덮어씁니다.",
+        replaceDetail:
+          "같은 id의 Codex Pet 패키지가 이미 로컬에 있습니다. 계속하면 해당 로컬 패키지를 덮어씁니다.",
         successMessage: (name) => `"${name}"을(를) 가져왔습니다`,
         successDetail: "가져온 Codex Pet이 활성 테마로 설정되었습니다.",
         failedMessage: "Codex Pet을 가져오지 못했습니다",
@@ -431,9 +459,11 @@ function createCodexPetMain(options = {}) {
         cancel: "キャンセル",
         ok: "OK",
         confirmMessage: (host) => `${host} から Codex Pet をインポートしますか？`,
-        confirmDetail: (url) => `Clawd はこのペットパッケージをダウンロード、検証、インストールしてから切り替えます。\n\n${url}`,
+        confirmDetail: (url) =>
+          `Clawd はこのペットパッケージをダウンロード、検証、インストールしてから切り替えます。\n\n${url}`,
         replaceMessage: (name) => `既存のローカルペット "${name}" を置き換えますか？`,
-        replaceDetail: "同じ id の Codex Pet パッケージがローカルにあります。続行するとそのローカルパッケージを上書きします。",
+        replaceDetail:
+          "同じ id の Codex Pet パッケージがローカルにあります。続行するとそのローカルパッケージを上書きします。",
         successMessage: (name) => `"${name}" をインポートしました`,
         successDetail: "インポートした Codex Pet を現在のテーマにしました。",
         failedMessage: "Codex Pet をインポートできませんでした",
@@ -443,9 +473,11 @@ function createCodexPetMain(options = {}) {
         cancel: "Cancelar",
         ok: "OK",
         confirmMessage: (host) => `Importar o Codex Pet de ${host}?`,
-        confirmDetail: (url) => `O Clawd vai baixar, validar e instalar este pacote de pet antes de ativá-lo.\n\n${url}`,
+        confirmDetail: (url) =>
+          `O Clawd vai baixar, validar e instalar este pacote de pet antes de ativá-lo.\n\n${url}`,
         replaceMessage: (name) => `Substituir o pet local "${name}"?`,
-        replaceDetail: "Já existe localmente um pacote de Codex Pet com o mesmo id. Substituí-lo vai sobrescrever esse pacote local.",
+        replaceDetail:
+          "Já existe localmente um pacote de Codex Pet com o mesmo id. Substituí-lo vai sobrescrever esse pacote local.",
         successMessage: (name) => `"${name}" importado`,
         successDetail: "O Codex Pet importado está ativo.",
         failedMessage: "Não foi possível importar o Codex Pet",
@@ -455,9 +487,11 @@ function createCodexPetMain(options = {}) {
         cancel: "Cancelar",
         ok: "OK",
         confirmMessage: (host) => `¿Importar Codex Pet desde ${host}?`,
-        confirmDetail: (url) => `Clawd descargará, validará e instalará este paquete de mascota antes de cambiar a él.\n\n${url}`,
+        confirmDetail: (url) =>
+          `Clawd descargará, validará e instalará este paquete de mascota antes de cambiar a él.\n\n${url}`,
         replaceMessage: (name) => `¿Reemplazar la mascota local existente "${name}"?`,
-        replaceDetail: "Ya existe localmente un paquete de Codex Pet con el mismo id. Reemplazarlo sobrescribirá ese paquete local.",
+        replaceDetail:
+          "Ya existe localmente un paquete de Codex Pet con el mismo id. Reemplazarlo sobrescribirá ese paquete local.",
         successMessage: (name) => `Se importó "${name}"`,
         successDetail: "El Codex Pet importado ya está activo.",
         failedMessage: "No se pudo importar el Codex Pet",
@@ -483,10 +517,11 @@ function createCodexPetMain(options = {}) {
     const s = getImportDialogStrings();
     const existing = payload && payload.existingManifest;
     const incoming = payload && payload.incomingManifest;
-    const displayName = (incoming && (incoming.displayName || incoming.id))
-      || (existing && (existing.displayName || existing.id))
-      || (payload && payload.packageName)
-      || "Codex Pet";
+    const displayName =
+      (incoming && (incoming.displayName || incoming.id)) ||
+      (existing && (existing.displayName || existing.id)) ||
+      (payload && payload.packageName) ||
+      "Codex Pet";
     try {
       const { response } = await dialog.showMessageBox(getDialogParent(), {
         type: "warning",
@@ -510,7 +545,8 @@ function createCodexPetMain(options = {}) {
         uninstall: "Uninstall",
         cancel: "Cancel",
         message: (name) => `Uninstall imported pet "${name}"?`,
-        detail: "Clawd will remove the source package from your Codex pets folder and clean up the generated theme. This cannot be undone.",
+        detail:
+          "Clawd will remove the source package from your Codex pets folder and clean up the generated theme. This cannot be undone.",
       },
       zh: {
         uninstall: "卸载",
@@ -528,25 +564,29 @@ function createCodexPetMain(options = {}) {
         uninstall: "제거",
         cancel: "취소",
         message: (name) => `가져온 펫 "${name}"을(를) 제거할까요?`,
-        detail: "Clawd가 Codex pets 폴더의 원본 패키지를 제거하고 생성된 테마를 정리합니다. 이 작업은 되돌릴 수 없습니다.",
+        detail:
+          "Clawd가 Codex pets 폴더의 원본 패키지를 제거하고 생성된 테마를 정리합니다. 이 작업은 되돌릴 수 없습니다.",
       },
       ja: {
         uninstall: "アンインストール",
         cancel: "キャンセル",
         message: (name) => `インポート済みペット "${name}" をアンインストールしますか？`,
-        detail: "Clawd は Codex pets フォルダから元パッケージを削除し、生成されたテーマをクリーンアップします。この操作は元に戻せません。",
+        detail:
+          "Clawd は Codex pets フォルダから元パッケージを削除し、生成されたテーマをクリーンアップします。この操作は元に戻せません。",
       },
       "pt-BR": {
         uninstall: "Desinstalar",
         cancel: "Cancelar",
         message: (name) => `Desinstalar o pet importado "${name}"?`,
-        detail: "O Clawd vai remover o pacote de origem da sua pasta de Codex pets e limpar o tema gerado. Isso não pode ser desfeito.",
+        detail:
+          "O Clawd vai remover o pacote de origem da sua pasta de Codex pets e limpar o tema gerado. Isso não pode ser desfeito.",
       },
       es: {
         uninstall: "Desinstalar",
         cancel: "Cancelar",
         message: (name) => `¿Desinstalar la mascota importada "${name}"?`,
-        detail: "Clawd eliminará el paquete de origen de tu carpeta de Codex pets y limpiará el tema generado. Esta acción no se puede deshacer.",
+        detail:
+          "Clawd eliminará el paquete de origen de tu carpeta de Codex pets y limpiará el tema generado. Esta acción no se puede deshacer.",
       },
     };
     return all[getLang()] || all.en;
@@ -575,11 +615,15 @@ function createCodexPetMain(options = {}) {
     const activeId = getActiveThemeId();
     const summary = syncThemes(activeId);
     if (summary.error) throw new Error(summary.error);
-    const generated = (summary.themes || []).find((theme) => sameFsPath(theme.packageDir, imported.packageDir, path));
+    const generated = (summary.themes || []).find((theme) =>
+      sameFsPath(theme.packageDir, imported.packageDir, path)
+    );
     if (!generated || !generated.themeId) {
       throw new Error("imported package did not materialize into a Clawd theme");
     }
-    const result = await settingsController.applyCommand("setThemeSelection", { themeId: generated.themeId });
+    const result = await settingsController.applyCommand("setThemeSelection", {
+      themeId: generated.themeId,
+    });
     if (!result || result.status !== "ok") {
       throw new Error((result && result.message) || "failed to switch to imported theme");
     }
@@ -648,20 +692,16 @@ function createCodexPetMain(options = {}) {
   }
 
   async function importCodexPetZip(event) {
-    const fromWebContents = BrowserWindow
-      && typeof BrowserWindow.fromWebContents === "function"
-      && event
-      && event.sender
-      ? BrowserWindow.fromWebContents(event.sender)
-      : null;
+    const fromWebContents =
+      BrowserWindow && typeof BrowserWindow.fromWebContents === "function" && event && event.sender
+        ? BrowserWindow.fromWebContents(event.sender)
+        : null;
     const parent = fromWebContents || getDialogParent();
     let picked;
     try {
       picked = await dialog.showOpenDialog(parent, {
         properties: ["openFile"],
-        filters: [
-          { name: "Codex Pet zip", extensions: ["zip"] },
-        ],
+        filters: [{ name: "Codex Pet zip", extensions: ["zip"] }],
       });
     } catch (err) {
       console.warn("Clawd: Codex Pet zip picker failed:", err && err.message);
@@ -677,9 +717,12 @@ function createCodexPetMain(options = {}) {
       if (stat.size > codexPetImporter.MAX_ZIP_BYTES) {
         throw new Error(`zip package exceeds ${codexPetImporter.MAX_ZIP_BYTES} bytes`);
       }
-      const imported = await codexPetImporter.importCodexPetFromZipBuffer(await fs.promises.readFile(zipPath), {
-        confirmReplaceExistingPackage: confirmReplaceExistingPackage,
-      });
+      const imported = await codexPetImporter.importCodexPetFromZipBuffer(
+        await fs.promises.readFile(zipPath),
+        {
+          confirmReplaceExistingPackage: confirmReplaceExistingPackage,
+        }
+      );
       const activated = await materializeAndActivateImportedPet(imported);
       return {
         status: "ok",
@@ -698,16 +741,19 @@ function createCodexPetMain(options = {}) {
   }
 
   async function removeCodexPet(themeId) {
-    if (typeof themeId !== "string" || !themeId) return { status: "error", message: "themeId is required" };
+    if (typeof themeId !== "string" || !themeId)
+      return { status: "error", message: "themeId is required" };
     const target = resolveRemovalTarget(themeId);
     if (!target || target.status !== "ok") {
-      return { status: "error", message: (target && target.message) || "could not resolve imported pet" };
+      return {
+        status: "error",
+        message: (target && target.message) || "could not resolve imported pet",
+      };
     }
 
     const meta = themeLoader.getThemeMetadata(themeId) || {};
-    const displayName = typeof meta.name === "string" && meta.name
-      ? meta.name
-      : (target.marker.sourcePetId || themeId);
+    const displayName =
+      typeof meta.name === "string" && meta.name ? meta.name : target.marker.sourcePetId || themeId;
 
     try {
       if (target.exists) {
@@ -718,7 +764,9 @@ function createCodexPetMain(options = {}) {
         try {
           await fs.promises.access(path.join(target.packageDir, "pet.json"), fs.constants.F_OK);
         } catch {
-          throw new Error("managed Codex Pet source no longer contains pet.json; refresh imported pets instead");
+          throw new Error(
+            "managed Codex Pet source no longer contains pet.json; refresh imported pets instead"
+          );
         }
         const confirmed = await confirmRemoveImportedPackage(displayName);
         if (!confirmed) return { status: "cancel" };
@@ -729,7 +777,8 @@ function createCodexPetMain(options = {}) {
       if (!refresh || refresh.status !== "ok") {
         return {
           status: "error",
-          message: (refresh && refresh.message) || "removed package but failed to refresh imported pets",
+          message:
+            (refresh && refresh.message) || "removed package but failed to refresh imported pets",
           summary: refresh && refresh.summary,
         };
       }
@@ -737,7 +786,8 @@ function createCodexPetMain(options = {}) {
       if (!cleanup || cleanup.status !== "ok") {
         return {
           status: "error",
-          message: (cleanup && cleanup.message) || "removed package but failed to clean theme settings",
+          message:
+            (cleanup && cleanup.message) || "removed package but failed to clean theme settings",
           summary: refresh.summary,
         };
       }

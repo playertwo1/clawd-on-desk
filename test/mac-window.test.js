@@ -72,7 +72,11 @@ describe("macOS stationary Space de-delegation transaction", () => {
       assert.strictEqual(__test.runDeDelegateTransaction(transaction), false);
       const rollbackAt = calls.indexOf("restore-stationary");
       assert.notStrictEqual(rollbackAt, -1);
-      assert.deepStrictEqual(calls.slice(rollbackAt), ["restore-stationary", "level:1500", "failure"]);
+      assert.deepStrictEqual(calls.slice(rollbackAt), [
+        "restore-stationary",
+        "level:1500",
+        "failure",
+      ]);
     });
   }
 

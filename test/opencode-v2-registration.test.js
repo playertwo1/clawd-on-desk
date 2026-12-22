@@ -65,8 +65,13 @@ describe("opencode v2 plugins-key registration", () => {
     const cfg = readConfig(home);
     // opencode 2.x rejects the v1 function entry, so the legacy `plugin` key is
     // never written on a v2 host.
-    assert.ok(!Object.hasOwn(cfg, "plugin") || cfg.plugin.length === 0, "v1 plugin key is not registered on a v2 host");
-    const v2Entry = cfg.plugins.find((entry) => typeof entry === "string" && entry.includes("opencode-plugin-v2"));
+    assert.ok(
+      !Object.hasOwn(cfg, "plugin") || cfg.plugin.length === 0,
+      "v1 plugin key is not registered on a v2 host"
+    );
+    const v2Entry = cfg.plugins.find(
+      (entry) => typeof entry === "string" && entry.includes("opencode-plugin-v2")
+    );
     assert.ok(v2Entry, "v2 plugins entry registered");
     assert.ok(v2Entry.includes("/generations/"), "v2 entry points at the managed generation");
     assert.strictEqual(path.basename(String(v2Entry)), "opencode-plugin-v2");
@@ -75,21 +80,29 @@ describe("opencode v2 plugins-key registration", () => {
       ["oh-my-openagent@latest", foreignObject, foreignTuple],
       "foreign entries preserved value-for-value"
     );
-    assert.strictEqual(v2Registry.verifyV2RegisterPostcondition({
-      cfg: require("../agents/opencode-family").getFamilyConfig("opencode"),
-      configPath: configPath(home),
-      makeContext: () => ({
-        fs, platform: process.platform, pluginDirName: "opencode-plugin-v2",
-        expectedCanonicalDir: String(v2Entry), targetRoot: null,
-        sourcePluginDir: null, knownRegisteredPaths: new Set(),
-        canonicalize: (v) => v, canonicalizeStrict: (v) => v,
-        exists: () => true,
-        inspectExpectedGeneration: () => ({ ok: true }),
-        inspectManagedBoundary: () => ({ state: "owned" }),
-        bundleBytesMatch: () => true,
-        isClawdLike: () => false,
-      }),
-    }).ok, true);
+    assert.strictEqual(
+      v2Registry.verifyV2RegisterPostcondition({
+        cfg: require("../agents/opencode-family").getFamilyConfig("opencode"),
+        configPath: configPath(home),
+        makeContext: () => ({
+          fs,
+          platform: process.platform,
+          pluginDirName: "opencode-plugin-v2",
+          expectedCanonicalDir: String(v2Entry),
+          targetRoot: null,
+          sourcePluginDir: null,
+          knownRegisteredPaths: new Set(),
+          canonicalize: (v) => v,
+          canonicalizeStrict: (v) => v,
+          exists: () => true,
+          inspectExpectedGeneration: () => ({ ok: true }),
+          inspectManagedBoundary: () => ({ state: "owned" }),
+          bundleBytesMatch: () => true,
+          isClawdLike: () => false,
+        }),
+      }).ok,
+      true
+    );
   });
 
   it("converges duplicate v2 entries to exactly one", () => {
@@ -109,7 +122,10 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("sweeps a leftover owned v1 entry and restores the v2 entry on a v2 host", () => {
     const home = makeHome();
-    assert.strictEqual(registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status, "ok");
+    assert.strictEqual(
+      registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status,
+      "ok"
+    );
 
     // Simulate a pre-#1039 install: the v1 `plugin` entry exists (pointing at
     // the sibling v1 dir of the same generation) but the v2 key was never
@@ -131,7 +147,10 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("PR #1182 follow-up: a dual-key v1.3.0 config sweeps only the v1 entry and prints the restart hint", () => {
     const home = makeHome();
-    assert.strictEqual(registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status, "ok");
+    assert.strictEqual(
+      registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status,
+      "ok"
+    );
     const cfg = readConfig(home);
     const v1Entry = path.join(path.dirname(cfg.plugins[0]), "opencode-plugin").replace(/\\/g, "/");
     // What v1.3.0 wrote on a v2 host: both keys, pointing at one generation.
@@ -165,8 +184,14 @@ describe("opencode v2 plugins-key registration", () => {
     const home = makeHome();
     const foreignObject = { package: "keep-me", options: { a: 1 } };
     writeConfig(home, { plugins: ["third-party@latest", foreignObject] });
-    assert.strictEqual(registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status, "ok");
-    assert.strictEqual(registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status, "ok");
+    assert.strictEqual(
+      registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status,
+      "ok"
+    );
+    assert.strictEqual(
+      registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status,
+      "ok"
+    );
 
     const result = unregisterOpencodePlugin({ silent: true, ...managedRoots(home) });
     assert.strictEqual(result.status, "ok", result.message);
@@ -175,7 +200,11 @@ describe("opencode v2 plugins-key registration", () => {
 
     const cfg = readConfig(home);
     assert.deepStrictEqual(cfg.plugin || [], [], "v1 key swept");
-    assert.deepStrictEqual(cfg.plugins, ["third-party@latest", foreignObject], "v2 owned swept, foreign kept");
+    assert.deepStrictEqual(
+      cfg.plugins,
+      ["third-party@latest", foreignObject],
+      "v2 owned swept, foreign kept"
+    );
   });
 
   it("upstream #1045 review: a detected v1 host never writes the plugins key", () => {
@@ -190,7 +219,10 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("upstream #1045 review: a detected v1 host sweeps a leftover owned v2 entry", () => {
     const home = makeHome();
-    assert.strictEqual(registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status, "ok");
+    assert.strictEqual(
+      registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status,
+      "ok"
+    );
 
     // The host downgraded to 1.x: the stale key would make <= 1.18.15 refuse
     // the whole config, so the next register (startup sync / Repair) sweeps it.
@@ -202,8 +234,11 @@ describe("opencode v2 plugins-key registration", () => {
     );
 
     const cfg = readConfig(home);
-    assert.strictEqual(Object.hasOwn(cfg, "plugins"), false,
-      "old v1 rejects the key itself, including an empty array");
+    assert.strictEqual(
+      Object.hasOwn(cfg, "plugins"),
+      false,
+      "old v1 rejects the key itself, including an empty array"
+    );
     assert.ok(Array.isArray(cfg.plugin) && cfg.plugin.length === 1, "v1 entry survives the sweep");
   });
 
@@ -216,26 +251,39 @@ describe("opencode v2 plugins-key registration", () => {
       // A foreign v1 entry must survive the key surgery untouched.
       const plugin = `"plugin": ["third-party@latest"]`;
       const v2 = `"plugins" /* key note */ : [ /* list note */ ${owned} /* entry note */ ]`;
-      const fields = position === "first" ? [v2, plugin, '"theme": "keep"']
-        : position === "middle" ? [plugin, v2, '"theme": "keep"']
-          : [plugin, '"theme": "keep"', v2];
+      const fields =
+        position === "first"
+          ? [v2, plugin, '"theme": "keep"']
+          : position === "middle"
+            ? [plugin, v2, '"theme": "keep"']
+            : [plugin, '"theme": "keep"', v2];
       const text = `{\n// before fields\n${fields.join(", // between fields\n")}\n// after fields\n}\n`;
       fs.writeFileSync(configPath(home), text);
 
       const result = registerOpencodePlugin({ silent: true, v2Host: "v1", ...managedRoots(home) });
       assert.strictEqual(result.status, "ok", result.message);
-      const after = fs.readFileSync(configPath(home), "utf8");
+      const updatedContent = fs.readFileSync(configPath(home), "utf8");
       const errors = [];
-      const parsed = require("jsonc-parser").parse(after, errors);
-      assert.deepStrictEqual(errors, [], after);
-      assert.strictEqual(Object.hasOwn(parsed, "plugins"), false, after);
+      const parsed = require("jsonc-parser").parse(updatedContent, errors);
+      assert.deepStrictEqual(errors, [], updatedContent);
+      assert.strictEqual(Object.hasOwn(parsed, "plugins"), false, updatedContent);
       // The v1-host register sweeps the v2 key and registers its own v1 entry;
       // the pre-existing foreign entry keeps its position untouched.
       assert.strictEqual(parsed.plugin[0], "third-party@latest");
-      assert.ok(parsed.plugin.some((entry) => String(entry).includes("opencode-plugin")), "v1 entry registered");
+      assert.ok(
+        parsed.plugin.some((entry) => String(entry).includes("opencode-plugin")),
+        "v1 entry registered"
+      );
       assert.strictEqual(parsed.theme, "keep");
-      for (const note of ["key note", "list note", "entry note", "before fields", "between fields", "after fields"]) {
-        assert.ok(after.includes(note), `${position}: lost ${note}`);
+      for (const note of [
+        "key note",
+        "list note",
+        "entry note",
+        "before fields",
+        "between fields",
+        "after fields",
+      ]) {
+        assert.ok(updatedContent.includes(note), `${position}: lost ${note}`);
       }
     }
   });
@@ -249,7 +297,11 @@ describe("opencode v2 plugins-key registration", () => {
 
     writeConfig(home, { ...readConfig(home), plugins: [] });
     registerOpencodePlugin({ silent: true, v2Host: "v1", ...managedRoots(home) });
-    assert.deepStrictEqual(readConfig(home).plugins, [], "an unowned empty key is not silently deleted");
+    assert.deepStrictEqual(
+      readConfig(home).plugins,
+      [],
+      "an unowned empty key is not silently deleted"
+    );
   });
 
   it("uninstall removes the top-level key when its last owned v2 entry is removed", () => {
@@ -285,7 +337,8 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("classifies v2-shape non-string entries as foreign (never owned)", () => {
     const ctx = {
-      fs, platform: process.platform,
+      fs,
+      platform: process.platform,
       pluginDirName: "opencode-plugin-v2",
       expectedCanonicalDir: "/gen/abc/opencode-plugin-v2",
       targetRoot: "/gen/abc",
@@ -298,11 +351,14 @@ describe("opencode v2 plugins-key registration", () => {
       bundleBytesMatch: () => false,
       isClawdLike: () => false,
     };
-    const { entries } = v2Registry.classifyV2PluginEntries([
-      "/gen/abc/opencode-plugin-v2",
-      { package: "/gen/abc/opencode-plugin-v2", options: {} }, // even a Clawd-path object is foreign
-      ["/gen/abc/opencode-plugin-v2", {}],                     // v1 tuple shape: foreign on v2 key
-    ], ctx);
+    const { entries } = v2Registry.classifyV2PluginEntries(
+      [
+        "/gen/abc/opencode-plugin-v2",
+        { package: "/gen/abc/opencode-plugin-v2", options: {} }, // even a Clawd-path object is foreign
+        ["/gen/abc/opencode-plugin-v2", {}], // v1 tuple shape: foreign on v2 key
+      ],
+      ctx
+    );
     assert.strictEqual(entries[0].category, "canonical-current");
     assert.strictEqual(entries[1].category, "foreign");
     assert.strictEqual(entries[1].reason, "v2-non-string-entry");
@@ -312,7 +368,8 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("PR #1045 follow-up: duplicate plugins keys abort register with a byte-identical config", () => {
     const home = makeHome();
-    const text = '{\n  "plugin": ["third-party@latest"],\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
+    const text =
+      '{\n  "plugin": ["third-party@latest"],\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
     fs.writeFileSync(configPath(home), text);
     const result = registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) });
     assert.strictEqual(result.status, "error");
@@ -322,7 +379,8 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("PR #1045 follow-up: duplicate plugins keys skip the v1-host sweep with a warning; v1 register succeeds", () => {
     const home = makeHome();
-    const text = '{\n  "plugin": ["third-party@latest"],\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
+    const text =
+      '{\n  "plugin": ["third-party@latest"],\n  "plugins": ["/a/opencode-plugin-v2"],\n  "plugins": ["/b/opencode-plugin-v2"]\n}\n';
     fs.writeFileSync(configPath(home), text);
     const result = registerOpencodePlugin({ silent: true, v2Host: "v1", ...managedRoots(home) });
     assert.strictEqual(result.status, "ok", result.message);
@@ -343,7 +401,10 @@ describe("opencode v2 plugins-key registration", () => {
 
   it("PR #1045 follow-up: duplicate plugins keys abort uninstall with a byte-identical config", () => {
     const home = makeHome();
-    assert.strictEqual(registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status, "ok");
+    assert.strictEqual(
+      registerOpencodePlugin({ silent: true, v2Host: "v2", ...managedRoots(home) }).status,
+      "ok"
+    );
     // The config now carries a Clawd-owned v2 entry that uninstall WOULD remove.
     // Insert a duplicate top-level `plugins` key by text edit — JSON.parse
     // cannot express one.
@@ -362,7 +423,11 @@ describe("opencode v2 plugins-key registration", () => {
     assert.strictEqual(result.reason, "config-corrupt");
     assert.strictEqual(result.registrationRemoved, false);
     // Byte-identical proves the guard fired BEFORE any sweep mutated the file.
-    assert.strictEqual(fs.readFileSync(configPath(home), "utf8"), duplicated, "config is never touched");
+    assert.strictEqual(
+      fs.readFileSync(configPath(home), "utf8"),
+      duplicated,
+      "config is never touched"
+    );
   });
 
   it("describeV2Remediation names the plugins key, not plugin", () => {

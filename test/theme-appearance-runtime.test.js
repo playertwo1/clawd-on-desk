@@ -132,9 +132,7 @@ function createRuntime(options = {}) {
   const runtime = createThemeRuntime({
     themeLoader,
     settingsController: settings,
-    getRenderWindow: () => options.renderWindow === null
-      ? null
-      : { isDestroyed: () => false },
+    getRenderWindow: () => (options.renderWindow === null ? null : { isDestroyed: () => false }),
     getHitWindow: () => ({ isDestroyed: () => false }),
     getStateRuntime: () => stateRuntime,
     getTickRuntime: () => tickRuntime,
@@ -176,7 +174,10 @@ describe("issue #1323: theme runtime appearance", () => {
     runtime.loadInitialTheme("night");
     assert.strictEqual(runtime.getActiveTheme()._appearance, "light");
 
-    assert.deepStrictEqual(runtime.activateTheme("night"), { themeId: "night", variantId: "default" });
+    assert.deepStrictEqual(runtime.activateTheme("night"), {
+      themeId: "night",
+      variantId: "default",
+    });
     assert.deepStrictEqual(calls, []);
 
     systemDark = true;
@@ -197,7 +198,10 @@ describe("issue #1323: theme runtime appearance", () => {
     systemDark = true;
     runtime.syncActiveThemeAppearance();
     assert.deepStrictEqual(calls, []);
-    assert.deepStrictEqual(runtime.activateTheme("clawd"), { themeId: "clawd", variantId: "default" });
+    assert.deepStrictEqual(runtime.activateTheme("clawd"), {
+      themeId: "clawd",
+      variantId: "default",
+    });
     assert.deepStrictEqual(calls, []);
   });
 
@@ -213,7 +217,10 @@ describe("issue #1323: theme runtime appearance", () => {
 
     const theme = runtime.getActiveTheme();
     assert.strictEqual(theme._appearance, "dark");
-    assert.strictEqual(theme._assetsSourceDir, path.join(runtime.getActiveTheme()._themeDir, "assets-dark"));
+    assert.strictEqual(
+      theme._assetsSourceDir,
+      path.join(runtime.getActiveTheme()._themeDir, "assets-dark")
+    );
     assert.strictEqual(theme._appearanceRequest, "dark");
   });
 

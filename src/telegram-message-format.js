@@ -23,16 +23,16 @@ markdown.disable(["autolink"]);
 markdown.validateLink = () => true;
 
 function safeText(value) {
-  return (typeof value === "string" ? value : String(value == null ? "" : value))
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ");
+  return (
+    (typeof value === "string" ? value : String(value == null ? "" : value))
+      .replace(/\r\n?/g, "\n")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
+  );
 }
 
 function escapeTelegramHtml(value) {
-  return safeText(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return safeText(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 function escapeTelegramAttribute(value) {
@@ -42,7 +42,7 @@ function escapeTelegramAttribute(value) {
 function neutralizeTelegramMentions(value) {
   return safeText(value).replace(
     /(^|[^\p{L}\p{N}_])@([A-Za-z0-9_]{5,32})\b/gu,
-    (_match, prefix, username) => `${prefix}＠${username}`,
+    (_match, prefix, username) => `${prefix}＠${username}`
   );
 }
 
@@ -139,13 +139,13 @@ function measureSegments(segments) {
 function assertTelegramHtmlAllowlist(html) {
   const source = String(html || "");
   const tagRe = /<\/?([a-z][a-z0-9-]*)([^>]*)>/gi;
-  let match;
-  while ((match = tagRe.exec(source))) {
+  for (const match of source.matchAll(tagRe)) {
     const name = match[1].toLowerCase();
     if (!ALLOWED_TAGS.has(name)) throw new Error("Telegram formatter emitted a disallowed tag");
     const closing = source[match.index + 1] === "/";
     const attributes = match[2] || "";
-    if (closing && attributes.trim()) throw new Error("Telegram formatter emitted invalid closing-tag attributes");
+    if (closing && attributes.trim())
+      throw new Error("Telegram formatter emitted invalid closing-tag attributes");
     if (name === "a" && !closing) {
       if (!/^ href="(?:[^"<>&]|&amp;|&quot;|&lt;|&gt;)*"$/.test(attributes)) {
         throw new Error("Telegram formatter emitted a disallowed link attribute");
@@ -159,15 +159,16 @@ function assertTelegramHtmlAllowlist(html) {
 
 function materializeSegments(rawSegments, options = {}) {
   const segments = Array.isArray(rawSegments) ? rawSegments.slice() : [];
-  const maxLength = Number.isFinite(options.maxLength) && options.maxLength >= 0
-    ? Math.floor(options.maxLength)
-    : DEFAULT_MAX_LENGTH;
-  const marker = safeText(options.truncationMarker == null
-    ? DEFAULT_TRUNCATION_MARKER
-    : options.truncationMarker);
+  const maxLength =
+    Number.isFinite(options.maxLength) && options.maxLength >= 0
+      ? Math.floor(options.maxLength)
+      : DEFAULT_MAX_LENGTH;
+  const marker = safeText(
+    options.truncationMarker == null ? DEFAULT_TRUNCATION_MARKER : options.truncationMarker
+  );
   const measured = measureSegments(segments);
-  const needsTruncation = measured.htmlVisibleLength > maxLength
-    || measured.plainVisibleLength > maxLength;
+  const needsTruncation =
+    measured.htmlVisibleLength > maxLength || measured.plainVisibleLength > maxLength;
   const contentLimit = needsTruncation ? Math.max(0, maxLength - marker.length) : maxLength;
   let html = "";
   let plainText = "";
@@ -191,8 +192,8 @@ function materializeSegments(rawSegments, options = {}) {
       const htmlRemaining = contentLimit - htmlVisibleLength;
       const plainRemaining = contentLimit - plainVisibleLength;
       if (
-        segment.htmlVisibleLength <= htmlRemaining
-        && segment.plainVisibleLength <= plainRemaining
+        segment.htmlVisibleLength <= htmlRemaining &&
+        segment.plainVisibleLength <= plainRemaining
       ) {
         html += segment.html;
         plainText += segment.plainText;
@@ -207,8 +208,8 @@ function materializeSegments(rawSegments, options = {}) {
 
     const htmlRemaining = contentLimit - htmlVisibleLength;
     const plainRemaining = contentLimit - plainVisibleLength;
-    const fits = segment.htmlText.length <= htmlRemaining
-      && segment.plainText.length <= plainRemaining;
+    const fits =
+      segment.htmlText.length <= htmlRemaining && segment.plainText.length <= plainRemaining;
     if (fits) {
       html += escapeTelegramHtml(segment.htmlText);
       plainText += segment.plainText;
@@ -218,7 +219,10 @@ function materializeSegments(rawSegments, options = {}) {
     }
 
     if (!segment.atomic && segment.htmlText === segment.plainText) {
-      const clipped = clipUtf16Safe(segment.htmlText, Math.max(0, Math.min(htmlRemaining, plainRemaining)));
+      const clipped = clipUtf16Safe(
+        segment.htmlText,
+        Math.max(0, Math.min(htmlRemaining, plainRemaining))
+      );
       if (clipped) {
         html += escapeTelegramHtml(clipped);
         plainText += clipped;
@@ -249,9 +253,10 @@ function materializeSegments(rawSegments, options = {}) {
     htmlVisibleLength,
     plainVisibleLength,
     budgetLength: Math.max(htmlVisibleLength, plainVisibleLength),
-    truncated: truncated
-      || options.reportedTruncated === true
-      || segments.some((segment) => segment.kind === "raw-message" && segment.truncated === true),
+    truncated:
+      truncated ||
+      options.reportedTruncated === true ||
+      segments.some((segment) => segment.kind === "raw-message" && segment.truncated === true),
   };
   Object.defineProperty(message, MESSAGE_SEGMENTS, { value: frozenSegments });
   return Object.freeze(message);
@@ -259,11 +264,11 @@ function materializeSegments(rawSegments, options = {}) {
 
 function isFormattedTelegramMessage(value) {
   return !!(
-    value
-    && typeof value === "object"
-    && typeof value.html === "string"
-    && typeof value.plainText === "string"
-    && Array.isArray(value[MESSAGE_SEGMENTS])
+    value &&
+    typeof value === "object" &&
+    typeof value.html === "string" &&
+    typeof value.plainText === "string" &&
+    Array.isArray(value[MESSAGE_SEGMENTS])
   );
 }
 
@@ -352,12 +357,18 @@ function tokensToTree(tokens) {
 
 function collectNodeText(node) {
   if (!node) return "";
-  if (node.type === "text" || node.type === "code_inline" || node.type === "code_block" || node.type === "fence") {
+  if (
+    node.type === "text" ||
+    node.type === "code_inline" ||
+    node.type === "code_block" ||
+    node.type === "fence"
+  ) {
     return safeText(node.token && node.token.content);
   }
   if (node.type === "softbreak" || node.type === "hardbreak") return "\n";
   if (node.type === "image") return safeText((node.token && node.token.content) || "");
-  if (node.type === "html_inline" || node.type === "html_block") return safeText(node.token && node.token.content);
+  if (node.type === "html_inline" || node.type === "html_block")
+    return safeText(node.token && node.token.content);
   return (node.children || []).map(collectNodeText).join("");
 }
 
@@ -383,7 +394,8 @@ function renderNodes(nodes, writer, context = {}) {
 }
 
 function renderLink(node, writer, context) {
-  const href = node.token && typeof node.token.attrGet === "function" ? node.token.attrGet("href") : "";
+  const href =
+    node.token && typeof node.token.attrGet === "function" ? node.token.attrGet("href") : "";
   const normalized = sanitizeTelegramUrl(href);
   const label = collectNodeText(node).trim();
   if (!normalized) {
@@ -399,7 +411,9 @@ function renderLink(node, writer, context) {
   renderNodes(node.children, writer, context);
   writer.close("a");
   let hostname = "";
-  try { hostname = new URL(normalized).hostname; } catch {}
+  try {
+    hostname = new URL(normalized).hostname;
+  } catch {}
   const labelLower = label.toLowerCase();
   if (hostname && !labelLower.includes(hostname.toLowerCase()) && label !== normalized) {
     writer.writePair(` (${hostname})`, ` (${normalized})`, {
@@ -409,7 +423,8 @@ function renderLink(node, writer, context) {
 }
 
 function renderImage(node, writer) {
-  const source = node.token && typeof node.token.attrGet === "function" ? node.token.attrGet("src") : "";
+  const source =
+    node.token && typeof node.token.attrGet === "function" ? node.token.attrGet("src") : "";
   const alt = safeText((node.token && node.token.content) || "").trim();
   const destination = sanitizeTelegramUrl(source) || displayRejectedDestination(source);
   writer.write("🖼", { neutralizeMentions: false });
@@ -591,9 +606,10 @@ function appendPartSegments(target, part) {
   if (part && typeof part === "object" && Object.prototype.hasOwnProperty.call(part, "text")) {
     if (part.bold === true) target.push(tagOpen("b"));
     if (part.code === true) target.push(tagOpen("code"));
-    const value = part.neutralizeMentions === true
-      ? neutralizeTelegramMentions(part.text)
-      : safeText(part.text);
+    const value =
+      part.neutralizeMentions === true
+        ? neutralizeTelegramMentions(part.text)
+        : safeText(part.text);
     target.push(textSegment(value));
     if (part.code === true) target.push(tagClose("code"));
     if (part.bold === true) target.push(tagClose("b"));
@@ -612,13 +628,12 @@ function appendTelegramStatus(message, status, options = {}) {
   if (!isFormattedTelegramMessage(message)) {
     throw new Error("Telegram formatted message contract is required");
   }
-  const maxLength = Number.isFinite(options.maxLength) && options.maxLength >= 0
-    ? Math.floor(options.maxLength)
-    : DEFAULT_MAX_LENGTH;
+  const maxLength =
+    Number.isFinite(options.maxLength) && options.maxLength >= 0
+      ? Math.floor(options.maxLength)
+      : DEFAULT_MAX_LENGTH;
   const separator = "\n\n";
-  const statusMessage = concatTelegramParts([
-    { text: status, bold: options.bold !== false },
-  ], {
+  const statusMessage = concatTelegramParts([{ text: status, bold: options.bold !== false }], {
     maxLength: Math.max(0, maxLength - separator.length),
     truncationMarker: options.truncationMarker,
   });
@@ -627,15 +642,14 @@ function appendTelegramStatus(message, status, options = {}) {
     maxLength: baseBudget,
     truncationMarker: options.truncationMarker,
   });
-  return materializeSegments([
-    rawMessageSegment(boundedBase),
-    textSegment(separator),
-    rawMessageSegment(statusMessage),
-  ], {
-    maxLength,
-    truncationMarker: options.truncationMarker,
-    reportedTruncated: message.truncated || boundedBase.truncated || statusMessage.truncated,
-  });
+  return materializeSegments(
+    [rawMessageSegment(boundedBase), textSegment(separator), rawMessageSegment(statusMessage)],
+    {
+      maxLength,
+      truncationMarker: options.truncationMarker,
+      reportedTruncated: message.truncated || boundedBase.truncated || statusMessage.truncated,
+    }
+  );
 }
 
 function buildTelegramApprovalMessage(payload, options = {}) {
@@ -673,11 +687,12 @@ function isTelegramHtmlParseError(error) {
   ];
   const is400 = candidates.some((value) => Number(value) === 400);
   if (!is400) return false;
-  const description = [
-    error && error.description,
-    error && error.message,
-    error && error.response && error.response.description,
-  ].find((value) => typeof value === "string") || "";
+  const description =
+    [
+      error && error.description,
+      error && error.message,
+      error && error.response && error.response.description,
+    ].find((value) => typeof value === "string") || "";
   return /can't parse entities/i.test(description);
 }
 

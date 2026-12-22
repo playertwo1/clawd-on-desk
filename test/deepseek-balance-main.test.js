@@ -15,26 +15,40 @@ test("main wires balance settings, durable state and power lifecycle without sta
   const powerMonitor = new EventEmitter();
   const settings = { deepseekBalanceCollectionEnabled: true };
   let dependencies;
-  const runtime = Object.fromEntries(["onSettingsChanged", "dispose", "suspend", "resume"]
-    .map((name) => [name, () => calls.push(name)]));
+  const runtime = Object.fromEntries(
+    ["onSettingsChanged", "dispose", "suspend", "resume"].map((name) => [
+      name,
+      () => calls.push(name),
+    ])
+  );
   runtime.initialize = async () => calls.push("initialize");
   const credentialStore = {};
   const client = {};
   const safeStorage = {};
-  const context = vm.createContext({ app, powerMonitor, safeStorage, console,
+  const context = vm.createContext({
+    app,
+    powerMonitor,
+    safeStorage,
+    console,
     createDeepseekBalanceCredentialStore: (options) => {
-      assert.equal(options.safeStorage, safeStorage); return credentialStore;
+      assert.equal(options.safeStorage, safeStorage);
+      return credentialStore;
     },
     createDeepseekBalanceClient: () => client,
-    createDeepseekBalanceRuntime: (options) => { dependencies = options; return runtime; },
+    createDeepseekBalanceRuntime: (options) => {
+      dependencies = options;
+      return runtime;
+    },
     _settingsController: {
       getSnapshot: () => settings,
       subscribeKey: (key, fn) => subscriptions.set(key, fn),
       applyCommand: (command, payload) => calls.push([command, payload.enabled]),
     },
     broadcastDeepseekBalanceStatus: () => calls.push("status"),
-    _state: { commitLocalDeepseekQuota: (value) => calls.push(["commit", value]),
-      clearLocalDeepseekQuota: () => calls.push("clear") },
+    _state: {
+      commitLocalDeepseekQuota: (value) => calls.push(["commit", value]),
+      clearLocalDeepseekQuota: () => calls.push("clear"),
+    },
   });
   const start = source.indexOf("const _deepseekBalanceRuntime =");
   const end = source.indexOf("const _kimiQuotaCredentialStore", start);
@@ -51,11 +65,22 @@ test("main wires balance settings, durable state and power lifecycle without sta
   const initStart = source.indexOf("    void _deepseekBalanceRuntime.initialize()");
   const initEnd = source.indexOf("    notifyPrefsAuthorityFailure();", initStart);
   vm.runInContext(source.slice(initStart, initEnd), context);
-  powerMonitor.emit("suspend"); powerMonitor.emit("resume"); app.emit("before-quit");
-  assert.deepEqual(calls, ["status", ["setDeepseekBalanceCollectionEnabled", false], ["commit", "quota"], "clear",
-    "onSettingsChanged", "onSettingsChanged", "initialize", "suspend", "resume", "dispose"]);
+  powerMonitor.emit("suspend");
+  powerMonitor.emit("resume");
+  app.emit("before-quit");
+  assert.deepEqual(calls, [
+    "status",
+    ["setDeepseekBalanceCollectionEnabled", false],
+    ["commit", "quota"],
+    "clear",
+    "onSettingsChanged",
+    "onSettingsChanged",
+    "initialize",
+    "suspend",
+    "resume",
+    "dispose",
+  ]);
 });
-
 
 test("main publishes balance status only to a live Settings window and deduplicates content", () => {
   const source = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
@@ -65,7 +90,12 @@ test("main publishes balance status only to a live Settings window and deduplica
   const pushes = [];
   const context = vm.createContext({
     getSettingsWindow: () => settingsWindow,
-    _deepseekBalanceRuntime: { getStatus: () => { reads++; return { ...status }; } },
+    _deepseekBalanceRuntime: {
+      getStatus: () => {
+        reads++;
+        return { ...status };
+      },
+    },
     broadcastSettingsWindow: (channel, payload) => pushes.push({ channel, payload }),
   });
   const start = source.indexOf("let lastDeepseekBalanceStatusWindow");
@@ -74,7 +104,10 @@ test("main publishes balance status only to a live Settings window and deduplica
   vm.runInContext(source.slice(start, end), context);
   vm.runInContext("broadcastDeepseekBalanceStatus()", context);
   assert.equal(reads, 0);
-  const makeWindow = () => ({ isDestroyed: () => false, webContents: { isDestroyed: () => false } });
+  const makeWindow = () => ({
+    isDestroyed: () => false,
+    webContents: { isDestroyed: () => false },
+  });
   settingsWindow = makeWindow();
   vm.runInContext("broadcastDeepseekBalanceStatus(); broadcastDeepseekBalanceStatus()", context);
   assert.equal(pushes.length, 1);

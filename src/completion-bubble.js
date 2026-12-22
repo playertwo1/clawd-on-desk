@@ -12,7 +12,9 @@ const { extractTurnEndQuestion, TURN_END_QUESTION_AGENTS } = require("./claude-t
 const TEXT_MAX = 600;
 
 function fallbackText(entry) {
-  const parts = String((entry && entry.cwd) || "").replace(/[\\/]+$/, "").split(/[\\/]/);
+  const parts = String((entry && entry.cwd) || "")
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/);
   return parts[parts.length - 1] || "";
 }
 
@@ -53,7 +55,9 @@ function createCompletionBubbleNotifier({ isEnabled = () => true, show = () => {
       if (priming || !enabled) continue;
       const card = buildCompletionCard(entry);
       if (!card) continue;
-      try { show(card); } catch {}
+      try {
+        show(card);
+      } catch {}
     }
     for (const id of Array.from(lastNotified.keys())) {
       if (!seen.has(id)) lastNotified.delete(id);

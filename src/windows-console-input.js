@@ -12,9 +12,7 @@ const MAX_BLOCKED_PIDS = 128;
 function normalizePid(value) {
   const numeric = Number(value);
   // 0xffffffff is AttachConsole's ATTACH_PARENT_PROCESS sentinel, not a PID.
-  return Number.isInteger(numeric) && numeric > 0 && numeric < 0xffffffff
-    ? numeric
-    : null;
+  return Number.isInteger(numeric) && numeric > 0 && numeric < 0xffffffff ? numeric : null;
 }
 
 function selectPidList(values, excludedPid = null) {
@@ -264,12 +262,12 @@ function parseConsoleInputResult(stdout) {
       const parsed = JSON.parse(line.slice(RESULT_PREFIX.length));
       return {
         ok: parsed && parsed.ok === true,
-        errorClass: parsed && typeof parsed.errorClass === "string" && parsed.errorClass
-          ? parsed.errorClass
-          : null,
-        written: Number.isInteger(parsed && parsed.written) && parsed.written >= 0
-          ? parsed.written
-          : 0,
+        errorClass:
+          parsed && typeof parsed.errorClass === "string" && parsed.errorClass
+            ? parsed.errorClass
+            : null,
+        written:
+          Number.isInteger(parsed && parsed.written) && parsed.written >= 0 ? parsed.written : 0,
       };
     } catch {
       return null;
@@ -286,16 +284,18 @@ async function runTargetValidation(validateBeforeInput) {
       return {
         ok: true,
         errorClass: null,
-        otherSessionAgentPids: result && Array.isArray(result.otherSessionAgentPids)
-          ? result.otherSessionAgentPids
-          : null,
+        otherSessionAgentPids:
+          result && Array.isArray(result.otherSessionAgentPids)
+            ? result.otherSessionAgentPids
+            : null,
       };
     }
     return {
       ok: false,
-      errorClass: result && typeof result.errorClass === "string" && result.errorClass
-        ? result.errorClass
-        : "target_validation_failed",
+      errorClass:
+        result && typeof result.errorClass === "string" && result.errorClass
+          ? result.errorClass
+          : "target_validation_failed",
     };
   } catch {
     return { ok: false, errorClass: "target_validation_failed" };
@@ -322,12 +322,7 @@ function runConsoleInputHelper({
     const script = buildWindowsConsoleInputScript();
     let child;
     try {
-      child = spawn("powershell.exe", [
-        "-NoProfile",
-        "-NonInteractive",
-        "-Command",
-        script,
-      ], {
+      child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], {
         windowsHide: true,
         stdio: ["pipe", "pipe", "pipe"],
       });
@@ -344,14 +339,17 @@ function runConsoleInputHelper({
     let exited = false;
     let terminationResult = null;
     let onAbort = null;
-    const effectiveTimeoutMs = Math.max(250, Math.min(10000, Number(timeoutMs) || DEFAULT_TIMEOUT_MS));
+    const effectiveTimeoutMs = Math.max(
+      250,
+      Math.min(10000, Number(timeoutMs) || DEFAULT_TIMEOUT_MS)
+    );
     const effectiveTerminationGraceMs = Math.max(
       25,
-      Math.min(5000, Number(terminationGraceMs) || DEFAULT_TERMINATION_GRACE_MS),
+      Math.min(5000, Number(terminationGraceMs) || DEFAULT_TERMINATION_GRACE_MS)
     );
     const effectiveForceKillGraceMs = Math.max(
       25,
-      Math.min(5000, Number(forceKillGraceMs) || DEFAULT_FORCE_KILL_GRACE_MS),
+      Math.min(5000, Number(forceKillGraceMs) || DEFAULT_FORCE_KILL_GRACE_MS)
     );
     let timer = null;
     let terminationTimer = null;
@@ -370,7 +368,9 @@ function runConsoleInputHelper({
       settled = true;
       clearTimers();
       if (signal && onAbort && typeof signal.removeEventListener === "function") {
-        try { signal.removeEventListener("abort", onAbort); } catch {}
+        try {
+          signal.removeEventListener("abort", onAbort);
+        } catch {}
       }
       resolve(result);
     };
@@ -416,10 +416,14 @@ function runConsoleInputHelper({
         forceKillTimer = setTimeout(() => {
           if (settled || exited) return;
           if (payloadSent && typeof onTerminationUnconfirmed === "function") {
-            try { onTerminationUnconfirmed(exitPromise); } catch {}
+            try {
+              onTerminationUnconfirmed(exitPromise);
+            } catch {}
           } else if (!payloadSent && typeof child?.stdin?.end === "function") {
             // No payload crossed stdin, so EOF cannot trigger Console input.
-            try { child.stdin.end(); } catch {}
+            try {
+              child.stdin.end();
+            } catch {}
           }
           settle(result);
         }, effectiveForceKillGraceMs);
@@ -454,9 +458,12 @@ function runConsoleInputHelper({
       });
     }
 
-    if (typeof child?.stdin?.on === "function") child.stdin.on("error", () => finish(missingResult(), true));
-    if (typeof child?.stdout?.on === "function") child.stdout.on("error", () => finish(missingResult(), true));
-    if (typeof child?.stderr?.on === "function") child.stderr.on("error", () => finish(missingResult(), true));
+    if (typeof child?.stdin?.on === "function")
+      child.stdin.on("error", () => finish(missingResult(), true));
+    if (typeof child?.stdout?.on === "function")
+      child.stdout.on("error", () => finish(missingResult(), true));
+    if (typeof child?.stderr?.on === "function")
+      child.stderr.on("error", () => finish(missingResult(), true));
     if (typeof child?.stdout?.setEncoding === "function") child.stdout.setEncoding("utf8");
     if (typeof child?.stderr?.resume === "function") child.stderr.resume();
 
@@ -555,13 +562,23 @@ function createWindowsConsoleInputDeliveryAdapter({
     async deliver(payload = {}) {
       const promptText = typeof payload.promptText === "string" ? payload.promptText : "";
       if (osPlatform !== "win32") {
-        return { status: "failed", delivered: false, autoEnter: false, errorClass: "platform_unsupported" };
+        return {
+          status: "failed",
+          delivered: false,
+          autoEnter: false,
+          errorClass: "platform_unsupported",
+        };
       }
       if (!promptText) {
         return { status: "failed", delivered: false, autoEnter: false, errorClass: "empty_prompt" };
       }
       if (/[\r\n]/.test(promptText)) {
-        return { status: "failed", delivered: false, autoEnter: false, errorClass: "multiline_unsupported" };
+        return {
+          status: "failed",
+          delivered: false,
+          autoEnter: false,
+          errorClass: "multiline_unsupported",
+        };
       }
       if (terminationQuarantine) {
         return {
@@ -574,11 +591,21 @@ function createWindowsConsoleInputDeliveryAdapter({
 
       const targetPid = normalizePid(payload.entry && payload.entry.agentPid);
       if (!targetPid) {
-        return { status: "failed", delivered: false, autoEnter: false, errorClass: "agent_pid_unavailable" };
+        return {
+          status: "failed",
+          delivered: false,
+          autoEnter: false,
+          errorClass: "agent_pid_unavailable",
+        };
       }
       const selectedPids = selectPidList(payload.otherSessionAgentPids, targetPid);
       if (selectedPids.overflow) {
-        return { status: "failed", delivered: false, autoEnter: false, errorClass: "peer_pid_overflow" };
+        return {
+          status: "failed",
+          delivered: false,
+          autoEnter: false,
+          errorClass: "peer_pid_overflow",
+        };
       }
       const result = await runConsoleInputHelper({
         spawn,
@@ -592,7 +619,7 @@ function createWindowsConsoleInputDeliveryAdapter({
         forceKillGraceMs,
         onTerminationUnconfirmed: quarantineUntilExit,
       });
-      const expectedWritten = (promptText.length * 2) + 2;
+      const expectedWritten = promptText.length * 2 + 2;
       if (result.ok && result.written !== expectedWritten) {
         return {
           status: "failed",

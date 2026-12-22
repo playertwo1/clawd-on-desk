@@ -19,8 +19,17 @@ const path = require("path");
 const os = require("os");
 const { readStats, fileIdentity } = require("../hooks/file-identity");
 const CodexSubagentClassifier = require("./codex-subagent-classifier");
-const { normalizeDelegatedThread, readDelegatedParent, observeDelegatedChild, CHILD_ACTIVITY_TTL_MS } = require("./codex-delegated-child");
-const { bareCodexSessionId, readCodexThreadName, readCodexThreadNames } = require("../hooks/codex-session-index");
+const {
+  normalizeDelegatedThread,
+  readDelegatedParent,
+  observeDelegatedChild,
+  CHILD_ACTIVITY_TTL_MS,
+} = require("./codex-delegated-child");
+const {
+  bareCodexSessionId,
+  readCodexThreadName,
+  readCodexThreadNames,
+} = require("../hooks/codex-session-index");
 const {
   clampAssistantOutputText,
   extractAssistantTextFromRecord,
@@ -86,7 +95,9 @@ const SUSTAINED_ACTIVE_STATES = new Set(["thinking", "working"]);
 // These records prove model progress without owning a mascot state transition.
 // Quota, titles and file-mtime telemetry must never feed the activity clock.
 const MODEL_PROGRESS_EVENTS = new Set([
-  "event_msg:agent_message", "event_msg:agent_reasoning", "event_msg:agent_reasoning_raw_content",
+  "event_msg:agent_message",
+  "event_msg:agent_reasoning",
+  "event_msg:agent_reasoning_raw_content",
   "response_item:reasoning",
 ]);
 // Startup recovery sweep bounds (see _recoverStalePendingUserInput). These
@@ -124,9 +135,11 @@ function recoveryReadBudgetCost(size) {
   const safeSize = Number.isFinite(Number(size)) ? Math.max(0, Number(size)) : 0;
   // Recovery reads the head and tail independently. They overlap for small
   // files, so min(size, head + tail) under-counts the actual synchronous I/O.
-  return Math.min(safeSize, RECOVERY_HEAD_LINE_MAX_BYTES)
-    + Math.min(safeSize, RECOVERY_TAIL_SCAN_BYTES)
-    + (safeSize > RECOVERY_TAIL_SCAN_BYTES ? 1 : 0);
+  return (
+    Math.min(safeSize, RECOVERY_HEAD_LINE_MAX_BYTES) +
+    Math.min(safeSize, RECOVERY_TAIL_SCAN_BYTES) +
+    (safeSize > RECOVERY_TAIL_SCAN_BYTES ? 1 : 0)
+  );
 }
 
 function finiteNonnegativeNumber(value) {
@@ -142,24 +155,25 @@ function positiveNumber(value) {
 function extractCodexContextUsage(payload) {
   if (!payload || typeof payload !== "object") return null;
   const info = payload.info && typeof payload.info === "object" ? payload.info : null;
-  const lastUsage = info && info.last_token_usage && typeof info.last_token_usage === "object"
-    ? info.last_token_usage
-    : null;
+  const lastUsage =
+    info && info.last_token_usage && typeof info.last_token_usage === "object"
+      ? info.last_token_usage
+      : null;
   const used = finiteNonnegativeNumber(
-    (lastUsage && lastUsage.total_tokens)
-    ?? payload.total_tokens
-    ?? payload.tokens_used
-    ?? payload.input_tokens
-    ?? payload.context_tokens
+    (lastUsage && lastUsage.total_tokens) ??
+      payload.total_tokens ??
+      payload.tokens_used ??
+      payload.input_tokens ??
+      payload.context_tokens
   );
   if (used === null) return null;
 
   const limit = positiveNumber(
-    (info && info.model_context_window)
-    ?? payload.model_context_window
-    ?? payload.context_window
-    ?? payload.limit
-    ?? payload.max_tokens
+    (info && info.model_context_window) ??
+      payload.model_context_window ??
+      payload.context_window ??
+      payload.limit ??
+      payload.max_tokens
   );
   const out = { used, source: "codex" };
   if (limit !== null) {
@@ -178,7 +192,8 @@ class CodexLogMonitor {
   constructor(agentConfig, onStateChange, options = {}) {
     this._config = agentConfig;
     this._onStateChange = onStateChange;
-    this._onSubagentActivity = typeof options.onSubagentActivity === "function" ? options.onSubagentActivity : null;
+    this._onSubagentActivity =
+      typeof options.onSubagentActivity === "function" ? options.onSubagentActivity : null;
     this._delegatedNow = typeof options.now === "function" ? options.now : Date.now;
     this._bootTimeMs = Number.isFinite(options.bootTimeMs) ? options.bootTimeMs : null;
     this._publishedChildren = new Set();
@@ -186,12 +201,10 @@ class CodexLogMonitor {
     this._delegatedParentEnds = new Map();
     this._onActivity = typeof options.onActivity === "function" ? options.onActivity : null;
     this._classifier = options.classifier || new CodexSubagentClassifier();
-    this._onUserInputRequest = typeof options.onUserInputRequest === "function"
-      ? options.onUserInputRequest
-      : null;
-    this._onUserInputResolved = typeof options.onUserInputResolved === "function"
-      ? options.onUserInputResolved
-      : null;
+    this._onUserInputRequest =
+      typeof options.onUserInputRequest === "function" ? options.onUserInputRequest : null;
+    this._onUserInputResolved =
+      typeof options.onUserInputResolved === "function" ? options.onUserInputResolved : null;
     this._interval = null;
     // Map<filePath, { offset, sessionId, cwd, lastEventTime, lastReadAt, lastState }>
     // offset is the byte immediately after the last committed newline. An
@@ -266,10 +279,7 @@ class CodexLogMonitor {
     this._pendingPriorityFiles.clear();
     // Initial scan
     this._poll();
-    this._interval = setInterval(
-      () => this._poll(),
-      this._config.logConfig.pollIntervalMs || 1500
-    );
+    this._interval = setInterval(() => this._poll(), this._config.logConfig.pollIntervalMs || 1500);
   }
 
   stop() {
@@ -305,11 +315,10 @@ class CodexLogMonitor {
       remainingGrowthRecoveries: MAX_GROWTH_RECOVERIES_PER_POLL,
     };
     const dirs = this._getSessionDirs(context);
-    const startupObserved = !this._didInitialRecoveryScan
-      && !this._startupRecoveryReady
-      && !this._activeDayWalker
-      ? this._walkStartupRecoveryDiscovery(dirs, context)
-      : new Map();
+    const startupObserved =
+      !this._didInitialRecoveryScan && !this._startupRecoveryReady && !this._activeDayWalker
+        ? this._walkStartupRecoveryDiscovery(dirs, context)
+        : new Map();
     if (this._startupRecoveryReady && !this._didInitialRecoveryScan) {
       this._runReadyStartupRecovery(context);
     }
@@ -360,24 +369,41 @@ class CodexLogMonitor {
       const tracked = this._tracked.get(candidate.filePath);
       // Event time is not a read clock: visits may read nothing, while reasoning
       // records advance the read position without refreshing lastEventTime.
-      const recentlyRead = Number.isFinite(tracked?.lastReadAt)
-        && now - tracked.lastReadAt <= ACTIVE_SESSION_WINDOW_MS;
+      const recentlyRead =
+        Number.isFinite(tracked?.lastReadAt) &&
+        now - tracked.lastReadAt <= ACTIVE_SESSION_WINDOW_MS;
       const isHot = recentlyRead || this._pendingPriorityFiles.has(candidate.filePath);
       (isHot ? hot : cold).push(candidate);
     }
 
     // Capping hot work leaves cold files a share of the same attempt budget,
     // so even frozen-mtime appends are eventually observed by stat.
-    const hotResult = this._pollCandidates(hot, this._hotPollCursor, MAX_HOT_POLL_ATTEMPTS, context, startupObserved);
+    const hotResult = this._pollCandidates(
+      hot,
+      this._hotPollCursor,
+      MAX_HOT_POLL_ATTEMPTS,
+      context,
+      startupObserved
+    );
     this._hotPollCursor = hotResult.nextCursor;
     // A hot byte-budget stop also pauses cold stats and frozen-mtime detection
     // for this poll; the next poll starts again with a fresh byte budget.
     if (!hotResult.hitByteBudget) {
-      const coldResult = this._pollCandidates(cold, this._pollCursor, cold.length, context, startupObserved);
+      const coldResult = this._pollCandidates(
+        cold,
+        this._pollCursor,
+        cold.length,
+        context,
+        startupObserved
+      );
       this._pollCursor = coldResult.nextCursor;
     }
 
-    if (this._startupRecoveryReady && !this._didInitialRecoveryScan && context.remainingAttempts > 0) {
+    if (
+      this._startupRecoveryReady &&
+      !this._didInitialRecoveryScan &&
+      context.remainingAttempts > 0
+    ) {
       this._runReadyStartupRecovery(context);
     }
     this._pruneTrackedFilesIfNeeded();
@@ -399,8 +425,9 @@ class CodexLogMonitor {
   }
 
   _pollCandidate(candidate, context, startupObserved) {
-    const deferred = this._deferredRecent.get(candidate.filePath)
-      || this._deferredBackground.get(candidate.filePath);
+    const deferred =
+      this._deferredRecent.get(candidate.filePath) ||
+      this._deferredBackground.get(candidate.filePath);
     if (deferred && Date.now() < deferred.notBefore) return false;
     const observedByStartup = startupObserved.has(candidate.filePath);
     let stat = observedByStartup ? startupObserved.get(candidate.filePath) : null;
@@ -430,24 +457,31 @@ class CodexLogMonitor {
       this._pendingPriorityFiles.delete(candidate.filePath);
     }
     if (
-      candidate.source === "normal"
-      && !this._tracked.has(candidate.filePath)
-      && Date.now() - stat.mtimeMs > ACTIVE_SESSION_WINDOW_MS
+      candidate.source === "normal" &&
+      !this._tracked.has(candidate.filePath) &&
+      Date.now() - stat.mtimeMs > ACTIVE_SESSION_WINDOW_MS
     ) {
       const growth = this._observeFileGrowth(candidate.filePath, stat);
       if (!growth || !growth.pendingGrowth) return false;
       const retired = this._retiredTracked.get(candidate.filePath);
       const position = this._readPositions.get(candidate.filePath);
-      if (!retired?.delegatedChild || position?.identity !== this._getFileIdentity(stat)
-        || stat.size < retired.offset) {
+      if (
+        !retired?.delegatedChild ||
+        position?.identity !== this._getFileIdentity(stat) ||
+        stat.size < retired.offset
+      ) {
         this._recoverGrownDelegatedFile(candidate, stat, context, growth);
         return false;
       }
     }
     const result = this._pollFile(candidate.filePath, candidate.fileName, {
       preStat: stat,
-      get remainingRequestBytes() { return context.remainingRequestBytes; },
-      set remainingRequestBytes(value) { context.remainingRequestBytes = value; },
+      get remainingRequestBytes() {
+        return context.remainingRequestBytes;
+      },
+      set remainingRequestBytes(value) {
+        context.remainingRequestBytes = value;
+      },
     });
     if (result && result.kind === "budget") {
       // No bytes were read, so keep this candidate ahead of the cold queue.
@@ -458,7 +492,8 @@ class CodexLogMonitor {
     if (tracked) {
       const growth = this._observedFileGrowth.get(candidate.filePath);
       if (growth) growth.pendingGrowth = false;
-      if (Number.isFinite(tracked.lastReadAt)) this._pendingPriorityFiles.delete(candidate.filePath);
+      if (Number.isFinite(tracked.lastReadAt))
+        this._pendingPriorityFiles.delete(candidate.filePath);
     }
     return false;
   }
@@ -470,7 +505,10 @@ class CodexLogMonitor {
     const previous = this._observedFileGrowth.get(filePath);
     if (previous && identity !== null && previous.identity === identity && size >= previous.size) {
       previous.observations = 2;
-      if (size > previous.size) { previous.retryAt = 0; previous.retryLevel = 0; }
+      if (size > previous.size) {
+        previous.retryAt = 0;
+        previous.retryLevel = 0;
+      }
       previous.pendingGrowth ||= size > previous.size;
       previous.size = size;
       return previous;
@@ -480,36 +518,61 @@ class CodexLogMonitor {
       // churn every entry before comparison when a directory exceeds the cap.
       let evicted = false;
       for (const [oldPath, entry] of this._observedFileGrowth) {
-        if (!entry.pendingGrowth && (entry.observations >= 2
-          || Date.now() - entry.firstSeenAt > ACTIVE_SESSION_WINDOW_MS)) {
-          this._observedFileGrowth.delete(oldPath); evicted = true; break;
+        if (
+          !entry.pendingGrowth &&
+          (entry.observations >= 2 || Date.now() - entry.firstSeenAt > ACTIVE_SESSION_WINDOW_MS)
+        ) {
+          this._observedFileGrowth.delete(oldPath);
+          evicted = true;
+          break;
         }
       }
       if (!evicted) return null;
     }
-    const baseline = { identity, size, observations: 1, firstSeenAt: Date.now(), pendingGrowth: false };
+    const baseline = {
+      identity,
+      size,
+      observations: 1,
+      firstSeenAt: Date.now(),
+      pendingGrowth: false,
+    };
     this._observedFileGrowth.set(filePath, baseline);
     return baseline;
   }
 
   _recoverGrownDelegatedFile(candidate, stat, context, growth) {
     const cost = recoveryReadBudgetCost(stat.size);
-    if (Date.now() < (growth.retryAt || 0) || context.remainingAttempts <= 0 || context.remainingGrowthRecoveries <= 0
-      || context.remainingRequestBytes < cost) return;
+    if (
+      Date.now() < (growth.retryAt || 0) ||
+      context.remainingAttempts <= 0 ||
+      context.remainingGrowthRecoveries <= 0 ||
+      context.remainingRequestBytes < cost
+    )
+      return;
     context.remainingAttempts -= 1;
     context.remainingGrowthRecoveries -= 1;
     context.remainingRequestBytes -= cost;
     const recoveryEvidence = { settled: false };
-    const recovered = this._recoverStalePendingUserInput(candidate.filePath, candidate.fileName, stat,
-      { deferSideEffects: true, requireDelegatedChild: true, recoveryEvidence });
+    const recovered = this._recoverStalePendingUserInput(
+      candidate.filePath,
+      candidate.fileName,
+      stat,
+      { deferSideEffects: true, requireDelegatedChild: true, recoveryEvidence }
+    );
     let postStat = null;
-    try { postStat = readStats(fs.statSync, candidate.filePath); } catch (error) {
-      if (["ENOENT", "ENOTDIR"].includes(error?.code)) this._observedFileGrowth.delete(candidate.filePath);
+    try {
+      postStat = readStats(fs.statSync, candidate.filePath);
+    } catch (error) {
+      if (["ENOENT", "ENOTDIR"].includes(error?.code))
+        this._observedFileGrowth.delete(candidate.filePath);
       else this._backoffFileGrowthRecovery(growth);
       return;
     }
     const status = this._recoverySnapshotStatus(stat, postStat);
-    if (status === "missing") { this._observedFileGrowth.delete(candidate.filePath); return; }
+    if (status === "missing") {
+      this._observedFileGrowth.delete(candidate.filePath);
+      return;
+    }
     if (status === "changed") {
       // Replacement/truncation is a new baseline, not append evidence.
       this._observedFileGrowth.delete(candidate.filePath);
@@ -521,34 +584,43 @@ class CodexLogMonitor {
       else this._backoffFileGrowthRecovery(growth);
       return;
     }
-    if (this._tracked.size >= MAX_TRACKED_FILES) this._pruneTrackedFilesIfNeeded(MAX_TRACKED_FILES - 1);
+    if (this._tracked.size >= MAX_TRACKED_FILES)
+      this._pruneTrackedFilesIfNeeded(MAX_TRACKED_FILES - 1);
     if (this._tracked.size >= MAX_TRACKED_FILES) return;
     this._finalizeRecoveredTracker(recovered);
     this._tracked.set(candidate.filePath, recovered);
-    this._readPositions.set(candidate.filePath, { offset: recovered.offset, identity: recovered.fileIdentity });
+    this._readPositions.set(candidate.filePath, {
+      offset: recovered.offset,
+      identity: recovered.fileIdentity,
+    });
     this._emitPendingUserInputRequests(recovered);
     growth.pendingGrowth = false;
   }
 
   _backoffFileGrowthRecovery(growth) {
     growth.retryLevel = Math.min(5, (growth.retryLevel || 0) + 1);
-    growth.retryAt = Date.now() + Math.min(REPLAY_RETRY_MAX_BACKOFF_MS,
-      REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (growth.retryLevel - 1)));
+    growth.retryAt =
+      Date.now() +
+      Math.min(
+        REPLAY_RETRY_MAX_BACKOFF_MS,
+        REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (growth.retryLevel - 1)
+      );
   }
 
   _refreshSessionTitles() {
     // Unparsed/failed replay candidates have no observed lifecycle to label.
-    const sessions = Array.from(this._tracked.values()).filter(tracked => tracked.lastState);
+    const sessions = Array.from(this._tracked.values()).filter((tracked) => tracked.lastState);
     for (const [filePath, tracked] of this._retiredTracked) {
       if (!this._tracked.has(filePath) && tracked.lastState) sessions.push(tracked);
     }
     const names = readCodexThreadNames(
-      sessions.map(tracked => tracked.sessionId),
+      sessions.map((tracked) => tracked.sessionId),
       { codexDir: this._codexDir }
     );
     for (const tracked of sessions) {
       const title = names.get(bareCodexSessionId(tracked.sessionId));
-      if (!title || (title === tracked.reportedIndexTitle && title === tracked.sessionTitle)) continue;
+      if (!title || (title === tracked.reportedIndexTitle && title === tracked.sessionTitle))
+        continue;
       tracked.sessionTitle = title;
       tracked.reportedIndexTitle = title;
       // An index update is metadata, including after a completed turn. Do
@@ -584,16 +656,17 @@ class CodexLogMonitor {
     const observed = new Map();
     let operations = 0;
     while (
-      walker.dirIndex < walker.dirs.length
-      && operations < MAX_STARTUP_RECOVERY_DISCOVERY_OPERATIONS_PER_POLL
-      && context.remainingAttempts > 0
+      walker.dirIndex < walker.dirs.length &&
+      operations < MAX_STARTUP_RECOVERY_DISCOVERY_OPERATIONS_PER_POLL &&
+      context.remainingAttempts > 0
     ) {
       const dir = walker.dirs[walker.dirIndex];
       if (!walker.files) {
         operations += 1;
         try {
-          walker.files = fs.readdirSync(dir)
-            .filter((file) => file.startsWith("rollout-") && file.endsWith(".jsonl"));
+          walker.files = fs
+            .readdirSync(dir)
+            .filter((name) => name.startsWith("rollout-") && name.endsWith(".jsonl"));
         } catch {
           walker.files = [];
         }
@@ -615,13 +688,12 @@ class CodexLogMonitor {
         stat = readStats(fs.statSync, filePath);
       } catch {}
       observed.set(filePath, stat);
-      const deferred = this._deferredRecent.get(filePath)
-        || this._deferredBackground.get(filePath);
+      const deferred = this._deferredRecent.get(filePath) || this._deferredBackground.get(filePath);
       if (
-        stat
-        && !this._tracked.has(filePath)
-        && !(deferred && Date.now() < deferred.notBefore)
-        && Date.now() - stat.mtimeMs > ACTIVE_SESSION_WINDOW_MS
+        stat &&
+        !this._tracked.has(filePath) &&
+        !(deferred && Date.now() < deferred.notBefore) &&
+        Date.now() - stat.mtimeMs > ACTIVE_SESSION_WINDOW_MS
       ) {
         this._insertStartupRecoveryCandidate({
           filePath,
@@ -639,8 +711,9 @@ class CodexLogMonitor {
   }
 
   _runReadyStartupRecovery(context) {
-    const candidates = [...this._startupRecoveryCandidates.values()]
-      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+    const candidates = [...this._startupRecoveryCandidates.values()].sort(
+      (a, b) => b.mtimeMs - a.mtimeMs
+    );
     let pausedForAttempts = false;
     for (const candidate of candidates) {
       if (this._startupRecoveryFilesScanned >= RECOVERY_SWEEP_MAX_FILES) break;
@@ -649,8 +722,9 @@ class CodexLogMonitor {
         break;
       }
       context.remainingAttempts -= 1;
-      const deferred = this._deferredRecent.get(candidate.filePath)
-        || this._deferredBackground.get(candidate.filePath);
+      const deferred =
+        this._deferredRecent.get(candidate.filePath) ||
+        this._deferredBackground.get(candidate.filePath);
       let stat = null;
       try {
         stat = readStats(fs.statSync, candidate.filePath);
@@ -660,20 +734,17 @@ class CodexLogMonitor {
       // candidate would duplicate pending notifications and overwrite the
       // authoritative live tracker.
       if (
-        !stat
-        || this._tracked.has(candidate.filePath)
-        || this._replayWork.has(candidate.filePath)
-        || deferred
-        || Date.now() - stat.mtimeMs <= ACTIVE_SESSION_WINDOW_MS
+        !stat ||
+        this._tracked.has(candidate.filePath) ||
+        this._replayWork.has(candidate.filePath) ||
+        deferred ||
+        Date.now() - stat.mtimeMs <= ACTIVE_SESSION_WINDOW_MS
       ) {
         this._startupRecoveryCandidates.delete(candidate.filePath);
         continue;
       }
       const candidateCost = recoveryReadBudgetCost(stat.size);
-      if (
-        this._startupRecoveryBytesScanned + candidateCost
-        > RECOVERY_SWEEP_MAX_TOTAL_BYTES
-      ) break;
+      if (this._startupRecoveryBytesScanned + candidateCost > RECOVERY_SWEEP_MAX_TOTAL_BYTES) break;
       this._startupRecoveryFilesScanned += 1;
       this._startupRecoveryBytesScanned += candidateCost;
       const recovered = this._recoverStalePendingUserInput(
@@ -729,15 +800,17 @@ class CodexLogMonitor {
   _collectDueDeferredCandidates() {
     const out = [];
     const now = Date.now();
-    const recent = [...this._deferredRecent.values()]
-      .filter((entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now);
-    const background = [...this._deferredBackground.values()]
-      .filter((entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now);
+    const recent = [...this._deferredRecent.values()].filter(
+      (entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now
+    );
+    const background = [...this._deferredBackground.values()].filter(
+      (entry) => !Number.isFinite(entry.notBefore) || entry.notBefore <= now
+    );
     let recentIndex = 0;
     let backgroundIndex = 0;
     while (
-      out.length < MAX_REPLAY_WORK_ITEMS
-      && (recentIndex < recent.length || backgroundIndex < background.length)
+      out.length < MAX_REPLAY_WORK_ITEMS &&
+      (recentIndex < recent.length || backgroundIndex < background.length)
     ) {
       for (let i = 0; i < 3 && recentIndex < recent.length; i += 1) {
         out.push(recent[recentIndex]);
@@ -821,12 +894,18 @@ class CodexLogMonitor {
       fd = fs.openSync(filePath, "r");
       const buf = Buffer.alloc(length);
       const bytesRead = fs.readSync(fd, buf, 0, length, start);
-      return { text: buf.toString("utf8", 0, bytesRead), bytesRead, buf: buf.subarray(0, bytesRead) };
+      return {
+        text: buf.toString("utf8", 0, bytesRead),
+        bytesRead,
+        buf: buf.subarray(0, bytesRead),
+      };
     } catch {
       return { text: "", bytesRead: 0, buf: Buffer.alloc(0) };
     } finally {
       if (fd !== undefined) {
-        try { fs.closeSync(fd); } catch {}
+        try {
+          fs.closeSync(fd);
+        } catch {}
       }
     }
   }
@@ -878,11 +957,7 @@ class CodexLogMonitor {
       if (requestLength <= 0) break;
       attempts += 1;
       requestedTotal += requestLength;
-      const result = this._readByteRange(
-        filePath,
-        start + bytesReadTotal,
-        requestLength
-      );
+      const result = this._readByteRange(filePath, start + bytesReadTotal, requestLength);
       if (!result || !Number.isFinite(result.bytesRead) || result.bytesRead <= 0) break;
       chunks.push(result.buf);
       bytesReadTotal += result.bytesRead;
@@ -906,7 +981,9 @@ class CodexLogMonitor {
   // earlier open request is moot even without a matching function_call_output
   // (Codex killed mid-turn, terminal closed, etc. leave exactly this shape).
   _recoverStalePendingUserInput(filePath, fileName, recoveryStat = null, options = {}) {
-    const settled = () => { if (options.recoveryEvidence) options.recoveryEvidence.settled = true; };
+    const settled = () => {
+      if (options.recoveryEvidence) options.recoveryEvidence.settled = true;
+    };
     let stat = recoveryStat;
     if (!stat) {
       try {
@@ -919,14 +996,21 @@ class CodexLogMonitor {
     const nowMs = Date.now();
     const tooOldForPendingRecovery = nowMs - stat.mtimeMs > RECOVERY_MAX_AGE_MS;
     const sessionId = this._extractSessionId(fileName);
-    if (!sessionId) { settled(); return null; }
+    if (!sessionId) {
+      settled();
+      return null;
+    }
 
     // Head: session_meta (cwd + subagent role) is always Codex's first
     // record. Fail closed (skip this file entirely) if we can't read a
     // complete first line or it isn't session_meta — showing a card is the
     // wrong default when we genuinely don't know whether this is a
     // subagent.
-    const firstLine = this._readCompleteFirstLine(filePath, stat.size, RECOVERY_HEAD_LINE_MAX_BYTES);
+    const firstLine = this._readCompleteFirstLine(
+      filePath,
+      stat.size,
+      RECOVERY_HEAD_LINE_MAX_BYTES
+    );
     if (!firstLine) return null;
     let sessionMeta;
     try {
@@ -935,13 +1019,25 @@ class CodexLogMonitor {
       settled();
       return null;
     }
-    if (sessionMeta.type !== "session_meta" || !sessionMeta.payload || typeof sessionMeta.payload !== "object") {
+    if (
+      sessionMeta.type !== "session_meta" ||
+      !sessionMeta.payload ||
+      typeof sessionMeta.payload !== "object"
+    ) {
       settled();
       return null;
     }
-    if (!matchesSessionMetaIdentity(sessionMeta.payload, `codex:${sessionId}`)) { settled(); return null; }
-    if (options.requireDelegatedChild === true
-      && !readDelegatedParent(sessionMeta.payload, `codex:${sessionId}`)) { settled(); return null; }
+    if (!matchesSessionMetaIdentity(sessionMeta.payload, `codex:${sessionId}`)) {
+      settled();
+      return null;
+    }
+    if (
+      options.requireDelegatedChild === true &&
+      !readDelegatedParent(sessionMeta.payload, `codex:${sessionId}`)
+    ) {
+      settled();
+      return null;
+    }
     const cwd = sessionMeta.payload.cwd || "";
     // classifySessionMeta legitimately returns "unknown" for a normal root
     // session — most session_meta records carry no explicit "I am root"
@@ -957,9 +1053,10 @@ class CodexLogMonitor {
     // A non-zero tailStart is not necessarily mid-line: it can land exactly
     // on the first byte after a newline. Inspect the preceding raw byte so a
     // valid request at that exact 1 MiB boundary is not discarded below.
-    const preceding = tailStart === 0
-      ? { buf: Buffer.from([0x0a]), complete: true }
-      : this._readExactRange(filePath, tailStart - 1, 1);
+    const preceding =
+      tailStart === 0
+        ? { buf: Buffer.from([0x0a]), complete: true }
+        : this._readExactRange(filePath, tailStart - 1, 1);
     if (!preceding.complete) return null;
     const tailStartsOnRecordBoundary = tailStart === 0 || preceding.buf[0] === 0x0a;
     const tailRead = this._readExactRange(filePath, tailStart, tailLen);
@@ -1002,13 +1099,13 @@ class CodexLogMonitor {
       } catch {
         continue;
       }
-      const embeddedTimestampMs = typeof obj.timestamp === "string"
-        ? Date.parse(obj.timestamp)
-        : NaN;
+      const embeddedTimestampMs =
+        typeof obj.timestamp === "string" ? Date.parse(obj.timestamp) : NaN;
       if (Number.isFinite(embeddedTimestampMs)) {
-        latestEmbeddedTimestampMs = latestEmbeddedTimestampMs === null
-          ? embeddedTimestampMs
-          : Math.max(latestEmbeddedTimestampMs, embeddedTimestampMs);
+        latestEmbeddedTimestampMs =
+          latestEmbeddedTimestampMs === null
+            ? embeddedTimestampMs
+            : Math.max(latestEmbeddedTimestampMs, embeddedTimestampMs);
       }
       const payload = obj && typeof obj === "object" ? obj.payload : null;
       const subtype = payload && typeof payload === "object" ? payload.type || "" : "";
@@ -1031,9 +1128,10 @@ class CodexLogMonitor {
         pendingTimestampMs.delete(record.callId);
       }
     }
-    const recentlyActive = latestEmbeddedTimestampMs !== null
-      && latestEmbeddedTimestampMs >= nowMs - ACTIVE_SESSION_WINDOW_MS
-      && latestEmbeddedTimestampMs <= nowMs + ACTIVE_SESSION_WINDOW_MS;
+    const recentlyActive =
+      latestEmbeddedTimestampMs !== null &&
+      latestEmbeddedTimestampMs >= nowMs - ACTIVE_SESSION_WINDOW_MS &&
+      latestEmbeddedTimestampMs <= nowMs + ACTIVE_SESSION_WINDOW_MS;
 
     // mtime alone isn't a reliable age signal — Codex Desktop can refresh a
     // dormant file's mtime (e.g. on focus) without the pending question
@@ -1115,7 +1213,8 @@ class CodexLogMonitor {
     // lifecycle events stay silent, while fresh token_count captures seed
     // the session-independent quota store. Head metadata was read separately
     // above so subagent/cwd classification does not depend on the tail window.
-    if (tailStart !== 0) this._applySessionMeta(sessionMeta.payload, recovered, Date.parse(sessionMeta.timestamp));
+    if (tailStart !== 0)
+      this._applySessionMeta(sessionMeta.payload, recovered, Date.parse(sessionMeta.timestamp));
     for (const line of rawLines) {
       if (!line.trim()) continue;
       this._processLine(line, recovered);
@@ -1199,9 +1298,9 @@ class CodexLogMonitor {
   _getActiveDayDirs(withinMs = ACTIVE_SESSION_WINDOW_MS, pollContext = null) {
     const now = Date.now();
     if (
-      this._activeDayDirsCache
-      && !this._activeDayWalker
-      && now - this._activeDayDirsCacheAt < 5000
+      this._activeDayDirsCache &&
+      !this._activeDayWalker &&
+      now - this._activeDayDirsCacheAt < 5000
     ) {
       return this._activeDayDirsCache;
     }
@@ -1224,7 +1323,8 @@ class CodexLogMonitor {
     const readDirectoryNames = (dir, pattern) => {
       operations += 1;
       try {
-        return fs.readdirSync(dir, { withFileTypes: true })
+        return fs
+          .readdirSync(dir, { withFileTypes: true })
           .filter((entry) => entry.isDirectory() && pattern.test(entry.name))
           .map((entry) => entry.name)
           .sort((a, b) => b.localeCompare(a));
@@ -1233,9 +1333,9 @@ class CodexLogMonitor {
       }
     };
     while (
-      !walker.complete
-      && operations < MAX_ACTIVE_DIR_DISCOVERY_ATTEMPTS_PER_POLL
-      && (!pollContext || pollContext.remainingAttempts > 0)
+      !walker.complete &&
+      operations < MAX_ACTIVE_DIR_DISCOVERY_ATTEMPTS_PER_POLL &&
+      (!pollContext || pollContext.remainingAttempts > 0)
     ) {
       if (!walker.years) {
         walker.years = readDirectoryNames(this._baseDir, /^\d{4}$/);
@@ -1274,8 +1374,9 @@ class CodexLogMonitor {
       if (!walker.files) {
         operations += 1;
         try {
-          walker.files = fs.readdirSync(dayDir)
-            .filter((file) => file.startsWith("rollout-") && file.endsWith(".jsonl"));
+          walker.files = fs
+            .readdirSync(dayDir)
+            .filter((name) => name.startsWith("rollout-") && name.endsWith(".jsonl"));
         } catch {
           walker.files = [];
         }
@@ -1337,7 +1438,8 @@ class CodexLogMonitor {
     const out = [];
     let years;
     try {
-      years = fs.readdirSync(this._baseDir, { withFileTypes: true })
+      years = fs
+        .readdirSync(this._baseDir, { withFileTypes: true })
         .filter((d) => d.isDirectory() && /^\d{4}$/.test(d.name))
         .map((d) => d.name)
         .sort((a, b) => b.localeCompare(a));
@@ -1348,20 +1450,26 @@ class CodexLogMonitor {
       const yPath = path.join(this._baseDir, y);
       let months;
       try {
-        months = fs.readdirSync(yPath, { withFileTypes: true })
+        months = fs
+          .readdirSync(yPath, { withFileTypes: true })
           .filter((d) => d.isDirectory() && /^\d{2}$/.test(d.name))
           .map((d) => d.name)
           .sort((a, b) => b.localeCompare(a));
-      } catch { continue; }
+      } catch {
+        continue;
+      }
       for (const m of months) {
         const mPath = path.join(yPath, m);
         let days;
         try {
-          days = fs.readdirSync(mPath, { withFileTypes: true })
+          days = fs
+            .readdirSync(mPath, { withFileTypes: true })
             .filter((d) => d.isDirectory() && /^\d{2}$/.test(d.name))
             .map((d) => d.name)
             .sort((a, b) => b.localeCompare(a));
-        } catch { continue; }
+        } catch {
+          continue;
+        }
         for (const d of days) {
           out.push(path.join(mPath, d));
           if (out.length >= limit) return out;
@@ -1376,27 +1484,29 @@ class CodexLogMonitor {
     const now = Date.now();
     const earlyPosition = this._readPositions.get(filePath) || null;
     if (
-      earlyPosition
-      && Number.isFinite(earlyPosition.readBackoffUntil)
-      && now < earlyPosition.readBackoffUntil
+      earlyPosition &&
+      Number.isFinite(earlyPosition.readBackoffUntil) &&
+      now < earlyPosition.readBackoffUntil
     ) {
       return { kind: "backoff", requestedBytes: 0, bytesRead: 0 };
     }
     let stat;
     try {
-      stat = pollContext && pollContext.preStat ? pollContext.preStat : readStats(fs.statSync, filePath);
+      stat =
+        pollContext && pollContext.preStat ? pollContext.preStat : readStats(fs.statSync, filePath);
     } catch {
       this._markReplayNoProgress(filePath, tracked);
       return { kind: "error", requestedBytes: 0, bytesRead: 0 };
     }
 
-    const fileIdentity = this._getFileIdentity(stat);
+    const currentFileIdentity = this._getFileIdentity(stat);
     if (tracked) {
-      const identityChanged = tracked.fileIdentity !== null
-        && fileIdentity !== null
-        && tracked.fileIdentity !== fileIdentity;
+      const identityChanged =
+        tracked.fileIdentity !== null &&
+        currentFileIdentity !== null &&
+        tracked.fileIdentity !== currentFileIdentity;
       if (identityChanged || stat.size < tracked.offset) {
-        this._rebaselineTrackedFile(filePath, tracked, stat.size, fileIdentity);
+        this._rebaselineTrackedFile(filePath, tracked, stat.size, currentFileIdentity);
         return { kind: "rebaseline", requestedBytes: 0, bytesRead: 0 };
       }
     }
@@ -1406,17 +1516,17 @@ class CodexLogMonitor {
       if (!sessionId) return { kind: "ignored", requestedBytes: 0, bytesRead: 0 };
       const retiredEntry = this._retiredTracked.get(filePath) || null;
       const savedPosition = this._readPositions.get(filePath) || null;
-      const savedOffset = savedPosition && Number.isFinite(savedPosition.offset)
-        ? savedPosition.offset
-        : null;
-      const sameFile = savedPosition
-        && savedPosition.identity !== null
-        && fileIdentity !== null
-        && savedPosition.identity === fileIdentity;
+      const savedOffset =
+        savedPosition && Number.isFinite(savedPosition.offset) ? savedPosition.offset : null;
+      const sameFile =
+        savedPosition &&
+        savedPosition.identity !== null &&
+        currentFileIdentity !== null &&
+        savedPosition.identity === currentFileIdentity;
       if (
-        sameFile
-        && Number.isFinite(savedPosition.readBackoffUntil)
-        && Date.now() < savedPosition.readBackoffUntil
+        sameFile &&
+        Number.isFinite(savedPosition.readBackoffUntil) &&
+        Date.now() < savedPosition.readBackoffUntil
       ) {
         return { kind: "backoff", requestedBytes: 0, bytesRead: 0 };
       }
@@ -1433,7 +1543,7 @@ class CodexLogMonitor {
         offset: resumeOffset,
         sessionId: "codex:" + sessionId,
         filePath,
-        fileIdentity,
+        fileIdentity: currentFileIdentity,
         cwd: retired ? retired.cwd : "",
         sessionTitle: retired ? retired.sessionTitle : null,
         reportedIndexTitle: retired ? retired.reportedIndexTitle || null : null,
@@ -1449,7 +1559,9 @@ class CodexLogMonitor {
         delegatedChild: retired ? retired.delegatedChild || null : null,
         agentPid: retired ? retired.agentPid : null,
         assistantLastOutput: retired ? retired.assistantLastOutput || null : null,
-        assistantLastOutputTruncated: retired ? retired.assistantLastOutputTruncated === true : false,
+        assistantLastOutputTruncated: retired
+          ? retired.assistantLastOutputTruncated === true
+          : false,
         contextUsage: retired ? retired.contextUsage || null : null,
         planProgress: retired ? retired.planProgress || null : null,
         planProgressTurnId: retired ? retired.planProgressTurnId || null : null,
@@ -1457,14 +1569,13 @@ class CodexLogMonitor {
         turnBoundaryOpen: retired ? retired.turnBoundaryOpen === true : false,
         codexQuota: retired ? retired.codexQuota || null : null,
         codexSparkQuota: retired ? retired.codexSparkQuota || null : null,
-        pendingUserInputs: retired && retired.pendingUserInputs instanceof Map
-          ? new Map(retired.pendingUserInputs)
-          : new Map(),
+        pendingUserInputs:
+          retired && retired.pendingUserInputs instanceof Map
+            ? new Map(retired.pendingUserInputs)
+            : new Map(),
         initializingUserInputs: isFreshAttach,
         backfilling:
-          isFreshAttach
-          && stat.size > 0
-          && stat.mtimeMs < this._startedAtMs - BACKFILL_GRACE_MS,
+          isFreshAttach && stat.size > 0 && stat.mtimeMs < this._startedAtMs - BACKFILL_GRACE_MS,
       };
       const needsReplaySlot = this._isReplayActive(tracked);
       if (needsReplaySlot && !this._admitReplayWork(filePath, fileName, tracked, stat)) {
@@ -1484,7 +1595,7 @@ class CodexLogMonitor {
       }
       if (retiredEntry) this._retiredTracked.delete(filePath);
       this._tracked.set(filePath, tracked);
-      this._readPositions.set(filePath, { offset: resumeOffset, identity: fileIdentity });
+      this._readPositions.set(filePath, { offset: resumeOffset, identity: currentFileIdentity });
     } else if (this._isReplayActive(tracked) && !this._replayWork.has(filePath)) {
       if (!this._admitReplayWork(filePath, fileName, tracked, stat)) {
         this._detachDelegatedChildOwner(tracked);
@@ -1495,10 +1606,10 @@ class CodexLogMonitor {
 
     const savedPosition = this._readPositions.get(filePath) || null;
     if (
-      savedPosition
-      && savedPosition.identity === fileIdentity
-      && Number.isFinite(savedPosition.readBackoffUntil)
-      && Date.now() < savedPosition.readBackoffUntil
+      savedPosition &&
+      savedPosition.identity === currentFileIdentity &&
+      Number.isFinite(savedPosition.readBackoffUntil) &&
+      Date.now() < savedPosition.readBackoffUntil
     ) {
       return { kind: "backoff", requestedBytes: 0, bytesRead: 0 };
     }
@@ -1512,15 +1623,16 @@ class CodexLogMonitor {
     let buf;
     let bytesRead = 0;
     let openedStat;
-    let openedIdentity = fileIdentity;
+    let openedIdentity = currentFileIdentity;
     let readLen = 0;
     const readStartOffset = tracked.offset;
     try {
       fd = fs.openSync(filePath, "r");
       openedStat = readStats(fs.fstatSync, fd);
       openedIdentity = this._getFileIdentity(openedStat);
-      const openedIdentityChanged = openedIdentity !== fileIdentity
-        && (openedIdentity !== null || fileIdentity !== null);
+      const openedIdentityChanged =
+        openedIdentity !== currentFileIdentity &&
+        (openedIdentity !== null || currentFileIdentity !== null);
       if (openedIdentityChanged || openedStat.size < tracked.offset) {
         this._rebaselineTrackedFile(filePath, tracked, openedStat.size, openedIdentity);
         return { kind: "rebaseline", requestedBytes: 0, bytesRead: 0 };
@@ -1533,9 +1645,9 @@ class CodexLogMonitor {
       }
       readLen = Math.min(unreadBytes, MAX_POLL_READ_BYTES);
       if (
-        pollContext
-        && Number.isFinite(pollContext.remainingRequestBytes)
-        && pollContext.remainingRequestBytes < readLen
+        pollContext &&
+        Number.isFinite(pollContext.remainingRequestBytes) &&
+        pollContext.remainingRequestBytes < readLen
       ) {
         return { kind: "budget", requestedBytes: 0, bytesRead: 0 };
       }
@@ -1549,7 +1661,9 @@ class CodexLogMonitor {
       return { kind: "error", requestedBytes: readLen, bytesRead: 0 };
     } finally {
       if (fd !== null) {
-        try { fs.closeSync(fd); } catch {}
+        try {
+          fs.closeSync(fd);
+        } catch {}
       }
     }
 
@@ -1562,9 +1676,10 @@ class CodexLogMonitor {
     const lastNewline = buf.lastIndexOf(0x0a);
     if (lastNewline < 0) {
       const fullRead = bytesRead === readLen;
-      const mayDiscard = buf.length > MAX_PARTIAL_BYTES
-        && fullRead
-        && (readLen === MAX_POLL_READ_BYTES || scannedToSnapshotEnd);
+      const mayDiscard =
+        buf.length > MAX_PARTIAL_BYTES &&
+        fullRead &&
+        (readLen === MAX_POLL_READ_BYTES || scannedToSnapshotEnd);
       if (mayDiscard) {
         tracked.offset += bytesRead;
         tracked.lastReadAt = Date.now();
@@ -1605,16 +1720,15 @@ class CodexLogMonitor {
 
   _admitReplayWork(filePath, fileName, tracked, stat) {
     if (this._replayWork.has(filePath)) return true;
-    const deferred = this._deferredRecent.get(filePath)
-      || this._deferredBackground.get(filePath);
+    const deferred = this._deferredRecent.get(filePath) || this._deferredBackground.get(filePath);
     const lane = Date.now() - stat.mtimeMs <= ACTIVE_SESSION_WINDOW_MS ? "recent" : "background";
     let backgroundCount = 0;
     for (const item of this._replayWork.values()) {
       if (item.lane === "background") backgroundCount += 1;
     }
     if (
-      this._replayWork.size >= MAX_REPLAY_WORK_ITEMS
-      || (lane === "background" && backgroundCount >= MAX_BACKGROUND_REPLAY_WORK_ITEMS)
+      this._replayWork.size >= MAX_REPLAY_WORK_ITEMS ||
+      (lane === "background" && backgroundCount >= MAX_BACKGROUND_REPLAY_WORK_ITEMS)
     ) {
       this._enqueueDeferred(filePath, fileName, stat, lane);
       return false;
@@ -1637,8 +1751,9 @@ class CodexLogMonitor {
   }
 
   _enqueueDeferred(filePath, fileName, stat, forcedLane = null, retry = null) {
-    const lane = forcedLane
-      || (Date.now() - stat.mtimeMs <= ACTIVE_SESSION_WINDOW_MS ? "recent" : "background");
+    const lane =
+      forcedLane ||
+      (Date.now() - stat.mtimeMs <= ACTIVE_SESSION_WINDOW_MS ? "recent" : "background");
     const queue = lane === "recent" ? this._deferredRecent : this._deferredBackground;
     const limit = lane === "recent" ? MAX_DEFERRED_RECENT_PATHS : MAX_DEFERRED_BACKGROUND_PATHS;
     const existing = queue.get(filePath);
@@ -1660,7 +1775,7 @@ class CodexLogMonitor {
     const retryLevel = Math.min(5, Math.max(0, Number(entry.retryLevel) || 0) + 1);
     const backoffMs = Math.min(
       REPLAY_RETRY_MAX_BACKOFF_MS,
-      REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (retryLevel - 1))
+      REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (retryLevel - 1)
     );
     entry.retryLevel = retryLevel;
     entry.notBefore = Date.now() + backoffMs;
@@ -1692,9 +1807,10 @@ class CodexLogMonitor {
     item.consecutiveNoProgress += 1;
     const now = Date.now();
     if (
-      item.consecutiveNoProgress < MAX_REPLAY_NO_PROGRESS_ATTEMPTS
-      || now - item.lastProgressAt < REPLAY_NO_PROGRESS_TIMEOUT_MS
-    ) return;
+      item.consecutiveNoProgress < MAX_REPLAY_NO_PROGRESS_ATTEMPTS ||
+      now - item.lastProgressAt < REPLAY_NO_PROGRESS_TIMEOUT_MS
+    )
+      return;
     this._abandonReplayAtValidatedSnapshot(filePath, tracked, item, now);
   }
 
@@ -1708,7 +1824,7 @@ class CodexLogMonitor {
     const retryLevel = Math.min(5, Number(previous.readBackoffLevel) + 1);
     const backoffMs = Math.min(
       REPLAY_RETRY_MAX_BACKOFF_MS,
-      REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (retryLevel - 1))
+      REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (retryLevel - 1)
     );
     this._readPositions.set(filePath, {
       offset: tracked && Number.isFinite(tracked.offset) ? tracked.offset : previous.offset,
@@ -1727,7 +1843,7 @@ class CodexLogMonitor {
     );
     const backoffMs = Math.min(
       REPLAY_RETRY_MAX_BACKOFF_MS,
-      REPLAY_RETRY_BASE_BACKOFF_MS * (2 ** (retryLevel - 1))
+      REPLAY_RETRY_BASE_BACKOFF_MS * 2 ** (retryLevel - 1)
     );
     if (!item.hasValidatedSnapshot) {
       this._clearUnpublishedReplayState(tracked);
@@ -1738,11 +1854,17 @@ class CodexLogMonitor {
       // the provisional offset ledger would make the retry look like a
       // completed reattach and bypass initialization/replay admission.
       this._readPositions.delete(filePath);
-      this._enqueueDeferred(filePath, item.fileName, {
-        mtimeMs: Date.now(),
-        dev: 0,
-        ino: 0,
-      }, item.lane, { notBefore: now + backoffMs, retryLevel });
+      this._enqueueDeferred(
+        filePath,
+        item.fileName,
+        {
+          mtimeMs: Date.now(),
+          dev: 0,
+          ino: 0,
+        },
+        item.lane,
+        { notBefore: now + backoffMs, retryLevel }
+      );
       return;
     }
     this._clearUnpublishedReplayState(tracked);
@@ -1767,7 +1889,8 @@ class CodexLogMonitor {
     if (tracked.backfilling && tracked.delegatedChild) {
       // A discarded replay has not earned a parent projection. Do not reset a
       // shared child's newer live turn learned from another rollout file.
-      if (!tracked.delegatedChild.publishedTurnId && tracked.delegatedChild.owners.size <= 1) tracked.delegatedChild.turnId = null;
+      if (!tracked.delegatedChild.publishedTurnId && tracked.delegatedChild.owners.size <= 1)
+        tracked.delegatedChild.turnId = null;
     }
     if (tracked.initializingUserInputs && tracked.pendingUserInputs instanceof Map) {
       tracked.pendingUserInputs.clear();
@@ -1822,20 +1945,26 @@ class CodexLogMonitor {
     } catch {
       return; // corrupted line, skip
     }
-    if (obj.type === "session_meta" && !matchesSessionMetaIdentity(obj.payload, tracked.sessionId)) return;
-    const parsedOccurredAt = obj && typeof obj.timestamp === "string"
-      ? Date.parse(obj.timestamp)
-      : NaN;
+    if (obj.type === "session_meta" && !matchesSessionMetaIdentity(obj.payload, tracked.sessionId))
+      return;
+    const parsedOccurredAt =
+      obj && typeof obj.timestamp === "string" ? Date.parse(obj.timestamp) : NaN;
     const delegated = tracked.delegatedChild;
     // Proven delegated files may embed parent history after their own header.
     // Do not let that history seed the child's ordinary turn/question/plan
     // bookkeeping either. Roots and legacy headers without a birth stay on
     // their established replay path; no wall-clock birth is invented.
-    if (obj.type !== "session_meta" && delegated && !delegated.invalid
-      && Number.isSafeInteger(parsedOccurredAt)
-      && ((Number.isSafeInteger(delegated.bornAt) && parsedOccurredAt < delegated.bornAt)
-        || parsedOccurredAt > this._delegatedNow() + 1500)) return;
-    if (tracked.delegatedChild && !tracked.delegatedChild.invalid) tracked.delegatedChild.owners.add(tracked);
+    if (
+      obj.type !== "session_meta" &&
+      delegated &&
+      !delegated.invalid &&
+      Number.isSafeInteger(parsedOccurredAt) &&
+      ((Number.isSafeInteger(delegated.bornAt) && parsedOccurredAt < delegated.bornAt) ||
+        parsedOccurredAt > this._delegatedNow() + 1500)
+    )
+      return;
+    if (tracked.delegatedChild && !tracked.delegatedChild.invalid)
+      tracked.delegatedChild.owners.add(tracked);
 
     const type = obj.type;
     const payload = obj.payload;
@@ -1861,9 +1990,10 @@ class CodexLogMonitor {
       tracked.activeTurnId = null;
       tracked.turnBoundaryOpen = false;
     };
-    const rawToolUseId = payload && typeof payload === "object"
-      ? (payload.call_id || payload.tool_use_id || payload.id)
-      : null;
+    const rawToolUseId =
+      payload && typeof payload === "object"
+        ? payload.call_id || payload.tool_use_id || payload.id
+        : null;
     const turnExtra = {
       ...(effectiveTurnId ? { turnId: effectiveTurnId, recapDedupeId: effectiveTurnId } : {}),
       ...(Number.isFinite(parsedOccurredAt) ? { recapOccurredAt: parsedOccurredAt } : {}),
@@ -1888,8 +2018,12 @@ class CodexLogMonitor {
     // phase the startup snapshot admitted. A live postboot one is ordinary
     // auto-review work, matching monitors without a host boundary.
     const afterBoot = this._isAfterHostBoot(parsedOccurredAt);
-    if (this._bootTimeMs !== null && key === "event_msg:guardian_assessment"
-      && (this._isReplayActive(tracked) || !afterBoot)) return;
+    if (
+      this._bootTimeMs !== null &&
+      key === "event_msg:guardian_assessment" &&
+      (this._isReplayActive(tracked) || !afterBoot)
+    )
+      return;
     if (!afterBoot && key !== "event_msg:token_count") {
       // An optional delegated-turn observer may keep private start/terminal
       // order for a real continuation after boot. It must not publish history.
@@ -1908,9 +2042,15 @@ class CodexLogMonitor {
       finishTurnTerminal();
       return;
     }
-    if (afterBoot && key !== "event_msg:guardian_assessment" && Number.isFinite(parsedOccurredAt)
-      && (MODEL_PROGRESS_EVENTS.has(key) || (this._config.logEventMap[key] != null
-        && key !== "event_msg:token_count" && type !== "session_meta"))) {
+    if (
+      afterBoot &&
+      key !== "event_msg:guardian_assessment" &&
+      Number.isFinite(parsedOccurredAt) &&
+      (MODEL_PROGRESS_EVENTS.has(key) ||
+        (this._config.logEventMap[key] != null &&
+          key !== "event_msg:token_count" &&
+          type !== "session_meta"))
+    ) {
       tracked.bootActivityAt = parsedOccurredAt;
     }
 
@@ -1926,7 +2066,12 @@ class CodexLogMonitor {
     // storms on app restart from driving stale state transitions.
     if (obj && typeof obj.timestamp === "string") {
       const ts = Date.parse(obj.timestamp);
-      if (afterBoot && !tracked.backfilling && Number.isFinite(ts) && ts < this._startedAtMs - 1500) {
+      if (
+        afterBoot &&
+        !tracked.backfilling &&
+        Number.isFinite(ts) &&
+        ts < this._startedAtMs - 1500
+      ) {
         finishTurnTerminal();
         return;
       }
@@ -1935,8 +2080,15 @@ class CodexLogMonitor {
     // A separate child-own fence. Never send a child's turn id through the
     // parent's ordinary state callback/official-hook arbitration.
     const child = tracked.delegatedChild;
-    const childPhase = observeDelegatedChild(child, key, recordTurnId || child?.turnId, parsedOccurredAt, this._delegatedNow());
-    if (childPhase && !tracked.backfilling) this._publishDelegatedChild(child, childPhase, parsedOccurredAt, childPhase === "stop");
+    const childPhase = observeDelegatedChild(
+      child,
+      key,
+      recordTurnId || child?.turnId,
+      parsedOccurredAt,
+      this._delegatedNow()
+    );
+    if (childPhase && !tracked.backfilling)
+      this._publishDelegatedChild(child, childPhase, parsedOccurredAt, childPhase === "stop");
 
     // A new turn invalidates the previous checklist. A terminal response does
     // not imply that every declared plan step completed.
@@ -1971,27 +2123,22 @@ class CodexLogMonitor {
       // other's newer one.
       const quotaReport = isFreshCodexQuotaTimestamp(obj && obj.timestamp)
         ? resolveCodexRateLimitReport(payload, {
-          capturedAt: Date.parse(obj.timestamp),
-          providerHint: tracked.codexQuotaProviderHint,
-        })
+            capturedAt: Date.parse(obj.timestamp),
+            providerHint: tracked.codexQuotaProviderHint,
+          })
         : null;
-      const quotaExtra = quotaReport
-        ? { [quotaReport.providerKey]: quotaReport.quota }
-        : null;
+      const quotaExtra = quotaReport ? { [quotaReport.providerKey]: quotaReport.quota } : null;
       if (quotaReport) tracked[quotaReport.providerKey] = quotaReport.quota;
       if ((contextUsage || quotaReport) && !tracked.backfilling) {
         // token_count is a metadata refresh, not a turn boundary: Codex
         // Desktop rewrites it on focus long after a session went idle. Never
         // replay one-shot states such as attention (#535).
-        const carry = SUSTAINED_ACTIVE_STATES.has(tracked.lastState)
-          ? tracked.lastState
-          : "idle";
+        const carry = SUSTAINED_ACTIVE_STATES.has(tracked.lastState) ? tracked.lastState : "idle";
         // Quota is attached ONLY to the emission of the event that captured
         // it (plus the backfill snapshot) — never re-attached from the
         // per-session cache on ordinary lifecycle events, which would keep
         // replaying a session's last-seen value as if it were a new report.
-        this._emitStateChange(tracked, carry, key,
-          quotaExtra);
+        this._emitStateChange(tracked, carry, key, quotaExtra);
       }
       return;
     }
@@ -2006,12 +2153,22 @@ class CodexLogMonitor {
     const map = this._config.logEventMap;
     const state = map[key];
     if (state === undefined) {
-      this._emitLiveActivity(tracked, key, turnExtra, MODEL_PROGRESS_EVENTS.has(key) ? tracked.lastState : null);
+      this._emitLiveActivity(
+        tracked,
+        key,
+        turnExtra,
+        MODEL_PROGRESS_EVENTS.has(key) ? tracked.lastState : null
+      );
       finishTurnTerminal();
       return; // unmapped event, skip
     }
     if (state === null) {
-      this._emitLiveActivity(tracked, key, turnExtra, MODEL_PROGRESS_EVENTS.has(key) ? tracked.lastState : null);
+      this._emitLiveActivity(
+        tracked,
+        key,
+        turnExtra,
+        MODEL_PROGRESS_EVENTS.has(key) ? tracked.lastState : null
+      );
       finishTurnTerminal();
       return; // explicitly ignored
     }
@@ -2023,9 +2180,10 @@ class CodexLogMonitor {
       tracked.assistantLastOutput = null;
       tracked.assistantLastOutputTruncated = false;
     }
-    const isToolBoundary = key === "response_item:function_call"
-      || key === "response_item:custom_tool_call"
-      || key === "response_item:web_search_call";
+    const isToolBoundary =
+      key === "response_item:function_call" ||
+      key === "response_item:custom_tool_call" ||
+      key === "response_item:web_search_call";
     if (isToolBoundary) {
       tracked.hadToolUse = true;
     }
@@ -2035,7 +2193,9 @@ class CodexLogMonitor {
     if (state === "codex-turn-end") {
       const resolved = this._isTrackedSubagent(tracked)
         ? "idle"
-        : (tracked.hadToolUse || !!tracked.assistantLastOutput ? "attention" : "idle");
+        : tracked.hadToolUse || !!tracked.assistantLastOutput
+          ? "attention"
+          : "idle";
       tracked.hadToolUse = false;
       tracked.lastState = resolved;
       // task_complete means the turn that asked is over — any question still
@@ -2095,7 +2255,10 @@ class CodexLogMonitor {
       if (ancestors.has(ancestor)) {
         for (const id of ancestors) {
           const member = this._delegatedChildren.get(id);
-          if (member) { this._releaseDelegatedChild(member); member.invalid = true; }
+          if (member) {
+            this._releaseDelegatedChild(member);
+            member.invalid = true;
+          }
         }
         parentId = null;
         break;
@@ -2120,28 +2283,43 @@ class CodexLogMonitor {
           oldest.invalid = true;
           this._delegatedChildren.delete(id);
         }
-        child = { parentId, childId, turnId: null, publishedTurnId: null,
+        child = {
+          parentId,
+          childId,
+          turnId: null,
+          publishedTurnId: null,
           parentEndedAt: this._delegatedParentEnds.get(parentId) || null,
-          lastActivityAt: 0, closed: new Set(), owners: new Set() };
+          lastActivityAt: 0,
+          closed: new Set(),
+          owners: new Set(),
+        };
         this._delegatedChildren.set(childId, child);
       }
       tracked.delegatedChild = child;
     }
     if (tracked.delegatedChild) tracked.delegatedChild.owners.add(tracked);
-    if (tracked.delegatedChild && Object.prototype.hasOwnProperty.call(payload, "id")
-      && Number.isSafeInteger(occurredAt) && occurredAt <= this._delegatedNow() + 1500) {
+    if (
+      tracked.delegatedChild &&
+      Object.prototype.hasOwnProperty.call(payload, "id") &&
+      Number.isSafeInteger(occurredAt) &&
+      occurredAt <= this._delegatedNow() + 1500
+    ) {
       // A fork can embed its parent's entire rollout after its own header.
       // Only the child's identified header establishes the delegated cutoff;
       // missing/invalid timestamps retain legacy behavior without a fake now.
       const child = tracked.delegatedChild;
-      child.bornAt = Number.isSafeInteger(child.bornAt) ? Math.min(child.bornAt, occurredAt) : occurredAt;
+      child.bornAt = Number.isSafeInteger(child.bornAt)
+        ? Math.min(child.bornAt, occurredAt)
+        : occurredAt;
     }
-    tracked.codexOriginator = typeof payload.originator === "string" && payload.originator.trim()
-      ? payload.originator.trim()
-      : tracked.codexOriginator;
-    tracked.codexSource = typeof payload.source === "string" && payload.source.trim()
-      ? payload.source.trim()
-      : tracked.codexSource;
+    tracked.codexOriginator =
+      typeof payload.originator === "string" && payload.originator.trim()
+        ? payload.originator.trim()
+        : tracked.codexOriginator;
+    tracked.codexSource =
+      typeof payload.source === "string" && payload.source.trim()
+        ? payload.source.trim()
+        : tracked.codexSource;
     const role = this._classifier.registerSession(tracked.sessionId, { sessionMeta: payload });
     if (role === "subagent") tracked.isSubagent = true;
     else if (role === "root") tracked.isSubagent = false;
@@ -2233,11 +2411,15 @@ class CodexLogMonitor {
       try {
         const cmd = fs.readFileSync(`/proc/${pid}/cmdline`, "utf8");
         if (!cmd.includes("codex")) continue;
-      } catch { continue; }
+      } catch {
+        continue;
+      }
       let fds;
       try {
         fds = fs.readdirSync(`/proc/${pid}/fd`);
-      } catch { continue; }
+      } catch {
+        continue;
+      }
       for (const fd of fds) {
         try {
           const target = fs.readlinkSync(`/proc/${pid}/fd/${fd}`);
@@ -2252,14 +2434,16 @@ class CodexLogMonitor {
     if (this._tracked.size <= maxSize) return;
     const byAge = (a, b) => (a[1].lastEventTime || 0) - (b[1].lastEventTime || 0);
     const neverEmitted = [...this._tracked.entries()]
-      .filter(([filePath, tracked]) => (
-        tracked && !tracked.hasEmittedState && !this._replayWork.has(filePath)
-      ))
+      .filter(
+        ([filePath, tracked]) =>
+          tracked && !tracked.hasEmittedState && !this._replayWork.has(filePath)
+      )
       .sort(byAge);
     const emitted = [...this._tracked.entries()]
-      .filter(([filePath, tracked]) => (
-        tracked && tracked.hasEmittedState && !this._replayWork.has(filePath)
-      ))
+      .filter(
+        ([filePath, tracked]) =>
+          tracked && tracked.hasEmittedState && !this._replayWork.has(filePath)
+      )
       .sort(byAge);
     for (const [filePath, tracked] of [...neverEmitted, ...emitted]) {
       if (this._tracked.size <= maxSize) break;
@@ -2298,9 +2482,8 @@ class CodexLogMonitor {
       turnBoundaryOpen: tracked.turnBoundaryOpen === true,
       codexQuota: tracked.codexQuota || null,
       codexSparkQuota: tracked.codexSparkQuota || null,
-      pendingUserInputs: tracked.pendingUserInputs instanceof Map
-        ? new Map(tracked.pendingUserInputs)
-        : new Map(),
+      pendingUserInputs:
+        tracked.pendingUserInputs instanceof Map ? new Map(tracked.pendingUserInputs) : new Map(),
     });
     while (this._retiredTracked.size > MAX_RETIRED_TRACKED_FILES) {
       const oldest = this._retiredTracked.keys().next().value;
@@ -2310,8 +2493,11 @@ class CodexLogMonitor {
 
   _emitBackfillSnapshot(tracked) {
     const child = tracked.delegatedChild;
-    if (child && child.turnId
-      && this._delegatedNow() - child.lastActivityAt <= CHILD_ACTIVITY_TTL_MS) {
+    if (
+      child &&
+      child.turnId &&
+      this._delegatedNow() - child.lastActivityAt <= CHILD_ACTIVITY_TTL_MS
+    ) {
       this._publishDelegatedChild(child, "start", child.lastActivityAt);
     }
     // The backfill snapshot is the one non-capture emission that carries the
@@ -2340,9 +2526,9 @@ class CodexLogMonitor {
     // (_emitUserInputRequest no-ops for them) — skipping their snapshot too
     // would leave them with no state at all, so only root sessions qualify.
     if (
-      !this._isTrackedSubagent(tracked)
-      && tracked.pendingUserInputs instanceof Map
-      && tracked.pendingUserInputs.size > 0
+      !this._isTrackedSubagent(tracked) &&
+      tracked.pendingUserInputs instanceof Map &&
+      tracked.pendingUserInputs.size > 0
     ) {
       // The question callback does not carry account quota. Seed the
       // session-independent store without replaying the sustained state.
@@ -2358,17 +2544,12 @@ class CodexLogMonitor {
       }
       return;
     }
-    this._emitStateChange(
-      tracked,
-      snapshotState,
-      tracked.lastStateEvent || "session_meta",
-      {
-        ...(hasQuota ? quotaExtra : {}),
-        syntheticBackfill: true,
-        turnBoundaryOpen: tracked.turnBoundaryOpen === true,
-        ...(tracked.activeTurnId ? { turnId: tracked.activeTurnId } : {}),
-      }
-    );
+    this._emitStateChange(tracked, snapshotState, tracked.lastStateEvent || "session_meta", {
+      ...(hasQuota ? quotaExtra : {}),
+      syntheticBackfill: true,
+      turnBoundaryOpen: tracked.turnBoundaryOpen === true,
+      ...(tracked.activeTurnId ? { turnId: tracked.activeTurnId } : {}),
+    });
   }
 
   _processCodexUserInputRecord(obj, tracked, turnExtra = {}) {
@@ -2410,7 +2591,7 @@ class CodexLogMonitor {
         source: "function-call-output",
         // Correlate to the original request, not a newer active turn that may
         // already have started before this output is drained from the file.
-        turnId: request.activity && request.activity.turnId || null,
+        turnId: (request.activity && request.activity.turnId) || null,
         recapOccurredAt: turnExtra.recapOccurredAt ?? null,
         userInputReplay: this._isUserInputReplay(tracked, turnExtra),
       });
@@ -2419,9 +2600,11 @@ class CodexLogMonitor {
   }
 
   _isUserInputReplay(tracked, extra) {
-    return !!(tracked.backfilling || tracked.initializingUserInputs)
-      || !Number.isSafeInteger(extra.recapOccurredAt)
-      || extra.recapOccurredAt < this._startedAtMs - 1500;
+    return (
+      !!(tracked.backfilling || tracked.initializingUserInputs) ||
+      !Number.isSafeInteger(extra.recapOccurredAt) ||
+      extra.recapOccurredAt < this._startedAtMs - 1500
+    );
   }
 
   // Drop any request_user_input still open for this session because its
@@ -2453,9 +2636,12 @@ class CodexLogMonitor {
 
   _emitUserInputRequest(tracked, request) {
     if (!this._onUserInputRequest || this._isTrackedSubagent(tracked)) return;
-    if (!this._isAfterHostBoot(request.activity?.recapOccurredAt ?? request._bootOccurredAt)) return;
+    if (!this._isAfterHostBoot(request.activity?.recapOccurredAt ?? request._bootOccurredAt))
+      return;
     const agentPid = this._resolveTrackedAgentPid(tracked);
-    const questionTurnId = normalizeCodexTurnId(request && request.activity && request.activity.turnId);
+    const questionTurnId = normalizeCodexTurnId(
+      request && request.activity && request.activity.turnId
+    );
     const planTurnId = normalizeCodexTurnId(tracked.planProgressTurnId);
     this._onUserInputRequest(tracked.sessionId, request, {
       ...(request.activity || { userInputReplay: true }),
@@ -2475,7 +2661,11 @@ class CodexLogMonitor {
   }
 
   _assistantOutputExtra(tracked) {
-    if (!tracked || typeof tracked.assistantLastOutput !== "string" || !tracked.assistantLastOutput) {
+    if (
+      !tracked ||
+      typeof tracked.assistantLastOutput !== "string" ||
+      !tracked.assistantLastOutput
+    ) {
       return null;
     }
     return {
@@ -2500,9 +2690,10 @@ class CodexLogMonitor {
 
   _isTrackedSubagent(tracked) {
     if (!tracked) return false;
-    const role = this._classifier && typeof this._classifier.classify === "function"
-      ? this._classifier.classify(tracked.sessionId)
-      : "unknown";
+    const role =
+      this._classifier && typeof this._classifier.classify === "function"
+        ? this._classifier.classify(tracked.sessionId)
+        : "unknown";
     if (role === "subagent") {
       tracked.isSubagent = true;
       return true;
@@ -2523,9 +2714,16 @@ class CodexLogMonitor {
 
   _observePreBootDelegatedTurn(tracked, key, turnId, at) {
     const child = tracked?.delegatedChild;
-    if (!Number.isFinite(this._bootTimeMs) || !Number.isSafeInteger(at) || at >= this._bootTimeMs
-      || !child || child.invalid || (Number.isSafeInteger(child.bornAt) && at < child.bornAt)
-      || !["event_msg:task_started", "event_msg:task_complete", "event_msg:turn_aborted"].includes(key)) return null;
+    if (
+      !Number.isFinite(this._bootTimeMs) ||
+      !Number.isSafeInteger(at) ||
+      at >= this._bootTimeMs ||
+      !child ||
+      child.invalid ||
+      (Number.isSafeInteger(child.bornAt) && at < child.bornAt) ||
+      !["event_msg:task_started", "event_msg:task_complete", "event_msg:turn_aborted"].includes(key)
+    )
+      return null;
     // Only retain the child's own lifecycle ordering before the host boot
     // boundary. This never publishes activity or grants postboot freshness;
     // genuine new model/tool progress must still pass the normal live path.
@@ -2539,11 +2737,19 @@ class CodexLogMonitor {
     let refreshed = 0;
     for (const child of this._delegatedChildren.values()) {
       const at = child.lastActivityAt;
-      if (child.parentId !== parentId || child.invalid || !child.owners.size
-        || !child.turnId || child.closed.has(child.turnId)
-        || (child.parentEndedAt && child.latestStartAt <= child.parentEndedAt)
-        || !Number.isSafeInteger(at) || at > now + 1500 || now - at > CHILD_ACTIVITY_TTL_MS
-        || (Number.isFinite(this._bootTimeMs) && at < this._bootTimeMs)) continue;
+      if (
+        child.parentId !== parentId ||
+        child.invalid ||
+        !child.owners.size ||
+        !child.turnId ||
+        child.closed.has(child.turnId) ||
+        (child.parentEndedAt && child.latestStartAt <= child.parentEndedAt) ||
+        !Number.isSafeInteger(at) ||
+        at > now + 1500 ||
+        now - at > CHILD_ACTIVITY_TTL_MS ||
+        (Number.isFinite(this._bootTimeMs) && at < this._bootTimeMs)
+      )
+        continue;
       // The parent row may have been recovered after state-side presentation
       // was lost. Reassert only this proven open child generation, preserving
       // its real activity time. Repeated starts are idempotent in presentation;
@@ -2551,7 +2757,10 @@ class CodexLogMonitor {
       child.publishedTurnId = child.turnId;
       this._publishedChildren.add(child);
       this._onSubagentActivity(parentId, {
-        childId: child.childId, turnId: child.turnId, phase: "start", occurredAt: at,
+        childId: child.childId,
+        turnId: child.turnId,
+        phase: "start",
+        occurredAt: at,
       });
       refreshed++;
     }
@@ -2564,9 +2773,11 @@ class CodexLogMonitor {
     // A turn completion owns only this child's exact open generation. In
     // particular, an id-less/late official Stop cannot end a newer child turn
     // or any of the completing parent's independently running children.
-    if (!child || child.invalid || !turn || child.turnId !== turn || child.closed.has(turn)) return false;
+    if (!child || child.invalid || !turn || child.turnId !== turn || child.closed.has(turn))
+      return false;
     const now = this._delegatedNow();
-    if (observeDelegatedChild(child, "event_msg:task_complete", turn, now, now) !== "stop") return false;
+    if (observeDelegatedChild(child, "event_msg:task_complete", turn, now, now) !== "stop")
+      return false;
     for (const owner of child.owners) {
       if (owner.activeTurnId !== turn) continue;
       owner.activeTurnId = null;
@@ -2596,7 +2807,8 @@ class CodexLogMonitor {
     // cannot reopen the ended generation after the visible parent reappears.
     this._delegatedParentEnds.delete(parentId);
     this._delegatedParentEnds.set(parentId, endedAt);
-    while (this._delegatedParentEnds.size > 200) this._delegatedParentEnds.delete(this._delegatedParentEnds.keys().next().value);
+    while (this._delegatedParentEnds.size > 200)
+      this._delegatedParentEnds.delete(this._delegatedParentEnds.keys().next().value);
     for (const child of this._delegatedChildren.values()) {
       if (child.parentId !== parentId) continue;
       child.parentEndedAt = endedAt;
@@ -2623,7 +2835,11 @@ class CodexLogMonitor {
       child.publishedTurnId = turnId;
       this._publishedChildren.add(child);
     }
-    this._onSubagentActivity(child.parentId, { childId: child.childId, turnId, phase, occurredAt,
+    this._onSubagentActivity(child.parentId, {
+      childId: child.childId,
+      turnId,
+      phase,
+      occurredAt,
       ...(terminal ? { terminal: true } : {}),
     });
     if (phase === "stop") {
@@ -2633,7 +2849,8 @@ class CodexLogMonitor {
   }
 
   _releaseDelegatedChild(child, terminal = false) {
-    if (child && child.publishedTurnId) this._publishDelegatedChild(child, "stop", this._delegatedNow(), terminal);
+    if (child && child.publishedTurnId)
+      this._publishDelegatedChild(child, "stop", this._delegatedNow(), terminal);
   }
 
   _emitStateChange(tracked, state, event, extra = null) {
@@ -2643,12 +2860,14 @@ class CodexLogMonitor {
     const agentPid = this._resolveTrackedAgentPid(tracked);
     this._onStateChange(tracked.sessionId, state, event, {
       cwd: tracked.cwd,
-      sourcePid: extra && Object.prototype.hasOwnProperty.call(extra, "sourcePid")
-        ? extra.sourcePid
-        : agentPid,
-      agentPid: extra && Object.prototype.hasOwnProperty.call(extra, "agentPid")
-        ? extra.agentPid
-        : agentPid,
+      sourcePid:
+        extra && Object.prototype.hasOwnProperty.call(extra, "sourcePid")
+          ? extra.sourcePid
+          : agentPid,
+      agentPid:
+        extra && Object.prototype.hasOwnProperty.call(extra, "agentPid")
+          ? extra.agentPid
+          : agentPid,
       transcriptPath: tracked.filePath,
       sessionTitle: tracked.sessionTitle,
       codexOriginator: tracked.codexOriginator || null,
@@ -2656,15 +2875,24 @@ class CodexLogMonitor {
       ...this._withTrackedSessionMetadata(tracked, extra),
       headless: this._isTrackedSubagent(tracked)
         ? true
-        : (extra && Object.prototype.hasOwnProperty.call(extra, "headless") ? extra.headless : undefined),
+        : extra && Object.prototype.hasOwnProperty.call(extra, "headless")
+          ? extra.headless
+          : undefined,
     });
   }
 
   _emitLiveActivity(tracked, event, extra, state) {
-    if (!this._onActivity || !tracked || this._isReplayActive(tracked)
-      || !tracked.turnBoundaryOpen || !SUSTAINED_ACTIVE_STATES.has(state)
-      || !extra || !Number.isSafeInteger(extra.recapOccurredAt)
-      || !this._isAfterHostBoot(extra.recapOccurredAt)) return;
+    if (
+      !this._onActivity ||
+      !tracked ||
+      this._isReplayActive(tracked) ||
+      !tracked.turnBoundaryOpen ||
+      !SUSTAINED_ACTIVE_STATES.has(state) ||
+      !extra ||
+      !Number.isSafeInteger(extra.recapOccurredAt) ||
+      !this._isAfterHostBoot(extra.recapOccurredAt)
+    )
+      return;
     this._onActivity(tracked.sessionId, state, event, {
       turnId: extra.turnId || null,
       recapOccurredAt: extra.recapOccurredAt,
@@ -2674,8 +2902,9 @@ class CodexLogMonitor {
   }
 
   _isAfterHostBoot(occurredAt) {
-    return this._bootTimeMs === null
-      || (Number.isFinite(occurredAt) && occurredAt >= this._bootTimeMs);
+    return (
+      this._bootTimeMs === null || (Number.isFinite(occurredAt) && occurredAt >= this._bootTimeMs)
+    );
   }
 }
 

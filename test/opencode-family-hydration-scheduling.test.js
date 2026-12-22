@@ -29,12 +29,18 @@ before(async () => {
   delete globalThis.Bun;
   const runtimeDir = path.join(TEMP_DIR, ".clawd");
   fs.mkdirSync(runtimeDir, { mode: 0o700 });
-  fs.writeFileSync(path.join(runtimeDir, "runtime.json"), JSON.stringify({
-    app: "clawd-on-desk", port: 23333, ownerPid: process.pid,
-  }), { mode: 0o600 });
-  ({ createOpencodeFamilyPlugin } = await import(pathToFileURL(
-    path.join(__dirname, "..", "hooks", "opencode-family-plugin", "core.mjs")
-  ).href));
+  fs.writeFileSync(
+    path.join(runtimeDir, "runtime.json"),
+    JSON.stringify({
+      app: "clawd-on-desk",
+      port: 23333,
+      ownerPid: process.pid,
+    }),
+    { mode: 0o600 }
+  );
+  ({ createOpencodeFamilyPlugin } = await import(
+    pathToFileURL(path.join(__dirname, "..", "hooks", "opencode-family-plugin", "core.mjs")).href
+  ));
 });
 
 after(async () => {
@@ -49,20 +55,33 @@ after(async () => {
 function deferred() {
   let resolve;
   let reject;
-  const promise = new Promise((yes, no) => { resolve = yes; reject = no; });
+  const promise = new Promise((yes, no) => {
+    resolve = yes;
+    reject = no;
+  });
   return { promise, resolve, reject };
 }
 
 function history(id, used = 320) {
-  return { info: {
-    id: `msg_${id}`, sessionID: id, role: "assistant",
-    time: { created: 1, completed: 2 }, providerID: "fixture", modelID: "model",
-    tokens: { input: used },
-  }, parts: [] };
+  return {
+    info: {
+      id: `msg_${id}`,
+      sessionID: id,
+      role: "assistant",
+      time: { created: 1, completed: 2 },
+      providerID: "fixture",
+      modelID: "model",
+      tokens: { input: used },
+    },
+    parts: [],
+  };
 }
 
 const key = (id) => makeSessionKey({ profileId: "local", rawSessionId: `opencode:${id}` });
-const status = (id) => ({ type: "session.status", properties: { sessionID: id, status: { type: "busy" } } });
+const status = (id) => ({
+  type: "session.status",
+  properties: { sessionID: id, status: { type: "busy" } },
+});
 const select = (id) => ({ type: "tui.session.select", properties: { sessionID: id } });
 
 async function settle(plugin) {
@@ -76,15 +95,33 @@ async function flushTurns() {
   for (let i = 0; i < 40; i++) await new Promise((resolve) => setImmediate(resolve));
 }
 
-async function setup(t, { list, messages = async ({ path: p }) => ({ data: [history(p.id)] }) } = {}) {
+async function setup(
+  t,
+  { list, messages = async ({ path: p }) => ({ data: [history(p.id)] }) } = {}
+) {
   const noop = () => {};
   const ctx = {
-    lang: "en", theme, doNotDisturb: false, miniTransitioning: false, miniMode: false,
-    mouseOverPet: false, idlePaused: false, forceEyeResend: false, eyePauseUntil: 0,
-    mouseStillSince: Date.now(), playSound: noop, sendToRenderer: noop, syncHitWin: noop,
-    sendToHitWin: noop, buildContextMenu: noop, buildTrayMenu: noop, pendingPermissions: [],
-    getCursorScreenPoint: () => ({ x: 0, y: 0 }), isAgentEnabled: () => true,
-    permLog: noop, resolvePermissionEntry: noop,
+    lang: "en",
+    theme,
+    doNotDisturb: false,
+    miniTransitioning: false,
+    miniMode: false,
+    mouseOverPet: false,
+    idlePaused: false,
+    forceEyeResend: false,
+    eyePauseUntil: 0,
+    mouseStillSince: Date.now(),
+    playSound: noop,
+    sendToRenderer: noop,
+    syncHitWin: noop,
+    sendToHitWin: noop,
+    buildContextMenu: noop,
+    buildTrayMenu: noop,
+    pendingPermissions: [],
+    getCursorScreenPoint: () => ({ x: 0, y: 0 }),
+    isAgentEnabled: () => true,
+    permLog: noop,
+    resolvePermissionEntry: noop,
   };
   const api = initState(ctx);
   Object.assign(ctx, api);
@@ -103,24 +140,41 @@ async function setup(t, { list, messages = async ({ path: p }) => ({ data: [hist
       let code;
       let headers;
       const res = {
-        writeHead(statusCode, values) { code = statusCode; headers = values; },
+        writeHead(statusCode, values) {
+          code = statusCode;
+          headers = values;
+        },
         end() {
           record.status = code;
-          record.accepted = headers["X-Clawd-Metadata-Accepted"] === "1"
-            || headers["x-clawd-metadata-accepted"] === "1";
+          record.accepted =
+            headers["X-Clawd-Metadata-Accepted"] === "1" ||
+            headers["x-clawd-metadata-accepted"] === "1";
           resolve({ status: code, headers: new Headers(headers), text: async () => "" });
         },
       };
       handleStatePost(req, res, {
-        ctx, createRequestHookRecorder: () => ({
-          acceptedUnlessDnd: noop, droppedByDisabled: noop, droppedByDnd: noop,
-          droppedInvalidAgent: noop, droppedUnsupported: noop,
-        }), shouldDropForDnd: () => false, codexOfficialTurns: new Map(), isWinHost: false,
+        ctx,
+        createRequestHookRecorder: () => ({
+          acceptedUnlessDnd: noop,
+          droppedByDisabled: noop,
+          droppedByDnd: noop,
+          droppedInvalidAgent: noop,
+          droppedUnsupported: noop,
+        }),
+        shouldDropForDnd: () => false,
+        codexOfficialTurns: new Map(),
+        isWinHost: false,
       });
-      setImmediate(() => { req.emit("data", Buffer.from(options.body)); req.emit("end"); });
+      setImmediate(() => {
+        req.emit("data", Buffer.from(options.body));
+        req.emit("end");
+      });
     });
     const gate = responseGates.find((candidate) => candidate.match(record));
-    if (gate) { gate.match = () => false; await gate.promise; }
+    if (gate) {
+      gate.match = () => false;
+      await gate.promise;
+    }
     return response;
   };
   const client = {
@@ -130,16 +184,24 @@ async function setup(t, { list, messages = async ({ path: p }) => ({ data: [hist
         queries.push(options);
         active++;
         peak = Math.max(peak, active);
-        try { return await messages(options); } finally { active--; }
+        try {
+          return await messages(options);
+        } finally {
+          active--;
+        }
       },
-      ...(list ? { list: async () => typeof list === "function" ? list() : ({ data: list }) } : {}),
+      ...(list ? { list: async () => (typeof list === "function" ? list() : { data: list }) } : {}),
     },
-    provider: { list: async () => ({ data: { all: [
-      { id: "fixture", models: { model: { limit: { context: 1000 } } } },
-    ] } }) },
+    provider: {
+      list: async () => ({
+        data: { all: [{ id: "fixture", models: { model: { limit: { context: 1000 } } } }] },
+      }),
+    },
   };
   const plugin = createOpencodeFamilyPlugin({
-    agentId: "opencode", hookSource: "opencode-plugin", sessionIdPrefix: "opencode:",
+    agentId: "opencode",
+    hookSource: "opencode-plugin",
+    sessionIdPrefix: "opencode:",
     logFileName: "opencode-plugin.log",
   });
   const hooks = await plugin({ directory, client });
@@ -154,13 +216,24 @@ async function setup(t, { list, messages = async ({ path: p }) => ({ data: [hist
   });
   assert.equal(plugin.__test._bridgeRuntime, "node");
   return {
-    plugin, hooks, api, client, posts, queries, responseGates, instances,
+    plugin,
+    hooks,
+    api,
+    client,
+    posts,
+    queries,
+    responseGates,
+    instances,
     peak: () => peak,
     usage: (id) => api.sessions.get(key(id))?.contextUsage ?? undefined,
     emit: (event) => hooks.event({ event }),
-    seed: (id) => api.updateSession(key(id), "working", "PreToolUse", {
-      cwd: directory, agentId: "opencode", profileId: "local", rawSessionId: `opencode:${id}`,
-    }),
+    seed: (id) =>
+      api.updateSession(key(id), "working", "PreToolUse", {
+        cwd: directory,
+        agentId: "opencode",
+        profileId: "local",
+        rawSessionId: `opencode:${id}`,
+      }),
   };
 }
 
@@ -169,9 +242,15 @@ it("counts an in-flight bootstrap list against the same four-request capacity", 
   const messagesGate = deferred();
   const h = await setup(t, {
     list: () => listGate.promise,
-    messages: async ({ path: p }) => { await messagesGate.promise; return { data: [history(p.id)] }; },
+    messages: async ({ path: p }) => {
+      await messagesGate.promise;
+      return { data: [history(p.id)] };
+    },
   });
-  t.after(() => { listGate.resolve({ data: [] }); messagesGate.resolve(); });
+  t.after(() => {
+    listGate.resolve({ data: [] });
+    messagesGate.resolve();
+  });
   for (let i = 0; i < 4; i++) await h.emit(status(`s${i}`));
   await settle(h.plugin);
   assert.equal(h.queries.length, 3, "the list still owns one slot");
@@ -186,7 +265,11 @@ it("counts an in-flight bootstrap list against the same four-request capacity", 
 it("an explicit selection precedes unserved bootstrap candidates", async (t) => {
   const gate = deferred();
   const h = await setup(t, {
-    list: Array.from({ length: 10 }, (_, i) => ({ id: `s${i}`, directory, time: { updated: 10 - i } })),
+    list: Array.from({ length: 10 }, (_, i) => ({
+      id: `s${i}`,
+      directory,
+      time: { updated: 10 - i },
+    })),
     messages: async ({ path: p }) => {
       if (Number(p.id.slice(1)) < 4) await gate.promise;
       return { data: [history(p.id)] };
@@ -205,10 +288,12 @@ it("an explicit selection precedes unserved bootstrap candidates", async (t) => 
 
 it("a timed-out read releases capacity and cannot publish its late result", async (t) => {
   const gate = deferred();
-  const h = await setup(t, { messages: async ({ path: p }) => {
-    if (p.id !== "waiting") await gate.promise; // Deliberately ignores AbortSignal.
-    return { data: [history(p.id)] };
-  } });
+  const h = await setup(t, {
+    messages: async ({ path: p }) => {
+      if (p.id !== "waiting") await gate.promise; // Deliberately ignores AbortSignal.
+      return { data: [history(p.id)] };
+    },
+  });
   t.after(() => gate.resolve());
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   for (let i = 0; i < 4; i++) await h.emit(status(`busy${i}`));
@@ -242,21 +327,29 @@ it("a new generation discards the cached predecessor and hydrates fresh history"
 
 it("disposal clears one instance's pending work without affecting another client/directory", async (t) => {
   const gate = deferred();
-  const h = await setup(t, { messages: async ({ path: p }) => {
-    await gate.promise; return { data: [history(p.id)] };
-  } });
+  const h = await setup(t, {
+    messages: async ({ path: p }) => {
+      await gate.promise;
+      return { data: [history(p.id)] };
+    },
+  });
   t.after(() => gate.resolve());
   for (let i = 0; i < 5; i++) await h.emit(select(`first${i}`));
   const otherQueries = [];
   const otherDirectory = path.join(TEMP_DIR, "other-project");
-  const second = await h.plugin({ directory: otherDirectory, client: {
-    ...h.client,
-    session: { messages: async (options) => {
-      otherQueries.push(options);
-      await gate.promise;
-      return { data: [history(options.path.id, 50)] };
-    } },
-  } });
+  const second = await h.plugin({
+    directory: otherDirectory,
+    client: {
+      ...h.client,
+      session: {
+        messages: async (options) => {
+          otherQueries.push(options);
+          await gate.promise;
+          return { data: [history(options.path.id, 50)] };
+        },
+      },
+    },
+  });
   h.instances.push(second);
   for (let i = 0; i < 5; i++) {
     await second.event({ event: status(`second${i}`) });
@@ -277,8 +370,15 @@ it("disposal clears one instance's pending work without affecting another client
 it("bounds retained intents and evicts unserved bootstrap work before recent selections", async (t) => {
   const gate = deferred();
   const h = await setup(t, {
-    list: Array.from({ length: 20 }, (_, i) => ({ id: `bootstrap${i}`, directory, time: { updated: 20 - i } })),
-    messages: async ({ path: p }) => { await gate.promise; return { data: [history(p.id)] }; },
+    list: Array.from({ length: 20 }, (_, i) => ({
+      id: `bootstrap${i}`,
+      directory,
+      time: { updated: 20 - i },
+    })),
+    messages: async ({ path: p }) => {
+      await gate.promise;
+      return { data: [history(p.id)] };
+    },
   });
   t.after(() => gate.resolve());
   await settle(h.plugin);
@@ -304,7 +404,10 @@ it("control: hydrates after the first normal lifecycle event through the real ro
   await h.emit(status("control"));
   await settle(h.plugin);
   assert.equal(h.usage("control")?.used, 320);
-  assert.deepEqual(h.posts.map((p) => p.body.metadata_only === true), [false, true]);
+  assert.deepEqual(
+    h.posts.map((p) => p.body.metadata_only === true),
+    [false, true]
+  );
   assert.equal(h.posts.at(-1).accepted, true);
 });
 
@@ -318,7 +421,11 @@ it("replays unaccepted bootstrap context after one lifecycle event inside the co
   await h.emit(status("late"));
   await settle(h.plugin);
   assert.equal(h.api.sessions.size, 1);
-  assert.equal(h.usage("late")?.used, 320, "one lifecycle signal must recover the undelivered sample");
+  assert.equal(
+    h.usage("late")?.used,
+    320,
+    "one lifecycle signal must recover the undelivered sample"
+  );
   assert.equal(h.queries.length, 1, "replay does not need another history read");
 });
 
@@ -341,7 +448,10 @@ it("serves the selected fifth bootstrap session when a history slot is freed", a
   gate.resolve();
   await settle(h.plugin);
   assert.equal(h.usage("five")?.used, 320, "the original selection must survive full capacity");
-  assert.deepEqual(h.queries.map((q) => q.path.id), ids);
+  assert.deepEqual(
+    h.queries.map((q) => q.path.id),
+    ids
+  );
   assert.equal(h.peak(), 4);
 });
 
@@ -360,10 +470,12 @@ it("retains a lifecycle signal while the unaccepted bootstrap POST is still pend
 
 it("drains capacity-blocked event requests without bootstrap or another event", async (t) => {
   const gate = deferred();
-  const h = await setup(t, { messages: async ({ path: p }) => {
-    if (Number(p.id.slice(1)) < 4) await gate.promise;
-    return { data: [history(p.id)] };
-  } });
+  const h = await setup(t, {
+    messages: async ({ path: p }) => {
+      if (Number(p.id.slice(1)) < 4) await gate.promise;
+      return { data: [history(p.id)] };
+    },
+  });
   t.after(() => gate.resolve());
   for (let i = 0; i < 10; i++) {
     h.seed(`s${i}`);
@@ -382,10 +494,12 @@ it("drains capacity-blocked event requests without bootstrap or another event", 
 
 it("services one signal retained during SDK failure cooldown without polling forever", async (t) => {
   let fail = true;
-  const h = await setup(t, { messages: async ({ path: p }) => {
-    if (fail) throw new Error("offline");
-    return { data: [history(p.id)] };
-  } });
+  const h = await setup(t, {
+    messages: async ({ path: p }) => {
+      if (fail) throw new Error("offline");
+      return { data: [history(p.id)] };
+    },
+  });
   t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
   await h.emit(status("retry"));
   await settle(h.plugin);
@@ -404,17 +518,20 @@ it("services one signal retained during SDK failure cooldown without polling for
   assert.equal(h.usage("retry")?.used, 320);
 });
 
-const terminal = (kind, id) => kind === "session.deleted"
-  ? { type: kind, properties: { info: { id, directory } } }
-  : { type: kind, properties: { directory } };
+const terminal = (kind, id) =>
+  kind === "session.deleted"
+    ? { type: kind, properties: { info: { id, directory } } }
+    : { type: kind, properties: { directory } };
 
 for (const kind of ["session.deleted", "server.instance.disposed", "dispose"]) {
   it(`cancels a capacity-blocked selection on ${kind}`, async (t) => {
     const gate = deferred();
-    const h = await setup(t, { messages: async ({ path: p }) => {
-      if (p.id !== "waiting") await gate.promise;
-      return { data: [history(p.id)] };
-    } });
+    const h = await setup(t, {
+      messages: async ({ path: p }) => {
+        if (p.id !== "waiting") await gate.promise;
+        return { data: [history(p.id)] };
+      },
+    });
     t.after(() => gate.resolve());
     for (let i = 0; i < 4; i++) await h.emit(select(`busy${i}`));
     await h.emit(select("waiting"));
@@ -427,10 +544,13 @@ for (const kind of ["session.deleted", "server.instance.disposed", "dispose"]) {
   });
 
   it(`clears an unaccepted sample and a cooldown wakeup on ${kind}`, async (t) => {
-    const h = await setup(t, { list: [{ id: "cached", directory }], messages: async ({ path: p }) => {
-      if (p.id === "retry") throw new Error("offline");
-      return { data: [history(p.id)] };
-    } });
+    const h = await setup(t, {
+      list: [{ id: "cached", directory }],
+      messages: async ({ path: p }) => {
+        if (p.id === "retry") throw new Error("offline");
+        return { data: [history(p.id)] };
+      },
+    });
     await settle(h.plugin);
     t.mock.timers.enable({ apis: ["Date", "setTimeout"], now: Date.now() });
     await h.emit(select("retry"));
@@ -454,10 +574,12 @@ for (const kind of ["session.deleted", "server.instance.disposed", "dispose"]) {
 for (const used of [50, 0]) {
   it(`new live context (${used} tokens) invalidates a selection waiting for capacity`, async (t) => {
     const gate = deferred();
-    const h = await setup(t, { messages: async ({ path: p }) => {
-      if (p.id !== "waiting") await gate.promise;
-      return { data: [history(p.id, 900)] };
-    } });
+    const h = await setup(t, {
+      messages: async ({ path: p }) => {
+        if (p.id !== "waiting") await gate.promise;
+        return { data: [history(p.id, 900)] };
+      },
+    });
     t.after(() => gate.resolve());
     for (let i = 0; i < 4; i++) await h.emit(select(`busy${i}`));
     h.seed("waiting");
@@ -492,7 +614,10 @@ for (const titleFirst of [false, true]) {
     h.responseGates.push(gate);
     const lifecycle = h.emit(status("late"));
     if (!titleFirst) await flushTurns();
-    await h.emit({ type: "session.updated", properties: { info: { id: "late", directory, title: "Renamed session" } } });
+    await h.emit({
+      type: "session.updated",
+      properties: { info: { id: "late", directory, title: "Renamed session" } },
+    });
     await lifecycle;
     await flushTurns();
     await h.emit({ type: "message.updated", properties: { info: history("late", 0).info } });
@@ -500,6 +625,10 @@ for (const titleFirst of [false, true]) {
     await settle(h.plugin);
     assert.equal(h.usage("late"), undefined);
     assert.equal(h.api.sessions.get(key("late")).sessionTitle, "Renamed session");
-    assert.ok(h.posts.some((p) => p.accepted && p.body.session_title === "Renamed session" && !p.body.context_usage));
+    assert.ok(
+      h.posts.some(
+        (p) => p.accepted && p.body.session_title === "Renamed session" && !p.body.context_usage
+      )
+    );
   });
 }

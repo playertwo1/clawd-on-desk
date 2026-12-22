@@ -74,7 +74,7 @@ test("console input script targets a ConPTY by agent PID and guards peer session
   assert.equal(
     (script.match(/EnsureSafeConsoleMembership\(targetPid, blockedPids\);/g) || []).length,
     2,
-    "the Console membership must be checked after attach and again immediately before input",
+    "the Console membership must be checked after attach and again immediately before input"
   );
   assert.match(script, /!writeSucceeded && written != 0/);
   assert.doesNotMatch(script, /continue secret/);
@@ -83,20 +83,24 @@ test("console input script targets a ConPTY by agent PID and guards peer session
 });
 
 test("console input result parser accepts only the tagged JSON result", () => {
-  assert.deepEqual(parseConsoleInputResult(
-    `noise\n${RESULT_PREFIX}{"ok":true,"errorClass":null,"written":18}\n`
-  ), {
-    ok: true,
-    errorClass: null,
-    written: 18,
-  });
-  assert.deepEqual(parseConsoleInputResult(
-    `${RESULT_PREFIX}{"ok":false,"errorClass":"console_ambiguous","written":0}`
-  ), {
-    ok: false,
-    errorClass: "console_ambiguous",
-    written: 0,
-  });
+  assert.deepEqual(
+    parseConsoleInputResult(`noise\n${RESULT_PREFIX}{"ok":true,"errorClass":null,"written":18}\n`),
+    {
+      ok: true,
+      errorClass: null,
+      written: 18,
+    }
+  );
+  assert.deepEqual(
+    parseConsoleInputResult(
+      `${RESULT_PREFIX}{"ok":false,"errorClass":"console_ambiguous","written":0}`
+    ),
+    {
+      ok: false,
+      errorClass: "console_ambiguous",
+      written: 0,
+    }
+  );
   assert.equal(parseConsoleInputResult("noise only"), null);
   assert.equal(parseConsoleInputResult(`${RESULT_PREFIX}{bad-json}`), null);
 });
@@ -137,7 +141,10 @@ test("Windows console adapter submits Unicode and Enter without requiring focus"
   const helperPayload = JSON.parse(payloads[0]);
   assert.equal(helperPayload.targetPid, 1234);
   assert.deepEqual(helperPayload.blockedPids, [3333]);
-  assert.equal(Buffer.from(helperPayload.promptBase64, "base64").toString("utf8"), "\u7ee7\u7eed /compact");
+  assert.equal(
+    Buffer.from(helperPayload.promptBase64, "base64").toString("utf8"),
+    "\u7ee7\u7eed /compact"
+  );
 });
 
 test("Windows console adapter reports an ambiguous shared Console without claiming delivery", async () => {
@@ -258,7 +265,9 @@ test("Windows console adapter rechecks an aborted signal after async validation"
   const controller = new AbortController();
   let releaseValidation;
   let validationStarted;
-  const validationReady = new Promise((resolve) => { validationStarted = resolve; });
+  const validationReady = new Promise((resolve) => {
+    validationStarted = resolve;
+  });
   const adapter = createWindowsConsoleInputDeliveryAdapter({
     osPlatform: "win32",
     spawn: createHelperSpawn({ children, payloads, kills }),
@@ -270,7 +279,9 @@ test("Windows console adapter rechecks an aborted signal after async validation"
     signal: controller.signal,
     validateBeforeInput: () => {
       validationStarted();
-      return new Promise((resolve) => { releaseValidation = resolve; });
+      return new Promise((resolve) => {
+        releaseValidation = resolve;
+      });
     },
   });
   await validationReady;
@@ -300,13 +311,15 @@ test("Windows console adapter releases the queue on process exit without waiting
   });
 
   let settled = false;
-  const delivery = adapter.deliver({
-    promptText: "continue",
-    entry: { agentPid: 1234 },
-  }).then((result) => {
-    settled = true;
-    return result;
-  });
+  const delivery = adapter
+    .deliver({
+      promptText: "continue",
+      entry: { agentPid: 1234 },
+    })
+    .then((res) => {
+      settled = true;
+      return res;
+    });
 
   await new Promise((resolve) => setTimeout(resolve, 300));
   assert.deepEqual(kills, [true]);
@@ -424,9 +437,18 @@ test("Windows console adapter fails closed for unsupported or incomplete targets
   const nonWindows = createWindowsConsoleInputDeliveryAdapter({ osPlatform: "linux", spawn });
   const windows = createWindowsConsoleInputDeliveryAdapter({ osPlatform: "win32", spawn });
 
-  assert.equal((await nonWindows.deliver({ promptText: "x", entry: { agentPid: 1 } })).errorClass, "platform_unsupported");
-  assert.equal((await windows.deliver({ promptText: "x", entry: {} })).errorClass, "agent_pid_unavailable");
-  assert.equal((await windows.deliver({ promptText: "a\nb", entry: { agentPid: 1 } })).errorClass, "multiline_unsupported");
+  assert.equal(
+    (await nonWindows.deliver({ promptText: "x", entry: { agentPid: 1 } })).errorClass,
+    "platform_unsupported"
+  );
+  assert.equal(
+    (await windows.deliver({ promptText: "x", entry: {} })).errorClass,
+    "agent_pid_unavailable"
+  );
+  assert.equal(
+    (await windows.deliver({ promptText: "a\nb", entry: { agentPid: 1 } })).errorClass,
+    "multiline_unsupported"
+  );
   assert.deepEqual(calls, []);
 });
 

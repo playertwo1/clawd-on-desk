@@ -35,44 +35,61 @@ function isGhosttyOsa(args) {
 
 function isProbeOsa(args) {
   // Probe+stone scripts: contain "direct:" return AND may contain a focus call
-  return isGhosttyOsa(args) && (args[1] || "").includes('"direct:"') && (args[1] || "").includes("stoneTerminal");
+  return (
+    isGhosttyOsa(args) &&
+    (args[1] || "").includes('"direct:"') &&
+    (args[1] || "").includes("stoneTerminal")
+  );
 }
 
 function makeMock(handlers) {
   const calls = [];
   function mock(cmd, args, opts, cb) {
-    if (typeof opts === "function") { cb = opts; opts = {}; }
+    if (typeof opts === "function") {
+      cb = opts;
+      opts = {};
+    }
     calls.push({ cmd, args: [...args] });
     const key = cmd === "osascript" ? "osascript" : cmd;
     const handler = handlers[key];
-    if (handler) { handler(args, cb); return; }
+    if (handler) {
+      handler(args, cb);
+      return;
+    }
     if (cb) cb(null, "", "");
   }
   return { calls, mock };
 }
 
 // Returns only Ghostty-targeted osascript calls.
-function ghosttyCalls(calls) {
-  return calls.filter(c => c.cmd === "osascript" && isGhosttyOsa(c.args));
+function _ghosttyCalls(calls) {
+  return calls.filter((c) => c.cmd === "osascript" && isGhosttyOsa(c.args));
 }
 
-function callGhosttyFocus(focusTerminalWindow, { ghosttyTerminalId = "term-42", cwd = "/work" } = {}) {
+function callGhosttyFocus(
+  focusTerminalWindow,
+  { ghosttyTerminalId = "term-42", cwd = "/work" } = {}
+) {
   focusTerminalWindow(101, cwd, "ghostty", [101], { ghosttyTerminalId });
 }
 
 describe("runWithSteppingStone — via path: probe+stone then final", () => {
   it("fires one probe+stone script then one final script", (t, done) => {
     const osaOrder = [];
-    const { calls, mock } = makeMock({
+    const { mock } = makeMock({
       ps: (args, cb) => cb(null, "ghostty\n", ""),
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         if (isProbeOsa(args)) {
           osaOrder.push("probe+stone");
           cb(null, "via:stone-1|term-42\n", "");
           return;
         }
-        osaOrder.push("final"); cb(null, "ok-id\n", "");
+        osaOrder.push("final");
+        cb(null, "ok-id\n", "");
       },
     });
     const { initFocus, cleanup } = loadFocusWithMock(mock);
@@ -81,8 +98,11 @@ describe("runWithSteppingStone — via path: probe+stone then final", () => {
 
     setTimeout(() => {
       cleanup();
-      assert.deepStrictEqual(osaOrder, ["probe+stone", "final"],
-        "probe+stone (with stone embedded) then final");
+      assert.deepStrictEqual(
+        osaOrder,
+        ["probe+stone", "final"],
+        "probe+stone (with stone embedded) then final"
+      );
       done();
     }, VIA_WAIT);
   });
@@ -93,7 +113,10 @@ describe("runWithSteppingStone — via path: probe+stone then final", () => {
     const { mock } = makeMock({
       ps: (args, cb) => cb(null, "ghostty\n", ""),
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         if (isProbeOsa(args)) {
           osaOrder.push("probe+stone");
           cb(null, "via:stone-1|term-42\n", "");
@@ -114,14 +137,21 @@ describe("runWithSteppingStone — via path: probe+stone then final", () => {
 
     callGhosttyFocus(focusTerminalWindow);
 
-    setTimeout(() => {
-      if (finished) return;
-      try {
-        assert.deepStrictEqual(osaOrder, ["probe+stone"], "final must not run before Space settle");
-      } catch (err) {
-        finish(err);
-      }
-    }, Math.floor(GHOSTTY_STEP_SETTLE_MS / 2));
+    setTimeout(
+      () => {
+        if (finished) return;
+        try {
+          assert.deepStrictEqual(
+            osaOrder,
+            ["probe+stone"],
+            "final must not run before Space settle"
+          );
+        } catch (err) {
+          finish(err);
+        }
+      },
+      Math.floor(GHOSTTY_STEP_SETTLE_MS / 2)
+    );
 
     setTimeout(() => {
       try {
@@ -137,13 +167,16 @@ describe("runWithSteppingStone — via path: probe+stone then final", () => {
 describe("runWithSteppingStone — probe miss falls through to thenFn", () => {
   it("triggers the legacy fallback path when probe returns miss", (t, done) => {
     const osaOrder = [];
-    const { calls, mock } = makeMock({
+    const { mock } = makeMock({
       ps: (args, cb) => {
         if (args.join(" ").includes("comm=")) cb(null, "ghostty\n", "");
         else cb(null, "101 s001\n", "");
       },
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         if (isProbeOsa(args)) {
           osaOrder.push("probe");
           cb(null, "miss\n", "");
@@ -169,13 +202,16 @@ describe("runWithSteppingStone — probe miss falls through to thenFn", () => {
 describe("runWithSteppingStone — probe error falls through to thenFn", () => {
   it("falls through when probe osascript errors", (t, done) => {
     const osaOrder = [];
-    const { calls, mock } = makeMock({
+    const { mock } = makeMock({
       ps: (args, cb) => {
         if (args.join(" ").includes("comm=")) cb(null, "ghostty\n", "");
         else cb(null, "101 s001\n", "");
       },
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         if (isProbeOsa(args)) {
           osaOrder.push("probe");
           cb(new Error("osascript: execution error"), "", "");
@@ -201,13 +237,16 @@ describe("runWithSteppingStone — probe error falls through to thenFn", () => {
 describe("runWithSteppingStone — probe+stone error falls through to thenFn", () => {
   it("calls thenFn when the probe+stone script errors", (t, done) => {
     const osaOrder = [];
-    const { calls, mock } = makeMock({
+    const { mock } = makeMock({
       ps: (args, cb) => {
         if (args.join(" ").includes("comm=")) cb(null, "ghostty\n", "");
         else cb(null, "101 s001\n", "");
       },
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         if (isProbeOsa(args)) {
           osaOrder.push("probe+stone");
           cb(new Error("focus denied"), "", "");
@@ -224,7 +263,10 @@ describe("runWithSteppingStone — probe+stone error falls through to thenFn", (
     setTimeout(() => {
       cleanup();
       assert.ok(osaOrder.indexOf("probe+stone") === 0, "probe+stone ran first");
-      assert.ok(osaOrder.slice(1).every(s => s === "fallback-osa"), "only fallback follows error");
+      assert.ok(
+        osaOrder.slice(1).every((s) => s === "fallback-osa"),
+        "only fallback follows error"
+      );
       done();
     }, MISS_WAIT);
   });
@@ -240,11 +282,24 @@ describe("runWithSteppingStone — final non-ok falls through to thenFn", () => 
         else cb(null, "101 s001\n", "");
       },
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         const script = args[1] || "";
-        if (isProbeOsa(args)) { cb(null, "via:stone-ok|term-42\n", ""); return; }
-        if (script.includes('"stone-ok"') && !script.includes('"term-42"')) { cb(null, "ok-id\n", ""); return; }
-        if (!finalRan) { finalRan = true; cb(null, "miss-id\n", ""); return; }
+        if (isProbeOsa(args)) {
+          cb(null, "via:stone-ok|term-42\n", "");
+          return;
+        }
+        if (script.includes('"stone-ok"') && !script.includes('"term-42"')) {
+          cb(null, "ok-id\n", "");
+          return;
+        }
+        if (!finalRan) {
+          finalRan = true;
+          cb(null, "miss-id\n", "");
+          return;
+        }
         fallbackRan = true;
         cb(null, "ok-id\n", "");
       },
@@ -264,15 +319,24 @@ describe("runWithSteppingStone — final non-ok falls through to thenFn", () => 
 
 describe("runWithSteppingStone — target-id binding (suggestion 2)", () => {
   it("combined script references both stone-id and target-id, not the flat cwd query", (t, done) => {
-    const combinedScripts = [];
+    const _combinedScripts = [];
     const finalScripts = [];
     const { mock } = makeMock({
       ps: (args, cb) => cb(null, "ghostty\n", ""),
       osascript: (args, cb) => {
-        if (!isGhosttyOsa(args)) { cb(null, "", ""); return; }
+        if (!isGhosttyOsa(args)) {
+          cb(null, "", "");
+          return;
+        }
         const script = args[1] || "";
-        if (isProbeOsa(args)) { cb(null, "via:stone-99|exact-term-id\n", ""); return; }
-        if (script.includes('"stone-99"') && !script.includes('"exact-term-id"')) { cb(null, "ok-id\n", ""); return; }
+        if (isProbeOsa(args)) {
+          cb(null, "via:stone-99|exact-term-id\n", "");
+          return;
+        }
+        if (script.includes('"stone-99"') && !script.includes('"exact-term-id"')) {
+          cb(null, "ok-id\n", "");
+          return;
+        }
         finalScripts.push(script);
         cb(null, "ok-id\n", "");
       },

@@ -30,22 +30,24 @@ function normalizeSessionText(value) {
 // Unicode bidi formatting marks can visually reorder otherwise-safe text even
 // when the UI assigns it through textContent. Strip them at the plugin boundary
 // together with ordinary controls so the stored/wire title is never ambiguous.
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
+const SESSION_TITLE_CONTROL_RE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 
 function replaceUnpairedSurrogates(value) {
   let result = "";
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
-    if (code >= 0xD800 && code <= 0xDBFF) {
+    if (code >= 0xd800 && code <= 0xdbff) {
       const next = value.charCodeAt(index + 1);
-      if (next >= 0xDC00 && next <= 0xDFFF) {
+      if (next >= 0xdc00 && next <= 0xdfff) {
         result += value[index] + value[index + 1];
         index += 1;
       } else {
         result += "\uFFFD";
       }
-    } else if (code >= 0xDC00 && code <= 0xDFFF) {
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
       result += "\uFFFD";
     } else {
       result += value[index];
@@ -75,17 +77,13 @@ export function getEventSessionInfo(event) {
     title: null,
   };
   if (!event || typeof event !== "object") return empty;
-  const props = event.properties && typeof event.properties === "object"
-    ? event.properties
-    : {};
-  const info = props.info && typeof props.info === "object" && !Array.isArray(props.info)
-    ? props.info
-    : {};
+  const props = event.properties && typeof event.properties === "object" ? event.properties : {};
+  const info =
+    props.info && typeof props.info === "object" && !Array.isArray(props.info) ? props.info : {};
   // directory is intentionally left un-normalized: the upstream text is
   // authoritative and tests assert byte-identical passthrough.
-  const directory = typeof info.directory === "string" && info.directory.trim()
-    ? info.directory
-    : null;
+  const directory =
+    typeof info.directory === "string" && info.directory.trim() ? info.directory : null;
   const title = normalizeTitle(info.title);
   return {
     eventSessionId: normalizeSessionText(props.sessionID) || normalizeSessionText(event.sessionID),
@@ -97,24 +95,25 @@ export function getEventSessionInfo(event) {
 
 export function getEventSessionId(event) {
   if (!event || typeof event !== "object") return null;
-  const props = event.properties && typeof event.properties === "object"
-    ? event.properties
-    : {};
-  const info = props.info && typeof props.info === "object" && !Array.isArray(props.info)
-    ? props.info
-    : {};
+  const props = event.properties && typeof event.properties === "object" ? event.properties : {};
+  const info =
+    props.info && typeof props.info === "object" && !Array.isArray(props.info) ? props.info : {};
   // message.updated has two versioned shapes in the OpenCode SDK. In v1.1.25
   // the session identity is on the Message object as info.sessionID, while
   // info.id is the message identity. Keep this precedence local to the
   // message event so lifecycle events retain their existing info.id fallback.
   if (event.type === "message.updated") {
-    return normalizeSessionText(props.sessionID)
-      || normalizeSessionText(info.sessionID)
-      || normalizeSessionText(event.sessionID);
+    return (
+      normalizeSessionText(props.sessionID) ||
+      normalizeSessionText(info.sessionID) ||
+      normalizeSessionText(event.sessionID)
+    );
   }
-  return normalizeSessionText(props.sessionID)
-    || normalizeSessionText(event.sessionID)
-    || normalizeSessionText(info.id);
+  return (
+    normalizeSessionText(props.sessionID) ||
+    normalizeSessionText(event.sessionID) ||
+    normalizeSessionText(info.id)
+  );
 }
 
 // Extract the parent session ID from a session.created event.
@@ -122,18 +121,14 @@ export function getEventSessionId(event) {
 // Returns null if absent (root session or older SDK).
 export function getEventParentSessionId(event) {
   if (!event || typeof event !== "object") return null;
-  const props = event.properties && typeof event.properties === "object"
-    ? event.properties
-    : {};
+  const props = event.properties && typeof event.properties === "object" ? event.properties : {};
   const info = props.info && typeof props.info === "object" ? props.info : {};
   const parentID = info.parentID;
   return typeof parentID === "string" && parentID.trim() ? parentID.trim() : null;
 }
 
 export function shouldDropMappedEventWithoutSessionId(event, mapped) {
-  return mapped
-    && mapped.event === "SessionEnd"
-    && !getEventSessionId(event);
+  return mapped && mapped.event === "SessionEnd" && !getEventSessionId(event);
 }
 
 /**
@@ -156,9 +151,7 @@ export function createSessionIdHelpers(prefix) {
   }
 
   function resolveSessionId(current, fallback) {
-    return normalizeSessionId(current)
-      || normalizeSessionId(fallback)
-      || DEFAULT_SESSION_ID;
+    return normalizeSessionId(current) || normalizeSessionId(fallback) || DEFAULT_SESSION_ID;
   }
 
   // Check whether a session ID is a child session by looking up the

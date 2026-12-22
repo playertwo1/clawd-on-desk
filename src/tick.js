@@ -4,293 +4,314 @@
 const { screen } = require("electron");
 
 module.exports = function initTick(ctx) {
+  const random = typeof ctx.random === "function" ? ctx.random : Math.random;
+  const now = typeof ctx.now === "function" ? ctx.now : Date.now;
 
-const random = typeof ctx.random === "function" ? ctx.random : Math.random;
-const now = typeof ctx.now === "function" ? ctx.now : Date.now;
+  // ── Mouse idle tracking ──
+  let lastCursorX = null,
+    lastCursorY = null;
+  let mouseStillSince = Date.now();
+  let isMouseIdle = false; // showing idle-look
+  let hasTriggeredYawn = false; // 60s threshold already fired
+  let idleLookPlayed = false; // idle-look already played once since last movement
+  let idleLookReturnTimer = null;
+  let idleLookVisualGeneration = null;
+  let idleLookAttempt = null;
+  let yawnDelayTimer = null; // tracked setTimeout for yawn/idle-look transitions
+  // Track idle visual edges separately from walks that preserve unattended timing.
+  let idleWasActive = false;
+  let roamWasActive = false;
+  let lastEyeDx = 0,
+    lastEyeDy = 0;
+  let lastPointerBridgeKey = null;
+  let lastPointerBridgePayload = null;
+  let mainTickTimer = null;
+  let mainTickActive = false;
+  let nextMainTickAt = 0;
 
-// ── Mouse idle tracking ──
-let lastCursorX = null, lastCursorY = null;
-let mouseStillSince = Date.now();
-let isMouseIdle = false;       // showing idle-look
-let hasTriggeredYawn = false;  // 60s threshold already fired
-let idleLookPlayed = false;    // idle-look already played once since last movement
-let idleLookReturnTimer = null;
-let idleLookVisualGeneration = null;
-let idleLookAttempt = null;
-let yawnDelayTimer = null;     // tracked setTimeout for yawn/idle-look transitions
-// Track idle visual edges separately from walks that preserve unattended timing.
-let idleWasActive = false;
-let roamWasActive = false;
-let lastEyeDx = 0, lastEyeDy = 0;
-let lastPointerBridgeKey = null;
-let lastPointerBridgePayload = null;
-let mainTickTimer = null;
-let mainTickActive = false;
-let nextMainTickAt = 0;
+  // ── Spin detection: tracks cursor circling to trigger dizzy animation ──
+  let lastCursorAngle = null; // last cursor angle (radians) relative to eye-tracking origin
+  let accumulatedSpin = 0; // signed accumulated angular displacement
+  let dizzyCooldownUntil = 0; // timestamp until which dizzy cannot re-trigger
+  let lastSpinTickAt = 0; // timestamp of last spin tick
 
-// ── Spin detection: tracks cursor circling to trigger dizzy animation ──
-let lastCursorAngle = null;             // last cursor angle (radians) relative to eye-tracking origin
-let accumulatedSpin = 0;                // signed accumulated angular displacement
-let dizzyCooldownUntil = 0;             // timestamp until which dizzy cannot re-trigger
-let lastSpinTickAt = 0;                 // timestamp of last spin tick
+  const SPIN_THRESHOLD = Math.PI * 4; // 2 full circles (signed) to trigger dizzy
+  const SPIN_IDLE_RESET_MS = 500; // a pause longer than this resets the spin meter
+  const SPIN_MIN_RADIUS = 24; // cursor must be this many px from center to count
+  const DIZZY_COOLDOWN_MS = 12000; // can't re-trigger dizzy for 12s
 
-const SPIN_THRESHOLD = Math.PI * 4;     // 2 full circles (signed) to trigger dizzy
-const SPIN_IDLE_RESET_MS = 500;         // a pause longer than this resets the spin meter
-const SPIN_MIN_RADIUS = 24;             // cursor must be this many px from center to count
-const DIZZY_COOLDOWN_MS = 12000;        // can't re-trigger dizzy for 12s
+  const FAST_TICK_MS = 50;
+  const BOOST_TICK_MS = 100;
+  const IDLE_TICK_MS = 250;
+  // Keep a low-rate cursor probe so new movement can leave the paused state.
+  const LOW_POWER_IDLE_TICK_MS = 1000;
+  const LOW_POWER_MINI_IDLE_TICK_MS = 2000;
+  const REACTION_TICK_MS = 500;
+  const BACKGROUND_TICK_MS = 750;
+  const RECENT_MOUSE_MS = 2000;
+  const POINTER_BRIDGE_STATES = new Set(["idle", "mini-idle", "mini-peek"]);
+  const LOW_POWER_PAUSE_STATES = new Set(["idle", "mini-idle", "dozing", "collapsing", "sleeping"]);
+  const POINTER_BRIDGE_EPSILON = 0.001;
 
-const FAST_TICK_MS = 50;
-const BOOST_TICK_MS = 100;
-const IDLE_TICK_MS = 250;
-// Keep a low-rate cursor probe so new movement can leave the paused state.
-const LOW_POWER_IDLE_TICK_MS = 1000;
-const LOW_POWER_MINI_IDLE_TICK_MS = 2000;
-const REACTION_TICK_MS = 500;
-const BACKGROUND_TICK_MS = 750;
-const RECENT_MOUSE_MS = 2000;
-const POINTER_BRIDGE_STATES = new Set(["idle", "mini-idle", "mini-peek"]);
-const LOW_POWER_PAUSE_STATES = new Set(["idle", "mini-idle", "dozing", "collapsing", "sleeping"]);
-const POINTER_BRIDGE_EPSILON = 0.001;
+  // ── Theme-driven state (refreshed on hot theme switch) ──
+  let theme = null;
+  let MOUSE_IDLE_TIMEOUT = 0;
+  let MOUSE_SLEEP_TIMEOUT = 0;
+  let SVG_IDLE_FOLLOW = null;
+  let IDLE_ANIMS = [];
+  let IDLE_EASTER_EGGS = [];
+  const idleEasterEggLastPlayedAt = new Map();
+  let SLEEP_MODE = "full";
+  let THEME_SUPPORTS_DIZZY = false;
 
-// ── Theme-driven state (refreshed on hot theme switch) ──
-let theme = null;
-let MOUSE_IDLE_TIMEOUT = 0;
-let MOUSE_SLEEP_TIMEOUT = 0;
-let SVG_IDLE_FOLLOW = null;
-let IDLE_ANIMS = [];
-let IDLE_EASTER_EGGS = [];
-const idleEasterEggLastPlayedAt = new Map();
-let SLEEP_MODE = "full";
-let THEME_SUPPORTS_DIZZY = false;
-
-function refreshTheme() {
-  theme = ctx.theme;
-  MOUSE_IDLE_TIMEOUT = theme.timings.mouseIdleTimeout;
-  MOUSE_SLEEP_TIMEOUT = theme.timings.mouseSleepTimeout;
-  SVG_IDLE_FOLLOW = theme.states.idle[0];
-  IDLE_ANIMS = (theme.idleAnimations || []).map(a => ({ svg: a.file, duration: a.duration }));
-  IDLE_EASTER_EGGS = (theme.idleEasterEggs || []).map((egg) => ({
-    svg: egg.file,
-    duration: egg.duration,
-    chance: egg.chance,
-    cooldownMs: egg.cooldownMs,
-    requiresAccessories: { ...egg.requiresAccessories },
-  }));
-  SLEEP_MODE = theme.sleepSequence && theme.sleepSequence.mode === "direct" ? "direct" : "full";
-  // Precompute dizzy support so the per-tick spin detector can gate cheaply and skip all
-  // its math on themes that don't define a real dizzy state (e.g. Calico, Cloudling).
-  THEME_SUPPORTS_DIZZY = !!(theme.states && Array.isArray(theme.states.dizzy) && theme.states.dizzy.length > 0
-    && theme.timings && theme.timings.autoReturn
-    && Number.isFinite(theme.timings.autoReturn.dizzy) && theme.timings.autoReturn.dizzy > 0);
-}
-
-refreshTheme();
-
-// #509: resting idle sprite — the user-selected default idle visual when set,
-// the theme's follow sprite otherwise. SVG_IDLE_FOLLOW itself stays pure so the
-// eye-tracking gate below only fires on the real follow sprite.
-function idleRestSvg() {
-  const choice = typeof ctx.getIdleVisualChoice === "function" ? ctx.getIdleVisualChoice() : null;
-  return choice || SVG_IDLE_FOLLOW;
-}
-
-function restoreIdleVisual() {
-  ctx.sendToRenderer("state-change", "idle", idleRestSvg());
-  setTimeout(() => { ctx.forceEyeResend = true; }, 200);
-}
-
-function idleEasterEggKey(egg) {
-  const requirements = egg && egg.requiresAccessories;
-  return [
-    theme && theme._id || "",
-    egg && egg.svg || "",
-    requirements && requirements.head || "",
-    requirements && requirements.mouth || "",
-  ].join("|");
-}
-
-function isIdleEasterEggEnvironmentEligible() {
-  if (ctx.currentState !== "idle" || ctx.idlePaused) return false;
-  if (ctx.miniMode || ctx.miniTransitioning || ctx.dragLocked || ctx.menuOpen) return false;
-  if (ctx.lowPowerIdlePaused) return false;
-  if (!ctx.win || ctx.win.isDestroyed()) return false;
-  if (typeof ctx.win.isVisible === "function" && !ctx.win.isVisible()) return false;
-  return true;
-}
-
-function isIdleEasterEggEligible(egg) {
-  if (!IDLE_EASTER_EGGS.includes(egg) || !isIdleEasterEggEnvironmentEligible()) return false;
-  if (typeof ctx.getEffectiveAccessoryIds !== "function") return false;
-  const ids = ctx.getEffectiveAccessoryIds();
-  const requirements = egg.requiresAccessories;
-  if (!ids || ids.head !== requirements.head || ids.mouth !== requirements.mouth) return false;
-  const lastPlayedAt = idleEasterEggLastPlayedAt.get(idleEasterEggKey(egg));
-  return !Number.isFinite(lastPlayedAt) || now() >= lastPlayedAt + egg.cooldownMs;
-}
-
-function chooseIdleEasterEgg() {
-  const eligible = IDLE_EASTER_EGGS.filter(isIdleEasterEggEligible);
-  if (eligible.length === 0) return null;
-  const roll = random();
-  if (!Number.isFinite(roll) || roll < 0 || roll >= 1) return null;
-  let upperBound = 0;
-  for (const egg of eligible) {
-    upperBound += egg.chance;
-    if (roll < upperBound) return egg;
+  function refreshTheme() {
+    theme = ctx.theme;
+    MOUSE_IDLE_TIMEOUT = theme.timings.mouseIdleTimeout;
+    MOUSE_SLEEP_TIMEOUT = theme.timings.mouseSleepTimeout;
+    SVG_IDLE_FOLLOW = theme.states.idle[0];
+    IDLE_ANIMS = (theme.idleAnimations || []).map((a) => ({ svg: a.file, duration: a.duration }));
+    IDLE_EASTER_EGGS = (theme.idleEasterEggs || []).map((egg) => ({
+      svg: egg.file,
+      duration: egg.duration,
+      chance: egg.chance,
+      cooldownMs: egg.cooldownMs,
+      requiresAccessories: { ...egg.requiresAccessories },
+    }));
+    SLEEP_MODE = theme.sleepSequence && theme.sleepSequence.mode === "direct" ? "direct" : "full";
+    // Precompute dizzy support so the per-tick spin detector can gate cheaply and skip all
+    // its math on themes that don't define a real dizzy state (e.g. Calico, Cloudling).
+    THEME_SUPPORTS_DIZZY = !!(
+      theme.states &&
+      Array.isArray(theme.states.dizzy) &&
+      theme.states.dizzy.length > 0 &&
+      theme.timings &&
+      theme.timings.autoReturn &&
+      Number.isFinite(theme.timings.autoReturn.dizzy) &&
+      theme.timings.autoReturn.dizzy > 0
+    );
   }
-  return null;
-}
 
-function finishIdleVisualPlayback(attempt) {
-  idleLookReturnTimer = null;
-  if (idleLookAttempt !== attempt) return;
-  if (!isMouseIdle || ctx.currentState !== "idle") {
-    idleLookVisualGeneration = null;
-    idleLookAttempt = null;
-    return;
+  refreshTheme();
+
+  // #509: resting idle sprite — the user-selected default idle visual when set,
+  // the theme's follow sprite otherwise. SVG_IDLE_FOLLOW itself stays pure so the
+  // eye-tracking gate below only fires on the real follow sprite.
+  function idleRestSvg() {
+    const choice = typeof ctx.getIdleVisualChoice === "function" ? ctx.getIdleVisualChoice() : null;
+    return choice || SVG_IDLE_FOLLOW;
   }
-  if (
-    idleLookVisualGeneration
-    && typeof ctx.isVisualGenerationCurrent === "function"
-    && !ctx.isVisualGenerationCurrent(idleLookVisualGeneration)
-  ) {
-    isMouseIdle = false;
-    idleLookVisualGeneration = null;
-    idleLookAttempt = null;
-    return;
-  }
-  isMouseIdle = false;
-  idleLookVisualGeneration = null;
-  idleLookAttempt = null;
-  restoreIdleVisual();
-}
 
-// ── Unified main tick (cursor polling for eye tracking + sleep + mini peek) ──
-// Input routing is handled by hitWin — no setIgnoreMouseEvents toggling here.
-function startMainTick() {
-  if (mainTickActive) return;
-  // Render window: permanently click-through (set once, never toggle)
-  ctx.win.setIgnoreMouseEvents(true);
-  ctx.mouseOverPet = false;
-
-  mainTickActive = true;
-  scheduleNextTick(0);
-}
-
-function getBaseTickDelay(idleNow, miniIdleNow) {
-  if (ctx.dragLocked || ctx.menuOpen || ctx.miniTransitioning) return FAST_TICK_MS;
-  if (ctx.lowPowerIdlePaused && idleNow) return LOW_POWER_IDLE_TICK_MS;
-  if (ctx.lowPowerIdlePaused && miniIdleNow) return LOW_POWER_MINI_IDLE_TICK_MS;
-  if (ctx.miniMode || miniIdleNow) return FAST_TICK_MS;
-  if (idleNow) {
-    if (Date.now() - mouseStillSince <= RECENT_MOUSE_MS) return BOOST_TICK_MS;
-    return IDLE_TICK_MS;
-  }
-  if (ctx.idlePaused) return REACTION_TICK_MS;
-  return BACKGROUND_TICK_MS;
-}
-
-function applyBoost(delay) {
-  if (ctx.lowPowerIdlePaused && LOW_POWER_PAUSE_STATES.has(ctx.currentState)) return delay;
-  const boostUntil = Number(ctx.forceEyeResendBoostUntil) || 0;
-  if (boostUntil > Date.now()) return Math.min(delay, BOOST_TICK_MS);
-  return delay;
-}
-
-function getNextTickDelay(idleNow, miniIdleNow) {
-  return applyBoost(getBaseTickDelay(idleNow, miniIdleNow));
-}
-
-function scheduleNextTick(delay) {
-  if (!mainTickActive) return;
-  if (mainTickTimer) clearTimeout(mainTickTimer);
-  const safeDelay = Math.max(0, Number.isFinite(delay) ? delay : BACKGROUND_TICK_MS);
-  nextMainTickAt = Date.now() + safeDelay;
-  mainTickTimer = setTimeout(runMainTick, safeDelay);
-}
-
-function scheduleSoon(maxDelay = BOOST_TICK_MS) {
-  if (!mainTickActive) return;
-  const safeDelay = Math.max(0, Number.isFinite(maxDelay) ? maxDelay : BOOST_TICK_MS);
-  if (!mainTickTimer || nextMainTickAt - Date.now() > safeDelay) {
-    scheduleNextTick(safeDelay);
-  }
-}
-
-function getPointerBridgeKey() {
-  const state = ctx.currentState;
-  if (!POINTER_BRIDGE_STATES.has(state)) return null;
-  return `${state}|${ctx.currentSvg || ""}`;
-}
-
-function hasMiniState(state) {
-  const files = ctx.theme && ctx.theme.miniMode && ctx.theme.miniMode.states
-    && ctx.theme.miniMode.states[state];
-  return Array.isArray(files) && !!files[0];
-}
-
-function pointerBridgePayloadChanged(key, payload) {
-  if (key !== lastPointerBridgeKey || !lastPointerBridgePayload) return true;
-  return payload.inside !== lastPointerBridgePayload.inside
-    || Math.abs(payload.x - lastPointerBridgePayload.x) > POINTER_BRIDGE_EPSILON
-    || Math.abs(payload.y - lastPointerBridgePayload.y) > POINTER_BRIDGE_EPSILON;
-}
-
-function sendPointerBridge(cursor, bounds) {
-  if (typeof ctx.getAssetPointerPayload !== "function") return;
-  if (shouldSuppressPassiveIpc()) return;
-  const key = getPointerBridgeKey();
-  if (!key || !cursor || !bounds) return;
-  if (ctx.currentState !== "mini-peek" && Number(ctx.eyePauseUntil) > Date.now()) return;
-
-  const raw = ctx.getAssetPointerPayload(bounds, cursor);
-  if (!raw || !Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return;
-
-  const payload = {
-    x: raw.x,
-    y: raw.y,
-    // Clawd polls the global cursor, so pointer-aware Cloudling idle states
-    // should keep following even when the cursor is outside the SVG art rect.
-    inside: true,
-  };
-  if (!pointerBridgePayloadChanged(key, payload)) return;
-
-  lastPointerBridgeKey = key;
-  lastPointerBridgePayload = payload;
-  ctx.sendToRenderer("cloudling-pointer", payload);
-}
-
-function resetIdlePeriodForMouseMove() {
-  mouseStillSince = Date.now();
-  hasTriggeredYawn = false;
-  idleLookPlayed = false;
-  if (idleLookReturnTimer) { clearTimeout(idleLookReturnTimer); idleLookReturnTimer = null; }
-  idleLookVisualGeneration = null;
-  idleLookAttempt = null;
-  if (yawnDelayTimer) { clearTimeout(yawnDelayTimer); yawnDelayTimer = null; }
-  if (isMouseIdle) {
-    isMouseIdle = false;
+  function restoreIdleVisual() {
     ctx.sendToRenderer("state-change", "idle", idleRestSvg());
+    setTimeout(() => {
+      ctx.forceEyeResend = true;
+    }, 200);
   }
-}
 
-function shouldSuppressPassiveIpc() {
-  return !!ctx.lowPowerIdlePaused && LOW_POWER_PAUSE_STATES.has(ctx.currentState);
-}
+  function idleEasterEggKey(egg) {
+    const requirements = egg && egg.requiresAccessories;
+    return [
+      (theme && theme._id) || "",
+      (egg && egg.svg) || "",
+      (requirements && requirements.head) || "",
+      (requirements && requirements.mouth) || "",
+    ].join("|");
+  }
 
-function runMainTick() {
-  mainTickTimer = null;
-  nextMainTickAt = 0;
-  const delay = runMainTickOnce();
-  if (mainTickActive && !mainTickTimer) scheduleNextTick(delay);
-}
+  function isIdleEasterEggEnvironmentEligible() {
+    if (ctx.currentState !== "idle" || ctx.idlePaused) return false;
+    if (ctx.miniMode || ctx.miniTransitioning || ctx.dragLocked || ctx.menuOpen) return false;
+    if (ctx.lowPowerIdlePaused) return false;
+    if (!ctx.win || ctx.win.isDestroyed()) return false;
+    if (typeof ctx.win.isVisible === "function" && !ctx.win.isVisible()) return false;
+    return true;
+  }
 
-function runMainTickOnce() {
+  function isIdleEasterEggEligible(egg) {
+    if (!IDLE_EASTER_EGGS.includes(egg) || !isIdleEasterEggEnvironmentEligible()) return false;
+    if (typeof ctx.getEffectiveAccessoryIds !== "function") return false;
+    const ids = ctx.getEffectiveAccessoryIds();
+    const requirements = egg.requiresAccessories;
+    if (!ids || ids.head !== requirements.head || ids.mouth !== requirements.mouth) return false;
+    const lastPlayedAt = idleEasterEggLastPlayedAt.get(idleEasterEggKey(egg));
+    return !Number.isFinite(lastPlayedAt) || now() >= lastPlayedAt + egg.cooldownMs;
+  }
+
+  function chooseIdleEasterEgg() {
+    const eligible = IDLE_EASTER_EGGS.filter(isIdleEasterEggEligible);
+    if (eligible.length === 0) return null;
+    const roll = random();
+    if (!Number.isFinite(roll) || roll < 0 || roll >= 1) return null;
+    let upperBound = 0;
+    for (const egg of eligible) {
+      upperBound += egg.chance;
+      if (roll < upperBound) return egg;
+    }
+    return null;
+  }
+
+  function finishIdleVisualPlayback(attempt) {
+    idleLookReturnTimer = null;
+    if (idleLookAttempt !== attempt) return;
+    if (!isMouseIdle || ctx.currentState !== "idle") {
+      idleLookVisualGeneration = null;
+      idleLookAttempt = null;
+      return;
+    }
+    if (
+      idleLookVisualGeneration &&
+      typeof ctx.isVisualGenerationCurrent === "function" &&
+      !ctx.isVisualGenerationCurrent(idleLookVisualGeneration)
+    ) {
+      isMouseIdle = false;
+      idleLookVisualGeneration = null;
+      idleLookAttempt = null;
+      return;
+    }
+    isMouseIdle = false;
+    idleLookVisualGeneration = null;
+    idleLookAttempt = null;
+    restoreIdleVisual();
+  }
+
+  // ── Unified main tick (cursor polling for eye tracking + sleep + mini peek) ──
+  // Input routing is handled by hitWin — no setIgnoreMouseEvents toggling here.
+  function startMainTick() {
+    if (mainTickActive) return;
+    // Render window: permanently click-through (set once, never toggle)
+    ctx.win.setIgnoreMouseEvents(true);
+    ctx.mouseOverPet = false;
+
+    mainTickActive = true;
+    scheduleNextTick(0);
+  }
+
+  function getBaseTickDelay(idleNow, miniIdleNow) {
+    if (ctx.dragLocked || ctx.menuOpen || ctx.miniTransitioning) return FAST_TICK_MS;
+    if (ctx.lowPowerIdlePaused && idleNow) return LOW_POWER_IDLE_TICK_MS;
+    if (ctx.lowPowerIdlePaused && miniIdleNow) return LOW_POWER_MINI_IDLE_TICK_MS;
+    if (ctx.miniMode || miniIdleNow) return FAST_TICK_MS;
+    if (idleNow) {
+      if (Date.now() - mouseStillSince <= RECENT_MOUSE_MS) return BOOST_TICK_MS;
+      return IDLE_TICK_MS;
+    }
+    if (ctx.idlePaused) return REACTION_TICK_MS;
+    return BACKGROUND_TICK_MS;
+  }
+
+  function applyBoost(delay) {
+    if (ctx.lowPowerIdlePaused && LOW_POWER_PAUSE_STATES.has(ctx.currentState)) return delay;
+    const boostUntil = Number(ctx.forceEyeResendBoostUntil) || 0;
+    if (boostUntil > Date.now()) return Math.min(delay, BOOST_TICK_MS);
+    return delay;
+  }
+
+  function getNextTickDelay(idleNow, miniIdleNow) {
+    return applyBoost(getBaseTickDelay(idleNow, miniIdleNow));
+  }
+
+  function scheduleNextTick(delay) {
+    if (!mainTickActive) return;
+    if (mainTickTimer) clearTimeout(mainTickTimer);
+    const safeDelay = Math.max(0, Number.isFinite(delay) ? delay : BACKGROUND_TICK_MS);
+    nextMainTickAt = Date.now() + safeDelay;
+    mainTickTimer = setTimeout(runMainTick, safeDelay);
+  }
+
+  function scheduleSoon(maxDelay = BOOST_TICK_MS) {
+    if (!mainTickActive) return;
+    const safeDelay = Math.max(0, Number.isFinite(maxDelay) ? maxDelay : BOOST_TICK_MS);
+    if (!mainTickTimer || nextMainTickAt - Date.now() > safeDelay) {
+      scheduleNextTick(safeDelay);
+    }
+  }
+
+  function getPointerBridgeKey() {
+    const state = ctx.currentState;
+    if (!POINTER_BRIDGE_STATES.has(state)) return null;
+    return `${state}|${ctx.currentSvg || ""}`;
+  }
+
+  function hasMiniState(state) {
+    const files =
+      ctx.theme &&
+      ctx.theme.miniMode &&
+      ctx.theme.miniMode.states &&
+      ctx.theme.miniMode.states[state];
+    return Array.isArray(files) && !!files[0];
+  }
+
+  function pointerBridgePayloadChanged(key, payload) {
+    if (key !== lastPointerBridgeKey || !lastPointerBridgePayload) return true;
+    return (
+      payload.inside !== lastPointerBridgePayload.inside ||
+      Math.abs(payload.x - lastPointerBridgePayload.x) > POINTER_BRIDGE_EPSILON ||
+      Math.abs(payload.y - lastPointerBridgePayload.y) > POINTER_BRIDGE_EPSILON
+    );
+  }
+
+  function sendPointerBridge(cursor, bounds) {
+    if (typeof ctx.getAssetPointerPayload !== "function") return;
+    if (shouldSuppressPassiveIpc()) return;
+    const key = getPointerBridgeKey();
+    if (!key || !cursor || !bounds) return;
+    if (ctx.currentState !== "mini-peek" && Number(ctx.eyePauseUntil) > Date.now()) return;
+
+    const raw = ctx.getAssetPointerPayload(bounds, cursor);
+    if (!raw || !Number.isFinite(raw.x) || !Number.isFinite(raw.y)) return;
+
+    const payload = {
+      x: raw.x,
+      y: raw.y,
+      // Clawd polls the global cursor, so pointer-aware Cloudling idle states
+      // should keep following even when the cursor is outside the SVG art rect.
+      inside: true,
+    };
+    if (!pointerBridgePayloadChanged(key, payload)) return;
+
+    lastPointerBridgeKey = key;
+    lastPointerBridgePayload = payload;
+    ctx.sendToRenderer("cloudling-pointer", payload);
+  }
+
+  function resetIdlePeriodForMouseMove() {
+    mouseStillSince = Date.now();
+    hasTriggeredYawn = false;
+    idleLookPlayed = false;
+    if (idleLookReturnTimer) {
+      clearTimeout(idleLookReturnTimer);
+      idleLookReturnTimer = null;
+    }
+    idleLookVisualGeneration = null;
+    idleLookAttempt = null;
+    if (yawnDelayTimer) {
+      clearTimeout(yawnDelayTimer);
+      yawnDelayTimer = null;
+    }
+    if (isMouseIdle) {
+      isMouseIdle = false;
+      ctx.sendToRenderer("state-change", "idle", idleRestSvg());
+    }
+  }
+
+  function shouldSuppressPassiveIpc() {
+    return !!ctx.lowPowerIdlePaused && LOW_POWER_PAUSE_STATES.has(ctx.currentState);
+  }
+
+  function runMainTick() {
+    mainTickTimer = null;
+    nextMainTickAt = 0;
+    const delay = runMainTickOnce();
+    if (mainTickActive && !mainTickTimer) scheduleNextTick(delay);
+  }
+
+  function runMainTickOnce() {
     if (!ctx.win || ctx.win.isDestroyed()) return BACKGROUND_TICK_MS;
 
     // ── Idle state edge detection (must run every tick for timer cleanup) ──
     const idleNow = ctx.currentState === "idle" && !ctx.idlePaused;
-    const miniIdleNow = ctx.currentState === "mini-idle" && !ctx.idlePaused && !ctx.miniTransitioning;
+    const miniIdleNow =
+      ctx.currentState === "mini-idle" && !ctx.idlePaused && !ctx.miniTransitioning;
     // #569: an active roam walk runs in state "roam", so it must keep polling
     // the cursor as well — otherwise the "cancel roaming when mouse moves"
     // block below is unreachable mid-walk, and a user interaction that resizes
@@ -317,8 +338,14 @@ function runMainTickOnce() {
       lastSpinTickAt = 0;
       idleLookVisualGeneration = null;
       idleLookAttempt = null;
-      if (idleLookReturnTimer) { clearTimeout(idleLookReturnTimer); idleLookReturnTimer = null; }
-      if (yawnDelayTimer) { clearTimeout(yawnDelayTimer); yawnDelayTimer = null; }
+      if (idleLookReturnTimer) {
+        clearTimeout(idleLookReturnTimer);
+        idleLookReturnTimer = null;
+      }
+      if (yawnDelayTimer) {
+        clearTimeout(yawnDelayTimer);
+        yawnDelayTimer = null;
+      }
       if (!cameFromWalk) {
         // A completed or cancelled automatic walk is not user activity: keep
         // its unattended clock, consumed animations, and cursor baseline.
@@ -332,8 +359,14 @@ function runMainTickOnce() {
     }
 
     if (!idleNow && idleWasActive) {
-      if (idleLookReturnTimer) { clearTimeout(idleLookReturnTimer); idleLookReturnTimer = null; }
-      if (yawnDelayTimer) { clearTimeout(yawnDelayTimer); yawnDelayTimer = null; }
+      if (idleLookReturnTimer) {
+        clearTimeout(idleLookReturnTimer);
+        idleLookReturnTimer = null;
+      }
+      if (yawnDelayTimer) {
+        clearTimeout(yawnDelayTimer);
+        yawnDelayTimer = null;
+      }
       idleLookVisualGeneration = null;
       idleLookAttempt = null;
     }
@@ -353,44 +386,66 @@ function runMainTickOnce() {
     // ── Cursor-over-pet tracking (for mini peek + eye tracking, NOT for input routing) ──
     const pointerBridgeKey = getPointerBridgeKey();
     const suppressPassiveIpc = shouldSuppressPassiveIpc();
-    const needsPointerBridgeBounds = eyeTrackingEnabled
-      && !!pointerBridgeKey
-      && !suppressPassiveIpc
-      && (moved || ctx.forceEyeResend || pointerBridgeKey !== lastPointerBridgeKey);
-    const needsBounds = ctx.miniMode || moved || ctx.forceEyeResend || miniIdleNow || needsPointerBridgeBounds;
+    const needsPointerBridgeBounds =
+      eyeTrackingEnabled &&
+      !!pointerBridgeKey &&
+      !suppressPassiveIpc &&
+      (moved || ctx.forceEyeResend || pointerBridgeKey !== lastPointerBridgeKey);
+    const needsBounds =
+      ctx.miniMode || moved || ctx.forceEyeResend || miniIdleNow || needsPointerBridgeBounds;
     let bounds = null;
     if (needsBounds) {
-      bounds = typeof ctx.getPetWindowBounds === "function"
-        ? ctx.getPetWindowBounds()
-        : ctx.win.getBounds();
+      bounds =
+        typeof ctx.getPetWindowBounds === "function"
+          ? ctx.getPetWindowBounds()
+          : ctx.win.getBounds();
     }
     if (bounds && !ctx.dragLocked) {
       const hit = ctx.getHitRectScreen(bounds);
-      const over = cursor.x >= hit.left && cursor.x <= hit.right
-                && cursor.y >= hit.top  && cursor.y <= hit.bottom;
+      const over =
+        cursor.x >= hit.left &&
+        cursor.x <= hit.right &&
+        cursor.y >= hit.top &&
+        cursor.y <= hit.bottom;
       ctx.mouseOverPet = over;
     }
 
     // ── Mini mode peek hover ──
-    if (ctx.miniMode && (ctx.miniTransitioning || ctx.dragLocked || ctx.menuOpen)
-      && typeof ctx.cancelPendingMiniPeek === "function") ctx.cancelPendingMiniPeek(true);
+    if (
+      ctx.miniMode &&
+      (ctx.miniTransitioning || ctx.dragLocked || ctx.menuOpen) &&
+      typeof ctx.cancelPendingMiniPeek === "function"
+    )
+      ctx.cancelPendingMiniPeek(true);
     if (ctx.miniMode && !ctx.miniTransitioning && !ctx.dragLocked && !ctx.menuOpen) {
-      const canPeek = ctx.currentState === "mini-idle" || ctx.currentState === "mini-peek"
-        || ctx.currentState === "mini-peek-hold" || ctx.currentState === "mini-sleep"
-        || ctx.currentState === "mini-sleep-peek";
+      const canPeek =
+        ctx.currentState === "mini-idle" ||
+        ctx.currentState === "mini-peek" ||
+        ctx.currentState === "mini-peek-hold" ||
+        ctx.currentState === "mini-sleep" ||
+        ctx.currentState === "mini-sleep-peek";
       if (!ctx.isAnimating && canPeek) {
         if (ctx.mouseOverPet && ctx.currentState === "mini-sleep" && !ctx.miniSleepPeeked) {
           ctx.miniPeekIn("sleep");
           ctx.miniSleepPeeked = true;
           if (hasMiniState("mini-sleep-peek")) ctx.applyState("mini-sleep-peek");
-        } else if (!ctx.mouseOverPet && (ctx.currentState === "mini-sleep" || ctx.currentState === "mini-sleep-peek") && ctx.miniSleepPeeked) {
+        } else if (
+          !ctx.mouseOverPet &&
+          (ctx.currentState === "mini-sleep" || ctx.currentState === "mini-sleep-peek") &&
+          ctx.miniSleepPeeked
+        ) {
           ctx.miniPeekOut();
           ctx.miniSleepPeeked = false;
           if (ctx.currentState === "mini-sleep-peek") ctx.applyState("mini-sleep");
         } else if (ctx.mouseOverPet && ctx.currentState === "mini-idle" && !ctx.miniPeeked) {
           ctx.miniPeekIn("peek");
           ctx.applyState("mini-peek");
-        } else if (!ctx.mouseOverPet && (ctx.currentState === "mini-peek" || ctx.currentState === "mini-peek-hold" || ctx.miniPeeked)) {
+        } else if (
+          !ctx.mouseOverPet &&
+          (ctx.currentState === "mini-peek" ||
+            ctx.currentState === "mini-peek-hold" ||
+            ctx.miniPeeked)
+        ) {
           ctx.miniPeekOut();
           ctx.miniPeeked = false;
           if (ctx.currentState !== "mini-idle") ctx.applyState("mini-idle");
@@ -432,10 +487,13 @@ function runMainTickOnce() {
         if (SLEEP_MODE === "direct") {
           if (ctx.currentState === "idle") ctx.setState("sleeping");
         } else {
-          yawnDelayTimer = setTimeout(() => {
-            yawnDelayTimer = null;
-            if (ctx.currentState === "idle") ctx.setState("yawning");
-          }, isMouseIdle ? 50 : 250);
+          yawnDelayTimer = setTimeout(
+            () => {
+              yawnDelayTimer = null;
+              if (ctx.currentState === "idle") ctx.setState("yawning");
+            },
+            isMouseIdle ? 50 : 250
+          );
         }
         return nextDelay();
       }
@@ -446,16 +504,17 @@ function runMainTickOnce() {
       // once-per-idle-period slot. With no choice set the pool is untouched:
       // a theme may deliberately list its follow sprite as a stay-at-rest beat.
       if (
-        (IDLE_ANIMS.length > 0 || IDLE_EASTER_EGGS.length > 0)
-        && !isMouseIdle
-        && !hasTriggeredYawn
-        && !idleLookPlayed
+        (IDLE_ANIMS.length > 0 || IDLE_EASTER_EGGS.length > 0) &&
+        !isMouseIdle &&
+        !hasTriggeredYawn &&
+        !idleLookPlayed &&
         // #1252: an idle activity owns the visual for its beat — do not start
         // the idle-look playback on top of it.
-        && !(ctx.idleActivity && ctx.idleActivity.isAnimating())
-        && elapsed >= MOUSE_IDLE_TIMEOUT
+        !(ctx.idleActivity && ctx.idleActivity.isAnimating()) &&
+        elapsed >= MOUSE_IDLE_TIMEOUT
       ) {
-        const choice = typeof ctx.getIdleVisualChoice === "function" ? ctx.getIdleVisualChoice() : null;
+        const choice =
+          typeof ctx.getIdleVisualChoice === "function" ? ctx.getIdleVisualChoice() : null;
         const pool = choice ? IDLE_ANIMS.filter((a) => a.svg !== choice) : IDLE_ANIMS;
         const easterEgg = chooseIdleEasterEgg();
         if (!easterEgg && pool.length === 0) {
@@ -484,13 +543,13 @@ function runMainTickOnce() {
             const onLogicalSettlement = (settlement) => {
               if (idleLookAttempt !== attempt) return;
               if (
-                !settlement
-                || settlement.status !== "committed"
-                || !Number.isSafeInteger(settlement.visualGeneration)
-                || !isMouseIdle
-                || ctx.currentState !== "idle"
-                || (typeof ctx.isVisualGenerationCurrent === "function"
-                  && !ctx.isVisualGenerationCurrent(settlement.visualGeneration))
+                !settlement ||
+                settlement.status !== "committed" ||
+                !Number.isSafeInteger(settlement.visualGeneration) ||
+                !isMouseIdle ||
+                ctx.currentState !== "idle" ||
+                (typeof ctx.isVisualGenerationCurrent === "function" &&
+                  !ctx.isVisualGenerationCurrent(settlement.visualGeneration))
               ) {
                 // A failed/superseded load never started playing. Keep the
                 // once-per-idle attempt consumed so a broken asset cannot spin.
@@ -533,8 +592,9 @@ function runMainTickOnce() {
     }
 
     const idleActivityActive = !!(ctx.idleActivity && ctx.idleActivity.isAnimating());
-    const trackEyesNow = (idleNow && ctx.currentSvg === SVG_IDLE_FOLLOW
-      && !isMouseIdle && !idleActivityActive) || miniIdleNow;
+    const trackEyesNow =
+      (idleNow && ctx.currentSvg === SVG_IDLE_FOLLOW && !isMouseIdle && !idleActivityActive) ||
+      miniIdleNow;
     if (!trackEyesNow || (!eyeTrackingEnabled && !THEME_SUPPORTS_DIZZY)) {
       // Resting on a non-follow visual (or eye tracking is off on a theme
       // without dizzy): the eye path below never runs, so consume the resend
@@ -558,9 +618,10 @@ function runMainTickOnce() {
     ctx.forceEyeResend = false;
 
     if (!bounds) {
-      bounds = typeof ctx.getPetWindowBounds === "function"
-        ? ctx.getPetWindowBounds()
-        : ctx.win.getBounds();
+      bounds =
+        typeof ctx.getPetWindowBounds === "function"
+          ? ctx.getPetWindowBounds()
+          : ctx.win.getBounds();
     }
 
     const obj = ctx.getObjRect(bounds);
@@ -572,7 +633,8 @@ function runMainTickOnce() {
 
     const MAX_OFFSET = theme.eyeTracking.maxOffset;
     const dist = Math.sqrt(relX * relX + relY * relY);
-    let eyeDx = 0, eyeDy = 0;
+    let eyeDx = 0,
+      eyeDy = 0;
     if (dist > 1) {
       const scale = Math.min(1, dist / 300);
       eyeDx = (relX / dist) * MAX_OFFSET * scale;
@@ -606,7 +668,7 @@ function runMainTickOnce() {
     // the angle is dominated by sub-pixel jitter), instead of decaying every tick — so a
     // genuine two-circle gesture reaches ±SPIN_THRESHOLD precisely.
     if (idleNow && !miniIdleNow && !isMouseIdle && moved && THEME_SUPPORTS_DIZZY) {
-      const now = Date.now();
+      const spinNow = Date.now();
 
       if (dist < SPIN_MIN_RADIUS) {
         // Too close to the center — angle is unreliable; break the accumulation chain.
@@ -614,7 +676,7 @@ function runMainTickOnce() {
         accumulatedSpin = 0;
       } else {
         const angle = Math.atan2(relY, relX);
-        const stalled = lastSpinTickAt > 0 && (now - lastSpinTickAt) > SPIN_IDLE_RESET_MS;
+        const stalled = lastSpinTickAt > 0 && spinNow - lastSpinTickAt > SPIN_IDLE_RESET_MS;
         if (lastCursorAngle === null || stalled) {
           // First sample, or resumed after a pause → (re)start the meter.
           accumulatedSpin = 0;
@@ -624,11 +686,11 @@ function runMainTickOnce() {
           if (delta < -Math.PI) delta += 2 * Math.PI;
           accumulatedSpin += delta; // signed: reversing direction cancels progress
 
-          if (Math.abs(accumulatedSpin) >= SPIN_THRESHOLD && now > dizzyCooldownUntil) {
+          if (Math.abs(accumulatedSpin) >= SPIN_THRESHOLD && spinNow > dizzyCooldownUntil) {
             accumulatedSpin = 0;
             lastCursorAngle = null;
             lastSpinTickAt = 0;
-            dizzyCooldownUntil = now + DIZZY_COOLDOWN_MS;
+            dizzyCooldownUntil = spinNow + DIZZY_COOLDOWN_MS;
             lastEyeDx = 0;
             lastEyeDy = 0;
             ctx.setState("dizzy");
@@ -637,79 +699,91 @@ function runMainTickOnce() {
         }
         lastCursorAngle = angle;
       }
-      lastSpinTickAt = now;
+      lastSpinTickAt = spinNow;
     }
 
     return nextDelay();
-}
-
-function resetIdleTimer() {
-  mouseStillSince = Date.now();
-}
-
-// #1276: settings effect for the eyeTrackingEnabled toggle. Runs after the
-// main-process mirror already reflects the new value.
-function handleEyeTrackingPreferenceChange(enabled) {
-  // Resync the dedup baseline with what is actually on screen: the disable
-  // path parks the eyes at center, so the next enable must resend the live
-  // position even if the cursor has not moved since.
-  lastEyeDx = 0;
-  lastEyeDy = 0;
-  if (enabled) {
-    // The ctx setter also pulls the next tick forward via requestFastTick.
-    ctx.forceEyeResend = true;
-    return;
   }
-  // Park the gaze forward: single-target/layered tracking recenters on a
-  // zero eye-move, and Cloudling-style pointer bridges settle their own
-  // followers via an explicit cursor-left payload (cached renderer-side, so
-  // re-entering idle stays forward).
-  ctx.sendToRenderer("eye-move", 0, 0);
-  ctx.sendToRenderer("cloudling-pointer", { x: 0, y: 0, inside: false });
-  // Resend the live pointer on re-enable even if the cursor has not moved.
-  lastPointerBridgePayload = null;
-}
 
-function cleanup() {
-  mainTickActive = false;
-  if (ctx.idleActivity) ctx.idleActivity.cancel();
-  if (mainTickTimer) { clearTimeout(mainTickTimer); mainTickTimer = null; }
-  nextMainTickAt = 0;
-  if (idleLookReturnTimer) { clearTimeout(idleLookReturnTimer); idleLookReturnTimer = null; }
-  idleLookAttempt = null;
-  idleLookVisualGeneration = null;
-  if (yawnDelayTimer) { clearTimeout(yawnDelayTimer); yawnDelayTimer = null; }
-  lastCursorX = null;
-  lastCursorY = null;
-  isMouseIdle = false;
-  hasTriggeredYawn = false;
-  idleLookPlayed = false;
-  idleWasActive = false;
-  roamWasActive = false;
-  lastEyeDx = 0;
-  lastEyeDy = 0;
-  lastPointerBridgeKey = null;
-  lastPointerBridgePayload = null;
-  lastCursorAngle = null;
-  accumulatedSpin = 0;
-  dizzyCooldownUntil = 0;
-  lastSpinTickAt = 0;
-}
+  function resetIdleTimer() {
+    mouseStillSince = Date.now();
+  }
 
-// Expose mouseStillSince for wake poll (state.js deep sleep timeout)
-Object.defineProperty(startMainTick, '_mouseStillSince', {
-  get() { return mouseStillSince; },
-});
+  // #1276: settings effect for the eyeTrackingEnabled toggle. Runs after the
+  // main-process mirror already reflects the new value.
+  function handleEyeTrackingPreferenceChange(enabled) {
+    // Resync the dedup baseline with what is actually on screen: the disable
+    // path parks the eyes at center, so the next enable must resend the live
+    // position even if the cursor has not moved since.
+    lastEyeDx = 0;
+    lastEyeDy = 0;
+    if (enabled) {
+      // The ctx setter also pulls the next tick forward via requestFastTick.
+      ctx.forceEyeResend = true;
+      return;
+    }
+    // Park the gaze forward: single-target/layered tracking recenters on a
+    // zero eye-move, and Cloudling-style pointer bridges settle their own
+    // followers via an explicit cursor-left payload (cached renderer-side, so
+    // re-entering idle stays forward).
+    ctx.sendToRenderer("eye-move", 0, 0);
+    ctx.sendToRenderer("cloudling-pointer", { x: 0, y: 0, inside: false });
+    // Resend the live pointer on re-enable even if the cursor has not moved.
+    lastPointerBridgePayload = null;
+  }
 
-return {
-  startMainTick,
-  resetIdleTimer,
-  cleanup,
-  refreshTheme,
-  scheduleSoon,
-  restoreIdleVisual,
-  handleEyeTrackingPreferenceChange,
-  get _mouseStillSince() { return mouseStillSince; },
-};
+  function cleanup() {
+    mainTickActive = false;
+    if (ctx.idleActivity) ctx.idleActivity.cancel();
+    if (mainTickTimer) {
+      clearTimeout(mainTickTimer);
+      mainTickTimer = null;
+    }
+    nextMainTickAt = 0;
+    if (idleLookReturnTimer) {
+      clearTimeout(idleLookReturnTimer);
+      idleLookReturnTimer = null;
+    }
+    idleLookAttempt = null;
+    idleLookVisualGeneration = null;
+    if (yawnDelayTimer) {
+      clearTimeout(yawnDelayTimer);
+      yawnDelayTimer = null;
+    }
+    lastCursorX = null;
+    lastCursorY = null;
+    isMouseIdle = false;
+    hasTriggeredYawn = false;
+    idleLookPlayed = false;
+    idleWasActive = false;
+    roamWasActive = false;
+    lastEyeDx = 0;
+    lastEyeDy = 0;
+    lastPointerBridgeKey = null;
+    lastPointerBridgePayload = null;
+    lastCursorAngle = null;
+    accumulatedSpin = 0;
+    dizzyCooldownUntil = 0;
+    lastSpinTickAt = 0;
+  }
 
+  // Expose mouseStillSince for wake poll (state.js deep sleep timeout)
+  Object.defineProperty(startMainTick, "_mouseStillSince", {
+    get() {
+      return mouseStillSince;
+    },
+  });
+
+  return {
+    startMainTick,
+    resetIdleTimer,
+    cleanup,
+    refreshTheme,
+    scheduleSoon,
+    restoreIdleVisual,
+    handleEyeTrackingPreferenceChange,
+    get _mouseStillSince() {
+      return mouseStillSince;
+    },
+  };
 };

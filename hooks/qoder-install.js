@@ -30,17 +30,21 @@ function resolveQoderConfigTargets(options = {}) {
   return [
     { label: "qoder", dirname: ".qoder", override: env.QODER_CONFIG_DIR },
     { label: "qoder-cn", dirname: ".qoder-cn", override: env.QODERCN_CONFIG_DIR },
-  ].map(({ label, dirname, override }) => {
-    const parentDir = typeof override === "string" && override.trim()
-      ? path.resolve(override.trim())
-      : path.join(homeDir, dirname);
-    return { label, parentDir, configPath: path.join(parentDir, "settings.json") };
-  }).filter(({ configPath }) => {
-    const key = (options.platform || process.platform) === "win32" ? configPath.toLowerCase() : configPath;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
+  ]
+    .map(({ label, dirname, override }) => {
+      const parentDir =
+        typeof override === "string" && override.trim()
+          ? path.resolve(override.trim())
+          : path.join(homeDir, dirname);
+      return { label, parentDir, configPath: path.join(parentDir, "settings.json") };
+    })
+    .filter(({ configPath }) => {
+      const key =
+        (options.platform || process.platform) === "win32" ? configPath.toLowerCase() : configPath;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
 }
 
 const DEFAULT_CONFIG_TARGETS = Object.freeze(
@@ -100,15 +104,15 @@ function replaceEntry(target, source) {
 
 function isDesiredQoderHookEntry(entry, desiredCommand) {
   return !!(
-    entry
-    && typeof entry === "object"
-    && entry.matcher === "*"
-    && Array.isArray(entry.hooks)
-    && entry.hooks.length === 1
-    && entry.hooks[0]
-    && entry.hooks[0].name === "clawd"
-    && entry.hooks[0].type === "command"
-    && entry.hooks[0].command === desiredCommand
+    entry &&
+    typeof entry === "object" &&
+    entry.matcher === "*" &&
+    Array.isArray(entry.hooks) &&
+    entry.hooks.length === 1 &&
+    entry.hooks[0] &&
+    entry.hooks[0].name === "clawd" &&
+    entry.hooks[0].type === "command" &&
+    entry.hooks[0].command === desiredCommand
   );
 }
 
@@ -192,7 +196,8 @@ function normalizeQoderHookEntries(entries, desiredCommand) {
 // de-duplicate so Doctor can reliably see whether our group is disabled.
 function normalizeQoderDisabledHooks(settings) {
   const hooksConfig = settings && typeof settings === "object" ? settings.hooksConfig : null;
-  if (!hooksConfig || typeof hooksConfig !== "object" || !Array.isArray(hooksConfig.disabled)) return false;
+  if (!hooksConfig || typeof hooksConfig !== "object" || !Array.isArray(hooksConfig.disabled))
+    return false;
 
   let changed = false;
   let sawClawd = false;
@@ -267,9 +272,7 @@ function registerQoderHooks(options = {}) {
 
   // Resolve node path; if detection fails, preserve any existing absolute path.
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER, { nested: true }) || "node";
 
   let added = 0;
   let skipped = 0;

@@ -47,7 +47,11 @@ function makeCtx(overrides = {}) {
     focusTerminalWindow: () => {},
     focusHostPlatform: "darwin",
     // Default: all pids dead
-    processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+    processKill: () => {
+      const e = new Error("ESRCH");
+      e.code = "ESRCH";
+      throw e;
+    },
     getCursorScreenPoint: () => ({ x: 100, y: 100 }),
     ...overrides,
   };
@@ -62,7 +66,9 @@ function makeCtx(overrides = {}) {
 function makePidKill(alivePids) {
   return (pid) => {
     if (alivePids.has(pid)) return true;
-    const e = new Error("ESRCH"); e.code = "ESRCH"; throw e;
+    const e = new Error("ESRCH");
+    e.code = "ESRCH";
+    throw e;
   };
 }
 
@@ -72,21 +78,31 @@ function cloneTheme(theme) {
 
 describe("PR #1386 follow-up: CodeBuddy IDE session metadata", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
   afterEach(() => api.cleanup());
 
   it("PR #1386 follow-up: keeps the first prompt title and the IDE client across later events", () => {
     api.updateSession("codebuddy:s1", "thinking", "UserPromptSubmit", {
-      agentId: "codebuddy", sourcePid: 12089, cwd: "/tmp/project",
+      agentId: "codebuddy",
+      sourcePid: 12089,
+      cwd: "/tmp/project",
       codebuddyClient: "CodeBuddyIDE",
-      sessionTitle: "分辨率分别是？", sessionTitleFromPrompt: true,
+      sessionTitle: "分辨率分别是？",
+      sessionTitleFromPrompt: true,
     });
     api.updateSession("codebuddy:s1", "thinking", "UserPromptSubmit", {
-      agentId: "codebuddy", sourcePid: 12089, cwd: "/tmp/project",
-      sessionTitle: "第二个标题", sessionTitleFromPrompt: true,
+      agentId: "codebuddy",
+      sourcePid: 12089,
+      cwd: "/tmp/project",
+      sessionTitle: "第二个标题",
+      sessionTitleFromPrompt: true,
     });
     api.updateSession("codebuddy:s1", "working", "PreToolUse", {
-      agentId: "codebuddy", sourcePid: 12089, cwd: "/tmp/project",
+      agentId: "codebuddy",
+      sourcePid: 12089,
+      cwd: "/tmp/project",
     });
     const session = api.sessions.get("codebuddy:s1");
     assert.strictEqual(session.sessionTitle, "分辨率分别是？");
@@ -96,21 +112,29 @@ describe("PR #1386 follow-up: CodeBuddy IDE session metadata", () => {
 
   it("PR #1407 follow-up: keeps a CodeBuddy IDE row after the harness exits and refreshes identity later", () => {
     const alivePids = new Set([71001]);
-    const localApi = require("../src/state")(makeCtx({
-      processKill: makePidKill(alivePids),
-    }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(alivePids),
+      })
+    );
     try {
       localApi.updateSession("codebuddy:s2", "working", "PreToolUse", {
-        agentId: "codebuddy", codebuddyClient: "CodeBuddyIDE",
-        sourcePid: 71001, agentPid: 71002, pidChain: [71003, 71002],
+        agentId: "codebuddy",
+        codebuddyClient: "CodeBuddyIDE",
+        sourcePid: 71001,
+        agentPid: 71002,
+        pidChain: [71003, 71002],
         cwd: "/tmp/project",
       });
       localApi.cleanStaleSessions();
       assert.ok(localApi.sessions.has("codebuddy:s2"), "a live IDE source must keep the row");
 
       localApi.updateSession("codebuddy:s2", "thinking", "UserPromptSubmit", {
-        agentId: "codebuddy", codebuddyClient: "CodeBuddyIDE", cwd: "/tmp/project",
-        sessionTitle: "next turn", sessionTitleFromPrompt: true,
+        agentId: "codebuddy",
+        codebuddyClient: "CodeBuddyIDE",
+        cwd: "/tmp/project",
+        sessionTitle: "next turn",
+        sessionTitleFromPrompt: true,
       });
       let session = localApi.sessions.get("codebuddy:s2");
       assert.strictEqual(session.sourcePid, 71001);
@@ -123,8 +147,12 @@ describe("PR #1386 follow-up: CodeBuddy IDE session metadata", () => {
       alivePids.add(71005);
       alivePids.add(71006);
       localApi.updateSession("codebuddy:s2", "working", "PreToolUse", {
-        agentId: "codebuddy", codebuddyClient: "CodeBuddyIDE",
-        sourcePid: 71006, agentPid: 71004, pidChain: [71005, 71004], cwd: "/tmp/project",
+        agentId: "codebuddy",
+        codebuddyClient: "CodeBuddyIDE",
+        sourcePid: 71006,
+        agentPid: 71004,
+        pidChain: [71005, 71004],
+        cwd: "/tmp/project",
       });
       session = localApi.sessions.get("codebuddy:s2");
       assert.strictEqual(session.sourcePid, 71006);
@@ -139,11 +167,18 @@ describe("PR #1386 follow-up: CodeBuddy IDE session metadata", () => {
 describe("Claude correlated batch phase", () => {
   let api;
   let ctx;
-  beforeEach(() => { ctx = makeCtx(); api = require("../src/state")(ctx); });
+  beforeEach(() => {
+    ctx = makeCtx();
+    api = require("../src/state")(ctx);
+  });
   afterEach(() => api.cleanup());
   const sid = "batch-session";
   function event(name, state, extra = {}) {
-    return api.updateSession(sid, state, name, { agentId: "claude-code", claudePromptId: "prompt-1", ...extra });
+    return api.updateSession(sid, state, name, {
+      agentId: "claude-code",
+      claudePromptId: "prompt-1",
+      ...extra,
+    });
   }
 
   it("waits for a whole parallel batch then ignores its late per-tool callbacks", () => {
@@ -157,7 +192,10 @@ describe("Claude correlated batch phase", () => {
     assert.equal(api.sessions.get(sid).state, "thinking");
     const before = JSON.stringify(api.buildSessionSnapshot());
     assert.equal(event("PostToolUse", "working", { toolUseId: "tool-b" }), false);
-    assert.equal(event("PostToolBatch", "thinking", { batchToolUseIds: ["tool-a", "tool-b"] }), false);
+    assert.equal(
+      event("PostToolBatch", "thinking", { batchToolUseIds: ["tool-a", "tool-b"] }),
+      false
+    );
     assert.equal(JSON.stringify(api.buildSessionSnapshot()), before);
   });
 
@@ -190,7 +228,10 @@ describe("Claude correlated batch phase", () => {
     ctx.pendingPermissions.push({ sessionId: sid, agentId: "claude-code", res: {} });
     assert.equal(event("PostToolBatch", "thinking", { batchToolUseIds: ["tool-a"] }), false);
     ctx.pendingPermissions.length = 0;
-    event("SubagentStart", "juggling", { subagentId: "child-a", subagentLifecycleSource: "native" });
+    event("SubagentStart", "juggling", {
+      subagentId: "child-a",
+      subagentLifecycleSource: "native",
+    });
     event("PostToolBatch", "thinking", { batchToolUseIds: ["tool-a"] });
     assert.equal(api.sessions.get(sid).state, "juggling");
     assert.equal(api.sessions.get(sid).subagentTracker.confirmedIds.size, 1);
@@ -199,8 +240,11 @@ describe("Claude correlated batch phase", () => {
   it("keeps a delayed synthetic subagent start above its early batch hint", () => {
     event("UserPromptSubmit", "thinking");
     event("PostToolBatch", "thinking", { batchToolUseIds: ["agent-tool"] });
-    event("SubagentStart", "juggling", { toolUseId: "agent-tool", toolName: "Agent",
-      subagentLifecycleSource: "synthetic-tool" });
+    event("SubagentStart", "juggling", {
+      toolUseId: "agent-tool",
+      toolName: "Agent",
+      subagentLifecycleSource: "synthetic-tool",
+    });
     assert.equal(api.sessions.get(sid).subagentTracker.legacyFloor, true);
     assert.equal(api.sessions.get(sid).state, "juggling");
   });
@@ -217,7 +261,11 @@ describe("Claude correlated batch phase", () => {
     event("PostToolUseFailure", "error", { claudePromptId: "prompt-2", toolUseId: "tool-b" });
     event("PostToolBatch", "thinking", { claudePromptId: "prompt-2", batchToolUseIds: ["tool-b"] });
     assert.equal(api.sessions.get(sid).state, "thinking");
-    assert.notEqual(api.sessions.get(sid).requiresCompletionAck, true, "a batch does not create a completed-turn acknowledgement");
+    assert.notEqual(
+      api.sessions.get(sid).requiresCompletionAck,
+      true,
+      "a batch does not create a completed-turn acknowledgement"
+    );
     assert.ok(!sounds.some((args) => args.includes("happy")));
   });
 
@@ -236,7 +284,10 @@ describe("Claude correlated batch phase", () => {
         t.mock.timers.tick(5000);
         assert.equal(api.getCurrentState(), "thinking");
         assert.equal(api.sessions.get(sid).requiresCompletionAck, undefined);
-      } finally { api.cleanup(); t.mock.timers.reset(); }
+      } finally {
+        api.cleanup();
+        t.mock.timers.reset();
+      }
     });
   }
 });
@@ -268,7 +319,14 @@ describe("optional mini peek states", () => {
     theme.timings.autoReturn["mini-peek"] = 80;
     theme.timings.autoReturn["mini-peek-hold"] = 40;
     let slides = 0;
-    const ctx = makeCtx({ theme, miniMode: true, mouseOverPet: true, miniPeekIn: () => { slides++; } });
+    const ctx = makeCtx({
+      theme,
+      miniMode: true,
+      mouseOverPet: true,
+      miniPeekIn: () => {
+        slides++;
+      },
+    });
     api = require("../src/state")(ctx);
     api.applyState("mini-peek");
     mock.timers.tick(80);
@@ -276,15 +334,26 @@ describe("optional mini peek states", () => {
     assert.equal(ctx.miniPeeked, true);
     assert.equal(slides, 0);
     mock.timers.tick(80);
-    assert.equal(api.getCurrentState(), "mini-peek-hold", "hold stays looping even if a timing is declared");
+    assert.equal(
+      api.getCurrentState(),
+      "mini-peek-hold",
+      "hold stays looping even if a timing is declared"
+    );
   });
 
   it("turning DND off from mini-sleep-peek slides home and restores mini-idle", () => {
     const theme = cloneTheme(_defaultTheme);
     theme.miniMode.states["mini-sleep-peek"] = ["sleep-peek.svg"];
     let outs = 0;
-    const ctx = makeCtx({ theme, miniMode: true, doNotDisturb: true,
-      miniSleepPeeked: true, miniPeekOut: () => { outs++; } });
+    const ctx = makeCtx({
+      theme,
+      miniMode: true,
+      doNotDisturb: true,
+      miniSleepPeeked: true,
+      miniPeekOut: () => {
+        outs++;
+      },
+    });
     api = require("../src/state")(ctx);
     api.applyState("mini-sleep-peek");
     api.disableDoNotDisturb();
@@ -296,69 +365,66 @@ describe("optional mini peek states", () => {
 
 /** Shorthand for updateSession with named params */
 function update(api, o = {}) {
-  api.updateSession(
-    o.id || "s1",
-    o.state || "working",
-    o.event || "PreToolUse",
-    {
-      sourcePid: o.sourcePid ?? null,
-      wtHwnd: o.wtHwnd ?? null,
-      cwd: o.cwd || "/tmp",
-      editor: o.editor || null,
-      pidChain: o.pidChain || null,
-      orcaPaneKey: o.orcaPaneKey ?? null,
-      herdrPaneId: o.herdrPaneId ?? null,
-      herdrSocket: o.herdrSocket ?? null,
-      agentPid: o.agentPid ?? null,
-      agentId: o.agentId || "claude-code",
-      profileId: o.profileId,
-      rawSessionId: o.rawSessionId,
-      host: o.host || null,
-      headless: o.headless || false,
-      displayHint: o.displayHint,
-      sessionTitle: o.sessionTitle ?? null,
-      sessionTitleFromPrompt: o.sessionTitleFromPrompt === true,
-      contextUsage: o.contextUsage ?? null,
-      contextUsageOrigin: o.contextUsageOrigin ?? null,
-      antigravityQuota: o.antigravityQuota ?? null,
-      claudeQuota: o.claudeQuota ?? null,
-      platform: o.platform ?? null,
-      model: o.model ?? null,
-      provider: o.provider ?? null,
-      codexOriginator: o.codexOriginator ?? null,
-      codexSource: o.codexSource ?? null,
-      dshCarrier: o.dshCarrier ?? null,
-      ghosttyTerminalId: o.ghosttyTerminalId ?? null,
-      assistantLastOutput: o.assistantLastOutput ?? null,
-      assistantLastOutputTruncated: o.assistantLastOutputTruncated ?? false,
-      toolName: o.toolName ?? null,
-      transcriptPath: o.transcriptPath ?? null,
-      backgroundTasksCount: o.backgroundTasksCount ?? 0,
-      ...(Object.prototype.hasOwnProperty.call(o, "backgroundSubagentsCount")
-        ? { backgroundSubagentsCount: o.backgroundSubagentsCount }
-        : {}),
-      sessionCronsCount: o.sessionCronsCount ?? 0,
-      stopHookActive: o.stopHookActive ?? false,
-      transientPermissionEvent: o.transientPermissionEvent === true,
-      sessionAutomationIdentity: o.sessionAutomationIdentity ?? null,
-      subagentId: o.subagentId ?? null,
-      subagentType: o.subagentType ?? null,
-      subagentLifecycleSource: o.subagentLifecycleSource ?? null,
-      sessionStartSource: o.sessionStartSource ?? null,
-      recapBoundary: o.recapBoundary ?? null,
-      recapDedupeId: o.recapDedupeId ?? null,
-      recapOccurredAt: o.recapOccurredAt ?? null,
-      recapSuppressed: o.recapSuppressed === true,
-      toolUseId: o.toolUseId ?? null,
-      replaceProcessMetadata: o.replaceProcessMetadata === true,
-    },
-  );
+  api.updateSession(o.id || "s1", o.state || "working", o.event || "PreToolUse", {
+    sourcePid: o.sourcePid ?? null,
+    wtHwnd: o.wtHwnd ?? null,
+    cwd: o.cwd || "/tmp",
+    editor: o.editor || null,
+    pidChain: o.pidChain || null,
+    orcaPaneKey: o.orcaPaneKey ?? null,
+    herdrPaneId: o.herdrPaneId ?? null,
+    herdrSocket: o.herdrSocket ?? null,
+    agentPid: o.agentPid ?? null,
+    agentId: o.agentId || "claude-code",
+    profileId: o.profileId,
+    rawSessionId: o.rawSessionId,
+    host: o.host || null,
+    headless: o.headless || false,
+    displayHint: o.displayHint,
+    sessionTitle: o.sessionTitle ?? null,
+    sessionTitleFromPrompt: o.sessionTitleFromPrompt === true,
+    contextUsage: o.contextUsage ?? null,
+    contextUsageOrigin: o.contextUsageOrigin ?? null,
+    antigravityQuota: o.antigravityQuota ?? null,
+    claudeQuota: o.claudeQuota ?? null,
+    platform: o.platform ?? null,
+    model: o.model ?? null,
+    provider: o.provider ?? null,
+    codexOriginator: o.codexOriginator ?? null,
+    codexSource: o.codexSource ?? null,
+    dshCarrier: o.dshCarrier ?? null,
+    ghosttyTerminalId: o.ghosttyTerminalId ?? null,
+    assistantLastOutput: o.assistantLastOutput ?? null,
+    assistantLastOutputTruncated: o.assistantLastOutputTruncated ?? false,
+    toolName: o.toolName ?? null,
+    transcriptPath: o.transcriptPath ?? null,
+    backgroundTasksCount: o.backgroundTasksCount ?? 0,
+    ...(Object.prototype.hasOwnProperty.call(o, "backgroundSubagentsCount")
+      ? { backgroundSubagentsCount: o.backgroundSubagentsCount }
+      : {}),
+    sessionCronsCount: o.sessionCronsCount ?? 0,
+    stopHookActive: o.stopHookActive ?? false,
+    transientPermissionEvent: o.transientPermissionEvent === true,
+    sessionAutomationIdentity: o.sessionAutomationIdentity ?? null,
+    subagentId: o.subagentId ?? null,
+    subagentType: o.subagentType ?? null,
+    subagentLifecycleSource: o.subagentLifecycleSource ?? null,
+    sessionStartSource: o.sessionStartSource ?? null,
+    recapBoundary: o.recapBoundary ?? null,
+    recapDedupeId: o.recapDedupeId ?? null,
+    recapOccurredAt: o.recapOccurredAt ?? null,
+    recapSuppressed: o.recapSuppressed === true,
+    toolUseId: o.toolUseId ?? null,
+    replaceProcessMetadata: o.replaceProcessMetadata === true,
+  });
 }
 
 describe("remote profile session namespace", () => {
   let api;
 
-  afterEach(() => { if (api) api.cleanup(); });
+  afterEach(() => {
+    if (api) api.cleanup();
+  });
 
   it("keeps identical raw ids independent through update, permission, stale cleanup, ack, and end", () => {
     api = require("../src/state")(makeCtx());
@@ -475,7 +541,9 @@ function rawSession(state, opts = {}) {
 describe("restoreSessionFromLease()", () => {
   let api;
 
-  afterEach(() => { if (api) api.cleanup(); });
+  afterEach(() => {
+    if (api) api.cleanup();
+  });
 
   function lease(overrides = {}) {
     return {
@@ -499,11 +567,13 @@ describe("restoreSessionFromLease()", () => {
   it("restores the real session without replaying sounds, events, or broadcasts", () => {
     const sounds = [];
     const broadcasts = [];
-    api = require("../src/state")(makeCtx({
-      processKill: () => true,
-      playSound: (name) => sounds.push(name),
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: () => true,
+        playSound: (name) => sounds.push(name),
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
     assert.strictEqual(api.restoreSessionFromLease(lease()), true);
     assert.deepStrictEqual(sounds, []);
     assert.deepStrictEqual(broadcasts, []);
@@ -512,7 +582,7 @@ describe("restoreSessionFromLease()", () => {
     const session = api.sessions.get(sessionId);
     assert.strictEqual(
       Object.prototype.hasOwnProperty.call(session, "claudeBackgroundSubagentHoldAt"),
-      false,
+      false
     );
     assert.strictEqual(session.state, "working");
     assert.strictEqual(session.profileId, "local");
@@ -530,7 +600,10 @@ describe("restoreSessionFromLease()", () => {
   it("lets the next real hook update the same canonical id, then SessionEnd removes it", () => {
     api = require("../src/state")(makeCtx({ processKill: () => true }));
     assert.strictEqual(api.restoreSessionFromLease(lease()), true);
-    assert.strictEqual(api.restoreSessionFromLease(lease({ sessionId: "other-session", state: "thinking" })), true);
+    assert.strictEqual(
+      api.restoreSessionFromLease(lease({ sessionId: "other-session", state: "thinking" })),
+      true
+    );
     const sessionId = makeSessionKey({ profileId: "local", rawSessionId: "claude-real-session" });
     const otherSessionId = makeSessionKey({ profileId: "local", rawSessionId: "other-session" });
     update(api, {
@@ -598,8 +671,12 @@ describe("restoreSessionFromLease()", () => {
 
 describe("resolveDisplayState()", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   it("no sessions → idle", () => {
     assert.strictEqual(api.resolveDisplayState(), "idle");
@@ -629,7 +706,18 @@ describe("resolveDisplayState()", () => {
   });
 
   it("full priority ordering", () => {
-    const ordered = ["sleeping", "idle", "thinking", "working", "juggling", "carrying", "attention", "sweeping", "notification", "error"];
+    const ordered = [
+      "sleeping",
+      "idle",
+      "thinking",
+      "working",
+      "juggling",
+      "carrying",
+      "attention",
+      "sweeping",
+      "notification",
+      "error",
+    ];
     for (let i = 0; i < ordered.length - 1; i++) {
       const low = ordered[i];
       const high = ordered[i + 1];
@@ -639,7 +727,10 @@ describe("resolveDisplayState()", () => {
       const result = api.resolveDisplayState();
       const hiPri = api.STATE_PRIORITY[high] || 0;
       const rePri = api.STATE_PRIORITY[result] || 0;
-      assert.ok(rePri >= hiPri, `expected ${high}(${hiPri}) to win over ${low}, got ${result}(${rePri})`);
+      assert.ok(
+        rePri >= hiPri,
+        `expected ${high}(${hiPri}) to win over ${low}, got ${result}(${rePri})`
+      );
     }
   });
 
@@ -800,17 +891,26 @@ describe("setState() debounce", () => {
     stateChanges.length = 0;
 
     api.setState("idle");
-    assert.strictEqual(api.getCurrentState(), "roam",
-      "a normal transition should still respect the theme's roam min-display");
+    assert.strictEqual(
+      api.getCurrentState(),
+      "roam",
+      "a normal transition should still respect the theme's roam min-display"
+    );
 
     api.setState("idle", undefined, { bypassMinDisplay: true });
-    assert.strictEqual(api.getCurrentState(), "idle",
-      "an explicit interruption must restore idle immediately");
+    assert.strictEqual(
+      api.getCurrentState(),
+      "idle",
+      "an explicit interruption must restore idle immediately"
+    );
     assert.deepStrictEqual(stateChanges, ["idle"]);
 
     mock.timers.tick(60000);
-    assert.deepStrictEqual(stateChanges, ["idle"],
-      "the superseded delayed idle must not fire later");
+    assert.deepStrictEqual(
+      stateChanges,
+      ["idle"],
+      "the superseded delayed idle must not fire later"
+    );
   });
 
   it("higher priority overrides pending", () => {
@@ -847,7 +947,7 @@ describe("setState() debounce", () => {
     api.setState("error");
     // error MIN_DISPLAY_MS = 5000
     api.setState("notification"); // pending, prio 7 (ONESHOT — applies directly)
-    api.setState("attention");    // prio 5 < notification 7, rejected
+    api.setState("attention"); // prio 5 < notification 7, rejected
     api.setState("idle", undefined, { bypassMinDisplay: true }); // bypass must not bypass priority
     mock.timers.tick(5000);
     assert.strictEqual(api.getCurrentState(), "notification");
@@ -878,8 +978,12 @@ describe("setState() debounce", () => {
 
 describe("working sub-animations", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   it("1 working session → typing SVG", () => {
     api.sessions.set("s1", rawSession("working"));
@@ -921,8 +1025,12 @@ describe("working sub-animations", () => {
 // api.sessions directly.
 describe("#862 juggling tier counts subagents, not sessions", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   const GROOVE = "clawd-headphones-groove.svg";
   const JUGGLE = "clawd-working-juggling.svg";
@@ -952,35 +1060,50 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
   function anonymousStop(id = "s1", agentId = "cursor-agent") {
     update(api, { id, agentId, state: "working", event: "subagentStop" });
   }
-  function work(id = "s1") { update(api, { id, state: "working", event: "PreToolUse" }); }
-  function shown() { return api.getSvgOverride(api.resolveDisplayState()); }
+  function work(id = "s1") {
+    update(api, { id, state: "working", event: "PreToolUse" });
+  }
+  function shown() {
+    return api.getSvgOverride(api.resolveDisplayState());
+  }
 
   it("one session with 1 subagent → headphones groove", () => {
-    work(); start();
+    work();
+    start();
     assert.strictEqual(shown(), GROOVE);
   });
 
   it("one session with 2 subagents → three-ball juggling", () => {
-    work(); start("s1", "child-a"); start("s1", "child-b");
+    work();
+    start("s1", "child-a");
+    start("s1", "child-b");
     assert.strictEqual(api.resolveDisplayState(), "juggling");
     assert.strictEqual(shown(), JUGGLE);
   });
 
   it("holds juggling when one of two subagents stops", () => {
-    work(); start("s1", "child-a"); start("s1", "child-b"); stop("s1", "child-a");
+    work();
+    start("s1", "child-a");
+    start("s1", "child-b");
+    stop("s1", "child-a");
     assert.strictEqual(api.resolveDisplayState(), "juggling");
     assert.strictEqual(shown(), GROOVE);
   });
 
   it("restores working only after the last subagent stops", () => {
-    work(); start("s1", "child-a"); start("s1", "child-b");
-    stop("s1", "child-a"); stop("s1", "child-b");
+    work();
+    start("s1", "child-a");
+    start("s1", "child-b");
+    stop("s1", "child-a");
+    stop("s1", "child-b");
     assert.strictEqual(api.resolveDisplayState(), "working");
     assert.strictEqual(shown(), TYPING);
   });
 
   it("a new run resets the count when stops were lost", () => {
-    work(); start("s1", "child-a"); start("s1", "child-b");
+    work();
+    start("s1", "child-a");
+    start("s1", "child-b");
     // agent crashed — both stops never arrive; session leaves juggling normally
     update(api, {
       id: "s1",
@@ -994,7 +1117,10 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
   });
 
   it("still escalates across two sessions with one subagent each", () => {
-    work("s1"); work("s2"); start("s1", "child-a"); start("s2", "child-b");
+    work("s1");
+    work("s2");
+    start("s1", "child-a");
+    start("s2", "child-b");
     assert.strictEqual(shown(), JUGGLE);
   });
 
@@ -1094,27 +1220,36 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
   });
 
   it("keeps confirmed, anonymous, and recovered lanes independent across sessions", () => {
-    api.sessions.set("confirmed", rawSession("juggling", {
-      subagentTracker: {
-        confirmedIds: new Set(["child-a", "child-b"]),
-        legacyFloor: false,
-        recoveredFloor: false,
-      },
-    }));
-    api.sessions.set("anonymous", rawSession("juggling", {
-      subagentTracker: {
-        confirmedIds: new Set(),
-        legacyFloor: true,
-        recoveredFloor: false,
-      },
-    }));
-    api.sessions.set("recovered", rawSession("juggling", {
-      subagentTracker: {
-        confirmedIds: new Set(),
-        legacyFloor: false,
-        recoveredFloor: true,
-      },
-    }));
+    api.sessions.set(
+      "confirmed",
+      rawSession("juggling", {
+        subagentTracker: {
+          confirmedIds: new Set(["child-a", "child-b"]),
+          legacyFloor: false,
+          recoveredFloor: false,
+        },
+      })
+    );
+    api.sessions.set(
+      "anonymous",
+      rawSession("juggling", {
+        subagentTracker: {
+          confirmedIds: new Set(),
+          legacyFloor: true,
+          recoveredFloor: false,
+        },
+      })
+    );
+    api.sessions.set(
+      "recovered",
+      rawSession("juggling", {
+        subagentTracker: {
+          confirmedIds: new Set(),
+          legacyFloor: false,
+          recoveredFloor: true,
+        },
+      })
+    );
     assert.strictEqual(countLiveSubagents(api.sessions), 4);
   });
 
@@ -1152,10 +1287,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
       sessionStartSource: "compact",
     });
     assert.strictEqual(api.resolveDisplayState(), "juggling");
-    assert.deepStrictEqual(
-      [...api.sessions.get("s1").subagentTracker.confirmedIds],
-      ["child-a"]
-    );
+    assert.deepStrictEqual([...api.sessions.get("s1").subagentTracker.confirmedIds], ["child-a"]);
 
     update(api, {
       id: "s1",
@@ -1163,10 +1295,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
       event: "SessionStart",
       sessionStartSource: "resume",
     });
-    assert.deepStrictEqual(
-      [...api.sessions.get("s1").subagentTracker.confirmedIds],
-      ["child-a"]
-    );
+    assert.deepStrictEqual([...api.sessions.get("s1").subagentTracker.confirmedIds], ["child-a"]);
   });
 
   it("clears tracker and typed marker at a fresh startup/clear SessionStart boundary", () => {
@@ -1253,10 +1382,7 @@ describe("#862 juggling tier counts subagents, not sessions", () => {
       subagentLifecycleSource: "native",
     });
     assert.ok(api.sessions.has("s1"));
-    assert.deepStrictEqual(
-      [...api.sessions.get("s1").subagentTracker.confirmedIds],
-      ["child-b"]
-    );
+    assert.deepStrictEqual([...api.sessions.get("s1").subagentTracker.confirmedIds], ["child-b"]);
     assert.strictEqual(api.resolveDisplayState(), "juggling");
   });
 
@@ -1285,11 +1411,13 @@ describe("#862 renderer tier timing", () => {
   beforeEach(() => {
     mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"] });
     changes = [];
-    api = require("../src/state")(makeCtx({
-      sendToRenderer: (channel, state, svg) => {
-        if (channel === "state-change") changes.push([state, svg]);
-      },
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        sendToRenderer: (channel, state, svg) => {
+          if (channel === "state-change") changes.push([state, svg]);
+        },
+      })
+    );
     api.applyState("working", "clawd-working-typing.svg");
     changes.length = 0;
     update(api, { id: "s1", state: "working", event: "PreToolUse" });
@@ -1317,8 +1445,11 @@ describe("#862 renderer tier timing", () => {
     assert.deepStrictEqual(changes, [], "working should remain visible for its minimum duration");
 
     mock.timers.tick(1000);
-    assert.deepStrictEqual(changes, [["juggling", "clawd-headphones-groove.svg"]],
-      "the delayed paint must use the live 1-child tier, not a stale queued 2+ asset");
+    assert.deepStrictEqual(
+      changes,
+      [["juggling", "clawd-headphones-groove.svg"]],
+      "the delayed paint must use the live 1-child tier, not a stale queued 2+ asset"
+    );
   });
 
   it("updates the rendered asset as confirmed ids move 2→1→0", () => {
@@ -1351,7 +1482,9 @@ describe("#862 renderer tier timing", () => {
 describe("hitbox selection", () => {
   let api;
 
-  afterEach(() => { if (api) api.cleanup(); });
+  afterEach(() => {
+    if (api) api.cleanup();
+  });
 
   it("uses a file-specific hitbox for the displayed SVG", () => {
     const theme = cloneTheme(_defaultTheme);
@@ -1524,7 +1657,9 @@ describe("wake poll behavior", () => {
       getIdleVisualChoice: () => "clawd-idle-reading.svg",
     });
     const changes = [];
-    ctx.sendToRenderer = (ev, ...args) => { if (ev === "state-change") changes.push(args); };
+    ctx.sendToRenderer = (ev, ...args) => {
+      if (ev === "state-change") changes.push(args);
+    };
     api = require("../src/state")(ctx);
 
     api.applyState("dozing");
@@ -1593,12 +1728,15 @@ describe("wake poll behavior", () => {
     let cursorCalls = 0;
     api.cleanup();
     ctx = makeCtx({
-      getCursorScreenPoint: () => { cursorCalls += 1; return { ...fakeCursor }; },
+      getCursorScreenPoint: () => {
+        cursorCalls += 1;
+        return { ...fakeCursor };
+      },
     });
     api = require("../src/state")(ctx);
 
     api.applyState("dozing"); // schedules the 500ms wake-poll start
-    api.cleanup();            // must cancel the pending start timer
+    api.cleanup(); // must cancel the pending start timer
     mock.timers.tick(500);
 
     assert.strictEqual(cursorCalls, 0);
@@ -1608,7 +1746,10 @@ describe("wake poll behavior", () => {
     let cursorCalls = 0;
     api.cleanup();
     ctx = makeCtx({
-      getCursorScreenPoint: () => { cursorCalls += 1; return { ...fakeCursor }; },
+      getCursorScreenPoint: () => {
+        cursorCalls += 1;
+        return { ...fakeCursor };
+      },
     });
     api = require("../src/state")(ctx);
 
@@ -1627,7 +1768,9 @@ describe("wake poll behavior", () => {
 describe("cleanStaleSessions()", () => {
   let api;
 
-  afterEach(() => { api.cleanup(); });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   it("agentPid dead → delete session", () => {
     api = require("../src/state")(makeCtx({ processKill: makePidKill(new Set()) }));
@@ -1640,31 +1783,42 @@ describe("cleanStaleSessions()", () => {
 
   it("clears the exact session automation identity before stale deletion", () => {
     const lifecycle = [];
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      onSessionAutomationLifecycleEnd: (payload) => lifecycle.push(payload),
-    }));
-    api.sessions.set("s1", rawSession("working", {
-      agentId: "claude-code",
-      agentPid: 9999,
-      pidReachable: true,
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        onSessionAutomationLifecycleEnd: (payload) => lifecycle.push(payload),
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("working", {
+        agentId: "claude-code",
+        agentPid: 9999,
+        pidReachable: true,
+      })
+    );
     api.cleanStaleSessions();
-    assert.deepStrictEqual(lifecycle, [{
-      agentId: "claude-code",
-      sessionId: "s1",
-      reason: "stale-delete-agent-exit",
-    }]);
+    assert.deepStrictEqual(lifecycle, [
+      {
+        agentId: "claude-code",
+        sessionId: "s1",
+        reason: "stale-delete-agent-exit",
+      },
+    ]);
     assert.strictEqual(api.sessions.size, 0);
   });
 
   it("empty-session return rests on the user-selected idle visual", () => {
     const changes = [];
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      getIdleVisualChoice: () => "clawd-idle-reading.svg",
-      sendToRenderer: (ev, ...args) => { if (ev === "state-change") changes.push(args); },
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        getIdleVisualChoice: () => "clawd-idle-reading.svg",
+        sendToRenderer: (ev, ...args) => {
+          if (ev === "state-change") changes.push(args);
+        },
+      })
+    );
     api.sessions.set("s1", rawSession("working", { agentPid: 9999, pidReachable: true }));
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 0);
@@ -1675,21 +1829,30 @@ describe("cleanStaleSessions()", () => {
     const theme = cloneTheme(_defaultTheme);
     theme.idleVisualOptions = [{ file: "pool.apng" }];
     const changes = [];
-    api = require("../src/state")(makeCtx({
-      theme,
-      getIdleVisualChoice: () => resolveIdleVisualChoice(theme, { clawd: "pool.apng" }),
-      sendToRenderer: (ev, ...args) => { if (ev === "state-change") changes.push(args); },
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        theme,
+        getIdleVisualChoice: () => resolveIdleVisualChoice(theme, { clawd: "pool.apng" }),
+        sendToRenderer: (ev, ...args) => {
+          if (ev === "state-change") changes.push(args);
+        },
+      })
+    );
     api.applyState("idle");
     assert.deepStrictEqual(changes.at(-1), ["idle", "pool.apng"]);
   });
 
   it("agentPid alive + sourcePid dead + stale idle → retain", () => {
     api = require("../src/state")(makeCtx({ processKill: makePidKill(new Set([1000])) }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentPid: 1000, sourcePid: 2000, pidReachable: true,
-      updatedAt: Date.now() - 700000,
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentPid: 1000,
+        sourcePid: 2000,
+        pidReachable: true,
+        updatedAt: Date.now() - 700000,
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
     assert.strictEqual(api.sessions.get("s1").state, "idle");
@@ -1698,7 +1861,9 @@ describe("cleanStaleSessions()", () => {
   it("agentPid alive + sourcePid alive + working > WORKING_STALE_MS → downgrade to idle", () => {
     api = require("../src/state")(makeCtx({ processKill: makePidKill(new Set([1000, 2000])) }));
     const staleSession = rawSession("working", {
-      agentPid: 1000, sourcePid: 2000, pidReachable: true,
+      agentPid: 1000,
+      sourcePid: 2000,
+      pidReachable: true,
       updatedAt: Date.now() - 310000,
       subagentTracker: {
         confirmedIds: new Set(["child-a"]),
@@ -1718,10 +1883,12 @@ describe("cleanStaleSessions()", () => {
   });
 
   it("parent progress postpones the configured silence fallback without clearing the typed marker", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-      getStaleConfig: () => ({ sessionStaleMs: 1000, workingStaleMs: 100 }),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+        getStaleConfig: () => ({ sessionStaleMs: 1000, workingStaleMs: 100 }),
+      })
+    );
     const session = rawSession("working", {
       agentId: "claude-code",
       agentPid: 1000,
@@ -1744,20 +1911,25 @@ describe("cleanStaleSessions()", () => {
   });
 
   it("keeps local OpenCode blocker-facing work active past the generic session cutoff", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-      getStaleConfig: () => ({
-        sessionStaleMs: 600_000,
-        workingStaleMs: 300_000,
-      }),
-    }));
-    api.sessions.set("opencode:s1", rawSession("working", {
-      agentId: "opencode",
-      agentPid: 1000,
-      sourcePid: 2000,
-      pidReachable: true,
-      updatedAt: Date.now() - 600_001,
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+        getStaleConfig: () => ({
+          sessionStaleMs: 600_000,
+          workingStaleMs: 300_000,
+        }),
+      })
+    );
+    api.sessions.set(
+      "opencode:s1",
+      rawSession("working", {
+        agentId: "opencode",
+        agentPid: 1000,
+        sourcePid: 2000,
+        pidReachable: true,
+        updatedAt: Date.now() - 600_001,
+      })
+    );
 
     api.cleanStaleSessions();
 
@@ -1767,9 +1939,11 @@ describe("cleanStaleSessions()", () => {
   });
 
   it("genuine OpenCode session.idle completion still records normal Stop semantics", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+      })
+    );
     api.updateSession("opencode:s1", "working", "PreToolUse", {
       agentId: "opencode",
       agentPid: 1000,
@@ -1791,10 +1965,13 @@ describe("cleanStaleSessions()", () => {
 
   it("pidReachable false + stale work idles first, then expires through idle retention", () => {
     api = require("../src/state")(makeCtx());
-    api.sessions.set("s1", rawSession("working", {
-      pidReachable: false,
-      updatedAt: Date.now() - 700000,
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("working", {
+        pidReachable: false,
+        updatedAt: Date.now() - 700000,
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.get("s1").state, "idle");
     api.sessions.get("s1").updatedAt = Date.now() - 700000;
@@ -1803,30 +1980,38 @@ describe("cleanStaleSessions()", () => {
   });
 
   it("detached ended idle session expires quickly when auto-clear is enabled", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      sourcePid: 9999,
-      pidReachable: true,
-      updatedAt: Date.now() - 31000,
-      recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        sourcePid: 9999,
+        pidReachable: true,
+        updatedAt: Date.now() - 31000,
+        recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 0);
   });
 
   it("detached idle session stays by default before normal stale cleanup", () => {
     api = require("../src/state")(makeCtx({ processKill: makePidKill(new Set()) }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      sourcePid: 9999,
-      pidReachable: true,
-      updatedAt: Date.now() - 31000,
-      recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        sourcePid: 9999,
+        pidReachable: true,
+        updatedAt: Date.now() - 31000,
+        recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
   });
@@ -1834,18 +2019,23 @@ describe("cleanStaleSessions()", () => {
   it("broadcasts HUD-hidden state before deleting detached ended session", () => {
     const alivePids = new Set([9999]);
     const broadcasts = [];
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(alivePids),
-      sessionHudCleanupDetached: true,
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot),
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      sourcePid: 9999,
-      pidReachable: true,
-      updatedAt: Date.now() - 10000,
-      recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 11000 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(alivePids),
+        sessionHudCleanupDetached: true,
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        sourcePid: 9999,
+        pidReachable: true,
+        updatedAt: Date.now() - 10000,
+        recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 11000 }],
+      })
+    );
 
     assert.strictEqual(api.emitSessionSnapshot({ force: true }).changed, true);
     assert.strictEqual(broadcasts[0].sessions.find((s) => s.id === "s1").hiddenFromHud, false);
@@ -1858,95 +2048,126 @@ describe("cleanStaleSessions()", () => {
   });
 
   it("detached idle session without an ended badge does not auto-clear", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "gemini-cli",
-      sourcePid: 9999,
-      pidReachable: true,
-      updatedAt: Date.now() - 31000,
-      recentEvents: [{ event: "AfterAgent", state: "idle", at: Date.now() - 32000 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "gemini-cli",
+        sourcePid: 9999,
+        pidReachable: true,
+        updatedAt: Date.now() - 31000,
+        recentEvents: [{ event: "AfterAgent", state: "idle", at: Date.now() - 32000 }],
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
   });
 
   it("detached ended session does not auto-clear when pid reachability was never confirmed", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      sourcePid: 9999,
-      pidReachable: false,
-      updatedAt: Date.now() - 31000,
-      recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        sourcePid: 9999,
+        pidReachable: false,
+        updatedAt: Date.now() - 31000,
+        recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
   });
 
   it("detached ended Kimi auto-clear disposes notification state", () => {
     const cleared = [];
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-      clearKimiNotifyBubbles: (id, reason) => cleared.push({ id, reason }),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+        clearKimiNotifyBubbles: (id, reason) => cleared.push({ id, reason }),
+      })
+    );
     api.updateSession("k1", "notification", "PermissionRequest", { agentId: "kimi-cli" });
-    api.sessions.set("k1", rawSession("idle", {
-      agentId: "kimi-cli",
-      sourcePid: 9999,
-      pidReachable: true,
-      updatedAt: Date.now() - 31000,
-      recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
-    }));
+    api.sessions.set(
+      "k1",
+      rawSession("idle", {
+        agentId: "kimi-cli",
+        sourcePid: 9999,
+        pidReachable: true,
+        updatedAt: Date.now() - 31000,
+        recentEvents: [{ event: "Stop", state: "attention", at: Date.now() - 32000 }],
+      })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 0);
     assert.deepStrictEqual(cleared, [{ id: "k1", reason: "kimi-session-disposed" }]);
   });
 
   it("issue #1365: keeps an expired Claude desktop session while its question card is pending", () => {
-    const pending = [{ agentId: "claude-code", sessionId: "s1", res: null, isClaudeTurnAskNotify: true }];
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-      pendingPermissions: pending,
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      claudeEntrypoint: "claude-desktop",
-      agentPid: 1000,
-      sourcePid: 2000,
-      pidReachable: true,
-      updatedAt: Date.now() - 700000,
-    }));
+    const pending = [
+      { agentId: "claude-code", sessionId: "s1", res: null, isClaudeTurnAskNotify: true },
+    ];
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+        pendingPermissions: pending,
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        claudeEntrypoint: "claude-desktop",
+        agentPid: 1000,
+        sourcePid: 2000,
+        pidReachable: true,
+        updatedAt: Date.now() - 700000,
+      })
+    );
 
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
 
     pending.length = 0;
     api.cleanStaleSessions();
-    assert.strictEqual(api.sessions.size, 0, "once the card is gone the next sweep retires the row");
+    assert.strictEqual(
+      api.sessions.size,
+      0,
+      "once the card is gone the next sweep retires the row"
+    );
   });
 
   it("issue #1365: keeps an expired Claude desktop session while its permission connection is open", () => {
     const res = { destroyed: false, writableEnded: false };
     const pending = [{ agentId: "claude-code", sessionId: "s1", res }];
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-      pendingPermissions: pending,
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      claudeEntrypoint: "claude-desktop",
-      agentPid: 1000,
-      sourcePid: 2000,
-      pidReachable: true,
-      updatedAt: Date.now() - 700000,
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+        pendingPermissions: pending,
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        claudeEntrypoint: "claude-desktop",
+        agentPid: 1000,
+        sourcePid: 2000,
+        pidReachable: true,
+        updatedAt: Date.now() - 700000,
+      })
+    );
 
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
@@ -1957,39 +2178,49 @@ describe("cleanStaleSessions()", () => {
   });
 
   it("issue #1365: another session's or another agent's card does not hold the Claude desktop row", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-      pendingPermissions: [
-        { agentId: "claude-code", sessionId: "other", res: null },
-        { agentId: "codex", sessionId: "s1", res: null },
-      ],
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      claudeEntrypoint: "claude-desktop",
-      agentPid: 1000,
-      sourcePid: 2000,
-      pidReachable: true,
-      updatedAt: Date.now() - 700000,
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+        pendingPermissions: [
+          { agentId: "claude-code", sessionId: "other", res: null },
+          { agentId: "codex", sessionId: "s1", res: null },
+        ],
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        claudeEntrypoint: "claude-desktop",
+        agentPid: 1000,
+        sourcePid: 2000,
+        pidReachable: true,
+        updatedAt: Date.now() - 700000,
+      })
+    );
 
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 0);
   });
 
   it("issue #1365: a pending Claude turn-ask reminder holds the Claude desktop row", () => {
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set([1000, 2000])),
-      hasPendingClaudeTurnAskReminder: (sessionId) => sessionId === "s1",
-    }));
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "claude-code",
-      claudeEntrypoint: "claude-desktop",
-      agentPid: 1000,
-      sourcePid: 2000,
-      pidReachable: true,
-      updatedAt: Date.now() - 700000,
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set([1000, 2000])),
+        hasPendingClaudeTurnAskReminder: (sessionId) => sessionId === "s1",
+      })
+    );
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "claude-code",
+        claudeEntrypoint: "claude-desktop",
+        agentPid: 1000,
+        sourcePid: 2000,
+        pidReachable: true,
+        updatedAt: Date.now() - 700000,
+      })
+    );
 
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
@@ -2004,7 +2235,10 @@ describe("cleanStaleSessions()", () => {
 
   it("all headless deleted → idle (not yawning)", () => {
     api = require("../src/state")(makeCtx({ processKill: makePidKill(new Set()) }));
-    api.sessions.set("s1", rawSession("working", { agentPid: 9999, pidReachable: true, headless: true }));
+    api.sessions.set(
+      "s1",
+      rawSession("working", { agentPid: 9999, pidReachable: true, headless: true })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 0);
     assert.strictEqual(api.getCurrentState(), "idle");
@@ -2015,7 +2249,10 @@ describe("cleanStaleSessions()", () => {
     api = require("../src/state")(makeCtx({ processKill: makePidKill(alive) }));
     // One alive non-headless + one dead headless
     api.sessions.set("s1", rawSession("working", { agentPid: 1000, pidReachable: true }));
-    api.sessions.set("s2", rawSession("working", { agentPid: 9999, pidReachable: true, headless: true }));
+    api.sessions.set(
+      "s2",
+      rawSession("working", { agentPid: 9999, pidReachable: true, headless: true })
+    );
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.size, 1);
     assert.ok(api.sessions.has("s1"));
@@ -2085,15 +2322,27 @@ describe("updateSession()", () => {
   // OVERWRITING it to null. If a future refactor flips this to overwrite, the
   // cache would blank out terminal-tab focus — this test pins the behavior.
   it("update omitting pidChain keeps the previously stored pidChain (MERGE)", () => {
-    update(api, { id: "merge1", event: "SessionStart", state: "idle", pidChain: [700, 800, 900], sourcePid: 900 });
+    update(api, {
+      id: "merge1",
+      event: "SessionStart",
+      state: "idle",
+      pidChain: [700, 800, 900],
+      sourcePid: 900,
+    });
     assert.deepStrictEqual(api.sessions.get("merge1").pidChain, [700, 800, 900]);
 
     // A high-frequency event that carries no pid_chain must not clear it.
-    update(api, { id: "merge1", event: "PreToolUse", state: "working", pidChain: null, sourcePid: 900 });
+    update(api, {
+      id: "merge1",
+      event: "PreToolUse",
+      state: "working",
+      pidChain: null,
+      sourcePid: 900,
+    });
     assert.deepStrictEqual(
       api.sessions.get("merge1").pidChain,
       [700, 800, 900],
-      "omitting pidChain must merge (keep old), not overwrite with null",
+      "omitting pidChain must merge (keep old), not overwrite with null"
     );
   });
 
@@ -2103,16 +2352,32 @@ describe("updateSession()", () => {
   // be pinned so a future refactor cannot flip either to overwrite-with-null.
   it("PermissionRequest path also merges pidChain when a later request omits it", () => {
     const sid = "codex:merge-perm";
-    update(api, { id: sid, event: "PermissionRequest", state: "notification", agentId: "codex", sourcePid: 456, agentPid: 456, pidChain: [321, 456] });
+    update(api, {
+      id: sid,
+      event: "PermissionRequest",
+      state: "notification",
+      agentId: "codex",
+      sourcePid: 456,
+      agentPid: 456,
+      pidChain: [321, 456],
+    });
     assert.deepStrictEqual(api.sessions.get(sid).pidChain, [321, 456]);
 
     // A later codex PermissionRequest that still persists focus (sourcePid set)
     // but omits pidChain must keep the old chain, not blank it.
-    update(api, { id: sid, event: "PermissionRequest", state: "notification", agentId: "codex", sourcePid: 456, agentPid: 456, pidChain: null });
+    update(api, {
+      id: sid,
+      event: "PermissionRequest",
+      state: "notification",
+      agentId: "codex",
+      sourcePid: 456,
+      agentPid: 456,
+      pidChain: null,
+    });
     assert.deepStrictEqual(
       api.sessions.get(sid).pidChain,
       [321, 456],
-      "PermissionRequest path must merge, not overwrite with null",
+      "PermissionRequest path must merge, not overwrite with null"
     );
   });
 
@@ -2305,10 +2570,12 @@ describe("updateSession()", () => {
   it("issue #1073 follow-up: deletes a local Codex session on SessionEnd without a completion cue", () => {
     api.cleanup();
     const sounds = [];
-    api = require("../src/state")(makeCtx({
-      processKill: () => true,
-      playSound: (name) => sounds.push(name),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: () => true,
+        playSound: (name) => sounds.push(name),
+      })
+    );
 
     update(api, {
       id: "codex-end",
@@ -2328,20 +2595,25 @@ describe("updateSession()", () => {
     });
 
     assert.ok(!api.sessions.has("codex-end"));
-    assert.deepStrictEqual(sounds.filter((name) => name === "complete"), []);
+    assert.deepStrictEqual(
+      sounds.filter((name) => name === "complete"),
+      []
+    );
   });
 
   it("issue #1073 follow-up: keeps a local Codex session when a replyable completion mapping exists", () => {
     api.cleanup();
     const sounds = [];
     const lifecycle = [];
-    api = require("../src/state")(makeCtx({
-      processKill: () => true,
-      playSound: (name) => sounds.push(name),
-      onSessionAutomationLifecycleEnd: (payload) => lifecycle.push(payload),
-      hasReplyableCompletionMapping: (sessionId, session) =>
-        sessionId === "codex-reply" && !!session && session.agentId === "codex",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: () => true,
+        playSound: (name) => sounds.push(name),
+        onSessionAutomationLifecycleEnd: (payload) => lifecycle.push(payload),
+        hasReplyableCompletionMapping: (sessionId, session) =>
+          sessionId === "codex-reply" && !!session && session.agentId === "codex",
+      })
+    );
 
     update(api, {
       id: "codex-reply",
@@ -2364,15 +2636,20 @@ describe("updateSession()", () => {
     assert.ok(api.sessions.has("codex-reply"), "replyable session must survive SessionEnd");
     assert.strictEqual(api.sessions.get("codex-reply").state, stateBefore);
     assert.deepStrictEqual(lifecycle, []);
-    assert.deepStrictEqual(sounds.filter((name) => name === "complete"), []);
+    assert.deepStrictEqual(
+      sounds.filter((name) => name === "complete"),
+      []
+    );
   });
 
   it("clears session automation before a main SessionEnd but not a subagent lifecycle event", () => {
     api.cleanup();
     const lifecycle = [];
-    api = require("../src/state")(makeCtx({
-      onSessionAutomationLifecycleEnd: (payload) => lifecycle.push(payload),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        onSessionAutomationLifecycleEnd: (payload) => lifecycle.push(payload),
+      })
+    );
     update(api, { id: "main", agentId: "claude-code", state: "working" });
     update(api, {
       id: "main",
@@ -2388,11 +2665,13 @@ describe("updateSession()", () => {
       event: "SessionEnd",
       subagentId: "child-1",
     });
-    assert.deepStrictEqual(lifecycle, [{
-      agentId: "claude-code",
-      sessionId: "main",
-      reason: "session-end",
-    }]);
+    assert.deepStrictEqual(lifecycle, [
+      {
+        agentId: "claude-code",
+        sessionId: "main",
+        reason: "session-end",
+      },
+    ]);
   });
 
   it("dismissSession removes only Clawd bookkeeping for that session", () => {
@@ -2438,10 +2717,10 @@ describe("updateSession()", () => {
 
     assert.strictEqual(api.sessions.get("perm-existing").state, "working");
     assert.strictEqual(api.sessions.get("perm-existing").startupRecovered, true);
-    assert.deepStrictEqual(
-      api.sessions.get("perm-existing").sessionAutomationIdentity,
-      { eligible: true, reason: "eligible" }
-    );
+    assert.deepStrictEqual(api.sessions.get("perm-existing").sessionAutomationIdentity, {
+      eligible: true,
+      reason: "eligible",
+    });
 
     update(api, {
       id: "perm-existing",
@@ -2476,10 +2755,10 @@ describe("updateSession()", () => {
 
     const session = api.sessions.get("shared-session-id");
     assert.strictEqual(session.agentId, "codex");
-    assert.deepStrictEqual(
-      session.sessionAutomationIdentity,
-      { eligible: false, reason: "codex-unverified" }
-    );
+    assert.deepStrictEqual(session.sessionAutomationIdentity, {
+      eligible: false,
+      reason: "codex-unverified",
+    });
   });
 
   it("Codex user-input request flashes notification while preserving session state", () => {
@@ -2530,9 +2809,9 @@ describe("updateSession()", () => {
     assert.deepStrictEqual(session.pidChain, [789, 456]);
     assert.strictEqual(session.codexOriginator, "Codex Desktop");
     assert.strictEqual(session.codexSource, "vscode");
-    const entry = api.getLastSessionSnapshot().sessions.find((item) =>
-      item.id === "codex:019e115a-4df2-7ed0-b90e-8e6345aca777"
-    );
+    const entry = api
+      .getLastSessionSnapshot()
+      .sessions.find((item) => item.id === "codex:019e115a-4df2-7ed0-b90e-8e6345aca777");
     assert.strictEqual(entry.canFocus, true);
     assert.deepStrictEqual(entry.focusTarget, {
       type: "codex-thread",
@@ -2666,7 +2945,11 @@ describe("updateSession()", () => {
       assert.strictEqual(api.sessions.get("s1").orcaPaneKey, "tab-1:leaf-1");
 
       update(api, { id: "s1", state: "idle", event, sourcePid: 200, wtHwnd: "4660" });
-      assert.strictEqual(api.sessions.get("s1").orcaPaneKey, null, `${event} must clear the pane key`);
+      assert.strictEqual(
+        api.sessions.get("s1").orcaPaneKey,
+        null,
+        `${event} must clear the pane key`
+      );
     }
   });
 
@@ -2684,7 +2967,13 @@ describe("updateSession()", () => {
     });
     assert.strictEqual(api.sessions.get("s1").orcaPaneKey, "tab-1:leaf-1");
 
-    update(api, { id: "s1", state: "working", event: "agentMessage", sourcePid: 200, wtHwnd: "4660" });
+    update(api, {
+      id: "s1",
+      state: "working",
+      event: "agentMessage",
+      sourcePid: 200,
+      wtHwnd: "4660",
+    });
     assert.strictEqual(api.sessions.get("s1").orcaPaneKey, null);
     assert.strictEqual(api.sessions.get("s1").sourcePid, 200);
     assert.strictEqual(api.sessions.get("s1").wtHwnd, "4660");
@@ -2701,7 +2990,13 @@ describe("updateSession()", () => {
     });
     assert.strictEqual(api.sessions.get("s1").orcaPaneKey, "tab-1:leaf-1");
 
-    update(api, { id: "s1", state: "working", event: "agentMessage", sourcePid: 100, wtHwnd: "2222" });
+    update(api, {
+      id: "s1",
+      state: "working",
+      event: "agentMessage",
+      sourcePid: 100,
+      wtHwnd: "2222",
+    });
     assert.strictEqual(api.sessions.get("s1").orcaPaneKey, null);
   });
 
@@ -2739,7 +3034,13 @@ describe("updateSession()", () => {
     assert.strictEqual(api.sessions.get("s1").herdrSocket, "/tmp/herdr.sock");
 
     // A new pane id replaces the socket too, rather than keeping the old one.
-    update(api, { id: "s1", state: "working", event: "PreToolUse", sourcePid: 900, herdrPaneId: "w5:p7" });
+    update(api, {
+      id: "s1",
+      state: "working",
+      event: "PreToolUse",
+      sourcePid: 900,
+      herdrPaneId: "w5:p7",
+    });
     assert.strictEqual(api.sessions.get("s1").herdrPaneId, "w5:p7");
     assert.strictEqual(api.sessions.get("s1").herdrSocket, null);
 
@@ -2747,9 +3048,19 @@ describe("updateSession()", () => {
     update(api, { id: "s1", state: "idle", event: "SessionStart", sourcePid: 901 });
     assert.strictEqual(api.sessions.get("s1").herdrPaneId, null);
 
-    update(api, { id: "s1", state: "thinking", event: "UserPromptSubmit", sourcePid: 900, herdrPaneId: "w1:p1" });
+    update(api, {
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sourcePid: 900,
+      herdrPaneId: "w1:p1",
+    });
     update(api, { id: "s1", state: "working", event: "PreToolUse", sourcePid: 777 });
-    assert.strictEqual(api.sessions.get("s1").herdrPaneId, null, "a terminal change drops the pane");
+    assert.strictEqual(
+      api.sessions.get("s1").herdrPaneId,
+      null,
+      "a terminal change drops the pane"
+    );
   });
 
   it("keeps Ghostty terminal id sticky and allows focus-only metadata updates", () => {
@@ -2770,14 +3081,26 @@ describe("updateSession()", () => {
     assert.strictEqual(api.sessions.get("s1").ghosttyTerminalId, "term-a");
     assert.strictEqual(api.updateSessionFocusMetadata("s1", { ghosttyTerminalId: "term-b" }), true);
     assert.strictEqual(api.sessions.get("s1").ghosttyTerminalId, "term-b");
-    assert.strictEqual(api.updateSessionFocusMetadata("s1", {
-      sourcePid: 999,
-      ghosttyTerminalId: "term-wrong-source",
-    }), false);
+    assert.strictEqual(
+      api.updateSessionFocusMetadata("s1", {
+        sourcePid: 999,
+        ghosttyTerminalId: "term-wrong-source",
+      }),
+      false
+    );
     assert.strictEqual(api.sessions.get("s1").ghosttyTerminalId, "term-b");
-    assert.strictEqual(api.updateSessionFocusMetadata("missing", { ghosttyTerminalId: "term-c" }), false);
-    assert.strictEqual(api.updateSessionFocusMetadata("s1", { ghosttyTerminalId: "error:-2753" }), false);
-    assert.strictEqual(api.updateSessionFocusMetadata("s1", { ghosttyTerminalId: "missing-frontmost" }), false);
+    assert.strictEqual(
+      api.updateSessionFocusMetadata("missing", { ghosttyTerminalId: "term-c" }),
+      false
+    );
+    assert.strictEqual(
+      api.updateSessionFocusMetadata("s1", { ghosttyTerminalId: "error:-2753" }),
+      false
+    );
+    assert.strictEqual(
+      api.updateSessionFocusMetadata("s1", { ghosttyTerminalId: "missing-frontmost" }),
+      false
+    );
     assert.strictEqual(api.sessions.get("s1").ghosttyTerminalId, "term-b");
   });
 
@@ -2838,7 +3161,12 @@ describe("updateSession()", () => {
   });
 
   it("stores one-shot visuals as idle while permission prompts preserve active work", () => {
-    update(api, { id: "notify", state: "notification", event: "Notification", agentId: "claude-code" });
+    update(api, {
+      id: "notify",
+      state: "notification",
+      event: "Notification",
+      agentId: "claude-code",
+    });
     assert.strictEqual(api.sessions.get("notify").state, "idle");
 
     update(api, { id: "done", state: "attention", event: "Stop", agentId: "claude-code" });
@@ -2857,11 +3185,14 @@ describe("updateSession()", () => {
   });
 
   it("clearPermissionNotification releases a persisted notification session immediately", () => {
-    api.sessions.set("codex:stale-permission", rawSession("notification", {
-      agentId: "codex",
-      sourcePid: 456,
-      pidReachable: true,
-    }));
+    api.sessions.set(
+      "codex:stale-permission",
+      rawSession("notification", {
+        agentId: "codex",
+        sourcePid: 456,
+        pidReachable: true,
+      })
+    );
     api.setState("notification");
 
     assert.strictEqual(api.getCurrentState(), "notification");
@@ -2882,7 +3213,10 @@ describe("updateSession()", () => {
       sourcePid: 456,
     });
 
-    assert.strictEqual(api.sessions.get("perm-active").recentEvents.at(-1).event, "PermissionRequest");
+    assert.strictEqual(
+      api.sessions.get("perm-active").recentEvents.at(-1).event,
+      "PermissionRequest"
+    );
 
     assert.strictEqual(api.clearPermissionNotification("perm-active"), true);
 
@@ -2893,15 +3227,18 @@ describe("updateSession()", () => {
   });
 
   it("clearPermissionNotification restores Codex work state after stale idle downgrade", () => {
-    api.sessions.set("codex:stale-approved", rawSession("idle", {
-      agentId: "codex",
-      sourcePid: 456,
-      pidReachable: true,
-      recentEvents: [
-        { event: "PreToolUse", state: "working", at: Date.now() - 360000 },
-        { event: "PermissionRequest", state: "working", at: Date.now() - 350000 },
-      ],
-    }));
+    api.sessions.set(
+      "codex:stale-approved",
+      rawSession("idle", {
+        agentId: "codex",
+        sourcePid: 456,
+        pidReachable: true,
+        recentEvents: [
+          { event: "PreToolUse", state: "working", at: Date.now() - 360000 },
+          { event: "PermissionRequest", state: "working", at: Date.now() - 350000 },
+        ],
+      })
+    );
 
     assert.strictEqual(api.clearPermissionNotification("codex:stale-approved"), true);
 
@@ -2912,19 +3249,22 @@ describe("updateSession()", () => {
   });
 
   it("clearPermissionNotification keeps the tail while another permission is pending", () => {
-    api.sessions.set("codex:stacked", rawSession("working", {
-      agentId: "codex",
-      sourcePid: 456,
-      pidReachable: true,
-      recentEvents: [
-        { event: "PreToolUse", state: "working", at: Date.now() - 2000 },
-        { event: "PermissionRequest", state: "working", at: Date.now() - 1000 },
-      ],
-    }));
+    api.sessions.set(
+      "codex:stacked",
+      rawSession("working", {
+        agentId: "codex",
+        sourcePid: 456,
+        pidReachable: true,
+        recentEvents: [
+          { event: "PreToolUse", state: "working", at: Date.now() - 2000 },
+          { event: "PermissionRequest", state: "working", at: Date.now() - 1000 },
+        ],
+      })
+    );
 
     assert.strictEqual(
       api.clearPermissionNotification("codex:stacked", { hasPendingForSession: true }),
-      false,
+      false
     );
 
     const session = api.sessions.get("codex:stacked");
@@ -2933,14 +3273,17 @@ describe("updateSession()", () => {
   });
 
   it("clearPermissionNotification also strips a resolved remote Codex tail", () => {
-    api.sessions.set("codex:remote-approved", rawSession("idle", {
-      agentId: "codex",
-      host: "ssh://devbox",
-      recentEvents: [
-        { event: "PreToolUse", state: "working", at: Date.now() - 360000 },
-        { event: "PermissionRequest", state: "working", at: Date.now() - 350000 },
-      ],
-    }));
+    api.sessions.set(
+      "codex:remote-approved",
+      rawSession("idle", {
+        agentId: "codex",
+        host: "ssh://devbox",
+        recentEvents: [
+          { event: "PreToolUse", state: "working", at: Date.now() - 360000 },
+          { event: "PermissionRequest", state: "working", at: Date.now() - 350000 },
+        ],
+      })
+    );
 
     assert.strictEqual(api.clearPermissionNotification("codex:remote-approved"), true);
 
@@ -3087,7 +3430,9 @@ describe("updateSession()", () => {
     mock.timers.tick(15000);
 
     assert.ok(api.sessions.has("c1"));
-    assert.ok(logs.some((msg) => msg.includes("codex-exit-probe cancel sid=c1 reason=UserPromptSubmit")));
+    assert.ok(
+      logs.some((msg) => msg.includes("codex-exit-probe cancel sid=c1 reason=UserPromptSubmit"))
+    );
   });
 
   it("upgrades pidReachable when later Codex hooks provide a live pid", () => {
@@ -3151,7 +3496,8 @@ describe("updateSession()", () => {
     const rawSessionId = "codex:shared-recap-id";
     const defaultSessionKey = makeSessionKey({ profileId: "local", rawSessionId });
     const companySessionKey = makeSessionKey({
-      profileId: "local", rawSessionId: "codex-profile:company:" + rawSessionId,
+      profileId: "local",
+      rawSessionId: "codex-profile:company:" + rawSessionId,
     });
     for (const [sessionId, extra] of [
       [defaultSessionKey, {}],
@@ -3165,11 +3511,18 @@ describe("updateSession()", () => {
         ...extra,
       });
     }
-    const identities = recapSink.identitySnapshot().filter((entry) =>
-      entry.dedupeId === "tool-call:reused-tool-call");
+    const identities = recapSink
+      .identitySnapshot()
+      .filter((entry) => entry.dedupeId === "tool-call:reused-tool-call");
     assert.equal(identities.length, 2);
-    assert.deepStrictEqual(identities.map((entry) => entry.scopeId), ["local", "codex-profile:company"]);
-    assert.deepStrictEqual(identities.map((entry) => entry.sessionId), [rawSessionId, rawSessionId]);
+    assert.deepStrictEqual(
+      identities.map((entry) => entry.scopeId),
+      ["local", "codex-profile:company"]
+    );
+    assert.deepStrictEqual(
+      identities.map((entry) => entry.sessionId),
+      [rawSessionId, rawSessionId]
+    );
   });
 
   it("attention is oneshot — stored as idle in session", () => {
@@ -3259,7 +3612,11 @@ describe("updateSession()", () => {
       "settings-preview.svg",
       "the live attention asset must replace the preview asset"
     );
-    assert.strictEqual(api.isSettingsPreviewVisual(), false, "the real event must own the visual now");
+    assert.strictEqual(
+      api.isSettingsPreviewVisual(),
+      false,
+      "the real event must own the visual now"
+    );
     assert.deepStrictEqual(soundsPlayed, ["complete"], "the real completion cue must play");
     assert.strictEqual(flashes.length, 1, "the real taskbar flash must play");
     assert.strictEqual(api.sessions.get("s1").state, "idle");
@@ -3292,7 +3649,11 @@ describe("updateSession()", () => {
     assert.ok(api.getDisplayRevision() > previewRevision, "the real alert must land");
     assert.notStrictEqual(api.getCurrentSvg(), "settings-preview.svg");
     assert.strictEqual(api.isSettingsPreviewVisual(), false);
-    assert.deepStrictEqual(soundsPlayed, ["confirm"], "the real alert cue must replay for the new event");
+    assert.deepStrictEqual(
+      soundsPlayed,
+      ["confirm"],
+      "the real alert cue must replay for the new event"
+    );
   });
 
   it("keeps same-state dedupe for an ordinary repeated event with no preview owner", () => {
@@ -3312,7 +3673,11 @@ describe("updateSession()", () => {
     api.setState("attention");
 
     assert.deepStrictEqual(soundsPlayed, [], "an ordinary duplicate must not replay the cue");
-    assert.strictEqual(api.getDisplayRevision(), revision, "an ordinary duplicate must not churn the revision");
+    assert.strictEqual(
+      api.getDisplayRevision(),
+      revision,
+      "an ordinary duplicate must not churn the revision"
+    );
   });
 
   it("recaptures the visual in mini mode when a real event matches the previewed state", () => {
@@ -3329,7 +3694,11 @@ describe("updateSession()", () => {
     api.setState("notification");
 
     assert.ok(api.getDisplayRevision() > previewRevision, "the real event must land in mini mode");
-    assert.strictEqual(api.isSettingsPreviewVisual(), false, "a real event must clear the preview owner");
+    assert.strictEqual(
+      api.isSettingsPreviewVisual(),
+      false,
+      "a real event must clear the preview owner"
+    );
   });
 
   it("keeps settings-preview ownership through the mini-working remap", () => {
@@ -3343,7 +3712,11 @@ describe("updateSession()", () => {
     api.applyState("working", "settings-preview.svg", { settingsPreview: true });
 
     assert.strictEqual(api.getCurrentState(), "mini-working");
-    assert.strictEqual(api.isSettingsPreviewVisual(), true, "the mini-working remap must keep the preview owner");
+    assert.strictEqual(
+      api.isSettingsPreviewVisual(),
+      true,
+      "the mini-working remap must keep the preview owner"
+    );
   });
 
   it("releases settings-preview ownership when the preview is handed back", () => {
@@ -3362,7 +3735,11 @@ describe("updateSession()", () => {
 
     const revision = api.getDisplayRevision();
     api.setState("idle");
-    assert.strictEqual(api.getDisplayRevision(), revision, "no stale preview owner may force a re-apply");
+    assert.strictEqual(
+      api.getDisplayRevision(),
+      revision,
+      "no stale preview owner may force a re-apply"
+    );
   });
 
   it("does not replay the completion animation for a duplicate Stop without progress", () => {
@@ -3443,7 +3820,9 @@ describe("updateSession()", () => {
     });
     assert.strictEqual(soundsPlayed.filter((name) => name === "complete").length, 1);
     assert.deepStrictEqual(stateChanges, ["attention"]);
-    const completionEvents = api.sessions.get("codex:s1").recentEvents.filter((entry) => entry.event === "Stop");
+    const completionEvents = api.sessions
+      .get("codex:s1")
+      .recentEvents.filter((entry) => entry.event === "Stop");
     assert.strictEqual(completionEvents.length, 1);
     assert.strictEqual(completionEvents[0].state, "attention");
 
@@ -3536,7 +3915,9 @@ describe("updateSession()", () => {
     assert.deepStrictEqual(stateChanges, ["attention"]);
     assert.strictEqual(api.sessions.get("codex:remote").requiresCompletionAck, true);
     mock.timers.tick(4000);
-    const firstEvents = api.sessions.get("codex:remote").recentEvents.map((entry) => ({ ...entry }));
+    const firstEvents = api.sessions
+      .get("codex:remote")
+      .recentEvents.map((entry) => ({ ...entry }));
     assert.strictEqual(api.getCurrentState(), "idle");
 
     soundsPlayed.length = 0;
@@ -3550,12 +3931,14 @@ describe("updateSession()", () => {
     });
 
     assert.strictEqual(soundsPlayed.filter((name) => name === "complete").length, 0);
-    assert.ok(!stateChanges.includes("attention"), "duplicate task_complete must not re-send attention");
+    assert.ok(
+      !stateChanges.includes("attention"),
+      "duplicate task_complete must not re-send attention"
+    );
     assert.strictEqual(api.deriveSessionBadge(api.sessions.get("codex:remote")), "done");
     assert.strictEqual(api.sessions.get("codex:remote").requiresCompletionAck, true);
     assert.deepStrictEqual(api.sessions.get("codex:remote").recentEvents, firstEvents);
   });
-
 
   it("keeps official Codex Stop as the completion tail when JSONL task_complete arrives later", () => {
     const soundsPlayed = [];
@@ -3653,28 +4036,70 @@ describe("updateSession()", () => {
   });
 
   it("keeps the FIRST title for traecode sessions (follow-up prompts never overwrite)", () => {
-    update(api, { id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "traecode", sessionTitle: "第一个问题" });
+    update(api, {
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "traecode",
+      sessionTitle: "第一个问题",
+    });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "第一个问题");
 
-    update(api, { id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "traecode", sessionTitle: "第二个问题" });
+    update(api, {
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "traecode",
+      sessionTitle: "第二个问题",
+    });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "第一个问题");
 
     // An empty candidate must never clear the sticky first title either.
-    update(api, { id: "s1", state: "working", event: "PreToolUse", agentId: "traecode", sessionTitle: "" });
+    update(api, {
+      id: "s1",
+      state: "working",
+      event: "PreToolUse",
+      agentId: "traecode",
+      sessionTitle: "",
+    });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "第一个问题");
   });
 
   it("keeps the FIRST title for minimax sessions (same prompt-derived rule as traecode)", () => {
-    update(api, { id: "s3", state: "thinking", event: "UserPromptSubmit", agentId: "minimax", sessionTitle: "first prompt" });
+    update(api, {
+      id: "s3",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "minimax",
+      sessionTitle: "first prompt",
+    });
     assert.strictEqual(api.sessions.get("s3").sessionTitle, "first prompt");
 
-    update(api, { id: "s3", state: "thinking", event: "UserPromptSubmit", agentId: "minimax", sessionTitle: "second prompt" });
+    update(api, {
+      id: "s3",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "minimax",
+      sessionTitle: "second prompt",
+    });
     assert.strictEqual(api.sessions.get("s3").sessionTitle, "first prompt");
   });
 
   it("lets the latest title win for non-traecode agents (unchanged behaviour)", () => {
-    update(api, { id: "s2", state: "thinking", event: "UserPromptSubmit", agentId: "claude-code", sessionTitle: "旧标题" });
-    update(api, { id: "s2", state: "thinking", event: "UserPromptSubmit", agentId: "claude-code", sessionTitle: "新标题" });
+    update(api, {
+      id: "s2",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "claude-code",
+      sessionTitle: "旧标题",
+    });
+    update(api, {
+      id: "s2",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "claude-code",
+      sessionTitle: "新标题",
+    });
     assert.strictEqual(api.sessions.get("s2").sessionTitle, "新标题");
   });
 
@@ -3683,8 +4108,11 @@ describe("updateSession()", () => {
   it("keeps a formal title when a later prompt fallback arrives (#1125)", () => {
     update(api, { id: "s1", state: "thinking", sessionTitle: "Formal Title" });
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Prompt line", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Prompt line",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "Formal Title");
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, false);
@@ -3692,12 +4120,18 @@ describe("updateSession()", () => {
 
   it("shows the latest prompt fallback when only prompt titles exist (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "First prompt", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "First prompt",
+      sessionTitleFromPrompt: true,
     });
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Second prompt", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Second prompt",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "Second prompt");
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, true);
@@ -3705,8 +4139,11 @@ describe("updateSession()", () => {
 
   it("replaces a prompt fallback with a later formal title (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Prompt line", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Prompt line",
+      sessionTitleFromPrompt: true,
     });
     update(api, { id: "s1", state: "thinking", sessionTitle: "Formal Title" });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "Formal Title");
@@ -3722,16 +4159,22 @@ describe("updateSession()", () => {
 
   it("treats a metadata title as formal against a later prompt fallback (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Prompt line", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Prompt line",
+      sessionTitleFromPrompt: true,
     });
     api.updateSessionMetadata("s1", { sessionTitle: "Metadata Title" });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "Metadata Title");
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, false);
 
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Later prompt", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Later prompt",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "Metadata Title");
   });
@@ -3764,20 +4207,31 @@ describe("updateSession()", () => {
 
   it("keeps the first prompt title for traecode even when marked as prompt-derived (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "traecode",
-      sessionTitle: "第一个问题", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "traecode",
+      sessionTitle: "第一个问题",
+      sessionTitleFromPrompt: true,
     });
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "traecode",
-      sessionTitle: "第二个问题", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "traecode",
+      sessionTitle: "第二个问题",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "第一个问题");
   });
 
   it("resets the prompt-derived flag when metadata writes a title (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Prompt line", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Prompt line",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, true);
     api.updateSessionMetadata("s1", { sessionTitle: "Metadata Title" });
@@ -3786,23 +4240,32 @@ describe("updateSession()", () => {
 
   it("treats an identical metadata title as formal against a later prompt fallback (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Same", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Same",
+      sessionTitleFromPrompt: true,
     });
     api.updateSessionMetadata("s1", { sessionTitle: "Same" });
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, false);
 
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "Other", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "Other",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "Same");
   });
 
   it("keeps the prompt origin across untitled events so a later prompt replaces it (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "A", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "A",
+      sessionTitleFromPrompt: true,
     });
     for (const [state, event] of [
       ["working", "PreToolUse"],
@@ -3815,8 +4278,11 @@ describe("updateSession()", () => {
     }
 
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "B", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "B",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "B");
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, true);
@@ -3824,27 +4290,41 @@ describe("updateSession()", () => {
 
   it("keeps the prompt origin across a Codex permission rebuild (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "codex",
-      sessionTitle: "A", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "codex",
+      sessionTitle: "A",
+      sessionTitleFromPrompt: true,
     });
     update(api, {
-      id: "s1", state: "notification", event: "PermissionRequest", agentId: "codex",
+      id: "s1",
+      state: "notification",
+      event: "PermissionRequest",
+      agentId: "codex",
       transientPermissionEvent: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "A");
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, true);
 
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "codex",
-      sessionTitle: "B", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "codex",
+      sessionTitle: "B",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "B");
   });
 
   it("keeps the prompt origin across subagent start and stop rebuilds (#1125)", () => {
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "A", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "A",
+      sessionTitleFromPrompt: true,
     });
     update(api, { id: "s1", state: "working", event: "PreToolUse" });
     update(api, { id: "s1", state: "juggling", event: "SubagentStart" });
@@ -3854,8 +4334,11 @@ describe("updateSession()", () => {
     assert.strictEqual(api.sessions.get("s1").sessionTitleFromPrompt, true);
 
     update(api, {
-      id: "s1", state: "thinking", event: "UserPromptSubmit",
-      sessionTitle: "B", sessionTitleFromPrompt: true,
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      sessionTitle: "B",
+      sessionTitleFromPrompt: true,
     });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, "B");
   });
@@ -3950,10 +4433,16 @@ describe("updateSession()", () => {
       contextUsage: { used: 2000, limit: 200000, percent: 1, source: "codex" },
     });
 
-    assert.strictEqual(api.sessions.get("codex:s1").state, "idle",
-      "preserveState must pin the stored state");
-    assert.deepStrictEqual(stateChanges, ["attention"],
-      "and yet the one-shot visual still plays — this is why the monitor filters the carry");
+    assert.strictEqual(
+      api.sessions.get("codex:s1").state,
+      "idle",
+      "preserveState must pin the stored state"
+    );
+    assert.deepStrictEqual(
+      stateChanges,
+      ["attention"],
+      "and yet the one-shot visual still plays — this is why the monitor filters the carry"
+    );
   });
 
   it("updates contextUsage without changing state when preserveState is true", () => {
@@ -4001,7 +4490,7 @@ describe("updateSession()", () => {
     assert.strictEqual(
       api.sessions.get("workbuddy:turn").state,
       "thinking",
-      "the late SessionStart must not flip a running turn back to idle",
+      "the late SessionStart must not flip a running turn back to idle"
     );
   });
 
@@ -4049,16 +4538,21 @@ describe("updateSession()", () => {
     api.updateAccountQuota(null, { codexQuota: { codexWeekly: { usedPercent: 7, resetAt } } });
 
     const { snapshot } = api.emitSessionSnapshot({ force: true });
-    assert.deepStrictEqual(snapshot.accountQuota.map((e) => e.host), [null, "pi"]);
+    assert.deepStrictEqual(
+      snapshot.accountQuota.map((e) => e.host),
+      [null, "pi"]
+    );
     assert.strictEqual(snapshot.accountQuota[0].codexQuota.group.codexWeekly.usedPercent, 7);
     assert.strictEqual(snapshot.accountQuota[1].codexQuota.group.codexWeekly.usedPercent, 43);
   });
 
   it("clearLocalClaudeQuota removes local + WSL Claude only and broadcasts once", () => {
     const broadcasts = [];
-    const localApi = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot),
-    }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
     const resetAt = Date.now() + 3600000;
     localApi.updateAccountQuota(null, {
       claudeQuota: { claudeWeekly: { usedPercent: 41, resetAt } },
@@ -4079,8 +4573,11 @@ describe("updateSession()", () => {
     const local = snapshot.find((entry) => entry.host === null);
     assert.strictEqual(local.claudeQuota, undefined);
     assert.strictEqual(local.codexQuota.group.codexWeekly.usedPercent, 7);
-    assert.strictEqual(snapshot.some((entry) => entry.host === "wsl:Ubuntu"), false,
-      "an empty WSL source should disappear");
+    assert.strictEqual(
+      snapshot.some((entry) => entry.host === "wsl:Ubuntu"),
+      false,
+      "an empty WSL source should disappear"
+    );
     assert.strictEqual(
       snapshot.find((entry) => entry.host === "workbox").claudeQuota.group.claudeWeekly.usedPercent,
       90,
@@ -4093,7 +4590,10 @@ describe("updateSession()", () => {
   });
 
   it("cleans persisted local Claude quota on startup when collection is disabled", () => {
-    const persistPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clawd-aq-optout-")), "account-quota.json");
+    const persistPath = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "clawd-aq-optout-")),
+      "account-quota.json"
+    );
     const { createAccountQuotaStore } = require("../src/state-account-quota");
     const seed = createAccountQuotaStore({ persistPath });
     const resetAt = Date.now() + 3600000;
@@ -4107,60 +4607,98 @@ describe("updateSession()", () => {
     });
     seed.flush();
 
-    const localApi = require("../src/state")(makeCtx({
-      accountQuotaPersistPath: persistPath,
-      claudeQuotaCollectionEnabled: false,
-    }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        accountQuotaPersistPath: persistPath,
+        claudeQuotaCollectionEnabled: false,
+      })
+    );
     const snapshot = localApi.buildSessionSnapshot().accountQuota;
     assert.strictEqual(snapshot.find((entry) => entry.host === null).claudeQuota, undefined);
-    assert.strictEqual(snapshot.find((entry) => entry.host === null).codexQuota.group.codexWeekly.usedPercent, 7);
-    assert.strictEqual(snapshot.find((entry) => entry.host === "workbox").claudeQuota.group.claudeWeekly.usedPercent, 90);
+    assert.strictEqual(
+      snapshot.find((entry) => entry.host === null).codexQuota.group.codexWeekly.usedPercent,
+      7
+    );
+    assert.strictEqual(
+      snapshot.find((entry) => entry.host === "workbox").claudeQuota.group.claudeWeekly.usedPercent,
+      90
+    );
     localApi.cleanup();
 
     const reloaded = createAccountQuotaStore({ persistPath }).snapshot();
-    assert.strictEqual(reloaded.find((entry) => entry.host === null).claudeQuota, undefined,
-      "startup cleanup must be persisted synchronously");
-    assert.strictEqual(reloaded.find((entry) => entry.host === "workbox").claudeQuota.group.claudeWeekly.usedPercent, 90);
+    assert.strictEqual(
+      reloaded.find((entry) => entry.host === null).claudeQuota,
+      undefined,
+      "startup cleanup must be persisted synchronously"
+    );
+    assert.strictEqual(
+      reloaded.find((entry) => entry.host === "workbox").claudeQuota.group.claudeWeekly.usedPercent,
+      90
+    );
   });
 
   it("persists and broadcasts DeepSeek amount changes and clears a disabled startup cache", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-deepseek-state-"));
     const persistPath = path.join(dir, "account-quota.json");
     const broadcasts = [];
-    const localApi = require("../src/state")(makeCtx({ accountQuotaPersistPath: persistPath,
-      deepseekBalanceCollectionEnabled: true,
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot) }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        accountQuotaPersistPath: persistPath,
+        deepseekBalanceCollectionEnabled: true,
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
     try {
       const capturedAt = Date.now();
-      const make = (amount) => ({ deepseekBalance: { usedPercent: 55, amount, baseline: 100,
-        currency: "CNY", capturedAt } });
-      assert.deepStrictEqual(localApi.commitLocalDeepseekQuota(make(45.20)), { accepted: true, persisted: true });
+      const make = (amount) => ({
+        deepseekBalance: { usedPercent: 55, amount, baseline: 100, currency: "CNY", capturedAt },
+      });
+      assert.deepStrictEqual(localApi.commitLocalDeepseekQuota(make(45.2)), {
+        accepted: true,
+        persisted: true,
+      });
       const before = broadcasts.length;
       localApi.commitLocalDeepseekQuota(make(45.21));
       assert.strictEqual(broadcasts.length, before + 1);
-      assert.strictEqual(localApi.buildSessionSnapshot().accountQuota[0].deepseekQuota.group.deepseekBalance.amount,
-        45.21);
-    } finally { localApi.cleanup(); }
-    const restarted = require("../src/state")(makeCtx({ accountQuotaPersistPath: persistPath,
-      deepseekBalanceCollectionEnabled: false }));
-    try { assert.strictEqual(restarted.buildSessionSnapshot().accountQuota.length, 0); }
-    finally { restarted.cleanup(); }
+      assert.strictEqual(
+        localApi.buildSessionSnapshot().accountQuota[0].deepseekQuota.group.deepseekBalance.amount,
+        45.21
+      );
+    } finally {
+      localApi.cleanup();
+    }
+    const restarted = require("../src/state")(
+      makeCtx({ accountQuotaPersistPath: persistPath, deepseekBalanceCollectionEnabled: false })
+    );
+    try {
+      assert.strictEqual(restarted.buildSessionSnapshot().accountQuota.length, 0);
+    } finally {
+      restarted.cleanup();
+    }
     const reloaded = require("../src/state-account-quota").createAccountQuotaStore({ persistPath });
     assert.strictEqual(reloaded.snapshot().length, 0);
     fs.rmSync(dir, { recursive: true, force: true });
   });
 
   it("commits, flushes, and clears only local Kimi quota", () => {
-    const persistPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clawd-kimi-state-")), "account-quota.json");
-    const localApi = require("../src/state")(makeCtx({
-      accountQuotaPersistPath: persistPath,
-      kimiQuotaCollectionEnabled: true,
-    }));
+    const persistPath = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "clawd-kimi-state-")),
+      "account-quota.json"
+    );
+    const localApi = require("../src/state")(
+      makeCtx({
+        accountQuotaPersistPath: persistPath,
+        kimiQuotaCollectionEnabled: true,
+      })
+    );
     const resetAt = Date.now() + 3600000;
-    assert.deepStrictEqual(localApi.commitLocalKimiQuota({
-      kimiFiveHour: { usedPercent: 12, resetAt, capturedAt: Date.now() },
-      kimiWeekly: { usedPercent: 4, resetAt: resetAt + 86400000, capturedAt: Date.now() },
-    }), { accepted: true, persisted: true });
+    assert.deepStrictEqual(
+      localApi.commitLocalKimiQuota({
+        kimiFiveHour: { usedPercent: 12, resetAt, capturedAt: Date.now() },
+        kimiWeekly: { usedPercent: 4, resetAt: resetAt + 86400000, capturedAt: Date.now() },
+      }),
+      { accepted: true, persisted: true }
+    );
     assert.strictEqual(
       localApi.buildSessionSnapshot().accountQuota[0].kimiQuota.group.kimiFiveHour.usedPercent,
       12
@@ -4169,14 +4707,18 @@ describe("updateSession()", () => {
     assert.strictEqual(localApi.buildSessionSnapshot().accountQuota.length, 0);
     localApi.cleanup();
     assert.strictEqual(
-      require("../src/state-account-quota").createAccountQuotaStore({ persistPath }).snapshot().length,
+      require("../src/state-account-quota").createAccountQuotaStore({ persistPath }).snapshot()
+        .length,
       0,
       "the explicit disconnect boundary must survive restart"
     );
   });
 
   it("cleans a persisted local Kimi cache on startup when collection is disabled", () => {
-    const persistPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clawd-kimi-optout-")), "account-quota.json");
+    const persistPath = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "clawd-kimi-optout-")),
+      "account-quota.json"
+    );
     const { createAccountQuotaStore } = require("../src/state-account-quota");
     const seed = createAccountQuotaStore({ persistPath });
     const resetAt = Date.now() + 3600000;
@@ -4186,10 +4728,12 @@ describe("updateSession()", () => {
     });
     seed.flush();
 
-    const localApi = require("../src/state")(makeCtx({
-      accountQuotaPersistPath: persistPath,
-      kimiQuotaCollectionEnabled: false,
-    }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        accountQuotaPersistPath: persistPath,
+        kimiQuotaCollectionEnabled: false,
+      })
+    );
     const local = localApi.buildSessionSnapshot().accountQuota.find((entry) => entry.host === null);
     assert.strictEqual(local.kimiQuota, undefined);
     assert.strictEqual(local.codexQuota.group.codexWeekly.usedPercent, 7);
@@ -4202,11 +4746,15 @@ describe("updateSession()", () => {
 
   it("updateAccountQuota change-detects identical refreshes (no re-broadcast, no re-stamp)", () => {
     const broadcasts = [];
-    const localApi = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot),
-    }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
     const resetAt = Date.now() + 3600000;
-    localApi.updateAccountQuota(null, { claudeQuota: { claudeWeekly: { usedPercent: 41, resetAt } } });
+    localApi.updateAccountQuota(null, {
+      claudeQuota: { claudeWeekly: { usedPercent: 41, resetAt } },
+    });
     const before = broadcasts.length;
     assert.ok(before > 0, "first quota report must broadcast");
     const stampBefore = localApi.getLastSessionSnapshot().accountQuota[0].claudeQuota.updatedAt;
@@ -4226,9 +4774,11 @@ describe("updateSession()", () => {
 
   it("broadcasts consecutive Spark-only quota changes for the same source", () => {
     const broadcasts = [];
-    const localApi = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot),
-    }));
+    const localApi = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
     const resetAt = Date.now() + 3600000;
     localApi.updateAccountQuota(null, {
       codexSparkQuota: {
@@ -4262,7 +4812,10 @@ describe("updateSession()", () => {
   });
 
   it("cleanup flushes pending account-quota writes to disk (before-quit path)", () => {
-    const persistPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "clawd-aq-")), "account-quota.json");
+    const persistPath = path.join(
+      fs.mkdtempSync(path.join(os.tmpdir(), "clawd-aq-")),
+      "account-quota.json"
+    );
     const localApi = require("../src/state")(makeCtx({ accountQuotaPersistPath: persistPath }));
     localApi.updateAccountQuota("pi", {
       claudeQuota: { claudeWeekly: { usedPercent: 41, resetAt: Date.now() + 3600000 } },
@@ -4307,27 +4860,36 @@ describe("updateSession()", () => {
     session.updatedAt = 12345;
     const recentEventsBefore = JSON.stringify(session.recentEvents);
 
-    assert.strictEqual(api.touchSessionActivity("ghost", {
-      agentId: "codex",
-      profileId: "local",
-      localOnly: true,
-      reviveIdle: true,
-      now: 50000,
-    }), false);
+    assert.strictEqual(
+      api.touchSessionActivity("ghost", {
+        agentId: "codex",
+        profileId: "local",
+        localOnly: true,
+        reviveIdle: true,
+        now: 50000,
+      }),
+      false
+    );
     assert.strictEqual(api.sessions.has("ghost"), false);
-    assert.strictEqual(api.touchSessionActivity("codex:s1", {
-      agentId: "claude-code",
-      now: 50000,
-    }), false);
+    assert.strictEqual(
+      api.touchSessionActivity("codex:s1", {
+        agentId: "claude-code",
+        now: 50000,
+      }),
+      false
+    );
     assert.strictEqual(session.updatedAt, 12345);
 
-    assert.strictEqual(api.touchSessionActivity("codex:s1", {
-      agentId: "codex",
-      profileId: "local",
-      localOnly: true,
-      reviveIdle: true,
-      now: 50000,
-    }), true);
+    assert.strictEqual(
+      api.touchSessionActivity("codex:s1", {
+        agentId: "codex",
+        profileId: "local",
+        localOnly: true,
+        reviveIdle: true,
+        now: 50000,
+      }),
+      true
+    );
     assert.strictEqual(session.state, "working");
     assert.strictEqual(session.updatedAt, 50000);
     assert.strictEqual(JSON.stringify(session.recentEvents), recentEventsBefore);
@@ -4339,13 +4901,16 @@ describe("updateSession()", () => {
     session.requiresCompletionAck = true;
     session.updatedAt = 12345;
 
-    assert.strictEqual(api.touchSessionActivity("codex:done", {
-      agentId: "codex",
-      profileId: "local",
-      localOnly: true,
-      reviveIdle: true,
-      now: 50000,
-    }), false);
+    assert.strictEqual(
+      api.touchSessionActivity("codex:done", {
+        agentId: "codex",
+        profileId: "local",
+        localOnly: true,
+        reviveIdle: true,
+        now: 50000,
+      }),
+      false
+    );
     assert.strictEqual(session.state, "idle");
     assert.strictEqual(session.updatedAt, 12345);
   });
@@ -4370,9 +4935,17 @@ describe("updateSession()", () => {
     assert.strictEqual(session.state, "working");
     assert.strictEqual(session.updatedAt, 12345);
     assert.strictEqual(JSON.stringify(session.recentEvents), recentEventsBefore);
-    assert.deepStrictEqual(session.contextUsage, { used: 50000, limit: 200000, percent: 25, source: "claude" });
+    assert.deepStrictEqual(session.contextUsage, {
+      used: 50000,
+      limit: 200000,
+      percent: 25,
+      source: "claude",
+    });
     assert.strictEqual(session.contextUsageOrigin, "claude-statusline");
-    assert.ok(Number.isFinite(session.metadataUpdatedAt), "telemetry change must stamp metadataUpdatedAt");
+    assert.ok(
+      Number.isFinite(session.metadataUpdatedAt),
+      "telemetry change must stamp metadataUpdatedAt"
+    );
   });
 
   it("stores valid Codex plan progress as metadata, clears it on a new turn, and rejects other agents", () => {
@@ -4381,27 +4954,42 @@ describe("updateSession()", () => {
     session.updatedAt = 12345;
     const recentEventsBefore = JSON.stringify(session.recentEvents);
 
-    assert.equal(api.updateSessionMetadata("codex:plan", {
-      expectedAgentId: "codex",
-      planProgress: { completed: 1, total: 3 },
-      planProgressTurnId: "A",
-    }), true);
+    assert.equal(
+      api.updateSessionMetadata("codex:plan", {
+        expectedAgentId: "codex",
+        planProgress: { completed: 1, total: 3 },
+        planProgressTurnId: "A",
+      }),
+      true
+    );
     assert.deepStrictEqual(session.planProgress, { completed: 1, total: 3, percent: 33 });
     assert.equal(session.updatedAt, 12345);
     assert.equal(JSON.stringify(session.recentEvents), recentEventsBefore);
     assert.equal(Object.hasOwn(session, "codexTurnId"), false);
     assert.equal(Object.hasOwn(session, "turnId"), false);
-    assert.doesNotMatch(JSON.stringify(api.buildSessionSnapshot()), /"codexTurnId"|"planProgressTurnId"/);
-    assert.equal(api.updateSessionMetadata("codex:plan", {
-      expectedAgentId: "claude-code",
-      planProgress: { completed: 3, total: 3 },
-      planProgressTurnId: "A",
-    }), false);
+    assert.doesNotMatch(
+      JSON.stringify(api.buildSessionSnapshot()),
+      /"codexTurnId"|"planProgressTurnId"/
+    );
+    assert.equal(
+      api.updateSessionMetadata("codex:plan", {
+        expectedAgentId: "claude-code",
+        planProgress: { completed: 3, total: 3 },
+        planProgressTurnId: "A",
+      }),
+      false
+    );
     assert.equal(session.planProgress.percent, 33);
 
-    api.updateSession("codex:plan", "thinking", "event_msg:task_started", { agentId: "codex", turnId: "B" });
-    assert.equal(Object.hasOwn(api.sessions.get("codex:plan"), "codexTurnId"), false,
-      "Codex turn ownership must remain runtime-private, not on a session");
+    api.updateSession("codex:plan", "thinking", "event_msg:task_started", {
+      agentId: "codex",
+      turnId: "B",
+    });
+    assert.equal(
+      Object.hasOwn(api.sessions.get("codex:plan"), "codexTurnId"),
+      false,
+      "Codex turn ownership must remain runtime-private, not on a session"
+    );
     assert.equal(api.sessions.get("codex:plan").planProgress, null);
     api.updateSessionMetadata("codex:plan", {
       expectedAgentId: "codex",
@@ -4423,31 +5011,58 @@ describe("updateSession()", () => {
     const plan = { completed: 1, total: 3, percent: 33 };
     api.updateSession(sid, "thinking", "UserPromptSubmit", opts);
     api.updateSession(sid, "working", "PostToolUse", {
-      ...opts, planProgress: plan, planProgressSource: "codex-official",
+      ...opts,
+      planProgress: plan,
+      planProgressSource: "codex-official",
     });
     api.updateSession(sid, "notification", "PermissionRequest", opts);
     for (const stale of [null, { completed: 0, total: 3 }]) {
-      api.updateSessionMetadata(sid, { expectedAgentId: "codex", planProgress: stale, planProgressTurnId: "A" });
-      api.updateSession(sid, "working", "response_item:function_call", { ...opts, planProgress: stale });
+      api.updateSessionMetadata(sid, {
+        expectedAgentId: "codex",
+        planProgress: stale,
+        planProgressTurnId: "A",
+      });
+      api.updateSession(sid, "working", "response_item:function_call", {
+        ...opts,
+        planProgress: stale,
+      });
       assert.deepStrictEqual(api.sessions.get(sid).planProgress, plan);
     }
     api.updateSession(sid, "working", "PostToolUse", {
-      ...opts, planProgress: { completed: 2, total: 3 }, planProgressSource: "codex-official",
+      ...opts,
+      planProgress: { completed: 2, total: 3 },
+      planProgressSource: "codex-official",
     });
     api.updateSession(sid, "attention", "Stop", opts);
-    api.updateSessionMetadata(sid, { expectedAgentId: "codex", planProgress: null, planProgressTurnId: "A" });
+    api.updateSessionMetadata(sid, {
+      expectedAgentId: "codex",
+      planProgress: null,
+      planProgressTurnId: "A",
+    });
     assert.equal(api.sessions.get(sid).planProgress.percent, 67);
     assert.doesNotMatch(JSON.stringify(api.buildSessionSnapshot()), /planProgressSource/);
     api.updateSession(sid, "thinking", "UserPromptSubmit", { ...opts, turnId: "B" });
     assert.equal(api.sessions.get(sid).planProgress, null);
     api.updateSessionMetadata(sid, {
-      expectedAgentId: "codex", planProgress: { completed: 1, total: 2 }, planProgressTurnId: "B",
+      expectedAgentId: "codex",
+      planProgress: { completed: 1, total: 2 },
+      planProgressTurnId: "B",
     });
-    assert.equal(api.sessions.get(sid).planProgress.percent, 50, "JSONL remains the fallback for a new turn without plan hooks");
+    assert.equal(
+      api.sessions.get(sid).planProgress.percent,
+      50,
+      "JSONL remains the fallback for a new turn without plan hooks"
+    );
     api.updateSession(sid, "working", "PostToolUse", {
-      ...opts, planProgress: { completed: 3, total: 3 }, planProgressSource: "codex-official",
+      ...opts,
+      planProgress: { completed: 3, total: 3 },
+      planProgressSource: "codex-official",
     });
-    assert.equal(api.sessions.get(sid).planProgress.percent, 50, "old official turns cannot replace the current plan");
+    assert.equal(
+      api.sessions.get(sid).planProgress.percent,
+      50,
+      "old official turns cannot replace the current plan"
+    );
   });
 
   for (const transientPermissionEvent of [false, true]) {
@@ -4457,36 +5072,50 @@ describe("updateSession()", () => {
       const plan = { completed: 1, total: 3, percent: 33 };
       api.updateSession(sid, "working", "PreToolUse", options);
       api.updateSessionMetadata(sid, {
-        expectedAgentId: "codex", planProgress: plan, planProgressTurnId: "A",
+        expectedAgentId: "codex",
+        planProgress: plan,
+        planProgressTurnId: "A",
       });
 
       api.updateSession(sid, "notification", "PermissionRequest", {
-        ...options, transientPermissionEvent,
+        ...options,
+        transientPermissionEvent,
         // A permission focus refresh cannot replace the accepted checklist
         // or take turn ownership, even if it carries newer-looking metadata.
-        turnId: "B", planProgress: { completed: 3, total: 3 }, planProgressTurnId: "B",
+        turnId: "B",
+        planProgress: { completed: 3, total: 3 },
+        planProgressTurnId: "B",
       });
       assert.deepStrictEqual(api.sessions.get(sid).planProgress, plan);
-      assert.deepStrictEqual(api.buildSessionSnapshot().sessions.find((s) => s.id === sid).planProgress, plan);
+      assert.deepStrictEqual(
+        api.buildSessionSnapshot().sessions.find((s) => s.id === sid).planProgress,
+        plan
+      );
       assert.equal(api.sessions.get(sid).state, "working");
       api.updateSession(sid, "working", "PostToolUse", options);
       assert.deepStrictEqual(api.sessions.get(sid).planProgress, plan);
 
       // An authoritative all-null focus result also rebuilds this record.
       api.updateSession(sid, "notification", "PermissionRequest", {
-        agentId: "codex", replaceProcessMetadata: true, transientPermissionEvent,
+        agentId: "codex",
+        replaceProcessMetadata: true,
+        transientPermissionEvent,
       });
       assert.deepStrictEqual(api.sessions.get(sid).planProgress, plan);
       assert.equal(api.sessions.get(sid).sourcePid, null);
       api.updateSessionMetadata(sid, {
-        expectedAgentId: "codex", planProgress: { completed: 2, total: 3 }, planProgressTurnId: "B",
+        expectedAgentId: "codex",
+        planProgress: { completed: 2, total: 3 },
+        planProgressTurnId: "B",
       });
       assert.deepStrictEqual(api.sessions.get(sid).planProgress, plan);
 
       api.updateSession(sid, "thinking", "UserPromptSubmit", { ...options, turnId: "B" });
       assert.equal(api.sessions.get(sid).planProgress, null);
       api.updateSessionMetadata(sid, {
-        expectedAgentId: "codex", planProgress: plan, planProgressTurnId: "A",
+        expectedAgentId: "codex",
+        planProgress: plan,
+        planProgressTurnId: "A",
       });
       assert.equal(api.sessions.get(sid).planProgress, null);
     });
@@ -4494,8 +5123,12 @@ describe("updateSession()", () => {
 
   it("does not seed a new Codex permission row with unaccepted plan metadata", () => {
     api.updateSession("codex:new-permission", "notification", "PermissionRequest", {
-      agentId: "codex", sourcePid: 42, cwd: "/repo", turnId: "A",
-      planProgress: { completed: 1, total: 3 }, planProgressTurnId: "A",
+      agentId: "codex",
+      sourcePid: 42,
+      cwd: "/repo",
+      turnId: "A",
+      planProgress: { completed: 1, total: 3 },
+      planProgressTurnId: "A",
     });
     assert.equal(api.sessions.get("codex:new-permission").planProgress, null);
     assert.equal(api.sessions.get("codex:new-permission").state, "idle");
@@ -4731,7 +5364,10 @@ describe("updateSession()", () => {
       contextUsage: { used: 100, limit: 200000, percent: 0, source: "claude" },
       contextUsageOrigin: "claude-statusline",
     });
-    assert.ok(Number.isFinite(session.metadataUpdatedAt), "telemetry change must stamp metadataUpdatedAt");
+    assert.ok(
+      Number.isFinite(session.metadataUpdatedAt),
+      "telemetry change must stamp metadataUpdatedAt"
+    );
     assert.strictEqual(session.updatedAt, 12345);
 
     session.metadataUpdatedAt = 777; // pin so a re-stamp is detectable
@@ -4739,7 +5375,11 @@ describe("updateSession()", () => {
       contextUsage: { used: 100, limit: 200000, percent: 0, source: "claude" },
       contextUsageOrigin: "claude-statusline",
     });
-    assert.strictEqual(acceptedNoop, true, "a valid identical refresh is accepted even without mutation");
+    assert.strictEqual(
+      acceptedNoop,
+      true,
+      "a valid identical refresh is accepted even without mutation"
+    );
     assert.strictEqual(session.metadataUpdatedAt, 777, "identical refresh must not re-stamp");
   });
 
@@ -4815,7 +5455,9 @@ describe("updateSession()", () => {
 
     // Normalized-equivalent title (extra whitespace/control chars) collapses
     // to the stored title via normalizeTitle -> still a no-op, no re-stamp.
-    const appliedNormalized = api.updateSessionMetadata("s1", { sessionTitle: "  Stable\t Title  " });
+    const appliedNormalized = api.updateSessionMetadata("s1", {
+      sessionTitle: "  Stable\t Title  ",
+    });
     assert.strictEqual(appliedNormalized, true);
     assert.strictEqual(session.sessionTitle, "Stable Title");
     assert.strictEqual(session.metadataUpdatedAt, 777);
@@ -4838,8 +5480,17 @@ describe("updateSession()", () => {
     update(api, { id: "s1", state: "working", event: "PostToolUse" });
 
     const session = api.sessions.get("s1");
-    assert.deepStrictEqual(session.contextUsage, { used: 100, limit: 200000, percent: 0, source: "claude" });
-    assert.strictEqual(session.metadataUpdatedAt, 777, "hook-event rebuild must not drop the freshness stamp");
+    assert.deepStrictEqual(session.contextUsage, {
+      used: 100,
+      limit: 200000,
+      percent: 0,
+      source: "claude",
+    });
+    assert.strictEqual(
+      session.metadataUpdatedAt,
+      777,
+      "hook-event rebuild must not drop the freshness stamp"
+    );
   });
 
   it("trims whitespace on sessionTitle", () => {
@@ -4857,6 +5508,7 @@ describe("updateSession()", () => {
     assert.strictEqual(title.startsWith("Fix login bug "), true);
     assert.strictEqual(title.length, 80);
     assert.strictEqual(title.endsWith("…"), true);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(title), false);
   });
 
@@ -4888,7 +5540,6 @@ describe("updateSession()", () => {
     update(api, { id: "s1", state: "working" });
     assert.strictEqual(api.sessions.get("s1").sessionTitle, null);
   });
-
 });
 
 // ═════════════════════════════════════════════════════════════════════════════
@@ -4897,8 +5548,12 @@ describe("updateSession()", () => {
 
 describe("recentEvents tracking", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   it("pushes events in order, capped at 8 (RECENT_EVENT_LIMIT)", () => {
     for (let i = 0; i < 12; i++) {
@@ -4980,11 +5635,13 @@ describe("recentEvents tracking", () => {
   it("keeps the pet display state on Gemini PreCompress while exposing the event in session snapshots", () => {
     const stateChanges = [];
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      sendToRenderer: (...args) => stateChanges.push(args),
-      syncHitWin: () => {},
-      sendToHitWin: () => {},
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        sendToRenderer: (...args) => stateChanges.push(args),
+        syncHitWin: () => {},
+        sendToHitWin: () => {},
+      })
+    );
 
     update(api, { id: "g1", state: "thinking", event: "UserPromptSubmit", agentId: "gemini-cli" });
     const beforeCount = stateChanges.length;
@@ -5032,8 +5689,13 @@ describe("buildSessionSnapshot", () => {
   it("keeps the untitled Desktop project label across languages and retains a formal title without new activity", () => {
     const id = "codex:00000000-0000-4000-8000-000000000009";
     update(api, {
-      id, state: "working", event: "PreToolUse", agentId: "codex",
-      codexOriginator: "Codex Desktop", codexSource: "vscode", cwd: "/repo/project",
+      id,
+      state: "working",
+      event: "PreToolUse",
+      agentId: "codex",
+      codexOriginator: "Codex Desktop",
+      codexSource: "vscode",
+      cwd: "/repo/project",
     });
     const live = api.sessions.get(id);
     const before = JSON.stringify(live);
@@ -5041,10 +5703,20 @@ describe("buildSessionSnapshot", () => {
     assert.strictEqual(initial.displayTitle, `project · ${initial.displaySessionTag}`);
     assert.strictEqual(live.sessionTitle, null);
     ctx.lang = "zh";
-    assert.strictEqual(api.buildSessionSnapshot().sessions[0].displayTitle, `project · ${initial.displaySessionTag}`);
-    assert.strictEqual(JSON.stringify(live), before, "language/display changes cannot refresh activity or persistence fields");
+    assert.strictEqual(
+      api.buildSessionSnapshot().sessions[0].displayTitle,
+      `project · ${initial.displaySessionTag}`
+    );
+    assert.strictEqual(
+      JSON.stringify(live),
+      before,
+      "language/display changes cannot refresh activity or persistence fields"
+    );
 
-    assert.strictEqual(api.updateSessionMetadata(id, { sessionTitle: "Native title", expectedAgentId: "codex" }), true);
+    assert.strictEqual(
+      api.updateSessionMetadata(id, { sessionTitle: "Native title", expectedAgentId: "codex" }),
+      true
+    );
     const named = api.buildSessionSnapshot();
     assert.strictEqual(named.sessions.length, 1);
     assert.strictEqual(named.sessions[0].id, initial.id);
@@ -5054,9 +5726,18 @@ describe("buildSessionSnapshot", () => {
     assert.strictEqual(named.sessions[0].state, initial.state);
     assert.strictEqual(named.sessions[0].badge, initial.badge);
     assert.strictEqual(named.sessions[0].cwd, initial.cwd);
-    assert.strictEqual(api.updateSessionMetadata(id, { sessionTitle: "", expectedAgentId: "codex" }), false);
+    assert.strictEqual(
+      api.updateSessionMetadata(id, { sessionTitle: "", expectedAgentId: "codex" }),
+      false
+    );
     assert.strictEqual(api.buildSessionSnapshot().sessions[0].displayTitle, "Native title");
-    assert.strictEqual(api.updateSessionMetadata("missing-desktop-thread", { sessionTitle: "Late title", expectedAgentId: "codex" }), false);
+    assert.strictEqual(
+      api.updateSessionMetadata("missing-desktop-thread", {
+        sessionTitle: "Late title",
+        expectedAgentId: "codex",
+      }),
+      false
+    );
     assert.strictEqual(api.sessions.size, 1);
   });
 
@@ -5066,7 +5747,11 @@ describe("buildSessionSnapshot", () => {
     // shape, then compare the rest exactly.
     const { quotaAgentIcons, ...rest } = snapshot;
     assert.deepStrictEqual(Object.keys(quotaAgentIcons).sort(), [
-      "antigravityQuota", "claudeQuota", "codexQuota", "deepseekQuota", "kimiQuota",
+      "antigravityQuota",
+      "claudeQuota",
+      "codexQuota",
+      "deepseekQuota",
+      "kimiQuota",
     ]);
     assert.deepStrictEqual(rest, {
       sessions: [],
@@ -5099,39 +5784,52 @@ describe("buildSessionSnapshot", () => {
   });
 
   it("builds renderer-safe fields, groups, and both dashboard/menu orderings", () => {
-    api.sessions.set("old-working", rawSession("working", {
-      updatedAt: 1000,
-      sourcePid: pid,
-      cwd: "/tmp/old-project",
-      agentId: "claude-code",
-      sessionTitle: "Fix login",
-      recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-      subagentTracker: {
-        confirmedIds: new Set(["private-child-id"]),
-        legacyFloor: false,
-        recoveredFloor: false,
-      },
-    }));
-    api.sessions.set("latest-remote", rawSession("idle", {
-      updatedAt: 3000,
-      cwd: "/tmp/latest-project",
-      agentId: "codex",
-      host: "remote-box",
-      headless: true,
-      recentEvents: [{ event: "MysteryEvent", state: "idle", at: 2900 }],
-    }));
-    api.sessions.set("error-local", rawSession("error", {
-      updatedAt: 2000,
-      cwd: "/tmp/error-project",
-      agentId: "missing-agent",
-      recentEvents: [],
-    }));
+    api.sessions.set(
+      "old-working",
+      rawSession("working", {
+        updatedAt: 1000,
+        sourcePid: pid,
+        cwd: "/tmp/old-project",
+        agentId: "claude-code",
+        sessionTitle: "Fix login",
+        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+        subagentTracker: {
+          confirmedIds: new Set(["private-child-id"]),
+          legacyFloor: false,
+          recoveredFloor: false,
+        },
+      })
+    );
+    api.sessions.set(
+      "latest-remote",
+      rawSession("idle", {
+        updatedAt: 3000,
+        cwd: "/tmp/latest-project",
+        agentId: "codex",
+        host: "remote-box",
+        headless: true,
+        recentEvents: [{ event: "MysteryEvent", state: "idle", at: 2900 }],
+      })
+    );
+    api.sessions.set(
+      "error-local",
+      rawSession("error", {
+        updatedAt: 2000,
+        cwd: "/tmp/error-project",
+        agentId: "missing-agent",
+        recentEvents: [],
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
 
     assert.doesNotThrow(() => JSON.stringify(snapshot));
     assert.deepStrictEqual(snapshot.orderedIds, ["latest-remote", "error-local", "old-working"]);
-    assert.deepStrictEqual(snapshot.menuOrderedIds, ["error-local", "old-working", "latest-remote"]);
+    assert.deepStrictEqual(snapshot.menuOrderedIds, [
+      "error-local",
+      "old-working",
+      "latest-remote",
+    ]);
     assert.deepStrictEqual(snapshot.groups, [
       { host: "", ids: ["error-local", "old-working"], displayHost: "" },
       { host: "remote-box", ids: ["latest-remote"], displayHost: "remote-box" },
@@ -5152,8 +5850,11 @@ describe("buildSessionSnapshot", () => {
       rawEvent: "PreToolUse",
       at: 900,
     });
-    assert.strictEqual(Object.hasOwn(oldWorking, "subagentTracker"), false,
-      "private child identities must not cross the Dashboard/HUD/mobile snapshot boundary");
+    assert.strictEqual(
+      Object.hasOwn(oldWorking, "subagentTracker"),
+      false,
+      "private child identities must not cross the Dashboard/HUD/mobile snapshot boundary"
+    );
 
     const latestRemote = snapshot.sessions.find((s) => s.id === "latest-remote");
     assert.strictEqual(latestRemote.headless, true);
@@ -5170,17 +5871,23 @@ describe("buildSessionSnapshot", () => {
   });
 
   it("keeps headless sessions in Dashboard data but excludes them from HUD aggregates", () => {
-    api.sessions.set("headless-active", rawSession("working", {
-      updatedAt: 3000,
-      cwd: "/tmp/headless",
-      agentId: "claude-code",
-      headless: true,
-    }));
-    api.sessions.set("interactive-active", rawSession("thinking", {
-      updatedAt: 2000,
-      cwd: "/tmp/interactive",
-      agentId: "codex",
-    }));
+    api.sessions.set(
+      "headless-active",
+      rawSession("working", {
+        updatedAt: 3000,
+        cwd: "/tmp/headless",
+        agentId: "claude-code",
+        headless: true,
+      })
+    );
+    api.sessions.set(
+      "interactive-active",
+      rawSession("thinking", {
+        updatedAt: 2000,
+        cwd: "/tmp/interactive",
+        agentId: "codex",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
 
@@ -5193,20 +5900,26 @@ describe("buildSessionSnapshot", () => {
   });
 
   it("keeps done idle interactive sessions in HUD aggregates", () => {
-    api.sessions.set("done-local", rawSession("idle", {
-      updatedAt: 3000,
-      sourcePid: pid,
-      pidReachable: true,
-      cwd: "/tmp/done-project",
-      agentId: "claude-code",
-      recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
-    }));
-    api.sessions.set("sleeping-local", rawSession("sleeping", {
-      updatedAt: 4000,
-      sourcePid: pid,
-      cwd: "/tmp/sleeping-project",
-      agentId: "codex",
-    }));
+    api.sessions.set(
+      "done-local",
+      rawSession("idle", {
+        updatedAt: 3000,
+        sourcePid: pid,
+        pidReachable: true,
+        cwd: "/tmp/done-project",
+        agentId: "claude-code",
+        recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
+      })
+    );
+    api.sessions.set(
+      "sleeping-local",
+      rawSession("sleeping", {
+        updatedAt: 4000,
+        sourcePid: pid,
+        cwd: "/tmp/sleeping-project",
+        agentId: "codex",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions.find((s) => s.id === "done-local").badge, "done");
@@ -5217,24 +5930,30 @@ describe("buildSessionSnapshot", () => {
   });
 
   it("dedupes local Codex sessions that share one agent process across display and HUD", () => {
-    api.sessions.set("codex:old", rawSession("working", {
-      updatedAt: 1000,
-      sourcePid: pid,
-      agentPid: pid,
-      pidReachable: true,
-      cwd: "/tmp/current-project",
-      agentId: "codex",
-      recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-    }));
-    api.sessions.set("codex:new", rawSession("idle", {
-      updatedAt: 2000,
-      sourcePid: pid,
-      agentPid: pid,
-      pidReachable: true,
-      cwd: "/tmp/current-project",
-      agentId: "codex",
-      recentEvents: [{ event: "Stop", state: "attention", at: 1900 }],
-    }));
+    api.sessions.set(
+      "codex:old",
+      rawSession("working", {
+        updatedAt: 1000,
+        sourcePid: pid,
+        agentPid: pid,
+        pidReachable: true,
+        cwd: "/tmp/current-project",
+        agentId: "codex",
+        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+      })
+    );
+    api.sessions.set(
+      "codex:new",
+      rawSession("idle", {
+        updatedAt: 2000,
+        sourcePid: pid,
+        agentPid: pid,
+        pidReachable: true,
+        cwd: "/tmp/current-project",
+        agentId: "codex",
+        recentEvents: [{ event: "Stop", state: "attention", at: 1900 }],
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(api.resolveDisplayState(), "idle");
@@ -5246,18 +5965,23 @@ describe("buildSessionSnapshot", () => {
 
   it("hides detached ended idle sessions from HUD aggregates when auto-clear is enabled and source is dead", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-    }));
-    api.sessions.set("done-local", rawSession("idle", {
-      updatedAt: 3000,
-      sourcePid: 9999,
-      pidReachable: true,
-      cwd: "/tmp/done-project",
-      agentId: "claude-code",
-      recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+      })
+    );
+    api.sessions.set(
+      "done-local",
+      rawSession("idle", {
+        updatedAt: 3000,
+        sourcePid: 9999,
+        pidReachable: true,
+        cwd: "/tmp/done-project",
+        agentId: "claude-code",
+        recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions.find((s) => s.id === "done-local").badge, "done");
@@ -5269,18 +5993,23 @@ describe("buildSessionSnapshot", () => {
 
   it("keeps detached idle sessions in HUD aggregates when auto-clear is enabled but badge is idle", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-    }));
-    api.sessions.set("idle-local", rawSession("idle", {
-      updatedAt: 3000,
-      sourcePid: 9999,
-      pidReachable: true,
-      cwd: "/tmp/idle-project",
-      agentId: "gemini-cli",
-      recentEvents: [{ event: "AfterAgent", state: "idle", at: 2900 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+      })
+    );
+    api.sessions.set(
+      "idle-local",
+      rawSession("idle", {
+        updatedAt: 3000,
+        sourcePid: 9999,
+        pidReachable: true,
+        cwd: "/tmp/idle-project",
+        agentId: "gemini-cli",
+        recentEvents: [{ event: "AfterAgent", state: "idle", at: 2900 }],
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions.find((s) => s.id === "idle-local").badge, "idle");
@@ -5291,18 +6020,23 @@ describe("buildSessionSnapshot", () => {
 
   it("keeps detached ended sessions in HUD aggregates when pid reachability is unknown", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      processKill: makePidKill(new Set()),
-      sessionHudCleanupDetached: true,
-    }));
-    api.sessions.set("done-local", rawSession("idle", {
-      updatedAt: 3000,
-      sourcePid: 9999,
-      pidReachable: false,
-      cwd: "/tmp/done-project",
-      agentId: "claude-code",
-      recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        processKill: makePidKill(new Set()),
+        sessionHudCleanupDetached: true,
+      })
+    );
+    api.sessions.set(
+      "done-local",
+      rawSession("idle", {
+        updatedAt: 3000,
+        sourcePid: 9999,
+        pidReachable: false,
+        cwd: "/tmp/done-project",
+        agentId: "claude-code",
+        recentEvents: [{ event: "Stop", state: "attention", at: 2900 }],
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions.find((s) => s.id === "done-local").badge, "done");
@@ -5313,23 +6047,31 @@ describe("buildSessionSnapshot", () => {
 
   it("applies session aliases to displayTitle without mutating raw session fields", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      getSessionAliases: () => ({
-        "local|claude-code|claude-local": { title: "Claude review", updatedAt: 100 },
-        "local|codex|codex-local": { title: "Codex follow-up", updatedAt: 100 },
-      }),
-    }));
-    api.sessions.set("claude-local", rawSession("working", {
-      updatedAt: 2000,
-      cwd: "D:\\animation",
-      agentId: "claude-code",
-      sessionTitle: "Agent title",
-    }));
-    api.sessions.set("codex-local", rawSession("thinking", {
-      updatedAt: 1000,
-      cwd: "d:/animation/",
-      agentId: "codex",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        getSessionAliases: () => ({
+          "local|claude-code|claude-local": { title: "Claude review", updatedAt: 100 },
+          "local|codex|codex-local": { title: "Codex follow-up", updatedAt: 100 },
+        }),
+      })
+    );
+    api.sessions.set(
+      "claude-local",
+      rawSession("working", {
+        updatedAt: 2000,
+        cwd: "D:\\animation",
+        agentId: "claude-code",
+        sessionTitle: "Agent title",
+      })
+    );
+    api.sessions.set(
+      "codex-local",
+      rawSession("thinking", {
+        updatedAt: 1000,
+        cwd: "d:/animation/",
+        agentId: "codex",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     const claude = snapshot.sessions.find((s) => s.id === "claude-local");
@@ -5345,21 +6087,28 @@ describe("buildSessionSnapshot", () => {
 
   it("uses Codex thread_name from session_index.jsonl for local session displayTitle", () => {
     const codexDir = fs.mkdtempSync(path.join(os.tmpdir(), "codex-index-"));
-    fs.writeFileSync(path.join(codexDir, "session_index.jsonl"), [
-      JSON.stringify({
-        id: "019d23d4-f1a9-7633-b9c7-758327137228",
-        thread_name: "요구사항개선",
-      }),
-    ].join("\n") + "\n", "utf8");
+    fs.writeFileSync(
+      path.join(codexDir, "session_index.jsonl"),
+      [
+        JSON.stringify({
+          id: "019d23d4-f1a9-7633-b9c7-758327137228",
+          thread_name: "요구사항개선",
+        }),
+      ].join("\n") + "\n",
+      "utf8"
+    );
     const oldCodexHome = process.env.CODEX_HOME;
     process.env.CODEX_HOME = codexDir;
     try {
-      api.sessions.set("codex:019d23d4-f1a9-7633-b9c7-758327137228", rawSession("thinking", {
-        updatedAt: 1000,
-        cwd: "D:\\repository\\spms",
-        agentId: "codex",
-        sessionTitle: "Auto Summary",
-      }));
+      api.sessions.set(
+        "codex:019d23d4-f1a9-7633-b9c7-758327137228",
+        rawSession("thinking", {
+          updatedAt: 1000,
+          cwd: "D:\\repository\\spms",
+          agentId: "codex",
+          sessionTitle: "Auto Summary",
+        })
+      );
 
       const snapshot = api.buildSessionSnapshot();
       assert.strictEqual(snapshot.sessions[0].sessionTitle, "요구사항개선");
@@ -5373,30 +6122,41 @@ describe("buildSessionSnapshot", () => {
 
   it("keeps session aliases scoped by host, agent, and session id", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      getSessionAliases: () => ({
-        "remote-box|codex|remote": { title: "Remote Codex", updatedAt: 100 },
-        "local|claude-code|local": { title: "Local Claude", updatedAt: 100 },
-      }),
-    }));
-    api.sessions.set("local", rawSession("working", {
-      updatedAt: 1000,
-      cwd: "/home/me/project",
-      host: null,
-      agentId: "claude-code",
-    }));
-    api.sessions.set("remote", rawSession("working", {
-      updatedAt: 2000,
-      cwd: "/home/me/project",
-      host: "remote-box",
-      agentId: "codex",
-    }));
-    api.sessions.set("remote-other-agent", rawSession("working", {
-      updatedAt: 3000,
-      cwd: "/home/me/project",
-      host: "remote-box",
-      agentId: "claude-code",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        getSessionAliases: () => ({
+          "remote-box|codex|remote": { title: "Remote Codex", updatedAt: 100 },
+          "local|claude-code|local": { title: "Local Claude", updatedAt: 100 },
+        }),
+      })
+    );
+    api.sessions.set(
+      "local",
+      rawSession("working", {
+        updatedAt: 1000,
+        cwd: "/home/me/project",
+        host: null,
+        agentId: "claude-code",
+      })
+    );
+    api.sessions.set(
+      "remote",
+      rawSession("working", {
+        updatedAt: 2000,
+        cwd: "/home/me/project",
+        host: "remote-box",
+        agentId: "codex",
+      })
+    );
+    api.sessions.set(
+      "remote-other-agent",
+      rawSession("working", {
+        updatedAt: 3000,
+        cwd: "/home/me/project",
+        host: "remote-box",
+        agentId: "claude-code",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(
@@ -5415,16 +6175,21 @@ describe("buildSessionSnapshot", () => {
 
   it("scopes Kiro default-session aliases by cwd", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      getSessionAliases: () => ({
-        "local|kiro-cli|default|cwd:%2Frepo%2Fa": { title: "Kiro repo A", updatedAt: 100 },
-      }),
-    }));
-    api.sessions.set("default", rawSession("working", {
-      updatedAt: 1000,
-      cwd: "/repo/b",
-      agentId: "kiro-cli",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        getSessionAliases: () => ({
+          "local|kiro-cli|default|cwd:%2Frepo%2Fa": { title: "Kiro repo A", updatedAt: 100 },
+        }),
+      })
+    );
+    api.sessions.set(
+      "default",
+      rawSession("working", {
+        updatedAt: 1000,
+        cwd: "/repo/b",
+        agentId: "kiro-cli",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions[0].displayTitle, "b");
@@ -5432,16 +6197,21 @@ describe("buildSessionSnapshot", () => {
 
   it("falls back to legacy Kiro default-session aliases when no cwd-scoped alias exists", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      getSessionAliases: () => ({
-        "local|kiro-cli|default": { title: "Legacy Kiro", updatedAt: 100 },
-      }),
-    }));
-    api.sessions.set("default", rawSession("working", {
-      updatedAt: 1000,
-      cwd: "/repo/a",
-      agentId: "kiro-cli",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        getSessionAliases: () => ({
+          "local|kiro-cli|default": { title: "Legacy Kiro", updatedAt: 100 },
+        }),
+      })
+    );
+    api.sessions.set(
+      "default",
+      rawSession("working", {
+        updatedAt: 1000,
+        cwd: "/repo/a",
+        agentId: "kiro-cli",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions[0].displayTitle, "Legacy Kiro");
@@ -5449,17 +6219,22 @@ describe("buildSessionSnapshot", () => {
 
   it("prefers cwd-scoped Kiro default-session aliases over legacy aliases", () => {
     api.cleanup();
-    api = require("../src/state")(makeCtx({
-      getSessionAliases: () => ({
-        "local|kiro-cli|default": { title: "Legacy Kiro", updatedAt: 100 },
-        "local|kiro-cli|default|cwd:%2Frepo%2Fa": { title: "Kiro repo A", updatedAt: 200 },
-      }),
-    }));
-    api.sessions.set("default", rawSession("working", {
-      updatedAt: 1000,
-      cwd: "/repo/a",
-      agentId: "kiro-cli",
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        getSessionAliases: () => ({
+          "local|kiro-cli|default": { title: "Legacy Kiro", updatedAt: 100 },
+          "local|kiro-cli|default|cwd:%2Frepo%2Fa": { title: "Kiro repo A", updatedAt: 200 },
+        }),
+      })
+    );
+    api.sessions.set(
+      "default",
+      rawSession("working", {
+        updatedAt: 1000,
+        cwd: "/repo/a",
+        agentId: "kiro-cli",
+      })
+    );
 
     const snapshot = api.buildSessionSnapshot();
     assert.strictEqual(snapshot.sessions[0].displayTitle, "Kiro repo A");
@@ -5468,28 +6243,34 @@ describe("buildSessionSnapshot", () => {
   it("returns active session alias keys for all sessions including idle and headless", () => {
     api.cleanup();
     api = require("../src/state")(makeCtx());
-    api.sessions.set("idle-session", rawSession("idle", {
-      agentId: "codex",
-      host: null,
-    }));
-    api.sessions.set("headless-session", rawSession("working", {
-      agentId: "claude-code",
-      host: "remote-box",
-      headless: true,
-    }));
-    api.sessions.set("default", rawSession("working", {
-      agentId: "kiro-cli",
-      cwd: "/repo/a",
-    }));
-
-    assert.deepStrictEqual(
-      Array.from(api.getActiveSessionAliasKeys()).sort(),
-      [
-        "local|codex|idle-session",
-        "local|kiro-cli|default|cwd:%2Frepo%2Fa",
-        "remote-box|claude-code|headless-session",
-      ]
+    api.sessions.set(
+      "idle-session",
+      rawSession("idle", {
+        agentId: "codex",
+        host: null,
+      })
     );
+    api.sessions.set(
+      "headless-session",
+      rawSession("working", {
+        agentId: "claude-code",
+        host: "remote-box",
+        headless: true,
+      })
+    );
+    api.sessions.set(
+      "default",
+      rawSession("working", {
+        agentId: "kiro-cli",
+        cwd: "/repo/a",
+      })
+    );
+
+    assert.deepStrictEqual(Array.from(api.getActiveSessionAliasKeys()).sort(), [
+      "local|codex|idle-session",
+      "local|kiro-cli|default|cwd:%2Frepo%2Fa",
+      "remote-box|claude-code|headless-session",
+    ]);
   });
 });
 
@@ -5498,19 +6279,24 @@ describe("emitSessionSnapshot diff", () => {
 
   beforeEach(() => {
     broadcasts = [];
-    api = require("../src/state")(makeCtx({
-      broadcastSessionSnapshot: (snapshot) => broadcasts.push(snapshot),
-    }));
+    api = require("../src/state")(
+      makeCtx({
+        broadcastSessionSnapshot: (nextSnapshot) => broadcasts.push(nextSnapshot),
+      })
+    );
   });
   afterEach(() => api.cleanup());
 
   it("does not broadcast when only a single session updatedAt changes", () => {
-    api.sessions.set("s1", rawSession("working", {
-      updatedAt: 1000,
-      cwd: "/tmp/one",
-      agentId: "claude-code",
-      recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("working", {
+        updatedAt: 1000,
+        cwd: "/tmp/one",
+        agentId: "claude-code",
+        recentEvents: [{ event: "PreToolUse", state: "working", at: 900 }],
+      })
+    );
 
     assert.strictEqual(api.emitSessionSnapshot().changed, true);
     assert.strictEqual(broadcasts.length, 1);
@@ -5521,16 +6307,22 @@ describe("emitSessionSnapshot diff", () => {
   });
 
   it("broadcasts when updatedAt changes dashboard order and last session", () => {
-    api.sessions.set("s1", rawSession("working", {
-      updatedAt: 1000,
-      cwd: "/tmp/one",
-      agentId: "claude-code",
-    }));
-    api.sessions.set("s2", rawSession("working", {
-      updatedAt: 2000,
-      cwd: "/tmp/two",
-      agentId: "codex",
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("working", {
+        updatedAt: 1000,
+        cwd: "/tmp/one",
+        agentId: "claude-code",
+      })
+    );
+    api.sessions.set(
+      "s2",
+      rawSession("working", {
+        updatedAt: 2000,
+        cwd: "/tmp/two",
+        agentId: "codex",
+      })
+    );
 
     assert.strictEqual(api.emitSessionSnapshot().changed, true);
     assert.deepStrictEqual(broadcasts[broadcasts.length - 1].orderedIds, ["s2", "s1"]);
@@ -5542,12 +6334,15 @@ describe("emitSessionSnapshot diff", () => {
   });
 
   it("broadcasts when visible fields change, including cwd and agentId", () => {
-    api.sessions.set("s1", rawSession("idle", {
-      updatedAt: 1000,
-      cwd: "/tmp/one",
-      agentId: "claude-code",
-      recentEvents: [{ event: "SessionStart", state: "idle", at: 900 }],
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        updatedAt: 1000,
+        cwd: "/tmp/one",
+        agentId: "claude-code",
+        recentEvents: [{ event: "SessionStart", state: "idle", at: 900 }],
+      })
+    );
 
     assert.strictEqual(api.emitSessionSnapshot().changed, true);
 
@@ -6044,7 +6839,11 @@ describe("Stop completion gate (#406)", () => {
       backgroundTasksCount: 1,
       assistantLastOutput: "Done.",
     });
-    assert.strictEqual(api.sessions.get("s1").state, "working", "held during the bg-only quiet window");
+    assert.strictEqual(
+      api.sessions.get("s1").state,
+      "working",
+      "held during the bg-only quiet window"
+    );
     assert.strictEqual(api.deriveSessionBadge(api.sessions.get("s1")), "running");
     assert.deepStrictEqual(soundsPlayed, [], "no completion sound before the quiet window elapses");
     mock.timers.tick(1000);
@@ -6213,16 +7012,19 @@ describe("Stop completion gate (#406)", () => {
     });
     mock.timers.tick(500);
     assert.strictEqual(api.dismissSession(sessionId), true);
-    assert.strictEqual(api.restoreSessionFromLease({
-      sessionId: rawSessionId,
-      agentId: "claude-code",
-      active: true,
-      eventAt: 1,
-      validUntil: null,
-      state: "working",
-      pid: 12345,
-      cwd: "/tmp",
-    }), true);
+    assert.strictEqual(
+      api.restoreSessionFromLease({
+        sessionId: rawSessionId,
+        agentId: "claude-code",
+        active: true,
+        eventAt: 1,
+        validUntil: null,
+        state: "working",
+        pid: 12345,
+        cwd: "/tmp",
+      }),
+      true
+    );
 
     mock.timers.tick(1000);
 
@@ -6246,16 +7048,19 @@ describe("Stop completion gate (#406)", () => {
     });
     mock.timers.tick(500);
     assert.strictEqual(api.dismissSession(sessionId), true);
-    assert.strictEqual(api.restoreSessionFromLease({
-      sessionId: rawSessionId,
-      agentId: "claude-code",
-      active: true,
-      eventAt: 1,
-      validUntil: null,
-      state: "working",
-      pid: 12345,
-      cwd: "/tmp",
-    }), true);
+    assert.strictEqual(
+      api.restoreSessionFromLease({
+        sessionId: rawSessionId,
+        agentId: "claude-code",
+        active: true,
+        eventAt: 1,
+        validUntil: null,
+        state: "working",
+        pid: 12345,
+        cwd: "/tmp",
+      }),
+      true
+    );
 
     mock.timers.tick(1000);
 
@@ -6278,16 +7083,19 @@ describe("Stop completion gate (#406)", () => {
     });
     mock.timers.tick(500);
     assert.strictEqual(api.clearSessionsByAgent("claude-code"), 1);
-    assert.strictEqual(api.restoreSessionFromLease({
-      sessionId: rawSessionId,
-      agentId: "claude-code",
-      active: true,
-      eventAt: 1,
-      validUntil: null,
-      state: "working",
-      pid: 12345,
-      cwd: "/tmp",
-    }), true);
+    assert.strictEqual(
+      api.restoreSessionFromLease({
+        sessionId: rawSessionId,
+        agentId: "claude-code",
+        active: true,
+        eventAt: 1,
+        validUntil: null,
+        state: "working",
+        pid: 12345,
+        cwd: "/tmp",
+      }),
+      true
+    );
 
     mock.timers.tick(1000);
 
@@ -6324,16 +7132,19 @@ describe("Stop completion gate (#406)", () => {
     mock.timers.tick(500);
     api.cleanStaleSessions();
     assert.strictEqual(api.sessions.has(sessionId), false);
-    assert.strictEqual(api.restoreSessionFromLease({
-      sessionId: rawSessionId,
-      agentId: "claude-code",
-      active: true,
-      eventAt: 1,
-      validUntil: null,
-      state: "working",
-      pid: 12345,
-      cwd: "/tmp",
-    }), true);
+    assert.strictEqual(
+      api.restoreSessionFromLease({
+        sessionId: rawSessionId,
+        agentId: "claude-code",
+        active: true,
+        eventAt: 1,
+        validUntil: null,
+        state: "working",
+        pid: 12345,
+        cwd: "/tmp",
+      }),
+      true
+    );
 
     mock.timers.tick(1000);
 
@@ -6357,11 +7168,14 @@ describe("Stop completion gate (#406)", () => {
     api.sessions.get(sessionId).updatedAt = Date.now();
     mock.timers.tick(500);
     for (let i = 0; i < 19; i++) {
-      api.sessions.set(`evict-filler-${i}`, rawSession("idle", {
-        agentId: "codex",
-        host: "ssh:example.com",
-        updatedAt: Date.now() + i + 1,
-      }));
+      api.sessions.set(
+        `evict-filler-${i}`,
+        rawSession("idle", {
+          agentId: "codex",
+          host: "ssh:example.com",
+          updatedAt: Date.now() + i + 1,
+        })
+      );
     }
 
     update(api, {
@@ -6370,18 +7184,29 @@ describe("Stop completion gate (#406)", () => {
       event: "PreToolUse",
       agentId: "claude-code",
     });
-    assert.strictEqual(api.sessions.has(sessionId), false, "pending completion owner should be evicted");
-    assert.strictEqual(api.dismissSession("eviction-trigger"), true, "make room for the restored lease");
-    assert.strictEqual(api.restoreSessionFromLease({
-      sessionId: rawSessionId,
-      agentId: "claude-code",
-      active: true,
-      eventAt: 1,
-      validUntil: null,
-      state: "working",
-      pid: 12345,
-      cwd: "/tmp",
-    }), true);
+    assert.strictEqual(
+      api.sessions.has(sessionId),
+      false,
+      "pending completion owner should be evicted"
+    );
+    assert.strictEqual(
+      api.dismissSession("eviction-trigger"),
+      true,
+      "make room for the restored lease"
+    );
+    assert.strictEqual(
+      api.restoreSessionFromLease({
+        sessionId: rawSessionId,
+        agentId: "claude-code",
+        active: true,
+        eventAt: 1,
+        validUntil: null,
+        state: "working",
+        pid: 12345,
+        cwd: "/tmp",
+      }),
+      true
+    );
 
     mock.timers.tick(1000);
 
@@ -6484,7 +7309,11 @@ describe("Stop completion gate (#406)", () => {
       event: "Stop",
       backgroundSubagentsCount: 0,
     });
-    assert.strictEqual(api.sessions.get("s1").state, "working", "authoritative zero releases the stale tracker during debounce");
+    assert.strictEqual(
+      api.sessions.get("s1").state,
+      "working",
+      "authoritative zero releases the stale tracker during debounce"
+    );
     mock.timers.tick(1000);
 
     const completed = api.sessions.get("s1");
@@ -6502,7 +7331,14 @@ describe("Stop completion gate (#406)", () => {
   });
 
   it("hard liveWork-held Stop does not become a false 'done' after stale cleanup (#406 regression)", () => {
-    update(api, { id: "s1", state: "attention", event: "Stop", backgroundTasksCount: 1, agentPid: 1000, sourcePid: 2000 });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "Stop",
+      backgroundTasksCount: 1,
+      agentPid: 1000,
+      sourcePid: 2000,
+    });
     const held = api.sessions.get("s1");
     assert.strictEqual(held.state, "working");
     assert.strictEqual(api.deriveSessionBadge(held), "running");
@@ -6511,7 +7347,11 @@ describe("Stop completion gate (#406)", () => {
     const after = api.sessions.get("s1");
     assert.ok(after, "stale working downgrades, not deletes (pids alive)");
     assert.strictEqual(after.state, "idle");
-    assert.strictEqual(api.deriveSessionBadge(after), "idle", "a held Stop must NOT resurface as done after stale cleanup");
+    assert.strictEqual(
+      api.deriveSessionBadge(after),
+      "idle",
+      "a held Stop must NOT resurface as done after stale cleanup"
+    );
   });
 
   it("mini mode: a debounced Stop promotes to mini-happy after the window", () => {
@@ -6539,7 +7379,11 @@ describe("Stop completion gate (#406)", () => {
         stateChanges.includes("error"),
         "A's completion must not clear the global pending queue and drop B's error"
       );
-      assert.strictEqual(api.deriveSessionBadge(api.sessions.get("A")), "done", "A still completes");
+      assert.strictEqual(
+        api.deriveSessionBadge(api.sessions.get("A")),
+        "done",
+        "A still completes"
+      );
     } finally {
       if (saved === undefined) delete process.env.CLAWD_COMPLETION_DEBOUNCE_MS;
       else process.env.CLAWD_COMPLETION_DEBOUNCE_MS = saved;
@@ -6552,13 +7396,27 @@ describe("Stop completion gate (#406)", () => {
       const transcript = path.join(dir, "transcript.jsonl");
       const rawSessionId = "claude-batch-probe";
       const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-      const opts = { agentId: "claude-code", rawSessionId, claudePromptId: "probe-prompt",
-        toolUseId: "ask-tool", toolName: "AskUserQuestion", transcriptPath: transcript };
-      const batch = () => api.updateSession(sessionId, "thinking", "PostToolBatch",
-        { ...opts, batchToolUseIds: ["ask-tool"] });
+      const opts = {
+        agentId: "claude-code",
+        rawSessionId,
+        claudePromptId: "probe-prompt",
+        toolUseId: "ask-tool",
+        toolName: "AskUserQuestion",
+        transcriptPath: transcript,
+      };
+      const batch = () =>
+        api.updateSession(sessionId, "thinking", "PostToolBatch", {
+          ...opts,
+          batchToolUseIds: ["ask-tool"],
+        });
       try {
-        fs.writeFileSync(transcript, JSON.stringify({ type: "assistant",
-          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }) + "\n");
+        fs.writeFileSync(
+          transcript,
+          JSON.stringify({
+            type: "assistant",
+            message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+          }) + "\n"
+        );
         api.updateSession(sessionId, "thinking", "UserPromptSubmit", opts);
         api.updateSession(sessionId, "working", "PreToolUse", opts);
         if (batchFirst) batch();
@@ -6567,47 +7425,82 @@ describe("Stop completion gate (#406)", () => {
         mock.timers.tick(1999);
         assert.equal(api.sessions.get(sessionId).state, "thinking");
         assert.ok(!soundsPlayed.includes("complete"));
-        fs.appendFileSync(transcript, JSON.stringify({ type: "assistant",
-          message: { content: "Final answer after the question." } }) + "\n");
+        fs.appendFileSync(
+          transcript,
+          JSON.stringify({
+            type: "assistant",
+            message: { content: "Final answer after the question." },
+          }) + "\n"
+        );
         mock.timers.tick(1);
         assert.equal(api.sessions.get(sessionId).state, "idle");
         assert.equal(api.deriveSessionBadge(api.sessions.get(sessionId)), "done");
         mock.timers.tick(_defaultTheme.timings.minDisplay.thinking);
-        assert.equal(soundsPlayed.filter(sound => sound === "complete").length, 1);
+        assert.equal(soundsPlayed.filter((sound) => sound === "complete").length, 1);
         assert.equal(batch(), false, "a trailing batch cannot reopen transcript completion");
-        api.updateSession(sessionId, "working", "PreToolUse",
-          { ...opts, claudePromptId: "queued-prompt", toolUseId: "queued-tool", toolName: "Read" });
-        api.updateSession(sessionId, "thinking", "PostToolBatch",
-          { ...opts, claudePromptId: "queued-prompt", batchToolUseIds: ["queued-tool"] });
+        api.updateSession(sessionId, "working", "PreToolUse", {
+          ...opts,
+          claudePromptId: "queued-prompt",
+          toolUseId: "queued-tool",
+          toolName: "Read",
+        });
+        api.updateSession(sessionId, "thinking", "PostToolBatch", {
+          ...opts,
+          claudePromptId: "queued-prompt",
+          batchToolUseIds: ["queued-tool"],
+        });
         assert.equal(api.sessions.get(sessionId).state, "thinking");
-      } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+      } finally {
+        fs.rmSync(dir, { recursive: true, force: true });
+      }
     });
   }
 
   it("cancels the batch-thinking question probe when a real next tool starts", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-claude-batch-probe-"));
     const transcript = path.join(dir, "transcript.jsonl");
-    const opts = { agentId: "claude-code", claudePromptId: "probe-prompt", toolUseId: "ask-tool",
-      toolName: "AskUserQuestion", transcriptPath: transcript };
+    const opts = {
+      agentId: "claude-code",
+      claudePromptId: "probe-prompt",
+      toolUseId: "ask-tool",
+      toolName: "AskUserQuestion",
+      transcriptPath: transcript,
+    };
     try {
       fs.writeFileSync(transcript, "");
       api.updateSession("probe-cancel", "thinking", "UserPromptSubmit", opts);
       api.updateSession("probe-cancel", "working", "PreToolUse", opts);
       api.updateSession("probe-cancel", "working", "PostToolUse", opts);
-      api.updateSession("probe-cancel", "thinking", "PostToolBatch", { ...opts, batchToolUseIds: ["ask-tool"] });
-      api.updateSession("probe-cancel", "working", "PreToolUse", { ...opts, toolUseId: "next-tool", toolName: "Read" });
+      api.updateSession("probe-cancel", "thinking", "PostToolBatch", {
+        ...opts,
+        batchToolUseIds: ["ask-tool"],
+      });
+      api.updateSession("probe-cancel", "working", "PreToolUse", {
+        ...opts,
+        toolUseId: "next-tool",
+        toolName: "Read",
+      });
       api.updateSession("probe-cancel", "working", "PostToolUse", opts);
-      fs.appendFileSync(transcript, JSON.stringify({ type: "assistant", message: { content: "Old final answer." } }) + "\n");
+      fs.appendFileSync(
+        transcript,
+        JSON.stringify({ type: "assistant", message: { content: "Old final answer." } }) + "\n"
+      );
       mock.timers.tick(10000);
       assert.equal(api.sessions.get("probe-cancel").state, "executing");
       assert.ok(!soundsPlayed.includes("complete"));
-    } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it("keeps newer work active when an older early batch's tool arrives late", () => {
     const sid = "interleaved-batch-session";
-    const event = (name, value, extra = {}) => api.updateSession(sid, value, name,
-      { agentId: "claude-code", claudePromptId: "same-prompt", ...extra });
+    const event = (name, value, extra = {}) =>
+      api.updateSession(sid, value, name, {
+        agentId: "claude-code",
+        claudePromptId: "same-prompt",
+        ...extra,
+      });
     event("UserPromptSubmit", "thinking");
     event("PostToolBatch", "thinking", { batchToolUseIds: ["old-tool"] });
     event("PreToolUse", "working", { toolUseId: "new-tool" });
@@ -6622,10 +7515,19 @@ describe("Stop completion gate (#406)", () => {
     const transcript = path.join(dir, "transcript.jsonl");
     const rawSessionId = "claude-probe-hit";
     const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: sessionId,
@@ -6640,10 +7542,13 @@ describe("Stop completion gate (#406)", () => {
     assert.strictEqual(api.sessions.get(sessionId).state, "working");
     assert.deepStrictEqual(soundsPlayed, []);
 
-    fs.appendFileSync(transcript, JSON.stringify({
-      type: "assistant",
-      message: { content: "Final answer from Claude Desktop." },
-    }) + "\n");
+    fs.appendFileSync(
+      transcript,
+      JSON.stringify({
+        type: "assistant",
+        message: { content: "Final answer from Claude Desktop." },
+      }) + "\n"
+    );
     mock.timers.tick(1);
 
     const session = api.sessions.get(sessionId);
@@ -6659,10 +7564,19 @@ describe("Stop completion gate (#406)", () => {
     const transcript = path.join(dir, "transcript.jsonl");
     const rawSessionId = "claude-probe-subagent-stop";
     const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: sessionId,
@@ -6685,15 +7599,21 @@ describe("Stop completion gate (#406)", () => {
     });
     assert.strictEqual(api.sessions.get(sessionId).state, "working");
 
-    fs.appendFileSync(transcript, JSON.stringify({
-      type: "assistant",
-      message: { content: "Final answer after the trailing subagent stop." },
-    }) + "\n");
+    fs.appendFileSync(
+      transcript,
+      JSON.stringify({
+        type: "assistant",
+        message: { content: "Final answer after the trailing subagent stop." },
+      }) + "\n"
+    );
     mock.timers.tick(1000);
 
     const session = api.sessions.get(sessionId);
     assert.strictEqual(session.state, "idle");
-    assert.strictEqual(session.assistantLastOutput, "Final answer after the trailing subagent stop.");
+    assert.strictEqual(
+      session.assistantLastOutput,
+      "Final answer after the trailing subagent stop."
+    );
     assert.ok(soundsPlayed.includes("complete"));
     assert.strictEqual(api.deriveSessionBadge(session), "done");
   });
@@ -6703,11 +7623,23 @@ describe("Stop completion gate (#406)", () => {
     const transcript = path.join(dir, "transcript.jsonl");
     const rawSessionId = "claude-probe-background-subagent";
     const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-      JSON.stringify({ type: "assistant", message: { content: "Parent answer while child runs." } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+        JSON.stringify({
+          type: "assistant",
+          message: { content: "Parent answer while child runs." },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: sessionId,
@@ -6739,12 +7671,31 @@ describe("Stop completion gate (#406)", () => {
     const transcript = path.join(dir, "transcript.jsonl");
     const rawSessionId = "claude-probe-raw-mismatch";
     const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-    assert.notStrictEqual(sessionId, rawSessionId, "canonical key must differ from raw id for this guard");
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", sessionId: rawSessionId, message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", sessionId: rawSessionId, message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-      JSON.stringify({ type: "assistant", sessionId: rawSessionId, message: { content: "Final answer from raw transcript." } }),
-    ].join("\n") + "\n");
+    assert.notStrictEqual(
+      sessionId,
+      rawSessionId,
+      "canonical key must differ from raw id for this guard"
+    );
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          sessionId: rawSessionId,
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          sessionId: rawSessionId,
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+        JSON.stringify({
+          type: "assistant",
+          sessionId: rawSessionId,
+          message: { content: "Final answer from raw transcript." },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: sessionId,
@@ -6773,14 +7724,31 @@ describe("Stop completion gate (#406)", () => {
     // running and its PreToolUse has not reached state.js yet. The preamble
     // text must not be mistaken for a finished turn — the probe must keep
     // working, not synthesize a completion (and fire sound/notification/recap).
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", sessionId: rawSessionId, message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", sessionId: rawSessionId, message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-      JSON.stringify({ type: "assistant", sessionId: rawSessionId, message: { content: [
-        { type: "text", text: "Let me apply that edit." },
-        { type: "tool_use", name: "Edit" },
-      ] } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          sessionId: rawSessionId,
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          sessionId: rawSessionId,
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+        JSON.stringify({
+          type: "assistant",
+          sessionId: rawSessionId,
+          message: {
+            content: [
+              { type: "text", text: "Let me apply that edit." },
+              { type: "tool_use", name: "Edit" },
+            ],
+          },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: sessionId,
@@ -6804,11 +7772,20 @@ describe("Stop completion gate (#406)", () => {
     const transcript = path.join(dir, "transcript.jsonl");
     const rawSessionId = "claude-probe-restore-race";
     const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-      JSON.stringify({ type: "assistant", message: { content: "OLD TRANSCRIPT FINAL" } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+        JSON.stringify({ type: "assistant", message: { content: "OLD TRANSCRIPT FINAL" } }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: sessionId,
@@ -6819,16 +7796,19 @@ describe("Stop completion gate (#406)", () => {
       transcriptPath: transcript,
     });
     assert.strictEqual(api.dismissSession(sessionId), true);
-    assert.strictEqual(api.restoreSessionFromLease({
-      sessionId: rawSessionId,
-      agentId: "claude-code",
-      active: true,
-      eventAt: 1,
-      validUntil: null,
-      state: "working",
-      pid: 12345,
-      cwd: dir,
-    }), true);
+    assert.strictEqual(
+      api.restoreSessionFromLease({
+        sessionId: rawSessionId,
+        agentId: "claude-code",
+        active: true,
+        eventAt: 1,
+        validUntil: null,
+        state: "working",
+        pid: 12345,
+        cwd: dir,
+      }),
+      true
+    );
 
     mock.timers.tick(2000);
 
@@ -6842,10 +7822,21 @@ describe("Stop completion gate (#406)", () => {
   it("Claude transcript completion fallback is limited to AskUserQuestion tool results", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-claude-stop-fallback-"));
     const transcript = path.join(dir, "transcript.jsonl");
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "user", sessionId: "s1", message: { content: [{ type: "tool_result", content: "ok" }] } }),
-      JSON.stringify({ type: "assistant", sessionId: "s1", message: { content: "Intermediate explanation." } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "user",
+          sessionId: "s1",
+          message: { content: [{ type: "tool_result", content: "ok" }] },
+        }),
+        JSON.stringify({
+          type: "assistant",
+          sessionId: "s1",
+          message: { content: "Intermediate explanation." },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: "s1",
@@ -6864,11 +7855,26 @@ describe("Stop completion gate (#406)", () => {
   it("Claude transcript completion fallback cancels when work resumes", () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-claude-stop-fallback-"));
     const transcript = path.join(dir, "transcript.jsonl");
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", sessionId: "s1", message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", sessionId: "s1", message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-      JSON.stringify({ type: "assistant", sessionId: "s1", message: { content: "Continuing after answer." } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          sessionId: "s1",
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          sessionId: "s1",
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+        JSON.stringify({
+          type: "assistant",
+          sessionId: "s1",
+          message: { content: "Continuing after answer." },
+        }),
+      ].join("\n") + "\n"
+    );
 
     update(api, {
       id: "s1",
@@ -6982,8 +7988,12 @@ describe("Headless Stop debounce default (#449)", () => {
 
 describe("deriveSessionBadge", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   // ── reachable states (what updateSession actually keeps on session.state) ──
   // oneshot states (attention/error/sweeping/notification/carrying) get
@@ -7041,11 +8051,7 @@ describe("deriveSessionBadge", () => {
     // Latest = Stop, so badge should be 'done', not 'interrupted'
     const s = {
       state: "idle",
-      recentEvents: [
-        { event: "PreToolUse" },
-        { event: "PostToolUseFailure" },
-        { event: "Stop" },
-      ],
+      recentEvents: [{ event: "PreToolUse" }, { event: "PostToolUseFailure" }, { event: "Stop" }],
     };
     assert.strictEqual(api.deriveSessionBadge(s), "done");
   });
@@ -7186,9 +8192,10 @@ describe("DND mode", () => {
     api.enableDoNotDisturb();
     mock.timers.tick(2000);
 
-    assert.deepStrictEqual(recapSink.snapshot().map((event) => event.metrics), [
-      ["activity", "turn-complete"],
-    ]);
+    assert.deepStrictEqual(
+      recapSink.snapshot().map((event) => event.metrics),
+      [["activity", "turn-complete"]]
+    );
     assert.strictEqual(recapSink.snapshot()[0].occurredAt, 123456);
     assert.notStrictEqual(api.getLastSessionSnapshot().sessions[0].lastEvent.at, 123456);
     assert.deepStrictEqual(sounds, []);
@@ -7204,10 +8211,19 @@ describe("DND mode", () => {
     const transcript = path.join(dir, "transcript.jsonl");
     const rawSessionId = "claude-dnd-probe-hit";
     const sessionId = resolveSessionIdentity(rawSessionId, "local").sessionId;
-    fs.writeFileSync(transcript, [
-      JSON.stringify({ type: "assistant", message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] } }),
-      JSON.stringify({ type: "user", message: { content: [{ type: "tool_result", content: "Allow" }] } }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      transcript,
+      [
+        JSON.stringify({
+          type: "assistant",
+          message: { content: [{ type: "tool_use", name: "AskUserQuestion" }] },
+        }),
+        JSON.stringify({
+          type: "user",
+          message: { content: [{ type: "tool_result", content: "Allow" }] },
+        }),
+      ].join("\n") + "\n"
+    );
 
     api.cleanup();
     ctx = makeCtx({ recapSink, playSound: (name) => sounds.push(name) });
@@ -7222,17 +8238,21 @@ describe("DND mode", () => {
     });
     recapSink.clear();
     api.enableDoNotDisturb();
-    fs.appendFileSync(transcript, JSON.stringify({
-      type: "assistant",
-      message: { content: "Final answer while DND is enabled." },
-    }) + "\n");
+    fs.appendFileSync(
+      transcript,
+      JSON.stringify({
+        type: "assistant",
+        message: { content: "Final answer while DND is enabled." },
+      }) + "\n"
+    );
 
     mock.timers.tick(2000);
 
     assert.strictEqual(api.deriveSessionBadge(api.sessions.get(sessionId)), "done");
-    assert.deepStrictEqual(recapSink.snapshot().map((event) => event.metrics), [
-      ["activity", "turn-complete"],
-    ]);
+    assert.deepStrictEqual(
+      recapSink.snapshot().map((event) => event.metrics),
+      [["activity", "turn-complete"]]
+    );
     assert.deepStrictEqual(sounds, []);
     assert.strictEqual(ctx.doNotDisturb, true);
     assert.strictEqual(api.getCurrentState(), "yawning");
@@ -7321,34 +8341,74 @@ describe("refreshTheme()", () => {
 
 describe("requiresCompletionAck lifecycle", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
   it("remote Codex Stop sets requiresCompletionAck=true (via finally reconciler)", () => {
-    update(api, { id: "s1", state: "idle", event: "Stop", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "idle",
+      event: "Stop",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     const session = api.sessions.get("s1");
     assert.strictEqual(session && session.requiresCompletionAck, true);
   });
 
   it("remote Codex JSONL task_complete also sets requiresCompletionAck=true", () => {
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     const session = api.sessions.get("s1");
     assert.strictEqual(session && session.requiresCompletionAck, true);
   });
 
   it("remote Codex task_complete after Stop preserves the ack flag", () => {
-    update(api, { id: "s1", state: "idle", event: "Stop", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "idle",
+      event: "Stop",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
   });
 
   it("remote Codex stale-cleanup preserves an unacknowledged completion", () => {
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
-    update(api, { id: "s1", state: "sleeping", event: "stale-cleanup", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "sleeping",
+      event: "stale-cleanup",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     const session = api.sessions.get("s1");
     assert.strictEqual(session.requiresCompletionAck, true);
     assert.strictEqual(session.recentEvents.at(-1).event, "stale-cleanup");
@@ -7358,7 +8418,13 @@ describe("requiresCompletionAck lifecycle", () => {
   });
 
   it("remote Codex housekeeping preserves an unacknowledged completion", () => {
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
     api.updateSession("s1", "idle", "event_msg:token_count", {
@@ -7381,11 +8447,26 @@ describe("requiresCompletionAck lifecycle", () => {
     // badge, but once the configured idle timeout elapses the session is
     // removed like any other unreachable remote session — it is NOT held for
     // 24h waiting on a manual ack.
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
-    update(api, { id: "s1", state: "sleeping", event: "stale-cleanup", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
+    update(api, {
+      id: "s1",
+      state: "sleeping",
+      event: "stale-cleanup",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     const session = api.sessions.get("s1");
     assert.strictEqual(session.requiresCompletionAck, true);
-    assert.strictEqual(api.buildSessionSnapshot().sessions.find((s) => s.id === "s1").badge, "done");
+    assert.strictEqual(
+      api.buildSessionSnapshot().sessions.find((s) => s.id === "s1").badge,
+      "done"
+    );
 
     // Simulate the default sessionStaleMs (600000ms) elapsing since the last update.
     session.updatedAt = Date.now() - 700000;
@@ -7394,7 +8475,13 @@ describe("requiresCompletionAck lifecycle", () => {
   });
 
   it("#414: ack resets the idle window via ackedAt; deletion waits for a fresh timeout", () => {
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     // Completion is already old, but the user acks now → ackedAt is fresh.
     api.sessions.get("s1").updatedAt = Date.now() - 700000;
     assert.strictEqual(api.ackSessionCompletion("s1"), true);
@@ -7410,22 +8497,58 @@ describe("requiresCompletionAck lifecycle", () => {
   });
 
   it("remote Codex stale-cleanup alone does not create an ack requirement", () => {
-    update(api, { id: "s1", state: "sleeping", event: "stale-cleanup", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "sleeping",
+      event: "stale-cleanup",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.notStrictEqual(api.sessions.get("s1").requiresCompletionAck, true);
   });
 
   it("remote Codex activity after stale-cleanup clears the previous ack requirement", () => {
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
-    update(api, { id: "s1", state: "sleeping", event: "stale-cleanup", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
+    update(api, {
+      id: "s1",
+      state: "sleeping",
+      event: "stale-cleanup",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
-    update(api, { id: "s1", state: "thinking", event: "UserPromptSubmit", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.notStrictEqual(api.sessions.get("s1").requiresCompletionAck, true);
   });
 
   it("ackSessionCompletion works after remote Codex stale-cleanup", () => {
-    update(api, { id: "s1", state: "attention", event: "event_msg:task_complete", agentId: "codex", host: "ssh:example.com" });
-    update(api, { id: "s1", state: "sleeping", event: "stale-cleanup", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "attention",
+      event: "event_msg:task_complete",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
+    update(api, {
+      id: "s1",
+      state: "sleeping",
+      event: "stale-cleanup",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
 
     assert.strictEqual(api.ackSessionCompletion("s1"), true);
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, false);
@@ -7438,16 +8561,34 @@ describe("requiresCompletionAck lifecycle", () => {
   });
 
   it("non-codex Stop on a remote session does NOT set the flag", () => {
-    update(api, { id: "s1", state: "idle", event: "Stop", agentId: "claude-code", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "idle",
+      event: "Stop",
+      agentId: "claude-code",
+      host: "ssh:example.com",
+    });
     const session = api.sessions.get("s1");
     assert.notStrictEqual(session && session.requiresCompletionAck, true);
   });
 
   it("subsequent non-Stop event clears the flag without touching ackedAt", () => {
-    update(api, { id: "s1", state: "idle", event: "Stop", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "idle",
+      event: "Stop",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
-    update(api, { id: "s1", state: "working", event: "UserPromptSubmit", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "working",
+      event: "UserPromptSubmit",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     const session = api.sessions.get("s1");
     // "cleared" = not true. When sessions.set rebuilds the entry the flag
     // simply isn't carried over (undefined); when the entry is mutated
@@ -7464,7 +8605,13 @@ describe("requiresCompletionAck lifecycle", () => {
     // that wants to preserve the flag on null events has to update it
     // consciously. Calls updateSession directly because the `update()`
     // helper's `o.event || "PreToolUse"` clobbers null.
-    update(api, { id: "s1", state: "idle", event: "Stop", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "idle",
+      event: "Stop",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
     api.updateSession("s1", "idle", null, {
@@ -7479,22 +8626,33 @@ describe("requiresCompletionAck lifecycle", () => {
     // early return — must still go through the finally reconciler.
     // Pre-seed a flagged remote codex session, then deliver a Kimi
     // PermissionRequest gated off — flag MUST clear.
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "codex",
-      host: "ssh:example.com",
-      updatedAt: Date.now(),
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "codex",
+        host: "ssh:example.com",
+        updatedAt: Date.now(),
+      })
+    );
     api.sessions.get("s1").requiresCompletionAck = true;
 
     const ctxNoKimi = makeCtx({ isAgentPermissionsEnabled: () => false });
     const api2 = require("../src/state")(ctxNoKimi);
-    api2.sessions.set("s1", rawSession("idle", {
-      agentId: "codex",
-      host: "ssh:example.com",
-      updatedAt: Date.now(),
-    }));
+    api2.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "codex",
+        host: "ssh:example.com",
+        updatedAt: Date.now(),
+      })
+    );
     api2.sessions.get("s1").requiresCompletionAck = true;
-    update(api2, { id: "s1", state: "notification", event: "PermissionRequest", agentId: "kimi-cli" });
+    update(api2, {
+      id: "s1",
+      state: "notification",
+      event: "PermissionRequest",
+      agentId: "kimi-cli",
+    });
     // The Kimi gate early-returns, but flag should be cleared via finally.
     assert.strictEqual(api2.sessions.get("s1").requiresCompletionAck, false);
     api2.cleanup();
@@ -7504,19 +8662,34 @@ describe("requiresCompletionAck lifecycle", () => {
     // §3.11 test #39: ONESHOT_STATES branch at state.js:910-916 mutates
     // the existing entry in place via Object.assign; flag survival across
     // that mutation must be governed by the reconciler.
-    api.sessions.set("s1", rawSession("idle", {
-      agentId: "codex",
-      host: "ssh:example.com",
-      updatedAt: Date.now(),
-    }));
+    api.sessions.set(
+      "s1",
+      rawSession("idle", {
+        agentId: "codex",
+        host: "ssh:example.com",
+        updatedAt: Date.now(),
+      })
+    );
     api.sessions.get("s1").requiresCompletionAck = true;
     // sweeping is a ONESHOT state — triggers Object.assign(existing, base).
-    update(api, { id: "s1", state: "sweeping", event: "UserPromptSubmit", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "sweeping",
+      event: "UserPromptSubmit",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, false);
   });
 
   it("ackSessionCompletion: clears flag, sets ackedAt, returns true, forces snapshot", () => {
-    update(api, { id: "s1", state: "idle", event: "Stop", agentId: "codex", host: "ssh:example.com" });
+    update(api, {
+      id: "s1",
+      state: "idle",
+      event: "Stop",
+      agentId: "codex",
+      host: "ssh:example.com",
+    });
     assert.strictEqual(api.sessions.get("s1").requiresCompletionAck, true);
 
     const before = Date.now();
@@ -7546,23 +8719,30 @@ describe("requiresCompletionAck lifecycle", () => {
 
 describe("evictOldestSessionIfNeeded two-phase", () => {
   let api;
-  beforeEach(() => { api = require("../src/state")(makeCtx()); });
-  afterEach(() => { api.cleanup(); });
+  beforeEach(() => {
+    api = require("../src/state")(makeCtx());
+  });
+  afterEach(() => {
+    api.cleanup();
+  });
 
-  function seed(api, count, ackedIndices = new Set()) {
+  function seed(stateApi, count, ackedIndices = new Set()) {
     // Helper: seed N sessions with distinct, RECENT updatedAt values so the
     // "oldest" candidate is deterministic and none of them trip the 24h
     // ack-pending cap when cleanStaleSessions sweeps after the eviction.
     const baseTime = Date.now() - 10_000; // ~10 s ago, well within all caps
     for (let i = 0; i < count; i++) {
       const id = `s${i}`;
-      api.sessions.set(id, rawSession("idle", {
-        agentId: "codex",
-        host: "ssh:example.com",
-        updatedAt: baseTime + i, // s0 oldest, sN-1 newest
-      }));
+      stateApi.sessions.set(
+        id,
+        rawSession("idle", {
+          agentId: "codex",
+          host: "ssh:example.com",
+          updatedAt: baseTime + i, // s0 oldest, sN-1 newest
+        })
+      );
       if (ackedIndices.has(i)) {
-        api.sessions.get(id).requiresCompletionAck = true;
+        stateApi.sessions.get(id).requiresCompletionAck = true;
       }
     }
   }
@@ -7584,7 +8764,11 @@ describe("evictOldestSessionIfNeeded two-phase", () => {
     seed(api, 20, new Set([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19]));
     update(api, { id: "s-new", state: "working", event: "PreToolUse", agentId: "claude-code" });
     // s0 is oldest ack-pending (smallest updatedAt) — must be the victim.
-    assert.strictEqual(api.sessions.has("s0"), false, "oldest ack-pending should be evicted as fallback");
+    assert.strictEqual(
+      api.sessions.has("s0"),
+      false,
+      "oldest ack-pending should be evicted as fallback"
+    );
     for (let i = 1; i <= 19; i++) {
       assert.strictEqual(api.sessions.has(`s${i}`), true);
     }
@@ -7624,7 +8808,10 @@ describe("qwen-code self-submit filter", () => {
     update(api, { id: "qsid", state: "working", event: "PostToolUse", agentId: "qwen-code" });
     const entry = api.sessions.get("qsid");
     assert.ok(entry, "qwen session should exist after PostToolUse");
-    assert.ok(Number.isFinite(entry.lastToolBoundaryAt), "PostToolUse should bump lastToolBoundaryAt");
+    assert.ok(
+      Number.isFinite(entry.lastToolBoundaryAt),
+      "PostToolUse should bump lastToolBoundaryAt"
+    );
     return entry;
   }
 
@@ -7643,8 +8830,16 @@ describe("qwen-code self-submit filter", () => {
     const after = api.sessions.get("qsid");
     assert.strictEqual(after.state, snapshot.state, "state must not change");
     assert.strictEqual(after.updatedAt, snapshot.updatedAt, "updatedAt must not bump");
-    assert.deepStrictEqual(after.recentEvents, snapshot.recentEvents, "recentEvents must not append");
-    assert.strictEqual(after.lastToolBoundaryAt, snapshot.lastToolBoundaryAt, "lastToolBoundaryAt must not change");
+    assert.deepStrictEqual(
+      after.recentEvents,
+      snapshot.recentEvents,
+      "recentEvents must not append"
+    );
+    assert.strictEqual(
+      after.lastToolBoundaryAt,
+      snapshot.lastToolBoundaryAt,
+      "lastToolBoundaryAt must not change"
+    );
   });
 
   it("UserPromptSubmit after window passes through → state switches to thinking", () => {
@@ -7658,9 +8853,17 @@ describe("qwen-code self-submit filter", () => {
 
   it("PostToolUseFailure also acts as a tool boundary (defensive — qwen 0.16.1 does not emit it, but other agents do)", () => {
     update(api, { id: "qsid", state: "working", event: "PreToolUse", agentId: "qwen-code" });
-    update(api, { id: "qsid", state: "working", event: "PostToolUseFailure", agentId: "qwen-code" });
+    update(api, {
+      id: "qsid",
+      state: "working",
+      event: "PostToolUseFailure",
+      agentId: "qwen-code",
+    });
     const before = api.sessions.get("qsid");
-    assert.ok(Number.isFinite(before.lastToolBoundaryAt), "PostToolUseFailure should bump lastToolBoundaryAt");
+    assert.ok(
+      Number.isFinite(before.lastToolBoundaryAt),
+      "PostToolUseFailure should bump lastToolBoundaryAt"
+    );
 
     mock.timers.tick(1500);
     update(api, { id: "qsid", state: "thinking", event: "UserPromptSubmit", agentId: "qwen-code" });
@@ -7678,7 +8881,10 @@ describe("qwen-code self-submit filter", () => {
     update(api, { id: "qsid", state: "attention", event: "Stop", agentId: "qwen-code" });
     const afterStop = api.sessions.get("qsid");
     assert.ok(Number.isFinite(afterStop.lastStopAt), "Stop should bump lastStopAt");
-    assert.ok(afterStop.lastStopAt >= afterStop.lastToolBoundaryAt, "Stop must land after tool boundary");
+    assert.ok(
+      afterStop.lastStopAt >= afterStop.lastToolBoundaryAt,
+      "Stop must land after tool boundary"
+    );
 
     mock.timers.tick(500); // user types fast — 500ms after Stop, still inside the tool-boundary window
     update(api, { id: "qsid", state: "thinking", event: "UserPromptSubmit", agentId: "qwen-code" });
@@ -7691,7 +8897,12 @@ describe("qwen-code self-submit filter", () => {
     update(api, { id: "csid", state: "working", event: "PreToolUse", agentId: "claude-code" });
     update(api, { id: "csid", state: "working", event: "PostToolUse", agentId: "claude-code" });
     mock.timers.tick(500); // well within the qwen window
-    update(api, { id: "csid", state: "thinking", event: "UserPromptSubmit", agentId: "claude-code" });
+    update(api, {
+      id: "csid",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "claude-code",
+    });
 
     const after = api.sessions.get("csid");
     assert.strictEqual(after.state, "thinking", "claude-code must pass through normally");
@@ -7704,7 +8915,11 @@ describe("qwen-code self-submit filter", () => {
     update(api, { id: "qsid", state: "thinking", event: "UserPromptSubmit", agentId: "qwen-code" });
 
     const after = api.sessions.get("qsid");
-    assert.strictEqual(after.state, "thinking", "filter disabled — UserPromptSubmit must take effect");
+    assert.strictEqual(
+      after.state,
+      "thinking",
+      "filter disabled — UserPromptSubmit must take effect"
+    );
   });
 
   it("UserPromptSubmit with no prior boundary passes through (cold session)", () => {
@@ -7732,7 +8947,11 @@ describe("qwen-code self-submit filter", () => {
     update(api, { id: "qsid", state: "thinking", event: "UserPromptSubmit", agentId: "qwen-code" });
 
     const after = api.sessions.get("qsid");
-    assert.strictEqual(after.state, "working", "invalid env must fall back to default and still drop");
+    assert.strictEqual(
+      after.state,
+      "working",
+      "invalid env must fall back to default and still drop"
+    );
   });
 
   it("CLAWD_QWEN_SELF_SUBMIT_WINDOW_MS out-of-range value falls back to default", () => {
@@ -7742,7 +8961,11 @@ describe("qwen-code self-submit filter", () => {
     update(api, { id: "qsid", state: "thinking", event: "UserPromptSubmit", agentId: "qwen-code" });
 
     const after = api.sessions.get("qsid");
-    assert.strictEqual(after.state, "thinking", "out-of-range env must fall back to default 2000ms (not honored)");
+    assert.strictEqual(
+      after.state,
+      "thinking",
+      "out-of-range env must fall back to default 2000ms (not honored)"
+    );
   });
 });
 
@@ -7766,7 +8989,12 @@ describe("antigravity trailing PostToolUse filter", () => {
   });
 
   function finishAntigravityTurn() {
-    update(api, { id: "agid", state: "thinking", event: "UserPromptSubmit", agentId: "antigravity-cli" });
+    update(api, {
+      id: "agid",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "antigravity-cli",
+    });
     mock.timers.tick(100);
     update(api, { id: "agid", state: "working", event: "PostToolUse", agentId: "antigravity-cli" });
     mock.timers.tick(100);
@@ -7796,24 +9024,48 @@ describe("antigravity trailing PostToolUse filter", () => {
 
     const after = api.sessions.get("agid");
     assert.strictEqual(after.state, "idle", "stale PostToolUse must not resurrect working");
-    assert.strictEqual(after.updatedAt, snapshot.updatedAt, "dropped event must not bump updatedAt");
-    assert.deepStrictEqual(after.recentEvents, snapshot.recentEvents, "dropped event must not append history");
-    assert.strictEqual(after.lastToolBoundaryAt, snapshot.lastToolBoundaryAt, "dropped event must not refresh tool boundary");
-    assert.strictEqual(after.lastStopAt, snapshot.lastStopAt, "dropped event must preserve Stop timestamp");
+    assert.strictEqual(
+      after.updatedAt,
+      snapshot.updatedAt,
+      "dropped event must not bump updatedAt"
+    );
+    assert.deepStrictEqual(
+      after.recentEvents,
+      snapshot.recentEvents,
+      "dropped event must not append history"
+    );
+    assert.strictEqual(
+      after.lastToolBoundaryAt,
+      snapshot.lastToolBoundaryAt,
+      "dropped event must not refresh tool boundary"
+    );
+    assert.strictEqual(
+      after.lastStopAt,
+      snapshot.lastStopAt,
+      "dropped event must preserve Stop timestamp"
+    );
   });
 
   it("allows PostToolUse after a new user prompt starts the next turn", () => {
     finishAntigravityTurn();
 
     mock.timers.tick(500);
-    update(api, { id: "agid", state: "thinking", event: "UserPromptSubmit", agentId: "antigravity-cli" });
+    update(api, {
+      id: "agid",
+      state: "thinking",
+      event: "UserPromptSubmit",
+      agentId: "antigravity-cli",
+    });
     mock.timers.tick(100);
     update(api, { id: "agid", state: "working", event: "PostToolUse", agentId: "antigravity-cli" });
 
     const after = api.sessions.get("agid");
     assert.strictEqual(after.state, "working");
     assert.strictEqual(after.awaitingInputSinceStop, false);
-    assert.ok(after.lastToolBoundaryAt > after.lastStopAt, "new turn should refresh tool boundary after Stop");
+    assert.ok(
+      after.lastToolBoundaryAt > after.lastStopAt,
+      "new turn should refresh tool boundary after Stop"
+    );
   });
 });
 
@@ -8016,11 +9268,19 @@ describe("reopened conversation stays out of the HUD until activity", () => {
           });
 
           assert.strictEqual(localApi.sessions.get(testCase.sessionId).awaitingActivity, false);
-          assert.strictEqual(broadcasts.length, 2, "the approval path emits before the finally pass");
+          assert.strictEqual(
+            broadcasts.length,
+            2,
+            "the approval path emits before the finally pass"
+          );
           const approval = broadcasts[0].sessions.find((s) => s.id === testCase.sessionId);
           assert.ok(approval, "the approval snapshot still lists the conversation");
           assert.strictEqual(approval.hiddenFromHud, false);
-          assert.strictEqual(approval.requiresCompletionAck, true, "the first emit is the approval path, before ack reconciliation");
+          assert.strictEqual(
+            approval.requiresCompletionAck,
+            true,
+            "the first emit is the approval path, before ack reconciliation"
+          );
           assert.strictEqual(
             broadcasts[1].sessions.find((s) => s.id === testCase.sessionId).hiddenFromHud,
             false
@@ -8033,7 +9293,10 @@ describe("reopened conversation stays out of the HUD until activity", () => {
       it("leaves the marker alone for metadata-only title updates", () => {
         sessionStart();
 
-        assert.strictEqual(api.updateSessionMetadata(testCase.sessionId, { sessionTitle: "Greeting" }), true);
+        assert.strictEqual(
+          api.updateSessionMetadata(testCase.sessionId, { sessionTitle: "Greeting" }),
+          true
+        );
 
         const session = api.sessions.get(testCase.sessionId);
         assert.strictEqual(session.awaitingActivity, true);
@@ -8093,7 +9356,9 @@ describe("reopened conversation stays out of the HUD until activity", () => {
           startOn(localApi);
 
           assert.strictEqual(localApi.sessions.get(testCase.sessionId).awaitingActivity, false);
-          const entry = localApi.buildSessionSnapshot().sessions.find((s) => s.id === testCase.sessionId);
+          const entry = localApi
+            .buildSessionSnapshot()
+            .sessions.find((s) => s.id === testCase.sessionId);
           assert.strictEqual(entry.hiddenFromHud, false);
         } finally {
           localApi.cleanup();
@@ -8101,13 +9366,17 @@ describe("reopened conversation stays out of the HUD until activity", () => {
       });
 
       it("re-marks the conversation when the approval connection has already ended", () => {
-        const localApi = require("../src/state")(makeCtx({
-          pendingPermissions: [{
-            sessionId: testCase.sessionId,
-            agentId: testCase.agentId,
-            res: { writableEnded: true },
-          }],
-        }));
+        const localApi = require("../src/state")(
+          makeCtx({
+            pendingPermissions: [
+              {
+                sessionId: testCase.sessionId,
+                agentId: testCase.agentId,
+                res: { writableEnded: true },
+              },
+            ],
+          })
+        );
         try {
           startOn(localApi);
           actOn(localApi);
@@ -8115,7 +9384,9 @@ describe("reopened conversation stays out of the HUD until activity", () => {
           startOn(localApi);
 
           assert.strictEqual(localApi.sessions.get(testCase.sessionId).awaitingActivity, true);
-          const entry = localApi.buildSessionSnapshot().sessions.find((s) => s.id === testCase.sessionId);
+          const entry = localApi
+            .buildSessionSnapshot()
+            .sessions.find((s) => s.id === testCase.sessionId);
           assert.strictEqual(entry.hiddenFromHud, true);
         } finally {
           localApi.cleanup();
@@ -8127,9 +9398,11 @@ describe("reopened conversation stays out of the HUD until activity", () => {
           { sessionId: `${testCase.sessionId}-other`, agentId: testCase.agentId },
           { sessionId: testCase.sessionId, agentId: "claude-code" },
         ]) {
-          const localApi = require("../src/state")(makeCtx({
-            pendingPermissions: [{ ...pendingApproval, res: {} }],
-          }));
+          const localApi = require("../src/state")(
+            makeCtx({
+              pendingPermissions: [{ ...pendingApproval, res: {} }],
+            })
+          );
           try {
             startOn(localApi);
             actOn(localApi);
@@ -8208,8 +9481,14 @@ describe("reopened conversation stays out of the HUD until activity", () => {
         assert.strictEqual(api.sessions.get(id).awaitingActivity, undefined);
       }
       const snapshot = api.buildSessionSnapshot();
-      assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "claude-1").hiddenFromHud, false);
-      assert.strictEqual(snapshot.sessions.find((entry) => entry.id === "codex-1").hiddenFromHud, false);
+      assert.strictEqual(
+        snapshot.sessions.find((entry) => entry.id === "claude-1").hiddenFromHud,
+        false
+      );
+      assert.strictEqual(
+        snapshot.sessions.find((entry) => entry.id === "codex-1").hiddenFromHud,
+        false
+      );
       assert.strictEqual(snapshot.hudTotalNonIdle, 2);
     } finally {
       api.cleanup();
@@ -8268,22 +9547,31 @@ describe("Copilot session end deletes the row", () => {
   it("ends only the matching child for a subagent-scoped lowercase sessionEnd", () => {
     const id = "copilot-parent";
     copilotEvent(id, "working", "preToolUse");
-    copilotEvent(id, "juggling", "subagentStart", { subagentId: "child-a", subagentLifecycleSource: "native" });
-    copilotEvent(id, "juggling", "subagentStart", { subagentId: "child-b", subagentLifecycleSource: "native" });
+    copilotEvent(id, "juggling", "subagentStart", {
+      subagentId: "child-a",
+      subagentLifecycleSource: "native",
+    });
+    copilotEvent(id, "juggling", "subagentStart", {
+      subagentId: "child-b",
+      subagentLifecycleSource: "native",
+    });
 
-    copilotEvent(id, "sleeping", "sessionEnd", { subagentId: "child-a", subagentLifecycleSource: "native" });
+    copilotEvent(id, "sleeping", "sessionEnd", {
+      subagentId: "child-a",
+      subagentLifecycleSource: "native",
+    });
 
     assert.ok(api.sessions.has(id), "a child end must keep the parent row");
-    assert.deepStrictEqual(
-      [...api.sessions.get(id).subagentTracker.confirmedIds],
-      ["child-b"]
-    );
+    assert.deepStrictEqual([...api.sessions.get(id).subagentTracker.confirmedIds], ["child-b"]);
   });
 
   for (const endEvent of ["sessionEnd", "SessionEnd"]) {
     it(`does not evict a live session when an unknown id ends with ${endEvent}`, () => {
       for (let i = 0; i < 20; i++) {
-        copilotEvent(`keep-${i}`, "working", "preToolUse", { sourcePid: 5000 + i, agentPid: 5000 + i });
+        copilotEvent(`keep-${i}`, "working", "preToolUse", {
+          sourcePid: 5000 + i,
+          agentPid: 5000 + i,
+        });
       }
       assert.strictEqual(api.sessions.size, 20);
 
@@ -8298,17 +9586,26 @@ describe("Copilot session end deletes the row", () => {
 
 describe("Claude profile folder on sessions (#1250)", () => {
   let api;
-  afterEach(() => { if (api) api.cleanup(); });
+  afterEach(() => {
+    if (api) api.cleanup();
+  });
 
   it("keeps the folder across later events, including permission requests", () => {
     api = require("../src/state")(makeCtx());
     api.updateSession("p1", "working", "PreToolUse", {
-      cwd: "/tmp", agentId: "claude-code", claudeConfigDir: "/home/u/.claude-work",
+      cwd: "/tmp",
+      agentId: "claude-code",
+      claudeConfigDir: "/home/u/.claude-work",
     });
-    api.updateSession("p1", "thinking", "UserPromptSubmit", { cwd: "/tmp", agentId: "claude-code" });
+    api.updateSession("p1", "thinking", "UserPromptSubmit", {
+      cwd: "/tmp",
+      agentId: "claude-code",
+    });
     assert.strictEqual(api.sessions.get("p1").claudeConfigDir, "/home/u/.claude-work");
     api.updateSession("p1", "notification", "PermissionRequest", {
-      cwd: "/tmp", agentId: "claude-code", transientPermissionEvent: true,
+      cwd: "/tmp",
+      agentId: "claude-code",
+      transientPermissionEvent: true,
     });
     assert.strictEqual(api.sessions.get("p1").claudeConfigDir, "/home/u/.claude-work");
   });

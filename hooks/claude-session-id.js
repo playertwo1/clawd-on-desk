@@ -9,7 +9,9 @@ function normalizeClaudeSessionId(sessionId) {
   }
   const normalized = sessionId.trim();
   if (!normalized || !/^[A-Za-z0-9_-]+$/.test(normalized)) {
-    throw new Error("Invalid Claude session ID. Use only letters, numbers, underscores, and hyphens.");
+    throw new Error(
+      "Invalid Claude session ID. Use only letters, numbers, underscores, and hyphens."
+    );
   }
   return normalized;
 }

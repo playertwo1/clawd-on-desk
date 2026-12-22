@@ -13,18 +13,24 @@ const {
 const { classifyPermissionInteraction } = require("../src/permission-automation-policy");
 const { makeSessionKey } = require("../src/session-key");
 
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makeFakeHttp() {
   let capturedHandler = null;
   function createHttpServer(handler) {
     capturedHandler = handler;
     const server = new EventEmitter();
-    server.listen = function (port) { this.boundPort = port; this.emit("listening"); };
-    server.address = function () { return { port: this.boundPort }; };
+    server.listen = function (port) {
+      this.boundPort = port;
+      this.emit("listening");
+    };
+    server.address = function () {
+      return { port: this.boundPort };
+    };
     server.close = function () {};
     return server;
   }
@@ -39,10 +45,7 @@ function makeReq(method, url, body) {
     host: "127.0.0.1:23333",
     "content-type": "application/json",
   };
-  req.rawHeaders = [
-    "Host", "127.0.0.1:23333",
-    "Content-Type", "application/json",
-  ];
+  req.rawHeaders = ["Host", "127.0.0.1:23333", "Content-Type", "application/json"];
   setImmediate(() => {
     if (body != null) req.emit("data", Buffer.from(body));
     req.emit("end");
@@ -108,10 +111,12 @@ function makeCtx(overrides = {}) {
       ...entry,
       agentId,
       subagentId: entry.subagentId || null,
-      interaction: entry.interaction || classifyPermissionInteraction({
-        agentId,
-        toolName: entry.toolName,
-      }),
+      interaction:
+        entry.interaction ||
+        classifyPermissionInteraction({
+          agentId,
+          toolName: entry.toolName,
+        }),
     };
   });
   return { ctx, resolved };
@@ -160,7 +165,13 @@ describe("findPendingPermissionForStateEvent", () => {
   it("falls back to fingerprint when the event has tool_use_id but the pending request does not", () => {
     const fingerprint = buildToolInputFingerprint({ command: "printenv COMPUTERNAME" });
     const pending = [
-      { id: "only", sessionId: "sid", toolName: "Bash", toolInputFingerprint: fingerprint, res: {} },
+      {
+        id: "only",
+        sessionId: "sid",
+        toolName: "Bash",
+        toolInputFingerprint: fingerprint,
+        res: {},
+      },
     ];
     const match = findPendingPermissionForStateEvent(pending, {
       sessionId: "sid",
@@ -172,9 +183,7 @@ describe("findPendingPermissionForStateEvent", () => {
   });
 
   it("uses the single pending request fallback for Stop cleanup", () => {
-    const pending = [
-      { id: "only", sessionId: "sid", toolName: "Bash", res: {} },
-    ];
+    const pending = [{ id: "only", sessionId: "sid", toolName: "Bash", res: {} }];
     const match = findPendingPermissionForStateEvent(pending, {
       sessionId: "sid",
       allowSingletonFallback: true,
@@ -195,9 +204,7 @@ describe("findPendingPermissionForStateEvent", () => {
   });
 
   it("does not use singleton fallback for unrelated PostToolUse events", () => {
-    const pending = [
-      { id: "only", sessionId: "sid", toolName: "Bash", res: {} },
-    ];
+    const pending = [{ id: "only", sessionId: "sid", toolName: "Bash", res: {} }];
     const match = findPendingPermissionForStateEvent(pending, {
       sessionId: "sid",
       toolName: "Read",
@@ -253,13 +260,15 @@ describe("/state permission cleanup", () => {
       { id: "sid" },
     ]) {
       for (const event of ["Stop", "SessionEnd"]) {
-        const pendingPermissions = [{
-          id: `${String(rawSessionId)}-${event}`,
-          sessionId: fallbackSessionId,
-          agentId: "claude-code",
-          toolName: "Bash",
-          res: {},
-        }];
+        const pendingPermissions = [
+          {
+            id: `${String(rawSessionId)}-${event}`,
+            sessionId: fallbackSessionId,
+            agentId: "claude-code",
+            toolName: "Bash",
+            res: {},
+          },
+        ];
         const updates = [];
         const debugLogs = [];
         const { handler, resolved } = startServer({
@@ -278,7 +287,11 @@ describe("/state permission cleanup", () => {
 
         assert.strictEqual(res.statusCode, 200, JSON.stringify({ rawSessionId, event }));
         assert.deepStrictEqual(resolved, [], JSON.stringify({ rawSessionId, event }));
-        assert.strictEqual(updates.length, 1, "state update must retain the bounded per-agent default bucket");
+        assert.strictEqual(
+          updates.length,
+          1,
+          "state update must retain the bounded per-agent default bucket"
+        );
         assert.strictEqual(updates[0][0], fallbackSessionId);
         assert.strictEqual(updates[0][3].rawSessionId, "default");
         assert.deepStrictEqual(debugLogs, [
@@ -293,42 +306,73 @@ describe("/state permission cleanup", () => {
     const { handler } = startServer({ updateSession: (...args) => updates.push(args) });
 
     for (const payload of [
-      { agent_id: "kimi-cli", session_id: "kimi-cli:default", state: "working", event: "PreToolUse" },
+      {
+        agent_id: "kimi-cli",
+        session_id: "kimi-cli:default",
+        state: "working",
+        event: "PreToolUse",
+      },
       { agent_id: "kiro-cli", session_id: "default", state: "working", event: "PreToolUse" },
-      { agent_id: "kimi-cli", session_id: "kimi-cli:default", state: "attention", event: "SessionEnd" },
+      {
+        agent_id: "kimi-cli",
+        session_id: "kimi-cli:default",
+        state: "attention",
+        event: "SessionEnd",
+      },
     ]) {
       const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify(payload)));
       assert.strictEqual(res.statusCode, 200);
     }
 
-    assert.deepStrictEqual(updates.map((args) => args[0]), [
-      localSessionKey("kimi-cli:default"),
-      localSessionKey("kiro-cli:default"),
-      localSessionKey("kimi-cli:default"),
-    ]);
-    assert.deepStrictEqual(updates.map((args) => args[3].rawSessionId), ["default", "default", "default"]);
+    assert.deepStrictEqual(
+      updates.map((args) => args[0]),
+      [
+        localSessionKey("kimi-cli:default"),
+        localSessionKey("kiro-cli:default"),
+        localSessionKey("kimi-cli:default"),
+      ]
+    );
+    assert.deepStrictEqual(
+      updates.map((args) => args[3].rawSessionId),
+      ["default", "default", "default"]
+    );
   });
 
   it("retains explicit-session Stop compatibility within the exact source scope", async () => {
-    const pendingPermissions = [{
-      id: "explicit-stop",
-      sessionId: localSessionKey("sid-explicit"),
-      agentId: "claude-code",
-      toolName: "Bash",
-      res: {},
-    }];
+    const pendingPermissions = [
+      {
+        id: "explicit-stop",
+        sessionId: localSessionKey("sid-explicit"),
+        agentId: "claude-code",
+        toolName: "Bash",
+        res: {},
+      },
+    ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      agent_id: "claude-code",
-      state: "attention",
-      session_id: "sid-explicit",
-      event: "Stop",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          agent_id: "claude-code",
+          state: "attention",
+          session_id: "sid-explicit",
+          event: "Stop",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["explicit-stop"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.behavior), ["deny"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["explicit-stop"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.behavior),
+      ["deny"]
+    );
   });
 
   it("resolves only the matching concurrent permission entry", async () => {
@@ -352,18 +396,31 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "Read",
-      tool_use_id: "toolu_b",
-      tool_input_fingerprint: buildToolInputFingerprint({ file_path: "src/b.js" }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "PostToolUse",
+          tool_name: "Read",
+          tool_use_id: "toolu_b",
+          tool_input_fingerprint: buildToolInputFingerprint({ file_path: "src/b.js" }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["b"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.message), ["User answered in terminal"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["b"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.message),
+      ["User answered in terminal"]
+    );
     assert.deepStrictEqual(resolved[0].options.disposition, {
       reason: "handed_to_terminal",
       decided: true,
@@ -384,20 +441,36 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      agent_id: "qwen-code",
-      state: "working",
-      session_id: "qwen-code:sid",
-      event: "PostToolUse",
-      tool_name: "Bash",
-      tool_use_id: "toolu_qwen",
-      tool_input_fingerprint: buildToolInputFingerprint({ command: "npm test" }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          agent_id: "qwen-code",
+          state: "working",
+          session_id: "qwen-code:sid",
+          event: "PostToolUse",
+          tool_name: "Bash",
+          tool_use_id: "toolu_qwen",
+          tool_input_fingerprint: buildToolInputFingerprint({ command: "npm test" }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["qwen"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.behavior), ["no-decision"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.message), ["User answered in terminal"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["qwen"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.behavior),
+      ["no-decision"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.message),
+      ["User answered in terminal"]
+    );
     assert.deepStrictEqual(resolved[0].options.disposition, {
       reason: "handed_to_terminal",
       decided: true,
@@ -419,22 +492,38 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      agent_id: "zcode",
-      state: "working",
-      session_id: "zcode:sid",
-      event: "PostToolUse",
-      tool_name: "Bash",
-      tool_use_id: "toolu_zcode",
-      tool_input_fingerprint: buildToolInputFingerprint({ command: "npm test" }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          agent_id: "zcode",
+          state: "working",
+          session_id: "zcode:sid",
+          event: "PostToolUse",
+          tool_name: "Bash",
+          tool_use_id: "toolu_zcode",
+          tool_input_fingerprint: buildToolInputFingerprint({ command: "npm test" }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["zcode"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["zcode"]
+    );
     // ZCode answers "{}" for no-decision and falls back to its native
     // permission UI — a sweep deny would reach ZCode as a real decision.
-    assert.deepStrictEqual(resolved.map((entry) => entry.behavior), ["no-decision"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.message), ["User answered in terminal"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.behavior),
+      ["no-decision"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.message),
+      ["User answered in terminal"]
+    );
   });
 
   it("sweeps a stale ZCode decision entry as no-decision, never a forged deny", async () => {
@@ -447,7 +536,10 @@ describe("/state permission cleanup", () => {
         agentId: "zcode",
         sessionId: localSessionKey("zcode:sid"),
         toolName: "AskUserQuestion",
-        interaction: classifyPermissionInteraction({ agentId: "zcode", toolName: "AskUserQuestion" }),
+        interaction: classifyPermissionInteraction({
+          agentId: "zcode",
+          toolName: "AskUserQuestion",
+        }),
         isZcode: true,
         res: {},
       },
@@ -456,16 +548,29 @@ describe("/state permission cleanup", () => {
 
     // A Stop with no matching tool is the singleton-fallback trigger for the
     // stale-decision sweep.
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      agent_id: "zcode",
-      state: "attention",
-      session_id: "zcode:sid",
-      event: "Stop",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          agent_id: "zcode",
+          state: "attention",
+          session_id: "zcode:sid",
+          event: "Stop",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["zcode-ask"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.behavior), ["no-decision"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["zcode-ask"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.behavior),
+      ["no-decision"]
+    );
   });
 
   it("sweeps a stale Qwen decision entry as no-decision, never a forged deny", async () => {
@@ -475,23 +580,39 @@ describe("/state permission cleanup", () => {
         agentId: "qwen-code",
         sessionId: localSessionKey("qwen-code:sid"),
         toolName: "AskUserQuestion",
-        interaction: classifyPermissionInteraction({ agentId: "qwen-code", toolName: "AskUserQuestion" }),
+        interaction: classifyPermissionInteraction({
+          agentId: "qwen-code",
+          toolName: "AskUserQuestion",
+        }),
         isQwenCode: true,
         res: {},
       },
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      agent_id: "qwen-code",
-      state: "attention",
-      session_id: "qwen-code:sid",
-      event: "Stop",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          agent_id: "qwen-code",
+          state: "attention",
+          session_id: "qwen-code:sid",
+          event: "Stop",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["qwen-ask"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.behavior), ["no-decision"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["qwen-ask"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.behavior),
+      ["no-decision"]
+    );
   });
 
   it("keeps concurrent pending requests untouched when Stop is ambiguous", async () => {
@@ -501,11 +622,18 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "attention",
-      session_id: "sid",
-      event: "Stop",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "attention",
+          session_id: "sid",
+          event: "Stop",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(resolved, []);
@@ -522,14 +650,24 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "SessionEnd",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "SessionEnd",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["ended"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["ended"]
+    );
     assert.deepStrictEqual(resolved[0].options.disposition, {
       reason: "agent_gone",
       decided: false,
@@ -542,12 +680,19 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "Read",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "PostToolUse",
+          tool_name: "Read",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(resolved, []);
@@ -560,20 +705,31 @@ describe("/state permission cleanup", () => {
         sessionId: localSessionKey("sid"),
         toolUseId: "toolu_pending",
         toolName: "Bash",
-        toolInputFingerprint: buildToolInputFingerprint({ command: "stat -c '%n %y' src/server.js" }),
+        toolInputFingerprint: buildToolInputFingerprint({
+          command: "stat -c '%n %y' src/server.js",
+        }),
         res: {},
       },
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "Bash",
-      tool_use_id: "toolu_other",
-      tool_input_fingerprint: buildToolInputFingerprint({ command: "tail -100 permission-debug.log" }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "PostToolUse",
+          tool_name: "Bash",
+          tool_use_id: "toolu_other",
+          tool_input_fingerprint: buildToolInputFingerprint({
+            command: "tail -100 permission-debug.log",
+          }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(resolved, []);
@@ -586,20 +742,31 @@ describe("/state permission cleanup", () => {
         sessionId: localSessionKey("sid"),
         toolUseId: "toolu_pending",
         toolName: "Bash",
-        toolInputFingerprint: buildToolInputFingerprint({ command: "stat -c '%n %y' src/server.js" }),
+        toolInputFingerprint: buildToolInputFingerprint({
+          command: "stat -c '%n %y' src/server.js",
+        }),
         res: {},
       },
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "error",
-      session_id: "sid",
-      event: "PostToolUseFailure",
-      tool_name: "Bash",
-      tool_use_id: "toolu_other",
-      tool_input_fingerprint: buildToolInputFingerprint({ command: "find /tmp -name '*clawd*'" }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "error",
+          session_id: "sid",
+          event: "PostToolUseFailure",
+          tool_name: "Bash",
+          tool_use_id: "toolu_other",
+          tool_input_fingerprint: buildToolInputFingerprint({
+            command: "find /tmp -name '*clawd*'",
+          }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(resolved, []);
@@ -619,18 +786,31 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "Bash",
-      tool_use_id: "toolu_bash_after",
-      tool_input_fingerprint: buildToolInputFingerprint({ command: "echo hi" }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "PostToolUse",
+          tool_name: "Bash",
+          tool_use_id: "toolu_bash_after",
+          tool_input_fingerprint: buildToolInputFingerprint({ command: "echo hi" }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((e) => e.perm.id), ["elicit"]);
-    assert.deepStrictEqual(resolved.map((e) => e.message), ["User answered in terminal"]);
+    assert.deepStrictEqual(
+      resolved.map((e) => e.perm.id),
+      ["elicit"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((e) => e.message),
+      ["User answered in terminal"]
+    );
   });
 
   it("does not sweep non-elicitation bubbles from other sessions", async () => {
@@ -653,13 +833,20 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "Read",
-      tool_use_id: "toolu_read",
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "PostToolUse",
+          tool_name: "Read",
+          tool_use_id: "toolu_read",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(resolved, []);
@@ -678,17 +865,30 @@ describe("/state permission cleanup", () => {
     ];
     const { handler, resolved } = startServer({ pendingPermissions });
 
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid",
-      event: "PostToolUse",
-      tool_name: "Bash",
-      tool_use_id: "toolu_terminal",
-      tool_input_fingerprint: buildToolInputFingerprint({ command }),
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid",
+          event: "PostToolUse",
+          tool_name: "Bash",
+          tool_use_id: "toolu_terminal",
+          tool_input_fingerprint: buildToolInputFingerprint({ command }),
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
-    assert.deepStrictEqual(resolved.map((entry) => entry.perm.id), ["pending-bash"]);
-    assert.deepStrictEqual(resolved.map((entry) => entry.message), ["User answered in terminal"]);
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.perm.id),
+      ["pending-bash"]
+    );
+    assert.deepStrictEqual(
+      resolved.map((entry) => entry.message),
+      ["User answered in terminal"]
+    );
   });
 });

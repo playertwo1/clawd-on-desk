@@ -9,7 +9,10 @@ const { STRINGS, resolveStrings } = require("../src/network/mobile-pwa-i18n");
 const ROOT = path.join(__dirname, "..");
 const APP_SOURCE = fs.readFileSync(path.join(ROOT, "pwa", "app.js"), "utf8");
 const HTML_SOURCE = fs.readFileSync(path.join(ROOT, "pwa", "index.html"), "utf8");
-const I18N_SOURCE = fs.readFileSync(path.join(ROOT, "src", "network", "mobile-pwa-i18n.js"), "utf8");
+const I18N_SOURCE = fs.readFileSync(
+  path.join(ROOT, "src", "network", "mobile-pwa-i18n.js"),
+  "utf8"
+);
 
 const SUPPORTED_LANGS = ["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"];
 
@@ -19,7 +22,11 @@ describe("mobile PWA strings", () => {
     assert.ok(enKeys.length >= 60, "en pack should carry the full PWA string set");
     for (const lang of SUPPORTED_LANGS) {
       assert.ok(STRINGS[lang], `${lang} pack exists`);
-      assert.deepEqual(Object.keys(STRINGS[lang]).sort(), enKeys, `${lang} defines exactly the en key set`);
+      assert.deepEqual(
+        Object.keys(STRINGS[lang]).sort(),
+        enKeys,
+        `${lang} defines exactly the en key set`
+      );
       for (const key of enKeys) {
         assert.equal(typeof STRINGS[lang][key], "string", `${lang}.${key} is a string`);
         assert.ok(STRINGS[lang][key], `${lang}.${key} is non-empty`);
@@ -46,8 +53,14 @@ describe("mobile PWA strings", () => {
   it("keeps placeholders consistent across languages", () => {
     for (const [lang, pack] of Object.entries(STRINGS)) {
       for (const [key, value] of Object.entries(pack)) {
-        const vars = [...value.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-        const enVars = [...STRINGS.en[key].matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
+        const vars = [...value.matchAll(/\{(\w+)\}/g)]
+          .map((m) => m[1])
+          .sort()
+          .join(",");
+        const enVars = [...STRINGS.en[key].matchAll(/\{(\w+)\}/g)]
+          .map((m) => m[1])
+          .sort()
+          .join(",");
         assert.equal(vars, enVars, `${lang}.${key} uses the same {placeholders} as en`);
       }
     }
@@ -75,7 +88,12 @@ describe("mobile PWA strings", () => {
   it("index.html carries the server-filled placeholders", () => {
     assert.ok(HTML_SOURCE.includes('<html lang="__CLAWD_LANG__">'));
     assert.ok(HTML_SOURCE.includes("window.__CLAWD_I18N__ = __CLAWD_STRINGS_JSON__;"));
-    for (const token of ["__CLAWD_T_PAIR_LABEL__", "__CLAWD_T_PAIR_SUBMIT__", "__CLAWD_T_NAV_SESSIONS__", "__CLAWD_T_NAV_SETTINGS__"]) {
+    for (const token of [
+      "__CLAWD_T_PAIR_LABEL__",
+      "__CLAWD_T_PAIR_SUBMIT__",
+      "__CLAWD_T_NAV_SESSIONS__",
+      "__CLAWD_T_NAV_SETTINGS__",
+    ]) {
       assert.ok(HTML_SOURCE.includes(token), `${token} present`);
     }
     // Existing asset-versioning contract (style.css, live-announcer.js, icons.js, app.js).

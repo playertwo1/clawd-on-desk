@@ -25,16 +25,19 @@ function fixture(t) {
 test("journal stores only frozen allowlisted data and irreversible identity keys", (t) => {
   const { journal, store } = fixture(t);
   const occurredAt = Date.UTC(2026, 7, 29, 18, 30);
-  const record = journal.buildRecord({
-    occurredAt,
-    agentId: "codex",
-    scope: "remote",
-    metrics: ["activity", "tool-call"],
-  }, {
-    scopeId: "private-profile",
-    sessionId: "private-session",
-    dedupeId: "private-tool-id",
-  });
+  const record = journal.buildRecord(
+    {
+      occurredAt,
+      agentId: "codex",
+      scope: "remote",
+      metrics: ["activity", "tool-call"],
+    },
+    {
+      scopeId: "private-profile",
+      sessionId: "private-session",
+      dedupeId: "private-tool-id",
+    }
+  );
   assert.equal(journal.append(record), true);
   assert.equal(record.localDate, "2026-08-30");
   assert.equal(record.localHour, 2);
@@ -66,10 +69,17 @@ test("local Codex recap dedupe isolates additional profiles without exposing raw
   assert.notEqual(defaultRecord.sessionKeyHash, companyRecord.sessionKeyHash);
   assert.notEqual(defaultRecord.dedupeKeyHash, companyRecord.dedupeKeyHash);
   assert.equal(journal.append(defaultRecord), true);
-  assert.equal(journal.append(companyRecord), true, "distinct profiles must not dedupe one another");
+  assert.equal(
+    journal.append(companyRecord),
+    true,
+    "distinct profiles must not dedupe one another"
+  );
   assert.equal(journal.append(defaultRecord), false);
   assert.equal(journal.append(companyRecord), false);
-  const disk = fs.readFileSync(store.childPath("events", defaultRecord.localDate + ".jsonl"), "utf8");
+  const disk = fs.readFileSync(
+    store.childPath("events", defaultRecord.localDate + ".jsonl"),
+    "utf8"
+  );
   for (const secret of ["company", "shared-session-secret", "shared-tool-secret"]) {
     assert.equal(disk.includes(secret), false);
   }
@@ -90,10 +100,13 @@ test("journal dedupes stable upstream identities and survives a corrupt tail", (
 
   const filePath = store.childPath("events", first.localDate + ".jsonl");
   fs.appendFileSync(filePath, "{broken-tail");
-  const second = journal.buildRecord({ ...event, occurredAt: event.occurredAt + 60000 }, {
-    sessionId: "s1",
-    dedupeId: "turn-2",
-  });
+  const second = journal.buildRecord(
+    { ...event, occurredAt: event.occurredAt + 60000 },
+    {
+      sessionId: "s1",
+      dedupeId: "turn-2",
+    }
+  );
   assert.equal(journal.append(second), true);
   const loaded = journal.readDate(first.localDate);
   assert.equal(loaded.length, 2);
@@ -115,29 +128,38 @@ test("journal keeps current day plus the previous thirteen local dates", (t) => 
 test("journal prunes in-memory dedupe keys with the same fourteen-day window", (t) => {
   const { journal } = fixture(t);
   const identity = { sessionId: "stable-session", dedupeId: "reused-upstream-id" };
-  const old = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 1, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, identity);
-  const retained = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 3, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, { sessionId: "other-session", dedupeId: "still-retained" });
+  const old = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 1, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    identity
+  );
+  const retained = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 3, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    { sessionId: "other-session", dedupeId: "still-retained" }
+  );
   assert.equal(journal.append(old), true);
   assert.equal(journal.append(retained), true);
   assert.equal(journal.append(old), false);
 
   journal.prune("2026-08-15");
-  const reused = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 15, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, identity);
+  const reused = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 15, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    identity
+  );
   assert.equal(journal.append(reused), true);
   assert.equal(journal.append(retained), false, "a retained dedupe key must remain live");
 });
@@ -160,7 +182,12 @@ test("async retained restore snapshots files and yields between bounded record b
   const result = await journal.forEachRetainedAsync(
     localDate,
     (value) => restoredRecords.push(value),
-    { yieldEvery: 100, yieldToMain: async () => { yields += 1; } }
+    {
+      yieldEvery: 100,
+      yieldToMain: async () => {
+        yields += 1;
+      },
+    }
   );
   assert.equal(restoredRecords.length, 1200);
   assert.ok(yields >= 12);
@@ -184,7 +211,9 @@ test("issue #1141: retained restore streams each record before it yields and kee
   let delivered = 0;
   const result = await journal.forEachRetainedAsync(
     localDate,
-    () => { delivered += 1; },
+    () => {
+      delivered += 1;
+    },
     {
       yieldEvery: 100,
       yieldToMain: async () => {
@@ -210,9 +239,8 @@ test("issue #1141: retained restore keeps one valid record under a blank-line fl
     `${JSON.stringify(record)}\n${"\n".repeat(100000)}`
   );
   const restoredRecords = [];
-  const result = await journal.forEachRetainedAsync(
-    "2026-08-30",
-    (value) => restoredRecords.push(value)
+  const result = await journal.forEachRetainedAsync("2026-08-30", (value) =>
+    restoredRecords.push(value)
   );
   assert.equal(result.truncated, false);
   assert.equal(restoredRecords.length, 1);
@@ -230,7 +258,10 @@ test("issue #1141: retained restore rejects a missing callback and a callback fa
   });
   fs.writeFileSync(store.childPath("events", "2026-08-30.jsonl"), `${JSON.stringify(record)}\n`);
   await assert.rejects(
-    () => journal.forEachRetainedAsync("2026-08-30", () => { throw new Error("callback boom"); }),
+    () =>
+      journal.forEachRetainedAsync("2026-08-30", () => {
+        throw new Error("callback boom");
+      }),
     /callback boom/
   );
 });
@@ -238,18 +269,24 @@ test("issue #1141: retained restore rejects a missing callback and a callback fa
 test("issue #1141: retained restore reports the first date of each accepted dedupe key", async (t) => {
   const { journal, store } = fixture(t);
   const identity = { sessionId: "s1", dedupeId: "tool-1" };
-  const first = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 1, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, identity);
-  const other = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 10, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity"],
-  }, { sessionId: "s2", dedupeId: "tool-2" });
+  const first = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 1, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    identity
+  );
+  const other = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 10, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity"],
+    },
+    { sessionId: "s2", dedupeId: "tool-2" }
+  );
   fs.writeFileSync(
     store.childPath("events", "2026-08-01.jsonl"),
     `${JSON.stringify(first)}\n${JSON.stringify(first)}\n`
@@ -262,24 +299,33 @@ test("issue #1141: retained restore reports the first date of each accepted dedu
   assert.equal(result.restoredDedupeKeys.size, 2);
   assert.equal(result.restoredDedupeKeys.get(first.dedupeKeyHash), "2026-08-01");
   assert.equal(result.restoredDedupeKeys.get(other.dedupeKeyHash), "2026-08-10");
-  assert.equal(journal.append(first), false, "a restored disk key must stay live in the dedupe memory");
+  assert.equal(
+    journal.append(first),
+    false,
+    "a restored disk key must stay live in the dedupe memory"
+  );
 });
 
 test("hydration never ages a newer live dedupe key back to an older disk date", async (t) => {
   const { journal, store } = fixture(t);
   const identity = { sessionId: "stable-session", dedupeId: "stable-tool" };
-  const old = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 1, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, identity);
+  const old = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 1, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    identity
+  );
   fs.writeFileSync(store.childPath("events", "2026-08-01.jsonl"), `${JSON.stringify(old)}\n`);
 
   let release;
   let announceYield;
   let paused = false;
-  const yielded = new Promise((resolve) => { announceYield = resolve; });
+  const yielded = new Promise((resolve) => {
+    announceYield = resolve;
+  });
   const loading = journal.forEachRetainedAsync("2026-08-14", () => {}, {
     yieldToMain: () => {
       if (paused) return Promise.resolve();
@@ -291,23 +337,29 @@ test("hydration never ages a newer live dedupe key back to an older disk date", 
     },
   });
   await yielded;
-  const live = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 14, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, identity);
+  const live = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 14, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    identity
+  );
   assert.equal(journal.append(live), true);
   release();
   await loading;
 
   journal.prune("2026-08-15");
-  const replay = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 15, 0),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, identity);
+  const replay = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 15, 0),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    identity
+  );
   assert.equal(journal.append(replay), false);
 });
 
@@ -317,7 +369,9 @@ test("async retained restore refuses work that exceeds its safety bound", async 
   let delivered = 0;
   const restored = await journal.forEachRetainedAsync(
     "2026-08-30",
-    () => { delivered += 1; },
+    () => {
+      delivered += 1;
+    },
     { maxBytes: 128 }
   );
   assert.equal(restored.truncated, true);
@@ -326,12 +380,15 @@ test("async retained restore refuses work that exceeds its safety bound", async 
 
 test("retained restore dedupes a replayed stable identity on disk", async (t) => {
   const { journal, store } = fixture(t);
-  const record = journal.buildRecord({
-    occurredAt: Date.UTC(2026, 7, 29, 18),
-    agentId: "codex",
-    scope: "local",
-    metrics: ["activity", "tool-call"],
-  }, { sessionId: "s", dedupeId: "tool-1" });
+  const record = journal.buildRecord(
+    {
+      occurredAt: Date.UTC(2026, 7, 29, 18),
+      agentId: "codex",
+      scope: "local",
+      metrics: ["activity", "tool-call"],
+    },
+    { sessionId: "s", dedupeId: "tool-1" }
+  );
   fs.writeFileSync(
     store.childPath("events", "2026-08-30.jsonl"),
     `${JSON.stringify(record)}\n${JSON.stringify(record)}\n`
@@ -354,7 +411,9 @@ test("retained restore bounds invalid input lines and warning volume", async (t)
   let delivered = 0;
   const restored = await journal.forEachRetainedAsync(
     "2026-08-30",
-    () => { delivered += 1; },
+    () => {
+      delivered += 1;
+    },
     {
       maxRecords: 100,
       yieldEvery: 10,
@@ -394,7 +453,9 @@ test("retained restore holds no file handle across a yield and aborts after rese
   let release;
   let announceYield;
   let paused = false;
-  const yielded = new Promise((resolve) => { announceYield = resolve; });
+  const yielded = new Promise((resolve) => {
+    announceYield = resolve;
+  });
   const loading = journal.forEachRetainedAsync(localDate, () => {}, {
     yieldEvery: 100,
     yieldToMain: () => {

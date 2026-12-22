@@ -32,11 +32,17 @@ function createIntegration(t, options = {}) {
   t.mock.timers.enable({ apis: ["Date", "setTimeout", "setInterval"], now: 1_800_000_000_000 });
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-qoder-desktop-"));
   const db = new DatabaseSync(path.join(dir, "main.sqlite"));
-  db.exec("CREATE TABLE chat_sessions (session_id TEXT PRIMARY KEY, title TEXT, extra_json TEXT NOT NULL DEFAULT '{}', "
-    + "archived INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, updated_at INTEGER NOT NULL DEFAULT 0)");
-  db.exec("CREATE TABLE chat_session_context_usage (session_id TEXT PRIMARY KEY, snapshot_json TEXT NOT NULL)");
-  const put = db.prepare("INSERT OR REPLACE INTO chat_sessions "
-    + "(session_id, title, extra_json, archived, deleted_at) VALUES (?, ?, ?, ?, ?)");
+  db.exec(
+    "CREATE TABLE chat_sessions (session_id TEXT PRIMARY KEY, title TEXT, extra_json TEXT NOT NULL DEFAULT '{}', " +
+      "archived INTEGER NOT NULL DEFAULT 0, deleted_at INTEGER, updated_at INTEGER NOT NULL DEFAULT 0)"
+  );
+  db.exec(
+    "CREATE TABLE chat_session_context_usage (session_id TEXT PRIMARY KEY, snapshot_json TEXT NOT NULL)"
+  );
+  const put = db.prepare(
+    "INSERT OR REPLACE INTO chat_sessions " +
+      "(session_id, title, extra_json, archived, deleted_at) VALUES (?, ?, ?, ?, ?)"
+  );
   const putRow = (raw, { title = null, extra = "{}", archived = 0, deletedAt = null } = {}) =>
     put.run(raw, title, extra, archived, deletedAt);
   const putUsage = db.prepare("INSERT OR REPLACE INTO chat_session_context_usage VALUES (?, ?)");
@@ -102,10 +108,17 @@ function createIntegration(t, options = {}) {
     fs.rmSync(dir, { recursive: true, force: true });
   });
   return {
-    dir, state, runtime, tracker: runtime.getQoderDesktopTitleTracker(),
-    post, putRow, putUsage: (raw, percentage) => putUsage.run(raw, JSON.stringify({ percentage })),
+    dir,
+    state,
+    runtime,
+    tracker: runtime.getQoderDesktopTitleTracker(),
+    post,
+    putRow,
+    putUsage: (raw, percentage) => putUsage.run(raw, JSON.stringify({ percentage })),
     deleteRow: (raw) => db.prepare("DELETE FROM chat_sessions WHERE session_id = ?").run(raw),
-    sounds, reads, publications,
+    sounds,
+    reads,
+    publications,
     advance: (ms) => t.mock.timers.setTime(Date.now() + ms),
     tick: (ms) => t.mock.timers.tick(ms),
     parent: () => publications.at(-1)?.sessions.find((row) => row.id === PARENT_ID),
@@ -183,8 +196,14 @@ describe("Qoder desktop delegation gate", () => {
     assert.deepEqual(h.reads, [PARENT, CHILD, CHILD, CHILD]);
   });
 
-  for (const [event, state] of [["Stop", "attention"], ["Notification", "notification"]]) {
-    for (const [lifecycle, fields] of [["archived", { archived: 1 }], ["deleted", { deletedAt: 1 }]]) {
+  for (const [event, state] of [
+    ["Stop", "attention"],
+    ["Notification", "notification"],
+  ]) {
+    for (const [lifecycle, fields] of [
+      ["archived", { archived: 1 }],
+      ["deleted", { deletedAt: 1 }],
+    ]) {
       it(`keeps ${lifecycle} metadata on a failed ${event} recheck until the original window expires`, (t) => {
         const h = createIntegration(t);
         h.putRow(CHILD, fields);
@@ -198,7 +217,11 @@ describe("Qoder desktop delegation gate", () => {
         assert.deepEqual(h.reads, [CHILD, CHILD]);
         assert.equal(h.state.sessions.has(CHILD_ID), false);
         assert.deepEqual(h.sounds, []);
-        assert.ok(!h.publications.some(({ sessions }) => sessions.some((row) => row.id === CHILD_ID && row.badge === "done")));
+        assert.ok(
+          !h.publications.some(({ sessions }) =>
+            sessions.some((row) => row.id === CHILD_ID && row.badge === "done")
+          )
+        );
 
         h.advance(1);
         h.post(CHILD, event, state);
@@ -224,7 +247,11 @@ describe("Qoder desktop delegation gate", () => {
         assert.deepEqual(h.reads, [CHILD, CHILD]);
         assert.deepEqual(h.sounds, []);
         assert.notEqual(h.state.getCurrentState(), "attention");
-        assert.ok(!h.publications.some(({ sessions }) => sessions.some((row) => row.id === CHILD_ID && row.badge === "done")));
+        assert.ok(
+          !h.publications.some(({ sessions }) =>
+            sessions.some((row) => row.id === CHILD_ID && row.badge === "done")
+          )
+        );
       });
     }
 
@@ -257,9 +284,14 @@ describe("Qoder desktop delegation gate", () => {
       });
       const h = createIntegration(t, { qoderSessionTitleTracker });
       const transcriptPath = path.join(h.dir, "session.jsonl");
-      fs.writeFileSync(transcriptPath, JSON.stringify({
-        type: "custom-title", sessionId: PARENT, customTitle: "Old JSONL title",
-      }) + "\n");
+      fs.writeFileSync(
+        transcriptPath,
+        JSON.stringify({
+          type: "custom-title",
+          sessionId: PARENT,
+          customTitle: "Old JSONL title",
+        }) + "\n"
+      );
       h.post(PARENT, "SessionStart", "idle", { transcriptPath });
       await entered.promise;
       try {
@@ -415,7 +447,10 @@ describe("Qoder desktop delegation gate", () => {
     assert.equal(h.tracker.size(), 0);
   });
 
-  for (const [reason, agentPid] of [["unreachable", null], ["no-source", LIVE_PARENT_PID]]) {
+  for (const [reason, agentPid] of [
+    ["unreachable", null],
+    ["no-source", LIVE_PARENT_PID],
+  ]) {
     it(`keeps awake past the parent's own Stop and idle age (${reason}) until its child stops`, (t) => {
       const h = createIntegration(t, { sessionStaleMs: 1000 });
       h.post(PARENT, "PreToolUse", "working", { agentPid });
@@ -425,7 +460,9 @@ describe("Qoder desktop delegation gate", () => {
       const end = main.indexOf("function reconcilePowerSaveBlocker()", start);
       assert.ok(start >= 0 && end > start);
       const inProgress = vm.runInNewContext(`${main.slice(start, end)}\nanySessionInProgress`, {
-        _state: h.state, sessions: h.state.sessions, isSessionInProgress,
+        _state: h.state,
+        sessions: h.state.sessions,
+        isSessionInProgress,
       });
 
       h.tick(1900);
@@ -479,7 +516,10 @@ describe("Qoder desktop delegation gate", () => {
     assert.deepEqual(h.reads, []);
     assert.equal(h.tracker.size(), 0);
     assert.ok(h.state.sessions.has(CHILD_ID));
-    assert.equal(h.state.updateQoderSubagentActivity(PARENT_ID, { childId: CHILD, phase: "activity" }), false);
+    assert.equal(
+      h.state.updateQoderSubagentActivity(PARENT_ID, { childId: CHILD, phase: "activity" }),
+      false
+    );
     assert.notEqual(h.state.resolveDisplayState(), "juggling");
   });
 
@@ -487,7 +527,8 @@ describe("Qoder desktop delegation gate", () => {
     const h = createIntegration(t);
     for (const raw of [PARENT, CHILD]) {
       h.state.updateSession(sessionKey(raw), "working", "PreToolUse", {
-        agentId: "qoder", rawSessionId: `qoder:${raw}`,
+        agentId: "qoder",
+        rawSessionId: `qoder:${raw}`,
       });
     }
     assert.equal(h.tracker.size(), 0);

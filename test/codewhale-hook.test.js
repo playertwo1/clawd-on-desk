@@ -21,11 +21,15 @@ function cacheDeps(initial = null) {
 describe("CodeWhale hook script", () => {
   it("builds CodeWhale state payloads from environment variables", () => {
     const cache = cacheDeps();
-    const payload = __test.buildPayload("session_start", {
-      DEEPSEEK_SESSION_ID: "sess-1",
-      DEEPSEEK_WORKSPACE: "/repo",
-      DEEPSEEK_MODEL: "deepseek-v4",
-    }, cache);
+    const payload = __test.buildPayload(
+      "session_start",
+      {
+        DEEPSEEK_SESSION_ID: "sess-1",
+        DEEPSEEK_WORKSPACE: "/repo",
+        DEEPSEEK_MODEL: "deepseek-v4",
+      },
+      cache
+    );
 
     assert.strictEqual(payload.agent_id, "codewhale");
     assert.strictEqual(payload.hook_source, "codewhale-hook");
@@ -40,10 +44,14 @@ describe("CodeWhale hook script", () => {
 
   it("reuses the cached session id when CodeWhale omits it", () => {
     const cache = cacheDeps("sess-previous");
-    const payload = __test.buildPayload("mode_change", {
-      DEEPSEEK_MODE: "agent",
-      DEEPSEEK_PREVIOUS_MODE: "plan",
-    }, cache);
+    const payload = __test.buildPayload(
+      "mode_change",
+      {
+        DEEPSEEK_MODE: "agent",
+        DEEPSEEK_PREVIOUS_MODE: "plan",
+      },
+      cache
+    );
 
     assert.strictEqual(payload.session_id, "codewhale:sess-previous");
     assert.strictEqual(payload.event, "Notification");
@@ -51,11 +59,15 @@ describe("CodeWhale hook script", () => {
   });
 
   it("maps tool failures to PostToolUseFailure", () => {
-    const payload = __test.buildPayload("tool_call_after", {
-      DEEPSEEK_SESSION_ID: "sess-1",
-      DEEPSEEK_TOOL_NAME: "bash",
-      DEEPSEEK_TOOL_SUCCESS: "false",
-    }, cacheDeps());
+    const payload = __test.buildPayload(
+      "tool_call_after",
+      {
+        DEEPSEEK_SESSION_ID: "sess-1",
+        DEEPSEEK_TOOL_NAME: "bash",
+        DEEPSEEK_TOOL_SUCCESS: "false",
+      },
+      cacheDeps()
+    );
 
     assert.strictEqual(payload.event, "PostToolUseFailure");
     assert.strictEqual(payload.state, "error");

@@ -57,7 +57,7 @@ function classifyCloakState(flag, onCurrentDesktop) {
   if (!Number.isInteger(flag) || flag === CLOAK_NONE) return "clean";
   if (onCurrentDesktop === false) return "other-desktop";
   if (onCurrentDesktop === true) return "recover";
-  return (flag & CLOAK_APP) ? "recover" : "skip";
+  return flag & CLOAK_APP ? "recover" : "skip";
 }
 
 function createCloakInspector(options = {}) {
@@ -80,8 +80,12 @@ function createCloakInspector(options = {}) {
   try {
     koffi = require("koffi");
     const dwmapi = koffi.load("dwmapi.dll");
-    dwmGet = dwmapi.func("int __stdcall DwmGetWindowAttribute(void *hwnd, uint dwAttribute, void *pvAttribute, uint cbAttribute)");
-    dwmSet = dwmapi.func("int __stdcall DwmSetWindowAttribute(void *hwnd, uint dwAttribute, void *pvAttribute, uint cbAttribute)");
+    dwmGet = dwmapi.func(
+      "int __stdcall DwmGetWindowAttribute(void *hwnd, uint dwAttribute, void *pvAttribute, uint cbAttribute)"
+    );
+    dwmSet = dwmapi.func(
+      "int __stdcall DwmSetWindowAttribute(void *hwnd, uint dwAttribute, void *pvAttribute, uint cbAttribute)"
+    );
     ptrSize = koffi.sizeof("void *");
   } catch (err) {
     log(`cloak-recovery init failed (probe disabled): ${err && err.message}`);
@@ -103,7 +107,9 @@ function createCloakInspector(options = {}) {
   let owesCoUninitialize = false;
   try {
     const ole32 = koffi.load("ole32.dll");
-    const CoInitializeEx = ole32.func("int __stdcall CoInitializeEx(void *pvReserved, uint dwCoInit)");
+    const CoInitializeEx = ole32.func(
+      "int __stdcall CoInitializeEx(void *pvReserved, uint dwCoInit)"
+    );
     coUninitialize = ole32.func("void __stdcall CoUninitialize()");
     const CoCreateInstance = ole32.func(
       "int __stdcall CoCreateInstance(void *rclsid, void *pUnkOuter, uint dwClsContext, void *riid, _Out_ void **ppv)"
@@ -146,9 +152,15 @@ function createCloakInspector(options = {}) {
       };
       const fnRelease = koffi.decode(vtbl, 2 * ptrSize, "void *");
       const ReleaseProto = koffi.proto("uint __stdcall CloakIUnknownRelease(void *self)");
-      vdeskRelease = () => { try { koffi.call(fnRelease, ReleaseProto, mgr); } catch {} };
+      vdeskRelease = () => {
+        try {
+          koffi.call(fnRelease, ReleaseProto, mgr);
+        } catch {}
+      };
     } else {
-      log(`cloak-recovery vdesk unavailable (CoCreateInstance=0x${(ccHr >>> 0).toString(16)}, CoInitializeEx=0x${(coInitHr >>> 0).toString(16)}) — degrading to APP-only recovery`);
+      log(
+        `cloak-recovery vdesk unavailable (CoCreateInstance=0x${(ccHr >>> 0).toString(16)}, CoInitializeEx=0x${(coInitHr >>> 0).toString(16)}) — degrading to APP-only recovery`
+      );
     }
   } catch (err) {
     log(`cloak-recovery vdesk init failed — degrading to APP-only recovery: ${err && err.message}`);
@@ -214,7 +226,9 @@ function createCloakInspector(options = {}) {
       vdeskQuery = null;
       vdeskRelease = null;
       if (owesCoUninitialize && coUninitialize) {
-        try { coUninitialize(); } catch {}
+        try {
+          coUninitialize();
+        } catch {}
         owesCoUninitialize = false;
       }
     },

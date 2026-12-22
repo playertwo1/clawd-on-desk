@@ -64,8 +64,7 @@ function parseFence(raw) {
   } catch {
     return null;
   }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
-    return null;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
   if (typeof parsed.enabled !== "boolean") return null;
   const left = parsed.left === undefined ? 0 : parsed.left;
   const top = parsed.top === undefined ? 0 : parsed.top;
@@ -96,10 +95,7 @@ module.exports = function createRoamFenceLoader(deps = {}) {
   // of at most MAX+1 bytes, close in finally. Injected readFile/stat or
   // openFile deps let tests exercise either path without touching real files.
   const readFenceBounded = async (p) => {
-    const fh = await openFile(
-      p,
-      fs.constants.O_RDONLY | fs.constants.O_NONBLOCK,
-    );
+    const fh = await openFile(p, fs.constants.O_RDONLY | fs.constants.O_NONBLOCK);
     try {
       const st = await fh.stat();
       if (!st.isFile()) {
@@ -117,12 +113,7 @@ module.exports = function createRoamFenceLoader(deps = {}) {
       const buf = Buffer.alloc(MAX_FENCE_FILE_BYTES + 1);
       let total = 0;
       while (total < buf.length) {
-        const { bytesRead } = await fh.read(
-          buf,
-          total,
-          buf.length - total,
-          total,
-        );
+        const { bytesRead } = await fh.read(buf, total, buf.length - total, total);
         // FileHandle.read() may legally return fewer bytes than requested.
         // Only a zero-byte read confirms EOF for an unmodified regular file.
         if (bytesRead === 0) break;
@@ -151,8 +142,7 @@ module.exports = function createRoamFenceLoader(deps = {}) {
   };
   const warn = deps.warn || ((message) => console.warn(message));
   const filePath =
-    deps.filePath ||
-    require("path").join(require("os").homedir(), ".clawd", "roam-area.json");
+    deps.filePath || require("path").join(require("os").homedir(), ".clawd", "roam-area.json");
 
   // null = UNKNOWN: nothing confirmed yet. Roam treats it as "hold this
   // round" — see pickRandomTarget() in src/roam.js.
@@ -193,10 +183,7 @@ module.exports = function createRoamFenceLoader(deps = {}) {
           }
           if (st && Number.isFinite(st.size) && st.size > MAX_FENCE_FILE_BYTES) {
             enoentSeenWhileActive = false;
-            warnOnce(
-              `size:${st.size}`,
-              `file is ${st.size} bytes (limit ${MAX_FENCE_FILE_BYTES})`,
-            );
+            warnOnce(`size:${st.size}`, `file is ${st.size} bytes (limit ${MAX_FENCE_FILE_BYTES})`);
             return;
           }
         }
@@ -245,7 +232,7 @@ module.exports = function createRoamFenceLoader(deps = {}) {
         enoentSeenWhileActive = false;
         warnOnce(
           `read-error:${(err && err.code) || "unknown"}`,
-          `read failed (${(err && err.code) || err})`,
+          `read failed (${(err && err.code) || err})`
         );
       }
     }

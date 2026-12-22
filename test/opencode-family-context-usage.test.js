@@ -47,7 +47,12 @@ after(async () => {
     await Promise.all([...trackedPlugins].map((plugin) => plugin.__test.flushDebugLog()));
   } finally {
     try {
-      await fs.promises.rm(TMP_HOME, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+      await fs.promises.rm(TMP_HOME, {
+        recursive: true,
+        force: true,
+        maxRetries: 3,
+        retryDelay: 100,
+      });
     } finally {
       restoreEnv("HOME");
       restoreEnv("USERPROFILE");
@@ -163,9 +168,8 @@ function installFetchStub({
     const call = posted.at(-1);
     await beforeRespond(attempts, call);
     const isRecognized = recognized(attempts, call);
-    const isMetadataAccepted = isRecognized
-      && call.body.metadata_only === true
-      && metadataAccepted(attempts, call);
+    const isMetadataAccepted =
+      isRecognized && call.body.metadata_only === true && metadataAccepted(attempts, call);
     call.recognized = isRecognized;
     call.metadataAccepted = isMetadataAccepted;
     const responseHeaders = {
@@ -178,7 +182,15 @@ function installFetchStub({
       text: async () => "",
     };
   };
-  return { posted, get attempts() { return attempts; }, restore: () => { globalThis.fetch = originalFetch; } };
+  return {
+    posted,
+    get attempts() {
+      return attempts;
+    },
+    restore: () => {
+      globalThis.fetch = originalFetch;
+    },
+  };
 }
 
 // Real message.updated shape: event.properties.info is the Message object
@@ -205,11 +217,18 @@ function messageUpdatedEvent({
 
 describe("opencode-family message.updated → contextUsage (core.extractContextUsageUsed)", () => {
   let core;
-  before(async () => { core = await loadCore(); });
+  before(async () => {
+    core = await loadCore();
+  });
 
   it("sums input + output + reasoning + cache read/write like the host Context view", () => {
     assert.strictEqual(
-      core.extractContextUsageUsed({ input: 100, output: 200, reasoning: 150, cache: { read: 25, write: 50 } }),
+      core.extractContextUsageUsed({
+        input: 100,
+        output: 200,
+        reasoning: 150,
+        cache: { read: 25, write: 50 },
+      }),
       525
     );
     assert.strictEqual(
@@ -218,7 +237,12 @@ describe("opencode-family message.updated → contextUsage (core.extractContextU
       "primitive cache is used as-is"
     );
     assert.strictEqual(
-      core.extractContextUsageUsed({ input: 1.5, output: 0, reasoning: 0, cache: { read: 8, write: 2 } }),
+      core.extractContextUsageUsed({
+        input: 1.5,
+        output: 0,
+        reasoning: 0,
+        cache: { read: 8, write: 2 },
+      }),
       11.5,
       "object cache sums read AND write"
     );
@@ -239,15 +263,25 @@ describe("opencode-family message.updated → contextUsage (core.extractContextU
     assert.strictEqual(core.extractContextUsageUsed(undefined), null);
     assert.strictEqual(core.extractContextUsageUsed({}), null);
     assert.strictEqual(core.extractContextUsageUsed("nope"), null);
-    assert.strictEqual(core.extractContextUsageUsed({ used: 42 }), null, "used is not a token field");
+    assert.strictEqual(
+      core.extractContextUsageUsed({ used: 42 }),
+      null,
+      "used is not a token field"
+    );
     assert.strictEqual(core.extractContextUsageUsed({ input: null, output: null }), null);
-    assert.strictEqual(core.extractContextUsageUsed({ reasoningOutput: 150 }), null, "old field name must not count");
+    assert.strictEqual(
+      core.extractContextUsageUsed({ reasoningOutput: 150 }),
+      null,
+      "old field name must not count"
+    );
   });
 });
 
 describe("opencode-family contextUsage limit resolution (resolveContextLimit)", () => {
   let core;
-  before(async () => { core = await loadCore(); });
+  before(async () => {
+    core = await loadCore();
+  });
 
   it("unwraps the SDK fields-style {data:{all},request,response} envelope", async () => {
     const plugin = createTrackedPlugin(core, OPENCODE_PARAMS);
@@ -261,9 +295,15 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
       },
       { id: "anthropic", models: { "claude-x": { limit: { context: 200000 } } } },
     ]);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client), 128000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client),
+      128000
+    );
     assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "gpt-5", client), 1000);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("anthropic", "claude-x", client), 200000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("anthropic", "claude-x", client),
+      200000
+    );
   });
 
   it("matches the provider by providerID, the model by modelID — never by modelID alone", async () => {
@@ -271,7 +311,10 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const { client } = makeFakeClient([
       { id: "openai", models: { "deepseek-v4": { limit: { context: 128000 } } } },
     ]);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client), 128000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client),
+      128000
+    );
     assert.strictEqual(
       await plugin.__test.resolveContextLimit("deepseek-v4", "deepseek-v4", client),
       null,
@@ -284,15 +327,19 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const { client } = makeFakeClient([
       { id: "openai", models: new Map([["deepseek-v4", { limit: { context: 128000 } }]]) },
     ]);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client), 128000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client),
+      128000
+    );
   });
 
   it("fails closed when only provider.options.limit is present", async () => {
     const plugin = createTrackedPlugin(core, OPENCODE_PARAMS);
-    const { client } = makeFakeClient([
-      { id: "legacy", options: { limit: 240000 } },
-    ]);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("legacy", "any-model", client), null);
+    const { client } = makeFakeClient([{ id: "legacy", options: { limit: 240000 } }]);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("legacy", "any-model", client),
+      null
+    );
   });
 
   it("unwraps the live CLI envelope { all: [...] } (SDK ProviderListResponses)", async () => {
@@ -303,14 +350,25 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
           id: "opencode-go",
           name: "opencode-go",
           env: [],
-          models: { "deepseek-v4-flash": { id: "deepseek-v4-flash", limit: { context: 1000000, output: 64000 } } },
+          models: {
+            "deepseek-v4-flash": {
+              id: "deepseek-v4-flash",
+              limit: { context: 1000000, output: 64000 },
+            },
+          },
         },
         { id: "anthropic", models: { "claude-x": { limit: { context: 200000 } } } },
       ],
       { envelope: "all" }
     );
-    assert.strictEqual(await plugin.__test.resolveContextLimit("opencode-go", "deepseek-v4-flash", client), 1000000);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("anthropic", "claude-x", client), 200000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("opencode-go", "deepseek-v4-flash", client),
+      1000000
+    );
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("anthropic", "claude-x", client),
+      200000
+    );
   });
 
   it("unwraps the /config/providers envelope { providers: [...] }", async () => {
@@ -319,7 +377,10 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
       [{ id: "openai", models: { "deepseek-v4": { limit: { context: 128000 } } } }],
       { envelope: "providers" }
     );
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client), 128000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client),
+      128000
+    );
   });
 
   it("accepts an array-shaped models collection inside a supported provider payload", async () => {
@@ -327,7 +388,10 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const { client } = makeFakeClient([
       { id: "openai", models: [{ id: "deepseek-v4", limit: { context: 64000 } }] },
     ]);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client), 64000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "deepseek-v4", client),
+      64000
+    );
   });
 
   it("returns null for unknown providers/models and never throws on provider failure", async () => {
@@ -336,10 +400,16 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     assert.strictEqual(await plugin.__test.resolveContextLimit("nope", "known", ok.client), null);
     assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "nope", ok.client), null);
     const boom = makeFakeClient([], { reject: true });
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "known", boom.client), null);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "known", boom.client),
+      null
+    );
     const noClient = makeFakeClient([]);
     assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "known", null), null);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", null, noClient.client), null);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", null, noClient.client),
+      null
+    );
   });
 
   it("caches the resolved limit per provider+model for the TTL window", async () => {
@@ -347,19 +417,21 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const { client, calls } = makeFakeClient([
       { id: "openai", models: { "cached-model": { limit: { context: 96000 } } } },
     ]);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "cached-model", client), 96000);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "cached-model", client), 96000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "cached-model", client),
+      96000
+    );
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "cached-model", client),
+      96000
+    );
     assert.strictEqual(calls.providerList, 1, "second call must hit the cache");
   });
 
   it("scopes the cache to the SDK client, not only provider/model ids", async () => {
     const plugin = createTrackedPlugin(core, OPENCODE_PARAMS);
-    const a = makeFakeClient([
-      { id: "shared", models: { model: { limit: { context: 1000 } } } },
-    ]);
-    const b = makeFakeClient([
-      { id: "shared", models: { model: { limit: { context: 2000 } } } },
-    ]);
+    const a = makeFakeClient([{ id: "shared", models: { model: { limit: { context: 1000 } } } }]);
+    const b = makeFakeClient([{ id: "shared", models: { model: { limit: { context: 2000 } } } }]);
 
     assert.strictEqual(await plugin.__test.resolveContextLimit("shared", "model", a.client), 1000);
     assert.strictEqual(await plugin.__test.resolveContextLimit("shared", "model", b.client), 2000);
@@ -374,8 +446,14 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
       sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 64000 } } } }]),
     ]);
 
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "model", client.client), null);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "model", client.client), 64000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "model", client.client),
+      null
+    );
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "model", client.client),
+      64000
+    );
     assert.strictEqual(client.calls.providerList, 2);
   });
 
@@ -386,17 +464,24 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const newer = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
     assert.strictEqual(lookup.pending.length, 2);
 
-    lookup.pending[1].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 2000 } } } },
-    ]));
+    lookup.pending[1].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 2000 } } } }])
+    );
     assert.strictEqual(await newer, 2000);
-    lookup.pending[0].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[0].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 1000 } } } }])
+    );
     assert.strictEqual(await older, 1000, "a stale caller may still receive its own lookup result");
 
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "model", lookup.client), 2000);
-    assert.strictEqual(lookup.calls.providerList, 2, "the stale completion must not overwrite the newer cache entry");
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "model", lookup.client),
+      2000
+    );
+    assert.strictEqual(
+      lookup.calls.providerList,
+      2,
+      "the stale completion must not overwrite the newer cache entry"
+    );
   });
 
   it("caches the latest-started lookup when it also resolves last", async () => {
@@ -405,16 +490,19 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const older = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
     const newer = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
 
-    lookup.pending[0].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[0].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 1000 } } } }])
+    );
     assert.strictEqual(await older, 1000);
-    lookup.pending[1].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 2000 } } } },
-    ]));
+    lookup.pending[1].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 2000 } } } }])
+    );
     assert.strictEqual(await newer, 2000);
 
-    assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "model", lookup.client), 2000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("openai", "model", lookup.client),
+      2000
+    );
     assert.strictEqual(lookup.calls.providerList, 2);
   });
 
@@ -425,23 +513,33 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
       const lookup = makeSeedThenDeferredClient([
         { id: "openai", models: { model: { limit: { context: 1000 } } } },
       ]);
-      assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "model", lookup.client), 1000);
+      assert.strictEqual(
+        await plugin.__test.resolveContextLimit("openai", "model", lookup.client),
+        1000
+      );
 
       mock.timers.tick(60001);
       const older = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
       const newer = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
       assert.strictEqual(lookup.pending.length, 2);
-      lookup.pending[1].resolve(sdkProviderResult([
-        { id: "openai", models: { model: { limit: { context: 2000 } } } },
-      ]));
+      lookup.pending[1].resolve(
+        sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 2000 } } } }])
+      );
       assert.strictEqual(await newer, 2000);
-      lookup.pending[0].resolve(sdkProviderResult([
-        { id: "openai", models: { model: { limit: { context: 1000 } } } },
-      ]));
+      lookup.pending[0].resolve(
+        sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 1000 } } } }])
+      );
       assert.strictEqual(await older, 1000);
 
-      assert.strictEqual(await plugin.__test.resolveContextLimit("openai", "model", lookup.client), 2000);
-      assert.strictEqual(lookup.calls.providerList, 3, "seed + A + B only; the final read must be cached");
+      assert.strictEqual(
+        await plugin.__test.resolveContextLimit("openai", "model", lookup.client),
+        2000
+      );
+      assert.strictEqual(
+        lookup.calls.providerList,
+        3,
+        "seed + A + B only; the final read must be cached"
+      );
     } finally {
       mock.timers.reset();
     }
@@ -455,16 +553,16 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
 
     lookup.pending[1].resolve(sdkProviderResult([{ id: "openai", models: {} }]));
     assert.strictEqual(await newer, null);
-    lookup.pending[0].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[0].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 1000 } } } }])
+    );
     assert.strictEqual(await older, 1000);
 
     const retry = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
     assert.strictEqual(lookup.pending.length, 3, "the newer null must leave the key retryable");
-    lookup.pending[2].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 3000 } } } },
-    ]));
+    lookup.pending[2].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 3000 } } } }])
+    );
     assert.strictEqual(await retry, 3000);
     assert.strictEqual(lookup.calls.providerList, 3);
   });
@@ -477,16 +575,16 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
 
     lookup.pending[1].reject(new Error("newer lookup failed"));
     assert.strictEqual(await newer, null);
-    lookup.pending[0].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[0].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 1000 } } } }])
+    );
     assert.strictEqual(await older, 1000);
 
     const retry = plugin.__test.resolveContextLimit("openai", "model", lookup.client);
     assert.strictEqual(lookup.pending.length, 3, "the newer throw must leave the key retryable");
-    lookup.pending[2].resolve(sdkProviderResult([
-      { id: "openai", models: { model: { limit: { context: 4000 } } } },
-    ]));
+    lookup.pending[2].resolve(
+      sdkProviderResult([{ id: "openai", models: { model: { limit: { context: 4000 } } } }])
+    );
     assert.strictEqual(await retry, 4000);
     assert.strictEqual(lookup.calls.providerList, 3);
   });
@@ -496,16 +594,22 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
     const lookup = makeDeferredClient();
     const a = plugin.__test.resolveContextLimit("provider-a", "model-a", lookup.client);
     const b = plugin.__test.resolveContextLimit("provider-b", "model-b", lookup.client);
-    lookup.pending[1].resolve(sdkProviderResult([
-      { id: "provider-b", models: { "model-b": { limit: { context: 2000 } } } },
-    ]));
-    lookup.pending[0].resolve(sdkProviderResult([
-      { id: "provider-a", models: { "model-a": { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[1].resolve(
+      sdkProviderResult([{ id: "provider-b", models: { "model-b": { limit: { context: 2000 } } } }])
+    );
+    lookup.pending[0].resolve(
+      sdkProviderResult([{ id: "provider-a", models: { "model-a": { limit: { context: 1000 } } } }])
+    );
     assert.strictEqual(await a, 1000);
     assert.strictEqual(await b, 2000);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("provider-a", "model-a", lookup.client), 1000);
-    assert.strictEqual(await plugin.__test.resolveContextLimit("provider-b", "model-b", lookup.client), 2000);
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("provider-a", "model-a", lookup.client),
+      1000
+    );
+    assert.strictEqual(
+      await plugin.__test.resolveContextLimit("provider-b", "model-b", lookup.client),
+      2000
+    );
     assert.strictEqual(lookup.calls.providerList, 2);
   });
 });
@@ -513,8 +617,13 @@ describe("opencode-family contextUsage limit resolution (resolveContextLimit)", 
 describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () => {
   let core;
   let stub;
-  beforeEach(async () => { core = await loadCore(); stub = installFetchStub(); });
-  afterEach(() => { stub.restore(); });
+  beforeEach(async () => {
+    core = await loadCore();
+    stub = installFetchStub();
+  });
+  afterEach(() => {
+    stub.restore();
+  });
 
   function makePlugin() {
     const plugin = createTrackedPlugin(core, OPENCODE_PARAMS);
@@ -523,18 +632,23 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
   }
 
   async function drive(plugin, event) {
-    const pending = plugin.__test.handleContextUsageEvent(event, { client: makeFakeClient([
-      { id: "openai", models: { "deepseek-v4": { limit: { context: 128000 } } } },
-    ]).client });
+    const pending = plugin.__test.handleContextUsageEvent(event, {
+      client: makeFakeClient([
+        { id: "openai", models: { "deepseek-v4": { limit: { context: 128000 } } } },
+      ]).client,
+    });
     await pending;
   }
 
   it("POSTs a metadata_only contextUsage body carrying used + resolved limit", async () => {
     const plugin = makePlugin();
-    await drive(plugin, messageUpdatedEvent({
-      providerID: "openai",
-      tokens: { input: 1000, output: 2000, reasoning: 500, cache: { read: 100, write: 200 } },
-    }));
+    await drive(
+      plugin,
+      messageUpdatedEvent({
+        providerID: "openai",
+        tokens: { input: 1000, output: 2000, reasoning: 500, cache: { read: 100, write: 200 } },
+      })
+    );
 
     assert.strictEqual(stub.posted.length, 1);
     const body = stub.posted[0].body;
@@ -577,11 +691,14 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
 
   it("uses the v1.1.25 info.sessionID and never posts under the message id", async () => {
     const plugin = makePlugin();
-    await drive(plugin, messageUpdatedEvent({
-      sessionID: null,
-      infoSessionID: "ses_real",
-      tokens: { input: 100, output: 50 },
-    }));
+    await drive(
+      plugin,
+      messageUpdatedEvent({
+        sessionID: null,
+        infoSessionID: "ses_real",
+        tokens: { input: 100, output: 50 },
+      })
+    );
 
     assert.strictEqual(stub.posted.length, 1);
     assert.strictEqual(stub.posted[0].body.session_id, "opencode:ses_real");
@@ -612,7 +729,11 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     assert.strictEqual(plugin.__test._contextStateByInstance.size, 0);
     assert.strictEqual(stub.posted.length, 0);
     plugin.__test.resetContextSession("ses_real", 1);
-    assert.strictEqual(plugin.__test._contextStateByInstance.size, 0, "a later real session must not reveal an orphan default bucket");
+    assert.strictEqual(
+      plugin.__test._contextStateByInstance.size,
+      0,
+      "a later real session must not reveal an orphan default bucket"
+    );
   });
 
   it("never borrows a prior/root session for a token-bearing sessionless event", async () => {
@@ -638,10 +759,7 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     ]);
     const event = messageUpdatedEvent({ tokens: { input: 100 } });
     delete event.properties.info.role;
-    await plugin.__test.handleContextUsageEvent(
-      event,
-      { client: client.client, instanceToken: 1 }
-    );
+    await plugin.__test.handleContextUsageEvent(event, { client: client.client, instanceToken: 1 });
 
     assert.strictEqual(client.calls.providerList, 0);
     assert.strictEqual(plugin.__test._contextStateByInstance.size, 0);
@@ -673,7 +791,10 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     );
     const nonString = messageUpdatedEvent({ sessionID: null, tokens: { input: 100 } });
     nonString.properties.sessionID = 42;
-    await plugin.__test.handleContextUsageEvent(nonString, { client: client.client, instanceToken: 1 });
+    await plugin.__test.handleContextUsageEvent(nonString, {
+      client: client.client,
+      instanceToken: 1,
+    });
 
     assert.strictEqual(client.calls.providerList, 0);
     assert.strictEqual(plugin.__test._contextStateByInstance.size, 0);
@@ -691,10 +812,13 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     const client = makeFakeClient([
       { id: "openai", models: { "deepseek-v4": { limit: { context: 128000 } } } },
     ]);
-    await plugin.__test.handleContextUsageEvent({
-      type: "message.updated",
-      properties: { sessionID: "ses_array", info },
-    }, { client: client.client, instanceToken: 1 });
+    await plugin.__test.handleContextUsageEvent(
+      {
+        type: "message.updated",
+        properties: { sessionID: "ses_array", info },
+      },
+      { client: client.client, instanceToken: 1 }
+    );
 
     assert.strictEqual(client.calls.providerList, 0);
     assert.strictEqual(plugin.__test._contextStateByInstance.size, 0);
@@ -703,19 +827,29 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
 
   it("keeps limit null for unknown providers/models", async () => {
     const plugin = makePlugin();
-    await drive(plugin, messageUpdatedEvent({
-      providerID: "unknown-provider",
-      modelID: "unknown-model",
-      tokens: { input: 40000, output: 2000 },
-    }));
+    await drive(
+      plugin,
+      messageUpdatedEvent({
+        providerID: "unknown-provider",
+        modelID: "unknown-model",
+        tokens: { input: 40000, output: 2000 },
+      })
+    );
 
     assert.strictEqual(stub.posted.length, 1);
-    assert.deepStrictEqual(stub.posted[0].body.context_usage, { used: 42000, limit: null, source: "opencode" });
+    assert.deepStrictEqual(stub.posted[0].body.context_usage, {
+      used: 42000,
+      limit: null,
+      source: "opencode",
+    });
   });
 
   it("skips non-assistant messages (user messages carry no assistant token totals)", async () => {
     const plugin = makePlugin();
-    await drive(plugin, messageUpdatedEvent({ role: "user", tokens: { input: 1000, output: 2000 } }));
+    await drive(
+      plugin,
+      messageUpdatedEvent({ role: "user", tokens: { input: 1000, output: 2000 } })
+    );
     assert.strictEqual(stub.posted.length, 0, "role:user must be dropped before POST");
     assert.strictEqual(plugin.__test._lastContextUsageBySession.size, 0);
   });
@@ -735,7 +869,11 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
 
     await drive(plugin, messageUpdatedEvent({ tokens: { input: 41000, output: 2000 } }));
     assert.strictEqual(stub.posted.length, 2, "changed used must repost");
-    assert.deepStrictEqual(stub.posted[1].body.context_usage, { used: 43000, limit: 128000, source: "opencode" });
+    assert.deepStrictEqual(stub.posted[1].body.context_usage, {
+      used: 43000,
+      limit: 128000,
+      source: "opencode",
+    });
   });
 
   it("retries identical metadata until Clawd explicitly accepts it", async () => {
@@ -750,8 +888,16 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
 
     await plugin.__test.handleContextUsageEvent(event, { client: client.client, instanceToken: 1 });
     await plugin.__test.handleContextUsageEvent(event, { client: client.client, instanceToken: 1 });
-    assert.strictEqual(stub.posted.length, 2, "recognized/no-ack metadata must not advance the baseline");
-    assert.strictEqual(stub.attempts, 2, "recognized/no-ack must stop scanning after the Clawd port");
+    assert.strictEqual(
+      stub.posted.length,
+      2,
+      "recognized/no-ack metadata must not advance the baseline"
+    );
+    assert.strictEqual(
+      stub.attempts,
+      2,
+      "recognized/no-ack must stop scanning after the Clawd port"
+    );
     assert.strictEqual(
       plugin.__test._contextStateByInstance.get(1).get("opencode:ses_abc").delivered,
       null
@@ -760,7 +906,11 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     acceptMetadata = true;
     await plugin.__test.handleContextUsageEvent(event, { client: client.client, instanceToken: 1 });
     await plugin.__test.handleContextUsageEvent(event, { client: client.client, instanceToken: 1 });
-    assert.strictEqual(stub.posted.length, 3, "the first accepted retry becomes the stable dedup baseline");
+    assert.strictEqual(
+      stub.posted.length,
+      3,
+      "the first accepted retry becomes the stable dedup baseline"
+    );
     assert.strictEqual(
       plugin.__test._contextStateByInstance.get(1).get("opencode:ses_abc").delivered.used,
       100
@@ -824,9 +974,7 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
 
   it("publishes same used when provider/model or resolved limit changes", async () => {
     const plugin = makePlugin();
-    const a = makeFakeClient([
-      { id: "openai", models: { model_a: { limit: { context: 1000 } } } },
-    ]);
+    const a = makeFakeClient([{ id: "openai", models: { model_a: { limit: { context: 1000 } } } }]);
     const b = makeFakeClient([
       { id: "anthropic", models: { model_b: { limit: { context: 2000 } } } },
     ]);
@@ -882,7 +1030,11 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     await plugin.__test.handleContextUsageEvent(event, { client: client.client, instanceToken: 1 });
 
     assert.strictEqual(failingThenHealthy.posted.filter((call) => call.recognized).length, 1);
-    assert.strictEqual(client.calls.providerList, 1, "the positive limit may be reused, but the sample must replay");
+    assert.strictEqual(
+      client.calls.providerList,
+      1,
+      "the positive limit may be reused, but the sample must replay"
+    );
     failingThenHealthy.restore();
   });
 
@@ -901,13 +1053,13 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     );
     assert.strictEqual(lookup.pending.length, 2);
 
-    lookup.pending[1].resolve(sdkProviderResult([
-      { id: "openai", models: { "deepseek-v4": { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[1].resolve(
+      sdkProviderResult([{ id: "openai", models: { "deepseek-v4": { limit: { context: 1000 } } } }])
+    );
     await reopenedLookup;
-    lookup.pending[0].resolve(sdkProviderResult([
-      { id: "openai", models: { "deepseek-v4": { limit: { context: 1000 } } } },
-    ]));
+    lookup.pending[0].resolve(
+      sdkProviderResult([{ id: "openai", models: { "deepseek-v4": { limit: { context: 1000 } } } }])
+    );
     await oldLookup;
 
     assert.deepStrictEqual(
@@ -937,7 +1089,10 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
       messageUpdatedEvent({ tokens: { input: 100 } }),
       { client: client.client, instanceToken: 1 }
     );
-    await waitFor(() => stub.posted.length === 1, "the old metadata POST did not enter the response gate");
+    await waitFor(
+      () => stub.posted.length === 1,
+      "the old metadata POST did not enter the response gate"
+    );
 
     plugin.__test.cleanupContextState(new Set(["opencode:ses_abc"]), { instanceToken: 1 });
     const reopenedPost = plugin.__test.handleContextUsageEvent(
@@ -947,9 +1102,16 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
     responseGate.resolve();
     await Promise.all([oldPost, reopenedPost]);
 
-    assert.deepStrictEqual(stub.posted.map((call) => call.body.context_usage.used), [100, 50]);
+    assert.deepStrictEqual(
+      stub.posted.map((call) => call.body.context_usage.used),
+      [100, 50]
+    );
     const state = plugin.__test._contextStateByInstance.get(1).get("opencode:ses_abc");
-    assert.strictEqual(state.delivered.used, 50, "the accepted old response must not overwrite the new generation");
+    assert.strictEqual(
+      state.delivered.used,
+      50,
+      "the accepted old response must not overwrite the new generation"
+    );
   });
 
   it("disposal clears only the disposed instance's context generations", async () => {
@@ -990,10 +1152,10 @@ describe("opencode-family contextUsage wire path (handleContextUsageEvent)", () 
       { id: "mimo", models: { model: { limit: { context: 1000 } } } },
     ]);
 
-    await plugin.__test.handleContextUsageEvent(
-      messageUpdatedEvent({ tokens: { input: 100 } }),
-      { client: client.client, instanceToken: 1 }
-    );
+    await plugin.__test.handleContextUsageEvent(messageUpdatedEvent({ tokens: { input: 100 } }), {
+      client: client.client,
+      instanceToken: 1,
+    });
     assert.strictEqual(stub.posted.length, 0);
   });
 

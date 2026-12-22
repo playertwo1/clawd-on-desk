@@ -16,19 +16,43 @@ const PREVIOUS = "b".repeat(32);
 const cid = (n = 1) => "c_" + String(n).padStart(22, "0");
 
 class Socket extends EventEmitter {
-  constructor() { super(); this.messages = []; this.readyState = 1; this.pongs = 0; }
-  send(data) { this.messages.push(JSON.parse(data)); }
-  close(code, reason) { this.code = code; this.reason = reason; this.readyState = 3; this.emit("close"); }
-  terminate() { this.close(1006); }
-  ping() { this.pongs++; this.emit("pong"); }
-  rotation() { return this.messages.findLast((msg) => msg.type === "token_rotate"); }
+  constructor() {
+    super();
+    this.messages = [];
+    this.readyState = 1;
+    this.pongs = 0;
+  }
+  send(data) {
+    this.messages.push(JSON.parse(data));
+  }
+  close(code, reason) {
+    this.code = code;
+    this.reason = reason;
+    this.readyState = 3;
+    this.emit("close");
+  }
+  terminate() {
+    this.close(1006);
+  }
+  ping() {
+    this.pongs++;
+    this.emit("pong");
+  }
+  rotation() {
+    return this.messages.findLast((msg) => msg.type === "token_rotate");
+  }
 }
 
 async function fixture(t, options = {}) {
   const dir = options.dir || fs.mkdtempSync(path.join(os.tmpdir(), "clawd-device-test-"));
   const tokenPath = path.join(dir, "mobile-token.json");
   const devicesPath = path.join(dir, "mobile-devices.json");
-  if (!options.dir && !options.missingToken) atomicWrite(tokenPath, { token: LEGACY, previous: options.previous || null, graceUntil: options.graceUntil || null });
+  if (!options.dir && !options.missingToken)
+    atomicWrite(tokenPath, {
+      token: LEGACY,
+      previous: options.previous || null,
+      graceUntil: options.graceUntil || null,
+    });
   let time = options.time || 1000000;
   let failDevices = false;
   let failToken = false;
@@ -37,18 +61,35 @@ async function fixture(t, options = {}) {
   let serve;
   const logs = [];
   const server = initMobilePreviewServer({
-    tokenPath, devicesPath, sessions: new Map(), now: () => time, rotationMs: 1000, heartbeatMs: 100,
+    tokenPath,
+    devicesPath,
+    sessions: new Map(),
+    now: () => time,
+    rotationMs: 1000,
+    heartbeatMs: 100,
     permissionObservation: options.permissionObservation,
     pairTimeoutMs: options.pairTimeoutMs || 60000,
     log: (line) => logs.push(line),
-    writeDeviceState(file, value) { if (failDevices || options.failDevices) return false; return atomicWrite(file, value); },
-    writeTokenState(file, value) { if (failToken) return false; return atomicWrite(file, value); },
+    writeDeviceState(file, value) {
+      if (failDevices || options.failDevices) return false;
+      return atomicWrite(file, value);
+    },
+    writeTokenState(file, value) {
+      if (failToken) return false;
+      return atomicWrite(file, value);
+    },
     ...options.ctx,
     createHttpServer(handler) {
       serve = handler;
       const http = new EventEmitter();
-      http.listen = () => { http.listening = true; queueMicrotask(() => http.emit("listening")); };
-      http.close = (cb) => { http.listening = false; if (cb) cb(); };
+      http.listen = () => {
+        http.listening = true;
+        queueMicrotask(() => http.emit("listening"));
+      };
+      http.close = (cb) => {
+        http.listening = false;
+        if (cb) cb();
+      };
       return http;
     },
     createWebSocketServer(wsOptions) {
@@ -59,32 +100,75 @@ async function fixture(t, options = {}) {
     },
   });
   await server.start();
-  t.after(async () => { await server.cleanup(); if (!options.dir) fs.rmSync(dir, { recursive: true, force: true }); });
-  function connect(params, ip = "127.0.0.1", socket = new Socket(), headers = { "user-agent": "iPhone Safari/17" }) {
-    socketServer.emit("connection", socket, { url: "/ws?" + new URLSearchParams(params), headers, socket: { remoteAddress: ip } });
+  t.after(async () => {
+    await server.cleanup();
+    if (!options.dir) fs.rmSync(dir, { recursive: true, force: true });
+  });
+  function connect(
+    params,
+    ip = "127.0.0.1",
+    socket = new Socket(),
+    headers = { "user-agent": "iPhone Safari/17" }
+  ) {
+    socketServer.emit("connection", socket, {
+      url: "/ws?" + new URLSearchParams(params),
+      headers,
+      socket: { remoteAddress: ip },
+    });
     return socket;
   }
   return {
-    server, dir, tokenPath, devicesPath, logs, connect, socketServerOptions,
+    server,
+    dir,
+    tokenPath,
+    devicesPath,
+    logs,
+    connect,
+    socketServerOptions,
     read: () => JSON.parse(fs.readFileSync(devicesPath, "utf8")),
-    time: (value) => { time = value; },
-    failDevices: (value) => { failDevices = value; },
-    failToken: (value) => { failToken = value; },
+    time: (value) => {
+      time = value;
+    },
+    failDevices: (value) => {
+      failDevices = value;
+    },
+    failToken: (value) => {
+      failToken = value;
+    },
     legacy: (n = 1) => connect({ token: LEGACY, proto: "2", cid: cid(n) }),
-    pair(code = server.getConnectionInfo().pairCode, n = 1) { return connect({ pair: code, proto: "2", cid: cid(n) }); },
-    device(token, proto = "2") { return connect({ token, proto, cid: cid() }); },
+    pair(code = server.getConnectionInfo().pairCode, n = 1) {
+      return connect({ pair: code, proto: "2", cid: cid(n) });
+    },
+    device(token, proto = "2") {
+      return connect({ token, proto, cid: cid() });
+    },
     staticResponse(route) {
       return new Promise((resolve) => {
         let status;
-        serve({ url: route }, {
-          writeHead(code) { status = code; },
-          end(body) { resolve({ status, body: String(body) }); },
-        });
+        serve(
+          { url: route },
+          {
+            writeHead(code) {
+              status = code;
+            },
+            end(body) {
+              resolve({ status, body: String(body) });
+            },
+          }
+        );
       });
     },
     publicInfo() {
       let body;
-      serve({ url: "/api/connection-info" }, { writeHead() {}, end(value) { body = value; } });
+      serve(
+        { url: "/api/connection-info" },
+        {
+          writeHead() {},
+          end(value) {
+            body = value;
+          },
+        }
+      );
       return JSON.parse(body);
     },
   };
@@ -96,7 +180,10 @@ function sameRotation(actual, expected) {
 
 function checkSnapshot(socket) {
   assert.equal(socket.code, undefined);
-  assert.deepEqual(socket.messages.slice(0, 2).map((m) => m.type), ["snapshot", "permission_snapshot"]);
+  assert.deepEqual(
+    socket.messages.slice(0, 2).map((m) => m.type),
+    ["snapshot", "permission_snapshot"]
+  );
 }
 
 function fillDevices(f) {
@@ -111,31 +198,37 @@ test("device list exposes only display fields and reads lastSeenAt without persi
   const f = await fixture(t);
   const rotation = f.pair().rotation();
   const pending = f.read().devices[0];
-  assert.deepEqual(f.server.listDevices(), [{
-    id: pending.id,
-    name: "iPhone · Safari",
-    origin: "pair",
-    state: "pending",
-    createdAt: 1000000,
-    lastSeenAt: 1000000,
-    currentIssuedAt: null,
-  }]);
+  assert.deepEqual(f.server.listDevices(), [
+    {
+      id: pending.id,
+      name: "iPhone · Safari",
+      origin: "pair",
+      state: "pending",
+      createdAt: 1000000,
+      lastSeenAt: 1000000,
+      currentIssuedAt: null,
+    },
+  ]);
   const active = f.device(rotation.newToken);
   const before = fs.readFileSync(f.devicesPath, "utf8");
   f.time(1000100);
   active.emit("pong");
   const devices = f.server.listDevices();
-  assert.deepEqual(devices, [{
-    id: pending.id,
-    name: "iPhone · Safari",
-    origin: "pair",
-    state: "active",
-    createdAt: 1000000,
-    lastSeenAt: 1000100,
-    currentIssuedAt: 1000000,
-  }]);
-  assert.deepEqual(Object.keys(devices[0]).sort(),
-    ["id", "name", "origin", "state", "createdAt", "lastSeenAt", "currentIssuedAt"].sort());
+  assert.deepEqual(devices, [
+    {
+      id: pending.id,
+      name: "iPhone · Safari",
+      origin: "pair",
+      state: "active",
+      createdAt: 1000000,
+      lastSeenAt: 1000100,
+      currentIssuedAt: 1000000,
+    },
+  ]);
+  assert.deepEqual(
+    Object.keys(devices[0]).sort(),
+    ["id", "name", "origin", "state", "createdAt", "lastSeenAt", "currentIssuedAt"].sort()
+  );
   assert.equal(fs.readFileSync(f.devicesPath, "utf8"), before);
   devices[0].name = "changed by caller";
   devices.pop();
@@ -157,14 +250,23 @@ test("home-screen PWAs get a distinguishing name suffix via the mode param (#129
   const android = await fixture(t);
   android.connect(
     { pair: android.server.getConnectionInfo().pairCode, proto: "2", cid: cid(1), mode: "pwa" },
-    "127.0.0.1", new Socket(),
-    { "user-agent": "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36" },
+    "127.0.0.1",
+    new Socket(),
+    {
+      "user-agent":
+        "Mozilla/5.0 (Linux; Android 13; Pixel 7) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36",
+    }
   );
   assert.equal(android.server.listDevices()[0].name, "Android · Chrome · PWA");
 
   // Unknown mode values are ignored, not echoed into the name.
   const junk = await fixture(t);
-  junk.connect({ pair: junk.server.getConnectionInfo().pairCode, proto: "2", cid: cid(1), mode: "location.href" });
+  junk.connect({
+    pair: junk.server.getConnectionInfo().pairCode,
+    proto: "2",
+    cid: cid(1),
+    mode: "location.href",
+  });
   assert.equal(junk.server.listDevices()[0].name, "iPhone · Safari");
 
   // Legacy migration names new devices with the suffix too.
@@ -176,7 +278,11 @@ test("home-screen PWAs get a distinguishing name suffix via the mode param (#129
 test("a standalone reconnect renames pre-mode devices in place (#1299)", async (t) => {
   const f = await fixture(t);
   // Paired before the suffix existed: no mode param, plain name.
-  const socket = f.connect({ pair: f.server.getConnectionInfo().pairCode, proto: "2", cid: cid(1) });
+  const socket = f.connect({
+    pair: f.server.getConnectionInfo().pairCode,
+    proto: "2",
+    cid: cid(1),
+  });
   const token = socket.rotation().newToken;
   assert.equal(f.server.listDevices()[0].name, "iPhone · Safari");
   socket.close(1000);
@@ -193,7 +299,11 @@ test("a standalone reconnect renames pre-mode devices in place (#1299)", async (
 
   // A regular Safari reconnect never renames.
   const plain = await fixture(t);
-  const plainSocket = plain.connect({ pair: plain.server.getConnectionInfo().pairCode, proto: "2", cid: cid(1) });
+  const plainSocket = plain.connect({
+    pair: plain.server.getConnectionInfo().pairCode,
+    proto: "2",
+    cid: cid(1),
+  });
   const plainToken = plainSocket.rotation().newToken;
   plainSocket.close(1000);
   plain.connect({ token: plainToken, proto: "2", cid: cid(1) });
@@ -203,7 +313,11 @@ test("a standalone reconnect renames pre-mode devices in place (#1299)", async (
 test("a failed PWA rename is logged and the connection still completes (#1299)", async (t) => {
   const f = await fixture(t);
   // Paired before the suffix existed: no mode param, plain name.
-  const paired = f.connect({ pair: f.server.getConnectionInfo().pairCode, proto: "2", cid: cid(1) });
+  const paired = f.connect({
+    pair: f.server.getConnectionInfo().pairCode,
+    proto: "2",
+    cid: cid(1),
+  });
   const token = paired.rotation().newToken;
   assert.equal(f.server.listDevices()[0].name, "iPhone · Safari");
   paired.close(1000);
@@ -216,20 +330,24 @@ test("a failed PWA rename is logged and the connection still completes (#1299)",
   // The reconnect still has to serve snapshots even when the rename cannot be written.
   f.failDevices(true);
   let socket;
-  assert.doesNotThrow(() => { socket = f.connect({ token, proto: "2", cid: cid(1), mode: "pwa" }); });
+  assert.doesNotThrow(() => {
+    socket = f.connect({ token, proto: "2", cid: cid(1), mode: "pwa" });
+  });
   checkSnapshot(socket);
   assert.equal(f.server.listDevices()[0].name, "iPhone · Safari");
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (device rename): write-rejected",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write failed")),
+    ["[mobile-preview] device store write failed (device rename): write-rejected"]
+  );
 
   // The next reconnect retries the rename and persists it.
   f.failDevices(false);
   f.connect({ token, proto: "2", cid: cid(1), mode: "pwa" });
   assert.equal(f.server.listDevices()[0].name, "iPhone · Safari · PWA");
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write recovered")), [
-    "[mobile-preview] device store write recovered after 1 failed writes",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write recovered")),
+    ["[mobile-preview] device store write recovered after 1 failed writes"]
+  );
 });
 
 test("legacy activity is false on fresh install, true on upgrade, false after revocation", async (t) => {
@@ -256,22 +374,26 @@ test("legacy clients never rotate on connect, heartbeat, promotion or restart", 
   assert.equal(b.expiresAt, undefined);
   const deviceOld = f.device(b.newToken, "");
   const deviceNew = f.device(b.newToken);
-  f.time(1002000); t.mock.timers.tick(100);
+  f.time(1002000);
+  t.mock.timers.tick(100);
   const c = deviceNew.rotation();
   assert.equal(c.gen, 2);
   assert.equal(deviceOld.rotation(), undefined);
   checkSnapshot(f.device(c.newToken));
   assert.equal(deviceNew.code, 4002);
   for (const client of [old, invalidCid, missingCid, deviceOld]) {
-    assert.equal(client.code, undefined); assert.equal(client.rotation(), undefined);
+    assert.equal(client.code, undefined);
+    assert.equal(client.rotation(), undefined);
   }
   assert.equal(old.rotation(), undefined);
   await f.server.cleanup();
   const restarted = await fixture(t, { dir: f.dir });
   checkSnapshot(restarted.connect({ token: LEGACY }));
   const oldDevice = restarted.device(c.newToken, "");
-  restarted.time(2000000); t.mock.timers.tick(500);
-  assert.equal(oldDevice.code, undefined); assert.equal(oldDevice.rotation(), undefined);
+  restarted.time(2000000);
+  t.mock.timers.tick(500);
+  assert.equal(oldDevice.code, undefined);
+  assert.equal(oldDevice.rotation(), undefined);
 });
 
 test("same device connections coexist; promotion closes only proto2 connections on the old device token", async (t) => {
@@ -283,8 +405,10 @@ test("same device connections coexist; promotion closes only proto2 connections 
   const y = f.device(a.newToken);
   const oldJs = f.device(a.newToken, "");
   t.mock.timers.tick(600000);
-  assert.equal(x.code, undefined); assert.equal(y.code, undefined);
-  f.time(1002000); t.mock.timers.tick(100);
+  assert.equal(x.code, undefined);
+  assert.equal(y.code, undefined);
+  f.time(1002000);
+  t.mock.timers.tick(100);
   const b = x.rotation();
   sameRotation(y.rotation(), b);
   t.mock.timers.tick(1000);
@@ -293,8 +417,10 @@ test("same device connections coexist; promotion closes only proto2 connections 
   assert.equal(f.read().devices[0].currentGen, 1);
   f.time(2000000);
   const promoted = f.device(b.newToken);
-  assert.equal(x.code, 4002); assert.equal(y.code, 4002);
-  assert.equal(oldJs.code, undefined); assert.equal(migration.code, undefined);
+  assert.equal(x.code, 4002);
+  assert.equal(y.code, 4002);
+  assert.equal(oldJs.code, undefined);
+  assert.equal(migration.code, undefined);
   assert.equal(promoted.rotation(), undefined);
   assert.equal(f.read().devices[0].currentIssuedAt, 2000000);
   assert.equal(f.read().devices[0].currentGen, 2);
@@ -302,16 +428,22 @@ test("same device connections coexist; promotion closes only proto2 connections 
 });
 
 test("invalid token (including absent token with pending devices) is 1008", async (t) => {
-  const f = await fixture(t); f.legacy().close(1000);
+  const f = await fixture(t);
+  f.legacy().close(1000);
   for (const params of [{}, { token: "invalid" }]) {
-    const socket = f.connect(params); assert.equal(socket.code, 1008); assert.equal(socket.reason, "invalid-token");
+    const socket = f.connect(params);
+    assert.equal(socket.code, 1008);
+    assert.equal(socket.reason, "invalid-token");
   }
 });
 
 test("missing token file creates an unheld, invalid legacy placeholder", async (t) => {
   const f = await fixture(t, { missingToken: true });
   assert.equal(f.device(JSON.parse(fs.readFileSync(f.tokenPath, "utf8")).token).code, 1008);
-  assert.equal(f.read().legacy.deadTokenHash, hash(JSON.parse(fs.readFileSync(f.tokenPath, "utf8")).token));
+  assert.equal(
+    f.read().legacy.deadTokenHash,
+    hash(JSON.parse(fs.readFileSync(f.tokenPath, "utf8")).token)
+  );
 });
 
 test("staged creation and promotion fail without changing credentials or disconnecting current clients", async (t) => {
@@ -319,10 +451,14 @@ test("staged creation and promotion fail without changing credentials or disconn
   const f = await fixture(t);
   const a = f.legacy().rotation();
   const x = f.device(a.newToken);
-  f.time(1002000); f.failDevices(true); t.mock.timers.tick(100);
-  assert.equal(x.rotation(), undefined); checkSnapshot(x);
+  f.time(1002000);
+  f.failDevices(true);
+  t.mock.timers.tick(100);
+  assert.equal(x.rotation(), undefined);
+  checkSnapshot(x);
   assert.equal(f.read().devices[0].staged, null);
-  f.failDevices(false); t.mock.timers.tick(100);
+  f.failDevices(false);
+  t.mock.timers.tick(100);
   const b = x.rotation();
   f.failDevices(true);
   assert.equal(f.device(b.newToken).code, 4003);
@@ -338,17 +474,25 @@ test("migration retries the same pending token, then sends nothing for an active
   const a = f.legacy().rotation();
   sameRotation(f.legacy().rotation(), a);
   checkSnapshot(f.device(a.newToken));
-  const active = f.legacy(); checkSnapshot(active); assert.equal(active.rotation(), undefined);
+  const active = f.legacy();
+  checkSnapshot(active);
+  assert.equal(active.rotation(), undefined);
   assert.equal(f.read().devices.length, 1);
 });
 
 test("migration on full device table or write failure keeps its snapshots and socket", async (t) => {
   const f = await fixture(t);
   f.failDevices(true);
-  const failure = f.legacy(); checkSnapshot(failure); assert.equal(failure.rotation(), undefined);
-  assert.equal(f.read().devices.length, 0); failure.close(1000);
-  f.failDevices(false); fillDevices(f);
-  const full = f.legacy(21); checkSnapshot(full); assert.equal(full.rotation(), undefined);
+  const failure = f.legacy();
+  checkSnapshot(failure);
+  assert.equal(failure.rotation(), undefined);
+  assert.equal(f.read().devices.length, 0);
+  failure.close(1000);
+  f.failDevices(false);
+  fillDevices(f);
+  const full = f.legacy(21);
+  checkSnapshot(full);
+  assert.equal(full.rotation(), undefined);
 });
 
 test("pair requires proto2 and a valid cid", async (t) => {
@@ -368,12 +512,16 @@ test("pair claims are atomic and repeatable across expiry, display refresh and d
   f.failDevices(false);
   const first = f.pair(info.pairCode);
   const a = first.rotation();
-  assert.deepEqual(first.messages.map((m) => m.type), ["token_rotate"]);
+  assert.deepEqual(
+    first.messages.map((m) => m.type),
+    ["token_rotate"]
+  );
   assert.notEqual(f.server.getConnectionInfo().pairCode, info.pairCode);
   assert.equal(f.pair(info.pairCode, 2).code, 4004);
   f.time(2000000);
   f.server.refreshPairCode();
-  const retry = f.pair(info.pairCode); sameRotation(retry.rotation(), a);
+  const retry = f.pair(info.pairCode);
+  sameRotation(retry.rotation(), a);
   const display = f.server.getConnectionInfo();
   assert.deepEqual(f.server.getConnectionInfo(), display);
   await f.server.cleanup();
@@ -387,16 +535,27 @@ test("pair claims are atomic and repeatable across expiry, display refresh and d
 
 test("expired pair codes rotate in memory after write failure and persist on the next timer", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
-  let fail = false, writes = 0;
-  const f = await fixture(t, { ctx: {
-    writeDeviceState(file, state) { writes++; if (fail) return false; return atomicWrite(file, state); },
-  } });
+  let fail = false,
+    writes = 0;
+  const f = await fixture(t, {
+    ctx: {
+      writeDeviceState(file, state) {
+        writes++;
+        if (fail) return false;
+        return atomicWrite(file, state);
+      },
+    },
+  });
   const old = f.server.getConnectionInfo();
   fail = true;
   f.time(old.pairExpiresAt);
   let first, second;
-  assert.doesNotThrow(() => { first = f.server.getConnectionInfo(); });
-  assert.doesNotThrow(() => { second = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    first = f.server.getConnectionInfo();
+  });
+  assert.doesNotThrow(() => {
+    second = f.server.getConnectionInfo();
+  });
   assert.notEqual(first.pairCode, old.pairCode);
   assert.ok(first.pairExpiresAt > old.pairExpiresAt);
   assert.deepEqual(second, first);
@@ -417,7 +576,9 @@ test("unpersisted pair codes reject old claims and defer new claims", async (t) 
   f.failDevices(true);
   f.time(old.pairExpiresAt);
   let fresh;
-  assert.doesNotThrow(() => { fresh = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    fresh = f.server.getConnectionInfo();
+  });
   const rejected = f.pair(old.pairCode);
   const deferred = f.pair(fresh.pairCode, 2);
   assert.equal(rejected.code, 4004);
@@ -431,23 +592,34 @@ test("unpersisted pair codes reject old claims and defer new claims", async (t) 
 test("manual pair code refresh preserves live codes and leaves no retry after write failure", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   const error = Object.assign(new Error("/Users/secret/x"), { code: "EACCES", syscall: "open" });
-  let fail = false, writes = 0;
-  const f = await fixture(t, { ctx: {
-    writeDeviceState(file, state) { writes++; if (fail) throw error; return atomicWrite(file, state); },
-  } });
+  let fail = false,
+    writes = 0;
+  const f = await fixture(t, {
+    ctx: {
+      writeDeviceState(file, state) {
+        writes++;
+        if (fail) throw error;
+        return atomicWrite(file, state);
+      },
+    },
+  });
   const old = f.server.getConnectionInfo();
   const disk = f.read();
   fail = true;
-  assert.throws(() => f.server.refreshPairCode(), (err) => err === error);
+  assert.throws(
+    () => f.server.refreshPairCode(),
+    (err) => err === error
+  );
   assert.deepEqual(f.server.getConnectionInfo(), old);
   assert.deepEqual(f.read(), disk);
   const afterFailure = writes;
   fail = false;
   t.mock.timers.tick(60000);
   assert.equal(writes, afterFailure);
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (manual pair code refresh): EACCES/open",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write failed")),
+    ["[mobile-preview] device store write failed (manual pair code refresh): EACCES/open"]
+  );
 });
 
 test("a rejected pair code write logs its failure kind", async (t) => {
@@ -455,87 +627,122 @@ test("a rejected pair code write logs its failure kind", async (t) => {
   f.failDevices(true);
   f.time(f.server.getConnectionInfo().pairExpiresAt);
   assert.doesNotThrow(() => f.server.getConnectionInfo());
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (pair code rotation): write-rejected",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write failed")),
+    ["[mobile-preview] device store write failed (pair code rotation): write-rejected"]
+  );
 });
 
 test("pair code write logs omit private paths and count deduplicated timer failures", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   let fail = false;
-  const f = await fixture(t, { ctx: {
-    writeDeviceState(file, state) {
-      if (fail) throw Object.assign(new Error("/Users/secret/x"), { code: "EACCES", syscall: "open" });
-      return atomicWrite(file, state);
+  const f = await fixture(t, {
+    ctx: {
+      writeDeviceState(file, state) {
+        if (fail)
+          throw Object.assign(new Error("/Users/secret/x"), { code: "EACCES", syscall: "open" });
+        return atomicWrite(file, state);
+      },
     },
-  } });
+  });
   fail = true;
   f.time(f.server.getConnectionInfo().pairExpiresAt);
   assert.doesNotThrow(() => f.server.getConnectionInfo());
   assert.doesNotThrow(() => t.mock.timers.tick(60000));
   assert.doesNotThrow(() => t.mock.timers.tick(60000));
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (pair code rotation): EACCES/open",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write failed")),
+    ["[mobile-preview] device store write failed (pair code rotation): EACCES/open"]
+  );
   assert.equal(f.logs.join("\n").includes("/Users/secret"), false);
   fail = false;
   t.mock.timers.tick(60000);
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write recovered")), [
-    "[mobile-preview] device store write recovered after 3 failed writes",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write recovered")),
+    ["[mobile-preview] device store write recovered after 3 failed writes"]
+  );
 });
 
 test("write failure deduplication spans contexts, reports changed kinds and resets on recovery", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   let error = null;
-  const f = await fixture(t, { ctx: {
-    writeDeviceState(file, state) { if (error) throw error; return atomicWrite(file, state); },
-  } });
+  const f = await fixture(t, {
+    ctx: {
+      writeDeviceState(file, state) {
+        if (error) throw error;
+        return atomicWrite(file, state);
+      },
+    },
+  });
   error = Object.assign(new Error("/Users/secret/x"), { code: "EACCES", syscall: "open" });
-  assert.throws(() => f.server.refreshPairCode(), (err) => err === error);
+  assert.throws(
+    () => f.server.refreshPairCode(),
+    (err) => err === error
+  );
   f.time(f.server.getConnectionInfo().pairExpiresAt);
   assert.doesNotThrow(() => f.server.getConnectionInfo());
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (manual pair code refresh): EACCES/open",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write failed")),
+    ["[mobile-preview] device store write failed (manual pair code refresh): EACCES/open"]
+  );
   error = Object.assign(new Error("/Users/secret/x"), { code: "ENOSPC", syscall: "write" });
   t.mock.timers.tick(60000);
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (manual pair code refresh): EACCES/open",
-    "[mobile-preview] device store write failed (retry): ENOSPC/write",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write failed")),
+    [
+      "[mobile-preview] device store write failed (manual pair code refresh): EACCES/open",
+      "[mobile-preview] device store write failed (retry): ENOSPC/write",
+    ]
+  );
   error = null;
   t.mock.timers.tick(60000);
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write recovered")), [
-    "[mobile-preview] device store write recovered after 3 failed writes",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write recovered")),
+    ["[mobile-preview] device store write recovered after 3 failed writes"]
+  );
   error = Object.assign(new Error("/Users/secret/x"), { code: "ENOSPC", syscall: "write" });
-  assert.throws(() => f.server.refreshPairCode(), (err) => err === error);
+  assert.throws(
+    () => f.server.refreshPairCode(),
+    (err) => err === error
+  );
   assert.equal(f.logs.filter((line) => line.includes("device store write failed")).length, 3);
-  assert.equal(f.logs.at(-1), "[mobile-preview] device store write failed (manual pair code refresh): ENOSPC/write");
+  assert.equal(
+    f.logs.at(-1),
+    "[mobile-preview] device store write failed (manual pair code refresh): ENOSPC/write"
+  );
 });
 
 test("a successful revoke persists a dirty pair code and recovers exactly one failed write", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
-  let fail = false, writes = 0;
-  const f = await fixture(t, { ctx: {
-    writeDeviceState(file, state) { writes++; if (fail) return false; return atomicWrite(file, state); },
-  } });
+  let fail = false,
+    writes = 0;
+  const f = await fixture(t, {
+    ctx: {
+      writeDeviceState(file, state) {
+        writes++;
+        if (fail) return false;
+        return atomicWrite(file, state);
+      },
+    },
+  });
   const pair = f.pair();
   const rotation = pair.rotation();
   const active = f.device(rotation.newToken);
   fail = true;
   f.time(f.server.getConnectionInfo().pairExpiresAt);
   let fresh;
-  assert.doesNotThrow(() => { fresh = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    fresh = f.server.getConnectionInfo();
+  });
   fail = false;
   assert.deepEqual(f.server.revokeDevice(rotation.deviceId), { mayHoldLegacy: false });
   assert.equal(pair.code, 1008);
   assert.equal(active.code, 1008);
   assert.deepEqual(f.read().pairing, { code: fresh.pairCode, expiresAt: fresh.pairExpiresAt });
-  assert.deepEqual(f.logs.filter((line) => line.includes("device store write recovered")), [
-    "[mobile-preview] device store write recovered after 1 failed writes",
-  ]);
+  assert.deepEqual(
+    f.logs.filter((line) => line.includes("device store write recovered")),
+    ["[mobile-preview] device store write recovered after 1 failed writes"]
+  );
   const afterCommit = writes;
   t.mock.timers.tick(60000);
   assert.equal(writes, afterCommit);
@@ -547,7 +754,9 @@ test("restarting with a dirty pair code never revives either previous display co
   f.failDevices(true);
   f.time(old.pairExpiresAt);
   let fresh;
-  assert.doesNotThrow(() => { fresh = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    fresh = f.server.getConnectionInfo();
+  });
   await f.server.cleanup();
   const again = await fixture(t, { dir: f.dir, time: old.pairExpiresAt, failDevices: true });
   const restarted = again.server.getConnectionInfo();
@@ -566,9 +775,13 @@ test("repeated expiry while dirty persists only the latest pair code", async (t)
   f.failDevices(true);
   f.time(old.pairExpiresAt);
   let first, latest;
-  assert.doesNotThrow(() => { first = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    first = f.server.getConnectionInfo();
+  });
   f.time(first.pairExpiresAt);
-  assert.doesNotThrow(() => { latest = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    latest = f.server.getConnectionInfo();
+  });
   assert.notEqual(latest.pairCode, first.pairCode);
   assert.notEqual(latest.pairCode, old.pairCode);
   assert.ok(latest.pairExpiresAt > first.pairExpiresAt);
@@ -584,16 +797,27 @@ test("paused stores rotate expired display codes without writing or accepting cl
   await f.server.cleanup();
   fs.writeFileSync(f.devicesPath, "broken");
   const io = Object.create(fs);
-  io.renameSync = (from, to) => { if (from === f.devicesPath) throw new Error("denied"); fs.renameSync(from, to); };
+  io.renameSync = (from, to) => {
+    if (from === f.devicesPath) throw new Error("denied");
+    fs.renameSync(from, to);
+  };
   let writes = 0;
-  const again = await fixture(t, { dir: f.dir, ctx: {
-    fs: io,
-    writeDeviceState() { writes++; return false; },
-  } });
+  const again = await fixture(t, {
+    dir: f.dir,
+    ctx: {
+      fs: io,
+      writeDeviceState() {
+        writes++;
+        return false;
+      },
+    },
+  });
   const old = again.server.getConnectionInfo();
   again.time(old.pairExpiresAt);
   let fresh;
-  assert.doesNotThrow(() => { fresh = again.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    fresh = again.server.getConnectionInfo();
+  });
   assert.notEqual(fresh.pairCode, old.pairCode);
   assert.ok(fresh.pairExpiresAt > old.pairExpiresAt);
   assert.deepEqual(again.server.getConnectionInfo(), fresh);
@@ -603,9 +827,10 @@ test("paused stores rotate expired display codes without writing or accepting cl
   assert.equal(pair.code, 4003);
   assert.equal(pair.rotation(), undefined);
   assert.equal(fs.readFileSync(f.devicesPath, "utf8"), "broken");
-  assert.deepEqual(again.logs.filter((line) => line.includes("device store write failed")), [
-    "[mobile-preview] device store write failed (pair code rotation): paused",
-  ]);
+  assert.deepEqual(
+    again.logs.filter((line) => line.includes("device store write failed")),
+    ["[mobile-preview] device store write failed (pair code rotation): paused"]
+  );
   assert.equal(again.logs.join("\n").includes("write-rejected"), false);
 });
 
@@ -615,38 +840,60 @@ test("startup write failure safely initializes logging before retries and recove
   const old = f.server.getConnectionInfo();
   await f.server.cleanup();
   let fail = true;
-  const again = await fixture(t, { dir: f.dir, time: old.pairExpiresAt, ctx: {
-    writeDeviceState(file, state) {
-      if (fail) throw Object.assign(new Error("/Users/secret/x"), { code: "EACCES", syscall: "open" });
-      return atomicWrite(file, state);
+  const again = await fixture(t, {
+    dir: f.dir,
+    time: old.pairExpiresAt,
+    ctx: {
+      writeDeviceState(file, state) {
+        if (fail)
+          throw Object.assign(new Error("/Users/secret/x"), { code: "EACCES", syscall: "open" });
+        return atomicWrite(file, state);
+      },
     },
-  } });
+  });
   let fresh;
-  assert.doesNotThrow(() => { fresh = again.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    fresh = again.server.getConnectionInfo();
+  });
   const failed = "[mobile-preview] device store write failed (retry): EACCES/open";
-  assert.deepEqual(again.logs.filter((line) => line.includes("device store write failed")), [failed]);
+  assert.deepEqual(
+    again.logs.filter((line) => line.includes("device store write failed")),
+    [failed]
+  );
   t.mock.timers.tick(60000);
   t.mock.timers.tick(60000);
-  assert.deepEqual(again.logs.filter((line) => line.includes("device store write failed")), [failed]);
+  assert.deepEqual(
+    again.logs.filter((line) => line.includes("device store write failed")),
+    [failed]
+  );
   assert.equal(again.read().pairing.code, old.pairCode);
   fail = false;
   t.mock.timers.tick(60000);
   assert.deepEqual(again.read().pairing, { code: fresh.pairCode, expiresAt: fresh.pairExpiresAt });
-  assert.deepEqual(again.logs.filter((line) => line.includes("device store write recovered")), [
-    "[mobile-preview] device store write recovered after 3 failed writes",
-  ]);
+  assert.deepEqual(
+    again.logs.filter((line) => line.includes("device store write recovered")),
+    ["[mobile-preview] device store write recovered after 3 failed writes"]
+  );
 });
 
 test("throwing failure and recovery logs preserve rotation, revoke results and disconnections", async (t) => {
-  let fail = false, logThrows = false, failedLogs = 0, recoveredLogs = 0;
-  const f = await fixture(t, { ctx: {
-    log(line) {
-      if (line.includes("device store write failed")) failedLogs++;
-      if (line.includes("device store write recovered")) recoveredLogs++;
-      if (logThrows) throw new Error("log unavailable");
+  let fail = false,
+    logThrows = false,
+    failedLogs = 0,
+    recoveredLogs = 0;
+  const f = await fixture(t, {
+    ctx: {
+      log(line) {
+        if (line.includes("device store write failed")) failedLogs++;
+        if (line.includes("device store write recovered")) recoveredLogs++;
+        if (logThrows) throw new Error("log unavailable");
+      },
+      writeDeviceState(file, state) {
+        if (fail) return false;
+        return atomicWrite(file, state);
+      },
     },
-    writeDeviceState(file, state) { if (fail) return false; return atomicWrite(file, state); },
-  } });
+  });
   const pair = f.pair();
   const rotation = pair.rotation();
   const active = f.device(rotation.newToken);
@@ -654,10 +901,14 @@ test("throwing failure and recovery logs preserve rotation, revoke results and d
   fail = true;
   f.time(f.server.getConnectionInfo().pairExpiresAt);
   let fresh, result;
-  assert.doesNotThrow(() => { fresh = f.server.getConnectionInfo(); });
+  assert.doesNotThrow(() => {
+    fresh = f.server.getConnectionInfo();
+  });
   assert.equal(failedLogs, 1);
   fail = false;
-  assert.doesNotThrow(() => { result = f.server.revokeDevice(rotation.deviceId); });
+  assert.doesNotThrow(() => {
+    result = f.server.revokeDevice(rotation.deviceId);
+  });
   assert.deepEqual(result, { mayHoldLegacy: false });
   assert.equal(recoveredLogs, 1);
   assert.equal(pair.code, 1008);
@@ -675,11 +926,16 @@ for (const failure of ["token", "devices"]) {
     f.failDevices(true);
     f.time(f.server.getConnectionInfo().pairExpiresAt);
     let memory;
-    assert.doesNotThrow(() => { memory = f.server.getConnectionInfo(); });
+    assert.doesNotThrow(() => {
+      memory = f.server.getConnectionInfo();
+    });
     const disk = f.read();
     const token = fs.readFileSync(f.tokenPath, "utf8");
     f.failToken(failure === "token");
-    assert.throws(() => f.server.resetMobileAccess(), (err) => err.legacyRevoked === (failure === "devices"));
+    assert.throws(
+      () => f.server.resetMobileAccess(),
+      (err) => err.legacyRevoked === (failure === "devices")
+    );
     assert.deepEqual(f.server.getConnectionInfo(), memory);
     assert.deepEqual(f.read(), disk);
     assert.equal(fs.readFileSync(f.tokenPath, "utf8") === token, failure === "token");
@@ -693,7 +949,8 @@ for (const failure of ["token", "devices"]) {
 
 test("pending devices never expire and same cid active pairing creates another device", async (t) => {
   const f = await fixture(t);
-  const a = f.pair().rotation(); f.device(a.newToken).close(1000);
+  const a = f.pair().rotation();
+  f.device(a.newToken).close(1000);
   f.pair().close(1000);
   f.time(1000000000000);
   assert.equal(f.read().devices.length, 2);
@@ -705,12 +962,28 @@ test("pending devices never expire and same cid active pairing creates another d
 test("pair capacity, no snapshots or broadcasts, timeout frees its separate four slots", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   let emit;
-  const f = await fixture(t, { permissionObservation: { subscribe(listener) { emit = listener; return () => {}; }, snapshot: () => ({}) } });
+  const f = await fixture(t, {
+    permissionObservation: {
+      subscribe(listener) {
+        emit = listener;
+        return () => {};
+      },
+      snapshot: () => ({}),
+    },
+  });
   const code = f.server.getConnectionInfo().pairCode;
   const pending = Array.from({ length: 4 }, () => f.pair(code));
   assert.equal(f.pair(code).code, 4003);
-  emit({ type: "replace", feature: { supported: true, enabled: true }, records: [{ secret: "hidden" }] });
-  for (const socket of pending) assert.deepEqual(socket.messages.map((m) => m.type), ["token_rotate"]);
+  emit({
+    type: "replace",
+    feature: { supported: true, enabled: true },
+    records: [{ secret: "hidden" }],
+  });
+  for (const socket of pending)
+    assert.deepEqual(
+      socket.messages.map((m) => m.type),
+      ["token_rotate"]
+    );
   t.mock.timers.tick(60000);
   for (const socket of pending) assert.equal(socket.code, 1000);
   assert.ok(f.pair(code).rotation());
@@ -765,14 +1038,20 @@ test("the WebSocket server caps client messages at 4096 bytes", async (t) => {
 for (const [name, reject] of [
   ["an invalid token", (f) => f.connect({ token: "invalid" })],
   ["a rejected pairing", (f) => f.connect({ pair: f.server.getConnectionInfo().pairCode })],
-  ["a full server", (f) => {
-    for (let n = 0; n < 10; n++) f.connect({ token: LEGACY });
-    return f.connect({ token: LEGACY });
-  }],
-  ["a closed server", async (f) => {
-    await f.server.cleanup();
-    return f.connect({ token: LEGACY });
-  }],
+  [
+    "a full server",
+    (f) => {
+      for (let n = 0; n < 10; n++) f.connect({ token: LEGACY });
+      return f.connect({ token: LEGACY });
+    },
+  ],
+  [
+    "a closed server",
+    async (f) => {
+      await f.server.cleanup();
+      return f.connect({ token: LEGACY });
+    },
+  ],
 ]) {
   test(`a connection rejected for ${name} survives a late socket error`, async (t) => {
     const f = await fixture(t);
@@ -785,7 +1064,10 @@ for (const [name, reject] of [
 // A masked client frame, as a browser writes it.
 function clientFrame(opcode, payload) {
   const mask = Buffer.from([1, 2, 3, 4]);
-  const size = payload.length < 126 ? [0x80 | payload.length] : [0x80 | 126, payload.length >> 8, payload.length & 0xff];
+  const size =
+    payload.length < 126
+      ? [0x80 | payload.length]
+      : [0x80 | 126, payload.length >> 8, payload.length & 0xff];
   const masked = Buffer.from(payload.map((byte, index) => byte ^ mask[index % 4]));
   return Buffer.concat([Buffer.from([0x80 | opcode, ...size, ...mask]), masked]);
 }
@@ -812,7 +1094,12 @@ for (const [name, frame] of [
     const f = await fixture(t);
     const uncaught = collectUncaught(t);
     // Server-side ws over an in-memory duplex: no port and no HTTP upgrade.
-    const wire = new Duplex({ read() {}, write(_chunk, _encoding, done) { done(); } });
+    const wire = new Duplex({
+      read() {},
+      write(_chunk, _encoding, done) {
+        done();
+      },
+    });
     const ws = new WebSocket(null, undefined, {});
     ws.setSocket(wire, Buffer.alloc(0), {
       allowSynchronousEvents: true,
@@ -835,25 +1122,36 @@ for (const [name, frame] of [
 }
 
 test("messages over 60 per window close 4003; ACK does not promote or revoke", async (t) => {
-  const f = await fixture(t); const x = f.legacy();
+  const f = await fixture(t);
+  const x = f.legacy();
   for (let n = 0; n < 60; n++) x.emit("message", JSON.stringify({ type: "token_rotate_ack" }));
-  assert.equal(x.code, undefined); assert.equal(f.read().devices[0].state, "pending");
-  x.emit("message", "{}"); assert.equal(x.code, 4003); assert.equal(x.reason, "rate-limit");
+  assert.equal(x.code, undefined);
+  assert.equal(f.read().devices[0].state, "pending");
+  x.emit("message", "{}");
+  assert.equal(x.code, 4003);
+  assert.equal(x.reason, "rate-limit");
 });
 
 test("revokeDevice persists before closing device and bound pairing connections", async (t) => {
   const f = await fixture(t);
-  const legacy = f.legacy(); const a = legacy.rotation();
+  const legacy = f.legacy();
+  const a = legacy.rotation();
   const x = f.device(a.newToken);
   f.failDevices(true);
-  assert.throws(() => f.server.revokeDevice(a.deviceId), (e) => e.legacyRevoked === false);
-  assert.equal(x.code, undefined); assert.equal(f.read().devices.length, 1);
+  assert.throws(
+    () => f.server.revokeDevice(a.deviceId),
+    (e) => e.legacyRevoked === false
+  );
+  assert.equal(x.code, undefined);
+  assert.equal(f.read().devices.length, 1);
   f.failDevices(false);
   assert.deepEqual(f.server.revokeDevice(a.deviceId), { mayHoldLegacy: true });
-  assert.equal(x.code, 1008); assert.equal(legacy.code, undefined);
+  assert.equal(x.code, 1008);
+  assert.equal(legacy.code, undefined);
   assert.equal(f.device(a.newToken).code, 1008);
   const code = f.server.getConnectionInfo().pairCode;
-  const pending = f.pair(code); const b = pending.rotation();
+  const pending = f.pair(code);
+  const b = pending.rotation();
   assert.deepEqual(f.server.revokeDevice(b.deviceId), { mayHoldLegacy: false });
   assert.equal(pending.code, 1008);
   await f.server.cleanup();
@@ -866,15 +1164,22 @@ for (const reset of [false, true]) {
   for (const failure of ["token", "devices", "none"]) {
     test(`${reset ? "reset" : "revokeLegacy"}: ${failure} write failure, live connections and reconstructed state`, async (t) => {
       const f = await fixture(t);
-      const migrating = f.legacy(); const a = migrating.rotation(); const x = f.device(a.newToken);
-      const pending = f.pair(); const b = pending.rotation();
-      f.failToken(failure === "token"); f.failDevices(failure === "devices");
-      const run = () => reset ? f.server.resetMobileAccess() : f.server.revokeLegacy();
-      if (failure !== "none") assert.throws(run, (err) => err.legacyRevoked === (failure === "devices")); else run();
+      const migrating = f.legacy();
+      const a = migrating.rotation();
+      const x = f.device(a.newToken);
+      const pending = f.pair();
+      const b = pending.rotation();
+      f.failToken(failure === "token");
+      f.failDevices(failure === "devices");
+      const run = () => (reset ? f.server.resetMobileAccess() : f.server.revokeLegacy());
+      if (failure !== "none")
+        assert.throws(run, (err) => err.legacyRevoked === (failure === "devices"));
+      else run();
       assert.equal(migrating.code, failure === "token" ? undefined : 1008);
       assert.equal(x.code, reset && failure === "none" ? 1008 : undefined);
       assert.equal(pending.code, reset && failure === "none" ? 1008 : undefined);
-      if (failure !== "token") assert.equal(f.device(JSON.parse(fs.readFileSync(f.tokenPath, "utf8")).token).code, 1008);
+      if (failure !== "token")
+        assert.equal(f.device(JSON.parse(fs.readFileSync(f.tokenPath, "utf8")).token).code, 1008);
       assert.equal(f.device(LEGACY).code, failure === "token" ? undefined : 1008);
       await f.server.cleanup();
       const again = await fixture(t, { dir: f.dir });
@@ -888,56 +1193,84 @@ for (const reset of [false, true]) {
 test("grace is persisted indefinitely, retries after failure, and survives partial reset followed by downgrade", async (t) => {
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout"] });
   let fail = true;
-  const f = await fixture(t, { previous: PREVIOUS, graceUntil: 1001000, ctx: {
-    writeDeviceState(file, state) { if (fail) return false; return atomicWrite(file, state); },
-  } });
+  const f = await fixture(t, {
+    previous: PREVIOUS,
+    graceUntil: 1001000,
+    ctx: {
+      writeDeviceState(file, state) {
+        if (fail) return false;
+        return atomicWrite(file, state);
+      },
+    },
+  });
   checkSnapshot(f.device(PREVIOUS, ""));
-  fail = false; t.mock.timers.tick(60000);
+  fail = false;
+  t.mock.timers.tick(60000);
   assert.deepEqual(f.read().legacy.graceHashes, [hash(PREVIOUS)]);
   await f.server.cleanup();
   const afterGrace = await fixture(t, { dir: f.dir, time: 2000000 });
   checkSnapshot(afterGrace.device(PREVIOUS, ""));
-  const a = afterGrace.legacy().rotation(); afterGrace.device(a.newToken);
+  const a = afterGrace.legacy().rotation();
+  afterGrace.device(a.newToken);
   afterGrace.failDevices(true);
-  assert.throws(() => afterGrace.server.resetMobileAccess(), (e) => e.legacyRevoked);
+  assert.throws(
+    () => afterGrace.server.resetMobileAccess(),
+    (e) => e.legacyRevoked
+  );
   await afterGrace.server.cleanup();
   const partial = await fixture(t, { dir: f.dir, time: 2000000 });
-  assert.equal(partial.device(LEGACY).code, 1008); assert.equal(partial.device(PREVIOUS).code, 1008);
+  assert.equal(partial.device(LEGACY).code, 1008);
+  assert.equal(partial.device(PREVIOUS).code, 1008);
   checkSnapshot(partial.device(a.newToken));
   await partial.server.cleanup();
-  atomicWrite(f.tokenPath, { token: "c".repeat(32), previous: "d".repeat(32), graceUntil: 4000000 });
+  atomicWrite(f.tokenPath, {
+    token: "c".repeat(32),
+    previous: "d".repeat(32),
+    graceUntil: 4000000,
+  });
   const upgraded = await fixture(t, { dir: f.dir, time: 3000000 });
-  checkSnapshot(upgraded.device("c".repeat(32), "")); checkSnapshot(upgraded.device("d".repeat(32), ""));
+  checkSnapshot(upgraded.device("c".repeat(32), ""));
+  checkSnapshot(upgraded.device("d".repeat(32), ""));
   assert.equal(upgraded.device(LEGACY).code, 1008);
 });
 
 test("grace never persisted before restart expires at its original deadline", async (t) => {
   const f = await fixture(t, { previous: PREVIOUS, graceUntil: 1001000, failDevices: true });
-  checkSnapshot(f.device(PREVIOUS, "")); await f.server.cleanup();
+  checkSnapshot(f.device(PREVIOUS, ""));
+  await f.server.cleanup();
   const again = await fixture(t, { dir: f.dir, time: 2000000 });
-  assert.equal(again.device(PREVIOUS).code, 1008); checkSnapshot(again.device(LEGACY, ""));
+  assert.equal(again.device(PREVIOUS).code, 1008);
+  checkSnapshot(again.device(LEGACY, ""));
 });
 
 test("corrupt and unknown-version files are preserved byte for byte without authorizing devices", async (t) => {
   for (const bytes of ["{broken", '{"version":99}']) {
     const f = await fixture(t);
-    const a = f.legacy().rotation(); await f.server.cleanup();
+    const a = f.legacy().rotation();
+    await f.server.cleanup();
     fs.writeFileSync(f.devicesPath, bytes);
     const again = await fixture(t, { dir: f.dir });
     assert.equal(fs.readFileSync(f.devicesPath + ".corrupt-1000000", "utf8"), bytes);
     assert.deepEqual(again.read().devices, []);
-    assert.equal(again.device(a.newToken).code, 1008); checkSnapshot(again.device(LEGACY, ""));
+    assert.equal(again.device(a.newToken).code, 1008);
+    checkSnapshot(again.device(LEGACY, ""));
     await again.server.cleanup();
   }
 });
 
 test("failed corrupt-file rename preserves original, pauses device writes, keeps legacy data", async (t) => {
-  const f = await fixture(t); await f.server.cleanup();
+  const f = await fixture(t);
+  await f.server.cleanup();
   fs.writeFileSync(f.devicesPath, "broken");
   const io = Object.create(fs);
-  io.renameSync = (from, to) => { if (from === f.devicesPath) throw new Error("denied"); fs.renameSync(from, to); };
+  io.renameSync = (from, to) => {
+    if (from === f.devicesPath) throw new Error("denied");
+    fs.renameSync(from, to);
+  };
   const again = await fixture(t, { dir: f.dir, ctx: { fs: io } });
-  const legacy = again.legacy(); checkSnapshot(legacy); assert.equal(legacy.rotation(), undefined);
+  const legacy = again.legacy();
+  checkSnapshot(legacy);
+  assert.equal(legacy.rotation(), undefined);
   assert.equal(again.pair().code, 4003);
   assert.equal(fs.readFileSync(f.devicesPath, "utf8"), "broken");
 });
@@ -946,38 +1279,65 @@ test("private atomic files fsync before rename; failed write removes unique temp
   const f = await fixture(t);
   if (process.platform !== "win32") {
     fs.chmodSync(f.tokenPath, 0o644);
-    await f.server.cleanup(); const again = await fixture(t, { dir: f.dir });
+    await f.server.cleanup();
+    const again = await fixture(t, { dir: f.dir });
     assert.equal(fs.statSync(f.tokenPath).mode & 0o777, 0o600);
     again.server.resetMobileAccess();
-    for (const file of [f.tokenPath, f.devicesPath]) assert.equal(fs.statSync(file).mode & 0o777, 0o600);
+    for (const file of [f.tokenPath, f.devicesPath])
+      assert.equal(fs.statSync(file).mode & 0o777, 0o600);
   }
   const calls = [];
   const io = Object.create(fs);
-  io.openSync = (file, flags, mode) => { calls.push(["open", file, mode]); return fs.openSync(file, flags, mode); };
-  io.fsyncSync = (fd) => { calls.push(["fsync"]); fs.fsyncSync(fd); };
-  io.renameSync = (from, to) => { calls.push(["rename"]); fs.renameSync(from, to); };
+  io.openSync = (filePath, flags, mode) => {
+    calls.push(["open", filePath, mode]);
+    return fs.openSync(filePath, flags, mode);
+  };
+  io.fsyncSync = (fd) => {
+    calls.push(["fsync"]);
+    fs.fsyncSync(fd);
+  };
+  io.renameSync = (from, to) => {
+    calls.push(["rename"]);
+    fs.renameSync(from, to);
+  };
   const file = path.join(f.dir, "atomic.json");
-  atomicWrite(file, {}, io); atomicWrite(file, {}, io);
-  assert.deepEqual(calls.map((c) => c[0]), ["open", "fsync", "rename", "open", "fsync", "rename"]);
-  assert.notEqual(calls[0][1], calls[3][1]); assert.equal(calls[0][2], 0o600);
-  io.renameSync = () => { throw new Error("denied"); };
+  atomicWrite(file, {}, io);
+  atomicWrite(file, {}, io);
+  assert.deepEqual(
+    calls.map((c) => c[0]),
+    ["open", "fsync", "rename", "open", "fsync", "rename"]
+  );
+  assert.notEqual(calls[0][1], calls[3][1]);
+  assert.equal(calls[0][2], 0o600);
+  io.renameSync = () => {
+    throw new Error("denied");
+  };
   assert.throws(() => atomicWrite(file, { changed: true }, io), /denied/);
   assert.deepEqual(JSON.parse(fs.readFileSync(file)), {});
-  assert.equal(fs.readdirSync(f.dir).some((entry) => entry.endsWith(".tmp")), false);
+  assert.equal(
+    fs.readdirSync(f.dir).some((entry) => entry.endsWith(".tmp")),
+    false
+  );
 });
 
 test("connection info is private to desktop; logs omit credentials, staged, pairing code and cid", async (t) => {
-  const f = await fixture(t); const info = f.server.getConnectionInfo(); const x = f.pair();
-  x.close(1000); f.device(x.rotation().newToken);
+  const f = await fixture(t);
+  const info = f.server.getConnectionInfo();
+  const x = f.pair();
+  x.close(1000);
+  f.device(x.rotation().newToken);
   f.legacy().emit("message", JSON.stringify({ type: "token_rotate_ack" }));
   assert.deepEqual(Object.keys(f.publicInfo()).sort(), ["lanIp", "port", "status"]);
-  assert.equal(info.token, undefined); assert.ok(info.pairUrl.includes("?pair="));
-  for (const secret of [LEGACY, x.rotation().newToken, info.pairCode, cid()]) assert.equal(f.logs.join("\n").includes(secret), false);
+  assert.equal(info.token, undefined);
+  assert.ok(info.pairUrl.includes("?pair="));
+  for (const secret of [LEGACY, x.rotation().newToken, info.pairCode, cid()])
+    assert.equal(f.logs.join("\n").includes(secret), false);
 });
 
 test("migration prefers a pending pair for the cid even when an older device is active", async (t) => {
   const f = await fixture(t);
-  const first = f.pair().rotation(); f.device(first.newToken).close(1000);
+  const first = f.pair().rotation();
+  f.device(first.newToken).close(1000);
   const pending = f.pair().rotation();
   sameRotation(f.legacy().rotation(), pending);
   assert.equal(f.read().devices.length, 2);
@@ -985,14 +1345,17 @@ test("migration prefers a pending pair for the cid even when an older device is 
 
 test("staged device token is replayed unchanged on reconnect and restart; revocation removes A and B", async (t) => {
   const f = await fixture(t);
-  const a = f.legacy().rotation(); f.device(a.newToken).close(1000);
-  f.time(1002000); const b = f.device(a.newToken).rotation();
+  const a = f.legacy().rotation();
+  f.device(a.newToken).close(1000);
+  f.time(1002000);
+  const b = f.device(a.newToken).rotation();
   sameRotation(f.device(a.newToken).rotation(), b);
   await f.server.cleanup();
   const again = await fixture(t, { dir: f.dir, time: 9000000 });
   sameRotation(again.device(a.newToken).rotation(), b);
   again.server.revokeDevice(a.deviceId);
-  assert.equal(again.device(a.newToken).code, 1008); assert.equal(again.device(b.newToken).code, 1008);
+  assert.equal(again.device(a.newToken).code, 1008);
+  assert.equal(again.device(b.newToken).code, 1008);
 });
 
 test("lowercase/hyphenated pairing input normalizes without changing the bound token", async (t) => {
@@ -1004,32 +1367,56 @@ test("lowercase/hyphenated pairing input normalizes without changing the bound t
 
 test("lastSeen remains in memory and flushes at most once per ten minutes with another device write", async (t) => {
   const f = await fixture(t);
-  const a = f.legacy().rotation(); f.device(a.newToken).close(1000);
-  f.time(1001000); f.device(a.newToken).close(1000); f.server.refreshPairCode();
+  const a = f.legacy().rotation();
+  f.device(a.newToken).close(1000);
+  f.time(1001000);
+  f.device(a.newToken).close(1000);
+  f.server.refreshPairCode();
   assert.equal(f.read().devices[0].lastSeenAt, 1000000);
-  f.time(1601000); f.device(a.newToken).close(1000); f.server.refreshPairCode();
+  f.time(1601000);
+  f.device(a.newToken).close(1000);
+  f.server.refreshPairCode();
   assert.equal(f.read().devices[0].lastSeenAt, 1601000);
-  f.time(1602000); f.device(a.newToken).close(1000); f.server.refreshPairCode();
+  f.time(1602000);
+  f.device(a.newToken).close(1000);
+  f.server.refreshPairCode();
   assert.equal(f.read().devices[0].lastSeenAt, 1601000);
 });
 
 test("startup reads both files before repairing corruption or merging state", async (t) => {
-  const f = await fixture(t); await f.server.cleanup(); fs.writeFileSync(f.devicesPath, "broken");
-  const events = [], io = Object.create(fs);
-  io.readFileSync = (file, ...args) => { events.push(["read", file]); return fs.readFileSync(file, ...args); };
-  io.renameSync = (from, to) => { events.push(["rename", from]); fs.renameSync(from, to); };
+  const f = await fixture(t);
+  await f.server.cleanup();
+  fs.writeFileSync(f.devicesPath, "broken");
+  const events = [],
+    io = Object.create(fs);
+  io.readFileSync = (file, ...args) => {
+    events.push(["read", file]);
+    return fs.readFileSync(file, ...args);
+  };
+  io.renameSync = (from, to) => {
+    events.push(["rename", from]);
+    fs.renameSync(from, to);
+  };
   await fixture(t, { dir: f.dir, ctx: { fs: io } });
-  assert.deepEqual(events.slice(0, 3), [["read", f.devicesPath], ["read", f.tokenPath], ["rename", f.devicesPath]]);
+  assert.deepEqual(events.slice(0, 3), [
+    ["read", f.devicesPath],
+    ["read", f.tokenPath],
+    ["rename", f.devicesPath],
+  ]);
 });
 
 test("pair ACK is informational and pairing sockets use the same 4003 message limit", async (t) => {
-  const f = await fixture(t); const pair = f.pair(); const before = f.read();
+  const f = await fixture(t);
+  const pair = f.pair();
+  const before = f.read();
   for (let n = 0; n < 60; n++) pair.emit("message", JSON.stringify({ type: "token_rotate_ack" }));
-  assert.equal(pair.code, undefined); assert.deepEqual(f.read(), before);
+  assert.equal(pair.code, undefined);
+  assert.deepEqual(f.read(), before);
   assert.ok(f.logs.some((line) => line.includes("token_rotate_ack")));
-  pair.emit("message", "{}"); assert.equal(pair.code, 4003); assert.equal(pair.reason, "rate-limit");
+  pair.emit("message", "{}");
+  assert.equal(pair.code, 4003);
+  assert.equal(pair.reason, "rate-limit");
 });
-
 
 test("revoking a pending migration keeps its legacy-authenticated socket usable", async (t) => {
   const f = await fixture(t);
@@ -1054,7 +1441,8 @@ test("index responses substitute the package version while other assets stay byt
     const result = await f.staticResponse(route);
     assert.equal(result.status, 200);
     assert.equal(result.body.includes("__CLAWD_APP_VERSION__"), false);
-    for (const asset of ["app.js", "icons.js", "style.css"]) assert.ok(result.body.includes(`/mobile/${asset}?v=${version}`));
+    for (const asset of ["app.js", "icons.js", "style.css"])
+      assert.ok(result.body.includes(`/mobile/${asset}?v=${version}`));
   }
   const js = await f.staticResponse("/mobile/app.js?v=ignored");
   assert.equal(js.body, fs.readFileSync(path.join(__dirname, "../pwa/app.js"), "utf8"));
@@ -1067,7 +1455,6 @@ test("mobile server and device store expose no plaintext-token getter", async (t
   const store = createMobileDeviceStore({ tokenPath: f.tokenPath, now: () => 1000000, log() {} });
   assert.equal("getLegacyToken" in store, false);
 });
-
 
 for (const field of ["legacy", "pairing", "device", "duplicate"]) {
   test(`startup rejects invalid ${field} state while retaining legacy access`, async (t) => {

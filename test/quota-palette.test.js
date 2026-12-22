@@ -17,22 +17,27 @@ const path = require("node:path");
 
 const quotaRingHtml = fs.readFileSync(path.join(__dirname, "..", "src", "quota-ring.html"), "utf8");
 const dashboardHtml = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard.html"), "utf8");
-const quotaRingRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "quota-ring-renderer.js"), "utf8");
-const dashboardRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8");
+const quotaRingRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "quota-ring-renderer.js"),
+  "utf8"
+);
+const dashboardRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "dashboard-renderer.js"),
+  "utf8"
+);
 
 const PROVIDERS = ["claude", "codex", "antigravity", "kimi"];
 const SLOTS = ["outer", "inner"];
 // DeepSeek uses a softer blue to avoid a harsh coin. It deliberately sits near
 // Claude weekly and Kimi 5h; its single ring, whale and money readout distinguish
 // it from their dual rings and percentage readouts. Other pairs keep the floor.
-const CLOSE_HUE_EXCEPTIONS = new Set([
-  "claude-inner|deepseek-outer",
-  "deepseek-outer|kimi-outer",
-]);
+const CLOSE_HUE_EXCEPTIONS = new Set(["claude-inner|deepseek-outer", "deepseek-outer|kimi-outer"]);
 
 function tokens(source, prefix) {
   const found = {};
-  for (const match of source.matchAll(new RegExp(`${prefix}([a-z]+)-(outer|inner):\\s*(#[0-9a-fA-F]{6})`, "g"))) {
+  for (const match of source.matchAll(
+    new RegExp(`${prefix}([a-z]+)-(outer|inner):\\s*(#[0-9a-fA-F]{6})`, "g")
+  )) {
     found[`${match[1]}-${match[2]}`] = match[3].toLowerCase();
   }
   return found;
@@ -74,12 +79,15 @@ describe("quota palette mirror across Orbit and Dashboard", () => {
         assert.ok(ring[name], `quota-ring.html is missing --id-${name}`);
         assert.ok(dash[name], `dashboard.html is missing --id-${name}`);
         assert.strictEqual(
-          dash[name], ring[name],
+          dash[name],
+          ring[name],
           `--id-${name} diverged: ring ${ring[name]} vs dashboard ${dash[name]}`
         );
         assert.match(
           dashboardHtml,
-          new RegExp(`\\.quota-bar-fill\\.pv-${provider}Quota\\.rg-${slot}\\s*\\{[^}]*var\\(--id-${name}\\)`),
+          new RegExp(
+            `\\.quota-bar-fill\\.pv-${provider}Quota\\.rg-${slot}\\s*\\{[^}]*var\\(--id-${name}\\)`
+          ),
           `dashboard.html has no bar rule painting ${provider}/${slot} in its identity hue`
         );
         assert.match(
@@ -107,11 +115,15 @@ describe("quota palette mirror across Orbit and Dashboard", () => {
     assert.strictEqual(new Set(values).size, values.length, "two rings share one exact color");
     for (const provider of PROVIDERS) {
       assert.notStrictEqual(
-        ring[`${provider}-outer`], ring[`${provider}-inner`],
+        ring[`${provider}-outer`],
+        ring[`${provider}-inner`],
         `${provider} paints its outer and inner rings the same color`
       );
       // Same family, still tellable apart: the pair stays at least 25° apart.
-      const gap = hueDistance(hexToHue(ring[`${provider}-outer`]), hexToHue(ring[`${provider}-inner`]));
+      const gap = hueDistance(
+        hexToHue(ring[`${provider}-outer`]),
+        hexToHue(ring[`${provider}-inner`])
+      );
       assert.ok(gap >= 25, `${provider}'s window hues are only ${gap.toFixed(1)}° apart`);
     }
     // Cross-provider floor. 10° legalizes the tightest pre-existing pair
@@ -150,7 +162,10 @@ describe("quota palette mirror across Orbit and Dashboard", () => {
     assert.match(dashboardRenderer, /function quotaSeverityClass\(usedPercent\)/);
     // The bar carries the same classes the coin uses: provider, logical
     // window, severity.
-    assert.match(dashboardRenderer, /`quota-bar-fill pv-\$\{providerKey\} rg-\$\{ringSlot\} \$\{quotaSeverityClass/);
+    assert.match(
+      dashboardRenderer,
+      /`quota-bar-fill pv-\$\{providerKey\} rg-\$\{ringSlot\} \$\{quotaSeverityClass/
+    );
     assert.match(dashboardHtml, /\.quota-bar-fill\.sev-warn\s*\{[^}]*var\(--sev-warn\)/);
     assert.match(dashboardHtml, /\.quota-bar-fill\.sev-hot\s*\{[^}]*var\(--sev-hot\)/);
   });

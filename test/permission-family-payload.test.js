@@ -72,10 +72,12 @@ function buildPayload(entryOverrides) {
     createdAt: Date.now(),
     ...entryOverrides,
   };
-  permEntry.interaction = permEntry.interaction || classifyPermissionInteraction({
-    agentId: permEntry.agentId,
-    toolName: permEntry.toolName,
-  });
+  permEntry.interaction =
+    permEntry.interaction ||
+    classifyPermissionInteraction({
+      agentId: permEntry.agentId,
+      toolName: permEntry.toolName,
+    });
   return perm.buildPermissionBubblePayload(permEntry);
 }
 
@@ -145,13 +147,16 @@ describe("bubble-renderer family contract (static)", () => {
 
   it("renders the tool pill from the PascalCased tool name", () => {
     const branch = familyBranch();
-    assert.match(branch, /const displayName = rawName\.charAt\(0\)\.toUpperCase\(\) \+ rawName\.slice\(1\);/);
+    assert.match(
+      branch,
+      /const displayName = rawName\.charAt\(0\)\.toUpperCase\(\) \+ rawName\.slice\(1\);/
+    );
     assert.match(branch, /toolPill\.setAttribute\("data-tool", displayName\);/);
   });
 
   it("keeps the full detail-selection chain: filepath → command → url → familyPatterns → raw JSON", () => {
     const branch = familyBranch();
-    assert.match(branch, /detail = \[\.\.\.new Set\(input\.filepath\.split\(","\)/);
+    assert.match(branch, /detail = \[\s*\.\.\.new Set\(\s*input\.filepath\s*\.split\(","\)/);
     assert.match(branch, /detail = input\.command;/);
     assert.match(branch, /detail = input\.url;/);
     assert.match(branch, /Array\.isArray\(data\.familyPatterns\) && data\.familyPatterns\.length/);
@@ -163,13 +168,21 @@ describe("bubble-renderer family contract (static)", () => {
     const branch = familyBranch();
     assert.match(branch, /Array\.isArray\(data\.familyAlways\) && data\.familyAlways\.length > 0/);
     assert.match(branch, /const agentName = data\.familyDisplayName \|\| data\.familyAgentId;/);
-    assert.match(branch, /data\.familyV2 \? "alwaysAllowBlanketTitleV2" : "alwaysAllowBlanketTitle"/);
+    assert.match(
+      branch,
+      /data\.familyV2 \? "alwaysAllowBlanketTitleV2" : "alwaysAllowBlanketTitle"/
+    );
     assert.match(branch, /\{ agent: agentName \}/);
     assert.match(branch, /window\.bubbleAPI\.decide\("family-always"\)/);
   });
 
   it("carries no legacy per-agent references anywhere in the renderer", () => {
-    for (const legacy of ["data.isOpencode", "opencodeAlways", "opencodePatterns", '"opencode-always"']) {
+    for (const legacy of [
+      "data.isOpencode",
+      "opencodeAlways",
+      "opencodePatterns",
+      '"opencode-always"',
+    ]) {
       assert.strictEqual(source.includes(legacy), false, `legacy reference survived: ${legacy}`);
     }
   });
@@ -178,15 +191,29 @@ describe("bubble-renderer family contract (static)", () => {
     // The v1 tooltip promises a terminal restart revokes the rule; the v2 one
     // (kept in the host background service) must not. Both need a translation
     // in every supported language.
-    for (const [key, expectedCount] of [["alwaysAllowBlanketTitle", 2], ["alwaysAllowBlanketTitleV2", 3]]) {
-      const lines = source.split("\n").filter((l) => l.includes(`${key}:`));
-      assert.strictEqual(lines.length, SUPPORTED_LANGS.length,
-        `${key} must exist in exactly ${SUPPORTED_LANGS.length} supported languages`);
-      for (const line of lines) {
-        const occurrences = line.split("{agent}").length - 1;
-        assert.strictEqual(occurrences, expectedCount,
-          `${key} must use {agent} ${expectedCount} times: ${line.trim().slice(0, 60)}…`);
-        assert.strictEqual(/opencode/i.test(line), false, `${key} must not hardcode a product name`);
+    for (const [key, expectedCount] of [
+      ["alwaysAllowBlanketTitle", 2],
+      ["alwaysAllowBlanketTitleV2", 3],
+    ]) {
+      const matches = [...source.matchAll(new RegExp(`${key}:\\s*"([^"]+)"`, "g"))];
+      assert.strictEqual(
+        matches.length,
+        SUPPORTED_LANGS.length,
+        `${key} must exist in exactly ${SUPPORTED_LANGS.length} supported languages`
+      );
+      for (const match of matches) {
+        const value = match[1];
+        const occurrences = value.split("{agent}").length - 1;
+        assert.strictEqual(
+          occurrences,
+          expectedCount,
+          `${key} must use {agent} ${expectedCount} times: ${value.trim().slice(0, 60)}…`
+        );
+        assert.strictEqual(
+          /opencode/i.test(value),
+          false,
+          `${key} must not hardcode a product name`
+        );
       }
     }
   });
@@ -197,7 +224,9 @@ describe("bubble-renderer family contract (static)", () => {
     // String.replace, which would leave the second {agent} unsubstituted.
     const fnMatch = source.match(/function bubbleText\([\s\S]*?\n}/);
     assert.ok(fnMatch, "bubbleText not found");
-    assert.ok(fnMatch[0].includes(".split(") && fnMatch[0].includes(").join("),
-      "bubbleText must replace all placeholder occurrences (split/join)");
+    assert.ok(
+      fnMatch[0].includes(".split(") && fnMatch[0].includes(").join("),
+      "bubbleText must replace all placeholder occurrences (split/join)"
+    );
   });
 });

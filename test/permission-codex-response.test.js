@@ -11,14 +11,24 @@ function loadPermissionWithElectron(fakeElectron = null) {
   const originalLoad = Module._load;
   Module._load = function patchedLoad(request, parent, isMain) {
     if (request === "electron") {
-      return fakeElectron || {
-        BrowserWindow: Object.assign(class {}, { fromWebContents() { return null; } }),
-        globalShortcut: {
-          register() { return true; },
-          unregister() {},
-          isRegistered() { return false; },
-        },
-      };
+      return (
+        fakeElectron || {
+          BrowserWindow: Object.assign(class {}, {
+            fromWebContents() {
+              return null;
+            },
+          }),
+          globalShortcut: {
+            register() {
+              return true;
+            },
+            unregister() {},
+            isRegistered() {
+              return false;
+            },
+          },
+        }
+      );
     }
     return originalLoad.apply(this, arguments);
   };
@@ -33,12 +43,18 @@ function createCodexDecisionHarness() {
   const focusCalls = [];
   const fakeElectron = {
     BrowserWindow: Object.assign(class {}, {
-      fromWebContents(sender) { return sender && sender.__window ? sender.__window : null; },
+      fromWebContents(sender) {
+        return sender && sender.__window ? sender.__window : null;
+      },
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const initPermission = loadPermissionWithElectron(fakeElectron);
@@ -101,8 +117,12 @@ function createFakeBubble() {
         if (event === "permission-hide") bubble.hidden = true;
       },
     },
-    isDestroyed() { return this.destroyed; },
-    destroy() { this.destroyed = true; },
+    isDestroyed() {
+      return this.destroyed;
+    },
+    destroy() {
+      this.destroyed = true;
+    },
   };
   return bubble;
 }
@@ -132,7 +152,10 @@ describe("Codex permission response sanitizer", () => {
     const deny = JSON.parse(denyBody).hookSpecificOutput.decision;
 
     assert.deepStrictEqual(deny, { behavior: "deny", message: "Blocked" });
-    assert.strictEqual(permission.__test.buildCodexPermissionResponseBody({ behavior: "ask" }), "{}");
+    assert.strictEqual(
+      permission.__test.buildCodexPermissionResponseBody({ behavior: "ask" }),
+      "{}"
+    );
   });
 
   it("uses Codex-shaped Qwen responses while omitting unsupported fields", () => {
@@ -147,28 +170,41 @@ describe("Codex permission response sanitizer", () => {
     const parsed = JSON.parse(body);
 
     assert.deepStrictEqual(parsed.hookSpecificOutput.decision, { behavior: "allow" });
-    assert.strictEqual(permission.__test.buildQwenCodePermissionResponseBody({ behavior: "ask" }), "{}");
+    assert.strictEqual(
+      permission.__test.buildQwenCodePermissionResponseBody({ behavior: "ask" }),
+      "{}"
+    );
   });
 
   it("uses the same minimal ZCode decision union (allow bare, deny with message)", () => {
     const permission = loadPermissionWithElectron();
-    const allow = JSON.parse(permission.__test.buildZcodePermissionResponseBody({
-      behavior: "allow",
-      // ZCode's schema would accept these on the allow variant, but Clawd
-      // never rewrites input or permission rules — they must be omitted.
-      updatedInput: { command: "nope" },
-      permissionUpdates: [{ type: "addRules", behavior: "allow", rules: [] }],
-      updatedPermissions: [],
-    }));
+    const allow = JSON.parse(
+      permission.__test.buildZcodePermissionResponseBody({
+        behavior: "allow",
+        // ZCode's schema would accept these on the allow variant, but Clawd
+        // never rewrites input or permission rules — they must be omitted.
+        updatedInput: { command: "nope" },
+        permissionUpdates: [{ type: "addRules", behavior: "allow", rules: [] }],
+        updatedPermissions: [],
+      })
+    );
     assert.deepStrictEqual(allow.hookSpecificOutput, {
       hookEventName: "PermissionRequest",
       decision: { behavior: "allow" },
     });
 
-    const deny = JSON.parse(permission.__test.buildZcodePermissionResponseBody("deny", "Blocked by Clawd"));
-    assert.deepStrictEqual(deny.hookSpecificOutput.decision, { behavior: "deny", message: "Blocked by Clawd" });
+    const deny = JSON.parse(
+      permission.__test.buildZcodePermissionResponseBody("deny", "Blocked by Clawd")
+    );
+    assert.deepStrictEqual(deny.hookSpecificOutput.decision, {
+      behavior: "deny",
+      message: "Blocked by Clawd",
+    });
 
-    assert.strictEqual(permission.__test.buildZcodePermissionResponseBody({ behavior: "ask" }), "{}");
+    assert.strictEqual(
+      permission.__test.buildZcodePermissionResponseBody({ behavior: "ask" }),
+      "{}"
+    );
     assert.strictEqual(permission.__test.buildZcodePermissionResponseBody(null), "{}");
   });
 
@@ -178,10 +214,12 @@ describe("Codex permission response sanitizer", () => {
       questions: [{ question: "Proceed with restart?" }],
       answers: { "Proceed with restart?": "Restart now" },
     };
-    const allow = JSON.parse(permission.__test.buildZcodePermissionResponseBody({
-      behavior: "allow",
-      updatedInput: answer,
-    }));
+    const allow = JSON.parse(
+      permission.__test.buildZcodePermissionResponseBody({
+        behavior: "allow",
+        updatedInput: answer,
+      })
+    );
     assert.deepStrictEqual(allow.hookSpecificOutput.decision, {
       behavior: "allow",
       updatedInput: answer,
@@ -200,10 +238,12 @@ describe("Codex permission response sanitizer", () => {
       { questions: [{ question: "q" }], answers: { q: "x".repeat(70000) } },
       null,
     ]) {
-      const degraded = JSON.parse(permission.__test.buildZcodePermissionResponseBody({
-        behavior: "allow",
-        updatedInput,
-      }));
+      const degraded = JSON.parse(
+        permission.__test.buildZcodePermissionResponseBody({
+          behavior: "allow",
+          updatedInput,
+        })
+      );
       assert.deepStrictEqual(degraded.hookSpecificOutput.decision, { behavior: "allow" });
     }
   });
@@ -229,7 +269,10 @@ describe("Codex permission response sanitizer", () => {
       decision: "allow",
       allowTool: true,
     });
-    assert.strictEqual(permission.__test.buildAntigravityPermissionResponseBody({ decision: "maybe" }), "{}");
+    assert.strictEqual(
+      permission.__test.buildAntigravityPermissionResponseBody({ decision: "maybe" }),
+      "{}"
+    );
   });
 
   it("treats Codex deny-and-focus as immediate no-decision instead of hanging the socket", () => {
@@ -264,23 +307,25 @@ describe("Codex permission response sanitizer", () => {
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.writableEnded, true);
     assert.strictEqual(res.body, "");
-    assert.deepStrictEqual(focusCalls, [[
-      "codex:s1",
-      {
-        fallbackEntry: {
-          id: "codex:s1",
-          agentId: "codex",
-          sourcePid: 456,
-          cwd: "/repo",
-          agentPid: 456,
-          pidChain: [789, 456],
-          platform: "webui",
-          model: "gpt-5.4",
-          codexOriginator: "Codex Desktop",
-          codexSource: "vscode",
+    assert.deepStrictEqual(focusCalls, [
+      [
+        "codex:s1",
+        {
+          fallbackEntry: {
+            id: "codex:s1",
+            agentId: "codex",
+            sourcePid: 456,
+            cwd: "/repo",
+            agentPid: 456,
+            pidChain: [789, 456],
+            platform: "webui",
+            model: "gpt-5.4",
+            codexOriginator: "Codex Desktop",
+            codexSource: "vscode",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.strictEqual(api.pendingPermissions.length, 0);
   });
 
@@ -311,20 +356,22 @@ describe("Codex permission response sanitizer", () => {
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.body, "");
-    assert.deepStrictEqual(focusCalls, [[
-      "qwen-code:s1",
-      {
-        fallbackEntry: {
-          id: "qwen-code:s1",
-          agentId: "qwen-code",
-          sourcePid: 456,
-          cwd: "/repo",
-          agentPid: 456,
-          pidChain: [789, 456],
-          model: "qwen3-coder-plus",
+    assert.deepStrictEqual(focusCalls, [
+      [
+        "qwen-code:s1",
+        {
+          fallbackEntry: {
+            id: "qwen-code:s1",
+            agentId: "qwen-code",
+            sourcePid: 456,
+            cwd: "/repo",
+            agentPid: 456,
+            pidChain: [789, 456],
+            model: "qwen3-coder-plus",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.strictEqual(api.pendingPermissions.length, 0);
   });
 
@@ -351,10 +398,9 @@ describe("Codex permission response sanitizer", () => {
     // brings the terminal forward so the native approve/reject prompt is in view.
     api.handleDecide({ sender: { __window: bubble } }, "allow");
 
-    assert.deepStrictEqual(focusCalls, [[
-      "kimi-cli:s1",
-      { fallbackEntry: { id: "kimi-cli:s1", agentId: "kimi-cli" } },
-    ]]);
+    assert.deepStrictEqual(focusCalls, [
+      ["kimi-cli:s1", { fallbackEntry: { id: "kimi-cli:s1", agentId: "kimi-cli" } }],
+    ]);
     assert.strictEqual(bubble.hidden, true);
     assert.strictEqual(api.pendingPermissions.length, 0);
   });
@@ -442,20 +488,22 @@ describe("Codex permission response sanitizer", () => {
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.writableEnded, true);
     assert.strictEqual(res.body, "");
-    assert.deepStrictEqual(focusCalls, [[
-      "antigravity:s1",
-      {
-        fallbackEntry: {
-          id: "antigravity:s1",
-          agentId: "antigravity-cli",
-          sourcePid: 456,
-          cwd: "/repo",
-          agentPid: 456,
-          pidChain: [789, 456],
-          platform: "win32",
+    assert.deepStrictEqual(focusCalls, [
+      [
+        "antigravity:s1",
+        {
+          fallbackEntry: {
+            id: "antigravity:s1",
+            agentId: "antigravity-cli",
+            sourcePid: 456,
+            cwd: "/repo",
+            agentPid: 456,
+            pidChain: [789, 456],
+            platform: "win32",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.strictEqual(api.pendingPermissions.length, 0);
   });
 

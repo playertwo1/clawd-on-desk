@@ -65,7 +65,7 @@ function recordingFs(ranges, beforeRead = async () => {}) {
     async open(...args) {
       const fd = await fs.promises.open(...args);
       return {
-        stat: (...args) => fd.stat(...args),
+        stat: (...statArgs) => fd.stat(...statArgs),
         close: () => fd.close(),
         async read(buffer, offset, length, position) {
           await beforeRead({ position, length });
@@ -86,8 +86,14 @@ function postState(ctx, payload) {
       statusCode: null,
       headers: {},
       body: "",
-      writeHead(code, headers = {}) { this.statusCode = code; this.headers = headers; },
-      end(data) { if (data) this.body += String(data); resolve(this); },
+      writeHead(code, headers = {}) {
+        this.statusCode = code;
+        this.headers = headers;
+      },
+      end(data) {
+        if (data) this.body += String(data);
+        resolve(this);
+      },
     };
     handleStatePost(req, res, {
       ctx,
@@ -111,7 +117,9 @@ function postState(ctx, payload) {
 async function waitForTitle(state, title, rawSessionId = "qoder:fixture-session") {
   const deadline = Date.now() + 3000;
   while (Date.now() < deadline) {
-    const entry = state.buildSessionSnapshot().sessions.find((session) => session.rawSessionId === rawSessionId);
+    const entry = state
+      .buildSessionSnapshot()
+      .sessions.find((session) => session.rawSessionId === rawSessionId);
     if (entry && entry.sessionTitle === title) return entry;
     await new Promise((resolve) => setTimeout(resolve, 5));
   }
@@ -120,7 +128,9 @@ async function waitForTitle(state, title, rawSessionId = "qoder:fixture-session"
 
 function deferred() {
   let resolve;
-  const promise = new Promise((done) => { resolve = done; });
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
@@ -131,7 +141,10 @@ function createIntegration({ beforeRead, isEnabled = () => true, aliases = {} } 
   const readers = [];
   const tracker = createQoderSessionTitleTracker({
     fs: recordingFs([], beforeRead),
-    onScan: (scan) => { scans.push(scan); readers.shift()?.(scan); },
+    onScan: (scan) => {
+      scans.push(scan);
+      readers.shift()?.(scan);
+    },
   });
   const state = initState({
     lang: "en",
@@ -151,7 +164,11 @@ function createIntegration({ beforeRead, isEnabled = () => true, aliases = {} } 
     buildContextMenu: () => {},
     buildTrayMenu: () => {},
     pendingPermissions: [],
-    processKill: () => { const error = new Error("dead"); error.code = "ESRCH"; throw error; },
+    processKill: () => {
+      const error = new Error("dead");
+      error.code = "ESRCH";
+      throw error;
+    },
     getCursorScreenPoint: () => ({ x: 0, y: 0 }),
     getSessionAliases: () => aliases,
   });
@@ -175,18 +192,34 @@ function createIntegration({ beforeRead, isEnabled = () => true, aliases = {} } 
   };
 
   return {
-    state, runtime, ctx, tracker, scans,
+    state,
+    runtime,
+    ctx,
+    tracker,
+    scans,
     nextScan: () => new Promise((resolve) => readers.push(resolve)),
     post: (payload) => postState(ctx, payload),
-    cleanup: () => { runtime.cleanup(); state.cleanup(); },
+    cleanup: () => {
+      runtime.cleanup();
+      state.cleanup();
+    },
   };
 }
 
 function waitForOpen(ws, timeoutMs = 3000) {
   return new Promise((resolve, reject) => {
-    if (ws.readyState === WebSocket.OPEN) { resolve(); return; }
-    const timer = setTimeout(() => reject(new Error("Timeout waiting for mobile socket")), timeoutMs);
-    ws.once("open", () => { clearTimeout(timer); resolve(); });
+    if (ws.readyState === WebSocket.OPEN) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(
+      () => reject(new Error("Timeout waiting for mobile socket")),
+      timeoutMs
+    );
+    ws.once("open", () => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
 }
 
@@ -195,7 +228,11 @@ function waitForMessage(ws, type, timeoutMs = 5000) {
     const timer = setTimeout(() => reject(new Error(`Timeout waiting for ${type}`)), timeoutMs);
     const handler = (data) => {
       let message;
-      try { message = JSON.parse(data); } catch { return; }
+      try {
+        message = JSON.parse(data);
+      } catch {
+        return;
+      }
       if (message.type !== type) return;
       clearTimeout(timer);
       ws.off("message", handler);
@@ -218,11 +255,14 @@ describe("Qoder session title tracker", () => {
   it("reads the sanitized @qoder-ai/qodercli 1.1.9 fixture with custom-title precedence", async () => {
     const tracker = createQoderSessionTitleTracker({ chunkBytes: 37 });
     const fixture = path.join(__dirname, "fixtures", "qodercli-1.1.9-session-title.jsonl");
-    assert.strictEqual(await tracker.resolve({
-      event: "SessionStart",
-      sessionId: "qoder:fixture-session",
-      transcriptPath: fixture,
-    }), "Qoder native titles");
+    assert.strictEqual(
+      await tracker.resolve({
+        event: "SessionStart",
+        sessionId: "qoder:fixture-session",
+        transcriptPath: fixture,
+      }),
+      "Qoder native titles"
+    );
   });
 
   it("requires native string sessionId/title shapes and exact session isolation", async () => {
@@ -238,11 +278,14 @@ describe("Qoder session title tracker", () => {
       ];
       fs.writeFileSync(transcriptPath, `${lines.map(JSON.stringify).join("\n")}\n{broken-json\n`);
       const tracker = createQoderSessionTitleTracker({ chunkBytes: 41 });
-      assert.strictEqual(await tracker.resolve({
-        event: "UserPromptSubmit",
-        sessionId: "qoder:s1",
-        transcriptPath,
-      }), "Right session");
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "UserPromptSubmit",
+          sessionId: "qoder:s1",
+          transcriptPath,
+        }),
+        "Right session"
+      );
     });
   });
 
@@ -251,40 +294,64 @@ describe("Qoder session title tracker", () => {
       appendJsonLine(transcriptPath, { type: "ai-title", sessionId: "s1", aiTitle: "Generated" });
       appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "s1", customTitle: "" });
       const tracker = createQoderSessionTitleTracker();
-      assert.strictEqual(await tracker.resolve({
-        event: "Stop",
-        sessionId: "s1",
-        transcriptPath,
-      }), "Generated");
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "Stop",
+          sessionId: "s1",
+          transcriptPath,
+        }),
+        "Generated"
+      );
     });
   });
 
   it("keeps a middle rename monotonic after the transcript grows beyond 16 MiB", async () => {
     await withTempTranscript(async (transcriptPath) => {
-      appendJsonLine(transcriptPath, { type: "ai-title", sessionId: "s1", aiTitle: "Old head title" });
+      appendJsonLine(transcriptPath, {
+        type: "ai-title",
+        sessionId: "s1",
+        aiTitle: "Old head title",
+      });
       appendFiller(transcriptPath, 8.5 * 1024 * 1024);
       const tracker = createQoderSessionTitleTracker();
-      assert.strictEqual(await tracker.resolve({
-        event: "Stop",
-        sessionId: "s1",
-        transcriptPath,
-      }), "Old head title");
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "Stop",
+          sessionId: "s1",
+          transcriptPath,
+        }),
+        "Old head title"
+      );
 
-      appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "s1", customTitle: "Middle rename" });
+      appendJsonLine(transcriptPath, {
+        type: "custom-title",
+        sessionId: "s1",
+        customTitle: "Middle rename",
+      });
       appendFiller(transcriptPath, 8.5 * 1024 * 1024);
       assert.ok(fs.statSync(transcriptPath).size > 16 * 1024 * 1024);
-      assert.strictEqual(await tracker.resolve({
-        event: "UserPromptSubmit",
-        sessionId: "qoder:s1",
-        transcriptPath,
-      }), "Middle rename");
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "UserPromptSubmit",
+          sessionId: "qoder:s1",
+          transcriptPath,
+        }),
+        "Middle rename"
+      );
 
-      appendJsonLine(transcriptPath, { type: "ai-title", sessionId: "s1", aiTitle: "Late AI title" });
-      assert.strictEqual(await tracker.resolve({
-        event: "Stop",
+      appendJsonLine(transcriptPath, {
+        type: "ai-title",
         sessionId: "s1",
-        transcriptPath,
-      }), "Middle rename");
+        aiTitle: "Late AI title",
+      });
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "Stop",
+          sessionId: "s1",
+          transcriptPath,
+        }),
+        "Middle rename"
+      );
     });
   });
 
@@ -305,26 +372,32 @@ describe("Qoder session title tracker", () => {
         onScan: (scan) => scans.push(scan),
       });
 
-      assert.strictEqual(await tracker.resolve({
-        event: "SessionStart",
-        sessionId: "s1",
-        transcriptPath,
-      }), null);
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "SessionStart",
+          sessionId: "s1",
+          transcriptPath,
+        }),
+        null
+      );
       assert.strictEqual(scans[0].contentBytesRead, initialSize);
       assert.strictEqual(scans[0].startOffset, 0);
       assert.strictEqual(scans[0].endOffset, initialSize);
       assert.deepStrictEqual(
         ranges.filter((range) => range.position < initialSize).map((range) => range.position),
-        Array.from({ length: Math.ceil(initialSize / 17) }, (_, index) => index * 17),
+        Array.from({ length: Math.ceil(initialSize / 17) }, (_, index) => index * 17)
       );
 
       fs.appendFileSync(transcriptPath, "\n");
       const beforeSecondScan = ranges.length;
-      assert.strictEqual(await tracker.resolve({
-        event: "UserPromptSubmit",
-        sessionId: "s1",
-        transcriptPath,
-      }), "Split record");
+      assert.strictEqual(
+        await tracker.resolve({
+          event: "UserPromptSubmit",
+          sessionId: "s1",
+          transcriptPath,
+        }),
+        "Split record"
+      );
       assert.strictEqual(scans[1].startOffset, initialSize);
       assert.strictEqual(scans[1].contentBytesRead, 1);
       assert.ok(ranges.slice(beforeSecondScan).some((range) => range.position === initialSize));
@@ -334,11 +407,14 @@ describe("Qoder session title tracker", () => {
   it("resumes a split title after a transient read failure without losing the line", async () => {
     await withTempTranscript(async (transcriptPath) => {
       appendJsonLine(transcriptPath, {
-        type: "custom-title", sessionId: "s1", customTitle: "Recovered title",
+        type: "custom-title",
+        sessionId: "s1",
+        customTitle: "Recovered title",
       });
       let reads = 0;
       const fsApi = recordingFs([], async () => {
-        if (++reads === 2) throw Object.assign(new Error("Transient read failure"), { code: "EIO" });
+        if (++reads === 2)
+          throw Object.assign(new Error("Transient read failure"), { code: "EIO" });
       });
       const tracker = createQoderSessionTitleTracker({ fs: fsApi, chunkBytes: 32 });
       const input = { event: "SessionStart", sessionId: "s1", transcriptPath };
@@ -352,24 +428,39 @@ describe("Qoder session title tracker", () => {
       appendJsonLine(transcriptPath, { type: "ai-title", sessionId: "s1", aiTitle: "Generated" });
       const scans = [];
       const tracker = createQoderSessionTitleTracker({ onScan: (scan) => scans.push(scan) });
-      assert.strictEqual(await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }), "Generated");
+      assert.strictEqual(
+        await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }),
+        "Generated"
+      );
 
-      fs.writeFileSync(transcriptPath, `${JSON.stringify({
-        type: "custom-title",
-        sessionId: "s1",
-        customTitle: "After truncation",
-      })}\n`);
-      assert.strictEqual(await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }), "After truncation");
+      fs.writeFileSync(
+        transcriptPath,
+        `${JSON.stringify({
+          type: "custom-title",
+          sessionId: "s1",
+          customTitle: "After truncation",
+        })}\n`
+      );
+      assert.strictEqual(
+        await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }),
+        "After truncation"
+      );
       assert.strictEqual(scans.at(-1).reset, true);
 
       const replacement = path.join(dir, "replacement.jsonl");
-      fs.writeFileSync(replacement, `${JSON.stringify({
-        type: "custom-title",
-        sessionId: "s1",
-        customTitle: "After replacement",
-      })}\n`);
+      fs.writeFileSync(
+        replacement,
+        `${JSON.stringify({
+          type: "custom-title",
+          sessionId: "s1",
+          customTitle: "After replacement",
+        })}\n`
+      );
       fs.renameSync(replacement, transcriptPath);
-      assert.strictEqual(await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }), "After replacement");
+      assert.strictEqual(
+        await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }),
+        "After replacement"
+      );
       assert.strictEqual(scans.at(-1).reset, true);
     });
   });
@@ -390,21 +481,30 @@ describe("Qoder session title tracker", () => {
         assert.strictEqual(await tracker.resolve({ event, sessionId: "s1", transcriptPath }), null);
       }
       assert.strictEqual(scans.length, 0);
-      assert.strictEqual(await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }), "Generated");
+      assert.strictEqual(
+        await tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath }),
+        "Generated"
+      );
       assert.strictEqual(scans.length, 1);
     });
   });
 
   it("reads a complete 32 MiB transcript while yielding to the main event loop", async () => {
     await withTempTranscript(async (transcriptPath) => {
-      appendJsonLine(transcriptPath, { type: "ai-title", sessionId: "s1", aiTitle: "Large transcript" });
+      appendJsonLine(transcriptPath, {
+        type: "ai-title",
+        sessionId: "s1",
+        aiTitle: "Large transcript",
+      });
       appendFiller(transcriptPath, 32 * 1024 * 1024);
       const scans = [];
       const tracker = createQoderSessionTitleTracker({ onScan: (scan) => scans.push(scan) });
       const heapBefore = process.memoryUsage().heapUsed;
       let completed = false;
       const pending = tracker.resolve({ event: "SessionStart", sessionId: "s1", transcriptPath });
-      pending.then(() => { completed = true; });
+      pending.then(() => {
+        completed = true;
+      });
       await nextTurn();
       assert.strictEqual(completed, false, "a cold scan must yield before completing");
       const title = await pending;
@@ -444,9 +544,12 @@ describe("Qoder session title tracker", () => {
       appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "s1", customTitle: "Old" });
       const entered = deferred();
       const release = deferred();
-      const tracker = createQoderSessionTitleTracker({ fs: recordingFs([], async () => {
-        entered.resolve(); await release.promise;
-      }) });
+      const tracker = createQoderSessionTitleTracker({
+        fs: recordingFs([], async () => {
+          entered.resolve();
+          await release.promise;
+        }),
+      });
       const pending = tracker.resolve({ event: "Stop", sessionId: "s1", transcriptPath });
       await entered.promise;
       tracker.noteExternalTitle("s1", "Title before restart");
@@ -471,14 +574,23 @@ describe("Qoder session title tracker", () => {
       let active = 0;
       let peak = 0;
       const fsApi = recordingFs([], async () => {
-        if (held) { entered.resolve(); await release.promise; }
+        if (held) {
+          entered.resolve();
+          await release.promise;
+        }
       });
       const open = fsApi.open;
       fsApi.open = async (...args) => {
         const fd = await open(...args);
         peak = Math.max(peak, ++active);
         const close = fd.close;
-        fd.close = async () => { try { await close(); } finally { active--; } };
+        fd.close = async () => {
+          try {
+            await close();
+          } finally {
+            active--;
+          }
+        };
         return fd;
       };
       const tracker = createQoderSessionTitleTracker({ fs: fsApi });
@@ -489,7 +601,11 @@ describe("Qoder session title tracker", () => {
       await entered.promise;
       const second = tracker.resolve(input);
       tracker.noteExternalTitle("s1", "B");
-      appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "s1", customTitle: "Older queued record" });
+      appendJsonLine(transcriptPath, {
+        type: "custom-title",
+        sessionId: "s1",
+        customTitle: "Older queued record",
+      });
       release.resolve();
       assert.deepStrictEqual(await Promise.all([first, second]), ["B", "B"]);
       assert.strictEqual(peak, 1);
@@ -499,22 +615,43 @@ describe("Qoder session title tracker", () => {
 
   it("accepts lifecycle and other-agent traffic before a slow title read, then updates metadata only", async () => {
     await withTempTranscript(async (transcriptPath) => {
-      appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "fixture-session", customTitle: "Background title" });
+      appendJsonLine(transcriptPath, {
+        type: "custom-title",
+        sessionId: "fixture-session",
+        customTitle: "Background title",
+      });
       const entered = deferred();
       const release = deferred();
-      const integration = createIntegration({ beforeRead: async () => { entered.resolve(); await release.promise; } });
+      const integration = createIntegration({
+        beforeRead: async () => {
+          entered.resolve();
+          await release.promise;
+        },
+      });
       const finished = integration.nextScan();
       try {
-        const response = await integration.post({ agent_id: "qoder", session_id: "qoder:fixture-session",
-          event: "UserPromptSubmit", state: "thinking", transcript_path: transcriptPath });
+        const response = await integration.post({
+          agent_id: "qoder",
+          session_id: "qoder:fixture-session",
+          event: "UserPromptSubmit",
+          state: "thinking",
+          transcript_path: transcriptPath,
+        });
         assert.strictEqual(response.statusCode, 200);
         await entered.promise;
         const [key, session] = [...integration.state.sessions.entries()][0];
         assert.strictEqual(session.state, "thinking");
-        const activity = { updatedAt: session.updatedAt, recentEvents: session.recentEvents,
-          metadataUpdatedAt: session.metadataUpdatedAt };
-        const other = await integration.post({ agent_id: "claude-code", session_id: "other",
-          event: "PreToolUse", state: "working" });
+        const activity = {
+          updatedAt: session.updatedAt,
+          recentEvents: session.recentEvents,
+          metadataUpdatedAt: session.metadataUpdatedAt,
+        };
+        const other = await integration.post({
+          agent_id: "claude-code",
+          session_id: "other",
+          event: "PreToolUse",
+          state: "working",
+        });
         assert.strictEqual(other.statusCode, 200);
         assert.strictEqual(integration.scans.length, 0);
         release.resolve();
@@ -523,21 +660,41 @@ describe("Qoder session title tracker", () => {
         const live = integration.state.sessions.get(key);
         assert.strictEqual(live.sessionTitle, "Background title");
         assert.strictEqual(live.state, "thinking");
-        assert.deepStrictEqual({ updatedAt: live.updatedAt, recentEvents: live.recentEvents,
-          metadataUpdatedAt: live.metadataUpdatedAt }, activity);
-      } finally { release.resolve(); await finished; integration.cleanup(); }
+        assert.deepStrictEqual(
+          {
+            updatedAt: live.updatedAt,
+            recentEvents: live.recentEvents,
+            metadataUpdatedAt: live.metadataUpdatedAt,
+          },
+          activity
+        );
+      } finally {
+        release.resolve();
+        await finished;
+        integration.cleanup();
+      }
     });
   });
 
   it("preserves explicit lifecycle and metadata-only titles across later cache reads", async () => {
     await withTempTranscript(async (transcriptPath) => {
-      appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "fixture-session", customTitle: "A" });
+      appendJsonLine(transcriptPath, {
+        type: "custom-title",
+        sessionId: "fixture-session",
+        customTitle: "A",
+      });
       const integration = createIntegration();
-      const base = { agent_id: "qoder", session_id: "qoder:fixture-session", transcript_path: transcriptPath };
+      const base = {
+        agent_id: "qoder",
+        session_id: "qoder:fixture-session",
+        transcript_path: transcriptPath,
+      };
       const scanPost = async (extra) => {
         const finished = integration.nextScan();
         const response = await integration.post({ ...base, ...extra });
-        await finished; await nextTurn(); return response;
+        await finished;
+        await nextTurn();
+        return response;
       };
       try {
         await scanPost({ state: "idle", event: "SessionStart" });
@@ -553,30 +710,54 @@ describe("Qoder session title tracker", () => {
           await scanPost({ state: "attention", event: "Stop" });
           await waitForTitle(integration.state, extra.session_title);
         }
-        appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "fixture-session", customTitle: "C" });
+        appendJsonLine(transcriptPath, {
+          type: "custom-title",
+          sessionId: "fixture-session",
+          customTitle: "C",
+        });
         await scanPost({ state: "thinking", event: "UserPromptSubmit" });
         await waitForTitle(integration.state, "C");
-      } finally { integration.cleanup(); }
+      } finally {
+        integration.cleanup();
+      }
     });
   });
 
   it("preserves an explicit title across a same-id start but clears it on session end", async () => {
     await withTempTranscript(async (transcriptPath) => {
-      appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "fixture-session", customTitle: "A" });
+      appendJsonLine(transcriptPath, {
+        type: "custom-title",
+        sessionId: "fixture-session",
+        customTitle: "A",
+      });
       const integration = createIntegration();
-      const base = { agent_id: "qoder", session_id: "qoder:fixture-session", transcript_path: transcriptPath };
+      const base = {
+        agent_id: "qoder",
+        session_id: "qoder:fixture-session",
+        transcript_path: transcriptPath,
+      };
       const scanPost = async (event) => {
         const finished = integration.nextScan();
         await integration.post({ ...base, state: "idle", event });
-        await finished; await nextTurn();
+        await finished;
+        await nextTurn();
       };
       try {
         await scanPost("SessionStart");
-        await integration.post({ ...base, state: "thinking", event: "UserPromptSubmit", session_title: "B" });
+        await integration.post({
+          ...base,
+          state: "thinking",
+          event: "UserPromptSubmit",
+          session_title: "B",
+        });
         await scanPost("SessionStart");
         assert.strictEqual(integration.tracker.getTitle(base.session_id), "B");
         await waitForTitle(integration.state, "B");
-        appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "fixture-session", customTitle: "C" });
+        appendJsonLine(transcriptPath, {
+          type: "custom-title",
+          sessionId: "fixture-session",
+          customTitle: "C",
+        });
         await scanPost("Stop");
         await waitForTitle(integration.state, "C");
         await integration.post({ ...base, metadata_only: true, session_title: "D" });
@@ -584,44 +765,83 @@ describe("Qoder session title tracker", () => {
         assert.strictEqual(integration.tracker.getTitle(base.session_id), null);
         await scanPost("SessionStart");
         await waitForTitle(integration.state, "C");
-      } finally { integration.cleanup(); }
+      } finally {
+        integration.cleanup();
+      }
     });
   });
 
   for (const boundary of ["end", "disable", "cleanup", "restart", "path-change", "explicit"]) {
     it(`drops a pending title across ${boundary}`, async () => {
       await withTempTranscript(async (transcriptPath, dir) => {
-        appendJsonLine(transcriptPath, { type: "custom-title", sessionId: "fixture-session", customTitle: "Stale result" });
+        appendJsonLine(transcriptPath, {
+          type: "custom-title",
+          sessionId: "fixture-session",
+          customTitle: "Stale result",
+        });
         const entered = deferred();
         const release = deferred();
         let enabled = true;
-        const integration = createIntegration({ isEnabled: () => enabled,
-          beforeRead: async () => { entered.resolve(); await release.promise; } });
-        const base = { agent_id: "qoder", session_id: "qoder:fixture-session", transcript_path: transcriptPath };
+        const integration = createIntegration({
+          isEnabled: () => enabled,
+          beforeRead: async () => {
+            entered.resolve();
+            await release.promise;
+          },
+        });
+        const base = {
+          agent_id: "qoder",
+          session_id: "qoder:fixture-session",
+          transcript_path: transcriptPath,
+        };
         const finished = integration.nextScan();
         try {
           await integration.post({ ...base, state: "thinking", event: "UserPromptSubmit" });
           await entered.promise;
-          if (boundary === "end") await integration.post({ ...base, state: "sleeping", event: "SessionEnd" });
-          if (boundary === "disable") { enabled = false; integration.runtime.clearSessionsByAgent("qoder"); }
+          if (boundary === "end")
+            await integration.post({ ...base, state: "sleeping", event: "SessionEnd" });
+          if (boundary === "disable") {
+            enabled = false;
+            integration.runtime.clearSessionsByAgent("qoder");
+          }
           if (boundary === "cleanup") integration.runtime.cleanup();
           if (boundary === "restart") {
             await integration.post({ ...base, state: "sleeping", event: "SessionEnd" });
-            await integration.post({ ...base, state: "thinking", event: "SessionStart", session_title: "Fresh lifecycle" });
+            await integration.post({
+              ...base,
+              state: "thinking",
+              event: "SessionStart",
+              session_title: "Fresh lifecycle",
+            });
           }
           if (boundary === "path-change") {
-            await integration.post({ ...base, transcript_path: path.join(dir, "new.jsonl"),
-              state: "working", event: "PreToolUse" });
+            await integration.post({
+              ...base,
+              transcript_path: path.join(dir, "new.jsonl"),
+              state: "working",
+              event: "PreToolUse",
+            });
           }
           if (boundary === "explicit") {
-            await integration.post({ ...base, state: "working", event: "PreToolUse", session_title: "Fresh explicit" });
+            await integration.post({
+              ...base,
+              state: "working",
+              event: "PreToolUse",
+              session_title: "Fresh explicit",
+            });
           }
-          release.resolve(); await finished; await nextTurn();
+          release.resolve();
+          await finished;
+          await nextTurn();
           const sessions = integration.state.buildSessionSnapshot().sessions;
           assert.ok(sessions.every((session) => session.sessionTitle !== "Stale result"));
           if (boundary === "restart") await waitForTitle(integration.state, "Fresh lifecycle");
           if (boundary === "explicit") await waitForTitle(integration.state, "Fresh explicit");
-        } finally { release.resolve(); await finished; integration.cleanup(); }
+        } finally {
+          release.resolve();
+          await finished;
+          integration.cleanup();
+        }
       });
     });
   }
@@ -660,7 +880,9 @@ describe("Qoder session title tracker", () => {
       assert.strictEqual(started.statusCode, 200);
       await waitForTitle(state, "Generated fixture title");
       let snapshot = state.buildSessionSnapshot();
-      let entry = snapshot.sessions.find((session) => session.rawSessionId === "qoder:fixture-session");
+      let entry = snapshot.sessions.find(
+        (session) => session.rawSessionId === "qoder:fixture-session"
+      );
       assert.strictEqual(entry.sessionTitle, "Generated fixture title");
       assert.strictEqual(entry.displayTitle, "Generated fixture title");
 
@@ -734,7 +956,6 @@ describe("Qoder session title tracker", () => {
   });
 });
 
-
 it("Qoder mobile fixture authenticates with its saved legacy credential", async () => {
   await withTempTranscript(async (_transcript, dir) => {
     let socketServer;
@@ -743,8 +964,14 @@ it("Qoder mobile fixture authenticates with its saved legacy credential", async 
       tokenPath: path.join(dir, "mobile-token.json"),
       createHttpServer() {
         const server = new EventEmitter();
-        server.listen = () => { server.listening = true; queueMicrotask(() => server.emit("listening")); };
-        server.close = (done) => { server.listening = false; if (done) done(); };
+        server.listen = () => {
+          server.listening = true;
+          queueMicrotask(() => server.emit("listening"));
+        };
+        server.close = (done) => {
+          server.listening = false;
+          if (done) done();
+        };
         return server;
       },
       createWebSocketServer() {
@@ -759,14 +986,20 @@ it("Qoder mobile fixture authenticates with its saved legacy credential", async 
       const messages = [];
       let closeCode;
       ws.send = (value) => messages.push(JSON.parse(value));
-      ws.close = (code) => { closeCode = code; ws.emit("close"); };
+      ws.close = (code) => {
+        closeCode = code;
+        ws.emit("close");
+      };
       socketServer.emit("connection", ws, {
         url: "/ws?token=" + fixture.token,
-        socket: { remoteAddress: "127.0.0.1" }, headers: {},
+        socket: { remoteAddress: "127.0.0.1" },
+        headers: {},
       });
       assert.strictEqual(closeCode, undefined);
       assert.strictEqual(messages[0].type, "snapshot");
       assert.strictEqual(messages[0].sessions["qoder:test"].title, "Qoder title");
-    } finally { await fixture.mobile.cleanup(); }
+    } finally {
+      await fixture.mobile.cleanup();
+    }
   });
 });

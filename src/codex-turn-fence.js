@@ -6,18 +6,25 @@ const DEFAULT_MAX_SESSIONS = 200;
 const DEFAULT_MAX_CLOSED_TURNS = 512;
 
 const START_EVENTS = new Set(["UserPromptSubmit", "event_msg:task_started"]);
-const TERMINAL_EVENTS = new Set(["Stop", "Interrupt", "event_msg:task_complete", "event_msg:turn_aborted"]);
+const TERMINAL_EVENTS = new Set([
+  "Stop",
+  "Interrupt",
+  "event_msg:task_complete",
+  "event_msg:turn_aborted",
+]);
 const WORKING_STATES = new Set(["thinking", "working", "juggling", "sweeping"]);
 
 function createCodexTurnFence(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   const debugLog = typeof options.debugLog === "function" ? options.debugLog : () => {};
-  const maxSessions = Number.isInteger(options.maxSessions) && options.maxSessions > 0
-    ? options.maxSessions
-    : DEFAULT_MAX_SESSIONS;
-  const maxClosedTurns = Number.isInteger(options.maxClosedTurns) && options.maxClosedTurns > 0
-    ? options.maxClosedTurns
-    : DEFAULT_MAX_CLOSED_TURNS;
+  const maxSessions =
+    Number.isInteger(options.maxSessions) && options.maxSessions > 0
+      ? options.maxSessions
+      : DEFAULT_MAX_SESSIONS;
+  const maxClosedTurns =
+    Number.isInteger(options.maxClosedTurns) && options.maxClosedTurns > 0
+      ? options.maxClosedTurns
+      : DEFAULT_MAX_CLOSED_TURNS;
   const records = new Map();
   const closedLru = new Map();
 
@@ -28,9 +35,9 @@ function createCodexTurnFence(options = {}) {
   function logDecision(kind, input, reason = null) {
     const digest = digestCodexTurnId(input.turnId);
     debugLog(
-      `codex-fence ${kind} sid=${safeSessionId(input.sessionId)}`
-      + ` source=${input.source || "-"} event=${input.event || "-"}`
-      + ` turn=${digest || "-"}${reason ? ` reason=${reason}` : ""}`
+      `codex-fence ${kind} sid=${safeSessionId(input.sessionId)}` +
+        ` source=${input.source || "-"} event=${input.event || "-"}` +
+        ` turn=${digest || "-"}${reason ? ` reason=${reason}` : ""}`
     );
   }
 
@@ -87,17 +94,16 @@ function createCodexTurnFence(options = {}) {
       if (owner) owner.closedTurnIds.delete(oldest.turnId);
       if (oldest) {
         debugLog(
-          `codex-fence evict sid=${safeSessionId(oldest.sessionId)}`
-          + ` turn=${digestCodexTurnId(oldest.turnId) || "-"} reason=tombstone-capacity`
+          `codex-fence evict sid=${safeSessionId(oldest.sessionId)}` +
+            ` turn=${digestCodexTurnId(oldest.turnId) || "-"} reason=tombstone-capacity`
         );
       }
     }
   }
 
   function observe(rawInput = {}) {
-    const sessionId = typeof rawInput.sessionId === "string" && rawInput.sessionId
-      ? rawInput.sessionId
-      : null;
+    const sessionId =
+      typeof rawInput.sessionId === "string" && rawInput.sessionId ? rawInput.sessionId : null;
     if (!sessionId) return { accept: true, reason: "no-session" };
     const input = {
       ...rawInput,
@@ -108,25 +114,27 @@ function createCodexTurnFence(options = {}) {
     // compaction is valid while no turn is open. It is presentation
     // housekeeping, not work that can reopen a completed turn. JSONL replay
     // and timestamp guards run at ingestion before this fence.
-    if (input.state === "sweeping"
-      && (input.event === "PreCompact" || input.event === "PostCompact"
-        || input.event === "event_msg:context_compacted")) {
+    if (
+      input.state === "sweeping" &&
+      (input.event === "PreCompact" ||
+        input.event === "PostCompact" ||
+        input.event === "event_msg:context_compacted")
+    ) {
       const owner = records.get(sessionId);
       // A post-turn/manual compact may finish after its old turn closed, but
       // must not overwrite another turn that has since started. With an open
       // id-less turn, an identified completion is not proven to belong to it.
-      if (owner && !owner.terminalLatch && input.turnId
-        && input.turnId !== owner.currentTurnId) {
+      if (owner && !owner.terminalLatch && input.turnId && input.turnId !== owner.currentTurnId) {
         const reason = owner.closedTurnIds.has(input.turnId)
-          ? "closed-turn-id" : "unexpected-distinct-work";
+          ? "closed-turn-id"
+          : "unexpected-distinct-work";
         logDecision("drop", input, reason);
         return { accept: false, reason };
       }
       return { accept: true, reason: "housekeeping" };
     }
-    const syntheticOpenStart = input.syntheticBackfill === true
-      && input.turnBoundaryOpen === true
-      && !!input.turnId;
+    const syntheticOpenStart =
+      input.syntheticBackfill === true && input.turnBoundaryOpen === true && !!input.turnId;
     const isStart = START_EVENTS.has(input.event) || syntheticOpenStart;
     const isTerminal = TERMINAL_EVENTS.has(input.event);
     const isWork = !isStart && !isTerminal && WORKING_STATES.has(input.state);
@@ -155,8 +163,15 @@ function createCodexTurnFence(options = {}) {
 
     if (isWork) {
       if (record.terminalLatch) {
-        logDecision("drop", input, input.syntheticBackfill ? "synthetic-ambiguous" : "terminal-latch");
-        return { accept: false, reason: input.syntheticBackfill ? "synthetic-ambiguous" : "terminal-latch" };
+        logDecision(
+          "drop",
+          input,
+          input.syntheticBackfill ? "synthetic-ambiguous" : "terminal-latch"
+        );
+        return {
+          accept: false,
+          reason: input.syntheticBackfill ? "synthetic-ambiguous" : "terminal-latch",
+        };
       }
       if (!record.currentTurnId && input.turnId) {
         record.currentTurnId = input.turnId;
@@ -229,8 +244,12 @@ function createCodexTurnFence(options = {}) {
     clear,
     clearSession,
     getSnapshot,
-    get size() { return records.size; },
-    get closedSize() { return closedLru.size; },
+    get size() {
+      return records.size;
+    },
+    get closedSize() {
+      return closedLru.size;
+    },
   };
 }
 

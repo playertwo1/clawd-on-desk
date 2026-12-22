@@ -19,7 +19,11 @@ test("Windows desktop discovery leaves the ASAR replaceable while Node and Elect
   // Electron is an optional dependency and CI installs it conditionally, so
   // spawn() against a missing binary would fail with an unhelpful ENOENT.
   let electronExecutable;
-  try { electronExecutable = require("electron"); } catch { /* Optional dependency. */ }
+  try {
+    electronExecutable = require("electron");
+  } catch {
+    /* Optional dependency. */
+  }
   if (typeof electronExecutable !== "string") return t.skip("Electron executable is not installed");
   const tempRoot = path.resolve(os.tmpdir());
   const root = fs.mkdtempSync(path.join(tempRoot, "clawd-dsh-file-lock-"));
@@ -61,28 +65,31 @@ test("Windows desktop discovery leaves the ASAR replaceable while Node and Elect
     ["Electron main (default fs)", electronExecutable, false],
     ["Electron main (injected fs)", electronExecutable, true],
   ]) {
-    await t.test(name, async (t) => {
+    await t.test(name, async (subtest) => {
       fs.copyFileSync(sourceArchive, archive);
-      const child = spawn(executable, [
-        discoveryFixture,
-        `--user-data-dir=${path.join(root, "electron-user-data")}`,
-      ], {
-        env: {
-          ...childEnv,
-          CLAWD_DSH_RECHECK_FILE: triggerFile,
-          ...(injectDefaultFs ? { CLAWD_DSH_INJECT_DEFAULT_FS: "1" } : {}),
-        },
-        windowsHide: true,
-        stdio: ["ignore", "pipe", "pipe"],
-      });
+      const child = spawn(
+        executable,
+        [discoveryFixture, `--user-data-dir=${path.join(root, "electron-user-data")}`],
+        {
+          env: {
+            ...childEnv,
+            CLAWD_DSH_RECHECK_FILE: triggerFile,
+            ...(injectDefaultFs ? { CLAWD_DSH_INJECT_DEFAULT_FS: "1" } : {}),
+          },
+          windowsHide: true,
+          stdio: ["ignore", "pipe", "pipe"],
+        }
+      );
       const exited = new Promise((resolve) => {
         child.once("exit", (code, signal) => resolve(`code=${code}, signal=${signal}`));
         child.once("error", (error) => resolve(error.message));
       });
       let stderr = "";
-      child.stderr.setEncoding("utf8").on("data", (chunk) => { stderr += chunk; });
+      child.stderr.setEncoding("utf8").on("data", (chunk) => {
+        stderr += chunk;
+      });
       const lines = createInterface({ input: child.stdout });
-      t.after(async () => {
+      subtest.after(async () => {
         child.kill();
         await exited;
         lines.close();

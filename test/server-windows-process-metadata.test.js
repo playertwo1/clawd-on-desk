@@ -57,7 +57,9 @@ describe("server-windows-process-metadata", () => {
   });
 
   it("applies Codex Desktop preferAgentPid after the same raw walk", () => {
-    const resolve = createServerWindowsProcessMetadataResolver({ queryProcess: queryFrom(codexGraph()) });
+    const resolve = createServerWindowsProcessMetadataResolver({
+      queryProcess: queryFrom(codexGraph()),
+    });
     const result = resolve({ agentId: "codex", hookPid: 100, preferAgentPid: true });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.sourcePid, 90);
@@ -86,7 +88,9 @@ describe("server-windows-process-metadata", () => {
   });
 
   it("fails closed when the expected adapter executable is missing", () => {
-    const resolve = createServerWindowsProcessMetadataResolver({ queryProcess: queryFrom(codexGraph()) });
+    const resolve = createServerWindowsProcessMetadataResolver({
+      queryProcess: queryFrom(codexGraph()),
+    });
     const result = resolve({ agentId: "kiro-cli", hookPid: 100 });
     assert.strictEqual(result.status, "unavailable");
     assert.strictEqual(result.reason, "expected-agent-missing");
@@ -134,12 +138,17 @@ describe("server-windows-process-metadata", () => {
   });
 
   it("keeps CodeBuddy raw editor diagnostics outside the effective route allowlist", () => {
-    const query = queryFrom(new Map([
-      [100, { parentPid: 90, name: "node.exe", creationTime: time(100) }],
-      [90, { parentPid: 80, name: "codebuddy.exe", creationTime: time(90) }],
-      [80, { parentPid: 1, name: "pwsh.exe", creationTime: time(80) }],
-    ]));
-    const resolver = createServerWindowsProcessMetadataResolver({ queryProcess: query, now: () => 10 });
+    const query = queryFrom(
+      new Map([
+        [100, { parentPid: 90, name: "node.exe", creationTime: time(100) }],
+        [90, { parentPid: 80, name: "codebuddy.exe", creationTime: time(90) }],
+        [80, { parentPid: 1, name: "pwsh.exe", creationTime: time(80) }],
+      ])
+    );
+    const resolver = createServerWindowsProcessMetadataResolver({
+      queryProcess: query,
+      now: () => 10,
+    });
     const result = resolver({ agentId: "codebuddy", hookPid: 100 });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.rawEditor, "codebuddy");
@@ -180,7 +189,10 @@ describe("server-windows-process-metadata", () => {
       effectiveHeadless: false,
     };
     assert.deepStrictEqual(assessWindowsProcessChainRequest(base), {
-      eligible: true, reason: null, mode: "b1a-authoritative", hookPid: 4242,
+      eligible: true,
+      reason: null,
+      mode: "b1a-authoritative",
+      hookPid: 4242,
     });
     for (const [field, value, reason] of [
       ["isWinHost", false, "off-windows"],
@@ -200,7 +212,13 @@ describe("server-windows-process-metadata", () => {
 
   it("builds a four-field shadow comparison without mutating either input", () => {
     const legacy = { sourcePid: 60, agentPid: 90, pidChain: [90, 60], editor: "code" };
-    const candidate = { status: "ok", sourcePid: 60, agentPid: 90, pidChain: [90, 60], editor: "code" };
+    const candidate = {
+      status: "ok",
+      sourcePid: 60,
+      agentPid: 90,
+      pidChain: [90, 60],
+      editor: "code",
+    };
     assert.deepStrictEqual(buildShadowComparison(legacy, candidate), {
       sourcePid: true,
       agentPid: true,

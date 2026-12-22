@@ -6,9 +6,7 @@ const {
   getPetMouthAccessoryIdForTheme,
   buildPetAccessorySlotsCandidate,
 } = require("./pet-customization-catalog");
-const {
-  getEffectivePetAccessoryIdForTheme,
-} = require("./holiday-accessory");
+const { getEffectivePetAccessoryIdForTheme } = require("./holiday-accessory");
 const {
   commitPetAccessorySlotsCandidate,
   describeGeometrySync,
@@ -122,7 +120,7 @@ function createSettingsEffectRouter(options = {}) {
   let started = false;
   let unsubscribeSettings = null;
   let unsubscribeShortcuts = null;
-  let lastTogglePetShortcut = ((settingsController.getSnapshot().shortcuts) || {}).togglePet || null;
+  let lastTogglePetShortcut = (settingsController.getSnapshot().shortcuts || {}).togglePet || null;
 
   function applyAccessoryCandidate(activeTheme, snapshot) {
     const themeId = activeTheme && activeTheme._id;
@@ -169,11 +167,7 @@ function createSettingsEffectRouter(options = {}) {
     updateMirrors(changes);
 
     if ("showTray" in changes) {
-      safeCall(
-        logWarn,
-        "Clawd: tray toggle failed:",
-        changes.showTray ? createTray : destroyTray
-      );
+      safeCall(logWarn, "Clawd: tray toggle failed:", changes.showTray ? createTray : destroyTray);
     }
     if ("showDock" in changes) {
       safeCall(logWarn, "Clawd: applyDockVisibility failed:", applyDockVisibility);
@@ -188,11 +182,7 @@ function createSettingsEffectRouter(options = {}) {
       // no visibility transition would otherwise schedule their delayed
       // destruction. Re-sync after mirrors update so hidden windows are
       // reclaimed under the new policy.
-      safeCall(
-        logWarn,
-        "Clawd: low-power Session HUD sync failed:",
-        syncSessionHudVisibility
-      );
+      safeCall(logWarn, "Clawd: low-power Session HUD sync failed:", syncSessionHudVisibility);
     }
     if ("petTint" in changes) {
       const activeTheme = getActiveTheme();
@@ -205,22 +195,32 @@ function createSettingsEffectRouter(options = {}) {
       safeCall(logWarn, "Clawd: theme appearance sync failed:", syncActiveThemeAppearance);
     }
     if (
-      "petAccessory" in changes
-      || "petMouthAccessory" in changes
-      || "holidayAccessoryEnabled" in changes
+      "petAccessory" in changes ||
+      "petMouthAccessory" in changes ||
+      "holidayAccessoryEnabled" in changes
     ) {
       const activeTheme = getActiveTheme();
       const snapshot = settingsController.getSnapshot();
       applyAccessoryCandidate(activeTheme, snapshot);
     }
     if ("reducedMotion" in changes) {
-      safeCall(logWarn, "Clawd: applyReducedMotion failed:", applyReducedMotion, changes.reducedMotion === true);
+      safeCall(
+        logWarn,
+        "Clawd: applyReducedMotion failed:",
+        applyReducedMotion,
+        changes.reducedMotion === true
+      );
     }
     if ("keepAwakeWhileWorking" in changes) {
       safeCall(logWarn, "Clawd: reconcilePowerSaveBlocker failed:", reconcilePowerSaveBlocker);
     }
     if ("recapEnabled" in changes) {
-      safeCall(logWarn, "Clawd: recap recording toggle failed:", setRecapEnabled, changes.recapEnabled);
+      safeCall(
+        logWarn,
+        "Clawd: recap recording toggle failed:",
+        setRecapEnabled,
+        changes.recapEnabled
+      );
     }
     if ("lang" in changes) {
       safeCall(logWarn, "Clawd: dashboard lang broadcast failed:", sendDashboardI18n);
@@ -234,12 +234,9 @@ function createSettingsEffectRouter(options = {}) {
     // dictionaries, also coalescing a simultaneous alias change into one send.
     // Claude profile labels come from agents["claude-code"].configDirs.
     if ("lang" in changes || "sessionAliases" in changes || "agents" in changes) {
-      safeCall(
-        logWarn,
-        "Clawd: session title snapshot broadcast failed:",
-        emitSessionSnapshot,
-        { force: true }
-      );
+      safeCall(logWarn, "Clawd: session title snapshot broadcast failed:", emitSessionSnapshot, {
+        force: true,
+      });
     }
     if ("permissionAutomationMode" in changes) {
       safeCall(
@@ -251,8 +248,8 @@ function createSettingsEffectRouter(options = {}) {
     }
     if ("mobilePreviewEnabled" in changes || "mobilePermissionPreviewEnabled" in changes) {
       const snapshot = settingsController.getSnapshot();
-      const effectivePermissionPreview = snapshot.mobilePreviewEnabled === true
-        && snapshot.mobilePermissionPreviewEnabled === true;
+      const effectivePermissionPreview =
+        snapshot.mobilePreviewEnabled === true && snapshot.mobilePermissionPreviewEnabled === true;
       // Consent withdrawal is synchronous; network teardown may be queued but
       // the canonical disclosure projection must disappear immediately.
       if (!effectivePermissionPreview) {
@@ -274,16 +271,23 @@ function createSettingsEffectRouter(options = {}) {
     if ("agents" in changes) {
       safeCall(logWarn, "Clawd: pending attention refresh failed:", refreshPendingAttention);
     }
-    const suppressKiroReminders = changes.notificationBubbleAutoCloseSeconds === 0
-      || changes.hideBubbles === true
-      || changes.permissionBubblesEnabled === false;
+    const suppressKiroReminders =
+      changes.notificationBubbleAutoCloseSeconds === 0 ||
+      changes.hideBubbles === true ||
+      changes.permissionBubblesEnabled === false;
     if (suppressKiroReminders) {
-      safeCall(logWarn, "Clawd: clear Kiro reminders failed:", clearKiroDesktopReminderCards, "settings-policy-disabled");
+      safeCall(
+        logWarn,
+        "Clawd: clear Kiro reminders failed:",
+        clearKiroDesktopReminderCards,
+        "settings-policy-disabled"
+      );
     }
-    const resumeKiroReminders = changes.notificationBubbleAutoCloseSeconds > 0
-      || changes.hideBubbles === false
-      || changes.permissionBubblesEnabled === true
-      || changes.agents?.["kiro-desktop"]?.permissionsEnabled === true;
+    const resumeKiroReminders =
+      changes.notificationBubbleAutoCloseSeconds > 0 ||
+      changes.hideBubbles === false ||
+      changes.permissionBubblesEnabled === true ||
+      changes.agents?.["kiro-desktop"]?.permissionsEnabled === true;
     if (!suppressKiroReminders && resumeKiroReminders) {
       safeCall(logWarn, "Clawd: resync Kiro reminders failed:", resyncKiroDesktopReminderCards);
     }
@@ -301,7 +305,8 @@ function createSettingsEffectRouter(options = {}) {
       );
     }
     if (
-      ("notificationBubbleAutoCloseSeconds" in changes && changes.notificationBubbleAutoCloseSeconds === 0) ||
+      ("notificationBubbleAutoCloseSeconds" in changes &&
+        changes.notificationBubbleAutoCloseSeconds === 0) ||
       ("hideBubbles" in changes && changes.hideBubbles === true)
     ) {
       try {
@@ -326,9 +331,10 @@ function createSettingsEffectRouter(options = {}) {
     // also disappears with the Codex bubble gate. Clear both queued and shown
     // notices so a later re-enable cannot resurrect a stale one.
     if (
-      (("permissionBubblesEnabled" in changes) && changes.permissionBubblesEnabled === false) ||
-      (("hideBubbles" in changes) && changes.hideBubbles === true) ||
-      (("notificationBubbleAutoCloseSeconds" in changes) && changes.notificationBubbleAutoCloseSeconds === 0)
+      ("permissionBubblesEnabled" in changes && changes.permissionBubblesEnabled === false) ||
+      ("hideBubbles" in changes && changes.hideBubbles === true) ||
+      ("notificationBubbleAutoCloseSeconds" in changes &&
+        changes.notificationBubbleAutoCloseSeconds === 0)
     ) {
       safeCall(
         logWarn,
@@ -346,11 +352,7 @@ function createSettingsEffectRouter(options = {}) {
       "updateBubbleAutoCloseSeconds" in changes &&
       changes.updateBubbleAutoCloseSeconds > 0
     ) {
-      safeCall(
-        logWarn,
-        "Clawd: refresh update bubble timer failed:",
-        refreshUpdateBubbleAutoClose
-      );
+      safeCall(logWarn, "Clawd: refresh update bubble timer failed:", refreshUpdateBubbleAutoClose);
     }
     // Permission autoclose: any change (including 0 = disable) needs to be
     // pushed into pending entries so they re-arm or clear timers.
@@ -382,19 +384,19 @@ function createSettingsEffectRouter(options = {}) {
       }
     }
     if (
-      "sessionHudEnabled" in changes
-      || "sessionHudShowStateLabels" in changes
-      || "sessionHudShowElapsed" in changes
-      || "sessionHudShowStateElapsed" in changes
-      || "sessionHudShowContextUsage" in changes
-      || "sessionHudShowQuota" in changes
-      || "quotaRingDisplayMode" in changes
+      "sessionHudEnabled" in changes ||
+      "sessionHudShowStateLabels" in changes ||
+      "sessionHudShowElapsed" in changes ||
+      "sessionHudShowStateElapsed" in changes ||
+      "sessionHudShowContextUsage" in changes ||
+      "sessionHudShowQuota" in changes ||
+      "quotaRingDisplayMode" in changes ||
       // Hiding a provider changes the COIN COUNT, so this has to re-measure and
       // re-place the cluster window, not just repaint it — a repaint alone
       // would leave the transparent window (and its auto-hide hot zone) sized
       // for coins that no longer draw.
-      || "quotaRingHiddenProviders" in changes
-      || "quotaRingShownProviders" in changes
+      "quotaRingHiddenProviders" in changes ||
+      "quotaRingShownProviders" in changes
     ) {
       try {
         syncSessionHudVisibility();
@@ -404,12 +406,9 @@ function createSettingsEffectRouter(options = {}) {
       }
     }
     if ("sessionHudShowStateElapsed" in changes) {
-      safeCall(
-        logWarn,
-        "Clawd: state elapsed snapshot refresh failed:",
-        emitSessionSnapshot,
-        { force: true }
-      );
+      safeCall(logWarn, "Clawd: state elapsed snapshot refresh failed:", emitSessionSnapshot, {
+        force: true,
+      });
     }
     if ("quotaMergeSources" in changes) {
       try {
@@ -420,13 +419,24 @@ function createSettingsEffectRouter(options = {}) {
         warn(logWarn, "Clawd: quota merge mode re-emit failed:", err);
       }
     }
-    if ("sessionHudHideCompletedCodexEphemeral" in changes || "sessionHudHideActiveCodexEphemeral" in changes) {
+    if (
+      "sessionHudHideCompletedCodexEphemeral" in changes ||
+      "sessionHudHideActiveCodexEphemeral" in changes
+    ) {
       // Rebuild the snapshot immediately;
       // never run lifecycle cleanup, acknowledge completion or touch approvals.
-      safeCall(logWarn, "Clawd: Codex ephemeral HUD preference refresh failed:",
-        emitSessionSnapshot, { force: true });
+      safeCall(
+        logWarn,
+        "Clawd: Codex ephemeral HUD preference refresh failed:",
+        emitSessionSnapshot,
+        { force: true }
+      );
       if ("sessionHudHideActiveCodexEphemeral" in changes) {
-        safeCall(logWarn, "Clawd: Codex ephemeral pet preference refresh failed:", refreshPetPresentation);
+        safeCall(
+          logWarn,
+          "Clawd: Codex ephemeral pet preference refresh failed:",
+          refreshPetPresentation
+        );
       }
     }
     if ("sessionHudCleanupDetached" in changes && changes.sessionHudCleanupDetached === true) {
@@ -445,10 +455,10 @@ function createSettingsEffectRouter(options = {}) {
       );
     }
     if (
-      "sessionStaleMs" in changes
-      || "workingStaleMs" in changes
-      || "codexWorkingStaleMs" in changes
-      || "detachedIdleStaleMs" in changes
+      "sessionStaleMs" in changes ||
+      "workingStaleMs" in changes ||
+      "codexWorkingStaleMs" in changes ||
+      "detachedIdleStaleMs" in changes
     ) {
       try {
         cleanStaleSessions();
@@ -506,7 +516,8 @@ function createSettingsEffectRouter(options = {}) {
   }
 
   function handleShortcutsChange(_value, snapshot) {
-    const nextTogglePetShortcut = (snapshot && snapshot.shortcuts && snapshot.shortcuts.togglePet) || null;
+    const nextTogglePetShortcut =
+      (snapshot && snapshot.shortcuts && snapshot.shortcuts.togglePet) || null;
     if (nextTogglePetShortcut === lastTogglePetShortcut) return;
     lastTogglePetShortcut = nextTogglePetShortcut;
     safeCall(logWarn, "Clawd: rebuildAllMenus failed:", rebuildAllMenus);

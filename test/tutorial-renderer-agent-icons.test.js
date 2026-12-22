@@ -8,12 +8,9 @@ const { describe, it } = require("node:test");
 
 const RENDERER_SOURCE = fs.readFileSync(
   path.join(__dirname, "..", "src", "tutorial-renderer.js"),
-  "utf8",
+  "utf8"
 );
-const TUTORIAL_HTML = fs.readFileSync(
-  path.join(__dirname, "..", "src", "tutorial.html"),
-  "utf8",
-);
+const TUTORIAL_HTML = fs.readFileSync(path.join(__dirname, "..", "src", "tutorial.html"), "utf8");
 
 class FakeClassList {
   constructor(owner) {
@@ -21,7 +18,11 @@ class FakeClassList {
   }
 
   values() {
-    return new Set(String(this.owner.className || "").split(/\s+/).filter(Boolean));
+    return new Set(
+      String(this.owner.className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
   }
 
   write(values) {
@@ -187,8 +188,10 @@ function createHarness(state) {
     body: roots.get("body"),
     footer: roots.get("footer"),
     renderAgents: () => {
-      const primary = findAll(roots.get("footer"), (node) =>
-        node.classList && node.classList.contains("btn-primary"))[0];
+      const primary = findAll(
+        roots.get("footer"),
+        (node) => node.classList && node.classList.contains("btn-primary")
+      )[0];
       assert.ok(primary, "tutorial primary button should be rendered");
       primary.dispatchEvent({ type: "click" });
     },
@@ -216,11 +219,11 @@ describe("tutorial agent icon renderer", () => {
   it("uses a stable rounded frame for every agent icon", () => {
     assert.match(
       TUTORIAL_HTML,
-      /\.ag-avatar\s*\{[\s\S]*?flex:\s*0 0 30px;[\s\S]*?width:\s*30px;[\s\S]*?height:\s*30px;[\s\S]*?padding:\s*2px;[\s\S]*?border-radius:\s*8px;/,
+      /\.ag-avatar\s*\{[\s\S]*?flex:\s*0 0 30px;[\s\S]*?width:\s*30px;[\s\S]*?height:\s*30px;[\s\S]*?padding:\s*2px;[\s\S]*?border-radius:\s*8px;/
     );
     assert.match(
       TUTORIAL_HTML,
-      /\.ag-avatar-icon\s*\{[\s\S]*?width:\s*100%;[\s\S]*?height:\s*100%;[\s\S]*?border-radius:\s*6px;[\s\S]*?background:\s*var\(--surface\);/,
+      /\.ag-avatar-icon\s*\{[\s\S]*?width:\s*100%;[\s\S]*?height:\s*100%;[\s\S]*?border-radius:\s*6px;[\s\S]*?background:\s*var\(--surface\);/
     );
   });
 
@@ -230,14 +233,19 @@ describe("tutorial agent icon renderer", () => {
       install: [{ agentId: "codex", label: "Codex", iconUrl: "file:///codex.png" }],
       cleanup: [{ agentId: "gemini-cli", label: "Gemini CLI", iconUrl: "file:///gemini.png" }],
     });
-    const avatars = findAll(harness.body, (node) =>
-      node.classList && node.classList.contains("ag-avatar"));
+    const avatars = findAll(
+      harness.body,
+      (node) => node.classList && node.classList.contains("ag-avatar")
+    );
     assert.strictEqual(avatars.length, 3);
     assert.deepStrictEqual(
       avatars.map((avatar) => findAll(avatar, (node) => node.tagName === "IMG")[0].src),
-      ["file:///codex.png", "file:///gemini.png", "file:///claude.png"],
+      ["file:///codex.png", "file:///gemini.png", "file:///claude.png"]
     );
-    assert.deepStrictEqual(avatars.map((avatar) => avatar.textContent), ["", "", ""]);
+    assert.deepStrictEqual(
+      avatars.map((avatar) => avatar.textContent),
+      ["", "", ""]
+    );
   });
 
   it("uses the Clawd icon for missing assets and handles a failed fallback without letters", async () => {
@@ -246,12 +254,16 @@ describe("tutorial agent icon renderer", () => {
       install: [],
       cleanup: [{ agentId: "broken", label: "Broken", iconUrl: "file:///broken.png" }],
     });
-    const avatars = findAll(harness.body, (node) =>
-      node.classList && node.classList.contains("ag-avatar"));
-    const missingAvatar = avatars.find((avatar) =>
-      findAll(avatar, (node) => node.tagName === "IMG")[0].src === "file:///clawd.png");
-    const brokenAvatar = avatars.find((avatar) =>
-      findAll(avatar, (node) => node.tagName === "IMG")[0].src === "file:///broken.png");
+    const avatars = findAll(
+      harness.body,
+      (node) => node.classList && node.classList.contains("ag-avatar")
+    );
+    const missingAvatar = avatars.find(
+      (avatar) => findAll(avatar, (node) => node.tagName === "IMG")[0].src === "file:///clawd.png"
+    );
+    const brokenAvatar = avatars.find(
+      (avatar) => findAll(avatar, (node) => node.tagName === "IMG")[0].src === "file:///broken.png"
+    );
     const missingImage = findAll(missingAvatar, (node) => node.tagName === "IMG")[0];
     const brokenImage = findAll(brokenAvatar, (node) => node.tagName === "IMG")[0];
 

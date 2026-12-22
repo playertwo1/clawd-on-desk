@@ -13,7 +13,8 @@ const {
 
 const DEFAULT_TIMEOUT_MS = 8000;
 const MAX_BUFFER_BYTES = 64 * 1024;
-const CODEX_QUEUE_UNSUPPORTED_RE = /(?:unexpected argument|unrecognized (?:sub)?command|unknown (?:sub)?command|invalid subcommand)/i;
+const CODEX_QUEUE_UNSUPPORTED_RE =
+  /(?:unexpected argument|unrecognized (?:sub)?command|unknown (?:sub)?command|invalid subcommand)/i;
 const WINDOWS_CMD_EXTENSIONS = new Set([".cmd", ".bat"]);
 const WINDOWS_POWERSHELL_EXTENSIONS = new Set([".ps1"]);
 
@@ -121,9 +122,7 @@ function resolveShimPathToken(token, candidate, pathModule, fsModule) {
   value = value.replace(/^['"]|['"]$/g, "");
   const candidateDir = pathModule.dirname(candidate);
   // npm's generated shims use `%dp0%` in cmd and `$basedir` in PowerShell.
-  value = value
-    .replace(/%dp0%/ig, candidateDir)
-    .replace(/\$basedir/ig, candidateDir);
+  value = value.replace(/%dp0%/gi, candidateDir).replace(/\$basedir/gi, candidateDir);
   if (!pathModule.isAbsolute(value)) value = pathModule.join(candidateDir, value);
   // Keep only paths that resolve to an existing regular file when the caller
   // supplied a filesystem implementation. A malformed shim must fall back to
@@ -146,10 +145,16 @@ function resolveShimPathToken(token, candidate, pathModule, fsModule) {
  * shims are skipped because their argument forwarding semantics are not
  * verifiably lossless.
  */
-function resolveNpmCodexShimInvocation(candidate, args, { fsModule = fs, pathModule = path.win32 } = {}) {
+function resolveNpmCodexShimInvocation(
+  candidate,
+  args,
+  { fsModule = fs, pathModule = path.win32 } = {}
+) {
   const source = readBoundedText(fsModule, candidate);
   if (!source) return null;
-  const scriptMatch = source.match(/(?:['"])([^'"]*node_modules[\\/]@openai[\\/]codex[\\/]bin[\\/]codex\.js)(?:['"])/i);
+  const scriptMatch = source.match(
+    /(?:['"])([^'"]*node_modules[\\/]@openai[\\/]codex[\\/]bin[\\/]codex\.js)(?:['"])/i
+  );
   if (!scriptMatch) return null;
   const scriptPath = resolveShimPathToken(scriptMatch[1], candidate, pathModule, fsModule);
   if (!scriptPath) return null;
@@ -163,7 +168,11 @@ function resolveNpmCodexShimInvocation(candidate, args, { fsModule = fs, pathMod
   if (hasLocalNode) {
     const localNode = pathModule.join(candidateDir, "node.exe");
     try {
-      if (!fsModule || typeof fsModule.existsSync !== "function" || fsModule.existsSync(localNode)) {
+      if (
+        !fsModule ||
+        typeof fsModule.existsSync !== "function" ||
+        fsModule.existsSync(localNode)
+      ) {
         nodeBin = localNode;
       }
     } catch {}
@@ -176,10 +185,11 @@ function resolveNpmCodexShimInvocation(candidate, args, { fsModule = fs, pathMod
   };
 }
 
-function resolveWindowsShimInvocation(candidate, args, {
-  fsModule = fs,
-  pathModule = path.win32,
-} = {}) {
+function resolveWindowsShimInvocation(
+  candidate,
+  args,
+  { fsModule = fs, pathModule = path.win32 } = {}
+) {
   if (isWindowsPathWithExtension(candidate, WINDOWS_CMD_EXTENSIONS)) {
     const direct = resolveNpmCodexShimInvocation(candidate, args, { fsModule, pathModule });
     if (direct) return direct;
@@ -200,9 +210,7 @@ function resolveWindowsShimInvocation(candidate, args, {
 }
 
 function mergedExecutionEnv(env, platform = process.platform) {
-  const base = process && process.env && typeof process.env === "object"
-    ? process.env
-    : {};
+  const base = process && process.env && typeof process.env === "object" ? process.env : {};
   const source = env && typeof env === "object" ? env : {};
   const out = { ...base };
   const caseInsensitive = platform === "win32";
@@ -241,13 +249,7 @@ function withoutCodexStoreEnv(env, platform = process.platform) {
   return out;
 }
 
-function appendWindowsCodexRootCandidates({
-  add,
-  root,
-  pathModule,
-  fsModule,
-  statSync,
-}) {
+function appendWindowsCodexRootCandidates({ add, root, pathModule, fsModule, statSync }) {
   const normalizedRoot = normalizeExecutable(root);
   if (!normalizedRoot) return;
 
@@ -257,16 +259,21 @@ function appendWindowsCodexRootCandidates({
   add(pathModule.join(normalizedRoot, "codex.exe"), true);
   let entries = [];
   try {
-    entries = fsModule && typeof fsModule.readdirSync === "function"
-      ? fsModule.readdirSync(normalizedRoot, { withFileTypes: true })
-      : [];
+    entries =
+      fsModule && typeof fsModule.readdirSync === "function"
+        ? fsModule.readdirSync(normalizedRoot, { withFileTypes: true })
+        : [];
   } catch {}
   const dirs = entries
-    .filter((entry) => entry && (
-      (typeof entry.isDirectory === "function" && entry.isDirectory())
-      || typeof entry === "string"
-    ))
-    .map((entry) => pathModule.join(normalizedRoot, typeof entry === "string" ? entry : entry.name));
+    .filter(
+      (entry) =>
+        entry &&
+        ((typeof entry.isDirectory === "function" && entry.isDirectory()) ||
+          typeof entry === "string")
+    )
+    .map((entry) =>
+      pathModule.join(normalizedRoot, typeof entry === "string" ? entry : entry.name)
+    );
   sortCodexInstallDirs(dirs, statSync);
   for (const dir of dirs) {
     add(pathModule.join(dir, "codex.exe"), true);
@@ -289,14 +296,16 @@ function resolveCodexQueueExecutableCandidates({
 } = {}) {
   const out = [];
   const seen = new Set();
-  const existsSync = fsModule && typeof fsModule.existsSync === "function"
-    ? fsModule.existsSync.bind(fsModule)
-    : null;
-  const add = (value, requireExists = false) => addCandidate(out, seen, value, {
-    platform,
-    existsSync,
-    requireExists,
-  });
+  const existsSync =
+    fsModule && typeof fsModule.existsSync === "function"
+      ? fsModule.existsSync.bind(fsModule)
+      : null;
+  const add = (value, requireExists = false) =>
+    addCandidate(out, seen, value, {
+      platform,
+      existsSync,
+      requireExists,
+    });
   const read = (name) => readEnvValue(env, name, { caseInsensitive: platform === "win32" });
 
   // An explicit path is useful for portable installs and for the environment
@@ -304,18 +313,20 @@ function resolveCodexQueueExecutableCandidates({
   add(read("CODEX_CLI_PATH"), false);
 
   if (platform === "win32") {
-    const localAppData = normalizeExecutable(read("LOCALAPPDATA"))
-      || pathModule.join(homeDir || "", "AppData", "Local");
-    const statSync = fsModule && typeof fsModule.statSync === "function"
-      ? fsModule.statSync.bind(fsModule)
-      : () => ({ mtimeMs: 0 });
+    const localAppData =
+      normalizeExecutable(read("LOCALAPPDATA")) ||
+      pathModule.join(homeDir || "", "AppData", "Local");
+    const statSync =
+      fsModule && typeof fsModule.statSync === "function"
+        ? fsModule.statSync.bind(fsModule)
+        : () => ({ mtimeMs: 0 });
     const programFiles = [
       normalizeExecutable(read("ProgramW6432")),
       normalizeExecutable(read("ProgramFiles")),
       normalizeExecutable(read("ProgramFiles(x86)")),
     ].filter(Boolean);
-    const codexHome = normalizeExecutable(read("CODEX_HOME"))
-      || pathModule.join(homeDir || "", ".codex");
+    const codexHome =
+      normalizeExecutable(read("CODEX_HOME")) || pathModule.join(homeDir || "", ".codex");
     const roots = [
       // This adapter is selected only for a known local Codex Desktop or CLI
       // session. Prefer the app-managed runtime because it is queue-capable
@@ -409,32 +420,37 @@ function classifyQueueError(error) {
   const text = queueDiagnosticText(error);
   const code = error && error.code;
   if (
-    code === "ENOENT"
-    || code === "ENOTFOUND"
-    || code === "EACCES"
-    || code === "EPERM"
+    code === "ENOENT" ||
+    code === "ENOTFOUND" ||
+    code === "EACCES" ||
+    code === "EPERM" ||
     // Node reports direct attempts to execute .cmd/.ps1 on Windows as these
     // platform-specific spawn errors. They are candidate availability issues,
     // not a failed queue submission, so probing must continue.
-    || code === "EINVAL"
-    || code === "EFTYPE"
-    || code === "ENOEXEC"
+    code === "EINVAL" ||
+    code === "EFTYPE" ||
+    code === "ENOEXEC"
   ) {
     return "codex_queue_unavailable";
   }
   if (error && (error.name === "AbortError" || code === "ABORT_ERR")) {
     return "direct_send_cancelled";
   }
-  if (error && (
-    error.killed === true
-    || error.signal
-    || code === "ETIMEDOUT"
-    || code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER"
-  )) {
+  if (
+    error &&
+    (error.killed === true ||
+      error.signal ||
+      code === "ETIMEDOUT" ||
+      code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+  ) {
     return "codex_queue_result_unknown";
   }
   if (CODEX_QUEUE_UNSUPPORTED_RE.test(text)) return "codex_queue_unsupported";
-  if (/(?:no active session found matching|no rollout found|invalid thread|failed to read thread|thread-store)/i.test(text)) {
+  if (
+    /(?:no active session found matching|no rollout found|invalid thread|failed to read thread|thread-store)/i.test(
+      text
+    )
+  ) {
     return "codex_thread_not_found";
   }
   return "codex_queue_failed";
@@ -463,18 +479,20 @@ function createCodexQueueDeliveryAdapter({
   const executionEnv = mergedExecutionEnv(env, osPlatform);
 
   function safeLog(level, message, meta) {
-    try { log(level, message, meta); } catch {}
+    try {
+      log(level, message, meta);
+    } catch {}
   }
 
   function candidates(candidateEnv) {
     const configured = Array.isArray(executableCandidates)
       ? executableCandidates
       : resolveCodexQueueExecutableCandidates({
-        platform: osPlatform,
-        env: candidateEnv,
-        fsModule,
-        homeDir,
-      });
+          platform: osPlatform,
+          env: candidateEnv,
+          fsModule,
+          homeDir,
+        });
     const out = [];
     const seen = new Set();
     const add = (value) => addCandidate(out, seen, value, { platform: osPlatform });
@@ -495,11 +513,14 @@ function createCodexQueueDeliveryAdapter({
     if (!codexHome) {
       return { status: "failed", delivered: false, errorClass: "codex_thread_id_invalid" };
     }
-    const deliveryEnv = mergedExecutionEnv({
-      ...withoutCodexStoreEnv(executionEnv, osPlatform),
-      CODEX_HOME: codexHome,
-      CODEX_SQLITE_HOME: undefined,
-    }, osPlatform);
+    const deliveryEnv = mergedExecutionEnv(
+      {
+        ...withoutCodexStoreEnv(executionEnv, osPlatform),
+        CODEX_HOME: codexHome,
+        CODEX_SQLITE_HOME: undefined,
+      },
+      osPlatform
+    );
     const threadId = getCodexThreadId(entry);
     const promptText = typeof payload.promptText === "string" ? payload.promptText : "";
     if (!threadId || !normalizeCodexThreadId(threadId)) {
@@ -516,12 +537,13 @@ function createCodexQueueDeliveryAdapter({
         return { status: "failed", delivered: false, errorClass: "direct_send_cancelled" };
       }
       try {
-        const invocation = osPlatform === "win32"
-          ? resolveWindowsShimInvocation(candidate, args, {
-            fsModule,
-            pathModule: path.win32,
-          })
-          : { command: candidate, args, options: {} };
+        const invocation =
+          osPlatform === "win32"
+            ? resolveWindowsShimInvocation(candidate, args, {
+                fsModule,
+                pathModule: path.win32,
+              })
+            : { command: candidate, args, options: {} };
         if (!invocation) {
           failures.push({ candidate, errorClass: "codex_queue_unavailable" });
           if (candidate === cachedExecutable) cachedExecutable = null;
@@ -535,10 +557,10 @@ function createCodexQueueDeliveryAdapter({
             validation = { ok: false, errorClass: "target_validation_failed" };
           }
           if (!validation || validation.ok !== true) {
-            const errorClass = typeof validation?.errorClass === "string"
-              && validation.errorClass.trim()
-              ? validation.errorClass.trim().slice(0, 80)
-              : "target_validation_failed";
+            const errorClass =
+              typeof validation?.errorClass === "string" && validation.errorClass.trim()
+                ? validation.errorClass.trim().slice(0, 80)
+                : "target_validation_failed";
             safeLog("info", "codex queue delivery stopped before candidate", {
               executable: candidate,
               threadId,
@@ -585,8 +607,9 @@ function createCodexQueueDeliveryAdapter({
       }
     }
 
-    const finalError = failures.find((item) => item.errorClass !== "codex_queue_unsupported")
-      || failures[failures.length - 1];
+    const finalError =
+      failures.find((item) => item.errorClass !== "codex_queue_unsupported") ||
+      failures[failures.length - 1];
     const errorClass = finalError ? finalError.errorClass : "codex_queue_unavailable";
     safeLog("warn", "no Codex executable accepted queue delivery", {
       threadId,

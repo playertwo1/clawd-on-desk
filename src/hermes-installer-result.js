@@ -23,7 +23,8 @@ const HERMES_PLUGIN_ASSET_FILES = Object.freeze(["plugin.yaml", "__init__.py"]);
 function parseHermesInstallerResult(stdout, expectedOperation) {
   const text = typeof stdout === "string" ? stdout : "";
   const lines = text.split(/\r?\n/).filter((line) => line.startsWith(HERMES_RESULT_SENTINEL));
-  if (lines.length !== 1) return { ok: false, error: "Hermes installer did not return exactly one result sentinel" };
+  if (lines.length !== 1)
+    return { ok: false, error: "Hermes installer did not return exactly one result sentinel" };
   let result;
   try {
     result = JSON.parse(lines[0].slice(HERMES_RESULT_SENTINEL.length));
@@ -33,8 +34,10 @@ function parseHermesInstallerResult(stdout, expectedOperation) {
   if (!result || result.schemaVersion !== HERMES_RESULT_SCHEMA_VERSION) {
     return { ok: false, error: "Unsupported Hermes installer result schema" };
   }
-  if (!["ok", "warning", "error"].includes(result.status)) return { ok: false, error: "Invalid Hermes installer result status" };
-  if (expectedOperation && result.operation !== expectedOperation) return { ok: false, error: "Hermes installer returned the wrong operation" };
+  if (!["ok", "warning", "error"].includes(result.status))
+    return { ok: false, error: "Invalid Hermes installer result status" };
+  if (expectedOperation && result.operation !== expectedOperation)
+    return { ok: false, error: "Hermes installer returned the wrong operation" };
   return { ok: true, result };
 }
 

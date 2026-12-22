@@ -18,8 +18,11 @@ async function isNativeExecutable(file) {
     const bytes = Buffer.alloc(2);
     await handle.read(bytes, 0, 2, 0);
     return bytes.toString("ascii") === "MZ";
-  } catch { return false; }
-  finally { if (handle) await handle.close(); }
+  } catch {
+    return false;
+  } finally {
+    if (handle) await handle.close();
+  }
 }
 
 async function findOpencodeExecutable(deps = {}) {
@@ -28,23 +31,45 @@ async function findOpencodeExecutable(deps = {}) {
   let paths;
   try {
     const result = await exec("where.exe", ["opencode"], {
-      cwd: os.tmpdir(), windowsHide: true, timeout: 5000, encoding: "utf8", maxBuffer: 64 * 1024,
+      cwd: os.tmpdir(),
+      windowsHide: true,
+      timeout: 5000,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024,
     });
-    paths = result.stdout.split(/\r?\n/).map((value) => value.trim()).filter(Boolean);
-  } catch { return null; }
+    paths = result.stdout
+      .split(/\r?\n/)
+      .map((value) => value.trim())
+      .filter(Boolean);
+  } catch {
+    return null;
+  }
   const candidates = [];
   for (const file of paths) {
     if (/\.exe$/i.test(file)) candidates.push(file);
     else if (/\.cmd$/i.test(file) && path.win32.isAbsolute(file)) {
       // v1's official npm postinstall puts the native PE in this exact slot.
       // Never execute a shim: it would re-parse cwd and URL through cmd.exe.
-      candidates.push(path.win32.join(path.win32.dirname(file), "node_modules", "opencode-ai", "bin", "opencode.exe"));
+      candidates.push(
+        path.win32.join(
+          path.win32.dirname(file),
+          "node_modules",
+          "opencode-ai",
+          "bin",
+          "opencode.exe"
+        )
+      );
     }
   }
   for (const file of [...new Set(candidates)]) {
-    if (!await native(file)) continue;
+    if (!(await native(file))) continue;
     try {
-      const result = await exec(file, ["--version"], { windowsHide: true, timeout: 5000, encoding: "utf8", maxBuffer: 64 * 1024 });
+      const result = await exec(file, ["--version"], {
+        windowsHide: true,
+        timeout: 5000,
+        encoding: "utf8",
+        maxBuffer: 64 * 1024,
+      });
       if (/^1\.\d+\.\d+(?:[-+][\w.-]+)?$/.test(result.stdout.trim())) return file;
     } catch {}
   }
@@ -52,11 +77,27 @@ async function findOpencodeExecutable(deps = {}) {
 }
 
 function buildAttachTerminalArgs(executable, target) {
-  const command = "Set-Location -LiteralPath " + quoteForPowerShell(target.cwd)
-    + "; & " + [executable, "attach", target.url, "--session", target.sessionId, "--dir", target.cwd]
-      .map(quoteForPowerShell).join(" ");
-  return ["--window", "new", "new-tab", "--title", "OpenCode", "--", "powershell.exe",
-    "-NoLogo", "-NoProfile", "-NoExit", "-EncodedCommand", Buffer.from(command, "utf16le").toString("base64")];
+  const command =
+    "Set-Location -LiteralPath " +
+    quoteForPowerShell(target.cwd) +
+    "; & " +
+    [executable, "attach", target.url, "--session", target.sessionId, "--dir", target.cwd]
+      .map(quoteForPowerShell)
+      .join(" ");
+  return [
+    "--window",
+    "new",
+    "new-tab",
+    "--title",
+    "OpenCode",
+    "--",
+    "powershell.exe",
+    "-NoLogo",
+    "-NoProfile",
+    "-NoExit",
+    "-EncodedCommand",
+    Buffer.from(command, "utf16le").toString("base64"),
+  ];
 }
 
 function createOpencodeSessionAttacher(options = {}) {
@@ -75,8 +116,12 @@ function createOpencodeSessionAttacher(options = {}) {
     if (!target || !isEnabled("opencode")) return { status: "unavailable" };
     pending.add(id);
     try {
-      try { if (!(await stat(target.cwd)).isDirectory()) return { status: "error", reason: "directory" }; }
-      catch { return { status: "error", reason: "directory" }; }
+      try {
+        if (!(await stat(target.cwd)).isDirectory())
+          return { status: "error", reason: "directory" };
+      } catch {
+        return { status: "error", reason: "directory" };
+      }
       const executable = await find();
       if (!executable) return { status: "error", reason: "opencode" };
       // `state.updateSession()` rebuilds the session object for every ordinary
@@ -86,16 +131,24 @@ function createOpencodeSessionAttacher(options = {}) {
       // identity/URL/directory still launches, while a removed session or a
       // changed/invalid target is still rejected.
       const current = getSession(id);
-      if (!isEnabled("opencode")
-        || JSON.stringify(getOpencodeAttachTarget(current, platform)) !== JSON.stringify(target)) {
+      if (
+        !isEnabled("opencode") ||
+        JSON.stringify(getOpencodeAttachTarget(current, platform)) !== JSON.stringify(target)
+      ) {
         return { status: "unavailable" };
       }
       const result = await launch("wt.exe", buildAttachTerminalArgs(executable, target), {
-        detached: true, stdio: "ignore", shell: false, windowsHide: false,
+        detached: true,
+        stdio: "ignore",
+        shell: false,
+        windowsHide: false,
       });
       return result.ok ? { status: "ok" } : { status: "error", reason: "terminal" };
-    } catch { return { status: "error", reason: "terminal" }; }
-    finally { pending.delete(id); }
+    } catch {
+      return { status: "error", reason: "terminal" };
+    } finally {
+      pending.delete(id);
+    }
   };
 }
 

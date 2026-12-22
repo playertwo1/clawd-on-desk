@@ -8,7 +8,10 @@ const { pathToFileURL } = require("node:url");
 
 let clientPromise;
 function client() {
-  clientPromise ||= import(pathToFileURL(path.join(__dirname, "..", "hooks", "dsh-clawd-bridge", "lib", "clawd-client.js")).href);
+  clientPromise ||= import(
+    pathToFileURL(path.join(__dirname, "..", "hooks", "dsh-clawd-bridge", "lib", "clawd-client.js"))
+      .href
+  );
   return clientPromise;
 }
 
@@ -34,7 +37,10 @@ test("DSH client accepts only a positively identified Clawd health endpoint", as
     res.writeHead(200, { "x-clawd-server": "other-app" });
     res.end(JSON.stringify({ ok: true, app: "clawd-on-desk" }));
   });
-  t.after(async () => { await close(good); await close(wrong); });
+  t.after(async () => {
+    await close(good);
+    await close(wrong);
+  });
   assert.strictEqual(await __test.probe(good.address().port), true);
   assert.strictEqual(await __test.probe(wrong.address().port), false);
 });
@@ -45,7 +51,9 @@ test("DSH client bounds response bodies and supports request abort", async (t) =
     res.writeHead(200, { "x-clawd-server": "clawd-on-desk" });
     res.end("x".repeat(2048));
   });
-  t.after(async () => { await close(server); });
+  t.after(async () => {
+    await close(server);
+  });
   const oversized = await __test.request(server.address().port, "GET", "/state", undefined, {
     maxResponseBytes: 128,
     timeoutMs: 1000,
@@ -64,14 +72,20 @@ test("DSH client bounds response bodies and supports request abort", async (t) =
 
 test("DSH permission parser recognizes only allow/deny and treats 204 as next()", async () => {
   const { parsePermissionResult } = await client();
-  assert.deepStrictEqual(parsePermissionResult({ ok: true, statusCode: 200, body: '{"decision":"allow"}' }), {
-    kind: "decision",
-    decision: "allow",
-  });
-  assert.deepStrictEqual(parsePermissionResult({ ok: true, statusCode: 200, body: '{"decision":"deny"}' }), {
-    kind: "decision",
-    decision: "deny",
-  });
+  assert.deepStrictEqual(
+    parsePermissionResult({ ok: true, statusCode: 200, body: '{"decision":"allow"}' }),
+    {
+      kind: "decision",
+      decision: "allow",
+    }
+  );
+  assert.deepStrictEqual(
+    parsePermissionResult({ ok: true, statusCode: 200, body: '{"decision":"deny"}' }),
+    {
+      kind: "decision",
+      decision: "deny",
+    }
+  );
   for (const result of [
     { ok: true, statusCode: 204, body: "" },
     { ok: true, statusCode: 200, body: '{"decision":"always"}' },
@@ -80,7 +94,9 @@ test("DSH permission parser recognizes only allow/deny and treats 204 as next()"
   ]) {
     assert.deepStrictEqual(parsePermissionResult(result), { kind: "no-decision" });
   }
-  assert.deepStrictEqual(parsePermissionResult({ ok: false, aborted: true }), { kind: "cancelled" });
+  assert.deepStrictEqual(parsePermissionResult({ ok: false, aborted: true }), {
+    kind: "cancelled",
+  });
 });
 
 test("DSH discovery scans only legacy ports and accepts explicit dynamic ports", async () => {
@@ -94,7 +110,9 @@ test("DSH discovery scans only legacy ports and accepts explicit dynamic ports",
 test("one caller aborting a shared discovery wait does not cancel another caller", async () => {
   const { __test } = await client();
   let settle;
-  const shared = new Promise((resolve) => { settle = resolve; });
+  const shared = new Promise((resolve) => {
+    settle = resolve;
+  });
   const first = new AbortController();
   const second = new AbortController();
   const firstWait = __test.waitForDiscovery(shared, first.signal);

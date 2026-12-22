@@ -41,11 +41,13 @@ function installationIdentityPath(userDataDir) {
 }
 
 function selectedSafeStorageBackend(safeStorage) {
-  if (!safeStorage
-    || typeof safeStorage.isEncryptionAvailable !== "function"
-    || !safeStorage.isEncryptionAvailable()
-    || typeof safeStorage.encryptString !== "function"
-    || typeof safeStorage.decryptString !== "function") {
+  if (
+    !safeStorage ||
+    typeof safeStorage.isEncryptionAvailable !== "function" ||
+    !safeStorage.isEncryptionAvailable() ||
+    typeof safeStorage.encryptString !== "function" ||
+    typeof safeStorage.decryptString !== "function"
+  ) {
     return "plaintext";
   }
   if (typeof safeStorage.getSelectedStorageBackend === "function") {
@@ -66,16 +68,21 @@ function decodeBindingSecret(record, safeStorage) {
     encoded = record.encryptedBindingSecret;
   } else {
     try {
-      if (!safeStorage
-        || typeof safeStorage.isEncryptionAvailable !== "function"
-        || !safeStorage.isEncryptionAvailable()
-        || typeof safeStorage.decryptString !== "function") {
+      if (
+        !safeStorage ||
+        typeof safeStorage.isEncryptionAvailable !== "function" ||
+        !safeStorage.isEncryptionAvailable() ||
+        typeof safeStorage.decryptString !== "function"
+      ) {
         throw storageUnavailableError("safe storage is unavailable");
       }
       encoded = safeStorage.decryptString(Buffer.from(record.encryptedBindingSecret, "base64"));
     } catch (err) {
       if (err && err.code === IDENTITY_STORAGE_UNAVAILABLE) throw err;
-      throw storageUnavailableError("safe storage could not decrypt the installation identity", err);
+      throw storageUnavailableError(
+        "safe storage could not decrypt the installation identity",
+        err
+      );
     }
   }
   const bindingSecret = Buffer.from(encoded, "base64");
@@ -90,13 +97,19 @@ function atomicWriteRecord(recordPath, record, fsImpl = fs, randomBytes = crypto
   let renamed = false;
   try {
     fsImpl.writeFileSync(tmpPath, `${JSON.stringify(record, null, 2)}\n`, { mode: 0o600 });
-    try { fsImpl.chmodSync(tmpPath, 0o600); } catch {}
+    try {
+      fsImpl.chmodSync(tmpPath, 0o600);
+    } catch {}
     fsImpl.renameSync(tmpPath, recordPath);
     renamed = true;
-    try { fsImpl.chmodSync(recordPath, 0o600); } catch {}
+    try {
+      fsImpl.chmodSync(recordPath, 0o600);
+    } catch {}
   } finally {
     if (!renamed) {
-      try { fsImpl.unlinkSync(tmpPath); } catch {}
+      try {
+        fsImpl.unlinkSync(tmpPath);
+      } catch {}
     }
   }
 }
@@ -129,13 +142,15 @@ function mintInstallationIdentity({
 
 function readInstallationIdentity({ recordPath, safeStorage, fsImpl = fs }) {
   const parsed = JSON.parse(fsImpl.readFileSync(recordPath, "utf8"));
-  if (!parsed
-    || parsed.version !== INSTALLATION_IDENTITY_VERSION
-    || !isValidInstallId(parsed.installId)
-    || typeof parsed.encryptedBindingSecret !== "string"
-    || typeof parsed.storageBackend !== "string"
-    || !Number.isFinite(parsed.createdAt)
-    || parsed.createdAt <= 0) {
+  if (
+    !parsed ||
+    parsed.version !== INSTALLATION_IDENTITY_VERSION ||
+    !isValidInstallId(parsed.installId) ||
+    typeof parsed.encryptedBindingSecret !== "string" ||
+    typeof parsed.storageBackend !== "string" ||
+    !Number.isFinite(parsed.createdAt) ||
+    parsed.createdAt <= 0
+  ) {
     throw new Error("installation identity record is invalid");
   }
   const bindingSecret = decodeBindingSecret(parsed, safeStorage);
@@ -157,15 +172,21 @@ function readInstallationIdentity({ recordPath, safeStorage, fsImpl = fs }) {
 // remoteSsh.add strips them along with the other trusted fields and deploy
 // metadata.
 function hasPersistedRemoteAuthority(profiles) {
-  return Array.isArray(profiles) && profiles.some((profile) => profile && (
-    typeof profile.routingNonce === "string"
-    || typeof profile.previousNonce === "string"
-    || !!profile.identityTxn
-    || profile.isolatedActive === true
-    || !!profile.isolatedRuntime
-    || (Array.isArray(profile.managedDeployTargets) && profile.managedDeployTargets.length > 0)
-    || (Number.isFinite(profile.lastDeployedAt) && profile.lastDeployedAt > 0)
-  ));
+  return (
+    Array.isArray(profiles) &&
+    profiles.some(
+      (profile) =>
+        profile &&
+        (typeof profile.routingNonce === "string" ||
+          typeof profile.previousNonce === "string" ||
+          !!profile.identityTxn ||
+          profile.isolatedActive === true ||
+          !!profile.isolatedRuntime ||
+          (Array.isArray(profile.managedDeployTargets) &&
+            profile.managedDeployTargets.length > 0) ||
+          (Number.isFinite(profile.lastDeployedAt) && profile.lastDeployedAt > 0))
+    )
+  );
 }
 
 function loadOrCreateInstallationIdentity({
@@ -194,10 +215,12 @@ function loadOrCreateInstallationIdentity({
     // unreadable identity file must never be treated as a cloned/corrupt
     // installation. Preserve the only binding record and let startup disable
     // Remote SSH until a later retry can read it successfully.
-    if (!missing && err && (
-      err.code === IDENTITY_STORAGE_UNAVAILABLE
-      || (typeof err.code === "string" && err.code.length > 0)
-    )) {
+    if (
+      !missing &&
+      err &&
+      (err.code === IDENTITY_STORAGE_UNAVAILABLE ||
+        (typeof err.code === "string" && err.code.length > 0))
+    ) {
       throw err;
     }
     const identity = mintInstallationIdentity({
@@ -210,27 +233,32 @@ function loadOrCreateInstallationIdentity({
     return {
       ...identity,
       created: true,
-      cloneRecoveryRequired: !missing
-        || isValidInstallId(expectedInstallId)
-        || persistedAuthorityPresent === true,
+      cloneRecoveryRequired:
+        !missing || isValidInstallId(expectedInstallId) || persistedAuthorityPresent === true,
       recoveryReason: missing ? "record-missing" : "record-invalid",
     };
   }
 }
 
-function createIdentityTxn(profile, {
-  randomBytes = crypto.randomBytes,
-  now = Date.now,
-  previousNonceTtlMs = DEFAULT_PREVIOUS_NONCE_TTL_MS,
-  remotePlatform,
-} = {}) {
+function createIdentityTxn(
+  profile,
+  {
+    randomBytes = crypto.randomBytes,
+    now = Date.now,
+    previousNonceTtlMs = DEFAULT_PREVIOUS_NONCE_TTL_MS,
+    remotePlatform,
+  } = {}
+) {
   if (!profile || typeof profile !== "object") throw new TypeError("profile is required");
   if (profile.identityTxn && profile.identityTxn.phase !== "committed") {
-    throw new Error("identity rotation already in progress; resume it instead of minting another nonce");
+    throw new Error(
+      "identity rotation already in progress; resume it instead of minting another nonce"
+    );
   }
   const startedAt = now();
   const toNonce = randomBytes(16).toString("hex");
-  if (!isValidRoutingNonce(toNonce)) throw new Error("random source did not return a 128-bit nonce");
+  if (!isValidRoutingNonce(toNonce))
+    throw new Error("random source did not return a 128-bit nonce");
   const raw = {
     ...(remotePlatform !== undefined ? { remotePlatform } : {}),
     runtimeKey: profile.runtimeKey,
@@ -241,7 +269,7 @@ function createIdentityTxn(profile, {
     startedAt,
     previousExpiresAt: startedAt + previousNonceTtlMs,
     steps: Object.fromEntries(
-      REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }]),
+      REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }])
     ),
   };
   const txn = sanitizeIdentityTxn(raw, profile);
@@ -271,10 +299,10 @@ function forceRevokeOldIdentity(profile) {
   return next;
 }
 
-function abortIdentityTxnToEmergencyNonce(profile, {
-  randomBytes = crypto.randomBytes,
-  now = Date.now,
-} = {}) {
+function abortIdentityTxnToEmergencyNonce(
+  profile,
+  { randomBytes = crypto.randomBytes, now = Date.now } = {}
+) {
   const startedAt = now();
   const toNonce = mintRoutingNonce(randomBytes);
   const next = {
@@ -293,7 +321,7 @@ function abortIdentityTxnToEmergencyNonce(profile, {
       // emergency C transaction has no previous nonce left to accept.
       previousExpiresAt: startedAt + 1,
       steps: Object.fromEntries(
-        REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }]),
+        REMOTE_IDENTITY_STEP_NAMES.map((name) => [name, { status: "pending" }])
       ),
     },
   };
@@ -317,10 +345,12 @@ function updateIdentityTxnStep(txn, stepName, stepValue, expectedProfile) {
       [stepName]: step,
     },
   };
-  if (REMOTE_IDENTITY_STEP_NAMES.every((name) => {
-    const status = next.steps[name] && next.steps[name].status;
-    return status === "done" || status === "not-applicable";
-  })) {
+  if (
+    REMOTE_IDENTITY_STEP_NAMES.every((name) => {
+      const status = next.steps[name] && next.steps[name].status;
+      return status === "done" || status === "not-applicable";
+    })
+  ) {
     next.phase = "verifying";
   }
   const clean = sanitizeIdentityTxn(next, expectedProfile);
@@ -329,23 +359,33 @@ function updateIdentityTxnStep(txn, stepName, stepValue, expectedProfile) {
 }
 
 function canCommitIdentityTxn(txn) {
-  return !!txn
-    && (txn.phase === "verifying" || txn.phase === "committed")
-    && REMOTE_IDENTITY_STEP_NAMES.every((name) => {
+  return (
+    !!txn &&
+    (txn.phase === "verifying" || txn.phase === "committed") &&
+    REMOTE_IDENTITY_STEP_NAMES.every((name) => {
       const step = txn.steps && txn.steps[name];
-      return step
-        && (step.status === "done"
-          || (step.status === "not-applicable" && typeof step.evidence === "string" && step.evidence));
-    });
+      return (
+        step &&
+        (step.status === "done" ||
+          (step.status === "not-applicable" && typeof step.evidence === "string" && step.evidence))
+      );
+    })
+  );
 }
 
 function commitIdentityTxn(profile, txn) {
   const clean = sanitizeIdentityTxn(txn, profile);
-  if (!clean || clean.runtimeKey !== profile.runtimeKey || clean.layoutVersion !== profile.layoutVersion) {
+  if (
+    !clean ||
+    clean.runtimeKey !== profile.runtimeKey ||
+    clean.layoutVersion !== profile.layoutVersion
+  ) {
     throw new Error("identity transaction does not belong to this runtime layout");
   }
   if (!canCommitIdentityTxn(clean)) {
-    throw new Error("identity transaction cannot commit before every applicable component is verified");
+    throw new Error(
+      "identity transaction cannot commit before every applicable component is verified"
+    );
   }
   const next = {
     ...profile,
@@ -372,21 +412,23 @@ function acceptedRoutingNonces(profile, now = Date.now()) {
   if (!activeTxn && isValidRoutingNonce(profile && profile.routingNonce)) {
     nonces.push(profile.routingNonce);
   }
-  if (activeTxn
-    && isValidRoutingNonce(txn.toNonce)
-    && !nonces.includes(txn.toNonce)) {
+  if (activeTxn && isValidRoutingNonce(txn.toNonce) && !nonces.includes(txn.toNonce)) {
     nonces.push(txn.toNonce);
   }
-  if (activeTxn
-    && isValidRoutingNonce(txn.fromNonce)
-    && Number.isFinite(txn.previousExpiresAt)
-    && now <= txn.previousExpiresAt
-    && !nonces.includes(txn.fromNonce)) {
+  if (
+    activeTxn &&
+    isValidRoutingNonce(txn.fromNonce) &&
+    Number.isFinite(txn.previousExpiresAt) &&
+    now <= txn.previousExpiresAt &&
+    !nonces.includes(txn.fromNonce)
+  ) {
     nonces.push(txn.fromNonce);
   }
-  if (isValidRoutingNonce(profile && profile.previousNonce)
-    && Number.isFinite(profile.previousExpiresAt)
-    && now <= profile.previousExpiresAt) {
+  if (
+    isValidRoutingNonce(profile && profile.previousNonce) &&
+    Number.isFinite(profile.previousExpiresAt) &&
+    now <= profile.previousExpiresAt
+  ) {
     nonces.push(profile.previousNonce);
   }
   return nonces;
@@ -419,8 +461,10 @@ function cloneRecoverRemoteSsh(remoteSsh, newInstallId) {
 function buildRemoteIdentityDocument({ profile, installId, deployedAt = Date.now() }) {
   if (!profile || typeof profile !== "object") throw new TypeError("profile is required");
   if (!isValidInstallId(installId)) throw new TypeError("installId is invalid");
-  if (!isValidRoutingNonce(profile.routingNonce)) throw new TypeError("profile.routingNonce is invalid");
-  if (!Number.isInteger(profile.remoteForwardPort)) throw new TypeError("profile.remoteForwardPort is invalid");
+  if (!isValidRoutingNonce(profile.routingNonce))
+    throw new TypeError("profile.routingNonce is invalid");
+  if (!Number.isInteger(profile.remoteForwardPort))
+    throw new TypeError("profile.remoteForwardPort is invalid");
   return Object.freeze({
     version: REMOTE_IDENTITY_VERSION,
     layoutVersion: profile.layoutVersion,

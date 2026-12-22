@@ -32,7 +32,9 @@ const KOFFI_NATIVE_PATH_RE = /(?:^|\/)node_modules\/koffi\/build\/koffi\/([^/]+)
 const LOGICAL_NATIVE_CANDIDATE_RE = /(?:\.node|\.dll|\.exe|\.dylib|\.so(?:\.\d+)*)$/i;
 
 function toPosix(value) {
-  return String(value || "").replace(/\\/g, "/").replace(/^\.\//, "");
+  return String(value || "")
+    .replace(/\\/g, "/")
+    .replace(/^\.\//, "");
 }
 
 function sha256File(filename) {
@@ -72,12 +74,14 @@ function parsePe(buffer) {
 }
 
 function parseElf(buffer) {
-  if (buffer.length < 4 || !buffer.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46]))) return null;
+  if (buffer.length < 4 || !buffer.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46])))
+    return null;
   if (buffer.length < 20) throw new Error("Truncated ELF header");
   const elfClass = buffer[4];
   const dataEncoding = buffer[5];
   if (elfClass !== 1 && elfClass !== 2) throw new Error(`Unsupported ELF class: ${elfClass}`);
-  if (dataEncoding !== 1 && dataEncoding !== 2) throw new Error(`Unsupported ELF endianness: ${dataEncoding}`);
+  if (dataEncoding !== 1 && dataEncoding !== 2)
+    throw new Error(`Unsupported ELF endianness: ${dataEncoding}`);
   const machine = dataEncoding === 1 ? buffer.readUInt16LE(18) : buffer.readUInt16BE(18);
   return {
     format: "ELF",
@@ -161,7 +165,8 @@ function walkPhysicalFiles(rootDir) {
   const files = [];
 
   function visit(current) {
-    const entries = fs.readdirSync(current, { withFileTypes: true })
+    const entries = fs
+      .readdirSync(current, { withFileTypes: true })
       .slice()
       .sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
@@ -183,14 +188,18 @@ function walkPhysicalFiles(rootDir) {
 
 function getException(policy, targetId, relativePath, parsed) {
   const exceptions = policy && Array.isArray(policy.exceptions) ? policy.exceptions : [];
-  return exceptions.find((entry) => (
-    Array.isArray(entry.targets) && entry.targets.includes(targetId) &&
-    toPosix(entry.path) === relativePath &&
-    entry.format === parsed.format &&
-    Array.isArray(entry.architectures) &&
-    entry.architectures.length === parsed.architectures.length &&
-    entry.architectures.every((arch) => parsed.architectures.includes(arch))
-  )) || null;
+  return (
+    exceptions.find(
+      (entry) =>
+        Array.isArray(entry.targets) &&
+        entry.targets.includes(targetId) &&
+        toPosix(entry.path) === relativePath &&
+        entry.format === parsed.format &&
+        Array.isArray(entry.architectures) &&
+        entry.architectures.length === parsed.architectures.length &&
+        entry.architectures.every((arch) => parsed.architectures.includes(arch))
+    ) || null
+  );
 }
 
 function resourcesRootForTarget(appRoot, target) {
@@ -201,10 +210,12 @@ function resourcesRootForTarget(appRoot, target) {
 
 function listLogicalNativeEntries(appRoot, target, asarModule = asar) {
   const archivePath = path.join(resourcesRootForTarget(appRoot, target), "app.asar");
-  if (!fs.existsSync(archivePath)) throw new Error(`Required app.asar does not exist: ${archivePath}`);
+  if (!fs.existsSync(archivePath))
+    throw new Error(`Required app.asar does not exist: ${archivePath}`);
   const resourcesRoot = resourcesRootForTarget(appRoot, target);
   const unpackedRoot = path.join(resourcesRoot, "app.asar.unpacked");
-  return asarModule.listPackage(archivePath)
+  return asarModule
+    .listPackage(archivePath)
     .map(toPosix)
     .filter((entry) => LOGICAL_NATIVE_CANDIDATE_RE.test(entry))
     .map((logicalPath) => {
@@ -217,8 +228,12 @@ function listLogicalNativeEntries(appRoot, target, asarModule = asar) {
       }
       const koffiMatch = logicalPath.match(KOFFI_NATIVE_PATH_RE);
       let disposition = physicalPresent ? "physical-unpacked" : "error";
-      if (!physicalPresent && koffiMatch &&
-          KOFFI_TRIPLET_SET.has(koffiMatch[1]) && koffiMatch[1] !== target.koffiTriplet) {
+      if (
+        !physicalPresent &&
+        koffiMatch &&
+        KOFFI_TRIPLET_SET.has(koffiMatch[1]) &&
+        koffiMatch[1] !== target.koffiTriplet
+      ) {
         disposition = "stale-koffi-logical";
       }
       return {
@@ -237,7 +252,12 @@ function listLogicalKoffiEntries(appRoot, target, asarModule = asar) {
     .map((entry) => entry.path);
 }
 
-function auditPackagedNative({ appRoot, targetId, policy = defaultPolicy, asarModule = asar } = {}) {
+function auditPackagedNative({
+  appRoot,
+  targetId,
+  policy = defaultPolicy,
+  asarModule = asar,
+} = {}) {
   if (!appRoot) throw new TypeError("appRoot is required");
   const target = getReleaseTarget(targetId);
   const resolvedRoot = path.resolve(appRoot);
@@ -262,7 +282,8 @@ function auditPackagedNative({ appRoot, targetId, policy = defaultPolicy, asarMo
     if (!parsed) continue;
 
     const exception = getException(policy, target.id, file.relativePath, parsed);
-    const matchesTarget = parsed.format === target.format &&
+    const matchesTarget =
+      parsed.format === target.format &&
       parsed.architectures.every((arch) => arch === target.architecture);
     let disposition = "target";
     let policyId = null;
@@ -361,7 +382,9 @@ function auditPackagedNative({ appRoot, targetId, policy = defaultPolicy, asarMo
     summary: {
       binaries: binaries.length,
       logicalNativeCandidates: logicalNative.length,
-      staleKoffiLogicalEntries: logicalNative.filter((entry) => entry.disposition === "stale-koffi-logical").length,
+      staleKoffiLogicalEntries: logicalNative.filter(
+        (entry) => entry.disposition === "stale-koffi-logical"
+      ).length,
       errors: errors.length,
       countByDisposition,
       bytesByDisposition,

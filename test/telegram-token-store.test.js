@@ -21,7 +21,9 @@ function tmpDir(label) {
     dir,
     file: path.join(dir, "telegram-approval.env"),
     cleanup() {
-      try { fs.rmSync(dir, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(dir, { recursive: true, force: true });
+      } catch {}
     },
   };
 }
@@ -52,7 +54,7 @@ test("envFileTokenStore requires filePath + fs.readFileSync", () => {
   assert.throws(() => envFileTokenStore({ filePath: "" }), /filePath is required/);
   assert.throws(
     () => envFileTokenStore({ filePath: "x", fs: {} }),
-    /fs must implement readFileSync/,
+    /fs must implement readFileSync/
   );
 });
 
@@ -120,19 +122,14 @@ test("envFileTokenStore.deleteToken removes the file silently if missing", async
 
 test("Source invariant: src/telegram-token-store.js never references process.env.CLAWD_TG_BOT_TOKEN", () => {
   // Mirrors the existing invariant test for telegram-approval-settings.js.
-  const fs = require("node:fs");
-  const path = require("node:path");
   const source = fs.readFileSync(
     path.join(__dirname, "..", "src", "telegram-token-store.js"),
-    "utf8",
+    "utf8"
   );
   assert.equal(
     source.includes("process.env.CLAWD_TG_BOT_TOKEN"),
     false,
-    "token store must not read CLAWD_TG_BOT_TOKEN from process.env",
+    "token store must not read CLAWD_TG_BOT_TOKEN from process.env"
   );
-  assert.equal(
-    /process\.env\s*\.\s*CLAWD_TG_BOT_TOKEN/.test(source),
-    false,
-  );
+  assert.equal(/process\.env\s*\.\s*CLAWD_TG_BOT_TOKEN/.test(source), false);
 });

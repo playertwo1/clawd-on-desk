@@ -78,9 +78,7 @@ function createSettingsController({
   loadResult = null, // optional pre-loaded { snapshot, locked } for tests
 } = {}) {
   if (!prefsPath && !loadResult) {
-    throw new TypeError(
-      "createSettingsController: prefsPath or loadResult is required"
-    );
+    throw new TypeError("createSettingsController: prefsPath or loadResult is required");
   }
 
   const loaded = loadResult || prefs.load(prefsPath);
@@ -262,10 +260,12 @@ function createSettingsController({
   // final response shape — either { status: "ok" } or a persist error.
   function finishSingle(key, value, actionResult) {
     if (!actionResult || actionResult.status !== "ok") {
-      return actionResult || {
-        status: "error",
-        message: `${key}: action returned no result`,
-      };
+      return (
+        actionResult || {
+          status: "error",
+          message: `${key}: action returned no result`,
+        }
+      );
     }
     if (actionResult.noop) return { status: "ok", noop: true };
     const currentSnapshot = store.getSnapshot();
@@ -365,10 +365,12 @@ function createSettingsController({
     const accumulated = {};
     for (const { key, value, actionResult } of entries) {
       if (!actionResult || actionResult.status !== "ok") {
-        return actionResult || {
-          status: "error",
-          message: `${key}: action returned no result`,
-        };
+        return (
+          actionResult || {
+            status: "error",
+            message: `${key}: action returned no result`,
+          }
+        );
       }
       if (actionResult.noop) continue;
       accumulated[key] = value;
@@ -478,10 +480,12 @@ function createSettingsController({
       };
     }
     if (!result || result.status !== "ok") {
-      return result || {
-        status: "error",
-        message: `${name}: command returned no result`,
-      };
+      return (
+        result || {
+          status: "error",
+          message: `${name}: command returned no result`,
+        }
+      );
     }
     // Commands may perform an irreversible pre-commit phase (for example,
     // rotating the mobile access token). If the later defensive validation or

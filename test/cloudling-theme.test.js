@@ -42,7 +42,9 @@ const CLOUDLING_ASSETS = [
   "cloudling-typing.svg",
 ];
 
-const CLOUDLING_SCRIPTED_FILES = CLOUDLING_ASSETS.filter((file) => file.endsWith(".svg") && file !== "cloudling-react-drag.svg");
+const CLOUDLING_SCRIPTED_FILES = CLOUDLING_ASSETS.filter(
+  (file) => file.endsWith(".svg") && file !== "cloudling-react-drag.svg"
+);
 
 describe("built-in Cloudling theme", () => {
   it("loads as schema v1 with trusted scripted SVG files scoped to the built-in theme", () => {
@@ -54,10 +56,16 @@ describe("built-in Cloudling theme", () => {
     assert.strictEqual(theme._capabilities.petTint, true);
     assert.strictEqual(rendererConfig.petTintSupported, true);
     assert.deepStrictEqual(theme.trustedRuntime.scriptedSvgFiles, CLOUDLING_SCRIPTED_FILES);
-    assert.strictEqual(Object.keys(theme.trustedRuntime.scriptedSvgCycleMs || {}).length, CLOUDLING_SCRIPTED_FILES.length);
+    assert.strictEqual(
+      Object.keys(theme.trustedRuntime.scriptedSvgCycleMs || {}).length,
+      CLOUDLING_SCRIPTED_FILES.length
+    );
     assert.strictEqual(theme.trustedRuntime.scriptedSvgCycleMs["cloudling-building.svg"], 5400);
     assert.strictEqual(theme.trustedRuntime.scriptedSvgCycleMs["cloudling-sweeping.svg"], 4550);
-    assert.strictEqual(theme.trustedRuntime.scriptedSvgCycleMs["cloudling-react-drag.svg"], undefined);
+    assert.strictEqual(
+      theme.trustedRuntime.scriptedSvgCycleMs["cloudling-react-drag.svg"],
+      undefined
+    );
     assert.deepStrictEqual(rendererConfig.trustedScriptedSvgFiles, CLOUDLING_SCRIPTED_FILES);
     assert.deepStrictEqual(rendererConfig.rendering.lowPowerStaticImageOverrides, {
       sleeping: {
@@ -66,7 +74,10 @@ describe("built-in Cloudling theme", () => {
       },
     });
     assert.strictEqual(theme.miniMode.states["mini-crabwalk"][0], "cloudling-mini-crabwalk.svg");
-    assert.strictEqual(theme.trustedRuntime.scriptedSvgFiles.includes("cloudling-react-drag.svg"), false);
+    assert.strictEqual(
+      theme.trustedRuntime.scriptedSvgFiles.includes("cloudling-react-drag.svg"),
+      false
+    );
 
     for (const file of CLOUDLING_ASSETS) {
       assert.ok(
@@ -101,15 +112,14 @@ describe("built-in Cloudling theme", () => {
     assert.strictEqual(theme.timings.minDisplay.carrying, 4500);
     assert.strictEqual(theme.timings.autoReturn.carrying, 4500);
 
-    assert.deepStrictEqual(theme.workingTiers.map((tier) => tier.file), [
-      "cloudling-building.svg",
-      "cloudling-juggling.svg",
-      "cloudling-typing.svg",
-    ]);
-    assert.deepStrictEqual(theme.jugglingTiers.map((tier) => tier.file), [
-      "cloudling-conducting.svg",
-      "cloudling-juggling.svg",
-    ]);
+    assert.deepStrictEqual(
+      theme.workingTiers.map((tier) => tier.file),
+      ["cloudling-building.svg", "cloudling-juggling.svg", "cloudling-typing.svg"]
+    );
+    assert.deepStrictEqual(
+      theme.jugglingTiers.map((tier) => tier.file),
+      ["cloudling-conducting.svg", "cloudling-juggling.svg"]
+    );
     assert.deepStrictEqual(theme.idleAnimations, [
       { file: "cloudling-idle-reading.svg", duration: 14000 },
     ]);
@@ -121,10 +131,12 @@ describe("built-in Cloudling theme", () => {
   it("resolves Cloudling viewBoxes for normal, mini, and mini-crabwalk files", () => {
     const theme = themeLoader.loadTheme("cloudling", { strict: true });
 
-    assert.deepStrictEqual(
-      hitGeometry.resolveViewBox(theme, "working", "cloudling-building.svg"),
-      { x: -32, y: -24, width: 88, height: 72 }
-    );
+    assert.deepStrictEqual(hitGeometry.resolveViewBox(theme, "working", "cloudling-building.svg"), {
+      x: -32,
+      y: -24,
+      width: 88,
+      height: 72,
+    });
     assert.deepStrictEqual(
       hitGeometry.resolveViewBox(theme, "mini-idle", "cloudling-mini-idle.svg"),
       { x: -12, y: -12, width: 48, height: 48 }
@@ -157,16 +169,14 @@ describe("built-in Cloudling theme", () => {
     const theme = themeLoader.loadTheme("cloudling", { strict: true });
     const bounds = { x: 0, y: 0, width: 200, height: 200 };
 
-    assert.strictEqual(hitGeometry.usesNormalizedLayout(
-      theme,
-      "mini-crabwalk",
-      "cloudling-mini-crabwalk.svg"
-    ), true);
-    assert.strictEqual(hitGeometry.usesNormalizedLayout(
-      theme,
-      "mini-idle",
-      "cloudling-mini-idle.svg"
-    ), false);
+    assert.strictEqual(
+      hitGeometry.usesNormalizedLayout(theme, "mini-crabwalk", "cloudling-mini-crabwalk.svg"),
+      true
+    );
+    assert.strictEqual(
+      hitGeometry.usesNormalizedLayout(theme, "mini-idle", "cloudling-mini-idle.svg"),
+      false
+    );
 
     const crabwalk = hitGeometry.getAssetRectScreen(
       theme,
@@ -181,12 +191,25 @@ describe("built-in Cloudling theme", () => {
   it("exposes temporary pointer bridge shims in the prototype idle assets", () => {
     for (const file of ["cloudling-idle.svg", "cloudling-mini-idle.svg"]) {
       const assetPath = path.join(__dirname, "..", "themes", "cloudling", "assets", file);
-      const sourcePath = path.join(__dirname, "..", "assets", "source", "cloudling-pointer-bridge", file);
+      const sourcePath = path.join(
+        __dirname,
+        "..",
+        "assets",
+        "source",
+        "cloudling-pointer-bridge",
+        file
+      );
       const asset = fs.readFileSync(assetPath, "utf8");
       const source = fs.readFileSync(sourcePath, "utf8");
 
-      assert.ok(asset.includes("window.__cloudlingSetPointer = payload =>"), `${file} should expose the bridge API`);
-      assert.ok(source.includes("window.__cloudlingSetPointer = payload =>"), `${file} source copy should mirror the bridge API`);
+      assert.ok(
+        asset.includes("window.__cloudlingSetPointer = payload =>"),
+        `${file} should expose the bridge API`
+      );
+      assert.ok(
+        source.includes("window.__cloudlingSetPointer = payload =>"),
+        `${file} source copy should mirror the bridge API`
+      );
     }
   });
 
@@ -198,7 +221,12 @@ describe("built-in Cloudling theme", () => {
       },
       {
         file: "cloudling-mini-idle.svg",
-        source: path.join("assets", "source", "cloudling-pointer-bridge", "cloudling-mini-idle.svg"),
+        source: path.join(
+          "assets",
+          "source",
+          "cloudling-pointer-bridge",
+          "cloudling-mini-idle.svg"
+        ),
       },
       {
         file: "cloudling-dozing.svg",
@@ -207,13 +235,25 @@ describe("built-in Cloudling theme", () => {
     ];
 
     for (const { file, source } of checks) {
-      const asset = fs.readFileSync(path.join(__dirname, "..", "themes", "cloudling", "assets", file), "utf8");
+      const asset = fs.readFileSync(
+        path.join(__dirname, "..", "themes", "cloudling", "assets", file),
+        "utf8"
+      );
       const sourceCopy = fs.readFileSync(path.join(__dirname, "..", source), "utf8");
 
       for (const content of [asset, sourceCopy]) {
-        assert.ok(content.includes("window.__clawdSetLowPowerPaused = paused =>"), `${file} should expose a low-power pause API`);
-        assert.ok(content.includes("cancelAnimationFrame(rafId)"), `${file} should cancel its RAF while paused`);
-        assert.ok(content.includes("function scheduleLoop()"), `${file} should restart RAF explicitly on resume`);
+        assert.ok(
+          content.includes("window.__clawdSetLowPowerPaused = paused =>"),
+          `${file} should expose a low-power pause API`
+        );
+        assert.ok(
+          content.includes("cancelAnimationFrame(rafId)"),
+          `${file} should cancel its RAF while paused`
+        );
+        assert.ok(
+          content.includes("function scheduleLoop()"),
+          `${file} should restart RAF explicitly on resume`
+        );
       }
     }
   });
@@ -224,16 +264,38 @@ describe("built-in Cloudling theme", () => {
       "utf8"
     );
     const source = fs.readFileSync(
-      path.join(__dirname, "..", "assets", "source", "cloudling-pointer-bridge", "cloudling-idle.svg"),
+      path.join(
+        __dirname,
+        "..",
+        "assets",
+        "source",
+        "cloudling-pointer-bridge",
+        "cloudling-idle.svg"
+      ),
       "utf8"
     );
 
-    assert.ok(asset.includes("EYE_MAX: 1.20"), "normal idle should use the tuned bridge-validation eye range");
-    assert.ok(asset.includes("EYE_TRACK_TIME: 0.06"), "normal idle should smooth bridged eye movement");
-    assert.ok(asset.includes("const eyeScale = curDistScale"), "normal idle should scale eyes with distance-driven body scale");
+    assert.ok(
+      asset.includes("EYE_MAX: 1.20"),
+      "normal idle should use the tuned bridge-validation eye range"
+    );
+    assert.ok(
+      asset.includes("EYE_TRACK_TIME: 0.06"),
+      "normal idle should smooth bridged eye movement"
+    );
+    assert.ok(
+      asset.includes("const eyeScale = curDistScale"),
+      "normal idle should scale eyes with distance-driven body scale"
+    );
     assert.ok(source.includes("EYE_MAX: 1.20"), "source copy should mirror the tuned eye range");
-    assert.ok(source.includes("EYE_TRACK_TIME: 0.06"), "source copy should mirror the eye smoothing");
-    assert.ok(source.includes("const eyeScale = curDistScale"), "source copy should mirror the distance-driven eye scale");
+    assert.ok(
+      source.includes("EYE_TRACK_TIME: 0.06"),
+      "source copy should mirror the eye smoothing"
+    );
+    assert.ok(
+      source.includes("const eyeScale = curDistScale"),
+      "source copy should mirror the distance-driven eye scale"
+    );
   });
 
   it("uses tuned mini idle eye-follow and distance scaling for bridge validation", () => {
@@ -242,20 +304,48 @@ describe("built-in Cloudling theme", () => {
       "utf8"
     );
     const source = fs.readFileSync(
-      path.join(__dirname, "..", "assets", "source", "cloudling-pointer-bridge", "cloudling-mini-idle.svg"),
+      path.join(
+        __dirname,
+        "..",
+        "assets",
+        "source",
+        "cloudling-pointer-bridge",
+        "cloudling-mini-idle.svg"
+      ),
       "utf8"
     );
 
-    assert.ok(asset.includes("eyeMax: 2.05"), "mini idle should use the tuned horizontal eye range");
+    assert.ok(
+      asset.includes("eyeMax: 2.05"),
+      "mini idle should use the tuned horizontal eye range"
+    );
     assert.ok(asset.includes("yClamp: 0.85"), "mini idle should allow a wider vertical eye range");
-    assert.ok(asset.includes("distMaxScale: 1.15"), "mini idle should match normal idle distance scaling");
+    assert.ok(
+      asset.includes("distMaxScale: 1.15"),
+      "mini idle should match normal idle distance scaling"
+    );
     assert.ok(asset.includes("eyeTrack: 0.06"), "mini idle should smooth bridged eye movement");
-    assert.ok(asset.includes("const eyeScale = currentDistScale"), "mini idle should scale eyes with distance-driven body scale");
-    assert.ok(source.includes("eyeMax: 2.05"), "source copy should mirror the tuned horizontal eye range");
-    assert.ok(source.includes("yClamp: 0.85"), "source copy should mirror the wider vertical eye range");
-    assert.ok(source.includes("distMaxScale: 1.15"), "source copy should mirror normal idle distance scaling");
+    assert.ok(
+      asset.includes("const eyeScale = currentDistScale"),
+      "mini idle should scale eyes with distance-driven body scale"
+    );
+    assert.ok(
+      source.includes("eyeMax: 2.05"),
+      "source copy should mirror the tuned horizontal eye range"
+    );
+    assert.ok(
+      source.includes("yClamp: 0.85"),
+      "source copy should mirror the wider vertical eye range"
+    );
+    assert.ok(
+      source.includes("distMaxScale: 1.15"),
+      "source copy should mirror normal idle distance scaling"
+    );
     assert.ok(source.includes("eyeTrack: 0.06"), "source copy should mirror the eye smoothing");
-    assert.ok(source.includes("const eyeScale = currentDistScale"), "source copy should mirror the distance-driven eye scale");
+    assert.ok(
+      source.includes("const eyeScale = currentDistScale"),
+      "source copy should mirror the distance-driven eye scale"
+    );
   });
 
   it("lets mini sleep pre-mirror Zzz glyphs for left-edge mini mode", () => {

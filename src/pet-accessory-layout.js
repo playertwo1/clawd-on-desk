@@ -130,8 +130,10 @@
       if (bounds.width > maxWidth || bounds.height > maxHeight) return null;
       if (bounds.x < -stage.width || bounds.x > stage.width * 2) return null;
       if (bounds.y < -stage.height || bounds.y > stage.height * 2) return null;
-      if (bounds.x + bounds.width < -stage.width || bounds.x + bounds.width > stage.width * 3) return null;
-      if (bounds.y + bounds.height < -stage.height || bounds.y + bounds.height > stage.height * 3) return null;
+      if (bounds.x + bounds.width < -stage.width || bounds.x + bounds.width > stage.width * 3)
+        return null;
+      if (bounds.y + bounds.height < -stage.height || bounds.y + bounds.height > stage.height * 3)
+        return null;
     }
     return {
       matrix: normalizedMatrix,
@@ -152,8 +154,10 @@
       widthLimit: viewBox.width * MAX_LAYOUT_MULTIPLIER,
     });
     if (!frame) return null;
-    if (frame.cx < viewBox.x - viewBox.width || frame.cx > viewBox.x + viewBox.width * 2) return null;
-    if (frame.baseY < viewBox.y - viewBox.height || frame.baseY > viewBox.y + viewBox.height * 2) return null;
+    if (frame.cx < viewBox.x - viewBox.width || frame.cx > viewBox.x + viewBox.width * 2)
+      return null;
+    if (frame.baseY < viewBox.y - viewBox.height || frame.baseY > viewBox.y + viewBox.height * 2)
+      return null;
 
     const rect = buildAccessoryRect(frame, accessory);
     if (!rect) return null;
@@ -167,11 +171,7 @@
       e: mediaBox.x + (mediaBox.width - viewBox.width * scale) / 2 - viewBox.x * scale,
       f: mediaBox.y + (mediaBox.height - viewBox.height * scale) / 2 - viewBox.y * scale,
     };
-    return finalizeLayout(
-      multiplyTranslate(matrix, rect.x, rect.y),
-      rect,
-      input.stageSize
-    );
+    return finalizeLayout(multiplyTranslate(matrix, rect.x, rect.y), rect, input.stageSize);
   }
 
   function computeDynamicAccessoryLayout(input) {
@@ -181,17 +181,22 @@
     const frame = normalizeFrame(input.frame);
     const mediaOffset = input.mediaOffset;
     if (!matrix || !accessory || !frame || !mediaOffset) return null;
-    if (!finiteWithin(mediaOffset.x, MAX_COORD) || !finiteWithin(mediaOffset.y, MAX_COORD)) return null;
+    if (!finiteWithin(mediaOffset.x, MAX_COORD) || !finiteWithin(mediaOffset.y, MAX_COORD))
+      return null;
     const rect = buildAccessoryRect(frame, accessory);
     if (!rect) return null;
-    let projected = multiplyTranslate({
-      ...matrix,
-      e: matrix.e + mediaOffset.x,
-      f: matrix.f + mediaOffset.y,
-    }, rect.x, rect.y);
+    let projected = multiplyTranslate(
+      {
+        ...matrix,
+        e: matrix.e + mediaOffset.x,
+        f: matrix.f + mediaOffset.y,
+      },
+      rect.x,
+      rect.y
+    );
     if (
-      input.normalizeReflection === "x"
-      && projected.a * projected.d - projected.b * projected.c < 0
+      input.normalizeReflection === "x" &&
+      projected.a * projected.d - projected.b * projected.c < 0
     ) {
       // Preserve the full-CTM projected rectangle and its screen position,
       // then counter-reflect only the accessory pixels around their local
@@ -230,11 +235,10 @@
       b.matrix && b.matrix.e,
       b.matrix && b.matrix.f,
     ];
-    return valuesA.every((value, index) => (
-      finite(value)
-      && finite(valuesB[index])
-      && Math.abs(value - valuesB[index]) <= epsilon
-    ));
+    return valuesA.every(
+      (value, index) =>
+        finite(value) && finite(valuesB[index]) && Math.abs(value - valuesB[index]) <= epsilon
+    );
   }
 
   return {

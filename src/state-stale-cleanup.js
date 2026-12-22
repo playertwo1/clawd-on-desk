@@ -1,9 +1,6 @@
 "use strict";
 
-const {
-  isCodexCliOriginator,
-  isCodexDesktopOriginator,
-} = require("../hooks/codex-originator");
+const { isCodexCliOriginator, isCodexDesktopOriginator } = require("../hooks/codex-originator");
 const { deriveCodexHomeFromTranscriptPath } = require("./codex-thread-id");
 const { isWslSourced } = require("./remote-process-metadata");
 
@@ -14,41 +11,48 @@ const CODEX_LOCAL_WORKING_STALE_FLOOR_MS = 20 * 60 * 1000;
 const OPENCODE_LOCAL_WORKING_STALE_FLOOR_MS = 20 * 60 * 1000;
 
 function isWorkingLikeState(state) {
-  return state === "working" || state === "executing" || state === "juggling" || state === "thinking";
+  return (
+    state === "working" || state === "executing" || state === "juggling" || state === "thinking"
+  );
 }
 
 function isLocalCodexWorkingLikeSession(session) {
-  return !!session
-    && session.agentId === "codex"
-    && !session.host
-    && isWorkingLikeState(session.state);
+  return (
+    !!session && session.agentId === "codex" && !session.host && isWorkingLikeState(session.state)
+  );
 }
 
 function isLocalOpencodeWorkingLikeSession(session) {
-  return !!session
-    && session.agentId === "opencode"
-    && !session.host
-    && !session.headless
-    && isWorkingLikeState(session.state);
+  return (
+    !!session &&
+    session.agentId === "opencode" &&
+    !session.host &&
+    !session.headless &&
+    isWorkingLikeState(session.state)
+  );
 }
 
 function isLocalCodexDesktopIdleSession(session) {
-  return !!session
-    && session.agentId === "codex"
-    && !session.host
-    && !session.headless
-    && session.state === "idle"
-    && isCodexDesktopOriginator(session.codexOriginator);
+  return (
+    !!session &&
+    session.agentId === "codex" &&
+    !session.host &&
+    !session.headless &&
+    session.state === "idle" &&
+    isCodexDesktopOriginator(session.codexOriginator)
+  );
 }
 
 function isLocalQueueableCodexCliIdleSession(session) {
-  return !!session
-    && session.agentId === "codex"
-    && !session.host
-    && !session.headless
-    && session.state === "idle"
-    && isCodexCliOriginator(session.codexOriginator)
-    && !!deriveCodexHomeFromTranscriptPath(session.transcriptPath, process.platform);
+  return (
+    !!session &&
+    session.agentId === "codex" &&
+    !session.host &&
+    !session.headless &&
+    session.state === "idle" &&
+    isCodexCliOriginator(session.codexOriginator) &&
+    !!deriveCodexHomeFromTranscriptPath(session.transcriptPath, process.platform)
+  );
 }
 
 function hasReplyableCompletionMapping(session, options) {
@@ -61,59 +65,71 @@ function hasReplyableCompletionMapping(session, options) {
 }
 
 function isLocalZcodeDesktopIdleSession(session) {
-  return !!session
-    && session.agentId === "zcode"
-    && !session.host
-    && !session.headless
-    && session.state === "idle";
+  return (
+    !!session &&
+    session.agentId === "zcode" &&
+    !session.host &&
+    !session.headless &&
+    session.state === "idle"
+  );
 }
 
 function isLocalTraeDesktopIdleSession(session) {
-  return !!session
-    && session.agentId === "traecode"
-    && !session.host
-    && !session.headless
-    && session.state === "idle";
+  return (
+    !!session &&
+    session.agentId === "traecode" &&
+    !session.host &&
+    !session.headless &&
+    session.state === "idle"
+  );
 }
 
 function isLocalKiroDesktopIdleSession(session) {
-  return !!session
-    && session.agentId === "kiro-desktop"
-    && !session.host
-    && !session.headless
-    && session.state === "idle";
+  return (
+    !!session &&
+    session.agentId === "kiro-desktop" &&
+    !session.host &&
+    !session.headless &&
+    session.state === "idle"
+  );
 }
 
 function isLocalWorkBuddyDesktopIdleSession(session) {
-  return !!session
-    && session.agentId === "workbuddy"
-    && !session.host
-    && !session.headless
-    && session.state === "idle";
+  return (
+    !!session &&
+    session.agentId === "workbuddy" &&
+    !session.host &&
+    !session.headless &&
+    session.state === "idle"
+  );
 }
 
 function isLocalClaudeDesktopIdleSession(session) {
-  return !!session
-    && session.agentId === "claude-code"
-    && !session.host
-    && !session.headless
+  return (
+    !!session &&
+    session.agentId === "claude-code" &&
+    !session.host &&
+    !session.headless &&
     // A WSL session can carry only wslDistro (no host prefix), so exclude both
     // markers explicitly; its Linux PIDs must never be probed as local ones.
-    && !isWslSourced({ wslDistro: session.wslDistro, host: session.host })
-    && session.state === "idle"
-    && session.claudeEntrypoint === "claude-desktop";
+    !isWslSourced({ wslDistro: session.wslDistro, host: session.host }) &&
+    session.state === "idle" &&
+    session.claudeEntrypoint === "claude-desktop"
+  );
 }
 
 function isLocalCodeBuddyIdeSession(session) {
-  return !!session
-    && session.agentId === "codebuddy"
-    && session.codebuddyClient === "CodeBuddyIDE"
-    && !session.host
-    && !session.headless
+  return (
+    !!session &&
+    session.agentId === "codebuddy" &&
+    session.codebuddyClient === "CodeBuddyIDE" &&
+    !session.host &&
+    !session.headless &&
     // A WSL session can carry only wslDistro (no host prefix), so exclude both
     // markers explicitly; its Linux PIDs must never be probed as local ones.
-    && !isWslSourced({ wslDistro: session.wslDistro, host: session.host })
-    && session.platform !== "wsl";
+    !isWslSourced({ wslDistro: session.wslDistro, host: session.host }) &&
+    session.platform !== "wsl"
+  );
 }
 
 function getStaleSessionDecision(session, options = {}) {
@@ -134,10 +150,10 @@ function getStaleSessionDecision(session, options = {}) {
     // especially while the Desktop app is retrying a weak network. Unlike the
     // generic working timeout, this is an explicit user choice. Zero means a
     // silent-but-live local Codex turn is never idled by age alone.
-    const configuredCodexTimeout = Number.isFinite(config.codexWorkingStaleMs)
-      && config.codexWorkingStaleMs >= 0
-      ? config.codexWorkingStaleMs
-      : CODEX_LOCAL_WORKING_STALE_FLOOR_MS;
+    const configuredCodexTimeout =
+      Number.isFinite(config.codexWorkingStaleMs) && config.codexWorkingStaleMs >= 0
+        ? config.codexWorkingStaleMs
+        : CODEX_LOCAL_WORKING_STALE_FLOOR_MS;
     workingStaleMs = configuredCodexTimeout;
   }
 
@@ -146,12 +162,11 @@ function getStaleSessionDecision(session, options = {}) {
     // shell command). Keep the same bounded stale guard used for local Codex
     // instead of letting the generic five-minute working timeout release the
     // sleep blocker during a legitimate tool call.
-    const floor = (
-      Number.isFinite(config.opencodeLocalWorkingStaleFloorMs)
-      && config.opencodeLocalWorkingStaleFloorMs > 0
-    )
-      ? config.opencodeLocalWorkingStaleFloorMs
-      : OPENCODE_LOCAL_WORKING_STALE_FLOOR_MS;
+    const floor =
+      Number.isFinite(config.opencodeLocalWorkingStaleFloorMs) &&
+      config.opencodeLocalWorkingStaleFloorMs > 0
+        ? config.opencodeLocalWorkingStaleFloorMs
+        : OPENCODE_LOCAL_WORKING_STALE_FLOOR_MS;
     workingStaleMs = Math.max(workingStaleMs, floor);
   }
 
@@ -176,11 +191,12 @@ function getStaleSessionDecision(session, options = {}) {
   // window reload while the IDE stays open. sourcePid can be the IDE's own
   // launcher, so it cannot keep the row alive forever: this only defers the
   // exit to the session timeout below.
-  const codeBuddyIdeAgentExitWithLiveSource = hasReachableAgentPid
-    && !agentAlive
-    && isLocalCodeBuddyIdeSession(session)
-    && !!session.sourcePid
-    && isProcessAliveOnce(session.sourcePid);
+  const codeBuddyIdeAgentExitWithLiveSource =
+    hasReachableAgentPid &&
+    !agentAlive &&
+    isLocalCodeBuddyIdeSession(session) &&
+    !!session.sourcePid &&
+    isProcessAliveOnce(session.sourcePid);
 
   if (hasReachableAgentPid && !agentAlive && !codeBuddyIdeAgentExitWithLiveSource) {
     return { action: "delete", reason: "agent-exit" };
@@ -189,7 +205,12 @@ function getStaleSessionDecision(session, options = {}) {
   // A confirmed pending interaction can wait indefinitely. Keep process-exit
   // cleanup above and source-exit cleanup here, without aging the session out.
   if (options.hasPendingApprovalReminder === true) {
-    if (pidReachable && session.sourcePid && !agentAlive && !isProcessAliveOnce(session.sourcePid)) {
+    if (
+      pidReachable &&
+      session.sourcePid &&
+      !agentAlive &&
+      !isProcessAliveOnce(session.sourcePid)
+    ) {
       return { action: "delete", reason: "source-exit" };
     }
     return { action: null };
@@ -198,20 +219,13 @@ function getStaleSessionDecision(session, options = {}) {
   // GLOBAL reference time: the stale branches consume Math.max(updatedAt,
   // ackedAt) so a freshly-acked session restarts its idle countdown from the
   // ack instant instead of its (possibly ancient) last updatedAt.
-  const referenceTs = Math.max(
-    Number(session.updatedAt) || 0,
-    Number(session.ackedAt) || 0
-  );
+  const referenceTs = Math.max(Number(session.updatedAt) || 0, Number(session.ackedAt) || 0);
   const age = now - referenceTs;
 
   // Codex Desktop threads share one long-lived app-server PID and do not emit
   // SessionEnd. A live process therefore cannot keep an individual idle thread
   // alive forever; use the existing user-configured idle-age cutoff instead.
-  if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalCodexDesktopIdleSession(session)
-  ) {
+  if (sessionStaleMs > 0 && age > sessionStaleMs && isLocalCodexDesktopIdleSession(session)) {
     if (hasReplyableCompletionMapping(session, options)) return { action: null };
     return { action: "delete", reason: "codex-desktop-idle-timeout" };
   }
@@ -220,10 +234,10 @@ function getStaleSessionDecision(session, options = {}) {
   // its writer PID. Keep the session identity while the Telegram mapping is
   // live; otherwise the generic unreachable/no-source rules still retire it.
   if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalQueueableCodexCliIdleSession(session)
-    && hasReplyableCompletionMapping(session, options)
+    sessionStaleMs > 0 &&
+    age > sessionStaleMs &&
+    isLocalQueueableCodexCliIdleSession(session) &&
+    hasReplyableCompletionMapping(session, options)
   ) {
     return { action: null };
   }
@@ -232,11 +246,7 @@ function getStaleSessionDecision(session, options = {}) {
   // app's long-lived app-server PID. Once source_pid is correctly anchored to
   // ZCode.exe, process liveness alone cannot retire an individual closed
   // conversation, so apply the same configured idle cutoff as Codex Desktop.
-  if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalZcodeDesktopIdleSession(session)
-  ) {
+  if (sessionStaleMs > 0 && age > sessionStaleMs && isLocalZcodeDesktopIdleSession(session)) {
     return { action: "delete", reason: "zcode-desktop-idle-timeout" };
   }
 
@@ -244,20 +254,12 @@ function getStaleSessionDecision(session, options = {}) {
   // long-lived process. A live IDE process therefore cannot keep an individual
   // closed conversation alive forever — apply the same configured idle cutoff
   // used for Codex Desktop and ZCode.
-  if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalTraeDesktopIdleSession(session)
-  ) {
+  if (sessionStaleMs > 0 && age > sessionStaleMs && isLocalTraeDesktopIdleSession(session)) {
     return { action: "delete", reason: "traecode-desktop-idle-timeout" };
   }
 
   // Kiro IDE conversations share the long-lived IDE process and have no SessionEnd.
-  if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalKiroDesktopIdleSession(session)
-  ) {
+  if (sessionStaleMs > 0 && age > sessionStaleMs && isLocalKiroDesktopIdleSession(session)) {
     return { action: "delete", reason: "kiro-desktop-idle-timeout" };
   }
 
@@ -267,11 +269,7 @@ function getStaleSessionDecision(session, options = {}) {
   // cannot vouch for an individual finished conversation forever — apply the
   // same configured idle cutoff used for Codex Desktop, ZCode, and TraeCode.
   // agent-exit above still wins when WorkBuddy itself quits.
-  if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalWorkBuddyDesktopIdleSession(session)
-  ) {
+  if (sessionStaleMs > 0 && age > sessionStaleMs && isLocalWorkBuddyDesktopIdleSession(session)) {
     return { action: "delete", reason: "workbuddy-desktop-idle-timeout" };
   }
 
@@ -283,11 +281,7 @@ function getStaleSessionDecision(session, options = {}) {
   // card) or while its completion can still be replied to; otherwise apply the
   // user's configured idle cutoff. agent-exit above still wins when the process
   // really ends.
-  if (
-    sessionStaleMs > 0
-    && age > sessionStaleMs
-    && isLocalClaudeDesktopIdleSession(session)
-  ) {
+  if (sessionStaleMs > 0 && age > sessionStaleMs && isLocalClaudeDesktopIdleSession(session)) {
     if (options.hasPendingClaudeInteraction === true) return { action: null };
     if (hasReplyableCompletionMapping(session, options)) return { action: null };
     return { action: "delete", reason: "claude-desktop-idle-timeout" };
@@ -332,10 +326,11 @@ function getStaleSessionDecision(session, options = {}) {
     // a local Codex session may have only a source PID when agent PID discovery
     // failed, so the earlier agent-exit check cannot retire it on its own.
     if (
-      (workingStaleMs === 0 || workingWindowElapsed)
-      && pidReachable && session.sourcePid
-      && !agentAlive
-      && !isProcessAliveOnce(session.sourcePid)
+      (workingStaleMs === 0 || workingWindowElapsed) &&
+      pidReachable &&
+      session.sourcePid &&
+      !agentAlive &&
+      !isProcessAliveOnce(session.sourcePid)
     ) {
       return { action: "delete", reason: "working-source-exit" };
     }

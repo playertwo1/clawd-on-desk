@@ -84,8 +84,7 @@ const WS_MAXIMIZE = 0x01000000;
 
 // Win32 class-name comparison is case-insensitive.
 function isDesktopShellWindowClass(className) {
-  return typeof className === "string"
-    && DESKTOP_SHELL_WINDOW_CLASSES.has(className.toLowerCase());
+  return typeof className === "string" && DESKTOP_SHELL_WINDOW_CLASSES.has(className.toLowerCase());
 }
 
 // Pure style decision, exported for the same reason as rectCoversMonitor.
@@ -146,10 +145,18 @@ function createForegroundFullscreenProbe(options = {}) {
     });
     monitorInfoSize = koffi.sizeof("ClawdMONITORINFO");
     GetForegroundWindow = user32.func("void* __stdcall GetForegroundWindow()");
-    GetWindowRect = user32.func("bool __stdcall GetWindowRect(void* hWnd, _Out_ ClawdRECT* lpRect)");
-    MonitorFromWindow = user32.func("void* __stdcall MonitorFromWindow(void* hWnd, uint32 dwFlags)");
-    GetMonitorInfoW = user32.func("bool __stdcall GetMonitorInfoW(void* hMonitor, _Inout_ ClawdMONITORINFO* lpmi)");
-    GetClassNameW = user32.func("int __stdcall GetClassNameW(void* hWnd, _Out_ uint16_t* lpClassName, int nMaxCount)");
+    GetWindowRect = user32.func(
+      "bool __stdcall GetWindowRect(void* hWnd, _Out_ ClawdRECT* lpRect)"
+    );
+    MonitorFromWindow = user32.func(
+      "void* __stdcall MonitorFromWindow(void* hWnd, uint32 dwFlags)"
+    );
+    GetMonitorInfoW = user32.func(
+      "bool __stdcall GetMonitorInfoW(void* hMonitor, _Inout_ ClawdMONITORINFO* lpmi)"
+    );
+    GetClassNameW = user32.func(
+      "int __stdcall GetClassNameW(void* hWnd, _Out_ uint16_t* lpClassName, int nMaxCount)"
+    );
   } catch (err) {
     if (typeof options.onError === "function") options.onError(err);
     return noop;
@@ -184,9 +191,15 @@ function createForegroundFullscreenProbe(options = {}) {
   let GetWindowThreadProcessId, OpenProcess, QueryFullProcessImageNameW, CloseHandle;
   try {
     const kernel32 = koffi.load("kernel32.dll");
-    GetWindowThreadProcessId = user32.func("uint32 __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32* lpdwProcessId)");
-    OpenProcess = kernel32.func("void* __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)");
-    QueryFullProcessImageNameW = kernel32.func("bool __stdcall QueryFullProcessImageNameW(void* hProcess, uint32 dwFlags, _Out_ uint16_t* lpExeName, _Inout_ uint32* lpdwSize)");
+    GetWindowThreadProcessId = user32.func(
+      "uint32 __stdcall GetWindowThreadProcessId(void* hWnd, _Out_ uint32* lpdwProcessId)"
+    );
+    OpenProcess = kernel32.func(
+      "void* __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"
+    );
+    QueryFullProcessImageNameW = kernel32.func(
+      "bool __stdcall QueryFullProcessImageNameW(void* hProcess, uint32 dwFlags, _Out_ uint16_t* lpExeName, _Inout_ uint32* lpdwSize)"
+    );
     CloseHandle = kernel32.func("bool __stdcall CloseHandle(void* hObject)");
   } catch (err) {
     if (typeof options.onError === "function") options.onError(err);
@@ -217,7 +230,11 @@ function createForegroundFullscreenProbe(options = {}) {
       return false;
     } finally {
       if (hProcess) {
-        try { CloseHandle(hProcess); } catch { /* best-effort */ }
+        try {
+          CloseHandle(hProcess);
+        } catch {
+          /* best-effort */
+        }
       }
     }
   }

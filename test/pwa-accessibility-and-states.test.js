@@ -15,7 +15,13 @@ const { resolveStrings } = require(path.join(ROOT, "src", "network", "mobile-pwa
 
 function hexToRgb(hex) {
   const clean = hex.replace("#", "").trim();
-  const full = clean.length === 3 ? clean.split("").map((c) => c + c).join("") : clean;
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
   return [
     parseInt(full.slice(0, 2), 16),
     parseInt(full.slice(2, 4), 16),
@@ -69,39 +75,72 @@ function fakeElement(tag = "div") {
     scrollHeight: 100,
     queryResults: [],
     queryMap: {},
-    appendChild(child) { this.children.push(child); return child; },
-    remove() { this.removed = true; },
-    focus() { focused = true; },
-    isFocused() { return focused; },
+    appendChild(child) {
+      this.children.push(child);
+      return child;
+    },
+    remove() {
+      this.removed = true;
+    },
+    focus() {
+      focused = true;
+    },
+    isFocused() {
+      return focused;
+    },
     addEventListener(type, fn) {
       if (!listeners[type]) listeners[type] = [];
       listeners[type].push(fn);
     },
     dispatch(type, event = {}) {
-      for (const fn of (listeners[type] || [])) fn.call(el, event);
+      for (const fn of listeners[type] || []) fn.call(el, event);
     },
-    setAttribute(name, value) { attributes[name] = String(value); },
-    removeAttribute(name) { delete attributes[name]; },
-    getAttribute(name) { return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null; },
-    querySelectorAll(sel) { return this.queryMap[sel] || this.queryResults; },
-    querySelector(sel) { return (this.queryMap[sel] && this.queryMap[sel][0]) || null; },
+    setAttribute(name, value) {
+      attributes[name] = String(value);
+    },
+    removeAttribute(name) {
+      delete attributes[name];
+    },
+    getAttribute(name) {
+      return Object.prototype.hasOwnProperty.call(attributes, name) ? attributes[name] : null;
+    },
+    querySelectorAll(sel) {
+      return this.queryMap[sel] || this.queryResults;
+    },
+    querySelector(sel) {
+      return (this.queryMap[sel] && this.queryMap[sel][0]) || null;
+    },
     classList: {
-      add(name) { classes.add(name); },
-      remove(name) { classes.delete(name); },
-      contains(name) { return classes.has(name); },
+      add(name) {
+        classes.add(name);
+      },
+      remove(name) {
+        classes.delete(name);
+      },
+      contains(name) {
+        return classes.has(name);
+      },
       toggle(name, force) {
         const enabled = force === undefined ? !classes.has(name) : !!force;
-        if (enabled) classes.add(name); else classes.delete(name);
+        if (enabled) classes.add(name);
+        else classes.delete(name);
         return enabled;
       },
     },
   };
   Object.defineProperty(el, "innerHTML", {
-    get() { return html; },
-    set(value) { html = String(value); el.innerHTMLSetCount = (el.innerHTMLSetCount || 0) + 1; },
+    get() {
+      return html;
+    },
+    set(value) {
+      html = String(value);
+      el.innerHTMLSetCount = (el.innerHTMLSetCount || 0) + 1;
+    },
   });
   Object.defineProperty(el, "textContent", {
-    get() { return text; },
+    get() {
+      return text;
+    },
     set(value) {
       text = String(value);
       html = text
@@ -113,10 +152,17 @@ function fakeElement(tag = "div") {
     },
   });
   Object.defineProperty(el, "className", {
-    get() { return Array.from(classes).join(" "); },
+    get() {
+      return Array.from(classes).join(" ");
+    },
     set(value) {
       classes.clear();
-      String(value || "").split(/\s+/).filter(Boolean).forEach((name) => classes.add(name));
+      String(value || "")
+        .split(/\s+/)
+        .filter(Boolean)
+        .forEach((name) => {
+          classes.add(name);
+        });
     },
   });
   return el;
@@ -150,17 +196,30 @@ function loadPwa(options = {}) {
       FakeWebSocket.instances.push(this);
     }
     send() {}
-    close() { this.readyState = 3; }
-    message(msg) { if (this.onmessage) this.onmessage({ data: JSON.stringify(msg) }); }
-    end(code, reason = "") { this.readyState = 3; if (this.onclose) this.onclose({ code, reason }); }
+    close() {
+      this.readyState = 3;
+    }
+    message(msg) {
+      if (this.onmessage) this.onmessage({ data: JSON.stringify(msg) });
+    }
+    end(code, reason = "") {
+      this.readyState = 3;
+      if (this.onclose) this.onclose({ code, reason });
+    }
   }
   FakeWebSocket.OPEN = 1;
   FakeWebSocket.instances = [];
 
   const localStorage = {
-    getItem(k) { return data.has(k) ? data.get(k) : null; },
-    setItem(k, v) { data.set(k, String(v)); },
-    removeItem(k) { data.delete(k); },
+    getItem(k) {
+      return data.has(k) ? data.get(k) : null;
+    },
+    setItem(k, v) {
+      data.set(k, String(v));
+    },
+    removeItem(k) {
+      data.delete(k);
+    },
   };
 
   const window = {
@@ -168,28 +227,45 @@ function loadPwa(options = {}) {
     __CLAWD_I18N__: resolveStrings("en"),
     crypto: webcrypto,
     btoa,
-    location: { hostname: "127.0.0.1", port: "23334", protocol: "http:", pathname: "/mobile/", search: "" },
+    location: {
+      hostname: "127.0.0.1",
+      port: "23334",
+      protocol: "http:",
+      pathname: "/mobile/",
+      search: "",
+    },
     addEventListener() {},
   };
 
-  vm.runInNewContext(APP_SOURCE, {
-    window,
-    document,
-    navigator: {},
-    WebSocket: FakeWebSocket,
-    URLSearchParams,
-    Uint8Array,
-    localStorage,
-    history: { replaceState() {} },
-    requestAnimationFrame(fn) { fn(); return 1; },
-    setTimeout() { return 1; },
-    clearTimeout() {},
-    setInterval() { return 1; },
-    clearInterval() {},
-    console,
-    Map,
-    Set,
-  }, { filename: "pwa/app.js" });
+  vm.runInNewContext(
+    APP_SOURCE,
+    {
+      window,
+      document,
+      navigator: {},
+      WebSocket: FakeWebSocket,
+      URLSearchParams,
+      Uint8Array,
+      localStorage,
+      history: { replaceState() {} },
+      requestAnimationFrame(fn) {
+        fn();
+        return 1;
+      },
+      setTimeout() {
+        return 1;
+      },
+      clearTimeout() {},
+      setInterval() {
+        return 1;
+      },
+      clearInterval() {},
+      console,
+      Map,
+      Set,
+    },
+    { filename: "pwa/app.js" }
+  );
 
   return { classes: testApi.exports, document, byId, FakeWebSocket, data };
 }
@@ -198,12 +274,21 @@ describe("PWA ARIA markup and WCAG AA styles", () => {
   it("uses native tab buttons inside a tablist and live region on #toast-container", () => {
     assert.doesNotMatch(HTML_SOURCE, /<div[^>]*class="[^"]*nav-tab/);
     assert.match(HTML_SOURCE, /<nav[^>]*id="bottom-nav"[^>]*role="tablist"/);
-    assert.match(HTML_SOURCE, /<button[^>]*type="button"[^>]*role="tab"[^>]*aria-selected="true"[^>]*aria-controls="page-sessions"/);
-    assert.match(HTML_SOURCE, /<button[^>]*type="button"[^>]*role="tab"[^>]*aria-selected="false"[^>]*aria-controls="page-settings"/);
+    assert.match(
+      HTML_SOURCE,
+      /<button[^>]*type="button"[^>]*role="tab"[^>]*aria-selected="true"[^>]*aria-controls="page-sessions"/
+    );
+    assert.match(
+      HTML_SOURCE,
+      /<button[^>]*type="button"[^>]*role="tab"[^>]*aria-selected="false"[^>]*aria-controls="page-settings"/
+    );
     assert.match(HTML_SOURCE, /<main[^>]*id="main-content"/);
     assert.match(HTML_SOURCE, /<section[^>]*id="page-sessions"[^>]*role="tabpanel"/);
     assert.match(HTML_SOURCE, /<section[^>]*id="page-settings"[^>]*role="tabpanel"/);
-    assert.match(HTML_SOURCE, /<div[^>]*id="toast-container"[^>]*role="status"[^>]*aria-live="polite"/);
+    assert.match(
+      HTML_SOURCE,
+      /<div[^>]*id="toast-container"[^>]*role="status"[^>]*aria-live="polite"/
+    );
   });
 
   it("meets WCAG 2.2 AA (>= 4.5:1) contrast across all root color pairs", () => {
@@ -235,7 +320,7 @@ describe("PWA ARIA markup and WCAG AA styles", () => {
       ["--bg on --accent", bg, accent],
       ["--green on --green-dim/card", green, blend([22, 128, 60], card, 0.18)],
       ["--blue on --blue-dim/card", blue, blend([59, 130, 246], card, 0.15)],
-      ["--orange on --orange-dim/card", accent, blend(accent, card, 0.10)],
+      ["--orange on --orange-dim/card", accent, blend(accent, card, 0.1)],
       ["--red on red-dim/card", red, blend([239, 68, 68], card, 0.12)],
       ["--amber on amber-dim/card", amber, blend([245, 158, 11], card, 0.12)],
     ];
@@ -252,9 +337,18 @@ describe("PWA ARIA markup and WCAG AA styles", () => {
     assert.match(CSS_SOURCE, /\.toast-close\s*\{[^}]*min-width:\s*24px;[^}]*min-height:\s*24px;/);
     assert.match(CSS_SOURCE, /\.pair-input-row\s*\{[^}]*display:\s*flex;[^}]*flex-wrap:\s*wrap;/);
 
-    const reducedBlock = CSS_SOURCE.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/);
+    const reducedBlock = CSS_SOURCE.match(
+      /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{([\s\S]*?)\n\}/
+    );
     assert.ok(reducedBlock, "prefers-reduced-motion media query exists");
-    for (const selector of [".permission-card", ".connection-dot", ".conn-status-dot", ".empty-icon", ".toast", ".event-history"]) {
+    for (const selector of [
+      ".permission-card",
+      ".connection-dot",
+      ".conn-status-dot",
+      ".empty-icon",
+      ".toast",
+      ".event-history",
+    ]) {
       assert.ok(reducedBlock[1].includes(selector), `reduced-motion covers ${selector}`);
     }
   });
@@ -275,7 +369,11 @@ describe("PWA interactive semantics and connection states", () => {
   it("renders startup loading state, stale offline banner/dimming, and semantic card footers", () => {
     const h = loadPwa();
     const container = fakeElement("div");
-    const ticker = { register() { return () => {}; } };
+    const ticker = {
+      register() {
+        return () => {};
+      },
+    };
     const renderer = new h.classes.SessionRenderer(container, ticker);
 
     assert.match(container.innerHTML, /loading-state/);
@@ -300,9 +398,15 @@ describe("PWA interactive semantics and connection states", () => {
       },
     });
 
-    assert.match(container.innerHTML, /<button type="button" class="card-footer" data-sid="s1" aria-expanded="false" aria-controls="events-s1">/);
+    assert.match(
+      container.innerHTML,
+      /<button type="button" class="card-footer" data-sid="s1" aria-expanded="false" aria-controls="events-s1">/
+    );
     assert.match(container.innerHTML, /<div class="event-history" id="events-s1">/);
-    assert.match(container.innerHTML, /<div class="card-footer card-footer-static">.*No recent events/);
+    assert.match(
+      container.innerHTML,
+      /<div class="card-footer card-footer-static">.*No recent events/
+    );
     assert.doesNotMatch(container.innerHTML, /session-stale-banner/);
 
     renderer.setDisconnected(true);
@@ -326,7 +430,10 @@ describe("PWA interactive semantics and connection states", () => {
     const conn = { state: "connected", config: { host: "127.0.0.1", port: 23334 } };
     settings.render(conn);
     assert.equal(container.innerHTMLSetCount, 1);
-    assert.match(container.innerHTML, /id="btn-toggle-log"[^>]*aria-expanded="false"[^>]*aria-controls="settings-log-content"/);
+    assert.match(
+      container.innerHTML,
+      /id="btn-toggle-log"[^>]*aria-expanded="false"[^>]*aria-controls="settings-log-content"/
+    );
 
     const logToggle = h.byId.get("btn-toggle-log");
     const logBody = h.byId.get("settings-log-content");
@@ -336,9 +443,17 @@ describe("PWA interactive semantics and connection states", () => {
 
     conn.state = "disconnected";
     settings.render(conn);
-    assert.equal(container.innerHTMLSetCount, 1, "SettingsRenderer must not overwrite innerHTML on state updates");
+    assert.equal(
+      container.innerHTMLSetCount,
+      1,
+      "SettingsRenderer must not overwrite innerHTML on state updates"
+    );
     assert.equal(text.textContent, "Disconnected");
-    assert.equal(logBody.classList.contains("open"), true, "open log stays expanded across connection updates");
+    assert.equal(
+      logBody.classList.contains("open"),
+      true,
+      "open log stays expanded across connection updates"
+    );
   });
 
   it("supports Arrow-key tab navigation and switches from Settings to Sessions on auth_failed pairing", () => {
@@ -365,7 +480,12 @@ describe("PWA interactive semantics and connection states", () => {
 
     // ArrowRight moves from sessions to settings and updates ARIA + focus
     let prevented = false;
-    tabSessions.dispatch("keydown", { key: "ArrowRight", preventDefault() { prevented = true; } });
+    tabSessions.dispatch("keydown", {
+      key: "ArrowRight",
+      preventDefault() {
+        prevented = true;
+      },
+    });
     assert.equal(prevented, true);
     assert.equal(app.activeTab, "settings");
     assert.equal(tabSettings.getAttribute("aria-selected"), "true");

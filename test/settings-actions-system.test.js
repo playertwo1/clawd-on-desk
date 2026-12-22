@@ -18,7 +18,10 @@ test("settings system actions expose the command surface", () => {
     "restartClawd",
     "uninstallHooks",
   ]);
-  assert.strictEqual(systemActions.autoStartWithClaude.lockKey, systemActions.manageClaudeHooksAutomatically.lockKey);
+  assert.strictEqual(
+    systemActions.autoStartWithClaude.lockKey,
+    systemActions.manageClaudeHooksAutomatically.lockKey
+  );
   assert.strictEqual(systemActions.installHooks.lockKey, systemActions.uninstallHooks.lockKey);
 });
 
@@ -159,18 +162,21 @@ test("settings system actions restore the watcher when hook uninstall fails", as
 test("settings system actions route Doctor repairs through injected cross-module actions", async () => {
   const calls = [];
   const repairDoctorIssue = systemActions.createRepairDoctorIssue({
-    repairAgentIntegration: async (payload, deps) => {
-      calls.push({ kind: "agent", payload, deps });
+    repairAgentIntegration: async (payload, actionDeps) => {
+      calls.push({ kind: "agent", payload, deps: actionDeps });
       return { status: "ok", message: "agent repaired" };
     },
-    setBubbleCategoryEnabled: (payload, deps) => {
-      calls.push({ kind: "bubble", payload, deps });
+    setBubbleCategoryEnabled: (payload, actionDeps) => {
+      calls.push({ kind: "bubble", payload, deps: actionDeps });
       return { status: "ok", commit: { permissionBubblesEnabled: true } };
     },
   });
   const deps = { snapshot: prefs.getDefaults() };
 
-  const agentResult = await repairDoctorIssue({ type: "agent-integration", agentId: "codex" }, deps);
+  const agentResult = await repairDoctorIssue(
+    { type: "agent-integration", agentId: "codex" },
+    deps
+  );
   const bubbleResult = await repairDoctorIssue({ type: "permission-bubble-policy" }, deps);
 
   assert.deepStrictEqual(agentResult, { status: "ok", message: "agent repaired" });
@@ -199,9 +205,12 @@ test("settings system actions normalize local server repair failures", async () 
 
 test("settings system actions require restart confirmation", () => {
   const calls = [];
-  const result = systemActions.restartClawd({}, {
-    restartClawd: () => calls.push("restart"),
-  });
+  const result = systemActions.restartClawd(
+    {},
+    {
+      restartClawd: () => calls.push("restart"),
+    }
+  );
 
   assert.strictEqual(result.status, "error");
   assert.match(result.message, /confirmation/);

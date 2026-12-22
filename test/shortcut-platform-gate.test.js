@@ -29,10 +29,7 @@ const LEFTOVER = "CommandOrControl+Shift+D";
 // report what it actually put on the bridge plus which channels it subscribed
 // to. The renderer feature-detects on exactly this surface.
 function loadPreload(platform) {
-  const source = fs.readFileSync(
-    path.join(__dirname, "../src/preload-dashboard.js"),
-    "utf8"
-  );
+  const source = fs.readFileSync(path.join(__dirname, "../src/preload-dashboard.js"), "utf8");
   const subscribed = [];
   let exposed = null;
   const sandbox = {
@@ -139,10 +136,15 @@ function runtimeHarness(platform, shortcuts) {
   const registered = [];
   const unregistered = [];
   const globalShortcut = {
-    register: (accelerator) => { registered.push(accelerator); return true; },
-    unregister: (accelerator) => { unregistered.push(accelerator); },
-    isRegistered: (accelerator) => registered.includes(accelerator)
-      && !unregistered.includes(accelerator),
+    register: (accelerator) => {
+      registered.push(accelerator);
+      return true;
+    },
+    unregister: (accelerator) => {
+      unregistered.push(accelerator);
+    },
+    isRegistered: (accelerator) =>
+      registered.includes(accelerator) && !unregistered.includes(accelerator),
   };
   const runtime = createShortcutRuntime({
     globalShortcut,
@@ -189,7 +191,10 @@ function commandDeps(platform, shortcuts, registered = []) {
     platform,
     snapshot: { shortcuts },
     globalShortcut: {
-      register: (accelerator) => { registered.push(accelerator); return true; },
+      register: (accelerator) => {
+        registered.push(accelerator);
+        return true;
+      },
       unregister: () => {},
       isRegistered: (accelerator) => registered.includes(accelerator),
     },

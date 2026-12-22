@@ -142,11 +142,7 @@ function isPositivePid(v) {
 
 function cacheFilePath(sessionId, cwd) {
   if (!canCache(sessionId, cwd)) return null;
-  const hash = crypto
-    .createHash("sha1")
-    .update(`${sessionId}\0${cwd}`)
-    .digest("hex")
-    .slice(0, 16);
+  const hash = crypto.createHash("sha1").update(`${sessionId}\0${cwd}`).digest("hex").slice(0, 16);
   return path.join(cacheDir(), `${CACHE_PREFIX}${hash}.json`);
 }
 
@@ -158,11 +154,14 @@ function cacheFilePath(sessionId, cwd) {
 // the hit path liveness-checks it), so both are pinned to positive integers and
 // a corrupt/hand-edited file can't ship a bad PID.
 function isValidV1Shape(obj, cwd) {
-  return !!obj && typeof obj === "object"
-    && typeof obj.ts === "number" // ts itself is debug-only, but its presence is a shape guard
-    && obj.cwd === cwd
-    && isPositivePid(obj.stablePid)
-    && isPositivePid(obj.agentPid);
+  return (
+    !!obj &&
+    typeof obj === "object" &&
+    typeof obj.ts === "number" && // ts itself is debug-only, but its presence is a shape guard
+    obj.cwd === cwd &&
+    isPositivePid(obj.stablePid) &&
+    isPositivePid(obj.agentPid)
+  );
 }
 
 // Returns the cached subset, or null on: caching disabled, no file,
@@ -202,7 +201,11 @@ function readPidCacheEntry(sessionId, cwd) {
   } catch {
     return null;
   } finally {
-    if (fd !== undefined) { try { fs.closeSync(fd); } catch {} }
+    if (fd !== undefined) {
+      try {
+        fs.closeSync(fd);
+      } catch {}
+    }
   }
 }
 
@@ -385,9 +388,15 @@ function writePidCacheV2IfAbsent(namespace, sessionId, cacheCwd, subset) {
     `.${base}.${process.pid}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}.nc.tmp`
   );
   try {
-    fs.writeFileSync(tmpPath, JSON.stringify(v2Payload(namespace, cacheCwd, subset), null, 2), "utf-8");
+    fs.writeFileSync(
+      tmpPath,
+      JSON.stringify(v2Payload(namespace, cacheCwd, subset), null, 2),
+      "utf-8"
+    );
   } catch {
-    try { fs.unlinkSync(tmpPath); } catch {}
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
     return false;
   }
   try {
@@ -398,7 +407,9 @@ function writePidCacheV2IfAbsent(namespace, sessionId, cacheCwd, subset) {
   } finally {
     // On success the inode survives via `file`; on any failure this removes the
     // orphan temp. Either way the temp name never lingers.
-    try { fs.unlinkSync(tmpPath); } catch {}
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
   }
 }
 
@@ -547,7 +558,9 @@ function quarantineAndRemoveLock(lockPath) {
   } catch (err) {
     return err?.code === "ENOENT";
   }
-  try { fs.rmSync(quarantine, { recursive: true, force: true }); } catch {}
+  try {
+    fs.rmSync(quarantine, { recursive: true, force: true });
+  } catch {}
   return true;
 }
 
@@ -589,7 +602,9 @@ function reclaimDeadSnapshotBackoffLock(lockPath) {
       return err?.code === "ENOENT";
     }
   } finally {
-    try { fs.rmdirSync(reclaimPath); } catch {}
+    try {
+      fs.rmdirSync(reclaimPath);
+    } catch {}
   }
 }
 
@@ -636,7 +651,9 @@ function acquireSnapshotBackoffLock(filePath, options = {}) {
     return null;
   } finally {
     if (!published) {
-      try { fs.rmSync(pendingPath, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(pendingPath, { recursive: true, force: true });
+      } catch {}
     }
   }
 }
@@ -657,9 +674,10 @@ function writeSnapshotBackoff(timeoutMs, options = {}) {
   if (!file) return false;
   const failedAtMs = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
   const currentNowMs = Number.isFinite(options.currentNowMs) ? options.currentNowMs : failedAtMs;
-  const ttlMs = Number.isInteger(options.ttlMs) && options.ttlMs > 0
-    ? Math.min(options.ttlMs, MAX_SNAPSHOT_BACKOFF_TTL_MS)
-    : DEFAULT_SNAPSHOT_BACKOFF_TTL_MS;
+  const ttlMs =
+    Number.isInteger(options.ttlMs) && options.ttlMs > 0
+      ? Math.min(options.ttlMs, MAX_SNAPSHOT_BACKOFF_TTL_MS)
+      : DEFAULT_SNAPSHOT_BACKOFF_TTL_MS;
   const next = {
     version: SNAPSHOT_BACKOFF_VERSION,
     timeoutMs,
@@ -673,11 +691,9 @@ function writeSnapshotBackoff(timeoutMs, options = {}) {
     const { state, record: existing } = readSnapshotBackoffState(file, timeoutMs, currentNowMs);
     if (state === "unreadable") return false;
     if (
-      existing
-      && (
-        existing.expiresAtMs > next.expiresAtMs
-        || (existing.expiresAtMs === next.expiresAtMs && existing.failedAtMs >= next.failedAtMs)
-      )
+      existing &&
+      (existing.expiresAtMs > next.expiresAtMs ||
+        (existing.expiresAtMs === next.expiresAtMs && existing.failedAtMs >= next.failedAtMs))
     ) {
       // An equal or newer backoff is already in effect.
       return true;
@@ -752,7 +768,8 @@ function classifyPidCacheName(name) {
 // for adapters that have one); silent on any error.
 function sweepStalePidCaches(options = {}) {
   const now = Number.isFinite(options.nowMs) ? options.nowMs : Date.now();
-  const checkAlive = typeof options.isProcessAlive === "function" ? options.isProcessAlive : () => true;
+  const checkAlive =
+    typeof options.isProcessAlive === "function" ? options.isProcessAlive : () => true;
   const dir = cacheDir();
   let names;
   try {
@@ -787,11 +804,13 @@ function sweepStalePidCaches(options = {}) {
         const st = fs.lstatSync(full);
         if (st.isDirectory()) continue;
         const expectedBudget = parseSnapshotBackoffNameBudget(name);
-        const state = expectedBudget === null
-          ? "invalid"
-          : readSnapshotBackoffState(full, expectedBudget, now, st).state;
+        const state =
+          expectedBudget === null
+            ? "invalid"
+            : readSnapshotBackoffState(full, expectedBudget, now, st).state;
         // A record older than the maximum TTL can be swept even if unreadable.
-        const staleUnreadable = state === "unreadable" && now - st.mtimeMs > MAX_SNAPSHOT_BACKOFF_TTL_MS;
+        const staleUnreadable =
+          state === "unreadable" && now - st.mtimeMs > MAX_SNAPSHOT_BACKOFF_TTL_MS;
         if (state === "invalid" || staleUnreadable) fs.unlinkSync(full);
       } catch {
         /* raced with a writer/other sweeper — skip */
@@ -810,8 +829,11 @@ function sweepStalePidCaches(options = {}) {
       let dead;
       try {
         const obj = JSON.parse(fs.readFileSync(full, "utf8"));
-        let shapeOk = !!obj && typeof obj === "object"
-          && isPositivePid(obj.stablePid) && isPositivePid(obj.agentPid);
+        let shapeOk =
+          !!obj &&
+          typeof obj === "object" &&
+          isPositivePid(obj.stablePid) &&
+          isPositivePid(obj.agentPid);
         // A v2-prefixed file must carry the full v2 shape (version + namespace +
         // cwd + ts + the sanitized headless boolean); any missing/malformed
         // field is corrupt → dead. (A normal atomic write never produces this; a
@@ -819,11 +841,14 @@ function sweepStalePidCaches(options = {}) {
         // pre-#681 v2 shape — the one that still carried agentCommandLine — is
         // treated as garbage and collected rather than left sitting in %TEMP%.
         if (shapeOk && kind === "v2") {
-          shapeOk = obj.version === CACHE_VERSION_V2
-            && typeof obj.namespace === "string" && obj.namespace.length > 0
-            && typeof obj.cwd === "string" && obj.cwd.length > 0
-            && typeof obj.ts === "number"
-            && typeof obj.headless === "boolean";
+          shapeOk =
+            obj.version === CACHE_VERSION_V2 &&
+            typeof obj.namespace === "string" &&
+            obj.namespace.length > 0 &&
+            typeof obj.cwd === "string" &&
+            obj.cwd.length > 0 &&
+            typeof obj.ts === "number" &&
+            typeof obj.headless === "boolean";
         }
         dead = !shapeOk || !checkAlive(obj.stablePid) || !checkAlive(obj.agentPid);
       } catch {

@@ -48,10 +48,11 @@ describe("buildClaudeArgs", () => {
   });
 
   it("resume-dangerous combines skip-permissions and --resume", () => {
-    assert.deepStrictEqual(
-      buildClaudeArgs("resume-dangerous", "abc123"),
-      ["--dangerously-skip-permissions", "--resume", "abc123"],
-    );
+    assert.deepStrictEqual(buildClaudeArgs("resume-dangerous", "abc123"), [
+      "--dangerously-skip-permissions",
+      "--resume",
+      "abc123",
+    ]);
   });
 
   it("resume without a sessionId omits --resume", () => {
@@ -107,7 +108,7 @@ describe("cmd executable quoting", () => {
     const cmdLine = buildCmdLaunchCommand(WIN_PATH, ["--resume", 'x" & calc & "y']);
     assert.ok(cmdLine.startsWith(`""${WIN_PATH}" `));
     assert.ok(cmdLine.endsWith('"'));
-    assert.ok(!cmdLine.includes(' & calc & '), "bare & command-chaining must be escaped");
+    assert.ok(!cmdLine.includes(" & calc & "), "bare & command-chaining must be escaped");
     assert.ok(cmdLine.includes("^&"), "ampersands must be caret-escaped");
   });
 });
@@ -153,7 +154,9 @@ describe("findClaudeCmd", () => {
     try {
       const cmd = path.join(process.env.APPDATA, "npm", "claude.cmd");
       const out = await findClaudeCmd("win32", {
-        execFileAsync: async () => { throw new Error("where: not found"); },
+        execFileAsync: async () => {
+          throw new Error("where: not found");
+        },
         ...fakeFs([cmd]),
       });
       assert.strictEqual(out, cmd);
@@ -163,7 +166,7 @@ describe("findClaudeCmd", () => {
     }
   });
 
-  it("Windows: returns bare \"claude\" when nothing is found", async () => {
+  it('Windows: returns bare "claude" when nothing is found', async () => {
     const out = await findClaudeCmd("win32", {
       execFileAsync: async () => ({ stdout: "" }),
       existsSync: () => false,
@@ -197,7 +200,9 @@ describe("findClaudeCmd", () => {
     // than returning before the result is in.
     const cmd = `${NPM_DIR}\\claude.cmd`;
     let resolveProbe;
-    const gate = new Promise((r) => { resolveProbe = r; });
+    const gate = new Promise((r) => {
+      resolveProbe = r;
+    });
     const pending = findClaudeCmd("win32", {
       execFileAsync: () => gate.then(() => ({ stdout: cmd + "\r\n" })),
       ...fakeFs([cmd]),
@@ -211,14 +216,25 @@ describe("findClaudeCmd", () => {
 describe("buildTerminalCandidates - Windows", () => {
   it("orders fallbacks wt -> cmd -> powershell", () => {
     const cands = buildTerminalCandidates("claude", [], "win32");
-    assert.deepStrictEqual(cands.map((c) => c.bin), ["wt.exe", "cmd.exe", "powershell.exe"]);
+    assert.deepStrictEqual(
+      cands.map((c) => c.bin),
+      ["wt.exe", "cmd.exe", "powershell.exe"]
+    );
   });
 
   it("wt.exe routes through cmd.exe so Windows Terminal never execs a .cmd shim directly", () => {
     const cands = buildTerminalCandidates(WIN_PATH, ["--resume", "sid"], "win32");
     const wt = cands.find((c) => c.bin === "wt.exe");
     assert.deepStrictEqual(wt.args, [
-      "--", "cmd.exe", "/d", "/v:off", "/k", "call", `"${WIN_PATH}"`, "--resume", "sid",
+      "--",
+      "cmd.exe",
+      "/d",
+      "/v:off",
+      "/k",
+      "call",
+      `"${WIN_PATH}"`,
+      "--resume",
+      "sid",
     ]);
     // `call` keeps cmd's /K from stripping the leading quote; verbatim keeps the
     // Node->wt hop from re-quoting. WT's own re-tokenization needs real Windows.
@@ -241,21 +257,18 @@ describe("buildTerminalCandidates - Windows", () => {
     // The raw sequence `" & calc & "` must not survive verbatim. Production
     // resume IDs are also allow-listed before buildTerminalCandidates runs,
     // which avoids npm .cmd shim second-parse hazards.
-    assert.ok(!cmdLine.includes(' & calc & '), "bare & command-chaining must be escaped");
+    assert.ok(!cmdLine.includes(" & calc & "), "bare & command-chaining must be escaped");
     assert.ok(cmdLine.includes("^&"), "ampersands must be caret-escaped");
   });
 
-  it("round-trips a spaced executable path through real cmd.exe", { skip: process.platform !== "win32" }, () => {
-    const values = [
-      "a&b",
-      "%CLAWD_QUOTE_TEST%",
-      "!CLAWD_QUOTE_TEST!",
-      'x" & echo injected & "y',
-    ];
+  it("round-trips a spaced executable path through real cmd.exe", {
+    skip: process.platform !== "win32",
+  }, () => {
+    const values = ["a&b", "%CLAWD_QUOTE_TEST%", "!CLAWD_QUOTE_TEST!", 'x" & echo injected & "y'];
     const cands = buildTerminalCandidates(
       process.execPath,
       ["-p", "JSON.stringify(process.argv.slice(1))", ...values],
-      "win32",
+      "win32"
     );
     const cmd = cands.find((c) => c.bin === "cmd.exe");
     const cmdLine = cmd.args[cmd.args.length - 1];
@@ -274,12 +287,14 @@ describe("buildTerminalCandidates - Windows", () => {
     assert.deepStrictEqual(JSON.parse(result.stdout.trim()), values, detail);
   });
 
-  it("round-trips a spaced npm-style .cmd shim through real cmd.exe", { skip: process.platform !== "win32" }, () => {
+  it("round-trips a spaced npm-style .cmd shim through real cmd.exe", {
+    skip: process.platform !== "win32",
+  }, () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "launch claude cmd shim-"));
     try {
       const shimPath = path.join(tmpDir, "claude.cmd");
       const echoPath = path.join(tmpDir, "echo-argv.js");
-      fs.writeFileSync(echoPath, 'console.log(JSON.stringify(process.argv.slice(2)));\n', "utf8");
+      fs.writeFileSync(echoPath, "console.log(JSON.stringify(process.argv.slice(2)));\n", "utf8");
       fs.writeFileSync(
         shimPath,
         [
@@ -295,7 +310,7 @@ describe("buildTerminalCandidates - Windows", () => {
           'endLocal & goto #_undefined_# 2>NUL || "%_prog%"  "%dp0%echo-argv.js" %*',
           "",
         ].join("\r\n"),
-        "utf8",
+        "utf8"
       );
 
       const claudeArgs = buildClaudeArgs("resume", "safe_sid-123");
@@ -314,13 +329,18 @@ describe("buildTerminalCandidates - Windows", () => {
       });
       assert.strictEqual(result.status, 0, detail);
       assert.deepStrictEqual(JSON.parse(result.stdout.trim()), claudeArgs, detail);
-      assert.throws(() => buildClaudeArgs("resume", 'a" & echo injected & "b'), /Invalid Claude session ID/);
+      assert.throws(
+        () => buildClaudeArgs("resume", 'a" & echo injected & "b'),
+        /Invalid Claude session ID/
+      );
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
 
-  it("round-trips a spaced + parenthesized .cmd shim through wt's cmd.exe layer", { skip: process.platform !== "win32" }, () => {
+  it("round-trips a spaced + parenthesized .cmd shim through wt's cmd.exe layer", {
+    skip: process.platform !== "win32",
+  }, () => {
     // Dir name carries BOTH a space and cmd-special chars `()` — the exact shape
     // (`Program Files (x86)`) that strips quotes under plain `/k "..."`. The
     // `call` prefix is what keeps it intact.
@@ -328,7 +348,7 @@ describe("buildTerminalCandidates - Windows", () => {
     try {
       const shimPath = path.join(tmpDir, "claude.cmd");
       const echoPath = path.join(tmpDir, "echo-argv.js");
-      fs.writeFileSync(echoPath, 'console.log(JSON.stringify(process.argv.slice(2)));\n', "utf8");
+      fs.writeFileSync(echoPath, "console.log(JSON.stringify(process.argv.slice(2)));\n", "utf8");
       fs.writeFileSync(
         shimPath,
         [
@@ -344,7 +364,7 @@ describe("buildTerminalCandidates - Windows", () => {
           'endLocal & goto #_undefined_# 2>NUL || "%_prog%"  "%dp0%echo-argv.js" %*',
           "",
         ].join("\r\n"),
-        "utf8",
+        "utf8"
       );
 
       const claudeArgs = buildClaudeArgs("resume", "safe_sid-123");
@@ -408,7 +428,12 @@ describe("buildTerminalCandidates - macOS", () => {
   it("prefixes an explicit cd -- <workDir> when a working directory is given (#459)", () => {
     // Terminal.app `do script` shells start at $HOME and ignore spawn cwd, so
     // the folder must live inside the command itself.
-    const cands = buildTerminalCandidates("/usr/local/bin/claude", [], "darwin", "/Users/me/proj dir");
+    const cands = buildTerminalCandidates(
+      "/usr/local/bin/claude",
+      [],
+      "darwin",
+      "/Users/me/proj dir"
+    );
     const script = cands[0].args[1];
     assert.ok(script.includes("cd -- '/Users/me/proj dir' && "), script);
   });
@@ -421,19 +446,22 @@ describe("buildTerminalCandidates - macOS", () => {
 
   it("pins the recorded default or custom Claude profile in Terminal.app", () => {
     const defaultScript = buildTerminalCandidates(
-      "/usr/local/bin/claude", ["--resume", "sid"], "darwin", "/tmp/work",
-      { kind: "default", configDir: null },
+      "/usr/local/bin/claude",
+      ["--resume", "sid"],
+      "darwin",
+      "/tmp/work",
+      { kind: "default", configDir: null }
     )[0].args[1];
     assert.ok(defaultScript.includes("env -u CLAUDE_CONFIG_DIR "), defaultScript);
 
     const customScript = buildTerminalCandidates(
-      "/usr/local/bin/claude", ["--resume", "sid"], "darwin", "/tmp/work",
-      { kind: "custom", configDir: "/tmp/claude profile" },
+      "/usr/local/bin/claude",
+      ["--resume", "sid"],
+      "darwin",
+      "/tmp/work",
+      { kind: "custom", configDir: "/tmp/claude profile" }
     )[0].args[1];
-    assert.ok(
-      customScript.includes("env CLAUDE_CONFIG_DIR='/tmp/claude profile' "),
-      customScript,
-    );
+    assert.ok(customScript.includes("env CLAUDE_CONFIG_DIR='/tmp/claude profile' "), customScript);
   });
 });
 
@@ -441,7 +469,10 @@ describe("buildShellTerminalCandidates (#459)", () => {
   it("win32: wt -d first, then cmd cd /d as one pre-quoted string, then PS -LiteralPath", () => {
     const dir = "C:\\My Projects\\app";
     const cands = buildShellTerminalCandidates(dir, "win32");
-    assert.deepStrictEqual(cands.map((c) => c.bin), ["wt.exe", "cmd.exe", "powershell.exe"]);
+    assert.deepStrictEqual(
+      cands.map((c) => c.bin),
+      ["wt.exe", "cmd.exe", "powershell.exe"]
+    );
     // wt -d relies on Node's default arg quoting; no verbatim args.
     assert.deepStrictEqual(cands[0].args, ["-d", dir]);
     assert.strictEqual(cands[0].extraOpts, undefined);
@@ -462,30 +493,38 @@ describe("buildShellTerminalCandidates (#459)", () => {
   it("win32: rejects directories containing double quotes", () => {
     assert.throws(
       () => buildShellTerminalCandidates('C:\\evil" & calc & "', "win32"),
-      /double quotes/,
+      /double quotes/
     );
   });
 
   it("win32: a %-containing dir skips the cmd.exe candidate (no command-line escape exists)", () => {
     const cands = buildShellTerminalCandidates("C:\\100% done", "win32");
-    assert.deepStrictEqual(cands.map((c) => c.bin), ["wt.exe", "powershell.exe"]);
+    assert.deepStrictEqual(
+      cands.map((c) => c.bin),
+      ["wt.exe", "powershell.exe"]
+    );
     // The survivors both pass the path literally.
     assert.deepStrictEqual(cands[0].args, ["-d", "C:\\100% done"]);
     assert.strictEqual(
       cands[1].args[cands[1].args.length - 1],
-      "Set-Location -LiteralPath 'C:\\100% done'",
+      "Set-Location -LiteralPath 'C:\\100% done'"
     );
   });
 
   it("win32: `!` and `^ &` dirs keep the cmd.exe candidate (/v:off + quotes make them literal)", () => {
     const cands = buildShellTerminalCandidates("C:\\bang!dir & spec^ial", "win32");
-    assert.deepStrictEqual(cands.map((c) => c.bin), ["wt.exe", "cmd.exe", "powershell.exe"]);
+    assert.deepStrictEqual(
+      cands.map((c) => c.bin),
+      ["wt.exe", "cmd.exe", "powershell.exe"]
+    );
     const cmd = cands[1];
     assert.ok(cmd.args.includes("/v:off"), "delayed expansion must stay disabled");
     assert.strictEqual(cmd.args[cmd.args.length - 1], 'cd /d "C:\\bang!dir & spec^ial"');
   });
 
-  it("round-trips a spaced/special dir through real cmd.exe cd", { skip: process.platform !== "win32" }, () => {
+  it("round-trips a spaced/special dir through real cmd.exe cd", {
+    skip: process.platform !== "win32",
+  }, () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd drop & test^ "));
     try {
       const cands = buildShellTerminalCandidates(dir, "win32");
@@ -496,7 +535,11 @@ describe("buildShellTerminalCandidates (#459)", () => {
         encoding: "utf8",
         windowsVerbatimArguments: true,
       });
-      assert.strictEqual(result.status, 0, JSON.stringify({ stdout: result.stdout, stderr: result.stderr }));
+      assert.strictEqual(
+        result.status,
+        0,
+        JSON.stringify({ stdout: result.stdout, stderr: result.stderr })
+      );
       assert.strictEqual(result.stdout.trim(), dir);
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
@@ -523,7 +566,7 @@ describe("buildShellTerminalCandidates (#459)", () => {
     const cands = buildShellTerminalCandidates("/tmp/x", "linux");
     assert.deepStrictEqual(
       cands.map((c) => c.bin),
-      ["x-terminal-emulator", "xterm", "gnome-terminal", "konsole", "alacritty", "kitty"],
+      ["x-terminal-emulator", "xterm", "gnome-terminal", "konsole", "alacritty", "kitty"]
     );
     for (const c of cands) assert.strictEqual(c.args[c.args.length - 1], "exec bash");
   });
@@ -559,7 +602,10 @@ describe("openTerminalAt (#459)", () => {
   it("rejects an empty directory without spawning", async () => {
     let launched = false;
     const result = await openTerminalAt("", {
-      tryLaunch: async () => { launched = true; return { ok: true }; },
+      tryLaunch: async () => {
+        launched = true;
+        return { ok: true };
+      },
     });
     assert.strictEqual(result.ok, false);
     assert.strictEqual(launched, false);
@@ -580,7 +626,7 @@ describe("buildTerminalCandidates - Linux", () => {
     const cands = buildTerminalCandidates("/usr/bin/claude", [], "linux");
     assert.deepStrictEqual(
       cands.map((c) => c.bin),
-      ["x-terminal-emulator", "xterm", "gnome-terminal", "konsole", "alacritty", "kitty"],
+      ["x-terminal-emulator", "xterm", "gnome-terminal", "konsole", "alacritty", "kitty"]
     );
   });
 
@@ -594,20 +640,30 @@ describe("buildTerminalCandidates - Linux", () => {
   });
 
   it("neutralizes command injection in the sessionId", () => {
-    const cands = buildTerminalCandidates("/usr/bin/claude", ["--resume", "x'; rm -rf ~; '"], "linux");
+    const cands = buildTerminalCandidates(
+      "/usr/bin/claude",
+      ["--resume", "x'; rm -rf ~; '"],
+      "linux"
+    );
     const payload = cands[0].args[cands[0].args.length - 1];
     // The sessionId is emitted as exactly one POSIX-quoted token: every `'`
     // becomes the close-escape-reopen idiom `'\''`, so the embedded `; rm`
     // stays literal text inside quotes and can't chain commands.
-    assert.ok(payload.includes("'x'\\''; rm -rf ~; '\\'''"), "sessionId must be a single quoted token");
+    assert.ok(
+      payload.includes("'x'\\''; rm -rf ~; '\\'''"),
+      "sessionId must be a single quoted token"
+    );
     // The only unquoted `;` in the whole payload is the trailing keep-open one.
     assert.ok(payload.endsWith("; exec bash"));
   });
 
   it("pins the recorded custom Claude profile in the inner shell", () => {
     const cands = buildTerminalCandidates(
-      "/usr/bin/claude", ["--resume", "sid"], "linux", "/tmp/work",
-      { kind: "custom", configDir: "/tmp/profile with spaces" },
+      "/usr/bin/claude",
+      ["--resume", "sid"],
+      "linux",
+      "/tmp/work",
+      { kind: "custom", configDir: "/tmp/profile with spaces" }
     );
     const payload = cands[0].args[cands[0].args.length - 1];
     assert.ok(payload.startsWith("env CLAUDE_CONFIG_DIR='/tmp/profile with spaces' "), payload);
@@ -623,14 +679,18 @@ describe("buildClaudeLaunchEnv", () => {
     };
     const env = buildClaudeLaunchEnv({ kind: "default", configDir: null }, base);
     assert.deepStrictEqual(env, { PATH: "/bin" });
-    assert.strictEqual(base.CLAUDE_CONFIG_DIR, "/wrong/profile", "must not mutate the caller's env");
+    assert.strictEqual(
+      base.CLAUDE_CONFIG_DIR,
+      "/wrong/profile",
+      "must not mutate the caller's env"
+    );
   });
 
   it("sets the exact recorded directory for a custom profile", () => {
     const customConfigDir = path.resolve(os.tmpdir(), "claude-custom");
     const env = buildClaudeLaunchEnv(
       { kind: "custom", configDir: customConfigDir },
-      { PATH: "/bin", Claude_Config_Dir: "/wrong/profile" },
+      { PATH: "/bin", Claude_Config_Dir: "/wrong/profile" }
     );
     assert.strictEqual(env.CLAUDE_CONFIG_DIR, customConfigDir);
     assert.strictEqual(Object.prototype.hasOwnProperty.call(env, "Claude_Config_Dir"), false);
@@ -639,7 +699,7 @@ describe("buildClaudeLaunchEnv", () => {
   it("rejects malformed profile provenance", () => {
     assert.throws(
       () => buildClaudeLaunchEnv({ kind: "custom", configDir: "relative/path" }, {}),
-      /invalid Claude profile/,
+      /invalid Claude profile/
     );
   });
 });
@@ -662,24 +722,42 @@ describe("launchClaudeSession - terminal fallback", () => {
   }
 
   it("returns the first terminal that spawns (wt)", async () => {
-    const { attempted, deps } = makeDeps({ plat: "win32", okBins: ["wt.exe"], findResult: "claude" });
+    const { attempted, deps } = makeDeps({
+      plat: "win32",
+      okBins: ["wt.exe"],
+      findResult: "claude",
+    });
     const res = await launchClaudeSession("normal", undefined, undefined, deps);
     assert.deepStrictEqual(res, { ok: true, terminal: "wt.exe" });
     assert.strictEqual(attempted.length, 1, "should stop after wt succeeds");
   });
 
   it("falls through wt -> cmd when wt is missing", async () => {
-    const { attempted, deps } = makeDeps({ plat: "win32", okBins: ["cmd.exe"], findResult: WIN_PATH });
+    const { attempted, deps } = makeDeps({
+      plat: "win32",
+      okBins: ["cmd.exe"],
+      findResult: WIN_PATH,
+    });
     const res = await launchClaudeSession("normal", undefined, undefined, deps);
     assert.deepStrictEqual(res, { ok: true, terminal: "cmd.exe" });
-    assert.deepStrictEqual(attempted.map((a) => a.bin), ["wt.exe", "cmd.exe"]);
+    assert.deepStrictEqual(
+      attempted.map((a) => a.bin),
+      ["wt.exe", "cmd.exe"]
+    );
   });
 
   it("falls all the way through to powershell", async () => {
-    const { attempted, deps } = makeDeps({ plat: "win32", okBins: ["powershell.exe"], findResult: "claude" });
+    const { attempted, deps } = makeDeps({
+      plat: "win32",
+      okBins: ["powershell.exe"],
+      findResult: "claude",
+    });
     const res = await launchClaudeSession("normal", undefined, undefined, deps);
     assert.deepStrictEqual(res, { ok: true, terminal: "powershell.exe" });
-    assert.deepStrictEqual(attempted.map((a) => a.bin), ["wt.exe", "cmd.exe", "powershell.exe"]);
+    assert.deepStrictEqual(
+      attempted.map((a) => a.bin),
+      ["wt.exe", "cmd.exe", "powershell.exe"]
+    );
   });
 
   it("returns ok:false with a message when every terminal fails", async () => {
@@ -691,18 +769,34 @@ describe("launchClaudeSession - terminal fallback", () => {
   });
 
   it("passes the resolved claude path and quoted args through to the terminal", async () => {
-    const { attempted, deps } = makeDeps({ plat: "win32", okBins: ["wt.exe"], findResult: WIN_PATH });
+    const { attempted, deps } = makeDeps({
+      plat: "win32",
+      okBins: ["wt.exe"],
+      findResult: WIN_PATH,
+    });
     await launchClaudeSession("resume", undefined, "sid_1", deps);
     assert.deepStrictEqual(attempted[0].args, [
-      "--", "cmd.exe", "/d", "/v:off", "/k", "call", `"${WIN_PATH}"`, "--resume", "sid_1",
+      "--",
+      "cmd.exe",
+      "/d",
+      "/v:off",
+      "/k",
+      "call",
+      `"${WIN_PATH}"`,
+      "--resume",
+      "sid_1",
     ]);
   });
 
   it("rejects unsafe resume IDs before trying any terminal", async () => {
-    const { attempted, deps } = makeDeps({ plat: "win32", okBins: ["wt.exe"], findResult: WIN_PATH });
+    const { attempted, deps } = makeDeps({
+      plat: "win32",
+      okBins: ["wt.exe"],
+      findResult: WIN_PATH,
+    });
     await assert.rejects(
       launchClaudeSession("resume", undefined, 'sid" & calc & "x', deps),
-      /Invalid Claude session ID/,
+      /Invalid Claude session ID/
     );
     assert.deepStrictEqual(attempted, []);
   });
@@ -718,48 +812,61 @@ describe("launchClaudeSession - terminal fallback", () => {
         return { ok: bin === "cmd.exe", error: new Error("missing") };
       },
     };
-    const result = await launchClaudeSession(
-      "resume", "C:\\work", "sid_1", deps,
-      { kind: "custom", configDir: customConfigDir },
-    );
+    const result = await launchClaudeSession("resume", "C:\\work", "sid_1", deps, {
+      kind: "custom",
+      configDir: customConfigDir,
+    });
     assert.deepStrictEqual(result, { ok: true, terminal: "cmd.exe" });
-    assert.deepStrictEqual(attempted.map((item) => item.bin), ["wt.exe", "cmd.exe"]);
+    assert.deepStrictEqual(
+      attempted.map((item) => item.bin),
+      ["wt.exe", "cmd.exe"]
+    );
     for (const item of attempted) {
       assert.strictEqual(item.opts.env.CLAUDE_CONFIG_DIR, customConfigDir);
     }
     assert.deepStrictEqual(attempted[0].args.slice(0, 4), [
-      "--", "powershell.exe", "-NoExit", "-EncodedCommand",
+      "--",
+      "powershell.exe",
+      "-NoExit",
+      "-EncodedCommand",
     ]);
     const wtCommand = Buffer.from(attempted[0].args[4], "base64").toString("utf16le");
     assert.ok(
       wtCommand.startsWith(`$env:CLAUDE_CONFIG_DIR = ${quoteForPowerShell(customConfigDir)}; & `),
-      wtCommand,
+      wtCommand
     );
   });
 
   it("unsets an inherited profile inside a reused Windows Terminal tab", () => {
-    const wt = buildTerminalCandidates(
-      WIN_PATH, ["--resume", "sid_1"], "win32", "C:\\work",
-      { kind: "default", configDir: null },
-    )[0];
+    const wt = buildTerminalCandidates(WIN_PATH, ["--resume", "sid_1"], "win32", "C:\\work", {
+      kind: "default",
+      configDir: null,
+    })[0];
     assert.deepStrictEqual(wt.args.slice(0, 4), [
-      "--", "powershell.exe", "-NoExit", "-EncodedCommand",
+      "--",
+      "powershell.exe",
+      "-NoExit",
+      "-EncodedCommand",
     ]);
     const wtCommand = Buffer.from(wt.args[4], "base64").toString("utf16le");
     assert.ok(
-      wtCommand.startsWith("Remove-Item -LiteralPath 'Env:CLAUDE_CONFIG_DIR' -ErrorAction SilentlyContinue; & "),
-      wtCommand,
+      wtCommand.startsWith(
+        "Remove-Item -LiteralPath 'Env:CLAUDE_CONFIG_DIR' -ErrorAction SilentlyContinue; & "
+      ),
+      wtCommand
     );
   });
 
   it("rejects an invalid profile before trying a terminal", async () => {
     const { attempted, deps } = makeDeps({
-      plat: "linux", okBins: ["xterm"], findResult: "/usr/bin/claude",
+      plat: "linux",
+      okBins: ["xterm"],
+      findResult: "/usr/bin/claude",
     });
-    const result = await launchClaudeSession(
-      "resume", "/tmp/work", "sid_1", deps,
-      { kind: "custom", configDir: "relative/profile" },
-    );
+    const result = await launchClaudeSession("resume", "/tmp/work", "sid_1", deps, {
+      kind: "custom",
+      configDir: "relative/profile",
+    });
     assert.deepStrictEqual(result, {
       ok: false,
       message: "launchClaudeSession: invalid Claude profile",

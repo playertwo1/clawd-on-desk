@@ -1,6 +1,6 @@
 "use strict";
 
-const { describe, it, beforeEach, afterEach } = require("node:test");
+const { describe, it, afterEach } = require("node:test");
 const assert = require("node:assert");
 const crypto = require("node:crypto");
 const fs = require("node:fs");
@@ -57,7 +57,6 @@ function makeNetFor(zip) {
 
 let tmp;
 let prefsPath;
-let manager;
 let controller;
 let activeId;
 const holder = { manager: null };
@@ -76,13 +75,16 @@ function createHarness(options = {}) {
   controller = createSettingsController({
     prefsPath,
     injectedDeps: {
-      get officialThemeManager() { return holder.manager; },
+      get officialThemeManager() {
+        return holder.manager;
+      },
       activateTheme: (id, variantId, overrides) => {
         activationLog.push({ id, variantId: variantId ?? null, overrides: overrides ?? null });
         activeId = id;
-        const resolved = typeof options.resolveActivationVariant === "function"
-          ? options.resolveActivationVariant(id, variantId)
-          : (variantId || "default");
+        const resolved =
+          typeof options.resolveActivationVariant === "function"
+            ? options.resolveActivationVariant(id, variantId)
+            : variantId || "default";
         return { themeId: id, variantId: resolved };
       },
       waitForThemeReloadSettled: () => Promise.resolve({ status: "settled" }),
@@ -92,7 +94,7 @@ function createHarness(options = {}) {
     },
   });
 
-  manager = createOfficialThemeMain({
+  const harnessManager = createOfficialThemeMain({
     fs: options.fs || fs,
     path,
     net: options.net || makeNetFor(zip),
@@ -105,16 +107,15 @@ function createHarness(options = {}) {
     sendToSettingsWindow: options.sendToSettingsWindow || (() => {}),
     getAppVersion: () => APP_VERSION,
     now: options.now,
-    fetchCatalogText: options.fetchCatalogText
-      || (() => Promise.resolve(JSON.stringify(catalog))),
+    fetchCatalogText: options.fetchCatalogText || (() => Promise.resolve(JSON.stringify(catalog))),
     downloadArchive: options.downloadArchive,
     ensurePreviewFile: options.ensurePreviewFile,
     readCatalogSnapshot: options.readCatalogSnapshot || (() => null),
     readVerifiedPreview: options.readVerifiedPreview,
     previewCachePath: options.previewCachePath,
   });
-  holder.manager = manager;
-  return { zip, entry, catalog, manager, controller };
+  holder.manager = harnessManager;
+  return { zip, entry, catalog, manager: harnessManager, controller };
 }
 
 afterEach(() => {
@@ -130,7 +131,11 @@ describe("official theme main", () => {
     const entry = { ...buildZipEntry(zip), category: "community", author: "Artist / 画师" };
     delete entry.showcase;
     let catalog = makeCatalog(entry);
-    const { manager } = createHarness({ zip, entry, fetchCatalogText: async () => JSON.stringify(catalog) });
+    const { manager } = createHarness({
+      zip,
+      entry,
+      fetchCatalogText: async () => JSON.stringify(catalog),
+    });
     const before = (await manager.listOfficialThemes()).themes[0];
     assert.strictEqual(before.officialThemeCategory, "community");
     assert.strictEqual(before.officialThemeAuthor, entry.author);
@@ -150,12 +155,21 @@ describe("official theme main", () => {
     assert.strictEqual(decorated.officialThemeCategory, "community");
     assert.strictEqual(decorated.officialThemeAuthor, entry.author);
 
-    const restarted = createHarness({ userDataDir: tmp, fetchCatalogText: async () => { throw new Error("offline"); } });
+    const restarted = createHarness({
+      userDataDir: tmp,
+      fetchCatalogText: async () => {
+        throw new Error("offline");
+      },
+    });
     const offline = (await restarted.manager.listOfficialThemes()).themes[0];
     assert.strictEqual(offline.officialThemeCategory, "community");
     assert.strictEqual(offline.officialThemeAuthor, entry.author);
     assert.strictEqual(offline.officialThemeCanUninstall, true);
-    assert.strictEqual((await restarted.controller.applyCommand("officialTheme.uninstall", { themeId: entry.id })).status, "ok");
+    assert.strictEqual(
+      (await restarted.controller.applyCommand("officialTheme.uninstall", { themeId: entry.id }))
+        .status,
+      "ok"
+    );
     assert.strictEqual(fs.existsSync(path.join(tmp, "themes", entry.id)), false);
   });
 
@@ -186,7 +200,12 @@ describe("official theme main", () => {
       entry,
       ensurePreviewFile: async (options) => {
         calls.push(options.entry.id);
-        const target = path.join(options.userDataDir, "official-theme", "previews", "hash-sage.webp");
+        const target = path.join(
+          options.userDataDir,
+          "official-theme",
+          "previews",
+          "hash-sage.webp"
+        );
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, "preview");
         return { path: target, cached: false };
@@ -203,7 +222,9 @@ describe("official theme main", () => {
     const result = await manager.installTheme("hash-sage");
     assert.strictEqual(result.status, "ok");
     assert.ok(fs.existsSync(path.join(tmp, "themes", "hash-sage", "theme.json")));
-    assert.ok(fs.existsSync(path.join(tmp, "themes", "hash-sage", installerModule.MARKER_FILENAME)));
+    assert.ok(
+      fs.existsSync(path.join(tmp, "themes", "hash-sage", installerModule.MARKER_FILENAME))
+    );
     assert.strictEqual(fs.existsSync(downloadModule.officialThemeDirs(tmp).staging) || true, true);
 
     const again = await manager.installTheme("hash-sage");
@@ -223,15 +244,23 @@ describe("official theme main", () => {
     const entry = buildZipEntry(zip);
     entry.id = "clawd";
     entry.name = { en: "Imposter Clawd" };
-    entry.archive.url = "https://github.com/rullerzhou-afk/clawd-themes/releases/download/clawd-v1.0.0/clawd-1.0.0.clawd-theme.zip";
+    entry.archive.url =
+      "https://github.com/rullerzhou-afk/clawd-themes/releases/download/clawd-v1.0.0/clawd-1.0.0.clawd-theme.zip";
     entry.showcase.url = "https://clawd-art.pages.dev/progress/";
     entry.license.noticeUrl = `https://github.com/rullerzhou-afk/clawd-themes/blob/${"1".repeat(40)}/themes/clawd/LICENSE`;
     const { manager } = createHarness({ zip, entry });
 
     const listing = await manager.listOfficialThemes();
-    assert.strictEqual(listing.themes.some((theme) => theme.id === "clawd"), false);
+    assert.strictEqual(
+      listing.themes.some((theme) => theme.id === "clawd"),
+      false
+    );
     const builtin = manager.decorateThemeMetadata({ id: "clawd", name: "Clawd", builtin: true });
-    assert.strictEqual(builtin.officialTheme, undefined, "catalog collision must not relabel the built-in card");
+    assert.strictEqual(
+      builtin.officialTheme,
+      undefined,
+      "catalog collision must not relabel the built-in card"
+    );
 
     const result = await manager.installTheme("clawd");
     assert.strictEqual(result.code, MANAGER_ERROR_CODES.TARGET_CONFLICT);
@@ -243,7 +272,11 @@ describe("official theme main", () => {
       archiveSha256: entry.archive.sha256,
       nonce: NONCE,
     });
-    assert.strictEqual(commit.code, MANAGER_ERROR_CODES.TARGET_CONFLICT, "in-lock check repeats the rejection");
+    assert.strictEqual(
+      commit.code,
+      MANAGER_ERROR_CODES.TARGET_CONFLICT,
+      "in-lock check repeats the rejection"
+    );
   });
 
   it("derives repair-required for a marker-owned theme that fails shape validation on restart", async () => {
@@ -252,9 +285,17 @@ describe("official theme main", () => {
     // Simulate corruption after install + process restart: rebuild the manager.
     fs.writeFileSync(path.join(tmp, "themes", "hash-sage", "theme.json"), "{ broken", "utf8");
     const restarted = createOfficialThemeMain({
-      fs, path, userDataDir: tmp, themeLoader, settingsController: controller,
-      getActiveTheme: () => null, rebuildAllMenus: () => {}, sendToSettingsWindow: () => {},
-      getAppVersion: () => APP_VERSION, fetchCatalogText: () => Promise.resolve(JSON.stringify(makeCatalog(buildZipEntry(hashSageFixture())))),
+      fs,
+      path,
+      userDataDir: tmp,
+      themeLoader,
+      settingsController: controller,
+      getActiveTheme: () => null,
+      rebuildAllMenus: () => {},
+      sendToSettingsWindow: () => {},
+      getAppVersion: () => APP_VERSION,
+      fetchCatalogText: () =>
+        Promise.resolve(JSON.stringify(makeCatalog(buildZipEntry(hashSageFixture())))),
       readCatalogSnapshot: () => null,
     });
     holder.manager = restarted;
@@ -276,7 +317,7 @@ describe("official theme main", () => {
     fs.writeFileSync(oldPart, "x");
     fs.writeFileSync(freshPart, "x");
     fs.writeFileSync(badName, "x");
-    const old = Date.now() - (48 * 60 * 60 * 1000);
+    const old = Date.now() - 48 * 60 * 60 * 1000;
     fs.utimesSync(oldPart, old / 1000, old / 1000);
     const removed = manager.cleanupOrphans();
     assert.ok(removed.includes(oldPart));
@@ -287,7 +328,10 @@ describe("official theme main", () => {
   it("flags a known official id occupied by an unmanaged directory as a conflict", async () => {
     const { manager } = createHarness();
     fs.mkdirSync(path.join(tmp, "themes", "hash-sage"), { recursive: true });
-    fs.writeFileSync(path.join(tmp, "themes", "hash-sage", "theme.json"), JSON.stringify({ name: "x" }));
+    fs.writeFileSync(
+      path.join(tmp, "themes", "hash-sage", "theme.json"),
+      JSON.stringify({ name: "x" })
+    );
     await manager.ensureCatalogReady();
     const decorated = manager.decorateThemeMetadata({ id: "hash-sage", name: "x" });
     assert.strictEqual(decorated.officialThemeConflict, true);
@@ -321,8 +365,16 @@ describe("official theme main", () => {
     assert.strictEqual(result.status, "error");
     assert.strictEqual(fs.existsSync(path.join(tmp, "themes", "hash-sage")), false, "no target");
     const dirs = downloadModule.officialThemeDirs(tmp);
-    assert.deepStrictEqual(fs.existsSync(dirs.staging) ? fs.readdirSync(dirs.staging) : [], [], "no staging");
-    assert.deepStrictEqual(fs.existsSync(dirs.downloads) ? fs.readdirSync(dirs.downloads) : [], [], "no .part");
+    assert.deepStrictEqual(
+      fs.existsSync(dirs.staging) ? fs.readdirSync(dirs.staging) : [],
+      [],
+      "no staging"
+    );
+    assert.deepStrictEqual(
+      fs.existsSync(dirs.downloads) ? fs.readdirSync(dirs.downloads) : [],
+      [],
+      "no .part"
+    );
   });
 
   it("fails an archive whose real unpacked size is smaller than the catalog declaration", async () => {
@@ -372,16 +424,26 @@ describe("official theme main", () => {
     catalogModule.writeCatalogCache({ userDataDir: tmp, catalog: makeCatalog(entry, 1) });
 
     await manager.ensureCatalogReady();
-    assert.strictEqual(manager._state.catalog.catalogVersion, 3, "v3 adopted in memory despite cache write failure");
+    assert.strictEqual(
+      manager._state.catalog.catalogVersion,
+      3,
+      "v3 adopted in memory despite cache write failure"
+    );
 
     await manager.refreshCatalog({ force: true });
-    assert.strictEqual(manager._state.catalog.catalogVersion, 3, "lower fetched v2 must not regress v3");
+    assert.strictEqual(
+      manager._state.catalog.catalogVersion,
+      3,
+      "lower fetched v2 must not regress v3"
+    );
     assert.strictEqual(manager._state.catalogStatus, "offline");
   });
 
   it("allows only one concurrent install operation", async () => {
     let release;
-    const gate = new Promise((resolve) => { release = resolve; });
+    const gate = new Promise((resolve) => {
+      release = resolve;
+    });
     const realDownload = downloadModule.downloadArchive;
     const { manager } = createHarness({
       downloadArchive: async (opts) => {
@@ -402,7 +464,9 @@ describe("official theme main", () => {
     const { manager } = createHarness({
       fetchCatalogText: () => {
         fetches += 1;
-        return Promise.reject(Object.assign(new Error("offline"), { code: catalogModule.ERROR_CODES.CATALOG_OFFLINE }));
+        return Promise.reject(
+          Object.assign(new Error("offline"), { code: catalogModule.ERROR_CODES.CATALOG_OFFLINE })
+        );
       },
     });
 
@@ -445,7 +509,11 @@ describe("official theme main", () => {
     manager._state.operation = {
       id: "hash-sage",
       phase: "installing",
-      controller: { abort: () => { aborted = true; } },
+      controller: {
+        abort: () => {
+          aborted = true;
+        },
+      },
     };
     const result = manager.cancelInstall();
     assert.deepStrictEqual(result, { status: "ok", cancelled: false, id: "hash-sage" });
@@ -500,7 +568,9 @@ describe("official theme uninstall", () => {
 
   it("switches active official themes back to clawd, deletes the target and clears prefs", async () => {
     await installAndActivate();
-    const result = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const result = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(result.status, "ok", result.message);
     assert.strictEqual(result.uninstallStatus, "ok");
     assert.strictEqual(activeId, "clawd");
@@ -522,13 +592,19 @@ describe("official theme uninstall", () => {
       clawd: { disabled: ["working"] },
     });
 
-    const result = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const result = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(result.status, "ok", result.message);
 
     const last = activationLog[activationLog.length - 1];
     assert.strictEqual(last.id, "clawd");
     assert.strictEqual(last.variantId, "cozy", "saved Clawd variant is used");
-    assert.deepStrictEqual(last.overrides, { disabled: ["working"] }, "saved Clawd overrides are used");
+    assert.deepStrictEqual(
+      last.overrides,
+      { disabled: ["working"] },
+      "saved Clawd overrides are used"
+    );
     assert.strictEqual(controller.get("themeVariant").clawd, "cozy");
     assert.deepStrictEqual(controller.get("themeOverrides").clawd, { disabled: ["working"] });
     assert.strictEqual(controller.get("themeOverrides")["hash-sage"], undefined);
@@ -538,10 +614,16 @@ describe("official theme uninstall", () => {
     await installAndActivate({ resolveActivationVariant: () => "default" });
     controller.applyUpdate("themeVariant", { clawd: "dead-variant" });
 
-    const result = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const result = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(result.status, "ok", result.message);
     assert.strictEqual(activationLog[activationLog.length - 1].variantId, "dead-variant");
-    assert.strictEqual(controller.get("themeVariant").clawd, "default", "resolved fallback is committed");
+    assert.strictEqual(
+      controller.get("themeVariant").clawd,
+      "default",
+      "resolved fallback is committed"
+    );
     assert.strictEqual(controller.get("themeVariant")["hash-sage"], undefined);
   });
 
@@ -555,7 +637,9 @@ describe("official theme uninstall", () => {
 
   it("returns top-level ok + retry-required when the runtime switched but deletion failed", async () => {
     await installAndActivate({ failingDelete: true });
-    const result = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const result = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.uninstallStatus, "retry-required");
     // Controller must still commit the fallback so prefs and runtime agree.
@@ -565,7 +649,9 @@ describe("official theme uninstall", () => {
 
   it("does not delete when the reload never settles", async () => {
     await installAndActivate({ settleStatus: "timeout" });
-    const result = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const result = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.uninstallStatus, "retry-required");
     assert.strictEqual(controller.get("theme"), "clawd");
@@ -587,30 +673,35 @@ describe("official theme uninstall", () => {
     fs.writeFileSync(
       path.join(themeDir, installerModule.MARKER_FILENAME),
       JSON.stringify({ ...valid, sourceRepository: "evil/other-repo" }),
-      "utf8",
+      "utf8"
     );
 
     assert.strictEqual(manager.isManagedTheme("hash-sage"), false);
     const install = await manager.installTheme("hash-sage");
     assert.strictEqual(install.code, MANAGER_ERROR_CODES.TARGET_CONFLICT);
 
-    const uninstall = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const uninstall = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(uninstall.status, "error");
     assert.ok(fs.existsSync(themeDir));
   });
 
   it("refuses to uninstall a directory without a valid marker", async () => {
-    const { manager } = createHarness();
+    createHarness();
     fs.mkdirSync(path.join(tmp, "themes", "hash-sage"), { recursive: true });
     fs.writeFileSync(path.join(tmp, "themes", "hash-sage", "theme.json"), "{}");
-    const result = await controller.applyCommand("officialTheme.uninstall", { themeId: "hash-sage" });
+    const result = await controller.applyCommand("officialTheme.uninstall", {
+      themeId: "hash-sage",
+    });
     assert.strictEqual(result.status, "error");
     assert.ok(fs.existsSync(path.join(tmp, "themes", "hash-sage")));
   });
 });
 
 describe("official theme catalog fallback", () => {
-  const offline = () => Object.assign(new Error("offline"), { code: catalogModule.ERROR_CODES.CATALOG_OFFLINE });
+  const offline = () =>
+    Object.assign(new Error("offline"), { code: catalogModule.ERROR_CODES.CATALOG_OFFLINE });
 
   it("falls back to the bundled snapshot for the list when the fetch fails and no cache exists", async () => {
     const entry = buildZipEntry(hashSageFixture());
@@ -622,7 +713,10 @@ describe("official theme catalog fallback", () => {
     const listing = await manager.listOfficialThemes();
     assert.strictEqual(listing.catalogStatus, "offline");
     assert.strictEqual(listing.catalogVersion, 8);
-    assert.deepStrictEqual(listing.themes.map((theme) => theme.id), ["hash-sage"]);
+    assert.deepStrictEqual(
+      listing.themes.map((theme) => theme.id),
+      ["hash-sage"]
+    );
 
     // The snapshot is a list fallback only: an install still needs the
     // network/cache catalog.
@@ -650,7 +744,11 @@ describe("official theme catalog fallback", () => {
     catalogModule.writeCatalogCache({ userDataDir: tmp, catalog: makeCatalog(entry, 3) });
     const cached = await snapshotNewer.manager.listOfficialThemes();
     assert.strictEqual(cached.catalogStatus, "offline");
-    assert.strictEqual(cached.catalogVersion, 3, "the cache wins even when the snapshot version is higher");
+    assert.strictEqual(
+      cached.catalogVersion,
+      3,
+      "the cache wins even when the snapshot version is higher"
+    );
 
     const cacheNewer = createHarness({
       readCatalogSnapshot: () => makeCatalog(entry, 8),
@@ -680,7 +778,11 @@ describe("official theme catalog fallback", () => {
     const listing = await manager.listOfficialThemes();
     assert.strictEqual(listing.catalogStatus, "offline");
     assert.strictEqual(listing.catalogVersion, 8);
-    assert.strictEqual(catalogModule.readCatalogCache({ userDataDir: tmp }), null, "the regressing v7 is not cached");
+    assert.strictEqual(
+      catalogModule.readCatalogCache({ userDataDir: tmp }),
+      null,
+      "the regressing v7 is not cached"
+    );
   });
 
   it("does not fetch previews while offline and fetches them once the catalog recovers", async () => {
@@ -697,12 +799,16 @@ describe("official theme catalog fallback", () => {
       zip,
       entry,
       readCatalogSnapshot: () => null,
-      fetchCatalogText: () => (online
-        ? Promise.resolve(JSON.stringify(makeCatalog(entry, 1)))
-        : Promise.reject(offline())),
+      fetchCatalogText: () =>
+        online ? Promise.resolve(JSON.stringify(makeCatalog(entry, 1))) : Promise.reject(offline()),
       ensurePreviewFile: async (options) => {
         previewCalls.push(options.entry.id);
-        const target = path.join(options.userDataDir, "official-theme", "previews", "hash-sage.webp");
+        const target = path.join(
+          options.userDataDir,
+          "official-theme",
+          "previews",
+          "hash-sage.webp"
+        );
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, "preview");
         return { path: target, cached: false };
@@ -758,7 +864,11 @@ describe("official theme catalog fallback", () => {
 
     const listing = await manager.listOfficialThemes();
     assert.strictEqual(listing.catalogStatus, "offline");
-    assert.strictEqual(listing.catalogVersion, 3, "the loaded last-known-good wins over the snapshot");
+    assert.strictEqual(
+      listing.catalogVersion,
+      3,
+      "the loaded last-known-good wins over the snapshot"
+    );
     const card = listing.themes.find((theme) => theme.id === "hash-sage");
     assert.strictEqual(card.officialThemeVersion, "1.0.0");
 

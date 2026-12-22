@@ -35,7 +35,9 @@ function writeTextAtomic(filePath, text) {
     fs.writeFileSync(tmpPath, text, "utf8");
     fs.renameSync(tmpPath, filePath);
   } catch (err) {
-    try { fs.unlinkSync(tmpPath); } catch {}
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
     throw err;
   }
 }
@@ -67,10 +69,10 @@ function readJsonIfPresent(filePath, fsImpl = fs) {
 
 function isManagedMarkerFor(integrationId, value) {
   return !!(
-    value
-    && value.app === "clawd-on-desk"
-    && value.integration === integrationId
-    && value.managed === true
+    value &&
+    value.app === "clawd-on-desk" &&
+    value.integration === integrationId &&
+    value.managed === true
   );
 }
 
@@ -121,10 +123,13 @@ function hasCliCommand(commandName, overrideOptionKey, options = {}) {
 
   if (nodeBin && nodeBin !== "node") {
     const nodeDir = path.dirname(nodeBin);
-    const candidates = platform === "win32"
-      ? [`${commandName}.cmd`, `${commandName}.exe`, `${commandName}.ps1`]
-      : [commandName];
-    if (candidates.some((name) => executableExists(path.join(nodeDir, name), platform, accessSync))) {
+    const candidates =
+      platform === "win32"
+        ? [`${commandName}.cmd`, `${commandName}.exe`, `${commandName}.ps1`]
+        : [commandName];
+    if (
+      candidates.some((name) => executableExists(path.join(nodeDir, name), platform, accessSync))
+    ) {
       return true;
     }
   }
@@ -168,8 +173,10 @@ function makePiFamilyInstaller(config) {
   function readSourceFiles(options = {}) {
     const sourceDir = options.sourceDir || __dirname;
     const runtimePath = options.runtimeSourcePath || resolveSourcePath(RUNTIME_FILE, sourceDir);
-    const familyCorePath = options.familyCoreSourcePath || resolveSourcePath(FAMILY_CORE_FILE, sourceDir);
-    const extensionPath = options.extensionSourcePath || resolveSourcePath(extensionSourceFile, sourceDir);
+    const familyCorePath =
+      options.familyCoreSourcePath || resolveSourcePath(FAMILY_CORE_FILE, sourceDir);
+    const extensionPath =
+      options.extensionSourcePath || resolveSourcePath(extensionSourceFile, sourceDir);
     const corePath = options.coreSourcePath || resolveSourcePath(coreFile, sourceDir);
     return {
       runtimePath,
@@ -196,9 +203,17 @@ function makePiFamilyInstaller(config) {
     const parentExists = dirExists(parentDir, fsImpl);
     if (!parentExists && !hasCommand(options)) {
       if (!options.silent) {
-        console.log(`Clawd: ${displayName} not found - skipping ${displayName} extension registration`);
+        console.log(
+          `Clawd: ${displayName} not found - skipping ${displayName} extension registration`
+        );
       }
-      return { installed: false, skipped: true, updated: false, reason: notFoundReason, extensionDir };
+      return {
+        installed: false,
+        skipped: true,
+        updated: false,
+        reason: notFoundReason,
+        extensionDir,
+      };
     }
 
     if (typeof beforeInstall === "function") {
@@ -218,18 +233,33 @@ function makePiFamilyInstaller(config) {
       if (!options.silent) {
         console.log(`Clawd: ${extensionDir} exists but is not Clawd-managed - skipping`);
       }
-      return { installed: false, skipped: true, updated: false, reason: "unmanaged-existing-extension", extensionDir };
+      return {
+        installed: false,
+        skipped: true,
+        updated: false,
+        reason: "unmanaged-existing-extension",
+        extensionDir,
+      };
     }
 
     const { runtimeText, familyCoreText, extensionText, coreText } = readSourceFiles(options);
-    const previousRuntime = fileExists(runtimePath, fsImpl) ? fsImpl.readFileSync(runtimePath, "utf8") : null;
-    const previousFamilyCore = fileExists(familyCorePath, fsImpl) ? fsImpl.readFileSync(familyCorePath, "utf8") : null;
-    const previousExtension = fileExists(extensionPath, fsImpl) ? fsImpl.readFileSync(extensionPath, "utf8") : null;
-    const previousCore = fileExists(corePath, fsImpl) ? fsImpl.readFileSync(corePath, "utf8") : null;
-    const updated = previousRuntime !== runtimeText
-      || previousFamilyCore !== familyCoreText
-      || previousExtension !== extensionText
-      || previousCore !== coreText;
+    const previousRuntime = fileExists(runtimePath, fsImpl)
+      ? fsImpl.readFileSync(runtimePath, "utf8")
+      : null;
+    const previousFamilyCore = fileExists(familyCorePath, fsImpl)
+      ? fsImpl.readFileSync(familyCorePath, "utf8")
+      : null;
+    const previousExtension = fileExists(extensionPath, fsImpl)
+      ? fsImpl.readFileSync(extensionPath, "utf8")
+      : null;
+    const previousCore = fileExists(corePath, fsImpl)
+      ? fsImpl.readFileSync(corePath, "utf8")
+      : null;
+    const updated =
+      previousRuntime !== runtimeText ||
+      previousFamilyCore !== familyCoreText ||
+      previousExtension !== extensionText ||
+      previousCore !== coreText;
 
     fsImpl.mkdirSync(extensionDir, { recursive: true });
     // Stage shared sibling modules before updating index.ts and the agent core
@@ -258,11 +288,18 @@ function makePiFamilyInstaller(config) {
       return { removed: false, skipped: true, reason: "missing", extensionDir };
     }
     if (!isManagedMarker(marker)) {
-      if (!options.silent) console.log(`Clawd: ${extensionDir} is not Clawd-managed - skipping uninstall`);
-      return { removed: false, skipped: true, reason: "unmanaged-existing-extension", extensionDir };
+      if (!options.silent)
+        console.log(`Clawd: ${extensionDir} is not Clawd-managed - skipping uninstall`);
+      return {
+        removed: false,
+        skipped: true,
+        reason: "unmanaged-existing-extension",
+        extensionDir,
+      };
     }
     fsImpl.rmSync(extensionDir, { recursive: true, force: true });
-    if (!options.silent) console.log(`Clawd: removed ${displayName} extension from ${extensionDir}`);
+    if (!options.silent)
+      console.log(`Clawd: removed ${displayName} extension from ${extensionDir}`);
     return { removed: true, skipped: false, extensionDir };
   }
 

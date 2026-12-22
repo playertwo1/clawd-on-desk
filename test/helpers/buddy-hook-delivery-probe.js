@@ -61,17 +61,21 @@ process.on("exit", () => appendTimeline(`exit ${performance.now()}`));
 
 for (const method of ["get", "request"]) {
   const original = http[method];
-  http[method] = (options, callback) => original({
-    ...options,
-    hostname: "127.0.0.1",
-    port: receiverPort,
-    // The production 100ms budget is not under test here. A slow CI receiver
-    // must not look like a lost POST.
-    timeout: Math.max(Number(options.timeout) || 0, 1000),
-    // Node's default globalAgent can honor an environment proxy
-    // (NODE_USE_ENV_PROXY / HTTP_PROXY) and bypass the test receiver.
-    agent: false,
-  }, callback);
+  http[method] = (options, callback) =>
+    original(
+      {
+        ...options,
+        hostname: "127.0.0.1",
+        port: receiverPort,
+        // The production 100ms budget is not under test here. A slow CI receiver
+        // must not look like a lost POST.
+        timeout: Math.max(Number(options.timeout) || 0, 1000),
+        // Node's default globalAgent can honor an environment proxy
+        // (NODE_USE_ENV_PROXY / HTTP_PROXY) and bypass the test receiver.
+        agent: false,
+      },
+      callback
+    );
 }
 
 const hooksDir = path.resolve(__dirname, "..", "..", "hooks");

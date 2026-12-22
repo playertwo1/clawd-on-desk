@@ -24,7 +24,7 @@ const {
 } = require("../src/claude-hook-health");
 const { createClaudeSettingsWatcher } = require("../src/claude-settings-watcher");
 const { EventEmitter } = require("node:events");
-const { resolveAppImageExecutable, launchApp, isMaterializedAppImageHooksDir } = require("../hooks/auto-start");
+const { launchApp, isMaterializedAppImageHooksDir } = require("../hooks/auto-start");
 
 const APPIMAGE = "/opt/Clawd-on-Desk.AppImage";
 // Emulated AppImage mount for positive cases: APPDIR must own the Claude source
@@ -93,7 +93,11 @@ describe("Claude AppImage hook resolver", () => {
     assert.strictEqual(resolved.ok, true);
     assert.strictEqual(resolved.mode, "appimage-materialized");
     assert.notStrictEqual(resolved.target.state, resolved.source.state);
-    for (const target of [resolved.target.state, resolved.target.autoStart, resolved.target.statusline]) {
+    for (const target of [
+      resolved.target.state,
+      resolved.target.autoStart,
+      resolved.target.statusline,
+    ]) {
       assert.ok(target.startsWith(resolved.generationDir + path.sep), target);
       assert.ok(fs.existsSync(target), target);
     }
@@ -141,7 +145,9 @@ describe("Claude AppImage hook resolver", () => {
 
     const offGeneration = generationOf(off, "clawd-hook.js");
     assert.strictEqual(generationOf(on, "clawd-hook.js"), offGeneration);
-    const statuslineMatch = statusline.statusLine.command.match(/appimage-hooks[\\/]([a-f0-9]{20})[\\/]/);
+    const statuslineMatch = statusline.statusLine.command.match(
+      /appimage-hooks[\\/]([a-f0-9]{20})[\\/]/
+    );
     assert.ok(statuslineMatch, statusline.statusLine.command);
     assert.strictEqual(statuslineMatch[1], offGeneration);
     // The toggle actually registered the corresponding command.
@@ -151,10 +157,13 @@ describe("Claude AppImage hook resolver", () => {
 
   it("does not materialize when a foreign AppImage's APPIMAGE/APPDIR is inherited", () => {
     const { options } = makeOptions();
-    const foreign = resolveClaudeHookPaths({
-      ...options,
-      processEnv: { APPIMAGE: "/opt/VSCodium.AppImage", APPDIR: "/tmp/.mount_vscodium" },
-    }, { materialize: true });
+    const foreign = resolveClaudeHookPaths(
+      {
+        ...options,
+        processEnv: { APPIMAGE: "/opt/VSCodium.AppImage", APPDIR: "/tmp/.mount_vscodium" },
+      },
+      { materialize: true }
+    );
     assert.strictEqual(foreign.ok, true);
     assert.strictEqual(foreign.mode, "direct");
     assert.strictEqual(foreign.target.state, foreign.source.state);
@@ -165,19 +174,26 @@ describe("Claude AppImage hook resolver", () => {
     const hooksDir = path.join(mount, "resources", "app.asar.unpacked", "hooks");
     fs.mkdirSync(hooksDir, { recursive: true });
     const sourcePaths = {};
-    for (const [key, name] of [["state", "clawd-hook.js"], ["autoStart", "auto-start.js"], ["statusline", "claude-statusline.js"]]) {
+    for (const [key, name] of [
+      ["state", "clawd-hook.js"],
+      ["autoStart", "auto-start.js"],
+      ["statusline", "claude-statusline.js"],
+    ]) {
       const file = path.join(hooksDir, name);
       fs.writeFileSync(file, "module.exports = true;\n");
       sourcePaths[key] = file;
     }
     const materializedRoot = path.join(tempDir(), "appimage-hooks");
-    const resolved = resolveClaudeHookPaths({
-      platform: "linux",
-      processEnv: { APPIMAGE, APPDIR: mount },
-      homeDir: tempDir(),
-      materializedRoot,
-      sourcePaths,
-    }, { materialize: true });
+    const resolved = resolveClaudeHookPaths(
+      {
+        platform: "linux",
+        processEnv: { APPIMAGE, APPDIR: mount },
+        homeDir: tempDir(),
+        materializedRoot,
+        sourcePaths,
+      },
+      { materialize: true }
+    );
     assert.strictEqual(resolved.ok, true, JSON.stringify(resolved));
     assert.strictEqual(resolved.mode, "appimage-materialized");
     assert.ok(resolved.target.state.startsWith(resolved.generationDir + path.sep));
@@ -200,7 +216,11 @@ describe("Claude AppImage hook resolver", () => {
 
   it("falls back to direct mode for an absolute APPIMAGE whose APPDIR does not own our sources", () => {
     const resolved = resolveClaudeHookPaths(
-      { platform: "linux", processEnv: { APPIMAGE, APPDIR: "/tmp/.mount_vscodium" }, homeDir: tempDir() },
+      {
+        platform: "linux",
+        processEnv: { APPIMAGE, APPDIR: "/tmp/.mount_vscodium" },
+        homeDir: tempDir(),
+      },
       { materialize: false }
     );
     assert.strictEqual(resolved.ok, true);
@@ -247,7 +267,11 @@ describe("Claude AppImage hook resolver", () => {
       assert.strictEqual(value.error && value.error.reason, "invalid-appimage-path", appImage);
 
       const resolved = resolveClaudeHookPaths(
-        { platform: "linux", processEnv: { APPIMAGE: appImage, APPDIR: appDir }, homeDir: tempDir() },
+        {
+          platform: "linux",
+          processEnv: { APPIMAGE: appImage, APPDIR: appDir },
+          homeDir: tempDir(),
+        },
         { materialize: false }
       );
       assert.strictEqual(resolved.ok, false, appImage);
@@ -305,7 +329,11 @@ describe("Claude AppImage hook resolver", () => {
 
   it("fails closed on an invalid APPIMAGE path and refuses an uncontrolled synthesized root", () => {
     const invalid = resolveClaudeHookPaths(
-      { platform: "linux", processEnv: { APPIMAGE: "relative/Clawd.AppImage" }, homeDir: tempDir() },
+      {
+        platform: "linux",
+        processEnv: { APPIMAGE: "relative/Clawd.AppImage" },
+        homeDir: tempDir(),
+      },
       { materialize: true }
     );
     assert.strictEqual(invalid.ok, false);
@@ -326,10 +354,17 @@ describe("Claude AppImage hook resolver", () => {
 
   it("returns a structured failure when realpath cannot verify the source", () => {
     const { options } = makeOptions();
-    const resolved = resolveClaudeHookPaths({
-      ...options,
-      realpathSync() { const err = new Error("denied"); err.code = "EACCES"; throw err; },
-    }, { materialize: false });
+    const resolved = resolveClaudeHookPaths(
+      {
+        ...options,
+        realpathSync() {
+          const err = new Error("denied");
+          err.code = "EACCES";
+          throw err;
+        },
+      },
+      { materialize: false }
+    );
     assert.strictEqual(resolved.ok, false);
     assert.strictEqual(resolved.reason, "REALPATH_FAILED");
   });
@@ -342,8 +377,14 @@ describe("Claude AppImage hook resolver", () => {
         homeDir: tempDir(),
         materializedRoot: tempDir(),
         fs: {
-          readFileSync() { const err = new Error("ENOENT"); err.code = "ENOENT"; throw err; },
-          existsSync() { return false; },
+          readFileSync() {
+            const err = new Error("ENOENT");
+            err.code = "ENOENT";
+            throw err;
+          },
+          existsSync() {
+            return false;
+          },
           mkdirSync() {},
           writeFileSync() {},
           renameSync() {},
@@ -390,31 +431,44 @@ describe("Claude AppImage hook registration", () => {
       async: true,
       timeout: 5,
     });
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      hooks: {
-        Stop: [{ matcher: "", hooks: [mountHook] }],
-        PermissionRequest: [{ matcher: "", hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }] }],
-      },
-    }));
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        hooks: {
+          Stop: [{ matcher: "", hooks: [mountHook] }],
+          PermissionRequest: [
+            {
+              matcher: "",
+              hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }],
+            },
+          ],
+        },
+      })
+    );
 
     registerHooks(options);
     const settings = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
-    const stop = settings.hooks.Stop.flatMap((e) => e.hooks).find((h) => h.command.includes("clawd-hook.js"));
+    const stop = settings.hooks.Stop.flatMap((e) => e.hooks).find((h) =>
+      h.command.includes("clawd-hook.js")
+    );
     assert.ok(!stop.command.includes(".mount_"), stop.command);
     assert.ok(stop.command.includes("appimage-hooks"), stop.command);
 
     // An old mount-scoped command (file now gone) is a repairable health issue.
     const resolved = resolveClaudeHookPaths(options, { materialize: false });
-    const staleReport = inspectClaudeHookHealth(JSON.stringify({
-      hooks: { Stop: [{ matcher: "", hooks: [mountHook] }] },
-    }), {
-      expectedHookScriptPath: resolved.target.state,
-      sourceHookScriptPath: resolved.source.state,
-      targetGeneration: resolved.targetGeneration,
-      coreEvents: ["Stop"],
-      platform: "linux",
-      fs,
-    });
+    const staleReport = inspectClaudeHookHealth(
+      JSON.stringify({
+        hooks: { Stop: [{ matcher: "", hooks: [mountHook] }] },
+      }),
+      {
+        expectedHookScriptPath: resolved.target.state,
+        sourceHookScriptPath: resolved.source.state,
+        targetGeneration: resolved.targetGeneration,
+        coreEvents: ["Stop"],
+        platform: "linux",
+        fs,
+      }
+    );
     assert.strictEqual(staleReport.repairable, true);
     assert.strictEqual(hasNoAutomaticRepairWork(staleReport), false);
   });
@@ -433,12 +487,18 @@ describe("Claude AppImage hook registration", () => {
 
     const resolved = resolveClaudeHookPaths(options, { materialize: false });
     fs.rmSync(resolved.generationDir, { recursive: true, force: true });
-    assert.strictEqual(resolveClaudeHookPaths(options, { materialize: false }).targetGeneration.ok, false);
+    assert.strictEqual(
+      resolveClaudeHookPaths(options, { materialize: false }).targetGeneration.ok,
+      false
+    );
 
     registerHooks(options);
     assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), first);
     assert.ok(fs.existsSync(resolved.target.state));
-    assert.strictEqual(resolveClaudeHookPaths(options, { materialize: false }).targetGeneration.ok, true);
+    assert.strictEqual(
+      resolveClaudeHookPaths(options, { materialize: false }).targetGeneration.ok,
+      true
+    );
   });
 
   it("keeps async registration byte-compatible with the sync path", async () => {
@@ -459,7 +519,10 @@ describe("Claude AppImage hook registration", () => {
     const calls = [];
     const originalStderr = process.stderr.write;
     let stderr = "";
-    process.stderr.write = (chunk) => { stderr += String(chunk); return true; };
+    process.stderr.write = (chunk) => {
+      stderr += String(chunk);
+      return true;
+    };
     try {
       launchApp({
         platform: "linux",
@@ -467,8 +530,12 @@ describe("Claude AppImage hook registration", () => {
         appImageMissing: true,
         env: {},
         fs: {
-          readFileSync() { throw new Error("ENOENT"); },
-          existsSync() { return false; },
+          readFileSync() {
+            throw new Error("ENOENT");
+          },
+          existsSync() {
+            return false;
+          },
         },
         spawn(command, args, opts) {
           calls.push({ command, args, opts });
@@ -478,7 +545,11 @@ describe("Claude AppImage hook registration", () => {
     } finally {
       process.stderr.write = originalStderr;
     }
-    assert.deepStrictEqual(calls, [], "must never fall through to the dev require('electron') branch");
+    assert.deepStrictEqual(
+      calls,
+      [],
+      "must never fall through to the dev require('electron') branch"
+    );
     assert.match(stderr, /marker is missing or invalid/);
 
     // A valid marker still launches the persistent on-disk AppImage.
@@ -488,8 +559,12 @@ describe("Claude AppImage hook registration", () => {
       hooksDir: generation,
       env: {},
       fs: {
-        readFileSync() { return `${APPIMAGE}\n`; },
-        existsSync() { return true; },
+        readFileSync() {
+          return `${APPIMAGE}\n`;
+        },
+        existsSync() {
+          return true;
+        },
       },
       spawn(command, args, opts) {
         validCalls.push({ command, args, opts });
@@ -507,10 +582,17 @@ describe("Claude AppImage hook registration", () => {
       hooksDir: "/opt/Clawd/resources/app.asar.unpacked/hooks",
       env: { APPIMAGE: "/opt/VSCodium.AppImage", APPDIR: "/tmp/.mount_vscodium" },
       fs: {
-        readFileSync() { throw new Error("ENOENT"); },
-        existsSync() { return false; },
+        readFileSync() {
+          throw new Error("ENOENT");
+        },
+        existsSync() {
+          return false;
+        },
       },
-      spawn(command, args, opts) { foreignCalls.push({ command, args, opts }); return { unref() {} }; },
+      spawn(command, args, opts) {
+        foreignCalls.push({ command, args, opts });
+        return { unref() {} };
+      },
     });
     assert.ok(
       !foreignCalls.some((call) => call.command === "/opt/VSCodium.AppImage"),
@@ -526,10 +608,17 @@ describe("Claude AppImage hook registration", () => {
       hooksDir: mountHooksDir,
       env: { APPIMAGE, APPDIR: "/tmp/.mount_ClawdX" },
       fs: {
-        readFileSync() { throw new Error("ENOENT"); },
-        existsSync() { return false; },
+        readFileSync() {
+          throw new Error("ENOENT");
+        },
+        existsSync() {
+          return false;
+        },
       },
-      spawn(command, args, opts) { ownedCalls.push({ command, args, opts }); return { unref() {} }; },
+      spawn(command, args, opts) {
+        ownedCalls.push({ command, args, opts });
+        return { unref() {} };
+      },
     });
     assert.strictEqual(ownedCalls[0].command, APPIMAGE);
   });
@@ -563,7 +652,11 @@ describe("Claude AppImage health/spatial contract", () => {
       ...base,
       targetGeneration: missingGeneration.targetGeneration,
     });
-    assert.ok(report.issues.some((issue) => issue.code === "target-generation-missing" && issue.automaticRepairable));
+    assert.ok(
+      report.issues.some(
+        (issue) => issue.code === "target-generation-missing" && issue.automaticRepairable
+      )
+    );
     assert.strictEqual(hasNoAutomaticRepairWork(report), false);
 
     const sourceMissing = inspectClaudeHookHealth(raw, {
@@ -630,10 +723,18 @@ describe("Claude AppImage statusline", () => {
 
   it("migrates the exact released mount-scoped statusline into the persistent generation", () => {
     const { options, settingsPath } = makeOptions();
-    const legacyScript = "/tmp/.mount_Clawd-ABC123/resources/app.asar.unpacked/hooks/claude-statusline.js";
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      statusLine: { type: "command", command: `"${process.execPath}" "${legacyScript}"`, padding: 0 },
-    }));
+    const legacyScript =
+      "/tmp/.mount_Clawd-ABC123/resources/app.asar.unpacked/hooks/claude-statusline.js";
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        statusLine: {
+          type: "command",
+          command: `"${process.execPath}" "${legacyScript}"`,
+          padding: 0,
+        },
+      })
+    );
 
     const result = registerClaudeStatusline({ ...options, settingsPath });
 
@@ -645,11 +746,19 @@ describe("Claude AppImage statusline", () => {
 
   it("can explicitly uninstall the exact released mount-scoped statusline without an owner record", () => {
     const { options, settingsPath } = makeOptions();
-    const legacyScript = "/tmp/.mount_Clawd-ABC123/resources/app.asar.unpacked/hooks/claude-statusline.js";
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      statusLine: { type: "command", command: `"${process.execPath}" "${legacyScript}"`, padding: 0 },
-      model: "opus",
-    }));
+    const legacyScript =
+      "/tmp/.mount_Clawd-ABC123/resources/app.asar.unpacked/hooks/claude-statusline.js";
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify({
+        statusLine: {
+          type: "command",
+          command: `"${process.execPath}" "${legacyScript}"`,
+          padding: 0,
+        },
+        model: "opus",
+      })
+    );
 
     const result = unregisterClaudeStatusline({ ...options, settingsPath });
 
@@ -706,15 +815,23 @@ describe("Claude AppImage statusline", () => {
 
   it("fails closed before any settings/sidecar mutation when materialization fails", () => {
     const { options, settingsPath, home } = makeOptions();
-    const original = JSON.stringify({
-      statusLine: { type: "command", command: "~/my-statusline.sh" },
-      hooks: {},
-    }, null, 2);
+    const original = JSON.stringify(
+      {
+        statusLine: { type: "command", command: "~/my-statusline.sh" },
+        hooks: {},
+      },
+      null,
+      2
+    );
     fs.writeFileSync(settingsPath, original);
     // registerClaudeStatusline with an explicit settingsPath resolves the local
     // recovery record beside that settings file; the remote chain sidecar lives
     // under the Claude home. Both must stay byte-for-byte unchanged.
-    const localSidecar = path.join(path.dirname(settingsPath), "hooks", "clawd-statusline-local-chain.json");
+    const localSidecar = path.join(
+      path.dirname(settingsPath),
+      "hooks",
+      "clawd-statusline-local-chain.json"
+    );
     fs.mkdirSync(path.dirname(localSidecar), { recursive: true });
     fs.writeFileSync(localSidecar, '{"sentinel":"local"}\n');
     const remoteSidecar = path.join(home, ".claude", "hooks", "clawd-statusline-chain.json");
@@ -735,7 +852,7 @@ describe("Claude AppImage statusline", () => {
   });
 
   it("keeps local coexistence round-trips while using the persistent target", () => {
-    const { options, settingsPath, home } = makeOptions();
+    const { options, settingsPath } = makeOptions();
     const thirdParty = { type: "command", command: "~/my-statusline.sh", padding: 2 };
     fs.writeFileSync(settingsPath, JSON.stringify({ statusLine: thirdParty }));
 
@@ -750,12 +867,19 @@ describe("Claude AppImage statusline", () => {
     assert.ok(managed.command.includes("appimage-hooks"), managed.command);
     assert.ok(managed.command.includes("--local-chain"), managed.command);
 
-    const sidecar = path.join(path.dirname(settingsPath), "hooks", "clawd-statusline-local-chain.json");
+    const sidecar = path.join(
+      path.dirname(settingsPath),
+      "hooks",
+      "clawd-statusline-local-chain.json"
+    );
     const record = JSON.parse(fs.readFileSync(sidecar, "utf8"));
     assert.strictEqual(record.statusLine.command, thirdParty.command);
 
     unregisterClaudeStatusline({ ...options, settingsPath });
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(settingsPath, "utf8")).statusLine, thirdParty);
+    assert.deepStrictEqual(
+      JSON.parse(fs.readFileSync(settingsPath, "utf8")).statusLine,
+      thirdParty
+    );
   });
 
   it("direct mode validates the statusline source closure before any settings/sidecar mutation", () => {
@@ -767,7 +891,9 @@ describe("Claude AppImage statusline", () => {
     const home = path.join(root, "home");
     fs.mkdirSync(home, { recursive: true });
     const settingsPath = path.join(root, "settings.json");
-    const original = JSON.stringify({ statusLine: { type: "command", command: "~/third-party.sh" } });
+    const original = JSON.stringify({
+      statusLine: { type: "command", command: "~/third-party.sh" },
+    });
     fs.writeFileSync(settingsPath, original);
     const localSidecar = path.join(root, "local-chain.json");
     fs.writeFileSync(localSidecar, '{"sentinel":"local"}\n');
@@ -812,12 +938,16 @@ describe("Claude AppImage statusline", () => {
     assert.strictEqual(result.ok, false);
     assert.strictEqual(result.reason, "source-script-missing");
     assert.match(result.message, /missing-dep/);
-    assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), original, "helper must not write settings");
-    assert.strictEqual(fs.readFileSync(localSidecar, "utf8"), '{"sentinel":"local"}\n');
-    assert.deepStrictEqual(
-      fs.readdirSync(sourceDir).sort(),
-      ["claude-statusline.js", "clawd-statusline-local-chain.json"]
+    assert.strictEqual(
+      fs.readFileSync(settingsPath, "utf8"),
+      original,
+      "helper must not write settings"
     );
+    assert.strictEqual(fs.readFileSync(localSidecar, "utf8"), '{"sentinel":"local"}\n');
+    assert.deepStrictEqual(fs.readdirSync(sourceDir).sort(), [
+      "claude-statusline.js",
+      "clawd-statusline-local-chain.json",
+    ]);
   });
 });
 
@@ -832,7 +962,9 @@ function makeFakeClock() {
       pending.set(id, { fn, dueAt: now + (Number.isFinite(delay) ? delay : 0) });
       return id;
     },
-    clearTimeout(id) { pending.delete(id); },
+    clearTimeout(id) {
+      pending.delete(id);
+    },
     async advance(ms) {
       const target = now + (Number.isFinite(ms) ? ms : 0);
       for (;;) {
@@ -840,7 +972,10 @@ function makeFakeClock() {
         let dueAt = null;
         for (const [id, entry] of pending) {
           if (entry.dueAt > target) continue;
-          if (dueAt === null || entry.dueAt < dueAt) { dueAt = entry.dueAt; dueId = id; }
+          if (dueAt === null || entry.dueAt < dueAt) {
+            dueAt = entry.dueAt;
+            dueId = id;
+          }
         }
         if (dueId === null) break;
         const entry = pending.get(dueId);
@@ -870,15 +1005,28 @@ describe("Claude settings watcher with a lazy resolver", () => {
     let settingsRaw = JSON.stringify({
       hooks: {
         Stop: [{ matcher: "", hooks: [desired] }],
-        PermissionRequest: [{ matcher: "", hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }] }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }],
+          },
+        ],
       },
     });
     const events = [];
     const watcher = createClaudeSettingsWatcher({
       fs: {
-        watch() { const w = new EventEmitter(); w.close = () => {}; return w; },
-        readFileSync() { return settingsRaw; },
-        existsSync() { return true; },
+        watch() {
+          const w = new EventEmitter();
+          w.close = () => {};
+          return w;
+        },
+        readFileSync() {
+          return settingsRaw;
+        },
+        existsSync() {
+          return true;
+        },
         accessSync() {},
       },
       setTimeout: clock.setTimeout,
@@ -890,15 +1038,28 @@ describe("Claude settings watcher with a lazy resolver", () => {
       shouldSyncAgentIntegration: () => true,
       coreEvents: ["Stop"],
       autoStartWithClaude: false,
-      syncClawdHooks: async (opts) => { syncCalls.push(opts); },
+      syncClawdHooks: async (opts) => {
+        syncCalls.push(opts);
+      },
       resolveClaudeHookPaths: () => resolveCurrent(),
     });
-    return { watcher, clock, syncCalls, hookPath, autoStartPath, nodeBin, events, setRaw: (raw) => { settingsRaw = raw; } };
+    return {
+      watcher,
+      clock,
+      syncCalls,
+      hookPath,
+      autoStartPath,
+      nodeBin,
+      events,
+      setRaw: (raw) => {
+        settingsRaw = raw;
+      },
+    };
   }
 
   it("degrades on a resolver I/O failure and keeps patrolling instead of faking healthy", async () => {
     let current = { ok: false, reason: "resolver-io-error", message: "boom" };
-    const { watcher, clock, syncCalls } = makeWatcher(() => current);
+    const { watcher, syncCalls } = makeWatcher(() => current);
     watcher.start();
     await watcher.checkNow("test");
     let status = watcher.getHealthStatus();
@@ -956,7 +1117,11 @@ describe("Claude settings watcher with a lazy resolver", () => {
         if (value.endsWith("/clawd-hook.js")) return Buffer.from("module.exports = 'divergent';\n");
         return fs.readFileSync(target, ...rest);
       },
-      watch() { const w = new EventEmitter(); w.close = () => {}; return w; },
+      watch() {
+        const w = new EventEmitter();
+        w.close = () => {};
+        return w;
+      },
     };
     const clock = makeFakeClock();
     const watcher = createClaudeSettingsWatcher({
@@ -990,27 +1155,52 @@ describe("Claude settings watcher with a lazy resolver", () => {
     const bogusAutoStart = "/nonexistent/auto-start.js";
     const settingsRaw = JSON.stringify({
       hooks: {
-        Stop: [{ matcher: "", hooks: [{
-          type: "command",
-          command: `"${process.execPath}" "${hookPath}" Stop`,
-          async: true,
-          timeout: 5,
-        }] }],
-        SessionStart: [{ matcher: "", hooks: [{
-          type: "command",
-          command: `"${process.execPath}" "${bogusAutoStart}"`,
-          async: true,
-          timeout: 15,
-        }] }],
-        PermissionRequest: [{ matcher: "", hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }] }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command: `"${process.execPath}" "${hookPath}" Stop`,
+                async: true,
+                timeout: 5,
+              },
+            ],
+          },
+        ],
+        SessionStart: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command: `"${process.execPath}" "${bogusAutoStart}"`,
+                async: true,
+                timeout: 15,
+              },
+            ],
+          },
+        ],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [{ type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 }],
+          },
+        ],
       },
     });
     const existing = new Set([hookPath, getClaudeAutoStartScriptPath(), process.execPath]);
     const clock = makeFakeClock();
     const watcher = createClaudeSettingsWatcher({
       fs: {
-        watch() { const w = new EventEmitter(); w.close = () => {}; return w; },
-        readFileSync() { return settingsRaw; },
+        watch() {
+          const w = new EventEmitter();
+          w.close = () => {};
+          return w;
+        },
+        readFileSync() {
+          return settingsRaw;
+        },
         existsSync: (candidate) => existing.has(candidate),
         accessSync() {},
       },
@@ -1044,9 +1234,17 @@ describe("Claude settings watcher with a lazy resolver", () => {
     const clock = makeFakeClock();
     const watcher = createClaudeSettingsWatcher({
       fs: {
-        watch() { const w = new EventEmitter(); w.close = () => {}; return w; },
-        readFileSync() { return settingsRaw; },
-        existsSync() { return true; },
+        watch() {
+          const w = new EventEmitter();
+          w.close = () => {};
+          return w;
+        },
+        readFileSync() {
+          return settingsRaw;
+        },
+        existsSync() {
+          return true;
+        },
         accessSync() {},
       },
       setTimeout: clock.setTimeout,

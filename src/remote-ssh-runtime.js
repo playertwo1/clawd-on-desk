@@ -46,7 +46,11 @@ const { decodeShellBytes } = require("./remote-ssh-decode");
 const { acceptedRoutingNonces } = require("./remote-ssh-identity");
 const { resolveRemoteRuntimeLayout, assertPosixRemoteLayout } = require("./remote-ssh-layout");
 const { redactTransportDiagnostic } = require("./remote-ssh-transport");
-const { REMOTE_NODE_LAUNCH_COMMAND, buildNodeProgramFrame, writeNodeFrameSafely } = require("./remote-ssh-node-launch");
+const {
+  REMOTE_NODE_LAUNCH_COMMAND,
+  buildNodeProgramFrame,
+  writeNodeFrameSafely,
+} = require("./remote-ssh-node-launch");
 const { appendRemoteSshConfigArgs } = require("./remote-ssh-local-config");
 const { createRemoteSshStdioTransport } = require("./remote-ssh-stdio-transport");
 
@@ -124,9 +128,10 @@ function detectSsh({ spawnSync = childProcess.spawnSync } = {}) {
     });
 
     if (result && result.error) {
-      const msg = result.error.code === "ENOENT"
-        ? "ssh executable not found in PATH"
-        : result.error.message || "ssh detect failed";
+      const msg =
+        result.error.code === "ENOENT"
+          ? "ssh executable not found in PATH"
+          : result.error.message || "ssh detect failed";
       return { available: false, error: msg };
     }
 
@@ -144,9 +149,10 @@ function detectSsh({ spawnSync = childProcess.spawnSync } = {}) {
         return { available: true, version: stderr, parsedVersion: parseOpenSshVersion(stderr) };
       }
     }
-    const msg = err && err.code === "ENOENT"
-      ? "ssh executable not found in PATH"
-      : (err && err.message) || "ssh detect failed";
+    const msg =
+      err && err.code === "ENOENT"
+        ? "ssh executable not found in PATH"
+        : (err && err.message) || "ssh detect failed";
     return { available: false, error: msg };
   }
 }
@@ -182,9 +188,7 @@ function buildSshArgs(profile, { extraOpts = [], interactive = false } = {}) {
   if (!Array.isArray(extraOpts)) {
     throw new TypeError("buildSshArgs: extraOpts must be an array");
   }
-  const args = interactive
-    ? SSH_INTERACTIVE_BASE_OPTS.slice()
-    : SSH_BASE_OPTS.slice();
+  const args = interactive ? SSH_INTERACTIVE_BASE_OPTS.slice() : SSH_BASE_OPTS.slice();
   appendRemoteSshConfigArgs(args);
   if (profile.identityFile) args.push("-i", profile.identityFile);
   if (profile.port && profile.port !== 22) args.push("-p", String(profile.port));
@@ -257,13 +261,20 @@ function classifyStderr(stderr) {
 }
 
 function shouldSuggestGatewayMode(profile, step, stderr, exitCode) {
-  if (profile.tunnelMode === "stdio" || !["remote-shell", "check-node"].includes(step)) return false;
+  if (profile.tunnelMode === "stdio" || !["remote-shell", "check-node"].includes(step))
+    return false;
   // The Node discovery script completed and found no supported Node; changing
   // the SSH transport cannot fix that result.
   if (step === "check-node" && exitCode === 127) return false;
   return ![
-    "auth_denied", "host_key", "identity_missing", "dns",
-    "net_timeout", "net_unreachable", "broken_pipe", "op_timeout",
+    "auth_denied",
+    "host_key",
+    "identity_missing",
+    "dns",
+    "net_timeout",
+    "net_unreachable",
+    "broken_pipe",
+    "op_timeout",
   ].includes(classifyStderr(stderr).reason);
 }
 
@@ -288,16 +299,46 @@ function shouldSuggestGatewayMode(profile, step, stderr, exitCode) {
 //   *   anything else — treat as transient
 function classifyProbeExit(code) {
   if (code === 0) return { kind: "ok" };
-  if (code === 1) return { kind: "permanent", reason: "probe_local_unhealthy", hint: "remoteSshProbeLocalUnhealthy" };
-  if (code === 2) return { kind: "permanent", reason: "probe_unresponsive", hint: "remoteSshProbeUnresponsive" };
-  if (code === 3) return { kind: "permanent", reason: "probe_port_hijack", hint: "remoteSshProbePortHijack" };
-  if (code === 4) return { kind: "transient", reason: "probe_http_timeout", hint: "remoteSshProbeHttpTimeout" };
-  if (code === 5) return { kind: "permanent", reason: "probe_secure_identity_invalid", hint: "remoteSshErrSecureIdentityMissing" };
-  if (code === 6) return { kind: "permanent", reason: "probe_remote_hooks_taken_over", hint: "remoteSshErrRemoteHooksTakenOver" };
-  if (code === 7) return { kind: "permanent", reason: "probe_windows_node_changed", hint: "remoteSshErrWindowsNodeChanged" };
-  if (code === 8) return { kind: "permanent", reason: "probe_remote_hooks_unverified", hint: "remoteSshErrRemoteHooksUnverified" };
-  if (code === 126) return { kind: "permanent", reason: "probe_node_not_exec", hint: "remoteSshProbeNodeNotExec" };
-  if (code === 127) return { kind: "permanent", reason: "probe_node_missing", hint: "remoteSshProbeNodeMissing" };
+  if (code === 1)
+    return {
+      kind: "permanent",
+      reason: "probe_local_unhealthy",
+      hint: "remoteSshProbeLocalUnhealthy",
+    };
+  if (code === 2)
+    return { kind: "permanent", reason: "probe_unresponsive", hint: "remoteSshProbeUnresponsive" };
+  if (code === 3)
+    return { kind: "permanent", reason: "probe_port_hijack", hint: "remoteSshProbePortHijack" };
+  if (code === 4)
+    return { kind: "transient", reason: "probe_http_timeout", hint: "remoteSshProbeHttpTimeout" };
+  if (code === 5)
+    return {
+      kind: "permanent",
+      reason: "probe_secure_identity_invalid",
+      hint: "remoteSshErrSecureIdentityMissing",
+    };
+  if (code === 6)
+    return {
+      kind: "permanent",
+      reason: "probe_remote_hooks_taken_over",
+      hint: "remoteSshErrRemoteHooksTakenOver",
+    };
+  if (code === 7)
+    return {
+      kind: "permanent",
+      reason: "probe_windows_node_changed",
+      hint: "remoteSshErrWindowsNodeChanged",
+    };
+  if (code === 8)
+    return {
+      kind: "permanent",
+      reason: "probe_remote_hooks_unverified",
+      hint: "remoteSshErrRemoteHooksUnverified",
+    };
+  if (code === 126)
+    return { kind: "permanent", reason: "probe_node_not_exec", hint: "remoteSshProbeNodeNotExec" };
+  if (code === 127)
+    return { kind: "permanent", reason: "probe_node_missing", hint: "remoteSshProbeNodeMissing" };
   if (code === 130 || code === 137 || code === 143 || code === 255) {
     return { kind: "transient", reason: "probe_signal", hint: "remoteSshProbeSignal" };
   }
@@ -307,7 +348,8 @@ function classifyProbeExit(code) {
 // Sent only to native Windows hosts. Read failures cannot prove takeover.
 // Serialized with toString(): the function body must not reference outer variables.
 function checkWindowsRemoteHooks({ layout, steps, routingNonce, dshInstalled, installId }) {
-  const fs = require("fs"), path = require("path").win32;
+  const fs = require("fs"),
+    path = require("path").win32;
   const done = (step) => steps && steps[step] && steps[step].status === "done";
   // Registration ownership check only: it reads package.json declarations and
   // never claims to verify which package the desktop app actually loaded.
@@ -328,9 +370,14 @@ function checkWindowsRemoteHooks({ layout, steps, routingNonce, dshInstalled, in
         if (dshInstalled === true) process.exit(6);
       } else {
         let record;
-        try { record = JSON.parse(recordRaw.replace(/^\uFEFF/, "")); } catch { process.exit(8); }
+        try {
+          record = JSON.parse(recordRaw.replace(/^\uFEFF/, ""));
+        } catch {
+          process.exit(8);
+        }
         if (!record || typeof record !== "object" || record.phase !== "installed") process.exit(8);
-        const expectedHome = typeof record.dshHome === "string" && record.dshHome ? record.dshHome : null;
+        const expectedHome =
+          typeof record.dshHome === "string" && record.dshHome ? record.dshHome : null;
         if (!expectedHome) process.exit(8);
         const profilePath = path.join(expectedHome, "profiles", "desktop", "package.json");
         let manifestRaw;
@@ -340,26 +387,58 @@ function checkWindowsRemoteHooks({ layout, steps, routingNonce, dshInstalled, in
           process.exit(err && err.code === "ENOENT" ? 6 : 8);
         }
         let manifest;
-        try { manifest = JSON.parse(manifestRaw.replace(/^\uFEFF/, "")); } catch { process.exit(8); }
-        const spec = manifest && manifest.dependencies && manifest.dependencies["@dsh-external/dsh-clawd-bridge"];
+        try {
+          manifest = JSON.parse(manifestRaw.replace(/^\uFEFF/, ""));
+        } catch {
+          process.exit(8);
+        }
+        const spec =
+          manifest &&
+          manifest.dependencies &&
+          manifest.dependencies["@dsh-external/dsh-clawd-bridge"];
         if (typeof spec !== "string") process.exit(6);
         const match = /^(?:file|link):(.*)$/i.exec(spec.trim());
         if (!match || !match[1]) process.exit(6);
         let target = match[1];
-        try { target = decodeURIComponent(target); } catch {}
+        try {
+          target = decodeURIComponent(target);
+        } catch {}
         if (/^\/[A-Za-z]:[\\/]/.test(target)) target = target.slice(1);
-        if (typeof record.generationId !== "string" || !/^[a-f0-9]{64}$/.test(record.generationId)) process.exit(8);
-        const normalizedHome = (process.platform === "win32" ? expectedHome.toLowerCase() : expectedHome).replace(/\\/g, "/");
-        const namespace = require("crypto").createHash("sha256").update(normalizedHome).digest("hex");
-        const expectedGeneration = path.join(remoteRoot, installId, "homes", namespace, "generations", record.generationId);
+        if (typeof record.generationId !== "string" || !/^[a-f0-9]{64}$/.test(record.generationId))
+          process.exit(8);
+        const normalizedHome = (
+          process.platform === "win32" ? expectedHome.toLowerCase() : expectedHome
+        ).replace(/\\/g, "/");
+        const namespace = require("crypto")
+          .createHash("sha256")
+          .update(normalizedHome)
+          .digest("hex");
+        const expectedGeneration = path.join(
+          remoteRoot,
+          installId,
+          "homes",
+          namespace,
+          "generations",
+          record.generationId
+        );
         const declared = path.resolve(path.dirname(profilePath), target);
         if (declared.toLowerCase() !== expectedGeneration.toLowerCase()) process.exit(6);
         dshRelevant = true;
       }
     }
   }
-  if (!dshRelevant && !done("installClaude") && !done("installCopilot") && !done("claudePermission") && !done("installCodex")) return;
-  let utils, claude, copilot, codex = null;
+  if (
+    !dshRelevant &&
+    !done("installClaude") &&
+    !done("installCopilot") &&
+    !done("claudePermission") &&
+    !done("installCodex")
+  )
+    return;
+  let utils,
+    claude,
+    copilot,
+    codex = null;
   let unverifiedPath = path.join(layout.claudeHooksDir, "json-utils.js");
   let owned = true;
   try {
@@ -368,16 +447,21 @@ function checkWindowsRemoteHooks({ layout, steps, routingNonce, dshInstalled, in
       unverifiedPath = file;
       const text = fs.readFileSync(file, "utf8");
       const value = JSON.parse(allowBom ? text.replace(/^\uFEFF/, "") : text);
-      if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("Invalid config");
+      if (!value || typeof value !== "object" || Array.isArray(value))
+        throw new Error("Invalid config");
       return value;
     };
-    if (done("installClaude") || done("claudePermission")) claude = read(layout.claudeSettingsFile, true);
-    if (done("installCopilot")) copilot = read(path.join(layout.copilotHome, "hooks", "hooks.json"));
+    if (done("installClaude") || done("claudePermission"))
+      claude = read(layout.claudeSettingsFile, true);
+    if (done("installCopilot"))
+      copilot = read(path.join(layout.copilotHome, "hooks", "hooks.json"));
     if (done("installCodex")) {
       const codexHooksPath = path.join(layout.codexHome, "hooks.json");
       unverifiedPath = codexHooksPath;
       let raw = null;
-      try { raw = fs.readFileSync(codexHooksPath, "utf8"); } catch (err) {
+      try {
+        raw = fs.readFileSync(codexHooksPath, "utf8");
+      } catch (err) {
         if (err && err.code === "ENOENT") owned = false;
         else throw err;
       }
@@ -387,65 +471,96 @@ function checkWindowsRemoteHooks({ layout, steps, routingNonce, dshInstalled, in
         if (raw.startsWith("\uFEFF")) owned = false;
         else {
           codex = JSON.parse(raw);
-          if (!codex || typeof codex !== "object" || Array.isArray(codex)) throw new Error("Invalid config");
+          if (!codex || typeof codex !== "object" || Array.isArray(codex))
+            throw new Error("Invalid config");
         }
       }
     }
-    const flatten = (entries) => (Array.isArray(entries) ? entries : []).flatMap((entry) =>
-      entry && Array.isArray(entry.hooks) ? entry.hooks : [entry]);
+    const flatten = (entries) =>
+      (Array.isArray(entries) ? entries : []).flatMap((entry) =>
+        entry && Array.isArray(entry.hooks) ? entry.hooks : [entry]
+      );
     const normalize = (value) => utils.normalizeHookScriptPath(value, "win32");
     const ownsCommand = (hook) => {
       if (!hook || hook.type !== "command" || typeof hook.command !== "string") return false;
       const script = normalize(path.join(layout.claudeHooksDir, "clawd-hook.js"));
-      if (Array.isArray(hook.args)) return normalize(hook.args[0]) === script
-        && hook.args.slice(1).includes("--clawd-ssh-remote");
+      if (Array.isArray(hook.args))
+        return (
+          normalize(hook.args[0]) === script && hook.args.slice(1).includes("--clawd-ssh-remote")
+        );
       const parsed = hook.shell === "powershell" && utils.parsePowerShellEnvCommand(hook.command);
-      return !!parsed && parsed.args.length === 4 && normalize(parsed.args[1]) === script
-        && parsed.args[3] === "--clawd-ssh-remote";
+      return (
+        !!parsed &&
+        parsed.args.length === 4 &&
+        normalize(parsed.args[1]) === script &&
+        parsed.args[3] === "--clawd-ssh-remote"
+      );
     };
     const ownsCopilot = (hook, event) => {
       const parsed = hook && utils.parsePowerShellEnvCommand(hook.powershell);
-      return !!parsed && parsed.args.length === 3 && parsed.args[2] === event
-        && normalize(parsed.args[1]) === normalize(path.join(layout.claudeHooksDir, "copilot-hook.js"));
+      return (
+        !!parsed &&
+        parsed.args.length === 3 &&
+        parsed.args[2] === event &&
+        normalize(parsed.args[1]) === normalize(path.join(layout.claudeHooksDir, "copilot-hook.js"))
+      );
     };
     const checkEvents = (settings, script, key, owns) => {
       unverifiedPath = path.join(layout.claudeHooksDir, script);
       const events = require(unverifiedPath)[key];
       if (!Array.isArray(events) || !events.length) throw new Error("Missing event contract");
-      return events.every((event) => flatten(settings.hooks && settings.hooks[event]).some((hook) => owns(hook, event)));
+      return events.every((event) =>
+        flatten(settings.hooks && settings.hooks[event]).some((hook) => owns(hook, event))
+      );
     };
-    if (done("installClaude")) owned = checkEvents(claude, "install.js", "CLAUDE_CORE_HOOK_EVENTS", ownsCommand) && owned;
-    if (done("installCopilot")) owned = checkEvents(copilot, "copilot-install.js", "COPILOT_STATE_HOOK_EVENTS", ownsCopilot) && owned;
+    if (done("installClaude"))
+      owned = checkEvents(claude, "install.js", "CLAUDE_CORE_HOOK_EVENTS", ownsCommand) && owned;
+    if (done("installCopilot"))
+      owned =
+        checkEvents(copilot, "copilot-install.js", "COPILOT_STATE_HOOK_EVENTS", ownsCopilot) &&
+        owned;
     if (done("installCodex") && codex) {
       unverifiedPath = path.join(layout.claudeHooksDir, "codex-install-utils.js");
-      const { classifyWindowsRemoteCodexHook, isOwnedWindowsRemoteCodexCommand } = require(unverifiedPath);
+      const { classifyWindowsRemoteCodexHook, isOwnedWindowsRemoteCodexCommand } = require(
+        unverifiedPath
+      );
       unverifiedPath = path.join(layout.claudeHooksDir, "codex-install.js");
       const events = require(unverifiedPath).CODEX_STATE_HOOK_EVENTS;
       if (!Array.isArray(events) || !events.length) throw new Error("Missing event contract");
       const codexOwned = events.every((event) => {
         const hooks = flatten(codex.hooks && codex.hooks[event]);
         const classes = hooks.map((hook) =>
-          classifyWindowsRemoteCodexHook(hook, { hooksDir: layout.claudeHooksDir }));
+          classifyWindowsRemoteCodexHook(hook, { hooksDir: layout.claudeHooksDir })
+        );
         const oursIndex = classes.indexOf("ours");
         if (oursIndex < 0) return false;
         if (classes.includes("conflict") || classes.includes("unknown-clawd")) return false;
         if (classes.slice(0, oursIndex).includes("local-clawd")) return false;
-        return hooks.every((hook, index) => classes[index] !== "ours"
-          || !!isOwnedWindowsRemoteCodexCommand(hook.command, { hooksDir: layout.claudeHooksDir }));
+        return hooks.every(
+          (hook, index) =>
+            classes[index] !== "ours" ||
+            !!isOwnedWindowsRemoteCodexCommand(hook.command, { hooksDir: layout.claudeHooksDir })
+        );
       });
       owned = codexOwned && owned;
     }
     if (done("claudePermission")) {
       unverifiedPath = path.join(layout.claudeHooksDir, "server-config.js");
       const { isManagedPermissionUrl } = require(unverifiedPath);
-      owned = flatten(claude.hooks && claude.hooks.PermissionRequest).some((hook) => {
-        if (!hook || hook.type !== "http" || !isManagedPermissionUrl(hook.url)) return false;
-        try {
-          const url = new URL(hook.url);
-          const nonce = url.pathname === "/permission" ? url.searchParams.get("nonce") : url.pathname.split("/").pop();
-          return nonce === routingNonce;
-        } catch { return false; }
-      }) && owned;
+      owned =
+        flatten(claude.hooks && claude.hooks.PermissionRequest).some((hook) => {
+          if (!hook || hook.type !== "http" || !isManagedPermissionUrl(hook.url)) return false;
+          try {
+            const url = new URL(hook.url);
+            const nonce =
+              url.pathname === "/permission"
+                ? url.searchParams.get("nonce")
+                : url.pathname.split("/").pop();
+            return nonce === routingNonce;
+          } catch {
+            return false;
+          }
+        }) && owned;
     }
   } catch {
     console.error(`unverified: ${unverifiedPath}`);
@@ -458,15 +573,21 @@ function checkWindowsRemoteHooks({ layout, steps, routingNonce, dshInstalled, in
 function windowsProbeFrame(js, profile, layout) {
   return {
     command: REMOTE_NODE_LAUNCH_COMMAND,
-    frame: buildNodeProgramFrame(js, {
-      layout,
-      steps: profile.identityTxn && profile.identityTxn.steps,
-      dshInstalled: Array.isArray(profile.managedDeployTargets)
-        && profile.managedDeployTargets.some((target) => target
-          && target.installId === profile.installId
-          && target.dshInstalled === true),
-      installId: profile.installId,
-    }, profile.detectedRemoteNodeBin),
+    frame: buildNodeProgramFrame(
+      js,
+      {
+        layout,
+        steps: profile.identityTxn && profile.identityTxn.steps,
+        dshInstalled:
+          Array.isArray(profile.managedDeployTargets) &&
+          profile.managedDeployTargets.some(
+            (target) =>
+              target && target.installId === profile.installId && target.dshInstalled === true
+          ),
+        installId: profile.installId,
+      },
+      profile.detectedRemoteNodeBin
+    ),
   };
 }
 
@@ -509,11 +630,13 @@ function buildProbeCommand(remoteForwardPort, nodeBin = "node", options = {}) {
   }
   const js =
     securePrefix +
-    (layout && layout.platform === "win32" ? `(${checkWindowsRemoteHooks.toString()})({...args,routingNonce:i.routingNonce});` : "") +
+    (layout && layout.platform === "win32"
+      ? `(${checkWindowsRemoteHooks.toString()})({...args,routingNonce:i.routingNonce});`
+      : "") +
     `const r=require('http').get(${requestOptions},res=>{` +
-      `const m=res.headers[${JSON.stringify(CLAWD_SERVER_HEADER)}]===${JSON.stringify(CLAWD_SERVER_ID)};` +
-      `if(!m)process.exit(3);` +
-      `process.exit(res.statusCode===200?0:1);` +
+    `const m=res.headers[${JSON.stringify(CLAWD_SERVER_HEADER)}]===${JSON.stringify(CLAWD_SERVER_ID)};` +
+    `if(!m)process.exit(3);` +
+    `process.exit(res.statusCode===200?0:1);` +
     `});` +
     `r.on('error',()=>process.exit(2));` +
     `r.setTimeout(2000,()=>{r.destroy();process.exit(4);});`;
@@ -535,7 +658,9 @@ function buildPersistentReadinessCommand(remoteForwardPort, nodeBin, options = {
     throw new TypeError("buildPersistentReadinessCommand: remoteForwardPort must be an integer");
   }
   if (typeof options.challenge !== "string" || !/^[a-f0-9]{32}$/.test(options.challenge)) {
-    throw new TypeError("buildPersistentReadinessCommand: 128-bit lowercase hex challenge required");
+    throw new TypeError(
+      "buildPersistentReadinessCommand: 128-bit lowercase hex challenge required"
+    );
   }
   const profile = options.profile;
   let layout;
@@ -564,7 +689,9 @@ function buildPersistentReadinessCommand(remoteForwardPort, nodeBin, options = {
   const js = [
     "const fs=require('fs'),http=require('http');",
     identityGuard,
-    layout && layout.platform === "win32" ? `(${checkWindowsRemoteHooks.toString()})({...args,routingNonce:i.routingNonce});` : "",
+    layout && layout.platform === "win32"
+      ? `(${checkWindowsRemoteHooks.toString()})({...args,routingNonce:i.routingNonce});`
+      : "",
     `const marker=${JSON.stringify(marker)},deadline=Date.now()+${windowMs};`,
     "let stopped=false,ready=false,request=null,retryTimer=null,holdTimer=null,lastExit=2,attemptDone=false;",
     "function stop(){if(stopped)return;stopped=true;if(retryTimer)clearTimeout(retryTimer);if(holdTimer)clearInterval(holdTimer);if(request)request.destroy();process.exit(0)}",
@@ -588,19 +715,17 @@ function backoffMsForAttempt(attempt) {
 
 function tunnelTargetKey(profile) {
   return JSON.stringify({
-    profileId: profile && profile.id || "",
-    host: profile && profile.host || "",
+    profileId: (profile && profile.id) || "",
+    host: (profile && profile.host) || "",
     port: Number.isInteger(profile && profile.port) ? profile.port : 22,
-    identityFile: profile && profile.identityFile || "",
+    identityFile: (profile && profile.identityFile) || "",
     remoteForwardPort: Number.isInteger(profile && profile.remoteForwardPort)
       ? profile.remoteForwardPort
       : null,
-    installId: profile && profile.installId || "",
-    runtimeMode: profile && profile.runtimeMode || "account-default",
-    runtimeKey: profile && profile.runtimeKey || "account-default",
-    layoutVersion: Number.isInteger(profile && profile.layoutVersion)
-      ? profile.layoutVersion
-      : 1,
+    installId: (profile && profile.installId) || "",
+    runtimeMode: (profile && profile.runtimeMode) || "account-default",
+    runtimeKey: (profile && profile.runtimeKey) || "account-default",
+    layoutVersion: Number.isInteger(profile && profile.layoutVersion) ? profile.layoutVersion : 1,
   });
 }
 
@@ -611,7 +736,8 @@ function checkSecureConnectReadiness(profile) {
     reason: "deployment_required",
     detail,
     hint: "remoteSshErrDeploymentRequired",
-    message: "Remote SSH hooks are not deployed for this target. Deploy or repair hooks before connecting.",
+    message:
+      "Remote SSH hooks are not deployed for this target. Deploy or repair hooks before connecting.",
   });
   if (!Number.isFinite(profile && profile.lastDeployedAt) || profile.lastDeployedAt <= 0) {
     return failure("deployment_stamp_missing");
@@ -743,17 +869,19 @@ function createRemoteSshRuntime(deps = {}) {
   }
 
   function snapshotState(state) {
-    const ingressStatus = state.ingress && typeof state.ingress.getStatus === "function"
-      ? state.ingress.getStatus()
-      : null;
-    const transport = transportCoordinator
-      && typeof transportCoordinator.snapshotForProfile === "function"
-      ? transportCoordinator.snapshotForProfile(state.profile.id)
-      : null;
-    const transportFailed = transport && (transport.transportPhase === "failed"
-      || transport.transportPhase === "quarantined");
-    const transportFailureReason = transport
-      && (transport.transportRecoveryCode || transport.transportErrorReason);
+    const ingressStatus =
+      state.ingress && typeof state.ingress.getStatus === "function"
+        ? state.ingress.getStatus()
+        : null;
+    const transport =
+      transportCoordinator && typeof transportCoordinator.snapshotForProfile === "function"
+        ? transportCoordinator.snapshotForProfile(state.profile.id)
+        : null;
+    const transportFailed =
+      transport &&
+      (transport.transportPhase === "failed" || transport.transportPhase === "quarantined");
+    const transportFailureReason =
+      transport && (transport.transportRecoveryCode || transport.transportErrorReason);
     const transportFailureMessage = "Remote SSH transport requires explicit recovery";
     return {
       profileId: state.profile.id,
@@ -762,17 +890,19 @@ function createRemoteSshRuntime(deps = {}) {
       hint: state.hint,
       lastError: transportFailed ? transportFailureMessage : state.lastError,
       lastErrorReason: transportFailed
-        ? (transportFailureReason || "transport_drain_timeout")
+        ? transportFailureReason || "transport_drain_timeout"
         : state.lastErrorReason,
       retryAttempt: state.retryAttempt,
       nextRetryAt: state.nextRetryAt || null,
       forwardRecoveryFailures: state.forwardRecoveryFailures,
       ...(transport ? transport : {}),
-      ...(ingressStatus ? {
-        ingressPort: ingressStatus.port,
-        ingressAcceptedCount: ingressStatus.acceptedCount,
-        ingressRejectedCount: ingressStatus.rejectedCount,
-      } : {}),
+      ...(ingressStatus
+        ? {
+            ingressPort: ingressStatus.port,
+            ingressAcceptedCount: ingressStatus.acceptedCount,
+            ingressRejectedCount: ingressStatus.rejectedCount,
+          }
+        : {}),
       tunnelMode: state.tunnelMode,
     };
   }
@@ -780,30 +910,31 @@ function createRemoteSshRuntime(deps = {}) {
   function getProfileStatus(profileId) {
     const state = states.get(profileId);
     if (!state) {
-      const transport = transportCoordinator
-        && typeof transportCoordinator.snapshotForProfile === "function"
-        ? transportCoordinator.snapshotForProfile(profileId)
-        : null;
+      const transport =
+        transportCoordinator && typeof transportCoordinator.snapshotForProfile === "function"
+          ? transportCoordinator.snapshotForProfile(profileId)
+          : null;
       return noStateTransportSnapshot(profileId, transport);
     }
     return snapshotState(state);
   }
 
   function noStateTransportSnapshot(profileId, transport) {
-    const failed = transport && (transport.transportPhase === "failed"
-      || transport.transportPhase === "quarantined");
+    const failed =
+      transport &&
+      (transport.transportPhase === "failed" || transport.transportPhase === "quarantined");
     const reason = transport && (transport.transportRecoveryCode || transport.transportErrorReason);
     return {
       profileId,
       status: failed ? "failed" : "idle",
       message: failed
         ? "Remote SSH transport requires explicit recovery"
-        : (transport && transport.transportPhase !== "idle"
+        : transport && transport.transportPhase !== "idle"
           ? `Remote SSH ${transport.transportOperation || "operation"} is active`
-          : null),
+          : null,
       hint: null,
       lastError: failed ? "Remote SSH transport requires explicit recovery" : null,
-      lastErrorReason: failed ? (reason || "transport_drain_timeout") : null,
+      lastErrorReason: failed ? reason || "transport_drain_timeout" : null,
       ...(transport ? transport : {}),
     };
   }
@@ -817,24 +948,25 @@ function createRemoteSshRuntime(deps = {}) {
     }
     if (transportCoordinator && typeof transportCoordinator.listSnapshots === "function") {
       for (const transport of transportCoordinator.listSnapshots()) {
-        if (!transport || typeof transport.profileId !== "string" || known.has(transport.profileId)) continue;
+        if (!transport || typeof transport.profileId !== "string" || known.has(transport.profileId))
+          continue;
         out.push(noStateTransportSnapshot(transport.profileId, transport));
       }
     }
     return out;
   }
 
-  const unsubscribeCoordinatorStatus = transportCoordinator
-    && typeof transportCoordinator.onStatusChanged === "function"
-    ? transportCoordinator.onStatusChanged((transport) => {
-        if (!transport || typeof transport.profileId !== "string") return;
-        const state = states.get(transport.profileId);
-        emitter.emit(
-          "status-changed",
-          state ? snapshotState(state) : noStateTransportSnapshot(transport.profileId, transport),
-        );
-      })
-    : () => {};
+  const unsubscribeCoordinatorStatus =
+    transportCoordinator && typeof transportCoordinator.onStatusChanged === "function"
+      ? transportCoordinator.onStatusChanged((transport) => {
+          if (!transport || typeof transport.profileId !== "string") return;
+          const state = states.get(transport.profileId);
+          emitter.emit(
+            "status-changed",
+            state ? snapshotState(state) : noStateTransportSnapshot(transport.profileId, transport)
+          );
+        })
+      : () => {};
 
   function updateProfileSnapshot(state, profile) {
     if (state.profile.detectedRemoteNodeBin !== profile.detectedRemoteNodeBin) {
@@ -857,9 +989,14 @@ function createRemoteSshRuntime(deps = {}) {
     const previousTunnelMode = state.tunnelMode;
     const nextTunnelMode = profile.tunnelMode === "stdio" ? "stdio" : "reverse";
     const targetChanged = tunnelTargetKey(state.profile) !== tunnelTargetKey(nextProfile);
-    if (targetChanged && state.serializedTransport
-      && (state.sshChild || state.status === "connecting" || state.status === "connected"
-        || state.status === "reconnecting")) {
+    if (
+      targetChanged &&
+      state.serializedTransport &&
+      (state.sshChild ||
+        state.status === "connecting" ||
+        state.status === "connected" ||
+        state.status === "reconnecting")
+    ) {
       // A managed child is permanently bound to the immutable target used at
       // admission. Settings prevents this edit in the normal UI; keep this
       // runtime guard for stale IPC/settings races.
@@ -869,10 +1006,12 @@ function createRemoteSshRuntime(deps = {}) {
       return false;
     }
     updateProfileSnapshot(state, nextProfile);
-    if (previousTunnelMode !== nextTunnelMode
-      && state.status !== "connecting"
-      && state.status !== "connected"
-      && state.status !== "reconnecting") {
+    if (
+      previousTunnelMode !== nextTunnelMode &&
+      state.status !== "connecting" &&
+      state.status !== "connected" &&
+      state.status !== "reconnecting"
+    ) {
       state.tunnelMode = nextTunnelMode;
     }
     if (targetChanged) {
@@ -890,9 +1029,7 @@ function createRemoteSshRuntime(deps = {}) {
     let state = states.get(profile.id);
     let retainedSerializedInspection = null;
     if (state) {
-      retainedSerializedInspection = state.serializedTransport
-        ? state.transportInspection
-        : null;
+      retainedSerializedInspection = state.serializedTransport ? state.transportInspection : null;
       const targetChanged = tunnelTargetKey(state.profile) !== tunnelTargetKey(profile);
       // Replace profile snapshot — caller may have just edited fields.
       updateProfileSnapshot(state, profile);
@@ -901,9 +1038,12 @@ function createRemoteSshRuntime(deps = {}) {
         resetRecoveryContext(state);
       }
       // If already connecting / connected, no-op (idempotent).
-      if (state.stopped !== true
-          && (state.status === "connecting" || state.status === "connected"
-          || state.status === "reconnecting")) {
+      if (
+        state.stopped !== true &&
+        (state.status === "connecting" ||
+          state.status === "connected" ||
+          state.status === "reconnecting")
+      ) {
         return snapshotState(state);
       }
       state.tunnelMode = profile.tunnelMode === "stdio" ? "stdio" : "reverse";
@@ -923,14 +1063,17 @@ function createRemoteSshRuntime(deps = {}) {
         throw new Error("connect: serialized transport context required");
       }
       state.serializedTransport = true;
-      state.transportInspection = options.transportInspection || retainedSerializedInspection || null;
+      state.transportInspection =
+        options.transportInspection || retainedSerializedInspection || null;
       state.transportContext = options.transportContext;
-      state.prepareSerializedAttempt = typeof options.prepareSerializedAttempt === "function"
-        ? options.prepareSerializedAttempt
-        : null;
-      state.cancelSerializedAttempt = typeof options.cancelSerializedAttempt === "function"
-        ? options.cancelSerializedAttempt
-        : null;
+      state.prepareSerializedAttempt =
+        typeof options.prepareSerializedAttempt === "function"
+          ? options.prepareSerializedAttempt
+          : null;
+      state.cancelSerializedAttempt =
+        typeof options.cancelSerializedAttempt === "function"
+          ? options.cancelSerializedAttempt
+          : null;
       state.serializedPreparationPending = !!state.prepareSerializedAttempt;
       if (options.remoteNode && options.remoteNode.nodeBin) {
         state.remoteNodeBin = options.remoteNode.nodeBin;
@@ -963,13 +1106,16 @@ function createRemoteSshRuntime(deps = {}) {
     });
 
     if (typeof createProfileIngress === "function") {
-      if (state.profile.runtimeMode === "profile-isolated"
-        && state.profile.isolatedActive !== true) {
+      if (
+        state.profile.runtimeMode === "profile-isolated" &&
+        state.profile.isolatedActive !== true
+      ) {
         finishFailure(state, {
           kind: "permanent",
           reason: "isolated_runtime_inactive",
           hint: "remoteSshErrIsolatedInactive",
-          message: "This isolated runtime is not active; run each CLI through its profile wrapper and repair the deployment.",
+          message:
+            "This isolated runtime is not active; run each CLI through its profile wrapper and repair the deployment.",
         });
         return;
       }
@@ -1030,10 +1176,11 @@ function createRemoteSshRuntime(deps = {}) {
     const boundContext = context;
     return {
       emit: (event, payload) => emitter.emit(event, payload),
-      spawnManagedTransportChild: (spec) => boundContext.spawn({
-        ...spec,
-        attemptToken: boundContext.attemptToken,
-      }),
+      spawnManagedTransportChild: (spec) =>
+        boundContext.spawn({
+          ...spec,
+          attemptToken: boundContext.attemptToken,
+        }),
       assertTransportActive: () => boundContext.assertActive(),
       invalidateManagedOperation: (err) => {
         try {
@@ -1041,15 +1188,22 @@ function createRemoteSshRuntime(deps = {}) {
           if (recoveryCode && err && typeof err === "object") err.recoveryCode = recoveryCode;
         } catch {}
         if (transportCoordinator && typeof transportCoordinator.invalidate === "function") {
-          transportCoordinator.invalidate(boundContext, (err && err.code) || "transport_drain_timeout");
+          transportCoordinator.invalidate(
+            boundContext,
+            (err && err.code) || "transport_drain_timeout"
+          );
         }
       },
       settleManagedTimeoutAfterClose: (err) => {
-        if (!transportCoordinator || typeof transportCoordinator.abortAfterVerifiedClose !== "function") return;
+        if (
+          !transportCoordinator ||
+          typeof transportCoordinator.abortAfterVerifiedClose !== "function"
+        )
+          return;
         try {
           const outcome = transportCoordinator.abortAfterVerifiedClose(
             boundContext,
-            (err && err.code) || "operation_timeout",
+            (err && err.code) || "operation_timeout"
           );
           if (outcome && outcome.recoveryCode && err && typeof err === "object") {
             err.recoveryCode = outcome.recoveryCode;
@@ -1064,27 +1218,35 @@ function createRemoteSshRuntime(deps = {}) {
     if (!transportCoordinator || typeof transportCoordinator.inspect !== "function") return true;
     const inspected = await transportCoordinator.inspect(state.profile);
     context.assertActive();
-    return !!inspected
-      && inspected.mode === "serialized"
-      && inspected.key === context.transportKey
-      && inspected.stickyFallback !== true
-      && inspected.historicalHintFallback !== true;
+    return (
+      !!inspected &&
+      inspected.mode === "serialized" &&
+      inspected.key === context.transportKey &&
+      inspected.stickyFallback !== true &&
+      inspected.historicalHintFallback !== true
+    );
   }
 
   async function ordinaryTargetStillMatches(state) {
-    if (!transportCoordinator || typeof transportCoordinator.inspect !== "function"
-      || !state.transportInspection) return true;
+    if (
+      !transportCoordinator ||
+      typeof transportCoordinator.inspect !== "function" ||
+      !state.transportInspection
+    )
+      return true;
     const inspected = await transportCoordinator.inspect(state.profile);
     const original = state.transportInspection;
-    return !!inspected
-      && original.mode === "parallel"
-      && inspected.mode === "parallel"
-      && inspected.key === original.key
-      && inspected.effectiveHost === original.effectiveHost
-      && inspected.effectiveUser === original.effectiveUser
-      && inspected.effectivePort === original.effectivePort
-      && inspected.stickyFallback !== true
-      && inspected.historicalHintFallback !== true;
+    return (
+      !!inspected &&
+      original.mode === "parallel" &&
+      inspected.mode === "parallel" &&
+      inspected.key === original.key &&
+      inspected.effectiveHost === original.effectiveHost &&
+      inspected.effectiveUser === original.effectiveUser &&
+      inspected.effectivePort === original.effectivePort &&
+      inspected.stickyFallback !== true &&
+      inspected.historicalHintFallback !== true
+    );
   }
 
   function failSerializedTargetDrift(state, message) {
@@ -1101,13 +1263,15 @@ function createRemoteSshRuntime(deps = {}) {
     if (!context) return;
     const generation = state.connectionGeneration;
     const existingTask = state.serializedConnectInFlight;
-    if (existingTask && existingTask.generation === generation && existingTask.context === context) return;
+    if (existingTask && existingTask.generation === generation && existingTask.context === context)
+      return;
     const task = { generation, context };
     state.serializedConnectInFlight = task;
-    const isCurrent = () => !state.stopped
-      && state.connectionGeneration === generation
-      && state.transportContext === context
-      && state.serializedConnectInFlight === task;
+    const isCurrent = () =>
+      !state.stopped &&
+      state.connectionGeneration === generation &&
+      state.transportContext === context &&
+      state.serializedConnectInFlight === task;
     const assertCurrent = () => {
       if (isCurrent()) return;
       throw Object.assign(new Error("Serialized SSH connection attempt is stale"), {
@@ -1117,11 +1281,11 @@ function createRemoteSshRuntime(deps = {}) {
     try {
       assertCurrent();
       context.assertActive();
-      if (!await serializedTargetStillMatches(state, context)) {
+      if (!(await serializedTargetStillMatches(state, context))) {
         assertCurrent();
         failSerializedTargetDrift(
           state,
-          "The effective SSH transport changed; Disconnect and Connect again.",
+          "The effective SSH transport changed; Disconnect and Connect again."
         );
         return;
       }
@@ -1140,8 +1304,14 @@ function createRemoteSshRuntime(deps = {}) {
       if (!resolved || resolved.ok !== true || !resolved.nodeBin) {
         const cls = classifyStderr((resolved && resolved.stderr) || "");
         finishFailure(state, {
-          reason: cls.reason || (state.profile.remotePlatform === "win32" && resolved && resolved.reason) || "probe_node_missing",
-          hint: cls.hint || (state.profile.remotePlatform === "win32" && resolved && resolved.hint) || "remoteSshProbeNodeMissing",
+          reason:
+            cls.reason ||
+            (state.profile.remotePlatform === "win32" && resolved && resolved.reason) ||
+            "probe_node_missing",
+          hint:
+            cls.hint ||
+            (state.profile.remotePlatform === "win32" && resolved && resolved.hint) ||
+            "remoteSshProbeNodeMissing",
           message: (resolved && resolved.message) || "Remote Node.js not found.",
         });
         return;
@@ -1154,11 +1324,11 @@ function createRemoteSshRuntime(deps = {}) {
       // Node resolution is read-only, but monitor preparation mutates remote
       // state. Re-inspect after the await boundary before allowing it to use
       // the reservation captured for the original effective target.
-      if (!await serializedTargetStillMatches(state, context)) {
+      if (!(await serializedTargetStillMatches(state, context))) {
         assertCurrent();
         failSerializedTargetDrift(
           state,
-          "The effective SSH transport changed before monitor preparation; Connect again.",
+          "The effective SSH transport changed before monitor preparation; Connect again."
         );
         return;
       }
@@ -1177,26 +1347,32 @@ function createRemoteSshRuntime(deps = {}) {
         assertCurrent();
         context.assertActive();
         if (prepared && prepared.ok === false) {
-          log("remote-ssh: serialized monitor preparation warning:", redactTransportDiagnostic(
-            prepared.stderr || prepared.message || prepared.reason,
-            state.profile,
-          ));
+          log(
+            "remote-ssh: serialized monitor preparation warning:",
+            redactTransportDiagnostic(
+              prepared.stderr || prepared.message || prepared.reason,
+              state.profile
+            )
+          );
         }
       }
 
       // The monitor operation can itself take time. Verify once more before a
       // disconnect cleanup mutation or the persistent tunnel is started.
-      if (!await serializedTargetStillMatches(state, context)) {
+      if (!(await serializedTargetStillMatches(state, context))) {
         assertCurrent();
         failSerializedTargetDrift(
           state,
-          "The effective SSH transport changed during connection preparation; Connect again.",
+          "The effective SSH transport changed during connection preparation; Connect again."
         );
         return;
       }
 
-      if (transportCoordinator && typeof transportCoordinator.getIntent === "function"
-        && transportCoordinator.getIntent(state.profile.id).desiredConnected === false) {
+      if (
+        transportCoordinator &&
+        typeof transportCoordinator.getIntent === "function" &&
+        transportCoordinator.getIntent(state.profile.id).desiredConnected === false
+      ) {
         assertCurrent();
         if (state.cancelSerializedAttempt) {
           const cancelled = await state.cancelSerializedAttempt({
@@ -1208,10 +1384,13 @@ function createRemoteSshRuntime(deps = {}) {
           assertCurrent();
           context.assertActive();
           if (cancelled && cancelled.ok === false) {
-            log("remote-ssh: serialized disconnect preparation warning:", redactTransportDiagnostic(
-              cancelled.stderr || cancelled.message || cancelled.reason,
-              state.profile,
-            ));
+            log(
+              "remote-ssh: serialized disconnect preparation warning:",
+              redactTransportDiagnostic(
+                cancelled.stderr || cancelled.message || cancelled.reason,
+                state.profile
+              )
+            );
           }
         }
         state.stopped = true;
@@ -1240,7 +1419,7 @@ function createRemoteSshRuntime(deps = {}) {
       if (!isCurrent()) return;
       finishFailure(state, {
         reason: (err && err.code) || "serialized_prepare_failed",
-        hint: err && err.hint || null,
+        hint: (err && err.hint) || null,
         message: (err && err.message) || "Serialized SSH preparation failed",
       });
     } finally {
@@ -1269,21 +1448,23 @@ function createRemoteSshRuntime(deps = {}) {
         return;
       }
     }
-    Promise.resolve(state.ingress.start()).then((localPort) => {
-      if (state.stopped || state.ingressStartGeneration !== generation) return;
-      if (!Number.isInteger(localPort)) {
-        throw new Error("Secure Remote SSH ingress did not bind a local port");
-      }
-      spawnTunnel(state, localPort);
-    }).catch((err) => {
-      if (state.stopped || state.ingressStartGeneration !== generation) return;
-      finishFailure(state, {
-        kind: "permanent",
-        reason: "ingress_listen_failed",
-        hint: "remoteSshErrNoLocalPort",
-        message: (err && err.message) || "Secure Remote SSH ingress failed to listen",
+    Promise.resolve(state.ingress.start())
+      .then((localPort) => {
+        if (state.stopped || state.ingressStartGeneration !== generation) return;
+        if (!Number.isInteger(localPort)) {
+          throw new Error("Secure Remote SSH ingress did not bind a local port");
+        }
+        spawnTunnel(state, localPort);
+      })
+      .catch((err) => {
+        if (state.stopped || state.ingressStartGeneration !== generation) return;
+        finishFailure(state, {
+          kind: "permanent",
+          reason: "ingress_listen_failed",
+          hint: "remoteSshErrNoLocalPort",
+          message: (err && err.message) || "Secure Remote SSH ingress failed to listen",
+        });
       });
-    });
   }
 
   function spawnTunnel(state, localPort) {
@@ -1299,14 +1480,20 @@ function createRemoteSshRuntime(deps = {}) {
     const profile = state.profile;
     const forwardOpt = `127.0.0.1:${profile.remoteForwardPort}:127.0.0.1:${localPort}`;
     const extraOpts = [
-      "-R", forwardOpt,
-      "-o", "ExitOnForwardFailure=yes",
-      "-o", "ServerAliveInterval=30",
-      "-o", "ServerAliveCountMax=3",
+      "-R",
+      forwardOpt,
+      "-o",
+      "ExitOnForwardFailure=yes",
+      "-o",
+      "ServerAliveInterval=30",
+      "-o",
+      "ServerAliveCountMax=3",
     ];
-    if (state.serializedTransport
-      && state.transportInspection
-      && state.transportInspection.kind === "codespaces-stdio") {
+    if (
+      state.serializedTransport &&
+      state.transportInspection &&
+      state.transportInspection.kind === "codespaces-stdio"
+    ) {
       // Win32 OpenSSH can exit 255 with empty stderr when a Codespaces
       // ProxyCommand rejects the remote forward. DEBUG1 is the first level
       // that reliably carries the forward-failure record through
@@ -1322,11 +1509,10 @@ function createRemoteSshRuntime(deps = {}) {
     if (state.serializedTransport) {
       state.readinessChallenge = crypto.randomBytes(16).toString("hex");
       state.readinessLineBuffer = "";
-      readiness = buildPersistentReadinessCommand(
-        profile.remoteForwardPort,
-        state.remoteNodeBin,
-        { profile, challenge: state.readinessChallenge },
-      );
+      readiness = buildPersistentReadinessCommand(profile.remoteForwardPort, state.remoteNodeBin, {
+        profile,
+        challenge: state.readinessChallenge,
+      });
       args = args.concat([readiness.command || readiness]);
     }
 
@@ -1393,9 +1579,8 @@ function createRemoteSshRuntime(deps = {}) {
       child.stderr.on("data", (chunk) => {
         if (state.sshChild !== child) return;
         const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-        state.stderrBuf = state.stderrBuf.length === 0
-          ? buf
-          : Buffer.concat([state.stderrBuf, buf]);
+        state.stderrBuf =
+          state.stderrBuf.length === 0 ? buf : Buffer.concat([state.stderrBuf, buf]);
         // Cap buffer at 8KB to avoid unbounded growth on noisy hosts.
         if (state.stderrBuf.length > 8192) {
           state.stderrTruncated = true;
@@ -1426,7 +1611,7 @@ function createRemoteSshRuntime(deps = {}) {
           state,
           child,
           state.sshExitCode === null ? code : state.sshExitCode,
-          state.sshExitSignal === null ? signal : state.sshExitSignal,
+          state.sshExitSignal === null ? signal : state.sshExitSignal
         );
       });
       state.readinessTimer = setTimeoutFn(() => {
@@ -1434,54 +1619,65 @@ function createRemoteSshRuntime(deps = {}) {
         if (state.sshChild !== child || state.status === "connected" || state.stopped) return;
         const context = state.transportContext;
         const connectionGeneration = state.connectionGeneration;
-        const timeoutStillOwnsState = () => state.connectionGeneration === connectionGeneration
-          && state.transportContext === context;
+        const timeoutStillOwnsState = () =>
+          state.connectionGeneration === connectionGeneration && state.transportContext === context;
         state.stopped = true;
         state.intentionalClose = true;
         state.releaseTransportOnClose = false;
         closeProfileIngress(state);
-        Promise.resolve().then(async () => {
-          if (!transportCoordinator || !context) {
-            if (child.stdin) {
-              try { child.stdin.end(); } catch {}
+        Promise.resolve()
+          .then(async () => {
+            if (!transportCoordinator || !context) {
+              if (child.stdin) {
+                try {
+                  child.stdin.end();
+                } catch {}
+              }
+              throw Object.assign(new Error("Serialized readiness exceeded its local deadline"), {
+                code: "readiness_timeout",
+              });
             }
-            throw Object.assign(new Error("Serialized readiness exceeded its local deadline"), {
-              code: "readiness_timeout",
+            await transportCoordinator.waitForDrain(
+              context,
+              (owned, metadata) => {
+                if (metadata && metadata.role === "persistent-tunnel-readiness" && owned.stdin) {
+                  try {
+                    owned.stdin.end();
+                  } catch {}
+                }
+              },
+              serializedReadinessDrainTimeoutMs
+            );
+            if (!timeoutStillOwnsState()) return;
+            transportCoordinator.abortAfterVerifiedClose(context, "readiness_timeout");
+            if (!timeoutStillOwnsState()) return;
+            state.transportContext = null;
+            setStatus(state, "failed", {
+              message: "Remote SSH readiness exceeded its local deadline",
+              hint: "remoteSshProbeUnresponsive",
+              lastError: "Remote SSH readiness exceeded its local deadline",
+              lastErrorReason: "readiness_timeout",
             });
-          }
-          await transportCoordinator.waitForDrain(context, (owned, metadata) => {
-            if (metadata && metadata.role === "persistent-tunnel-readiness" && owned.stdin) {
-              try { owned.stdin.end(); } catch {}
-            }
-          }, serializedReadinessDrainTimeoutMs);
-          if (!timeoutStillOwnsState()) return;
-          transportCoordinator.abortAfterVerifiedClose(context, "readiness_timeout");
-          if (!timeoutStillOwnsState()) return;
-          state.transportContext = null;
-          setStatus(state, "failed", {
-            message: "Remote SSH readiness exceeded its local deadline",
-            hint: "remoteSshProbeUnresponsive",
-            lastError: "Remote SSH readiness exceeded its local deadline",
-            lastErrorReason: "readiness_timeout",
+          })
+          .catch((err) => {
+            if (!timeoutStillOwnsState()) return;
+            state.transportContext = null;
+            setStatus(state, "failed", {
+              message: (err && err.message) || "Remote SSH readiness did not drain",
+              hint: "remoteSshProbeUnresponsive",
+              lastError: (err && err.message) || "Remote SSH readiness did not drain",
+              lastErrorReason: (err && (err.recoveryCode || err.code)) || "transport_drain_timeout",
+            });
           });
-        }).catch((err) => {
-          if (!timeoutStillOwnsState()) return;
-          state.transportContext = null;
-          setStatus(state, "failed", {
-            message: (err && err.message) || "Remote SSH readiness did not drain",
-            hint: "remoteSshProbeUnresponsive",
-            lastError: (err && err.message) || "Remote SSH readiness did not drain",
-            lastErrorReason: (err && (err.recoveryCode || err.code)) || "transport_drain_timeout",
-          });
-        });
       }, serializedReadinessTimeoutMs);
-      if (readiness.frame) writeNodeFrameSafely(child, readiness.frame, {
-        persistent: true,
-        onError: (err) => {
-          if (state.sshChild !== child || state.stopped) return;
-          finishProbeFrameWriteFailure(state, err);
-        },
-      });
+      if (readiness.frame)
+        writeNodeFrameSafely(child, readiness.frame, {
+          persistent: true,
+          onError: (err) => {
+            if (state.sshChild !== child || state.stopped) return;
+            finishProbeFrameWriteFailure(state, err);
+          },
+        });
       return;
     }
 
@@ -1495,7 +1691,8 @@ function createRemoteSshRuntime(deps = {}) {
       finishFailure(state, {
         reason: "stdio_serialized_unsupported",
         hint: "remoteSshErrGatewayUnsupported",
-        message: "Jump host mode does not support forced single SSH sessions. Select Automatic instead.",
+        message:
+          "Jump host mode does not support forced single SSH sessions. Select Automatic instead.",
       });
       return;
     }
@@ -1550,7 +1747,7 @@ function createRemoteSshRuntime(deps = {}) {
         remoteNode,
         "remote-ssh-stdio-bridge.js",
         [profile.remoteForwardPort, state.readinessChallenge],
-        { hooksDir },
+        { hooksDir }
       );
       args = buildSshArgs(profile, {
         extraOpts: ["-o", "ServerAliveInterval=30", "-o", "ServerAliveCountMax=3"],
@@ -1605,9 +1802,8 @@ function createRemoteSshRuntime(deps = {}) {
       child.stderr.on("data", (chunk) => {
         if (state.sshChild !== child) return;
         const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-        state.stderrBuf = state.stderrBuf.length === 0
-          ? buf
-          : Buffer.concat([state.stderrBuf, buf]);
+        state.stderrBuf =
+          state.stderrBuf.length === 0 ? buf : Buffer.concat([state.stderrBuf, buf]);
         if (state.stderrBuf.length > 8192) {
           state.stderrTruncated = true;
           state.stderrBuf = state.stderrBuf.slice(-8192);
@@ -1674,13 +1870,17 @@ function createRemoteSshRuntime(deps = {}) {
     const transport = state.stdioTransport;
     state.stdioTransport = null;
     if (transport && typeof transport.close === "function") {
-      try { transport.close({ cooperative }); } catch {}
+      try {
+        transport.close({ cooperative });
+      } catch {}
     }
   }
 
   function onSerializedTunnelStdout(state, child, chunk) {
     if (state.sshChild !== child || state.status === "connected") return;
-    state.readinessLineBuffer += decodeShellBytes(Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)));
+    state.readinessLineBuffer += decodeShellBytes(
+      Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))
+    );
     if (state.readinessLineBuffer.length > 8192) {
       state.readinessLineBuffer = state.readinessLineBuffer.slice(-8192);
     }
@@ -1696,7 +1896,9 @@ function createRemoteSshRuntime(deps = {}) {
     state.healthyTunnelTargetKey = tunnelTargetKey(state.profile);
     resetRecoveryContext(state, { clearHealthy: false });
     if (transportCoordinator && typeof transportCoordinator.setPhase === "function") {
-      try { transportCoordinator.setPhase(state.transportContext, "tunnel"); } catch {}
+      try {
+        transportCoordinator.setPhase(state.transportContext, "tunnel");
+      } catch {}
     }
     setStatus(state, "connected", {
       message: null,
@@ -1712,9 +1914,9 @@ function createRemoteSshRuntime(deps = {}) {
 
   function remoteShellCacheKey(profile) {
     return JSON.stringify({
-      host: profile && profile.host || "",
+      host: (profile && profile.host) || "",
       port: Number.isInteger(profile && profile.port) ? profile.port : 22,
-      identityFile: profile && profile.identityFile || "",
+      identityFile: (profile && profile.identityFile) || "",
     });
   }
 
@@ -1820,7 +2022,10 @@ function createRemoteSshRuntime(deps = {}) {
             kind: "permanent",
             reason: cls.reason,
             hint: cls.hint,
-            message: stderrSummary(resolved.stderr, state.profile) || (resolved && resolved.message) || "Remote SSH failed.",
+            message:
+              stderrSummary(resolved.stderr, state.profile) ||
+              (resolved && resolved.message) ||
+              "Remote SSH failed.",
           });
           return;
         }
@@ -1829,17 +2034,27 @@ function createRemoteSshRuntime(deps = {}) {
           // the tunnel green. Only log this once-per-host: if the stderr
           // is the Windows-cmd "is not recognized" pattern, flip the
           // one-shot cache so we don't repeat this every reconnect.
-          if (state.profile.remotePlatform !== "win32" && looksLikeWindowsCmdStderr(resolved && resolved.stderr)) {
+          if (
+            state.profile.remotePlatform !== "win32" &&
+            looksLikeWindowsCmdStderr(resolved && resolved.stderr)
+          ) {
             markRemoteShell(state, "windows-cmd", shellTarget);
           } else {
-            log("remote-ssh: remote Node resolver failed after probe success:", resolved && resolved.message);
+            log(
+              "remote-ssh: remote Node resolver failed after probe success:",
+              resolved && resolved.message
+            );
           }
           return;
         }
         finishFailure(state, {
           kind: "permanent",
-          reason: (state.profile.remotePlatform === "win32" && resolved && resolved.reason) || "probe_node_missing",
-          hint: (state.profile.remotePlatform === "win32" && resolved && resolved.hint) || "remoteSshProbeNodeMissing",
+          reason:
+            (state.profile.remotePlatform === "win32" && resolved && resolved.reason) ||
+            "probe_node_missing",
+          hint:
+            (state.profile.remotePlatform === "win32" && resolved && resolved.hint) ||
+            "remoteSshProbeNodeMissing",
           message: (resolved && resolved.message) || "Remote Node.js not found.",
         });
         return;
@@ -1865,14 +2080,20 @@ function createRemoteSshRuntime(deps = {}) {
           kind: "permanent",
           reason: cls.reason,
           hint: cls.hint,
-          message: stderrSummary(err.stderr, state.profile) || (err && err.message) || "Remote SSH failed.",
+          message:
+            stderrSummary(err.stderr, state.profile) ||
+            (err && err.message) ||
+            "Remote SSH failed.",
         });
         return;
       }
       if (state.status === "connected") {
         // Same one-shot suppression as finish(): if the throw came from
         // a Windows-cmd remote rejecting `sh`, flip the cache silently.
-        if (state.profile.remotePlatform !== "win32" && looksLikeWindowsCmdStderr(err && err.stderr)) {
+        if (
+          state.profile.remotePlatform !== "win32" &&
+          looksLikeWindowsCmdStderr(err && err.stderr)
+        ) {
           markRemoteShell(state, "windows-cmd", shellTarget);
         } else {
           log("remote-ssh: remote Node resolver threw after probe success:", err && err.message);
@@ -1924,26 +2145,35 @@ function createRemoteSshRuntime(deps = {}) {
       if (state.serializedTransport && state.releaseTransportOnClose) {
         releaseSerializedContextIfIdle(state);
       }
-      if (state.serializedTransport && transportCoordinator
-        && typeof transportCoordinator.snapshotForProfile === "function") {
+      if (
+        state.serializedTransport &&
+        transportCoordinator &&
+        typeof transportCoordinator.snapshotForProfile === "function"
+      ) {
         const transport = transportCoordinator.snapshotForProfile(state.profile.id);
-        if (transport.transportPhase === "idle" && state.status !== "idle"
-          && state.lastErrorReason !== "probe_frame_write_failed") {
+        if (
+          transport.transportPhase === "idle" &&
+          state.status !== "idle" &&
+          state.lastErrorReason !== "probe_frame_write_failed"
+        ) {
           setStatus(state, "idle", {
             message: null,
             hint: null,
             lastError: null,
             lastErrorReason: null,
           });
-        } else if ((transport.transportPhase === "failed"
-          || transport.transportPhase === "quarantined") && state.status !== "failed") {
+        } else if (
+          (transport.transportPhase === "failed" || transport.transportPhase === "quarantined") &&
+          state.status !== "failed"
+        ) {
           setStatus(state, "failed", {
             message: "Remote SSH transport requires explicit recovery",
             hint: null,
             lastError: "Remote SSH transport requires explicit recovery",
-            lastErrorReason: transport.transportPhase === "failed"
-              ? "manual_lock_inspection_required"
-              : "transport_drain_timeout",
+            lastErrorReason:
+              transport.transportPhase === "failed"
+                ? "manual_lock_inspection_required"
+                : "transport_drain_timeout",
           });
         }
       }
@@ -2003,17 +2233,16 @@ function createRemoteSshRuntime(deps = {}) {
     }
     if (stdioTerminalError) {
       scheduleReconnect(state, {
-        message: (stdioTerminalError && stdioTerminalError.message)
-          || "Jump host transport disconnected",
+        message:
+          (stdioTerminalError && stdioTerminalError.message) || "Jump host transport disconnected",
         hint: "remoteSshErrStdioBridgeUnavailable",
         lastErrorReason: "stdio_transport_failed",
         wasConnected,
       });
       return;
     }
-    const serializedExitCode = state.serializedTransport && !wasConnected
-      ? signalToExitCode(code, signal)
-      : null;
+    const serializedExitCode =
+      state.serializedTransport && !wasConnected ? signalToExitCode(code, signal) : null;
     let readinessCls = serializedExitCode == null ? null : classifyProbeExit(serializedExitCode);
     if (readinessCls && readinessCls.kind === "ok") {
       readinessCls = {
@@ -2029,15 +2258,14 @@ function createRemoteSshRuntime(deps = {}) {
       readinessCls = {
         kind: "transient",
         reason: "probe_node_stale",
-        hint: serializedExitCode === 126
-          ? "remoteSshProbeNodeNotExec"
-          : "remoteSshProbeNodeMissing",
+        hint:
+          serializedExitCode === 126 ? "remoteSshProbeNodeNotExec" : "remoteSshProbeNodeMissing",
       };
     }
 
     const currentTargetKey = tunnelTargetKey(state.profile);
-    const canRecoverForwardConflict = cls.reason === "forward_failed"
-      && state.recoveryTargetKey === currentTargetKey;
+    const canRecoverForwardConflict =
+      cls.reason === "forward_failed" && state.recoveryTargetKey === currentTargetKey;
     if (canRecoverForwardConflict) {
       state.forwardRecoveryFailures += 1;
       state.unknownStrikes = 0;
@@ -2072,9 +2300,7 @@ function createRemoteSshRuntime(deps = {}) {
       return;
     }
 
-    const effectiveCls = readinessCls && readinessCls.kind === "transient"
-      ? readinessCls
-      : cls;
+    const effectiveCls = readinessCls && readinessCls.kind === "transient" ? readinessCls : cls;
     if (effectiveCls.kind === "unknown") {
       state.unknownStrikes += 1;
       if (state.unknownStrikes >= UNKNOWN_STRIKES_LIMIT) {
@@ -2127,12 +2353,15 @@ function createRemoteSshRuntime(deps = {}) {
       clearTimeoutFn(state.probeIntervalTimer);
       state.probeIntervalTimer = null;
     }
-    state.probeIntervalTimer = setTimeoutFn(() => {
-      state.probeIntervalTimer = null;
-      if (state.stopped || !state.sshChild) return;
-      if (state.status === "connected") return;
-      runProbe(state);
-    }, Math.max(0, delayMs));
+    state.probeIntervalTimer = setTimeoutFn(
+      () => {
+        state.probeIntervalTimer = null;
+        if (state.stopped || !state.sshChild) return;
+        if (state.status === "connected") return;
+        runProbe(state);
+      },
+      Math.max(0, delayMs)
+    );
   }
 
   function runProbe(state) {
@@ -2180,7 +2409,10 @@ function createRemoteSshRuntime(deps = {}) {
     if (profile.remotePlatform === "win32" && probe.stderr) {
       probe.stderr.on("data", (chunk) => {
         if (state.probeChild !== probe) return;
-        probeStderr = Buffer.concat([probeStderr, Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk))]).subarray(-8192);
+        probeStderr = Buffer.concat([
+          probeStderr,
+          Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk)),
+        ]).subarray(-8192);
       });
     }
     state.probeChildTimer = setTimeoutFn(() => {
@@ -2226,11 +2458,14 @@ function createRemoteSshRuntime(deps = {}) {
       state.probeChild = null;
       const exitCode = signalToExitCode(code, signal);
       state.probeLastExitCode = exitCode;
-      if (profile.remotePlatform === "win32") state.probeLastStderr = stderrSummary(probeStderr, profile);
+      if (profile.remotePlatform === "win32")
+        state.probeLastStderr = stderrSummary(probeStderr, profile);
       if (state.stopped) return;
-      if ((exitCode === 126 || exitCode === 127)
-          && state.sshChild
-          && !state.remoteNodeResolveInFlight) {
+      if (
+        (exitCode === 126 || exitCode === 127) &&
+        state.sshChild &&
+        !state.remoteNodeResolveInFlight
+      ) {
         if (state.remoteNodeBin) {
           clearCachedRemoteNodeBin(state.profile);
           state.remoteNodeBin = null;
@@ -2248,20 +2483,19 @@ function createRemoteSshRuntime(deps = {}) {
         schedNextProbe(state, PROBE_MIN_GAP_MS);
       }
     });
-    if (probeCmd.frame) writeNodeFrameSafely(probe, probeCmd.frame, {
-      onError: (err) => {
-        if (state.probeChild !== probe || state.stopped) return;
-        finishProbeFrameWriteFailure(state, err);
-      },
-    });
+    if (probeCmd.frame)
+      writeNodeFrameSafely(probe, probeCmd.frame, {
+        onError: (err) => {
+          if (state.probeChild !== probe || state.stopped) return;
+          finishProbeFrameWriteFailure(state, err);
+        },
+      });
   }
 
   function onProbeSuccess(state) {
     const child = state.sshChild;
-    const shouldResolveBareNode = state.allowBareNodeProbe
-      && !state.remoteNodeBin
-      && child
-      && !state.remoteNodeResolveInFlight;
+    const shouldResolveBareNode =
+      state.allowBareNodeProbe && !state.remoteNodeBin && child && !state.remoteNodeResolveInFlight;
     cleanupProbeLoop(state);
     state.retryAttempt = 0;
     state.nextRetryAt = null;
@@ -2304,8 +2538,10 @@ function createRemoteSshRuntime(deps = {}) {
       return;
     }
     if (cls.kind === "permanent") {
-      if ((cls.reason === "probe_node_missing" || cls.reason === "probe_node_not_exec")
-          && (state.allowBareNodeProbe || state.remoteNodeBin)) {
+      if (
+        (cls.reason === "probe_node_missing" || cls.reason === "probe_node_not_exec") &&
+        (state.allowBareNodeProbe || state.remoteNodeBin)
+      ) {
         if (state.remoteNodeBin) {
           clearCachedRemoteNodeBin(state.profile);
           state.remoteNodeBin = null;
@@ -2330,8 +2566,9 @@ function createRemoteSshRuntime(deps = {}) {
         kind: "permanent",
         reason: cls.reason,
         hint: cls.hint,
-        message: `Health probe failed (exit ${exitCode})`
-          + (exitCode === 8 && state.probeLastStderr ? `: ${state.probeLastStderr}` : ""),
+        message:
+          `Health probe failed (exit ${exitCode})` +
+          (exitCode === 8 && state.probeLastStderr ? `: ${state.probeLastStderr}` : ""),
       });
       return;
     }
@@ -2416,7 +2653,7 @@ function createRemoteSshRuntime(deps = {}) {
           if (!matches) {
             failSerializedTargetDrift(
               state,
-              "The effective SSH transport changed before automatic reconnect; Disconnect and Connect again.",
+              "The effective SSH transport changed before automatic reconnect; Disconnect and Connect again."
             );
             return;
           }
@@ -2425,7 +2662,9 @@ function createRemoteSshRuntime(deps = {}) {
           finishFailure(state, {
             reason: "transport_inspection_failed",
             hint: "remoteSshErrProfileChanged",
-            message: (err && err.message) || "The effective SSH transport could not be re-verified before reconnect.",
+            message:
+              (err && err.message) ||
+              "The effective SSH transport could not be re-verified before reconnect.",
           });
           return;
         }
@@ -2449,7 +2688,9 @@ function createRemoteSshRuntime(deps = {}) {
     if (state.sshChild) {
       if (state.serializedTransport && state.sshChild.stdin) {
         state.releaseTransportOnClose = true;
-        try { state.sshChild.stdin.end(); } catch {}
+        try {
+          state.sshChild.stdin.end();
+        } catch {}
       } else {
         killChild(state.sshChild);
         state.sshChild = null;
@@ -2499,7 +2740,9 @@ function createRemoteSshRuntime(deps = {}) {
       if (transportCoordinator && transportContext) {
         return transportCoordinator.waitForDrain(transportContext, (child, metadata) => {
           if (metadata && metadata.role === "persistent-tunnel-readiness" && child.stdin) {
-            try { child.stdin.end(); } catch {}
+            try {
+              child.stdin.end();
+            } catch {}
           }
         });
       }
@@ -2524,20 +2767,27 @@ function createRemoteSshRuntime(deps = {}) {
     if (options.closeIngress === true) await closeProfileIngressAndWait(state);
 
     if (transportCoordinator && transportContext) {
-      const drained = await transportCoordinator.waitForDrain(transportContext, (child, metadata) => {
-        if (metadata && metadata.role === "persistent-tunnel-readiness" && child.stdin) {
-          try { child.stdin.end(); } catch {}
-          return;
+      const drained = await transportCoordinator.waitForDrain(
+        transportContext,
+        (child, metadata) => {
+          if (metadata && metadata.role === "persistent-tunnel-readiness" && child.stdin) {
+            try {
+              child.stdin.end();
+            } catch {}
+            return;
+          }
+          // Managed one-shots cannot be cooperatively cancelled. Wait for their
+          // natural close; if they outlive the drain deadline the coordinator
+          // quarantines the slot. Killing only the outer ssh.exe would not prove
+          // that its nested ProxyCommand chain has exited.
         }
-        // Managed one-shots cannot be cooperatively cancelled. Wait for their
-        // natural close; if they outlive the drain deadline the coordinator
-        // quarantines the slot. Killing only the outer ssh.exe would not prove
-        // that its nested ProxyCommand chain has exited.
-      });
+      );
       if (state.sshChild && state.sshChild.stdin) {
         // The coordinator owns close accounting; this is only a defensive
         // repeat for fake/injected children whose metadata is incomplete.
-        try { state.sshChild.stdin.end(); } catch {}
+        try {
+          state.sshChild.stdin.end();
+        } catch {}
       }
       setStatus(state, "idle", {
         message: options.message || null,
@@ -2579,7 +2829,10 @@ function createRemoteSshRuntime(deps = {}) {
     if (!state) return { profileId, status: "idle" };
     state.connectionGeneration += 1;
     if (state.serializedTransport) {
-      if (transportCoordinator && typeof transportCoordinator.recordDisconnectIntent === "function") {
+      if (
+        transportCoordinator &&
+        typeof transportCoordinator.recordDisconnectIntent === "function"
+      ) {
         transportCoordinator.recordDisconnectIntent(profileId);
       }
       state.stopped = true;
@@ -2592,7 +2845,9 @@ function createRemoteSshRuntime(deps = {}) {
       state.backoffTimer = null;
       closeProfileIngress(state);
       if (state.sshChild && state.sshChild.stdin) {
-        try { state.sshChild.stdin.end(); } catch {}
+        try {
+          state.sshChild.stdin.end();
+        } catch {}
       } else if (!state.sshChild) {
         releaseSerializedContextIfIdle(state);
       }
@@ -2713,7 +2968,9 @@ function createRemoteSshRuntime(deps = {}) {
     if (!state) return;
     state.ingressStartGeneration += 1;
     if (state.ingress && typeof state.ingress.close === "function") {
-      try { state.ingress.close(); } catch {}
+      try {
+        state.ingress.close();
+      } catch {}
     }
     state.ingress = null;
   }

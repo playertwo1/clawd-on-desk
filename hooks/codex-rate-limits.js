@@ -64,9 +64,14 @@ function convertCodexRateLimitsPayload(rateLimits, nowMs, capturedAt) {
     // settings written by earlier builds, but the assignment follows the
     // reported duration. Missing window_minutes falls back to the legacy
     // primary/secondary mapping.
-    let field = Number.isFinite(windowMinutes) && windowMinutes > 0
-      ? (windowMinutes >= LONG_WINDOW_THRESHOLD_MINUTES ? "codexWeekly" : "codexFiveHour")
-      : (key === "primary" ? "codexFiveHour" : "codexWeekly");
+    let field =
+      Number.isFinite(windowMinutes) && windowMinutes > 0
+        ? windowMinutes >= LONG_WINDOW_THRESHOLD_MINUTES
+          ? "codexWeekly"
+          : "codexFiveHour"
+        : key === "primary"
+          ? "codexFiveHour"
+          : "codexWeekly";
     // Defensive collision handling for an unusual two-window payload whose
     // durations land on the same side of the threshold: keep both buckets
     // rather than silently overwriting one.
@@ -150,7 +155,8 @@ function resolveCodexRateLimitProvider(rateLimits, options = {}) {
 }
 
 function resolveCodexRateLimitReport(payload, options = {}) {
-  const rateLimits = payload && typeof payload.rate_limits === "object" ? payload.rate_limits : null;
+  const rateLimits =
+    payload && typeof payload.rate_limits === "object" ? payload.rate_limits : null;
   if (!rateLimits) return null;
   const providerKey = resolveCodexRateLimitProvider(rateLimits, options);
   if (!providerKey) return null;
@@ -171,9 +177,7 @@ function resolveCodexRateLimitReport(payload, options = {}) {
 // never be discarded before routing.
 function resolveCodexRateLimitQuota(payload, options = {}) {
   const report = resolveCodexRateLimitReport(payload, options);
-  return report && report.providerKey === CODEX_MAIN_QUOTA_PROVIDER
-    ? report.quota
-    : null;
+  return report && report.providerKey === CODEX_MAIN_QUOTA_PROVIDER ? report.quota : null;
 }
 
 // Freshness gate for the rollout line's own envelope timestamp.

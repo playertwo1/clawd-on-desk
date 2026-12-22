@@ -13,7 +13,8 @@
 // app-level, and if it exits between the lookup and `open` the system may
 // still relaunch it.
 // This is app activation, not conversation selection or permission to paste.
-const pid = value => Number.isSafeInteger(Number(value)) && Number(value) > 1 ? Number(value) : null;
+const pid = (value) =>
+  Number.isSafeInteger(Number(value)) && Number(value) > 1 ? Number(value) : null;
 const { posix, win32 } = require("node:path");
 const fs = require("node:fs");
 
@@ -125,11 +126,19 @@ $confirmed = $target -ne [IntPtr]::Zero -and [WinFocus]::GetForegroundWindow() -
 function macCodexProcessTarget(sourcePid, text) {
   const processes = new Map();
   for (const line of String(text || "").split(/\r?\n/)) {
-    const match = line.match(/^\s*(\d+)\s+(\d+)\s+((\w{3}\s+\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+))$/);
+    const match = line.match(
+      /^\s*(\d+)\s+(\d+)\s+((\w{3}\s+\w{3}\s+\d{1,2}\s+\d{2}:\d{2}:\d{2}\s+\d{4})\s+(.+))$/
+    );
     if (!match) continue;
     const started = Date.parse(match[4]);
     if (!Number.isFinite(started)) continue;
-    processes.set(Number(match[1]), { pid: Number(match[1]), parent: Number(match[2]), identity: match[3], started, image: match[5] });
+    processes.set(Number(match[1]), {
+      pid: Number(match[1]),
+      parent: Number(match[2]),
+      identity: match[3],
+      started,
+      image: match[5],
+    });
   }
   const source = processes.get(pid(sourcePid));
   const target = source && processes.get(source.parent);
@@ -137,42 +146,66 @@ function macCodexProcessTarget(sourcePid, text) {
   // Use the GUI's outermost bundle, not the app-server's innermost helper.
   // The GUI must be a direct Contents/MacOS executable of that outer bundle;
   // a nested helper process cannot authorize activating a different ancestor.
-  const validImage = image => image.startsWith("/") && posix.normalize(image) === image
-    && !/[\0\r\n]/.test(image);
+  const validImage = (image) =>
+    image.startsWith("/") && posix.normalize(image) === image && !/[\0\r\n]/.test(image);
   if (!validImage(source.image) || !validImage(target.image)) return null;
   const bundleEnd = target.image.indexOf(".app/");
   if (bundleEnd < 1) return null;
   const bundlePath = target.image.slice(0, bundleEnd + 4);
   const guiPrefix = `${bundlePath}/Contents/MacOS/`;
   const guiExecutable = target.image.slice(guiPrefix.length);
-  if (!target.image.startsWith(guiPrefix) || !guiExecutable || guiExecutable.includes("/")) return null;
+  if (!target.image.startsWith(guiPrefix) || !guiExecutable || guiExecutable.includes("/"))
+    return null;
   // Keep the bundled codex image requirement without hard-coding the app name
   // or helper layout. Both Resources/codex and Resources/.../CodexCLI.app/
   // Contents/MacOS/codex are valid; a CLI outside this bundle is not.
-  if (!source.image.startsWith(`${bundlePath}/Contents/Resources/`)
-      || posix.basename(source.image) !== "codex") return null;
+  if (
+    !source.image.startsWith(`${bundlePath}/Contents/Resources/`) ||
+    posix.basename(source.image) !== "codex"
+  )
+    return null;
   return { source, target, bundlePath };
 }
 
 function focusProcessAppWindow(request, { execFile, platform, windowsActivationCode = "" }) {
   const source = pid(request && request.sourcePid);
   if (!source) return Promise.resolve({ confirmed: false, reason: "no-source-pid" });
-  const run = (bin, args, options = {}) => new Promise(resolve => {
-    try { execFile(bin, args, { timeout: 5000, maxBuffer: 256 * 1024, windowsHide: true, encoding: "utf8", ...options },
-      (error, stdout) => resolve({ error, stdout: String(stdout || "") })); }
-    catch (error) { resolve({ error, stdout: "" }); }
-  });
+  const run = (bin, args, options = {}) =>
+    new Promise((resolve) => {
+      try {
+        execFile(
+          bin,
+          args,
+          { timeout: 5000, maxBuffer: 256 * 1024, windowsHide: true, encoding: "utf8", ...options },
+          (error, stdout) => resolve({ error, stdout: String(stdout || "") })
+        );
+      } catch (error) {
+        resolve({ error, stdout: "" });
+      }
+    });
   if (platform === "win32") {
-    return run("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", windowsActivationCode + windowsProcessAppScript(source)])
-      .then(result => {
-        if (result.error) return { confirmed: false, reason: "process-focus-failed" };
-        try { const value = JSON.parse(result.stdout.trim()); return { confirmed: value.confirmed === true, reason: value.reason }; }
-        catch { return { confirmed: false, reason: "process-focus-unconfirmed" }; }
-      });
+    return run("powershell.exe", [
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      windowsActivationCode + windowsProcessAppScript(source),
+    ]).then((result) => {
+      if (result.error) return { confirmed: false, reason: "process-focus-failed" };
+      try {
+        const value = JSON.parse(result.stdout.trim());
+        return { confirmed: value.confirmed === true, reason: value.reason };
+      } catch {
+        return { confirmed: false, reason: "process-focus-unconfirmed" };
+      }
+    });
   }
   // No verified Linux Codex Desktop executable/bundle contract is available.
-  if (platform !== "darwin") return Promise.resolve({ confirmed: false, reason: "unsupported-platform" });
-  return run("ps", ["-ww", "-axo", "pid=,ppid=,lstart=,comm="], { timeout: 1000, env: { ...process.env, LC_ALL: "C" } }).then(async result => {
+  if (platform !== "darwin")
+    return Promise.resolve({ confirmed: false, reason: "unsupported-platform" });
+  return run("ps", ["-ww", "-axo", "pid=,ppid=,lstart=,comm="], {
+    timeout: 1000,
+    env: { ...process.env, LC_ALL: "C" },
+  }).then(async (result) => {
     if (result.error) return { confirmed: false, reason: "process-query-failed" };
     // Darwin's ordinary resolver anchors sourcePid at the GUI, while agentPid
     // identifies its app-server. Keep those metadata semantics unchanged and
@@ -184,18 +217,29 @@ function focusProcessAppWindow(request, { execFile, platform, windowsActivationC
     }
     // Recheck birth identities, images and the direct parent relationship
     // immediately before activation. Never turn a changed PID into a launcher.
-    const fresh = await run("ps", ["-ww", "-axo", "pid=,ppid=,lstart=,comm="], { timeout: 1000, env: { ...process.env, LC_ALL: "C" } });
+    const fresh = await run("ps", ["-ww", "-axo", "pid=,ppid=,lstart=,comm="], {
+      timeout: 1000,
+      env: { ...process.env, LC_ALL: "C" },
+    });
     if (fresh.error) return { confirmed: false, reason: "process-query-failed" };
     const current = macCodexProcessTarget(server, fresh.stdout);
     const same = (a, b) => a.pid === b.pid && a.parent === b.parent && a.identity === b.identity;
-    if (!current || !same(proof.source, current.source) || !same(proof.target, current.target)
-        || current.bundlePath !== proof.bundlePath) return { confirmed: false, reason: "process-changed" };
+    if (
+      !current ||
+      !same(proof.source, current.source) ||
+      !same(proof.target, current.target) ||
+      current.bundlePath !== proof.bundlePath
+    )
+      return { confirmed: false, reason: "process-changed" };
     // LaunchServices restores minimized windows and avoids System Events'
     // Automation consent requirement. Pass the verified absolute bundle as
     // one argv value; no shell, application-name lookup, URI or paste fallback.
     const activated = await run("/usr/bin/open", [current.bundlePath]);
-    return { confirmed: false, submitted: !activated.error,
-      reason: activated.error ? "process-focus-failed" : "app-activation-submitted" };
+    return {
+      confirmed: false,
+      submitted: !activated.error,
+      reason: activated.error ? "process-focus-failed" : "app-activation-submitted",
+    };
   });
 }
 
@@ -211,8 +255,10 @@ function codeBuddyBundlePathFromImage(image) {
 
 function isCodeBuddyProduct(product) {
   if (!product || typeof product !== "object" || Array.isArray(product)) return false;
-  return ["urlProtocol", "applicationName", "nameShort", "nameLong"].some((field) =>
-    typeof product[field] === "string" && product[field].toLowerCase().includes("codebuddy"));
+  return ["urlProtocol", "applicationName", "nameShort", "nameLong"].some(
+    (field) =>
+      typeof product[field] === "string" && product[field].toLowerCase().includes("codebuddy")
+  );
 }
 
 async function statOrNull(fsApi, filePath) {
@@ -252,10 +298,12 @@ async function inspectCodeBuddyApp(appPath, appRoot, pathApi, fsApi) {
   const productMtimeMs = productStat ? productStat.mtimeMs : null;
   const mainMtimeMs = mainStat ? mainStat.mtimeMs : null;
   const cached = codeBuddyRouteCache.get(appPath);
-  if (cached
-    && cached.productMtimeMs === productMtimeMs
-    && cached.mainMtimeMs === mainMtimeMs
-    && cached.urlProtocol === urlProtocol) {
+  if (
+    cached &&
+    cached.productMtimeMs === productMtimeMs &&
+    cached.mainMtimeMs === mainMtimeMs &&
+    cached.urlProtocol === urlProtocol
+  ) {
     return { bundlePath: appPath, urlScheme: cached.urlScheme };
   }
 
@@ -276,7 +324,12 @@ async function inspectCodeBuddyApp(appPath, appRoot, pathApi, fsApi) {
 }
 
 function inspectCodeBuddyBundle(bundlePath, fsApi) {
-  return inspectCodeBuddyApp(bundlePath, posix.join(bundlePath, "Contents", "Resources", "app"), posix, fsApi);
+  return inspectCodeBuddyApp(
+    bundlePath,
+    posix.join(bundlePath, "Contents", "Resources", "app"),
+    posix,
+    fsApi
+  );
 }
 
 // Find the running CodeBuddy app that owns this session's process chain. The
@@ -287,9 +340,12 @@ function findCodeBuddyMacApp(pids, { execFile, fs: fsApi = fs } = {}) {
   if (!candidates.length) return Promise.resolve(null);
   const output = new Promise((resolve) => {
     try {
-      execFile("ps", ["-ww", "-o", "pid=,comm=", "-p", candidates.join(",")],
+      execFile(
+        "ps",
+        ["-ww", "-o", "pid=,comm=", "-p", candidates.join(",")],
         { timeout: 1000, encoding: "utf8", env: { ...process.env, LC_ALL: "C" } },
-        (_error, stdout) => resolve(stdout));
+        (_error, stdout) => resolve(stdout)
+      );
     } catch {
       resolve(null);
     }
@@ -314,7 +370,8 @@ function findCodeBuddyMacApp(pids, { execFile, fs: fsApi = fs } = {}) {
   });
 }
 
-const CODEBUDDY_HARNESS_IMAGE_RE = /^(.+)\\resources\\app\\extensions\\(?:.+\\)?agent-harness\.exe$/i;
+const CODEBUDDY_HARNESS_IMAGE_RE =
+  /^(.+)\\resources\\app\\extensions\\(?:.+\\)?agent-harness\.exe$/i;
 
 // Accept only a normalized, drive-rooted path to an .exe. The in-process Win32
 // query supplies these images; Get-Process is only the fallback. The IDE's
@@ -323,7 +380,8 @@ const CODEBUDDY_HARNESS_IMAGE_RE = /^(.+)\\resources\\app\\extensions\\(?:.+\\)?
 // directory, which the product.json check then filters like macOS does.
 function codeBuddyWindowsAppDirFromImage(image) {
   const text = typeof image === "string" ? image.trim() : "";
-  if (!/^[A-Za-z]:\\/.test(text) || win32.normalize(text) !== text || /[\0\r\n\t]/.test(text)) return null;
+  if (!/^[A-Za-z]:\\/.test(text) || win32.normalize(text) !== text || /[\0\r\n\t]/.test(text))
+    return null;
   if (!/\.exe$/i.test(text)) return null;
   const harness = text.match(CODEBUDDY_HARNESS_IMAGE_RE);
   if (harness) return harness[1];
@@ -355,8 +413,12 @@ function createWindowsImagePathReader({ koffi } = {}) {
   try {
     const ffi = koffi || require("koffi");
     const kernel32 = ffi.load("kernel32.dll");
-    OpenProcess = kernel32.func("void * __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)");
-    QueryFullProcessImageNameW = kernel32.func("bool __stdcall QueryFullProcessImageNameW(void *hProcess, uint32 dwFlags, _Out_ uint16_t *lpExeName, _Inout_ uint32 *lpdwSize)");
+    OpenProcess = kernel32.func(
+      "void * __stdcall OpenProcess(uint32 dwDesiredAccess, bool bInheritHandle, uint32 dwProcessId)"
+    );
+    QueryFullProcessImageNameW = kernel32.func(
+      "bool __stdcall QueryFullProcessImageNameW(void *hProcess, uint32 dwFlags, _Out_ uint16_t *lpExeName, _Inout_ uint32 *lpdwSize)"
+    );
     CloseHandle = kernel32.func("bool __stdcall CloseHandle(void *hObject)");
   } catch {
     return null;
@@ -379,7 +441,11 @@ function createWindowsImagePathReader({ koffi } = {}) {
       return null;
     } finally {
       if (handle) {
-        try { CloseHandle(handle); } catch { /* best effort */ }
+        try {
+          CloseHandle(handle);
+        } catch {
+          /* best effort */
+        }
       }
     }
   };
@@ -390,7 +456,8 @@ let defaultWindowsImagePathReader;
 // in which case the lookup falls back to one Get-Process call.
 function getWindowsImagePathReader() {
   if (defaultWindowsImagePathReader === undefined) {
-    defaultWindowsImagePathReader = process.platform === "win32" ? createWindowsImagePathReader() : null;
+    defaultWindowsImagePathReader =
+      process.platform === "win32" ? createWindowsImagePathReader() : null;
   }
   return defaultWindowsImagePathReader;
 }
@@ -398,9 +465,12 @@ function getWindowsImagePathReader() {
 function queryWindowsImagesWithPowerShell(candidates, execFile) {
   return new Promise((resolve) => {
     try {
-      execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", windowsCodeBuddyProcessScript(candidates)],
+      execFile(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-Command", windowsCodeBuddyProcessScript(candidates)],
         { timeout: 3000, windowsHide: true, encoding: "utf8", maxBuffer: 64 * 1024 },
-        (_error, stdout) => resolve(stdout));
+        (_error, stdout) => resolve(stdout)
+      );
     } catch {
       resolve(null);
     }
@@ -422,24 +492,34 @@ function queryWindowsImagesWithPowerShell(candidates, execFile) {
 function findCodeBuddyWindowsApp(pids, { execFile, fs: fsApi = fs, readImagePath = null } = {}) {
   const candidates = (Array.isArray(pids) ? pids : []).map(pid).filter(Boolean);
   if (!candidates.length) return Promise.resolve(null);
-  const images = typeof readImagePath === "function"
-    ? Promise.resolve().then(() => {
-      const imageByPid = new Map();
-      for (const candidatePid of candidates) {
-        let image = null;
-        try { image = readImagePath(candidatePid); } catch { image = null; }
-        if (typeof image === "string" && image) imageByPid.set(candidatePid, image);
-      }
-      return imageByPid;
-    })
-    : queryWindowsImagesWithPowerShell(candidates, execFile);
+  const images =
+    typeof readImagePath === "function"
+      ? Promise.resolve().then(() => {
+          const imageByPid = new Map();
+          for (const candidatePid of candidates) {
+            let image = null;
+            try {
+              image = readImagePath(candidatePid);
+            } catch {
+              image = null;
+            }
+            if (typeof image === "string" && image) imageByPid.set(candidatePid, image);
+          }
+          return imageByPid;
+        })
+      : queryWindowsImagesWithPowerShell(candidates, execFile);
   return images.then(async (imageByPid) => {
     const seen = new Set();
     for (const candidatePid of candidates) {
       const appDir = codeBuddyWindowsAppDirFromImage(imageByPid.get(candidatePid));
       if (!appDir || seen.has(appDir.toLowerCase())) continue;
       seen.add(appDir.toLowerCase());
-      const info = await inspectCodeBuddyApp(appDir, win32.join(appDir, "resources", "app"), win32, fsApi);
+      const info = await inspectCodeBuddyApp(
+        appDir,
+        win32.join(appDir, "resources", "app"),
+        win32,
+        fsApi
+      );
       if (info) return info;
     }
     return null;
@@ -453,9 +533,11 @@ function openCodeBuddyMacApp(bundlePath, { execFile } = {}) {
   return new Promise((resolve) => {
     try {
       execFile("/usr/bin/open", [bundlePath], { timeout: 3000 }, (error) => {
-        resolve(error
-          ? { confirmed: false, submitted: false, reason: "codebuddy-app-activation-failed" }
-          : { confirmed: false, submitted: true, reason: "codebuddy-app-activation-submitted" });
+        resolve(
+          error
+            ? { confirmed: false, submitted: false, reason: "codebuddy-app-activation-failed" }
+            : { confirmed: false, submitted: true, reason: "codebuddy-app-activation-submitted" }
+        );
       });
     } catch {
       resolve({ confirmed: false, submitted: false, reason: "codebuddy-app-activation-failed" });

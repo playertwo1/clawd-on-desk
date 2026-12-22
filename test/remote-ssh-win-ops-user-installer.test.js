@@ -7,10 +7,11 @@ const os = require("node:os");
 const path = require("node:path");
 
 const { resolveRemoteRuntimeLayout } = require("../src/remote-ssh-layout");
+const { windowsOperation } = require("../src/remote-ssh-win-ops").__test;
 const {
-  windowsOperation,
-} = require("../src/remote-ssh-win-ops").__test;
-const { windowsUserInstallerBudgets, DSH_INSTALLER_TIMEOUT_MS } = require("../src/remote-ssh-win-ops");
+  windowsUserInstallerBudgets,
+  DSH_INSTALLER_TIMEOUT_MS,
+} = require("../src/remote-ssh-win-ops");
 const { __test: deployTest } = require("../src/remote-ssh-deploy");
 const { runRemoteTask } = require("../hooks/dsh-remote-task");
 
@@ -23,7 +24,10 @@ function sentinelLine(extra = {}) {
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-win-user-installer-"));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
-  const layout = resolveRemoteRuntimeLayout({ remoteHome: "C:\\Users\\Tester", runtimeMode: "account-default" });
+  const layout = resolveRemoteRuntimeLayout({
+    remoteHome: "C:\\Users\\Tester",
+    runtimeMode: "account-default",
+  });
   const owner = {
     leaseId: "a".repeat(32),
     installId: "b".repeat(64),
@@ -57,9 +61,13 @@ function fixture(t) {
       const original = target[name];
       if (typeof original !== "function") return original;
       return (file, ...rest) => {
-        const normalized = typeof file === "string" && path.win32.isAbsolute(file) ? local(file) : file;
+        const normalized =
+          typeof file === "string" && path.win32.isAbsolute(file) ? local(file) : file;
         if (name === "renameSync") {
-          const next = typeof rest[0] === "string" && path.win32.isAbsolute(rest[0]) ? local(rest[0]) : rest[0];
+          const next =
+            typeof rest[0] === "string" && path.win32.isAbsolute(rest[0])
+              ? local(rest[0])
+              : rest[0];
           return original(normalized, next, ...rest.slice(1));
         }
         return original(normalized, ...rest);
@@ -70,13 +78,21 @@ function fixture(t) {
     platform: "win32",
     fs: mappedFs,
     path: path.win32,
-    env: { USERDOMAIN: "TESTER", USERNAME: "tester", ...(process.env.PATH ? { PATH: process.env.PATH } : {}) },
+    env: {
+      USERDOMAIN: "TESTER",
+      USERNAME: "tester",
+      ...(process.env.PATH ? { PATH: process.env.PATH } : {}),
+    },
     execPath: "C:\\node\\node.exe",
-    kill: () => { throw Object.assign(new Error("ESRCH"), { code: "ESRCH" }); },
+    kill: () => {
+      throw Object.assign(new Error("ESRCH"), { code: "ESRCH" });
+    },
     delay: async () => {},
     currentIntegrity: () => "medium",
     currentUserSid: () => "S-1-5-21-1-2-3-1001",
-    spawnSync: () => { throw new Error("unexpected spawn"); },
+    spawnSync: () => {
+      throw new Error("unexpected spawn");
+    },
   };
   const baseArgs = {
     owner,
@@ -89,7 +105,10 @@ function fixture(t) {
     transportTimeoutMs: 420000,
   };
   function run(fields = {}) {
-    return windowsOperation({ layout, operation: "runInstallerAsUser", ...baseArgs, ...fields }, deps);
+    return windowsOperation(
+      { layout, operation: "runInstallerAsUser", ...baseArgs, ...fields },
+      deps
+    );
   }
   return { root, layout, owner, expected, local, put, calls, deps, run };
 }
@@ -114,7 +133,9 @@ function installScheduledFake(f, options = {}) {
       assert.match(xml, /<UserId>S-1-5-21-1-2-3-1001<\/UserId>/);
       assert.doesNotMatch(xml, /<UserId>WORKGROUP|<UserId>ruller</);
       assert.match(xml, /<Command>C:\\node\\node\.exe<\/Command>/);
-      const lease = JSON.parse(fs.readFileSync(f.local(path.win32.join(leaseDir, "lease.json")), "utf8"));
+      const lease = JSON.parse(
+        fs.readFileSync(f.local(path.win32.join(leaseDir, "lease.json")), "utf8")
+      );
       assert.equal(lease.taskName, taskName);
       assert.ok(lease.installArgv.includes("--lease-file"));
       assert.ok(lease.installArgv.includes("--lease-owner"));
@@ -133,13 +154,19 @@ function installScheduledFake(f, options = {}) {
           leaseId: state.lease.leaseId,
           status: options.resultStatus || "completed",
           reason: options.resultReason || null,
-          installerExitCode: options.installerExitCode === undefined ? 0 : options.installerExitCode,
-          installerResult: options.installerResult === undefined
-            ? { schemaVersion: 1, status: "ok", operation: "remote-install" }
-            : options.installerResult,
+          installerExitCode:
+            options.installerExitCode === undefined ? 0 : options.installerExitCode,
+          installerResult:
+            options.installerResult === undefined
+              ? { schemaVersion: 1, status: "ok", operation: "remote-install" }
+              : options.installerResult,
         };
         if (options.corruptResult) result.operationId = "e".repeat(32);
-        fs.writeFileSync(f.local(path.win32.join(state.leaseDir, "result.json")), JSON.stringify(result), "utf8");
+        fs.writeFileSync(
+          f.local(path.win32.join(state.leaseDir, "result.json")),
+          JSON.stringify(result),
+          "utf8"
+        );
       }
       return { status: 0, stdout: "SUCCESS", stderr: "" };
     }
@@ -158,11 +185,13 @@ test("DSH remote: installer runs directly under a Medium token with its explicit
     f.calls.push({ command, argv, options });
     assert.equal(command, "C:\\node\\node.exe");
     assert.deepEqual(argv, [
-    path.win32.join(f.layout.claudeHooksDir, "dsh-install.js"),
-    "--remote",
-    "--lease-file", path.win32.join(f.layout.deployLockDir, "owner"),
-    "--lease-owner", f.owner.leaseId,
-  ]);
+      path.win32.join(f.layout.claudeHooksDir, "dsh-install.js"),
+      "--remote",
+      "--lease-file",
+      path.win32.join(f.layout.deployLockDir, "owner"),
+      "--lease-owner",
+      f.owner.leaseId,
+    ]);
     assert.equal(options.timeout, 1234);
     return { status: 0, stdout: sentinelLine(), stderr: "" };
   };
@@ -183,10 +212,9 @@ test("DSH remote: both executor paths bind the same explicit DSH_HOME", async (t
   };
   const result = await direct.run({ dshHome: "C:\\Users\\Tester\\custom-dsh" });
   assert.equal(result.ok, true);
-  await assert.rejects(
-    direct.run({ dshHome: "C:\\Users\\Tester\\.dsh" }),
-    { reason: "dsh_home_mismatch" },
-  );
+  await assert.rejects(direct.run({ dshHome: "C:\\Users\\Tester\\.dsh" }), {
+    reason: "dsh_home_mismatch",
+  });
 
   const scheduled = fixture(t);
   scheduled.deps.currentIntegrity = () => "high";
@@ -227,7 +255,11 @@ test("DSH remote: installer uses a one-shot limited scheduled task under a High 
   assert.equal(result.installerResult.status, "ok");
   assert.equal(state.creates, 1);
   assert.equal(state.deletes, 1, "the task must be deleted even on success");
-  assert.equal(fs.existsSync(f.local(state.leaseDir)), false, "a completed lease directory is cleaned up");
+  assert.equal(
+    fs.existsSync(f.local(state.leaseDir)),
+    false,
+    "a completed lease directory is cleaned up"
+  );
 });
 
 test("DSH remote: task XML uses the current user SID even in a workgroup session", async (t) => {
@@ -272,7 +304,10 @@ test("DSH remote: installer keeps the lease when the scheduled-task result goes 
   const f = fixture(t);
   f.deps.currentIntegrity = () => "high";
   let clock = 1000;
-  const now = () => { clock += 100000; return clock; };
+  const now = () => {
+    clock += 100000;
+    return clock;
+  };
   const state = installScheduledFake(f, { writeResult: false });
   await assert.rejects(f.run({ now }), { reason: "installer_result_unknown" });
   assert.equal(state.deletes, 1, "the task definition is still deleted");
@@ -297,7 +332,10 @@ test("DSH remote: installer keeps the lease on a mismatched or incomplete result
 test("DSH remote: installer surfaces a refused executor without running the installer", async (t) => {
   const f = fixture(t);
   f.deps.currentIntegrity = () => "high";
-  const state = installScheduledFake(f, { resultStatus: "refused", resultReason: "user_sid_mismatch" });
+  const state = installScheduledFake(f, {
+    resultStatus: "refused",
+    resultReason: "user_sid_mismatch",
+  });
   await assert.rejects(f.run(), { reason: "user_sid_mismatch" });
   assert.equal(state.deletes, 1);
   assert.equal(fs.existsSync(f.local(state.leaseDir)), false);
@@ -350,7 +388,7 @@ test("DSH remote: entry refusal identity reaches the executor as a specific reas
       assert.equal(refused.leaseId, lease.leaseId);
       fs.writeFileSync(
         f.local(path.win32.join(state.leaseDir, "result.json")),
-        JSON.stringify(refused),
+        JSON.stringify(refused)
       );
       return { status: 0, stdout: "SUCCESS", stderr: "" };
     }
@@ -399,7 +437,11 @@ test("DSH remote: executor treats corrupt result JSON as unknown and keeps the l
   const base = f.deps.spawnSync;
   f.deps.spawnSync = (command, argv) => {
     if (command === "schtasks" && argv[0] === "/run") {
-      fs.writeFileSync(f.local(path.win32.join(state.leaseDir, "result.json")), "{not json", "utf8");
+      fs.writeFileSync(
+        f.local(path.win32.join(state.leaseDir, "result.json")),
+        "{not json",
+        "utf8"
+      );
       return { status: 0, stdout: "SUCCESS", stderr: "" };
     }
     return base(command, argv);
@@ -442,8 +484,18 @@ test("DSH remote: incomplete completed results are all unknown", async (t) => {
 });
 
 test("DSH remote: deploy transport uses the new operation budget and leaves old installers alone", async (t) => {
-  const layout = resolveRemoteRuntimeLayout({ remoteHome: "C:\\Users\\Tester", runtimeMode: "account-default" });
-  const owner = { leaseId: "a".repeat(32), installId: "b".repeat(64), profileId: "p1", runtimeKey: layout.runtimeKey, layoutVersion: 1, acquiredAt: 100 };
+  const layout = resolveRemoteRuntimeLayout({
+    remoteHome: "C:\\Users\\Tester",
+    runtimeMode: "account-default",
+  });
+  const owner = {
+    leaseId: "a".repeat(32),
+    installId: "b".repeat(64),
+    profileId: "p1",
+    runtimeKey: layout.runtimeKey,
+    layoutVersion: 1,
+    acquiredAt: 100,
+  };
   const execPath = "C:\\Node\\node.exe";
   async function call(operation, installerTimeoutMs, timeoutMs) {
     let captured = null;

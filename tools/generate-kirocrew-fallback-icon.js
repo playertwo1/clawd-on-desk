@@ -24,10 +24,10 @@ const SIZE = 64;
 const CENTER = (SIZE - 1) / 2;
 // Rounded-square tile (the "gateway") with a square hole punched out, so the
 // mark reads as a bracket/portal rather than a solid blob.
-const OUTER_HALF = 22;      // half-extent of the outer rounded square
-const OUTER_RADIUS = 9;     // corner radius of the outer square
-const INNER_HALF = 11;      // half-extent of the punched-out hole
-const INNER_RADIUS = 5;     // corner radius of the hole
+const OUTER_HALF = 22; // half-extent of the outer rounded square
+const OUTER_RADIUS = 9; // corner radius of the outer square
+const INNER_HALF = 11; // half-extent of the punched-out hole
+const INNER_RADIUS = 5; // corner radius of the hole
 const DARK = [26, 26, 30, 255];
 const LIGHT = [236, 236, 240, 255];
 
@@ -35,7 +35,7 @@ const CRC_TABLE = (() => {
   const table = new Uint32Array(256);
   for (let n = 0; n < 256; n += 1) {
     let c = n;
-    for (let k = 0; k < 8; k += 1) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+    for (let k = 0; k < 8; k += 1) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
     table[n] = c >>> 0;
   }
   return table;

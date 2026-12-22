@@ -125,9 +125,10 @@ function isPlainObject(value) {
 // absence: that would let Uninstall report a live plugin as removed.
 function lstatState(fsImpl, targetPath) {
   try {
-    const stat = typeof fsImpl.lstatSync === "function"
-      ? fsImpl.lstatSync(targetPath)
-      : fsImpl.statSync(targetPath);
+    const stat =
+      typeof fsImpl.lstatSync === "function"
+        ? fsImpl.lstatSync(targetPath)
+        : fsImpl.statSync(targetPath);
     return { kind: "present", stat };
   } catch (err) {
     if (err && (err.code === "ENOENT" || err.code === "ENOTDIR")) return { kind: "missing" };
@@ -144,7 +145,8 @@ function isSymlinkStat(stat) {
 // empty, so the fail-closed rules still apply to it.
 function isEmptyDirectory(fsImpl, targetPath) {
   const state = lstatState(fsImpl, targetPath);
-  if (state.kind !== "present" || isSymlinkStat(state.stat) || !state.stat.isDirectory()) return false;
+  if (state.kind !== "present" || isSymlinkStat(state.stat) || !state.stat.isDirectory())
+    return false;
   if (typeof fsImpl.readdirSync !== "function") return false;
   try {
     return fsImpl.readdirSync(targetPath).length === 0;
@@ -163,16 +165,20 @@ function buildOwnerMarker() {
 }
 
 function isOwnerMarker(value) {
-  return isPlainObject(value)
-    && value.app === "clawd-on-desk"
-    && value.integration === "minimax"
-    && value.managed === true;
+  return (
+    isPlainObject(value) &&
+    value.app === "clawd-on-desk" &&
+    value.integration === "minimax" &&
+    value.managed === true
+  );
 }
 
 function isAbsoluteCommandPath(value) {
-  return typeof value === "string"
-    && value.length > 0
-    && (path.posix.isAbsolute(value) || path.win32.isAbsolute(value));
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    (path.posix.isAbsolute(value) || path.win32.isAbsolute(value))
+  );
 }
 
 function isHookScriptArg(value) {
@@ -187,7 +193,8 @@ function isHookScriptArg(value) {
 function clawdHookCommands(doc) {
   const commands = [];
   for (const handler of collectHookHandlers(doc)) {
-    if (Array.isArray(handler.args) && isHookScriptArg(handler.args[0])) commands.push(handler.command);
+    if (Array.isArray(handler.args) && isHookScriptArg(handler.args[0]))
+      commands.push(handler.command);
   }
   return commands;
 }
@@ -220,9 +227,14 @@ function collectHookHandlers(doc) {
 // over-reports on purpose — it is never an ownership signal; ownership stays
 // the marker file alone.
 function documentReferencesClawdHook(doc) {
-  const mentions = (value) => typeof value === "string" && value.toLowerCase().includes(MARKER.toLowerCase());
+  const mentions = (value) =>
+    typeof value === "string" && value.toLowerCase().includes(MARKER.toLowerCase());
   for (const handler of collectHookHandlers(doc)) {
-    if (mentions(handler.command) || mentions(handler.commandWindows) || mentions(handler.command_windows)) {
+    if (
+      mentions(handler.command) ||
+      mentions(handler.commandWindows) ||
+      mentions(handler.command_windows)
+    ) {
       return true;
     }
     if (Array.isArray(handler.args) && handler.args.some(mentions)) return true;
@@ -268,7 +280,8 @@ function readOwnership(pluginRoot, fsImpl) {
     return { owned: false, reason: "unreadable-owner-marker" };
   }
   if (!isOwnerMarker(marker)) return { owned: false, reason: "foreign-owner-marker" };
-  if (marker.version !== OWNER_MARKER_VERSION) return { owned: false, reason: "unsupported-owner-marker-version" };
+  if (marker.version !== OWNER_MARKER_VERSION)
+    return { owned: false, reason: "unsupported-owner-marker-version" };
   return { owned: true };
 }
 
@@ -309,7 +322,8 @@ function declaredHookEntries(declared) {
 function readContainedJson(f, root, relative) {
   if (typeof relative !== "string" || !relative) return { kind: "unknown" };
   if (relative.includes("\0")) return { kind: "unknown" };
-  if (path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative)) return { kind: "unknown" };
+  if (path.posix.isAbsolute(relative) || path.win32.isAbsolute(relative))
+    return { kind: "unknown" };
   // MiniMax's own resolver (kHe) splits on both separators before path.resolve,
   // so `hooks\other.json` means hooks/other.json on every platform. Match that
   // instead of letting POSIX treat the backslash as a literal name character.
@@ -357,7 +371,11 @@ function hooksReferenceClawdHook(pluginRoot, fsImpl) {
 
   // Manifest formats Clawd does not model could still declare a hook document
   // that runs our script, so their presence reads as unknown rather than "no".
-  for (const manifestRelative of ["plugin.json", ".minimax-plugin/plugin.json", ".codex-plugin/plugin.json"]) {
+  for (const manifestRelative of [
+    "plugin.json",
+    ".minimax-plugin/plugin.json",
+    ".codex-plugin/plugin.json",
+  ]) {
     if (lstatState(f, path.join(pluginRoot, manifestRelative)).kind !== "missing") unknown = true;
   }
 
@@ -406,7 +424,12 @@ function desiredHooksDocument(hookScript, nodeBin) {
   // One group per event, matcher omitted (matches everything), exec-form
   // args so the command is spawned directly without a shell — identical
   // behavior on Windows/macOS/Linux and no quoting around paths with spaces.
-  const handler = { type: "command", command: nodeBin, args: [hookScript], timeout: HOOK_TIMEOUT_SECONDS };
+  const handler = {
+    type: "command",
+    command: nodeBin,
+    args: [hookScript],
+    timeout: HOOK_TIMEOUT_SECONDS,
+  };
   const hooks = {};
   for (const event of MINIMAX_HOOK_EVENTS) {
     hooks[event] = [{ hooks: [handler] }];
@@ -454,7 +477,11 @@ function probeNodeBinary(nodePath) {
       timeout: NODE_PROBE_TIMEOUT_MS,
       windowsHide: true,
     });
-    return !result.error && result.status === 0 && /^v\d+\.\d+\.\d+/.test(String(result.stdout || "").trim());
+    return (
+      !result.error &&
+      result.status === 0 &&
+      /^v\d+\.\d+\.\d+/.test(String(result.stdout || "").trim())
+    );
   } catch {
     return false;
   }
@@ -468,7 +495,8 @@ function probeNodeBinary(nodePath) {
 // Dock has no node on its PATH, so a bare "node" silently disables every hook.
 // Installer and Doctor share this so they never disagree.
 function resolveDesiredNodeBin(options = {}) {
-  const detect = typeof options.resolveNodeBin === "function" ? options.resolveNodeBin : resolveNodeBin;
+  const detect =
+    typeof options.resolveNodeBin === "function" ? options.resolveNodeBin : resolveNodeBin;
   const resolved = options.nodeBin !== undefined ? options.nodeBin : detect();
   if (resolved) return resolved;
   const recorded = recordedNodeBin(options.existingHooks);
@@ -487,7 +515,10 @@ function readJsonOrUndefined(filePath) {
 }
 
 function uniqueWorkPath(parent, prefix) {
-  return path.join(parent, `${prefix}${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+  return path.join(
+    parent,
+    `${prefix}${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`
+  );
 }
 
 // rename never merges and never replaces anything with content: POSIX
@@ -520,7 +551,11 @@ function publishFreshPlugin(pluginRoot, workParent, desired, writeJson) {
     writeJson(path.join(staging, "hooks", "hooks.json"), desired.hooks);
     publishDirectory(staging, pluginRoot);
   } catch (err) {
-    try { fs.rmSync(staging, { recursive: true, force: true }); } catch { /* best effort */ }
+    try {
+      fs.rmSync(staging, { recursive: true, force: true });
+    } catch {
+      /* best effort */
+    }
     throw err;
   }
 }
@@ -538,13 +573,15 @@ function publishFreshPlugin(pluginRoot, workParent, desired, writeJson) {
  */
 function installMinimaxPlugin(options = {}) {
   const pluginRoot = resolvePluginRoot(options);
-  const writeJson = typeof options.writeJsonAtomic === "function" ? options.writeJsonAtomic : writeJsonAtomic;
+  const writeJson =
+    typeof options.writeJsonAtomic === "function" ? options.writeJsonAtomic : writeJsonAtomic;
 
   // A root that cannot be inspected must not be treated as absent: writing
   // there could race or collide with content Clawd never saw.
   const rootState = lstatState(fs, pluginRoot);
   if (rootState.kind === "error") {
-    const detail = (rootState.error && (rootState.error.code || rootState.error.message)) || rootState.error;
+    const detail =
+      (rootState.error && (rootState.error.code || rootState.error.message)) || rootState.error;
     throw new Error(`Refusing to modify ${pluginRoot}: cannot inspect it (${detail})`);
   }
 
@@ -613,7 +650,9 @@ function installMinimaxPlugin(options = {}) {
   if (!options.silent) {
     console.log(`Clawd MiniMax Code plugin → ${pluginRoot}`);
     console.log(`  Added: ${result.added}, updated: ${result.updated}, skipped: ${result.skipped}`);
-    console.log("  If hooks do not fire, enable the plugin inside MiniMax Code (mcode plugin enable clawd-state@local).");
+    console.log(
+      "  If hooks do not fire, enable the plugin inside MiniMax Code (mcode plugin enable clawd-state@local)."
+    );
   }
   return { ...result, pluginRoot };
 }
@@ -635,8 +674,8 @@ function refusedUninstallResult(pluginRoot, reason) {
       reason,
       registrationRemoved: true,
       warnings: [
-        `${pluginRoot} is not a Clawd plugin (${reason}), so Clawd left it untouched. `
-          + "It does not run Clawd's hook, but Install will refuse to write there until you remove or rename it.",
+        `${pluginRoot} is not a Clawd plugin (${reason}), so Clawd left it untouched. ` +
+          "It does not run Clawd's hook, but Install will refuse to write there until you remove or rename it.",
       ],
     };
   }
@@ -648,9 +687,10 @@ function refusedUninstallResult(pluginRoot, reason) {
     registrationRemoved: runsClawdHook === true ? false : null,
     activeEntryRemaining: runsClawdHook === true ? true : null,
     residualPaths: [pluginRoot],
-    message: `${pluginRoot} ${runsClawdHook === true ? "still runs" : "may still run"} Clawd's MiniMax hook, `
-      + `but Clawd cannot prove it owns that directory (${reason}), so it was left untouched. `
-      + "Delete the directory manually to finish uninstalling.",
+    message:
+      `${pluginRoot} ${runsClawdHook === true ? "still runs" : "may still run"} Clawd's MiniMax hook, ` +
+      `but Clawd cannot prove it owns that directory (${reason}), so it was left untouched. ` +
+      "Delete the directory manually to finish uninstalling.",
   };
 }
 
@@ -665,7 +705,10 @@ function recheckReinstalledAtRoot(pluginRoot, result) {
   const ownership = readOwnership(pluginRoot);
   if (ownership.reason === "empty-directory") return result;
 
-  const residualPaths = [pluginRoot, ...(Array.isArray(result.residualPaths) ? result.residualPaths : [])];
+  const residualPaths = [
+    pluginRoot,
+    ...(Array.isArray(result.residualPaths) ? result.residualPaths : []),
+  ];
 
   if (ownership.owned) {
     return {
@@ -673,9 +716,10 @@ function recheckReinstalledAtRoot(pluginRoot, result) {
       registrationRemoved: false,
       activeEntryRemaining: true,
       residualPaths,
-      message: `Clawd removed the original MiniMax plugin, but a new plugin was installed at ${pluginRoot} `
-        + "before this uninstall returned (possibly by another Clawd instance). It is still registered; "
-        + "close that instance and uninstall again.",
+      message:
+        `Clawd removed the original MiniMax plugin, but a new plugin was installed at ${pluginRoot} ` +
+        "before this uninstall returned (possibly by another Clawd instance). It is still registered; " +
+        "close that instance and uninstall again.",
     };
   }
 
@@ -686,8 +730,9 @@ function recheckReinstalledAtRoot(pluginRoot, result) {
       registrationRemoved: false,
       activeEntryRemaining: true,
       residualPaths,
-      message: `${pluginRoot} still runs Clawd's MiniMax hook but Clawd cannot prove it owns that directory `
-        + `(${ownership.reason}); close the other Clawd instance and uninstall again, or delete it manually.`,
+      message:
+        `${pluginRoot} still runs Clawd's MiniMax hook but Clawd cannot prove it owns that directory ` +
+        `(${ownership.reason}); close the other Clawd instance and uninstall again, or delete it manually.`,
     };
   }
   if (runsClawdHook === null) {
@@ -696,8 +741,9 @@ function recheckReinstalledAtRoot(pluginRoot, result) {
       registrationRemoved: null,
       activeEntryRemaining: null,
       residualPaths,
-      message: `${pluginRoot} may still run Clawd's MiniMax hook and cannot be confirmed removed `
-        + `(${ownership.reason}); inspect it manually before relying on this uninstall.`,
+      message:
+        `${pluginRoot} may still run Clawd's MiniMax hook and cannot be confirmed removed ` +
+        `(${ownership.reason}); inspect it manually before relying on this uninstall.`,
     };
   }
   // Nothing of Clawd's runs there: keep the removal result's own leftovers but
@@ -708,8 +754,8 @@ function recheckReinstalledAtRoot(pluginRoot, result) {
     registrationRemoved: true,
     warnings: [
       ...(Array.isArray(result.warnings) ? result.warnings : []),
-      `${pluginRoot} is not a Clawd plugin (${ownership.reason}), so Clawd left it untouched. `
-        + "It does not run Clawd's hook, but Install will refuse to write there until you remove or rename it.",
+      `${pluginRoot} is not a Clawd plugin (${ownership.reason}), so Clawd left it untouched. ` +
+        "It does not run Clawd's hook, but Install will refuse to write there until you remove or rename it.",
     ],
   };
 }
@@ -741,7 +787,8 @@ function unregisterMinimaxPlugin(options = {}) {
     return { removed: 0, changed: false, pluginRoot, registrationRemoved: true };
   }
   if (rootState.kind === "error") {
-    const detail = (rootState.error && (rootState.error.code || rootState.error.message)) || rootState.error;
+    const detail =
+      (rootState.error && (rootState.error.code || rootState.error.message)) || rootState.error;
     return {
       status: "error",
       message: `Could not inspect ${pluginRoot} (${detail}); Clawd cannot confirm the MiniMax plugin was removed.`,
@@ -761,7 +808,8 @@ function unregisterMinimaxPlugin(options = {}) {
       // later Install (which publishes over it), so the registration is gone.
       return { removed: 0, changed: false, pluginRoot, registrationRemoved: true };
     }
-    if (!options.silent) console.log(`Clawd: ${pluginRoot} is not a Clawd plugin — leaving it untouched`);
+    if (!options.silent)
+      console.log(`Clawd: ${pluginRoot} is not a Clawd plugin — leaving it untouched`);
     return refusedUninstallResult(pluginRoot, ownership.reason);
   }
 
@@ -797,7 +845,7 @@ function unregisterMinimaxPlugin(options = {}) {
     // ours. Report both and claim nothing.
     const residualPaths = [removing];
     if (lstatState(fs, pluginRoot).kind !== "missing") residualPaths.push(pluginRoot);
-    const detail = (restoreError.code || restoreError.message) || restoreError;
+    const detail = restoreError.code || restoreError.message || restoreError;
     return {
       removed: 0,
       changed: true,
@@ -806,15 +854,21 @@ function unregisterMinimaxPlugin(options = {}) {
       registrationRemoved: null,
       activeEntryRemaining: null,
       residualPaths,
-      message: `Clawd moved ${pluginRoot} to ${removing} but could not verify what it moved (${moved.reason}) `
-        + `or move it back (${detail}). Inspect both paths and delete them manually to finish uninstalling.`,
+      message:
+        `Clawd moved ${pluginRoot} to ${removing} but could not verify what it moved (${moved.reason}) ` +
+        `or move it back (${detail}). Inspect both paths and delete them manually to finish uninstalling.`,
     };
   }
   let result;
   try {
     fs.rmSync(removing, { recursive: true, force: true });
     if (!options.silent) console.log(`Clawd MiniMax Code plugin removed: ${pluginRoot}`);
-    result = { removed: MINIMAX_HOOK_EVENTS.length, changed: true, pluginRoot, registrationRemoved: true };
+    result = {
+      removed: MINIMAX_HOOK_EVENTS.length,
+      changed: true,
+      pluginRoot,
+      registrationRemoved: true,
+    };
   } catch (err) {
     // The plugin has left plugins/ already, so MiniMax will not load it and the
     // registration is gone; only the leftover directory needs manual cleanup.
@@ -826,8 +880,8 @@ function unregisterMinimaxPlugin(options = {}) {
       registrationRemoved: true,
       residualPaths: [removing],
       warnings: [
-        `Moved the MiniMax plugin out of ${path.dirname(pluginRoot)}, but could not delete ${removing} (${detail}). `
-          + "MiniMax does not scan that folder; delete it manually.",
+        `Moved the MiniMax plugin out of ${path.dirname(pluginRoot)}, but could not delete ${removing} (${detail}). ` +
+          "MiniMax does not scan that folder; delete it manually.",
       ],
     };
   }

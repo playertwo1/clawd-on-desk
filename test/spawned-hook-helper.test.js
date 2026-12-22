@@ -5,10 +5,7 @@ const assert = require("node:assert");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const {
-  createSpawnedHookHarness,
-  runSpawnedHook,
-} = require("./helpers/spawned-hook");
+const { createSpawnedHookHarness, runSpawnedHook } = require("./helpers/spawned-hook");
 
 const FIXTURE = path.join(__dirname, "fixtures", "spawned-hook", "http-contract.js");
 

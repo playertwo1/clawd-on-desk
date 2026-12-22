@@ -203,51 +203,21 @@
     "states": []
   },
   "states": {
-    "idle": [
-      "cloudling-idle.svg"
-    ],
-    "roam": [
-      "cloudling-mini-crabwalk.svg"
-    ],
-    "yawning": [
-      "cloudling-idle-to-dozing.svg"
-    ],
-    "dozing": [
-      "cloudling-dozing.svg"
-    ],
-    "collapsing": [
-      "cloudling-dozing-to-sleeping.svg"
-    ],
-    "thinking": [
-      "cloudling-thinking.svg"
-    ],
-    "working": [
-      "cloudling-typing.svg"
-    ],
-    "juggling": [
-      "cloudling-juggling.svg"
-    ],
-    "attention": [
-      "cloudling-attention.svg"
-    ],
-    "notification": [
-      "cloudling-notification.svg"
-    ],
-    "error": [
-      "cloudling-error.svg"
-    ],
-    "sweeping": [
-      "cloudling-sweeping.svg"
-    ],
-    "carrying": [
-      "cloudling-carrying.svg"
-    ],
-    "sleeping": [
-      "cloudling-sleeping.svg"
-    ],
-    "waking": [
-      "cloudling-sleeping-to-idle.svg"
-    ]
+    "idle": ["cloudling-idle.svg"],
+    "roam": ["cloudling-mini-crabwalk.svg"],
+    "yawning": ["cloudling-idle-to-dozing.svg"],
+    "dozing": ["cloudling-dozing.svg"],
+    "collapsing": ["cloudling-dozing-to-sleeping.svg"],
+    "thinking": ["cloudling-thinking.svg"],
+    "working": ["cloudling-typing.svg"],
+    "juggling": ["cloudling-juggling.svg"],
+    "attention": ["cloudling-attention.svg"],
+    "notification": ["cloudling-notification.svg"],
+    "error": ["cloudling-error.svg"],
+    "sweeping": ["cloudling-sweeping.svg"],
+    "carrying": ["cloudling-carrying.svg"],
+    "sleeping": ["cloudling-sleeping.svg"],
+    "waking": ["cloudling-sleeping-to-idle.svg"]
   },
   "sleepSequence": {
     "mode": "full"
@@ -379,33 +349,15 @@
       "height": 48
     },
     "states": {
-      "mini-idle": [
-        "cloudling-mini-idle.svg"
-      ],
-      "mini-alert": [
-        "cloudling-mini-alert.svg"
-      ],
-      "mini-happy": [
-        "cloudling-mini-happy.svg"
-      ],
-      "mini-enter": [
-        "cloudling-mini-enter-roll-in.svg"
-      ],
-      "mini-peek": [
-        "cloudling-mini-peek.svg"
-      ],
-      "mini-working": [
-        "cloudling-mini-typing.svg"
-      ],
-      "mini-crabwalk": [
-        "cloudling-mini-crabwalk.svg"
-      ],
-      "mini-enter-sleep": [
-        "cloudling-mini-enter-sleep.svg"
-      ],
-      "mini-sleep": [
-        "cloudling-mini-sleep.svg"
-      ]
+      "mini-idle": ["cloudling-mini-idle.svg"],
+      "mini-alert": ["cloudling-mini-alert.svg"],
+      "mini-happy": ["cloudling-mini-happy.svg"],
+      "mini-enter": ["cloudling-mini-enter-roll-in.svg"],
+      "mini-peek": ["cloudling-mini-peek.svg"],
+      "mini-working": ["cloudling-mini-typing.svg"],
+      "mini-crabwalk": ["cloudling-mini-crabwalk.svg"],
+      "mini-enter-sleep": ["cloudling-mini-enter-sleep.svg"],
+      "mini-sleep": ["cloudling-mini-sleep.svg"]
     },
     "timings": {
       "minDisplay": {

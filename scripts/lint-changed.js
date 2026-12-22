@@ -22,16 +22,19 @@ function refExists(ref) {
 
 function parseArgs(argv) {
   let since = null;
+  let staged = false;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
-    if (arg.startsWith("--since=")) {
+    if (arg === "--staged") {
+      staged = true;
+    } else if (arg.startsWith("--since=")) {
       since = arg.slice("--since=".length).trim();
     } else if (arg === "--since" && i + 1 < argv.length) {
       since = String(argv[i + 1]).trim();
       i += 1;
     }
   }
-  return { since };
+  return { since, staged };
 }
 
 function resolveBaseRef(explicitSince, env = process.env) {
@@ -57,29 +60,37 @@ function collectLines(result) {
     .filter(Boolean);
 }
 
-function collectChangedFiles(baseRef) {
+function collectChangedFiles(baseRef, { staged = false } = {}) {
   const files = new Set();
 
-  if (baseRef) {
+  if (staged) {
     for (const file of collectLines(
-      runGit(["diff", "--name-only", "--diff-filter=ACMR", `${baseRef}...HEAD`])
+      runGit(["diff", "--name-only", "--cached", "--diff-filter=ACMR"])
     )) {
       files.add(file);
     }
-  }
+  } else {
+    if (baseRef) {
+      for (const file of collectLines(
+        runGit(["diff", "--name-only", "--diff-filter=ACMR", `${baseRef}...HEAD`])
+      )) {
+        files.add(file);
+      }
+    }
 
-  for (const file of collectLines(
-    runGit(["diff", "--name-only", "--cached", "--diff-filter=ACMR"])
-  )) {
-    files.add(file);
-  }
+    for (const file of collectLines(
+      runGit(["diff", "--name-only", "--cached", "--diff-filter=ACMR"])
+    )) {
+      files.add(file);
+    }
 
-  for (const file of collectLines(runGit(["diff", "--name-only", "--diff-filter=ACMR"]))) {
-    files.add(file);
-  }
+    for (const file of collectLines(runGit(["diff", "--name-only", "--diff-filter=ACMR"]))) {
+      files.add(file);
+    }
 
-  for (const file of collectLines(runGit(["ls-files", "--others", "--exclude-standard"]))) {
-    files.add(file);
+    for (const file of collectLines(runGit(["ls-files", "--others", "--exclude-standard"]))) {
+      files.add(file);
+    }
   }
 
   return Array.from(files)
@@ -95,16 +106,22 @@ function collectChangedFiles(baseRef) {
 }
 
 function main() {
-  const { since } = parseArgs(process.argv.slice(2));
-  const baseRef = resolveBaseRef(since);
-  const changedFiles = collectChangedFiles(baseRef);
+  const { since, staged } = parseArgs(process.argv.slice(2));
+  const baseRef = staged ? null : resolveBaseRef(since);
+  const changedFiles = collectChangedFiles(baseRef, { staged });
 
   if (changedFiles.length === 0) {
-    console.log("No changed files to check.");
+    console.log(staged ? "No staged files to check." : "No changed files to check.");
     process.exit(0);
   }
 
-  const biomeBin = require.resolve("@biomejs/biome/bin/biome", { paths: [REPO_ROOT] });
+  let biomeBin;
+  try {
+    biomeBin = require.resolve("@biomejs/biome/bin/biome", { paths: [REPO_ROOT] });
+  } catch {
+    console.error("Biome is not installed. Run `npm install` or `npm ci` first.");
+    process.exit(1);
+  }
 
   for (let i = 0; i < changedFiles.length; i += CHUNK_SIZE) {
     const chunk = changedFiles.slice(i, i + CHUNK_SIZE);

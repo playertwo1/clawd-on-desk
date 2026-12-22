@@ -50,7 +50,9 @@ function makeCtx(theme, stateLog, initialX = 160) {
     theme,
     currentState: "idle",
     win: {
-      getBounds() { return { ...bounds }; },
+      getBounds() {
+        return { ...bounds };
+      },
       setBounds(next) {
         bounds.x = next.x;
         bounds.y = next.y;
@@ -61,7 +63,9 @@ function makeCtx(theme, stateLog, initialX = 160) {
         bounds.x = x;
         bounds.y = y;
       },
-      isDestroyed() { return false; },
+      isDestroyed() {
+        return false;
+      },
     },
     doNotDisturb: false,
     bubbleFollowPet: false,
@@ -69,8 +73,12 @@ function makeCtx(theme, stateLog, initialX = 160) {
     currentSize: "m",
     mouseOverPet: false,
     SIZES: { m: { width: 120, height: 120 } },
-    getCurrentPixelSize() { return { width: 120, height: 120 }; },
-    getPetWindowBounds() { return { ...bounds }; },
+    getCurrentPixelSize() {
+      return { width: 120, height: 120 };
+    },
+    getPetWindowBounds() {
+      return { ...bounds };
+    },
     // Issue #690 Phase 3: mini.js's per-frame/placement writes now go through
     // this instead of raw ctx.win.setBounds()/setPosition(). This harness has
     // no Linux/Mutter clamp model (none of these tests set isLinux or mock a
@@ -90,12 +98,16 @@ function makeCtx(theme, stateLog, initialX = 160) {
     // Test-only introspection (not part of the real ctx contract) for the
     // §4.5 point 3 / §12.8 automated thresholds: every mini animation frame
     // must go through applyMiniFrameBounds() with assertNoYOffset:true.
-    getApplyBoundsCallLog() { return applyBoundsCallLog.map((c) => ({ ...c })); },
+    getApplyBoundsCallLog() {
+      return applyBoundsCallLog.map((c) => ({ ...c }));
+    },
     getAnimationAssetCycleMs(file) {
       if (file && file.includes("mini-enter")) return 1000;
       return null;
     },
-    getBoundsSnapshot() { return { ...bounds }; },
+    getBoundsSnapshot() {
+      return { ...bounds };
+    },
     setViewportOffsetY() {},
     stopWakePoll() {},
     sendToRenderer() {},
@@ -104,10 +116,18 @@ function makeCtx(theme, stateLog, initialX = 160) {
     buildTrayMenu() {},
     syncHitWin() {},
     repositionBubbles() {},
-    getNearestWorkArea() { return { x: 0, y: 0, width: 800, height: 600 }; },
-    clampToScreenVisual(x, y, width, height) { return { x, y, width, height }; },
-    resolveDisplayState() { return "idle"; },
-    getSvgOverride() { return null; },
+    getNearestWorkArea() {
+      return { x: 0, y: 0, width: 800, height: 600 };
+    },
+    clampToScreenVisual(x, y, width, height) {
+      return { x, y, width, height };
+    },
+    resolveDisplayState() {
+      return "idle";
+    },
+    getSvgOverride() {
+      return null;
+    },
     applyState(state) {
       this.currentState = state;
       stateLog.push(state);
@@ -117,7 +137,10 @@ function makeCtx(theme, stateLog, initialX = 160) {
 
 describe("theme mini peek motion", () => {
   let loader;
-  const display = { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } };
+  const display = {
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+    workArea: { x: 0, y: 0, width: 800, height: 600 },
+  };
 
   beforeEach(() => {
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
@@ -135,7 +158,10 @@ describe("theme mini peek motion", () => {
     ctx.doNotDisturb = sleep;
     ctx.mouseOverPet = true;
     const mini = loader.initMini(ctx);
-    const rest = mini.restoreFromPrefs({ x: 700, y: 180, miniEdge: edge }, { width: 120, height: 120 });
+    const rest = mini.restoreFromPrefs(
+      { x: 700, y: 180, miniEdge: edge },
+      { width: 120, height: 120 }
+    );
     ctx.win.setBounds(rest);
     ctx.currentState = sleep ? "mini-sleep" : "mini-idle";
     return { mini, ctx, states, restX: rest.x };
@@ -211,7 +237,11 @@ describe("theme mini peek motion", () => {
     assert.equal(ctx.getBoundsSnapshot().x, restX - 12);
     mini.miniPeekOut();
     mock.timers.tick(208);
-    assert.notEqual(ctx.getBoundsSnapshot().x, restX, "sleep return must not use the awake 100ms duration");
+    assert.notEqual(
+      ctx.getBoundsSnapshot().x,
+      restX,
+      "sleep return must not use the awake 100ms duration"
+    );
     mock.timers.tick(560);
     assert.equal(ctx.getBoundsSnapshot().x, restX);
     mini.cleanup();
@@ -308,7 +338,10 @@ describe("theme mini peek motion", () => {
     const hitEvents = [];
     let sleeps = 0;
     ctx.isMeetingModeActive = () => true;
-    ctx.applyDndSleepState = () => { sleeps++; ctx.applyState("sleeping"); };
+    ctx.applyDndSleepState = () => {
+      sleeps++;
+      ctx.applyState("sleeping");
+    };
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
     ctx.sendToHitWin = (...args) => hitEvents.push(args);
     mini.exitMiniMode();
@@ -317,7 +350,9 @@ describe("theme mini peek motion", () => {
     assert.equal(ctx.doNotDisturb, true);
     assert.equal(sleeps, 1);
     assert.ok(!rendererEvents.some(([name, value]) => name === "dnd-change" && value === false));
-    assert.ok(!hitEvents.some(([name, value]) => name === "hit-state-sync" && value.dndEnabled === false));
+    assert.ok(
+      !hitEvents.some(([name, value]) => name === "hit-state-sync" && value.dndEnabled === false)
+    );
     assert.ok(!states.includes("waking"));
     mini.cleanup();
   });
@@ -342,7 +377,10 @@ describe("theme mini peek motion", () => {
 describe("mini transition menu synchronization (#1382)", () => {
   let loader;
   let mini;
-  const display = { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } };
+  const display = {
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+    workArea: { x: 0, y: 0, width: 800, height: 600 },
+  };
 
   beforeEach(() => {
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
@@ -360,11 +398,17 @@ describe("mini transition menu synchronization (#1382)", () => {
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 650);
     mini = loader.initMini(ctx);
     const builds = { context: [], tray: [] };
-    const flags = () => ({ transitioning: mini.getMiniTransitioning(), miniMode: mini.getMiniMode() });
+    const flags = () => ({
+      transitioning: mini.getMiniTransitioning(),
+      miniMode: mini.getMiniMode(),
+    });
     ctx.buildContextMenu = () => builds.context.push(flags());
     ctx.buildTrayMenu = () => builds.tray.push(flags());
     if (stableMini) {
-      const rest = mini.restoreFromPrefs({ x: 700, y: 180, miniEdge: "right" }, { width: 120, height: 120 });
+      const rest = mini.restoreFromPrefs(
+        { x: 700, y: 180, miniEdge: "right" },
+        { width: 120, height: 120 }
+      );
       ctx.win.setBounds(rest);
       ctx.currentState = "mini-idle";
       ctx.mouseOverPet = true;
@@ -447,7 +491,12 @@ describe("mini mode entry timing", () => {
   it("drag-snap entry slides to mini position first, then plays mini-enter", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const stateLog = [];
@@ -475,7 +524,12 @@ describe("mini mode entry timing", () => {
   it("via-menu mini handoff preloads mini-enter offscreen before revealing the pet", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const stateLog = [];
@@ -503,7 +557,12 @@ describe("mini mode entry timing", () => {
   it("via-menu crabwalk tells renderer to flip edge without entering mini layout early", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const stateLog = [];
@@ -529,7 +588,12 @@ describe("mini mode entry timing", () => {
   it("drag-snap still plays full mini-enter even when the cursor is over the pet", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const stateLog = [];
@@ -579,7 +643,12 @@ describe("mini entry animation composite-only guardrails (#690 Phase 3 item 6)",
     loader = loadMiniWithElectron({
       getAllDisplays() {
         getAllDisplaysCalls++;
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const stateLog = [];
@@ -593,10 +662,17 @@ describe("mini entry animation composite-only guardrails (#690 Phase 3 item 6)",
     mock.timers.tick(120);
 
     const yOffsetSends = rendererEvents.filter((e) => e[0] === "viewport-offset");
-    assert.deepStrictEqual(yOffsetSends, [], "mini's per-frame writes must never trigger a Y viewport-offset IPC");
+    assert.deepStrictEqual(
+      yOffsetSends,
+      [],
+      "mini's per-frame writes must never trigger a Y viewport-offset IPC"
+    );
 
     const boundsCalls = ctx.getApplyBoundsCallLog();
-    assert.ok(boundsCalls.length > 0, "expected at least one applyPetWindowBounds call from the entry animation");
+    assert.ok(
+      boundsCalls.length > 0,
+      "expected at least one applyPetWindowBounds call from the entry animation"
+    );
     assert.ok(
       boundsCalls.every((c) => c.opts && c.opts.assertNoYOffset === true),
       "every mini animation frame must go through applyMiniFrameBounds() with assertNoYOffset:true"
@@ -607,7 +683,8 @@ describe("mini entry animation composite-only guardrails (#690 Phase 3 item 6)",
     // and every animation frame via animCtx), so this must be exactly 1, not
     // just under some looser bound.
     assert.equal(
-      getAllDisplaysCalls, 1,
+      getAllDisplaysCalls,
+      1,
       `expected screen.getAllDisplays() to be called exactly once for the whole entry animation, got ${getAllDisplaysCalls}`
     );
   });
@@ -617,7 +694,12 @@ describe("mini entry animation composite-only guardrails (#690 Phase 3 item 6)",
     loader = loadMiniWithElectron({
       getAllDisplays() {
         getAllDisplaysCalls++;
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const stateLog = [];
@@ -629,12 +711,19 @@ describe("mini entry animation composite-only guardrails (#690 Phase 3 item 6)",
 
     mini.enterMiniViaMenu();
     // Crabwalk phase resolves its own topology once.
-    assert.ok(getAllDisplaysCalls <= 1, `crabwalk phase: expected <=1 getAllDisplays() call, got ${getAllDisplaysCalls}`);
+    assert.ok(
+      getAllDisplaysCalls <= 1,
+      `crabwalk phase: expected <=1 getAllDisplays() call, got ${getAllDisplaysCalls}`
+    );
 
     mock.timers.tick(2500); // walk + jump + preload + mini-enter settle, generously
 
     const yOffsetSends = rendererEvents.filter((e) => e[0] === "viewport-offset");
-    assert.deepStrictEqual(yOffsetSends, [], "menu-triggered mini entry must never trigger a Y viewport-offset IPC");
+    assert.deepStrictEqual(
+      yOffsetSends,
+      [],
+      "menu-triggered mini entry must never trigger a Y viewport-offset IPC"
+    );
     const boundsCalls = ctx.getApplyBoundsCallLog();
     assert.ok(
       boundsCalls.every((c) => c.opts && c.opts.assertNoYOffset === true),
@@ -652,14 +741,29 @@ describe("mini entry animation composite-only guardrails (#690 Phase 3 item 6)",
 
 // Two displays tiled side by side: D1 [0,800) and D2 [800,1600), same height.
 const SIDE_BY_SIDE = [
-  { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } },
-  { bounds: { x: 800, y: 0, width: 800, height: 600 }, workArea: { x: 800, y: 0, width: 800, height: 600 } },
+  {
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+    workArea: { x: 0, y: 0, width: 800, height: 600 },
+  },
+  {
+    bounds: { x: 800, y: 0, width: 800, height: 600 },
+    workArea: { x: 800, y: 0, width: 800, height: 600 },
+  },
 ];
 
 const THREE_SIDE_BY_SIDE = [
-  { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } },
-  { bounds: { x: 800, y: 0, width: 800, height: 600 }, workArea: { x: 800, y: 0, width: 800, height: 600 } },
-  { bounds: { x: 1600, y: 0, width: 800, height: 600 }, workArea: { x: 1600, y: 0, width: 800, height: 600 } },
+  {
+    bounds: { x: 0, y: 0, width: 800, height: 600 },
+    workArea: { x: 0, y: 0, width: 800, height: 600 },
+  },
+  {
+    bounds: { x: 800, y: 0, width: 800, height: 600 },
+    workArea: { x: 800, y: 0, width: 800, height: 600 },
+  },
+  {
+    bounds: { x: 1600, y: 0, width: 800, height: 600 },
+    workArea: { x: 1600, y: 0, width: 800, height: 600 },
+  },
 ];
 
 function findNearestWorkArea(displays, cx, cy) {
@@ -710,7 +814,12 @@ describe("mini mode multi-monitor seam clip", () => {
   it("does not clip on a single display", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
-        return [{ bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } }];
+        return [
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
+        ];
       },
     });
     const rendererEvents = [];
@@ -723,11 +832,18 @@ describe("mini mode multi-monitor seam clip", () => {
 
     const clips = miniClips(rendererEvents);
     assert.ok(clips.length > 0, "expected mini-clip events");
-    assert.ok(clips.every((c) => c === null), "single display must never clip");
+    assert.ok(
+      clips.every((c) => c === null),
+      "single display must never clip"
+    );
   });
 
   it("clips the seam-crossing half at an internal monitor seam (right edge)", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return SIDE_BY_SIDE;
+      },
+    });
     const rendererEvents = [];
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 600);
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
@@ -748,7 +864,11 @@ describe("mini mode multi-monitor seam clip", () => {
   });
 
   it("does not clip at the outer edge of the virtual desktop", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return SIDE_BY_SIDE;
+      },
+    });
     const rendererEvents = [];
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 1400);
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
@@ -759,11 +879,18 @@ describe("mini mode multi-monitor seam clip", () => {
     mock.timers.tick(120);
 
     const clips = miniClips(rendererEvents);
-    assert.ok(clips.every((c) => c === null), "outer edge must not clip");
+    assert.ok(
+      clips.every((c) => c === null),
+      "outer edge must not clip"
+    );
   });
 
   it("clips the left half at a left-side seam", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return SIDE_BY_SIDE;
+      },
+    });
     const rendererEvents = [];
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 1000);
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
@@ -783,9 +910,15 @@ describe("mini mode multi-monitor seam clip", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
         return [
-          { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } },
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
           // Neighbour starts below the pet (pet's yMid ≈ 240, this display starts at y=400).
-          { bounds: { x: 800, y: 400, width: 800, height: 600 }, workArea: { x: 800, y: 400, width: 800, height: 600 } },
+          {
+            bounds: { x: 800, y: 400, width: 800, height: 600 },
+            workArea: { x: 800, y: 400, width: 800, height: 600 },
+          },
         ];
       },
     });
@@ -798,11 +931,18 @@ describe("mini mode multi-monitor seam clip", () => {
     mock.timers.tick(120);
 
     const clips = miniClips(rendererEvents);
-    assert.ok(clips.every((c) => c === null), "no vertical overlap → no clip");
+    assert.ok(
+      clips.every((c) => c === null),
+      "no vertical overlap → no clip"
+    );
   });
 
   it("clears the clip when leaving mini mode", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return SIDE_BY_SIDE;
+      },
+    });
     const rendererEvents = [];
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 600);
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
@@ -823,8 +963,14 @@ describe("mini mode multi-monitor seam clip", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
         return [
-          { bounds: { x: -800, y: 0, width: 800, height: 600 }, workArea: { x: -800, y: 0, width: 800, height: 600 } },
-          { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } },
+          {
+            bounds: { x: -800, y: 0, width: 800, height: 600 },
+            workArea: { x: -800, y: 0, width: 800, height: 600 },
+          },
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
         ];
       },
     });
@@ -851,8 +997,14 @@ describe("mini mode multi-monitor seam clip", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
         return [
-          { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 770, height: 560 } },
-          { bounds: { x: 800, y: 0, width: 800, height: 600 }, workArea: { x: 830, y: 0, width: 770, height: 560 } },
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 770, height: 560 },
+          },
+          {
+            bounds: { x: 800, y: 0, width: 800, height: 600 },
+            workArea: { x: 830, y: 0, width: 770, height: 560 },
+          },
         ];
       },
     });
@@ -879,9 +1031,15 @@ describe("mini mode multi-monitor seam clip", () => {
     loader = loadMiniWithElectron({
       getAllDisplays() {
         return [
-          { bounds: { x: 0, y: 0, width: 800, height: 600 }, workArea: { x: 0, y: 0, width: 800, height: 600 } },
+          {
+            bounds: { x: 0, y: 0, width: 800, height: 600 },
+            workArea: { x: 0, y: 0, width: 800, height: 600 },
+          },
           // D2 shifted down 150px — still overlaps D1's vertical band at yMid≈240.
-          { bounds: { x: 800, y: 150, width: 800, height: 600 }, workArea: { x: 800, y: 150, width: 800, height: 600 } },
+          {
+            bounds: { x: 800, y: 150, width: 800, height: 600 },
+            workArea: { x: 800, y: 150, width: 800, height: 600 },
+          },
         ];
       },
     });
@@ -900,7 +1058,11 @@ describe("mini mode multi-monitor seam clip", () => {
   });
 
   it("restoreFromPrefs computes the seam without sending renderer IPC", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return SIDE_BY_SIDE;
+      },
+    });
     const rendererEvents = [];
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 600);
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
@@ -909,7 +1071,7 @@ describe("mini mode multi-monitor seam clip", () => {
     // Startup recovery of a contained mini on D1's right edge.
     const restored = mini.restoreFromPrefs(
       { x: 700, y: 180, preMiniX: 200, preMiniY: 180, miniEdge: "right" },
-      { width: 120, height: 120 },
+      { width: 120, height: 120 }
     );
     assert.equal(mini.getMiniMode(), true);
     // restore must not touch the renderer — the render window may not exist yet.
@@ -926,7 +1088,11 @@ describe("mini mode multi-monitor seam clip", () => {
   });
 
   it("syncContainedClip is a no-op when the render window is absent", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return SIDE_BY_SIDE;
+      },
+    });
     const rendererEvents = [];
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 600);
     ctx.sendToRenderer = (...args) => rendererEvents.push(args);
@@ -956,7 +1122,11 @@ describe("mini mode restore screen ownership", () => {
   });
 
   it("restores onto the middle screen when snapped to the middle screen's left seam", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return THREE_SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return THREE_SIDE_BY_SIDE;
+      },
+    });
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 725);
     installDisplayAwareClamp(ctx, THREE_SIDE_BY_SIDE);
     const mini = loader.initMini(ctx);
@@ -978,7 +1148,11 @@ describe("mini mode restore screen ownership", () => {
   });
 
   it("restores onto the right screen when snapped to the right screen's left seam", () => {
-    loader = loadMiniWithElectron({ getAllDisplays() { return THREE_SIDE_BY_SIDE; } });
+    loader = loadMiniWithElectron({
+      getAllDisplays() {
+        return THREE_SIDE_BY_SIDE;
+      },
+    });
     const ctx = makeCtx(cloneTheme(_defaultTheme), [], 1525);
     installDisplayAwareClamp(ctx, THREE_SIDE_BY_SIDE);
     const mini = loader.initMini(ctx);

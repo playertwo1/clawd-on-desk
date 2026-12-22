@@ -12,8 +12,7 @@ function classifyRequiredNudge(snapshot) {
   if (![STATES.NATIVE_MIGRATION_REQUIRED, STATES.NEEDS_SETUP].includes(snapshot.state)) {
     return null;
   }
-  const legacy = snapshot.testOrigin === TEST_ORIGINS.LEGACY
-    || snapshot.transport === "legacy";
+  const legacy = snapshot.testOrigin === TEST_ORIGINS.LEGACY || snapshot.transport === "legacy";
   return legacy
     ? { kind: "legacy", signature: SIGNATURES.LEGACY }
     : { kind: "native", signature: SIGNATURES.NATIVE };
@@ -71,10 +70,11 @@ function createTelegramMigrationNudge(options = {}) {
     if (!allowNotify || !decision.shouldNotify) {
       return { ...decision, notified: false };
     }
-    const delivered = showNotification({
-      kind: decision.kind,
-      onClick: openSettings,
-    }) !== false;
+    const delivered =
+      showNotification({
+        kind: decision.kind,
+        onClick: openSettings,
+      }) !== false;
     if (delivered) await setLastSignature(decision.nextSignature);
     return { ...decision, notified: delivered };
   }

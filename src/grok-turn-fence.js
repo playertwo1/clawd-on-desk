@@ -38,6 +38,7 @@ function normalizeGrokPromptId(value, maxLength = DEFAULT_MAX_PROMPT_ID_LENGTH) 
   const trimmed = value.trim();
   if (!trimmed) return null;
   if (trimmed.length > maxLength) return null;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (/[\u0000-\u001f\u007f]/.test(trimmed)) return null;
   return trimmed;
 }
@@ -77,15 +78,18 @@ function classifyGrokEvent({ event, state, notificationType }) {
 function createGrokTurnFence(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   const debugLog = typeof options.debugLog === "function" ? options.debugLog : () => {};
-  const maxSessions = Number.isInteger(options.maxSessions) && options.maxSessions > 0
-    ? options.maxSessions
-    : DEFAULT_MAX_SESSIONS;
-  const maxTombstones = Number.isInteger(options.maxTombstones) && options.maxTombstones > 0
-    ? options.maxTombstones
-    : DEFAULT_MAX_TOMBSTONES;
-  const maxPromptIdLength = Number.isInteger(options.maxPromptIdLength) && options.maxPromptIdLength > 0
-    ? options.maxPromptIdLength
-    : DEFAULT_MAX_PROMPT_ID_LENGTH;
+  const maxSessions =
+    Number.isInteger(options.maxSessions) && options.maxSessions > 0
+      ? options.maxSessions
+      : DEFAULT_MAX_SESSIONS;
+  const maxTombstones =
+    Number.isInteger(options.maxTombstones) && options.maxTombstones > 0
+      ? options.maxTombstones
+      : DEFAULT_MAX_TOMBSTONES;
+  const maxPromptIdLength =
+    Number.isInteger(options.maxPromptIdLength) && options.maxPromptIdLength > 0
+      ? options.maxPromptIdLength
+      : DEFAULT_MAX_PROMPT_ID_LENGTH;
   const records = new Map();
   const tombstones = new Map();
 
@@ -100,9 +104,9 @@ function createGrokTurnFence(options = {}) {
   function logDecision(kind, input, reason = null) {
     const digest = digestGrokPromptId(input.promptId);
     debugLog(
-      `grok-fence ${kind} sid=${safeSessionId(input.sessionId)}`
-      + ` event=${input.event || "-"} turn=${digest || "-"}`
-      + `${reason ? ` reason=${reason}` : ""}`
+      `grok-fence ${kind} sid=${safeSessionId(input.sessionId)}` +
+        ` event=${input.event || "-"} turn=${digest || "-"}` +
+        `${reason ? ` reason=${reason}` : ""}`
     );
   }
 
@@ -129,8 +133,8 @@ function createGrokTurnFence(options = {}) {
   // session. Dropped decisions never call touchRecord(), so an unaccepted event
   // cannot create or refresh a record. `touchRecord` performs the LRU insert.
   function getRecord(sessionId) {
-    return records.get(sessionId)
-      || {
+    return (
+      records.get(sessionId) || {
         currentTurnId: null,
         terminalLatch: null,
         // The one turn whose accepted `Stop` may still be corrected by a
@@ -139,7 +143,8 @@ function createGrokTurnFence(options = {}) {
         correctableTurnId: null,
         tombstones: new Map(),
         touchedAt: now(),
-      };
+      }
+    );
   }
 
   function addTombstone(sessionId, record, turnId, event) {
@@ -155,8 +160,8 @@ function createGrokTurnFence(options = {}) {
       if (owner) owner.tombstones.delete(oldest.turnId);
       if (oldest) {
         debugLog(
-          `grok-fence evict sid=${safeSessionId(oldest.sessionId)}`
-          + ` turn=${digestGrokPromptId(oldest.turnId) || "-"} reason=tombstone-capacity`
+          `grok-fence evict sid=${safeSessionId(oldest.sessionId)}` +
+            ` turn=${digestGrokPromptId(oldest.turnId) || "-"} reason=tombstone-capacity`
         );
       }
     }
@@ -165,10 +170,10 @@ function createGrokTurnFence(options = {}) {
   const noCommit = () => {};
 
   function assess(rawInput = {}) {
-    const sessionId = typeof rawInput.sessionId === "string" && rawInput.sessionId
-      ? rawInput.sessionId
-      : "";
-    if (!sessionId) return { accept: true, reason: "no-session", kind: "housekeeping", commit: noCommit };
+    const sessionId =
+      typeof rawInput.sessionId === "string" && rawInput.sessionId ? rawInput.sessionId : "";
+    if (!sessionId)
+      return { accept: true, reason: "no-session", kind: "housekeeping", commit: noCommit };
     const promptId = normalizeGrokPromptId(rawInput.promptId, maxPromptIdLength);
     const input = { ...rawInput, sessionId, promptId };
     const kind = classifyGrokEvent(input);
@@ -286,7 +291,8 @@ function createGrokTurnFence(options = {}) {
         reason: "session-settle",
         kind,
         commit: () => {
-          if (record.currentTurnId) addTombstone(sessionId, record, record.currentTurnId, "Notification");
+          if (record.currentTurnId)
+            addTombstone(sessionId, record, record.currentTurnId, "Notification");
           record.currentTurnId = null;
           record.terminalLatch = null;
           record.correctableTurnId = null;
@@ -308,9 +314,7 @@ function createGrokTurnFence(options = {}) {
       // later turn boundary has intervened (`correctableTurnId`). A
       // `StopFailure`, a superseded turn, or a post-B correction of A is not
       // correctable; a duplicate StopCancelled drops.
-      if (existing
-        && existing.terminalEvent === "Stop"
-        && record.correctableTurnId === promptId) {
+      if (existing && existing.terminalEvent === "Stop" && record.correctableTurnId === promptId) {
         return {
           accept: true,
           reason: "corrective-terminal",
@@ -363,7 +367,12 @@ function createGrokTurnFence(options = {}) {
       reason: "terminal",
       kind,
       commit: () => {
-        addTombstone(sessionId, record, promptId, input.event === "StopFailure" ? "StopFailure" : "Stop");
+        addTombstone(
+          sessionId,
+          record,
+          promptId,
+          input.event === "StopFailure" ? "StopFailure" : "Stop"
+        );
         record.currentTurnId = null;
         record.terminalLatch = {
           turnId: promptId,
@@ -414,8 +423,12 @@ function createGrokTurnFence(options = {}) {
     clear,
     clearSession,
     getSnapshot,
-    get size() { return records.size; },
-    get tombstoneSize() { return tombstones.size; },
+    get size() {
+      return records.size;
+    },
+    get tombstoneSize() {
+      return tombstones.size;
+    },
   };
 }
 

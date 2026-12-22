@@ -25,11 +25,11 @@ const { sanitizeSvg, collectSafeRasterRefs } = require("../src/theme-sanitizer")
 const { VARIANT_ALLOWED_KEYS } = require("../src/theme-variants");
 
 // ── Colors (ANSI) ──
-const R = "\x1b[31m";  // red
-const G = "\x1b[32m";  // green
-const Y = "\x1b[33m";  // yellow
-const C = "\x1b[36m";  // cyan
-const D = "\x1b[0m";   // reset
+const R = "\x1b[31m"; // red
+const G = "\x1b[32m"; // green
+const Y = "\x1b[33m"; // yellow
+const C = "\x1b[36m"; // cyan
+const D = "\x1b[0m"; // reset
 
 const PASS = `${G}\u2713${D}`;
 const FAIL = `${R}\u2717${D}`;
@@ -41,13 +41,10 @@ const {
   MINI_OPTIONAL_PEEK_STATES,
   VISUAL_FALLBACK_STATES,
   isPlainObject,
-  hasNonEmptyArray,
   getStateFiles,
   hasStateFiles,
   hasStateBinding,
   normalizeStateBindings,
-  hasReactionBindings,
-  deriveIdleMode,
   deriveSleepMode,
 } = themeLoader;
 
@@ -59,7 +56,9 @@ let themeDir = null;
 let assetsOverride = null;
 
 function printUsage() {
-  console.error(`Usage: node ${path.basename(process.argv[1])} <theme-directory> [--assets <assets-dir>]`);
+  console.error(
+    `Usage: node ${path.basename(process.argv[1])} <theme-directory> [--assets <assets-dir>]`
+  );
   console.error(`Example: node scripts/validate-theme.js themes/template`);
   console.error(`         node scripts/validate-theme.js themes/clawd --assets assets/svg`);
 }
@@ -120,10 +119,10 @@ const resolvedDir = path.resolve(themeDir);
 const builtinThemesDir = path.resolve(__dirname, "..", "themes");
 const builtinRelative = path.relative(builtinThemesDir, resolvedDir);
 const isBuiltinTheme = !!(
-  builtinRelative
-  && builtinRelative !== ".."
-  && !builtinRelative.startsWith(`..${path.sep}`)
-  && !path.isAbsolute(builtinRelative)
+  builtinRelative &&
+  builtinRelative !== ".." &&
+  !builtinRelative.startsWith(`..${path.sep}`) &&
+  !path.isAbsolute(builtinRelative)
 );
 const jsonPath = path.join(resolvedDir, "theme.json");
 
@@ -174,7 +173,9 @@ try {
 // nothing below it crashes, and its total absence of fields is a genuine "theme has
 // errors" outcome rather than a broken command.
 if (!isPlainObject(raw) && !Array.isArray(raw)) {
-  console.error(`${FAIL} theme.json must contain a JSON object (got: ${raw === null ? "null" : typeof raw})`);
+  console.error(
+    `${FAIL} theme.json must contain a JSON object (got: ${raw === null ? "null" : typeof raw})`
+  );
   process.exit(1);
 }
 
@@ -217,8 +218,12 @@ warn(!!raw.author, `author is recommended (got: "${raw.author || ""}")`);
 warn(!!raw.description, `description is recommended`);
 
 const vb = raw.viewBox;
-if (check(vb && vb.x != null && vb.y != null && vb.width != null && vb.height != null,
-    "viewBox has x, y, width, height")) {
+if (
+  check(
+    vb && vb.x != null && vb.y != null && vb.width != null && vb.height != null,
+    "viewBox has x, y, width, height"
+  )
+) {
   check(vb.width > 0, `viewBox.width > 0 (got: ${vb.width})`);
   check(vb.height > 0, `viewBox.height > 0 (got: ${vb.height})`);
 }
@@ -226,7 +231,8 @@ const sleepMode = deriveSleepMode(raw);
 const normalizedStates = normalizeStateBindings(raw.states);
 function reportAttachmentCapability(fieldName, deriveCapability) {
   const pathName = `customization.${fieldName}`;
-  const schemaErrors = themeSchema.validateTheme(raw)
+  const schemaErrors = themeSchema
+    .validateTheme(raw)
     .filter((message) => message.includes(pathName));
   // `false`/`null` is the documented opt-out, not a misconfiguration.
   if (!raw.customization || !raw.customization[fieldName]) return;
@@ -242,8 +248,8 @@ function reportAttachmentCapability(fieldName, deriveCapability) {
     return;
   }
   console.log(
-    `  ${WARN} ${pathName} is schema-valid but does not cover every visual, `
-    + "so this accessory slot stays disabled and its Settings row is hidden"
+    `  ${WARN} ${pathName} is schema-valid but does not cover every visual, ` +
+      "so this accessory slot stays disabled and its Settings row is hidden"
   );
   warnings++;
 }
@@ -253,10 +259,7 @@ reportAttachmentCapability("mouthAccessories", themeSchema.deriveMouthAccessoryC
 
 if (check(!!raw.states, "states object exists")) {
   for (const s of REQUIRED_STATES) {
-    check(
-      hasStateFiles(raw.states[s]),
-      `states.${s} has at least one file`
-    );
+    check(hasStateFiles(raw.states[s]), `states.${s} has at least one file`);
   }
   check(
     hasStateBinding(raw.states && raw.states.sleeping),
@@ -265,8 +268,9 @@ if (check(!!raw.states, "states object exists")) {
 }
 
 check(
-  raw.sleepSequence === undefined
-    || (isPlainObject(raw.sleepSequence) && (raw.sleepSequence.mode === "full" || raw.sleepSequence.mode === "direct")),
+  raw.sleepSequence === undefined ||
+    (isPlainObject(raw.sleepSequence) &&
+      (raw.sleepSequence.mode === "full" || raw.sleepSequence.mode === "direct")),
   `sleepSequence.mode is "full" or "direct" (resolved: ${sleepMode})`
 );
 
@@ -290,13 +294,13 @@ if (raw.eyeTracking && raw.eyeTracking.enabled) {
   if (raw.states && raw.eyeTracking.states) {
     for (const stateName of raw.eyeTracking.states) {
       const stateFiles = getStateFiles(raw.states[stateName]);
-      const files = stateFiles.length > 0
-        ? stateFiles
-        : (raw.miniMode && raw.miniMode.states && raw.miniMode.states[stateName]);
+      const files =
+        stateFiles.length > 0
+          ? stateFiles
+          : raw.miniMode && raw.miniMode.states && raw.miniMode.states[stateName];
       if (files) {
         for (const f of files) {
-          check(f.endsWith(".svg"),
-            `eyeTracking state "${stateName}" file "${f}" is .svg`);
+          check(f.endsWith(".svg"), `eyeTracking state "${stateName}" file "${f}" is .svg`);
         }
       } else {
         warn(false, `eyeTracking state "${stateName}" is not defined in states`);
@@ -314,9 +318,12 @@ check(assetsDirExists, `assets/ directory exists`);
 
 // Selectable-only idle visuals are optional at runtime. Check them below as
 // warnings, not as missing required visual assets.
-const referencedFiles = new Set(themeSchema.collectRequiredAssetFiles({
-  ...raw, idleVisualOptions: undefined,
-}));
+const referencedFiles = new Set(
+  themeSchema.collectRequiredAssetFiles({
+    ...raw,
+    idleVisualOptions: undefined,
+  })
+);
 const idleVisualOptions = Object.prototype.hasOwnProperty.call(raw, "idleVisualOptions")
   ? themeSchema.normalizeIdleVisualOptions(raw.idleVisualOptions, (message) => warn(false, message))
   : [];
@@ -343,19 +350,27 @@ if (assetsDirExists) {
   for (const entry of idleVisualOptions) {
     const file = entry.file;
     let exists = false;
-    try { exists = fs.statSync(path.join(assetsDir, file)).isFile(); } catch {}
+    try {
+      exists = fs.statSync(path.join(assetsDir, file)).isFile();
+    } catch {}
     if (exists) referencedFiles.add(file);
     else warn(false, `idleVisualOptions entry dropped: missing asset ${file}`);
   }
 
   // Check for orphan files (in assets/ but not referenced)
   try {
-    const actualFiles = fs.readdirSync(assetsDir).filter(f => {
-      try { return fs.statSync(path.join(assetsDir, f)).isFile(); } catch { return false; }
+    const actualFiles = fs.readdirSync(assetsDir).filter((f) => {
+      try {
+        return fs.statSync(path.join(assetsDir, f)).isFile();
+      } catch {
+        return false;
+      }
     });
-    const orphans = actualFiles.filter(f => !referencedFiles.has(f));
+    const orphans = actualFiles.filter((f) => !referencedFiles.has(f));
     if (orphans.length > 0) {
-      console.log(`  ${WARN} ${orphans.length} unreferenced file(s) in assets/: ${orphans.join(", ")}`);
+      console.log(
+        `  ${WARN} ${orphans.length} unreferenced file(s) in assets/: ${orphans.join(", ")}`
+      );
       warnings++;
     }
   } catch {}
@@ -386,7 +401,9 @@ if (raw.appearance !== undefined) {
       const sanitized = sanitizeSvg(content);
       for (const ref of collectSafeRasterRefs(sanitized, inspection.dir).values()) {
         let exists = false;
-        try { exists = fs.statSync(ref.sourceAbs).isFile(); } catch {}
+        try {
+          exists = fs.statSync(ref.sourceAbs).isFile();
+        } catch {}
         if (!exists) {
           check(false, `dark assets: missing raster dependency ${ref.sourceRel}`);
         }
@@ -401,15 +418,18 @@ if (raw.eyeTracking && raw.eyeTracking.enabled && assetsDirExists) {
   const ids = raw.eyeTracking.ids || { eyes: "eyes-js", body: "body-js", shadow: "shadow-js" };
   const eyesId = ids.eyes;
   const optionalIds = [ids.body, ids.shadow].filter(Boolean);
-  const trackingLayers = isPlainObject(raw.eyeTracking.trackingLayers) ? raw.eyeTracking.trackingLayers : null;
+  const trackingLayers = isPlainObject(raw.eyeTracking.trackingLayers)
+    ? raw.eyeTracking.trackingLayers
+    : null;
 
   // Check each eye tracking SVG
   const eyeStates = raw.eyeTracking.states || [];
   for (const stateName of eyeStates) {
     const stateFiles = getStateFiles(raw.states && raw.states[stateName]);
-    const files = stateFiles.length > 0
-      ? stateFiles
-      : (raw.miniMode && raw.miniMode.states && raw.miniMode.states[stateName]) || [];
+    const files =
+      stateFiles.length > 0
+        ? stateFiles
+        : (raw.miniMode && raw.miniMode.states && raw.miniMode.states[stateName]) || [];
     for (const file of files) {
       if (!file.endsWith(".svg")) continue;
       const svgPath = path.join(assetsDir, file);
@@ -421,7 +441,9 @@ if (raw.eyeTracking && raw.eyeTracking.enabled && assetsDirExists) {
           let matchedAnyLayer = false;
           for (const [layerName, layerCfg] of Object.entries(trackingLayers)) {
             const layerIds = Array.isArray(layerCfg && layerCfg.ids) ? layerCfg.ids : [];
-            const layerClasses = Array.isArray(layerCfg && layerCfg.classes) ? layerCfg.classes : [];
+            const layerClasses = Array.isArray(layerCfg && layerCfg.classes)
+              ? layerCfg.classes
+              : [];
             if (layerIds.length === 0 && layerClasses.length === 0) {
               warn(false, `${file}: trackingLayers.${layerName} has no ids/classes`);
               continue;
@@ -433,11 +455,18 @@ if (raw.eyeTracking && raw.eyeTracking.enabled && assetsDirExists) {
             }
             for (const className of layerClasses) {
               if (svgHasClass(content, className)) layerMatched = true;
-              else warn(false, `${file}: missing trackingLayers.${layerName}.classes entry "${className}"`);
+              else
+                warn(
+                  false,
+                  `${file}: missing trackingLayers.${layerName}.classes entry "${className}"`
+                );
             }
             if (layerMatched) matchedAnyLayer = true;
           }
-          check(matchedAnyLayer, `${file}: trackingLayers matched at least one configured element/class`);
+          check(
+            matchedAnyLayer,
+            `${file}: trackingLayers matched at least one configured element/class`
+          );
         } else {
           // Eyes ID is required for legacy eye tracking to work
           const hasEyes = content.includes(`id="${eyesId}"`);
@@ -454,7 +483,10 @@ if (raw.eyeTracking && raw.eyeTracking.enabled && assetsDirExists) {
           // Body and shadow are optional (renderer null-checks them)
           for (const id of optionalIds) {
             if (!content.includes(`id="${id}"`)) {
-              warn(false, `${file}: missing id="${id}" (optional, enables body lean/shadow stretch)`);
+              warn(
+                false,
+                `${file}: missing id="${id}" (optional, enables body lean/shadow stretch)`
+              );
             }
           }
         }
@@ -501,7 +533,10 @@ if (raw.workingTiers && raw.workingTiers.length > 1) {
   const sorted = [...raw.workingTiers].sort((a, b) => b.minSessions - a.minSessions);
   const isCorrect = raw.workingTiers.every((t, i) => t.minSessions === sorted[i].minSessions);
   if (!isCorrect) {
-    warn(false, "workingTiers: recommend ordering by minSessions descending (auto-sorted at runtime)");
+    warn(
+      false,
+      "workingTiers: recommend ordering by minSessions descending (auto-sorted at runtime)"
+    );
   }
 }
 
@@ -509,15 +544,18 @@ if (raw.workingTiers && raw.workingTiers.length > 1) {
 if (isPlainObject(raw.miniMode) && raw.miniMode.supported !== false) {
   for (const s of MINI_REQUIRED_STATES) {
     check(
-      raw.miniMode.states && Array.isArray(raw.miniMode.states[s]) && raw.miniMode.states[s].length > 0,
+      raw.miniMode.states &&
+        Array.isArray(raw.miniMode.states[s]) &&
+        raw.miniMode.states[s].length > 0,
       `miniMode.supported=true requires miniMode.states.${s}`
     );
   }
   for (const s of MINI_OPTIONAL_PEEK_STATES) {
     if (!Object.prototype.hasOwnProperty.call(raw.miniMode.states || {}, s)) continue;
     check(
-      Array.isArray(raw.miniMode.states[s]) && raw.miniMode.states[s].length > 0
-        && raw.miniMode.states[s].every((file) => typeof file === "string" && !!file),
+      Array.isArray(raw.miniMode.states[s]) &&
+        raw.miniMode.states[s].length > 0 &&
+        raw.miniMode.states[s].every((file) => typeof file === "string" && !!file),
       `miniMode.states.${s} is a non-empty file array when declared`
     );
   }
@@ -582,8 +620,15 @@ check(
 // intentionally absent — inside a variant they are that variant's LABEL, not
 // an attempt to override the theme's root display name.
 const VARIANT_RESERVED_KEYS = new Set([
-  "schemaVersion", "version", "viewBox", "layout",
-  "eyeTracking", "states", "reactions", "miniMode", "sounds",
+  "schemaVersion",
+  "version",
+  "viewBox",
+  "layout",
+  "eyeTracking",
+  "states",
+  "reactions",
+  "miniMode",
+  "sounds",
 ]);
 const VARIANT_ID_RE = /^[a-z0-9][a-z0-9_-]*$/;
 const MAX_VARIANT_ID_LEN = 32;
@@ -665,18 +710,22 @@ if (raw.variants !== undefined) {
     check(false, "variants must be a plain object");
   } else {
     const baseAssets = collectBaseAssetFiles(raw);
-    const baseHasFileScales = raw.objectScale
-      && (raw.objectScale.fileScales || raw.objectScale.fileOffsets);
+    const baseHasFileScales =
+      raw.objectScale && (raw.objectScale.fileScales || raw.objectScale.fileOffsets);
     const baseDisplayHintMap = raw.displayHintMap || {};
     const eyeTrackingOn = !!(raw.eyeTracking && raw.eyeTracking.enabled);
-    const eyesId = (raw.eyeTracking && raw.eyeTracking.ids && raw.eyeTracking.ids.eyes) || "eyes-js";
+    const eyesId =
+      (raw.eyeTracking && raw.eyeTracking.ids && raw.eyeTracking.ids.eyes) || "eyes-js";
 
     for (const [variantId, variantSpec] of Object.entries(raw.variants)) {
       console.log(`\n  ${C}[Variant: ${variantId}]${D}`);
 
       // Rule 2: variant id syntax
       if (!VARIANT_ID_RE.test(variantId) || variantId.length > MAX_VARIANT_ID_LEN) {
-        check(false, `variant id "${variantId}" must match [a-z0-9][a-z0-9_-]* (≤${MAX_VARIANT_ID_LEN} chars)`);
+        check(
+          false,
+          `variant id "${variantId}" must match [a-z0-9][a-z0-9_-]* (≤${MAX_VARIANT_ID_LEN} chars)`
+        );
         continue;
       }
 
@@ -688,9 +737,15 @@ if (raw.variants !== undefined) {
       // Rule 1 + Rule 8: field allow-list + reserved keys
       for (const key of Object.keys(variantSpec)) {
         if (VARIANT_RESERVED_KEYS.has(key)) {
-          check(false, `variant "${variantId}" cannot override reserved field "${key}" (publish a new theme instead)`);
+          check(
+            false,
+            `variant "${variantId}" cannot override reserved field "${key}" (publish a new theme instead)`
+          );
         } else if (!VARIANT_ALLOWED_KEYS.has(key)) {
-          check(false, `variant "${variantId}" declares unknown field "${key}" (not in allow-list)`);
+          check(
+            false,
+            `variant "${variantId}" declares unknown field "${key}" (not in allow-list)`
+          );
         }
       }
 
@@ -700,14 +755,25 @@ if (raw.variants !== undefined) {
 
       // Rule 3: asset existence (format-agnostic: svg/apng/gif)
       const variantAssets = collectVariantAssetFiles(variantSpec);
-      const variantIdleOptions = Object.prototype.hasOwnProperty.call(variantSpec, "idleVisualOptions")
-        ? themeSchema.normalizeIdleVisualOptions(variantSpec.idleVisualOptions, (message) => warn(false, `variant "${variantId}": ${message}`))
+      const variantIdleOptions = Object.prototype.hasOwnProperty.call(
+        variantSpec,
+        "idleVisualOptions"
+      )
+        ? themeSchema.normalizeIdleVisualOptions(variantSpec.idleVisualOptions, (message) =>
+            warn(false, `variant "${variantId}": ${message}`)
+          )
         : [];
       if (assetsDirExists) {
         for (const entry of variantIdleOptions) {
           let exists = false;
-          try { exists = fs.statSync(path.join(assetsDir, entry.file)).isFile(); } catch {}
-          if (!exists) warn(false, `variant "${variantId}" idleVisualOptions entry dropped: missing asset ${entry.file}`);
+          try {
+            exists = fs.statSync(path.join(assetsDir, entry.file)).isFile();
+          } catch {}
+          if (!exists)
+            warn(
+              false,
+              `variant "${variantId}" idleVisualOptions entry dropped: missing asset ${entry.file}`
+            );
         }
         for (const file of variantAssets) {
           const basename = path.basename(file);
@@ -720,14 +786,25 @@ if (raw.variants !== undefined) {
           // Mild check: warn, not fail — most variant SVGs don't land in
           // eye-tracked states, but we can't tell without resolving the tier
           // → state mapping, which would duplicate state.js logic.
-          if (eyeTrackingOn && basename.endsWith(".svg") && !baseAssets.has(basename) && fs.existsSync(filePath)) {
+          if (
+            eyeTrackingOn &&
+            basename.endsWith(".svg") &&
+            !baseAssets.has(basename) &&
+            fs.existsSync(filePath)
+          ) {
             try {
               const content = fs.readFileSync(filePath, "utf8");
               if (!content.includes(`id="${eyesId}"`)) {
-                warn(false, `variant "${variantId}" asset "${basename}": missing id="${eyesId}" (harmless if never rendered in an eye-tracked state)`);
+                warn(
+                  false,
+                  `variant "${variantId}" asset "${basename}": missing id="${eyesId}" (harmless if never rendered in an eye-tracked state)`
+                );
               }
             } catch (e) {
-              warn(false, `variant "${variantId}": failed to read "${basename}" for eye-tracking check: ${e.message}`);
+              warn(
+                false,
+                `variant "${variantId}": failed to read "${basename}" for eye-tracking check: ${e.message}`
+              );
             }
           }
         }
@@ -740,9 +817,12 @@ if (raw.variants !== undefined) {
         const variantScales = (variantSpec.objectScale && variantSpec.objectScale.fileScales) || {};
         for (const file of variantAssets) {
           const basename = path.basename(file);
-          if (baseAssets.has(basename)) continue;  // existing asset — base's entry (or absence) is fine
+          if (baseAssets.has(basename)) continue; // existing asset — base's entry (or absence) is fine
           if (!baseScales[basename] && !variantScales[basename]) {
-            check(false, `variant "${variantId}" introduces "${basename}" but neither base nor variant declares objectScale.fileScales entry`);
+            check(
+              false,
+              `variant "${variantId}" introduces "${basename}" but neither base nor variant declares objectScale.fileScales entry`
+            );
           }
         }
       }
@@ -757,16 +837,24 @@ if (raw.variants !== undefined) {
         for (const [hintKey, hintValue] of Object.entries(baseDisplayHintMap)) {
           // If the base map pins a working-tier file, and variant changed that slot,
           // base map will override the tier selection at runtime.
-          if (newTierFiles.has(path.basename(hintValue)) || newTierFiles.has(path.basename(hintKey))) {
+          if (
+            newTierFiles.has(path.basename(hintValue)) ||
+            newTierFiles.has(path.basename(hintKey))
+          ) {
             hintOverlap.push(hintKey);
           }
         }
         if (hintOverlap.length > 0) {
-          warn(false, `variant "${variantId}": workingTiers override without displayHintMap — base hints [${hintOverlap.join(", ")}] may shadow tier selection`);
+          warn(
+            false,
+            `variant "${variantId}": workingTiers override without displayHintMap — base hints [${hintOverlap.join(", ")}] may shadow tier selection`
+          );
         }
       }
 
-      console.log(`    ${PASS} variant "${variantId}" structurally valid (${variantAssets.size} asset ref${variantAssets.size === 1 ? "" : "s"})`);
+      console.log(
+        `    ${PASS} variant "${variantId}" structurally valid (${variantAssets.size} asset ref${variantAssets.size === 1 ? "" : "s"})`
+      );
     }
   }
 }
@@ -784,9 +872,13 @@ console.log(`\n${"─".repeat(40)}`);
 if (errors === 0 && warnings === 0) {
   console.log(`${G}All checks passed!${D} Theme "${raw.name}" is ready.\n`);
 } else if (errors === 0) {
-  console.log(`${G}Passed${D} with ${Y}${warnings} warning(s)${D}. Theme "${raw.name}" is usable.\n`);
+  console.log(
+    `${G}Passed${D} with ${Y}${warnings} warning(s)${D}. Theme "${raw.name}" is usable.\n`
+  );
 } else {
-  console.log(`${R}${errors} error(s)${D}${warnings > 0 ? `, ${Y}${warnings} warning(s)${D}` : ""}. Fix errors before distributing.\n`);
+  console.log(
+    `${R}${errors} error(s)${D}${warnings > 0 ? `, ${Y}${warnings} warning(s)${D}` : ""}. Fix errors before distributing.\n`
+  );
 }
 
 process.exit(errors > 0 ? 1 : 0);

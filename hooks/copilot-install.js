@@ -17,7 +17,6 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const {
-  readJsonFile,
   stripUtf8Bom,
   writeJsonAtomic,
   writeJsonAtomicWithBackup,
@@ -84,16 +83,11 @@ const COPILOT_STATE_HOOK_EVENTS = [
   "notification",
 ];
 
-const COPILOT_PERMISSION_HOOK_EVENTS = [
-  "permissionRequest",
-];
+const COPILOT_PERMISSION_HOOK_EVENTS = ["permissionRequest"];
 
 // Combined list kept for backward-compat exports. Doctor + tests use this
 // as the "Clawd should manage these events" canonical list.
-const COPILOT_HOOK_EVENTS = [
-  ...COPILOT_STATE_HOOK_EVENTS,
-  ...COPILOT_PERMISSION_HOOK_EVENTS,
-];
+const COPILOT_HOOK_EVENTS = [...COPILOT_STATE_HOOK_EVENTS, ...COPILOT_PERMISSION_HOOK_EVENTS];
 
 const STATE_TIMEOUT_SEC = 5;
 const PERMISSION_TIMEOUT_SEC = 600;
@@ -148,14 +142,16 @@ function buildCopilotHookCommands(nodeBin, hookScript, eventName, options = {}) 
   const command = `${quote(nodeBin)} ${tail}`;
   const remoteEnv = options.remote ? remoteHookEnvironment(options) : null;
   const bash = remoteEnv
-    ? `${Object.entries(remoteEnv).map(([key, value]) => (
-        value === "1" ? `${key}=1` : `${key}=${quoteBashEnv(value)}`
-      )).join(" ")} ${command}`
+    ? `${Object.entries(remoteEnv)
+        .map(([key, value]) => (value === "1" ? `${key}=1` : `${key}=${quoteBashEnv(value)}`))
+        .join(" ")} ${command}`
     : command;
   // PowerShell needs `&` to invoke a quoted exe path as a command, otherwise
   // the quoted string is parsed as a literal.
   const powershell = remoteEnv
-    ? `${Object.entries(remoteEnv).map(([key, value]) => `$env:${key}=${quotePowerShellSingleArg(value)}`).join("; ")}; & ${command}`
+    ? `${Object.entries(remoteEnv)
+        .map(([key, value]) => `$env:${key}=${quotePowerShellSingleArg(value)}`)
+        .join("; ")}; & ${command}`
     : `& ${command}`;
   return { bash, powershell };
 }
@@ -214,12 +210,20 @@ function hasUserPermissionHookInOtherFiles(hooksDir, hooksPath, options = {}) {
 
     const fullPath = path.join(hooksDir, name);
     let raw;
-    try { raw = fsImpl.readFileSync(fullPath, "utf-8"); } catch { continue; }
+    try {
+      raw = fsImpl.readFileSync(fullPath, "utf-8");
+    } catch {
+      continue;
+    }
     // Same BOM concern as in registerCopilotHooks: a sibling file written by
     // PowerShell/Notepad-with-BOM should still be parseable.
-    if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+    if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
     let parsed;
-    try { parsed = JSON.parse(raw); } catch { continue; }
+    try {
+      parsed = JSON.parse(raw);
+    } catch {
+      continue;
+    }
     if (!parsed || typeof parsed !== "object") continue;
 
     const hooks = parsed.hooks;
@@ -242,10 +246,18 @@ function hasUserPermissionHookInOtherFiles(hooksDir, hooksPath, options = {}) {
 function hasUserPermissionHookInSettingsJson(settingsPath, options = {}) {
   const fsImpl = options.fs || fs;
   let raw;
-  try { raw = fsImpl.readFileSync(settingsPath, "utf-8"); } catch { return false; }
-  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+  try {
+    raw = fsImpl.readFileSync(settingsPath, "utf-8");
+  } catch {
+    return false;
+  }
+  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   let parsed;
-  try { parsed = JSON.parse(raw); } catch { return false; }
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return false;
+  }
   if (!parsed || typeof parsed !== "object") return false;
   const hooks = parsed.hooks;
   if (!hooks || typeof hooks !== "object") return false;
@@ -255,10 +267,12 @@ function hasUserPermissionHookInSettingsJson(settingsPath, options = {}) {
 
 function entryMatches(existing, desired) {
   if (!existing || typeof existing !== "object") return false;
-  return existing.type === desired.type
-    && existing.bash === desired.bash
-    && existing.powershell === desired.powershell
-    && existing.timeoutSec === desired.timeoutSec;
+  return (
+    existing.type === desired.type &&
+    existing.bash === desired.bash &&
+    existing.powershell === desired.powershell &&
+    existing.timeoutSec === desired.timeoutSec
+  );
 }
 
 function entryHasMarker(entry) {
@@ -305,25 +319,35 @@ function registerCopilotHooks(options = {}) {
   // didn't explicitly override the path (tests do).
   if (!options.hooksPath) {
     let exists = false;
-    try { exists = fs.statSync(copilotDir).isDirectory(); } catch {}
+    try {
+      exists = fs.statSync(copilotDir).isDirectory();
+    } catch {}
     if (!exists) {
       if (!options.silent) {
-        console.log(`Copilot CLI not installed (${copilotDir} not found) — skipping hook registration.`);
+        console.log(
+          `Copilot CLI not installed (${copilotDir} not found) — skipping hook registration.`
+        );
       }
-      return { added: 0, updated: 0, skipped: 0, configChanged: false, permissionSkippedDueToUserHook: false };
+      return {
+        added: 0,
+        updated: 0,
+        skipped: 0,
+        configChanged: false,
+        permissionSkippedDueToUserHook: false,
+      };
     }
   }
 
-  const hookScript = options.hookScript
-    || asarUnpackedPath(path.resolve(__dirname, "copilot-hook.js").replace(/\\/g, "/"));
+  const hookScript =
+    options.hookScript ||
+    asarUnpackedPath(path.resolve(__dirname, "copilot-hook.js").replace(/\\/g, "/"));
 
   // Remote installs keep using this process' Node executable so the SSH host
   // doesn't need a working PATH. Local installs go through the shared resolver
   // so Windows users get an absolute path (issue #317) instead of bare "node".
   const localResolved = options.remote === true ? null : resolveNodeBin(options);
-  const nodeBin = options.nodeBin
-    || (options.remote === true ? process.execPath : localResolved)
-    || "node";
+  const nodeBin =
+    options.nodeBin || (options.remote === true ? process.execPath : localResolved) || "node";
 
   let settings = {};
   let hadBom = false;
@@ -381,10 +405,10 @@ function registerCopilotHooks(options = {}) {
     // array. The user's entries are preserved byte-for-byte. Doctor surfaces
     // a warning afterwards so the user can wire Clawd in manually if they
     // want to.
-    if (event === "permissionRequest"
-        && (!isCopilotPermissionRegistrable(arr)
-            || hasOtherFilePermissionHook
-            || hasInlineSettingsHook)) {
+    if (
+      event === "permissionRequest" &&
+      (!isCopilotPermissionRegistrable(arr) || hasOtherFilePermissionHook || hasInlineSettingsHook)
+    ) {
       permissionSkippedDueToUserHook = true;
       const beforeLen = arr.length;
       const cleaned = arr.filter((entry) => !entryHasMarker(entry));
@@ -428,7 +452,9 @@ function registerCopilotHooks(options = {}) {
     console.log(`Clawd Copilot hooks → ${hooksPath}`);
     console.log(`  Added: ${added}, updated: ${updated}, skipped: ${skipped}`);
     if (permissionSkippedDueToUserHook) {
-      console.log(`  Note: permissionRequest left untouched because a non-Clawd hook is already registered.`);
+      console.log(
+        `  Note: permissionRequest left untouched because a non-Clawd hook is already registered.`
+      );
     }
   }
 
@@ -437,7 +463,12 @@ function registerCopilotHooks(options = {}) {
 
 function unregisterRemoteOwnedCopilotHooks(options = {}) {
   const { hooksDir, routingNonce } = options;
-  if (typeof hooksDir !== "string" || !hooksDir || typeof routingNonce !== "string" || !ROUTING_NONCE_RE.test(routingNonce)) {
+  if (
+    typeof hooksDir !== "string" ||
+    !hooksDir ||
+    typeof routingNonce !== "string" ||
+    !ROUTING_NONCE_RE.test(routingNonce)
+  ) {
     throw new Error("Remote owned uninstall requires --hooks-dir and --routing-nonce");
   }
   const platform = options.platform || process.platform;
@@ -447,11 +478,18 @@ function unregisterRemoteOwnedCopilotHooks(options = {}) {
     ownsEntry: (entry) => {
       if (!entry || typeof entry !== "object") return false;
       const powershell = parsePowerShellEnvCommand(entry.powershell);
-      if (powershell && powershell.args.length === 3
-        && normalizeHookScriptPath(powershell.args[1], platform) === script) return true;
+      if (
+        powershell &&
+        powershell.args.length === 3 &&
+        normalizeHookScriptPath(powershell.args[1], platform) === script
+      )
+        return true;
       if (typeof entry.bash !== "string") return false;
       // Only literal env prefixes and the exact three quoted invocation tokens.
-      const command = entry.bash.replace(/^(?:[A-Za-z_][A-Za-z0-9_]*=(?:1|'(?:[^']|'\\'')*') )*/, "");
+      const command = entry.bash.replace(
+        /^(?:[A-Za-z_][A-Za-z0-9_]*=(?:1|'(?:[^']|'\\'')*') )*/,
+        ""
+      );
       const bash = /^"([^"`$]*)" "([^"`$]*)" "([^"`$]*)"$/.exec(command);
       return !!bash && normalizeHookScriptPath(bash[2], platform) === script;
     },
@@ -467,7 +505,8 @@ function unregisterCopilotHooks(options = {}) {
   try {
     ({ settings, hadBom } = readCopilotHooksConfig(hooksPath));
   } catch (err) {
-    if (err.code === "ENOENT") return { removed: 0, changed: false, configChanged: false, hooksPath };
+    if (err.code === "ENOENT")
+      return { removed: 0, changed: false, configChanged: false, hooksPath };
     throw new Error(`Failed to read hooks.json: ${err.message}`);
   }
 
@@ -523,11 +562,15 @@ module.exports = {
 // Lazy-getter exports for back-compat — values reflect current env at access time.
 Object.defineProperty(module.exports, "DEFAULT_PARENT_DIR", {
   enumerable: true,
-  get() { return resolveCopilotHome(); },
+  get() {
+    return resolveCopilotHome();
+  },
 });
 Object.defineProperty(module.exports, "DEFAULT_CONFIG_PATH", {
   enumerable: true,
-  get() { return resolveCopilotHooksPath(); },
+  get() {
+    return resolveCopilotHooksPath();
+  },
 });
 
 // CLI: `node hooks/copilot-install.js [--remote]`.

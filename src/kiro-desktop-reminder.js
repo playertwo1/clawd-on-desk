@@ -2,11 +2,13 @@
 const { getBubblePolicy } = require("./bubble-policy");
 
 function isKiroDesktopReminderSuppressed(ctx) {
-  return ctx.doNotDisturb === true
-    || !(ctx.getBubblePolicy?.("notification") || getBubblePolicy(ctx, "notification")).enabled
-    || !(ctx.getBubblePolicy?.("permission") || getBubblePolicy(ctx, "permission")).enabled
-    || ctx.isAgentEnabled?.("kiro-desktop") !== true
-    || ctx.isAgentPermissionsEnabled?.("kiro-desktop") !== true;
+  return (
+    ctx.doNotDisturb === true ||
+    !(ctx.getBubblePolicy?.("notification") || getBubblePolicy(ctx, "notification")).enabled ||
+    !(ctx.getBubblePolicy?.("permission") || getBubblePolicy(ctx, "permission")).enabled ||
+    ctx.isAgentEnabled?.("kiro-desktop") !== true ||
+    ctx.isAgentPermissionsEnabled?.("kiro-desktop") !== true
+  );
 }
 
 function createKiroDesktopReminder({ interactions, getContext, getPermissionRuntime }) {
@@ -25,12 +27,16 @@ function createKiroDesktopReminder({ interactions, getContext, getPermissionRunt
       remove(sessionId, "resolved");
       return;
     }
-    if (isKiroDesktopReminderSuppressed(getContext()) || dismissed.get(sessionId)?.has(latest.interactionKey)) {
+    if (
+      isKiroDesktopReminderSuppressed(getContext()) ||
+      dismissed.get(sessionId)?.has(latest.interactionKey)
+    ) {
       remove(sessionId, "suppressed");
       return;
     }
     const shown = getPermissionRuntime()?.showKiroDesktopReminder?.({
-      sessionId, ...latest,
+      sessionId,
+      ...latest,
       onDismiss(entry, reason) {
         visible.delete(sessionId);
         // Both Go to Kiro and Got it dismiss this key across policy resyncs.
@@ -45,7 +51,9 @@ function createKiroDesktopReminder({ interactions, getContext, getPermissionRunt
   }
   return {
     sync,
-    clearCards(reason = "settings") { for (const id of [...visible]) remove(id, reason); },
+    clearCards(reason = "settings") {
+      for (const id of [...visible]) remove(id, reason);
+    },
   };
 }
 module.exports = { createKiroDesktopReminder, isKiroDesktopReminderSuppressed };

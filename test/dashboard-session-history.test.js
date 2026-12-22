@@ -13,7 +13,9 @@ const { describe, it } = require("node:test");
 const { i18n } = require("../src/i18n");
 
 class FakeClassList {
-  constructor(element) { this.element = element; }
+  constructor(element) {
+    this.element = element;
+  }
   add(...names) {
     const set = new Set(this.element.className.split(/\s+/).filter(Boolean));
     for (const name of names) set.add(name);
@@ -22,13 +24,17 @@ class FakeClassList {
   remove(...names) {
     const drop = new Set(names);
     this.element.className = this.element.className
-      .split(/\s+/).filter((n) => n && !drop.has(n)).join(" ");
+      .split(/\s+/)
+      .filter((n) => n && !drop.has(n))
+      .join(" ");
   }
   toggle(name, force) {
     if (force) this.add(name);
     else this.remove(name);
   }
-  contains(name) { return this.element.className.split(/\s+/).includes(name); }
+  contains(name) {
+    return this.element.className.split(/\s+/).includes(name);
+  }
 }
 
 class FakeElement {
@@ -45,9 +51,16 @@ class FakeElement {
     this.disabled = false;
     this.style = {};
   }
-  appendChild(child) { this.children.push(child); return child; }
-  replaceChildren(...children) { this.children = children; }
-  setAttribute(name, value) { this.attributes[name] = String(value); }
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(...children) {
+    this.children = children;
+  }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
   addEventListener(name, listener) {
     if (!this.listeners.has(name)) this.listeners.set(name, []);
     this.listeners.get(name).push(listener);
@@ -56,7 +69,9 @@ class FakeElement {
     const event = { stopPropagation() {}, preventDefault() {}, key: "" };
     for (const listener of this.listeners.get(name) || []) await listener(event);
   }
-  querySelector() { return null; }
+  querySelector() {
+    return null;
+  }
   replaceWith() {}
   focus() {}
   select() {}
@@ -69,9 +84,7 @@ function descendants(root) {
 }
 
 function byClass(root, className) {
-  return descendants(root).filter(
-    (el) => el.classList && el.classList.contains(className),
-  );
+  return descendants(root).filter((el) => el.classList && el.classList.contains(className));
 }
 
 // Flattened text of a node tree, so assertions do not depend on how the
@@ -86,11 +99,16 @@ async function flush() {
   await new Promise((resolve) => setImmediate(resolve));
 }
 
-function loadDashboard({ sessions = [], history = [],
-  resumeResult = { status: "submitted", retryAt: Date.now() + 30_000 } } = {}) {
+function loadDashboard({
+  sessions = [],
+  history = [],
+  resumeResult = { status: "submitted", retryAt: Date.now() + 30_000 },
+} = {}) {
   const elements = new Map(
-    ["content", "title", "count", "quickBanner", "quotaSummary"]
-      .map((id) => [id, new FakeElement("div")]),
+    ["content", "title", "count", "quickBanner", "quotaSummary"].map((id) => [
+      id,
+      new FakeElement("div"),
+    ])
   );
   const document = {
     title: "",
@@ -111,10 +129,18 @@ function loadDashboard({ sessions = [], history = [],
     getI18n: async () => ({ lang: "en", translations: { ...i18n.en } }),
     getSnapshot: async () => ({ sessions, groups: [] }),
     getKimiQuotaStatus: async () => null,
-    getSessionHistory: async () => { historyCalls += 1; return typeof history === "function" ? history() : history; },
-    resumeSession: async (payload) => { resumeCalls.push(payload); return typeof resumeResult === "function" ? resumeResult() : resumeResult; },
+    getSessionHistory: async () => {
+      historyCalls += 1;
+      return typeof history === "function" ? history() : history;
+    },
+    resumeSession: async (payload) => {
+      resumeCalls.push(payload);
+      return typeof resumeResult === "function" ? resumeResult() : resumeResult;
+    },
     onLangChange: () => {},
-    onSessionSnapshot: (cb) => { snapshotListener = cb; },
+    onSessionSnapshot: (cb) => {
+      snapshotListener = cb;
+    },
     focusSession: () => {},
     hideSession: async () => ({ status: "ok" }),
     openSessionFolder: async () => ({ status: "ok" }),
@@ -125,21 +151,28 @@ function loadDashboard({ sessions = [], history = [],
   };
 
   const context = vm.createContext({
-    window: { dashboardAPI: api }, document, console, Intl, Date,
-    setInterval: (cb) => { renderInterval = cb; return 1; },
+    window: { dashboardAPI: api },
+    document,
+    console,
+    Intl,
+    Date,
+    setInterval: (cb) => {
+      renderInterval = cb;
+      return 1;
+    },
     requestAnimationFrame: (cb) => cb(),
   });
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "session-focus-unavailable.js"), "utf8"),
-    context,
+    context
   );
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "language-picker.js"), "utf8"),
-    context,
+    context
   );
   vm.runInContext(
     fs.readFileSync(path.join(__dirname, "..", "src", "dashboard-renderer.js"), "utf8"),
-    context,
+    context
   );
 
   return {
@@ -147,7 +180,9 @@ function loadDashboard({ sessions = [], history = [],
     resumeCalls,
     getHistoryCalls: () => historyCalls,
     pushSnapshot: (next) => snapshotListener && snapshotListener(next),
-    tickRender: () => { if (renderInterval) renderInterval(); },
+    tickRender: () => {
+      if (renderInterval) renderInterval();
+    },
   };
 }
 
@@ -180,21 +215,30 @@ describe("dashboard session history section", () => {
     assert.equal(byClass(app.root, "session-history-resume")[0].disabled, true);
     app.tickRender();
     assert.equal(byClass(app.root, "session-history-resume")[0].disabled, true);
-    app.pushSnapshot({ sessions: [{ id: "canonical", rawSessionId: "abc-123",
-      agentId: "claude-code", profileId: "local" }], groups: [] });
+    app.pushSnapshot({
+      sessions: [
+        { id: "canonical", rawSessionId: "abc-123", agentId: "claude-code", profileId: "local" },
+      ],
+      groups: [],
+    });
     await flush();
     app.tickRender();
-    assert.equal(byClass(app.root, "session-history-card").length, 0,
-      "even a stale history reply cannot restore a live session's Resume card");
+    assert.equal(
+      byClass(app.root, "session-history-card").length,
+      0,
+      "even a stale history reply cannot restore a live session's Resume card"
+    );
   });
 
   it("restores pending feedback after reopening and permits an explicit retry after timeout", async () => {
-    const app = loadDashboard({ history: [historyRow({ resumePending: true,
-      resumeRetryAt: Date.now() + 30_000 })] });
+    const app = loadDashboard({
+      history: [historyRow({ resumePending: true, resumeRetryAt: Date.now() + 30_000 })],
+    });
     await flush();
     assert.equal(byClass(app.root, "session-history-resume")[0].disabled, true);
-    const expired = loadDashboard({ history: [historyRow({ resumePending: true,
-      resumeRetryAt: Date.now() - 1 })] });
+    const expired = loadDashboard({
+      history: [historyRow({ resumePending: true, resumeRetryAt: Date.now() - 1 })],
+    });
     await flush();
     assert.equal(byClass(expired.root, "session-history-resume")[0].disabled, false);
     assert.ok(textOf(expired.root).includes(i18n.en.dashboardHistoryNotConfirmed));
@@ -204,8 +248,14 @@ describe("dashboard session history section", () => {
   it("queues a fresh read when the live set changes during an outstanding history read", async () => {
     let finish;
     let calls = 0;
-    const app = loadDashboard({ history: () => ++calls === 1
-      ? new Promise((resolve) => { finish = resolve; }) : [] });
+    const app = loadDashboard({
+      history: () =>
+        ++calls === 1
+          ? new Promise((resolve) => {
+              finish = resolve;
+            })
+          : [],
+    });
     await flush();
     app.pushSnapshot({ sessions: [{ id: "new" }], groups: [] });
     finish([historyRow()]);
@@ -261,11 +311,15 @@ describe("dashboard session history section", () => {
   });
 
   it("keeps legacy profile-unverified rows visible but disables Resume", async () => {
-    const app = loadDashboard({ history: [historyRow({
-      resumeDisabledReason: "profile-unverified",
-      transcriptPresent: null,
-      group: "other",
-    })] });
+    const app = loadDashboard({
+      history: [
+        historyRow({
+          resumeDisabledReason: "profile-unverified",
+          transcriptPresent: null,
+          group: "other",
+        }),
+      ],
+    });
     await flush();
 
     await byClass(app.root, "session-history-toggle")[0].dispatch("click");
@@ -296,9 +350,14 @@ describe("dashboard session history section", () => {
   });
 
   it("flags a confidently missing transcript but still offers resume", async () => {
-    const app = loadDashboard({ history: [historyRow({
-      transcriptPresent: false, group: "other",
-    })] });
+    const app = loadDashboard({
+      history: [
+        historyRow({
+          transcriptPresent: false,
+          group: "other",
+        }),
+      ],
+    });
     await flush();
 
     // The row lives in the collapsed group; expanding it must keep the same
@@ -316,19 +375,26 @@ describe("dashboard session history section", () => {
       history: [
         historyRow(),
         historyRow({
-          sessionId: "ghost-1", historyKey: "b".repeat(32),
-          transcriptPresent: false, group: "other",
+          sessionId: "ghost-1",
+          historyKey: "b".repeat(32),
+          transcriptPresent: false,
+          group: "other",
         }),
         historyRow({
-          sessionId: "ghost-2", historyKey: "c".repeat(32),
-          transcriptPresent: null, group: "other",
+          sessionId: "ghost-2",
+          historyKey: "c".repeat(32),
+          transcriptPresent: null,
+          group: "other",
         }),
       ],
     });
     await flush();
 
-    assert.equal(byClass(app.root, "session-history-card").length, 1,
-      "only the confirmed row is visible up front");
+    assert.equal(
+      byClass(app.root, "session-history-card").length,
+      1,
+      "only the confirmed row is visible up front"
+    );
     const toggle = byClass(app.root, "session-history-toggle")[0];
     assert.equal(toggle.textContent, i18n.en.dashboardHistoryShowOther.replace("{n}", 2));
     assert.equal(toggle.attributes["aria-expanded"], "false");
@@ -336,22 +402,33 @@ describe("dashboard session history section", () => {
     await toggle.dispatch("click");
     await flush();
     assert.equal(byClass(app.root, "session-history-card").length, 3);
-    assert.equal(byClass(app.root, "session-history-toggle")[0].attributes["aria-expanded"], "true");
+    assert.equal(
+      byClass(app.root, "session-history-toggle")[0].attributes["aria-expanded"],
+      "true"
+    );
     assert.equal(
       byClass(app.root, "session-history-toggle")[0].textContent,
-      i18n.en.dashboardHistoryHideOther,
+      i18n.en.dashboardHistoryHideOther
     );
 
     await byClass(app.root, "session-history-toggle")[0].dispatch("click");
     await flush();
-    assert.equal(byClass(app.root, "session-history-card").length, 1,
-      "collapsing again must not drop the confirmed row");
+    assert.equal(
+      byClass(app.root, "session-history-card").length,
+      1,
+      "collapsing again must not drop the confirmed row"
+    );
   });
 
   it("says nothing when the probe could not tell", async () => {
-    const app = loadDashboard({ history: [historyRow({
-      transcriptPresent: null, group: "other",
-    })] });
+    const app = loadDashboard({
+      history: [
+        historyRow({
+          transcriptPresent: null,
+          group: "other",
+        }),
+      ],
+    });
     await flush();
 
     await byClass(app.root, "session-history-toggle")[0].dispatch("click");
@@ -360,7 +437,7 @@ describe("dashboard session history section", () => {
     const meta = textOf(byClass(app.root, "session-history-meta")[0]);
     assert.ok(
       !meta.includes(i18n.en.dashboardHistoryTranscriptMissing),
-      "unknown must not be reported as missing",
+      "unknown must not be reported as missing"
     );
   });
 
@@ -369,8 +446,11 @@ describe("dashboard session history section", () => {
     await flush();
 
     assert.equal(byClass(app.root, "empty").length, 1, "the empty state still renders");
-    assert.equal(byClass(app.root, "empty-with-history").length, 1,
-      "history needs a compact empty state so Resume remains above the fold");
+    assert.equal(
+      byClass(app.root, "empty-with-history").length,
+      1,
+      "history needs a compact empty state so Resume remains above the fold"
+    );
     assert.equal(byClass(app.root, "session-history-card").length, 1);
   });
 

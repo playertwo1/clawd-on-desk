@@ -40,7 +40,9 @@ function readTail(filePath, maxBytes = SESSION_INDEX_READ_MAX_BYTES) {
     return "";
   } finally {
     if (fd !== undefined) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
 }
@@ -50,9 +52,8 @@ function readCodexThreadNames(sessionIds, options = {}) {
   const wanted = new Set(Array.from(sessionIds, bareCodexSessionId).filter(Boolean));
   const names = new Map();
   if (!wanted.size) return names;
-  const codexDir = typeof options.codexDir === "string" && options.codexDir
-    ? options.codexDir
-    : getCodexDir();
+  const codexDir =
+    typeof options.codexDir === "string" && options.codexDir ? options.codexDir : getCodexDir();
   const content = readTail(path.join(codexDir, "session_index.jsonl"), options.maxBytes);
   for (const line of content.split(/\r?\n/)) {
     if (!line.trim()) continue;

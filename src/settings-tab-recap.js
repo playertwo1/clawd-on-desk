@@ -51,7 +51,11 @@
 
   function locale() {
     const lang = coreState && coreState.snapshot && coreState.snapshot.lang;
-    return ({ zh: "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR", ja: "ja-JP", "pt-BR": "pt-BR", es: "es" })[lang] || "en";
+    return (
+      { zh: "zh-CN", "zh-TW": "zh-TW", ko: "ko-KR", ja: "ja-JP", "pt-BR": "pt-BR", es: "es" }[
+        lang
+      ] || "en"
+    );
   }
 
   // A local-year render asks for a few hundred formatted labels and numbers.
@@ -67,11 +71,20 @@
   const formattedDateCache = new Map();
   const optionKeyCache = new WeakMap();
 
-  const DATE_OPTIONS_TODAY_TITLE = Object.freeze({ year: "numeric", month: "long", day: "numeric", weekday: "short" });
+  const DATE_OPTIONS_TODAY_TITLE = Object.freeze({
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+  });
   const DATE_OPTIONS_WEEK_ENDPOINT = Object.freeze({ month: "short", day: "numeric" });
   const DATE_OPTIONS_MONTH_TITLE = Object.freeze({ year: "numeric", month: "long" });
   const DATE_OPTIONS_YEAR_TITLE = Object.freeze({ year: "numeric" });
-  const DATE_OPTIONS_CELL_WHEN = Object.freeze({ month: "short", day: "numeric", weekday: "short" });
+  const DATE_OPTIONS_CELL_WHEN = Object.freeze({
+    month: "short",
+    day: "numeric",
+    weekday: "short",
+  });
   const DATE_OPTIONS_WEEKDAY_NARROW = Object.freeze({ weekday: "narrow" });
   const DATE_OPTIONS_MONTH_SHORT = Object.freeze({ month: "short" });
   const DATE_OPTIONS_SINCE = Object.freeze({ year: "numeric", month: "short", day: "numeric" });
@@ -123,10 +136,11 @@
     if (!match) return null;
     const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
     if (
-      date.getUTCFullYear() !== Number(match[1])
-      || date.getUTCMonth() !== Number(match[2]) - 1
-      || date.getUTCDate() !== Number(match[3])
-    ) return null;
+      date.getUTCFullYear() !== Number(match[1]) ||
+      date.getUTCMonth() !== Number(match[2]) - 1 ||
+      date.getUTCDate() !== Number(match[3])
+    )
+      return null;
     return date;
   }
 
@@ -173,29 +187,32 @@
     view.status = "loading";
     const requestSeq = ++view.requestSeq;
     const period = view.period;
-    Promise.resolve().then(() => {
-      if (!window.settingsAPI || typeof window.settingsAPI.queryRecap !== "function") {
-        throw new Error("recap API unavailable");
-      }
-      return window.settingsAPI.queryRecap(period);
-    }).then((result) => {
-      if (requestSeq !== view.requestSeq) return;
-      if (!result || result.status !== "ready") {
-        view.status = result && result.status === "unavailable" ? "unavailable" : "error";
-        view.data = result || null;
-      } else {
-        view.status = "ready";
-        view.data = result;
-      }
-      refreshBody();
-      refreshIfNeeded();
-    }).catch(() => {
-      if (requestSeq !== view.requestSeq) return;
-      view.status = "error";
-      view.data = null;
-      refreshBody();
-      refreshIfNeeded();
-    });
+    Promise.resolve()
+      .then(() => {
+        if (!window.settingsAPI || typeof window.settingsAPI.queryRecap !== "function") {
+          throw new Error("recap API unavailable");
+        }
+        return window.settingsAPI.queryRecap(period);
+      })
+      .then((result) => {
+        if (requestSeq !== view.requestSeq) return;
+        if (!result || result.status !== "ready") {
+          view.status = result && result.status === "unavailable" ? "unavailable" : "error";
+          view.data = result || null;
+        } else {
+          view.status = "ready";
+          view.data = result;
+        }
+        refreshBody();
+        refreshIfNeeded();
+      })
+      .catch(() => {
+        if (requestSeq !== view.requestSeq) return;
+        view.status = "error";
+        view.data = null;
+        refreshBody();
+        refreshIfNeeded();
+      });
   }
 
   function refreshIfNeeded() {
@@ -221,31 +238,35 @@
     view.refreshInFlight = true;
     const requestSeq = ++view.requestSeq;
     const period = view.period;
-    Promise.resolve().then(() => {
-      if (!window.settingsAPI || typeof window.settingsAPI.queryRecap !== "function") {
-        throw new Error("recap API unavailable");
-      }
-      return window.settingsAPI.queryRecap(period);
-    }).then((result) => {
-      if (requestSeq !== view.requestSeq) return;
-      if (result && result.status === "ready") {
-        view.status = "ready";
-        view.data = result;
-        if (coreState.activeTab === "recap") {
-          if (mountedInteraction && mountedInteraction.patchDataInPlace(result)) {
-            syncRecordingDescription();
-          } else {
-            refreshBody();
+    Promise.resolve()
+      .then(() => {
+        if (!window.settingsAPI || typeof window.settingsAPI.queryRecap !== "function") {
+          throw new Error("recap API unavailable");
+        }
+        return window.settingsAPI.queryRecap(period);
+      })
+      .then((result) => {
+        if (requestSeq !== view.requestSeq) return;
+        if (result && result.status === "ready") {
+          view.status = "ready";
+          view.data = result;
+          if (coreState.activeTab === "recap") {
+            if (mountedInteraction && mountedInteraction.patchDataInPlace(result)) {
+              syncRecordingDescription();
+            } else {
+              refreshBody();
+            }
           }
         }
-      }
-    }).catch(() => {
-      // A background refresh must not replace already-visible data with an
-      // error card. The next accepted activity signal will retry naturally.
-    }).finally(() => {
-      view.refreshInFlight = false;
-      refreshIfNeeded();
-    });
+      })
+      .catch(() => {
+        // A background refresh must not replace already-visible data with an
+        // error card. The next accepted activity signal will retry naturally.
+      })
+      .finally(() => {
+        view.refreshInFlight = false;
+        refreshIfNeeded();
+      });
   }
 
   function applyDataChanged() {
@@ -298,8 +319,11 @@
     scrollActivity.scrolling = false;
     scrollActivity.pendingRefresh = false;
     scrollActivity.pendingPeek = null;
-    if (scrollActivity.bound && scrollActivity.scroller
-      && typeof scrollActivity.scroller.removeEventListener === "function") {
+    if (
+      scrollActivity.bound &&
+      scrollActivity.scroller &&
+      typeof scrollActivity.scroller.removeEventListener === "function"
+    ) {
       scrollActivity.scroller.removeEventListener("scroll", onContentScroll);
     }
     scrollActivity.scroller = null;
@@ -395,14 +419,18 @@
         const metrics = source.metrics || {};
         row.turnsCompleted = combineMetric(row.turnsCompleted, metrics.turnsCompleted);
         row.toolCalls = combineMetric(row.toolCalls, metrics.toolCalls);
-        row.activityEvents += Number.isSafeInteger(metrics.activityEvents) ? metrics.activityEvents : 0;
+        row.activityEvents += Number.isSafeInteger(metrics.activityEvents)
+          ? metrics.activityEvents
+          : 0;
       }
     }
     return {
       agentCount: agentIds.size,
-      rows: [...rows.values()].sort((left, right) =>
-        agentName(left.agentId).localeCompare(agentName(right.agentId), locale())
-        || String(left.scopeInstance).localeCompare(String(right.scopeInstance))),
+      rows: [...rows.values()].sort(
+        (left, right) =>
+          agentName(left.agentId).localeCompare(agentName(right.agentId), locale()) ||
+          String(left.scopeInstance).localeCompare(String(right.scopeInstance))
+      ),
     };
   }
 
@@ -443,24 +471,28 @@
     if (!hourly && (!day || !day.coverage || !Array.isArray(day.coverage.coverageMinutes))) {
       return EMPTY_DAY_METRICS;
     }
-    const hasShape = !!(day && (
-      Array.isArray(day.hourCapacities)
-      || (day.coverage && Array.isArray(day.coverage.hourCapacities))
-    ));
-    const minutes = day && day.coverage && Array.isArray(day.coverage.coverageMinutes)
-      ? day.coverage.coverageMinutes
-      : [];
+    const hasShape = !!(
+      day &&
+      (Array.isArray(day.hourCapacities) ||
+        (day.coverage && Array.isArray(day.coverage.hourCapacities)))
+    );
+    const minutes =
+      day && day.coverage && Array.isArray(day.coverage.coverageMinutes)
+        ? day.coverage.coverageMinutes
+        : [];
     const coverage = hourly ? new Array(24) : null;
     const capacities = hourly ? new Array(24) : null;
     const targets = hourly ? new Array(24) : null;
     let coveredTotal = 0;
     const startedDate = data.recordingStartedDate || data.startDate || data.anchorDate;
-    const startedHour = localDate === startedDate && Number.isInteger(data.recordingStartedLocalHour)
-      ? data.recordingStartedLocalHour
-      : 0;
-    const endHour = localDate === data.anchorDate && Number.isInteger(data.currentLocalHour)
-      ? data.currentLocalHour
-      : 23;
+    const startedHour =
+      localDate === startedDate && Number.isInteger(data.recordingStartedLocalHour)
+        ? data.recordingStartedLocalHour
+        : 0;
+    const endHour =
+      localDate === data.anchorDate && Number.isInteger(data.currentLocalHour)
+        ? data.currentLocalHour
+        : 23;
     const startedMinute = data.recordingStartedLocalMinute;
     const startedElapsed = data.recordingStartedHourElapsedMinutes;
     const currentMinute = data.currentLocalMinute;
@@ -473,9 +505,11 @@
       coveredTotal += coveredMinutes;
       const known = Math.max(
         Number(day && Array.isArray(day.hourCapacities) ? day.hourCapacities[hour] : 0) || 0,
-        Number(day && day.coverage && Array.isArray(day.coverage.hourCapacities)
-          ? day.coverage.hourCapacities[hour]
-          : 0) || 0
+        Number(
+          day && day.coverage && Array.isArray(day.coverage.hourCapacities)
+            ? day.coverage.hourCapacities[hour]
+            : 0
+        ) || 0
       );
       const capacity = hasShape ? known : 60;
       if (capacities) capacities[hour] = capacity;
@@ -508,16 +542,16 @@
   function countsForHour(day, hour) {
     const counts = [];
     for (const row of day && Array.isArray(day.rows) ? day.rows : []) {
-      const count = Array.isArray(row.hours) && Number.isSafeInteger(row.hours[hour])
-        ? row.hours[hour]
-        : 0;
-      if (count > 0) counts.push({
-        rowKey: rowKey(row),
-        agentId: row.agentId,
-        scope: row.scope,
-        scopeInstance: row.scopeInstance,
-        count,
-      });
+      const count =
+        Array.isArray(row.hours) && Number.isSafeInteger(row.hours[hour]) ? row.hours[hour] : 0;
+      if (count > 0)
+        counts.push({
+          rowKey: rowKey(row),
+          agentId: row.agentId,
+          scope: row.scope,
+          scopeInstance: row.scopeInstance,
+          count,
+        });
     }
     return counts;
   }
@@ -525,16 +559,18 @@
   function countsForDay(day) {
     const counts = [];
     for (const row of day && Array.isArray(day.rows) ? day.rows : []) {
-      const count = row.metrics && Number.isSafeInteger(row.metrics.activityEvents)
-        ? row.metrics.activityEvents
-        : 0;
-      if (count > 0) counts.push({
-        rowKey: rowKey(row),
-        agentId: row.agentId,
-        scope: row.scope,
-        scopeInstance: row.scopeInstance,
-        count,
-      });
+      const count =
+        row.metrics && Number.isSafeInteger(row.metrics.activityEvents)
+          ? row.metrics.activityEvents
+          : 0;
+      if (count > 0)
+        counts.push({
+          rowKey: rowKey(row),
+          agentId: row.agentId,
+          scope: row.scope,
+          scopeInstance: row.scopeInstance,
+          count,
+        });
     }
     return counts;
   }
@@ -553,9 +589,10 @@
     }
     const anchorDate = data.anchorDate;
     const afterToday = compareLocalDates(localDate, anchorDate) > 0;
-    const futureHour = hour !== null
-      && localDate === anchorDate
-      && hour > (Number.isInteger(data.currentLocalHour) ? data.currentLocalHour : 23);
+    const futureHour =
+      hour !== null &&
+      localDate === anchorDate &&
+      hour > (Number.isInteger(data.currentLocalHour) ? data.currentLocalHour : 23);
     // Historical local hours remain frozen after a timezone change. Existing
     // activity and coverage are evidence, even if today's clock is now behind.
     if (total > 0) return { state: "activity", total, counts, kind };
@@ -575,10 +612,11 @@
     if (afterToday || futureHour) return { state: "future", total: 0, counts: [], kind: "normal" };
     const startedDate = data.recordingStartedDate || data.startDate || anchorDate;
     const beforeStartedDate = compareLocalDates(localDate, startedDate) < 0;
-    const beforeStartedHour = hour !== null
-      && localDate === startedDate
-      && Number.isInteger(data.recordingStartedLocalHour)
-      && hour < data.recordingStartedLocalHour;
+    const beforeStartedHour =
+      hour !== null &&
+      localDate === startedDate &&
+      Number.isInteger(data.recordingStartedLocalHour) &&
+      hour < data.recordingStartedLocalHour;
     if (beforeStartedDate || beforeStartedHour) {
       return { state: "not-started", total: 0, counts: [], kind: "normal" };
     }
@@ -594,7 +632,15 @@
       localDate,
       hour,
       dayNumber: optionsValue.dayNumber || null,
-      ...classifyCell(data, localDate, hour, getMetrics, counts, kind, optionsValue.invalid === true),
+      ...classifyCell(
+        data,
+        localDate,
+        hour,
+        getMetrics,
+        counts,
+        kind,
+        optionsValue.invalid === true
+      ),
     };
   }
 
@@ -646,7 +692,9 @@
       }
       for (let dayNumber = 1; dayNumber <= dayCount; dayNumber += 1) {
         const localDate = `${String(year).padStart(4, "0")}-${String(month + 1).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
-        cells.push(createCell(data, localDate, null, dayMap.get(localDate), metricsFor, { dayNumber }));
+        cells.push(
+          createCell(data, localDate, null, dayMap.get(localDate), metricsFor, { dayNumber })
+        );
       }
     } else {
       const year = Number(String(data.anchorDate).slice(0, 4));
@@ -657,11 +705,19 @@
         const dayCount = new Date(Date.UTC(year, month, 0)).getUTCDate();
         for (let dayNumber = 1; dayNumber <= 31; dayNumber += 1) {
           const localDate = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(dayNumber).padStart(2, "0")}`;
-          cells.push(createCell(data, localDate, null,
-            dayNumber > dayCount ? null : dayMap.get(localDate), metricsFor, {
-              dayNumber,
-              invalid: dayNumber > dayCount,
-            }));
+          cells.push(
+            createCell(
+              data,
+              localDate,
+              null,
+              dayNumber > dayCount ? null : dayMap.get(localDate),
+              metricsFor,
+              {
+                dayNumber,
+                invalid: dayNumber > dayCount,
+              }
+            )
+          );
         }
       }
     }
@@ -681,7 +737,8 @@
         reload({ retainContent: true });
       },
     });
-    for (const button of control.element.querySelectorAll("button")) button.classList.add("recap-period-button");
+    for (const button of control.element.querySelectorAll("button"))
+      button.classList.add("recap-period-button");
     return control.element;
   }
 
@@ -696,15 +753,19 @@
       ["recapMetricTools", row.toolCalls],
       ["recapMetricSignals", row.activityEvents],
     ];
-    const metricDescription = metricEntries.map(([labelKey, value]) => {
-      const accessibleValue = value === null
-        ? t("recapMetricUnavailableReason")
-        : metricText(value);
-      return `${t(labelKey)}: ${accessibleValue}`;
-    }).join(". ");
-    item.setAttribute("aria-label", `${replace(t("recapAgentHighlightAria"), {
-      agent: rowDisplayName(row),
-    })}. ${metricDescription}`);
+    const metricDescription = metricEntries
+      .map(([labelKey, value]) => {
+        const accessibleValue =
+          value === null ? t("recapMetricUnavailableReason") : metricText(value);
+        return `${t(labelKey)}: ${accessibleValue}`;
+      })
+      .join(". ");
+    item.setAttribute(
+      "aria-label",
+      `${replace(t("recapAgentHighlightAria"), {
+        agent: rowDisplayName(row),
+      })}. ${metricDescription}`
+    );
     for (let index = 0; index < metricEntries.length; index += 1) {
       const [labelKey, value] = metricEntries[index];
       const count = metricCountNodes[index];
@@ -841,9 +902,12 @@
 
   function cellStatusLabel(cell) {
     const keys = {
-      covered: "recapStatusCovered", partial: "recapStatusPartial",
-      uncovered: "recapStatusUncovered", future: "recapStatusFuture",
-      "not-started": "recapStatusNotStarted", gap: "recapStatusGap",
+      covered: "recapStatusCovered",
+      partial: "recapStatusPartial",
+      uncovered: "recapStatusUncovered",
+      future: "recapStatusFuture",
+      "not-started": "recapStatusNotStarted",
+      gap: "recapStatusGap",
     };
     return cell.state === "activity"
       ? replace(t("recapTooltipTotal"), { count: formatNumber(cell.total) })
@@ -861,12 +925,14 @@
   }
 
   function sameCellState(left, right) {
-    return left.key === right.key
-      && left.state === right.state
-      && left.total === right.total
-      && left.kind === right.kind
-      && left.dayNumber === right.dayNumber
-      && sameCellCounts(left.counts, right.counts);
+    return (
+      left.key === right.key &&
+      left.state === right.state &&
+      left.total === right.total &&
+      left.kind === right.kind &&
+      left.dayNumber === right.dayNumber &&
+      sameCellCounts(left.counts, right.counts)
+    );
   }
 
   function cellClassName(cell, anchorDate, extraClasses = []) {
@@ -894,9 +960,13 @@
     const headingTitle = document.createElement("strong");
     headingTitle.textContent = t("recapTimelineLabel");
     const headingDetail = document.createElement("span");
-    headingDetail.textContent = t(view.period === "today"
-      ? "recapTimelineTodayBars"
-      : view.period === "week" ? "recapTimelineHours" : "recapTimelineDays");
+    headingDetail.textContent = t(
+      view.period === "today"
+        ? "recapTimelineTodayBars"
+        : view.period === "week"
+          ? "recapTimelineHours"
+          : "recapTimelineDays"
+    );
     heading.appendChild(headingTitle);
     heading.appendChild(headingDetail);
     section.appendChild(heading);
@@ -914,9 +984,8 @@
     const cellElements = [];
     const renderedCells = [];
     let renderedCellCount = 0;
-    const todayBarMaximum = view.period === "today"
-      ? Math.max(1, ...model.cells.map((cell) => cell.total))
-      : 1;
+    const todayBarMaximum =
+      view.period === "today" ? Math.max(1, ...model.cells.map((cell) => cell.total)) : 1;
     interaction.todayBarMaximum = todayBarMaximum;
 
     function appendCell(cell, parent, rowIndex, columnIndex) {
@@ -973,7 +1042,9 @@
       const band = document.createElement("div");
       band.className = "recap-band recap-today-band";
       band.setAttribute("role", "row");
-      model.cells.forEach((cell, index) => appendCell(cell, band, 1, index + 1));
+      model.cells.forEach((cell, index) => {
+        appendCell(cell, band, 1, index + 1);
+      });
       grid.appendChild(band);
       const labels = document.createElement("div");
       labels.className = "recap-hour-labels";
@@ -1018,7 +1089,10 @@
       weekdays.setAttribute("aria-hidden", "true");
       for (let index = 0; index < 7; index += 1) {
         const label = document.createElement("span");
-        label.textContent = formatDate(addLocalDays("2026-08-24", index), DATE_OPTIONS_WEEKDAY_NARROW);
+        label.textContent = formatDate(
+          addLocalDays("2026-08-24", index),
+          DATE_OPTIONS_WEEKDAY_NARROW
+        );
         label.setAttribute("aria-hidden", "true");
         weekdays.appendChild(label);
       }
@@ -1043,7 +1117,10 @@
         row.setAttribute("role", "row");
         const label = document.createElement("span");
         label.className = "recap-row-label";
-        label.textContent = formatDate(`${data.anchorDate.slice(0, 4)}-${String(monthIndex + 1).padStart(2, "0")}-01`, DATE_OPTIONS_MONTH_SHORT);
+        label.textContent = formatDate(
+          `${data.anchorDate.slice(0, 4)}-${String(monthIndex + 1).padStart(2, "0")}-01`,
+          DATE_OPTIONS_MONTH_SHORT
+        );
         label.setAttribute("aria-hidden", "true");
         row.appendChild(label);
         const band = document.createElement("div");
@@ -1064,8 +1141,11 @@
     interaction.cellList = cellElements;
     interaction.renderedCells = renderedCells;
     if (view.gridIndex === null) {
-      const current = cellElements.findIndex(({ cell }) => cell.localDate === data.anchorDate
-        && (cell.hour === null || cell.hour === data.currentLocalHour));
+      const current = cellElements.findIndex(
+        ({ cell }) =>
+          cell.localDate === data.anchorDate &&
+          (cell.hour === null || cell.hour === data.currentLocalHour)
+      );
       const recent = cellElements.findLastIndex(({ cell }) => cell.state === "activity");
       view.gridIndex = current >= 0 ? current : Math.max(0, recent);
     }
@@ -1105,29 +1185,27 @@
         let targetRow = current ? current.rowIndex + direction : 0;
         let target = -1;
         while (current && targetRow >= 1 && targetRow <= model.rows && target === -1) {
-          target = cellElements.findIndex((entry) =>
-            entry.rowIndex === targetRow && entry.columnIndex === current.columnIndex);
+          target = cellElements.findIndex(
+            (entry) => entry.rowIndex === targetRow && entry.columnIndex === current.columnIndex
+          );
           targetRow += direction;
         }
         if (target !== -1) next = target;
-      }
-      else if (event.key === "Home" || event.key === "End") {
+      } else if (event.key === "Home" || event.key === "End") {
         if (event.ctrlKey || event.metaKey) {
           next = event.key === "Home" ? 0 : cellElements.length - 1;
         } else {
           const current = cellElements[view.gridIndex];
           const sameRow = current
-            ? cellElements.map((entry, index) => ({ entry, index }))
-              .filter(({ entry }) => entry.rowIndex === current.rowIndex)
+            ? cellElements
+                .map((entry, index) => ({ entry, index }))
+                .filter(({ entry }) => entry.rowIndex === current.rowIndex)
             : [];
           if (sameRow.length > 0) {
-            next = event.key === "Home"
-              ? sameRow[0].index
-              : sameRow[sameRow.length - 1].index;
+            next = event.key === "Home" ? sameRow[0].index : sameRow[sameRow.length - 1].index;
           }
         }
-      }
-      else return;
+      } else return;
       event.preventDefault();
       grid.classList.add("recap-keyboard-mode");
       interaction.selectGridCell(Math.max(0, Math.min(next, cellElements.length - 1)), true);
@@ -1221,9 +1299,15 @@
           // work proportional to the actual hit count.
           for (const { cell: previousCell, element } of this.highlightedCells) {
             const cell = this.cellElements.get(previousCell.key).cell;
-            element.classList.remove("recap-cell-hit", "recap-depth-1", "recap-depth-2", "recap-depth-3");
+            element.classList.remove(
+              "recap-cell-hit",
+              "recap-depth-1",
+              "recap-depth-2",
+              "recap-depth-3"
+            );
             element.style.removeProperty("--recap-cell-color");
-            if (cell.state === "activity") element.classList.add(`recap-depth-${depthOf(cell.total)}`);
+            if (cell.state === "activity")
+              element.classList.add(`recap-depth-${depthOf(cell.total)}`);
             if (view.period === "today") setTodayBarLevel(element, cell.total);
           }
           this.highlightedCells = [];
@@ -1238,7 +1322,10 @@
               hitCount += 1;
               element.classList.remove("recap-depth-1", "recap-depth-2", "recap-depth-3");
               element.classList.add("recap-cell-hit", `recap-depth-${depthOf(match.count)}`);
-              element.style.setProperty("--recap-cell-color", rowColor || agentColorToken(match.agentId));
+              element.style.setProperty(
+                "--recap-cell-color",
+                rowColor || agentColorToken(match.agentId)
+              );
               if (view.period === "today") setTodayBarLevel(element, match.count);
               this.highlightedCells.push({ cell, element });
             }
@@ -1251,9 +1338,10 @@
         }
         if (activeKey && this.live) {
           const row = this.rowByKey.get(activeKey);
-          const unitKey = view.period === "today" || view.period === "week"
-            ? "recapCellUnitHour"
-            : "recapCellUnitDay";
+          const unitKey =
+            view.period === "today" || view.period === "week"
+              ? "recapCellUnitHour"
+              : "recapCellUnitDay";
           this.live.textContent = replace(t("recapLookingAt"), {
             agent: row ? rowDisplayName(row) : "",
             count: formatNumber(this.hitCount),
@@ -1272,8 +1360,8 @@
           interaction.peekElement.classList.remove("recap-cell-peek");
           if (view.period === "today" && interaction.peekCell) {
             const activeKey = view.hoverRowKey || view.lockedRowKey;
-            const match = activeKey
-              && interaction.peekCell.counts.find((entry) => entry.rowKey === activeKey);
+            const match =
+              activeKey && interaction.peekCell.counts.find((entry) => entry.rowKey === activeKey);
             setTodayBarLevel(
               interaction.peekElement,
               match ? match.count : interaction.peekCell.total
@@ -1343,7 +1431,7 @@
             const value = document.createElement("em");
             value.textContent = replace(t("recapTooltipAgent"), {
               count: formatNumber(entry.count),
-              percent: formatNumber(Math.round(entry.count / cell.total * 100)),
+              percent: formatNumber(Math.round((entry.count / cell.total) * 100)),
             });
             detail.appendChild(swatch);
             detail.appendChild(name);
@@ -1352,7 +1440,10 @@
           }
           this.visual.appendChild(popover);
           this.popover = popover;
-          if (typeof this.visual.getBoundingClientRect === "function" && typeof element.getBoundingClientRect === "function") {
+          if (
+            typeof this.visual.getBoundingClientRect === "function" &&
+            typeof element.getBoundingClientRect === "function"
+          ) {
             const wrapperRect = this.visual.getBoundingClientRect();
             const anchor = element.querySelector(".recap-bar-fill") || element;
             const cellRect = anchor.getBoundingClientRect();
@@ -1374,19 +1465,27 @@
         const previous = this.cellList[view.gridIndex];
         view.gridIndex = Math.max(0, Math.min(index, this.cellList.length - 1));
         const current = this.cellList[view.gridIndex].element;
-        if (previous && previous.element !== current) previous.element.classList.remove("recap-cell-keyboard");
-        if (!current.classList.contains("recap-cell-keyboard")) current.classList.add("recap-cell-keyboard");
+        if (previous && previous.element !== current)
+          previous.element.classList.remove("recap-cell-keyboard");
+        if (!current.classList.contains("recap-cell-keyboard"))
+          current.classList.add("recap-cell-keyboard");
         if (this.grid) this.grid.setAttribute("aria-activedescendant", current.id);
         if (announce && this.live) this.live.textContent = current.getAttribute("aria-label") || "";
         if (announce) this.showPeek(this.cellList[view.gridIndex].cell, current, this.rowByKey);
       },
       patchDataInPlace(nextData) {
-        if (!mountedBody || mountedBody.inert || !this.card || this.card.parentNode !== mountedBody) return false;
+        if (!mountedBody || mountedBody.inert || !this.card || this.card.parentNode !== mountedBody)
+          return false;
         if (!this.data || !nextData || this.period !== view.period) return false;
         if (this.localeKey !== locale()) return false;
-        if (this.data.anchorDate !== nextData.anchorDate || this.data.startDate !== nextData.startDate) return false;
+        if (
+          this.data.anchorDate !== nextData.anchorDate ||
+          this.data.startDate !== nextData.startDate
+        )
+          return false;
         const nextSummary = summarize(nextData);
-        if (nextSummary.rows.length === 0 || nextSummary.rows.length !== this.summaryRows.length) return false;
+        if (nextSummary.rows.length === 0 || nextSummary.rows.length !== this.summaryRows.length)
+          return false;
         for (let index = 0; index < nextSummary.rows.length; index += 1) {
           if (nextSummary.rows[index].key !== this.summaryRows[index].key) return false;
         }
@@ -1396,17 +1495,20 @@
         this.summaryRows = nextSummary.rows;
         this.rowByKey = new Map(nextSummary.rows.map((row) => [row.key, row]));
         this.sinceNode.textContent = replace(t("recapRecordingSince"), {
-          date: formatDate(nextData.recordingStartedDate || nextData.anchorDate, DATE_OPTIONS_SINCE),
+          date: formatDate(
+            nextData.recordingStartedDate || nextData.anchorDate,
+            DATE_OPTIONS_SINCE
+          ),
         });
         for (const row of nextSummary.rows) {
           const item = this.rowElements.get(row.key);
           const metricCountNodes = this.rowMetricNodes.get(row.key);
           if (item && metricCountNodes) applyAgentRowMetrics(row, item, metricCountNodes);
         }
-        const nextTodayBarMaximum = view.period === "today"
-          ? Math.max(1, ...nextModel.cells.map((cell) => cell.total))
-          : 1;
-        const barMaxChanged = view.period === "today" && nextTodayBarMaximum !== this.todayBarMaximum;
+        const nextTodayBarMaximum =
+          view.period === "today" ? Math.max(1, ...nextModel.cells.map((cell) => cell.total)) : 1;
+        const barMaxChanged =
+          view.period === "today" && nextTodayBarMaximum !== this.todayBarMaximum;
         let anyCellChanged = false;
         let peekCellChanged = false;
         for (let index = 0; index < nextModel.cells.length; index += 1) {
@@ -1424,7 +1526,8 @@
           if (element === this.peekElement && cellChanged) peekCellChanged = true;
           if (cellChanged) {
             const preserved = [];
-            if (element.classList.contains("recap-cell-keyboard")) preserved.push("recap-cell-keyboard");
+            if (element.classList.contains("recap-cell-keyboard"))
+              preserved.push("recap-cell-keyboard");
             if (element.classList.contains("recap-cell-peek")) preserved.push("recap-cell-peek");
             element.className = cellClassName(nextCell, nextData.anchorDate, preserved);
             if (nextCell.state !== "blank") {
@@ -1445,7 +1548,11 @@
             if (peekEntry) {
               if (peekCellChanged) {
                 this.showPeek(peekEntry.cell, this.peekElement, this.rowByKey);
-                if (!this.highlightedKey && this.live && this.peekElement.classList.contains("recap-cell-keyboard")) {
+                if (
+                  !this.highlightedKey &&
+                  this.live &&
+                  this.peekElement.classList.contains("recap-cell-keyboard")
+                ) {
                   this.live.textContent = this.peekElement.getAttribute("aria-label") || "";
                 }
               } else {
@@ -1453,8 +1560,14 @@
               }
             }
           }
-          if (scrollActivity.pendingPeek && scrollActivity.pendingPeek.element && scrollActivity.pendingPeek.element.dataset) {
-            const pendingEntry = this.cellElements.get(scrollActivity.pendingPeek.element.dataset.cellKey);
+          if (
+            scrollActivity.pendingPeek &&
+            scrollActivity.pendingPeek.element &&
+            scrollActivity.pendingPeek.element.dataset
+          ) {
+            const pendingEntry = this.cellElements.get(
+              scrollActivity.pendingPeek.element.dataset.cellKey
+            );
             if (pendingEntry) {
               scrollActivity.pendingPeek = {
                 cell: pendingEntry.cell,
@@ -1486,8 +1599,8 @@
   function buildRecordingControls() {
     const rows = [];
     const enabled = !!(coreState.snapshot && coreState.snapshot.recapEnabled !== false);
-    const paused = enabled && view.status === "ready"
-      && view.data && view.data.recordingEnabled === false;
+    const paused =
+      enabled && view.status === "ready" && view.data && view.data.recordingEnabled === false;
     const switchRow = document.createElement("div");
     switchRow.className = "row";
     const text = document.createElement("div");
@@ -1507,16 +1620,25 @@
     const control = document.createElement("div");
     control.className = "row-control";
     const toggle = () => {
-      if (view.togglePending || !window.settingsAPI || typeof window.settingsAPI.update !== "function") return;
+      if (
+        view.togglePending ||
+        !window.settingsAPI ||
+        typeof window.settingsAPI.update !== "function"
+      )
+        return;
       view.togglePending = true;
       ops.requestRender({ content: true, preserveScroll: true });
-      Promise.resolve(window.settingsAPI.update("recapEnabled", !enabled)).then((result) => {
-        if (!result || result.status !== "ok") throw new Error("save failed");
-        reload();
-      }).catch(() => ops.showToast(t("recapToggleFailed"), { error: true })).finally(() => {
-        view.togglePending = false;
-        if (coreState.activeTab === "recap") ops.requestRender({ content: true, preserveScroll: true });
-      });
+      Promise.resolve(window.settingsAPI.update("recapEnabled", !enabled))
+        .then((result) => {
+          if (!result || result.status !== "ok") throw new Error("save failed");
+          reload();
+        })
+        .catch(() => ops.showToast(t("recapToggleFailed"), { error: true }))
+        .finally(() => {
+          view.togglePending = false;
+          if (coreState.activeTab === "recap")
+            ops.requestRender({ content: true, preserveScroll: true });
+        });
     };
     const switchControl = helpers.buildSwitch({
       checked: enabled,
@@ -1554,7 +1676,12 @@
     clearButton.textContent = view.clearPending ? t("recapClearing") : t("recapClearAction");
     clearButton.disabled = view.clearPending;
     clearButton.addEventListener("click", async () => {
-      if (view.clearPending || !window.settingsAPI || typeof window.settingsAPI.clearRecap !== "function") return;
+      if (
+        view.clearPending ||
+        !window.settingsAPI ||
+        typeof window.settingsAPI.clearRecap !== "function"
+      )
+        return;
       const action = await helpers.showSettingsConfirmModal({
         title: t("recapClearConfirmTitle"),
         detail: t("recapClearConfirmDetail"),
@@ -1575,7 +1702,8 @@
         ops.showToast(t("recapClearFailed"), { error: true });
       } finally {
         view.clearPending = false;
-        if (coreState.activeTab === "recap") ops.requestRender({ content: true, preserveScroll: true });
+        if (coreState.activeTab === "recap")
+          ops.requestRender({ content: true, preserveScroll: true });
       }
     });
     clearControl.appendChild(clearButton);
@@ -1624,8 +1752,10 @@
     // Recording state may change in the returned data without replacing controls.
     const description = document.getElementById("recap-recording-description");
     if (description) {
-      const paused = coreState.snapshot?.recapEnabled !== false && view.status === "ready"
-        && view.data?.recordingEnabled === false;
+      const paused =
+        coreState.snapshot?.recapEnabled !== false &&
+        view.status === "ready" &&
+        view.data?.recordingEnabled === false;
       description.textContent = t(paused ? "recapRecordingPaused" : "recapRecordingDesc");
       if (paused) description.setAttribute("role", "status");
       else description.removeAttribute("role");
@@ -1640,7 +1770,9 @@
     mountedBody.setAttribute("aria-busy", String(pending));
     mountedBody.inert = retain;
     mountedLoading.hidden = true;
-    mountedLoading.textContent = retain ? `${t(`recapPeriod_${view.period}`)} · ${t("recapLoading")}` : "";
+    mountedLoading.textContent = retain
+      ? `${t(`recapPeriod_${view.period}`)} · ${t("recapLoading")}`
+      : "";
     if (retain) {
       // Fast local queries should not flash a loading badge. Slow queries keep
       // the previous chart's geometry, but its controls cannot act on old data.

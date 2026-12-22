@@ -24,7 +24,7 @@ module.exports = {
   // a zero-dep subset of this table; update both paths when adding shared
   // Codex JSONL events.
   logEventMap: {
-    "session_meta": "idle",
+    session_meta: "idle",
     "event_msg:task_started": "thinking",
     "event_msg:user_message": "thinking",
     "event_msg:agent_message": null, // text output only — working is reserved for function_call

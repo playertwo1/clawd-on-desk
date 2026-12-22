@@ -64,7 +64,7 @@ describe("Kimi hook installer", () => {
 
   it("replaces empty hooks = [] with [[hooks]] blocks", () => {
     const { settingsPath } = makeTempKimiHome();
-    fs.writeFileSync(settingsPath, "default_model = \"kimi-for-coding\"\nhooks = []\n", "utf8");
+    fs.writeFileSync(settingsPath, 'default_model = "kimi-for-coding"\nhooks = []\n', "utf8");
 
     const result = registerKimiHooks({
       silent: true,
@@ -139,12 +139,14 @@ describe("Kimi hook installer", () => {
 
   it("deduplicates repeated Clawd Kimi hook blocks", () => {
     const { settingsPath } = makeTempKimiHome();
-    const repeatedBlocks = KIMI_HOOK_EVENTS.map((event) => `[[hooks]]
+    const repeatedBlocks = KIMI_HOOK_EVENTS.map(
+      (event) => `[[hooks]]
 event = "${event}"
 command = '"/usr/local/bin/node" "/old/path/kimi-hook.js"'
 matcher = ""
 timeout = 30
-`).join("\n");
+`
+    ).join("\n");
     fs.writeFileSync(
       settingsPath,
       `default_model = "kimi-for-coding"\n\n${repeatedBlocks}\n${repeatedBlocks}\n`,
@@ -159,10 +161,12 @@ timeout = 30
     });
 
     const content = fs.readFileSync(settingsPath, "utf8");
-    const blocks = [...content.matchAll(/\[\[hooks\]\][\s\S]*?(?=\n\[\[hooks\]\]|\s*$)/g)].map((m) => m[0]);
-    const clawdBlocks = blocks.filter((block) => (
+    const blocks = [...content.matchAll(/\[\[hooks\]\][\s\S]*?(?=\n\[\[hooks\]\]|\s*$)/g)].map(
+      (m) => m[0]
+    );
+    const clawdBlocks = blocks.filter((block) =>
       /command\s*=\s*(?:"[^"]*kimi-hook\.js[^"]*"|'[^']*kimi-hook\.js[^']*')/.test(block)
-    ));
+    );
     assert.strictEqual(clawdBlocks.length, KIMI_HOOK_EVENTS.length);
     for (const event of KIMI_HOOK_EVENTS) {
       const count = clawdBlocks.filter((block) => block.includes(`event = "${event}"`)).length;
@@ -175,7 +179,8 @@ timeout = 30
 
   it("matches and normalizes double-quoted command strings with escaped quotes", () => {
     const { settingsPath } = makeTempKimiHome();
-    const escapedCommand = 'command = "CLAWD_KIMI_PERMISSION_MODE=suspect \\"/usr/local/bin/node\\" \\"/old/path/kimi-hook.js\\""';
+    const escapedCommand =
+      'command = "CLAWD_KIMI_PERMISSION_MODE=suspect \\"/usr/local/bin/node\\" \\"/old/path/kimi-hook.js\\""';
     fs.writeFileSync(
       settingsPath,
       `default_model = "kimi-for-coding"\n\n[[hooks]]\nevent = "PreToolUse"\n${escapedCommand}\nmatcher = ""\ntimeout = 30\n`,
@@ -204,7 +209,7 @@ timeout = 30
       "",
       "[[hooks]]",
       'event = "PreToolUse"',
-      "command = '\"node\" \"/opt/clawd/hooks/kimi-hook.js\"'",
+      'command = \'"node" "/opt/clawd/hooks/kimi-hook.js"\'',
       'matcher = ""',
       "timeout = 30",
       "",
@@ -215,7 +220,7 @@ timeout = 30
       'name = "example"',
       "",
       "[mcp]",
-      'enabled = true',
+      "enabled = true",
       "",
     ].join("\n");
     fs.writeFileSync(settingsPath, legacy, "utf8");
@@ -392,7 +397,7 @@ command = '"/usr/bin/node" "/some/path/kimi-hook.js" --permission-mode=explicit'
 `;
     assert.strictEqual(extractExistingPermissionMode(argvForm), MODE_EXPLICIT);
     assert.strictEqual(extractExistingPermissionMode(""), null);
-    assert.strictEqual(extractExistingPermissionMode("command = \"echo hello\""), null);
+    assert.strictEqual(extractExistingPermissionMode('command = "echo hello"'), null);
   });
 
   it("preserves the persisted mode across env-less re-syncs (explicit is never flipped to the suspect default)", () => {
@@ -452,14 +457,16 @@ command = '"/usr/bin/node" "/some/path/kimi-hook.js" --permission-mode=explicit'
     // Hand-written config that mirrors the legacy shape (double-quoted +
     // escaped inner quotes). Without the regex fix, this would be normalised
     // away because extractExistingPermissionMode's [^"]* truncated at \".
-    const legacyBlocks = KIMI_HOOK_EVENTS.map((event) => [
-      "[[hooks]]",
-      `event = "${event}"`,
-      'command = "CLAWD_KIMI_PERMISSION_MODE=suspect \\"/usr/local/bin/node\\" \\"/opt/clawd/hooks/kimi-hook.js\\""',
-      'matcher = ""',
-      "timeout = 30",
-      "",
-    ].join("\n")).join("\n");
+    const legacyBlocks = KIMI_HOOK_EVENTS.map((event) =>
+      [
+        "[[hooks]]",
+        `event = "${event}"`,
+        'command = "CLAWD_KIMI_PERMISSION_MODE=suspect \\"/usr/local/bin/node\\" \\"/opt/clawd/hooks/kimi-hook.js\\""',
+        'matcher = ""',
+        "timeout = 30",
+        "",
+      ].join("\n")
+    ).join("\n");
     const legacy = `default_model = "kimi-for-coding"\n\n${legacyBlocks}`;
     fs.writeFileSync(settingsPath, legacy, "utf8");
 
@@ -512,14 +519,16 @@ command = '"/usr/bin/node" "/some/path/kimi-hook.js" --permission-mode=explicit'
 
   it("migrates a prefix-form explicit install to argv form without flipping the mode", () => {
     const { settingsPath } = makeTempKimiHome();
-    const legacyBlocks = KIMI_HOOK_EVENTS.map((event) => [
-      "[[hooks]]",
-      `event = "${event}"`,
-      'command = \'CLAWD_KIMI_PERMISSION_MODE=explicit "/usr/local/bin/node" "/opt/clawd/hooks/kimi-hook.js"\'',
-      'matcher = ""',
-      "timeout = 30",
-      "",
-    ].join("\n")).join("\n");
+    const legacyBlocks = KIMI_HOOK_EVENTS.map((event) =>
+      [
+        "[[hooks]]",
+        `event = "${event}"`,
+        'command = \'CLAWD_KIMI_PERMISSION_MODE=explicit "/usr/local/bin/node" "/opt/clawd/hooks/kimi-hook.js"\'',
+        'matcher = ""',
+        "timeout = 30",
+        "",
+      ].join("\n")
+    ).join("\n");
     fs.writeFileSync(settingsPath, `default_model = "kimi-for-coding"\n\n${legacyBlocks}`, "utf8");
 
     const prevEnv = process.env.CLAWD_KIMI_PERMISSION_MODE;
@@ -532,7 +541,10 @@ command = '"/usr/bin/node" "/some/path/kimi-hook.js" --permission-mode=explicit'
     }
 
     const after = fs.readFileSync(settingsPath, "utf8");
-    assert.ok(after.includes("--permission-mode=explicit"), "explicit user must stay explicit through the format migration");
+    assert.ok(
+      after.includes("--permission-mode=explicit"),
+      "explicit user must stay explicit through the format migration"
+    );
     assert.ok(!after.includes("--permission-mode=suspect"));
     assert.ok(!after.includes("CLAWD_KIMI_PERMISSION_MODE="));
   });
@@ -559,9 +571,19 @@ command = '"/usr/bin/node" "/some/path/kimi-hook.js" --permission-mode=explicit'
 
   it("re-sync of an argv-form install is byte-stable (no churn)", () => {
     const { settingsPath } = makeTempKimiHome();
-    registerKimiHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", permissionMode: MODE_SUSPECT });
+    registerKimiHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      permissionMode: MODE_SUSPECT,
+    });
     const first = fs.readFileSync(settingsPath, "utf8");
-    const result = registerKimiHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", permissionMode: MODE_SUSPECT });
+    const result = registerKimiHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      permissionMode: MODE_SUSPECT,
+    });
     const second = fs.readFileSync(settingsPath, "utf8");
     assert.strictEqual(second, first);
     assert.strictEqual(result.updated, 0);
@@ -629,13 +651,13 @@ describe("Kimi Code hook installer (kimi-code flavor, #563)", () => {
     const migrated = [
       "[[hooks]]",
       'event = "SessionStart"',
-      "command = 'CLAWD_KIMI_PERMISSION_MODE=suspect \"node\" \"/opt/clawd/hooks/kimi-hook.js\"'",
+      'command = \'CLAWD_KIMI_PERMISSION_MODE=suspect "node" "/opt/clawd/hooks/kimi-hook.js"\'',
       'matcher = ""',
       "timeout = 30",
       "",
       "[[hooks]]",
       'event = "PreToolUse"',
-      "command = 'CLAWD_KIMI_PERMISSION_MODE=suspect \"node\" \"/opt/clawd/hooks/kimi-hook.js\"'",
+      'command = \'CLAWD_KIMI_PERMISSION_MODE=suspect "node" "/opt/clawd/hooks/kimi-hook.js"\'',
       'matcher = ""',
       "timeout = 30",
       "",
@@ -673,7 +695,7 @@ describe("Kimi Code hook installer (kimi-code flavor, #563)", () => {
       "",
       "[[hooks]]",
       'event = "SessionStart"',
-      "command = '\"node\" \"/opt/clawd/hooks/kimi-hook.js\"'",
+      'command = \'"node" "/opt/clawd/hooks/kimi-hook.js"\'',
       'matcher = ""',
       "timeout = 30",
       "",
@@ -698,7 +720,11 @@ describe("Kimi Code hook installer (kimi-code flavor, #563)", () => {
   it("unregister clears both generations via settingsPaths", () => {
     const legacy = makeTempKimiHome();
     const kimiCode = makeTempKimiCodeHome();
-    registerKimiHooks({ silent: true, settingsPath: legacy.settingsPath, nodeBin: "/usr/bin/node" });
+    registerKimiHooks({
+      silent: true,
+      settingsPath: legacy.settingsPath,
+      nodeBin: "/usr/bin/node",
+    });
     registerKimiHooks({
       silent: true,
       settingsPath: kimiCode.settingsPath,
@@ -719,10 +745,19 @@ describe("Kimi Code hook installer (kimi-code flavor, #563)", () => {
 
   it("aggregateRegisterResults surfaces partial failure as an error status", () => {
     const { aggregateRegisterResults } = require("../hooks/kimi-install");
-    const ok = { added: 0, skipped: 1, updated: 0, flavor: "legacy", settingsPath: "/a/.kimi/config.toml" };
+    const ok = {
+      added: 0,
+      skipped: 1,
+      updated: 0,
+      flavor: "legacy",
+      settingsPath: "/a/.kimi/config.toml",
+    };
     const bad = {
-      added: 0, skipped: 0, updated: 0,
-      flavor: "kimi-code", settingsPath: "/a/.kimi-code/config.toml",
+      added: 0,
+      skipped: 0,
+      updated: 0,
+      flavor: "kimi-code",
+      settingsPath: "/a/.kimi-code/config.toml",
       error: "validation failed",
     };
 
@@ -747,19 +782,35 @@ describe("Kimi Code hook installer (kimi-code flavor, #563)", () => {
 
   it("validateKimiCodeHookBlocks rejects blocks the strict schema would drop", () => {
     assert.throws(
-      () => validateKimiCodeHookBlocks('[[hooks]]\nevent = "NotARealEvent"\ncommand = \'x\'\nmatcher = ""\ntimeout = 30\n', KIMI_CODE_HOOK_EVENTS),
+      () =>
+        validateKimiCodeHookBlocks(
+          '[[hooks]]\nevent = "NotARealEvent"\ncommand = \'x\'\nmatcher = ""\ntimeout = 30\n',
+          KIMI_CODE_HOOK_EVENTS
+        ),
       /unknown event/
     );
     assert.throws(
-      () => validateKimiCodeHookBlocks('[[hooks]]\nevent = "Stop"\ncommand = \'x\'\nmatcher = ""\ntimeout = 30\nenv = "X=1"\n', KIMI_CODE_HOOK_EVENTS),
+      () =>
+        validateKimiCodeHookBlocks(
+          '[[hooks]]\nevent = "Stop"\ncommand = \'x\'\nmatcher = ""\ntimeout = 30\nenv = "X=1"\n',
+          KIMI_CODE_HOOK_EVENTS
+        ),
       /illegal key/
     );
     assert.throws(
-      () => validateKimiCodeHookBlocks('[[hooks]]\nevent = "Stop"\ncommand = \'x\'\nmatcher = ""\ntimeout = 999\n', KIMI_CODE_HOOK_EVENTS),
+      () =>
+        validateKimiCodeHookBlocks(
+          '[[hooks]]\nevent = "Stop"\ncommand = \'x\'\nmatcher = ""\ntimeout = 999\n',
+          KIMI_CODE_HOOK_EVENTS
+        ),
       /timeout out of range/
     );
     assert.throws(
-      () => validateKimiCodeHookBlocks('[[hooks]]\nevent = "Stop"\ncommand = \'x\'\ntimeout = 30\n', KIMI_CODE_HOOK_EVENTS),
+      () =>
+        validateKimiCodeHookBlocks(
+          "[[hooks]]\nevent = \"Stop\"\ncommand = 'x'\ntimeout = 30\n",
+          KIMI_CODE_HOOK_EVENTS
+        ),
       /missing key "matcher"/
     );
   });

@@ -29,11 +29,15 @@ const RUNTIME_CONFIG_PATH = path.join(TMP_HOME, ".clawd", "runtime.json");
 
 function writeLiveRuntimeIdentity() {
   fs.mkdirSync(path.dirname(RUNTIME_CONFIG_PATH), { recursive: true, mode: 0o700 });
-  fs.writeFileSync(RUNTIME_CONFIG_PATH, JSON.stringify({
-    app: "clawd-on-desk",
-    port: 23333,
-    ownerPid: process.pid,
-  }), { mode: 0o600 });
+  fs.writeFileSync(
+    RUNTIME_CONFIG_PATH,
+    JSON.stringify({
+      app: "clawd-on-desk",
+      port: 23333,
+      ownerPid: process.pid,
+    }),
+    { mode: 0o600 }
+  );
   if (process.platform !== "win32") fs.chmodSync(RUNTIME_CONFIG_PATH, 0o600);
 }
 
@@ -157,12 +161,16 @@ async function waitUntil(predicate, message, timeoutMs = 1000) {
 }
 
 const OC = Object.freeze({
-  agentId: "opencode", hookSource: "opencode-plugin",
-  logFileName: "opencode-plugin.log", sessionIdPrefix: "opencode:",
+  agentId: "opencode",
+  hookSource: "opencode-plugin",
+  logFileName: "opencode-plugin.log",
+  sessionIdPrefix: "opencode:",
 });
 const MC = Object.freeze({
-  agentId: "mimocode", hookSource: "mimocode-plugin",
-  logFileName: "mimocode-plugin.log", sessionIdPrefix: "mimocode:",
+  agentId: "mimocode",
+  hookSource: "mimocode-plugin",
+  logFileName: "mimocode-plugin.log",
+  sessionIdPrefix: "mimocode:",
 });
 
 function bridgeRequest(plugin, { token, method = "POST", pathName = "/reply", body } = {}) {
@@ -171,7 +179,7 @@ function bridgeRequest(plugin, { token, method = "POST", pathName = "/reply", bo
   return new Request(`${plugin.__test._bridgeUrl}${pathName}`, {
     method,
     headers,
-    body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body)),
+    body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
   });
 }
 
@@ -180,11 +188,19 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
     const oc = await initInstance(OC);
     const mc = await initInstance(MC);
     for (const inst of [oc, mc]) {
-      assert.strictEqual(typeof inst.captured.fetch, "function", "Bun.serve fetch handler not captured");
+      assert.strictEqual(
+        typeof inst.captured.fetch,
+        "function",
+        "Bun.serve fetch handler not captured"
+      );
       assert.strictEqual(inst.captured.hostname, "127.0.0.1");
       // A fixed port would EADDRINUSE against Clawd itself (23333-23337) and
       // silently degrade every bubble to the TUI fallback.
-      assert.strictEqual(inst.captured.requestedPort, 0, "bridge must ask the OS for a port (port: 0)");
+      assert.strictEqual(
+        inst.captured.requestedPort,
+        0,
+        "bridge must ask the OS for a port (port: 0)"
+      );
       assert.match(inst.plugin.__test._bridgeUrl, /^http:\/\/127\.0\.0\.1:\d+$/);
       assert.match(inst.plugin.__test._bridgeTokenHex, /^[a-f0-9]{64}$/);
     }
@@ -198,7 +214,13 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
     await oc.hooks.event({
       event: {
         type: "permission.asked",
-        properties: { id: "per_live", permission: "bash", metadata: { command: "echo x" }, patterns: ["bash"], always: ["bash"] },
+        properties: {
+          id: "per_live",
+          permission: "bash",
+          metadata: { command: "echo x" },
+          patterns: ["bash"],
+          always: ["bash"],
+        },
       },
     });
     // fire-and-forget IIFE — let the port loop run
@@ -209,7 +231,11 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
     assert.strictEqual(permPost.body.agent_id, "opencode");
     assert.strictEqual(permPost.body.bridge_url, oc.plugin.__test._bridgeUrl);
     assert.strictEqual(permPost.body.bridge_token, oc.plugin.__test._bridgeTokenHex);
-    assert.notStrictEqual(permPost.body.bridge_url, "", "bridge_url must not be empty (dead bubble path)");
+    assert.notStrictEqual(
+      permPost.body.bridge_url,
+      "",
+      "bridge_url must not be empty (dead bubble path)"
+    );
   });
 
   it("does not disclose bridge credentials when the live runtime identity is missing", async () => {
@@ -264,30 +290,34 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
       });
       await new Promise((resolve) => setTimeout(resolve, 20));
 
-      const permissionPost = fetchCalls.find((call) => (
-        call.url.endsWith("/permission")
-        && call.body.request_id === `permission-for-root-a-${params.agentId}`
-      ));
+      const permissionPost = fetchCalls.find(
+        (call) =>
+          call.url.endsWith("/permission") &&
+          call.body.request_id === `permission-for-root-a-${params.agentId}`
+      );
       assert.ok(permissionPost, params.agentId);
       assert.strictEqual(
         permissionPost.body.session_id,
         `${params.sessionIdPrefix}child-c`,
         `${params.agentId} currently guesses from the most recent unrelated event`
       );
-      assert.notStrictEqual(
-        permissionPost.body.session_id,
-        `${params.sessionIdPrefix}root-a`
-      );
+      assert.notStrictEqual(permissionPost.body.session_id, `${params.sessionIdPrefix}root-a`);
     }
   });
 
   it("rejects missing/wrong/malformed tokens with 401 and never touches the SDK", async () => {
     const oc = await initInstance(OC);
     const cases = [
-      bridgeRequest(oc.plugin, { body: { request_id: "per_1", reply: "once" } }),                          // no auth
-      bridgeRequest(oc.plugin, { token: "ff".repeat(32), body: { request_id: "per_1", reply: "once" } }),  // wrong token
-      bridgeRequest(oc.plugin, { token: "not-hex!!", body: { request_id: "per_1", reply: "once" } }),      // malformed
-      bridgeRequest(oc.plugin, { token: "abcd", body: { request_id: "per_1", reply: "once" } }),           // wrong length
+      bridgeRequest(oc.plugin, { body: { request_id: "per_1", reply: "once" } }), // no auth
+      bridgeRequest(oc.plugin, {
+        token: "ff".repeat(32),
+        body: { request_id: "per_1", reply: "once" },
+      }), // wrong token
+      bridgeRequest(oc.plugin, {
+        token: "not-hex!!",
+        body: { request_id: "per_1", reply: "once" },
+      }), // malformed
+      bridgeRequest(oc.plugin, { token: "abcd", body: { request_id: "per_1", reply: "once" } }), // wrong length
     ];
     for (const req of cases) {
       const res = await oc.captured.fetch(req);
@@ -327,8 +357,16 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
       directory: "C:\\history-b",
     });
 
-    assert.strictEqual(plugin.__test._bridgeUrl, bridgeUrl, "later init must reuse the factory bridge");
-    assert.strictEqual(plugin.__test._bridgeTokenHex, bridgeToken, "later init must not rotate the live token");
+    assert.strictEqual(
+      plugin.__test._bridgeUrl,
+      bridgeUrl,
+      "later init must reuse the factory bridge"
+    );
+    assert.strictEqual(
+      plugin.__test._bridgeTokenHex,
+      bridgeToken,
+      "later init must not rotate the live token"
+    );
     assert.strictEqual(b.captured.fetch, null, "later directory must not leak another Bun server");
 
     await a.hooks.event({
@@ -355,11 +393,40 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
     const oc = await initInstance(OC);
     const token = oc.plugin.__test._bridgeTokenHex;
 
-    assert.strictEqual((await oc.captured.fetch(bridgeRequest(oc.plugin, { token, method: "GET", body: undefined }))).status, 404);
-    assert.strictEqual((await oc.captured.fetch(bridgeRequest(oc.plugin, { token, pathName: "/nope", body: { request_id: "x", reply: "once" } }))).status, 404);
-    assert.strictEqual((await oc.captured.fetch(bridgeRequest(oc.plugin, { token, body: "{not json" }))).status, 400);
-    assert.strictEqual((await oc.captured.fetch(bridgeRequest(oc.plugin, { token, body: { reply: "once" } }))).status, 400);
-    assert.strictEqual((await oc.captured.fetch(bridgeRequest(oc.plugin, { token, body: { request_id: "per_1", reply: "maybe" } }))).status, 400);
+    assert.strictEqual(
+      (await oc.captured.fetch(bridgeRequest(oc.plugin, { token, method: "GET", body: undefined })))
+        .status,
+      404
+    );
+    assert.strictEqual(
+      (
+        await oc.captured.fetch(
+          bridgeRequest(oc.plugin, {
+            token,
+            pathName: "/nope",
+            body: { request_id: "x", reply: "once" },
+          })
+        )
+      ).status,
+      404
+    );
+    assert.strictEqual(
+      (await oc.captured.fetch(bridgeRequest(oc.plugin, { token, body: "{not json" }))).status,
+      400
+    );
+    assert.strictEqual(
+      (await oc.captured.fetch(bridgeRequest(oc.plugin, { token, body: { reply: "once" } })))
+        .status,
+      400
+    );
+    assert.strictEqual(
+      (
+        await oc.captured.fetch(
+          bridgeRequest(oc.plugin, { token, body: { request_id: "per_1", reply: "maybe" } })
+        )
+      ).status,
+      400
+    );
     assert.strictEqual(oc.sdkCalls.length, 0);
   });
 
@@ -369,7 +436,10 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
     });
     await emitPermission(withErr, "per_e");
     const res1 = await withErr.captured.fetch(
-      bridgeRequest(withErr.plugin, { token: withErr.plugin.__test._bridgeTokenHex, body: { request_id: "per_e", reply: "reject" } })
+      bridgeRequest(withErr.plugin, {
+        token: withErr.plugin.__test._bridgeTokenHex,
+        body: { request_id: "per_e", reply: "reject" },
+      })
     );
     assert.strictEqual(res1.status, 502);
     assert.deepStrictEqual(await res1.json(), {
@@ -381,7 +451,10 @@ describe("opencode-family reverse bridge (plugin side, real handler)", () => {
     const withThrow = await initInstance(OC, { sdk: { throw: "socket gone" } });
     await emitPermission(withThrow, "per_t");
     const res2 = await withThrow.captured.fetch(
-      bridgeRequest(withThrow.plugin, { token: withThrow.plugin.__test._bridgeTokenHex, body: { request_id: "per_t", reply: "always" } })
+      bridgeRequest(withThrow.plugin, {
+        token: withThrow.plugin.__test._bridgeTokenHex,
+        body: { request_id: "per_t", reply: "always" },
+      })
     );
     assert.strictEqual(res2.status, 502);
     assert.deepStrictEqual(await res2.json(), {
@@ -438,24 +511,36 @@ describe("opencode-family permission completion lifecycle", () => {
 
         assert.strictEqual(fetchCalls.length, 1);
         const body = fetchCalls[0].body;
-        assert.deepStrictEqual({
-          agent_id: body.agent_id,
-          hook_source: body.hook_source,
-          permission_event: body.permission_event,
-          session_id: body.session_id,
-          request_id: body.request_id,
-          lifecycle_bridge_url: body.lifecycle_bridge_url,
-          lifecycle_bridge_token: body.lifecycle_bridge_token,
-        }, {
-          agent_id: params.agentId,
-          hook_source: params.hookSource,
-          permission_event: "replied",
-          session_id: `${params.sessionIdPrefix}ses_current`,
-          request_id: requestId,
-          lifecycle_bridge_url: instance.plugin.__test._bridgeUrl,
-          lifecycle_bridge_token: instance.plugin.__test._bridgeTokenHex,
-        });
-        for (const forbidden of ["tool_name", "tool_input", "always", "patterns", "reply", "response", "bridge_url", "bridge_token"]) {
+        assert.deepStrictEqual(
+          {
+            agent_id: body.agent_id,
+            hook_source: body.hook_source,
+            permission_event: body.permission_event,
+            session_id: body.session_id,
+            request_id: body.request_id,
+            lifecycle_bridge_url: body.lifecycle_bridge_url,
+            lifecycle_bridge_token: body.lifecycle_bridge_token,
+          },
+          {
+            agent_id: params.agentId,
+            hook_source: params.hookSource,
+            permission_event: "replied",
+            session_id: `${params.sessionIdPrefix}ses_current`,
+            request_id: requestId,
+            lifecycle_bridge_url: instance.plugin.__test._bridgeUrl,
+            lifecycle_bridge_token: instance.plugin.__test._bridgeTokenHex,
+          }
+        );
+        for (const forbidden of [
+          "tool_name",
+          "tool_input",
+          "always",
+          "patterns",
+          "reply",
+          "response",
+          "bridge_url",
+          "bridge_token",
+        ]) {
           assert.strictEqual(Object.hasOwn(body, forbidden), false, forbidden);
         }
 
@@ -466,7 +551,11 @@ describe("opencode-family permission completion lifecycle", () => {
           })
         );
         assert.strictEqual(staleClick.status, 404);
-        assert.strictEqual(instance.sdkCalls.length, 0, "external cleanup must never call the host SDK");
+        assert.strictEqual(
+          instance.sdkCalls.length,
+          0,
+          "external cleanup must never call the host SDK"
+        );
       }
     } finally {
       clawdResponseRecognized = false;
@@ -489,7 +578,10 @@ describe("opencode-family permission completion lifecycle", () => {
     const log = fs.readFileSync(instance.plugin.__test._debugLogPath, "utf8");
     assert.match(log, /unsupported-shape keys=\[sessionID,permissionID,response\]/);
     assert.match(log, /unsupported-shape keys=\[id\]/);
-    assert.doesNotMatch(log, /secret-stale-permission-value|secret-stale-response-value|secret-guessed-id-value/);
+    assert.doesNotMatch(
+      log,
+      /secret-stale-permission-value|secret-stale-response-value|secret-guessed-id-value/
+    );
   });
 
   it("uses the asked target session on mismatch, but still reports an evicted target from the event session", async () => {
@@ -550,7 +642,9 @@ describe("opencode-family permission completion lifecycle", () => {
   it("serializes asked→replied for one request while a different request remains parallel", async () => {
     clawdResponseRecognized = true;
     let releaseAsked;
-    const askedGate = new Promise((resolve) => { releaseAsked = resolve; });
+    const askedGate = new Promise((resolve) => {
+      releaseAsked = resolve;
+    });
     fetchBehavior = async (call) => {
       if (call.body && call.body.request_id === "per_fifo_a" && !call.body.permission_event) {
         await askedGate;
@@ -573,7 +667,12 @@ describe("opencode-family permission completion lifecycle", () => {
         "different request was blocked behind stalled request"
       );
       assert.strictEqual(
-        fetchCalls.some((call) => call.body && call.body.request_id === "per_fifo_a" && call.body.permission_event === "replied"),
+        fetchCalls.some(
+          (call) =>
+            call.body &&
+            call.body.request_id === "per_fifo_a" &&
+            call.body.permission_event === "replied"
+        ),
         false,
         "same-request lifecycle overtook its asked POST"
       );
@@ -581,8 +680,13 @@ describe("opencode-family permission completion lifecycle", () => {
       releaseAsked();
       await settlePermissionTail(instance.plugin, "per_fifo_a");
       await settlePermissionTail(instance.plugin, "per_fifo_b");
-      const aCalls = fetchCalls.filter((call) => call.body && call.body.request_id === "per_fifo_a");
-      assert.deepStrictEqual(aCalls.map((call) => call.body.permission_event || "asked"), ["asked", "replied"]);
+      const aCalls = fetchCalls.filter(
+        (call) => call.body && call.body.request_id === "per_fifo_a"
+      );
+      assert.deepStrictEqual(
+        aCalls.map((call) => call.body.permission_event || "asked"),
+        ["asked", "replied"]
+      );
       assert.strictEqual(instance.plugin.__test._permissionPostTailByRequestId.size, 0);
     } finally {
       releaseAsked();
@@ -649,7 +753,12 @@ describe("opencode-family permission completion lifecycle", () => {
       await settlePermissionTail(instance.plugin, "per_echo");
       assert.strictEqual(instance.sdkCalls.length, 1, "Clawd decision reaches the host once");
       assert.strictEqual(
-        fetchCalls.filter((call) => call.body && call.body.request_id === "per_echo" && call.body.permission_event === "replied").length,
+        fetchCalls.filter(
+          (call) =>
+            call.body &&
+            call.body.request_id === "per_echo" &&
+            call.body.permission_event === "replied"
+        ).length,
         1,
         "host echo is one cleanup lifecycle"
       );
@@ -661,22 +770,38 @@ describe("opencode-family permission completion lifecycle", () => {
       }
       fetchCalls.length = 0;
       await Promise.all([
-        emitPermissionReplied(instance, { sessionID: "ses_echo", requestID: "per_cascade_a", reply: "reject" }),
-        emitPermissionReplied(instance, { sessionID: "ses_echo", requestID: "per_cascade_b", reply: "always" }),
+        emitPermissionReplied(instance, {
+          sessionID: "ses_echo",
+          requestID: "per_cascade_a",
+          reply: "reject",
+        }),
+        emitPermissionReplied(instance, {
+          sessionID: "ses_echo",
+          requestID: "per_cascade_b",
+          reply: "always",
+        }),
       ]);
       await Promise.all([
         settlePermissionTail(instance.plugin, "per_cascade_a"),
         settlePermissionTail(instance.plugin, "per_cascade_b"),
       ]);
-      assert.deepStrictEqual(
-        fetchCalls.map((call) => call.body.request_id).sort(),
-        ["per_cascade_a", "per_cascade_b"]
-      );
+      assert.deepStrictEqual(fetchCalls.map((call) => call.body.request_id).sort(), [
+        "per_cascade_a",
+        "per_cascade_b",
+      ]);
 
       fetchCalls.length = 0;
-      await emitPermissionReplied(instance, { sessionID: "ses_echo", requestID: "per_cascade_a", reply: "reject" });
+      await emitPermissionReplied(instance, {
+        sessionID: "ses_echo",
+        requestID: "per_cascade_a",
+        reply: "reject",
+      });
       await settlePermissionTail(instance.plugin, "per_cascade_a");
-      assert.strictEqual(fetchCalls.length, 1, "duplicate completion is an idempotent cleanup delivery");
+      assert.strictEqual(
+        fetchCalls.length,
+        1,
+        "duplicate completion is an idempotent cleanup delivery"
+      );
       assert.strictEqual(instance.plugin.__test._permissionPostTailByRequestId.size, 0);
       assert.strictEqual(instance.sdkCalls.length, 1, "completion traffic never calls the SDK");
     } finally {
@@ -693,7 +818,9 @@ describe("opencode-family permission completion lifecycle", () => {
       for (const requestId of requestIds) {
         await emitPermission(instance, requestId, "ses_pressure");
       }
-      await Promise.all(requestIds.map((requestId) => settlePermissionTail(instance.plugin, requestId)));
+      await Promise.all(
+        requestIds.map((requestId) => settlePermissionTail(instance.plugin, requestId))
+      );
       assert.strictEqual(instance.plugin.__test._permissionTargetByRequestId.size, 256);
 
       for (const requestId of requestIds) {
@@ -703,7 +830,9 @@ describe("opencode-family permission completion lifecycle", () => {
           reply: "once",
         });
       }
-      await Promise.all(requestIds.map((requestId) => settlePermissionTail(instance.plugin, requestId)));
+      await Promise.all(
+        requestIds.map((requestId) => settlePermissionTail(instance.plugin, requestId))
+      );
       assert.strictEqual(instance.plugin.__test._permissionTargetByRequestId.size, 0);
       assert.strictEqual(instance.plugin.__test._permissionPostTailByRequestId.size, 0);
     } finally {
@@ -729,10 +858,15 @@ describe("opencode-family permission fan-out (one bubble per request)", () => {
       await emitPermission(b, "per_fanout", "ses_fanout");
       await settlePermissionTail(plugin, "per_fanout");
 
-      const bubbles = fetchCalls.filter((call) => (
-        call.url.endsWith("/permission") && call.body && call.body.request_id === "per_fanout"
-      ));
-      assert.strictEqual(bubbles.length, 1, "duplicate permission.asked deliveries must not spawn a second bubble");
+      const bubbles = fetchCalls.filter(
+        (call) =>
+          call.url.endsWith("/permission") && call.body && call.body.request_id === "per_fanout"
+      );
+      assert.strictEqual(
+        bubbles.length,
+        1,
+        "duplicate permission.asked deliveries must not spawn a second bubble"
+      );
     } finally {
       clawdResponseRecognized = false;
     }
@@ -761,10 +895,17 @@ describe("opencode-family permission fan-out (one bubble per request)", () => {
       });
       await settlePermissionTail(plugin, "per_fanout_reply");
 
-      const dismissals = fetchCalls.filter((call) => (
-        call.body && call.body.permission_event === "replied" && call.body.request_id === "per_fanout_reply"
-      ));
-      assert.strictEqual(dismissals.length, 2, "completion delivery is idempotent by contract, not deduped");
+      const dismissals = fetchCalls.filter(
+        (call) =>
+          call.body &&
+          call.body.permission_event === "replied" &&
+          call.body.request_id === "per_fanout_reply"
+      );
+      assert.strictEqual(
+        dismissals.length,
+        2,
+        "completion delivery is idempotent by contract, not deduped"
+      );
     } finally {
       clawdResponseRecognized = false;
     }

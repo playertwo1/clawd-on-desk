@@ -41,22 +41,25 @@
     }
     view.configPending = true;
     ops.requestRender({ content: true });
-    window.settingsAPI.update("discordPresence", next).then((result) => {
-      view.configPending = false;
-      if (!result || result.status !== "ok") {
-        ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+    window.settingsAPI
+      .update("discordPresence", next)
+      .then((result) => {
+        view.configPending = false;
+        if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+          ops.requestRender({ content: true });
+          return;
+        }
+        ops.showToast(t("discordPresenceConfigSaved"));
+        view.appIdDirty = false;
+        view.appIdDraft = null;
         ops.requestRender({ content: true });
-        return;
-      }
-      ops.showToast(t("discordPresenceConfigSaved"));
-      view.appIdDirty = false;
-      view.appIdDraft = null;
-      ops.requestRender({ content: true });
-    }).catch((err) => {
-      view.configPending = false;
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      ops.requestRender({ content: true });
-    });
+      })
+      .catch((err) => {
+        view.configPending = false;
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+        ops.requestRender({ content: true });
+      });
   }
 
   function render(parent) {
@@ -78,19 +81,23 @@
     // presence works out of the box and the switches ARE the feature. The
     // custom App ID is an optional override, so it lives at the bottom,
     // collapsed by default.
-    parent.appendChild(helpers.buildSection(t("discordPresenceActivityTitle"), [
-      buildEnabledRow(),
-      buildMirrorAnimationRow(),
-      buildProjectPrivacyRow(),
-    ]));
-    parent.appendChild(helpers.buildCollapsibleGroup({
-      id: "discord-presence.custom-app-id",
-      title: t("discordPresenceAppIdAdvancedTitle"),
-      desc: t("discordPresenceAppIdAdvancedDesc"),
-      defaultCollapsed: true,
-      className: "discord-appid-card",
-      children: [buildAppIdRow()],
-    }));
+    parent.appendChild(
+      helpers.buildSection(t("discordPresenceActivityTitle"), [
+        buildEnabledRow(),
+        buildMirrorAnimationRow(),
+        buildProjectPrivacyRow(),
+      ])
+    );
+    parent.appendChild(
+      helpers.buildCollapsibleGroup({
+        id: "discord-presence.custom-app-id",
+        title: t("discordPresenceAppIdAdvancedTitle"),
+        desc: t("discordPresenceAppIdAdvancedDesc"),
+        defaultCollapsed: true,
+        className: "discord-appid-card",
+        children: [buildAppIdRow()],
+      })
+    );
   }
 
   function buildAppIdRow() {
@@ -156,7 +163,10 @@
     const cfg = currentConfig();
     // A baked-in default App ID makes presence usable without a user-saved one,
     // matching readiness() in discord-presence-settings.js.
-    const ready = !!(cfg.applicationId || (window.settingsAPI && window.settingsAPI.discordDefaultAppIdPresent));
+    const ready = !!(
+      cfg.applicationId ||
+      (window.settingsAPI && window.settingsAPI.discordDefaultAppIdPresent)
+    );
     const row = document.createElement("div");
     row.className = "row";
     if (!ready) row.classList.add("tg-approval-row-disabled");
@@ -170,7 +180,9 @@
     const desc = document.createElement("span");
     desc.className = "row-desc";
     desc.id = "settings-discord-presence-enabled-description";
-    desc.textContent = ready ? t("discordPresenceEnableDesc") : t("discordPresenceEnableNeedsAppId");
+    desc.textContent = ready
+      ? t("discordPresenceEnableDesc")
+      : t("discordPresenceEnableNeedsAppId");
     text.appendChild(label);
     text.appendChild(desc);
     row.appendChild(text);
@@ -279,8 +291,7 @@
     const parts = [];
     let lastIdx = 0;
     const re = /\[([^\]]+)\]\((https:\/\/discord\.com\/developers[A-Za-z0-9_./?#=&-]*)\)/g;
-    let match;
-    while ((match = re.exec(raw)) !== null) {
+    for (const match of raw.matchAll(re)) {
       parts.push(escapeHtml(raw.slice(lastIdx, match.index)));
       parts.push(`<a href="${escapeHtml(match[2])}">${escapeHtml(match[1])}</a>`);
       lastIdx = match.index + match[0].length;

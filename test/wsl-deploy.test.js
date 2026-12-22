@@ -37,11 +37,11 @@ const HOOKS_DIR = path.join(__dirname, "..", "hooks");
 
 describe("wsl-deploy", () => {
   it("explains separate-home dynamic-port discovery before any WSL mutation", async () => {
-    const result = await deployToWsl("Ubuntu", { isWindows:()=>true, localServerPort:45000 });
-    assert.equal(result.ok,false);
-    assert.equal(result.step,"dynamic-local-port");
-    assert.match(result.message,/separate Linux home/);
-    assert.match(result.message,/not a NAT/);
+    const result = await deployToWsl("Ubuntu", { isWindows: () => true, localServerPort: 45000 });
+    assert.equal(result.ok, false);
+    assert.equal(result.step, "dynamic-local-port");
+    assert.match(result.message, /separate Linux home/);
+    assert.match(result.message, /not a NAT/);
   });
   describe("getAgentInstallScriptName", () => {
     it("maps claude-code to install.js", () => {
@@ -136,30 +136,33 @@ describe("wsl-deploy", () => {
     const { parseConnectivityProbe } = require("../src/wsl-deploy");
 
     it("parses REACHABLE with port", () => {
-      assert.deepStrictEqual(
-        parseConnectivityProbe("REACHABLE 23333\n"),
-        { reachable: true, port: 23333 }
-      );
+      assert.deepStrictEqual(parseConnectivityProbe("REACHABLE 23333\n"), {
+        reachable: true,
+        port: 23333,
+      });
     });
 
     it("ignores login-shell noise around the marker", () => {
-      assert.deepStrictEqual(
-        parseConnectivityProbe("bash: warning\nREACHABLE 23334\n"),
-        { reachable: true, port: 23334 }
-      );
+      assert.deepStrictEqual(parseConnectivityProbe("bash: warning\nREACHABLE 23334\n"), {
+        reachable: true,
+        port: 23334,
+      });
     });
 
     it("parses UNREACHABLE", () => {
-      assert.deepStrictEqual(
-        parseConnectivityProbe("UNREACHABLE\n"),
-        { reachable: false, port: null }
-      );
+      assert.deepStrictEqual(parseConnectivityProbe("UNREACHABLE\n"), {
+        reachable: false,
+        port: null,
+      });
     });
 
     it("returns unknown for garbage, empty, or missing output", () => {
       assert.deepStrictEqual(parseConnectivityProbe(""), { reachable: null, port: null });
       assert.deepStrictEqual(parseConnectivityProbe(undefined), { reachable: null, port: null });
-      assert.deepStrictEqual(parseConnectivityProbe("node: command not found"), { reachable: null, port: null });
+      assert.deepStrictEqual(parseConnectivityProbe("node: command not found"), {
+        reachable: null,
+        port: null,
+      });
     });
   });
 
@@ -189,7 +192,8 @@ describe("wsl-deploy", () => {
       const dir = path.join(root, "hooks");
       fs.mkdirSync(dir);
       const entries = collectAgentWslFiles(HOOKS_DIR, "kimi-cli");
-      for (const entry of entries) fs.writeFileSync(path.join(dir, entry.relativePath), entry.content);
+      for (const entry of entries)
+        fs.writeFileSync(path.join(dir, entry.relativePath), entry.content);
 
       assert.strictEqual(fs.existsSync(path.join(root, "agents")), false);
       const result = spawnSync(
@@ -205,29 +209,39 @@ describe("wsl-deploy", () => {
   describe("Hermes exact WSL payload", () => {
     it("contains exactly the audited six files as Buffers", () => {
       const entries = collectAgentWslFiles(HOOKS_DIR, "hermes");
-      assert.deepStrictEqual(entries.map((entry) => entry.relativePath), [...HERMES_WSL_FILES]);
+      assert.deepStrictEqual(
+        entries.map((entry) => entry.relativePath),
+        [...HERMES_WSL_FILES]
+      );
       assert.ok(entries.every((entry) => Buffer.isBuffer(entry.content)));
     });
 
     it("matches the installer managed-file manifest", () => {
       const { MANAGED_PLUGIN_FILES } = require("../hooks/hermes-install");
-      const pluginFiles = HERMES_WSL_FILES
-        .filter((name) => name.startsWith("hermes-plugin/"))
-        .map((name) => path.posix.basename(name));
+      const pluginFiles = HERMES_WSL_FILES.filter((name) => name.startsWith("hermes-plugin/")).map(
+        (name) => path.posix.basename(name)
+      );
       assert.deepStrictEqual(pluginFiles.sort(), [...MANAGED_PLUGIN_FILES].sort());
     });
 
     it("is transitively closed over relative requires and uses only Node builtins", () => {
       const deployed = new Set(HERMES_WSL_FILES);
-      const builtinRoots = new Set(builtinModules.map((name) => name.replace(/^node:/, "").split("/")[0]));
+      const builtinRoots = new Set(
+        builtinModules.map((name) => name.replace(/^node:/, "").split("/")[0])
+      );
       for (const relativePath of HERMES_WSL_FILES.filter((name) => name.endsWith(".js"))) {
         const source = fs.readFileSync(path.join(HOOKS_DIR, ...relativePath.split("/")), "utf8");
         for (const match of source.matchAll(/require\(["']([^"']+)["']\)/g)) {
           const specifier = match[1];
           if (specifier.startsWith(".")) {
-            const resolved = path.posix.normalize(path.posix.join(path.posix.dirname(relativePath), specifier));
+            const resolved = path.posix.normalize(
+              path.posix.join(path.posix.dirname(relativePath), specifier)
+            );
             const withExtension = resolved.endsWith(".js") ? resolved : `${resolved}.js`;
-            assert.ok(deployed.has(withExtension), `${relativePath} requires missing ${withExtension}`);
+            assert.ok(
+              deployed.has(withExtension),
+              `${relativePath} requires missing ${withExtension}`
+            );
           } else {
             const root = specifier.replace(/^node:/, "").split("/")[0];
             assert.ok(builtinRoots.has(root), `${relativePath} requires non-builtin ${specifier}`);
@@ -240,7 +254,10 @@ describe("wsl-deploy", () => {
       for (const value of ["", "/tmp/x", "../x", "a/../x", "a\\x", "a\0x", "a//x"]) {
         assert.throws(() => validateDeployRelativePath(value));
       }
-      assert.strictEqual(validateDeployRelativePath("hermes-plugin/plugin.yaml"), "hermes-plugin/plugin.yaml");
+      assert.strictEqual(
+        validateDeployRelativePath("hermes-plugin/plugin.yaml"),
+        "hermes-plugin/plugin.yaml"
+      );
     });
 
     it("pipes nested payload bytes without text conversion", async () => {
@@ -271,8 +288,14 @@ describe("wsl-deploy", () => {
       assert.strictEqual(result.ok, true);
       assert.strictEqual(calls.length, 1);
       assert.deepStrictEqual(calls[0].content, payload);
-      assert.match(calls[0].args.at(-1), /mkdir -p -- '\/tmp\/clawd-hermes-Ab12Cd34\/hermes-plugin'/);
-      assert.match(calls[0].args.at(-1), /cat > '\/tmp\/clawd-hermes-Ab12Cd34\/hermes-plugin\/plugin.yaml'/);
+      assert.match(
+        calls[0].args.at(-1),
+        /mkdir -p -- '\/tmp\/clawd-hermes-Ab12Cd34\/hermes-plugin'/
+      );
+      assert.match(
+        calls[0].args.at(-1),
+        /cat > '\/tmp\/clawd-hermes-Ab12Cd34\/hermes-plugin\/plugin.yaml'/
+      );
     });
   });
 
@@ -289,17 +312,29 @@ describe("wsl-deploy", () => {
         `${HERMES_TEMP_SENTINEL}/var/tmp/clawd-hermes-Ab12Cd34`,
         `${HERMES_TEMP_SENTINEL}/tmp/wrong-Ab12Cd34`,
         `noise\n${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34`,
-      ]) assert.strictEqual(parseHermesTempDir(output), null);
+      ])
+        assert.strictEqual(parseHermesTempDir(output), null);
     });
 
     it("parses one versioned installer result and rejects ambiguity", () => {
-      const wire = { schemaVersion: 1, operation: "install", status: "warning", message: "partial" };
-      const parsed = parseHermesInstallerResult(`${HERMES_RESULT_SENTINEL}${JSON.stringify(wire)}\n`, "install");
+      const wire = {
+        schemaVersion: 1,
+        operation: "install",
+        status: "warning",
+        message: "partial",
+      };
+      const parsed = parseHermesInstallerResult(
+        `${HERMES_RESULT_SENTINEL}${JSON.stringify(wire)}\n`,
+        "install"
+      );
       assert.strictEqual(parsed.ok, true);
       assert.deepStrictEqual(parsed.result, wire);
       assert.strictEqual(parseHermesInstallerResult("", "install").ok, false);
       assert.strictEqual(
-        parseHermesInstallerResult(`${HERMES_RESULT_SENTINEL}${JSON.stringify(wire)}\n${HERMES_RESULT_SENTINEL}${JSON.stringify(wire)}`, "install").ok,
+        parseHermesInstallerResult(
+          `${HERMES_RESULT_SENTINEL}${JSON.stringify(wire)}\n${HERMES_RESULT_SENTINEL}${JSON.stringify(wire)}`,
+          "install"
+        ).ok,
         false
       );
     });
@@ -309,7 +344,11 @@ describe("wsl-deploy", () => {
       const result = await createHermesTempDir("Ubuntu", {
         execInWsl: async (_distro, value) => {
           command = value;
-          return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`,
+            stderr: "",
+          };
         },
       });
       assert.strictEqual(result.ok, true);
@@ -326,15 +365,28 @@ describe("wsl-deploy", () => {
       const execInWsl = async (_distro, command) => {
         calls.push(command);
         if (command.includes("mktemp -d")) {
-          return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`,
+            stderr: "",
+          };
         }
         if (command.includes("--uninstall --json")) {
-          return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"uninstall","status":"ok","message":"removed"}\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"uninstall","status":"ok","message":"removed"}\n`,
+            stderr: "",
+          };
         }
         if (command.includes("hermes-install.js --json")) {
-          return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`,
+            stderr: "",
+          };
         }
-        if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+        if (command.includes("wsl-connectivity-probe.js"))
+          return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
         if (command.startsWith("rm -rf --")) return { code: 0, stdout: "", stderr: "" };
         throw new Error(`unexpected command: ${command}`);
       };
@@ -343,7 +395,9 @@ describe("wsl-deploy", () => {
         hooksDir: HOOKS_DIR,
         isWindows: () => true,
         execInWsl,
-        getWslHomeDir: async () => { throw new Error("Hermes must not resolve shared WSL home staging"); },
+        getWslHomeDir: async () => {
+          throw new Error("Hermes must not resolve shared WSL home staging");
+        },
         pipeFileToWsl: async (_distro, targetDir, relativePath, content) => {
           uploads.push({ targetDir, relativePath, content });
           return { ok: true, fileName: relativePath };
@@ -376,7 +430,10 @@ describe("wsl-deploy", () => {
           agentId: "hermes",
           hooksDir: tempDir,
           isWindows: () => true,
-          execInWsl: async () => { mutated = true; return { code: 0, stdout: "", stderr: "" }; },
+          execInWsl: async () => {
+            mutated = true;
+            return { code: 0, stdout: "", stderr: "" };
+          },
         });
         assert.strictEqual(result.ok, false);
         assert.strictEqual(result.step, "verify-files");
@@ -388,9 +445,20 @@ describe("wsl-deploy", () => {
 
     it("turns cleanup failure into a warning without hiding successful install", async () => {
       const execInWsl = async (_distro, command) => {
-        if (command.includes("mktemp -d")) return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
-        if (command.includes("hermes-install.js --json")) return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`, stderr: "" };
-        if (command.includes("wsl-connectivity-probe.js")) return { code: 1, stdout: "UNREACHABLE\n", stderr: "" };
+        if (command.includes("mktemp -d"))
+          return {
+            code: 0,
+            stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`,
+            stderr: "",
+          };
+        if (command.includes("hermes-install.js --json"))
+          return {
+            code: 0,
+            stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`,
+            stderr: "",
+          };
+        if (command.includes("wsl-connectivity-probe.js"))
+          return { code: 1, stdout: "UNREACHABLE\n", stderr: "" };
         if (command.startsWith("rm -rf --")) return { code: 1, stdout: "", stderr: "busy" };
         throw new Error(`unexpected command: ${command}`);
       };
@@ -408,7 +476,12 @@ describe("wsl-deploy", () => {
 
     it("surfaces structured Hermes warning detail instead of only the summary", async () => {
       const execInWsl = async (_distro, command) => {
-        if (command.includes("mktemp -d")) return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+        if (command.includes("mktemp -d"))
+          return {
+            code: 0,
+            stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`,
+            stderr: "",
+          };
         if (command.includes("--uninstall --json")) {
           return {
             code: 0,
@@ -455,7 +528,10 @@ describe("wsl-deploy", () => {
         child.stdin.on("data", (chunk) => chunks.push(chunk));
         child.stdin.on("finish", () => {
           const stdinBuffer = Buffer.concat(chunks);
-          const outcome = onCall({ command, args, spawnOptions, stdinBuffer }) || { code: 0, stderr: "" };
+          const outcome = onCall({ command, args, spawnOptions, stdinBuffer }) || {
+            code: 0,
+            stderr: "",
+          };
           queueMicrotask(() => {
             if (outcome.stderr) child.stderr.end(Buffer.from(outcome.stderr, "utf8"));
             else child.stderr.end();
@@ -505,10 +581,16 @@ describe("wsl-deploy", () => {
       for (const entry of entries) {
         const extractedPath = path.join(destDir, ...entry.relativePath.split("/"));
         const extracted = fs.readFileSync(extractedPath);
-        const expected = Buffer.isBuffer(entry.content) ? entry.content : Buffer.from(entry.content, "utf8");
+        const expected = Buffer.isBuffer(entry.content)
+          ? entry.content
+          : Buffer.from(entry.content, "utf8");
         assert.deepStrictEqual(extracted, expected, `byte mismatch for ${entry.relativePath}`);
         if (process.platform !== "win32") {
-          assert.strictEqual(fs.statSync(extractedPath).mode & 0o777, 0o600, `mode mismatch for ${entry.relativePath}`);
+          assert.strictEqual(
+            fs.statSync(extractedPath).mode & 0o777,
+            0o600,
+            `mode mismatch for ${entry.relativePath}`
+          );
         }
       }
     });
@@ -518,7 +600,9 @@ describe("wsl-deploy", () => {
       assert.ok(Buffer.byteLength(longRelativePath, "utf8") > 100);
       assert.ok(Buffer.byteLength(longRelativePath, "utf8") <= 255);
 
-      const archive = createTarArchive([{ relativePath: longRelativePath, content: "hello ustar" }]);
+      const archive = createTarArchive([
+        { relativePath: longRelativePath, content: "hello ustar" },
+      ]);
       const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-tar-long-"));
       t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
       extractWithRealTar(archive, destDir);
@@ -528,12 +612,20 @@ describe("wsl-deploy", () => {
       );
 
       // Single filename > 100 bytes cannot be split into prefix + name.
-      assert.throws(() => createTarArchive([{ relativePath: `${"a".repeat(101)}.js`, content: "x" }]));
+      assert.throws(() =>
+        createTarArchive([{ relativePath: `${"a".repeat(101)}.js`, content: "x" }])
+      );
       // Total path > 255 bytes exceeds USTAR limit.
-      assert.throws(() => createTarArchive([{ relativePath: `${"dir/".repeat(65)}a.js`, content: "x" }]));
+      assert.throws(() =>
+        createTarArchive([{ relativePath: `${"dir/".repeat(65)}a.js`, content: "x" }])
+      );
       // Symlinks and non-regular entries are rejected.
-      assert.throws(() => createTarArchive([{ relativePath: "a.js", content: "x", isSymbolicLink: true }]));
-      assert.throws(() => createTarArchive([{ relativePath: "a.js", content: "x", type: "symlink" }]));
+      assert.throws(() =>
+        createTarArchive([{ relativePath: "a.js", content: "x", isSymbolicLink: true }])
+      );
+      assert.throws(() =>
+        createTarArchive([{ relativePath: "a.js", content: "x", type: "symlink" }])
+      );
       // Non-string / non-Buffer content is rejected.
       assert.throws(() => createTarArchive([{ relativePath: "a.js", content: null }]));
     });
@@ -588,7 +680,10 @@ describe("wsl-deploy", () => {
       assert.strictEqual(calls[0].command, "wsl.exe");
       assert.deepStrictEqual(calls[0].args.slice(0, 5), ["-d", "Ubuntu", "--", "bash", "-c"]);
       const cmd = calls[0].args[5];
-      assert.strictEqual(cmd, "mkdir -p -- '/home/tester/.claude/hooks' && tar -xf - -C '/home/tester/.claude/hooks'");
+      assert.strictEqual(
+        cmd,
+        "mkdir -p -- '/home/tester/.claude/hooks' && tar -xf - -C '/home/tester/.claude/hooks'"
+      );
       assert.doesNotMatch(cmd, /\$[A-Za-z_]/);
       assert.deepStrictEqual(calls[0].spawnOptions.stdio, ["pipe", "pipe", "pipe"]);
       assert.strictEqual(calls[0].spawnOptions.windowsHide, true);
@@ -613,7 +708,8 @@ describe("wsl-deploy", () => {
         execInWsl: async (_distro, command) => {
           if (command.startsWith("mkdir -p")) return { code: 0, stdout: "", stderr: "" };
           if (command.includes("node install.js")) return { code: 0, stdout: "", stderr: "" };
-          if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+          if (command.includes("wsl-connectivity-probe.js"))
+            return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
           throw new Error(`unexpected execInWsl command: ${command}`);
         },
         spawn,
@@ -623,13 +719,20 @@ describe("wsl-deploy", () => {
       assert.strictEqual(result.ok, true);
       assert.strictEqual(result.filesCopied, expectedEntries.length);
       // Regression guard: fails if copyEntriesToWsl reverts to per-file spawning.
-      assert.strictEqual(spawnCalls.length, 1, `expected 1 wsl.exe spawn, got ${spawnCalls.length}`);
+      assert.strictEqual(
+        spawnCalls.length,
+        1,
+        `expected 1 wsl.exe spawn, got ${spawnCalls.length}`
+      );
 
       const copyEvents = progress.filter((event) => event.step === "copy-files");
       assert.strictEqual(copyEvents.length, 2);
       assert.strictEqual(copyEvents[0].status, "start");
       assert.strictEqual(copyEvents[1].status, "ok");
-      assert.deepStrictEqual(copyEvents[1].hint, { copied: expectedEntries.length, total: expectedEntries.length });
+      assert.deepStrictEqual(copyEvents[1].hint, {
+        copied: expectedEntries.length,
+        total: expectedEntries.length,
+      });
 
       // Confirm the single archive sent over stdin extracts all persistent hook files cleanly.
       const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-deploy-persistent-"));
@@ -646,15 +749,28 @@ describe("wsl-deploy", () => {
       });
       const execInWsl = async (_distro, command) => {
         if (command.includes("mktemp -d")) {
-          return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`,
+            stderr: "",
+          };
         }
         if (command.includes("--uninstall --json")) {
-          return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"uninstall","status":"ok","message":"removed"}\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"uninstall","status":"ok","message":"removed"}\n`,
+            stderr: "",
+          };
         }
         if (command.includes("hermes-install.js --json")) {
-          return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`, stderr: "" };
+          return {
+            code: 0,
+            stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`,
+            stderr: "",
+          };
         }
-        if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+        if (command.includes("wsl-connectivity-probe.js"))
+          return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
         if (command.startsWith("rm -rf --")) return { code: 0, stdout: "", stderr: "" };
         throw new Error(`unexpected execInWsl command: ${command}`);
       };
@@ -669,7 +785,10 @@ describe("wsl-deploy", () => {
       assert.strictEqual(paired.ok, true);
       assert.strictEqual(paired.filesCopied, HERMES_WSL_FILES.length);
       assert.strictEqual(spawnCalls.length, 1);
-      assert.strictEqual(spawnCalls[0].stdinBuffer.subarray(100, 108).toString("ascii"), "0000600\0");
+      assert.strictEqual(
+        spawnCalls[0].stdinBuffer.subarray(100, 108).toString("ascii"),
+        "0000600\0"
+      );
 
       const destDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-wsl-deploy-hermes-"));
       t.after(() => fs.rmSync(destDir, { recursive: true, force: true }));
@@ -707,12 +826,21 @@ describe("wsl-deploy", () => {
         isWindows: () => true,
         execInWsl: async (_distro, command) => {
           if (command.includes("mktemp -d")) {
-            return { code: 0, stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`, stderr: "" };
+            return {
+              code: 0,
+              stdout: `${HERMES_TEMP_SENTINEL}/tmp/clawd-hermes-Ab12Cd34\n`,
+              stderr: "",
+            };
           }
           if (command.includes("hermes-install.js --json")) {
-            return { code: 0, stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`, stderr: "" };
+            return {
+              code: 0,
+              stdout: `${HERMES_RESULT_SENTINEL}{"schemaVersion":1,"operation":"install","status":"ok","message":"installed"}\n`,
+              stderr: "",
+            };
           }
-          if (command.includes("wsl-connectivity-probe.js")) return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
+          if (command.includes("wsl-connectivity-probe.js"))
+            return { code: 0, stdout: "REACHABLE 23333\n", stderr: "" };
           if (command.startsWith("rm -rf --")) return { code: 0, stdout: "", stderr: "" };
           throw new Error(`unexpected execInWsl command: ${command}`);
         },
@@ -733,7 +861,10 @@ describe("wsl-deploy", () => {
       assert.strictEqual(copyEvents.length, 2);
       assert.strictEqual(copyEvents[0].status, "start");
       assert.strictEqual(copyEvents[1].status, "ok");
-      assert.deepStrictEqual(copyEvents[1].hint, { copied: HERMES_WSL_FILES.length, total: HERMES_WSL_FILES.length });
+      assert.deepStrictEqual(copyEvents[1].hint, {
+        copied: HERMES_WSL_FILES.length,
+        total: HERMES_WSL_FILES.length,
+      });
     });
   });
 });

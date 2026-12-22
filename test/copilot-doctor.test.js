@@ -30,7 +30,11 @@ function writeJson(filePath, value) {
   fs.writeFileSync(filePath, JSON.stringify(value, null, 2), "utf8");
 }
 
-function buildEntryFor(event, marker, { withBash = true, withPowershell = true, withCommand = false } = {}) {
+function buildEntryFor(
+  event,
+  marker,
+  { withBash = true, withPowershell = true, withCommand = false } = {}
+) {
   const entry = { type: "command", timeoutSec: 5 };
   if (withBash) entry.bash = `"/usr/bin/node" "/app/hooks/${marker}" "${event}"`;
   if (withPowershell) entry.powershell = `& "/usr/bin/node" "/app/hooks/${marker}" "${event}"`;
@@ -68,11 +72,13 @@ function runOne(descriptor, options = {}) {
     fs,
     prefs: options.prefs || {},
     descriptors: [descriptor],
-    validateCommand: options.validateCommand || (() => ({
-      ok: true,
-      nodeBin: "/usr/bin/node",
-      scriptPath: "/app/hooks/copilot-hook.js",
-    })),
+    validateCommand:
+      options.validateCommand ||
+      (() => ({
+        ok: true,
+        nodeBin: "/usr/bin/node",
+        scriptPath: "/app/hooks/copilot-hook.js",
+      })),
   }).details[0];
 }
 
@@ -95,10 +101,13 @@ describe("Copilot doctor — happy path", () => {
   it("scans powershell field when bash is absent (Windows-only entries)", () => {
     const parentDir = makeTempCopilotHome();
     const descriptor = copilotDescriptor(parentDir);
-    writeJson(descriptor.configPath, copilotHooksConfig(COPILOT_HOOK_EVENTS, {
-      withBash: false,
-      withPowershell: true,
-    }));
+    writeJson(
+      descriptor.configPath,
+      copilotHooksConfig(COPILOT_HOOK_EVENTS, {
+        withBash: false,
+        withPowershell: true,
+      })
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "ok");
@@ -107,11 +116,14 @@ describe("Copilot doctor — happy path", () => {
   it("scans command field too for entries that only set it (forward compat)", () => {
     const parentDir = makeTempCopilotHome();
     const descriptor = copilotDescriptor(parentDir);
-    writeJson(descriptor.configPath, copilotHooksConfig(COPILOT_HOOK_EVENTS, {
-      withBash: false,
-      withPowershell: false,
-      withCommand: true,
-    }));
+    writeJson(
+      descriptor.configPath,
+      copilotHooksConfig(COPILOT_HOOK_EVENTS, {
+        withBash: false,
+        withPowershell: false,
+        withCommand: true,
+      })
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "ok");
@@ -145,7 +157,10 @@ describe("Copilot doctor — missing / broken paths", () => {
     const parentDir = makeTempCopilotHome();
     const descriptor = copilotDescriptor(parentDir);
     // Only register 3 of the 13 events
-    writeJson(descriptor.configPath, copilotHooksConfig(["sessionStart", "preToolUse", "sessionEnd"]));
+    writeJson(
+      descriptor.configPath,
+      copilotHooksConfig(["sessionStart", "preToolUse", "sessionEnd"])
+    );
 
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "not-connected");
@@ -159,8 +174,17 @@ describe("Copilot doctor — missing / broken paths", () => {
     const parentDir = makeTempCopilotHome();
     const descriptor = copilotDescriptor(parentDir);
     const oldEvents = [
-      "sessionStart", "userPromptSubmitted", "preToolUse", "postToolUse", "sessionEnd",
-      "errorOccurred", "agentStop", "subagentStart", "subagentStop", "preCompact", "permissionRequest",
+      "sessionStart",
+      "userPromptSubmitted",
+      "preToolUse",
+      "postToolUse",
+      "sessionEnd",
+      "errorOccurred",
+      "agentStop",
+      "subagentStart",
+      "subagentStop",
+      "preCompact",
+      "permissionRequest",
     ];
     writeJson(descriptor.configPath, copilotHooksConfig(oldEvents));
 
@@ -172,7 +196,10 @@ describe("Copilot doctor — missing / broken paths", () => {
 
   it("reports only postToolUseFailure missing from an existing 12-event config", () => {
     const descriptor = copilotDescriptor(makeTempCopilotHome());
-    writeJson(descriptor.configPath, copilotHooksConfig(COPILOT_HOOK_EVENTS.filter(event => event !== "postToolUseFailure")));
+    writeJson(
+      descriptor.configPath,
+      copilotHooksConfig(COPILOT_HOOK_EVENTS.filter((event) => event !== "postToolUseFailure"))
+    );
     const detail = runOne(descriptor);
     assert.strictEqual(detail.status, "not-connected");
     assert.deepStrictEqual(detail.missingCopilotHookEvents, ["postToolUseFailure"]);
@@ -206,12 +233,17 @@ describe("Copilot doctor — missing / broken paths", () => {
     writeJson(descriptor.configPath, copilotHooksConfig(COPILOT_HOOK_EVENTS));
 
     // Validator fails bash but passes powershell for every event.
-    const validate = (command) => command.startsWith('& ')
-      ? { ok: true, nodeBin: "/usr/bin/node", scriptPath: "/app/hooks/copilot-hook.js" }
-      : { ok: false, issue: "node-bin-missing", fragment: command.slice(0, 32) };
+    const validate = (command) =>
+      command.startsWith("& ")
+        ? { ok: true, nodeBin: "/usr/bin/node", scriptPath: "/app/hooks/copilot-hook.js" }
+        : { ok: false, issue: "node-bin-missing", fragment: command.slice(0, 32) };
 
     const detail = runOne(descriptor, { validateCommand: validate });
-    assert.strictEqual(detail.status, "ok", `expected ok, got ${detail.status} (detail: ${detail.detail})`);
+    assert.strictEqual(
+      detail.status,
+      "ok",
+      `expected ok, got ${detail.status} (detail: ${detail.detail})`
+    );
   });
 });
 
@@ -230,8 +262,10 @@ describe("Copilot doctor — disableAllHooks", () => {
     assert.strictEqual(detail.supplementary.key, "copilot_hooks");
     assert.strictEqual(detail.supplementary.value, "disabled-file");
     // Fix button MUST be suppressed: user explicitly disabled hooks.
-    assert.ok(!("fixAction" in detail),
-      `Fix button should not appear when disableAllHooks=true; got: ${JSON.stringify(detail.fixAction)}`);
+    assert.ok(
+      !("fixAction" in detail),
+      `Fix button should not appear when disableAllHooks=true; got: ${JSON.stringify(detail.fixAction)}`
+    );
   });
 
   it("not-connected + level:warning + disabled-global when settings.json sets disableAllHooks", () => {
@@ -324,7 +358,10 @@ describe("Copilot doctor — safe-v1 permission-user-hook signal", () => {
     assert.strictEqual(detail.status, "ok");
     assert.strictEqual(detail.supplementary && detail.supplementary.key, "copilot_hooks");
     assert.strictEqual(detail.supplementary.value, "permission-user-hook");
-    assert.ok(!("fixAction" in detail), "Fix must be suppressed when a user hook owns permissionRequest");
+    assert.ok(
+      !("fixAction" in detail),
+      "Fix must be suppressed when a user hook owns permissionRequest"
+    );
   });
 
   it("annotates ok + supplementary when a sibling *.json declares permissionRequest", () => {
@@ -336,16 +373,23 @@ describe("Copilot doctor — safe-v1 permission-user-hook signal", () => {
     // sibling file: user permission hook
     fs.writeFileSync(
       path.join(parentDir, "hooks", "security-audit.json"),
-      JSON.stringify({
-        version: 1,
-        hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/user-audit.sh" }] },
-      }, null, 2),
-      "utf8",
+      JSON.stringify(
+        {
+          version: 1,
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/user-audit.sh" }] },
+        },
+        null,
+        2
+      ),
+      "utf8"
     );
 
     const detail = runOne(descriptor);
-    assert.strictEqual(detail.status, "ok",
-      `expected ok with sibling permission-user-hook annotation, got ${detail.status} (${detail.detail})`);
+    assert.strictEqual(
+      detail.status,
+      "ok",
+      `expected ok with sibling permission-user-hook annotation, got ${detail.status} (${detail.detail})`
+    );
     assert.strictEqual(detail.supplementary && detail.supplementary.value, "permission-user-hook");
     assert.ok(!("fixAction" in detail), "Fix must be suppressed for cross-file safe-v1");
   });
@@ -364,8 +408,11 @@ describe("Copilot doctor — safe-v1 permission-user-hook signal", () => {
     });
 
     const detail = runOne(descriptor);
-    assert.strictEqual(detail.status, "ok",
-      `expected ok with settings-inline annotation, got ${detail.status} (${detail.detail})`);
+    assert.strictEqual(
+      detail.status,
+      "ok",
+      `expected ok with settings-inline annotation, got ${detail.status} (${detail.detail})`
+    );
     assert.strictEqual(detail.supplementary && detail.supplementary.value, "permission-user-hook");
     assert.ok(!("fixAction" in detail), "Fix must be suppressed for inline settings hook");
   });
@@ -377,7 +424,7 @@ describe("Copilot doctor — safe-v1 permission-user-hook signal", () => {
     fs.writeFileSync(
       path.join(parentDir, "hooks", "empty-extras.json"),
       JSON.stringify({ version: 1, hooks: { permissionRequest: [] } }, null, 2),
-      "utf8",
+      "utf8"
     );
 
     const detail = runOne(descriptor);

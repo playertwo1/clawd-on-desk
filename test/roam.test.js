@@ -100,11 +100,7 @@ describe("roam module", () => {
   beforeEach(() => {
     const randomValues = [0.9, 0.9, 0.9, 0.1];
     let randomIndex = 0;
-    mock.method(
-      Math,
-      "random",
-      () => randomValues[randomIndex++ % randomValues.length],
-    );
+    mock.method(Math, "random", () => randomValues[randomIndex++ % randomValues.length]);
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
   });
 
@@ -236,32 +232,18 @@ describe("roam module", () => {
     roam.tick();
     mock.timers.tick(9000);
 
-    assert.equal(
-      ctx._stateLog.length,
-      0,
-      "drag lock must block the roam state",
-    );
-    assert.equal(
-      ctx._appliedBounds.length,
-      0,
-      "drag lock must block all roam position writes",
-    );
+    assert.equal(ctx._stateLog.length, 0, "drag lock must block the roam state");
+    assert.equal(ctx._appliedBounds.length, 0, "drag lock must block all roam position writes");
 
     ctx.dragLocked = false;
     roam.tick();
     mock.timers.tick(7999);
-    assert.equal(
-      ctx._stateLog.length,
-      0,
-      "an unconsumed first roam must still wait 8s",
-    );
+    assert.equal(ctx._stateLog.length, 0, "an unconsumed first roam must still wait 8s");
 
     mock.timers.tick(1);
     assert.ok(
-      ctx._stateLog.some(
-        (event) => event.type === "applyState" && event.state === "roam",
-      ),
-      "first roam should start after the full 8s delay once drag unlocks",
+      ctx._stateLog.some((event) => event.type === "applyState" && event.state === "roam"),
+      "first roam should start after the full 8s delay once drag unlocks"
     );
   });
 
@@ -282,27 +264,17 @@ describe("roam module", () => {
     }
 
     assert.equal(ctx._stateLog.length, 0, "static drag must not re-enter roam");
-    assert.equal(
-      ctx._appliedBounds.length,
-      0,
-      "static drag must not write pet bounds",
-    );
+    assert.equal(ctx._appliedBounds.length, 0, "static drag must not write pet bounds");
 
     ctx.dragLocked = false;
     roam.tick();
     mock.timers.tick(3999);
-    assert.equal(
-      ctx._stateLog.length,
-      0,
-      "consumed roam phase should wait 4s after unlock",
-    );
+    assert.equal(ctx._stateLog.length, 0, "consumed roam phase should wait 4s after unlock");
 
     mock.timers.tick(1);
     assert.ok(
-      ctx._stateLog.some(
-        (event) => event.type === "applyState" && event.state === "roam",
-      ),
-      "consumed roam phase should resume after 4s, not reset to 8s",
+      ctx._stateLog.some((event) => event.type === "applyState" && event.state === "roam"),
+      "consumed roam phase should resume after 4s, not reset to 8s"
     );
   });
 
@@ -316,30 +288,24 @@ describe("roam module", () => {
     roam.cancelRoam(); // mirrors tick.js when normal cursor movement is observed
     roam.tick(); // tick.js re-enters roam.tick() in the same main-loop pass
 
-    assert.equal(
-      ctx._stateLog.length,
-      0,
-      "plain mouse movement must not broadcast an idle state",
-    );
+    assert.equal(ctx._stateLog.length, 0, "plain mouse movement must not broadcast an idle state");
     assert.equal(
       ctx._appliedBounds.length,
       0,
-      "plain mouse movement must clear the pending roam timer",
+      "plain mouse movement must clear the pending roam timer"
     );
 
     mock.timers.tick(3999);
     assert.equal(
       ctx._stateLog.length,
       0,
-      "the existing between-roam cadence must still wait 4s after movement",
+      "the existing between-roam cadence must still wait 4s after movement"
     );
 
     mock.timers.tick(1);
     assert.ok(
-      ctx._stateLog.some(
-        (event) => event.type === "applyState" && event.state === "roam",
-      ),
-      "plain mouse movement should preserve the established 4s cadence",
+      ctx._stateLog.some((event) => event.type === "applyState" && event.state === "roam"),
+      "plain mouse movement should preserve the established 4s cadence"
     );
   });
 
@@ -360,7 +326,7 @@ describe("roam module", () => {
     mock.timers.tick(20);
     assert.ok(
       ctx._realBounds.x !== 400 || ctx._realBounds.y !== 300,
-      "pet should have started moving after 8s idle delay + 1 frame",
+      "pet should have started moving after 8s idle delay + 1 frame"
     );
   });
 
@@ -412,29 +378,21 @@ describe("roam module", () => {
     for (let i = 0; i < 2000; i++) {
       // 2000 frames * 16ms = 32s (covers up to ~2560px at 80px/s)
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     const posAfterFirst = { x: ctx._realBounds.x, y: ctx._realBounds.y };
 
     // At 3s — should not have started yet
     mock.timers.tick(3000);
-    assert.equal(
-      ctx._realBounds.x,
-      posAfterFirst.x,
-      "should not move at 3s between roams",
-    );
+    assert.equal(ctx._realBounds.x, posAfterFirst.x, "should not move at 3s between roams");
 
     // At 4s — second roam pause timer fires
     mock.timers.tick(1000);
     mock.timers.tick(20); // one frame
     assert.ok(
-      ctx._realBounds.x !== posAfterFirst.x ||
-        ctx._realBounds.y !== posAfterFirst.y,
-      "pet should start second wander at 4s between-delay",
+      ctx._realBounds.x !== posAfterFirst.x || ctx._realBounds.y !== posAfterFirst.y,
+      "pet should start second wander at 4s between-delay"
     );
   });
 
@@ -459,12 +417,12 @@ describe("roam module", () => {
     assert.equal(
       ctx._realBounds.x,
       posWhenCancelled.x,
-      "pet should stop moving after state changes to working",
+      "pet should stop moving after state changes to working"
     );
     assert.equal(
       ctx._realBounds.y,
       posWhenCancelled.y,
-      "pet should stop moving after state changes to working",
+      "pet should stop moving after state changes to working"
     );
   });
 
@@ -481,18 +439,14 @@ describe("roam module", () => {
     roam.cancelRoam();
 
     mock.timers.tick(500);
-    assert.equal(
-      ctx._realBounds.x,
-      posBeforeCancel.x,
-      "pet should stop after cancelRoam",
-    );
+    assert.equal(ctx._realBounds.x, posBeforeCancel.x, "pet should stop after cancelRoam");
     const idleRestore = ctx._stateLog.find(
-      (event) => event.type === "setState" && event.state === "idle",
+      (event) => event.type === "setState" && event.state === "idle"
     );
     assert.deepStrictEqual(
       idleRestore && idleRestore.options,
       { bypassMinDisplay: true },
-      "cancelling active roam must bypass a user-defined roam min-display hold",
+      "cancelling active roam must bypass a user-defined roam min-display hold"
     );
   });
 
@@ -518,11 +472,7 @@ describe("roam module", () => {
     mock.timers.tick(8000);
     mock.timers.tick(20);
 
-    assert.equal(
-      ctx._realBounds.x,
-      400,
-      "should not move during mini transition",
-    );
+    assert.equal(ctx._realBounds.x, 400, "should not move during mini transition");
   });
 
   it("syncs hitWin and anchored surfaces every frame during animation", () => {
@@ -537,16 +487,11 @@ describe("roam module", () => {
     mock.timers.tick(16);
 
     const hitWinCalls = ctx._syncLog.filter((e) => e === "syncHitWin").length;
-    const anchoredCalls = ctx._syncLog.filter(
-      (e) => e === "repositionAnchoredSurfaces",
-    ).length;
-    assert.ok(
-      hitWinCalls >= 3,
-      `syncHitWin should be called each frame, got ${hitWinCalls}`,
-    );
+    const anchoredCalls = ctx._syncLog.filter((e) => e === "repositionAnchoredSurfaces").length;
+    assert.ok(hitWinCalls >= 3, `syncHitWin should be called each frame, got ${hitWinCalls}`);
     assert.ok(
       anchoredCalls >= 3,
-      `repositionAnchoredSurfaces should be called each frame, got ${anchoredCalls}`,
+      `repositionAnchoredSurfaces should be called each frame, got ${anchoredCalls}`
     );
   });
 
@@ -560,12 +505,9 @@ describe("roam module", () => {
 
     // animateTo should have called applyState("roam") before the first step
     const applyStateCalls = ctx._stateLog.filter(
-      (e) => e.type === "applyState" && e.state === "roam",
+      (e) => e.type === "applyState" && e.state === "roam"
     );
-    assert.ok(
-      applyStateCalls.length >= 1,
-      "should call applyState('roam') when animation starts",
-    );
+    assert.ok(applyStateCalls.length >= 1, "should call applyState('roam') when animation starts");
   });
 
   it("returns to idle via setState when animation completes normally", () => {
@@ -581,19 +523,16 @@ describe("roam module", () => {
     for (let i = 0; i < 2000; i++) {
       // 2000 frames * 16ms = 32s (covers up to ~2560px at 80px/s) // 700 frames * 16ms = 11.2s
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     // After animation completes, setState("idle") should have been called
     const setStateIdleCalls = ctx._stateLog.filter(
-      (e) => e.type === "setState" && e.state === "idle",
+      (e) => e.type === "setState" && e.state === "idle"
     );
     assert.ok(
       setStateIdleCalls.length >= 1,
-      "should call setState('idle') when animation completes",
+      "should call setState('idle') when animation completes"
     );
   });
 
@@ -613,12 +552,12 @@ describe("roam module", () => {
 
     // setState("idle") should NOT have been called after the cancellation
     const setStateIdleCalls = ctx._stateLog.filter(
-      (e) => e.type === "setState" && e.state === "idle",
+      (e) => e.type === "setState" && e.state === "idle"
     );
     assert.equal(
       setStateIdleCalls.length,
       0,
-      "should not call setState('idle') when cancelled by external state change",
+      "should not call setState('idle') when cancelled by external state change"
     );
   });
 
@@ -633,10 +572,7 @@ describe("roam module", () => {
     for (let i = 0; i < 2000; i++) {
       // 2000 frames * 16ms = 32s (covers up to ~2560px at 80px/s)
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     // State changes to working
@@ -656,7 +592,7 @@ describe("roam module", () => {
     mock.timers.tick(20);
     assert.ok(
       ctx._realBounds.x !== posAt4s.x || ctx._realBounds.y !== posAt4s.y,
-      "should start roaming 8s after returning to idle from working",
+      "should start roaming 8s after returning to idle from working"
     );
   });
 
@@ -683,16 +619,15 @@ describe("roam module", () => {
     assert.equal(
       ctx._realBounds.x,
       posBeforeWait.x,
-      "should wait 8s after returning from working mid-roam",
+      "should wait 8s after returning from working mid-roam"
     );
 
     // At 8s — should start
     mock.timers.tick(4000);
     mock.timers.tick(20);
     assert.ok(
-      ctx._realBounds.x !== posBeforeWait.x ||
-        ctx._realBounds.y !== posBeforeWait.y,
-      "should start roaming 8s after returning to idle",
+      ctx._realBounds.x !== posBeforeWait.x || ctx._realBounds.y !== posBeforeWait.y,
+      "should start roaming 8s after returning to idle"
     );
   });
 
@@ -709,19 +644,15 @@ describe("roam module", () => {
     roam.setEnabled(false);
 
     mock.timers.tick(500);
-    assert.equal(
-      ctx._realBounds.x,
-      posBeforeDisable.x,
-      "pet should stop after setEnabled(false)",
-    );
+    assert.equal(ctx._realBounds.x, posBeforeDisable.x, "pet should stop after setEnabled(false)");
     assert.equal(
       ctx.getCurrentState(),
       "idle",
-      "pet should return to idle after disabling free roam mid-animation",
+      "pet should return to idle after disabling free roam mid-animation"
     );
     assert.ok(
       ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle"),
-      "disable should restore the visual state from roam to idle",
+      "disable should restore the visual state from roam to idle"
     );
     assert.equal(roam.enabled, false);
   });
@@ -737,10 +668,7 @@ describe("roam module", () => {
     for (let i = 0; i < 2000; i++) {
       // 2000 frames * 16ms = 32s (covers up to ~2560px at 80px/s)
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     // Disable and re-enable
@@ -752,19 +680,14 @@ describe("roam module", () => {
     // At 4s — should NOT have started (fresh enable uses 8s delay)
     const posBeforeWait = { x: ctx._realBounds.x, y: ctx._realBounds.y };
     mock.timers.tick(4000);
-    assert.equal(
-      ctx._realBounds.x,
-      posBeforeWait.x,
-      "should wait 8s after fresh enable",
-    );
+    assert.equal(ctx._realBounds.x, posBeforeWait.x, "should wait 8s after fresh enable");
 
     // At 8s — should start
     mock.timers.tick(4000);
     mock.timers.tick(20);
     assert.ok(
-      ctx._realBounds.x !== posBeforeWait.x ||
-        ctx._realBounds.y !== posBeforeWait.y,
-      "should start roaming 8s after fresh enable",
+      ctx._realBounds.x !== posBeforeWait.x || ctx._realBounds.y !== posBeforeWait.y,
+      "should start roaming 8s after fresh enable"
     );
   });
 
@@ -806,10 +729,7 @@ describe("roam module", () => {
     for (let i = 0; i < 2000; i++) {
       // 2000 frames * 16ms = 32s (covers up to ~2560px at 80px/s)
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     const finalX = smallRealBounds.x;
@@ -865,7 +785,7 @@ describe("roam module", () => {
     assert.equal(
       ctx._realBounds.x,
       posWhenMini.x,
-      "pet should stop moving when mini mode activates during roam",
+      "pet should stop moving when mini mode activates during roam"
     );
   });
 
@@ -926,10 +846,7 @@ describe("roam module", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 2000; i++) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     // Fallback ties between all four equidistant corners; the impl keeps the
@@ -937,7 +854,7 @@ describe("roam module", () => {
     // its start (the old null-return bug).
     assert.ok(
       Math.abs(realBounds.x - 150) < 5 && Math.abs(realBounds.y - 150) < 5,
-      `expected move to farthest corner (150,150), got (${realBounds.x},${realBounds.y})`,
+      `expected move to farthest corner (150,150), got (${realBounds.x},${realBounds.y})`
     );
   });
 
@@ -958,27 +875,24 @@ describe("roam module", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 2000; i++) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
 
     const widths = new Set(ctx._appliedBounds.map((b) => b.width));
     const heights = new Set(ctx._appliedBounds.map((b) => b.height));
     assert.ok(
       ctx._appliedBounds.length > 10,
-      `walk should span many frames, got ${ctx._appliedBounds.length}`,
+      `walk should span many frames, got ${ctx._appliedBounds.length}`
     );
     assert.equal(
       widths.size,
       1,
-      `width must stay constant across the walk, saw [${[...widths].join(", ")}]`,
+      `width must stay constant across the walk, saw [${[...widths].join(", ")}]`
     );
     assert.equal(
       heights.size,
       1,
-      `height must stay constant across the walk, saw [${[...heights].join(", ")}]`,
+      `height must stay constant across the walk, saw [${[...heights].join(", ")}]`
     );
     // Anchored to the single read at walk start (120 + one polluted read = 124),
     // never re-read per frame — no cumulative growth.
@@ -1000,21 +914,10 @@ describe("roam module", () => {
     mock.timers.tick(16);
     mock.timers.tick(16);
 
-    assert.ok(
-      ctx._appliedBounds.length >= 2,
-      "walk should have written frames",
-    );
+    assert.ok(ctx._appliedBounds.length >= 2, "walk should have written frames");
     for (const b of ctx._appliedBounds) {
-      assert.equal(
-        b.width,
-        100,
-        "frozen keep-size width must win over start bounds",
-      );
-      assert.equal(
-        b.height,
-        100,
-        "frozen keep-size height must win over start bounds",
-      );
+      assert.equal(b.width, 100, "frozen keep-size width must win over start bounds");
+      assert.equal(b.height, 100, "frozen keep-size height must win over start bounds");
     }
   });
 
@@ -1028,10 +931,7 @@ describe("roam module", () => {
     mock.timers.tick(16);
     mock.timers.tick(16);
 
-    assert.ok(
-      ctx._appliedBounds.length >= 2,
-      "walk should have written frames",
-    );
+    assert.ok(ctx._appliedBounds.length >= 2, "walk should have written frames");
     for (const b of ctx._appliedBounds) {
       assert.equal(b.width, 120, "falls back to the size read at walk start");
       assert.equal(b.height, 120, "falls back to the size read at walk start");
@@ -1052,11 +952,7 @@ describe("roam module", () => {
     roam.tick();
     mock.timers.tick(8000);
 
-    assert.deepEqual(
-      headings,
-      [false],
-      "rightward walk must face right (no mirror)",
-    );
+    assert.deepEqual(headings, [false], "rightward walk must face right (no mirror)");
   });
 
   it("sends heading=true (mirror) when the walk moves leftward", () => {
@@ -1074,11 +970,7 @@ describe("roam module", () => {
     roam.tick();
     mock.timers.tick(8000);
 
-    assert.deepEqual(
-      headings,
-      [true],
-      "leftward walk must mirror the roam visual",
-    );
+    assert.deepEqual(headings, [true], "leftward walk must mirror the roam visual");
   });
 
   it("keeps the previous heading on a purely vertical walk", () => {
@@ -1106,11 +998,7 @@ describe("roam pauses during IME editing (#640)", () => {
   beforeEach(() => {
     const randomValues = [0.9, 0.9, 0.9, 0.1];
     let randomIndex = 0;
-    mock.method(
-      Math,
-      "random",
-      () => randomValues[randomIndex++ % randomValues.length],
-    );
+    mock.method(Math, "random", () => randomValues[randomIndex++ % randomValues.length]);
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
   });
 
@@ -1143,24 +1031,21 @@ describe("roam pauses during IME editing (#640)", () => {
     mock.timers.tick(8000); // pause timer fires, walk starts
     mock.timers.tick(160); // a few frames in
     const midWalk = { x: ctx._realBounds.x, y: ctx._realBounds.y };
-    assert.ok(
-      midWalk.x !== 400 || midWalk.y !== 300,
-      "walk should be underway",
-    );
+    assert.ok(midWalk.x !== 400 || midWalk.y !== 300, "walk should be underway");
 
     editing = true;
     mock.timers.tick(64); // next frame hits the gate
 
     assert.ok(
       ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle"),
-      "gate with no incoming state must restore idle instead of freezing the walk pose",
+      "gate with no incoming state must restore idle instead of freezing the walk pose"
     );
     const stopped = { x: ctx._realBounds.x, y: ctx._realBounds.y };
     mock.timers.tick(320);
     assert.deepEqual(
       { x: ctx._realBounds.x, y: ctx._realBounds.y },
       stopped,
-      "no further movement after the editing gate cancels the walk",
+      "no further movement after the editing gate cancels the walk"
     );
   });
 });
@@ -1199,7 +1084,9 @@ describe("issue #1282: roam pauses during screen capture", () => {
     let releases = 0;
     const ctx = makeCtx({
       isScreenCaptureOverlayForeground: () => capture,
-      releaseReconcileProtection: () => { releases++; },
+      releaseReconcileProtection: () => {
+        releases++;
+      },
     });
     const roam = roamModule(ctx);
     roam.setEnabled(true);
@@ -1215,7 +1102,10 @@ describe("issue #1282: roam pauses during screen capture", () => {
     assert.strictEqual(ctx.getCurrentState(), "idle");
     assert.strictEqual(releases, 1);
     assert.deepStrictEqual(ctx._stateLog.at(-1), {
-      type: "setState", state: "idle", svgOverride: undefined, options: { bypassMinDisplay: true },
+      type: "setState",
+      state: "idle",
+      svgOverride: undefined,
+      options: { bypassMinDisplay: true },
     });
     mock.timers.tick(1000);
     assert.strictEqual(ctx._appliedBounds.length, writes);
@@ -1282,7 +1172,9 @@ describe("hidden pet: roam holds still", () => {
     let releases = 0;
     const ctx = makeCtx({
       isPetHidden: () => hidden,
-      releaseReconcileProtection: () => { releases++; },
+      releaseReconcileProtection: () => {
+        releases++;
+      },
     });
     const roam = roamModule(ctx);
     roam.setEnabled(true);
@@ -1299,7 +1191,10 @@ describe("hidden pet: roam holds still", () => {
     assert.strictEqual(ctx.getCurrentState(), "idle");
     assert.strictEqual(releases, 1);
     assert.deepStrictEqual(ctx._stateLog.at(-1), {
-      type: "setState", state: "idle", svgOverride: undefined, options: { bypassMinDisplay: true },
+      type: "setState",
+      state: "idle",
+      svgOverride: undefined,
+      options: { bypassMinDisplay: true },
     });
     mock.timers.tick(1000);
     assert.strictEqual(ctx._appliedBounds.length, writes);
@@ -1364,7 +1259,9 @@ describe("hidden pet: roam holds still", () => {
     let releases = 0;
     const ctx = makeCtx({
       isPetHidden: () => true,
-      releaseReconcileProtection: () => { releases++; },
+      releaseReconcileProtection: () => {
+        releases++;
+      },
     });
     const roam = roamModule(ctx);
     roam.setEnabled(true);
@@ -1436,7 +1333,9 @@ describe("gravity fall: roam holds still", () => {
     let releases = 0;
     const ctx = makeCtx({
       isGravityFalling: () => falling,
-      releaseReconcileProtection: () => { releases++; },
+      releaseReconcileProtection: () => {
+        releases++;
+      },
     });
     const roam = roamModule(ctx);
     roam.setEnabled(true);
@@ -1503,7 +1402,10 @@ describe("gravity on: roam walks along the floor", () => {
       roam.setConstrainAxis(constrainAxis);
       walkOnce(roam);
       assert.ok(ctx._appliedBounds.length > 0, "walked");
-      assert.ok(ctx._appliedBounds.every((b) => b.y === 300), "kept its height");
+      assert.ok(
+        ctx._appliedBounds.every((b) => b.y === 300),
+        "kept its height"
+      );
       assert.notStrictEqual(ctx._realBounds.x, 400, "moved sideways");
       roam.setEnabled(false);
     }
@@ -1522,7 +1424,11 @@ describe("gravity on: roam walks along the floor", () => {
     const roam = roamModule(ctx);
     roam.setEnabled(true);
     walkOnce(roam);
-    assert.deepStrictEqual(ctx._appliedBounds, [], "reaching the fence would mean leaving the ground");
+    assert.deepStrictEqual(
+      ctx._appliedBounds,
+      [],
+      "reaching the fence would mean leaving the ground"
+    );
     assert.deepStrictEqual(ctx._stateLog, []);
   });
 
@@ -1540,7 +1446,10 @@ describe("gravity on: roam walks along the floor", () => {
     for (let i = 0; i < 2000 && roamNone.isRoamAnimating(); i++) {
       mock.timers.tick(16);
     }
-    assert.ok(none._appliedBounds.some((b) => b.y !== 300), "a free walk also moves vertically");
+    assert.ok(
+      none._appliedBounds.some((b) => b.y !== 300),
+      "a free walk also moves vertically"
+    );
     assert.deepStrictEqual(off._appliedBounds, none._appliedBounds);
   });
 });
@@ -1651,16 +1560,8 @@ describe("roam axis-constrained mode (#686)", () => {
     mock.timers.tick(20);
 
     // Y must be unchanged, X must have moved
-    assert.equal(
-      ctx._realBounds.y,
-      300,
-      "horizontal constrained move must keep Y unchanged",
-    );
-    assert.notEqual(
-      ctx._realBounds.x,
-      400,
-      "horizontal constrained move must change X",
-    );
+    assert.equal(ctx._realBounds.y, 300, "horizontal constrained move must keep Y unchanged");
+    assert.notEqual(ctx._realBounds.x, 400, "horizontal constrained move must change X");
   });
 
   it("constrains a vertical move to the Y axis (X unchanged)", () => {
@@ -1677,16 +1578,8 @@ describe("roam axis-constrained mode (#686)", () => {
     mock.timers.tick(8000);
     mock.timers.tick(20);
 
-    assert.equal(
-      ctx._realBounds.x,
-      400,
-      "vertical constrained move must keep X unchanged",
-    );
-    assert.notEqual(
-      ctx._realBounds.y,
-      300,
-      "vertical constrained move must change Y",
-    );
+    assert.equal(ctx._realBounds.x, 400, "vertical constrained move must keep X unchanged");
+    assert.notEqual(ctx._realBounds.y, 300, "vertical constrained move must change Y");
   });
 
   it("tries the other axis when the first pick is too close", () => {
@@ -1769,12 +1662,12 @@ describe("roam axis-constrained mode (#686)", () => {
     assert.equal(
       realBounds.x,
       50,
-      "cross-axis fallback: X must be unchanged when horizontal axis is too narrow",
+      "cross-axis fallback: X must be unchanged when horizontal axis is too narrow"
     );
     assert.notEqual(
       realBounds.y,
       200,
-      "cross-axis fallback: Y must change when vertical axis is used as fallback",
+      "cross-axis fallback: Y must change when vertical axis is used as fallback"
     );
   });
 
@@ -1925,7 +1818,7 @@ describe("roam axis-constrained mode (#686)", () => {
     assert.equal(realBounds.y, 35, "no movement when neither axis has room");
     assert.ok(
       !ctx._stateLog.some((e) => e.type === "applyState" && e.state === "roam"),
-      "no roam state when neither axis has room",
+      "no roam state when neither axis has room"
     );
   });
 
@@ -1971,7 +1864,7 @@ describe("roam axis-constrained mode (#686)", () => {
     assert.equal(
       realBounds.y,
       0,
-      "stationary coordinate must be unchanged when starting outside margins",
+      "stationary coordinate must be unchanged when starting outside margins"
     );
   });
 
@@ -2020,11 +1913,7 @@ describe("roam axis-constrained mode (#686)", () => {
     mock.timers.tick(8000);
     mock.timers.tick(20);
 
-    assert.equal(
-      realBounds.y,
-      50,
-      "stationary Y must be unchanged with non-zero work-area origin",
-    );
+    assert.equal(realBounds.y, 50, "stationary Y must be unchanged with non-zero work-area origin");
   });
 
   it("preserves the stationary coordinate through the final screen clamp (horizontal)", () => {
@@ -2077,31 +1966,24 @@ describe("roam axis-constrained mode (#686)", () => {
     mock.timers.tick(8000);
     mock.timers.tick(500); // several animation frames
 
-    assert.ok(
-      appliedBounds.length > 0,
-      "walk should have produced applied frames",
-    );
+    assert.ok(appliedBounds.length > 0, "walk should have produced applied frames");
     // Every applied frame keeps the stationary Y at the walk start (-100);
     // the clamp's Y=0 correction must not survive the axis-aware restore.
     for (const b of appliedBounds) {
       assert.strictEqual(
         b.y,
         -100,
-        "stationary Y must equal the walk start through the final clamp in every frame",
+        "stationary Y must equal the walk start through the final clamp in every frame"
       );
-      assert.notStrictEqual(
-        b.y,
-        0,
-        "clamp's Y=0 correction must not leak into any applied frame",
-      );
+      assert.notStrictEqual(b.y, 0, "clamp's Y=0 correction must not leak into any applied frame");
     }
     // The moving axis must actually move, and exactly one coordinate matches
     // the walk start (Y matches, X does not).
     assert.ok(
       appliedBounds.some((b) => b.x !== 400),
-      "moving X must differ from the walk start in at least one frame",
+      "moving X must differ from the walk start in at least one frame"
     );
-    for (const b of appliedBounds.filter((b) => b.x !== 400)) {
+    for (const b of appliedBounds.filter((item) => item.x !== 400)) {
       assert.strictEqual(b.y, -100, "moved frame keeps Y at the walk start");
       assert.notStrictEqual(b.x, 400, "moved frame's X differs from the walk start");
     }
@@ -2158,17 +2040,13 @@ describe("roam axis-constrained mode (#686)", () => {
       assert.strictEqual(
         b.x,
         -100,
-        "stationary X must equal the walk start through the final clamp in every frame",
+        "stationary X must equal the walk start through the final clamp in every frame"
       );
-      assert.notStrictEqual(
-        b.x,
-        0,
-        "clamp's X=0 correction must not leak into any applied frame",
-      );
+      assert.notStrictEqual(b.x, 0, "clamp's X=0 correction must not leak into any applied frame");
     }
     assert.ok(
       appliedBounds.some((b) => b.y !== 300),
-      "moving Y must differ from the walk start in at least one frame",
+      "moving Y must differ from the walk start in at least one frame"
     );
   });
 
@@ -2195,15 +2073,15 @@ describe("roam axis-constrained mode (#686)", () => {
     // that shift (no axis restore forced Y back to the start).
     assert.ok(
       ctx._appliedBounds.length > 0,
-      "unconstrained walk should have produced applied frames",
+      "unconstrained walk should have produced applied frames"
     );
     assert.ok(
       ctx._appliedBounds.some((b) => b.y !== 300),
-      "unconstrained walk must let the clamp move Y off the start",
+      "unconstrained walk must let the clamp move Y off the start"
     );
     assert.ok(
       ctx._appliedBounds.some((b) => b.x !== 400),
-      "unconstrained walk must let the clamp move X off the start",
+      "unconstrained walk must let the clamp move X off the start"
     );
   });
 
@@ -2212,11 +2090,7 @@ describe("roam axis-constrained mode (#686)", () => {
     // The current diagonal walk should be cancelled immediately.
     const randomValues = [0.9, 0.9, 0.9, 0.1];
     let randomIndex = 0;
-    mock.method(
-      Math,
-      "random",
-      () => randomValues[randomIndex++ % randomValues.length],
-    );
+    mock.method(Math, "random", () => randomValues[randomIndex++ % randomValues.length]);
     const ctx = makeCtx();
     const roam = roamModule(ctx);
     roam.setEnabled(true);
@@ -2227,7 +2101,7 @@ describe("roam axis-constrained mode (#686)", () => {
     const posMidWalk = { x: ctx._realBounds.x, y: ctx._realBounds.y };
     assert.ok(
       posMidWalk.x !== 400 || posMidWalk.y !== 300,
-      "walk should be underway before enabling constrain",
+      "walk should be underway before enabling constrain"
     );
 
     // Enable constrain axis — should cancel the current walk
@@ -2239,12 +2113,12 @@ describe("roam axis-constrained mode (#686)", () => {
     assert.equal(
       ctx._realBounds.x,
       posAfterCancel.x,
-      "pet should stop after enabling constrainAxis mid-walk",
+      "pet should stop after enabling constrainAxis mid-walk"
     );
     assert.equal(
       ctx._realBounds.y,
       posAfterCancel.y,
-      "pet should stop after enabling constrainAxis mid-walk",
+      "pet should stop after enabling constrainAxis mid-walk"
     );
 
     // A new roam should be scheduled (firstRoam=true → 8s delay)
@@ -2254,9 +2128,8 @@ describe("roam axis-constrained mode (#686)", () => {
     // The new walk should be axis-constrained (either X or Y unchanged from
     // the position where the previous walk was cancelled)
     assert.ok(
-      ctx._realBounds.x === posAfterCancel.x ||
-        ctx._realBounds.y === posAfterCancel.y,
-      "new walk after enabling constrain should be axis-aligned",
+      ctx._realBounds.x === posAfterCancel.x || ctx._realBounds.y === posAfterCancel.y,
+      "new walk after enabling constrain should be axis-aligned"
     );
   });
 
@@ -2275,20 +2148,12 @@ describe("roam axis-constrained mode (#686)", () => {
     mock.timers.tick(8000);
     mock.timers.tick(20);
 
-    assert.notEqual(
-      ctx._realBounds.x,
-      400,
-      "free-direction roam should change X",
-    );
-    assert.notEqual(
-      ctx._realBounds.y,
-      300,
-      "free-direction roam should change Y",
-    );
+    assert.notEqual(ctx._realBounds.x, 400, "free-direction roam should change X");
+    assert.notEqual(ctx._realBounds.y, 300, "free-direction roam should change Y");
     // The key assertion: both changed → diagonal (not axis-constrained)
     assert.ok(
       ctx._realBounds.x !== 400 && ctx._realBounds.y !== 300,
-      "free-direction roam should move diagonally (both axes change)",
+      "free-direction roam should move diagonally (both axes change)"
     );
   });
 
@@ -2310,7 +2175,7 @@ describe("roam axis-constrained mode (#686)", () => {
     assert.equal(
       ctx._realBounds.x,
       posBefore.x,
-      "setting the same value should not disrupt the current roam",
+      "setting the same value should not disrupt the current roam"
     );
   });
 });
@@ -2355,10 +2220,7 @@ describe("roam fence (#810)", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 4000; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
   }
 
@@ -2368,7 +2230,7 @@ describe("roam fence (#810)", () => {
         rect.x + rect.width <= fencePx.right &&
         rect.y >= fencePx.top &&
         rect.y + rect.height <= fencePx.bottom,
-      `${label}: (${rect.x},${rect.y},${rect.width}×${rect.height}) escapes fence [${fencePx.left}..${fencePx.right}]×[${fencePx.top}..${fencePx.bottom}]`,
+      `${label}: (${rect.x},${rect.y},${rect.width}×${rect.height}) escapes fence [${fencePx.left}..${fencePx.right}]×[${fencePx.top}..${fencePx.bottom}]`
     );
   }
 
@@ -2395,10 +2257,7 @@ describe("roam fence (#810)", () => {
     mock.timers.tick(8000);
     mock.timers.tick(8000);
     assert.equal(ctx._appliedBounds.length, 0, "no walk may start");
-    assert.ok(
-      !ctx._stateLog.some((e) => e.state === "roam"),
-      "pet never enters roam state",
-    );
+    assert.ok(!ctx._stateLog.some((e) => e.state === "roam"), "pet never enters roam state");
   });
 
   it("disabled fence keeps parent behavior on small work areas", () => {
@@ -2467,9 +2326,7 @@ describe("roam fence (#810)", () => {
       assert.equal(
         ctx._appliedBounds.length,
         0,
-        fenceState
-          ? "pixel-full fence must preserve parent hold"
-          : "parent holds",
+        fenceState ? "pixel-full fence must preserve parent hold" : "parent holds"
       );
     }
   });
@@ -2504,13 +2361,13 @@ describe("roam fence (#810)", () => {
         runOneWalk(ctx, roam);
         assert.ok(
           ctx._appliedBounds.length > 0,
-          `outside pixel-full fence must recover (axis=${constrainAxis})`,
+          `outside pixel-full fence must recover (axis=${constrainAxis})`
         );
         const last = ctx._appliedBounds[ctx._appliedBounds.length - 1];
         assertWithinFencePixels(
           last,
           { left: 0, top: 0, right: 1000, bottom: 800 },
-          `recovered window (axis=${constrainAxis})`,
+          `recovered window (axis=${constrainAxis})`
         );
         if (constrainAxis) {
           for (const b of ctx._appliedBounds) {
@@ -2547,11 +2404,7 @@ describe("roam fence (#810)", () => {
     runOneWalk(ctx, roam);
     assert.ok(ctx._appliedBounds.length > 0, "walk should run");
     const last = ctx._appliedBounds[ctx._appliedBounds.length - 1];
-    assert.deepEqual(
-      { x: last.x, y: last.y },
-      { x: 1005, y: 518 },
-      "deterministic fenced target",
-    );
+    assert.deepEqual({ x: last.x, y: last.y }, { x: 1005, y: 518 }, "deterministic fenced target");
     assertWithinFencePixels(last, FENCE_PX, "final window");
   });
 
@@ -2572,15 +2425,12 @@ describe("roam fence (#810)", () => {
     const roam = roamModule(ctx);
     roam.setEnabled(true);
     runOneWalk(ctx, roam);
-    assert.ok(
-      ctx._appliedBounds.length > 0,
-      "small fence must still produce short walks",
-    );
+    assert.ok(ctx._appliedBounds.length > 0, "small fence must still produce short walks");
     const last = ctx._appliedBounds[ctx._appliedBounds.length - 1];
     assertWithinFencePixels(
       last,
       { left: 864, top: 486, right: 1114, bottom: 626 },
-      "final window",
+      "final window"
     );
   });
 
@@ -2609,11 +2459,7 @@ describe("roam fence (#810)", () => {
     }
     const last = ctx._appliedBounds[ctx._appliedBounds.length - 1];
     assert.deepEqual({ x: last.x, y: last.y }, { x: 400, y: 400 });
-    assertWithinFencePixels(
-      last,
-      { left: 400, top: 400, right: 600, bottom: 600 },
-      "final window",
-    );
+    assertWithinFencePixels(last, { left: 400, top: 400, right: 600, bottom: 600 }, "final window");
   });
 
   it("handles negative work-area origins", () => {
@@ -2636,7 +2482,7 @@ describe("roam fence (#810)", () => {
     assertWithinFencePixels(
       last,
       { left: -1152, top: 432, right: -768, bottom: 648 },
-      "final window",
+      "final window"
     );
   });
 
@@ -2650,14 +2496,10 @@ describe("roam fence (#810)", () => {
     roam.tick();
     mock.timers.tick(8000);
     mock.timers.tick(1000);
-    assert.equal(
-      ctx._appliedBounds.length,
-      0,
-      "a clamp-escaped target must not start a walk",
-    );
+    assert.equal(ctx._appliedBounds.length, 0, "a clamp-escaped target must not start a walk");
     assert.ok(
       !ctx._stateLog.some((e) => e.state === "roam"),
-      "pet never enters roam state on a skipped round",
+      "pet never enters roam state on a skipped round"
     );
   });
 
@@ -2730,10 +2572,7 @@ describe("roam fence (#810)", () => {
     // ── stage 1: X recovers, Y frozen ──
     for (let i = 0; i < 2000; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.filter((e) => e.type === "setState" && e.state === "idle")
-          .length >= 1
-      )
+      if (ctx._stateLog.filter((e) => e.type === "setState" && e.state === "idle").length >= 1)
         break;
     }
     const stage1 = ctx._appliedBounds.slice();
@@ -2748,10 +2587,7 @@ describe("roam fence (#810)", () => {
     mock.timers.tick(4000);
     for (let i = 0; i < 2000; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.filter((e) => e.type === "setState" && e.state === "idle")
-          .length >= 2
-      )
+      if (ctx._stateLog.filter((e) => e.type === "setState" && e.state === "idle").length >= 2)
         break;
     }
     const stage2 = ctx._appliedBounds.slice(stage1.length);
@@ -2780,10 +2616,7 @@ describe("roam fence (#810)", () => {
     roam.setEnabled(true);
     roam.setConstrainAxis(true);
     runOneWalk(ctx, roam);
-    assert.ok(
-      ctx._appliedBounds.length > 0,
-      "corridor fence must still produce axis walks",
-    );
+    assert.ok(ctx._appliedBounds.length > 0, "corridor fence must still produce axis walks");
     for (const b of ctx._appliedBounds) {
       assert.equal(b.x, 768, "X is stationary in the exact-fit corridor");
     }
@@ -2845,10 +2678,7 @@ describe("roam fence round-2 review (#810)", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 4000; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
   }
 
@@ -2879,10 +2709,7 @@ describe("roam fence round-2 review (#810)", () => {
     }
     const last = ctx._appliedBounds[ctx._appliedBounds.length - 1];
     assert.equal(last.x, 1389, "deterministic in-band target");
-    assert.ok(
-      last.x >= 192 && last.x + last.width <= 1728,
-      "final window inside the fence",
-    );
+    assert.ok(last.x >= 192 && last.x + last.width <= 1728, "final window inside the fence");
   });
 
   it("non-shrinking fence keeps the parent fixed minimum hop", () => {
@@ -2906,7 +2733,7 @@ describe("roam fence round-2 review (#810)", () => {
     const dy = last.y - 300;
     assert.ok(
       Math.sqrt(dx * dx + dy * dy) >= 100,
-      "target must respect the historical 100px minimum hop",
+      "target must respect the historical 100px minimum hop"
     );
   });
 
@@ -2929,10 +2756,7 @@ describe("roam fence round-2 review (#810)", () => {
     roam.setEnabled(true);
     roam.setConstrainAxis(true);
     runOne(ctx, roam);
-    assert.ok(
-      ctx._appliedBounds.length > 0,
-      "parent-compatible picker must still find a target",
-    );
+    assert.ok(ctx._appliedBounds.length > 0, "parent-compatible picker must still find a target");
     for (const b of ctx._appliedBounds) {
       assert.equal(b.y, 100, "horizontal walk holds Y");
       assert.equal(b.width, 200, "animation uses the effective size");
@@ -2964,15 +2788,18 @@ describe("roam fence round-2 review (#810)", () => {
 
   it("a fence that alters only X does not relax the minimum hop on Y", () => {
     mock.method(Math, "random", () => 0.9); // prefer vertical
-    const ctx = fenceCtx2({
-      active: true,
-      left: 0.15,
-      top: 0,
-      right: 0.8,
-      bottom: 1,
-    }, {
-      getNearestWorkArea: () => ({ x: 0, y: 0, width: 400, height: 300 }),
-    });
+    const ctx = fenceCtx2(
+      {
+        active: true,
+        left: 0.15,
+        top: 0,
+        right: 0.8,
+        bottom: 1,
+      },
+      {
+        getNearestWorkArea: () => ({ x: 0, y: 0, width: 400, height: 300 }),
+      }
+    );
     Object.assign(ctx._bounds, { x: 60, y: 45, width: 250, height: 170 });
     Object.assign(ctx._realBounds, ctx._bounds);
     const roam = roamModule(ctx);
@@ -2984,7 +2811,7 @@ describe("roam fence round-2 review (#810)", () => {
     assert.equal(
       ctx._appliedBounds.length,
       0,
-      "the full-range Y axis keeps the parent's 100px minimum instead of accepting a 40px hop",
+      "the full-range Y axis keeps the parent's 100px minimum instead of accepting a 40px hop"
     );
   });
 
@@ -2999,12 +2826,9 @@ describe("roam fence round-2 review (#810)", () => {
     assert.equal(
       ctx._appliedBounds.length,
       0,
-      "an unconfirmed fence must not fail open to full-area roaming",
+      "an unconfirmed fence must not fail open to full-area roaming"
     );
-    assert.ok(
-      !ctx._stateLog.some((e) => e.state === "roam"),
-      "pet never enters roam state",
-    );
+    assert.ok(!ctx._stateLog.some((e) => e.state === "roam"), "pet never enters roam state");
   });
 
   it("resumes normally once the loader confirms a state", () => {
@@ -3020,10 +2844,7 @@ describe("roam fence round-2 review (#810)", () => {
     const roam = roamModule(ctx);
     roam.setEnabled(true);
     runOne(ctx, roam);
-    assert.ok(
-      ctx._appliedBounds.length > 0,
-      "confirmed no-fence state roams like the parent",
-    );
+    assert.ok(ctx._appliedBounds.length > 0, "confirmed no-fence state roams like the parent");
   });
 });
 
@@ -3065,15 +2886,9 @@ describe("roam fence round-3 review (#810)", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 400; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
-    assert.ok(
-      ctx._appliedBounds.length > 0,
-      "the 1px recovery walk must actually run",
-    );
+    assert.ok(ctx._appliedBounds.length > 0, "the 1px recovery walk must actually run");
     for (const b of ctx._appliedBounds) {
       assert.equal(b.y, 450, "recovery is horizontal only");
     }
@@ -3108,17 +2923,14 @@ describe("roam fence round-3 review (#810)", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 400; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
     assert.ok(ctx._appliedBounds.length > 0, "recovery walk must run");
     const last = ctx._appliedBounds[ctx._appliedBounds.length - 1];
     assert.deepEqual(
       { x: last.x, y: last.y },
       { x: 768, y: 432 },
-      "pet ends exactly inside the collapsed fence",
+      "pet ends exactly inside the collapsed fence"
     );
   });
 });
@@ -3144,10 +2956,7 @@ describe("roam fence round-4 review (#810): edge fences", () => {
     mock.timers.tick(8000);
     for (let i = 0; i < 4000; i += 1) {
       mock.timers.tick(16);
-      if (
-        ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")
-      )
-        break;
+      if (ctx._stateLog.some((e) => e.type === "setState" && e.state === "idle")) break;
     }
   }
 
@@ -3157,7 +2966,7 @@ describe("roam fence round-4 review (#810): edge fences", () => {
         rect.x + rect.width <= f.right &&
         rect.y >= f.top &&
         rect.y + rect.height <= f.bottom,
-      `${label}: (${rect.x},${rect.y}) escapes [${f.left}..${f.right}]×[${f.top}..${f.bottom}]`,
+      `${label}: (${rect.x},${rect.y}) escapes [${f.left}..${f.right}]×[${f.top}..${f.bottom}]`
     );
   }
 
@@ -3227,7 +3036,7 @@ describe("roam fence round-4 review (#810): edge fences", () => {
     assert.equal(
       ctx._appliedBounds.length,
       0,
-      "no valid position exists — roam holds until the fence is fixed",
+      "no valid position exists — roam holds until the fence is fixed"
     );
   });
 });

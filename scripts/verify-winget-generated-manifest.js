@@ -43,13 +43,7 @@ const ALLOWED_KEYS = {
   ],
   installerSwitches: ["Upgrade"],
   appsAndFeatures: ["DisplayName", "ProductCode"],
-  installerEntry: [
-    "Architecture",
-    "Scope",
-    "InstallerUrl",
-    "InstallerSha256",
-    "InstallerSwitches",
-  ],
+  installerEntry: ["Architecture", "Scope", "InstallerUrl", "InstallerSha256", "InstallerSwitches"],
   installerEntrySwitches: ["Custom"],
   defaultLocale: [
     "PackageIdentifier",
@@ -200,15 +194,20 @@ function validateExactKeys(errors, value, allowedKeys, label) {
     return;
   }
   const allowed = new Set(allowedKeys);
-  const unexpected = Object.keys(value).filter((key) => !allowed.has(key)).sort();
+  const unexpected = Object.keys(value)
+    .filter((key) => !allowed.has(key))
+    .sort();
   if (unexpected.length) {
     errors.push(`${label} contains unsupported keys: ${unexpected.join(", ")}.`);
   }
 }
 
 function validateStringArray(errors, value, label) {
-  if (!Array.isArray(value) || value.length === 0 ||
-      value.some((entry) => typeof entry !== "string" || entry.trim() === "")) {
+  if (
+    !Array.isArray(value) ||
+    value.length === 0 ||
+    value.some((entry) => typeof entry !== "string" || entry.trim() === "")
+  ) {
     errors.push(`${label} must be a non-empty array of non-empty strings.`);
   }
 }
@@ -234,8 +233,8 @@ function normalizeInstaller(document) {
     document.value = Object.fromEntries(entries);
     return true;
   }
-  if (!isPlainObject(value.InstallerSwitches) ||
-      Object.keys(value.InstallerSwitches).length !== 0) return false;
+  if (!isPlainObject(value.InstallerSwitches) || Object.keys(value.InstallerSwitches).length !== 0)
+    return false;
   value.InstallerSwitches.Upgrade = "--updated";
   return true;
 }
@@ -243,10 +242,8 @@ function normalizeInstaller(document) {
 function normalizeLocale(document, releaseTag) {
   if (!document) return;
   document.value.License = LICENSE;
-  document.value.LicenseUrl =
-    `https://github.com/playertwo1/clawd-on-desk/blob/${releaseTag}/LICENSE`;
-  document.value.ReleaseNotesUrl =
-    `https://github.com/playertwo1/clawd-on-desk/releases/tag/${releaseTag}`;
+  document.value.LicenseUrl = `https://github.com/playertwo1/clawd-on-desk/blob/${releaseTag}/LICENSE`;
+  document.value.ReleaseNotesUrl = `https://github.com/playertwo1/clawd-on-desk/releases/tag/${releaseTag}`;
 }
 
 function validateArchitectureContract(contract, releaseTag, version, errors) {
@@ -280,22 +277,25 @@ function validateArchitectureContract(contract, releaseTag, version, errors) {
       errors,
       installer.resolvedArchitecture,
       architecture,
-      `architecture contract installers[${index}].resolvedArchitecture`,
+      `architecture contract installers[${index}].resolvedArchitecture`
     );
     if (installers.has(architecture)) {
       errors.push(`architecture contract repeats ${architecture}.`);
       continue;
     }
-    if (typeof installer.filename !== "string" ||
-        !installer.filename.endsWith(`-${architecture}.exe`)) {
-      errors.push(`architecture contract ${architecture} filename does not identify its architecture.`);
+    if (
+      typeof installer.filename !== "string" ||
+      !installer.filename.endsWith(`-${architecture}.exe`)
+    ) {
+      errors.push(
+        `architecture contract ${architecture} filename does not identify its architecture.`
+      );
     }
     const expectedUrl =
       `https://github.com/playertwo1/clawd-on-desk/releases/download/` +
       `${releaseTag}/${installer.filename}`;
     pushEqual(errors, installer.url, expectedUrl, `architecture contract ${architecture} URL`);
-    if (typeof installer.digest !== "string" ||
-        !/^sha256:[0-9a-f]{64}$/.test(installer.digest)) {
+    if (typeof installer.digest !== "string" || !/^sha256:[0-9a-f]{64}$/.test(installer.digest)) {
       errors.push(`architecture contract ${architecture} digest is not sha256:<64 lowercase hex>.`);
       continue;
     }
@@ -306,7 +306,7 @@ function validateArchitectureContract(contract, releaseTag, version, errors) {
   if (actual.join(",") !== REQUIRED_ARCHITECTURES.join(",")) {
     errors.push(
       `architecture contract must contain exactly ${REQUIRED_ARCHITECTURES.join(", ")}; ` +
-      `got ${actual.join(", ") || "none"}.`,
+        `got ${actual.join(", ") || "none"}.`
     );
   }
   return installers;
@@ -323,7 +323,7 @@ function validateInstallerManifest(document, contractInstallers, version, errors
     errors,
     value.InstallerSwitches,
     ALLOWED_KEYS.installerSwitches,
-    "installer.InstallerSwitches",
+    "installer.InstallerSwitches"
   );
   pushEqual(errors, value.InstallerSwitches?.Upgrade, "--updated", "installer upgrade switch");
   pushEqual(errors, value.ProductCode, PRODUCT_CODE, "installer.ProductCode");
@@ -339,9 +339,14 @@ function validateInstallerManifest(document, contractInstallers, version, errors
       errors,
       entry,
       ALLOWED_KEYS.appsAndFeatures,
-      "installer.AppsAndFeaturesEntries[0]",
+      "installer.AppsAndFeaturesEntries[0]"
     );
-    pushEqual(errors, entry?.DisplayName, `Clawd on Desk ${version}`, "AppsAndFeatures DisplayName");
+    pushEqual(
+      errors,
+      entry?.DisplayName,
+      `Clawd on Desk ${version}`,
+      "AppsAndFeatures DisplayName"
+    );
     pushEqual(errors, entry?.ProductCode, PRODUCT_CODE, "AppsAndFeatures ProductCode");
   }
 
@@ -373,13 +378,13 @@ function validateInstallerManifest(document, contractInstallers, version, errors
       errors,
       installer,
       ALLOWED_KEYS.installerEntry,
-      `installer.Installers[${index}]`,
+      `installer.Installers[${index}]`
     );
     validateExactKeys(
       errors,
       installer.InstallerSwitches,
       ALLOWED_KEYS.installerEntrySwitches,
-      `installer.Installers[${index}].InstallerSwitches`,
+      `installer.Installers[${index}].InstallerSwitches`
     );
     const key = `${installer.Architecture}|${installer.Scope}`;
     const expectedEntry = expected.get(key);
@@ -399,10 +404,8 @@ function validateInstallerManifest(document, contractInstallers, version, errors
 }
 
 function validateLocales(documents, releaseTag, errors) {
-  const expectedLicenseUrl =
-    `https://github.com/playertwo1/clawd-on-desk/blob/${releaseTag}/LICENSE`;
-  const expectedReleaseNotesUrl =
-    `https://github.com/playertwo1/clawd-on-desk/releases/tag/${releaseTag}`;
+  const expectedLicenseUrl = `https://github.com/playertwo1/clawd-on-desk/blob/${releaseTag}/LICENSE`;
+  const expectedReleaseNotesUrl = `https://github.com/playertwo1/clawd-on-desk/releases/tag/${releaseTag}`;
 
   const defaultLocale = documents.defaultLocale?.value;
   if (defaultLocale) {
@@ -416,7 +419,7 @@ function validateLocales(documents, releaseTag, errors) {
       errors,
       defaultLocale.ReleaseNotesUrl,
       expectedReleaseNotesUrl,
-      "defaultLocale.ReleaseNotesUrl",
+      "defaultLocale.ReleaseNotesUrl"
     );
     pushString(errors, defaultLocale.ShortDescription, "defaultLocale.ShortDescription");
     pushString(errors, defaultLocale.Description, "defaultLocale.Description");
@@ -448,7 +451,8 @@ function validateLocales(documents, releaseTag, errors) {
 }
 
 function serializeManifest(document, expectedType) {
-  const createdWith = document.source.match(/^# Created with [^\r\n]+/m)?.[0] ||
+  const createdWith =
+    document.source.match(/^# Created with [^\r\n]+/m)?.[0] ||
     "# Created with Clawd on Desk release automation";
   const body = yaml.dump(document.value, {
     schema: yaml.JSON_SCHEMA,
@@ -510,7 +514,7 @@ function normalizeAndVerifyGeneratedManifest({
       if (actualRelativeFiles.join("\n") !== expectedRelativeFiles.join("\n")) {
         errors.push(
           `generated tree must contain exactly the four expected manifest files; got ` +
-          `${actualRelativeFiles.join(", ") || "none"}.`,
+            `${actualRelativeFiles.join(", ") || "none"}.`
         );
       }
     }
@@ -524,16 +528,13 @@ function normalizeAndVerifyGeneratedManifest({
   } catch (error) {
     errors.push(error.message);
   }
-  const contractInstallers = validateArchitectureContract(
-    contract,
-    releaseTag,
-    version,
-    errors,
-  );
+  const contractInstallers = validateArchitectureContract(contract, releaseTag, version, errors);
 
   const documents = {};
-  if (errors.every((error) => !error.startsWith("generated root")) &&
-      inventory.filter((entry) => entry.type === "file").length === 4) {
+  if (
+    errors.every((error) => !error.startsWith("generated root")) &&
+    inventory.filter((entry) => entry.type === "file").length === 4
+  ) {
     for (const [type, filename] of Object.entries(MANIFEST_FILES)) {
       documents[type] = readManifest(path.join(manifestDirectory, filename), type, errors);
       validateCommon(errors, documents[type], type, version, type);
@@ -605,15 +606,13 @@ function runCli(argv = process.argv.slice(2)) {
   }
 
   if (report.errors.length) {
-    process.stderr.write(
-      `Generated WinGet manifest failed: ${report.errors.length} error(s).\n`,
-    );
+    process.stderr.write(`Generated WinGet manifest failed: ${report.errors.length} error(s).\n`);
     for (const error of report.errors) process.stderr.write(`  - ${error}\n`);
     return 1;
   }
   process.stderr.write(
     `Generated WinGet manifest passed for ${report.summary.files} files and ` +
-    `${report.summary.installers} installer entries.\n`,
+      `${report.summary.installers} installer entries.\n`
   );
   return 0;
 }

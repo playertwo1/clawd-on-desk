@@ -14,7 +14,7 @@ function createKiroDesktopRuntime(options) {
   });
   let monitor = null;
   let generation = 0;
-  interactions.onChange(sessionId => {
+  interactions.onChange((sessionId) => {
     reminder.sync(sessionId);
     options.getStateRuntime()?.refreshPendingAttention?.();
   });
@@ -34,10 +34,14 @@ function createKiroDesktopRuntime(options) {
     start() {
       if (monitor) return;
       const epoch = ++generation;
-      const Monitor = options.loadKiroDesktopMonitor?.() || require("../agents/kiro-desktop-log-monitor").KiroDesktopLogMonitor;
+      const Monitor =
+        options.loadKiroDesktopMonitor?.() ||
+        require("../agents/kiro-desktop-log-monitor").KiroDesktopLogMonitor;
       monitor = new Monitor({
         ...(options.kiroDesktopMonitorOptions || {}),
-        onRecord(record) { if (epoch === generation && monitor) onRecord(record); },
+        onRecord(record) {
+          if (epoch === generation && monitor) onRecord(record);
+        },
       });
       monitor.start();
     },
@@ -57,9 +61,9 @@ function createKiroDesktopRuntime(options) {
     resyncReminderCards() {
       for (const sessionId of interactions.getPendingSessionIds()) reminder.sync(sessionId);
     },
-    clearSession: sessionId => interactions.clearSession(sessionId),
+    clearSession: (sessionId) => interactions.clearSession(sessionId),
     getPendingSessionIds: () => interactions.getPendingSessionIds(),
-    clearCards: reason => reminder.clearCards(reason),
+    clearCards: (reason) => reminder.clearCards(reason),
   };
 }
 module.exports = { createKiroDesktopRuntime };

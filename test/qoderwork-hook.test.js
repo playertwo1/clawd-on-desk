@@ -50,16 +50,20 @@ describe("QoderWork hook runtime (Phase 1 state-only)", () => {
   });
 
   it("builds a state body with agent_id=qoderwork, namespaced session, and safe metadata", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/work",
-      tool_name: "Edit",
-      tool_use_id: "tu1",
-      model: "qoderwork-model",
-      permission_mode: "default",
-      transcript_path: "/t.jsonl",
-      tool_input: { file: "a.js" },
-    }, { pidMeta: { stablePid: 123 } });
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/work",
+        tool_name: "Edit",
+        tool_use_id: "tu1",
+        model: "qoderwork-model",
+        permission_mode: "default",
+        transcript_path: "/t.jsonl",
+        tool_input: { file: "a.js" },
+      },
+      { pidMeta: { stablePid: 123 } }
+    );
 
     assert.strictEqual(body.agent_id, "qoderwork");
     assert.strictEqual(body.state, "working");
@@ -71,7 +75,9 @@ describe("QoderWork hook runtime (Phase 1 state-only)", () => {
     assert.strictEqual(body.model, "qoderwork-model");
     assert.strictEqual(body.permission_mode, "default");
     assert.strictEqual(body.transcript_path, "/t.jsonl");
-    assert.ok(typeof body.tool_input_fingerprint === "string" && body.tool_input_fingerprint.length > 0);
+    assert.ok(
+      typeof body.tool_input_fingerprint === "string" && body.tool_input_fingerprint.length > 0
+    );
     assert.strictEqual(body.source_pid, 123);
   });
 
@@ -95,58 +101,77 @@ describe("QoderWork hook runtime (Phase 1 state-only)", () => {
   });
 
   it("resolves session title from explicit session_title field", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      session_title: "My Task",
-    }, {});
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        session_title: "My Task",
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, "My Task");
   });
 
   it("resolves session title from prompt first line on UserPromptSubmit", () => {
-    const body = buildStateBody("UserPromptSubmit", {
-      session_id: "s1",
-      prompt: "Fix the login bug\nMore details here",
-    }, {});
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      {
+        session_id: "s1",
+        prompt: "Fix the login bug\nMore details here",
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, "Fix the login bug");
   });
 
   it("truncates long prompt titles to 60 chars with ellipsis", () => {
     const longPrompt = "A".repeat(80);
-    const body = buildStateBody("UserPromptSubmit", {
-      session_id: "s1",
-      prompt: longPrompt,
-    }, {});
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      {
+        session_id: "s1",
+        prompt: longPrompt,
+      },
+      {}
+    );
     assert.strictEqual(body.session_title.length, 60);
     assert.ok(body.session_title.endsWith("…"));
   });
 
   it("resolves session title from parent_business_info.name on Stop events", () => {
-    const body = buildStateBody("Stop", {
-      session_id: "s1",
-      parent_business_info: { name: "Refactor auth module" },
-    }, {});
+    const body = buildStateBody(
+      "Stop",
+      {
+        session_id: "s1",
+        parent_business_info: { name: "Refactor auth module" },
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, "Refactor auth module");
   });
 
   it("does not set session_title from cwd", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/work/project",
-    }, {});
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/work/project",
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, undefined);
   });
 
   it("sendHookEvent always writes {} and posts the mapped Stop body", async () => {
     const posted = [];
-    const result = await sendHookEvent(
-      { hook_event_name: "Stop", session_id: "s1" },
-      undefined,
-      {
-        env: {},
-        resolvePid: () => ({ stablePid: 7 }),
-        postState: (bodyStr, _opts, cb) => { posted.push(JSON.parse(bodyStr)); cb(true, 23333); },
-      }
-    );
+    const result = await sendHookEvent({ hook_event_name: "Stop", session_id: "s1" }, undefined, {
+      env: {},
+      resolvePid: () => ({ stablePid: 7 }),
+      postState: (bodyStr, _opts, cb) => {
+        posted.push(JSON.parse(bodyStr));
+        cb(true, 23333);
+      },
+    });
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(result.posted, true);
     assert.strictEqual(posted.length, 1);
@@ -157,11 +182,12 @@ describe("QoderWork hook runtime (Phase 1 state-only)", () => {
 
   it("sendHookEvent returns {} and does not post for unmapped events", async () => {
     let postedCount = 0;
-    const result = await sendHookEvent(
-      { hook_event_name: "InstructionsLoaded" },
-      undefined,
-      { env: {}, postState: () => { postedCount++; } }
-    );
+    const result = await sendHookEvent({ hook_event_name: "InstructionsLoaded" }, undefined, {
+      env: {},
+      postState: () => {
+        postedCount++;
+      },
+    });
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(result.posted, false);
     assert.strictEqual(postedCount, 0);
@@ -173,13 +199,26 @@ describe("QoderWork hook runtime (Phase 1 state-only)", () => {
       const result = await sendHookEvent(
         { hook_event_name: ev, session_id: "s1", tool_name: "Bash" },
         undefined,
-        { env: {}, resolvePid: () => ({}), postState: (b, _o, cb) => { posted.push(JSON.parse(b)); cb(true); } }
+        {
+          env: {},
+          resolvePid: () => ({}),
+          postState: (b, _o, cb) => {
+            posted.push(JSON.parse(b));
+            cb(true);
+          },
+        }
       );
       assert.strictEqual(result.stdout, "{}");
     }
     // Permission events map to "working" (not "notification") to avoid animation spam.
-    assert.deepStrictEqual(posted.map((b) => b.state), ["working", "working"]);
-    assert.deepStrictEqual(posted.map((b) => b.event), ["PreToolUse", "PreToolUse"]);
+    assert.deepStrictEqual(
+      posted.map((b) => b.state),
+      ["working", "working"]
+    );
+    assert.deepStrictEqual(
+      posted.map((b) => b.event),
+      ["PreToolUse", "PreToolUse"]
+    );
   });
 
   it("narrows command-line detection to the QoderWork executable token", () => {
@@ -191,7 +230,10 @@ describe("QoderWork hook runtime (Phase 1 state-only)", () => {
     assert.strictEqual(isQoderWorkAgentCommandLine("qodercli"), false);
     assert.strictEqual(isQoderWorkAgentCommandLine("/usr/local/bin/qodercli"), false);
     // Must NOT match other executables.
-    assert.strictEqual(isQoderWorkAgentCommandLine("node /home/me/qoderwork-notes/index.js"), false);
+    assert.strictEqual(
+      isQoderWorkAgentCommandLine("node /home/me/qoderwork-notes/index.js"),
+      false
+    );
     assert.strictEqual(isQoderWorkAgentCommandLine(""), false);
   });
 

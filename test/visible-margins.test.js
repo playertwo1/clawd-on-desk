@@ -50,23 +50,35 @@ describe("visible margin envelopes", () => {
   it("uses the minimum top and bottom margins across a theme envelope", () => {
     const calico = themeLoader.loadTheme("calico");
     const files = collectThemeEnvelopeFiles(calico);
-    const expected = files.reduce((acc, file) => {
-      const rect = hitGeometry.getContentRectScreen(calico, bounds, null, file, {
-        box: calico.layout.contentBox,
-      });
-      if (!rect) return acc;
-      return {
-        top: Math.min(acc.top, Math.max(0, Math.round(rect.top - bounds.y))),
-        bottom: Math.min(acc.bottom, Math.max(0, Math.round(bounds.y + bounds.height - rect.bottom))),
-      };
-    }, { top: Infinity, bottom: Infinity });
+    const expected = files.reduce(
+      (acc, file) => {
+        const rect = hitGeometry.getContentRectScreen(calico, bounds, null, file, {
+          box: calico.layout.contentBox,
+        });
+        if (!rect) return acc;
+        return {
+          top: Math.min(acc.top, Math.max(0, Math.round(rect.top - bounds.y))),
+          bottom: Math.min(
+            acc.bottom,
+            Math.max(0, Math.round(bounds.y + bounds.height - rect.bottom))
+          ),
+        };
+      },
+      { top: Infinity, bottom: Infinity }
+    );
 
     const stable = computeStableVisibleContentMargins(calico, bounds);
     assert.deepStrictEqual(stable, expected);
 
-    const idleRect = hitGeometry.getContentRectScreen(calico, bounds, "idle", calico.states.idle[0], {
-      box: calico.layout.contentBox,
-    });
+    const idleRect = hitGeometry.getContentRectScreen(
+      calico,
+      bounds,
+      "idle",
+      calico.states.idle[0],
+      {
+        box: calico.layout.contentBox,
+      }
+    );
     assert.ok(stable.top < Math.round(idleRect.top - bounds.y));
     assert.ok(stable.bottom <= Math.round(bounds.y + bounds.height - idleRect.bottom));
   });

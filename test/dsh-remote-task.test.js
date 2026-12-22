@@ -59,7 +59,11 @@ function depsFor(f, overrides = {}) {
     env: { DSH_HOME: f.dshHome },
     currentUserSid: () => "S-1-5-21-1-2-3-1001",
     currentIntegrity: () => "medium",
-    spawnSync: () => ({ status: 0, stdout: sentinelLine({ operation: "remote-install" }), stderr: "" }),
+    spawnSync: () => ({
+      status: 0,
+      stdout: sentinelLine({ operation: "remote-install" }),
+      stderr: "",
+    }),
     ...overrides,
   };
 }
@@ -71,12 +75,19 @@ function readResult(f) {
 test("DSH remote: task consumes one operation token and publishes a bound result", (t) => {
   const f = fixture(t);
   const calls = [];
-  const result = runRemoteTask([f.leaseDir, OPERATION_ID], depsFor(f, {
-    spawnSync: (executable, argv, options) => {
-      calls.push({ executable, argv, options });
-      return { status: 0, stdout: sentinelLine({ operation: "remote-install", generationId: "f".repeat(64) }), stderr: "" };
-    },
-  }));
+  const result = runRemoteTask(
+    [f.leaseDir, OPERATION_ID],
+    depsFor(f, {
+      spawnSync: (executable, argv, options) => {
+        calls.push({ executable, argv, options });
+        return {
+          status: 0,
+          stdout: sentinelLine({ operation: "remote-install", generationId: "f".repeat(64) }),
+          stderr: "",
+        };
+      },
+    })
+  );
   assert.strictEqual(result.status, "completed");
   assert.strictEqual(result.operationId, OPERATION_ID);
   assert.strictEqual(result.taskName, "ClawdDsh-test");
@@ -99,7 +110,7 @@ test("DSH remote: task refuses a replay because the one-shot token is already co
   const f = fixture(t);
   fs.renameSync(
     path.join(f.leaseDir, `${OPERATION_ID}${PENDING_SUFFIX}`),
-    path.join(f.leaseDir, `${OPERATION_ID}${CONSUMED_SUFFIX}`),
+    path.join(f.leaseDir, `${OPERATION_ID}${CONSUMED_SUFFIX}`)
   );
   const result = runRemoteTask([f.leaseDir, OPERATION_ID], depsFor(f));
   assert.strictEqual(result.status, "refused");
@@ -110,20 +121,51 @@ test("DSH remote: task refuses a replay because the one-shot token is already co
 test("DSH remote: task refuses every environment check before the installer runs", (t) => {
   const cases = [
     { name: "expired", now: () => 70000, deps: {}, reason: "operation-expired" },
-    { name: "wrong sid", now: () => 1000, deps: { currentUserSid: () => "S-1-5-21-9-9-9-1001" }, reason: "user_sid_mismatch" },
-    { name: "sid unknown", now: () => 1000, deps: { currentUserSid: () => null }, reason: "user_sid_unverifiable" },
-    { name: "high token", now: () => 1000, deps: { currentIntegrity: () => "high" }, reason: "integrity_not_medium" },
-    { name: "unknown token", now: () => 1000, deps: { currentIntegrity: () => null }, reason: "integrity_unverifiable" },
-    { name: "other home", now: () => 1000, deps: { env: { DSH_HOME: "/tmp/other" } }, reason: "dsh_home_mismatch" },
+    {
+      name: "wrong sid",
+      now: () => 1000,
+      deps: { currentUserSid: () => "S-1-5-21-9-9-9-1001" },
+      reason: "user_sid_mismatch",
+    },
+    {
+      name: "sid unknown",
+      now: () => 1000,
+      deps: { currentUserSid: () => null },
+      reason: "user_sid_unverifiable",
+    },
+    {
+      name: "high token",
+      now: () => 1000,
+      deps: { currentIntegrity: () => "high" },
+      reason: "integrity_not_medium",
+    },
+    {
+      name: "unknown token",
+      now: () => 1000,
+      deps: { currentIntegrity: () => null },
+      reason: "integrity_unverifiable",
+    },
+    {
+      name: "other home",
+      now: () => 1000,
+      deps: { env: { DSH_HOME: "/tmp/other" } },
+      reason: "dsh_home_mismatch",
+    },
   ];
   for (const item of cases) {
     const f = fixture(t);
     let spawned = false;
-    const result = runRemoteTask([f.leaseDir, OPERATION_ID], depsFor(f, {
-      now: item.now,
-      spawnSync: () => { spawned = true; return { status: 0, stdout: "" }; },
-      ...item.deps,
-    }));
+    const result = runRemoteTask(
+      [f.leaseDir, OPERATION_ID],
+      depsFor(f, {
+        now: item.now,
+        spawnSync: () => {
+          spawned = true;
+          return { status: 0, stdout: "" };
+        },
+        ...item.deps,
+      })
+    );
     assert.strictEqual(result.status, "refused", item.name);
     assert.strictEqual(result.reason, item.reason, item.name);
     assert.strictEqual(spawned, false, item.name);
@@ -137,9 +179,18 @@ test("DSH remote: task refuses every environment check before the installer runs
 
 test("DSH remote: task reports an unknown installer result without inventing a decision", (t) => {
   const f = fixture(t);
-  const result = runRemoteTask([f.leaseDir, OPERATION_ID], depsFor(f, {
-    spawnSync: () => ({ status: null, signal: "SIGTERM", stdout: "", stderr: "", error: { code: "ETIMEDOUT" } }),
-  }));
+  const result = runRemoteTask(
+    [f.leaseDir, OPERATION_ID],
+    depsFor(f, {
+      spawnSync: () => ({
+        status: null,
+        signal: "SIGTERM",
+        stdout: "",
+        stderr: "",
+        error: { code: "ETIMEDOUT" },
+      }),
+    })
+  );
   assert.strictEqual(result.status, "unknown");
   assert.strictEqual(result.reason, "installer_result_unknown");
   assert.strictEqual(result.installerResult, null);
@@ -148,9 +199,12 @@ test("DSH remote: task reports an unknown installer result without inventing a d
 
 test("DSH remote: task keeps a completed exit but records a missing sentinel", (t) => {
   const f = fixture(t);
-  const result = runRemoteTask([f.leaseDir, OPERATION_ID], depsFor(f, {
-    spawnSync: () => ({ status: 0, stdout: "no sentinel here\n", stderr: "" }),
-  }));
+  const result = runRemoteTask(
+    [f.leaseDir, OPERATION_ID],
+    depsFor(f, {
+      spawnSync: () => ({ status: 0, stdout: "no sentinel here\n", stderr: "" }),
+    })
+  );
   assert.strictEqual(result.status, "completed");
   assert.strictEqual(result.installerResult, null);
   assert.match(result.installerResultError, /sentinel/);
@@ -160,7 +214,10 @@ test("DSH remote: task rejects malformed leases and mismatched operation ids bef
   const f = fixture(t);
   const mismatch = runRemoteTask([f.leaseDir, "e".repeat(32)], depsFor(f));
   assert.strictEqual(mismatch.reason, "operation-id-mismatch");
-  assert.ok(fs.existsSync(path.join(f.leaseDir, `${OPERATION_ID}${PENDING_SUFFIX}`)), "a mismatch must not consume the token");
+  assert.ok(
+    fs.existsSync(path.join(f.leaseDir, `${OPERATION_ID}${PENDING_SUFFIX}`)),
+    "a mismatch must not consume the token"
+  );
 
   assert.strictEqual(validateLease({ ...f.lease, installArgv: [1] }), false);
   assert.strictEqual(validateLease({ ...f.lease, installScript: "relative.js" }), false);
@@ -168,10 +225,16 @@ test("DSH remote: task rejects malformed leases and mismatched operation ids bef
 });
 
 test("DSH remote: task parses mandatory-label SIDs and user SIDs without localized text", () => {
-  assert.strictEqual(parseIntegrityLevel('"Mandatory Label\\Medium Mandatory Level","S-1-16-8192"'), "medium");
+  assert.strictEqual(
+    parseIntegrityLevel('"Mandatory Label\\Medium Mandatory Level","S-1-16-8192"'),
+    "medium"
+  );
   assert.strictEqual(parseIntegrityLevel('x,"S-1-16-12288"'), "high");
   assert.strictEqual(parseIntegrityLevel('x,"S-1-16-4096"'), "low");
   assert.strictEqual(parseIntegrityLevel("no label"), null);
-  assert.strictEqual(parseUserSid('"ruller-pc\\ruller","S-1-5-21-1-2-3-1001"'), "S-1-5-21-1-2-3-1001");
+  assert.strictEqual(
+    parseUserSid('"ruller-pc\\ruller","S-1-5-21-1-2-3-1001"'),
+    "S-1-5-21-1-2-3-1001"
+  );
   assert.strictEqual(parseUserSid("nothing"), null);
 });

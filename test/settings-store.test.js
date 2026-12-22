@@ -81,7 +81,9 @@ describe("store.subscribe", () => {
     const originalWarn = console.warn;
     console.warn = () => {};
     try {
-      store.subscribe(() => { throw new Error("boom"); });
+      store.subscribe(() => {
+        throw new Error("boom");
+      });
       store.subscribe(() => later++);
       store._commit({ a: 2 });
     } finally {

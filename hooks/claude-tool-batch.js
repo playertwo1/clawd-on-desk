@@ -20,9 +20,11 @@ function normalizeClaudeBatchToolUseIds(values) {
 
 function extractClaudeBatchToolUseIds(toolCalls) {
   if (!Array.isArray(toolCalls) || toolCalls.length > MAX_BATCH_TOOLS) return null;
-  return normalizeClaudeBatchToolUseIds(toolCalls.map((tool) => (
-    tool && typeof tool === "object" && !Array.isArray(tool) ? tool.tool_use_id : null
-  )));
+  return normalizeClaudeBatchToolUseIds(
+    toolCalls.map((tool) =>
+      tool && typeof tool === "object" && !Array.isArray(tool) ? tool.tool_use_id : null
+    )
+  );
 }
 
 module.exports = {

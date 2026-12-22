@@ -9,11 +9,8 @@ test("only the single-instance winner publishes the startup Codex auto-start gat
   const source = fs.readFileSync(MAIN_PATH, "utf8").replace(/\r\n/g, "\n");
   const lockIndex = source.indexOf("const gotTheLock = app.requestSingleInstanceLock();");
   const loserBranchIndex = source.indexOf("if (!gotTheLock)", lockIndex);
-  const winnerBranchIndex = source.indexOf("} else {", loserBranchIndex);
-  const startupSnapshotIndex = source.indexOf(
-    "const startupGateSnapshot =",
-    winnerBranchIndex
-  );
+  const winnerBranchIndex = source.indexOf("return;\n  }", loserBranchIndex);
+  const startupSnapshotIndex = source.indexOf("const startupGateSnapshot =", winnerBranchIndex);
   const startupSyncIndex = source.indexOf(
     '_syncCodexAutoStartGate(startupGateSnapshot, "startup")'
   );
@@ -22,8 +19,7 @@ test("only the single-instance winner publishes the startup Codex auto-start gat
   assert.ok(loserBranchIndex > lockIndex, "main.js should branch on the lock result");
   assert.ok(winnerBranchIndex > loserBranchIndex, "main.js should have a winner branch");
   assert.ok(
-    startupSnapshotIndex > winnerBranchIndex
-      && startupSyncIndex > startupSnapshotIndex,
+    startupSnapshotIndex > winnerBranchIndex && startupSyncIndex > startupSnapshotIndex,
     "startup gate sync must run only inside the single-instance winner branch"
   );
 });
@@ -44,7 +40,7 @@ test("non-authoritative startup prefs publish a fail-closed Codex gate", () => {
     startupSnapshotIndex
   );
   const failClosedIndex = source.indexOf(
-    ") ? null : _initialPrefsLoad.snapshot;",
+    "? null\n      : _initialPrefsLoad.snapshot;",
     startupSnapshotIndex
   );
   const startupSyncIndex = source.indexOf(
@@ -54,24 +50,24 @@ test("non-authoritative startup prefs publish a fail-closed Codex gate", () => {
 
   assert.ok(startupSnapshotIndex >= 0, "main.js should derive a startup gate snapshot");
   assert.ok(
-    lockedGuardIndex > startupSnapshotIndex
-      && recoveredGuardIndex > lockedGuardIndex
-      && codexAuthorityGuardIndex > recoveredGuardIndex
-      && failClosedIndex > codexAuthorityGuardIndex
-      && startupSyncIndex > failClosedIndex,
+    lockedGuardIndex > startupSnapshotIndex &&
+      recoveredGuardIndex > lockedGuardIndex &&
+      codexAuthorityGuardIndex > recoveredGuardIndex &&
+      failClosedIndex > codexAuthorityGuardIndex &&
+      startupSyncIndex > failClosedIndex,
     "locked, recovered, or gate-invalid prefs must become a null fail-closed startup snapshot"
   );
 });
 
 test("Codex auto-start authority loss is latched for the whole process", () => {
   const source = fs.readFileSync(MAIN_PATH, "utf8").replace(/\r\n/g, "\n");
-  const latchIndex = source.indexOf("const _codexAutoStartAuthorityLost = (");
+  const latchIndex = source.indexOf("const _codexAutoStartAuthorityLost =");
   const lockedIndex = source.indexOf("_initialPrefsLoad.locked === true", latchIndex);
-  const recoveredIndex = source.indexOf("|| _initialPrefsRecovered", latchIndex);
-  const backupIndex = source.indexOf("|| _initialPrefsRecoveryBackupFailed", latchIndex);
+  const recoveredIndex = source.indexOf("_initialPrefsRecovered", lockedIndex);
+  const backupIndex = source.indexOf("_initialPrefsRecoveryBackupFailed", recoveredIndex);
   const fieldAuthorityIndex = source.indexOf(
-    "|| _initialPrefsLoad.codexAutoStartAuthoritative === false",
-    latchIndex
+    "_initialPrefsLoad.codexAutoStartAuthoritative === false",
+    backupIndex
   );
   const evaluatorIndex = source.indexOf(
     "const _evaluateCodexAutoStartGate = createCodexAutoStartGateEvaluator({",
@@ -84,12 +80,12 @@ test("Codex auto-start authority loss is latched for the whole process", () => {
 
   assert.ok(latchIndex >= 0, "main.js should capture initial authority once");
   assert.ok(
-    lockedIndex > latchIndex
-      && recoveredIndex > lockedIndex
-      && backupIndex > recoveredIndex
-      && fieldAuthorityIndex > backupIndex
-      && evaluatorIndex > fieldAuthorityIndex
-      && syncIndex > evaluatorIndex,
+    lockedIndex > latchIndex &&
+      recoveredIndex > lockedIndex &&
+      backupIndex > recoveredIndex &&
+      fieldAuthorityIndex > backupIndex &&
+      evaluatorIndex > fieldAuthorityIndex &&
+      syncIndex > evaluatorIndex,
     "startup authority loss must feed the evaluator used by every gate sync"
   );
 });
@@ -122,7 +118,9 @@ test("Codex auto-start gate follows the dedicated preference as well as agent st
     "the published gate should use the combined preference/install/enabled predicate"
   );
   assert.ok(
-    source.includes('_settingsController.subscribeKey("autoStartWithCodex", (_enabled, snapshot) => {'),
+    source.includes(
+      '_settingsController.subscribeKey("autoStartWithCodex", (_enabled, snapshot) => {'
+    ),
     "preference commits should republish the durable Codex gate"
   );
 });

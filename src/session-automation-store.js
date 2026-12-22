@@ -25,12 +25,12 @@ function sanitizeDisplayLabel(value) {
 function createSessionAutomationStore(options = {}) {
   const recordsByAgent = new Map();
   const onChange = typeof options.onChange === "function" ? options.onChange : null;
-  const maxRecords = Number.isInteger(options.maxRecords) && options.maxRecords > 0
-    ? options.maxRecords
-    : DEFAULT_MAX_RECORDS;
-  const makeGrantId = typeof options.makeGrantId === "function"
-    ? options.makeGrantId
-    : () => crypto.randomUUID();
+  const maxRecords =
+    Number.isInteger(options.maxRecords) && options.maxRecords > 0
+      ? options.maxRecords
+      : DEFAULT_MAX_RECORDS;
+  const makeGrantId =
+    typeof options.makeGrantId === "function" ? options.makeGrantId : () => crypto.randomUUID();
   let recordCount = 0;
 
   function lookup(identity) {
@@ -39,17 +39,21 @@ function createSessionAutomationStore(options = {}) {
     const bySession = recordsByAgent.get(normalized.agentId);
     return {
       normalized,
-      record: bySession ? (bySession.get(normalized.sessionId) || null) : null,
+      record: bySession ? bySession.get(normalized.sessionId) || null : null,
     };
   }
 
   function publish(changes) {
     if (!onChange || !changes.length) return;
-    const frozen = Object.freeze(changes.map((change) => Object.freeze({
-      previous: freezeRecord(change.previous),
-      next: freezeRecord(change.next),
-      reason: change.reason,
-    })));
+    const frozen = Object.freeze(
+      changes.map((change) =>
+        Object.freeze({
+          previous: freezeRecord(change.previous),
+          next: freezeRecord(change.next),
+          reason: change.reason,
+        })
+      )
+    );
     onChange(frozen);
   }
 
@@ -89,10 +93,10 @@ function createSessionAutomationStore(options = {}) {
     const expectedGrantId = cas.expectedGrantId == null ? null : cas.expectedGrantId;
     const nextGrantId = typeof cas.nextGrantId === "string" ? cas.nextGrantId.trim() : "";
     if (
-      !normalized
-      || !VALID_MODES.has(mode)
-      || (expectedGrantId !== null && typeof expectedGrantId !== "string")
-      || !nextGrantId
+      !normalized ||
+      !VALID_MODES.has(mode) ||
+      (expectedGrantId !== null && typeof expectedGrantId !== "string") ||
+      !nextGrantId
     ) {
       return Object.freeze({ status: "invalid", record: freezeRecord(previous) });
     }
@@ -132,7 +136,10 @@ function createSessionAutomationStore(options = {}) {
   function transitionGrant(grantId, target) {
     const previous = findByGrantId(grantId);
     if (!previous || (target !== "clear" && target !== "remote-revoke")) {
-      return Object.freeze({ status: previous ? "invalid" : "stale", record: freezeRecord(previous) });
+      return Object.freeze({
+        status: previous ? "invalid" : "stale",
+        record: freezeRecord(previous),
+      });
     }
     if (target === "clear") {
       deleteRecord(previous);

@@ -31,11 +31,14 @@ describe("holiday accessory date rules", () => {
       ]
     );
     assert.ok(Object.isFrozen(HOLIDAY_ACCESSORY_WINDOWS));
-    assert.ok(HOLIDAY_ACCESSORY_WINDOWS.every((entry) => (
-      Object.isFrozen(entry)
-      && Object.isFrozen(entry.ranges)
-      && entry.ranges.every(Object.isFrozen)
-    )));
+    assert.ok(
+      HOLIDAY_ACCESSORY_WINDOWS.every(
+        (entry) =>
+          Object.isFrozen(entry) &&
+          Object.isFrozen(entry.ranges) &&
+          entry.ranges.every(Object.isFrozen)
+      )
+    );
   });
 
   it("uses short inclusive local-date windows and restores outside them", () => {
@@ -62,10 +65,7 @@ describe("holiday accessory date rules", () => {
   });
 
   it("is year-independent and fails closed for invalid dates", () => {
-    assert.strictEqual(
-      getHolidayAccessoryForDate(localDate(2, 29, 12, 2028)),
-      null
-    );
+    assert.strictEqual(getHolidayAccessoryForDate(localDate(2, 29, 12, 2028)), null);
     assert.strictEqual(
       getHolidayAccessoryForDate(localDate(12, 31, 12, 2035)).accessoryId,
       "party-hat"
@@ -96,30 +96,42 @@ describe("holiday accessory date rules", () => {
     assert.strictEqual(isHolidayAccessoryEnabledForTheme({ clawd: false }, "clawd"), false);
     assert.strictEqual(isHolidayAccessoryEnabledForTheme("true", "clawd"), false);
 
-    assert.strictEqual(getEffectivePetAccessoryIdForTheme({
-      petAccessory: manual,
-      holidayAccessoryEnabled: {},
-      themeId: "clawd",
-      date: localDate(12, 24),
-    }), "wizard-hat");
-    assert.strictEqual(getEffectivePetAccessoryIdForTheme({
-      petAccessory: manual,
-      holidayAccessoryEnabled: { clawd: true },
-      themeId: "clawd",
-      date: localDate(12, 24),
-    }), "santa-hat");
-    assert.strictEqual(getEffectivePetAccessoryIdForTheme({
-      petAccessory: manual,
-      holidayAccessoryEnabled: { clawd: true },
-      themeId: "clawd",
-      date: localDate(12, 28),
-    }), "wizard-hat");
-    assert.strictEqual(getEffectivePetAccessoryIdForTheme({
-      petAccessory: {},
-      holidayAccessoryEnabled: { clawd: true },
-      themeId: "clawd",
-      date: localDate(10, 31),
-    }), "pumpkin-hat");
+    assert.strictEqual(
+      getEffectivePetAccessoryIdForTheme({
+        petAccessory: manual,
+        holidayAccessoryEnabled: {},
+        themeId: "clawd",
+        date: localDate(12, 24),
+      }),
+      "wizard-hat"
+    );
+    assert.strictEqual(
+      getEffectivePetAccessoryIdForTheme({
+        petAccessory: manual,
+        holidayAccessoryEnabled: { clawd: true },
+        themeId: "clawd",
+        date: localDate(12, 24),
+      }),
+      "santa-hat"
+    );
+    assert.strictEqual(
+      getEffectivePetAccessoryIdForTheme({
+        petAccessory: manual,
+        holidayAccessoryEnabled: { clawd: true },
+        themeId: "clawd",
+        date: localDate(12, 28),
+      }),
+      "wizard-hat"
+    );
+    assert.strictEqual(
+      getEffectivePetAccessoryIdForTheme({
+        petAccessory: {},
+        holidayAccessoryEnabled: { clawd: true },
+        themeId: "clawd",
+        date: localDate(10, 31),
+      }),
+      "pumpkin-hat"
+    );
   });
 
   it("refreshes no later than the next local midnight or one hour", () => {
@@ -161,7 +173,9 @@ describe("holiday accessory runtime", () => {
         timers.push(timer);
         return timer;
       },
-      clearTimeout: (timer) => { timer.cleared = true; },
+      clearTimeout: (timer) => {
+        timer.cleared = true;
+      },
       logWarn: () => {},
     });
     return {
@@ -170,8 +184,12 @@ describe("holiday accessory runtime", () => {
       calls,
       hitboxPayloads,
       timers,
-      setDate: (value) => { currentDate = value; },
-      setSnapshot: (value) => { snapshot = value; },
+      setDate: (value) => {
+        currentDate = value;
+      },
+      setSnapshot: (value) => {
+        snapshot = value;
+      },
     };
   }
 

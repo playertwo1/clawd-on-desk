@@ -17,35 +17,74 @@ describe("size utils", () => {
     const workArea = { width: 1710, height: 991 };
     const actual = getProportionalPixelSize(10.4, workArea);
     const expectedUi = clampSizeUi(prefsSizeToUi(10.4));
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.4", actual, workArea, false),
-      { ui: expectedUi, overMax: false, synced: true });
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.4", actual, workArea, true),
-      { ui: expectedUi, overMax: false, synced: true });
-    assert.notStrictEqual(getProportionalPixelSize(uiSizeToPrefs(expectedUi), workArea).width, actual.width);
+    assert.deepStrictEqual(resolveSizeSliderContext("P:10.4", actual, workArea, false), {
+      ui: expectedUi,
+      overMax: false,
+      synced: true,
+    });
+    assert.deepStrictEqual(resolveSizeSliderContext("P:10.4", actual, workArea, true), {
+      ui: expectedUi,
+      overMax: false,
+      synced: true,
+    });
+    assert.notStrictEqual(
+      getProportionalPixelSize(uiSizeToPrefs(expectedUi), workArea).width,
+      actual.width
+    );
   });
 
   it("uses the saved tick with keep size off even when effective pixels differ", () => {
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", { width: 361, height: 361 },
-      { width: 1710, height: 991 }, false), { ui: 35, overMax: false, synced: true });
+    assert.deepStrictEqual(
+      resolveSizeSliderContext(
+        "P:10.5",
+        { width: 361, height: 361 },
+        { width: 1710, height: 991 },
+        false
+      ),
+      { ui: 35, overMax: false, synced: true }
+    );
   });
 
   it("places a frozen 361 pixel pet at the nearest current-display slider tick", () => {
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", { width: 361, height: 361 },
-      { width: 1710, height: 991 }, true), { ui: 70, overMax: false, synced: false });
+    assert.deepStrictEqual(
+      resolveSizeSliderContext(
+        "P:10.5",
+        { width: 361, height: 361 },
+        { width: 1710, height: 991 },
+        true
+      ),
+      { ui: 70, overMax: false, synced: false }
+    );
   });
 
   it("marks a frozen pet above the slider limit", () => {
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", { width: 722, height: 722 },
-      { width: 1710, height: 991 }, true), { ui: 100, overMax: true, synced: false });
+    assert.deepStrictEqual(
+      resolveSizeSliderContext(
+        "P:10.5",
+        { width: 722, height: 722 },
+        { width: 1710, height: 991 },
+        true
+      ),
+      { ui: 100, overMax: true, synced: false }
+    );
   });
 
   it("marks only pixel widths above the maximum tick as over limit", () => {
     const workArea = { width: 1710, height: 991 };
     const maximum = getProportionalPixelSize(uiSizeToPrefs(100), workArea).width;
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", { width: maximum, height: maximum },
-      workArea, true), { ui: 100, overMax: false, synced: false });
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", { width: maximum + 1, height: maximum + 1 },
-      workArea, true), { ui: 100, overMax: true, synced: false });
+    assert.deepStrictEqual(
+      resolveSizeSliderContext("P:10.5", { width: maximum, height: maximum }, workArea, true),
+      { ui: 100, overMax: false, synced: false }
+    );
+    assert.deepStrictEqual(
+      resolveSizeSliderContext(
+        "P:10.5",
+        { width: maximum + 1, height: maximum + 1 },
+        workArea,
+        true
+      ),
+      { ui: 100, overMax: true, synced: false }
+    );
   });
 
   it("chooses the lower tick when two ticks are equally close in pixels", () => {
@@ -60,34 +99,51 @@ describe("size utils", () => {
       }
     }
     assert.ok(tied, "the work area must contain an even pixel gap between adjacent ticks");
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5",
-      { width: tied.midpoint, height: tied.midpoint }, workArea, true),
-    { ui: tied.ui, overMax: false, synced: false });
+    assert.deepStrictEqual(
+      resolveSizeSliderContext(
+        "P:10.5",
+        { width: tied.midpoint, height: tied.midpoint },
+        workArea,
+        true
+      ),
+      { ui: tied.ui, overMax: false, synced: false }
+    );
   });
 
   it("finds portrait ticks using the boosted and capped pixel sizing path", () => {
     const workArea = { width: 1080, height: 1920 };
     const actual = getProportionalPixelSize(uiSizeToPrefs(55), workArea);
-    assert.deepStrictEqual(resolveSizeSliderContext("P:9", actual, workArea, true),
-      { ui: 55, overMax: false, synced: false });
+    assert.deepStrictEqual(resolveSizeSliderContext("P:9", actual, workArea, true), {
+      ui: 55,
+      overMax: false,
+      synced: false,
+    });
   });
 
   it("falls back without throwing for malformed size inputs", () => {
     const workArea = { width: 1710, height: 991 };
     const actual = { width: 361, height: 361 };
-    assert.deepStrictEqual(resolveSizeSliderContext("invalid", actual, workArea, true),
-      { ui: 30, overMax: false, synced: true });
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", null, workArea, true),
-      { ui: 35, overMax: false, synced: true });
-    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", actual, { width: 0, height: 991 }, true),
-      { ui: 35, overMax: false, synced: true });
+    assert.deepStrictEqual(resolveSizeSliderContext("invalid", actual, workArea, true), {
+      ui: 30,
+      overMax: false,
+      synced: true,
+    });
+    assert.deepStrictEqual(resolveSizeSliderContext("P:10.5", null, workArea, true), {
+      ui: 35,
+      overMax: false,
+      synced: true,
+    });
+    assert.deepStrictEqual(
+      resolveSizeSliderContext("P:10.5", actual, { width: 0, height: 991 }, true),
+      { ui: 35, overMax: false, synced: true }
+    );
   });
   it("uses display width on landscape screens", () => {
     assert.strictEqual(getProportionalBasePx({ width: 2560, height: 1440 }), 2560);
-    assert.deepStrictEqual(
-      getProportionalPixelSize(10, { width: 2560, height: 1440 }),
-      { width: 256, height: 256 },
-    );
+    assert.deepStrictEqual(getProportionalPixelSize(10, { width: 2560, height: 1440 }), {
+      width: 256,
+      height: 256,
+    });
   });
 
   it("uses display height on portrait screens before boost", () => {
@@ -95,21 +151,21 @@ describe("size utils", () => {
   });
 
   it("boosts portrait screens so the pet stays readable", () => {
-    assert.deepStrictEqual(
-      getProportionalPixelSize(10, { width: 1080, height: 1920 }),
-      { width: 307, height: 307 },
-    );
-    assert.deepStrictEqual(
-      getProportionalPixelSize(15, { width: 834, height: 1194 }),
-      { width: 286, height: 286 },
-    );
+    assert.deepStrictEqual(getProportionalPixelSize(10, { width: 1080, height: 1920 }), {
+      width: 307,
+      height: 307,
+    });
+    assert.deepStrictEqual(getProportionalPixelSize(15, { width: 834, height: 1194 }), {
+      width: 286,
+      height: 286,
+    });
   });
 
   it("caps portrait growth before it gets absurdly wide", () => {
-    assert.deepStrictEqual(
-      getProportionalPixelSize(50, { width: 834, height: 1194 }),
-      { width: 500, height: 500 },
-    );
+    assert.deepStrictEqual(getProportionalPixelSize(50, { width: 834, height: 1194 }), {
+      width: 500,
+      height: 500,
+    });
   });
 
   it("picks the saved display before the first window size is computed", () => {
@@ -122,7 +178,7 @@ describe("size utils", () => {
       (x, y) => {
         calls.push([x, y]);
         return portrait;
-      },
+      }
     );
     assert.deepStrictEqual(calls, [[2821, 761]]);
     assert.deepStrictEqual(picked, portrait);
@@ -130,16 +186,16 @@ describe("size utils", () => {
   });
 
   it("restores the last realized pixel size when keep-size-across-displays is enabled", () => {
-    assert.deepStrictEqual(
-      getSavedPixelSize({ savedPixelWidth: 286, savedPixelHeight: 286 }),
-      { width: 286, height: 286 },
-    );
+    assert.deepStrictEqual(getSavedPixelSize({ savedPixelWidth: 286, savedPixelHeight: 286 }), {
+      width: 286,
+      height: 286,
+    });
     assert.deepStrictEqual(
       getLaunchPixelSize(
         { keepSizeAcrossDisplays: true, size: "P:15", savedPixelWidth: 286, savedPixelHeight: 286 },
-        { width: 500, height: 500 },
+        { width: 500, height: 500 }
       ),
-      { width: 286, height: 286 },
+      { width: 286, height: 286 }
     );
   });
 
@@ -147,17 +203,22 @@ describe("size utils", () => {
     const fallback = { width: 500, height: 500 };
     assert.strictEqual(
       getLaunchPixelSize(
-        { keepSizeAcrossDisplays: false, size: "P:15", savedPixelWidth: 286, savedPixelHeight: 286 },
-        fallback,
+        {
+          keepSizeAcrossDisplays: false,
+          size: "P:15",
+          savedPixelWidth: 286,
+          savedPixelHeight: 286,
+        },
+        fallback
       ),
-      fallback,
+      fallback
     );
     assert.strictEqual(
       getLaunchPixelSize(
         { keepSizeAcrossDisplays: true, size: "P:15", savedPixelWidth: 0, savedPixelHeight: 286 },
-        fallback,
+        fallback
       ),
-      fallback,
+      fallback
     );
   });
 
@@ -168,34 +229,43 @@ describe("size utils", () => {
     assert.strictEqual(
       getLaunchPixelSize(
         {
-          keepSizeAcrossDisplays: true, size: "P:10",
-          savedPixelWidth: 2000, savedPixelHeight: 2000,
+          keepSizeAcrossDisplays: true,
+          size: "P:10",
+          savedPixelWidth: 2000,
+          savedPixelHeight: 2000,
           savedPixelWorkArea: { width: 1920, height: 1080 },
         },
-        fallback,
+        fallback
       ),
-      fallback,
+      fallback
     );
     // Legit cross-display: a size set on a 4K display is kept even though it
     // exceeds a smaller launch display — that's the whole point of keep-size.
     assert.deepStrictEqual(
       getLaunchPixelSize(
         {
-          keepSizeAcrossDisplays: true, size: "P:10",
-          savedPixelWidth: 1152, savedPixelHeight: 1152,
+          keepSizeAcrossDisplays: true,
+          size: "P:10",
+          savedPixelWidth: 1152,
+          savedPixelHeight: 1152,
           savedPixelWorkArea: { width: 3840, height: 2160 },
         },
-        fallback,
+        fallback
       ),
-      { width: 1152, height: 1152 },
+      { width: 1152, height: 1152 }
     );
     // No origin snapshot → skip the clamp rather than risk healing a valid size.
     assert.deepStrictEqual(
       getLaunchPixelSize(
-        { keepSizeAcrossDisplays: true, size: "P:10", savedPixelWidth: 2000, savedPixelHeight: 2000 },
-        fallback,
+        {
+          keepSizeAcrossDisplays: true,
+          size: "P:10",
+          savedPixelWidth: 2000,
+          savedPixelHeight: 2000,
+        },
+        fallback
       ),
-      { width: 2000, height: 2000 },
+      { width: 2000, height: 2000 }
     );
   });
 
@@ -209,14 +279,16 @@ describe("size utils", () => {
     assert.deepStrictEqual(
       getLaunchPixelSize(
         {
-          keepSizeAcrossDisplays: true, size: "P:10",
-          savedPixelWidth: 1152, savedPixelHeight: 1152,
+          keepSizeAcrossDisplays: true,
+          size: "P:10",
+          savedPixelWidth: 1152,
+          savedPixelHeight: 1152,
           savedPixelWorkArea: { width: 3840, height: 2160 }, // true frozen origin
           positionDisplay: { workArea: { x: 0, y: 0, width: 1920, height: 1080 } }, // last-flush
         },
-        fallback,
+        fallback
       ),
-      { width: 1152, height: 1152 },
+      { width: 1152, height: 1152 }
     );
   });
 
@@ -228,24 +300,28 @@ describe("size utils", () => {
     assert.strictEqual(
       getLaunchPixelSize(
         {
-          keepSizeAcrossDisplays: true, size: "P:10",
-          savedPixelWidth: 2000, savedPixelHeight: 2000,
+          keepSizeAcrossDisplays: true,
+          size: "P:10",
+          savedPixelWidth: 2000,
+          savedPixelHeight: 2000,
           positionDisplay: { workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
         },
-        fallback,
+        fallback
       ),
-      fallback,
+      fallback
     );
     assert.deepStrictEqual(
       getLaunchPixelSize(
         {
-          keepSizeAcrossDisplays: true, size: "P:10",
-          savedPixelWidth: 1152, savedPixelHeight: 1152,
+          keepSizeAcrossDisplays: true,
+          size: "P:10",
+          savedPixelWidth: 1152,
+          savedPixelHeight: 1152,
           positionDisplay: { workArea: { x: 0, y: 0, width: 3840, height: 2160 } },
         },
-        fallback,
+        fallback
       ),
-      { width: 1152, height: 1152 },
+      { width: 1152, height: 1152 }
     );
   });
 });

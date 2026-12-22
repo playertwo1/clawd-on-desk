@@ -92,9 +92,8 @@ function decodeRgbaPng(filePath) {
       const targetIndex = y * rowBytes + x;
       const left = x >= bytesPerPixel ? pixels[targetIndex - bytesPerPixel] : 0;
       const above = y > 0 ? pixels[targetIndex - rowBytes] : 0;
-      const upperLeft = y > 0 && x >= bytesPerPixel
-        ? pixels[targetIndex - rowBytes - bytesPerPixel]
-        : 0;
+      const upperLeft =
+        y > 0 && x >= bytesPerPixel ? pixels[targetIndex - rowBytes - bytesPerPixel] : 0;
       const encodedValue = encoded[encodedOffset];
       encodedOffset += 1;
       let predictor = 0;
@@ -116,9 +115,7 @@ function shouldCheckRuntimeIconEntry(entry) {
 function relativeLuminance([red, green, blue]) {
   const channels = [red, green, blue].map((value) => {
     const normalized = value / 255;
-    return normalized <= 0.04045
-      ? normalized / 12.92
-      : ((normalized + 0.055) / 1.055) ** 2.4;
+    return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
   });
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
@@ -136,9 +133,9 @@ function maximumCompositeContrast(png, background) {
   for (let offset = 0; offset < png.pixels.length; offset += 4) {
     const alpha = png.pixels[offset + 3] / 255;
     if (alpha === 0) continue;
-    const composite = [0, 1, 2].map((channel) => Math.round(
-      png.pixels[offset + channel] * alpha + background[channel] * (1 - alpha)
-    ));
+    const composite = [0, 1, 2].map((channel) =>
+      Math.round(png.pixels[offset + channel] * alpha + background[channel] * (1 - alpha))
+    );
     maximum = Math.max(maximum, contrastRatio(composite, background));
   }
   return maximum;
@@ -181,10 +178,7 @@ describe("state agent icons", () => {
     const iconUrl = getAgentIconUrl("pi");
 
     assert.strictEqual(new URL(iconUrl).protocol, "file:");
-    assert.strictEqual(
-      path.normalize(fileURLToPath(iconUrl)),
-      path.join(AGENT_ICON_DIR, "pi.png")
-    );
+    assert.strictEqual(path.normalize(fileURLToPath(iconUrl)), path.join(AGENT_ICON_DIR, "pi.png"));
     assert.strictEqual(getAgentIconPath("pi"), path.join(AGENT_ICON_DIR, "pi.png"));
 
     const openClawIconUrl = getAgentIconUrl("openclaw");
@@ -198,7 +192,8 @@ describe("state agent icons", () => {
 
   it("has canonical runtime PNG icons for every registered agent", () => {
     const runtimeIconFiles = new Set(
-      fs.readdirSync(AGENT_ICON_DIR, { withFileTypes: true })
+      fs
+        .readdirSync(AGENT_ICON_DIR, { withFileTypes: true })
         .filter(shouldCheckRuntimeIconEntry)
         .map((entry) => entry.name)
     );
@@ -211,14 +206,18 @@ describe("state agent icons", () => {
     }
     assert.deepStrictEqual(
       [...runtimeIconFiles].sort(),
-      getAllAgents().map((agent) => `${agent.id}.png`).sort(),
+      getAllAgents()
+        .map((agent) => `${agent.id}.png`)
+        .sort(),
       "Runtime icon directory should exactly match the agent registry"
     );
   });
 
   it("has a canonical selected source and provenance record for every registered agent", () => {
     const manifest = readSourceManifest();
-    const registeredIds = getAllAgents().map((agent) => agent.id).sort();
+    const registeredIds = getAllAgents()
+      .map((agent) => agent.id)
+      .sort();
 
     assert.deepStrictEqual(Object.keys(manifest.sources).sort(), registeredIds);
     assert.deepStrictEqual(Object.keys(SOURCE_PROVENANCE).sort(), registeredIds);
@@ -240,7 +239,18 @@ describe("state agent icons", () => {
         .filter(([, record]) => record.fallback)
         .map(([agentId]) => agentId)
         .sort(),
-      ["codewhale", "grok-build", "kimi-cli", "kirocrew", "omp", "qoderwork", "qwenwork", "reasonix", "traecode", "zcode"]
+      [
+        "codewhale",
+        "grok-build",
+        "kimi-cli",
+        "kirocrew",
+        "omp",
+        "qoderwork",
+        "qwenwork",
+        "reasonix",
+        "traecode",
+        "zcode",
+      ]
     );
   });
 
@@ -259,10 +269,7 @@ describe("state agent icons", () => {
     const runtimePath = path.join(AGENT_ICON_DIR, "grok-build.png");
     assert.strictEqual(hashFileSource(sourcePath), record.sha256);
     assert.strictEqual(hashFileSource(runtimePath), record.sha256);
-    assert.strictEqual(
-      manifest.outputs["grok-build"].generatedFromSourceSha256,
-      record.sha256
-    );
+    assert.strictEqual(manifest.outputs["grok-build"].generatedFromSourceSha256, record.sha256);
 
     const licenseText = fs.readFileSync(path.join(__dirname, "..", "assets", "LICENSE"), "utf8");
     assert.match(licenseText, /grok-fallback\.png/);
@@ -301,8 +308,9 @@ describe("state agent icons", () => {
       assert.strictEqual(record.variant, "light");
     }
 
-    const archivedKimiPng = manifest.sources["kimi-cli"].archivedSources
-      .find((record) => record.sourceFilename === "kimi-cli.png");
+    const archivedKimiPng = manifest.sources["kimi-cli"].archivedSources.find(
+      (record) => record.sourceFilename === "kimi-cli.png"
+    );
     assert.ok(archivedKimiPng, "Missing archived Kimi CLI LobeHub PNG");
     assert.strictEqual(archivedKimiPng.upstreamPackage, "@lobehub/icons-static-png");
     assert.strictEqual(archivedKimiPng.upstreamVersion, "1.95.0");
@@ -344,7 +352,7 @@ describe("state agent icons", () => {
       assert.ok(iconUrl, `Missing tutorial icon URL for ${agentId}`);
       assert.strictEqual(
         path.normalize(fileURLToPath(iconUrl)),
-        path.join(AGENT_ICON_DIR, `${agentId}.png`),
+        path.join(AGENT_ICON_DIR, `${agentId}.png`)
       );
     }
   });
@@ -381,8 +389,14 @@ describe("state agent icons", () => {
       const bottomPadding = png.height - bounds.y - bounds.height;
       assert.ok(leftPadding >= 4 && rightPadding >= 4, `${agent.id} lacks horizontal padding`);
       assert.ok(topPadding >= 4 && bottomPadding >= 4, `${agent.id} lacks vertical padding`);
-      assert.ok(Math.abs(leftPadding - rightPadding) <= 1, `${agent.id} is not horizontally centered`);
-      assert.ok(Math.abs(topPadding - bottomPadding) <= 1, `${agent.id} is not vertically centered`);
+      assert.ok(
+        Math.abs(leftPadding - rightPadding) <= 1,
+        `${agent.id} is not horizontally centered`
+      );
+      assert.ok(
+        Math.abs(topPadding - bottomPadding) <= 1,
+        `${agent.id} is not vertically centered`
+      );
     }
   });
 
@@ -467,11 +481,23 @@ describe("state agent icons", () => {
   it("keeps archived Kimi CLI and QoderWork candidates with original provenance", () => {
     const expected = {
       "kimi-cli": [
-        { originalFilename: "kimi-color.png", sourceFilename: "kimi-cli.png", sha256: "fb460178c19cd28fc953fb446eb200b4050f4046eae3d84d1a15189eb50f717c" },
-        { originalFilename: "kimi-color.svg", sourceFilename: "kimi-cli.svg", sha256: "74a7292aeb0220445d14c5d397d75760e2e8c6ed6a9e5fe4f3023471bf62a9ff" },
+        {
+          originalFilename: "kimi-color.png",
+          sourceFilename: "kimi-cli.png",
+          sha256: "fb460178c19cd28fc953fb446eb200b4050f4046eae3d84d1a15189eb50f717c",
+        },
+        {
+          originalFilename: "kimi-color.svg",
+          sourceFilename: "kimi-cli.svg",
+          sha256: "74a7292aeb0220445d14c5d397d75760e2e8c6ed6a9e5fe4f3023471bf62a9ff",
+        },
       ],
       qoderwork: [
-        { originalFilename: "qoderwork.png", sourceFilename: "qoderwork.png", sha256: "31e3cec21e8d99e01208f1fd2a62f2ee5c690eee8210efce011e6de87fa24d92" },
+        {
+          originalFilename: "qoderwork.png",
+          sourceFilename: "qoderwork.png",
+          sha256: "31e3cec21e8d99e01208f1fd2a62f2ee5c690eee8210efce011e6de87fa24d92",
+        },
       ],
     };
     const manifest = readSourceManifest();
@@ -479,11 +505,18 @@ describe("state agent icons", () => {
     for (const [agentId, candidates] of Object.entries(expected)) {
       const archivedSources = manifest.sources[agentId].archivedSources;
       assert.deepStrictEqual(
-        archivedSources.map(({ originalFilename, sourceFilename, sha256 }) => ({ originalFilename, sourceFilename, sha256 })),
+        archivedSources.map(({ originalFilename, sourceFilename, sha256 }) => ({
+          originalFilename,
+          sourceFilename,
+          sha256,
+        })),
         candidates
       );
       for (const candidate of archivedSources) {
-        assert.strictEqual(hashSource(path.join(SOURCE_DIR, candidate.sourceFilename)), candidate.sha256);
+        assert.strictEqual(
+          hashSource(path.join(SOURCE_DIR, candidate.sourceFilename)),
+          candidate.sha256
+        );
       }
     }
   });
@@ -526,9 +559,7 @@ describe("state agent icons", () => {
     ];
 
     assert.deepStrictEqual(
-      entries
-        .filter(shouldCheckRuntimeIconEntry)
-        .map((entry) => entry.name),
+      entries.filter(shouldCheckRuntimeIconEntry).map((entry) => entry.name),
       ["codex.png"]
     );
   });
@@ -544,7 +575,9 @@ describe("state agent icons", () => {
 
   it("binds every runtime output to its generated source hash", () => {
     const manifest = readSourceManifest();
-    const registeredIds = getAllAgents().map((agent) => agent.id).sort();
+    const registeredIds = getAllAgents()
+      .map((agent) => agent.id)
+      .sort();
     assert.deepStrictEqual(Object.keys(manifest.outputs).sort(), registeredIds);
 
     for (const agentId of registeredIds) {
@@ -553,10 +586,7 @@ describe("state agent icons", () => {
       assert.strictEqual(outputRecord.agentId, agentId);
       assert.strictEqual(outputRecord.outputFilename, `${agentId}.png`);
       assert.strictEqual(hashFileSource(runtimePath), outputRecord.outputSha256);
-      assert.strictEqual(
-        outputRecord.generatedFromSourceSha256,
-        manifest.sources[agentId].sha256
-      );
+      assert.strictEqual(outputRecord.generatedFromSourceSha256, manifest.sources[agentId].sha256);
     }
   });
 

@@ -4,10 +4,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { toNumberStats, fileIdentity } = require("../hooks/file-identity");
-const {
-  createJsonlSessionTitleTracker,
-  normalizeSessionTitle,
-} = require("./jsonl-session-title");
+const { createJsonlSessionTitleTracker, normalizeSessionTitle } = require("./jsonl-session-title");
 
 const TITLE_POLL_MS = 2000;
 const MAX_SESSIONS = 256;
@@ -16,11 +13,17 @@ const MAX_DB_TITLE_BYTES = 4096;
 function workBuddyDataDirs(options = {}) {
   const home = options.homeDir || os.homedir();
   const configured = (options.env || process.env).WORKBUDDY_CONFIG_DIR;
-  return [...new Set([
-    typeof configured === "string" && path.isAbsolute(configured.trim()) ? configured.trim() : null,
-    path.join(home, ".workbuddy-ai"),
-    path.join(home, ".workbuddy"),
-  ].filter(Boolean))];
+  return [
+    ...new Set(
+      [
+        typeof configured === "string" && path.isAbsolute(configured.trim())
+          ? configured.trim()
+          : null,
+        path.join(home, ".workbuddy-ai"),
+        path.join(home, ".workbuddy"),
+      ].filter(Boolean)
+    ),
+  ];
 }
 
 function sameCwd(a, b) {
@@ -61,9 +64,16 @@ function sameTranscriptIdentity(a, b) {
 }
 
 function normalizeWorkBuddyContextUsage(row) {
-  if (!row || typeof row.used !== "number" || typeof row.size !== "number"
-    || !Number.isSafeInteger(row.used) || !Number.isSafeInteger(row.size)
-    || row.used < 0 || row.size <= 0) return null;
+  if (
+    !row ||
+    typeof row.used !== "number" ||
+    typeof row.size !== "number" ||
+    !Number.isSafeInteger(row.used) ||
+    !Number.isSafeInteger(row.size) ||
+    row.used < 0 ||
+    row.size <= 0
+  )
+    return null;
   return {
     used: row.used,
     limit: row.size,
@@ -88,21 +98,25 @@ function readWorkBuddyHomeSession(openDatabase, dir, input, readContextUsage = f
       // Read the matching row even when it has been deleted: the lifecycle is
       // the whole point. Oversized titles are projected to NULL in SQL so the
       // bounded-memory guarantee survives while status/deleted_at stay visible.
-      row = db.prepare(
-        "SELECT "
-        + "CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, "
-        + "CASE WHEN custom_title IS NULL OR length(CAST(custom_title AS BLOB)) <= ? THEN custom_title ELSE NULL END AS custom_title, "
-        + "cwd, status, deleted_at FROM sessions WHERE id = ?",
-      ).get(MAX_DB_TITLE_BYTES, MAX_DB_TITLE_BYTES, input.rawSessionId);
+      row = db
+        .prepare(
+          "SELECT " +
+            "CASE WHEN title IS NULL OR length(CAST(title AS BLOB)) <= ? THEN title ELSE NULL END AS title, " +
+            "CASE WHEN custom_title IS NULL OR length(CAST(custom_title AS BLOB)) <= ? THEN custom_title ELSE NULL END AS custom_title, " +
+            "cwd, status, deleted_at FROM sessions WHERE id = ?"
+        )
+        .get(MAX_DB_TITLE_BYTES, MAX_DB_TITLE_BYTES, input.rawSessionId);
     } catch {
       // Older tables have no status column. Keep main's title-only behavior;
       // lifecycle is reported as unknown rather than guessed.
       hasLifecycle = false;
-      row = db.prepare(
-        "SELECT title, custom_title, cwd FROM sessions WHERE id = ? AND deleted_at IS NULL "
-        + "AND (title IS NULL OR length(CAST(title AS BLOB)) <= ?) "
-        + "AND (custom_title IS NULL OR length(CAST(custom_title AS BLOB)) <= ?)",
-      ).get(input.rawSessionId, MAX_DB_TITLE_BYTES, MAX_DB_TITLE_BYTES);
+      row = db
+        .prepare(
+          "SELECT title, custom_title, cwd FROM sessions WHERE id = ? AND deleted_at IS NULL " +
+            "AND (title IS NULL OR length(CAST(title AS BLOB)) <= ?) " +
+            "AND (custom_title IS NULL OR length(CAST(custom_title AS BLOB)) <= ?)"
+        )
+        .get(input.rawSessionId, MAX_DB_TITLE_BYTES, MAX_DB_TITLE_BYTES);
     }
     if (!row || !sameCwd(input.cwd, row.cwd)) return null;
     const deleted = row.deleted_at !== null && row.deleted_at !== undefined;
@@ -110,14 +124,15 @@ function readWorkBuddyHomeSession(openDatabase, dir, input, readContextUsage = f
     const title = deleted
       ? null
       : normalizeSessionTitle(row.custom_title) || normalizeSessionTitle(row.title);
-    const archived = hasLifecycle ? (row.status === "archived" || deleted) : null;
+    const archived = hasLifecycle ? row.status === "archived" || deleted : null;
     const result = { title, archived };
     if (readContextUsage && !deleted && archived !== true) {
       try {
         // WorkBuddy persists the same current context gauge shown by its UI.
         // Its effective size can differ from the optional model override on
         // sessions. Never read credit_json or sum transcript billing counters.
-        const usage = db.prepare("SELECT used, size FROM session_usage WHERE session_id = ?")
+        const usage = db
+          .prepare("SELECT used, size FROM session_usage WHERE session_id = ?")
           .get(input.rawSessionId);
         // Native cost-only events carry numeric 0/0. Some older backends persist
         // that pair, but WorkBuddy's UI ignores it rather than clearing context.
@@ -135,7 +150,11 @@ function readWorkBuddyHomeSession(openDatabase, dir, input, readContextUsage = f
     // Older Node, locked/corrupt DBs, or unknown schemas use JSONL instead.
     return null;
   } finally {
-    if (db) { try { db.close(); } catch {} }
+    if (db) {
+      try {
+        db.close();
+      } catch {}
+    }
   }
 }
 
@@ -151,16 +170,20 @@ function readWorkBuddyDatabaseSession(input, options = {}) {
   if (typeof input.rawSessionId !== "string" || !input.rawSessionId.trim()) return null;
   const dirs = [...(options.dataDirs || workBuddyDataDirs(options))];
   // When both generations are installed, prefer the home owning this transcript.
-  dirs.sort((a, b) => Number(workBuddyHomeOwnsTranscript(b, input.transcriptPath))
-    - Number(workBuddyHomeOwnsTranscript(a, input.transcriptPath)));
+  dirs.sort(
+    (a, b) =>
+      Number(workBuddyHomeOwnsTranscript(b, input.transcriptPath)) -
+      Number(workBuddyHomeOwnsTranscript(a, input.transcriptPath))
+  );
   const openDatabase = options.openDatabase || openReadOnlyDatabase;
 
   // A pinned home comes from the decision that retired this session. Otherwise
   // it must be the home that owns the transcript; no transcript owner means the
   // lifecycle stays unknown.
-  const lifecycleHome = typeof input.lifecycleHome === "string" && input.lifecycleHome
-    ? input.lifecycleHome
-    : (dirs.find((dir) => workBuddyHomeOwnsTranscript(dir, input.transcriptPath)) || null);
+  const lifecycleHome =
+    typeof input.lifecycleHome === "string" && input.lifecycleHome
+      ? input.lifecycleHome
+      : dirs.find((dir) => workBuddyHomeOwnsTranscript(dir, input.transcriptPath)) || null;
 
   const reads = new Map();
   let title = null;
@@ -202,22 +225,28 @@ function createWorkBuddySessionTitleTracker(options = {}) {
     maxScanBytes: 1024 * 1024,
     ...(options.readerFs ? { fs: options.readerFs } : {}),
   });
-  const readTitle = options.readTitle || (async (entry) => {
-    const row = readWorkBuddyDatabaseSession(entry, options);
-    if (row && (row.archived === true || row.title)) return row;
-    // Only SQLite can report the lifecycle; the JSONL fallback supplies a
-    // title only and never retires a card.
-    if (!entry.transcriptPath) return row;
-    const title = await jsonl.resolve({
-      event: "Stop", sessionId: entry.rawSessionId, transcriptPath: entry.transcriptPath,
+  const readTitle =
+    options.readTitle ||
+    (async (entry) => {
+      const row = readWorkBuddyDatabaseSession(entry, options);
+      if (row && (row.archived === true || row.title)) return row;
+      // Only SQLite can report the lifecycle; the JSONL fallback supplies a
+      // title only and never retires a card.
+      if (!entry.transcriptPath) return row;
+      const title = await jsonl.resolve({
+        event: "Stop",
+        sessionId: entry.rawSessionId,
+        transcriptPath: entry.transcriptPath,
+      });
+      return row ? { ...row, title } : title;
     });
-    return row ? { ...row, title } : title;
-  });
   let timer = null;
 
   function ensureTimer() {
     if (timer) return;
-    timer = setInterval(() => { void poll(); }, pollMs);
+    timer = setInterval(() => {
+      void poll();
+    }, pollMs);
     timer.unref?.();
   }
 
@@ -281,14 +310,18 @@ function createWorkBuddySessionTitleTracker(options = {}) {
   async function refresh(entry) {
     if (entry.pending) return entry.pending;
     const live = getSession(entry.sessionId);
-    if (!live) { clear(entry.sessionId); return; }
+    if (!live) {
+      clear(entry.sessionId);
+      return;
+    }
     entry.lastReadAt = now();
     entry.pending = (async () => {
       try {
         const read = await readTitle(entry);
         const title = typeof read === "string" ? read : (read && read.title) || null;
         const archived = !!(read && typeof read === "object" && read.archived === true);
-        const lifecycleHome = typeof read === "object" && typeof read.home === "string" ? read.home : null;
+        const lifecycleHome =
+          typeof read === "object" && typeof read.home === "string" ? read.home : null;
         // SessionEnd, disable/uninstall, same-id resume, and late async reads
         // cannot annotate another lifecycle or create a phantom HUD row.
         if (entries.get(entry.sessionId) !== entry || getSession(entry.sessionId) !== live) return;
@@ -298,18 +331,32 @@ function createWorkBuddySessionTitleTracker(options = {}) {
           // lifecycleHome is pinned so the late-hook re-check reads the same
           // database even when the later event omits the transcript path.
           clear(entry.sessionId);
-          try { onRetired({ sessionId: entry.sessionId, rawSessionId: entry.rawSessionId, lifecycleHome }); } catch {}
+          try {
+            onRetired({
+              sessionId: entry.sessionId,
+              rawSessionId: entry.rawSessionId,
+              lifecycleHome,
+            });
+          } catch {}
           return;
         }
         if (title) updateTitle(entry.sessionId, title);
-        if (read && typeof read === "object" && Object.hasOwn(read, "contextUsage")
-          && entries.get(entry.sessionId) === entry && getSession(entry.sessionId) === live) {
+        if (
+          read &&
+          typeof read === "object" &&
+          Object.hasOwn(read, "contextUsage") &&
+          entries.get(entry.sessionId) === entry &&
+          getSession(entry.sessionId) === live
+        ) {
           updateContextUsage(entry.sessionId, read.contextUsage);
         }
       } catch {} // Metadata discovery never breaks state delivery.
     })();
-    try { await entry.pending; }
-    finally { entry.pending = null; }
+    try {
+      await entry.pending;
+    } finally {
+      entry.pending = null;
+    }
   }
 
   async function poll() {
@@ -322,12 +369,15 @@ function createWorkBuddySessionTitleTracker(options = {}) {
   // unavailable SQLite, or a table without lifecycle columns). Callers must only
   // suppress on true.
   function readArchived(input = {}) {
-    const row = readWorkBuddyDatabaseSession({
-      rawSessionId: input.rawSessionId,
-      cwd: input.cwd,
-      transcriptPath: input.transcriptPath,
-      lifecycleHome: input.lifecycleHome,
-    }, options);
+    const row = readWorkBuddyDatabaseSession(
+      {
+        rawSessionId: input.rawSessionId,
+        cwd: input.cwd,
+        transcriptPath: input.transcriptPath,
+        lifecycleHome: input.lifecycleHome,
+      },
+      options
+    );
     if (!row) return null;
     return row.archived;
   }

@@ -44,7 +44,11 @@ test("additional Codex profiles explain why focus is unavailable", () => {
 
 test("focusUnavailableReasonKey explains a Wayland desktop that cannot raise windows", () => {
   assert.strictEqual(
-    focusUnavailableReasonKey({ sourceType: "local", host: null, focusUnavailableReason: "linux-wayland-window-raise" }),
+    focusUnavailableReasonKey({
+      sourceType: "local",
+      host: null,
+      focusUnavailableReason: "linux-wayland-window-raise",
+    }),
     "sessionFocusUnavailableLinuxWayland"
   );
 });
@@ -57,8 +61,20 @@ test("webui reason takes precedence when a web session also carries a remote hos
 });
 
 test("canOfferLocalFolder allows only local non-webui sessions with cwd", () => {
-  assert.strictEqual(canOfferLocalFolder({ sourceType: "local", host: null, platform: null, cwd: "/project" }), true);
-  assert.strictEqual(canOfferLocalFolder({ sourceType: "ssh", host: "server", platform: null, cwd: "/project" }), false);
-  assert.strictEqual(canOfferLocalFolder({ sourceType: "local", host: null, platform: "webui", cwd: "/project" }), false);
-  assert.strictEqual(canOfferLocalFolder({ sourceType: "local", host: null, platform: null, cwd: "" }), false);
+  assert.strictEqual(
+    canOfferLocalFolder({ sourceType: "local", host: null, platform: null, cwd: "/project" }),
+    true
+  );
+  assert.strictEqual(
+    canOfferLocalFolder({ sourceType: "ssh", host: "server", platform: null, cwd: "/project" }),
+    false
+  );
+  assert.strictEqual(
+    canOfferLocalFolder({ sourceType: "local", host: null, platform: "webui", cwd: "/project" }),
+    false
+  );
+  assert.strictEqual(
+    canOfferLocalFolder({ sourceType: "local", host: null, platform: null, cwd: "" }),
+    false
+  );
 });

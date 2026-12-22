@@ -50,10 +50,14 @@ function loadXcbPointerBindings(koffi) {
   const connect = xcb.func("xcb_connect", "void *", ["str", koffi.out(koffi.pointer("int"))]);
   const getSetup = xcb.func("xcb_get_setup", "void *", ["void *"]);
   const rootsIterator = xcb.func("xcb_setup_roots_iterator", ScreenIterator, ["void *"]);
-  const screenNext = xcb.func("xcb_screen_next", "void", [koffi.inout(koffi.pointer(ScreenIterator))]);
+  const screenNext = xcb.func("xcb_screen_next", "void", [
+    koffi.inout(koffi.pointer(ScreenIterator)),
+  ]);
   const queryPointer = xcb.func("xcb_query_pointer", QueryPointerCookie, ["void *", "uint32_t"]);
   const queryPointerReply = xcb.func("xcb_query_pointer_reply", "void *", [
-    "void *", QueryPointerCookie, koffi.out(koffi.pointer("void *")),
+    "void *",
+    QueryPointerCookie,
+    koffi.out(koffi.pointer("void *")),
   ]);
   const free = self.func("free", "void", ["void *"]);
 
@@ -93,12 +97,13 @@ function loadXcbPointerBindings(koffi) {
 // null when unavailable (no libxcb, connection failed or lost, pointer on
 // another X screen). A failed connection is not retried.
 function createX11PointerQuery(options = {}) {
-  const displayName = typeof options.displayName === "string" && options.displayName
-    ? options.displayName
-    : null;
+  const displayName =
+    typeof options.displayName === "string" && options.displayName ? options.displayName : null;
   const onError = typeof options.onError === "function" ? options.onError : () => {};
   const reportError = (error) => {
-    try { onError(error); } catch {}
+    try {
+      onError(error);
+    } catch {}
   };
 
   let state = null; // null = not opened yet, false = unavailable
@@ -116,7 +121,9 @@ function createX11PointerQuery(options = {}) {
       if (!root) throw new Error(`X11 root window not found for screen ${screen}`);
       return { bindings, connection, root };
     } catch (error) {
-      try { bindings.disconnect(connection); } catch {}
+      try {
+        bindings.disconnect(connection);
+      } catch {}
       throw error;
     }
   }
@@ -125,7 +132,11 @@ function createX11PointerQuery(options = {}) {
     const current = state;
     state = false;
     reportError(error);
-    try { current.bindings.disconnect(current.connection); } catch (err) { reportError(err); }
+    try {
+      current.bindings.disconnect(current.connection);
+    } catch (err) {
+      reportError(err);
+    }
   }
 
   return function queryPointer() {

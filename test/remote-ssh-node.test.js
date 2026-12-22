@@ -23,7 +23,12 @@ function makeFakeChild() {
   const child = new EventEmitter();
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
-  child.stdin = { writes: [], end(data) { if (data !== undefined) this.writes.push(data); } };
+  child.stdin = {
+    writes: [],
+    end(data) {
+      if (data !== undefined) this.writes.push(data);
+    },
+  };
   child.kill = () => {};
   return child;
 }
@@ -39,7 +44,7 @@ function makeRecordingSpawn(handlers) {
       if (handler && handler.stdout) child.stdout.emit("data", Buffer.from(handler.stdout));
       if (handler && handler.stderr) child.stderr.emit("data", Buffer.from(handler.stderr));
       const code = handler && handler.code != null ? handler.code : 0;
-      const signal = handler && handler.signal || null;
+      const signal = (handler && handler.signal) || null;
       child.emit("exit", code, signal);
       child.emit("close", code, signal);
     });
@@ -56,17 +61,21 @@ test("buildRemoteNodeProbeCommand uses a POSIX shell probe with manager fallback
   assert.ok(command.includes(".asdf"));
   assert.ok(command.includes(".mise"));
   assert.ok(command.includes("-lic"));
-  assert.ok(command.indexOf("-lic") < command.indexOf(".nvm/versions"),
-    "login shell should be preferred before raw node-manager glob candidates");
+  assert.ok(
+    command.indexOf("-lic") < command.indexOf(".nvm/versions"),
+    "login shell should be preferred before raw node-manager glob candidates"
+  );
 });
 
 test("parseRemoteNodeProbeOutput extracts markers while ignoring shell noise", () => {
-  const parsed = parseRemoteNodeProbeOutput([
-    "oh-my-zsh banner",
-    "CLAWD_REMOTE_NODE_BIN=/Users/u/.nvm/versions/node/v20.10.0/bin/node",
-    "CLAWD_REMOTE_NODE_VERSION=v20.10.0",
-    "CLAWD_REMOTE_NODE_SOURCE=shell:/bin/zsh",
-  ].join("\n"));
+  const parsed = parseRemoteNodeProbeOutput(
+    [
+      "oh-my-zsh banner",
+      "CLAWD_REMOTE_NODE_BIN=/Users/u/.nvm/versions/node/v20.10.0/bin/node",
+      "CLAWD_REMOTE_NODE_VERSION=v20.10.0",
+      "CLAWD_REMOTE_NODE_SOURCE=shell:/bin/zsh",
+    ].join("\n")
+  );
   assert.deepEqual(parsed, {
     nodeBin: "/Users/u/.nvm/versions/node/v20.10.0/bin/node",
     version: "v20.10.0",
@@ -75,9 +84,22 @@ test("parseRemoteNodeProbeOutput extracts markers while ignoring shell noise", (
 });
 
 test("parseRemoteNodeProbeOutput rejects bare node and invalid versions", () => {
-  assert.equal(parseRemoteNodeProbeOutput("CLAWD_REMOTE_NODE_BIN=node\nCLAWD_REMOTE_NODE_VERSION=v20\n"), null);
-  assert.equal(parseRemoteNodeProbeOutput("CLAWD_REMOTE_NODE_BIN=/usr/bin/node\nCLAWD_REMOTE_NODE_VERSION=20\n"), null);
-  assert.equal(parseRemoteNodeProbeOutput("CLAWD_REMOTE_NODE_BIN=/usr/bin/node\nCLAWD_REMOTE_NODE_VERSION=v12.22.12\n"), null);
+  assert.equal(
+    parseRemoteNodeProbeOutput("CLAWD_REMOTE_NODE_BIN=node\nCLAWD_REMOTE_NODE_VERSION=v20\n"),
+    null
+  );
+  assert.equal(
+    parseRemoteNodeProbeOutput(
+      "CLAWD_REMOTE_NODE_BIN=/usr/bin/node\nCLAWD_REMOTE_NODE_VERSION=20\n"
+    ),
+    null
+  );
+  assert.equal(
+    parseRemoteNodeProbeOutput(
+      "CLAWD_REMOTE_NODE_BIN=/usr/bin/node\nCLAWD_REMOTE_NODE_VERSION=v12.22.12\n"
+    ),
+    null
+  );
 });
 
 test("isSupportedRemoteNodeVersion enforces the hook syntax floor", () => {
@@ -96,13 +118,15 @@ test("isValidRemoteNodeBin accepts absolute POSIX paths including spaces", () =>
 test("resolveRemoteNodeBin records ssh command and caches successful result", async () => {
   clearRemoteNodeCache();
   const profile = { id: "p1", host: "pi", remoteForwardPort: 23333 };
-  const { spawn, calls } = makeRecordingSpawn([{
-    stdout: [
-      "CLAWD_REMOTE_NODE_BIN=/home/me/.nvm/versions/node/v22.1.0/bin/node",
-      "CLAWD_REMOTE_NODE_VERSION=v22.1.0",
-      "CLAWD_REMOTE_NODE_SOURCE=shell:/bin/bash",
-    ].join("\n"),
-  }]);
+  const { spawn, calls } = makeRecordingSpawn([
+    {
+      stdout: [
+        "CLAWD_REMOTE_NODE_BIN=/home/me/.nvm/versions/node/v22.1.0/bin/node",
+        "CLAWD_REMOTE_NODE_VERSION=v22.1.0",
+        "CLAWD_REMOTE_NODE_SOURCE=shell:/bin/bash",
+      ].join("\n"),
+    },
+  ]);
   const resolved = await resolveRemoteNodeBin({ profile, spawn, buildSshArgs });
   assert.equal(resolved.ok, true);
   assert.equal(resolved.nodeBin, "/home/me/.nvm/versions/node/v22.1.0/bin/node");
@@ -113,7 +137,9 @@ test("resolveRemoteNodeBin records ssh command and caches successful result", as
 
   const cached = await resolveRemoteNodeBin({
     profile,
-    spawn: () => { throw new Error("cache should avoid spawn"); },
+    spawn: () => {
+      throw new Error("cache should avoid spawn");
+    },
     buildSshArgs,
   });
   assert.equal(cached.ok, true);
@@ -138,7 +164,9 @@ test("resolveRemoteNodeBin reuses persisted profile Node metadata without spawni
 
   const resolved = await resolveRemoteNodeBin({
     profile,
-    spawn: () => { throw new Error("profile cache should avoid spawn"); },
+    spawn: () => {
+      throw new Error("profile cache should avoid spawn");
+    },
     buildSshArgs,
   });
   assert.equal(resolved.ok, true);
@@ -208,27 +236,54 @@ test("buildRemoteNodeEvalCommand keeps JavaScript opaque to a real POSIX shell",
   assert.equal(result.stdout, literal);
 });
 
-const windowsProfile = { id: "win", host: "win-cache", remotePlatform: "win32",
-  detectedRemoteNodeBin: "C:\\Node\\node.exe", detectedRemoteNodeVersion: "v22.0.0" };
-const windowsDiscovery = { platform: "win32", execPath: windowsProfile.detectedRemoteNodeBin,
-  homedir: "C:\\Users\\remote", version: "v22.0.0" };
+const windowsProfile = {
+  id: "win",
+  host: "win-cache",
+  remotePlatform: "win32",
+  detectedRemoteNodeBin: "C:\\Node\\node.exe",
+  detectedRemoteNodeVersion: "v22.0.0",
+};
+const windowsDiscovery = {
+  platform: "win32",
+  execPath: windowsProfile.detectedRemoteNodeBin,
+  homedir: "C:\\Users\\remote",
+  version: "v22.0.0",
+};
 
 test("issue #1316: Windows resolver uses trusted cache without SSH and verifies it on request", async () => {
   clearRemoteNodeCache();
-  const cached = await resolveRemoteNodeBin({ profile: windowsProfile, buildSshArgs,
-    spawn: () => assert.fail("trusted cache must avoid SSH") });
+  const cached = await resolveRemoteNodeBin({
+    profile: windowsProfile,
+    buildSshArgs,
+    spawn: () => assert.fail("trusted cache must avoid SSH"),
+  });
   assert.equal(cached.nodeBin, windowsProfile.detectedRemoteNodeBin);
   const { spawn, calls } = makeRecordingSpawn([{ stdout: JSON.stringify(windowsDiscovery) }]);
-  const verified = await resolveRemoteNodeBin({ profile: windowsProfile, buildSshArgs, spawn, verifyCache: true });
+  const verified = await resolveRemoteNodeBin({
+    profile: windowsProfile,
+    buildSshArgs,
+    spawn,
+    verifyCache: true,
+  });
   assert.equal(verified.ok, true);
   assert.equal(calls.length, 1);
-  assert.equal(calls[0].args.at(-1), require("../src/remote-ssh-node-launch").REMOTE_NODE_LAUNCH_COMMAND);
+  assert.equal(
+    calls[0].args.at(-1),
+    require("../src/remote-ssh-node-launch").REMOTE_NODE_LAUNCH_COMMAND
+  );
 });
 
 test("issue #1316: Windows resolver bypasses cache explicitly and reports changed execPath at check-node", async () => {
   clearRemoteNodeCache();
-  const { spawn, calls } = makeRecordingSpawn([{ stdout: JSON.stringify({ ...windowsDiscovery, execPath: "D:\\Node\\node.exe" }) }]);
-  const result = await resolveRemoteNodeBin({ profile: windowsProfile, buildSshArgs, spawn, useCache: false });
+  const { spawn, calls } = makeRecordingSpawn([
+    { stdout: JSON.stringify({ ...windowsDiscovery, execPath: "D:\\Node\\node.exe" }) },
+  ]);
+  const result = await resolveRemoteNodeBin({
+    profile: windowsProfile,
+    buildSshArgs,
+    spawn,
+    useCache: false,
+  });
   assert.equal(calls.length, 1);
   assert.equal(result.reason, "windows_node_changed");
   assert.equal(result.hint, "remoteSshErrWindowsNodeChanged");
@@ -236,11 +291,19 @@ test("issue #1316: Windows resolver bypasses cache explicitly and reports change
   assert.equal(getCachedRemoteNodeBin(windowsProfile), null);
 });
 
-for (const response of [{ code: 127 }, { stdout: JSON.stringify({ ...windowsDiscovery, version: "v12.0.0" }) }]) {
+for (const response of [
+  { code: 127 },
+  { stdout: JSON.stringify({ ...windowsDiscovery, version: "v12.0.0" }) },
+]) {
   test(`issue #1316: Windows resolver discovery failure includes check-node (${response.code || "old version"})`, async () => {
     clearRemoteNodeCache();
     const { spawn } = makeRecordingSpawn([response]);
-    const result = await resolveRemoteNodeBin({ profile: windowsProfile, buildSshArgs, spawn, verifyCache: true });
+    const result = await resolveRemoteNodeBin({
+      profile: windowsProfile,
+      buildSshArgs,
+      spawn,
+      verifyCache: true,
+    });
     assert.equal(result.ok, false);
     assert.equal(result.step, "check-node");
   });
@@ -249,10 +312,15 @@ for (const response of [{ code: 127 }, { stdout: JSON.stringify({ ...windowsDisc
 test("issue #1316: Windows resolver cache comparison folds executable path case", async () => {
   clearRemoteNodeCache();
   require("../src/remote-ssh-node").setCachedRemoteNodeBin(windowsProfile, {
-    nodeBin: windowsProfile.detectedRemoteNodeBin.toUpperCase(), version: "v22.0.0", source: "cache",
+    nodeBin: windowsProfile.detectedRemoteNodeBin.toUpperCase(),
+    version: "v22.0.0",
+    source: "cache",
   });
-  const result = await resolveRemoteNodeBin({ profile: windowsProfile, buildSshArgs,
-    spawn: () => assert.fail("case-equivalent cache must not spawn SSH") });
+  const result = await resolveRemoteNodeBin({
+    profile: windowsProfile,
+    buildSshArgs,
+    spawn: () => assert.fail("case-equivalent cache must not spawn SSH"),
+  });
   assert.equal(result.ok, true);
   assert.equal(result.nodeBin, windowsProfile.detectedRemoteNodeBin.toUpperCase());
 });
@@ -260,10 +328,16 @@ test("issue #1316: Windows resolver cache comparison folds executable path case"
 test("issue #1316: Windows resolver rejects a non-string expected path even with a cached executable", async () => {
   clearRemoteNodeCache();
   require("../src/remote-ssh-node").setCachedRemoteNodeBin(windowsProfile, {
-    nodeBin: windowsProfile.detectedRemoteNodeBin, version: "v22.0.0", source: "cache",
+    nodeBin: windowsProfile.detectedRemoteNodeBin,
+    version: "v22.0.0",
+    source: "cache",
   });
   const { spawn, calls } = makeRecordingSpawn([{ stdout: JSON.stringify(windowsDiscovery) }]);
-  const result = await resolveRemoteNodeBin({ profile: { ...windowsProfile, detectedRemoteNodeBin: 123 }, buildSshArgs, spawn });
+  const result = await resolveRemoteNodeBin({
+    profile: { ...windowsProfile, detectedRemoteNodeBin: 123 },
+    buildSshArgs,
+    spawn,
+  });
   assert.equal(calls.length, 1);
   assert.equal(result.ok, false);
   assert.equal(result.reason, "windows_node_changed");
@@ -273,16 +347,29 @@ test("issue #1316: Windows resolver rejects a non-string expected path even with
 for (const mode of ["error event", "synchronous throw"]) {
   test(`issue #1316: Node discovery stdin ${mode} cannot escape the probe transport`, async () => {
     const { Writable } = require("node:stream");
-    const { EventEmitter } = require("node:events");
-    const child = new EventEmitter(); child.stdout = new EventEmitter(); child.stderr = new EventEmitter();
-    child.stdin = new Writable({ write(_data, _encoding, callback) {
-      callback(Object.assign(new Error("broken pipe"), { code: "EPIPE" }));
-    } });
-    if (mode === "synchronous throw") child.stdin.end = () => { throw Object.assign(new Error("stream destroyed"), { code: "ERR_STREAM_DESTROYED" }); };
+    const child = new EventEmitter();
+    child.stdout = new EventEmitter();
+    child.stderr = new EventEmitter();
+    child.stdin = new Writable({
+      write(_data, _encoding, callback) {
+        callback(Object.assign(new Error("broken pipe"), { code: "EPIPE" }));
+      },
+    });
+    if (mode === "synchronous throw")
+      child.stdin.end = () => {
+        throw Object.assign(new Error("stream destroyed"), { code: "ERR_STREAM_DESTROYED" });
+      };
     let killed = 0;
-    child.kill = () => { killed++; queueMicrotask(() => child.emit("close", 0, null)); };
-    const result = await require("../src/remote-ssh-node").runRemoteNodeFrame({ profile: windowsProfile,
-      buildSshArgs, spawn: () => child, frame: "program\n" });
+    child.kill = () => {
+      killed++;
+      queueMicrotask(() => child.emit("close", 0, null));
+    };
+    const result = await require("../src/remote-ssh-node").runRemoteNodeFrame({
+      profile: windowsProfile,
+      buildSshArgs,
+      spawn: () => child,
+      frame: "program\n",
+    });
     assert.equal(result.code, -1);
     assert.equal(result.stdinError, true);
     assert.match(result.stderr, /EPIPE|ERR_STREAM_DESTROYED/);
@@ -293,13 +380,33 @@ for (const mode of ["error event", "synchronous throw"]) {
 test("PR #1366 follow-up: jump host Node discovery preserves the cached path, source and empty stdin", async () => {
   clearRemoteNodeCache();
   const { decodeSshCommandArguments } = require("../src/remote-ssh-command");
-  const { spawn, calls } = makeRecordingSpawn({ stdout: "CLAWD_REMOTE_NODE_BIN=/usr/bin/node\nCLAWD_REMOTE_NODE_VERSION=v22.1.0\nCLAWD_REMOTE_NODE_SOURCE=cache\n" });
-  const profile = { id: "node-gateway", host: "user@node-gateway", tunnelMode: "stdio", remoteForwardPort: 23333,
-    detectedRemoteNodeBin: "/usr/bin/node", detectedRemoteNodeVersion: "v22.1.0", detectedRemoteNodeSource: "cache" };
-  const result = await resolveRemoteNodeBin({ profile, spawn, buildSshArgs, platform: "linux", useCache: true, verifyCache: true });
+  const { spawn, calls } = makeRecordingSpawn({
+    stdout:
+      "CLAWD_REMOTE_NODE_BIN=/usr/bin/node\nCLAWD_REMOTE_NODE_VERSION=v22.1.0\nCLAWD_REMOTE_NODE_SOURCE=cache\n",
+  });
+  const profile = {
+    id: "node-gateway",
+    host: "user@node-gateway",
+    tunnelMode: "stdio",
+    remoteForwardPort: 23333,
+    detectedRemoteNodeBin: "/usr/bin/node",
+    detectedRemoteNodeVersion: "v22.1.0",
+    detectedRemoteNodeSource: "cache",
+  };
+  const result = await resolveRemoteNodeBin({
+    profile,
+    spawn,
+    buildSshArgs,
+    platform: "linux",
+    useCache: true,
+    verifyCache: true,
+  });
   assert.equal(result.ok, true);
   assert.equal(calls.length, 1);
   assert.doesNotMatch(calls[0].args.at(-1), /[\r\n]/);
-  assert.equal(decodeSshCommandArguments("ssh", calls[0].args).at(-1), buildRemoteNodeProbeCommand("/usr/bin/node", "cache"));
+  assert.equal(
+    decodeSshCommandArguments("ssh", calls[0].args).at(-1),
+    buildRemoteNodeProbeCommand("/usr/bin/node", "cache")
+  );
   assert.deepEqual(calls[0].child.stdin.writes, []);
 });

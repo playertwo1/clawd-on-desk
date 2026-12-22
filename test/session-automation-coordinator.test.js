@@ -21,18 +21,23 @@ function toolEntry(overrides = {}) {
 
 function deferred() {
   let resolve;
-  const promise = new Promise((done) => { resolve = done; });
+  const promise = new Promise((done) => {
+    resolve = done;
+  });
   return { promise, resolve };
 }
 
 function createHarness(options = {}) {
   let grantCounter = 0;
   const sessions = new Map([
-    ["local|claude-code|s1", {
-      agentId: "claude-code",
-      cwd: "/tmp/project",
-      sessionAutomationIdentity: eligible(),
-    }],
+    [
+      "local|claude-code|s1",
+      {
+        agentId: "claude-code",
+        cwd: "/tmp/project",
+        sessionAutomationIdentity: eligible(),
+      },
+    ],
   ]);
   const pending = [];
   const resolved = [];
@@ -48,12 +53,12 @@ function createHarness(options = {}) {
     listPending: () => pending,
     getGlobalMode: () => options.globalMode || "off",
     canAutoResolvePendingPermission: (entry, config) =>
-      pending.includes(entry)
-      && entry.sessionAutomationIdentity
-      && entry.sessionAutomationIdentity.eligible === true
-      && entry.interaction
-      && entry.interaction.intent === "tool-approval"
-      && config.mode === "auto-tools",
+      pending.includes(entry) &&
+      entry.sessionAutomationIdentity &&
+      entry.sessionAutomationIdentity.eligible === true &&
+      entry.interaction &&
+      entry.interaction.intent === "tool-approval" &&
+      config.mode === "auto-tools",
     resolvePermissionEntry: (entry) => {
       if (entry.sessionTrustCandidate) {
         coordinator.cancelSessionTrustCandidate(entry, {
@@ -69,7 +74,9 @@ function createHarness(options = {}) {
       entry.trustConfirming = true;
       return true;
     },
-    endConfirmation: (entry) => { entry.trustConfirming = false; },
+    endConfirmation: (entry) => {
+      entry.trustConfirming = false;
+    },
     restoreBubble: (entry) => restored.push(entry),
     isWarningDismissed: () => options.warningDismissed === true,
     showWarning: options.showWarning || (async () => ({ confirmed: true })),
@@ -86,11 +93,10 @@ test("effective mode uses an eligible exact record and remote-only never falls b
   h.pending.push(entry);
   assert.equal(h.coordinator.getEffectiveMode(entry), "auto-tools");
   assert.equal(h.coordinator.getEffectiveMode(entry, { sessionOnly: true }), "off");
-  h.store.compareAndSet(
-    { agentId: entry.agentId, sessionId: entry.sessionId },
-    "off",
-    { expectedGrantId: null, nextGrantId: "off-1" }
-  );
+  h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "off", {
+    expectedGrantId: null,
+    nextGrantId: "off-1",
+  });
   assert.equal(h.coordinator.getEffectiveMode(entry), "off");
   assert.equal(h.coordinator.getEffectiveMode(entry, { sessionOnly: true }), "off");
 });
@@ -112,9 +118,9 @@ test("the trust offer ignores an external review hold, but sweep and resolveIfAl
     listPending: () => pending,
     getGlobalMode: () => "off",
     canAutoResolvePendingPermission: (entry, config) =>
-      config.mode === "auto-tools"
-      && entry.interaction.intent === "tool-approval"
-      && (!entry.reviewHold || config.ignoreReviewHold === true),
+      config.mode === "auto-tools" &&
+      entry.interaction.intent === "tool-approval" &&
+      (!entry.reviewHold || config.ignoreReviewHold === true),
     resolvePermissionEntry: (entry) => {
       resolved.push(entry);
       const index = pending.indexOf(entry);
@@ -131,7 +137,11 @@ test("the trust offer ignores an external review hold, but sweep and resolveIfAl
     makeGrantId: () => "grant-review",
   });
 
-  assert.equal(coordinator.canOfferSessionTrust(held), true, "trust must still be offered on a held card");
+  assert.equal(
+    coordinator.canOfferSessionTrust(held),
+    true,
+    "trust must still be offered on a held card"
+  );
   assert.equal(coordinator.canOfferSessionTrust(ordinary), true);
 
   // An existing grant can resolve the card that the user explicitly clicked,
@@ -245,14 +255,10 @@ test("a confirming sibling cannot use a grant that changed to off before its war
   firstWarning.resolve({ confirmed: true });
   const first = await aResult;
   assert.equal(first.status, "applied");
-  h.store.compareAndSet(
-    { agentId: a.agentId, sessionId: a.sessionId },
-    "off",
-    {
-      expectedGrantId: first.record.grantId,
-      nextGrantId: "off-before-sibling-return",
-    }
-  );
+  h.store.compareAndSet({ agentId: a.agentId, sessionId: a.sessionId }, "off", {
+    expectedGrantId: first.record.grantId,
+    nextGrantId: "off-before-sibling-return",
+  });
   secondWarning.resolve({ confirmed: true });
   assert.equal((await bResult).status, "stale");
   assert.equal(h.pending.includes(b), true);
@@ -296,11 +302,10 @@ test("a grant change while the warning is open restores with localized feedback 
   const entry = toolEntry();
   h.pending.push(entry);
   const resultPromise = h.coordinator.requestEntryTrust(entry);
-  h.store.compareAndSet(
-    { agentId: entry.agentId, sessionId: entry.sessionId },
-    "off",
-    { expectedGrantId: null, nextGrantId: "off-while-warning" }
-  );
+  h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "off", {
+    expectedGrantId: null,
+    nextGrantId: "off-while-warning",
+  });
   warning.resolve({ confirmed: true });
   const result = await resultPromise;
   assert.equal(result.status, "stale");
@@ -311,11 +316,16 @@ test("a grant change while the warning is open restores with localized feedback 
 
 test("Dashboard derives identity from the current session and clear uses exact grantId", async () => {
   const h = createHarness({ warningDismissed: true });
-  assert.equal((await h.coordinator.setSessionAutomationOverride({
-    sessionId: "missing",
-    mode: "auto-tools",
-    agentId: "spoofed",
-  })).status, "unavailable");
+  assert.equal(
+    (
+      await h.coordinator.setSessionAutomationOverride({
+        sessionId: "missing",
+        mode: "auto-tools",
+        agentId: "spoofed",
+      })
+    ).status,
+    "unavailable"
+  );
   const applied = await h.coordinator.setSessionAutomationOverride({
     sessionId: "local|claude-code|s1",
     mode: "auto-tools",
@@ -323,9 +333,12 @@ test("Dashboard derives identity from the current session and clear uses exact g
   assert.equal(applied.status, "applied");
   assert.equal(h.store.list()[0].agentId, "claude-code");
   assert.equal(h.coordinator.clearSessionAutomationGrant({ grantId: "stale" }).status, "stale");
-  assert.equal(h.coordinator.clearSessionAutomationGrant({
-    grantId: applied.record.grantId,
-  }).status, "applied");
+  assert.equal(
+    h.coordinator.clearSessionAutomationGrant({
+      grantId: applied.record.grantId,
+    }).status,
+    "applied"
+  );
   assert.equal(h.store.list().length, 0);
 });
 
@@ -649,11 +662,10 @@ test("remote trust rechecks the live permission gate after the preparing edit", 
 
 test("remote trust leaves the permission pending when the runtime store is full", async () => {
   const h = createHarness({ maxRecords: 1 });
-  h.store.compareAndSet(
-    { agentId: "claude-code", sessionId: "another-session" },
-    "off",
-    { expectedGrantId: null, nextGrantId: "fills-store" }
-  );
+  h.store.compareAndSet({ agentId: "claude-code", sessionId: "another-session" }, "off", {
+    expectedGrantId: null,
+    nextGrantId: "fills-store",
+  });
   const entry = toolEntry();
   h.pending.push(entry);
   const cancelled = [];
@@ -739,10 +751,13 @@ test("an active-card handoff exception also fails closed to explicit off", async
   });
 
   assert.equal(result.status, "unavailable");
-  assert.equal(h.store.get({
-    agentId: entry.agentId,
-    sessionId: entry.sessionId,
-  }).mode, "off");
+  assert.equal(
+    h.store.get({
+      agentId: entry.agentId,
+      sessionId: entry.sessionId,
+    }).mode,
+    "off"
+  );
   assert.equal(h.coordinator.getEffectiveMode(entry), "off");
 });
 
@@ -838,11 +853,10 @@ test("an unverified request keeps a stricter per-session off record against the 
   for (const globalMode of ["unattended", "auto-tools"]) {
     const h = createHarness({ globalMode });
     const entry = toolEntry({ sessionAutomationIdentity: unverified() });
-    h.store.compareAndSet(
-      { agentId: entry.agentId, sessionId: entry.sessionId },
-      "off",
-      { expectedGrantId: null, nextGrantId: `off-${globalMode}` }
-    );
+    h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "off", {
+      expectedGrantId: null,
+      nextGrantId: `off-${globalMode}`,
+    });
     assert.equal(h.coordinator.getEffectiveMode(entry), "off");
   }
 });
@@ -855,11 +869,10 @@ test("an unverified request is capped by an auto-tools record instead of widened
   ]) {
     const h = createHarness({ globalMode });
     const entry = toolEntry({ sessionAutomationIdentity: unverified() });
-    h.store.compareAndSet(
-      { agentId: entry.agentId, sessionId: entry.sessionId },
-      "auto-tools",
-      { expectedGrantId: null, nextGrantId: `auto-${globalMode}` }
-    );
+    h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "auto-tools", {
+      expectedGrantId: null,
+      nextGrantId: `auto-${globalMode}`,
+    });
     assert.equal(h.coordinator.getEffectiveMode(entry), expected);
   }
 });
@@ -867,11 +880,10 @@ test("an unverified request is capped by an auto-tools record instead of widened
 test("an unverified session-only request stays off even with an auto-tools record", () => {
   const h = createHarness({ globalMode: "unattended" });
   const entry = toolEntry({ sessionAutomationIdentity: unverified() });
-  h.store.compareAndSet(
-    { agentId: entry.agentId, sessionId: entry.sessionId },
-    "auto-tools",
-    { expectedGrantId: null, nextGrantId: "auto-session-only" }
-  );
+  h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "auto-tools", {
+    expectedGrantId: null,
+    nextGrantId: "auto-session-only",
+  });
   assert.equal(h.coordinator.getEffectiveMode(entry, { sessionOnly: true }), "off");
 });
 
@@ -889,22 +901,20 @@ test("an unverified request without a record keeps the existing fallback", () =>
 test("a verified request still uses its exact record regardless of the global mode", () => {
   const h = createHarness({ globalMode: "off" });
   const entry = toolEntry();
-  h.store.compareAndSet(
-    { agentId: entry.agentId, sessionId: entry.sessionId },
-    "auto-tools",
-    { expectedGrantId: null, nextGrantId: "auto-verified" }
-  );
+  h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "auto-tools", {
+    expectedGrantId: null,
+    nextGrantId: "auto-verified",
+  });
   assert.equal(h.coordinator.getEffectiveMode(entry), "auto-tools");
 });
 
 test("only an exact claimed identity consults a record for unverified requests", () => {
   const h = createHarness({ globalMode: "unattended" });
   const entry = toolEntry({ sessionAutomationIdentity: unverified() });
-  h.store.compareAndSet(
-    { agentId: entry.agentId, sessionId: entry.sessionId },
-    "off",
-    { expectedGrantId: null, nextGrantId: "off-exact" }
-  );
+  h.store.compareAndSet({ agentId: entry.agentId, sessionId: entry.sessionId }, "off", {
+    expectedGrantId: null,
+    nextGrantId: "off-exact",
+  });
 
   const otherAgent = toolEntry({
     agentId: "codex",
@@ -927,11 +937,10 @@ test("absent, null, or non-boolean eligibility is treated as unverified", () => 
   const spoofed = toolEntry({
     sessionAutomationIdentity: { eligible: "true", reason: "spoofed" },
   });
-  h.store.compareAndSet(
-    { agentId: withNull.agentId, sessionId: withNull.sessionId },
-    "off",
-    { expectedGrantId: null, nextGrantId: "off-unverified" }
-  );
+  h.store.compareAndSet({ agentId: withNull.agentId, sessionId: withNull.sessionId }, "off", {
+    expectedGrantId: null,
+    nextGrantId: "off-unverified",
+  });
   for (const entry of [withNull, missing, spoofed]) {
     assert.equal(h.coordinator.getEffectiveMode(entry), "off");
     assert.equal(h.coordinator.getRecordForEntry(entry), null);
@@ -940,12 +949,13 @@ test("absent, null, or non-boolean eligibility is treated as unverified", () => 
 
 test("an unrecognized stored mode is treated as off against a broader fallback", () => {
   const store = {
-    get: () => Object.freeze({
-      agentId: "claude-code",
-      sessionId: "local|claude-code|s1",
-      mode: "unexpected-mode",
-      grantId: "stub",
-    }),
+    get: () =>
+      Object.freeze({
+        agentId: "claude-code",
+        sessionId: "local|claude-code|s1",
+        mode: "unexpected-mode",
+        grantId: "stub",
+      }),
   };
   const coordinator = createSessionAutomationCoordinator({
     store,

@@ -17,8 +17,11 @@ function createPetGeometryMain(options = {}) {
   const getCurrentState = options.getCurrentState || (() => null);
   const getCurrentSvg = options.getCurrentSvg || (() => null);
   const getCurrentHitBox = options.getCurrentHitBox || (() => null);
-  const getCurrentAccessoryPayloads = options.getCurrentAccessoryPayloads
-    || (() => ({ head: options.getCurrentAccessoryPayload ? options.getCurrentAccessoryPayload() : null }));
+  const getCurrentAccessoryPayloads =
+    options.getCurrentAccessoryPayloads ||
+    (() => ({
+      head: options.getCurrentAccessoryPayload ? options.getCurrentAccessoryPayload() : null,
+    }));
   const getAccessoryMirrored = options.getAccessoryMirrored || (() => false);
   const getMiniMode = options.getMiniMode || (() => false);
   const getMiniPeekOffset = options.getMiniPeekOffset || (() => 0);
@@ -34,9 +37,10 @@ function createPetGeometryMain(options = {}) {
     }
     return {
       state: getCurrentState(),
-      file: getCurrentSvg()
-        || (theme && theme.states && theme.states.idle && theme.states.idle[0])
-        || null,
+      file:
+        getCurrentSvg() ||
+        (theme && theme.states && theme.states.idle && theme.states.idle[0]) ||
+        null,
       hitBox: getCurrentHitBox(),
     };
   }
@@ -55,7 +59,8 @@ function createPetGeometryMain(options = {}) {
   }
 
   function outwardRound(rect) {
-    if (!rect || ![rect.left, rect.top, rect.right, rect.bottom].every(Number.isFinite)) return rect;
+    if (!rect || ![rect.left, rect.top, rect.right, rect.bottom].every(Number.isFinite))
+      return rect;
     return {
       left: Math.floor(rect.left),
       top: Math.floor(rect.top),
@@ -76,11 +81,11 @@ function createPetGeometryMain(options = {}) {
   function getAccessoryChannelOptions(theme) {
     const payloads = getCanonicalAccessoryPayloads(theme);
     const hasSelectedAccessory = !!(
-      payloads
-      && typeof payloads === "object"
-      && Object.values(payloads).some((payload) => (
-        payload && typeof payload === "object" && payload.id && payload.id !== "none"
-      ))
+      payloads &&
+      typeof payloads === "object" &&
+      Object.values(payloads).some(
+        (payload) => payload && typeof payload === "object" && payload.id && payload.id !== "none"
+      )
     );
     return hasSelectedAccessory ? { accessoryPayloads: payloads } : null;
   }
@@ -92,9 +97,11 @@ function createPetGeometryMain(options = {}) {
     const state = visual.state;
     const file = visual.file;
     const channelOptions = getAccessoryChannelOptions(theme);
-    return (channelOptions
-      ? hitGeometry.getAssetRectScreen(theme, bounds, state, file, channelOptions)
-      : hitGeometry.getAssetRectScreen(theme, bounds, state, file)) || getFullAssetRect(bounds);
+    return (
+      (channelOptions
+        ? hitGeometry.getAssetRectScreen(theme, bounds, state, file, channelOptions)
+        : hitGeometry.getAssetRectScreen(theme, bounds, state, file)) || getFullAssetRect(bounds)
+    );
   }
 
   function getAssetPointerPayload(bounds, point) {
@@ -121,9 +128,10 @@ function createPetGeometryMain(options = {}) {
     // edge + theme flags missed free roam and the mini walk-in, neither of
     // which is gated on miniMode.
     const mirrorX = !!getAccessoryMirrored();
-    const resolveViewBox = typeof hitGeometry.resolveViewBox === "function"
-      ? hitGeometry.resolveViewBox
-      : defaultHitGeometry.resolveViewBox;
+    const resolveViewBox =
+      typeof hitGeometry.resolveViewBox === "function"
+        ? hitGeometry.resolveViewBox
+        : defaultHitGeometry.resolveViewBox;
     const viewBox = resolveViewBox(theme, state, file);
     const hitBox = resolveAccessoryAwareHitBox(
       theme,
@@ -139,14 +147,7 @@ function createPetGeometryMain(options = {}) {
       padY: miniMode ? 8 : 0,
       ...(channelOptions || {}),
     };
-    const hit = hitGeometry.getHitRectScreen(
-      theme,
-      bounds,
-      state,
-      file,
-      hitBox,
-      geometryOptions
-    );
+    const hit = hitGeometry.getHitRectScreen(theme, bounds, state, file, hitBox, geometryOptions);
     return outwardRound(hit) || getFullHitRect(bounds);
   }
 

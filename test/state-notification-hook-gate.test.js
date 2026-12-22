@@ -24,8 +24,12 @@ function makeCtx({ notificationHookEnabled = true } = {}) {
     eyePauseUntil: 0,
     mouseStillSince: Date.now(),
     miniSleepPeeked: false,
-    playSound: (name) => { soundsPlayed.push(name); },
-    sendToRenderer: (channel, ...args) => { rendererEvents.push([channel, ...args]); },
+    playSound: (name) => {
+      soundsPlayed.push(name);
+    },
+    sendToRenderer: (channel, ...args) => {
+      rendererEvents.push([channel, ...args]);
+    },
     syncHitWin: () => {},
     sendToHitWin: () => {},
     miniPeekIn: () => {},
@@ -37,7 +41,11 @@ function makeCtx({ notificationHookEnabled = true } = {}) {
     focusTerminalWindow: () => {},
     showKimiNotifyBubble: () => {},
     clearKimiNotifyBubbles: () => {},
-    processKill: () => { const e = new Error("ESRCH"); e.code = "ESRCH"; throw e; },
+    processKill: () => {
+      const e = new Error("ESRCH");
+      e.code = "ESRCH";
+      throw e;
+    },
     getCursorScreenPoint: () => ({ x: 100, y: 100 }),
     isAgentNotificationHookEnabled: () => notificationHookEnabled,
   };
@@ -78,10 +86,21 @@ describe("updateSession: Notification hook gate", () => {
 
     api.updateSession("cc-1", "notification", "Notification", { agentId: "claude-code" });
 
-    assert.strictEqual(api.sessions.has("cc-1"), true, "session must still be registered (bookkeeping runs)");
-    assert.strictEqual(api.sessions.get("cc-1").state, "idle", "session state resolves to idle after Notification");
+    assert.strictEqual(
+      api.sessions.has("cc-1"),
+      true,
+      "session must still be registered (bookkeeping runs)"
+    );
+    assert.strictEqual(
+      api.sessions.get("cc-1").state,
+      "idle",
+      "session state resolves to idle after Notification"
+    );
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
-    assert.ok(stateChanges.length >= 1, "pet must still get a state-change (to idle, not notification)");
+    assert.ok(
+      stateChanges.length >= 1,
+      "pet must still get a state-change (to idle, not notification)"
+    );
     assert.notStrictEqual(stateChanges[0][1], "notification", "must not enter notification state");
     assert.deepStrictEqual(ctx._soundsPlayed, [], "confirm sound must not play");
   });
@@ -106,18 +125,33 @@ describe("updateSession: Notification hook gate", () => {
     api = require("../src/state")(ctx);
 
     api.updateSession("cc-1", "attention", "Stop", { agentId: "claude-code" });
-    assert.strictEqual(api.getCurrentState(), "mini-happy", "completion should still show mini-happy");
+    assert.strictEqual(
+      api.getCurrentState(),
+      "mini-happy",
+      "completion should still show mini-happy"
+    );
 
     mock.timers.tick(defaultTheme.timings.autoReturn["mini-happy"] + 1);
-    assert.strictEqual(api.getCurrentState(), "mini-idle", "mini-happy should settle before the idle ping");
+    assert.strictEqual(
+      api.getCurrentState(),
+      "mini-idle",
+      "mini-happy should settle before the idle ping"
+    );
     ctx._rendererEvents.length = 0;
     ctx._soundsPlayed.length = 0;
 
     api.updateSession("cc-1", "notification", "Notification", { agentId: "claude-code" });
 
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
-    assert.ok(stateChanges.every(([, s]) => s !== "mini-alert"), "post-completion idle ping must not show mini-alert");
-    assert.deepStrictEqual(ctx._soundsPlayed, [], "post-completion idle ping must not play confirm");
+    assert.ok(
+      stateChanges.every(([, s]) => s !== "mini-alert"),
+      "post-completion idle ping must not show mini-alert"
+    );
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      [],
+      "post-completion idle ping must not play confirm"
+    );
     assert.deepStrictEqual(
       api.sessions.get("cc-1").recentEvents.map((entry) => entry.event),
       ["Stop", "Notification"],
@@ -136,7 +170,11 @@ describe("updateSession: Notification hook gate", () => {
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "standalone mini notification should still broadcast");
     assert.strictEqual(stateChanges[0][1], "mini-alert");
-    assert.deepStrictEqual(ctx._soundsPlayed, ["confirm"], "standalone mini notification should still chime");
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      ["confirm"],
+      "standalone mini notification should still chime"
+    );
   });
 
   it("restores mini Notification alerts after user activity follows completion", () => {
@@ -164,7 +202,11 @@ describe("updateSession: Notification hook gate", () => {
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "notification after user activity should broadcast");
     assert.strictEqual(stateChanges[0][1], "mini-alert");
-    assert.deepStrictEqual(ctx._soundsPlayed, ["confirm"], "notification after user activity should chime");
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      ["confirm"],
+      "notification after user activity should chime"
+    );
   });
 
   it("keeps post-completion Notification alerts enabled outside mini mode", () => {
@@ -182,7 +224,11 @@ describe("updateSession: Notification hook gate", () => {
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "normal-mode wait-for-input alert should still broadcast");
     assert.strictEqual(stateChanges[0][1], "notification");
-    assert.deepStrictEqual(ctx._soundsPlayed, ["confirm"], "normal-mode wait-for-input alert should still chime");
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      ["confirm"],
+      "normal-mode wait-for-input alert should still chime"
+    );
   });
 
   it("mutes Gemini Notification bell + animation when the per-agent flag is off", () => {
@@ -192,11 +238,23 @@ describe("updateSession: Notification hook gate", () => {
 
     api.updateSession("gemini-1", "notification", "Notification", { agentId: "gemini-cli" });
 
-    assert.strictEqual(api.sessions.has("gemini-1"), true, "Gemini session must still be registered");
-    assert.strictEqual(api.sessions.get("gemini-1").state, "idle", "Gemini Notification must still resolve bookkeeping");
+    assert.strictEqual(
+      api.sessions.has("gemini-1"),
+      true,
+      "Gemini session must still be registered"
+    );
+    assert.strictEqual(
+      api.sessions.get("gemini-1").state,
+      "idle",
+      "Gemini Notification must still resolve bookkeeping"
+    );
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "pet must still get a state-change broadcast");
-    assert.notStrictEqual(stateChanges[0][1], "notification", "Gemini mute must skip notification state");
+    assert.notStrictEqual(
+      stateChanges[0][1],
+      "notification",
+      "Gemini mute must skip notification state"
+    );
     assert.deepStrictEqual(ctx._soundsPlayed, [], "Gemini mute must suppress confirm sound");
   });
 
@@ -210,7 +268,11 @@ describe("updateSession: Notification hook gate", () => {
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "Gemini notification state must be broadcast");
     assert.strictEqual(stateChanges[0][1], "notification");
-    assert.deepStrictEqual(ctx._soundsPlayed, ["confirm"], "Gemini notification must play confirm sound");
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      ["confirm"],
+      "Gemini notification must play confirm sound"
+    );
   });
 
   it("lets Copilot Notification alert while storing idle and recording the event when the flag is on", () => {
@@ -223,7 +285,10 @@ describe("updateSession: Notification hook gate", () => {
     const session = api.sessions.get("copilot-1");
     assert.strictEqual(session.agentId, "copilot-cli");
     assert.strictEqual(session.state, "idle");
-    assert.deepStrictEqual(session.recentEvents.map((entry) => entry.event), ["Notification"]);
+    assert.deepStrictEqual(
+      session.recentEvents.map((entry) => entry.event),
+      ["Notification"]
+    );
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.some(([, state]) => state === "notification"));
     assert.deepStrictEqual(ctx._soundsPlayed, ["confirm"]);
@@ -243,7 +308,10 @@ describe("updateSession: Notification hook gate", () => {
     const session = api.sessions.get("copilot-1");
     assert.strictEqual(session.agentId, "copilot-cli");
     assert.strictEqual(session.state, "idle");
-    assert.deepStrictEqual(session.recentEvents.map((entry) => entry.event), ["Notification"]);
+    assert.deepStrictEqual(
+      session.recentEvents.map((entry) => entry.event),
+      ["Notification"]
+    );
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1);
     assert.ok(stateChanges.every(([, state]) => state !== "notification"));
@@ -278,11 +346,23 @@ describe("updateSession: Notification hook gate", () => {
 
     api.updateSession("qoder-1", "notification", "Notification", { agentId: "qoder" });
 
-    assert.strictEqual(api.sessions.has("qoder-1"), true, "Qoder session must still be registered (bookkeeping runs)");
-    assert.strictEqual(api.sessions.get("qoder-1").state, "idle", "Qoder Notification resolves bookkeeping to idle");
+    assert.strictEqual(
+      api.sessions.has("qoder-1"),
+      true,
+      "Qoder session must still be registered (bookkeeping runs)"
+    );
+    assert.strictEqual(
+      api.sessions.get("qoder-1").state,
+      "idle",
+      "Qoder Notification resolves bookkeeping to idle"
+    );
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "pet must still get a state-change broadcast");
-    assert.notStrictEqual(stateChanges[0][1], "notification", "muted: must not enter notification state");
+    assert.notStrictEqual(
+      stateChanges[0][1],
+      "notification",
+      "muted: must not enter notification state"
+    );
     assert.deepStrictEqual(ctx._soundsPlayed, [], "muted: confirm sound must not play");
   });
 
@@ -306,8 +386,16 @@ describe("updateSession: Notification hook gate", () => {
 
     api.updateSession("codewhale-1", "attention", "Notification", { agentId: "codewhale" });
 
-    assert.strictEqual(api.sessions.has("codewhale-1"), true, "CodeWhale session must still be registered");
-    assert.strictEqual(api.sessions.get("codewhale-1").state, "idle", "CodeWhale attention resolves bookkeeping to idle");
+    assert.strictEqual(
+      api.sessions.has("codewhale-1"),
+      true,
+      "CodeWhale session must still be registered"
+    );
+    assert.strictEqual(
+      api.sessions.get("codewhale-1").state,
+      "idle",
+      "CodeWhale attention resolves bookkeeping to idle"
+    );
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     assert.ok(stateChanges.length >= 1, "pet must still get a state-change broadcast");
     assert.notStrictEqual(stateChanges[0][1], "attention", "muted: must not enter attention state");
@@ -396,9 +484,17 @@ describe("updateSession: Notification hook gate", () => {
       muteNotificationSound: true,
     });
 
-    assert.deepStrictEqual(ctx._soundsPlayed, [], "pending notification should not sound immediately");
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      [],
+      "pending notification should not sound immediately"
+    );
     mock.timers.tick(defaultTheme.timings.minDisplay.attention + 1);
-    assert.deepStrictEqual(ctx._soundsPlayed, [], "pending notification must preserve mute options");
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      [],
+      "pending notification must preserve mute options"
+    );
   });
 
   it("mutes Codex native prompt sound in mini-alert mode", () => {
@@ -495,8 +591,15 @@ describe("updateSession: Notification hook gate", () => {
     const stateChanges = ctx._rendererEvents.filter(([ch]) => ch === "state-change");
     // Pet still gets a broadcast (fall-through to resolveDisplayState), but
     // never enters notification state and never plays the bell.
-    assert.ok(stateChanges.every(([, s]) => s !== "notification"), "must not enter notification state");
-    assert.deepStrictEqual(ctx._soundsPlayed, [], "no bell when gate resolves agentId from session");
+    assert.ok(
+      stateChanges.every(([, s]) => s !== "notification"),
+      "must not enter notification state"
+    );
+    assert.deepStrictEqual(
+      ctx._soundsPlayed,
+      [],
+      "no bell when gate resolves agentId from session"
+    );
   });
 
   it("does not break Kimi hold-release when the flag is off", () => {

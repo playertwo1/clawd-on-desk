@@ -11,24 +11,30 @@ const {
 const { STATES, TEST_ORIGINS } = require("../src/telegram-migration-state");
 
 test("legacy and native verification nudges use distinct persistent signatures", () => {
-  const legacy = decideTelegramMigrationNudge({
-    state: STATES.NATIVE_MIGRATION_REQUIRED,
-    transport: "legacy",
-    testOrigin: TEST_ORIGINS.LEGACY,
-  }, "");
-  const native = decideTelegramMigrationNudge({
-    state: STATES.NEEDS_SETUP,
-    transport: "native",
-    testOrigin: TEST_ORIGINS.NATIVE_VERIFIED_REPAIR,
-  }, "");
+  const legacy = decideTelegramMigrationNudge(
+    {
+      state: STATES.NATIVE_MIGRATION_REQUIRED,
+      transport: "legacy",
+      testOrigin: TEST_ORIGINS.LEGACY,
+    },
+    ""
+  );
+  const native = decideTelegramMigrationNudge(
+    {
+      state: STATES.NEEDS_SETUP,
+      transport: "native",
+      testOrigin: TEST_ORIGINS.NATIVE_VERIFIED_REPAIR,
+    },
+    ""
+  );
 
   assert.deepStrictEqual(
     { notify: legacy.shouldNotify, kind: legacy.kind, signature: legacy.nextSignature },
-    { notify: true, kind: "legacy", signature: SIGNATURES.LEGACY },
+    { notify: true, kind: "legacy", signature: SIGNATURES.LEGACY }
   );
   assert.deepStrictEqual(
     { notify: native.shouldNotify, kind: native.kind, signature: native.nextSignature },
-    { notify: true, kind: "native", signature: SIGNATURES.NATIVE },
+    { notify: true, kind: "native", signature: SIGNATURES.NATIVE }
   );
 });
 
@@ -43,14 +49,18 @@ test("startup nudge is shown once, persists only after delivery, and opens Setti
       testOrigin: TEST_ORIGINS.LEGACY,
     }),
     getLastSignature: () => signature,
-    setLastSignature: async (value) => { signature = value; },
+    setLastSignature: async (value) => {
+      signature = value;
+    },
     showNotification: ({ kind, onClick }) => {
       notifications += 1;
       assert.strictEqual(kind, "legacy");
       onClick();
       return true;
     },
-    openSettings: () => { opened += 1; },
+    openSettings: () => {
+      opened += 1;
+    },
   });
 
   assert.strictEqual((await runtime.sync({ allowNotify: true })).notified, true);
@@ -76,7 +86,9 @@ test("a failed notification is retried on the next startup", async () => {
   const runtime = createTelegramMigrationNudge({
     getSnapshot: () => ({ state: STATES.NEEDS_SETUP, testOrigin: TEST_ORIGINS.LEGACY }),
     getLastSignature: () => signature,
-    setLastSignature: async (value) => { signature = value; },
+    setLastSignature: async (value) => {
+      signature = value;
+    },
     showNotification: () => false,
   });
 

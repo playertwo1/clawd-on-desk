@@ -37,12 +37,14 @@ function prepareSshCommandArguments(tool, args, { profile, platform = process.pl
     // Account for CreateProcess quoting, doubled backslashes and separators.
     const commandLength = [tool, ...encoded].reduce((length, arg) => {
       const escaped = String(arg)
-        .replace(/(\\*)"/g, "$1$1\\\"")
+        .replace(/(\\*)"/g, '$1$1\\"')
         .replace(/(\\+)$/g, "$1$1");
       return length + escaped.length + 3;
     }, 0);
     if (commandLength > WINDOWS_COMMAND_LENGTH_LIMIT) {
-      throw new Error("Jump host command exceeds the Windows SSH command length limit. Use a shorter remote home path or disable jump host mode if reverse forwarding is available.");
+      throw new Error(
+        "Jump host command exceeds the Windows SSH command length limit. Use a shorter remote home path or disable jump host mode if reverse forwarding is available."
+      );
     }
   }
   return encoded;

@@ -33,9 +33,13 @@ describe("Kimi hook script", () => {
 
     // Test both PascalCase (Claude-style) and snake_case (Kimi CLI actual)
     const testNames = [
-      ...PERMISSION_TOOLS,                        // normalized form (shell, writefile...)
-      "Shell", "WriteFile", "StrReplaceFile",      // PascalCase
-      "shell", "write_file", "str_replace_file",  // snake_case
+      ...PERMISSION_TOOLS, // normalized form (shell, writefile...)
+      "Shell",
+      "WriteFile",
+      "StrReplaceFile", // PascalCase
+      "shell",
+      "write_file",
+      "str_replace_file", // snake_case
     ];
     for (const toolName of testNames) {
       const body = buildStateBody(
@@ -44,7 +48,11 @@ describe("Kimi hook script", () => {
         resolve
       );
       assert.strictEqual(body.state, "notification", `tool ${toolName} should map to notification`);
-      assert.strictEqual(body.event, "PermissionRequest", `tool ${toolName} should remap event to PermissionRequest`);
+      assert.strictEqual(
+        body.event,
+        "PermissionRequest",
+        `tool ${toolName} should remap event to PermissionRequest`
+      );
       assert.strictEqual(body.agent_id, "kimi-cli");
     }
   });
@@ -161,10 +169,7 @@ describe("Kimi hook script", () => {
       assert.strictEqual(body.state, "working");
       assert.strictEqual(body.event, "PreToolUse");
       assert.notStrictEqual(body.permission_suspect, true);
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "none"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "none");
     } finally {
       if (oldDisable == null) delete process.env.CLAWD_KIMI_DISABLE_PRETOOL_PERMISSION;
       else process.env.CLAWD_KIMI_DISABLE_PRETOOL_PERMISSION = oldDisable;
@@ -193,10 +198,7 @@ describe("Kimi hook script", () => {
       assert.strictEqual(body.state, "working");
       assert.strictEqual(body.event, "PreToolUse");
       assert.strictEqual(body.permission_suspect, true);
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "suspect"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "suspect");
     } finally {
       if (oldSuspect == null) delete process.env.CLAWD_KIMI_PERMISSION_SUSPECT;
       else process.env.CLAWD_KIMI_PERMISSION_SUSPECT = oldSuspect;
@@ -208,17 +210,11 @@ describe("Kimi hook script", () => {
     try {
       process.env.CLAWD_KIMI_PERMISSION_MODE = MODE_SUSPECT;
       assert.strictEqual(readPermissionMode(), MODE_SUSPECT);
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "suspect"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "suspect");
 
       process.env.CLAWD_KIMI_PERMISSION_MODE = MODE_EXPLICIT;
       assert.strictEqual(readPermissionMode(), MODE_EXPLICIT);
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "none"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "none");
     } finally {
       if (oldMode == null) delete process.env.CLAWD_KIMI_PERMISSION_MODE;
       else process.env.CLAWD_KIMI_PERMISSION_MODE = oldMode;
@@ -243,10 +239,7 @@ describe("Kimi hook script", () => {
       assert.strictEqual(body.state, "notification");
       assert.strictEqual(body.event, "PermissionRequest");
       assert.notStrictEqual(body.permission_suspect, true);
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "immediate"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "immediate");
     } finally {
       if (oldImmediate == null) delete process.env.CLAWD_KIMI_PERMISSION_IMMEDIATE;
       else process.env.CLAWD_KIMI_PERMISSION_IMMEDIATE = oldImmediate;
@@ -364,11 +357,7 @@ describe("Kimi hook script", () => {
       pidChain: [],
     });
 
-    const body = buildStateBody(
-      "Stop",
-      { session_id: "test-sid", cwd: "/tmp" },
-      resolve
-    );
+    const body = buildStateBody("Stop", { session_id: "test-sid", cwd: "/tmp" }, resolve);
     assert.strictEqual(body.state, "attention");
   });
 
@@ -396,11 +385,7 @@ describe("Kimi hook script", () => {
 
   it("falls back to default when session_id is missing", () => {
     const resolve = () => ({ stablePid: 0, agentPid: 0, detectedEditor: null, pidChain: [] });
-    const body = buildStateBody(
-      "UserPromptSubmit",
-      { cwd: "/tmp", prompt: "hello" },
-      resolve
-    );
+    const body = buildStateBody("UserPromptSubmit", { cwd: "/tmp", prompt: "hello" }, resolve);
     assert.strictEqual(body.session_id, "kimi-cli:default");
   });
 
@@ -458,15 +443,9 @@ describe("Kimi hook script", () => {
       delete process.env.CLAWD_KIMI_PERMISSION_SUSPECT;
 
       // Non-permission tools are classified as "none" (no signal at all).
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "read_file" }),
-        "none"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "read_file" }), "none");
       // Default: gated tools -> none (explicit-only mode).
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "none"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "none");
       // shouldRemapPreToolToPermission() is the "flash notification right now"
       // predicate and remains false by default.
       assert.strictEqual(
@@ -477,10 +456,7 @@ describe("Kimi hook script", () => {
       // Disable remains compatible: no animation at all unless payload
       // explicitly says so).
       process.env.CLAWD_KIMI_DISABLE_PRETOOL_PERMISSION = "1";
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "none"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "none");
       // Explicit signal wins even with disable on.
       assert.strictEqual(
         classifyPreTool("PreToolUse", {
@@ -493,18 +469,12 @@ describe("Kimi hook script", () => {
 
       // Suspect mode is opt-in.
       process.env.CLAWD_KIMI_PERMISSION_SUSPECT = "1";
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "suspect"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "suspect");
       delete process.env.CLAWD_KIMI_PERMISSION_SUSPECT;
 
       // Immediate legacy switch: gated tools → immediate unconditionally.
       process.env.CLAWD_KIMI_PERMISSION_IMMEDIATE = "1";
-      assert.strictEqual(
-        classifyPreTool("PreToolUse", { tool_name: "shell" }),
-        "immediate"
-      );
+      assert.strictEqual(classifyPreTool("PreToolUse", { tool_name: "shell" }), "immediate");
       assert.strictEqual(
         shouldRemapPreToolToPermission("PreToolUse", { tool_name: "shell" }),
         true
@@ -755,7 +725,11 @@ describe("Kimi Code native events (#563)", () => {
         },
         resolve
       );
-      assert.strictEqual(body.permission_tool_input, undefined, `shape: ${JSON.stringify(garbage)}`);
+      assert.strictEqual(
+        body.permission_tool_input,
+        undefined,
+        `shape: ${JSON.stringify(garbage)}`
+      );
     }
   });
 
@@ -861,7 +835,11 @@ describe("Kimi Code native events (#563)", () => {
 
 describe("Kimi gate-ledger markers", () => {
   const resolve = () => ({ stablePid: 1, agentPid: null, detectedEditor: null, pidChain: [] });
-  const { readToolCallId, isGatedPostEvent, PERMISSION_GATE_ID_MAX_CHARS } = require("../hooks/kimi-hook");
+  const {
+    readToolCallId,
+    isGatedPostEvent,
+    PERMISSION_GATE_ID_MAX_CHARS,
+  } = require("../hooks/kimi-hook");
 
   const withSuspectMode = (fn) => {
     const oldSuspect = process.env.CLAWD_KIMI_PERMISSION_SUSPECT;
@@ -902,7 +880,9 @@ describe("Kimi gate-ledger markers", () => {
       assert.strictEqual(body.tool_use_id, "call_abc");
       assert.strictEqual(body.permission_gated, undefined);
       assert.strictEqual(body.tool_name, "shell");
-      assert.deepStrictEqual(body.permission_tool_input, { command: "Remove-Item kimi-cue-test.txt" });
+      assert.deepStrictEqual(body.permission_tool_input, {
+        command: "Remove-Item kimi-cue-test.txt",
+      });
     });
   });
 
@@ -1040,20 +1020,23 @@ describe("Kimi hook argv permission-mode flag", () => {
   };
 
   it("parses the mode flag in any position without eating the event name", () => {
-    assert.deepStrictEqual(
-      parseHookArgv(["--permission-mode=suspect", "PreToolUse"]),
-      { event: "PreToolUse", mode: "suspect", ignoredFlags: [] }
-    );
-    assert.deepStrictEqual(
-      parseHookArgv(["PreToolUse", "--permission-mode=explicit"]),
-      { event: "PreToolUse", mode: "explicit", ignoredFlags: [] }
-    );
+    assert.deepStrictEqual(parseHookArgv(["--permission-mode=suspect", "PreToolUse"]), {
+      event: "PreToolUse",
+      mode: "suspect",
+      ignoredFlags: [],
+    });
+    assert.deepStrictEqual(parseHookArgv(["PreToolUse", "--permission-mode=explicit"]), {
+      event: "PreToolUse",
+      mode: "explicit",
+      ignoredFlags: [],
+    });
     // kimi-cli passes no event argv at all — the installer flag must not
     // become the event name (that would silently kill every hook run).
-    assert.deepStrictEqual(
-      parseHookArgv(["--permission-mode=suspect"]),
-      { event: "", mode: "suspect", ignoredFlags: [] }
-    );
+    assert.deepStrictEqual(parseHookArgv(["--permission-mode=suspect"]), {
+      event: "",
+      mode: "suspect",
+      ignoredFlags: [],
+    });
   });
 
   it("ignores unknown flags and invalid mode values instead of misparsing them as events", () => {
@@ -1071,34 +1054,40 @@ describe("Kimi hook argv permission-mode flag", () => {
     // `--permission-mode suspect`: the value is consumed by the flag — it must
     // not become the event (which would override the stdin hook_event_name
     // and silently kill the hook on the unknown name).
-    assert.deepStrictEqual(
-      parseHookArgv(["--permission-mode", "suspect"]),
-      { event: "", mode: "suspect", ignoredFlags: [] }
-    );
-    assert.deepStrictEqual(
-      parseHookArgv(["--permission-mode", "chaotic"]),
-      { event: "", mode: null, ignoredFlags: ["--permission-mode chaotic"] }
-    );
-    assert.deepStrictEqual(
-      parseHookArgv(["--permission-mode"]),
-      { event: "", mode: null, ignoredFlags: ["--permission-mode"] }
-    );
+    assert.deepStrictEqual(parseHookArgv(["--permission-mode", "suspect"]), {
+      event: "",
+      mode: "suspect",
+      ignoredFlags: [],
+    });
+    assert.deepStrictEqual(parseHookArgv(["--permission-mode", "chaotic"]), {
+      event: "",
+      mode: null,
+      ignoredFlags: ["--permission-mode chaotic"],
+    });
+    assert.deepStrictEqual(parseHookArgv(["--permission-mode"]), {
+      event: "",
+      mode: null,
+      ignoredFlags: ["--permission-mode"],
+    });
     // Unknown flag with a non-event value: both tokens are ignored; the event
     // stays empty so the stdin payload's hook_event_name wins.
-    assert.deepStrictEqual(
-      parseHookArgv(["--future-flag", "future-value"]),
-      { event: "", mode: null, ignoredFlags: ["--future-flag", "future-value"] }
-    );
+    assert.deepStrictEqual(parseHookArgv(["--future-flag", "future-value"]), {
+      event: "",
+      mode: null,
+      ignoredFlags: ["--future-flag", "future-value"],
+    });
     // A bare positional that is not a known event name is ignored too.
-    assert.deepStrictEqual(
-      parseHookArgv(["banana"]),
-      { event: "", mode: null, ignoredFlags: ["banana"] }
-    );
+    assert.deepStrictEqual(parseHookArgv(["banana"]), {
+      event: "",
+      mode: null,
+      ignoredFlags: ["banana"],
+    });
     // Space form still coexists with a real positional event.
-    assert.deepStrictEqual(
-      parseHookArgv(["--permission-mode", "explicit", "PreToolUse"]),
-      { event: "PreToolUse", mode: "explicit", ignoredFlags: [] }
-    );
+    assert.deepStrictEqual(parseHookArgv(["--permission-mode", "explicit", "PreToolUse"]), {
+      event: "PreToolUse",
+      mode: "explicit",
+      ignoredFlags: [],
+    });
   });
 
   it("argv suspect mode drives classifyPreTool when no env override exists", () => {
@@ -1162,7 +1151,10 @@ describe("Kimi hook agent process detection", () => {
         assert.ok(KIMI_PROCESS_NAMES[platform].includes(cut), `${platform} misses ${cut}`);
       }
     }
-    assert.ok(KIMI_PROCESS_NAMES.mac.includes("kimi code"), "the desktop app must be recognizable on macOS");
+    assert.ok(
+      KIMI_PROCESS_NAMES.mac.includes("kimi code"),
+      "the desktop app must be recognizable on macOS"
+    );
     assert.deepStrictEqual(KIMI_PROCESS_NAMES.win, ["kimi.exe"]);
   });
 
@@ -1170,7 +1162,11 @@ describe("Kimi hook agent process detection", () => {
     // The desktop app stays in the tray after its windows close; like the other
     // desktop apps it must not count as active work when Clawd starts.
     for (const platform of ["mac", "linux"]) {
-      assert.deepStrictEqual([...KIMI_STARTUP_RECOVERY_PROCESS_NAMES[platform]], TITLE_CUTS, platform);
+      assert.deepStrictEqual(
+        [...KIMI_STARTUP_RECOVERY_PROCESS_NAMES[platform]],
+        TITLE_CUTS,
+        platform
+      );
     }
     assert.deepStrictEqual(KIMI_STARTUP_RECOVERY_PROCESS_NAMES.win, ["kimi.exe"]);
   });
@@ -1178,7 +1174,11 @@ describe("Kimi hook agent process detection", () => {
   it("wires the resolver to the resolver names and the package-directory check", () => {
     const options = buildResolverOptions({});
     for (const platform of ["mac", "linux", "win"]) {
-      assert.deepStrictEqual([...options.agentNames[platform]], [...KIMI_PROCESS_NAMES[platform]], platform);
+      assert.deepStrictEqual(
+        [...options.agentNames[platform]],
+        [...KIMI_PROCESS_NAMES[platform]],
+        platform
+      );
     }
     assert.strictEqual(options.agentCmdlineCheck, isKimiAgentCommandLine);
     // No list of its own: node-named processes are checked under the shared
@@ -1220,20 +1220,22 @@ describe("Kimi hook agent process detection", () => {
   function hopSource({ title, pidFile, next, esm }) {
     return [
       title ? `process.title = ${JSON.stringify(title)};` : "",
-      esm ? "import fs from \"node:fs\";" : "const fs = require(\"node:fs\");",
-      esm ? "import { spawnSync } from \"node:child_process\";" : "const { spawnSync } = require(\"node:child_process\");",
+      esm ? 'import fs from "node:fs";' : 'const fs = require("node:fs");',
+      esm
+        ? 'import { spawnSync } from "node:child_process";'
+        : 'const { spawnSync } = require("node:child_process");',
       `fs.writeFileSync(${JSON.stringify(pidFile)}, String(process.pid));`,
       "const out = process.env.CLAWD_POST_OUT;",
       "const nextOut = `${out}.next.json`;",
-      "const command = [process.execPath, ...process.execArgv, "
-        + `${JSON.stringify(next)}].map((arg) => JSON.stringify(arg)).join(" ");`,
+      "const command = [process.execPath, ...process.execArgv, " +
+        `${JSON.stringify(next)}].map((arg) => JSON.stringify(arg)).join(" ");`,
       "const child = spawnSync(command, {",
       "  shell: true,",
       "  input: fs.readFileSync(0),",
-      "  stdio: [\"pipe\", \"inherit\", \"inherit\"],",
+      '  stdio: ["pipe", "inherit", "inherit"],',
       "  env: { ...process.env, CLAWD_POST_OUT: nextOut },",
       "});",
-      "process.on(\"exit\", () => { try { fs.copyFileSync(nextOut, out); } catch {} });",
+      'process.on("exit", () => { try { fs.copyFileSync(nextOut, out); } catch {} });',
       "process.exit(child.status == null ? 1 : child.status);",
     ].join("\n");
   }
@@ -1247,15 +1249,23 @@ describe("Kimi hook agent process detection", () => {
     const wrapperScript = wrapper ? path.join(dir, wrapper) : null;
     const wrapperPidFile = path.join(dir, "wrapper.pid");
     fs.mkdirSync(path.dirname(launcher), { recursive: true });
-    fs.writeFileSync(launcher, hopSource({
-      title,
-      pidFile: launcherPidFile,
-      next: HOOK_PATH,
-      esm: launcher.endsWith(".mjs"),
-    }), "utf8");
+    fs.writeFileSync(
+      launcher,
+      hopSource({
+        title,
+        pidFile: launcherPidFile,
+        next: HOOK_PATH,
+        esm: launcher.endsWith(".mjs"),
+      }),
+      "utf8"
+    );
     if (wrapperScript) {
       fs.mkdirSync(path.dirname(wrapperScript), { recursive: true });
-      fs.writeFileSync(wrapperScript, hopSource({ title: null, pidFile: wrapperPidFile, next: launcher }), "utf8");
+      fs.writeFileSync(
+        wrapperScript,
+        hopSource({ title: null, pidFile: wrapperPidFile, next: launcher }),
+        "utf8"
+      );
     }
     try {
       const result = runSpawnedHook({
@@ -1272,7 +1282,9 @@ describe("Kimi hook agent process detection", () => {
         env: { CLAWD_POST_RECORDER_SUCCEED: "1", COLUMNS: undefined },
       });
       assert.strictEqual(result.status, 0, result.stderr);
-      const post = result.attempts.find((attempt) => attempt.kind === "request" && typeof attempt.body === "string");
+      const post = result.attempts.find(
+        (attempt) => attempt.kind === "request" && typeof attempt.body === "string"
+      );
       assert.ok(post, `expected a recorded POST; attempts=${JSON.stringify(result.attempts)}`);
       return {
         body: JSON.parse(post.body),
@@ -1325,7 +1337,9 @@ describe("Kimi hook agent process detection", () => {
     const ancestors = new Set();
     let pid = process.pid;
     while (pid > 1) {
-      const stdout = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], { encoding: "utf8" }).stdout;
+      const stdout = spawnSync("ps", ["-o", "ppid=", "-p", String(pid)], {
+        encoding: "utf8",
+      }).stdout;
       const ppid = Number.parseInt(stdout, 10);
       if (!Number.isInteger(ppid) || ppid <= 0 || ppid === pid || ancestors.has(ppid)) break;
       ancestors.add(ppid);
@@ -1349,14 +1363,18 @@ describe("Kimi hook agent process detection", () => {
       title: "k",
       wrapper: "kimi-notes/relay.js",
     });
-    assert.notStrictEqual(body.agent_pid, wrapperPid, "the unrelated node ancestor was taken for Kimi");
+    assert.notStrictEqual(
+      body.agent_pid,
+      wrapperPid,
+      "the unrelated node ancestor was taken for Kimi"
+    );
     assert.notStrictEqual(body.agent_pid, launcherPid, "the retitled launcher was taken for Kimi");
     if (body.agent_pid != null) {
       const ancestors = testRunnerAncestors();
       assert.ok(
         ancestors.has(body.agent_pid),
-        `agent_pid was neither absent nor a pre-existing ancestor: ${JSON.stringify(body)}; `
-          + `ancestors=${JSON.stringify([...ancestors])}`,
+        `agent_pid was neither absent nor a pre-existing ancestor: ${JSON.stringify(body)}; ` +
+          `ancestors=${JSON.stringify([...ancestors])}`
       );
     }
   });

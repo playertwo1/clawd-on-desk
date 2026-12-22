@@ -37,13 +37,13 @@ function normalizeClaudeTurnAsk(raw) {
   if (!ask) return null;
   const actions = Array.isArray(raw.actions)
     ? raw.actions
-      .slice(0, MAX_ACTIONS)
-      .map((action) => {
-        if (!action || typeof action !== "object") return null;
-        const label = clampText(action.label, MAX_ACTION_LABEL_CHARS);
-        return label ? { label } : null;
-      })
-      .filter(Boolean)
+        .slice(0, MAX_ACTIONS)
+        .map((action) => {
+          if (!action || typeof action !== "object") return null;
+          const label = clampText(action.label, MAX_ACTION_LABEL_CHARS);
+          return label ? { label } : null;
+        })
+        .filter(Boolean)
     : [];
   return { ask, actions };
 }
@@ -71,12 +71,7 @@ function normalizeClaudeTurnAsk(raw) {
 // a subagent id. A build that omits that field cannot be told apart from a real
 // queued turn: the card would be cleared or replaced by the phantom question a
 // few seconds after Stop.
-function decideClaudeTurnAskAction({
-  event,
-  toolName,
-  hasAsk,
-  subagentLifecycleSource,
-} = {}) {
+function decideClaudeTurnAskAction({ event, toolName, hasAsk, subagentLifecycleSource } = {}) {
   switch (event) {
     case "UserPromptSubmit":
     case "SessionEnd":
@@ -102,7 +97,10 @@ const TURN_END_QUESTION_AGENTS = new Set(["codex", "antigravity-cli"]);
 
 function extractTurnEndQuestion(text) {
   if (typeof text !== "string") return null;
-  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const lines = text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean);
   const last = lines.length ? lines[lines.length - 1] : "";
   if (last.startsWith("```")) return null;
   const plain = last

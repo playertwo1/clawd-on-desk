@@ -34,7 +34,8 @@ function normalizeSessionId(conversationId) {
 function buildStatusLineText(payload, contextUsage, modelLabel) {
   const parts = [];
   if (modelLabel) parts.push(modelLabel);
-  if (contextUsage && Number.isFinite(contextUsage.percent)) parts.push(`${contextUsage.percent}% ctx`);
+  if (contextUsage && Number.isFinite(contextUsage.percent))
+    parts.push(`${contextUsage.percent}% ctx`);
   const state = payload && typeof payload.agent_state === "string" ? payload.agent_state : null;
   if (state) parts.push(state);
   return parts.length ? parts.join(" · ") : "";
@@ -74,7 +75,9 @@ function postStateBody(body, deps, env) {
   if (!body) return Promise.resolve(false);
   const postState = deps.postState || postStateToRunningServer;
   return new Promise((resolve) => {
-    postState(JSON.stringify(body), { timeoutMs: STATE_POST_TIMEOUT_MS, env }, (posted) => resolve(!!posted));
+    postState(JSON.stringify(body), { timeoutMs: STATE_POST_TIMEOUT_MS, env }, (posted) =>
+      resolve(!!posted)
+    );
   });
 }
 
@@ -82,7 +85,8 @@ async function main(deps = {}) {
   const env = deps.env || process.env;
   let payload = null;
   try {
-    payload = deps.payload !== undefined ? deps.payload : await (deps.readStdinJson || readStdinJson)();
+    payload =
+      deps.payload !== undefined ? deps.payload : await (deps.readStdinJson || readStdinJson)();
   } catch {
     payload = null;
   }
@@ -116,11 +120,13 @@ async function main(deps = {}) {
 }
 
 if (require.main === module) {
-  main().catch(() => {
-    process.stdout.write("\n");
-  }).finally(() => {
-    process.exit(0);
-  });
+  main()
+    .catch(() => {
+      process.stdout.write("\n");
+    })
+    .finally(() => {
+      process.exit(0);
+    });
 }
 
 module.exports = {

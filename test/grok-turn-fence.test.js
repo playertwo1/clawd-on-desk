@@ -32,20 +32,36 @@ function corrective(fence, promptId) {
 
 describe("Grok turn fence classification", () => {
   it("classifies the Phase 1 kinds, including failure events", () => {
-    assert.strictEqual(classifyGrokEvent({ event: "UserPromptSubmit", state: "thinking" }), "start");
+    assert.strictEqual(
+      classifyGrokEvent({ event: "UserPromptSubmit", state: "thinking" }),
+      "start"
+    );
     assert.strictEqual(classifyGrokEvent({ event: "PreToolUse", state: "working" }), "work");
     assert.strictEqual(classifyGrokEvent({ event: "Stop", state: "attention" }), "terminal");
     assert.strictEqual(classifyGrokEvent({ event: "StopFailure", state: "error" }), "terminal");
     // PostToolUseFailure is turn work even though its state is `error`.
     assert.strictEqual(classifyGrokEvent({ event: "PostToolUseFailure", state: "error" }), "work");
     assert.strictEqual(classifyGrokEvent({ event: null, state: "working" }), "continuation");
-    assert.strictEqual(classifyGrokEvent({ event: "SessionEnd", state: "sleeping" }), "session-end");
-    assert.strictEqual(classifyGrokEvent({ event: "SessionStart", state: "idle" }), "session-start");
     assert.strictEqual(
-      classifyGrokEvent({ event: "Notification", state: "notification", notificationType: "idle_prompt" }),
+      classifyGrokEvent({ event: "SessionEnd", state: "sleeping" }),
+      "session-end"
+    );
+    assert.strictEqual(
+      classifyGrokEvent({ event: "SessionStart", state: "idle" }),
+      "session-start"
+    );
+    assert.strictEqual(
+      classifyGrokEvent({
+        event: "Notification",
+        state: "notification",
+        notificationType: "idle_prompt",
+      }),
       "session-settle"
     );
-    assert.strictEqual(classifyGrokEvent({ event: "Notification", state: "notification" }), "housekeeping");
+    assert.strictEqual(
+      classifyGrokEvent({ event: "Notification", state: "notification" }),
+      "housekeeping"
+    );
     assert.strictEqual(classifyGrokEvent({ event: "StopCancelled", state: "idle" }), "correction");
   });
 
@@ -106,13 +122,19 @@ describe("Grok turn fence ordering", () => {
     start(fence, "B");
     terminal(fence, "B");
     let snapshot = fence.getSnapshot(SID);
-    assert.strictEqual(snapshot.tombstones.find((entry) => entry.turnId === "B").terminalEvent, "Stop");
+    assert.strictEqual(
+      snapshot.tombstones.find((entry) => entry.turnId === "B").terminalEvent,
+      "Stop"
+    );
 
     const correction = corrective(fence, "B");
     assert.strictEqual(correction.accept, true);
     assert.strictEqual(correction.reason, "corrective-terminal");
     snapshot = fence.getSnapshot(SID);
-    assert.strictEqual(snapshot.tombstones.find((entry) => entry.turnId === "B").terminalEvent, "StopCancelled");
+    assert.strictEqual(
+      snapshot.tombstones.find((entry) => entry.turnId === "B").terminalEvent,
+      "StopCancelled"
+    );
 
     const duplicate = corrective(fence, "B");
     assert.strictEqual(duplicate.accept, false);
@@ -272,7 +294,10 @@ describe("Grok turn fence ordering", () => {
   it("binds prompt-less tool work to the active turn without creating one", () => {
     const fence = createGrokTurnFence();
     // Before any UserPromptSubmit there is no active turn: drop, do not create.
-    assert.strictEqual(apply(fence, { sessionId: SID, event: "PreToolUse", state: "working" }).reason, "no-active-turn");
+    assert.strictEqual(
+      apply(fence, { sessionId: SID, event: "PreToolUse", state: "working" }).reason,
+      "no-active-turn"
+    );
     assert.strictEqual(fence.getSnapshot(SID), null);
 
     start(fence, "B");
@@ -340,7 +365,10 @@ describe("Grok turn fence ordering", () => {
     assert.strictEqual(late.reason, "session-start-after-activity");
     assert.strictEqual(fence.getSnapshot(SID).currentTurnId, "A");
     // Round 9 behavior is preserved: a prompt-less tool event still binds to A.
-    assert.strictEqual(apply(fence, { sessionId: SID, event: "PreToolUse", state: "working" }).reason, "work");
+    assert.strictEqual(
+      apply(fence, { sessionId: SID, event: "PreToolUse", state: "working" }).reason,
+      "work"
+    );
   });
 
   it("drops a late SessionStart after a terminal latch or settle", () => {
@@ -353,7 +381,12 @@ describe("Grok turn fence ordering", () => {
 
     const settled = createGrokTurnFence();
     start(settled, "A");
-    apply(settled, { sessionId: SID, event: "Notification", state: "notification", notificationType: "idle_prompt" });
+    apply(settled, {
+      sessionId: SID,
+      event: "Notification",
+      state: "notification",
+      notificationType: "idle_prompt",
+    });
     const afterSettle = apply(settled, { sessionId: SID, event: "SessionStart", state: "idle" });
     assert.strictEqual(afterSettle.accept, false);
     assert.strictEqual(afterSettle.reason, "session-start-after-activity");
@@ -363,7 +396,10 @@ describe("Grok turn fence ordering", () => {
     const fence = createGrokTurnFence();
     start(fence, "A");
     terminal(fence, "A");
-    assert.strictEqual(apply(fence, { sessionId: SID, event: "SessionEnd", state: "sleeping" }).accept, true);
+    assert.strictEqual(
+      apply(fence, { sessionId: SID, event: "SessionEnd", state: "sleeping" }).accept,
+      true
+    );
     assert.strictEqual(fence.getSnapshot(SID), null);
     const restart = apply(fence, { sessionId: SID, event: "SessionStart", state: "idle" });
     assert.strictEqual(restart.accept, true);
@@ -387,7 +423,11 @@ describe("Grok turn fence ordering", () => {
   it("drops turn-terminal reports that carry no promptId", () => {
     const fence = createGrokTurnFence();
     start(fence, "B");
-    for (const [event, state] of [["Stop", "attention"], ["StopFailure", "error"], ["StopCancelled", "idle"]]) {
+    for (const [event, state] of [
+      ["Stop", "attention"],
+      ["StopFailure", "error"],
+      ["StopCancelled", "idle"],
+    ]) {
       const dropped = apply(fence, { sessionId: SID, event, state });
       assert.strictEqual(dropped.accept, false, event);
       assert.strictEqual(dropped.reason, "missing-prompt-id", event);
@@ -399,29 +439,57 @@ describe("Grok turn fence ordering", () => {
     const fence = createGrokTurnFence({ maxSessions: 2, maxTombstones: 2 });
     start(fence, "a");
     for (const sid of ["s1", "s2", "s3"]) {
-      apply(fence, { sessionId: `grok-build:${sid}`, event: "UserPromptSubmit", state: "thinking", promptId: "t" });
+      apply(fence, {
+        sessionId: `grok-build:${sid}`,
+        event: "UserPromptSubmit",
+        state: "thinking",
+        promptId: "t",
+      });
     }
     assert.ok(fence.size <= 2);
     for (const sid of ["s1", "s2", "s3", "s4"]) {
-      apply(fence, { sessionId: `grok-build:${sid}`, event: "Stop", state: "attention", promptId: "t" });
+      apply(fence, {
+        sessionId: `grok-build:${sid}`,
+        event: "Stop",
+        state: "attention",
+        promptId: "t",
+      });
     }
     assert.ok(fence.tombstoneSize <= 2);
   });
 
   it("does not commit fence records until commit() is called", () => {
     const fence = createGrokTurnFence();
-    const startDecision = fence.assess({ sessionId: SID, event: "UserPromptSubmit", state: "thinking", promptId: "A" });
+    const startDecision = fence.assess({
+      sessionId: SID,
+      event: "UserPromptSubmit",
+      state: "thinking",
+      promptId: "A",
+    });
     assert.strictEqual(fence.getSnapshot(SID), null);
     startDecision.commit();
     assert.strictEqual(fence.getSnapshot(SID).currentTurnId, "A");
 
-    const terminalDecision = fence.assess({ sessionId: SID, event: "Stop", state: "attention", promptId: "A" });
+    const terminalDecision = fence.assess({
+      sessionId: SID,
+      event: "Stop",
+      state: "attention",
+      promptId: "A",
+    });
     assert.strictEqual(terminalDecision.accept, true);
     assert.strictEqual(fence.getSnapshot(SID).currentTurnId, "A");
-    const retry = fence.assess({ sessionId: SID, event: "Stop", state: "attention", promptId: "A" });
+    const retry = fence.assess({
+      sessionId: SID,
+      event: "Stop",
+      state: "attention",
+      promptId: "A",
+    });
     assert.strictEqual(retry.accept, true);
     retry.commit();
-    assert.strictEqual(fence.assess({ sessionId: SID, event: "Stop", state: "attention", promptId: "A" }).accept, false);
+    assert.strictEqual(
+      fence.assess({ sessionId: SID, event: "Stop", state: "attention", promptId: "A" }).accept,
+      false
+    );
   });
 
   it("clears a single session and the whole fence", () => {

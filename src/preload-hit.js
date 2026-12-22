@@ -11,7 +11,7 @@ function readHitThemeConfig() {
       if (fromMain != null) return fromMain;
     } catch {}
   }
-  const hitThemeArg = process.argv.find(a => a.startsWith("--hit-theme-config="));
+  const hitThemeArg = process.argv.find((a) => a.startsWith("--hit-theme-config="));
   if (!hitThemeArg) return null;
   try {
     return JSON.parse(hitThemeArg.slice("--hit-theme-config=".length));
@@ -24,7 +24,7 @@ const hitThemeConfig = readHitThemeConfig();
 
 // Parse platform from additionalArguments so hit-renderer can branch on
 // macOS-specific input semantics (Cmd vs Ctrl, Ctrl-click = right-click, etc.).
-const platformArg = process.argv.find(a => a.startsWith("--hit-platform="));
+const platformArg = process.argv.find((a) => a.startsWith("--hit-platform="));
 const platform = platformArg ? platformArg.slice("--hit-platform=".length) : process.platform;
 
 contextBridge.exposeInMainWorld("hitThemeConfig", hitThemeConfig);
@@ -47,7 +47,11 @@ contextBridge.exposeInMainWorld("hitAPI", {
   // webUtils.getPathForFile only accepts a File passed across the bridge.
   // Returns "" for non-filesystem Files (e.g. images dragged from a browser).
   getPathForFile: (file) => {
-    try { return webUtils.getPathForFile(file) || ""; } catch (_) { return ""; }
+    try {
+      return webUtils.getPathForFile(file) || "";
+    } catch (_) {
+      return "";
+    }
   },
   dropPaths: (paths) => ipcRenderer.send("pet-drop-paths", paths),
   onDropAccepted: (cb) => ipcRenderer.on("pet-drop-accepted", () => cb()),

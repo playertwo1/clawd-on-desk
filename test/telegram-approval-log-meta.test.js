@@ -3,23 +3,22 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
 
-const {
-  sanitizeTelegramApprovalLogMeta,
-} = require("../src/telegram-approval-log-meta");
-const {
-  sanitizeProxy,
-} = require("../src/telegram-fetch-transport");
+const { sanitizeTelegramApprovalLogMeta } = require("../src/telegram-approval-log-meta");
+const { sanitizeProxy } = require("../src/telegram-fetch-transport");
 
 test("keeps only stable terminal and proxy diagnostics", () => {
-  assert.deepEqual(sanitizeTelegramApprovalLogMeta({
-    outcome: "failed",
-    mode: "fixed_servers",
-    proxy: "SOCKS5",
-  }), {
-    outcome: "failed",
-    mode: "fixed_servers",
-    proxy: "SOCKS5",
-  });
+  assert.deepEqual(
+    sanitizeTelegramApprovalLogMeta({
+      outcome: "failed",
+      mode: "fixed_servers",
+      proxy: "SOCKS5",
+    }),
+    {
+      outcome: "failed",
+      mode: "fixed_servers",
+      proxy: "SOCKS5",
+    }
+  );
 });
 
 test("accepts the real compound output produced by sanitizeProxy", () => {
@@ -30,10 +29,7 @@ test("accepts the real compound output produced by sanitizeProxy", () => {
     ["", "UNKNOWN"],
   ]) {
     const producerOutput = sanitizeProxy(resolved);
-    assert.equal(
-      sanitizeTelegramApprovalLogMeta({ proxy: producerOutput }).proxy,
-      expected,
-    );
+    assert.equal(sanitizeTelegramApprovalLogMeta({ proxy: producerOutput }).proxy, expected);
   }
 });
 

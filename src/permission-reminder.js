@@ -117,20 +117,50 @@ function shellTokens(segment) {
       // Before anything else it is a literal backslash, so `"\\--"` is the two
       // characters \\-- and NOT the end-of-options marker: consuming it here
       // manufactured a `--` the shell never passes.
-      if (quote === '"' && ch === "\\" && i + 1 < segment.length && '$`"\\\n'.includes(segment[i + 1])) {
+      if (
+        quote === '"' &&
+        ch === "\\" &&
+        i + 1 < segment.length &&
+        '$`"\\\n'.includes(segment[i + 1])
+      ) {
         if (bareHead === null) bareHead = false;
-        cur += segment[++i]; started = true; bare = false; continue;
+        cur += segment[++i];
+        started = true;
+        bare = false;
+        continue;
       }
-      if (ch === quote) { quote = null; bare = false; continue; }
+      if (ch === quote) {
+        quote = null;
+        bare = false;
+        continue;
+      }
       if (bareHead === null) bareHead = false;
-      cur += ch; started = true; bare = false; continue;
+      cur += ch;
+      started = true;
+      bare = false;
+      continue;
     }
-    if (ch === "\\" && i + 1 < segment.length) { if (bareHead === null) bareHead = false; cur += segment[++i]; started = true; bare = false; continue; }
-    if (ch === '"' || ch === "'") { if (bareHead === null) bareHead = false; quote = ch; started = true; bare = false; continue; }
+    if (ch === "\\" && i + 1 < segment.length) {
+      if (bareHead === null) bareHead = false;
+      cur += segment[++i];
+      started = true;
+      bare = false;
+      continue;
+    }
+    if (ch === '"' || ch === "'") {
+      if (bareHead === null) bareHead = false;
+      quote = ch;
+      started = true;
+      bare = false;
+      continue;
+    }
     // Bash's default IFS is space, tab and newline. A carriage return is NOT a
     // word separator -- it stays inside the word -- so /\s/ split words the
     // shell would have kept together.
-    if (ch === " " || ch === "\t" || ch === "\n") { pushCurrent(); continue; }
+    if (ch === " " || ch === "\t" || ch === "\n") {
+      pushCurrent();
+      continue;
+    }
     // Redirection syntax is not an argv word. Split it even when it is attached
     // (`dist>out`, `2>/dev/null`, `&>>log`) so exception code can remove the
     // operator and its target without mistaking either for a flag or rm operand.
@@ -155,19 +185,31 @@ function shellTokens(segment) {
       }
 
       let op = ch;
-      if (ch === ">" && segment[i + 1] === ">") { op = ">>"; i++; }
-      else if (ch === ">" && segment[i + 1] === "|") { op = ">|"; i++; }
-      else if (ch === ">" && segment[i + 1] === "&") { op = ">&"; i++; }
-      else if (ch === "<" && segment[i + 1] === "<") {
+      if (ch === ">" && segment[i + 1] === ">") {
+        op = ">>";
+        i++;
+      } else if (ch === ">" && segment[i + 1] === "|") {
+        op = ">|";
+        i++;
+      } else if (ch === ">" && segment[i + 1] === "&") {
+        op = ">&";
+        i++;
+      } else if (ch === "<" && segment[i + 1] === "<") {
         op = segment[i + 2] === "<" ? "<<<" : "<<";
         i += op.length - 1;
-      } else if (ch === "<" && segment[i + 1] === "&") { op = "<&"; i++; }
-      else if (ch === "<" && segment[i + 1] === ">") { op = "<>"; i++; }
+      } else if (ch === "<" && segment[i + 1] === "&") {
+        op = "<&";
+        i++;
+      } else if (ch === "<" && segment[i + 1] === ">") {
+        op = "<>";
+        i++;
+      }
       tokens.push({ value: prefix + op, bare: true, bareHead: true, redirection: true });
       continue;
     }
     if (bareHead === null) bareHead = true;
-    cur += ch; started = true;
+    cur += ch;
+    started = true;
   }
   pushCurrent();
   return tokens;
@@ -198,10 +240,11 @@ function commandTokens(segment) {
   for (let i = 0; i < tokens.length; i++) {
     if (tokens[i].redirection || (tokens[i].bare && REDIRECTION_OP.test(tokens[i].value))) {
       if (
-        i + 1 >= tokens.length
-        || tokens[i + 1].redirection
-        || (tokens[i + 1].bare && REDIRECTION_OP.test(tokens[i + 1].value))
-      ) return null;
+        i + 1 >= tokens.length ||
+        tokens[i + 1].redirection ||
+        (tokens[i + 1].bare && REDIRECTION_OP.test(tokens[i + 1].value))
+      )
+        return null;
       i++;
       continue;
     }
@@ -232,26 +275,113 @@ function optionTokens(segment) {
 
 const OPTION_SPECS = Object.freeze({
   npmPublish: Object.freeze({
-    longBoolean: new Set(["--dry-run", "--help", "--json", "--provenance", "--ignore-scripts", "--foreground-scripts", "--workspaces", "--include-workspace-root"]),
-    longValue: new Set(["--otp", "--tag", "--workspace", "--registry", "--access", "--userconfig", "--loglevel", "--cache", "--provenance-file"]),
+    longBoolean: new Set([
+      "--dry-run",
+      "--help",
+      "--json",
+      "--provenance",
+      "--ignore-scripts",
+      "--foreground-scripts",
+      "--workspaces",
+      "--include-workspace-root",
+    ]),
+    longValue: new Set([
+      "--otp",
+      "--tag",
+      "--workspace",
+      "--registry",
+      "--access",
+      "--userconfig",
+      "--loglevel",
+      "--cache",
+      "--provenance-file",
+    ]),
     shortBoolean: new Set([]),
     shortValue: new Set(["w"]),
   }),
   cargoPublish: Object.freeze({
-    longBoolean: new Set(["--dry-run", "--help", "--allow-dirty", "--no-verify", "--locked", "--offline", "--frozen"]),
-    longValue: new Set(["--token", "--registry", "--index", "--target", "--manifest-path", "--package", "--jobs", "--features", "--config"]),
+    longBoolean: new Set([
+      "--dry-run",
+      "--help",
+      "--allow-dirty",
+      "--no-verify",
+      "--locked",
+      "--offline",
+      "--frozen",
+    ]),
+    longValue: new Set([
+      "--token",
+      "--registry",
+      "--index",
+      "--target",
+      "--manifest-path",
+      "--package",
+      "--jobs",
+      "--features",
+      "--config",
+    ]),
     shortBoolean: new Set(["q", "v"]),
     shortValue: new Set(["p", "j", "F"]),
   }),
   kubectlDelete: Object.freeze({
-    longBoolean: new Set(["--dry-run", "--help", "--all", "--force", "--ignore-not-found", "--now", "--wait"]),
-    longValue: new Set(["--filename", "--namespace", "--selector", "--field-selector", "--output", "--grace-period", "--timeout", "--cascade", "--context", "--cluster", "--user", "--request-timeout", "--raw"]),
+    longBoolean: new Set([
+      "--dry-run",
+      "--help",
+      "--all",
+      "--force",
+      "--ignore-not-found",
+      "--now",
+      "--wait",
+    ]),
+    longValue: new Set([
+      "--filename",
+      "--namespace",
+      "--selector",
+      "--field-selector",
+      "--output",
+      "--grace-period",
+      "--timeout",
+      "--cascade",
+      "--context",
+      "--cluster",
+      "--user",
+      "--request-timeout",
+      "--raw",
+    ]),
     shortBoolean: new Set([]),
     shortValue: new Set(["f", "n", "l", "o"]),
   }),
   gitPush: Object.freeze({
-    longBoolean: new Set(["--dry-run", "--help", "--force", "--force-with-lease", "--force-if-includes", "--delete", "--atomic", "--follow-tags", "--mirror", "--all", "--tags", "--prune", "--porcelain", "--quiet", "--verbose", "--set-upstream", "--no-verify", "--signed", "--ipv4", "--ipv6", "--progress"]),
-    longValue: new Set(["--repo", "--exec", "--receive-pack", "--push-option", "--recurse-submodules"]),
+    longBoolean: new Set([
+      "--dry-run",
+      "--help",
+      "--force",
+      "--force-with-lease",
+      "--force-if-includes",
+      "--delete",
+      "--atomic",
+      "--follow-tags",
+      "--mirror",
+      "--all",
+      "--tags",
+      "--prune",
+      "--porcelain",
+      "--quiet",
+      "--verbose",
+      "--set-upstream",
+      "--no-verify",
+      "--signed",
+      "--ipv4",
+      "--ipv6",
+      "--progress",
+    ]),
+    longValue: new Set([
+      "--repo",
+      "--exec",
+      "--receive-pack",
+      "--push-option",
+      "--recurse-submodules",
+    ]),
     shortBoolean: new Set(["f", "u", "n", "q", "v", "4", "6"]),
     shortValue: new Set(["o"]),
   }),
@@ -271,7 +401,8 @@ function reviewedInvocation(segment, commands, subcommand, spec) {
   const options = optionTokens(segment);
   if (!options) return null;
   const tokens = options.tokens;
-  if (tokens.length < 2 || !commands.has(tokens[0].value) || tokens[1].value !== subcommand) return null;
+  if (tokens.length < 2 || !commands.has(tokens[0].value) || tokens[1].value !== subcommand)
+    return null;
 
   const flags = [];
   let ambiguous = false;
@@ -364,11 +495,9 @@ function hasForceWithLease(tokens) {
   return tokens.some((t) => /^--force-with-lease(=.*)?$/.test(t));
 }
 function hasPlainForce(tokens) {
-  return tokens.some((t) => (
-    t === "--force"
-    || t === "-f"
-    || /^-[A-Za-z0-9]*f[A-Za-z0-9]*$/.test(t)
-  ));
+  return tokens.some(
+    (t) => t === "--force" || t === "-f" || /^-[A-Za-z0-9]*f[A-Za-z0-9]*$/.test(t)
+  );
 }
 
 // Directories whose contents are reproducible by a build or an install. Deleting
@@ -438,9 +567,8 @@ function joinArgvBoundedResult(parts, max) {
       if (out.length >= max) return { text: out.slice(0, max), truncated: true };
       out += " ";
       if (out.length >= max) {
-        const exactEmptyTail = i === parts.length - 1
-          && typeof parts[i] === "string"
-          && parts[i].length === 0;
+        const exactEmptyTail =
+          i === parts.length - 1 && typeof parts[i] === "string" && parts[i].length === 0;
         return { text: out.slice(0, max), truncated: !exactEmptyTail };
       }
     }
@@ -645,11 +773,12 @@ function documentedException(match) {
     const granting = grantingFlags(gitPush);
     const optionValues = gitPush ? gitPush.flags.map((flag) => flag.value) : [];
     if (
-      gitPush
-      && !gitPush.ambiguous
-      && hasForceWithLease(granting)
-      && !hasPlainForce(optionValues)
-    ) return "force-with-lease";
+      gitPush &&
+      !gitPush.ambiguous &&
+      hasForceWithLease(granting) &&
+      !hasPlainForce(optionValues)
+    )
+      return "force-with-lease";
   }
   if (match.tag === "file-delete" && deletesOnlyDisposablePaths(segment)) {
     return "disposable-path";
@@ -698,7 +827,12 @@ function evaluatePermissionReminder(toolName, rawInput) {
 
 /** True only for a stamped evaluation that asks for a human. */
 function reminderHolds(evaluation) {
-  return !!(evaluation && evaluation.hold === true && typeof evaluation.tag === "string" && evaluation.tag);
+  return !!(
+    evaluation &&
+    evaluation.hold === true &&
+    typeof evaluation.tag === "string" &&
+    evaluation.tag
+  );
 }
 
 /**

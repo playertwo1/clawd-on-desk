@@ -62,23 +62,96 @@ test("Windows editor fallback executes unique-window, ambiguity and cache bounda
 }, async (t) => {
   const focus = require("../src/focus")({});
   const { makeFocusCmd, PS_FOCUS_ADDTYPE, normalizeFocusResultPayload } = focus.__test;
-  const resultWriter = PS_FOCUS_ADDTYPE.slice(PS_FOCUS_ADDTYPE.indexOf("function Write-ClawdFocusResult"));
+  const resultWriter = PS_FOCUS_ADDTYPE.slice(
+    PS_FOCUS_ADDTYPE.indexOf("function Write-ClawdFocusResult")
+  );
   const cases = [];
   for (const editor of ["Cursor", "Code"]) {
     cases.push(
-      { editor, name: "unique project title wins", cwd: ["repo"], titles: [101], windows: [101, 202], reason: "editor-parent-title-match", target: 101, cache: true, confirmed: true },
-      { editor, name: "ambiguous project title stays blocked", cwd: ["repo"], titles: [101, 202], windows: [101], reason: "editor-parent-title-ambiguous" },
-      { editor, name: "mismatched title raises unique PID window", cwd: ["repo"], windows: [101], reason: "editor-parent-pid-window", target: 101, enumerates: true },
-      { editor, name: "failed foreground activation stays unconfirmed", cwd: ["repo"], windows: [101], reason: "editor-parent-pid-window", target: 101, enumerates: true, focusSucceeds: false },
-      { editor, name: "mismatched title with multiple windows stays blocked", cwd: ["repo"], windows: [101, 202], reason: "editor-parent-pid-window-ambiguous", enumerates: true },
-      { editor, name: "mismatched title with no visible window ignores main handle", cwd: ["repo"], windows: [], reason: "editor-parent-no-title-match", enumerates: true },
-      { editor, name: "missing cwd raises unique PID window", cwd: [], windows: [101], reason: "editor-parent-pid-window-no-title", target: 101, enumerates: true },
-      { editor, name: "missing cwd with multiple windows stays blocked", cwd: [], windows: [101, 202], reason: "editor-parent-pid-window-ambiguous-no-title", enumerates: true },
-      { editor, name: "missing cwd with no visible window ignores main handle", cwd: [], windows: [], reason: "editor-parent-no-title", enumerates: true },
+      {
+        editor,
+        name: "unique project title wins",
+        cwd: ["repo"],
+        titles: [101],
+        windows: [101, 202],
+        reason: "editor-parent-title-match",
+        target: 101,
+        cache: true,
+        confirmed: true,
+      },
+      {
+        editor,
+        name: "ambiguous project title stays blocked",
+        cwd: ["repo"],
+        titles: [101, 202],
+        windows: [101],
+        reason: "editor-parent-title-ambiguous",
+      },
+      {
+        editor,
+        name: "mismatched title raises unique PID window",
+        cwd: ["repo"],
+        windows: [101],
+        reason: "editor-parent-pid-window",
+        target: 101,
+        enumerates: true,
+      },
+      {
+        editor,
+        name: "failed foreground activation stays unconfirmed",
+        cwd: ["repo"],
+        windows: [101],
+        reason: "editor-parent-pid-window",
+        target: 101,
+        enumerates: true,
+        focusSucceeds: false,
+      },
+      {
+        editor,
+        name: "mismatched title with multiple windows stays blocked",
+        cwd: ["repo"],
+        windows: [101, 202],
+        reason: "editor-parent-pid-window-ambiguous",
+        enumerates: true,
+      },
+      {
+        editor,
+        name: "mismatched title with no visible window ignores main handle",
+        cwd: ["repo"],
+        windows: [],
+        reason: "editor-parent-no-title-match",
+        enumerates: true,
+      },
+      {
+        editor,
+        name: "missing cwd raises unique PID window",
+        cwd: [],
+        windows: [101],
+        reason: "editor-parent-pid-window-no-title",
+        target: 101,
+        enumerates: true,
+      },
+      {
+        editor,
+        name: "missing cwd with multiple windows stays blocked",
+        cwd: [],
+        windows: [101, 202],
+        reason: "editor-parent-pid-window-ambiguous-no-title",
+        enumerates: true,
+      },
+      {
+        editor,
+        name: "missing cwd with no visible window ignores main handle",
+        cwd: [],
+        windows: [],
+        reason: "editor-parent-no-title",
+        enumerates: true,
+      }
     );
   }
   const handles = (values = []) => `@(${values.map((n) => `[IntPtr]${n}`).join(",")})`;
-  const scripts = cases.map((c, i) => `
+  const scripts = cases.map(
+    (c, i) => `
 [WinFocus]::Focused.Clear()
 [WinFocus]::EnumeratedPids.Clear()
 [WinFocus]::TitleWindows = ${handles(c.titles)}
@@ -92,15 +165,26 @@ ${makeFocusCmd(1234, c.cwd, "fixture-session", null, `case-${i}`)}
     enumeratedPids = @([WinFocus]::EnumeratedPids.ToArray())
     cached = $global:ClawdFocusWindowCache.ContainsKey('fixture-session')
 } | ConvertTo-Json -Compress
-`);
+`
+  );
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-editor-focus-"));
   const scriptPath = path.join(dir, "fixture.ps1");
   let output;
   try {
-    fs.writeFileSync(scriptPath, `\uFEFF${fixture}\n${resultWriter}\n${scripts.join("\n")}`, "utf8");
-    output = execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath], {
-      encoding: "utf8", windowsHide: true, timeout: 30000,
-    });
+    fs.writeFileSync(
+      scriptPath,
+      `\uFEFF${fixture}\n${resultWriter}\n${scripts.join("\n")}`,
+      "utf8"
+    );
+    output = execFileSync(
+      "powershell.exe",
+      ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath],
+      {
+        encoding: "utf8",
+        windowsHide: true,
+        timeout: 30000,
+      }
+    );
   } finally {
     fs.unlinkSync(scriptPath);
     fs.rmdirSync(dir);

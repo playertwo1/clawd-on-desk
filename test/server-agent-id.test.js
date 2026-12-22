@@ -66,9 +66,15 @@ describe("resolveHookAgentId", () => {
       rejected: true,
       rawAgentId: id,
     });
-    assert.strictEqual(resolveHookAgentId({ agent_id: "custom-forged-0123456789ab" }, {
-      customAgentIds: [id],
-    }).source, "rejected-custom");
+    assert.strictEqual(
+      resolveHookAgentId(
+        { agent_id: "custom-forged-0123456789ab" },
+        {
+          customAgentIds: [id],
+        }
+      ).source,
+      "rejected-custom"
+    );
   });
 
   it("rejects malformed custom namespace ids before hook_source fallback", () => {
@@ -108,10 +114,16 @@ describe("resolveHookAgentId", () => {
   });
 
   it("uses the shared bounded normalizer for subagent ids and types", () => {
-    assert.strictEqual(normalizeSubagentMetadata(` ${SUBAGENT_UUID} `, MAX_SUBAGENT_ID_LENGTH), SUBAGENT_UUID);
+    assert.strictEqual(
+      normalizeSubagentMetadata(` ${SUBAGENT_UUID} `, MAX_SUBAGENT_ID_LENGTH),
+      SUBAGENT_UUID
+    );
     assert.strictEqual(normalizeSubagentMetadata("reviewer", MAX_SUBAGENT_TYPE_LENGTH), "reviewer");
     assert.strictEqual(normalizeSubagentMetadata(`x${"\n"}y`, MAX_SUBAGENT_ID_LENGTH), null);
-    assert.strictEqual(normalizeSubagentMetadata("x".repeat(MAX_SUBAGENT_ID_LENGTH + 1), MAX_SUBAGENT_ID_LENGTH), null);
+    assert.strictEqual(
+      normalizeSubagentMetadata("x".repeat(MAX_SUBAGENT_ID_LENGTH + 1), MAX_SUBAGENT_ID_LENGTH),
+      null
+    );
 
     const overlong = "x".repeat(MAX_SUBAGENT_ID_LENGTH + 1);
     assert.deepStrictEqual(resolveHookAgentId({ agent_id: overlong }), {
@@ -139,7 +151,12 @@ describe("resolveHookAgentId", () => {
   });
 
   it("defaults to claude-code when nothing identifies the agent", () => {
-    for (const data of [{}, { agent_id: "" }, { agent_id: 42 }, { hook_source: "unknown-source" }]) {
+    for (const data of [
+      {},
+      { agent_id: "" },
+      { agent_id: 42 },
+      { hook_source: "unknown-source" },
+    ]) {
       assert.deepStrictEqual(resolveHookAgentId(data), {
         agentId: DEFAULT_HOOK_AGENT_ID,
         source: "default",

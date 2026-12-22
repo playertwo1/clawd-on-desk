@@ -12,8 +12,9 @@ function computeThemeAnchorRect(theme, bounds, options = {}) {
   const box = options.box || theme.updateBubbleAnchorBox || getThemeMarginBox(theme);
   if (!box) return null;
 
-  const file = options.file
-    || (theme.states && Array.isArray(theme.states.idle) ? theme.states.idle[0] : null);
+  const file =
+    options.file ||
+    (theme.states && Array.isArray(theme.states.idle) ? theme.states.idle[0] : null);
   if (!file) return null;
 
   const state = options.state || "idle";
@@ -104,7 +105,13 @@ function getCappedOffRubberBandTop(topMargin, heightPx, rubberBandY) {
   return Math.min(topMargin + rubberBandY, topCap);
 }
 
-function getLooseDragMargins({ width, height, visibleMargins, allowEdgePinning, bottomInset } = {}) {
+function getLooseDragMargins({
+  width,
+  height,
+  visibleMargins,
+  allowEdgePinning,
+  bottomInset,
+} = {}) {
   const marginX = Number.isFinite(width) ? Math.round(width * 0.25) : 0;
   const rubberBandY = Number.isFinite(height) ? Math.round(height * 0.25) : 0;
   const margins = visibleMargins || {};

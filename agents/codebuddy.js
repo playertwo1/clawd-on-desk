@@ -19,15 +19,15 @@ module.exports = {
   eventSource: "hook",
   // PascalCase event names — identical to Claude Code hook system
   eventMap: {
-    SessionStart:     "idle",
-    SessionEnd:       "sleeping",
+    SessionStart: "idle",
+    SessionEnd: "sleeping",
     UserPromptSubmit: "thinking",
-    PreToolUse:       "working",
-    PostToolUse:      "working",
-    Stop:             "attention",
-    PermissionRequest:"notification",
-    Notification:     "notification",
-    PreCompact:       "sweeping",
+    PreToolUse: "working",
+    PostToolUse: "working",
+    Stop: "attention",
+    PermissionRequest: "notification",
+    Notification: "notification",
+    PreCompact: "sweeping",
   },
   capabilities: {
     httpHook: true,

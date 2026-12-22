@@ -44,7 +44,10 @@ describe("official theme preview", () => {
     const first = await preview.ensurePreviewFile({ entry, userDataDir: tmp, net });
     assert.strictEqual(first.cached, false);
     assert.deepStrictEqual(fs.readFileSync(first.path), body);
-    assert.deepStrictEqual(net.requests[0].options, preview.buildPreviewRequestOptions(entry.preview.url));
+    assert.deepStrictEqual(
+      net.requests[0].options,
+      preview.buildPreviewRequestOptions(entry.preview.url)
+    );
 
     const second = await preview.ensurePreviewFile({ entry, userDataDir: tmp, net });
     assert.strictEqual(second.cached, true);
@@ -65,7 +68,7 @@ describe("official theme preview", () => {
 
     await assert.rejects(
       preview.ensurePreviewFile({ entry, userDataDir: tmp, net }),
-      (err) => err && err.code === preview.PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY,
+      (err) => err && err.code === preview.PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY
     );
     const dir = preview.previewCacheDir(tmp);
     assert.deepStrictEqual(fs.existsSync(dir) ? fs.readdirSync(dir) : [], []);
@@ -81,7 +84,7 @@ describe("official theme preview", () => {
 
     await assert.rejects(
       preview.ensurePreviewFile({ entry, userDataDir: tmp, net }),
-      (err) => err && err.code === preview.PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+      (err) => err && err.code === preview.PREVIEW_ERROR_CODES.PREVIEW_FAILED
     );
     assert.strictEqual(net.requests[0].followedRedirects || 0, 0);
   });

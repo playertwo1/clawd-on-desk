@@ -79,7 +79,14 @@ function loadXcbBindings(koffi) {
     connect: xcb.func("xcb_connect", "void *", ["str", "int *"]),
     hasError: xcb.func("xcb_connection_has_error", "int", ["void *"]),
     changePropertyChecked: xcb.func("xcb_change_property_checked", VoidCookie, [
-      "void *", "uint8_t", "uint32_t", "uint32_t", "uint32_t", "uint8_t", "uint32_t", "void *",
+      "void *",
+      "uint8_t",
+      "uint32_t",
+      "uint32_t",
+      "uint32_t",
+      "uint8_t",
+      "uint32_t",
+      "void *",
     ]),
     requestCheck: xcb.func("xcb_request_check", "void *", ["void *", VoidCookie]),
     // xcb_generic_error_t: response_type, error_code, ...
@@ -91,12 +98,13 @@ function loadXcbBindings(koffi) {
 
 function createLinuxX11InputHint(options = {}) {
   const enabled = !!options.isLinuxX11;
-  const displayName = typeof options.displayName === "string" && options.displayName
-    ? options.displayName
-    : null;
+  const displayName =
+    typeof options.displayName === "string" && options.displayName ? options.displayName : null;
   const onError = typeof options.onError === "function" ? options.onError : () => {};
   const reportError = (error) => {
-    try { onError(error); } catch {}
+    try {
+      onError(error);
+    } catch {}
   };
 
   let bindings = options.bindings || null;
@@ -134,7 +142,9 @@ function createLinuxX11InputHint(options = {}) {
       }
       const connectionError = bindings.hasError(connection);
       if (connectionError) {
-        reportError(new Error(`X11 connection failed (xcb_connection_has_error ${connectionError})`));
+        reportError(
+          new Error(`X11 connection failed (xcb_connection_has_error ${connectionError})`)
+        );
         return false;
       }
       const cookie = bindings.changePropertyChecked(
@@ -145,7 +155,7 @@ function createLinuxX11InputHint(options = {}) {
         XA_WM_HINTS,
         32,
         WM_HINTS_FIELD_COUNT,
-        encodeNoInputWmHints(),
+        encodeNoInputWmHints()
       );
       // Round trip, so a refused write is reported here instead of being
       // dropped along with the connection.
@@ -166,7 +176,11 @@ function createLinuxX11InputHint(options = {}) {
       return false;
     } finally {
       if (connection) {
-        try { bindings.disconnect(connection); } catch (error) { reportError(error); }
+        try {
+          bindings.disconnect(connection);
+        } catch (error) {
+          reportError(error);
+        }
       }
     }
   }

@@ -48,19 +48,25 @@ function isPidCommPs(cmd, args) {
 }
 
 function isSystemEventsFrontmost(cmd, args) {
-  return cmd === "osascript"
-    && args.some((a) => typeof a === "string" && a.includes("System Events") && a.includes("unix id"));
+  return (
+    cmd === "osascript" &&
+    args.some((a) => typeof a === "string" && a.includes("System Events") && a.includes("unix id"))
+  );
 }
 
 function isOpenAppBundle(call) {
-  return call.cmd === "/usr/bin/open"
-    && call.args.some((a) => typeof a === "string" && a.endsWith(".app"));
+  return (
+    call.cmd === "/usr/bin/open" &&
+    call.args.some((a) => typeof a === "string" && a.endsWith(".app"))
+  );
 }
 
 describe("macOS generic focus via open <bundle> (#465)", () => {
   it("extractMacAppBundlePath picks the outermost bundle and rejects non-bundles", () => {
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; }
+      if (typeof opts === "function") {
+        cb = opts;
+      }
       if (cb) cb(null, "", "");
     });
     const { __test } = initFocus({});
@@ -84,17 +90,24 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
   it("opens the app bundle resolved from the pid candidates and skips System Events", (t, done) => {
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args], opts });
       if (isPidCommPs(cmd, args)) {
-        if (cb) cb(null, [
-          "31413 claude",
-          "30713 /bin/zsh",
-          `28428 ${VSCODE_HELPER_COMM}`,
-        ].join("\n") + "\n", "");
+        if (cb)
+          cb(
+            null,
+            ["31413 claude", "30713 /bin/zsh", `28428 ${VSCODE_HELPER_COMM}`].join("\n") + "\n",
+            ""
+          );
         return;
       }
-      if (cmd === "ps") { if (cb) cb(null, "/bin/zsh\n", ""); return; }
+      if (cmd === "ps") {
+        if (cb) cb(null, "/bin/zsh\n", "");
+        return;
+      }
       if (cb) cb(null, "", "");
     });
 
@@ -103,11 +116,15 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
 
     setTimeout(() => {
       cleanup();
-      const openCall = calls.find((c) =>
-        c.cmd === "/usr/bin/open" && c.args.includes("/Applications/Visual Studio Code.app"));
+      const openCall = calls.find(
+        (c) => c.cmd === "/usr/bin/open" && c.args.includes("/Applications/Visual Studio Code.app")
+      );
       assert.ok(openCall, "Should activate via /usr/bin/open with the outer .app bundle");
       const frontmostCall = calls.find((c) => isSystemEventsFrontmost(c.cmd, c.args));
-      assert.ok(!frontmostCall, "Should not run the System Events frontmost script when open succeeds");
+      assert.ok(
+        !frontmostCall,
+        "Should not run the System Events frontmost script when open succeeds"
+      );
       done();
     }, 100);
   });
@@ -115,13 +132,19 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
   it("falls back to System Events with the consent timeout when no candidate is in a bundle", (t, done) => {
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args], opts });
       if (isPidCommPs(cmd, args)) {
         if (cb) cb(null, "4242 /opt/homebrew/bin/wezterm-gui\n", "");
         return;
       }
-      if (cmd === "ps") { if (cb) cb(null, "/opt/homebrew/bin/wezterm-gui\n", ""); return; }
+      if (cmd === "ps") {
+        if (cb) cb(null, "/opt/homebrew/bin/wezterm-gui\n", "");
+        return;
+      }
       if (cb) cb(null, "", "");
     });
 
@@ -132,8 +155,11 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
       cleanup();
       const frontmostCall = calls.find((c) => isSystemEventsFrontmost(c.cmd, c.args));
       assert.ok(frontmostCall, "Should fall back to the System Events frontmost script");
-      assert.strictEqual(frontmostCall.opts.timeout, 15000,
-        "Fallback script must outlive the Automation consent dialog");
+      assert.strictEqual(
+        frontmostCall.opts.timeout,
+        15000,
+        "Fallback script must outlive the Automation consent dialog"
+      );
       assert.ok(!calls.some(isOpenAppBundle), "Should not open any .app bundle");
       done();
     }, 100);
@@ -142,7 +168,10 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
   it("falls back to System Events when open fails", (t, done) => {
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args], opts });
       if (isPidCommPs(cmd, args)) {
         if (cb) cb(null, `28428 ${VSCODE_HELPER_COMM}\n`, "");
@@ -152,7 +181,10 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
         if (cb) cb(Object.assign(new Error("open failed"), { code: 1 }), "", "");
         return;
       }
-      if (cmd === "ps") { if (cb) cb(null, "/bin/zsh\n", ""); return; }
+      if (cmd === "ps") {
+        if (cb) cb(null, "/bin/zsh\n", "");
+        return;
+      }
       if (cb) cb(null, "", "");
     });
 
@@ -163,7 +195,10 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
       cleanup();
       assert.ok(calls.some(isOpenAppBundle), "Should attempt /usr/bin/open first");
       const frontmostCall = calls.find((c) => isSystemEventsFrontmost(c.cmd, c.args));
-      assert.ok(frontmostCall, "Should fall back to the System Events frontmost script after open fails");
+      assert.ok(
+        frontmostCall,
+        "Should fall back to the System Events frontmost script after open fails"
+      );
       done();
     }, 100);
   });
@@ -171,7 +206,10 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
   it("runs the iTerm tab script alongside open when the source is iTerm2", (t, done) => {
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args], opts });
       if (isPidCommPs(cmd, args)) {
         if (cb) cb(null, "4242 /Applications/iTerm.app/Contents/MacOS/iTerm2\n", "");
@@ -195,15 +233,26 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
     // The iTerm tab script fires on a 400ms delay — wait past it.
     setTimeout(() => {
       cleanup();
-      const openCall = calls.find((c) =>
-        c.cmd === "/usr/bin/open" && c.args.includes("/Applications/iTerm.app"));
+      const openCall = calls.find(
+        (c) => c.cmd === "/usr/bin/open" && c.args.includes("/Applications/iTerm.app")
+      );
       assert.ok(openCall, "Should activate iTerm via /usr/bin/open (restores minimized windows)");
-      const itermTabCall = calls.find((c) =>
-        c.cmd === "osascript"
-        && c.args.some((a) => typeof a === "string" && a.includes('tell application "iTerm2"') && a.includes("select t")));
+      const itermTabCall = calls.find(
+        (c) =>
+          c.cmd === "osascript" &&
+          c.args.some(
+            (a) =>
+              typeof a === "string" &&
+              a.includes('tell application "iTerm2"') &&
+              a.includes("select t")
+          )
+      );
       assert.ok(itermTabCall, "Specialized iTerm tab selection should still run alongside open");
       const frontmostCall = calls.find((c) => isSystemEventsFrontmost(c.cmd, c.args));
-      assert.ok(!frontmostCall, "Should not run the System Events frontmost script when open succeeds");
+      assert.ok(
+        !frontmostCall,
+        "Should not run the System Events frontmost script when open succeeds"
+      );
       done();
     }, 700);
   });
@@ -211,18 +260,25 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
   it("logs automation-denied when the System Events fallback hits TCC -1743", (t, done) => {
     const logs = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       if (isPidCommPs(cmd, args)) {
         if (cb) cb(null, "4242 /opt/homebrew/bin/wezterm-gui\n", "");
         return;
       }
-      if (cmd === "ps") { if (cb) cb(null, "/opt/homebrew/bin/wezterm-gui\n", ""); return; }
+      if (cmd === "ps") {
+        if (cb) cb(null, "/opt/homebrew/bin/wezterm-gui\n", "");
+        return;
+      }
       if (isSystemEventsFrontmost(cmd, args)) {
-        if (cb) cb(
-          Object.assign(new Error("osascript exited 1"), { code: 1 }),
-          "",
-          "execution error: Not authorized to send Apple events to System Events. (-1743)"
-        );
+        if (cb)
+          cb(
+            Object.assign(new Error("osascript exited 1"), { code: 1 }),
+            "",
+            "execution error: Not authorized to send Apple events to System Events. (-1743)"
+          );
         return;
       }
       if (cb) cb(null, "", "");
@@ -233,7 +289,9 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
 
     setTimeout(() => {
       cleanup();
-      const denied = logs.find((l) => l.includes("branch=mac-frontmost") && l.includes("reason=automation-denied"));
+      const denied = logs.find(
+        (l) => l.includes("branch=mac-frontmost") && l.includes("reason=automation-denied")
+      );
       assert.ok(denied, `focus log should record automation-denied, got: ${JSON.stringify(logs)}`);
       done();
     }, 100);
@@ -243,13 +301,19 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
     const logs = [];
     let frontmostScript = null;
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       // A herdr server re-parented to launchd and the shells under it: no bundle.
       if (isPidCommPs(cmd, args)) {
         if (cb) cb(null, "1316 herdr\n36493 claude\n21588 -zsh\n", "");
         return;
       }
-      if (cmd === "ps") { if (cb) cb(null, "herdr\n", ""); return; }
+      if (cmd === "ps") {
+        if (cb) cb(null, "herdr\n", "");
+        return;
+      }
       if (isSystemEventsFrontmost(cmd, args)) {
         frontmostScript = args.find((a) => typeof a === "string" && a.includes("System Events"));
         if (cb) cb(null, "no-gui-process\n", "");
@@ -263,13 +327,19 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
 
     setTimeout(() => {
       cleanup();
-      assert.ok(frontmostScript && frontmostScript.includes('return "no-gui-process"'),
-        "the System Events script must report a miss instead of falling through silently");
-      const miss = logs.find((l) => l.includes("branch=mac-frontmost") && l.includes("reason=no-gui-process"));
+      assert.ok(
+        frontmostScript && frontmostScript.includes('return "no-gui-process"'),
+        "the System Events script must report a miss instead of falling through silently"
+      );
+      const miss = logs.find(
+        (l) => l.includes("branch=mac-frontmost") && l.includes("reason=no-gui-process")
+      );
       assert.ok(miss, `focus log should record no-gui-process, got: ${JSON.stringify(logs)}`);
       assert.ok(miss.includes("pids=1316,36493,21588"), miss);
-      assert.ok(!logs.some((l) => l.includes("branch=mac-frontmost reason=ok")),
-        "a miss must not also be logged as ok");
+      assert.ok(
+        !logs.some((l) => l.includes("branch=mac-frontmost reason=ok")),
+        "a miss must not also be logged as ok"
+      );
       done();
     }, 100);
   });
@@ -277,15 +347,21 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
   it("ignores the ps exit code and parses surviving rows (dead pid in the list)", (t, done) => {
     const calls = [];
     const { initFocus, cleanup } = loadFocusWithMock(function mockExecFile(cmd, args, opts, cb) {
-      if (typeof opts === "function") { cb = opts; opts = {}; }
+      if (typeof opts === "function") {
+        cb = opts;
+        opts = {};
+      }
       calls.push({ cmd, args: [...args], opts });
       if (isPidCommPs(cmd, args)) {
         // BSD ps exits 1 when any requested pid is gone but still prints live rows.
-        if (cb) cb(Object.assign(new Error("exit 1"), { code: 1 }),
-          `28428 ${VSCODE_HELPER_COMM}\n`, "");
+        if (cb)
+          cb(Object.assign(new Error("exit 1"), { code: 1 }), `28428 ${VSCODE_HELPER_COMM}\n`, "");
         return;
       }
-      if (cmd === "ps") { if (cb) cb(null, "/bin/zsh\n", ""); return; }
+      if (cmd === "ps") {
+        if (cb) cb(null, "/bin/zsh\n", "");
+        return;
+      }
       if (cb) cb(null, "", "");
     });
 
@@ -294,8 +370,9 @@ describe("macOS generic focus via open <bundle> (#465)", () => {
 
     setTimeout(() => {
       cleanup();
-      const openCall = calls.find((c) =>
-        c.cmd === "/usr/bin/open" && c.args.includes("/Applications/Visual Studio Code.app"));
+      const openCall = calls.find(
+        (c) => c.cmd === "/usr/bin/open" && c.args.includes("/Applications/Visual Studio Code.app")
+      );
       assert.ok(openCall, "Should still resolve the bundle from partial ps output");
       done();
     }, 100);

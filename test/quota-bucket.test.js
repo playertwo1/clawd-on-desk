@@ -7,22 +7,27 @@ const { normalizeQuotaBucket, normalizeQuotaGroup } = require("../hooks/quota-bu
 
 describe("normalizeQuotaBucket", () => {
   it("clamps usedPercent and preserves rounded window/reset metadata", () => {
-    assert.deepStrictEqual(normalizeQuotaBucket({
-      usedPercent: 41.6,
-      windowMinutes: 10079.6,
-      resetAt: 1234.9,
-    }), {
-      usedPercent: 42,
-      windowMinutes: 10080,
-      resetAt: 1235,
-    });
+    assert.deepStrictEqual(
+      normalizeQuotaBucket({
+        usedPercent: 41.6,
+        windowMinutes: 10079.6,
+        resetAt: 1234.9,
+      }),
+      {
+        usedPercent: 42,
+        windowMinutes: 10080,
+        resetAt: 1235,
+      }
+    );
     assert.strictEqual(normalizeQuotaBucket({ usedPercent: 142 }).usedPercent, 100);
     assert.strictEqual(normalizeQuotaBucket({ usedPercent: -5 }).usedPercent, 0);
   });
 
   it("omits resetAt when absent or non-numeric", () => {
     assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 10 }), { usedPercent: 10 });
-    assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 10, resetAt: "nope" }), { usedPercent: 10 });
+    assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 10, resetAt: "nope" }), {
+      usedPercent: 10,
+    });
   });
 
   it("omits invalid windowMinutes instead of inventing a label", () => {
@@ -56,18 +61,30 @@ describe("normalizeQuotaGroup", () => {
   });
 });
 
-
 describe("balance bucket metadata", () => {
   it("retains only finite nonnegative money and supported currency", () => {
-    assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 20, amount: 45.201, baseline: 60.009,
-      currency: "CNY" }), { usedPercent: 20, amount: 45.2, baseline: 60.01, currency: "CNY" });
+    assert.deepStrictEqual(
+      normalizeQuotaBucket({ usedPercent: 20, amount: 45.201, baseline: 60.009, currency: "CNY" }),
+      { usedPercent: 20, amount: 45.2, baseline: 60.01, currency: "CNY" }
+    );
     for (const invalid of [-1, NaN, Infinity, null, "", "12", undefined]) {
-      assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 20, amount: invalid, baseline: invalid,
-        currency: "EUR" }), { usedPercent: 20 });
+      assert.deepStrictEqual(
+        normalizeQuotaBucket({
+          usedPercent: 20,
+          amount: invalid,
+          baseline: invalid,
+          currency: "EUR",
+        }),
+        { usedPercent: 20 }
+      );
     }
-    assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 0, amount: 0, baseline: 0, currency: "USD" }),
-      { usedPercent: 0, amount: 0, baseline: 0, currency: "USD" });
-    assert.deepStrictEqual(normalizeQuotaBucket({ usedPercent: 12, windowMinutes: 300, resetAt: 5000 }),
-      { usedPercent: 12, windowMinutes: 300, resetAt: 5000 });
+    assert.deepStrictEqual(
+      normalizeQuotaBucket({ usedPercent: 0, amount: 0, baseline: 0, currency: "USD" }),
+      { usedPercent: 0, amount: 0, baseline: 0, currency: "USD" }
+    );
+    assert.deepStrictEqual(
+      normalizeQuotaBucket({ usedPercent: 12, windowMinutes: 300, resetAt: 5000 }),
+      { usedPercent: 12, windowMinutes: 300, resetAt: 5000 }
+    );
   });
 });

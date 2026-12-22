@@ -80,8 +80,14 @@ describe("classifyClaudeHookHealthStatus", () => {
   });
 
   it("exposes the warning signatures table for the two direct-mapped states", () => {
-    assert.strictEqual(CLAUDE_HOOK_BADGE_SIGNATURES["manual-fix-required"].signature, "manual-fix-required");
-    assert.strictEqual(CLAUDE_HOOK_BADGE_SIGNATURES.guarded.reasonKey, "claudeHookHealthReasonGuarded");
+    assert.strictEqual(
+      CLAUDE_HOOK_BADGE_SIGNATURES["manual-fix-required"].signature,
+      "manual-fix-required"
+    );
+    assert.strictEqual(
+      CLAUDE_HOOK_BADGE_SIGNATURES.guarded.reasonKey,
+      "claudeHookHealthReasonGuarded"
+    );
   });
 });
 

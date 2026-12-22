@@ -4,15 +4,24 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const settingsCss = fs.readFileSync(path.join(__dirname, "..", "src", "settings.css"), "utf8");
-const settingsTabAgents = fs.readFileSync(path.join(__dirname, "..", "src", "settings-tab-agents.js"), "utf8");
-const settingsTabPermissions = fs.readFileSync(path.join(__dirname, "..", "src", "settings-tab-permissions.js"), "utf8");
+const settingsTabAgents = fs.readFileSync(
+  path.join(__dirname, "..", "src", "settings-tab-agents.js"),
+  "utf8"
+);
+const settingsTabPermissions = fs.readFileSync(
+  path.join(__dirname, "..", "src", "settings-tab-permissions.js"),
+  "utf8"
+);
 const settingsI18n = fs.readFileSync(path.join(__dirname, "..", "src", "settings-i18n.js"), "utf8");
 const { i18n } = require("../src/i18n");
 const initUpdater = require("../src/updater");
 
 describe("Settings UI refinements and update diagnostics (5-point refinement plan)", () => {
   it("Codex approval settings: removes the retired mode slider CSS", () => {
-    assert.doesNotMatch(settingsCss, /codex-permission-mode-segmented|--codex-permission-mode-active-index/);
+    assert.doesNotMatch(
+      settingsCss,
+      /codex-permission-mode-segmented|--codex-permission-mode-active-index/
+    );
   });
 
   it("Point 2: uses vertical column layout for CodeBuddy custom permission URL row to prevent text squeezing", () => {
@@ -37,7 +46,7 @@ describe("Settings UI refinements and update diagnostics (5-point refinement pla
     assert.match(settingsTabAgents, /label:\s*t\("agentIntegrationUninstallCancel"\)/);
 
     const locales = ["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"];
-    for (const locale of locales) {
+    for (const _locale of locales) {
       assert.match(settingsI18n, new RegExp(`agentIntegrationUninstallConfirmTitle: "[^"]+"`));
       assert.match(settingsI18n, new RegExp(`agentIntegrationUninstallCancel: "[^"]+"`));
     }
@@ -59,7 +68,10 @@ describe("Settings UI refinements and update diagnostics (5-point refinement pla
     // 1. Check i18n suggestion label in all 7 languages
     const locales = ["en", "zh", "zh-TW", "ko", "ja", "pt-BR", "es"];
     for (const locale of locales) {
-      assert.ok(i18n[locale].updateErrorSuggestionLabel, `missing updateErrorSuggestionLabel for locale: ${locale}`);
+      assert.ok(
+        i18n[locale].updateErrorSuggestionLabel,
+        `missing updateErrorSuggestionLabel for locale: ${locale}`
+      );
       assert.match(
         i18n[locale].updateErrorSuggestionLabel,
         /reference|仅供参考|僅供參考|참고용|参考のみ|refer[eê]ncia/i,
@@ -69,7 +81,10 @@ describe("Settings UI refinements and update diagnostics (5-point refinement pla
 
     // 2. Check settings-i18n next step copy specifies suggestion
     assert.match(settingsI18n, /aboutUpdateErrorNextStep:\s*"修复建议（仅供参考）："/);
-    assert.match(settingsI18n, /aboutUpdateErrorNextStep:\s*"Suggested fix \(for reference only\):"/);
+    assert.match(
+      settingsI18n,
+      /aboutUpdateErrorNextStep:\s*"Suggested fix \(for reference only\):"/
+    );
 
     // 3. Check error extraction with rich technical error properties
     const bubbles = [];
@@ -95,7 +110,7 @@ describe("Settings UI refinements and update diagnostics (5-point refinement pla
         err.code = "ENOTFOUND";
         err.syscall = "getaddrinfo";
         err.hostname = "api.github.com";
-        const callback = typeof opts === "function" ? opts : cb;
+        const _callback = typeof opts === "function" ? opts : cb;
         const req = {
           on: (event, handler) => {
             if (event === "error") setImmediate(() => handler(err));

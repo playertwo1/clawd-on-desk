@@ -56,33 +56,46 @@ function createHarness({
     showInactive() {}
     setSkipTaskbar() {}
     on() {}
-    isDestroyed() { return this.destroyed; }
-    destroy() { this.destroyed = true; }
+    isDestroyed() {
+      return this.destroyed;
+    }
+    destroy() {
+      this.destroyed = true;
+    }
   }
   const fakeElectron = {
     BrowserWindow: Object.assign(FakeBrowserWindow, {
       fromWebContents: (sender) => (sender && sender.__window) || null,
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const remoteApprovals = [];
   const fallbackNotices = [];
   let cardDismissedHandler = null;
   const api = loadPermissionWithElectron(fakeElectron)({
-    win: { isDestroyed() { return false; } },
+    win: {
+      isDestroyed() {
+        return false;
+      },
+    },
     sessions: new Map(),
     hideBubbles: false,
     doNotDisturb: false,
     bubbleFollowPet: false,
     isAgentPermissionsEnabled: () => true,
     isAgentEnabled: () => true,
-    getBubblePolicy: (kind) => kind === "notification"
-      ? { enabled: true, autoCloseMs: notificationAutoCloseMs }
-      : { enabled: true, autoCloseMs: 0 },
+    getBubblePolicy: (kind) =>
+      kind === "notification"
+        ? { enabled: true, autoCloseMs: notificationAutoCloseMs }
+        : { enabled: true, autoCloseMs: 0 },
     getEffectivePermissionAutomationMode: () => automationMode,
     notifyCodexRemoteFallback: (payload) => {
       fallbackNotices.push(payload);
@@ -91,20 +104,22 @@ function createHarness({
     onCodexRemoteFallbackCardDismissed: (sessionId, entry) => {
       if (cardDismissedHandler) cardDismissedHandler(sessionId, entry);
     },
-    getRemoteApprovalClients: () => [{
-      name: "fake",
-      client: {
-        isEnabled: () => true,
-        requestApproval() {
-          remoteApprovals.push("requested");
-          return Promise.resolve(null);
-        },
-        requestElicitation() {
-          remoteApprovals.push("elicitation");
-          return Promise.resolve(null);
+    getRemoteApprovalClients: () => [
+      {
+        name: "fake",
+        client: {
+          isEnabled: () => true,
+          requestApproval() {
+            remoteApprovals.push("requested");
+            return Promise.resolve(null);
+          },
+          requestElicitation() {
+            remoteApprovals.push("elicitation");
+            return Promise.resolve(null);
+          },
         },
       },
-    }],
+    ],
     getPetWindowBounds: () => ({ x: 200, y: 200, width: 128, height: 128 }),
     getNearestWorkArea: () => ({ x: 0, y: 0, width: 1920, height: 1080 }),
     getHitRectScreen: () => null,
@@ -142,7 +157,9 @@ function createWiredManager(options = {}) {
     dismiss: (entry, reason) => api.dismissCodexRemoteFallbackNotice(entry, reason),
   });
   activeManagers.push(manager);
-  harness.setCardDismissedHandler((sessionId, entry) => manager.noteCardDismissed(sessionId, entry));
+  harness.setCardDismissedHandler((sessionId, entry) =>
+    manager.noteCardDismissed(sessionId, entry)
+  );
   return { api, manager };
 }
 
@@ -238,10 +255,14 @@ function noticeRequest(overrides = {}) {
 describe("Codex remote MCP: fallback notice entry", () => {
   afterEach(() => {
     for (const manager of activeManagers.splice(0)) {
-      try { manager.dispose(); } catch {}
+      try {
+        manager.dispose();
+      } catch {}
     }
     for (const api of activeHarnesses.splice(0)) {
-      try { api.cleanup(); } catch {}
+      try {
+        api.cleanup();
+      } catch {}
     }
     mock.timers.reset();
     delete require.cache[PERMISSION_MODULE_PATH];
@@ -371,12 +392,14 @@ describe("Codex remote MCP: fallback notice entry", () => {
     assert.equal(dismissals[0][0], "s1.profile");
     assert.equal(dismissals[0][1], entry);
 
-    manager.notify(noticeRequest({
-      toolName: "tool-B",
-      toolInput: { b: 1 },
-      toolUseId: null,
-      toolInputFingerprint: "fp-b",
-    }));
+    manager.notify(
+      noticeRequest({
+        toolName: "tool-B",
+        toolInput: { b: 1 },
+        toolUseId: null,
+        toolInputFingerprint: "fp-b",
+      })
+    );
     mock.timers.tick(2_499);
     assert.equal(api.pendingPermissions.length, 0);
     mock.timers.tick(1);
@@ -397,12 +420,14 @@ describe("Codex remote MCP: fallback notice entry", () => {
     mock.timers.tick(3_000);
     assert.equal(api.pendingPermissions.length, 0);
 
-    manager.notify(noticeRequest({
-      toolName: "tool-B",
-      toolInput: { b: 1 },
-      toolUseId: null,
-      toolInputFingerprint: "fp-b",
-    }));
+    manager.notify(
+      noticeRequest({
+        toolName: "tool-B",
+        toolInput: { b: 1 },
+        toolUseId: null,
+        toolInputFingerprint: "fp-b",
+      })
+    );
     mock.timers.tick(2_499);
     assert.equal(api.pendingPermissions.length, 0);
     mock.timers.tick(1);
@@ -415,16 +440,20 @@ describe("Codex remote MCP: fallback notice entry", () => {
     mock.timers.setTime(100_000);
     const { api, manager } = createWiredManager();
 
-    manager.notify(noticeRequest({
-      toolName: "tool-A",
-      toolUseId: "call-a",
-      toolInputFingerprint: "fp-a",
-    }));
-    manager.notify(noticeRequest({
-      toolName: "tool-B",
-      toolUseId: "call-b",
-      toolInputFingerprint: "fp-b",
-    }));
+    manager.notify(
+      noticeRequest({
+        toolName: "tool-A",
+        toolUseId: "call-a",
+        toolInputFingerprint: "fp-a",
+      })
+    );
+    manager.notify(
+      noticeRequest({
+        toolName: "tool-B",
+        toolUseId: "call-b",
+        toolInputFingerprint: "fp-b",
+      })
+    );
     mock.timers.tick(2_500);
     assert.equal(api.pendingPermissions.length, 1);
     assert.equal(api.pendingPermissions[0].displayToolName, "tool-B");
@@ -446,16 +475,20 @@ describe("Codex remote MCP: fallback notice entry", () => {
     mock.timers.setTime(100_000);
     const { api, manager } = createWiredManager();
 
-    manager.notify(noticeRequest({
-      toolName: "tool-A",
-      toolUseId: "call-a",
-      toolInputFingerprint: "fp-a",
-    }));
-    manager.notify(noticeRequest({
-      toolName: "tool-B",
-      toolUseId: "call-b",
-      toolInputFingerprint: "fp-b",
-    }));
+    manager.notify(
+      noticeRequest({
+        toolName: "tool-A",
+        toolUseId: "call-a",
+        toolInputFingerprint: "fp-a",
+      })
+    );
+    manager.notify(
+      noticeRequest({
+        toolName: "tool-B",
+        toolUseId: "call-b",
+        toolInputFingerprint: "fp-b",
+      })
+    );
     mock.timers.tick(2_500);
     const entry = api.pendingPermissions[0];
     api.handleDecide({ sender: { __window: entry.bubble } }, "got-it");
@@ -551,9 +584,10 @@ describe("Codex remote MCP: fallback notice entry", () => {
       { isAgentPermissionsEnabled: () => false },
       { getBubblePolicy: () => ({ enabled: false, autoCloseMs: 0 }) },
       {
-        getBubblePolicy: (kind) => kind === "permission"
-          ? { enabled: false, autoCloseMs: 0 }
-          : { enabled: true, autoCloseMs: 6_000 },
+        getBubblePolicy: (kind) =>
+          kind === "permission"
+            ? { enabled: false, autoCloseMs: 0 }
+            : { enabled: true, autoCloseMs: 6_000 },
       },
     ]) {
       const fakeElectron = {
@@ -561,7 +595,11 @@ describe("Codex remote MCP: fallback notice entry", () => {
         globalShortcut: { register: () => true, unregister() {}, isRegistered: () => false },
       };
       const api = loadPermissionWithElectron(fakeElectron)({
-        win: { isDestroyed() { return false; } },
+        win: {
+          isDestroyed() {
+            return false;
+          },
+        },
         sessions: new Map(),
         hideBubbles: false,
         doNotDisturb: false,

@@ -54,7 +54,7 @@ function createFeishuApprovalMigrationNudge(options = {}) {
       getConfig(),
       getSecrets(),
       previous,
-      options,
+      options
     );
     if (decision.shouldPersist) {
       await setLastSignature(decision.nextSignature);
@@ -63,10 +63,11 @@ function createFeishuApprovalMigrationNudge(options = {}) {
     if (!allowNotify || !decision.shouldNotify) {
       return { ...decision, notified: false };
     }
-    const delivered = showNotification({
-      reason: decision.reason,
-      onClick: openSettings,
-    }) !== false;
+    const delivered =
+      showNotification({
+        reason: decision.reason,
+        onClick: openSettings,
+      }) !== false;
     if (delivered) await setLastSignature(decision.nextSignature);
     return { ...decision, notified: delivered };
   }

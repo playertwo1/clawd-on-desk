@@ -80,7 +80,10 @@ test("Codex Pet main helpers merge sync summaries without dropping diagnostics",
   assert.strictEqual(summary.unchanged, 2);
   assert.strictEqual(summary.removed, 1);
   assert.deepStrictEqual(summary.activeOrphanThemeIds, ["42", "codex-pet-a", "codex-pet-b"]);
-  assert.deepStrictEqual(summary.themes.map((theme) => theme.themeId), ["codex-pet-a", "codex-pet-b"]);
+  assert.deepStrictEqual(
+    summary.themes.map((theme) => theme.themeId),
+    ["codex-pet-a", "codex-pet-b"]
+  );
   assert.strictEqual(summary.diagnostics.length, 2);
 });
 
@@ -287,7 +290,9 @@ test("Codex Pet import URLs queued before app ready do not flush until explicitl
     assert.deepStrictEqual(showMessageBoxCalls, []);
 
     await runtime.flushPendingImportUrls();
-    assert.deepStrictEqual(parseCalls, ["clawd://import-pet?url=https%3A%2F%2Fexample.test%2Fpet.json"]);
+    assert.deepStrictEqual(parseCalls, [
+      "clawd://import-pet?url=https%3A%2F%2Fexample.test%2Fpet.json",
+    ]);
     assert.strictEqual(showMessageBoxCalls.length, 1);
     assert.strictEqual(showMessageBoxCalls[0].options.type, "question");
   } finally {
@@ -491,7 +496,9 @@ test("Codex Pet import queue ignores overlapping flush calls while the first dra
   const secondFlush = runtime.flushPendingImportUrls();
   await secondFlush;
 
-  assert.deepStrictEqual(parseCalls, ["clawd://import-pet?url=https%3A%2F%2Fexample.test%2Fone.json"]);
+  assert.deepStrictEqual(parseCalls, [
+    "clawd://import-pet?url=https%3A%2F%2Fexample.test%2Fone.json",
+  ]);
   assert.strictEqual(importCalls.length, 1);
 
   releaseFirstImport();

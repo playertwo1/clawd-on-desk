@@ -9,17 +9,28 @@ const {
 
 // Audited Desktop 26.1016 adaptive-title caller, with synthetic titles only.
 function titleRefresh(title) {
-  return `Keep the current chat title ${JSON.stringify(title)} if it still fits the conversation.\n`
-    + "If the focus has changed, write a more useful title in the user's language, up to 24 characters.\n"
-    + 'Reply only with JSON: {"title":"...","description":"a search summary, up to 100 characters"}. Do not use tools.';
+  return (
+    `Keep the current chat title ${JSON.stringify(title)} if it still fits the conversation.\n` +
+    "If the focus has changed, write a more useful title in the user's language, up to 24 characters.\n" +
+    'Reply only with JSON: {"title":"...","description":"a search summary, up to 100 characters"}. Do not use tools.'
+  );
 }
 
 describe("Codex Desktop title-refresh classification", () => {
   it("does not treat an explicit CLI environment originator as Desktop identity", () => {
     for (const origin of ["codex-tui", "codex_cli_rs"]) {
-      assert.equal(isCodexClientEphemeralPayload({}, { env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: origin } }), false);
+      assert.equal(
+        isCodexClientEphemeralPayload({}, { env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: origin } }),
+        false
+      );
     }
-    assert.equal(isCodexClientEphemeralPayload({}, { env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" } }), true);
+    assert.equal(
+      isCodexClientEphemeralPayload(
+        {},
+        { env: { CODEX_INTERNAL_ORIGINATOR_OVERRIDE: "Codex Desktop" } }
+      ),
+      true
+    );
   });
   for (const title of ["Analysis", "分析", "", 'quoted "title"\\line\nnext', "💡".repeat(30)]) {
     it(`recognizes the complete template with a canonical JSON title ${JSON.stringify(title)}`, () => {
@@ -28,7 +39,13 @@ describe("Codex Desktop title-refresh classification", () => {
   }
 
   for (const prompt of [
-    undefined, null, {}, [], "", "分析", "Please generate a title for this conversation.",
+    undefined,
+    null,
+    {},
+    [],
+    "",
+    "分析",
+    "Please generate a title for this conversation.",
     'Keep the current chat title "Analysis"',
     titleRefresh("Analysis").replace("24 characters", "36 characters"),
     titleRefresh("Analysis").replace('"Analysis"', '"\\u0041nalysis"'),
@@ -47,16 +64,26 @@ describe("Codex Desktop title-refresh classification", () => {
   const resolvePid = () => ({ stablePid: 123, agentPid: 456, pidChain: [456, 123] });
   async function submit(extra = {}, env = clientEnv) {
     const posted = [];
-    await runCodexHook({
-      hook_event_name: "UserPromptSubmit", session_id: "title-refresh-fixture",
-      prompt: titleRefresh("synthetic private title"), ...extra,
-    }, {
-      env, platform: "linux", resolvePid,
-      postState(body, _options, callback) {
-        posted.push(JSON.parse(body)); callback(true, 23333);
+    await runCodexHook(
+      {
+        hook_event_name: "UserPromptSubmit",
+        session_id: "title-refresh-fixture",
+        prompt: titleRefresh("synthetic private title"),
+        ...extra,
       },
-      async runAutoStart() { throw new Error("unexpected auto-start"); },
-    });
+      {
+        env,
+        platform: "linux",
+        resolvePid,
+        postState(body, _options, callback) {
+          posted.push(JSON.parse(body));
+          callback(true, 23333);
+        },
+        async runAutoStart() {
+          throw new Error("unexpected auto-start");
+        },
+      }
+    );
     assert.equal(posted.length, 1);
     return posted[0];
   }
@@ -89,8 +116,11 @@ describe("Codex Desktop title-refresh classification", () => {
   });
 
   for (const identity of [
-    { originator: "codex-tui" }, { originator: "codex_cli_rs" },
-    { source: "cli" }, { source: "exec" }, { source: "mcp" },
+    { originator: "codex-tui" },
+    { originator: "codex_cli_rs" },
+    { source: "cli" },
+    { source: "exec" },
+    { source: "mcp" },
   ]) {
     it(`keeps an explicitly identified CLI request despite inherited Desktop environment (${JSON.stringify(identity)})`, async () => {
       const body = await submit(identity);
@@ -101,11 +131,26 @@ describe("Codex Desktop title-refresh classification", () => {
 
   it("posts an explicitly CLI SessionStart instead of suppressing it as a Desktop ephemeral initialization", async () => {
     const posted = [];
-    await runCodexHook({ hook_event_name: "SessionStart", session_id: "explicit-cli-start-fixture", originator: "codex-tui", source: "startup" }, {
-      env: clientEnv, platform: "linux", resolvePid,
-      postState(body, _options, callback) { posted.push(JSON.parse(body)); callback(true, 23333); },
-      async runAutoStart() { throw new Error("unexpected auto-start"); },
-    });
+    await runCodexHook(
+      {
+        hook_event_name: "SessionStart",
+        session_id: "explicit-cli-start-fixture",
+        originator: "codex-tui",
+        source: "startup",
+      },
+      {
+        env: clientEnv,
+        platform: "linux",
+        resolvePid,
+        postState(body, _options, callback) {
+          posted.push(JSON.parse(body));
+          callback(true, 23333);
+        },
+        async runAutoStart() {
+          throw new Error("unexpected auto-start");
+        },
+      }
+    );
     assert.equal(posted.length, 1);
     assert.equal(posted[0].event, "SessionStart");
     assert.equal(posted[0].codex_internal_thread, undefined);

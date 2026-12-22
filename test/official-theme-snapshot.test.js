@@ -106,16 +106,17 @@ describe("official theme catalog snapshot update", () => {
 
   it("times out a stalled fetch with a clear error", async () => {
     const originalFetch = globalThis.fetch;
-    globalThis.fetch = (_url, options) => new Promise((_resolve, reject) => {
-      const signal = options && options.signal;
-      const abort = () => reject(Object.assign(new Error("aborted"), { name: "TimeoutError" }));
-      if (signal && signal.aborted) abort();
-      else if (signal) signal.addEventListener("abort", abort, { once: true });
-    });
+    globalThis.fetch = (_url, options) =>
+      new Promise((_resolve, reject) => {
+        const signal = options && options.signal;
+        const abort = () => reject(Object.assign(new Error("aborted"), { name: "TimeoutError" }));
+        if (signal && signal.aborted) abort();
+        else if (signal) signal.addEventListener("abort", abort, { once: true });
+      });
     try {
       await assert.rejects(
         () => defaultFetch("https://example.invalid/catalog.json", { timeoutMs: 10 }),
-        /timed out after 10 ms/,
+        /timed out after 10 ms/
       );
     } finally {
       globalThis.fetch = originalFetch;

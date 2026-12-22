@@ -44,14 +44,9 @@ function validThemeJson(overrides = {}) {
 }
 
 function wardrobeTheme() {
-  const miniStates = Object.fromEntries(
-    MINI_STATE_NAMES.map((state) => [state, [`${state}.svg`]])
-  );
+  const miniStates = Object.fromEntries(MINI_STATE_NAMES.map((state) => [state, [`${state}.svg`]]));
   const miniDescriptors = Object.fromEntries(
-    MINI_STATE_NAMES.map((state) => [
-      `${state}.svg`,
-      { staticFrame: { ...MINI_FRAME } },
-    ])
+    MINI_STATE_NAMES.map((state) => [`${state}.svg`, { staticFrame: { ...MINI_FRAME } }])
   );
   return validThemeJson({
     states: {
@@ -66,9 +61,7 @@ function wardrobeTheme() {
     reactions: {
       drag: { file: "drag.svg", duration: 400 },
     },
-    idleAnimations: [
-      { file: "idle-loop.svg", duration: 1200 },
-    ],
+    idleAnimations: [{ file: "idle-loop.svg", duration: 1200 }],
     // This asset can be selected by an override, but its coordinates are not
     // compatible with the root fallback and it has no authored exact anchor.
     fileViewBoxes: {
@@ -108,11 +101,7 @@ function makeFixture() {
   fs.mkdirSync(builtinDir, { recursive: true });
   fs.mkdirSync(miniFallbackDir, { recursive: true });
   fs.mkdirSync(path.join(externalDir, "assets"), { recursive: true });
-  fs.writeFileSync(
-    path.join(builtinDir, "theme.json"),
-    JSON.stringify(wardrobeTheme()),
-    "utf8"
-  );
+  fs.writeFileSync(path.join(builtinDir, "theme.json"), JSON.stringify(wardrobeTheme()), "utf8");
   const miniFallbackTheme = wardrobeTheme();
   miniFallbackTheme.customization.accessories.mini = {
     staticFrame: { ...MINI_FRAME },
@@ -133,11 +122,7 @@ function makeFixture() {
       },
     },
   });
-  fs.writeFileSync(
-    path.join(externalDir, "theme.json"),
-    JSON.stringify(external),
-    "utf8"
-  );
+  fs.writeFileSync(path.join(externalDir, "theme.json"), JSON.stringify(external), "utf8");
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"></svg>';
   for (const binding of Object.values(external.states)) {
     for (const file of binding) {
@@ -235,14 +220,12 @@ describe("theme accessory animation overrides", () => {
       },
     });
     assert.strictEqual(unsafeTheme._capabilities.accessories, true);
-    assert.deepStrictEqual(
-      unsafeTheme.customization.accessories.files["unsafe-custom.svg"],
-      { visibility: "hidden" }
-    );
-    assert.deepStrictEqual(
-      unsafeTheme.customization.accessories.files["working.svg"],
-      { staticFrame: ROOT_FRAME }
-    );
+    assert.deepStrictEqual(unsafeTheme.customization.accessories.files["unsafe-custom.svg"], {
+      visibility: "hidden",
+    });
+    assert.deepStrictEqual(unsafeTheme.customization.accessories.files["working.svg"], {
+      staticFrame: ROOT_FRAME,
+    });
   });
 
   it("uses only the mini fallback for an overridden mini frame", () => {
@@ -256,14 +239,12 @@ describe("theme accessory animation overrides", () => {
     });
 
     assert.strictEqual(theme._capabilities.accessories, true);
-    assert.deepStrictEqual(
-      theme.customization.accessories.files["custom-mini-idle.svg"],
-      { staticFrame: MINI_FRAME }
-    );
-    assert.notDeepStrictEqual(
-      theme.customization.accessories.files["custom-mini-idle.svg"],
-      { staticFrame: ROOT_FRAME }
-    );
+    assert.deepStrictEqual(theme.customization.accessories.files["custom-mini-idle.svg"], {
+      staticFrame: MINI_FRAME,
+    });
+    assert.notDeepStrictEqual(theme.customization.accessories.files["custom-mini-idle.svg"], {
+      staticFrame: ROOT_FRAME,
+    });
   });
 
   it("keeps an external animation-library descriptor but requires its asset", () => {
@@ -278,10 +259,9 @@ describe("theme accessory animation overrides", () => {
     assert.strictEqual(theme._id, "external-stale");
     assert.strictEqual(theme._builtin, false);
     assert.strictEqual(theme._capabilities.accessories, true);
-    assert.deepStrictEqual(
-      theme.customization.accessories.files["not-reachable.svg"],
-      { staticFrame: ROOT_FRAME }
-    );
+    assert.deepStrictEqual(theme.customization.accessories.files["not-reachable.svg"], {
+      staticFrame: ROOT_FRAME,
+    });
     assert.strictEqual(resolvePetAccessoryPayload("cowboy-hat", theme).id, "cowboy-hat");
   });
 });

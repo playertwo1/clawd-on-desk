@@ -9,8 +9,12 @@ function makeHarness(opts = {}) {
   const fakeApp = {
     _hidden: false,
     _shown: 0,
-    isHidden() { return this._hidden; },
-    show() { this._shown++; },
+    isHidden() {
+      return this._hidden;
+    },
+    show() {
+      this._shown++;
+    },
   };
   const calls = []; // recorded setPetHidden(target) booleans
   const order = [];
@@ -24,11 +28,22 @@ function makeHarness(opts = {}) {
   };
 
   let intervalCb = null;
-  const setIntervalFn = (cb) => { intervalCb = cb; return { unref() {} }; };
-  const clearIntervalFn = () => { intervalCb = null; };
+  const setIntervalFn = (cb) => {
+    intervalCb = cb;
+    return { unref() {} };
+  };
+  const clearIntervalFn = () => {
+    intervalCb = null;
+  };
   let timeouts = [];
-  const setTimeoutFn = (cb) => { const id = { cb }; timeouts.push(id); return id; };
-  const clearTimeoutFn = (id) => { timeouts = timeouts.filter((t) => t !== id); };
+  const setTimeoutFn = (cb) => {
+    const id = { cb };
+    timeouts.push(id);
+    return id;
+  };
+  const clearTimeoutFn = (id) => {
+    timeouts = timeouts.filter((t) => t !== id);
+  };
 
   const ctrl = createMacHideController({
     isMac: opts.isMac !== false,
@@ -36,7 +51,12 @@ function makeHarness(opts = {}) {
     getShowDock: opts.getShowDock || (() => true),
     isPetHidden: opts.isPetHidden || (() => false),
     setPetHidden,
-    beforeManualShow: opts.beforeManualShow ? () => { order.push("beforeManualShow"); opts.beforeManualShow(); } : undefined,
+    beforeManualShow: opts.beforeManualShow
+      ? () => {
+          order.push("beforeManualShow");
+          opts.beforeManualShow();
+        }
+      : undefined,
     setInterval: setIntervalFn,
     clearInterval: clearIntervalFn,
     setTimeout: setTimeoutFn,
@@ -48,11 +68,21 @@ function makeHarness(opts = {}) {
     fakeApp,
     calls,
     order,
-    queueResults: (...r) => { resultQueue = r; },
-    poll: () => { if (intervalCb) intervalCb(); },
+    queueResults: (...r) => {
+      resultQueue = r;
+    },
+    poll: () => {
+      if (intervalCb) intervalCb();
+    },
     hasInterval: () => !!intervalCb,
     pendingTimeouts: () => timeouts.length,
-    flushTimeouts: () => { const run = timeouts; timeouts = []; run.forEach((t) => t.cb()); },
+    flushTimeouts: () => {
+      const run = timeouts;
+      timeouts = [];
+      run.forEach((t) => {
+        t.cb();
+      });
+    },
   };
 }
 
@@ -72,7 +102,12 @@ describe("mac-hide controller (#416)", () => {
 
   it("T8: Dock manual show runs beforeManualShow before applying visibility", () => {
     let overrides = 0;
-    const h = makeHarness({ isPetHidden: () => true, beforeManualShow: () => { overrides++; } });
+    const h = makeHarness({
+      isPetHidden: () => true,
+      beforeManualShow: () => {
+        overrides++;
+      },
+    });
     h.ctrl.onActivate();
     assert.strictEqual(overrides, 1);
     assert.deepStrictEqual(h.order, ["beforeManualShow", "setPetHidden(false)"]);
@@ -84,7 +119,9 @@ describe("mac-hide controller (#416)", () => {
       const h = makeHarness({
         isPetHidden: () => true,
         getShowDock: () => osHidden,
-        beforeManualShow: () => { overrides++; },
+        beforeManualShow: () => {
+          overrides++;
+        },
       });
       h.fakeApp._hidden = osHidden;
       h.ctrl.onActivate();
@@ -153,12 +190,21 @@ describe("mac-hide controller (#416)", () => {
     assert.strictEqual(h.pendingTimeouts(), 0);
     assert.strictEqual(h.ctrl._state().hiddenByOsHide, false);
     h.flushTimeouts();
-    assert.deepStrictEqual(h.calls, [true, false], "the stale show must never retry after the second OS hide");
+    assert.deepStrictEqual(
+      h.calls,
+      [true, false],
+      "the stale show must never retry after the second OS hide"
+    );
   });
 
   it("R3: Dock activation preserves unowned manual hide until the second click", () => {
     let overrides = 0;
-    const h = makeHarness({ isPetHidden: () => true, beforeManualShow: () => { overrides++; } });
+    const h = makeHarness({
+      isPetHidden: () => true,
+      beforeManualShow: () => {
+        overrides++;
+      },
+    });
     h.ctrl.start();
     h.fakeApp._hidden = true;
     h.poll();
@@ -231,7 +277,7 @@ describe("mac-hide controller (#416)", () => {
     const h = makeHarness();
     h.queueResults(
       { applied: false, deferred: true, changed: false }, // first attempt deferred
-      { applied: true, deferred: false, changed: true },  // retry applies
+      { applied: true, deferred: false, changed: true } // retry applies
     );
     h.ctrl.start();
 

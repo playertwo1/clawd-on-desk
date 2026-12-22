@@ -60,18 +60,19 @@ function createHarness(overrides = {}) {
     sendToRenderer: (...args) => calls.push(["sendToRenderer", ...args]),
     refreshIdleVisualAfterDrag: overrides.refreshIdleVisualAfterDrag,
     settleVisual: (event, payload) => calls.push(["settleVisual", event.sender, payload]),
-    recoverVisiblePetAfterRendererLoad: (event) => calls.push(["recoverVisiblePetAfterRendererLoad", event.sender]),
+    recoverVisiblePetAfterRendererLoad: (event) =>
+      calls.push(["recoverVisiblePetAfterRendererLoad", event.sender]),
     setDragLocked: (value) => calls.push(["setDragLocked", value]),
     setMouseOverPet: (value) => calls.push(["setMouseOverPet", value]),
     cancelRoam: Object.prototype.hasOwnProperty.call(overrides, "cancelRoam")
       ? overrides.cancelRoam
-      : (() => calls.push(["cancelRoam"])),
+      : () => calls.push(["cancelRoam"]),
     beginDragSnapshot: () => calls.push(["beginDragSnapshot"]),
     clearDragSnapshot: () => calls.push(["clearDragSnapshot"]),
     syncHitWin: () => calls.push(["syncHitWin"]),
     syncDisplayedVisualGeometry: () => calls.push(["syncDisplayedVisualGeometry"]),
-    setAccessoryMirror: overrides.setAccessoryMirror
-      || ((value) => calls.push(["setAccessoryMirror", value])),
+    setAccessoryMirror:
+      overrides.setAccessoryMirror || ((value) => calls.push(["setAccessoryMirror", value])),
     syncImeEditingPetDodge: () => calls.push(["syncImeEditingPetDodge"]),
     startGravityFall: overrides.startGravityFall,
     beginGravityDrag: overrides.beginGravityDrag,
@@ -82,7 +83,7 @@ function createHarness(overrides = {}) {
     isMiniMode: () => state.miniMode,
     checkMiniModeSnap: overrides.checkMiniModeSnap
       ? () => overrides.checkMiniModeSnap({ calls, state })
-      : (() => calls.push(["checkMiniModeSnap"])),
+      : () => calls.push(["checkMiniModeSnap"]),
     hasPetWindow: () => state.hasPetWindow,
     getPetWindowBounds: () => state.petWindowBounds,
     getKeepSizeAcrossDisplays: () => state.keepSizeAcrossDisplays,
@@ -125,7 +126,12 @@ function createHarness(overrides = {}) {
 }
 
 function makeDropSender() {
-  return { sent: [], send(channel) { this.sent.push(channel); } };
+  return {
+    sent: [],
+    send(channel) {
+      this.sent.push(channel);
+    },
+  };
 }
 
 function sendDrop(ipcMain, paths, sender) {
@@ -180,9 +186,10 @@ test("pet interaction IPC delegates the first rendered visual recovery signal", 
 
   ipcMain.send("pet-visual-ready");
 
-  assert.deepStrictEqual(calls.filter((c) => c[0] === "recoverVisiblePetAfterRendererLoad"), [
-    ["recoverVisiblePetAfterRendererLoad", "sender-web-contents"],
-  ]);
+  assert.deepStrictEqual(
+    calls.filter((c) => c[0] === "recoverVisiblePetAfterRendererLoad"),
+    [["recoverVisiblePetAfterRendererLoad", "sender-web-contents"]]
+  );
 });
 
 test("pet interaction IPC delegates renderer settlement with the sender intact", () => {
@@ -191,9 +198,10 @@ test("pet interaction IPC delegates renderer settlement with the sender intact",
 
   ipcMain.send("pet-visual-settled", payload);
 
-  assert.deepStrictEqual(calls.filter((c) => c[0] === "settleVisual"), [
-    ["settleVisual", "sender-web-contents", payload],
-  ]);
+  assert.deepStrictEqual(
+    calls.filter((c) => c[0] === "settleVisual"),
+    [["settleVisual", "sender-web-contents", payload]]
+  );
 });
 
 test("visual settlements trust only the render webContents main frame", () => {
@@ -214,7 +222,9 @@ test("visual settlements trust only the render webContents main frame", () => {
   assert.strictEqual(isTrustedMainFrameEvent({ sender: webContents }, webContents), false);
   const destroyedFrameEvent = { sender: webContents };
   Object.defineProperty(destroyedFrameEvent, "senderFrame", {
-    get() { throw new Error("frame destroyed"); },
+    get() {
+      throw new Error("frame destroyed");
+    },
   });
   assert.strictEqual(isTrustedMainFrameEvent(destroyedFrameEvent, webContents), false);
 });
@@ -222,9 +232,10 @@ test("visual settlements trust only the render webContents main frame", () => {
 test("pet interaction IPC delegates pet-interaction:reveal-session-hud to revealSessionHud", () => {
   const { ipcMain, calls } = createHarness();
   ipcMain.send("pet-interaction:reveal-session-hud");
-  assert.deepStrictEqual(calls.filter((c) => c[0] === "revealSessionHud"), [
-    ["revealSessionHud"],
-  ]);
+  assert.deepStrictEqual(
+    calls.filter((c) => c[0] === "revealSessionHud"),
+    [["revealSessionHud"]]
+  );
 });
 
 test("pet interaction IPC delegates menu, drag move, reaction pause, and renderer relays", () => {
@@ -304,7 +315,10 @@ test("gravity: the press catches a falling pet and its release lets a clicked pe
   ipcMain.send("drag-lock", false);
 
   const names = calls.map((c) => c[0]);
-  assert.deepStrictEqual(names.filter((n) => n.includes("Gravity")), ["beginGravityDrag", "endGravityPress"]);
+  assert.deepStrictEqual(
+    names.filter((n) => n.includes("Gravity")),
+    ["beginGravityDrag", "endGravityPress"]
+  );
   // The release runs after the lock is down, so the new fall is not caught at once.
   const unlock = calls.findIndex((c) => c[0] === "setDragLocked" && c[1] === false);
   assert.ok(unlock >= 0 && names.indexOf("endGravityPress") > unlock);
@@ -319,12 +333,10 @@ test("gravity: every drag move records a throw sample after moving the window", 
   ipcMain.send("drag-move");
   ipcMain.send("drag-move");
 
-  assert.deepStrictEqual(calls.map((c) => c[0]), [
-    "moveWindowForDrag",
-    "recordGravityDragSample",
-    "moveWindowForDrag",
-    "recordGravityDragSample",
-  ]);
+  assert.deepStrictEqual(
+    calls.map((c) => c[0]),
+    ["moveWindowForDrag", "recordGravityDragSample", "moveWindowForDrag", "recordGravityDragSample"]
+  );
 });
 
 for (const landed of [true, false]) {
@@ -333,7 +345,9 @@ for (const landed of [true, false]) {
     let finishGravityFall;
     const { ipcMain, calls } = createHarness({
       isGravityFalling: () => falling,
-      setGravityFallEndHandler: (handler) => { finishGravityFall = handler; },
+      setGravityFallEndHandler: (handler) => {
+        finishGravityFall = handler;
+      },
     });
     const forwarded = () => calls.filter(([name]) => name === "sendToRenderer");
     const endReaction = ["sendToRenderer", "end-drag-reaction"];
@@ -356,9 +370,12 @@ for (const landed of [true, false]) {
 test("gravity: the first press after a squashed landing ends the squash in the renderer", () => {
   let finishGravityFall;
   const { ipcMain, calls } = createHarness({
-    setGravityFallEndHandler: (handler) => { finishGravityFall = handler; },
+    setGravityFallEndHandler: (handler) => {
+      finishGravityFall = handler;
+    },
   });
-  const sent = () => calls.filter(([name]) => name === "sendToRenderer").map(([, channel]) => channel);
+  const sent = () =>
+    calls.filter(([name]) => name === "sendToRenderer").map(([, channel]) => channel);
   const press = () => {
     ipcMain.send("drag-lock", true);
     ipcMain.send("drag-lock", false);
@@ -375,7 +392,11 @@ test("gravity: the first press after a squashed landing ends the squash in the r
   finishGravityFall(true, { intensity: 0.6 });
   press();
   press();
-  assert.deepStrictEqual(sent(), ["gravity-landed", "gravity-squash-end"], "once, on the next press");
+  assert.deepStrictEqual(
+    sent(),
+    ["gravity-landed", "gravity-squash-end"],
+    "once, on the next press"
+  );
 });
 
 test("gravity: drag-end starts one fall with the registered end handler after refreshing the idle visual", () => {
@@ -383,7 +404,9 @@ test("gravity: drag-end starts one fall with the registered end handler after re
   const harness = createHarness({
     refreshIdleVisualAfterDrag: () => harness.calls.push(["refreshIdleVisualAfterDrag"]),
     startGravityFall: (handler) => harness.calls.push(["startGravityFall", handler]),
-    setGravityFallEndHandler: (handler) => { finishGravityFall = handler; },
+    setGravityFallEndHandler: (handler) => {
+      finishGravityFall = handler;
+    },
   });
   const { ipcMain, calls, state } = harness;
   const startedFalls = () => calls.filter(([name]) => name === "startGravityFall");
@@ -418,7 +441,7 @@ test("gravity: only a drag-end marked intentional lets the fall measure a throw"
 test("pet interaction IPC requires the roam cancel dependency", () => {
   assert.throws(
     () => createHarness({ cancelRoam: null }),
-    /registerPetInteractionIpc requires cancelRoam/,
+    /registerPetInteractionIpc requires cancelRoam/
   );
 });
 
@@ -459,8 +482,8 @@ test("pet interaction IPC finalizes drag end and always clears drag state", () =
 
 test("pet interaction IPC skips drag-end clamp when mini snap starts", () => {
   const { ipcMain, calls } = createHarness({
-    checkMiniModeSnap: ({ calls, state }) => {
-      calls.push(["checkMiniModeSnap"]);
+    checkMiniModeSnap: ({ calls: snapCalls, state }) => {
+      snapCalls.push(["checkMiniModeSnap"]);
       state.miniMode = true;
     },
   });
@@ -492,14 +515,23 @@ test("drag end refreshes the idle visual only after the final bounds are applied
 test("drag end does not refresh an idle visual during mini entry or without a window", () => {
   for (const state of [{ miniMode: true }, { miniTransitioning: true }, { hasPetWindow: false }]) {
     let refreshed = false;
-    const harness = createHarness({ state, refreshIdleVisualAfterDrag: () => { refreshed = true; } });
+    const harness = createHarness({
+      state,
+      refreshIdleVisualAfterDrag: () => {
+        refreshed = true;
+      },
+    });
     harness.ipcMain.send("drag-end");
     assert.strictEqual(refreshed, false);
   }
   let refreshed = false;
   const harness = createHarness({
-    checkMiniModeSnap: ({ state }) => { state.miniMode = true; },
-    refreshIdleVisualAfterDrag: () => { refreshed = true; },
+    checkMiniModeSnap: ({ state }) => {
+      state.miniMode = true;
+    },
+    refreshIdleVisualAfterDrag: () => {
+      refreshed = true;
+    },
   });
   harness.ipcMain.send("drag-end");
   assert.strictEqual(refreshed, false);
@@ -570,9 +602,7 @@ test("pet interaction IPC gates exit-mini-mode on current mini state", () => {
   state.miniMode = true;
   ipcMain.send("exit-mini-mode");
 
-  assert.deepStrictEqual(calls, [
-    ["exitMiniMode"],
-  ]);
+  assert.deepStrictEqual(calls, [["exitMiniMode"]]);
 });
 
 test("pet interaction IPC preserves pet-body focus behavior", () => {
@@ -604,7 +634,7 @@ test("pet drop opens a terminal at a dropped directory and pings the hit window 
 
   assert.deepStrictEqual(
     calls.filter((c) => c[0] === "openTerminalAt"),
-    [["openTerminalAt", "/proj/dir"]],
+    [["openTerminalAt", "/proj/dir"]]
   );
   assert.deepStrictEqual(sender.sent, ["pet-drop-accepted"]);
 });
@@ -618,7 +648,7 @@ test("pet drop resolves a dropped file to its parent directory", async () => {
 
   assert.deepStrictEqual(
     calls.filter((c) => c[0] === "openTerminalAt"),
-    [["openTerminalAt", "/proj/dir"]],
+    [["openTerminalAt", "/proj/dir"]]
   );
   assert.deepStrictEqual(sender.sent, ["pet-drop-accepted"]);
 });
@@ -633,7 +663,7 @@ test("pet drop takes the first usable path only", async () => {
 
   assert.deepStrictEqual(
     calls.filter((c) => c[0] === "openTerminalAt"),
-    [["openTerminalAt", "/first"]],
+    [["openTerminalAt", "/first"]]
   );
 });
 
@@ -644,11 +674,20 @@ test("pet drop is disabled on macOS: no stat, no terminal, no accept ping", asyn
 
   await sendDrop(ipcMain, ["/proj/dir"], sender);
 
-  assert.deepStrictEqual(calls.filter((c) => c[0] === "statPath"), []);
-  assert.deepStrictEqual(calls.filter((c) => c[0] === "openTerminalAt"), []);
+  assert.deepStrictEqual(
+    calls.filter((c) => c[0] === "statPath"),
+    []
+  );
+  assert.deepStrictEqual(
+    calls.filter((c) => c[0] === "openTerminalAt"),
+    []
+  );
   assert.deepStrictEqual(sender.sent, []);
   const logs = calls.filter((c) => c[0] === "dropLog").map((c) => c[1]);
-  assert.ok(logs.some((m) => m.includes("disabled on macOS")), logs.join("; "));
+  assert.ok(
+    logs.some((m) => m.includes("disabled on macOS")),
+    logs.join("; ")
+  );
 });
 
 test("pet drop is ignored in mini mode and during mini transitions", async () => {
@@ -659,8 +698,14 @@ test("pet drop is ignored in mini mode and during mini transitions", async () =>
 
     await sendDrop(ipcMain, ["/proj"], sender);
 
-    assert.deepStrictEqual(calls.filter((c) => c[0] === "statPath"), []);
-    assert.deepStrictEqual(calls.filter((c) => c[0] === "openTerminalAt"), []);
+    assert.deepStrictEqual(
+      calls.filter((c) => c[0] === "statPath"),
+      []
+    );
+    assert.deepStrictEqual(
+      calls.filter((c) => c[0] === "openTerminalAt"),
+      []
+    );
     assert.deepStrictEqual(sender.sent, []);
   }
 });
@@ -674,10 +719,16 @@ test("pet drop ignores invalid payloads and failed stats without launching", asy
   await sendDrop(ipcMain, [123, "", null], sender);
   await sendDrop(ipcMain, ["/missing"], sender);
 
-  assert.deepStrictEqual(calls.filter((c) => c[0] === "openTerminalAt"), []);
+  assert.deepStrictEqual(
+    calls.filter((c) => c[0] === "openTerminalAt"),
+    []
+  );
   assert.deepStrictEqual(sender.sent, []);
   const logs = calls.filter((c) => c[0] === "dropLog").map((c) => c[1]);
-  assert.ok(logs.some((m) => m.includes("stat failed") && m.includes("/missing")), logs.join("; "));
+  assert.ok(
+    logs.some((m) => m.includes("stat failed") && m.includes("/missing")),
+    logs.join("; ")
+  );
 });
 
 test("pet drop does not ping the hit window when the terminal launch fails", async () => {
@@ -691,11 +742,14 @@ test("pet drop does not ping the hit window when the terminal launch fails", asy
 
   assert.deepStrictEqual(
     calls.filter((c) => c[0] === "openTerminalAt"),
-    [["openTerminalAt", "/proj"]],
+    [["openTerminalAt", "/proj"]]
   );
   assert.deepStrictEqual(sender.sent, []);
   const logs = calls.filter((c) => c[0] === "dropLog").map((c) => c[1]);
-  assert.ok(logs.some((m) => m.includes("launch failed") && m.includes("no terminal")), logs.join("; "));
+  assert.ok(
+    logs.some((m) => m.includes("launch failed") && m.includes("no terminal")),
+    logs.join("; ")
+  );
 });
 
 test("gravity + side-collapse integration: preserves drag and mini-snap when gravity is off by default and when enabled", async () => {
@@ -706,7 +760,12 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
   assert.strictEqual(validate({ version: 1, freeRoam: true }).gravity, false);
   assert.strictEqual(validate(migrate({ version: 1, freeRoam: true })).gravity, false);
 
-  function buildIntegratedHarness({ gravityEnabled, disableMiniMode = false, snapOnEdge = false, startY = 200 } = {}) {
+  function buildIntegratedHarness({
+    gravityEnabled,
+    disableMiniMode = false,
+    snapOnEdge = false,
+    startY = 200,
+  } = {}) {
     let clock = 1000;
     let cursor = { x: 500, y: startY };
     const workArea = { x: 0, y: 0, width: 1920, height: 1032 };
@@ -772,20 +831,28 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
       bounds,
       rotations,
       anchoredRepositions,
-      get miniMode() { return miniMode; },
+      get miniMode() {
+        return miniMode;
+      },
       setCursor(x, y, dtMs = 16) {
         clock += dtMs;
         cursor = { x, y };
         Object.assign(bounds, { x, y });
         harness.ipcMain.send("drag-move");
       },
-      advanceClock(dtMs) { clock += dtMs; },
+      advanceClock(dtMs) {
+        clock += dtMs;
+      },
     };
   }
 
   // 1) Gravity off by default: fast release leaves pet where dropped; side-collapse still works.
   {
-    const h = buildIntegratedHarness({ gravityEnabled: defaultGravity, disableMiniMode: false, snapOnEdge: false });
+    const h = buildIntegratedHarness({
+      gravityEnabled: defaultGravity,
+      disableMiniMode: false,
+      snapOnEdge: false,
+    });
     h.ipcMain.send("drag-lock", true);
     h.setCursor(540, 200, 16);
     h.setCursor(660, 200, 16);
@@ -797,7 +864,11 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
     assert.deepStrictEqual(h.rotations, []);
     assert.ok(h.calls.some(([name]) => name === "checkMiniModeSnap"));
 
-    const edgeSnap = buildIntegratedHarness({ gravityEnabled: defaultGravity, disableMiniMode: false, snapOnEdge: true });
+    const edgeSnap = buildIntegratedHarness({
+      gravityEnabled: defaultGravity,
+      disableMiniMode: false,
+      snapOnEdge: true,
+    });
     edgeSnap.ipcMain.send("drag-lock", true);
     edgeSnap.setCursor(0, 200, 16);
     edgeSnap.ipcMain.send("drag-lock", false);
@@ -808,7 +879,11 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
 
   // 2) Gravity on + side-collapse enabled: dragging to edge enters mini mode and does NOT fall.
   {
-    const h = buildIntegratedHarness({ gravityEnabled: true, disableMiniMode: false, snapOnEdge: true });
+    const h = buildIntegratedHarness({
+      gravityEnabled: true,
+      disableMiniMode: false,
+      snapOnEdge: true,
+    });
     h.ipcMain.send("drag-lock", true);
     h.setCursor(5, 200, 16);
     h.ipcMain.send("drag-lock", false);
@@ -820,7 +895,11 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
 
   // 3) Gravity on + catching mid-air + dragging to edge: mini snap stops any fall without moving bounds.
   {
-    const h = buildIntegratedHarness({ gravityEnabled: true, disableMiniMode: false, snapOnEdge: true });
+    const h = buildIntegratedHarness({
+      gravityEnabled: true,
+      disableMiniMode: false,
+      snapOnEdge: true,
+    });
     assert.strictEqual(h.gravity.startFall(), true);
     h.ipcMain.send("drag-lock", true);
     h.setCursor(0, 220, 16);
@@ -835,7 +914,11 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
 
   // 4) Gravity on + side-collapse disabled: edge snap is skipped and gravity throws to floor while repositioning anchored surfaces.
   {
-    const h = buildIntegratedHarness({ gravityEnabled: true, disableMiniMode: true, snapOnEdge: true });
+    const h = buildIntegratedHarness({
+      gravityEnabled: true,
+      disableMiniMode: true,
+      snapOnEdge: true,
+    });
     h.ipcMain.send("drag-lock", true);
     h.setCursor(200, 200, 16);
     h.setCursor(320, 200, 20);
@@ -851,9 +934,15 @@ test("gravity + side-collapse integration: preserves drag and mini-snap when gra
       await new Promise((r) => setTimeout(r, 20));
     }
     assert.strictEqual(h.bounds.y, 1032 - 200 + 10);
-    assert.ok(h.rotations.some((deg) => deg !== 0), "throw spins in the air");
+    assert.ok(
+      h.rotations.some((deg) => deg !== 0),
+      "throw spins in the air"
+    );
     assert.strictEqual(h.rotations[h.rotations.length - 1], 0, "returns upright on landing");
     assert.ok(h.anchoredRepositions.length > 0, "repositions anchored surfaces while falling");
-    assert.ok(h.calls.some(([name]) => name === "repositionFloatingBubbles"), "repositions floating bubbles on landing");
+    assert.ok(
+      h.calls.some(([name]) => name === "repositionFloatingBubbles"),
+      "repositions floating bubbles on landing"
+    );
   }
 });

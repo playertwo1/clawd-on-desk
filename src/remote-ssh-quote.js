@@ -42,7 +42,7 @@ function quoteForCmd(arg) {
     }
     if (ch === '"') {
       // Per CommandLineToArgvW, each backslash before a `"` doubles, plus one to escape `"`.
-      out += "\\".repeat(backslashes) + "\\\"";
+      out += "\\".repeat(backslashes) + '\\"';
       backslashes = 0;
       continue;
     }
@@ -55,7 +55,15 @@ function quoteForCmd(arg) {
   for (const ch of quoted) {
     if (ch === '"') {
       escaped += '^"';
-    } else if (ch === "^" || ch === "%" || ch === "!" || ch === "&" || ch === "|" || ch === "<" || ch === ">") {
+    } else if (
+      ch === "^" ||
+      ch === "%" ||
+      ch === "!" ||
+      ch === "&" ||
+      ch === "|" ||
+      ch === "<" ||
+      ch === ">"
+    ) {
       escaped += "^" + ch;
     } else {
       escaped += ch;

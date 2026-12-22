@@ -5,19 +5,22 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const {
-  startMobilePreviewServerSafely,
-} = require("../src/network/mobile-preview-lifecycle");
+const { startMobilePreviewServerSafely } = require("../src/network/mobile-preview-lifecycle");
 
 describe("mobile preview lifecycle", () => {
   it("converts a synchronous start failure into a logged null result", async () => {
     const errors = [];
-    const result = await startMobilePreviewServerSafely({
-      start() { throw new Error("sync bind failure"); },
-    }, {
-      source: "settings-enable",
-      onError: (err, source) => errors.push([err.message, source]),
-    });
+    const result = await startMobilePreviewServerSafely(
+      {
+        start() {
+          throw new Error("sync bind failure");
+        },
+      },
+      {
+        source: "settings-enable",
+        onError: (err, source) => errors.push([err.message, source]),
+      }
+    );
 
     assert.equal(result, null);
     assert.deepStrictEqual(errors, [["sync bind failure", "settings-enable"]]);
@@ -25,12 +28,15 @@ describe("mobile preview lifecycle", () => {
 
   it("converts an asynchronous start rejection into a logged null result", async () => {
     const errors = [];
-    const result = await startMobilePreviewServerSafely({
-      start: () => Promise.reject(new Error("all ports unavailable")),
-    }, {
-      source: "app-startup",
-      onError: (err, source) => errors.push([err.message, source]),
-    });
+    const result = await startMobilePreviewServerSafely(
+      {
+        start: () => Promise.reject(new Error("all ports unavailable")),
+      },
+      {
+        source: "app-startup",
+        onError: (err, source) => errors.push([err.message, source]),
+      }
+    );
 
     assert.equal(result, null);
     assert.deepStrictEqual(errors, [["all ports unavailable", "app-startup"]]);
@@ -38,20 +44,28 @@ describe("mobile preview lifecycle", () => {
 
   it("returns the bound port without reporting an error", async () => {
     const errors = [];
-    const result = await startMobilePreviewServerSafely({
-      start: () => Promise.resolve(23336),
-    }, { onError: (err) => errors.push(err) });
+    const result = await startMobilePreviewServerSafely(
+      {
+        start: () => Promise.resolve(23336),
+      },
+      { onError: (err) => errors.push(err) }
+    );
 
     assert.equal(result, 23336);
     assert.deepStrictEqual(errors, []);
   });
 
   it("still contains the start failure when the error reporter throws", async () => {
-    const result = await startMobilePreviewServerSafely({
-      start: () => Promise.reject(new Error("bind failure")),
-    }, {
-      onError() { throw new Error("logger failure"); },
-    });
+    const result = await startMobilePreviewServerSafely(
+      {
+        start: () => Promise.reject(new Error("bind failure")),
+      },
+      {
+        onError() {
+          throw new Error("logger failure");
+        },
+      }
+    );
 
     assert.equal(result, null);
   });

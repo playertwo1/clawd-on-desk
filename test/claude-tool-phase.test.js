@@ -18,23 +18,41 @@ function batch(ledger, ids = ["tool-a"], extra = {}) {
 describe("Claude main-session tool phase", () => {
   it("backfills a retired first Pre only for the exact prompt once, including after a new prompt", () => {
     const ledger = createClaudeToolPhaseLedger();
-    start(ledger, []); batch(ledger, ["late-tool"]); ledger.observe(event("Stop"));
-    assert.equal(ledger.observe(event("PreToolUse", { promptId: "wrong", toolUseId: "late-tool" })).countToolCall, false);
-    assert.equal(ledger.observe(event("PreToolUse", { promptId: null, toolUseId: "late-tool" })).countToolCall, false);
+    start(ledger, []);
+    batch(ledger, ["late-tool"]);
+    ledger.observe(event("Stop"));
+    assert.equal(
+      ledger.observe(event("PreToolUse", { promptId: "wrong", toolUseId: "late-tool" }))
+        .countToolCall,
+      false
+    );
+    assert.equal(
+      ledger.observe(event("PreToolUse", { promptId: null, toolUseId: "late-tool" })).countToolCall,
+      false
+    );
     ledger.observe(event("UserPromptSubmit", { promptId: "new" }));
     const late = ledger.observe(event("PreToolUse", { toolUseId: "late-tool" }));
-    assert.equal(late.countToolCall, true); assert.equal(late.retired, true);
-    assert.equal(ledger.observe(event("PreToolUse", { toolUseId: "late-tool" })).countToolCall, false);
+    assert.equal(late.countToolCall, true);
+    assert.equal(late.retired, true);
+    assert.equal(
+      ledger.observe(event("PreToolUse", { toolUseId: "late-tool" })).countToolCall,
+      false
+    );
   });
 
   it("does not backfill observed or capacity-evicted retired tools", () => {
     const ledger = createClaudeToolPhaseLedger({ maxTools: 1 });
-    start(ledger, []); batch(ledger, ["old"]); ledger.observe(event("Stop"));
+    start(ledger, []);
+    batch(ledger, ["old"]);
+    ledger.observe(event("Stop"));
     ledger.observe(event("UserPromptSubmit", { promptId: "new" }));
     ledger.observe(event("PreToolUse", { promptId: "new", toolUseId: "observed" }));
     ledger.observe(event("Stop", { promptId: "new" }));
     assert.notEqual(ledger.observe(event("PreToolUse", { toolUseId: "old" })).countToolCall, true);
-    assert.equal(ledger.observe(event("PreToolUse", { promptId: "new", toolUseId: "observed" })).countToolCall, false);
+    assert.equal(
+      ledger.observe(event("PreToolUse", { promptId: "new", toolUseId: "observed" })).countToolCall,
+      false
+    );
   });
 
   it("clears a settled early boundary so it cannot exhaust the next early-batch budget", () => {
@@ -47,21 +65,39 @@ describe("Claude main-session tool phase", () => {
 
   it("never retains a retired tool in an unseen queued prompt", () => {
     const ledger = createClaudeToolPhaseLedger({ maxTools: 1 });
-    start(ledger); ledger.observe(event("Stop"));
+    start(ledger);
+    ledger.observe(event("Stop"));
     assert.equal(batch(ledger, ["tool-a"], { promptId: "queued" }).reason, "closed-turn");
     assert.equal(batch(ledger, ["fresh"], { promptId: "queued" }).reason, "queued-batch");
-    assert.equal(ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "fresh" })).thinking, true);
+    assert.equal(
+      ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "fresh" })).thinking,
+      true
+    );
   });
 
   it("retains a queued first batch without reopening the closed turn, within a shared budget", () => {
     const ledger = createClaudeToolPhaseLedger({ maxTools: 2 });
     start(ledger);
     ledger.observe(event("Stop"));
-    for (let i = 0; i < 10; i++) assert.equal(batch(ledger, ["queued-a", "queued-b"], { promptId: "queued" }).reason, "queued-batch");
+    for (let i = 0; i < 10; i++)
+      assert.equal(
+        batch(ledger, ["queued-a", "queued-b"], { promptId: "queued" }).reason,
+        "queued-batch"
+      );
     assert.equal(batch(ledger, ["overflow"], { promptId: "another" }).reason, "closed-turn");
-    assert.equal(batch(ledger).accept, false, "queued evidence does not reopen the closed original turn");
-    assert.equal(ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "queued-a" })).thinking, undefined);
-    assert.equal(ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "queued-b" })).thinking, true);
+    assert.equal(
+      batch(ledger).accept,
+      false,
+      "queued evidence does not reopen the closed original turn"
+    );
+    assert.equal(
+      ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "queued-a" })).thinking,
+      undefined
+    );
+    assert.equal(
+      ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "queued-b" })).thinking,
+      true
+    );
   });
 
   for (const boundary of ["Stop", "SessionEnd", "UserPromptSubmit"]) {
@@ -71,7 +107,9 @@ describe("Claude main-session tool phase", () => {
       ledger.observe(event("Stop"));
       batch(ledger, ["queued-tool"], { promptId: "queued" });
       ledger.observe(event(boundary, boundary === "UserPromptSubmit" ? { promptId: "newer" } : {}));
-      const pre = ledger.observe(event("PreToolUse", { promptId: "queued", toolUseId: "queued-tool" }));
+      const pre = ledger.observe(
+        event("PreToolUse", { promptId: "queued", toolUseId: "queued-tool" })
+      );
       assert.equal(pre.thinking, undefined);
     });
   }
@@ -80,7 +118,9 @@ describe("Claude main-session tool phase", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger, []);
     batch(ledger, ["early"]);
-    const failure = ledger.observe(event("PostToolUseFailure", { toolUseId: "early", allowThinking: false }));
+    const failure = ledger.observe(
+      event("PostToolUseFailure", { toolUseId: "early", allowThinking: false })
+    );
     assert.equal(failure.thinking, undefined);
     assert.equal(failure.errorCue, true);
     ledger.observe(event("PreToolUse", { toolUseId: "later" }));
@@ -107,7 +147,11 @@ describe("Claude main-session tool phase", () => {
         const ledger = createClaudeToolPhaseLedger();
         start(ledger, multi ? ["slow-tool"] : []);
         const ids = multi ? ["slow-tool", "fast-tool"] : ["fast-tool"];
-        assert.equal(batch(ledger, ids).accept, false, "a batch alone must not invent a tool start");
+        assert.equal(
+          batch(ledger, ids).accept,
+          false,
+          "a batch alone must not invent a tool start"
+        );
         const recovered = ledger.observe(event(tail, { toolUseId: "fast-tool" }));
         assert.equal(recovered.thinking, true);
         assert.equal(recovered.errorCue, tail === "PostToolUseFailure");
@@ -115,7 +159,11 @@ describe("Claude main-session tool phase", () => {
         const failure = ledger.observe(event("PostToolUseFailure", { toolUseId: "fast-tool" }));
         assert.equal(failure.errorCue, true);
         ledger.observe(event("PreToolUse", { toolUseId: "next-tool" }));
-        assert.equal(batch(ledger, ["next-tool"]).thinking, true, "the reordered tool must not block later batches");
+        assert.equal(
+          batch(ledger, ["next-tool"]).thinking,
+          true,
+          "the reordered tool must not block later batches"
+        );
       });
     }
   }
@@ -136,8 +184,13 @@ describe("Claude main-session tool phase", () => {
       const ledger = createClaudeToolPhaseLedger();
       start(ledger, []);
       batch(ledger, ["early-tool"]);
-      ledger.observe(event(boundary, boundary === "UserPromptSubmit" ? { promptId: "new-prompt" } : {}));
-      assert.equal(ledger.observe(event("PreToolUse", { toolUseId: "early-tool" })).preservePhase, true);
+      ledger.observe(
+        event(boundary, boundary === "UserPromptSubmit" ? { promptId: "new-prompt" } : {})
+      );
+      assert.equal(
+        ledger.observe(event("PreToolUse", { toolUseId: "early-tool" })).preservePhase,
+        true
+      );
       assert.equal(batch(ledger, ["early-tool"]).accept, false);
     }
   });
@@ -237,7 +290,10 @@ describe("Claude main-session tool phase", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger);
     ledger.observe(event("UserPromptSubmit", { promptId: "prompt-b" }));
-    assert.equal(ledger.observe(event("PostToolUse", { promptId: null, toolUseId: "tool-a" })).preservePhase, true);
+    assert.equal(
+      ledger.observe(event("PostToolUse", { promptId: null, toolUseId: "tool-a" })).preservePhase,
+      true
+    );
     ledger.observe(event("PreToolUse", { promptId: "prompt-b", toolUseId: "tool-b" }));
     assert.equal(batch(ledger, ["tool-b"], { promptId: "prompt-b" }).thinking, true);
   });
@@ -246,8 +302,14 @@ describe("Claude main-session tool phase", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger);
     ledger.observe(event("Stop"));
-    assert.equal(ledger.observe(event("PreToolUse", { toolUseId: "continuation-tool" })).accept, true);
-    assert.equal(ledger.observe(event("PostToolUse", { toolUseId: "continuation-tool" })).accept, true);
+    assert.equal(
+      ledger.observe(event("PreToolUse", { toolUseId: "continuation-tool" })).accept,
+      true
+    );
+    assert.equal(
+      ledger.observe(event("PostToolUse", { toolUseId: "continuation-tool" })).accept,
+      true
+    );
     assert.equal(batch(ledger, ["continuation-tool"]).thinking, true);
     ledger.observe(event("UserPromptSubmit", { promptId: "prompt-b" }));
     ledger.observe(event("PreToolUse", { promptId: "prompt-b", toolUseId: "next-turn-tool" }));
@@ -259,8 +321,14 @@ describe("Claude main-session tool phase", () => {
     start(ledger);
     assert.equal(ledger.observe(event("Stop", { promptId: null })).accept, true);
     assert.equal(batch(ledger).accept, false);
-    assert.equal(ledger.observe(event("PostToolUse", { promptId: null, toolUseId: "tool-a" })).preservePhase, true);
-    assert.equal(ledger.observe(event("PostToolUse", { promptId: null, toolUseId: null })).accept, true);
+    assert.equal(
+      ledger.observe(event("PostToolUse", { promptId: null, toolUseId: "tool-a" })).preservePhase,
+      true
+    );
+    assert.equal(
+      ledger.observe(event("PostToolUse", { promptId: null, toolUseId: null })).accept,
+      true
+    );
   });
 
   it("admits additional same-prompt messages without resetting tools or reopening phase evidence", () => {
@@ -298,8 +366,17 @@ describe("Claude main-session tool phase", () => {
   it("lets child lifecycle through without altering the main ledger and drops child batches", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger);
-    for (const eventName of ["UserPromptSubmit", "PreToolUse", "PostToolUse", "Stop", "SessionEnd"]) {
-      assert.equal(ledger.observe(event(eventName, { subagentId: "child-a", toolUseId: "child-tool" })).accept, true);
+    for (const eventName of [
+      "UserPromptSubmit",
+      "PreToolUse",
+      "PostToolUse",
+      "Stop",
+      "SessionEnd",
+    ]) {
+      assert.equal(
+        ledger.observe(event(eventName, { subagentId: "child-a", toolUseId: "child-tool" })).accept,
+        true
+      );
     }
     assert.equal(batch(ledger, ["child-tool"], { subagentId: "child-a" }).accept, false);
     assert.equal(batch(ledger).thinking, true);
@@ -308,16 +385,24 @@ describe("Claude main-session tool phase", () => {
   it("registers a synthetic main-session subagent tool start by exact tool id", () => {
     const ledger = createClaudeToolPhaseLedger();
     ledger.observe(event("UserPromptSubmit"));
-    ledger.observe(event("SubagentStart", { toolUseId: "agent-tool", subagentLifecycleSource: "synthetic-tool" }));
+    ledger.observe(
+      event("SubagentStart", { toolUseId: "agent-tool", subagentLifecycleSource: "synthetic-tool" })
+    );
     assert.equal(batch(ledger, ["agent-tool"]).thinking, true);
   });
 
   it("does not infer a tool start from a native subagent event", () => {
     const ledger = createClaudeToolPhaseLedger();
     ledger.observe(event("UserPromptSubmit"));
-    assert.equal(ledger.observe(event("SubagentStart", {
-      toolUseId: "agent-tool", subagentLifecycleSource: "native",
-    })).accept, true);
+    assert.equal(
+      ledger.observe(
+        event("SubagentStart", {
+          toolUseId: "agent-tool",
+          subagentLifecycleSource: "native",
+        })
+      ).accept,
+      true
+    );
     assert.equal(batch(ledger, ["agent-tool"]).accept, false);
   });
 
@@ -325,10 +410,16 @@ describe("Claude main-session tool phase", () => {
     const ledger = createClaudeToolPhaseLedger();
     assert.equal(ledger.observe(event("Stop", { promptId: null })).accept, true);
     assert.equal(ledger.size, 0);
-    assert.equal(ledger.observe(event("PostToolUse", { promptId: null, toolUseId: "old-tool" })).accept, true);
+    assert.equal(
+      ledger.observe(event("PostToolUse", { promptId: null, toolUseId: "old-tool" })).accept,
+      true
+    );
     ledger.observe(event("UserPromptSubmit", { promptId: null }));
     for (const eventName of ["PreToolUse", "PostToolUse", "PostToolUseFailure", "Stop"]) {
-      assert.equal(ledger.observe(event(eventName, { promptId: null, toolUseId: "old-tool" })).accept, true);
+      assert.equal(
+        ledger.observe(event(eventName, { promptId: null, toolUseId: "old-tool" })).accept,
+        true
+      );
     }
     assert.equal(batch(ledger, ["old-tool"], { promptId: null }).accept, false);
   });
@@ -337,7 +428,10 @@ describe("Claude main-session tool phase", () => {
     it(`preserves legacy tools but declines phase inference when ${missing} is absent`, () => {
       const ledger = createClaudeToolPhaseLedger();
       ledger.observe(event("UserPromptSubmit"));
-      assert.equal(ledger.observe(event("PreToolUse", { toolUseId: "tool-a", [missing]: null })).accept, true);
+      assert.equal(
+        ledger.observe(event("PreToolUse", { toolUseId: "tool-a", [missing]: null })).accept,
+        true
+      );
       ledger.observe(event("PreToolUse", { toolUseId: "tool-b" }));
       assert.equal(batch(ledger, ["tool-b"]).accept, false);
     });
@@ -360,37 +454,62 @@ describe("Claude main-session tool phase", () => {
   it("recovers a result that arrives before its own start", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger, []);
-    assert.equal(ledger.observe(event("PostToolUse", { toolUseId: "fast-tool" })).reason, "result-before-start");
-    assert.equal(ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" })).reason, "tool-start");
+    assert.equal(
+      ledger.observe(event("PostToolUse", { toolUseId: "fast-tool" })).reason,
+      "result-before-start"
+    );
+    assert.equal(
+      ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" })).reason,
+      "tool-start"
+    );
     assert.equal(batch(ledger, ["fast-tool"]).thinking, true);
     ledger.observe(event("PreToolUse", { toolUseId: "next-tool" }));
     ledger.observe(event("PostToolUse", { toolUseId: "next-tool" }));
-    assert.equal(batch(ledger, ["next-tool"]).thinking, true, "the whole turn must stay confirmable");
+    assert.equal(
+      batch(ledger, ["next-tool"]).thinking,
+      true,
+      "the whole turn must stay confirmable"
+    );
   });
 
   it("settles a result-before-start tool at its batch and backfills the late start once", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger, []);
-    assert.equal(ledger.observe(event("PostToolUse", { toolUseId: "fast-tool" })).reason, "result-before-start");
+    assert.equal(
+      ledger.observe(event("PostToolUse", { toolUseId: "fast-tool" })).reason,
+      "result-before-start"
+    );
     assert.equal(batch(ledger, ["fast-tool"]).thinking, true);
     const late = ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" }));
     assert.equal(late.preservePhase, true);
     assert.equal(late.countToolCall, true);
-    assert.notEqual(ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" })).countToolCall, true);
+    assert.notEqual(
+      ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" })).countToolCall,
+      true
+    );
   });
 
   it("recovers a failure that arrives before its own start", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger, []);
-    assert.equal(ledger.observe(event("PostToolUseFailure", { toolUseId: "fast-tool" })).reason, "result-before-start");
-    assert.equal(ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" })).reason, "tool-start");
+    assert.equal(
+      ledger.observe(event("PostToolUseFailure", { toolUseId: "fast-tool" })).reason,
+      "result-before-start"
+    );
+    assert.equal(
+      ledger.observe(event("PreToolUse", { toolUseId: "fast-tool" })).reason,
+      "tool-start"
+    );
     assert.equal(batch(ledger, ["fast-tool"]).thinking, true);
   });
 
   it("fails closed when a result-before-start tool exceeds the tool budget", () => {
     const ledger = createClaudeToolPhaseLedger({ maxTools: 1 });
     start(ledger, ["existing-tool"]);
-    assert.equal(ledger.observe(event("PostToolUse", { toolUseId: "late-tool" })).reason, "tool-capacity");
+    assert.equal(
+      ledger.observe(event("PostToolUse", { toolUseId: "late-tool" })).reason,
+      "tool-capacity"
+    );
     assert.equal(batch(ledger, ["existing-tool"]).accept, false);
   });
 
@@ -405,9 +524,18 @@ describe("Claude main-session tool phase", () => {
   it("rejects malformed, duplicate, empty, overlong, and oversized batches without consuming valid tools", () => {
     const ledger = createClaudeToolPhaseLedger();
     start(ledger);
-    for (const ids of [undefined, null, [], "tool-a", [null], ["tool-a", "tool-a"],
-      ["tool-a", "unknown-tool"], ["x".repeat(129)], ["tool-a\ninvalid"],
-      Array.from({ length: 65 }, (_, i) => `tool-${i}`)]) {
+    for (const ids of [
+      undefined,
+      null,
+      [],
+      "tool-a",
+      [null],
+      ["tool-a", "tool-a"],
+      ["tool-a", "unknown-tool"],
+      ["x".repeat(129)],
+      ["tool-a\ninvalid"],
+      Array.from({ length: 65 }, (_, i) => `tool-${i}`),
+    ]) {
       assert.equal(ledger.observe(event("PostToolBatch", { toolUseIds: ids })).accept, false);
     }
     assert.equal(batch(ledger).thinking, true);

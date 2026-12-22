@@ -60,7 +60,9 @@ function assertSafePathList(value, label) {
   }
   for (const part of parts) {
     if (!path.posix.isAbsolute(part)) {
-      throw new Error(`${label} produces a non-absolute search-path element: ${JSON.stringify(part)}`);
+      throw new Error(
+        `${label} produces a non-absolute search-path element: ${JSON.stringify(part)}`
+      );
     }
   }
 }
@@ -108,7 +110,7 @@ function validateAppRunContent(content) {
   const results = {};
 
   for (const variableName of REVIEWED_PATH_EXPORTS) {
-    const matches = exports.filter((entry) => entry.name === variableName);
+    const matches = exports.filter((item) => item.name === variableName);
     if (matches.length !== 1) {
       throw new Error(
         `${variableName} must have exactly one top-level export assignment, found ${matches.length}`
@@ -164,7 +166,9 @@ function extractWithUnsquashfs(artifactPath, tempDir, filename) {
         method: `unsquashfs-offset-${offset}`,
       };
     }
-    errors.push(result.error ? result.error.message : (result.stderr || `exit ${result.status}`).trim());
+    errors.push(
+      result.error ? result.error.message : (result.stderr || `exit ${result.status}`).trim()
+    );
     fs.rmSync(outputDir, { recursive: true, force: true });
   }
 
@@ -176,11 +180,11 @@ function extractWithUnsquashfs(artifactPath, tempDir, filename) {
 function extractAppRun(artifactPath, filename = "AppRun") {
   const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-apprun-"));
   try {
-    const runtimeResult = spawnSync(
-      artifactPath,
-      ["--appimage-extract", filename],
-      { cwd: tempDir, encoding: "utf8", maxBuffer: 4 * 1024 * 1024 }
-    );
+    const runtimeResult = spawnSync(artifactPath, ["--appimage-extract", filename], {
+      cwd: tempDir,
+      encoding: "utf8",
+      maxBuffer: 4 * 1024 * 1024,
+    });
     const runtimeExtractedPath = path.join(tempDir, "squashfs-root", filename);
     if (runtimeResult.status === 0 && fs.existsSync(runtimeExtractedPath)) {
       return {
@@ -220,7 +224,9 @@ function parseArguments(argv) {
     throw new Error(`unknown argument: ${argument}`);
   }
   if (!options.artifact) {
-    throw new Error("usage: verify-appimage-apprun.js --artifact <file.AppImage> [--output <manifest.json>]");
+    throw new Error(
+      "usage: verify-appimage-apprun.js --artifact <file.AppImage> [--output <manifest.json>]"
+    );
   }
   return options;
 }
@@ -244,10 +250,15 @@ function verifyArtifact(artifactPath) {
   const guardLine = extracted.content.slice(0, guardIndex).split(/\r?\n/).length;
   const firstExportLine = Math.min(...Object.values(exports).map((entry) => entry.line));
   if (guardLine >= firstExportLine) {
-    throw new Error("Final AppImage runs the Clawd runtime lifetime guard after its reviewed path exports");
+    throw new Error(
+      "Final AppImage runs the Clawd runtime lifetime guard after its reviewed path exports"
+    );
   }
   const launcher = extractAppRun(resolvedArtifact, "clawd-appimage-launcher.sh");
-  const expectedLauncher = fs.readFileSync(path.join(__dirname, "../build/appimage-launcher.sh"), "utf8");
+  const expectedLauncher = fs.readFileSync(
+    path.join(__dirname, "../build/appimage-launcher.sh"),
+    "utf8"
+  );
   if (launcher.content !== expectedLauncher) {
     throw new Error("Final AppImage supervisor differs from the reviewed source");
   }

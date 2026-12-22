@@ -23,7 +23,9 @@ function prepareAppImageLauncher(context) {
   if (context.electronPlatformName !== "linux") return null;
   const config = context.packager.config;
   if ((config.appImage && config.appImage.license) || (config.linux && config.linux.license)) {
-    throw new Error("AppImage launcher guard needs review before enabling a package license prompt");
+    throw new Error(
+      "AppImage launcher guard needs review before enabling a package license prompt"
+    );
   }
   const executableName = context.packager.executableName;
   if (!/^[A-Za-z0-9_.-]+$/.test(executableName)) {
@@ -38,7 +40,8 @@ function prepareAppImageLauncher(context) {
     ResourceName: `appimagekit-${executableName}`,
   });
   const content = original.replace("set -e\n", `set -e\n\n${PREFIX}\n`);
-  if (!content.includes(PREFIX)) throw new Error("AppRun template changed; cannot install the lifetime guard");
+  if (!content.includes(PREFIX))
+    throw new Error("AppRun template changed; cannot install the lifetime guard");
   // Preserve the existing security gate on all path exports.
   validateAppRunContent(content);
   // electron-builder writes its default launcher to the AppImage staging
@@ -47,7 +50,7 @@ function prepareAppImageLauncher(context) {
   fs.writeFileSync(path.join(context.appOutDir, "AppRun"), content, { mode: 0o755 });
   fs.copyFileSync(
     path.join(__dirname, "../build/appimage-launcher.sh"),
-    path.join(context.appOutDir, "clawd-appimage-launcher.sh"),
+    path.join(context.appOutDir, "clawd-appimage-launcher.sh")
   );
   return { appRun: path.join(context.appOutDir, "AppRun") };
 }

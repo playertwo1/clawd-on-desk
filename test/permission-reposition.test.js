@@ -2,7 +2,8 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
 const permission = require("../src/permission");
-const { computeBubbleStackLayout, clampBubbleHeight, collectVisibleWindowBounds } = permission.__test;
+const { computeBubbleStackLayout, clampBubbleHeight, collectVisibleWindowBounds } =
+  permission.__test;
 
 // Common defaults so each test only spells out what's interesting.
 const BW = 340;
@@ -50,12 +51,15 @@ describe("permission bubble Orbit avoidance bounds", () => {
       getBounds: () => bounds,
     });
 
-    assert.deepStrictEqual(collectVisibleWindowBounds([
-      makeWindow(),
-      makeWindow({ visible: false }),
-      makeWindow({ destroyed: true }),
-      makeWindow({ bounds: { x: 0, y: 0, width: 0, height: 100 } }),
-    ]), [rect]);
+    assert.deepStrictEqual(
+      collectVisibleWindowBounds([
+        makeWindow(),
+        makeWindow({ visible: false }),
+        makeWindow({ destroyed: true }),
+        makeWindow({ bounds: { x: 0, y: 0, width: 0, height: 100 } }),
+      ]),
+      [rect]
+    );
   });
 });
 
@@ -87,7 +91,10 @@ describe("permission bubble stack layout", () => {
       followPet: true,
       followPreference: "right",
       bubbleHeights: [140, 400],
-      bubbleSizes: [{ width: 340, height: 140 }, { width: 500, height: 400 }],
+      bubbleSizes: [
+        { width: 340, height: 140 },
+        { width: 500, height: 400 },
+      ],
       expandedIndex: 1,
       workArea: FHD,
       hitRect: { left: 700, top: 800, right: 820, bottom: 920 },
@@ -99,7 +106,10 @@ describe("permission bubble stack layout", () => {
       followPet: true,
       followPreference: "left",
       bubbleHeights: [140, 400],
-      bubbleSizes: [{ width: 340, height: 140 }, { width: 500, height: 400 }],
+      bubbleSizes: [
+        { width: 340, height: 140 },
+        { width: 500, height: 400 },
+      ],
       expandedIndex: 1,
       workArea: FHD,
       hitRect: { left: 1000, top: 800, right: 1120, bottom: 920 },
@@ -252,10 +262,7 @@ describe("permission bubble stack layout", () => {
     // Visual invariant must hold in BOTH branches.
     for (const bounds of [belowBounds, sideBounds]) {
       for (let i = 0; i < bounds.length - 1; i++) {
-        assert.ok(
-          bounds[i].y < bounds[i + 1].y,
-          "oldest must always be visually above newest"
-        );
+        assert.ok(bounds[i].y < bounds[i + 1].y, "oldest must always be visually above newest");
       }
     }
   });
@@ -396,13 +403,16 @@ describe("permission bubble stack layout", () => {
       "bottom-right": { x: 1572, y: 872, width: 340, height: 200 },
     };
     for (const [fixedCorner, firstBounds] of Object.entries(expected)) {
-      assert.deepStrictEqual(layout({
-        followPet: false,
-        fixedCorner,
-        bubbleHeights: [200],
-        workArea: FHD,
-        hitRect: null,
-      }), [firstBounds]);
+      assert.deepStrictEqual(
+        layout({
+          followPet: false,
+          fixedCorner,
+          bubbleHeights: [200],
+          workArea: FHD,
+          hitRect: null,
+        }),
+        [firstBounds]
+      );
     }
   });
 
@@ -447,14 +457,23 @@ describe("permission bubble stack layout", () => {
       setBounds: (bounds) => assigned.push([name, bounds]),
     });
 
-    runtime.addPendingPermission({ bubble: bubble("old"), measuredHeight: 200, suggestions: [] }, "test");
-    runtime.addPendingPermission({
-      bubble: null,
-      measuredHeight: 200,
-      suggestions: [],
-      remoteOnly: true,
-    }, "test");
-    runtime.addPendingPermission({ bubble: bubble("new"), measuredHeight: 200, suggestions: [] }, "test");
+    runtime.addPendingPermission(
+      { bubble: bubble("old"), measuredHeight: 200, suggestions: [] },
+      "test"
+    );
+    runtime.addPendingPermission(
+      {
+        bubble: null,
+        measuredHeight: 200,
+        suggestions: [],
+        remoteOnly: true,
+      },
+      "test"
+    );
+    runtime.addPendingPermission(
+      { bubble: bubble("new"), measuredHeight: 200, suggestions: [] },
+      "test"
+    );
 
     runtime.repositionBubbles();
 
@@ -484,14 +503,17 @@ describe("permission bubble stack layout", () => {
       getHudReservedOffset: () => 0,
     });
     const assigned = [];
-    runtime.addPendingPermission({
-      measuredHeight: 200,
-      suggestions: [],
-      bubble: {
-        isDestroyed: () => false,
-        setBounds: (bounds) => assigned.push(bounds),
+    runtime.addPendingPermission(
+      {
+        measuredHeight: 200,
+        suggestions: [],
+        bubble: {
+          isDestroyed: () => false,
+          setBounds: (bounds) => assigned.push(bounds),
+        },
       },
-    }, "test");
+      "test"
+    );
 
     runtime.repositionBubbles();
 
@@ -512,14 +534,17 @@ describe("permission bubble stack layout", () => {
       getHudReservedOffset: () => 0,
     });
     const assigned = [];
-    runtime.addPendingPermission({
-      measuredHeight: 200,
-      suggestions: [],
-      bubble: {
-        isDestroyed: () => false,
-        setBounds: (bounds) => assigned.push(bounds),
+    runtime.addPendingPermission(
+      {
+        measuredHeight: 200,
+        suggestions: [],
+        bubble: {
+          isDestroyed: () => false,
+          setBounds: (bounds) => assigned.push(bounds),
+        },
       },
-    }, "test");
+      "test"
+    );
 
     runtime.repositionBubbles();
 

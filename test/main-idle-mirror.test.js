@@ -35,28 +35,50 @@ function createHarness() {
     getActiveTheme: () => theme,
     getPetWindowBounds: () => bounds,
     getNearestWorkArea: () => workArea,
-    sendRawToRenderer: (...args) => { messages.push(args); return true; },
+    sendRawToRenderer: (...args) => {
+      messages.push(args);
+      return true;
+    },
     inferVisualSource: () => "state",
     _mini: { getMiniMode: () => false, getMiniEdge: () => "right" },
     _state: {
       getCurrentState: () => state.name,
       getCurrentSvg: () => state.file,
-      resolveHitBoxForSvg: (file) => { resolvedHitBoxes.push(file); return hitBox; },
+      resolveHitBoxForSvg: (file) => {
+        resolvedHitBoxes.push(file);
+        return hitBox;
+      },
     },
   });
   vm.runInContext(source.slice(start, end), context);
-  const settle = (request) => assert.equal(projection.settle({
-    themeId: theme._id,
-    visualGeneration: request.visualGeneration,
-    displayState: request.displayState,
-    requestedFile: request.file,
-    outcome: "swapped",
-    actualFile: request.file,
-    channel: "img",
-    verified: true,
-  }).accepted, true);
-  return { context, messages, state, theme, projection, hitBox, resolvedHitBoxes, settle,
-    move: (x, wa = workArea) => { bounds = { ...bounds, x }; workArea = wa; } };
+  const settle = (request) =>
+    assert.equal(
+      projection.settle({
+        themeId: theme._id,
+        visualGeneration: request.visualGeneration,
+        displayState: request.displayState,
+        requestedFile: request.file,
+        outcome: "swapped",
+        actualFile: request.file,
+        channel: "img",
+        verified: true,
+      }).accepted,
+      true
+    );
+  return {
+    context,
+    messages,
+    state,
+    theme,
+    projection,
+    hitBox,
+    resolvedHitBoxes,
+    settle,
+    move: (x, wa = workArea) => {
+      bounds = { ...bounds, x };
+      workArea = wa;
+    },
+  };
 }
 
 test("fixed idle without a drag reaction selects the correct variant after dragging both ways", () => {
@@ -67,7 +89,10 @@ test("fixed idle without a drag reaction selects the correct variant after dragg
   h.move(900);
   const right = h.context.refreshIdleVisualAfterDrag();
   assert.equal(right.file, "bubble-left.svg");
-  assert.deepEqual(h.messages.map(([channel]) => channel), ["pet-screen-side", "state-change"]);
+  assert.deepEqual(
+    h.messages.map(([channel]) => channel),
+    ["pet-screen-side", "state-change"]
+  );
   assert.equal(h.messages[0][1], true);
   assert.deepEqual(h.projection.getSnapshot().requested.hitBox, h.hitBox);
   h.settle(right);

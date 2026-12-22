@@ -19,5 +19,7 @@ childProcess.execFileSync = function (file, args) {
 process.on("exit", () => {
   const out = process.env.CLAWD_TEST_SYNC_SPAWN_RECORD;
   if (!out) return;
-  try { fs.writeFileSync(out, JSON.stringify(spawns), "utf8"); } catch {}
+  try {
+    fs.writeFileSync(out, JSON.stringify(spawns), "utf8");
+  } catch {}
 });

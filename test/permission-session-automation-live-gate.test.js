@@ -6,9 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const initPermission = require("../src/permission");
-const {
-  classifyPermissionInteraction,
-} = require("../src/permission-automation-policy");
+const { classifyPermissionInteraction } = require("../src/permission-automation-policy");
 
 function liveResponse(overrides = {}) {
   return {
@@ -83,9 +81,12 @@ describe("permission session automation live gate", () => {
   });
 
   it("treats lifecycle-cancelled entries as dead even before the hook socket closes", () => {
-    const { permission, entry } = makeRuntime({}, {
-      _sessionTrustLifecycleCancelled: true,
-    });
+    const { permission, entry } = makeRuntime(
+      {},
+      {
+        _sessionTrustLifecycleCancelled: true,
+      }
+    );
     assert.strictEqual(permission.pendingPermissions.includes(entry), true);
     assert.strictEqual(permission.isPermissionEntryLive(entry), false);
     assert.strictEqual(
@@ -99,11 +100,14 @@ describe("permission session automation live gate", () => {
 
   it("fails closed for reverse-bridge entries without adapter-specific liveness", () => {
     for (const agentId of ["opencode", "mimocode"]) {
-      const { permission, entry } = makeRuntime({}, {
-        res: null,
-        agentId,
-        interaction: classifyPermissionInteraction({ agentId, toolName: "Bash" }),
-      });
+      const { permission, entry } = makeRuntime(
+        {},
+        {
+          res: null,
+          agentId,
+          interaction: classifyPermissionInteraction({ agentId, toolName: "Bash" }),
+        }
+      );
       assert.strictEqual(permission.isPermissionEntryLive(entry), false, agentId);
     }
   });
@@ -115,7 +119,11 @@ describe("permission session automation live gate", () => {
       [{ isAgentPermissionsEnabled: () => false }, {}, "permission"],
       [{ isAgentSubagentPermissionsEnabled: () => false }, { subagentId: "child" }, "subagent"],
       [{ sessions: new Map([["session-live", { headless: true }]]) }, {}, "headless"],
-      [{ isCodexPermissionInterceptEnabled: () => false }, { agentId: "codex", isCodex: true }, "codex"],
+      [
+        { isCodexPermissionInterceptEnabled: () => false },
+        { agentId: "codex", isCodex: true },
+        "codex",
+      ],
       [{}, { sessionAutomationIdentity: { eligible: false, reason: "test" } }, "identity"],
     ];
 
@@ -133,18 +141,21 @@ describe("permission session automation live gate", () => {
   });
 
   it("allows an interactive Codex subagent to inherit automation despite its state-only headless marker", () => {
-    const { permission, entry } = makeRuntime({
-      sessions: new Map([["session-live", { agentId: "codex", headless: true }]]),
-    }, {
-      agentId: "codex",
-      isCodex: true,
-      codexInteractiveSubagent: true,
-      codexSessionRole: "subagent",
-      codexAgentNickname: "Halley",
-      subagentId: "session-live",
-      headless: false,
-      interaction: classifyPermissionInteraction({ agentId: "codex", toolName: "Bash" }),
-    });
+    const { permission, entry } = makeRuntime(
+      {
+        sessions: new Map([["session-live", { agentId: "codex", headless: true }]]),
+      },
+      {
+        agentId: "codex",
+        isCodex: true,
+        codexInteractiveSubagent: true,
+        codexSessionRole: "subagent",
+        codexAgentNickname: "Halley",
+        subagentId: "session-live",
+        headless: false,
+        interaction: classifyPermissionInteraction({ agentId: "codex", toolName: "Bash" }),
+      }
+    );
 
     assert.strictEqual(
       permission.canAutoResolvePendingPermission(entry, {
@@ -197,15 +208,18 @@ describe("permission session automation live gate", () => {
       ["Unknown", {}],
       ["Bash", { isCodexNotify: true }],
     ]) {
-      const { permission, entry } = makeRuntime({}, {
-        toolName,
-        interaction: classifyPermissionInteraction({
-          agentId: "claude-code",
-          eventKind: entryOverrides.isCodexNotify ? "passive-notification" : "permission",
+      const { permission, entry } = makeRuntime(
+        {},
+        {
           toolName,
-        }),
-        ...entryOverrides,
-      });
+          interaction: classifyPermissionInteraction({
+            agentId: "claude-code",
+            eventKind: entryOverrides.isCodexNotify ? "passive-notification" : "permission",
+            toolName,
+          }),
+          ...entryOverrides,
+        }
+      );
       assert.strictEqual(
         permission.canAutoResolvePendingPermission(entry, {
           sessionOnly: true,
@@ -223,15 +237,15 @@ describe("permission session automation live gate", () => {
     });
     const payload = permission.buildPermissionBubblePayload(entry);
     assert.strictEqual(payload.canOfferSessionTrust, true);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(payload, "sessionAutomationIdentity"), false);
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(payload, "sessionAutomationIdentity"),
+      false
+    );
     assert.strictEqual(Object.prototype.hasOwnProperty.call(payload, "agentId"), false);
   });
 
   it("renderer exposes one session-trust action without deriving eligibility", () => {
-    const source = fs.readFileSync(
-      path.join(__dirname, "..", "src", "bubble-renderer.js"),
-      "utf8"
-    );
+    const source = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
     assert.match(source, /data\.canOfferSessionTrust === true/);
     assert.match(source, /decide\("session-trust"\)/);
     assert.match(source, /data\.isCodexSubagent/);

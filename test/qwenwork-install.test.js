@@ -90,12 +90,13 @@ describe("QwenWork hook installer", () => {
     const before = fs.readFileSync(settingsPath, "utf8");
 
     assert.throws(
-      () => registerQwenWorkHooks({
-        silent: true,
-        settingsPath,
-        nodeBin: "/usr/local/bin/node",
-        platform: "darwin",
-      }),
+      () =>
+        registerQwenWorkHooks({
+          silent: true,
+          settingsPath,
+          nodeBin: "/usr/local/bin/node",
+          platform: "darwin",
+        }),
       /hooks must be an object keyed by event name/
     );
     assert.strictEqual(
@@ -119,12 +120,13 @@ describe("QwenWork hook installer", () => {
       const settingsPath = makeTempSettingsFile(testCase.initial);
       const before = fs.readFileSync(settingsPath, "utf8");
       assert.throws(
-        () => registerQwenWorkHooks({
-          silent: true,
-          settingsPath,
-          nodeBin: "/usr/local/bin/node",
-          platform: "darwin",
-        }),
+        () =>
+          registerQwenWorkHooks({
+            silent: true,
+            settingsPath,
+            nodeBin: "/usr/local/bin/node",
+            platform: "darwin",
+          }),
         /top level must be an object/,
         testCase.label
       );
@@ -156,10 +158,20 @@ describe("QwenWork hook installer", () => {
 
   it("is idempotent on second run", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
     const before = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    const result = registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -168,10 +180,18 @@ describe("QwenWork hook installer", () => {
   });
 
   it("preserves third-party hooks", () => {
-    const thirdParty = { matcher: "*", hooks: [{ type: "command", command: "other-tool --flag", name: "other" }] };
+    const thirdParty = {
+      matcher: "*",
+      hooks: [{ type: "command", command: "other-tool --flag", name: "other" }],
+    };
     const settingsPath = makeTempSettingsFile({ hooks: { SessionStart: [thirdParty] } });
 
-    registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.hooks.SessionStart.length, 2);
@@ -184,7 +204,12 @@ describe("QwenWork hook installer", () => {
       hooks: { Stop: [{ matcher: "*", command: 'node "/old/path/qwenwork-hook.js" "Stop"' }] },
     });
 
-    const result = registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    const result = registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
     assert.ok(result.updated >= 1);
 
     const stop = readJson(settingsPath).hooks.Stop;
@@ -199,7 +224,12 @@ describe("QwenWork hook installer", () => {
       hooksConfig: { disabled: ['node "/x/qwenwork-hook.js" "Stop"', "user-hook"] },
     });
 
-    registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
 
     const disabled = readJson(settingsPath).hooksConfig.disabled;
     assert.ok(disabled.includes("clawd"));
@@ -210,7 +240,11 @@ describe("QwenWork hook installer", () => {
   it("skips when ~/.QwenWorkCN/ does not exist", () => {
     const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-qwenwork-home-"));
     tempDirs.push(fakeHome);
-    const result = registerQwenWorkHooks({ silent: true, nodeBin: "/usr/local/bin/node", homeDir: fakeHome });
+    const result = registerQwenWorkHooks({
+      silent: true,
+      nodeBin: "/usr/local/bin/node",
+      homeDir: fakeHome,
+    });
 
     assert.deepStrictEqual(result, { added: 0, skipped: 0, updated: 0 });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".QwenWorkCN", "settings.json")), false);
@@ -218,7 +252,12 @@ describe("QwenWork hook installer", () => {
 
   it("uninstall removes only clawd entries and keeps third-party", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "win32" });
+    registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "win32",
+    });
 
     let settings = readJson(settingsPath);
     settings.hooks.SessionStart.unshift({
@@ -249,7 +288,12 @@ describe("QwenWork hook installer", () => {
 
   it("backs up the complete pre-uninstall config once and exposes the backup path", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
 
     const settings = readJson(settingsPath);
     settings.theme = "dark";
@@ -272,7 +316,8 @@ describe("QwenWork hook installer", () => {
     assert.deepStrictEqual(readJson(first.backupPath), before);
     assert.strictEqual(readJson(settingsPath).theme, "dark");
 
-    const backupNamesAfterFirst = fs.readdirSync(path.dirname(settingsPath))
+    const backupNamesAfterFirst = fs
+      .readdirSync(path.dirname(settingsPath))
       .filter((name) => name.includes(".clawd-cleanup-") && name.endsWith(".bak"));
     assert.strictEqual(backupNamesAfterFirst.length, 1);
 
@@ -288,14 +333,20 @@ describe("QwenWork hook installer", () => {
       settingsPath,
       backupPath: null,
     });
-    const backupNamesAfterSecond = fs.readdirSync(path.dirname(settingsPath))
+    const backupNamesAfterSecond = fs
+      .readdirSync(path.dirname(settingsPath))
       .filter((name) => name.includes(".clawd-cleanup-") && name.endsWith(".bak"));
     assert.deepStrictEqual(backupNamesAfterSecond, backupNamesAfterFirst);
   });
 
   it("does not create a backup when backup is not requested", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQwenWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "darwin" });
+    registerQwenWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "darwin",
+    });
 
     const result = unregisterQwenWorkHooks({ silent: true, settingsPath, backup: false });
     assert.strictEqual(result.changed, true);
@@ -314,10 +365,12 @@ describe("QwenWork hook installer", () => {
     const legacy = buildWindowsEncodedNodeHookCommand(
       "C:\\Program Files\\nodejs\\node.exe",
       "D:/app/hooks/qwenwork-hook.js",
-      ["Stop"],
+      ["Stop"]
     );
     const settingsPath = makeTempSettingsFile({
-      hooks: { Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: legacy }] }] },
+      hooks: {
+        Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: legacy }] }],
+      },
     });
 
     const result = registerQwenWorkHooks({

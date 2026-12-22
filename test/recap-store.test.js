@@ -36,12 +36,7 @@ function runWindowsTool(executable, args, env = process.env) {
 }
 
 function grantWindowsParentReadToEveryone(dirPath) {
-  runWindowsTool(windowsSystemTool("icacls.exe"), [
-    dirPath,
-    "/grant",
-    "*S-1-1-0:(OI)(CI)R",
-    "/Q",
-  ]);
+  runWindowsTool(windowsSystemTool("icacls.exe"), [dirPath, "/grant", "*S-1-1-0:(OI)(CI)R", "/Q"]);
 }
 
 function windowsAclSddl(filePath) {
@@ -59,13 +54,17 @@ function windowsAclSddl(filePath) {
   // PowerShell 7 may export a PSModulePath that Windows PowerShell 5.1 cannot
   // use. Let the child rebuild its native module search path.
   delete env.PSModulePath;
-  return runWindowsTool(powershell, [
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "(Get-Acl -LiteralPath $env:CLAWD_RECAP_TEST_ACL_PATH).Sddl",
-  ], env);
+  return runWindowsTool(
+    powershell,
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      "(Get-Acl -LiteralPath $env:CLAWD_RECAP_TEST_ACL_PATH).Sddl",
+    ],
+    env
+  );
 }
 
 function currentWindowsUserSid() {
@@ -85,13 +84,17 @@ function canonicalWindowsOwnerPrincipal(userSid) {
   );
   const env = { ...process.env, CLAWD_RECAP_TEST_USER_SID: userSid };
   delete env.PSModulePath;
-  const ownerSddl = runWindowsTool(powershell, [
-    "-NoLogo",
-    "-NoProfile",
-    "-NonInteractive",
-    "-Command",
-    "([System.Security.AccessControl.RawSecurityDescriptor]::new(\"O:$env:CLAWD_RECAP_TEST_USER_SID\")).GetSddlForm([System.Security.AccessControl.AccessControlSections]::Owner)",
-  ], env);
+  const ownerSddl = runWindowsTool(
+    powershell,
+    [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      '([System.Security.AccessControl.RawSecurityDescriptor]::new("O:$env:CLAWD_RECAP_TEST_USER_SID")).GetSddlForm([System.Security.AccessControl.AccessControlSections]::Owner)',
+    ],
+    env
+  );
   const match = /^O:(.*?)(?=G:|D:|S:|$)/.exec(ownerSddl);
   assert.ok(match, "Windows must render the current user as an SDDL owner principal");
   return match[1];
@@ -152,9 +155,14 @@ test("store fails closed before creating managed data when private ACL setup fai
   const error = Object.assign(new Error("acl unavailable"), { code: "RECAP_PRIVATE_ACL_FAILED" });
   const store = createRecapStore({
     root,
-    hardenPrivateDirectory: () => { throw error; },
+    hardenPrivateDirectory: () => {
+      throw error;
+    },
   });
-  assert.throws(() => store.initialize(), (caught) => caught === error);
+  assert.throws(
+    () => store.initialize(),
+    (caught) => caught === error
+  );
   assert.equal(fs.existsSync(path.join(root, "meta.json")), false);
   assert.equal(fs.existsSync(path.join(root, "events")), false);
 });
@@ -174,10 +182,15 @@ test("store rejects an unsupported private path before creating the recap root",
       assert.equal(target, root);
       throw error;
     },
-    hardenPrivateDirectory: () => { hardenCalls += 1; },
+    hardenPrivateDirectory: () => {
+      hardenCalls += 1;
+    },
   });
 
-  assert.throws(() => store.initialize(), (caught) => caught === error);
+  assert.throws(
+    () => store.initialize(),
+    (caught) => caught === error
+  );
   assert.equal(fs.existsSync(root), false);
   assert.equal(hardenCalls, 0);
 });
@@ -202,9 +215,14 @@ test("store fails closed when the newly created root disappears before it can be
     const store = createRecapStore({
       root,
       assertPrivatePathSupported: () => {},
-      hardenPrivateDirectory: () => { hardenCalls += 1; },
+      hardenPrivateDirectory: () => {
+        hardenCalls += 1;
+      },
     });
-    assert.throws(() => store.initialize(), (error) => error.code === "RECAP_UNSAFE_LINK");
+    assert.throws(
+      () => store.initialize(),
+      (error) => error.code === "RECAP_UNSAFE_LINK"
+    );
   } finally {
     fs.lstatSync = originalLstatSync;
   }
@@ -311,7 +329,11 @@ test("managed symlinks and junctions fail closed without deleting their targets"
   const store = createRecapStore({ root });
   store.initialize();
   fs.rmSync(path.join(root, "events"), { recursive: true, force: true });
-  fs.symlinkSync(outside, path.join(root, "events"), process.platform === "win32" ? "junction" : "dir");
+  fs.symlinkSync(
+    outside,
+    path.join(root, "events"),
+    process.platform === "win32" ? "junction" : "dir"
+  );
   assert.throws(() => store.clear(), /links or reparse/);
   assert.equal(fs.readFileSync(path.join(outside, "sentinel.txt"), "utf8"), "keep");
 });
@@ -327,14 +349,19 @@ test("stale atomic temps and quarantine data stay bounded", (t) => {
   fs.utimesSync(staleTemp, old, old);
 
   for (let index = 0; index < QUARANTINE_MAX_FILES + 5; index += 1) {
-    const filePath = store.childPath(`daily-2020-${String((index % 9) + 1).padStart(2, "0")}.json.${index}`);
+    const filePath = store.childPath(
+      `daily-2020-${String((index % 9) + 1).padStart(2, "0")}.json.${index}`
+    );
     fs.writeFileSync(filePath, "x".repeat(80000));
     store.quarantine(filePath, "test");
   }
   createRecapStore({ root, now: () => Date.now() }).initialize();
   assert.equal(fs.existsSync(staleTemp), false);
   const quarantine = fs.readdirSync(path.join(root, "quarantine"));
-  const bytes = quarantine.reduce((sum, name) => sum + fs.statSync(path.join(root, "quarantine", name)).size, 0);
+  const bytes = quarantine.reduce(
+    (sum, name) => sum + fs.statSync(path.join(root, "quarantine", name)).size,
+    0
+  );
   assert.ok(quarantine.length <= QUARANTINE_MAX_FILES);
   assert.ok(bytes <= QUARANTINE_MAX_BYTES);
 });

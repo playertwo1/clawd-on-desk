@@ -11,9 +11,7 @@ function normalizeChildId(value) {
 
 function collectConfirmedIds(value) {
   const ids = new Set();
-  const source = value instanceof Set
-    ? value
-    : (Array.isArray(value) ? value : []);
+  const source = value instanceof Set ? value : Array.isArray(value) ? value : [];
   for (const candidate of source) {
     const id = normalizeChildId(candidate);
     if (id) ids.add(id);
@@ -22,9 +20,10 @@ function collectConfirmedIds(value) {
 }
 
 function cloneSubagentTracker(sessionOrTracker) {
-  const raw = sessionOrTracker && sessionOrTracker.subagentTracker
-    ? sessionOrTracker.subagentTracker
-    : sessionOrTracker;
+  const raw =
+    sessionOrTracker && sessionOrTracker.subagentTracker
+      ? sessionOrTracker.subagentTracker
+      : sessionOrTracker;
   return {
     confirmedIds: collectConfirmedIds(raw && raw.confirmedIds),
     legacyFloor: !!(raw && raw.legacyFloor === true),
@@ -44,27 +43,26 @@ function getSubagentVisualCount(sessionOrTracker) {
   return Math.max(
     tracker.confirmedIds.size,
     tracker.legacyFloor ? 1 : 0,
-    tracker.recoveredFloor ? 1 : 0,
+    tracker.recoveredFloor ? 1 : 0
   );
 }
 
 function hasConfirmedSubagents(sessionOrTracker) {
-  const raw = sessionOrTracker && sessionOrTracker.subagentTracker
-    ? sessionOrTracker.subagentTracker
-    : sessionOrTracker;
+  const raw =
+    sessionOrTracker && sessionOrTracker.subagentTracker
+      ? sessionOrTracker.subagentTracker
+      : sessionOrTracker;
   return !!(raw && raw.confirmedIds instanceof Set && raw.confirmedIds.size > 0);
 }
 
 function hasSubagentHoldEvidence(sessionOrTracker) {
-  const raw = sessionOrTracker && sessionOrTracker.subagentTracker
-    ? sessionOrTracker.subagentTracker
-    : sessionOrTracker;
+  const raw =
+    sessionOrTracker && sessionOrTracker.subagentTracker
+      ? sessionOrTracker.subagentTracker
+      : sessionOrTracker;
   return !!(
-    raw
-    && (
-      (raw.confirmedIds instanceof Set && raw.confirmedIds.size > 0)
-      || raw.legacyFloor === true
-    )
+    raw &&
+    ((raw.confirmedIds instanceof Set && raw.confirmedIds.size > 0) || raw.legacyFloor === true)
   );
 }
 

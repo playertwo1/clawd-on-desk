@@ -9,17 +9,28 @@ const vm = require("node:vm");
 const geometry = require("../src/roam-fence-picker-geometry");
 const rendererSource = fs.readFileSync(
   path.join(__dirname, "..", "src", "roam-fence-picker-renderer.js"),
-  "utf8",
+  "utf8"
 );
 
 class FakeClassList {
-  constructor(element) { this.element = element; }
-  values() { return new Set(String(this.element.className || "").split(/\s+/).filter(Boolean)); }
-  contains(name) { return this.values().has(name); }
+  constructor(element) {
+    this.element = element;
+  }
+  values() {
+    return new Set(
+      String(this.element.className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
+  }
+  contains(name) {
+    return this.values().has(name);
+  }
   toggle(name, force) {
     const values = this.values();
     const add = force === undefined ? !values.has(name) : !!force;
-    if (add) values.add(name); else values.delete(name);
+    if (add) values.add(name);
+    else values.delete(name);
     this.element.className = [...values].join(" ");
     return add;
   }
@@ -45,7 +56,9 @@ class FakeTarget {
   dispatchEvent(event) {
     if (!event.target) event.target = this;
     if (typeof event.preventDefault !== "function") {
-      event.preventDefault = function preventDefault() { this.defaultPrevented = true; };
+      event.preventDefault = function preventDefault() {
+        this.defaultPrevented = true;
+      };
     }
     for (const listener of this.listeners.get(event.type) || []) listener(event);
   }
@@ -58,8 +71,12 @@ class FakeTarget {
     }
     return null;
   }
-  setPointerCapture(pointerId) { this.capturedPointers.add(pointerId); }
-  releasePointerCapture(pointerId) { this.capturedPointers.delete(pointerId); }
+  setPointerCapture(pointerId) {
+    this.capturedPointers.add(pointerId);
+  }
+  releasePointerCapture(pointerId) {
+    this.capturedPointers.delete(pointerId);
+  }
 }
 
 function pointer(type, x, y, pointerId = 1, target = null) {
@@ -110,11 +127,21 @@ function createHarness(lang = "en") {
   const calls = { confirm: [], cancel: 0, ready: 0, applied: 0 };
   let stateListener = null;
   const api = {
-    ready: () => { calls.ready += 1; },
-    applied: () => { calls.applied += 1; },
-    onState: (listener) => { stateListener = listener; },
-    confirm: (value) => { calls.confirm.push({ ...value }); },
-    cancel: () => { calls.cancel += 1; },
+    ready: () => {
+      calls.ready += 1;
+    },
+    applied: () => {
+      calls.applied += 1;
+    },
+    onState: (listener) => {
+      stateListener = listener;
+    },
+    confirm: (value) => {
+      calls.confirm.push({ ...value });
+    },
+    cancel: () => {
+      calls.cancel += 1;
+    },
   };
   const context = {
     console,
@@ -152,8 +179,13 @@ test("renderer enters crop editing only after the initial draw, then moves and r
   assert.strictEqual(harness.selection.style.display, "none");
   drawValidSelection(harness);
   assert.deepStrictEqual(
-    { left: harness.selection.style.left, top: harness.selection.style.top, width: harness.selection.style.width, height: harness.selection.style.height },
-    { left: "100px", top: "100px", width: "300px", height: "200px" },
+    {
+      left: harness.selection.style.left,
+      top: harness.selection.style.top,
+      width: harness.selection.style.width,
+      height: harness.selection.style.height,
+    },
+    { left: "100px", top: "100px", width: "300px", height: "200px" }
   );
 
   harness.body.dispatchEvent(pointer("pointerdown", 200, 180, 2, harness.body));
@@ -161,7 +193,7 @@ test("renderer enters crop editing only after the initial draw, then moves and r
   harness.body.dispatchEvent(pointer("pointerup", 300, 230, 2, harness.body));
   assert.deepStrictEqual(
     { left: harness.selection.style.left, top: harness.selection.style.top },
-    { left: "200px", top: "150px" },
+    { left: "200px", top: "150px" }
   );
 
   harness.body.dispatchEvent(pointer("pointerdown", 500, 220, 3, harness.body));
@@ -179,7 +211,9 @@ test("keyboard can create, move, resize, and confirm a selection", () => {
       shiftKey,
       target: harness.body,
       defaultPrevented: false,
-      preventDefault() { this.defaultPrevented = true; },
+      preventDefault() {
+        this.defaultPrevented = true;
+      },
     };
     harness.document.dispatchEvent(event);
     assert.strictEqual(event.defaultPrevented, true);
@@ -187,8 +221,13 @@ test("keyboard can create, move, resize, and confirm a selection", () => {
 
   dispatchKey("ArrowRight");
   assert.deepStrictEqual(
-    { left: harness.selection.style.left, top: harness.selection.style.top, width: harness.selection.style.width, height: harness.selection.style.height },
-    { left: "250px", top: "200px", width: "500px", height: "400px" },
+    {
+      left: harness.selection.style.left,
+      top: harness.selection.style.top,
+      width: harness.selection.style.width,
+      height: harness.selection.style.height,
+    },
+    { left: "250px", top: "200px", width: "500px", height: "400px" }
   );
   dispatchKey("ArrowRight");
   assert.strictEqual(harness.selection.style.left, "260px");
@@ -200,13 +239,13 @@ test("keyboard can create, move, resize, and confirm a selection", () => {
     key: "Enter",
     target: harness.body,
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
   };
   harness.document.dispatchEvent(enter);
   assert.strictEqual(enter.defaultPrevented, true);
-  assert.deepStrictEqual(harness.calls.confirm, [
-    { x: 260, y: 200, width: 500, height: 410 },
-  ]);
+  assert.deepStrictEqual(harness.calls.confirm, [{ x: 260, y: 200, width: 500, height: 410 }]);
 });
 
 test("renderer provides Brazilian Portuguese picker copy", () => {
@@ -226,7 +265,9 @@ test("Enter on Cancel uses the button action instead of the global confirm short
     key: "Enter",
     target: harness.cancel,
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
   };
   harness.document.dispatchEvent(keyEvent);
   assert.strictEqual(keyEvent.defaultPrevented, false);
@@ -239,7 +280,9 @@ test("Enter on Cancel uses the button action instead of the global confirm short
     key: "Enter",
     target: harness.body,
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
   };
   harness.document.dispatchEvent(bodyEnter);
   assert.strictEqual(bodyEnter.defaultPrevented, true);
@@ -249,17 +292,19 @@ test("Enter on Cancel uses the button action instead of the global confirm short
 test("Escape cancels a valid selection without confirming it", () => {
   const harness = createHarness();
   drawValidSelection(harness);
-  const escape = {
+  const escEvent = {
     type: "keydown",
     key: "Escape",
     target: harness.body,
     defaultPrevented: false,
-    preventDefault() { this.defaultPrevented = true; },
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
   };
 
-  harness.document.dispatchEvent(escape);
+  harness.document.dispatchEvent(escEvent);
 
-  assert.strictEqual(escape.defaultPrevented, true);
+  assert.strictEqual(escEvent.defaultPrevented, true);
   assert.strictEqual(harness.calls.cancel, 1);
   assert.deepStrictEqual(harness.calls.confirm, []);
 });
@@ -286,9 +331,17 @@ test("pointer identity is isolated and a cancelled interaction keeps its visible
   const interruptedPosition = { ...harness.selection.style };
   assert.notDeepStrictEqual(interruptedPosition, before);
   harness.body.dispatchEvent(pointer("pointercancel", 300, 230, 5, harness.body));
-  assert.deepStrictEqual(harness.selection.style, interruptedPosition, "cancel keeps the last visible rectangle");
+  assert.deepStrictEqual(
+    harness.selection.style,
+    interruptedPosition,
+    "cancel keeps the last visible rectangle"
+  );
   harness.body.dispatchEvent(pointer("pointermove", 500, 500, 5, harness.body));
-  assert.deepStrictEqual(harness.selection.style, interruptedPosition, "hover after cancellation cannot keep dragging");
+  assert.deepStrictEqual(
+    harness.selection.style,
+    interruptedPosition,
+    "hover after cancellation cannot keep dragging"
+  );
 });
 
 test("a delayed lostpointercapture cannot roll back a new mouse drag with the same pointer id", () => {
@@ -302,10 +355,18 @@ test("a delayed lostpointercapture cannot roll back a new mouse drag with the sa
   harness.body.dispatchEvent(pointer("pointermove", 350, 250, 1, harness.body));
   const secondDragPosition = { ...harness.selection.style };
   harness.body.dispatchEvent(pointer("lostpointercapture", 350, 250, 1, harness.body));
-  assert.deepStrictEqual(harness.selection.style, secondDragPosition, "stale capture loss must be ignored");
+  assert.deepStrictEqual(
+    harness.selection.style,
+    secondDragPosition,
+    "stale capture loss must be ignored"
+  );
 
   harness.body.dispatchEvent(pointer("pointermove", 400, 300, 1, harness.body));
-  assert.notDeepStrictEqual(harness.selection.style, secondDragPosition, "the current drag remains active");
+  assert.notDeepStrictEqual(
+    harness.selection.style,
+    secondDragPosition,
+    "the current drag remains active"
+  );
   harness.body.dispatchEvent(pointer("pointerup", 400, 300, 1, harness.body));
 });
 
@@ -316,8 +377,16 @@ test("a stream missing pointerup recovers on the next mouse down", () => {
   harness.body.dispatchEvent(pointer("pointermove", 300, 230, 8, harness.body));
   const lastPressedPosition = { ...harness.selection.style };
   harness.body.dispatchEvent(pointer("pointerdown", 300, 230, 8, harness.body));
-  assert.deepStrictEqual(harness.selection.style, lastPressedPosition, "restart keeps the visible rectangle");
+  assert.deepStrictEqual(
+    harness.selection.style,
+    lastPressedPosition,
+    "restart keeps the visible rectangle"
+  );
   harness.body.dispatchEvent(pointer("pointermove", 350, 260, 8, harness.body));
-  assert.notDeepStrictEqual(harness.selection.style, lastPressedPosition, "the next mouse down starts normally");
+  assert.notDeepStrictEqual(
+    harness.selection.style,
+    lastPressedPosition,
+    "the next mouse down starts normally"
+  );
   harness.body.dispatchEvent(pointer("pointerup", 350, 260, 8, harness.body));
 });

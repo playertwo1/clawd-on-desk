@@ -61,8 +61,28 @@ function stripInvisible(value) {
   let out = "";
   for (const ch of String(value == null ? "" : value)) {
     const cp = ch.codePointAt(0);
-    if (cp === 0x0a || cp === 0x0d || cp === 0x0b || cp === 0x0c || cp === 0x85 || cp === 0x2028 || cp === 0x2029) { out += " "; continue; }
-    if (cp === 0x180e || cp === 0x061c || (cp >= 0x200b && cp <= 0x200f) || (cp >= 0x202a && cp <= 0x202e) || (cp >= 0x2060 && cp <= 0x206f) || cp === 0xfeff) { continue; }
+    if (
+      cp === 0x0a ||
+      cp === 0x0d ||
+      cp === 0x0b ||
+      cp === 0x0c ||
+      cp === 0x85 ||
+      cp === 0x2028 ||
+      cp === 0x2029
+    ) {
+      out += " ";
+      continue;
+    }
+    if (
+      cp === 0x180e ||
+      cp === 0x061c ||
+      (cp >= 0x200b && cp <= 0x200f) ||
+      (cp >= 0x202a && cp <= 0x202e) ||
+      (cp >= 0x2060 && cp <= 0x206f) ||
+      cp === 0xfeff
+    ) {
+      continue;
+    }
     out += ch;
   }
   return out;
@@ -120,14 +140,14 @@ function normalizeApprovalPayload(payload) {
   const detail = payload && payload.detail != null ? String(payload.detail) : "";
   const suggestions = Array.isArray(payload && payload.suggestions)
     ? payload.suggestions
-      .map((entry) => {
-        if (!entry || typeof entry !== "object") return null;
-        const index = Number(entry.index);
-        const label = String(entry.label || "").trim();
-        if (!Number.isInteger(index) || index < 0 || !label) return null;
-        return { index, label };
-      })
-      .filter(Boolean)
+        .map((entry) => {
+          if (!entry || typeof entry !== "object") return null;
+          const index = Number(entry.index);
+          const label = String(entry.label || "").trim();
+          if (!Number.isInteger(index) || index < 0 || !label) return null;
+          return { index, label };
+        })
+        .filter(Boolean)
     : [];
   return {
     title,
@@ -166,17 +186,17 @@ function normalizeElicitationPayload(payload) {
       if (!questionText) return null;
       const options = Array.isArray(question.options)
         ? question.options
-          .slice(0, MAX_ELICITATION_OPTIONS)
-          .map((option) => {
-            if (!option || typeof option !== "object") return null;
-            const label = clampText(option.label, 80);
-            if (!label) return null;
-            return {
-              label,
-              description: clampText(option.description, 160),
-            };
-          })
-          .filter(Boolean)
+            .slice(0, MAX_ELICITATION_OPTIONS)
+            .map((option) => {
+              if (!option || typeof option !== "object") return null;
+              const label = clampText(option.label, 80);
+              if (!label) return null;
+              return {
+                label,
+                description: clampText(option.description, 160),
+              };
+            })
+            .filter(Boolean)
         : [];
       return {
         index,
@@ -207,20 +227,22 @@ function button(text, value, type) {
 }
 
 function isValidDecisionValue(value) {
-  return value === "allow"
-    || value === "deny"
-    || value === "terminal"
-    || /^suggestion:\d+$/.test(String(value || ""));
+  return (
+    value === "allow" ||
+    value === "deny" ||
+    value === "terminal" ||
+    /^suggestion:\d+$/.test(String(value || ""))
+  );
 }
 
 function normalizeApprovalDecision(value) {
   if (isValidDecisionValue(value)) return value;
   if (
-    value
-    && typeof value === "object"
-    && value.action === "session-trust"
-    && value.cardHandle
-    && typeof value.cardHandle === "object"
+    value &&
+    typeof value === "object" &&
+    value.action === "session-trust" &&
+    value.cardHandle &&
+    typeof value.cardHandle === "object"
   ) {
     return { action: "session-trust", cardHandle: value.cardHandle };
   }
@@ -243,20 +265,33 @@ function buildActionRows(actions) {
 function buildApprovalDetail(normalized, ctx) {
   if (normalized.agentId || normalized.toolName || normalized.folder || normalized.summary) {
     return [
-      normalized.agentId ? labeledLine(ctx, ctx.t("feishuCardFieldAgent"), safeLarkMd(normalized.agentId)) : null,
-      normalized.toolName ? labeledLine(ctx, ctx.t("feishuCardFieldTool"), safeLarkMd(normalized.toolName)) : null,
-      normalized.folder ? labeledLine(ctx, ctx.t("feishuCardFieldFolder"), safeLarkMd(normalized.folder)) : null,
-      normalized.summary ? labeledLine(ctx, ctx.t("feishuCardFieldSummary"), safeLarkMd(normalized.summary)) : null,
-    ].filter(Boolean).join("\n");
+      normalized.agentId
+        ? labeledLine(ctx, ctx.t("feishuCardFieldAgent"), safeLarkMd(normalized.agentId))
+        : null,
+      normalized.toolName
+        ? labeledLine(ctx, ctx.t("feishuCardFieldTool"), safeLarkMd(normalized.toolName))
+        : null,
+      normalized.folder
+        ? labeledLine(ctx, ctx.t("feishuCardFieldFolder"), safeLarkMd(normalized.folder))
+        : null,
+      normalized.summary
+        ? labeledLine(ctx, ctx.t("feishuCardFieldSummary"), safeLarkMd(normalized.summary))
+        : null,
+    ]
+      .filter(Boolean)
+      .join("\n");
   }
   return safeLarkMd(normalized.detail || normalized.title);
 }
 
 function buildElicitationDetail(normalized, ctx) {
   const lines = [];
-  if (normalized.agentId) lines.push(labeledLine(ctx, ctx.t("feishuCardFieldAgent"), safeLarkMd(normalized.agentId)));
-  if (normalized.folder) lines.push(labeledLine(ctx, ctx.t("feishuCardFieldFolder"), safeLarkMd(normalized.folder)));
-  if (normalized.detail) lines.push(labeledLine(ctx, ctx.t("feishuCardFieldDetail"), safeLarkMd(normalized.detail)));
+  if (normalized.agentId)
+    lines.push(labeledLine(ctx, ctx.t("feishuCardFieldAgent"), safeLarkMd(normalized.agentId)));
+  if (normalized.folder)
+    lines.push(labeledLine(ctx, ctx.t("feishuCardFieldFolder"), safeLarkMd(normalized.folder)));
+  if (normalized.detail)
+    lines.push(labeledLine(ctx, ctx.t("feishuCardFieldDetail"), safeLarkMd(normalized.detail)));
   return lines.join("\n");
 }
 
@@ -306,7 +341,9 @@ function buildAnsweredSummaries(questions, answers, activeQuestionIndex, ctx) {
     const questionText = question && question.question;
     const answerText = question && answers ? answers[question.index] : undefined;
     if (!questionText || !answerText) continue;
-    lines.push(labeledLine(ctx, safeLarkMd(questionTitle(question, i, ctx)), safeLarkMd(answerText)));
+    lines.push(
+      labeledLine(ctx, safeLarkMd(questionTitle(question, i, ctx)), safeLarkMd(answerText))
+    );
   }
   return lines.join("\n");
 }
@@ -314,13 +351,19 @@ function buildAnsweredSummaries(questions, answers, activeQuestionIndex, ctx) {
 function buildQuestionInput(question, questionIndex, answers = {}, ctx) {
   if (!question.options.length) return null;
   const selectedLabels = parseAnswerParts(answers[question.index]);
-  const labelToIndex = new Map(question.options.map((option, oi) => [optionValue(option.label), String(oi)]));
+  const labelToIndex = new Map(
+    question.options.map((option, oi) => [optionValue(option.label), String(oi)])
+  );
   const component = {
     tag: question.multiSelect ? "multi_select_static" : "select_static",
     name: questionFormName(questionIndex),
     placeholder: {
       tag: "plain_text",
-      content: ctx.t(question.multiSelect ? "feishuCardSelectPlaceholderMulti" : "feishuCardSelectPlaceholderSingle"),
+      content: ctx.t(
+        question.multiSelect
+          ? "feishuCardSelectPlaceholderMulti"
+          : "feishuCardSelectPlaceholderSingle"
+      ),
     },
     options: question.options.map((option, oi) => selectOption(option, oi)),
   };
@@ -345,7 +388,9 @@ function buildOtherInput(question, questionIndex, answers = {}, ctx) {
     name: questionOtherFormName(questionIndex),
     placeholder: {
       tag: "plain_text",
-      content: ctx.t(question.options.length ? "feishuCardOtherPlaceholder" : "feishuCardAnswerPlaceholder"),
+      content: ctx.t(
+        question.options.length ? "feishuCardOtherPlaceholder" : "feishuCardAnswerPlaceholder"
+      ),
     },
     default_value: safePlainText(otherText),
   };
@@ -409,7 +454,8 @@ function normalizeStatusOutcome(outcome, ctx) {
 // and never by mapping the routing value straight to a fixed label.
 function sourceLabel(source, ctx) {
   if (source === "desktop") return ctx.t("feishuCardSourceDesktop");
-  if (source === "feishu") return ctx.t(ctx.platform === "lark" ? "feishuCardSourceLark" : "feishuCardSourceFeishu");
+  if (source === "feishu")
+    return ctx.t(ctx.platform === "lark" ? "feishuCardSourceLark" : "feishuCardSourceFeishu");
   if (source === "remote") return ctx.t("feishuCardSourceRemote");
   return "";
 }
@@ -427,17 +473,27 @@ function buildApprovalCard(payload, options = {}, context = {}) {
   // The canOfferTerminal flag carries that over the real (non-structured)
   // payload; the agentId check still covers callers that send a structured one.
   if (normalized.canOfferTerminal !== false && normalized.agentId !== "deepseek-harness") {
-    actions.push(button(ctx.t("feishuCardButtonTerminal"), { requestId, decision: "terminal" }, "default"));
+    actions.push(
+      button(ctx.t("feishuCardButtonTerminal"), { requestId, decision: "terminal" }, "default")
+    );
   }
-  actions.push(...normalized.suggestions.map((entry) => (
-    button(safePlainText(entry.label), { requestId, decision: `suggestion:${entry.index}` }, "default")
-  )));
+  actions.push(
+    ...normalized.suggestions.map((entry) =>
+      button(
+        safePlainText(entry.label),
+        { requestId, decision: `suggestion:${entry.index}` },
+        "default"
+      )
+    )
+  );
   if (normalized.canOfferSessionTrust) {
-    actions.push(button(
-      ctx.t("feishuSessionTrustButton"),
-      { requestId, kind: "session-trust-open" },
-      "default"
-    ));
+    actions.push(
+      button(
+        ctx.t("feishuSessionTrustButton"),
+        { requestId, kind: "session-trust-open" },
+        "default"
+      )
+    );
   }
   return {
     config: { wide_screen_mode: true, update_multi: true },
@@ -445,7 +501,11 @@ function buildApprovalCard(payload, options = {}, context = {}) {
       template: "orange",
       title: {
         tag: "plain_text",
-        content: fill(ctx.t("feishuCardApprovalHeader"), "{name}", safePlainText(normalized.agentId || normalized.title)),
+        content: fill(
+          ctx.t("feishuCardApprovalHeader"),
+          "{name}",
+          safePlainText(normalized.agentId || normalized.title)
+        ),
       },
     },
     elements: [
@@ -517,11 +577,13 @@ function buildSessionTrustStatusCard(payload, options = {}, context = {}) {
   if (grantId) {
     elements.push({
       tag: "action",
-      actions: [button(
-        ctx.t("feishuSessionTrustRevokeButton"),
-        { action: buildSessionGrantRevokeAction(grantId) },
-        "danger"
-      )],
+      actions: [
+        button(
+          ctx.t("feishuSessionTrustRevokeButton"),
+          { action: buildSessionGrantRevokeAction(grantId) },
+          "danger"
+        ),
+      ],
     });
   }
   return {
@@ -530,9 +592,9 @@ function buildSessionTrustStatusCard(payload, options = {}, context = {}) {
       template: options.terminal ? "grey" : "green",
       title: {
         tag: "plain_text",
-        content: ctx.t(options.terminal
-          ? "feishuSessionTrustTerminalTitle"
-          : "feishuSessionTrustActiveTitle"),
+        content: ctx.t(
+          options.terminal ? "feishuSessionTrustTerminalTitle" : "feishuSessionTrustActiveTitle"
+        ),
       },
     },
     elements,
@@ -543,13 +605,17 @@ function buildElicitationCard(payload, options = {}, context = {}) {
   const ctx = renderContext(context);
   const normalized = normalizeElicitationPayload(payload);
   const requestId = String(options.requestId || "");
-  const answers = options.answers && typeof options.answers === "object" && !Array.isArray(options.answers)
-    ? options.answers
-    : {};
-  const questionIndex = Math.max(0, Math.min(
-    Number.isInteger(options.questionIndex) ? options.questionIndex : 0,
-    normalized.questions.length - 1
-  ));
+  const answers =
+    options.answers && typeof options.answers === "object" && !Array.isArray(options.answers)
+      ? options.answers
+      : {};
+  const questionIndex = Math.max(
+    0,
+    Math.min(
+      Number.isInteger(options.questionIndex) ? options.questionIndex : 0,
+      normalized.questions.length - 1
+    )
+  );
   const question = normalized.questions[questionIndex];
   const elements = [];
   const detail = buildElicitationDetail(normalized, ctx);
@@ -562,7 +628,10 @@ function buildElicitationCard(payload, options = {}, context = {}) {
 
   elements.push({
     tag: "div",
-    text: { tag: "lark_md", content: buildQuestionText(question, questionIndex, normalized.questions.length, ctx) },
+    text: {
+      tag: "lark_md",
+      content: buildQuestionText(question, questionIndex, normalized.questions.length, ctx),
+    },
   });
 
   const answeredSummary = buildAnsweredSummaries(normalized.questions, answers, questionIndex, ctx);
@@ -579,13 +648,19 @@ function buildElicitationCard(payload, options = {}, context = {}) {
   formElements.push(buildOtherInput(question, questionIndex, answers, ctx));
   const isLastQuestion = questionIndex >= normalized.questions.length - 1;
   formElements.push({
-    ...button(ctx.t(isLastQuestion ? "feishuCardButtonSubmit" : "feishuCardButtonNext"), {
-      requestId,
-      kind: "elicitation-step",
-      questionIndex,
-      final: isLastQuestion,
-    }, "primary"),
-    name: isLastQuestion ? `elicitation_submit_${questionIndex}` : `elicitation_next_${questionIndex}`,
+    ...button(
+      ctx.t(isLastQuestion ? "feishuCardButtonSubmit" : "feishuCardButtonNext"),
+      {
+        requestId,
+        kind: "elicitation-step",
+        questionIndex,
+        final: isLastQuestion,
+      },
+      "primary"
+    ),
+    name: isLastQuestion
+      ? `elicitation_submit_${questionIndex}`
+      : `elicitation_next_${questionIndex}`,
     action_type: "form_submit",
   });
 
@@ -596,9 +671,17 @@ function buildElicitationCard(payload, options = {}, context = {}) {
   });
   const navigation = [];
   if (questionIndex > 0) {
-    navigation.push(button(ctx.t("feishuCardButtonBack"), { requestId, kind: "elicitation-back", questionIndex }, "default"));
+    navigation.push(
+      button(
+        ctx.t("feishuCardButtonBack"),
+        { requestId, kind: "elicitation-back", questionIndex },
+        "default"
+      )
+    );
   }
-  navigation.push(button(ctx.t("feishuCardButtonTerminal"), { requestId, decision: "terminal" }, "default"));
+  navigation.push(
+    button(ctx.t("feishuCardButtonTerminal"), { requestId, decision: "terminal" }, "default")
+  );
   elements.push({ tag: "action", actions: navigation });
 
   return {
@@ -607,7 +690,11 @@ function buildElicitationCard(payload, options = {}, context = {}) {
       template: "orange",
       title: {
         tag: "plain_text",
-        content: fill(ctx.t("feishuCardElicitationHeader"), "{name}", safePlainText(normalized.agentId || normalized.title)),
+        content: fill(
+          ctx.t("feishuCardElicitationHeader"),
+          "{name}",
+          safePlainText(normalized.agentId || normalized.title)
+        ),
       },
     },
     elements,
@@ -624,7 +711,9 @@ function buildStatusCard(payload, outcome, context = {}) {
     "",
     labeledLine(ctx, ctx.t("feishuCardResultLabel"), safeLarkMd(status.result)),
     source ? labeledLine(ctx, ctx.t("feishuCardSourceLabel"), source) : null,
-  ].filter((line) => line !== null).join("\n");
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
   return {
     config: { wide_screen_mode: true, update_multi: true },
     header: {
@@ -648,18 +737,28 @@ function buildElicitationStatusCard(payload, outcome, context = {}) {
   const terminal = raw.decision === "terminal";
   const submitted = raw.decision === "elicitation-submit";
   const template = submitted ? "green" : "blue";
-  const title = ctx.t(submitted
-    ? "feishuCardStatusSubmittedTitle"
-    : terminal ? "feishuCardStatusTerminalTitle" : "feishuCardStatusCancelledTitle");
-  const result = ctx.t(submitted
-    ? "feishuCardStatusSubmittedResult"
-    : terminal ? "feishuCardStatusTerminalResult" : "feishuCardStatusInputCancelledResult");
+  const title = ctx.t(
+    submitted
+      ? "feishuCardStatusSubmittedTitle"
+      : terminal
+        ? "feishuCardStatusTerminalTitle"
+        : "feishuCardStatusCancelledTitle"
+  );
+  const result = ctx.t(
+    submitted
+      ? "feishuCardStatusSubmittedResult"
+      : terminal
+        ? "feishuCardStatusTerminalResult"
+        : "feishuCardStatusInputCancelledResult"
+  );
   const detail = [
     buildElicitationDetail(normalized, ctx),
     "",
     labeledLine(ctx, ctx.t("feishuCardResultLabel"), result),
     source ? labeledLine(ctx, ctx.t("feishuCardSourceLabel"), source) : null,
-  ].filter((line) => line !== null).join("\n");
+  ]
+    .filter((line) => line !== null)
+    .join("\n");
   return {
     config: { wide_screen_mode: true, update_multi: true },
     header: {
@@ -688,20 +787,13 @@ function parseMaybeJsonObject(value) {
 
 function normalizeFormValue(source) {
   const action = source && source.action && typeof source.action === "object" ? source.action : {};
-  const candidates = [
-    action.form_value,
-    action.formValue,
-    source.form_value,
-    source.formValue,
-  ];
+  const candidates = [action.form_value, action.formValue, source.form_value, source.formValue];
   const out = {};
   for (const candidate of candidates) {
     if (!candidate || typeof candidate !== "object" || Array.isArray(candidate)) continue;
     for (const [key, value] of Object.entries(candidate)) {
       if (Array.isArray(value)) {
-        const values = value
-          .map((item) => normalizeFormScalar(item))
-          .filter(Boolean);
+        const values = value.map((item) => normalizeFormScalar(item)).filter(Boolean);
         if (values.length) out[key] = values;
         continue;
       }
@@ -716,12 +808,7 @@ function normalizeFormValue(source) {
 
 function normalizeFormScalar(value) {
   if (value && typeof value === "object" && !Array.isArray(value)) {
-    const candidates = [
-      value.value,
-      value.text && value.text.content,
-      value.content,
-      value.label,
-    ];
+    const candidates = [value.value, value.text && value.text.content, value.content, value.label];
     for (const candidate of candidates) {
       const text = clampText(candidate, MAX_CARD_TEXT);
       if (text) return text;
@@ -733,19 +820,21 @@ function normalizeFormScalar(value) {
 
 function normalizeFormArrayValue(value) {
   if (Array.isArray(value)) {
-    return value
-      .map((item) => normalizeFormScalar(item))
-      .filter(Boolean);
+    return value.map((item) => normalizeFormScalar(item)).filter(Boolean);
   }
   const text = normalizeFormScalar(value);
   return text ? [text] : [];
 }
 
 function parseAnswerParts(value) {
-  if (Array.isArray(value)) return value.map((item) => clampText(item, MAX_CARD_TEXT)).filter(Boolean);
+  if (Array.isArray(value))
+    return value.map((item) => clampText(item, MAX_CARD_TEXT)).filter(Boolean);
   const text = clampText(value, MAX_CARD_TEXT);
   if (!text) return [];
-  return text.split(",").map((part) => clampText(part, MAX_CARD_TEXT)).filter(Boolean);
+  return text
+    .split(",")
+    .map((part) => clampText(part, MAX_CARD_TEXT))
+    .filter(Boolean);
 }
 
 function buildQuestionAnswer(question, questionIndex, formValue) {
@@ -756,10 +845,14 @@ function buildQuestionAnswer(question, questionIndex, formValue) {
   const selected = normalizeFormArrayValue(formValue[questionFormName(questionIndex)])
     .map((idx) => {
       const i = Number(idx);
-      return Number.isInteger(i) && i >= 0 && i < options.length ? optionValue(options[i].label) : "";
+      return Number.isInteger(i) && i >= 0 && i < options.length
+        ? optionValue(options[i].label)
+        : "";
     })
     .filter(Boolean);
-  const other = normalizeFormScalar(formValue[questionOtherFormName(questionIndex)] || formValue.input_value);
+  const other = normalizeFormScalar(
+    formValue[questionOtherFormName(questionIndex)] || formValue.input_value
+  );
   const parts = [...selected];
   if (other) parts.push(other);
   const seen = new Set();
@@ -781,7 +874,8 @@ function mergeElicitationAnswers(base, addition) {
 
 function countAnsweredQuestions(questions, answers) {
   const normalizedQuestions = Array.isArray(questions) ? questions : [];
-  const normalizedAnswers = answers && typeof answers === "object" && !Array.isArray(answers) ? answers : {};
+  const normalizedAnswers =
+    answers && typeof answers === "object" && !Array.isArray(answers) ? answers : {};
   return normalizedQuestions.reduce((count, question) => {
     const key = question && Number.isInteger(question.index) ? String(question.index) : "";
     return key && normalizedAnswers[key] ? count + 1 : count;
@@ -790,11 +884,12 @@ function countAnsweredQuestions(questions, answers) {
 
 function actionOperatorId(source, idType) {
   const operator = source.operator && typeof source.operator === "object" ? source.operator : {};
-  const aliases = idType === "user_id"
-    ? ["user_id", "userId"]
-    : idType === "union_id"
-      ? ["union_id", "unionId"]
-      : ["open_id", "openId"];
+  const aliases =
+    idType === "user_id"
+      ? ["user_id", "userId"]
+      : idType === "union_id"
+        ? ["union_id", "unionId"]
+        : ["open_id", "openId"];
   for (const key of aliases) {
     if (typeof operator[key] === "string" && operator[key]) return operator[key];
     if (typeof source[key] === "string" && source[key]) return source[key];
@@ -815,12 +910,10 @@ function normalizeSessionAutomationActionEvent(event, idType = "open_id") {
   const requestId = typeof value.requestId === "string" ? value.requestId : "";
   const kind = typeof value.kind === "string" ? value.kind : "";
   if (
-    requestId
-    && (
-      kind === "session-trust-open"
-      || kind === "session-trust-confirm"
-      || kind === "session-trust-cancel"
-    )
+    requestId &&
+    (kind === "session-trust-open" ||
+      kind === "session-trust-confirm" ||
+      kind === "session-trust-cancel")
   ) {
     return { operatorId, requestId, kind };
   }
@@ -866,9 +959,10 @@ function normalizeElicitationActionEvent(event, questions, idType = "open_id") {
     const formValue = normalizeFormValue(source);
     const normalizedQuestions = Array.isArray(questions) ? questions : [];
     const questionIndex = Number.isInteger(value.questionIndex) ? value.questionIndex : -1;
-    const question = questionIndex >= 0 && questionIndex < normalizedQuestions.length
-      ? normalizedQuestions[questionIndex]
-      : null;
+    const question =
+      questionIndex >= 0 && questionIndex < normalizedQuestions.length
+        ? normalizedQuestions[questionIndex]
+        : null;
     const answerText = buildQuestionAnswer(question, questionIndex, formValue);
     if (!answerText) return null;
     const answers = {};
@@ -976,15 +1070,11 @@ function safeBusinessErrorCode(businessCode, safeStage) {
 
 function classifyFeishuSdkError(error, stage) {
   const safeStage = SAFE_LARK_ERROR_STAGES.has(stage) ? stage : "sdk";
-  const httpStatus = finiteErrorNumber(error && (
-    (error.response && error.response.status)
-    ?? error.httpStatus
-    ?? error.status
-  ));
+  const httpStatus = finiteErrorNumber(
+    error && ((error.response && error.response.status) ?? error.httpStatus ?? error.status)
+  );
   let businessCode = finiteErrorNumber(
-    error && error.response && error.response.data
-      ? error.response.data.code
-      : undefined
+    error && error.response && error.response.data ? error.response.data.code : undefined
   );
   if (businessCode === undefined) {
     businessCode = finiteErrorNumber(error && error.businessCode);
@@ -996,12 +1086,13 @@ function classifyFeishuSdkError(error, stage) {
     const match = error.message.match(/(?:^|\b)code\s*[:=]\s*(-?\d+)\b/i);
     if (match) businessCode = finiteErrorNumber(match[1]);
   }
-  const rawNetworkCode = error && typeof error.networkCode === "string" && error.networkCode
-    ? error.networkCode
-    : error && typeof error.code === "string" ? error.code : "";
-  const networkCode = SAFE_LARK_NETWORK_CODES.has(rawNetworkCode)
-    ? rawNetworkCode
-    : undefined;
+  const rawNetworkCode =
+    error && typeof error.networkCode === "string" && error.networkCode
+      ? error.networkCode
+      : error && typeof error.code === "string"
+        ? error.code
+        : "";
+  const networkCode = SAFE_LARK_NETWORK_CODES.has(rawNetworkCode) ? rawNetworkCode : undefined;
   return {
     code: safeBusinessErrorCode(businessCode, safeStage),
     stage: safeStage,
@@ -1034,9 +1125,8 @@ function createIsolatedLarkCache({ lark, platform, appId } = {}) {
   ].join(":");
   const namespaceOptions = (options) => {
     const source = options && typeof options === "object" ? options : {};
-    const sdkNamespace = typeof source.namespace === "string" && source.namespace
-      ? source.namespace
-      : "";
+    const sdkNamespace =
+      typeof source.namespace === "string" && source.namespace ? source.namespace : "";
     return {
       ...source,
       namespace: sdkNamespace ? `${namespacePrefix}:${sdkNamespace}` : namespacePrefix,
@@ -1059,7 +1149,9 @@ function createDeadlineHttpInstance(base, timeoutMs) {
   const withTimeout = (options) => ({
     ...(options && typeof options === "object" ? options : {}),
     timeout: Math.min(
-      Number.isFinite(options && options.timeout) && options.timeout > 0 ? options.timeout : timeout,
+      Number.isFinite(options && options.timeout) && options.timeout > 0
+        ? options.timeout
+        : timeout,
       timeout
     ),
     ...(signalContext.getStore() ? { signal: signalContext.getStore() } : {}),
@@ -1085,10 +1177,9 @@ function createDeadlineHttpInstance(base, timeoutMs) {
 
 function createLarkClient(config = {}) {
   const lark = config.lark || loadLarkSdk();
-  const httpInstance = config.httpInstance || createDeadlineHttpInstance(
-    lark.defaultHttpInstance,
-    config.requestTimeoutMs
-  );
+  const httpInstance =
+    config.httpInstance ||
+    createDeadlineHttpInstance(lark.defaultHttpInstance, config.requestTimeoutMs);
   const cache = createIsolatedLarkCache({
     lark,
     platform: config.platform,
@@ -1110,18 +1201,19 @@ async function lookupOpenIdByEmail(config = {}) {
   const log = typeof config.log === "function" ? config.log : () => {};
   try {
     const lark = config.lark || loadLarkSdk();
-    const httpInstance = config.httpInstance || createDeadlineHttpInstance(
-      lark.defaultHttpInstance,
-      config.requestTimeoutMs
-    );
+    const httpInstance =
+      config.httpInstance ||
+      createDeadlineHttpInstance(lark.defaultHttpInstance, config.requestTimeoutMs);
     const client = createLarkClient({ ...config, lark, httpInstance });
-    const request = () => client.contact.v3.user.batchGetId({
-      data: { emails: [config.email] },
-      params: { user_id_type: "open_id" },
-    });
-    const response = config.signal && httpInstance && typeof httpInstance.runWithSignal === "function"
-      ? await httpInstance.runWithSignal(config.signal, request)
-      : await request();
+    const request = () =>
+      client.contact.v3.user.batchGetId({
+        data: { emails: [config.email] },
+        params: { user_id_type: "open_id" },
+      });
+    const response =
+      config.signal && httpInstance && typeof httpInstance.runWithSignal === "function"
+        ? await httpInstance.runWithSignal(config.signal, request)
+        : await request();
     const businessCode = Number(response && response.code);
     if (businessCode !== 0) {
       const classification = {
@@ -1135,10 +1227,13 @@ async function lookupOpenIdByEmail(config = {}) {
         code: classification.code,
       };
     }
-    const users = response && response.data && Array.isArray(response.data.user_list)
-      ? response.data.user_list
-      : [];
-    const user = users.find((item) => item && typeof item.user_id === "string" && item.user_id.trim());
+    const users =
+      response && response.data && Array.isArray(response.data.user_list)
+        ? response.data.user_list
+        : [];
+    const user = users.find(
+      (item) => item && typeof item.user_id === "string" && item.user_id.trim()
+    );
     if (!user) return { status: "error", code: "approver-not-found" };
     return { status: "ok", approverId: user.user_id.trim() };
   } catch (err) {
@@ -1190,7 +1285,13 @@ function createWsClient(config = {}) {
 
 function normalizeConnectionState(connection) {
   const state = connection && typeof connection.state === "string" ? connection.state : "";
-  if (state === "connected" || state === "connecting" || state === "reconnecting" || state === "failed" || state === "idle") {
+  if (
+    state === "connected" ||
+    state === "connecting" ||
+    state === "reconnecting" ||
+    state === "failed" ||
+    state === "idle"
+  ) {
     return state;
   }
   return "idle";
@@ -1256,37 +1357,39 @@ class FeishuApprovalClient {
     this.recentTerminalExpiryTimer = null;
     this.acceptingCardActions = true;
     this.log = typeof options.log === "function" ? options.log : () => {};
-    this.onStatusChange = typeof options.onStatusChange === "function" ? options.onStatusChange : () => {};
+    this.onStatusChange =
+      typeof options.onStatusChange === "function" ? options.onStatusChange : () => {};
     this.connectionState = "idle";
     // Only stable, allowlisted application codes/messages are retained here.
     // Raw SDK diagnostics are never stored, logged, or returned.
     this.lastErrorMessage = "";
     this.lastErrorCode = "";
     this.connectionTimeoutMs = normalizeConnectionTimeoutMs(options.connectionTimeoutSeconds);
-    this.cardRequestTimeoutMs = Number.isFinite(options.cardRequestTimeoutMs)
-      && options.cardRequestTimeoutMs > 0
-      ? Math.round(options.cardRequestTimeoutMs)
-      : 10_000;
-    this.terminalCardReplayDelayMs = Number.isFinite(options.terminalCardReplayDelayMs)
-      && options.terminalCardReplayDelayMs >= 0
-      ? Math.round(options.terminalCardReplayDelayMs)
-      : TERMINAL_CARD_REPLAY_DELAY_MS;
-    this.recentTerminalCardTtlMs = Number.isFinite(options.recentTerminalCardTtlMs)
-      && options.recentTerminalCardTtlMs >= 0
-      ? Math.round(options.recentTerminalCardTtlMs)
-      : RECENT_TERMINAL_CARD_TTL_MS;
-    this.onSessionGrantRevoke = typeof options.onSessionGrantRevoke === "function"
-      ? options.onSessionGrantRevoke
-      : null;
+    this.cardRequestTimeoutMs =
+      Number.isFinite(options.cardRequestTimeoutMs) && options.cardRequestTimeoutMs > 0
+        ? Math.round(options.cardRequestTimeoutMs)
+        : 10_000;
+    this.terminalCardReplayDelayMs =
+      Number.isFinite(options.terminalCardReplayDelayMs) && options.terminalCardReplayDelayMs >= 0
+        ? Math.round(options.terminalCardReplayDelayMs)
+        : TERMINAL_CARD_REPLAY_DELAY_MS;
+    this.recentTerminalCardTtlMs =
+      Number.isFinite(options.recentTerminalCardTtlMs) && options.recentTerminalCardTtlMs >= 0
+        ? Math.round(options.recentTerminalCardTtlMs)
+        : RECENT_TERMINAL_CARD_TTL_MS;
+    this.onSessionGrantRevoke =
+      typeof options.onSessionGrantRevoke === "function" ? options.onSessionGrantRevoke : null;
     this.issuedSessionTrustCardHandles = new WeakSet();
-    this.sessionAutomationCardWork = options.sessionAutomationCardWork
-      || createRemoteCardWorkRegistry({
+    this.sessionAutomationCardWork =
+      options.sessionAutomationCardWork ||
+      createRemoteCardWorkRegistry({
         deadlineMs: this.cardRequestTimeoutMs,
-        log: (err) => this.log(
-          "warn",
-          "session automation card update failed",
-          classifyFeishuSdkError(err, "session-automation-card")
-        ),
+        log: (err) =>
+          this.log(
+            "warn",
+            "session automation card update failed",
+            classifyFeishuSdkError(err, "session-automation-card")
+          ),
       });
     this.sessionAutomationRouteCurrent = true;
     this.connectionTimer = null;
@@ -1310,9 +1413,7 @@ class FeishuApprovalClient {
   }
 
   enqueueEntryCardUpdate(entry, update) {
-    const previous = entry && entry.cardUpdateTail
-      ? entry.cardUpdateTail
-      : Promise.resolve();
+    const previous = entry && entry.cardUpdateTail ? entry.cardUpdateTail : Promise.resolve();
     const work = Promise.resolve(previous)
       .then(() => Promise.resolve(entry && entry.sendReady))
       .then((sentEntry) => update(sentEntry));
@@ -1342,10 +1443,13 @@ class FeishuApprovalClient {
       if (record && record.expiresAt < nextExpiry) nextExpiry = record.expiresAt;
     }
     if (!Number.isFinite(nextExpiry)) return;
-    this.recentTerminalExpiryTimer = setTimeout(() => {
-      this.recentTerminalExpiryTimer = null;
-      this.pruneRecentTerminalCards();
-    }, Math.max(0, nextExpiry - now));
+    this.recentTerminalExpiryTimer = setTimeout(
+      () => {
+        this.recentTerminalExpiryTimer = null;
+        this.pruneRecentTerminalCards();
+      },
+      Math.max(0, nextExpiry - now)
+    );
     if (typeof this.recentTerminalExpiryTimer.unref === "function") {
       this.recentTerminalExpiryTimer.unref();
     }
@@ -1359,9 +1463,10 @@ class FeishuApprovalClient {
 
   rememberTerminalCard(requestId, entry, outcome) {
     if (!isTerminalCardRequestId(requestId) || !entry) return null;
-    const card = entry.kind === "elicitation"
-      ? buildElicitationStatusCard(entry.payload, outcome, this.cardContext())
-      : buildStatusCard(entry.payload, outcome, this.cardContext());
+    const card =
+      entry.kind === "elicitation"
+        ? buildElicitationStatusCard(entry.payload, outcome, this.cardContext())
+        : buildStatusCard(entry.payload, outcome, this.cardContext());
     const record = {
       requestId,
       card,
@@ -1384,16 +1489,19 @@ class FeishuApprovalClient {
   }
 
   async patchTerminalCard(record) {
-    const messageId = record.messageId || await record.messageReady;
+    const messageId = record.messageId || (await record.messageReady);
     if (!messageId) throw new Error("card message id is unavailable");
     const message = this.messageApi();
     if (!message || typeof message.patch !== "function") {
       throw new Error("message.patch is unavailable");
     }
-    assertMessageApiResponse(await message.patch({
-      path: { message_id: messageId },
-      data: { content: JSON.stringify(record.card) },
-    }), { stage: "update-card" });
+    assertMessageApiResponse(
+      await message.patch({
+        path: { message_id: messageId },
+        data: { content: JSON.stringify(record.card) },
+      }),
+      { stage: "update-card" }
+    );
   }
 
   startTerminalCardUpdate(record, failureMessage, options = {}) {
@@ -1457,16 +1565,23 @@ class FeishuApprovalClient {
   }
 
   getStatus() {
-    const connection = this.wsClient && typeof this.wsClient.getConnectionStatus === "function"
-      ? this.wsClient.getConnectionStatus()
-      : { state: this.wsClient ? this.connectionState : "idle", reconnectAttempts: 0 };
+    const connection =
+      this.wsClient && typeof this.wsClient.getConnectionStatus === "function"
+        ? this.wsClient.getConnectionStatus()
+        : { state: this.wsClient ? this.connectionState : "idle", reconnectAttempts: 0 };
     const sdkState = normalizeConnectionState(connection);
     let state = sdkState;
     if (this.connectionState === "failed" && sdkState !== "connected") {
       state = "failed";
-    } else if (this.connectionState === "connected" && (sdkState === "idle" || sdkState === "connecting")) {
+    } else if (
+      this.connectionState === "connected" &&
+      (sdkState === "idle" || sdkState === "connecting")
+    ) {
       state = "connected";
-    } else if ((this.connectionState === "connecting" || this.connectionState === "reconnecting") && sdkState === "idle") {
+    } else if (
+      (this.connectionState === "connecting" || this.connectionState === "reconnecting") &&
+      sdkState === "idle"
+    ) {
       state = this.connectionState;
     }
     this.connectionState = state;
@@ -1517,9 +1632,13 @@ class FeishuApprovalClient {
       // translated copy. The message stays English as the log/fallback
       // diagnostic, and must not name a single brand — one client, two
       // platforms.
-      this.lastErrorCode = activeMode === "reconnecting" ? "reconnect-timeout" : "connection-timeout";
+      this.lastErrorCode =
+        activeMode === "reconnecting" ? "reconnect-timeout" : "connection-timeout";
       this.lastErrorMessage = `Long ${label} timed out after ${this.connectionTimeoutMs}ms. Check app credentials, long connection event subscription, and network.`;
-      this.log("warn", "connection timeout", { error: this.lastErrorMessage, timeoutSeconds: seconds });
+      this.log("warn", "connection timeout", {
+        error: this.lastErrorMessage,
+        timeoutSeconds: seconds,
+      });
       this.clearConnectionTimer();
       this.notifyStatusChange();
     }, this.connectionTimeoutMs);
@@ -1533,10 +1652,12 @@ class FeishuApprovalClient {
     if (this.wsClient) this.close({ preserveRecentTerminalCards: true });
     this.acceptingCardActions = true;
     const generation = ++this.wsGeneration;
-    const ifCurrent = (fn) => (...args) => {
-      if (generation !== this.wsGeneration) return;
-      fn(...args);
-    };
+    const ifCurrent =
+      (fn) =>
+      (...args) => {
+        if (generation !== this.wsGeneration) return;
+        fn(...args);
+      };
     const created = this.wsFactory({
       appId: this.appId,
       appSecret: this.appSecret,
@@ -1569,9 +1690,10 @@ class FeishuApprovalClient {
         // Only the numeric code is retained. The arbitrary SDK message is
         // never returned or logged because it may contain request credentials.
         this.lastErrorCode = classification.code;
-        this.lastErrorMessage = classification.code === "wrong-platform"
-          ? "Incorrect domain name."
-          : "Feishu/Lark long connection failed.";
+        this.lastErrorMessage =
+          classification.code === "wrong-platform"
+            ? "Incorrect domain name."
+            : "Feishu/Lark long connection failed.";
         this.log("warn", "connection failed", classification);
         this.notifyStatusChange();
       }),
@@ -1631,7 +1753,9 @@ class FeishuApprovalClient {
     this.wsGeneration += 1;
     this.clearConnectionTimer();
     if (this.wsClient && typeof this.wsClient.close === "function") {
-      try { this.wsClient.close(); } catch {}
+      try {
+        this.wsClient.close();
+      } catch {}
     }
     this.wsClient = null;
     this.dispatcher = null;
@@ -1656,10 +1780,9 @@ class FeishuApprovalClient {
   messageApi() {
     if (!this.larkClient) {
       const lark = this.lark || loadLarkSdk();
-      this.cardHttpInstance = this.cardHttpInstance || createDeadlineHttpInstance(
-        lark.defaultHttpInstance,
-        this.cardRequestTimeoutMs
-      );
+      this.cardHttpInstance =
+        this.cardHttpInstance ||
+        createDeadlineHttpInstance(lark.defaultHttpInstance, this.cardRequestTimeoutMs);
       this.larkClient = createLarkClient({
         appId: this.appId,
         appSecret: this.appSecret,
@@ -1719,7 +1842,9 @@ class FeishuApprovalClient {
         if (entry.abortOutcomePromise) return entry.abortOutcomePromise;
         const record = this.rememberTerminalCard(requestId, entry, options.abortOutcome);
         entry.abortOutcomePromise = record
-          ? this.startTerminalCardUpdate(record, "abort card update failed", { minimalFailure: true })
+          ? this.startTerminalCardUpdate(record, "abort card update failed", {
+              minimalFailure: true,
+            })
           : Promise.resolve(null);
         return entry.abortOutcomePromise;
       };
@@ -1740,7 +1865,9 @@ class FeishuApprovalClient {
           if (current) {
             current.messageId = messageId || "";
             if (messageId && !(signal && signal.aborted) && onDelivered) {
-              try { onDelivered({ messageId }); } catch (err) {
+              try {
+                onDelivered({ messageId });
+              } catch (err) {
                 try {
                   this.log("warn", "delivery callback failed", {
                     error: err && err.message ? err.message : String(err),
@@ -1803,7 +1930,9 @@ class FeishuApprovalClient {
           if (current) {
             current.messageId = messageId || "";
             if (messageId && !(signal && signal.aborted) && onDelivered) {
-              try { onDelivered({ messageId }); } catch (err) {
+              try {
+                onDelivered({ messageId });
+              } catch (err) {
                 try {
                   this.log("warn", "elicitation delivery callback failed", {
                     error: err && err.message ? err.message : String(err),
@@ -1828,7 +1957,8 @@ class FeishuApprovalClient {
 
   async sendCard(requestId, payload) {
     const message = this.messageApi();
-    if (!message || typeof message.create !== "function") throw new Error("message.create is unavailable");
+    if (!message || typeof message.create !== "function")
+      throw new Error("message.create is unavailable");
     const response = await message.create({
       params: { receive_id_type: this.idType || "open_id" },
       data: {
@@ -1845,17 +1975,20 @@ class FeishuApprovalClient {
 
   async sendElicitationCard(requestId, payload, options = {}) {
     const message = this.messageApi();
-    if (!message || typeof message.create !== "function") throw new Error("message.create is unavailable");
+    if (!message || typeof message.create !== "function")
+      throw new Error("message.create is unavailable");
     const response = await message.create({
       params: { receive_id_type: this.idType || "open_id" },
       data: {
         receive_id: this.approverId,
         msg_type: "interactive",
-        content: JSON.stringify(buildElicitationCard(
-          payload,
-          { requestId, questionIndex: options.questionIndex || 0 },
-          this.cardContext()
-        )),
+        content: JSON.stringify(
+          buildElicitationCard(
+            payload,
+            { requestId, questionIndex: options.questionIndex || 0 },
+            this.cardContext()
+          )
+        ),
       },
     });
     assertMessageApiResponse(response, { stage: "send-elicitation", requireMessageId: true });
@@ -1868,10 +2001,13 @@ class FeishuApprovalClient {
     if (!messageId) return;
     const message = this.messageApi();
     if (!message || typeof message.patch !== "function") return;
-    assertMessageApiResponse(await message.patch({
-      path: { message_id: messageId },
-      data: { content: JSON.stringify(buildStatusCard(payload, outcome, this.cardContext())) },
-    }), { stage: "update-card" });
+    assertMessageApiResponse(
+      await message.patch({
+        path: { message_id: messageId },
+        data: { content: JSON.stringify(buildStatusCard(payload, outcome, this.cardContext())) },
+      }),
+      { stage: "update-card" }
+    );
   }
 
   async patchCard(messageId, card, options = {}) {
@@ -1880,14 +2016,19 @@ class FeishuApprovalClient {
     if (!message || typeof message.patch !== "function") {
       throw new Error("message.patch is unavailable");
     }
-    const patch = () => message.patch({
-      path: { message_id: messageId },
-      data: { content: JSON.stringify(card) },
-    }).then((response) => assertMessageApiResponse(response, { stage: "session-automation-card" }));
+    const patch = () =>
+      message
+        .patch({
+          path: { message_id: messageId },
+          data: { content: JSON.stringify(card) },
+        })
+        .then((response) =>
+          assertMessageApiResponse(response, { stage: "session-automation-card" })
+        );
     if (
-      options.signal
-      && this.cardHttpInstance
-      && typeof this.cardHttpInstance.runWithSignal === "function"
+      options.signal &&
+      this.cardHttpInstance &&
+      typeof this.cardHttpInstance.runWithSignal === "function"
     ) {
       await this.cardHttpInstance.runWithSignal(options.signal, patch);
       return;
@@ -1897,10 +2038,12 @@ class FeishuApprovalClient {
 
   supportsSessionAutomation() {
     const message = this.messageApi();
-    return this.sessionAutomationRouteCurrent
-      && this.isEnabled()
-      && typeof this.onSessionGrantRevoke === "function"
-      && !!(message && typeof message.patch === "function");
+    return (
+      this.sessionAutomationRouteCurrent &&
+      this.isEnabled() &&
+      typeof this.onSessionGrantRevoke === "function" &&
+      !!(message && typeof message.patch === "function")
+    );
   }
 
   beginSessionTrustCandidate({ grantId, cardHandle } = {}) {
@@ -1908,19 +2051,18 @@ class FeishuApprovalClient {
     this.issuedSessionTrustCardHandles.delete(cardHandle);
     const cardWork = cardHandle.cardWork;
     if (
-      !this.supportsSessionAutomation()
-      || !this.sessionAutomationCardWork.bindCandidateGrant(cardWork, grantId)
+      !this.supportsSessionAutomation() ||
+      !this.sessionAutomationCardWork.bindCandidateGrant(cardWork, grantId)
     ) {
       // Confirmation already consumed the one-shot handle. Remove the stale
       // controls best-effort, while the registry deadline guarantees that a
       // dead route cannot retain this card-work slot indefinitely.
-      this.sessionAutomationCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-        this.renderSessionTrustTerminal(
-          cardRef,
-          "feishuSessionTrustFailedStatus",
-          { signal }
-        )
-      ), { terminal: true, outcome: "terminal" });
+      this.sessionAutomationCardWork.enqueue(
+        cardWork,
+        (cardRef, { signal }) =>
+          this.renderSessionTrustTerminal(cardRef, "feishuSessionTrustFailedStatus", { signal }),
+        { terminal: true, outcome: "terminal" }
+      );
       return null;
     }
     return cardWork;
@@ -1930,23 +2072,33 @@ class FeishuApprovalClient {
     if (!this.issuedSessionTrustCardHandles.has(cardHandle)) return false;
     this.issuedSessionTrustCardHandles.delete(cardHandle);
     const cardWork = cardHandle && cardHandle.cardWork;
-    const statusKey = reason === "remote-revoke"
-      ? "feishuSessionTrustRevokedStatus"
-      : "feishuSessionTrustResolvedStatus";
-    this.sessionAutomationCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      this.renderSessionTrustTerminal(cardRef, statusKey, { signal })
-    ), { terminal: true, outcome: "terminal" });
+    const statusKey =
+      reason === "remote-revoke"
+        ? "feishuSessionTrustRevokedStatus"
+        : "feishuSessionTrustResolvedStatus";
+    this.sessionAutomationCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) => this.renderSessionTrustTerminal(cardRef, statusKey, { signal }),
+      { terminal: true, outcome: "terminal" }
+    );
     return true;
   }
 
   prepareSessionTrustCandidate(cardWork, { grantId } = {}) {
-    return this.sessionAutomationCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      this.patchCard(cardRef.messageId, buildSessionTrustStatusCard(
-        cardRef.payload,
-        { grantId, statusKey: "feishuSessionTrustPreparingStatus" },
-        this.cardContext()
-      ), { signal })
-    ), { outcome: "preparing" });
+    return this.sessionAutomationCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) =>
+        this.patchCard(
+          cardRef.messageId,
+          buildSessionTrustStatusCard(
+            cardRef.payload,
+            { grantId, statusKey: "feishuSessionTrustPreparingStatus" },
+            this.cardContext()
+          ),
+          { signal }
+        ),
+      { outcome: "preparing" }
+    );
   }
 
   activateSessionTrustCandidate(cardWork, { grantId } = {}) {
@@ -1954,26 +2106,38 @@ class FeishuApprovalClient {
   }
 
   renderActiveSessionTrust(cardWork, { grantId, outcome } = {}) {
-    return this.sessionAutomationCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      this.patchCard(cardRef.messageId, buildSessionTrustStatusCard(
-        cardRef.payload,
-        {
-          grantId,
-          statusKey: outcome === "already-active"
-            ? "feishuSessionTrustAlreadyActiveStatus"
-            : "feishuSessionTrustActiveStatus",
-        },
-        this.cardContext()
-      ), { signal })
-    ), { outcome: "active" });
+    return this.sessionAutomationCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) =>
+        this.patchCard(
+          cardRef.messageId,
+          buildSessionTrustStatusCard(
+            cardRef.payload,
+            {
+              grantId,
+              statusKey:
+                outcome === "already-active"
+                  ? "feishuSessionTrustAlreadyActiveStatus"
+                  : "feishuSessionTrustActiveStatus",
+            },
+            this.cardContext()
+          ),
+          { signal }
+        ),
+      { outcome: "active" }
+    );
   }
 
   renderSessionTrustTerminal(cardRef, statusKey, options = {}) {
-    return this.patchCard(cardRef.messageId, buildSessionTrustStatusCard(
-      cardRef.payload,
-      { statusKey, terminal: true },
-      this.cardContext()
-    ), options);
+    return this.patchCard(
+      cardRef.messageId,
+      buildSessionTrustStatusCard(
+        cardRef.payload,
+        { statusKey, terminal: true },
+        this.cardContext()
+      ),
+      options
+    );
   }
 
   cancelSessionTrustCandidate(cardWork, { reason, activeGrantId } = {}) {
@@ -1984,14 +2148,17 @@ class FeishuApprovalClient {
       });
       return true;
     }
-    const statusKey = reason === "remote-revoke"
-      ? "feishuSessionTrustRevokedStatus"
-      : reason === "permission-resolved"
-        ? "feishuSessionTrustResolvedStatus"
-        : "feishuSessionTrustFailedStatus";
-    this.sessionAutomationCardWork.enqueue(cardWork, (cardRef, { signal }) => (
-      this.renderSessionTrustTerminal(cardRef, statusKey, { signal })
-    ), { terminal: true, outcome: "terminal" });
+    const statusKey =
+      reason === "remote-revoke"
+        ? "feishuSessionTrustRevokedStatus"
+        : reason === "permission-resolved"
+          ? "feishuSessionTrustResolvedStatus"
+          : "feishuSessionTrustFailedStatus";
+    this.sessionAutomationCardWork.enqueue(
+      cardWork,
+      (cardRef, { signal }) => this.renderSessionTrustTerminal(cardRef, statusKey, { signal }),
+      { terminal: true, outcome: "terminal" }
+    );
     return true;
   }
 
@@ -2000,12 +2167,13 @@ class FeishuApprovalClient {
       const previous = change && change.previous;
       const next = change && change.next;
       if (!previous || !previous.grantId || (next && next.grantId === previous.grantId)) continue;
-      const statusKey = change.reason === "remote-revoke"
-        ? "feishuSessionTrustRevokedStatus"
-        : "feishuSessionTrustExpiredStatus";
-      this.sessionAutomationCardWork.deactivateGrant(previous.grantId, (cardRef, _id, { signal }) => (
+      const statusKey =
+        change.reason === "remote-revoke"
+          ? "feishuSessionTrustRevokedStatus"
+          : "feishuSessionTrustExpiredStatus";
+      this.sessionAutomationCardWork.deactivateGrant(previous.grantId, (cardRef, _id, { signal }) =>
         this.renderSessionTrustTerminal(cardRef, statusKey, { signal })
-      ));
+      );
     }
   }
 
@@ -2014,12 +2182,13 @@ class FeishuApprovalClient {
   }
 
   retireSessionAutomationGrant(grantId, options = {}) {
-    const statusKey = options.reason === "stale"
-      ? "feishuSessionTrustStaleStatus"
-      : "feishuSessionTrustExpiredStatus";
-    return this.sessionAutomationCardWork.deactivateGrant(grantId, (cardRef, _id, { signal }) => (
+    const statusKey =
+      options.reason === "stale"
+        ? "feishuSessionTrustStaleStatus"
+        : "feishuSessionTrustExpiredStatus";
+    return this.sessionAutomationCardWork.deactivateGrant(grantId, (cardRef, _id, { signal }) =>
       this.renderSessionTrustTerminal(cardRef, statusKey, { signal })
-    ));
+    );
   }
 
   markSessionAutomationRouteStale() {
@@ -2033,16 +2202,16 @@ class FeishuApprovalClient {
   handleSessionAutomationAction(action) {
     if (!action) return false;
     if (
-      !this.sessionAutomationRouteCurrent
-      || !action.operatorId
-      || action.operatorId !== this.approverId
+      !this.sessionAutomationRouteCurrent ||
+      !action.operatorId ||
+      action.operatorId !== this.approverId
     ) {
       return false;
     }
     if (action.kind === "persistent-revoke") {
       if (
-        !this.sessionAutomationCardWork.hasCard(action.grantId)
-        || typeof this.onSessionGrantRevoke !== "function"
+        !this.sessionAutomationCardWork.hasCard(action.grantId) ||
+        typeof this.onSessionGrantRevoke !== "function"
       ) {
         return false;
       }
@@ -2065,47 +2234,45 @@ class FeishuApprovalClient {
     }
     if (action.kind === "session-trust-open") {
       entry.trustConfirming = true;
-      this.enqueueEntryCardUpdate(entry, () => this.patchCard(
-        entry.messageId,
-        buildSessionTrustConfirmCard(
-          entry.payload,
-          { requestId: action.requestId },
-          this.cardContext()
+      this.enqueueEntryCardUpdate(entry, () =>
+        this.patchCard(
+          entry.messageId,
+          buildSessionTrustConfirmCard(
+            entry.payload,
+            { requestId: action.requestId },
+            this.cardContext()
+          )
         )
-      ))
-        .catch((err) => {
-          entry.trustConfirming = false;
-          this.log(
-            "warn",
-            "session trust confirmation patch failed",
-            classifyFeishuSdkError(err, "session-automation-card")
-          );
-        });
+      ).catch((err) => {
+        entry.trustConfirming = false;
+        this.log(
+          "warn",
+          "session trust confirmation patch failed",
+          classifyFeishuSdkError(err, "session-automation-card")
+        );
+      });
       return true;
     }
     if (action.kind === "session-trust-cancel") {
       entry.trustConfirming = false;
-      this.enqueueEntryCardUpdate(entry, () => this.patchCard(
-        entry.messageId,
-        buildApprovalCard(
-          entry.payload,
-          { requestId: action.requestId },
-          this.cardContext()
+      this.enqueueEntryCardUpdate(entry, () =>
+        this.patchCard(
+          entry.messageId,
+          buildApprovalCard(entry.payload, { requestId: action.requestId }, this.cardContext())
         )
-      ))
-        .catch((err) => {
-          this.log(
-            "warn",
-            "session trust cancellation patch failed",
-            classifyFeishuSdkError(err, "session-automation-card")
-          );
-        });
+      ).catch((err) => {
+        this.log(
+          "warn",
+          "session trust cancellation patch failed",
+          classifyFeishuSdkError(err, "session-automation-card")
+        );
+      });
       return true;
     }
     if (
-      action.kind !== "session-trust-confirm"
-      || entry.trustConfirming !== true
-      || !entry.messageId
+      action.kind !== "session-trust-confirm" ||
+      entry.trustConfirming !== true ||
+      !entry.messageId
     ) {
       return false;
     }
@@ -2115,21 +2282,18 @@ class FeishuApprovalClient {
     });
     if (!cardWork) {
       entry.trustConfirming = false;
-      this.enqueueEntryCardUpdate(entry, () => this.patchCard(
-        entry.messageId,
-        buildApprovalCard(
-          entry.payload,
-          { requestId: action.requestId },
-          this.cardContext()
+      this.enqueueEntryCardUpdate(entry, () =>
+        this.patchCard(
+          entry.messageId,
+          buildApprovalCard(entry.payload, { requestId: action.requestId }, this.cardContext())
         )
-      ))
-        .catch((err) => {
-          this.log(
-            "warn",
-            "session trust capacity fallback patch failed",
-            classifyFeishuSdkError(err, "session-automation-card")
-          );
-        });
+      ).catch((err) => {
+        this.log(
+          "warn",
+          "session trust capacity fallback patch failed",
+          classifyFeishuSdkError(err, "session-automation-card")
+        );
+      });
       return true;
     }
     const cardHandle = Object.freeze({
@@ -2146,26 +2310,40 @@ class FeishuApprovalClient {
     if (!messageId) return;
     const message = this.messageApi();
     if (!message || typeof message.patch !== "function") return;
-    assertMessageApiResponse(await message.patch({
-      path: { message_id: messageId },
-      data: { content: JSON.stringify(buildElicitationStatusCard(payload, outcome, this.cardContext())) },
-    }), { stage: "update-card" });
+    assertMessageApiResponse(
+      await message.patch({
+        path: { message_id: messageId },
+        data: {
+          content: JSON.stringify(buildElicitationStatusCard(payload, outcome, this.cardContext())),
+        },
+      }),
+      { stage: "update-card" }
+    );
   }
 
   async updateElicitationQuestionCard(messageId, payload, requestId, questionIndex, answers = {}) {
     if (!messageId) return;
     const message = this.messageApi();
     if (!message || typeof message.patch !== "function") return;
-    assertMessageApiResponse(await message.patch({
-      path: { message_id: messageId },
-      data: {
-        content: JSON.stringify(buildElicitationCard(payload, {
-          requestId,
-          questionIndex,
-          answers,
-        }, this.cardContext())),
-      },
-    }), { stage: "update-card" });
+    assertMessageApiResponse(
+      await message.patch({
+        path: { message_id: messageId },
+        data: {
+          content: JSON.stringify(
+            buildElicitationCard(
+              payload,
+              {
+                requestId,
+                questionIndex,
+                answers,
+              },
+              this.cardContext()
+            )
+          ),
+        },
+      }),
+      { stage: "update-card" }
+    );
   }
 
   findPendingBySignal(signal) {
@@ -2200,17 +2378,19 @@ class FeishuApprovalClient {
       return handled;
     }
     const action = normalizeActionEvent(event, this.idType);
-    const requestId = action && action.requestId
-      ? action.requestId
-      : (() => {
-          const source = event && typeof event === "object" ? event : {};
-          const value = parseMaybeJsonObject(source.action && source.action.value);
-          return value && typeof value.requestId === "string" ? value.requestId : "";
-        })();
+    const requestId =
+      action && action.requestId
+        ? action.requestId
+        : (() => {
+            const source = event && typeof event === "object" ? event : {};
+            const value = parseMaybeJsonObject(source.action && source.action.value);
+            return value && typeof value.requestId === "string" ? value.requestId : "";
+          })();
     const entry = requestId ? this.pending.get(requestId) : null;
-    const normalizedAction = entry && entry.kind === "elicitation"
-      ? normalizeElicitationActionEvent(event, entry.payload.questions, this.idType)
-      : action;
+    const normalizedAction =
+      entry && entry.kind === "elicitation"
+        ? normalizeElicitationActionEvent(event, entry.payload.questions, this.idType)
+        : action;
     this.log("debug", "card action received", {
       requestId,
       decision: describeDecision(normalizedAction && normalizedAction.decision),
@@ -2226,17 +2406,22 @@ class FeishuApprovalClient {
     if (entry.kind === "elicitation" && normalizedAction.decision !== "terminal") {
       const decision = normalizedAction.decision;
       if (decision.type === "elicitation-back") {
-        const nextIndex = Math.max(0, Math.min(
-          decision.questionIndex - 1,
-          entry.payload.questions.length - 1
-        ));
+        const nextIndex = Math.max(
+          0,
+          Math.min(decision.questionIndex - 1, entry.payload.questions.length - 1)
+        );
         entry.activeQuestionIndex = nextIndex;
-        this.enqueueEntryCardUpdate(entry, () => (
-          this.updateElicitationQuestionCard(entry.messageId, entry.payload, requestId, nextIndex, entry.answers)
-        ))
-          .catch((err) => {
-            this.log("warn", "update failed", classifyFeishuSdkError(err, "update-card"));
-          });
+        this.enqueueEntryCardUpdate(entry, () =>
+          this.updateElicitationQuestionCard(
+            entry.messageId,
+            entry.payload,
+            requestId,
+            nextIndex,
+            entry.answers
+          )
+        ).catch((err) => {
+          this.log("warn", "update failed", classifyFeishuSdkError(err, "update-card"));
+        });
         return true;
       }
 
@@ -2245,17 +2430,27 @@ class FeishuApprovalClient {
       entry.answers = mergeElicitationAnswers(entry.answers, decision.answers);
       const final = decision.final === true;
       if (!final) {
-        const nextIndex = Math.max(0, Math.min(
-          decision.questionIndex >= 0 ? decision.questionIndex + 1 : entry.activeQuestionIndex + 1,
-          entry.payload.questions.length - 1
-        ));
+        const nextIndex = Math.max(
+          0,
+          Math.min(
+            decision.questionIndex >= 0
+              ? decision.questionIndex + 1
+              : entry.activeQuestionIndex + 1,
+            entry.payload.questions.length - 1
+          )
+        );
         entry.activeQuestionIndex = nextIndex;
-        this.enqueueEntryCardUpdate(entry, () => (
-          this.updateElicitationQuestionCard(entry.messageId, entry.payload, requestId, nextIndex, entry.answers)
-        ))
-          .catch((err) => {
-            this.log("warn", "update failed", classifyFeishuSdkError(err, "update-card"));
-          });
+        this.enqueueEntryCardUpdate(entry, () =>
+          this.updateElicitationQuestionCard(
+            entry.messageId,
+            entry.payload,
+            requestId,
+            nextIndex,
+            entry.answers
+          )
+        ).catch((err) => {
+          this.log("warn", "update failed", classifyFeishuSdkError(err, "update-card"));
+        });
         return true;
       }
 
@@ -2267,12 +2462,17 @@ class FeishuApprovalClient {
         });
         const nextIndex = firstMissingIndex >= 0 ? firstMissingIndex : entry.activeQuestionIndex;
         entry.activeQuestionIndex = nextIndex;
-        this.enqueueEntryCardUpdate(entry, () => (
-          this.updateElicitationQuestionCard(entry.messageId, entry.payload, requestId, nextIndex, entry.answers)
-        ))
-          .catch((err) => {
-            this.log("warn", "update failed", classifyFeishuSdkError(err, "update-card"));
-          });
+        this.enqueueEntryCardUpdate(entry, () =>
+          this.updateElicitationQuestionCard(
+            entry.messageId,
+            entry.payload,
+            requestId,
+            nextIndex,
+            entry.answers
+          )
+        ).catch((err) => {
+          this.log("warn", "update failed", classifyFeishuSdkError(err, "update-card"));
+        });
         return true;
       }
 
@@ -2285,15 +2485,16 @@ class FeishuApprovalClient {
     // Final action: resolve first so the click order decides the outcome and a
     // slow/failed card patch can't delay or reorder the local decision. resolve()
     // also removes the entry from pending, making duplicate actions no-ops.
-    const terminalOutcome = entry.kind === "elicitation"
-      ? {
-          decision: normalizedAction.decision === "terminal" ? "terminal" : "elicitation-submit",
-          source: "feishu",
-        }
-      : {
-          decision: normalizedAction.decision,
-          source: "feishu",
-        };
+    const terminalOutcome =
+      entry.kind === "elicitation"
+        ? {
+            decision: normalizedAction.decision === "terminal" ? "terminal" : "elicitation-submit",
+            source: "feishu",
+          }
+        : {
+            decision: normalizedAction.decision,
+            source: "feishu",
+          };
     const record = this.rememberTerminalCard(requestId, entry, terminalOutcome);
     entry.resolve(normalizedAction.decision);
     if (record) this.startTerminalCardUpdate(record, "update failed");

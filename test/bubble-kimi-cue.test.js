@@ -35,11 +35,11 @@ describe("bubble-renderer Kimi tool-aware cue", () => {
     const branch = kimiBranch();
     assert.match(
       branch,
-      /const kimiTool = typeof data\.kimiToolName === "string" && data\.kimiToolName \? data\.kimiToolName : null;/
+      /const kimiTool =\s*typeof data\.kimiToolName === "string" && data\.kimiToolName \? data\.kimiToolName : null;/
     );
     assert.match(
       branch,
-      /const kimiInput = data\.kimiToolInput && typeof data\.kimiToolInput === "object" \? data\.kimiToolInput : null;/
+      /const kimiInput =\s*data\.kimiToolInput && typeof data\.kimiToolInput === "object" \? data\.kimiToolInput : null;/
     );
     assert.match(branch, /if \(kimiTool && kimiInput\) \{/);
   });
@@ -59,7 +59,10 @@ describe("bubble-renderer Kimi tool-aware cue", () => {
     // safety payoff can't be deleted without failing a test.
     const branch = kimiBranch();
     assert.match(branch, /if \(kimiIrreversible\) \{/);
-    assert.match(branch, /irreversibleBadge\.setAttribute\("data-reason", kimiIrreversible\.tag\);/);
+    assert.match(
+      branch,
+      /irreversibleBadge\.setAttribute\("data-reason", kimiIrreversible\.tag\);/
+    );
     assert.match(branch, /irreversibleBadge\.style\.display = "";/);
   });
 
@@ -69,13 +72,14 @@ describe("bubble-renderer Kimi tool-aware cue", () => {
     // rendering: KIMI pill + forwarded command or the generic terminal line.
     assert.match(branch, /toolPillText\.textContent = "KIMI";/);
     assert.match(branch, /toolPill\.setAttribute\("data-tool", "KimiPermission"\);/);
-    const fallback = /\(data\.toolInput && data\.toolInput\.command\) \|\| bubbleText\(data\.lang, "checkKimiTerminal"\)/;
+    const fallback =
+      /\(data\.toolInput && data\.toolInput\.command\)\s*\|\|\s*bubbleText\(data\.lang, "checkKimiTerminal"\)/;
     assert.match(branch, fallback);
     // The rich path falls back through the same chain if formatDetail
     // returns nothing.
     assert.match(
       branch,
-      /formatDetail\(kimiTool, kimiInput\)\s*\|\| \(data\.toolInput && data\.toolInput\.command\)\s*\|\| bubbleText\(data\.lang, "checkKimiTerminal"\)/
+      /formatDetail\(kimiTool, kimiInput\)\s*\|\|\s*\(data\.toolInput && data\.toolInput\.command\)\s*\|\|\s*bubbleText\(data\.lang, "checkKimiTerminal"\)/
     );
   });
 
@@ -91,11 +95,8 @@ describe("bubble-renderer Kimi tool-aware cue", () => {
   it("writes cue text via textContent only", () => {
     const branch = kimiBranch();
     // The suggestions clear is the only innerHTML touch allowed.
-    assert.doesNotMatch(
-      branch.replace('suggestionsContainer.innerHTML = "";', ""),
-      /innerHTML/
-    );
-    assert.match(branch, /commandBlock\.textContent = formatDetail/);
+    assert.doesNotMatch(branch.replace('suggestionsContainer.innerHTML = "";', ""), /innerHTML/);
+    assert.match(branch, /commandBlock\.textContent =\s*formatDetail/);
   });
 });
 

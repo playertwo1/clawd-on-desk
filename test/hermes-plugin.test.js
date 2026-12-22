@@ -36,7 +36,12 @@ function readManifestHooks() {
 // nested-terminal markers alone cover gnome-terminal, Konsole, WezTerm, kitty,
 // Alacritty, ConEmu, Windows Terminal and tmux. Taken from shared-process.js so a
 // marker added there cannot silently make these tests machine-dependent again.
-const TERMINAL_IDENTITY_ENV = [...NESTED_TERMINAL_ENV, "TMUX_PANE", "TERM_PROGRAM", "ORCA_PANE_KEY"];
+const TERMINAL_IDENTITY_ENV = [
+  ...NESTED_TERMINAL_ENV,
+  "TMUX_PANE",
+  "TERM_PROGRAM",
+  "ORCA_PANE_KEY",
+];
 
 function envWithoutTerminalIdentity() {
   const env = { ...process.env };
@@ -81,9 +86,8 @@ function secureFixture(t, options = {}) {
   const markerPath = path.join(root, "clawd-ssh-secure-v1");
   const hermesHome = path.join(root, "hermes-home");
   if (Object.prototype.hasOwnProperty.call(options, "identity")) {
-    const body = typeof options.identity === "string"
-      ? options.identity
-      : JSON.stringify(options.identity);
+    const body =
+      typeof options.identity === "string" ? options.identity : JSON.stringify(options.identity);
     fs.writeFileSync(identityPath, body, "utf8");
   }
   if (options.marker) fs.writeFileSync(markerPath, "clawd-ssh-secure-v1", "utf8");
@@ -146,7 +150,11 @@ describe("Hermes plugin", () => {
     const source = readPluginSource();
     const hooks = readManifestHooks();
     for (const hook of hooks) {
-      assert.match(source, new RegExp(`"${hook}"\\s*:`), `${hook} should be mapped in HOOK_TO_STATE`);
+      assert.match(
+        source,
+        new RegExp(`"${hook}"\\s*:`),
+        `${hook} should be mapped in HOOK_TO_STATE`
+      );
     }
     assert.ok(hooks.includes("on_session_finalize"));
     assert.ok(hooks.includes("on_session_reset"));
@@ -357,7 +365,8 @@ print(json.dumps(posts[-1], sort_keys=True))
   });
 
   it("resolves Hermes process metadata without guessing wrapper-only chains", () => {
-    const output = runPluginPython(String.raw`
+    const output = runPluginPython(
+      String.raw`
 import importlib.util
 import json
 import sys
@@ -407,7 +416,9 @@ cases["wrapper_only"] = run_case({
 cases["failure"] = run_case({}, 10)
 
 print(json.dumps(cases, sort_keys=True))
-`, envWithoutTerminalIdentity());
+`,
+      envWithoutTerminalIdentity()
+    );
     const cases = JSON.parse(output);
     assert.strictEqual(cases.terminal.source_pid, 50);
     assert.deepStrictEqual(cases.terminal.pid_chain, [10, 20, 30, 40, 50, 60]);
@@ -481,10 +492,14 @@ print(json.dumps({"meta": meta, "payload": payload, "unresolved": unresolved}, s
 
     // A tmux server outlives the pane it was started from, so its inherited copy
     // of the key cannot be trusted either.
-    const inTmux = JSON.parse(runPluginPython(script, { ...orcaEnv, TMUX: "/tmp/tmux-1000/default,7,0" }));
+    const inTmux = JSON.parse(
+      runPluginPython(script, { ...orcaEnv, TMUX: "/tmp/tmux-1000/default,7,0" })
+    );
     assert.strictEqual(inTmux.payload.orca_pane_key, undefined);
 
-    const malformed = JSON.parse(runPluginPython(script, { ...orcaEnv, ORCA_PANE_KEY: "no-separator" }));
+    const malformed = JSON.parse(
+      runPluginPython(script, { ...orcaEnv, ORCA_PANE_KEY: "no-separator" })
+    );
     assert.strictEqual(malformed.payload.orca_pane_key, undefined);
   });
 
@@ -581,7 +596,10 @@ print(json.dumps({"calls": calls, "meta": meta}, sort_keys=True))
     const result = JSON.parse(output);
     assert.strictEqual(result.calls.length, 6);
     assert.doesNotMatch(result.calls[0].args.join(" "), /-Filter/);
-    assert.deepStrictEqual(result.calls.map((call) => call.timeout), [3, 3, 3, 3, 3, 3]);
+    assert.deepStrictEqual(
+      result.calls.map((call) => call.timeout),
+      [3, 3, 3, 3, 3, 3]
+    );
     assert.deepStrictEqual(
       result.calls.slice(1).map((call) => call.args.join(" ").match(/ProcessId=(\d+)/)[1]),
       ["10", "20", "30", "40", "50"]
@@ -699,9 +717,14 @@ print(json.dumps({"results": results, "calls": calls, "events": events}))
     assert.deepStrictEqual(result.results[1], { action: "block", message: "Denied in Clawd" });
     assert.strictEqual(result.results[2].action, "block");
     assert.match(result.results[2].message, /did not return a permission decision/i);
-    assert.deepStrictEqual(result.calls, Array(3).fill({
-      tool_name: "terminal", tool_input: { command: "printf test" }, session_id: "callback-session",
-    }));
+    assert.deepStrictEqual(
+      result.calls,
+      Array(3).fill({
+        tool_name: "terminal",
+        tool_input: { command: "printf test" },
+        session_id: "callback-session",
+      })
+    );
     assert.strictEqual(result.events.length, 2);
     for (const event of result.events) {
       assert.strictEqual(event.event, "pre_tool_call");
@@ -763,10 +786,13 @@ print(json.dumps({"result": result, "calls": calls, "cached_port": mod._cached_p
     const result = JSON.parse(output);
     assert.deepStrictEqual(result.result, { decision: "allow" });
     assert.strictEqual(result.cached_port, 23333);
-    assert.deepStrictEqual(result.calls.map((call) => [call.method, call.url, call.timeout]), [
-      ["GET", "http://127.0.0.1:23333/state", 0.25],
-      ["POST", "http://127.0.0.1:23333/permission", 600],
-    ]);
+    assert.deepStrictEqual(
+      result.calls.map((call) => [call.method, call.url, call.timeout]),
+      [
+        ["GET", "http://127.0.0.1:23333/state", 0.25],
+        ["POST", "http://127.0.0.1:23333/permission", 600],
+      ]
+    );
   });
 
   it("bypasses inherited HTTP proxies for Clawd loopback state posts", () => {
@@ -990,9 +1016,10 @@ print(json.dumps({
 `);
     const result = JSON.parse(output);
     assert.strictEqual(result.result, null);
-    assert.deepStrictEqual(result.calls.map((call) => [call.method, call.url, call.timeout]), [
-      ["GET", "http://127.0.0.1:23333/state", 0.25],
-    ]);
+    assert.deepStrictEqual(
+      result.calls.map((call) => [call.method, call.url, call.timeout]),
+      [["GET", "http://127.0.0.1:23333/state", 0.25]]
+    );
     assert.strictEqual(result.cached_port, null);
     assert.strictEqual(result.cooldown_set, true);
   });
@@ -1001,7 +1028,8 @@ print(json.dumps({
 describe("secure remote transport", () => {
   it("uses the identity port and nonce for the secure state request only", (t) => {
     const fixture = secureFixture(t, { identity: validRemoteIdentity() });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 logs = []
 
@@ -1019,7 +1047,9 @@ mod._cached_port = 23333
 mod._post_state({"agent_id": "hermes", "state": "thinking", "session_id": "secure-state"})
 
 print(json.dumps({"calls": calls, "logs": logs, "cached_port": mod._cached_port}, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const result = JSON.parse(output);
     assert.strictEqual(result.calls.length, 1);
     assert.deepStrictEqual(
@@ -1032,7 +1062,8 @@ print(json.dumps({"calls": calls, "logs": logs, "cached_port": mod._cached_port}
 
   it("sends the secure nonce on both permission requests to the identity port", (t) => {
     const fixture = secureFixture(t, { identity: validRemoteIdentity({ remotePort: 23336 }) });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 
 def fake_urlopen(req, timeout=None):
@@ -1053,13 +1084,18 @@ mod._append_log = lambda *args, **kwargs: None
 result = mod._post_permission("execute_bash", {"command": "echo secure"}, "hermes:secure")
 
 print(json.dumps({"result": result, "calls": calls}, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const result = JSON.parse(output);
     assert.deepStrictEqual(result.result, { decision: "allow" });
-    assert.deepStrictEqual(result.calls.map((call) => [call.method, call.url]), [
-      ["GET", "http://127.0.0.1:23336/state"],
-      ["POST", "http://127.0.0.1:23336/permission"],
-    ]);
+    assert.deepStrictEqual(
+      result.calls.map((call) => [call.method, call.url]),
+      [
+        ["GET", "http://127.0.0.1:23336/state"],
+        ["POST", "http://127.0.0.1:23336/permission"],
+      ]
+    );
     for (const call of result.calls) {
       assert.strictEqual(call.headers["x-clawd-routing-nonce"], "a".repeat(32));
     }
@@ -1089,8 +1125,12 @@ print(json.dumps({"result": result, "calls": calls}, sort_keys=True))
     ];
 
     for (const [name, identity] of invalidCases) {
-      const fixture = secureFixture(t, { marker: true, ...(identity === null ? {} : { identity }) });
-      const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+      const fixture = secureFixture(t, {
+        marker: true,
+        ...(identity === null ? {} : { identity }),
+      });
+      const output = runPluginPython(
+        `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 logs = []
 mod._local_urlopen = lambda *args, **kwargs: calls.append("network")
@@ -1103,7 +1143,9 @@ print(json.dumps({
     "candidates": mod._port_candidates(transport),
     "reason": transport["reason"],
 }, sort_keys=True))
-`}`, { ...fixture.env, CLAWD_HERMES_DEBUG: "1" });
+`}`,
+        { ...fixture.env, CLAWD_HERMES_DEBUG: "1" }
+      );
       const result = JSON.parse(output);
       assert.deepStrictEqual(result.calls, [], name);
       assert.deepStrictEqual(result.candidates, [], name);
@@ -1116,9 +1158,13 @@ print(json.dumps({
   });
 
   it("rejects array and string identity roots without network access", (t) => {
-    for (const [name, identity] of [["array", "[]"], ["string", JSON.stringify("invalid-root")]]) {
+    for (const [name, identity] of [
+      ["array", "[]"],
+      ["string", JSON.stringify("invalid-root")],
+    ]) {
       const fixture = secureFixture(t, { identity });
-      const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+      const output = runPluginPython(
+        `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 logs = []
 mod._local_urlopen = lambda *args, **kwargs: calls.append("network")
@@ -1126,7 +1172,9 @@ mod._append_log = lambda payload, **kwargs: logs.append(payload)
 mod._post_state({"agent_id": "hermes", "state": "thinking", "session_id": "invalid-root"})
 identity, reason = mod._read_remote_identity()
 print(json.dumps({"identity": identity, "reason": reason, "calls": calls, "logs": logs}, sort_keys=True))
-`}`, { ...fixture.env, CLAWD_HERMES_DEBUG: "1" });
+`}`,
+        { ...fixture.env, CLAWD_HERMES_DEBUG: "1" }
+      );
       const result = JSON.parse(output);
       assert.strictEqual(result.identity, null, name);
       assert.strictEqual(result.reason, "identity-invalid", name);
@@ -1142,14 +1190,17 @@ print(json.dumps({"identity": identity, "reason": reason, "calls": calls, "logs"
     const fixture = secureFixture(t, {
       identity: validRemoteIdentity({ routingNonce: "short" }),
     });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 logs = []
 mod._local_urlopen = lambda *args, **kwargs: calls.append("network")
 mod._append_log = lambda payload, **kwargs: logs.append(payload)
 result = mod._post_permission("execute_bash", {}, "hermes:invalid-permission")
 print(json.dumps({"result": result, "calls": calls, "logs": logs}, sort_keys=True))
-`}`, { ...fixture.env, CLAWD_HERMES_DEBUG: "1" });
+`}`,
+      { ...fixture.env, CLAWD_HERMES_DEBUG: "1" }
+    );
     const result = JSON.parse(output);
     assert.strictEqual(result.result, null);
     assert.deepStrictEqual(result.calls, []);
@@ -1162,7 +1213,8 @@ print(json.dumps({"result": result, "calls": calls, "logs": logs}, sort_keys=Tru
     const fixture = secureFixture(t, {
       identity: validRemoteIdentity({ routingNonce: nonceA }),
     });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 from pathlib import Path
 
 calls = []
@@ -1188,7 +1240,9 @@ os.utime(identity_path, ns=(before.st_atime_ns, before.st_mtime_ns))
 
 mod._post_state(body)
 print(json.dumps({"calls": calls}, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const result = JSON.parse(output);
     assert.deepStrictEqual(
       result.calls.map((headers) => headers["x-clawd-routing-nonce"]),
@@ -1202,7 +1256,8 @@ print(json.dumps({"calls": calls}, sort_keys=True))
     const fixture = secureFixture(t, {
       identity: validRemoteIdentity({ remotePort: 23334, routingNonce: nonceA }),
     });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 from pathlib import Path
 
 calls = []
@@ -1229,24 +1284,27 @@ mod._local_urlopen = fake_urlopen
 mod._append_log = lambda *args, **kwargs: None
 result = mod._post_permission("execute_bash", {}, "hermes:rotate")
 print(json.dumps({"result": result, "calls": calls}, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const result = JSON.parse(output);
     assert.deepStrictEqual(result.result, { decision: "allow" });
     assert.deepStrictEqual(
       result.calls.map((call) => call.headers["x-clawd-routing-nonce"]),
       [nonceA, nonceB]
     );
-    assert.deepStrictEqual(result.calls.map((call) => call.url), [
-      "http://127.0.0.1:23334/state",
-      "http://127.0.0.1:23334/permission",
-    ]);
+    assert.deepStrictEqual(
+      result.calls.map((call) => call.url),
+      ["http://127.0.0.1:23334/state", "http://127.0.0.1:23334/permission"]
+    );
   });
 
   it("fails closed when the identity port changes after the permission probe", (t) => {
     const fixture = secureFixture(t, {
       identity: validRemoteIdentity({ remotePort: 23334, routingNonce: "7".repeat(32) }),
     });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 from pathlib import Path
 
 calls = []
@@ -1267,12 +1325,12 @@ mod._local_urlopen = fake_urlopen
 mod._append_log = lambda payload, **kwargs: logs.append(payload)
 result = mod._post_permission("execute_bash", {}, "hermes:port-change")
 print(json.dumps({"result": result, "calls": calls, "logs": logs}, sort_keys=True))
-`}`, { ...fixture.env, CLAWD_HERMES_DEBUG: "1" });
+`}`,
+      { ...fixture.env, CLAWD_HERMES_DEBUG: "1" }
+    );
     const result = JSON.parse(output);
     assert.strictEqual(result.result, null);
-    assert.deepStrictEqual(result.calls, [
-      { method: "GET", url: "http://127.0.0.1:23334/state" },
-    ]);
+    assert.deepStrictEqual(result.calls, [{ method: "GET", url: "http://127.0.0.1:23334/state" }]);
     const event = result.logs.find((entry) => entry.event === "post_permission_port_changed");
     assert.deepStrictEqual(
       {
@@ -1294,7 +1352,8 @@ print(json.dumps({"result": result, "calls": calls, "logs": logs}, sort_keys=Tru
       identity: validRemoteIdentity({ remotePort: 23337 }),
       marker: true,
     });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 from pathlib import Path
 
 calls = []
@@ -1319,7 +1378,9 @@ print(json.dumps({
     "candidates": mod._port_candidates(transport),
     "logs": logs,
 }, sort_keys=True))
-`}`, { ...fixture.env, CLAWD_HERMES_DEBUG: "1" });
+`}`,
+      { ...fixture.env, CLAWD_HERMES_DEBUG: "1" }
+    );
     const result = JSON.parse(output);
     assert.deepStrictEqual(result.calls, ["http://127.0.0.1:23337/state"]);
     assert.strictEqual(result.secure, true);
@@ -1329,8 +1390,10 @@ print(json.dumps({
 
   it("honors the secure environment latch and false flag values", (t) => {
     const fixture = secureFixture(t, {});
-    const inspectMode = (value) => JSON.parse(runPluginPython(
-      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const inspectMode = (value) =>
+      JSON.parse(
+        runPluginPython(
+          `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 logs = []
 mod._local_urlopen = lambda *args, **kwargs: calls.append("network")
@@ -1344,8 +1407,9 @@ print(json.dumps({
     "logs": logs,
 }, sort_keys=True))
 `}`,
-      { ...fixture.env, CLAWD_SSH_REMOTE: value, CLAWD_HERMES_DEBUG: "1" }
-    ));
+          { ...fixture.env, CLAWD_SSH_REMOTE: value, CLAWD_HERMES_DEBUG: "1" }
+        )
+      );
 
     const enabled = inspectMode("1");
     assert.strictEqual(enabled.secure, true);
@@ -1365,7 +1429,8 @@ print(json.dumps({
     const fixture = secureFixture(t, {
       identity: validRemoteIdentity({ routingNonce: nonce }),
     });
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 from pathlib import Path
 from urllib.error import URLError
 
@@ -1391,7 +1456,9 @@ safe = mod._safe_value({"routing_nonce": "5" * 32, "nonce": "5" * 32})
 log_path = mod._log_path()
 log_text = log_path.read_text(encoding="utf-8") if log_path.exists() else ""
 print(json.dumps({"log_text": log_text, "safe": safe}, sort_keys=True))
-`}`, { ...fixture.env, CLAWD_HERMES_DEBUG: "1" });
+`}`,
+      { ...fixture.env, CLAWD_HERMES_DEBUG: "1" }
+    );
     const result = JSON.parse(output);
     assert.ok(result.log_text.length > 0);
     assert.strictEqual(result.log_text.includes(nonce), false);
@@ -1403,7 +1470,8 @@ print(json.dumps({"log_text": log_text, "safe": safe}, sort_keys=True))
 
   it("suppresses remote PID metadata and does not start its resolver", (t) => {
     const fixture = secureFixture(t, { identity: validRemoteIdentity() });
-    const secureOutput = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const secureOutput = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 permission_payloads = []
 resolver_calls = []
@@ -1438,10 +1506,17 @@ print(json.dumps({
     "permission_payload": permission_payloads[0],
     "resolver_calls": resolver_calls,
 }, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const secure = JSON.parse(secureOutput);
     const forbidden = [
-      "agent_pid", "source_pid", "pid_chain", "editor", "tmux_socket", "tmux_client",
+      "agent_pid",
+      "source_pid",
+      "pid_chain",
+      "editor",
+      "tmux_socket",
+      "tmux_client",
     ];
     for (const key of forbidden) {
       assert.strictEqual(secure.state_payload[key], undefined, `state ${key}`);
@@ -1450,11 +1525,14 @@ print(json.dumps({
     assert.deepStrictEqual(secure.resolver_calls, []);
 
     const localFixture = secureFixture(t, {});
-    const localOutput = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const localOutput = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 mod._add_process_meta = lambda payload: None
 payload = mod._state_payload("pre_llm_call", {"session_id": "local-pid"})
 print(json.dumps({"agent_pid": payload.get("agent_pid")}, sort_keys=True))
-`}`, { ...localFixture.env, CLAWD_SSH_REMOTE: "false" });
+`}`,
+      { ...localFixture.env, CLAWD_SSH_REMOTE: "false" }
+    );
     const local = JSON.parse(localOutput);
     assert.strictEqual(Number.isInteger(local.agent_pid), true);
     assert.ok(local.agent_pid > 0);
@@ -1473,25 +1551,27 @@ print(json.dumps({"calls": calls, "secure": mod._ssh_secure_mode()}, sort_keys=T
 `;
 
     const secureFixturePaths = secureFixture(t, { identity: validRemoteIdentity() });
-    const secure = JSON.parse(runPluginPython(
-      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${registerScript}`,
-      secureFixturePaths.env
-    ));
+    const secure = JSON.parse(
+      runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${registerScript}`, secureFixturePaths.env)
+    );
     assert.strictEqual(secure.secure, true);
     assert.deepStrictEqual(secure.calls, []);
 
     const localFixturePaths = secureFixture(t, {});
-    const local = JSON.parse(runPluginPython(
-      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${registerScript}`,
-      { ...localFixturePaths.env, CLAWD_SSH_REMOTE: "false" }
-    ));
+    const local = JSON.parse(
+      runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${registerScript}`, {
+        ...localFixturePaths.env,
+        CLAWD_SSH_REMOTE: "false",
+      })
+    );
     assert.strictEqual(local.secure, false);
     assert.deepStrictEqual(local.calls, ["started"]);
   });
 
   it("keeps a valid Orca pane key after the secure latch only", (t) => {
     const fixture = secureFixture(t, { identity: validRemoteIdentity() });
-    const secureOutput = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const secureOutput = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 os.environ["ORCA_PANE_KEY"] = "8ce1fff7-tab:9813824b-leaf"
 os.environ.pop("TERM_PROGRAM", None)
 plain = mod._state_payload("pre_llm_call", {"session_id": "secure-orca"})
@@ -1501,19 +1581,24 @@ print(json.dumps({
     "plain": plain.get("orca_pane_key"),
     "nested": nested.get("orca_pane_key"),
 }, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const secure = JSON.parse(secureOutput);
     assert.strictEqual(secure.plain, "8ce1fff7-tab:9813824b-leaf");
     assert.strictEqual(secure.nested, null);
 
     const localFixture = secureFixture(t, {});
-    const localOutput = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const localOutput = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 os.environ["ORCA_PANE_KEY"] = "8ce1fff7-tab:9813824b-leaf"
 os.environ.pop("TERM_PROGRAM", None)
 mod._add_process_meta = lambda payload: None
 payload = mod._state_payload("pre_llm_call", {"session_id": "local-orca"})
 print(json.dumps({"orca": payload.get("orca_pane_key")}, sort_keys=True))
-`}`, localFixture.env);
+`}`,
+      localFixture.env
+    );
     assert.strictEqual(JSON.parse(localOutput).orca, null);
   });
 
@@ -1535,7 +1620,8 @@ print(json.dumps({"orca": payload.get("orca_pane_key")}, sort_keys=True))
     assert.strictEqual(jsIdentity.ok, true);
     assert.strictEqual(jsIdentity.remotePort, 23334);
 
-    const output = runPluginPython(`${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
+    const output = runPluginPython(
+      `${SECURE_PLUGIN_PYTHON_BOOTSTRAP}${String.raw`
 calls = []
 
 def fake_urlopen(req, timeout=None):
@@ -1547,13 +1633,16 @@ mod._append_log = lambda *args, **kwargs: None
 identity, reason = mod._read_remote_identity()
 mod._post_state({"agent_id": "hermes", "state": "thinking", "session_id": "cross-language"})
 print(json.dumps({"identity": identity, "reason": reason, "calls": calls}, sort_keys=True))
-`}`, fixture.env);
+`}`,
+      fixture.env
+    );
     const python = JSON.parse(output);
     assert.strictEqual(python.reason, "ok");
     assert.strictEqual(python.identity.remotePort, 23334);
-    assert.deepStrictEqual(python.calls.map((call) => call.url), [
-      "http://127.0.0.1:23334/state",
-    ]);
+    assert.deepStrictEqual(
+      python.calls.map((call) => call.url),
+      ["http://127.0.0.1:23334/state"]
+    );
     assert.strictEqual(python.calls[0].headers["x-clawd-routing-nonce"], "6".repeat(32));
   });
 
@@ -1566,7 +1655,8 @@ print(json.dumps({"identity": identity, "reason": reason, "calls": calls}, sort_
       "def get_hermes_home():\n    return '/tmp/x'\n",
       "utf8"
     );
-    const preferredOutput = runPluginPython(String.raw`
+    const preferredOutput = runPluginPython(
+      String.raw`
 import importlib.util
 import json
 import os
@@ -1579,12 +1669,19 @@ spec = importlib.util.spec_from_file_location("hermes_plugin", r"hooks/hermes-pl
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 print(json.dumps({"preferred": mod._hermes_home() == Path("/tmp/x")}, sort_keys=True))
-`, { ...fixture.env, HERMES_CONSTANTS_FIXTURE: moduleDir, HERMES_HOME: path.join(fixture.root, "fallback") });
+`,
+      {
+        ...fixture.env,
+        HERMES_CONSTANTS_FIXTURE: moduleDir,
+        HERMES_HOME: path.join(fixture.root, "fallback"),
+      }
+    );
     assert.strictEqual(JSON.parse(preferredOutput).preferred, true);
 
     const fallbackFixture = secureFixture(t, {});
     const fallbackHome = path.join(fallbackFixture.root, "fallback-home");
-    const fallbackOutput = runPluginPython(String.raw`
+    const fallbackOutput = runPluginPython(
+      String.raw`
 import importlib.util
 import json
 import os
@@ -1596,7 +1693,9 @@ spec = importlib.util.spec_from_file_location("hermes_plugin", r"hooks/hermes-pl
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
 print(json.dumps({"fallback": mod._hermes_home() == Path(os.environ["HERMES_HOME"])}, sort_keys=True))
-`, { ...fallbackFixture.env, HERMES_HOME: fallbackHome });
+`,
+      { ...fallbackFixture.env, HERMES_HOME: fallbackHome }
+    );
     assert.strictEqual(JSON.parse(fallbackOutput).fallback, true);
   });
 });

@@ -52,9 +52,7 @@ function createHarness({ isSuppressed: overrideSuppressed, refresh: overrideRefr
   const manager = createCodexRemoteFallbackNotice({
     setTimeout: clock.setTimeout,
     clearTimeout: clock.clearTimeout,
-    isSuppressed: typeof overrideSuppressed === "function"
-      ? overrideSuppressed
-      : () => suppressed,
+    isSuppressed: typeof overrideSuppressed === "function" ? overrideSuppressed : () => suppressed,
     show: (payload) => {
       const entry = { ...payload };
       shown.push(entry);
@@ -113,14 +111,17 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
     const h = createHarness();
     h.manager.notify(request());
     h.clock.tick(1_000);
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolName: "mcp__playwright__browser_navigate",
-      toolUseId: "call-1",
-      toolInputFingerprint: "fp-1",
-      turnId: "turn-1",
-    }), true);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolName: "mcp__playwright__browser_navigate",
+        toolUseId: "call-1",
+        toolInputFingerprint: "fp-1",
+        turnId: "turn-1",
+      }),
+      true
+    );
     h.clock.tick(2_000);
     assert.equal(h.shown.length, 0);
   });
@@ -148,11 +149,14 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
     });
     assert.equal(h.dismissed.length, 1);
     assert.equal(h.dismissed[0].entry, h.shown[1]);
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-old",
-    }), false);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-old",
+      }),
+      false
+    );
   });
 
   it("Codex remote MCP: drops stale requests when the card dismissal callback is missing", () => {
@@ -179,22 +183,27 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
     });
     assert.equal(h.dismissed.length, 1);
     assert.equal(h.dismissed[0].entry, h.shown[1]);
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-old",
-    }), false);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-old",
+      }),
+      false
+    );
   });
 
   it("keeps a parallel sibling when a different request finishes", () => {
     const h = createHarness();
     h.manager.notify(request({ toolUseId: "call-a", toolInputFingerprint: "fp-a" }));
-    h.manager.notify(request({
-      toolName: "mcp__github__get_issue",
-      toolInput: { number: 2 },
-      toolUseId: "call-b",
-      toolInputFingerprint: "fp-b",
-    }));
+    h.manager.notify(
+      request({
+        toolName: "mcp__github__get_issue",
+        toolInput: { number: 2 },
+        toolUseId: "call-b",
+        toolInputFingerprint: "fp-b",
+      })
+    );
     h.clock.tick(2_500);
     assert.equal(h.shown.length, 1);
     assert.equal(h.shown[0].toolName, "mcp__github__get_issue");
@@ -220,17 +229,23 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
     assert.equal(h.shown.length, 1);
     assert.deepEqual(h.shown[0].toolInput, { url: "https://latest.example" });
 
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-1",
-    }), true);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-1",
+      }),
+      true
+    );
     assert.equal(h.dismissed.length, 1);
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-1",
-    }), false);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-1",
+      }),
+      false
+    );
   });
 
   it("replaces a visible request with the same tool_use_id without leaving a stale item", () => {
@@ -242,11 +257,14 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
     assert.equal(h.refreshed.length, 1);
     assert.deepEqual(h.shown[0].toolInput, { url: "https://latest.example" });
 
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-1",
-    }), true);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-1",
+      }),
+      true
+    );
     assert.equal(h.dismissed.length, 1);
   });
 
@@ -305,11 +323,13 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
   it("retires older-turn requests when a new prompt starts a new turn", () => {
     const h = createHarness();
     h.manager.notify(request({ toolUseId: "call-old", turnId: "turn-old" }));
-    h.manager.notify(request({
-      toolUseId: "call-new",
-      toolInputFingerprint: "fp-new",
-      turnId: "turn-new",
-    }));
+    h.manager.notify(
+      request({
+        toolUseId: "call-new",
+        toolInputFingerprint: "fp-new",
+        turnId: "turn-new",
+      })
+    );
     h.clock.tick(2_500);
     assert.equal(h.shown.length, 1);
 
@@ -355,29 +375,40 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
 
   it("Codex remote MCP: a new prompt keeps requests without a turn id and removes old turns", () => {
     const h = createHarness();
-    h.manager.notify(request({ toolName: "tool-no-turn", toolUseId: "call-no-turn", turnId: null }));
+    h.manager.notify(
+      request({ toolName: "tool-no-turn", toolUseId: "call-no-turn", turnId: null })
+    );
     h.manager.notify(request({ toolName: "tool-old", toolUseId: "call-old", turnId: "turn-old" }));
     h.clock.tick(2_500);
     assert.equal(h.shown.length, 1);
     assert.equal(h.shown[0].toolName, "tool-old");
 
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "UserPromptSubmit",
-      turnId: "turn-new",
-    }), true);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "UserPromptSubmit",
+        turnId: "turn-new",
+      }),
+      true
+    );
     assert.equal(h.dismissed.length, 0);
     assert.equal(h.shown[0].toolName, "tool-no-turn");
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-old",
-    }), false);
-    assert.equal(h.manager.handleStateEvent({
-      sessionId: SESSION_A,
-      event: "PostToolUse",
-      toolUseId: "call-no-turn",
-    }), true);
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-old",
+      }),
+      false
+    );
+    assert.equal(
+      h.manager.handleStateEvent({
+        sessionId: SESSION_A,
+        event: "PostToolUse",
+        toolUseId: "call-no-turn",
+      }),
+      true
+    );
     assert.equal(h.dismissed.length, 1);
   });
 
@@ -395,14 +426,16 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
   it("separates profiles that reuse the same raw session id", () => {
     const h = createHarness();
     h.manager.notify(request());
-    h.manager.notify(request({
-      sessionId: SESSION_A2,
-      rawSessionId: "codex:session-a",
-      profileId: "host-b",
-      host: "host-b",
-      toolUseId: "call-2",
-      toolInputFingerprint: "fp-2",
-    }));
+    h.manager.notify(
+      request({
+        sessionId: SESSION_A2,
+        rawSessionId: "codex:session-a",
+        profileId: "host-b",
+        host: "host-b",
+        toolUseId: "call-2",
+        toolInputFingerprint: "fp-2",
+      })
+    );
     h.manager.handleStateEvent({
       sessionId: SESSION_A,
       event: "PostToolUse",
@@ -456,21 +489,42 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
       isAgentPermissionsEnabled: () => true,
       getBubblePolicy: (kind) => policies[kind] || { enabled: true, autoCloseMs: 0 },
     });
-    assert.equal(isCodexRemoteFallbackSuppressed(ctxFor({
-      notification: { enabled: true, autoCloseMs: 6_000 },
-      permission: { enabled: false, autoCloseMs: 0 },
-    })), true);
-    assert.equal(isCodexRemoteFallbackSuppressed(ctxFor({
-      notification: { enabled: false, autoCloseMs: 0 },
-      permission: { enabled: true, autoCloseMs: 0 },
-    })), true);
-    assert.equal(isCodexRemoteFallbackSuppressed(ctxFor({
-      notification: { enabled: true, autoCloseMs: 6_000 },
-      permission: { enabled: true, autoCloseMs: 0 },
-    })), false);
+    assert.equal(
+      isCodexRemoteFallbackSuppressed(
+        ctxFor({
+          notification: { enabled: true, autoCloseMs: 6_000 },
+          permission: { enabled: false, autoCloseMs: 0 },
+        })
+      ),
+      true
+    );
+    assert.equal(
+      isCodexRemoteFallbackSuppressed(
+        ctxFor({
+          notification: { enabled: false, autoCloseMs: 0 },
+          permission: { enabled: true, autoCloseMs: 0 },
+        })
+      ),
+      true
+    );
+    assert.equal(
+      isCodexRemoteFallbackSuppressed(
+        ctxFor({
+          notification: { enabled: true, autoCloseMs: 6_000 },
+          permission: { enabled: true, autoCloseMs: 0 },
+        })
+      ),
+      false
+    );
     assert.equal(isCodexRemoteFallbackSuppressed({ ...ctxFor({}), doNotDisturb: true }), true);
-    assert.equal(isCodexRemoteFallbackSuppressed({ ...ctxFor({}), isAgentEnabled: () => false }), true);
-    assert.equal(isCodexRemoteFallbackSuppressed({ ...ctxFor({}), isAgentPermissionsEnabled: () => false }), true);
+    assert.equal(
+      isCodexRemoteFallbackSuppressed({ ...ctxFor({}), isAgentEnabled: () => false }),
+      true
+    );
+    assert.equal(
+      isCodexRemoteFallbackSuppressed({ ...ctxFor({}), isAgentPermissionsEnabled: () => false }),
+      true
+    );
   });
 
   it("does not queue when the global permission bubble switch is off", () => {
@@ -478,11 +532,10 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
       doNotDisturb: false,
       isAgentEnabled: () => true,
       isAgentPermissionsEnabled: () => true,
-      getBubblePolicy: (kind) => (
+      getBubblePolicy: (kind) =>
         kind === "permission"
           ? { enabled: false, autoCloseMs: 0 }
-          : { enabled: true, autoCloseMs: 6_000 }
-      ),
+          : { enabled: true, autoCloseMs: 6_000 },
     };
     const h = createHarness({ isSuppressed: () => isCodexRemoteFallbackSuppressed(ctx) });
     assert.equal(h.manager.notify(request()), false);
@@ -496,11 +549,10 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
       doNotDisturb: false,
       isAgentEnabled: () => true,
       isAgentPermissionsEnabled: () => true,
-      getBubblePolicy: (kind) => (
+      getBubblePolicy: (kind) =>
         kind === "permission"
           ? { enabled: permissionEnabled, autoCloseMs: 0 }
-          : { enabled: true, autoCloseMs: 6_000 }
-      ),
+          : { enabled: true, autoCloseMs: 6_000 },
     };
     const h = createHarness({ isSuppressed: () => isCodexRemoteFallbackSuppressed(ctx) });
     h.manager.notify(request());
@@ -532,12 +584,14 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
   it("clears only the matching session on SessionEnd", () => {
     const h = createHarness();
     h.manager.notify(request());
-    h.manager.notify(request({
-      sessionId: SESSION_A2,
-      profileId: "host-b",
-      host: "host-b",
-      toolUseId: "call-2",
-    }));
+    h.manager.notify(
+      request({
+        sessionId: SESSION_A2,
+        profileId: "host-b",
+        host: "host-b",
+        toolUseId: "call-2",
+      })
+    );
     h.clock.tick(2_500);
     assert.equal(h.shown.length, 2);
     h.manager.handleStateEvent({ sessionId: SESSION_A, event: "SessionEnd" });
@@ -566,12 +620,14 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
       clock.tick(2_500);
       assert.equal(shown.length, 1, String(value));
 
-      manager.notify(request({
-        toolName: "tool-B",
-        toolInput: { b: 1 },
-        toolUseId: null,
-        toolInputFingerprint: "fp-b",
-      }));
+      manager.notify(
+        request({
+          toolName: "tool-B",
+          toolInput: { b: 1 },
+          toolUseId: null,
+          toolInputFingerprint: "fp-b",
+        })
+      );
       assert.equal(shown.length, 1, String(value));
 
       if (value === true) {
@@ -597,12 +653,14 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
     h.clock.tick(2_500);
     assert.equal(h.shown.length, 1);
 
-    h.manager.notify(request({
-      sessionId: SESSION_A2,
-      profileId: "host-b",
-      host: "host-b",
-      toolUseId: "call-2",
-    }));
+    h.manager.notify(
+      request({
+        sessionId: SESSION_A2,
+        profileId: "host-b",
+        host: "host-b",
+        toolUseId: "call-2",
+      })
+    );
     const queuedCallbacks = h.clock.callbacks();
     assert.equal(queuedCallbacks.length, 1);
     h.manager.dispose();
@@ -615,12 +673,14 @@ describe("Codex remote MCP: fallback notice scheduler", () => {
   it("dispose clears timers and shown cards", () => {
     const h = createHarness();
     h.manager.notify(request());
-    h.manager.notify(request({
-      sessionId: SESSION_A2,
-      profileId: "host-b",
-      host: "host-b",
-      toolUseId: "call-2",
-    }));
+    h.manager.notify(
+      request({
+        sessionId: SESSION_A2,
+        profileId: "host-b",
+        host: "host-b",
+        toolUseId: "call-2",
+      })
+    );
     h.clock.tick(2_500);
     assert.equal(h.shown.length, 2);
     h.manager.dispose();

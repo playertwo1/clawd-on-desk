@@ -16,12 +16,12 @@ function parseSessionGrantRevokeAction(value) {
 }
 
 function createRemoteCardWorkRegistry(options = {}) {
-  const limit = Number.isInteger(options.limit) && options.limit > 0
-    ? options.limit
-    : DEFAULT_CARD_WORK_LIMIT;
-  const deadlineMs = Number.isFinite(options.deadlineMs) && options.deadlineMs > 0
-    ? options.deadlineMs
-    : DEFAULT_CARD_WORK_DEADLINE_MS;
+  const limit =
+    Number.isInteger(options.limit) && options.limit > 0 ? options.limit : DEFAULT_CARD_WORK_LIMIT;
+  const deadlineMs =
+    Number.isFinite(options.deadlineMs) && options.deadlineMs > 0
+      ? options.deadlineMs
+      : DEFAULT_CARD_WORK_DEADLINE_MS;
   const log = typeof options.log === "function" ? options.log : () => {};
   const slots = new Map();
   const slotByHandle = new WeakMap();
@@ -100,7 +100,9 @@ function createRemoteCardWorkRegistry(options = {}) {
 
   function settleWork(work, result) {
     for (const resolve of work.waiters) {
-      try { resolve(result); } catch {}
+      try {
+        resolve(result);
+      } catch {}
     }
   }
 
@@ -116,37 +118,45 @@ function createRemoteCardWorkRegistry(options = {}) {
     const timeout = new Promise((_, reject) => {
       timer = setTimeout(() => {
         if (controller) {
-          try { controller.abort(); } catch {}
+          try {
+            controller.abort();
+          } catch {}
         }
         reject(new Error("remote card edit deadline exceeded"));
       }, deadlineMs);
       if (timer && typeof timer.unref === "function") timer.unref();
     });
     Promise.race([
-      Promise.resolve().then(() => work.task(slot.cardRef, {
-        signal: controller ? controller.signal : undefined,
-        outcome: work.outcome,
-      })),
+      Promise.resolve().then(() =>
+        work.task(slot.cardRef, {
+          signal: controller ? controller.signal : undefined,
+          outcome: work.outcome,
+        })
+      ),
       timeout,
-    ]).then(
-      () => settleWork(work, true),
-      (err) => {
-        try { log(err); } catch {}
-        settleWork(work, false);
-      }
-    ).finally(() => {
-      if (timer) clearTimeout(timer);
-      if (slot.inFlight === work) slot.inFlight = null;
-      if (work.terminal) {
-        if (slot.next) {
-          settleWork(slot.next, false);
-          slot.next = null;
+    ])
+      .then(
+        () => settleWork(work, true),
+        (err) => {
+          try {
+            log(err);
+          } catch {}
+          settleWork(work, false);
         }
-        releaseSlot(slot);
-        return;
-      }
-      startNext(slot);
-    });
+      )
+      .finally(() => {
+        if (timer) clearTimeout(timer);
+        if (slot.inFlight === work) slot.inFlight = null;
+        if (work.terminal) {
+          if (slot.next) {
+            settleWork(slot.next, false);
+            slot.next = null;
+          }
+          releaseSlot(slot);
+          return;
+        }
+        startNext(slot);
+      });
   }
 
   function enqueue(handle, task, config = {}) {
@@ -154,9 +164,12 @@ function createRemoteCardWorkRegistry(options = {}) {
     if (!slot || typeof task !== "function") return Promise.resolve(false);
     const terminal = config.terminal === true;
     if (slot.outcome === "terminal" && !terminal) return Promise.resolve(false);
-    const outcome = typeof config.outcome === "string" && config.outcome
-      ? config.outcome
-      : (terminal ? "terminal" : "update");
+    const outcome =
+      typeof config.outcome === "string" && config.outcome
+        ? config.outcome
+        : terminal
+          ? "terminal"
+          : "update";
     return new Promise((resolve) => {
       const work = {
         task,
@@ -168,7 +181,9 @@ function createRemoteCardWorkRegistry(options = {}) {
       if (terminal) {
         slot.outcome = "terminal";
         if (slot.inFlight && !slot.inFlight.terminal && slot.inFlight.controller) {
-          try { slot.inFlight.controller.abort(); } catch {}
+          try {
+            slot.inFlight.controller.abort();
+          } catch {}
         }
       }
       if (slot.next) {
@@ -216,9 +231,14 @@ function createRemoteCardWorkRegistry(options = {}) {
       if (!slot) continue;
       removeActive(slot);
       slot.state = "inactive";
-      enqueue(handle, (cardRef, taskContext) => (
-        typeof taskFactory === "function" ? taskFactory(cardRef, grantId, taskContext) : undefined
-      ), { terminal: true, outcome: "terminal" });
+      enqueue(
+        handle,
+        (cardRef, taskContext) =>
+          typeof taskFactory === "function"
+            ? taskFactory(cardRef, grantId, taskContext)
+            : undefined,
+        { terminal: true, outcome: "terminal" }
+      );
     }
     return handles.length;
   }

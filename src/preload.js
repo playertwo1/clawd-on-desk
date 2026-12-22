@@ -11,7 +11,7 @@ function readThemeConfig() {
       if (fromMain != null) return fromMain;
     } catch {}
   }
-  const themeArg = process.argv.find(a => a.startsWith("--theme-config="));
+  const themeArg = process.argv.find((a) => a.startsWith("--theme-config="));
   if (!themeArg) return null;
   try {
     return JSON.parse(themeArg.slice("--theme-config=".length));
@@ -34,39 +34,57 @@ contextBridge.exposeInMainWorld("electronAPI", {
   // side already defends against this independently (renderer.js's own
   // offset handlers), but that's a second, redundant line of defense, not a
   // reason to let an illegal value cross the bridge in the first place.
-  onViewportOffset: (cb) => ipcRenderer.on("viewport-offset", (_, offsetY) => cb(Number.isFinite(offsetY) ? offsetY : 0)),
-  onViewportOffsetX: (cb) => ipcRenderer.on("viewport-offset-x", (_, offsetX) => cb(Number.isFinite(offsetX) ? offsetX : 0)),
+  onViewportOffset: (cb) =>
+    ipcRenderer.on("viewport-offset", (_, offsetY) => cb(Number.isFinite(offsetY) ? offsetY : 0)),
+  onViewportOffsetX: (cb) =>
+    ipcRenderer.on("viewport-offset-x", (_, offsetX) => cb(Number.isFinite(offsetX) ? offsetX : 0)),
   onPetTintChange: (cb) => ipcRenderer.on("pet-tint-change", (_, payload) => cb(payload)),
-  onPetAccessorySlotsChange: (cb) => ipcRenderer.on("pet-accessory-slots-change", (_, snapshot) => cb(snapshot)),
+  onPetAccessorySlotsChange: (cb) =>
+    ipcRenderer.on("pet-accessory-slots-change", (_, snapshot) => cb(snapshot)),
   // State sync from main
-  onStateChange: (callback) => ipcRenderer.on("state-change", (_, requestOrState, legacySvg) => callback(requestOrState, legacySvg)),
+  onStateChange: (callback) =>
+    ipcRenderer.on("state-change", (_, requestOrState, legacySvg) =>
+      callback(requestOrState, legacySvg)
+    ),
   onKimiPermissionPulse: (callback) => ipcRenderer.on("kimi-permission-pulse", () => callback()),
   onEyeMove: (callback) => ipcRenderer.on("eye-move", (_, dx, dy) => callback(dx, dy)),
-  onCloudlingPointer: (callback) => ipcRenderer.on("cloudling-pointer", (_, payload) => callback(payload)),
-  onRoamHeading: (callback) => ipcRenderer.on("roam-heading", (_, headingLeft) => callback(headingLeft)),
-  onPetScreenSide: (callback) => ipcRenderer.on("pet-screen-side", (_, onRight) => callback(onRight)),
+  onCloudlingPointer: (callback) =>
+    ipcRenderer.on("cloudling-pointer", (_, payload) => callback(payload)),
+  onRoamHeading: (callback) =>
+    ipcRenderer.on("roam-heading", (_, headingLeft) => callback(headingLeft)),
+  onPetScreenSide: (callback) =>
+    ipcRenderer.on("pet-screen-side", (_, onRight) => callback(onRight)),
   onWakeFromDoze: (callback) => ipcRenderer.on("wake-from-doze", () => callback()),
   onDndChange: (callback) => ipcRenderer.on("dnd-change", (_, enabled) => callback(enabled)),
-  onMiniModeChange: (cb) => ipcRenderer.on("mini-mode-change", (_, enabled, edge, options) => cb(enabled, edge, options)),
+  onMiniModeChange: (cb) =>
+    ipcRenderer.on("mini-mode-change", (_, enabled, edge, options) => cb(enabled, edge, options)),
   onMiniClip: (cb) => ipcRenderer.on("mini-clip", (_, info) => cb(info)),
-  onLowPowerIdleModeChange: (cb) => ipcRenderer.on("low-power-idle-mode-change", (_, enabled) => cb(enabled)),
+  onLowPowerIdleModeChange: (cb) =>
+    ipcRenderer.on("low-power-idle-mode-change", (_, enabled) => cb(enabled)),
   onPetHiddenChange: (cb) => ipcRenderer.on("pet-hidden-change", (_, hidden) => cb(hidden)),
   onSystemWake: (cb) => ipcRenderer.on("system-wake", (_, payload) => cb(payload)),
   // Reaction control (from main, relayed from hit window)
-  onStartDragReaction: (cb) => ipcRenderer.on("start-drag-reaction", (_, requestOrDirection, legacyDirection) => cb(requestOrDirection, legacyDirection)),
+  onStartDragReaction: (cb) =>
+    ipcRenderer.on("start-drag-reaction", (_, requestOrDirection, legacyDirection) =>
+      cb(requestOrDirection, legacyDirection)
+    ),
   onEndDragReaction: (cb) => ipcRenderer.on("end-drag-reaction", () => cb()),
-  onGravityLanded: (cb) => ipcRenderer.on("gravity-landed", (_, intensity) => cb(
-    Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 1
-  )),
+  onGravityLanded: (cb) =>
+    ipcRenderer.on("gravity-landed", (_, intensity) =>
+      cb(Number.isFinite(intensity) ? Math.min(1, Math.max(0, intensity)) : 1)
+    ),
   onGravitySquashEnd: (cb) => ipcRenderer.on("gravity-squash-end", () => cb()),
-  onGravityRotation: (cb) => ipcRenderer.on("gravity-rotation", (_, degrees) => cb(
-    Number.isFinite(degrees) ? degrees : 0
-  )),
-  onPlayClickReaction: (cb) => ipcRenderer.on("play-click-reaction", (_, requestOrSvg, duration, options) => cb(requestOrSvg, duration, options)),
+  onGravityRotation: (cb) =>
+    ipcRenderer.on("gravity-rotation", (_, degrees) => cb(Number.isFinite(degrees) ? degrees : 0)),
+  onPlayClickReaction: (cb) =>
+    ipcRenderer.on("play-click-reaction", (_, requestOrSvg, duration, options) =>
+      cb(requestOrSvg, duration, options)
+    ),
   onCancelClickReaction: (cb) => ipcRenderer.on("cancel-click-reaction", () => cb()),
-  onPlayTestReaction: (cb) => ipcRenderer.on("play-test-reaction", (_, result) => {
-    if (result === "pass" || result === "fail") cb(result);
-  }),
+  onPlayTestReaction: (cb) =>
+    ipcRenderer.on("play-test-reaction", (_, result) => {
+      if (result === "pass" || result === "fail") cb(result);
+    }),
   // Sound playback (from main)
   onPreloadSounds: (cb) => ipcRenderer.on("preload-sounds", (_, payload) => cb(payload)),
   onPlaySound: (cb) => ipcRenderer.on("play-sound", (_, payload) => cb(payload)),
@@ -85,7 +103,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
       actualFile: typeof payload.actualFile === "string" ? payload.actualFile : null,
       channel: typeof payload.channel === "string" ? payload.channel : null,
       verified: payload.verified === true,
-      visualGeneration: Number.isSafeInteger(payload.visualGeneration) ? payload.visualGeneration : null,
+      visualGeneration: Number.isSafeInteger(payload.visualGeneration)
+        ? payload.visualGeneration
+        : null,
       outcome: typeof payload.outcome === "string" ? payload.outcome : null,
     };
     ipcRenderer.send("pet-visual-settled", safe);

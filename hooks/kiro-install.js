@@ -29,13 +29,7 @@ const BUILTIN_DEFAULT_AGENT = "kiro_default";
 const DEFAULT_PARENT_DIR = path.join(os.homedir(), ".kiro");
 const DEFAULT_AGENTS_DIR = path.join(DEFAULT_PARENT_DIR, "agents");
 
-const KIRO_HOOK_EVENTS = [
-  "agentSpawn",
-  "userPromptSubmit",
-  "preToolUse",
-  "postToolUse",
-  "stop",
-];
+const KIRO_HOOK_EVENTS = ["agentSpawn", "userPromptSubmit", "preToolUse", "postToolUse", "stop"];
 
 /**
  * Inject Clawd hooks into a single agent config file.
@@ -64,16 +58,15 @@ function injectHooksIntoFile(filePath, options = {}) {
     changed = true;
   }
   if (created) {
-    settings.description = baseName === CLAWD_AGENT_NAME
-      ? CLAWD_AGENT_DESCRIPTION
-      : `${baseName} agent with Clawd desktop pet hooks`;
+    settings.description =
+      baseName === CLAWD_AGENT_NAME
+        ? CLAWD_AGENT_DESCRIPTION
+        : `${baseName} agent with Clawd desktop pet hooks`;
   }
 
   // Resolve node path; if detection fails, preserve existing absolute path
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER)
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER) || "node";
   const desiredCommand = formatHookCommand(nodeBin, getHookScriptPath(), options.platform);
 
   if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
@@ -168,7 +161,8 @@ function generateClawdTemplateFromBuiltin(options = {}) {
   const homeDir = options.homeDir || os.homedir();
   const platform = options.platform || process.platform;
   const env = options.env || process.env;
-  const kiroCliCandidates = options.kiroCliCandidates || getKiroCliCandidates(homeDir, platform, env);
+  const kiroCliCandidates =
+    options.kiroCliCandidates || getKiroCliCandidates(homeDir, platform, env);
   // Kiro writes the agent JSON to disk *before* invoking $EDITOR, so the no-op
   // editor only needs to exit cleanly. `true` ships with macOS/Linux but not
   // Windows; `cmd /c exit` is the closest portable equivalent on Windows.
@@ -207,7 +201,9 @@ function generateClawdTemplateFromBuiltin(options = {}) {
       }
     }
   } finally {
-    try { fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); } catch {}
+    try {
+      fs.rmSync(tempDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
+    } catch {}
   }
 
   return { template: null, error: lastError };
@@ -229,7 +225,9 @@ function syncClawdAgentFromBuiltin(filePath, options = {}) {
       const fate = current
         ? `preserving existing ${path.basename(filePath)}`
         : "seeding minimal clawd agent (no prompt/tools/resources)";
-      console.warn(`Clawd: kiro-cli template generation failed — ${fate}. Reason: ${result.error?.message || "unknown"}`);
+      console.warn(
+        `Clawd: kiro-cli template generation failed — ${fate}. Reason: ${result.error?.message || "unknown"}`
+      );
     }
     if (current) return { synced: true, changed: false };
     const minimal = {
@@ -250,9 +248,8 @@ function syncClawdAgentFromBuiltin(filePath, options = {}) {
       desired[key] = result.template[key];
     }
   }
-  desired.hooks = current && current.hooks && typeof current.hooks === "object"
-    ? current.hooks
-    : {};
+  desired.hooks =
+    current && current.hooks && typeof current.hooks === "object" ? current.hooks : {};
 
   if (!current || JSON.stringify(current) !== JSON.stringify(desired)) {
     writeJsonAtomic(filePath, desired);
@@ -291,9 +288,7 @@ function registerKiroHooks(options = {}) {
     entries = [];
   }
 
-  const jsonFiles = entries.filter(f =>
-    f.endsWith(".json") && !f.includes(".example")
-  );
+  const jsonFiles = entries.filter((f) => f.endsWith(".json") && !f.includes(".example"));
 
   // Inject hooks into every existing custom agent config.
   for (const file of jsonFiles) {
@@ -315,13 +310,17 @@ function registerKiroHooks(options = {}) {
   const clawdPath = path.join(agentsDir, `${CLAWD_AGENT_NAME}.json`);
   let clawdTemplateChanged = false;
   try {
-    const seedFn = typeof options.syncClawdAgent === "function"
-      ? options.syncClawdAgent
-      : syncClawdAgentFromBuiltin;
+    const seedFn =
+      typeof options.syncClawdAgent === "function"
+        ? options.syncClawdAgent
+        : syncClawdAgentFromBuiltin;
     const syncResult = seedFn(clawdPath, options);
     clawdTemplateChanged = !!(syncResult && syncResult.changed);
   } catch (err) {
-    if (!options.silent) console.warn(`Clawd: failed to sync ${CLAWD_AGENT_NAME}.json from ${BUILTIN_DEFAULT_AGENT}: ${err.message}`);
+    if (!options.silent)
+      console.warn(
+        `Clawd: failed to sync ${CLAWD_AGENT_NAME}.json from ${BUILTIN_DEFAULT_AGENT}: ${err.message}`
+      );
   }
   try {
     const result = injectHooksIntoFile(clawdPath, options);
@@ -329,20 +328,27 @@ function registerKiroHooks(options = {}) {
     totalSkipped += result.skipped;
     totalUpdated += result.updated + (clawdTemplateChanged ? 1 : 0);
     if (result.added > 0 || result.updated > 0 || clawdTemplateChanged) {
-      files.push(result.created ? `${CLAWD_AGENT_NAME}.json (created)` : `${CLAWD_AGENT_NAME}.json`);
+      files.push(
+        result.created ? `${CLAWD_AGENT_NAME}.json (created)` : `${CLAWD_AGENT_NAME}.json`
+      );
     }
   } catch (err) {
-    if (!options.silent) console.warn(`Clawd: failed to sync ${CLAWD_AGENT_NAME}.json: ${err.message}`);
+    if (!options.silent)
+      console.warn(`Clawd: failed to sync ${CLAWD_AGENT_NAME}.json: ${err.message}`);
   }
 
   if (!options.silent) {
     if (files.length > 0) {
-      console.log(`Clawd: Kiro hooks injected into ${files.length} agent config(s): ${files.join(", ")}`);
+      console.log(
+        `Clawd: Kiro hooks injected into ${files.length} agent config(s): ${files.join(", ")}`
+      );
       console.log(`  Added: ${totalAdded}, updated: ${totalUpdated}, skipped: ${totalSkipped}`);
     } else {
       console.log("Clawd: all Kiro agent configs already up to date");
     }
-    console.log(`Clawd: use "kiro-cli --agent ${CLAWD_AGENT_NAME}" or run "/agent swap ${CLAWD_AGENT_NAME}" inside Kiro to enable hooks`);
+    console.log(
+      `Clawd: use "kiro-cli --agent ${CLAWD_AGENT_NAME}" or run "/agent swap ${CLAWD_AGENT_NAME}" inside Kiro to enable hooks`
+    );
   }
 
   return { added: totalAdded, skipped: totalSkipped, updated: totalUpdated, files };
@@ -366,7 +372,9 @@ function removeHooksFromKiroFile(filePath, options = {}) {
   for (const event of KIRO_HOOK_EVENTS) {
     const entries = settings.hooks[event];
     if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
+    const result = removeMatchingCommandHooks(entries, (command) =>
+      commandMatchesMarker(command, MARKER)
+    );
     if (!result.changed) continue;
     removed += result.removed;
     changed = true;
@@ -403,10 +411,11 @@ function unregisterKiroHooks(options = {}) {
     };
   }
 
-  const jsonFiles = entries.filter((file) =>
-    file.endsWith(".json")
-    && !file.includes(".example")
-    && file !== `${BUILTIN_DEFAULT_AGENT}.json`
+  const jsonFiles = entries.filter(
+    (file) =>
+      file.endsWith(".json") &&
+      !file.includes(".example") &&
+      file !== `${BUILTIN_DEFAULT_AGENT}.json`
   );
 
   let removed = 0;

@@ -90,8 +90,14 @@ function assertInsideViewport(sample, label) {
   const art = sample.artBounds;
   assert(art.left >= root.left - epsilon, `${label}: art clips left (${art.left} < ${root.left})`);
   assert(art.top >= root.top - epsilon, `${label}: art clips top (${art.top} < ${root.top})`);
-  assert(art.right <= root.right + epsilon, `${label}: art clips right (${art.right} > ${root.right})`);
-  assert(art.bottom <= root.bottom + epsilon, `${label}: art clips bottom (${art.bottom} > ${root.bottom})`);
+  assert(
+    art.right <= root.right + epsilon,
+    `${label}: art clips right (${art.right} > ${root.right})`
+  );
+  assert(
+    art.bottom <= root.bottom + epsilon,
+    `${label}: art clips bottom (${art.bottom} > ${root.bottom})`
+  );
 }
 
 async function main() {
@@ -109,7 +115,8 @@ async function main() {
     for (const timeMs of [0, 1000, 3000, 8000, 11250, 12000, 14500, 15000]) {
       samples[timeMs] = await inspect(win, timeMs);
     }
-    for (const [timeMs, sample] of Object.entries(samples)) assertInsideViewport(sample, `${timeMs}ms`);
+    for (const [timeMs, sample] of Object.entries(samples))
+      assertInsideViewport(sample, `${timeMs}ms`);
 
     const names = new Set(samples[0].names);
     for (const name of REQUIRED_ANIMATIONS) {
@@ -134,8 +141,14 @@ async function main() {
       object.data = "../../assets/svg/clawd-outlaw-bender.svg?_t=second";
     })`);
     const restarted = await inspect(win, 0);
-    assert(restarted.master === samples[0].master, "same-file re-entry did not restart at the first pose");
-    assert(restarted.master !== samples[15000].master, "same-file re-entry remained on the final pose");
+    assert(
+      restarted.master === samples[0].master,
+      "same-file re-entry did not restart at the first pose"
+    );
+    assert(
+      restarted.master !== samples[15000].master,
+      "same-file re-entry remained on the final pose"
+    );
   } finally {
     if (!win.isDestroyed()) win.destroy();
   }
@@ -144,6 +157,6 @@ async function main() {
 main()
   .then(() => app.quit())
   .catch((error) => {
-    console.error(error && error.stack || error);
+    console.error((error && error.stack) || error);
     app.exit(1);
   });

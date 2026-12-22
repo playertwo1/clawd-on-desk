@@ -10,8 +10,12 @@ const VALID_TOKEN = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi_jklmnop";
 
 function tokenStore(token = VALID_TOKEN) {
   return {
-    async getToken() { return token; },
-    async hasToken() { return !!token; },
+    async getToken() {
+      return token;
+    },
+    async hasToken() {
+      return !!token;
+    },
   };
 }
 
@@ -46,9 +50,7 @@ function makeRunner(server, overrides = {}) {
 function singleQuestionPayload() {
   return {
     title: "claude-code needs input",
-    questions: [
-      { question: "Pick A or B", options: [{ label: "A" }, { label: "B" }] },
-    ],
+    questions: [{ question: "Pick A or B", options: [{ label: "A" }, { label: "B" }] }],
   };
 }
 
@@ -82,7 +84,13 @@ test("requestElicitation resolves elicitation-submit when a single-select questi
   let releaseFirstPoll;
   let optionData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     assert.equal(payload.parse_mode, "HTML");
     optionData = payload.reply_markup.inline_keyboard[0][0].callback_data;
@@ -108,7 +116,7 @@ test("requestElicitation resolves elicitation-submit when a single-select questi
 
   releaseFirstPoll({ ok: true, result: [] });
   const decision = await decisionPromise;
-  assert.deepEqual(decision, { type: "elicitation-submit", answers: { "0": "A" } });
+  assert.deepEqual(decision, { type: "elicitation-submit", answers: { 0: "A" } });
 
   await tick();
   const edit = server.calls.find((call) => call.method === "editMessageText");
@@ -127,7 +135,13 @@ test("requestElicitation keeps the server-normalized single-select value while c
   let buttonText = "";
   const fullLabel = "Refactor the module  \r\nbefore\u0007adding another integration layer";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     buttonText = payload.reply_markup.inline_keyboard[0][0].text;
     optionData = payload.reply_markup.inline_keyboard[0][0].callback_data;
@@ -151,13 +165,14 @@ test("requestElicitation keeps the server-normalized single-select value while c
 
   assert.equal(buttonText.length, 32);
   assert.notEqual(buttonText, fullLabel);
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   assert.doesNotMatch(buttonText, /\r|\u0007| {2}\n/);
   assert.match(buttonText, /\.\.\.$/);
 
   releaseFirstPoll({ ok: true, result: [] });
   assert.deepEqual(await decisionPromise, {
     type: "elicitation-submit",
-    answers: { "0": fullLabel },
+    answers: { 0: fullLabel },
   });
 
   await runner.stop();
@@ -170,7 +185,13 @@ test("requestElicitation redacts secrets from the displayed question and returns
   let sentParseMode = null;
   let optionData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     sentText = payload.text;
     sentParseMode = payload.parse_mode;
@@ -191,7 +212,10 @@ test("requestElicitation redacts secrets from the displayed question and returns
     title: "claude-code needs sk-titleabcdefghijklmnop",
     detail: "detail sk-detailabcdefghijklmnop",
     questions: [
-      { question: "Rotate sk-abcdefghijklmnop1234 from .env?", options: [{ label: "Yes" }, { label: "No" }] },
+      {
+        question: "Rotate sk-abcdefghijklmnop1234 from .env?",
+        options: [{ label: "Yes" }, { label: "No" }],
+      },
     ],
   });
   await tick();
@@ -209,7 +233,7 @@ test("requestElicitation redacts secrets from the displayed question and returns
   // never needs to use redacted display text as an answer key.
   assert.deepEqual(decision, {
     type: "elicitation-submit",
-    answers: { "0": "Yes" },
+    answers: { 0: "Yes" },
   });
 
   await runner.stop();
@@ -229,7 +253,13 @@ test("requestElicitation advances through multiple questions and submits once al
     ],
   };
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
     q1Data = msg.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 601, chat: { id: 123 } } };
@@ -266,7 +296,7 @@ test("requestElicitation advances through multiple questions and submits once al
   const decision = await decisionPromise;
   assert.deepEqual(decision, {
     type: "elicitation-submit",
-    answers: { "0": "A", "1": "C" },
+    answers: { 0: "A", 1: "C" },
   });
 
   await runner.stop();
@@ -292,7 +322,13 @@ test("requestElicitation keys answers by original question index even when the d
     ],
   };
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
     q1Data = msg.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 701, chat: { id: 123 } } };
@@ -327,7 +363,7 @@ test("requestElicitation keys answers by original question index even when the d
   const decision = await decisionPromise;
   assert.deepEqual(decision, {
     type: "elicitation-submit",
-    answers: { "0": "A", "1": "C" },
+    answers: { 0: "A", 1: "C" },
   });
 
   await runner.stop();
@@ -338,8 +374,20 @@ test("requestElicitation still renders the card when a tap races ahead of the se
   let releaseFirstPoll;
   let releaseSend;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
-  server.enqueue("sendMessage", () => new Promise((resolve) => { releaseSend = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
+  server.enqueue(
+    "sendMessage",
+    () =>
+      new Promise((resolve) => {
+        releaseSend = resolve;
+      })
+  );
 
   const runner = makeRunner(server);
   await runner.start();
@@ -363,7 +411,7 @@ test("requestElicitation still renders the card when a tap races ahead of the se
 
   releaseFirstPoll({ ok: true, result: [] });
   const decision = await decisionPromise;
-  assert.deepEqual(decision, { type: "elicitation-submit", answers: { "0": "A" } });
+  assert.deepEqual(decision, { type: "elicitation-submit", answers: { 0: "A" } });
 
   await tick();
   const edit = server.calls.find((call) => call.method === "editMessageText");
@@ -388,7 +436,13 @@ test("requestElicitation's back button re-renders the previous question without 
   };
 
   let q1OptionData = "";
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
     q1OptionData = msg.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 701, chat: { id: 123 } } };
@@ -400,7 +454,9 @@ test("requestElicitation's back button re-renders the previous question without 
   server.enqueueOk("answerCallbackQuery", true);
   server.enqueue("editMessageText", (edit) => {
     assert.match(edit.text, /Question 2\/2/);
-    backData = edit.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":b1")).callback_data;
+    backData = edit.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":b1")).callback_data;
     return { ok: true, result: { message_id: 701 } };
   });
   server.enqueue("getUpdates", () => ({
@@ -426,7 +482,9 @@ test("requestElicitation's back button re-renders the previous question without 
 
   assert.match(backData, /^cq:[a-z0-9]+:b1$/);
   let resolved = false;
-  decisionPromise.then(() => { resolved = true; });
+  decisionPromise.then(() => {
+    resolved = true;
+  });
   await tick();
   assert.equal(resolved, false, "going back must not resolve the elicitation");
 
@@ -444,15 +502,27 @@ test("requestElicitation requires Confirm and preserves the server-normalized mu
   const payload = {
     title: "claude-code needs input",
     questions: [
-      { question: "Pick your changes", multiSelect: true, options: [{ label: fullLabel }, { label: "Update tests" }] },
+      {
+        question: "Pick your changes",
+        multiSelect: true,
+        options: [{ label: fullLabel }, { label: "Update tests" }],
+      },
     ],
   };
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
     optionAButtonText = msg.reply_markup.inline_keyboard[0][0].text;
     optionAData = msg.reply_markup.inline_keyboard[0][0].callback_data;
-    confirmData = msg.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":c0")).callback_data;
+    confirmData = msg.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":c0")).callback_data;
     return { ok: true, result: { message_id: 801, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
@@ -482,6 +552,7 @@ test("requestElicitation requires Confirm and preserves the server-normalized mu
   await tick();
   assert.equal(optionAButtonText.length, 32);
   assert.notEqual(optionAButtonText, fullLabel);
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   assert.doesNotMatch(optionAButtonText, /\r|\u0007| {2}\n/);
 
   releaseFirstPoll({ ok: true, result: [] });
@@ -492,7 +563,7 @@ test("requestElicitation requires Confirm and preserves the server-normalized mu
   const decision = await decisionPromise;
   assert.deepEqual(decision, {
     type: "elicitation-submit",
-    answers: { "0": fullLabel },
+    answers: { 0: fullLabel },
   });
 
   await runner.stop();
@@ -505,10 +576,18 @@ test("requestElicitation answers the active question from a text reply after tap
   let releaseFirstPoll;
   let otherData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
     assert.match(msg.reply_markup.inline_keyboard[0][0].callback_data, /^cq:x0/);
-    otherData = msg.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":x0")).callback_data;
+    otherData = msg.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":x0")).callback_data;
     return { ok: true, result: { message_id: "901", chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
@@ -541,7 +620,7 @@ test("requestElicitation answers the active question from a text reply after tap
   const decision = await decisionPromise;
   assert.deepEqual(decision, {
     type: "elicitation-submit",
-    answers: { "0": "My custom answer" },
+    answers: { 0: "My custom answer" },
   });
 
   await runner.stop();
@@ -553,9 +632,17 @@ test("requestElicitation's Cancel button returns from the Other prompt to the op
   let otherData = "";
   let cancelData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
-    otherData = msg.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":x0")).callback_data;
+    otherData = msg.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":x0")).callback_data;
     return { ok: true, result: { message_id: 950, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
@@ -565,7 +652,9 @@ test("requestElicitation's Cancel button returns from the Other prompt to the op
   server.enqueueOk("answerCallbackQuery", true);
   server.enqueue("editMessageText", (edit) => {
     assert.match(edit.text, /reply to this message/i);
-    cancelData = edit.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":z0")).callback_data;
+    cancelData = edit.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":z0")).callback_data;
     return { ok: true, result: { message_id: 950 } };
   });
   server.enqueue("getUpdates", () => ({
@@ -577,7 +666,9 @@ test("requestElicitation's Cancel button returns from the Other prompt to the op
     // Back on the option list for the same (still unanswered) question - not
     // stuck waiting for text, and not forced to bail out to the terminal.
     assert.doesNotMatch(edit.text, /reply to this message/i);
-    assert.ok(edit.reply_markup.inline_keyboard.flat().some((btn) => btn.callback_data.endsWith(":o0_0")));
+    assert.ok(
+      edit.reply_markup.inline_keyboard.flat().some((btn) => btn.callback_data.endsWith(":o0_0"))
+    );
     return { ok: true, result: { message_id: 950 } };
   });
 
@@ -594,7 +685,9 @@ test("requestElicitation's Cancel button returns from the Other prompt to the op
   await tick();
 
   let resolved = false;
-  decisionPromise.then(() => { resolved = true; });
+  decisionPromise.then(() => {
+    resolved = true;
+  });
   await tick();
   assert.equal(resolved, false, "cancelling Other must not resolve or advance the elicitation");
 
@@ -606,9 +699,17 @@ test("requestElicitation still answers an Other reply that looks like a slash co
   let releaseFirstPoll;
   let otherData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
-    otherData = msg.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":x0")).callback_data;
+    otherData = msg.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":x0")).callback_data;
     return { ok: true, result: { message_id: 902, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
@@ -640,7 +741,7 @@ test("requestElicitation still answers an Other reply that looks like a slash co
   const decision = await decisionPromise;
   assert.deepEqual(decision, {
     type: "elicitation-submit",
-    answers: { "0": "/tmp/output.log" },
+    answers: { 0: "/tmp/output.log" },
   });
 
   await runner.stop();
@@ -674,7 +775,13 @@ test("requestElicitation ignores option taps and Other replies from a different 
   let releaseFirstPoll;
   let optionData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
     optionData = msg.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 1001, chat: { id: 123 } } };
@@ -696,7 +803,9 @@ test("requestElicitation ignores option taps and Other replies from a different 
   await tick();
 
   let resolved = false;
-  decisionPromise.then(() => { resolved = true; });
+  decisionPromise.then(() => {
+    resolved = true;
+  });
   await tick();
   assert.equal(resolved, false, "a tap from an unauthorized user must not answer the question");
 
@@ -708,9 +817,17 @@ test("requestElicitation resolves the string 'terminal' when the user picks Go t
   let releaseFirstPoll;
   let terminalData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (msg) => {
-    terminalData = msg.reply_markup.inline_keyboard.flat().find((btn) => btn.callback_data.endsWith(":t")).callback_data;
+    terminalData = msg.reply_markup.inline_keyboard
+      .flat()
+      .find((btn) => btn.callback_data.endsWith(":t")).callback_data;
     return { ok: true, result: { message_id: 1101, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
@@ -765,7 +882,9 @@ test("requestElicitation resolves null when the caller aborts (desktop answered 
   const runner = makeRunner(server);
   await runner.start();
   await tick();
-  const decisionPromise = runner.requestElicitation(singleQuestionPayload(), { signal: controller.signal });
+  const decisionPromise = runner.requestElicitation(singleQuestionPayload(), {
+    signal: controller.signal,
+  });
   await tick();
 
   controller.abort();
@@ -813,7 +932,11 @@ test("requestElicitation plain-fallback preserves the initial keyboard and pendi
   assert.equal(sends[0].payload.parse_mode, "HTML");
   assert.equal(sends[1].payload.parse_mode, undefined);
   assert.deepEqual(sends[1].payload.reply_markup, sends[0].payload.reply_markup);
-  assert.equal(runner._pendingElicitations.size, 1, "successful fallback must keep waiting for the answer");
+  assert.equal(
+    runner._pendingElicitations.size,
+    1,
+    "successful fallback must keep waiting for the answer"
+  );
 
   await runner.stop();
   assert.equal(await decisionPromise, null);

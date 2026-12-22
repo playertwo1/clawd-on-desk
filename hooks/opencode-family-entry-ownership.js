@@ -36,11 +36,7 @@ const OWNED_SAFE_CATEGORIES = new Set([
   "verified-current-copy",
 ]);
 
-const FAIL_CLOSED_CATEGORIES = new Set([
-  "clawd-like-modified",
-  "managed-corrupt",
-  "unknown",
-]);
+const FAIL_CLOSED_CATEGORIES = new Set(["clawd-like-modified", "managed-corrupt", "unknown"]);
 
 function parseEntry(rawEntry) {
   if (typeof rawEntry === "string") {
@@ -57,7 +53,11 @@ function parseEntry(rawEntry) {
     // Only a length-2 tuple whose first item is a string and whose second item
     // is a plain object is a valid Clawd candidate (1.18.31 contract above).
     // Anything else is third-party / malformed and stays untouched.
-    if (rawEntry.length === 2 && typeof rawEntry[0] === "string" && isPlainOptionsObject(rawEntry[1])) {
+    if (
+      rawEntry.length === 2 &&
+      typeof rawEntry[0] === "string" &&
+      isPlainOptionsObject(rawEntry[1])
+    ) {
       return {
         rawEntry,
         specifier: rawEntry[0],
@@ -67,9 +67,23 @@ function parseEntry(rawEntry) {
         tuple: true,
       };
     }
-    return { rawEntry, specifier: null, options: undefined, shape: "array", malformed: true, tuple: false };
+    return {
+      rawEntry,
+      specifier: null,
+      options: undefined,
+      shape: "array",
+      malformed: true,
+      tuple: false,
+    };
   }
-  return { rawEntry, specifier: null, options: undefined, shape: typeof rawEntry, malformed: true, tuple: false };
+  return {
+    rawEntry,
+    specifier: null,
+    options: undefined,
+    shape: typeof rawEntry,
+    malformed: true,
+    tuple: false,
+  };
 }
 
 function isAbsoluteAnyPlatform(value) {
@@ -121,11 +135,20 @@ function classifyPluginEntries(pluginArray, ctx) {
   if (!Array.isArray(pluginArray)) return { entries, summary: { total: 0 } };
 
   const canonicalize = ctx.canonicalize;
-  const parsedList = pluginArray.map((rawEntry, index) => ({ index, rawEntry, ...parseEntry(rawEntry) }));
+  const parsedList = pluginArray.map((rawEntry, index) => ({
+    index,
+    rawEntry,
+    ...parseEntry(rawEntry),
+  }));
 
   for (const item of parsedList) {
     if (item.malformed || item.specifier === null) {
-      entries.push({ ...item, category: "foreign", canonical: null, reason: "malformed-or-non-string" });
+      entries.push({
+        ...item,
+        category: "foreign",
+        canonical: null,
+        reason: "malformed-or-non-string",
+      });
       continue;
     }
     if (!isAbsoluteAnyPlatform(item.specifier)) {
@@ -133,9 +156,10 @@ function classifyPluginEntries(pluginArray, ctx) {
       continue;
     }
     let canonical = canonicalize ? canonicalize(item.specifier) : null;
-    const known = canonical && ctx.knownRegisteredPaths instanceof Set
-      ? ctx.knownRegisteredPaths.has(canonical)
-      : false;
+    const known =
+      canonical && ctx.knownRegisteredPaths instanceof Set
+        ? ctx.knownRegisteredPaths.has(canonical)
+        : false;
     const exists = ctx.exists(item.specifier);
 
     // An EXISTING entry whose path identity cannot be resolved (realpath
@@ -153,14 +177,22 @@ function classifyPluginEntries(pluginArray, ctx) {
     }
 
     if (ctx.expectedCanonicalDir && canonical === ctx.expectedCanonicalDir) {
-      const check = typeof ctx.inspectExpectedGeneration === "function" ? ctx.inspectExpectedGeneration() : { ok: true };
+      const check =
+        typeof ctx.inspectExpectedGeneration === "function"
+          ? ctx.inspectExpectedGeneration()
+          : { ok: true };
       if (check && check.ok) {
         entries.push({ ...item, category: "canonical-current", canonical });
       } else if (check && check.reason === "generation-missing") {
         // The entry already points at the right content-addressed location but
         // the generation has not been materialized yet. That is a pending
         // write, not corruption.
-        entries.push({ ...item, category: "canonical-current", canonical, generationPending: true });
+        entries.push({
+          ...item,
+          category: "canonical-current",
+          canonical,
+          generationPending: true,
+        });
       } else {
         entries.push({
           ...item,
@@ -173,9 +205,10 @@ function classifyPluginEntries(pluginArray, ctx) {
     }
 
     if (ctx.targetRoot && canonical && isPathWithin(canonical, ctx.targetRoot)) {
-      const managed = typeof ctx.inspectManagedBoundary === "function"
-        ? ctx.inspectManagedBoundary(item.specifier)
-        : null;
+      const managed =
+        typeof ctx.inspectManagedBoundary === "function"
+          ? ctx.inspectManagedBoundary(item.specifier)
+          : null;
       if (managed && managed.state === "owned") {
         entries.push({ ...item, category: "owned-managed-stale", canonical });
       } else {
@@ -200,11 +233,18 @@ function classifyPluginEntries(pluginArray, ctx) {
       continue;
     }
     if (!exists) {
-      const basenameMatches = basenameAnyPlatform(item.specifier).toLowerCase() === String(ctx.pluginDirName).toLowerCase();
+      const basenameMatches =
+        basenameAnyPlatform(item.specifier).toLowerCase() ===
+        String(ctx.pluginDirName).toLowerCase();
       if (known) {
         entries.push({ ...item, category: "legacy-missing-candidate", canonical });
       } else if (basenameMatches) {
-        entries.push({ ...item, category: "unknown", canonical, reason: "ambiguous-missing-basename" });
+        entries.push({
+          ...item,
+          category: "unknown",
+          canonical,
+          reason: "ambiguous-missing-basename",
+        });
       } else {
         // A missing absolute path with no Clawd identity evidence is not ours
         // to guess about — preserve it like any foreign entry.
@@ -292,21 +332,27 @@ function planEffectiveArray(pluginArray, ctx, options = {}) {
       action: "ownership-conflict",
       reason: "tuple-options-conflict",
       classification,
-      details: owned.filter((entry) => entry.shape === "tuple").map((entry) => ({
-        configPath: options.configPath,
-        index: entry.index,
-        options: entry.options,
-      })),
+      details: owned
+        .filter((entry) => entry.shape === "tuple")
+        .map((entry) => ({
+          configPath: options.configPath,
+          index: entry.index,
+          options: entry.options,
+        })),
     };
   }
 
   const keep = owned[0];
-  const remove = owned.slice(1).map((entry) => entry.index).sort((a, b) => a - b);
+  const remove = owned
+    .slice(1)
+    .map((entry) => entry.index)
+    .sort((a, b) => a - b);
   const keepIsTuple = keep.shape === "tuple";
   const replace = [];
-  const currentSpecifier = keep.canonical === ctx.expectedCanonicalDir && keep.category === "canonical-current"
-    ? keep.specifier
-    : null;
+  const currentSpecifier =
+    keep.canonical === ctx.expectedCanonicalDir && keep.category === "canonical-current"
+      ? keep.specifier
+      : null;
   // Replacement carries the SPECIFIER only. For a tuple the caller rewrites
   // `plugin[index][0]` with this string, preserving `plugin[index][1]`
   // value-for-value. Returning `[canonical, options]` here corrupts the array

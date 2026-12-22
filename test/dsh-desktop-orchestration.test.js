@@ -11,9 +11,7 @@ const {
   BRIDGE_PACKAGE_NAME,
   DSH_RESTART_HINT,
   DSH_VERSION_FAMILIES,
-  SUPPORTED_DSH_VERSION,
   installDeepSeekHarnessBridge,
-  registerDeepSeekHarness,
   uninstallDeepSeekHarnessBridge,
   unregisterDeepSeekHarness,
   readDeepSeekHarnessNotices,
@@ -73,7 +71,11 @@ function makeHarness(t) {
   return harness;
 }
 
-function writeProfileManifest(harness, profile, { bundles = [], name = `dsh-profile-${profile}` } = {}) {
+function writeProfileManifest(
+  harness,
+  profile,
+  { bundles = [], name = `dsh-profile-${profile}` } = {}
+) {
   const profileDir = path.join(harness.dshHome, "profiles", profile);
   writeJson(path.join(profileDir, "package.json"), {
     name,
@@ -128,7 +130,12 @@ function makeCli(harness) {
       const generationDir = args[4];
       const manifest = fs.existsSync(path.join(profileDir, "package.json"))
         ? readJson(path.join(profileDir, "package.json"))
-        : { name: `dsh-profile-${profile}`, private: true, dependencies: {}, dsh: { profile: { bundles: [] } } };
+        : {
+            name: `dsh-profile-${profile}`,
+            private: true,
+            dependencies: {},
+            dsh: { profile: { bundles: [] } },
+          };
       manifest.dependencies ||= {};
       manifest.dsh ||= { profile: { bundles: [] } };
       manifest.dsh.profile ||= { bundles: [] };
@@ -147,8 +154,9 @@ function makeCli(harness) {
     if (action === "remove") {
       const manifest = readJson(path.join(profileDir, "package.json"));
       delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles
-        .filter((name) => name !== BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== BRIDGE_PACKAGE_NAME
+      );
       writeJson(path.join(profileDir, "package.json"), manifest);
       fs.rmSync(packageDir(harness.dshHome, profile), { recursive: true, force: true });
       return { code: 0 };
@@ -177,7 +185,7 @@ function orchOptions(harness, cli, overrides = {}) {
   };
 }
 
-function profileManifest(harness, profile) {
+function _profileManifest(harness, profile) {
   return readJson(path.join(harness.dshHome, "profiles", profile, "package.json"));
 }
 
@@ -199,7 +207,9 @@ test("only web applies when desktop is absent", async (t) => {
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
   assert.strictEqual(result.message, DSH_RESTART_HINT);
-  assert.deepStrictEqual(cli.calls, [["plugin", "--profile", "web", "add", dependencyPathTarget(harness)]]);
+  assert.deepStrictEqual(cli.calls, [
+    ["plugin", "--profile", "web", "add", dependencyPathTarget(harness)],
+  ]);
   assert.strictEqual(result.targets.desktop.role, "not-applicable");
 });
 
@@ -214,21 +224,25 @@ test("only desktop is installed and uninstalled without a web manual command", a
   const harness = makeHarness(t);
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  const installed = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    ...NO_WEB_COMMAND,
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const installed = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      ...NO_WEB_COMMAND,
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(installed.status, "ok");
   assert.strictEqual(installed.manualCommand, undefined);
   assert.ok(cli.calls.every((args) => args[2] === "desktop"));
   assert.strictEqual(dependencyPath(harness, "web"), null);
 
-  const removed = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    ...NO_WEB_COMMAND,
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const removed = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      ...NO_WEB_COMMAND,
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(removed.status, "ok");
   assert.strictEqual(removed.registrationRemoved, true);
   assert.strictEqual(dependencyPath(harness, "desktop"), null);
@@ -246,7 +260,9 @@ test("a web command initializes a missing web profile on install", async (t) => 
 test("startup sync reports an uninitialized web profile instead of creating it", async (t) => {
   const harness = makeHarness(t);
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "startup-sync" }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "startup-sync" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-required");
   assert.deepStrictEqual(cli.calls, []);
@@ -255,11 +271,13 @@ test("startup sync reports an uninitialized web profile instead of creating it",
 test("a found but uninitialized desktop is skipped with an open-once hint", async (t) => {
   const harness = makeHarness(t);
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    ...NO_WEB_COMMAND,
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      ...NO_WEB_COMMAND,
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(result.status, "skipped");
   assert.strictEqual(result.reason, "no-applicable-target");
   assert.match(result.message, /open the DeepSeek Harness desktop app once/);
@@ -270,9 +288,11 @@ test("one success and one failure reports ok with a desktop warning", async (t) 
   const harness = makeHarness(t);
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    desktopDiscovery: desktopFound(harness, "0.9.0"),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      desktopDiscovery: desktopFound(harness, "0.9.0"),
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.ok(result.warnings.some((line) => line.startsWith("desktop:")));
 });
@@ -282,9 +302,13 @@ test("two healthy targets report ok without an update", async (t) => {
   writeProfileManifest(harness, "web");
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) })
+  );
   const callsAfterFirst = cli.calls.length;
-  const second = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) }));
+  const second = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) })
+  );
   assert.strictEqual(second.status, "ok");
   assert.strictEqual(second.updated, false);
   assert.strictEqual(cli.calls.length, callsAfterFirst);
@@ -294,17 +318,21 @@ test("a failure plus a not-applicable target is an error, and all not-applicable
   const failureHarness = makeHarness(t);
   writeProfileManifest(failureHarness, "web");
   const cli = makeCli(failureHarness);
-  const failure = await installDeepSeekHarnessBridge(orchOptions(failureHarness, cli, {
-    desktopDiscovery: desktopFound(failureHarness, "0.9.0"),
-  }));
+  const failure = await installDeepSeekHarnessBridge(
+    orchOptions(failureHarness, cli, {
+      desktopDiscovery: desktopFound(failureHarness, "0.9.0"),
+    })
+  );
   assert.strictEqual(failure.status, "ok"); // web succeeded
 
   const emptyHarness = makeHarness(t);
   const emptyCli = makeCli(emptyHarness);
-  const empty = await installDeepSeekHarnessBridge(orchOptions(emptyHarness, emptyCli, {
-    ...NO_WEB_COMMAND,
-    env: { PATH: "" },
-  }));
+  const empty = await installDeepSeekHarnessBridge(
+    orchOptions(emptyHarness, emptyCli, {
+      ...NO_WEB_COMMAND,
+      env: { PATH: "" },
+    })
+  );
   assert.strictEqual(empty.status, "skipped");
   assert.strictEqual(empty.reason, "no-applicable-target");
   assert.deepStrictEqual(emptyCli.calls, []);
@@ -320,12 +348,14 @@ test("desktop probe failures keep their three distinct reasons", async (t) => {
     const harness = makeHarness(t);
     writeProfileManifest(harness, "desktop");
     const cli = makeCli(harness);
-    const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-      env: { PATH: "" },
-      dshVersion: undefined,
-      desktopDiscovery: desktopFound(harness),
-      runCommand: entry.runCommand,
-    }));
+    const result = await installDeepSeekHarnessBridge(
+      orchOptions(harness, cli, {
+        env: { PATH: "" },
+        dshVersion: undefined,
+        desktopDiscovery: desktopFound(harness),
+        runCommand: entry.runCommand,
+      })
+    );
     assert.strictEqual(result.status, "error");
     assert.strictEqual(result.reason, entry.reason);
     assert.deepStrictEqual(cli.calls, []);
@@ -340,11 +370,15 @@ test("startup sync reports a disabled web plugin and changes nothing", async (t)
   const harness = makeHarness(t);
   const { generationDir } = writeIncompleteProfile(harness, "web");
   const cli = makeCli(harness);
-  const manifestBefore = fs.readFileSync(path.join(harness.dshHome, "profiles", "web", "package.json"));
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "startup-sync",
-    clawdVersion: "9.9.9",
-  }));
+  const manifestBefore = fs.readFileSync(
+    path.join(harness.dshHome, "profiles", "web", "package.json")
+  );
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "startup-sync",
+      clawdVersion: "9.9.9",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "plugin-disabled-in-dsh");
   assert.deepStrictEqual(cli.calls, []);
@@ -359,13 +393,15 @@ test("startup sync reports a disabled desktop plugin and changes nothing", async
   const harness = makeHarness(t);
   writeIncompleteProfile(harness, "desktop");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    ...NO_WEB_COMMAND,
-    operation: "startup-sync",
-    clawdVersion: "9.9.9",
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      ...NO_WEB_COMMAND,
+      operation: "startup-sync",
+      clawdVersion: "9.9.9",
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "plugin-disabled-in-dsh");
   assert.deepStrictEqual(cli.calls, []);
@@ -380,13 +416,15 @@ test("an install aborts when the host version changes under the lock", async (t)
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
   let probes = 0;
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async () => {
-      probes += 1;
-      return { code: 0, stdout: probes === 1 ? "0.1.0-rc.6" : "0.1.1-rc.2" };
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async () => {
+        probes += 1;
+        return { code: 0, stdout: probes === 1 ? "0.1.0-rc.6" : "0.1.1-rc.2" };
+      },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-changed");
   assert.deepStrictEqual(cli.calls, []);
@@ -399,13 +437,15 @@ test("an uninstall aborts when the host version changes under the lock", async (
   await installDeepSeekHarnessBridge(orchOptions(harness, cli));
   const callsAfterInstall = cli.calls.length;
   let probes = 0;
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async () => {
-      probes += 1;
-      return { code: 0, stdout: probes === 1 ? "0.1.0-rc.6" : "0.1.1-rc.2" };
-    },
-  }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async () => {
+        probes += 1;
+        return { code: 0, stdout: probes === 1 ? "0.1.0-rc.6" : "0.1.1-rc.2" };
+      },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-changed");
   assert.strictEqual(cli.calls.length, callsAfterInstall);
@@ -430,15 +470,20 @@ test("uninstall reports false when the registration is owned but removal failed"
   writeProfileManifest(harness, "web");
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) })
+  );
   const failing = makeCli(harness);
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, failing, {
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-    runDshCommand: async (args) => (args[2] === "desktop"
-      ? { code: 1, stderr: "desktop remove denied" }
-      : failing.runDshCommand(args)),
-  }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, failing, {
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+      runDshCommand: async (args) =>
+        args[2] === "desktop"
+          ? { code: 1, stderr: "desktop remove denied" }
+          : failing.runDshCommand(args),
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, false);
 });
@@ -448,7 +493,9 @@ test("uninstall reports null when a residue prevents confirmation", async (t) =>
   const linkDir = path.join(harness.dshHome, "profiles", "web", "node_modules", "@dsh-external");
   fs.mkdirSync(path.join(linkDir, "dsh-clawd-bridge.clawd-removing-x"), { recursive: true });
   const cli = makeCli(harness);
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" } }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" } })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, null);
   assert.strictEqual(result.reason, "inspection-required");
@@ -460,13 +507,21 @@ test("a desktop registration keeps its evidence when the app is gone", async (t)
   const harness = makeHarness(t);
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { ...NO_WEB_COMMAND, env: { PATH: "" }, desktopDiscovery: desktopFound(harness) }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      ...NO_WEB_COMMAND,
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   const callsAfterInstall = cli.calls.length;
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    ...NO_WEB_COMMAND,
-    env: { PATH: "" },
-    desktopDiscovery: NO_DESKTOP,
-  }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      ...NO_WEB_COMMAND,
+      env: { PATH: "" },
+      desktopDiscovery: NO_DESKTOP,
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, false);
   assert.strictEqual(cli.calls.length, callsAfterInstall);
@@ -488,16 +543,18 @@ test("a registration restored under the lock cannot be reported as removed", asy
   fs.rmSync(packageDir(harness.dshHome, "web"), { recursive: true, force: true });
 
   let changed = false;
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness), {
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (changed) return;
-        changed = true;
-        writeJson(profileManifestPath, registered);
-        symlinkDir(installed.generation, packageDir(harness.dshHome, "web"));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, makeCli(harness), {
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (changed) return;
+          changed = true;
+          writeJson(profileManifestPath, registered);
+          symlinkDir(installed.generation, packageDir(harness.dshHome, "web"));
+        },
       },
-    },
-  }));
+    })
+  );
 
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, false);
@@ -523,7 +580,9 @@ test("a confirmed removal stays removed when only the generation cleanup fails",
     assert.strictEqual(result.registrationRemoved, true);
     assert.strictEqual(result.targets.web.result.registrationAfter, "removed");
     assert.strictEqual(
-      !!readJson(path.join(harness.dshHome, "profiles", "web", "package.json")).dependencies[BRIDGE_PACKAGE_NAME],
+      !!readJson(path.join(harness.dshHome, "profiles", "web", "package.json")).dependencies[
+        BRIDGE_PACKAGE_NAME
+      ],
       false
     );
   } finally {
@@ -572,7 +631,12 @@ test("a failed add that rewrote only the lock file keeps the generation and writ
   assert.strictEqual(result.reason, "inspection-required");
   assert.ok(attempted);
   assert.strictEqual(fs.existsSync(attempted), true, "the candidate generation is kept");
-  assert.strictEqual(fs.existsSync(dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })), true);
+  assert.strictEqual(
+    fs.existsSync(
+      dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })
+    ),
+    true
+  );
 });
 
 test("a failed add that rewrote only the manifest keeps the generation and writes a record", async (t) => {
@@ -591,19 +655,32 @@ test("a failed add that rewrote only the manifest keeps the generation and write
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.strictEqual(fs.existsSync(attempted), true);
-  assert.strictEqual(fs.existsSync(dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })), true);
+  assert.strictEqual(
+    fs.existsSync(
+      dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })
+    ),
+    true
+  );
 });
 
 test("a failed add that changed nothing discards the generation", async (t) => {
   const harness = makeHarness(t);
   writeProfileManifest(harness, "web");
   let attempted = null;
-  const cli = failingAddCli((args) => { attempted = args[4]; return { code: 1, stderr: "add failed" }; });
+  const cli = failingAddCli((args) => {
+    attempted = args[4];
+    return { code: 1, stderr: "add failed" };
+  });
   const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli));
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "plugin-add-failed");
   assert.strictEqual(fs.existsSync(attempted), false);
-  assert.strictEqual(fs.existsSync(dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })), false);
+  assert.strictEqual(
+    fs.existsSync(
+      dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })
+    ),
+    false
+  );
 });
 
 test("a failed add with an unreadable lock file is treated as a partial mutation", {
@@ -616,16 +693,28 @@ test("a failed add with an unreadable lock file is treated as a partial mutation
   // Unreadable at both snapshots, so only the explicit unreadable check can
   // prove the add's side effects are unknown.
   fs.chmodSync(lockfile, 0o000);
-  t.after(() => { try { fs.chmodSync(lockfile, 0o600); } catch {} });
+  t.after(() => {
+    try {
+      fs.chmodSync(lockfile, 0o600);
+    } catch {}
+  });
 
   let attempted = null;
-  const cli = failingAddCli((args) => { attempted = args[4]; return { code: 1, stderr: "add failed" }; });
+  const cli = failingAddCli((args) => {
+    attempted = args[4];
+    return { code: 1, stderr: "add failed" };
+  });
   const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli));
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.ok(attempted);
   assert.strictEqual(fs.existsSync(attempted), true, "the candidate generation is kept");
-  assert.strictEqual(fs.existsSync(dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })), true);
+  assert.strictEqual(
+    fs.existsSync(
+      dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" })
+    ),
+    true
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -642,20 +731,22 @@ test("uninstall reports error when a formerly not-applicable side gains a regist
   const desktopManifestPath = path.join(harness.dshHome, "profiles", "desktop", "package.json");
   const desktopLocal = packageDir(harness.dshHome, "desktop");
   let appeared = false;
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness), {
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (appeared) return;
-        appeared = true;
-        const manifest = readJson(desktopManifestPath);
-        manifest.dependencies[BRIDGE_PACKAGE_NAME] = `link:${installed.generation}`;
-        manifest.dsh.profile.bundles = ["@deepseek-ai/dsh-base", BRIDGE_PACKAGE_NAME];
-        writeJson(desktopManifestPath, manifest);
-        fs.mkdirSync(path.dirname(desktopLocal), { recursive: true });
-        symlinkDir(installed.generation, desktopLocal);
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, makeCli(harness), {
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (appeared) return;
+          appeared = true;
+          const manifest = readJson(desktopManifestPath);
+          manifest.dependencies[BRIDGE_PACKAGE_NAME] = `link:${installed.generation}`;
+          manifest.dsh.profile.bundles = ["@deepseek-ai/dsh-base", BRIDGE_PACKAGE_NAME];
+          writeJson(desktopManifestPath, manifest);
+          fs.mkdirSync(path.dirname(desktopLocal), { recursive: true });
+          symlinkDir(installed.generation, desktopLocal);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, false);
   assert.strictEqual(result.reason, "uninstall-unconfirmed");
@@ -667,23 +758,27 @@ test("uninstall re-reads web after the desktop flow finishes", async (t) => {
   writeProfileManifest(harness, "web");
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  const installed = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) }));
+  const installed = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) })
+  );
   const webManifestPath = path.join(harness.dshHome, "profiles", "web", "package.json");
   const savedWeb = readJson(webManifestPath);
   const webLocal = packageDir(harness.dshHome, "web");
   let locks = 0;
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness), {
-    desktopDiscovery: desktopFound(harness),
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        locks += 1;
-        if (locks !== 2) return; // desktop's lock, after web already ran
-        writeJson(webManifestPath, savedWeb);
-        fs.mkdirSync(path.dirname(webLocal), { recursive: true });
-        symlinkDir(installed.generation, webLocal);
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, makeCli(harness), {
+      desktopDiscovery: desktopFound(harness),
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          locks += 1;
+          if (locks !== 2) return; // desktop's lock, after web already ran
+          writeJson(webManifestPath, savedWeb);
+          fs.mkdirSync(path.dirname(webLocal), { recursive: true });
+          symlinkDir(installed.generation, webLocal);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, false);
   assert.strictEqual(result.targets.web.registrationAfter, "present");
@@ -694,7 +789,9 @@ test("a skipped side that reappears is reported as uninstall-unconfirmed", async
   writeProfileManifest(harness, "web");
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  const installed = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) }));
+  const installed = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { desktopDiscovery: desktopFound(harness) })
+  );
   // web unregisters as skipped (empty profile); desktop still runs.
   const webManifestPath = path.join(harness.dshHome, "profiles", "web", "package.json");
   const savedWeb = readJson(webManifestPath);
@@ -705,24 +802,29 @@ test("a skipped side that reappears is reported as uninstall-unconfirmed", async
   fs.rmSync(packageDir(harness.dshHome, "web"), { recursive: true, force: true });
 
   let locks = 0;
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness), {
-    desktopDiscovery: desktopFound(harness),
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        locks += 1;
-        if (locks !== 2) return; // desktop's lock, after web already ran
-        writeJson(webManifestPath, savedWeb);
-        fs.mkdirSync(path.dirname(packageDir(harness.dshHome, "web")), { recursive: true });
-        symlinkDir(installed.generation, packageDir(harness.dshHome, "web"));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, makeCli(harness), {
+      desktopDiscovery: desktopFound(harness),
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          locks += 1;
+          if (locks !== 2) return; // desktop's lock, after web already ran
+          writeJson(webManifestPath, savedWeb);
+          fs.mkdirSync(path.dirname(packageDir(harness.dshHome, "web")), { recursive: true });
+          symlinkDir(installed.generation, packageDir(harness.dshHome, "web"));
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.registrationRemoved, false);
   assert.strictEqual(result.reason, "uninstall-unconfirmed");
   assert.match(result.message, /web/);
 
-  const state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot });
+  const state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+  });
   const failed = state.web.find((notice) => notice.kind === "failed-target");
   assert.ok(failed);
   assert.strictEqual(failed.payload.reason, "uninstall-unconfirmed");
@@ -737,7 +839,10 @@ test("an invalid inspection record stops an explicit repair before any command",
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
   await installDeepSeekHarnessBridge(orchOptions(harness, cli));
-  const latch = dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" });
+  const latch = dshInstallTest.inspectionLatchPath({
+    managedRoot: harness.managedRoot,
+    profile: "web",
+  });
   writeJson(latch, { owner: "clawd-on-desk", schemaVersion: 1, reason: "previous-add-unknown" });
   const external = path.join(harness.root, "external-inspection-record");
   writeJson(external, { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
@@ -746,22 +851,28 @@ test("an invalid inspection record stops an explicit repair before any command",
   // symlink and stop before any command, without touching the link target.
   let replaced = false;
   const repairCli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, repairCli, {
-    operation: "explicit-repair",
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (replaced) return;
-        replaced = true;
-        fs.unlinkSync(latch);
-        linkForRejection(external, latch);
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, repairCli, {
+      operation: "explicit-repair",
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (replaced) return;
+          replaced = true;
+          fs.unlinkSync(latch);
+          linkForRejection(external, latch);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.deepStrictEqual(repairCli.calls, []);
   assert.strictEqual(fs.lstatSync(latch).isSymbolicLink(), true);
-  assert.deepStrictEqual(readJson(external), { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
+  assert.deepStrictEqual(readJson(external), {
+    owner: "clawd-on-desk",
+    schemaVersion: 1,
+    reason: "still-valid",
+  });
 });
 
 test("an invalid inspection record stops an uninstall before remove", async (t) => {
@@ -769,22 +880,27 @@ test("an invalid inspection record stops an uninstall before remove", async (t) 
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
   await installDeepSeekHarnessBridge(orchOptions(harness, cli));
-  const latch = dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" });
+  const latch = dshInstallTest.inspectionLatchPath({
+    managedRoot: harness.managedRoot,
+    profile: "web",
+  });
 
   // The record appears only after the pre-lock read; the lock-time check must
   // catch it before remove.
   let injected = false;
   const removeCli = makeCli(harness);
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, removeCli, {
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (injected) return;
-        injected = true;
-        fs.mkdirSync(path.dirname(latch), { recursive: true });
-        linkForRejection(path.join(harness.root, "missing-inspection-record"), latch);
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, removeCli, {
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (injected) return;
+          injected = true;
+          fs.mkdirSync(path.dirname(latch), { recursive: true });
+          linkForRejection(path.join(harness.root, "missing-inspection-record"), latch);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.deepStrictEqual(removeCli.calls, []);
@@ -796,53 +912,67 @@ test("an invalid inspection record stops an install that would add", async (t) =
   const harness = makeHarness(t);
   // No dependency yet: this run would need to add the bridge, not skip it.
   writeProfileManifest(harness, "web");
-  const latch = dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" });
+  const latch = dshInstallTest.inspectionLatchPath({
+    managedRoot: harness.managedRoot,
+    profile: "web",
+  });
   writeJson(latch, { owner: "clawd-on-desk", schemaVersion: 1, reason: "previous-add-unknown" });
   const external = path.join(harness.root, "external-inspection-record");
   writeJson(external, { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
 
   let replaced = false;
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "explicit-repair",
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (replaced) return;
-        replaced = true;
-        fs.unlinkSync(latch);
-        linkForRejection(external, latch);
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "explicit-repair",
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (replaced) return;
+          replaced = true;
+          fs.unlinkSync(latch);
+          linkForRejection(external, latch);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.deepStrictEqual(cli.calls, []);
   assert.strictEqual(dependencyPath(harness, "web"), null);
   assert.strictEqual(fs.lstatSync(latch).isSymbolicLink(), true);
-  assert.deepStrictEqual(readJson(external), { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
+  assert.deepStrictEqual(readJson(external), {
+    owner: "clawd-on-desk",
+    schemaVersion: 1,
+    reason: "still-valid",
+  });
 });
 
 test("an invalid inspection record stops confirming a previous removal", async (t) => {
   const harness = makeHarness(t);
   // No dependency, but a valid record: uninstall takes the confirm-removal path.
   writeProfileManifest(harness, "web");
-  const latch = dshInstallTest.inspectionLatchPath({ managedRoot: harness.managedRoot, profile: "web" });
+  const latch = dshInstallTest.inspectionLatchPath({
+    managedRoot: harness.managedRoot,
+    profile: "web",
+  });
   writeJson(latch, { owner: "clawd-on-desk", schemaVersion: 1, reason: "previous-remove-unknown" });
   const external = path.join(harness.root, "external-inspection-record");
   writeJson(external, { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
 
   let replaced = false;
   const cli = makeCli(harness);
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    __testMutationLockHooks: {
-      beforeOwnerWrite: async () => {
-        if (replaced) return;
-        replaced = true;
-        fs.unlinkSync(latch);
-        linkForRejection(external, latch);
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      __testMutationLockHooks: {
+        beforeOwnerWrite: async () => {
+          if (replaced) return;
+          replaced = true;
+          fs.unlinkSync(latch);
+          linkForRejection(external, latch);
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.deepStrictEqual(cli.calls, []);
@@ -858,14 +988,16 @@ test("two same-family profiles share one generation and verify their own version
   writeProfileManifest(harness, "web");
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    dshVersion: undefined,
-    desktopDiscovery: desktopFound(harness),
-    runCommand: async (command) => ({
-      code: 0,
-      stdout: command === "dsh" ? "0.2.0-rc.2" : "0.2.1",
-    }),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      dshVersion: undefined,
+      desktopDiscovery: desktopFound(harness),
+      runCommand: async (command) => ({
+        code: 0,
+        stdout: command === "dsh" ? "0.2.0-rc.2" : "0.2.1",
+      }),
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(dependencyPath(harness, "web"), dependencyPath(harness, "desktop"));
   assert.ok(cli.calls.some((args) => args[2] === "web"));
@@ -880,17 +1012,26 @@ test("a desktop install never clears the web manual reference", async (t) => {
   const harness = makeHarness(t);
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { commandInfo: null, dshCommand: false }));
-  const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { commandInfo: null, dshCommand: false })
+  );
+  const referencePath = dshInstallTest.manualGenerationReferencePath({
+    managedRoot: harness.managedRoot,
+  });
   const before = fs.readFileSync(referencePath);
 
   const unsupportedRoot = path.join(harness.root, "unsupported-dsh");
-  writeJson(path.join(unsupportedRoot, "package.json"), { name: "@deepseek-ai/dsh", version: "0.9.0" });
+  writeJson(path.join(unsupportedRoot, "package.json"), {
+    name: "@deepseek-ai/dsh",
+    version: "0.9.0",
+  });
   writeProfileManifest(harness, "desktop");
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    dshInstallRoot: unsupportedRoot,
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      dshInstallRoot: unsupportedRoot,
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   // web is version-unsupported and not run, so only desktop changed.
   assert.strictEqual(result.targets.web.role, "diagnose");
   assert.deepStrictEqual(fs.readFileSync(referencePath), before);
@@ -904,10 +1045,12 @@ test("a first desktop install carries firstInstall without restartRequired", asy
   const harness = makeHarness(t);
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(result.firstInstall, true);
   assert.strictEqual(result.restartRequired, false);
   assert.match(result.message, /after a plugin update, restart the desktop app/);
@@ -917,16 +1060,20 @@ test("a desktop generation change carries restartRequired without firstInstall",
   const harness = makeHarness(t);
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" }, desktopDiscovery: desktopFound(harness) }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" }, desktopDiscovery: desktopFound(harness) })
+  );
   const alternateSource = path.join(harness.root, "alternate-source");
   fs.cpSync(SOURCE_DIR, alternateSource, { recursive: true });
   fs.appendFileSync(path.join(alternateSource, "lib", "index.js"), "\n// alternate\n", "utf8");
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    env: { PATH: "" },
-    sourceDir: alternateSource,
-    operation: "explicit-repair",
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      env: { PATH: "" },
+      sourceDir: alternateSource,
+      operation: "explicit-repair",
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(result.firstInstall, false);
   assert.strictEqual(result.restartRequired, true);
 });
@@ -935,8 +1082,12 @@ test("a repeated desktop install carries neither notice flag", async (t) => {
   const harness = makeHarness(t);
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" }, desktopDiscovery: desktopFound(harness) }));
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" }, desktopDiscovery: desktopFound(harness) }));
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" }, desktopDiscovery: desktopFound(harness) })
+  );
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" }, desktopDiscovery: desktopFound(harness) })
+  );
   assert.strictEqual(result.updated, false);
   assert.strictEqual(result.firstInstall, undefined);
   assert.strictEqual(result.restartRequired, undefined);
@@ -948,15 +1099,19 @@ test("a throwing target does not stop the other target", async (t) => {
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
   // Seed a web manual reference so the web flow reaches its clear step.
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { commandInfo: null, dshCommand: false }));
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    desktopDiscovery: desktopFound(harness),
-    __testManualGenerationReferenceHooks: {
-      beforeClearMove() {
-        throw new Error("web exploded");
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { commandInfo: null, dshCommand: false })
+  );
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      desktopDiscovery: desktopFound(harness),
+      __testManualGenerationReferenceHooks: {
+        beforeClearMove() {
+          throw new Error("web exploded");
+        },
       },
-    },
-  }));
+    })
+  );
   assert.strictEqual(result.targets.web.result.status, "error");
   assert.strictEqual(result.targets.web.result.reason, "unexpected-error");
   assert.ok(result.warnings.some((line) => line.includes("web exploded")));
@@ -984,7 +1139,9 @@ test("a web removal residue keeps the old inspection result and names targetReas
   const linkDir = path.join(harness.dshHome, "profiles", "web", "node_modules", "@dsh-external");
   fs.mkdirSync(path.join(linkDir, "dsh-clawd-bridge.clawd-removing-x"), { recursive: true });
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" } }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" } })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.strictEqual(result.healthReason, "profile-removal-residue");
@@ -1000,7 +1157,9 @@ test("a web inspection latch keeps the old result and names targetReason", async
     schemaVersion: 1,
   });
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" } }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" } })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
   assert.strictEqual(result.targetReason, "latch-invalid");
@@ -1009,10 +1168,14 @@ test("a web inspection latch keeps the old result and names targetReason", async
 test("an invalid web manual reference keeps the old result and names targetReason", async (t) => {
   const harness = makeHarness(t);
   writeProfileManifest(harness, "web");
-  const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+  const referencePath = dshInstallTest.manualGenerationReferencePath({
+    managedRoot: harness.managedRoot,
+  });
   writeJson(referencePath, { owner: "someone-else", schemaVersion: 1 });
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" } }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" } })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "manual-generation-reference-invalid");
   assert.strictEqual(result.referencePath, referencePath);
@@ -1030,7 +1193,9 @@ test("a foreign web package keeps the old result and names targetReason", async 
   const local = packageDir(harness.dshHome, "web");
   writeJson(path.join(local, "package.json"), { name: BRIDGE_PACKAGE_NAME, version: "9.9.9" });
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" } }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" } })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "profile-entry-foreign-or-conflicting");
   assert.strictEqual(result.manualInspectionRequired, true);
@@ -1042,8 +1207,14 @@ test("tampered web bridge bytes keep the old result and name targetReason", asyn
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
   await installDeepSeekHarnessBridge(orchOptions(harness, cli));
-  fs.appendFileSync(path.join(packageDir(harness.dshHome, "web"), "lib", "index.js"), "\n// tampered\n", "utf8");
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { operation: "explicit-repair" }));
+  fs.appendFileSync(
+    path.join(packageDir(harness.dshHome, "web"), "lib", "index.js"),
+    "\n// tampered\n",
+    "utf8"
+  );
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "generation-integrity-failed");
   assert.strictEqual(result.targetReason, "integrity-failed");
@@ -1052,10 +1223,12 @@ test("tampered web bridge bytes keep the old result and name targetReason", asyn
 test("startup sync on a missing web profile keeps repair-required and names targetReason", async (t) => {
   const harness = makeHarness(t);
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    operation: "startup-sync",
-    env: { PATH: "" },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      operation: "startup-sync",
+      env: { PATH: "" },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "repair-required");
   assert.strictEqual(result.targetReason, "web-profile-uninitialized");
@@ -1065,7 +1238,9 @@ test("uninstall reports skipped when nothing is registered on either side", asyn
   const harness = makeHarness(t);
   writeProfileManifest(harness, "web");
   const cli = makeCli(harness);
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, { env: { PATH: "" } }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { env: { PATH: "" } })
+  );
   assert.strictEqual(result.status, "skipped");
   assert.strictEqual(result.reason, "bridge-not-installed");
   assert.strictEqual(result.registrationRemoved, true);
@@ -1084,9 +1259,10 @@ function makeLoginShellDsh(harness) {
 }
 
 function loginShellRunCommand(dshPath) {
-  return async (_program, args) => (args && args[0] === "-lc" && args[1] === "command -v dsh"
-    ? { code: 0, stdout: `${dshPath}\n` }
-    : { code: 1, stderr: "unexpected command" });
+  return async (_program, args) =>
+    args && args[0] === "-lc" && args[1] === "command -v dsh"
+      ? { code: 0, stdout: `${dshPath}\n` }
+      : { code: 1, stderr: "unexpected command" };
 }
 
 function loginShellOptions(harness, cli, dshPath, overrides = {}) {
@@ -1132,8 +1308,17 @@ test("operation mode finds a login-shell dsh with an existing web manifest", {
 });
 
 test("cleanup options forward the injected desktop discovery to the DSH cleaner", () => {
-  const marker = { status: "not-found", appRoot: null, launcherPath: null, staticVersion: null, checkedPaths: [], reason: "marker" };
-  const plan = buildCleanupOptionsForHome("/tmp/clawd-cleanup-home", { dshDesktopDiscovery: marker });
+  const marker = {
+    status: "not-found",
+    appRoot: null,
+    launcherPath: null,
+    staticVersion: null,
+    checkedPaths: [],
+    reason: "marker",
+  };
+  const plan = buildCleanupOptionsForHome("/tmp/clawd-cleanup-home", {
+    dshDesktopDiscovery: marker,
+  });
   assert.strictEqual(plan.byAgent["deepseek-harness"].desktopDiscovery, marker);
 });
 
@@ -1142,12 +1327,14 @@ test("a desktop success keeps web's manual command on the top-level ok result", 
   writeProfileManifest(harness, "web");
   writeProfileManifest(harness, "desktop");
   const cli = makeCli(harness);
-  const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-    env: { PATH: "" },
-    desktopDiscovery: desktopFound(harness),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      env: { PATH: "" },
+      desktopDiscovery: desktopFound(harness),
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.ok(result.manualCommand);
   assert.match(result.manualCommand, /plugin --profile web add|'plugin' '--profile' 'web' 'add'/);
@@ -1158,14 +1345,16 @@ test("unlaunched DSH desktop without ~/.dsh or CLI falls through isDshInstalled 
   const harness = makeHarness(t);
   const cli = makeCli(harness);
   for (const operation of ["install", "startup-sync"]) {
-    const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-      operation,
-      dshInstalled: undefined,
-      commandInfo: null,
-      dshCommand: false,
-      env: { PATH: "" },
-      desktopDiscovery: desktopFound(harness),
-    }));
+    const result = await installDeepSeekHarnessBridge(
+      orchOptions(harness, cli, {
+        operation,
+        dshInstalled: undefined,
+        commandInfo: null,
+        dshCommand: false,
+        env: { PATH: "" },
+        desktopDiscovery: desktopFound(harness),
+      })
+    );
     assert.strictEqual(result.status, "skipped", `${operation} must skip cleanly`);
     assert.strictEqual(result.reason, "no-applicable-target");
     assert.strictEqual(result.targets.web.role, "not-applicable");
@@ -1218,7 +1407,13 @@ test("Windows DSH startup reuses preheated discovery while Install refreshes it"
         return {
           code: 0,
           stdout: JSON.stringify({
-            uninstall: [{ displayName: "DeepSeek Harness", displayVersion: FAMILY_VERSION, installLocation: appRoot }],
+            uninstall: [
+              {
+                displayName: "DeepSeek Harness",
+                displayVersion: FAMILY_VERSION,
+                installLocation: appRoot,
+              },
+            ],
             commandDirectory: null,
           }),
         };
@@ -1253,20 +1448,22 @@ test("unverifiable or ambiguous DSH desktop discovery does not report desktop-no
   ];
 
   for (const [status, reason, message] of cases) {
-    const result = await installDeepSeekHarnessBridge(orchOptions(harness, cli, {
-      dshInstalled: undefined,
-      commandInfo: null,
-      dshCommand: false,
-      env: { PATH: "" },
-      desktopDiscovery: {
-        status,
-        appRoot: null,
-        launcherPath: null,
-        staticVersion: null,
-        checkedPaths: [],
-        reason,
-      },
-    }));
+    const result = await installDeepSeekHarnessBridge(
+      orchOptions(harness, cli, {
+        dshInstalled: undefined,
+        commandInfo: null,
+        dshCommand: false,
+        env: { PATH: "" },
+        desktopDiscovery: {
+          status,
+          appRoot: null,
+          launcherPath: null,
+          staticVersion: null,
+          checkedPaths: [],
+          reason,
+        },
+      })
+    );
 
     assert.strictEqual(result.status, "skipped", `${status} discovery should skip cleanly`);
     assert.strictEqual(result.reason, reason);

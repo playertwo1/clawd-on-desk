@@ -21,7 +21,10 @@ function miniStateSvg(theme, state) {
   assert.ok(Array.isArray(files), `Clawd ${state} should map to a file list`);
   assert.strictEqual(files.length, 1, `Clawd ${state} should map to one SVG file`);
   assert.match(files[0], /\.svg$/i, `Clawd ${state} should use an SVG asset`);
-  assert.ok(!files[0].includes("/") && !files[0].includes("\\"), `${state} asset should stay in assets/svg`);
+  assert.ok(
+    !files[0].includes("/") && !files[0].includes("\\"),
+    `${state} asset should stay in assets/svg`
+  );
   return files[0];
 }
 

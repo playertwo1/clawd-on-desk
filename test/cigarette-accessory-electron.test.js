@@ -16,7 +16,9 @@ function electronExecutable() {
   }
 }
 
-test("cigarette SMIL and object geometry survive 1x and fractional display scales", { timeout: 90_000 }, (t) => {
+test("cigarette SMIL and object geometry survive 1x and fractional display scales", {
+  timeout: 90_000,
+}, (t) => {
   const source = fs.readFileSync(path.join(__dirname, "..", "src", "index.html"), "utf8");
   assert.match(source, /<object id="clawd-mouth-accessory"[^>]*type="image\/svg\+xml"/);
 
@@ -31,7 +33,11 @@ test("cigarette SMIL and object geometry survive 1x and fractional display scale
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-cigarette-electron-"));
     const env = { ...process.env, CLAWD_ELECTRON_AUDIT_SCALE: String(scale) };
     delete env.ELECTRON_RUN_AS_NODE;
-    const args = ["--disable-gpu", `--force-device-scale-factor=${scale}`, `--user-data-dir=${profile}`];
+    const args = [
+      "--disable-gpu",
+      `--force-device-scale-factor=${scale}`,
+      `--user-data-dir=${profile}`,
+    ];
     if (process.platform === "linux") args.push("--no-sandbox");
     args.push(fixture);
     let result;
@@ -44,7 +50,10 @@ test("cigarette SMIL and object geometry survive 1x and fractional display scale
     } finally {
       const tempRoot = `${path.resolve(os.tmpdir())}${path.sep}`;
       const resolvedProfile = path.resolve(profile);
-      assert.ok(resolvedProfile.startsWith(tempRoot), "Electron profile must stay under the temp root");
+      assert.ok(
+        resolvedProfile.startsWith(tempRoot),
+        "Electron profile must stay under the temp root"
+      );
       fs.rmSync(resolvedProfile, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
     }
 

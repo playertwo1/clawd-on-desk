@@ -6,37 +6,84 @@ const path = require("node:path");
 const loader = require("../src/theme-loader");
 const createRuntime = require("../src/agent-runtime-main");
 const createFence = require("../src/codex-turn-fence");
-const { resolveCodexOfficialHookState, getCodexOfficialTurnKey } = require("../src/server-codex-official-turns");
+const {
+  resolveCodexOfficialHookState,
+  getCodexOfficialTurnKey,
+} = require("../src/server-codex-official-turns");
 const { makeSessionKey } = require("../src/session-key");
 loader.init(path.join(__dirname, "..", "src"));
 
 describe("Codex compaction follow-up boundaries", () => {
   let state, runtime, theme, sounds, visuals, monitor;
-  const opts = { agentId: "codex", agentPid: 42, sourcePid: 42,
-    codexOriginator: "Codex Desktop", profileId: "local", headless: false, turnId: "T1" };
+  const opts = {
+    agentId: "codex",
+    agentPid: 42,
+    sourcePid: 42,
+    codexOriginator: "Codex Desktop",
+    profileId: "local",
+    headless: false,
+    turnId: "T1",
+  };
   const noop = () => {};
   beforeEach(() => {
     mock.timers.enable({ apis: ["setTimeout", "Date"] });
     theme = structuredClone(loader.loadTheme("clawd"));
-    sounds = []; visuals = [];
-    state = require("../src/state")({ theme, doNotDisturb: false, miniMode: false,
-      miniTransitioning: false, mouseOverPet: false, mouseStillSince: Date.now(), pendingPermissions: [],
-      playSound: name => sounds.push(name), sendToRenderer: (channel, value) => {
+    sounds = [];
+    visuals = [];
+    state = require("../src/state")({
+      theme,
+      doNotDisturb: false,
+      miniMode: false,
+      miniTransitioning: false,
+      mouseOverPet: false,
+      mouseStillSince: Date.now(),
+      pendingPermissions: [],
+      playSound: (name) => sounds.push(name),
+      sendToRenderer: (channel, value) => {
         if (channel === "state-change") visuals.push(value);
-      }, syncHitWin: noop, sendToHitWin: noop, miniPeekIn: noop, miniPeekOut: noop,
-      buildContextMenu: noop, buildTrayMenu: noop, resolvePermissionEntry: noop,
-      dismissPermissionsForDnd: noop, focusTerminalWindow: noop, processKill: () => true, t: key => key });
-    runtime = createRuntime({ getStateRuntime: () => state,
-      updateSession: (...args) => state.updateSession(...args), codexSubagentClassifier: {},
-      loadCodexAgent: () => ({ id: "codex" }), loadCodexLogMonitor: () => class {
-        constructor(_agent, callback) { monitor = callback; } start() {} stop() {}
-      } });
+      },
+      syncHitWin: noop,
+      sendToHitWin: noop,
+      miniPeekIn: noop,
+      miniPeekOut: noop,
+      buildContextMenu: noop,
+      buildTrayMenu: noop,
+      resolvePermissionEntry: noop,
+      dismissPermissionsForDnd: noop,
+      focusTerminalWindow: noop,
+      processKill: () => true,
+      t: (key) => key,
+    });
+    runtime = createRuntime({
+      getStateRuntime: () => state,
+      updateSession: (...args) => state.updateSession(...args),
+      codexSubagentClassifier: {},
+      loadCodexAgent: () => ({ id: "codex" }),
+      loadCodexLogMonitor: () =>
+        class {
+          constructor(_agent, callback) {
+            monitor = callback;
+          }
+          start() {}
+          stop() {}
+        },
+    });
   });
-  afterEach(() => { runtime.cleanup(); state.cleanup(); mock.restoreAll(); mock.timers.reset(); });
-  const send = (id, value, event, extra = {}) => state.updateSession(id, value, event, { ...opts, ...extra });
-  const official = (raw, value, event, extra = {}) => runtime.updateSessionFromServer(
-    makeSessionKey({ profileId: "local", rawSessionId: raw }), value, event,
-    { ...opts, hookSource: "codex-official", rawSessionId: raw, ...extra });
+  afterEach(() => {
+    runtime.cleanup();
+    state.cleanup();
+    mock.restoreAll();
+    mock.timers.reset();
+  });
+  const send = (id, value, event, extra = {}) =>
+    state.updateSession(id, value, event, { ...opts, ...extra });
+  const official = (raw, value, event, extra = {}) =>
+    runtime.updateSessionFromServer(
+      makeSessionKey({ profileId: "local", rawSessionId: raw }),
+      value,
+      event,
+      { ...opts, hookSource: "codex-official", rawSessionId: raw, ...extra }
+    );
 
   it("lets a peer's thinking win, then returns to the still-live compaction", () => {
     send("owner", "sweeping", "PreCompact");
@@ -47,7 +94,7 @@ describe("Codex compaction follow-up boundaries", () => {
     send("peer", "attention", "Stop", { agentId: "workbuddy" });
     mock.timers.tick(theme.timings.minDisplay.thinking + theme.timings.autoReturn.attention + 6000);
     assert.equal(state.getCurrentState(), "sweeping");
-    assert.equal(sounds.filter(s => s === "complete").length, 1);
+    assert.equal(sounds.filter((s) => s === "complete").length, 1);
   });
 
   it("preserves a queued carrying cue when the compaction completion is replayed", () => {
@@ -72,7 +119,7 @@ describe("Codex compaction follow-up boundaries", () => {
     assert.equal(state.getCurrentState(), "sweeping");
     mock.timers.tick(theme.timings.minDisplay.sweeping + theme.timings.autoReturn.sweeping);
     assert.equal(state.resolveDisplayState(), "idle");
-    assert.equal(sounds.filter(s => s === "complete").length, 1);
+    assert.equal(sounds.filter((s) => s === "complete").length, 1);
   });
 
   it("does not let the old owner's queued timeout release a recreated owner", () => {
@@ -103,15 +150,23 @@ describe("Codex compaction follow-up boundaries", () => {
       official(raw, "sweeping", "PreCompact");
       mock.timers.tick(6000);
       const before = sounds.length;
-      const beforeSession = structuredClone(state.sessions.get(makeSessionKey({ profileId: "local", rawSessionId: raw })));
+      const beforeSession = structuredClone(
+        state.sessions.get(makeSessionKey({ profileId: "local", rawSessionId: raw }))
+      );
       if (event.startsWith("event_msg:")) {
         runtime.startCodexLogMonitor();
         monitor(raw, "idle", event, { turnId: "T1", sourcePid: 42, recapOccurredAt: Date.now() });
       } else official(raw, "idle", event);
       assert.equal(state.resolveDisplayState(), "idle");
       assert.equal(sounds.length, before);
-      assert.equal(state.sessions.get(makeSessionKey({ profileId: "local", rawSessionId: raw })).state, "idle");
-      assert.deepEqual(state.sessions.get(makeSessionKey({ profileId: "local", rawSessionId: raw })), beforeSession);
+      assert.equal(
+        state.sessions.get(makeSessionKey({ profileId: "local", rawSessionId: raw })).state,
+        "idle"
+      );
+      assert.deepEqual(
+        state.sessions.get(makeSessionKey({ profileId: "local", rawSessionId: raw })),
+        beforeSession
+      );
     });
   }
 
@@ -121,7 +176,11 @@ describe("Codex compaction follow-up boundaries", () => {
     official(raw, "sweeping", "PreCompact");
     mock.timers.tick(6000);
     runtime.startCodexLogMonitor();
-    monitor(raw, "idle", "event_msg:task_complete", { turnId: "T1", sourcePid: 42, recapOccurredAt: Date.now() });
+    monitor(raw, "idle", "event_msg:task_complete", {
+      turnId: "T1",
+      sourcePid: 42,
+      recapOccurredAt: Date.now(),
+    });
     assert.equal(state.resolveDisplayState(), "idle");
     assert.deepEqual(sounds, []);
   });
@@ -135,11 +194,19 @@ describe("Codex compaction follow-up boundaries", () => {
     official(raw, "sweeping", "PreCompact");
     mock.timers.tick(6000);
     runtime.startCodexLogMonitor();
-    monitor(raw, "idle", "event_msg:task_complete", { turnId: "T1", sourcePid: 42, recapOccurredAt: oldTime });
+    monitor(raw, "idle", "event_msg:task_complete", {
+      turnId: "T1",
+      sourcePid: 42,
+      recapOccurredAt: oldTime,
+    });
     assert.equal(state.resolveDisplayState(), "sweeping");
     official(raw, "thinking", "UserPromptSubmit", { turnId: "T2" });
     official(raw, "sweeping", "PreCompact", { turnId: "T2" });
-    monitor(raw, "idle", "event_msg:turn_aborted", { turnId: "T1", sourcePid: 42, recapOccurredAt: Date.now() });
+    monitor(raw, "idle", "event_msg:turn_aborted", {
+      turnId: "T1",
+      sourcePid: 42,
+      recapOccurredAt: Date.now(),
+    });
     assert.equal(state.resolveDisplayState(), "sweeping");
   });
 
@@ -158,13 +225,21 @@ describe("Codex compaction follow-up boundaries", () => {
       official(raw, "sweeping", "PreCompact");
       mock.timers.tick(6000);
       runtime.startCodexLogMonitor();
-      const fromJsonl = () => monitor(raw, "sweeping", "event_msg:context_compacted", {
-        turnId: "T1", sourcePid: 42, recapOccurredAt: Date.now(),
-      });
+      const fromJsonl = () =>
+        monitor(raw, "sweeping", "event_msg:context_compacted", {
+          turnId: "T1",
+          sourcePid: 42,
+          recapOccurredAt: Date.now(),
+        });
       const fromOfficial = () => official(raw, "sweeping", "PostCompact");
       const before = visuals.length;
-      if (officialFirst) { fromOfficial(); fromJsonl(); }
-      else { fromJsonl(); fromOfficial(); }
+      if (officialFirst) {
+        fromOfficial();
+        fromJsonl();
+      } else {
+        fromJsonl();
+        fromOfficial();
+      }
       assert.deepEqual(visuals.slice(before), ["sweeping"]);
       mock.timers.tick(12000);
       assert.equal(state.resolveDisplayState(), "idle");
@@ -244,21 +319,37 @@ describe("Codex compaction follow-up boundaries", () => {
     send("completed", "sweeping", "PostCompact");
     const snapshot = JSON.stringify(state.buildSessionSnapshot());
     assert.doesNotMatch(snapshot, /codexCompaction|startedAt|turnId|\"T1\"/);
-    assert.doesNotMatch(JSON.stringify([...state.sessions.values()]), /codexCompaction|startedAt|turnId|\"T1\"/);
+    assert.doesNotMatch(
+      JSON.stringify([...state.sessions.values()]),
+      /codexCompaction|startedAt|turnId|\"T1\"/
+    );
   });
 
   it("keeps WSL marker-only compaction outside the local JSONL completion fallback", () => {
-    const raw = "codex:wsl-owner", sid = makeSessionKey({ profileId: "local", rawSessionId: raw });
-    official(raw, "thinking", "UserPromptSubmit", { wslDistro: "Ubuntu", sourcePid: null, agentPid: null });
-    official(raw, "sweeping", "PreCompact", { wslDistro: "Ubuntu", sourcePid: null, agentPid: null });
-    assert.equal(runtime.shouldSuppressCodexLogEvent(sid, "idle", "event_msg:task_complete", "T1", {
-      recapOccurredAt: Date.now(),
-    }), true);
+    const raw = "codex:wsl-owner",
+      sid = makeSessionKey({ profileId: "local", rawSessionId: raw });
+    official(raw, "thinking", "UserPromptSubmit", {
+      wslDistro: "Ubuntu",
+      sourcePid: null,
+      agentPid: null,
+    });
+    official(raw, "sweeping", "PreCompact", {
+      wslDistro: "Ubuntu",
+      sourcePid: null,
+      agentPid: null,
+    });
+    assert.equal(
+      runtime.shouldSuppressCodexLogEvent(sid, "idle", "event_msg:task_complete", "T1", {
+        recapOccurredAt: Date.now(),
+      }),
+      true
+    );
     assert.equal(state.hasCodexCompactionHold(sid), true);
   });
 
   it("a local duplicate terminal cannot release a WSL marker-only compaction", () => {
-    const raw = "codex:wsl-post-turn", sid = makeSessionKey({ profileId: "local", rawSessionId: raw });
+    const raw = "codex:wsl-post-turn",
+      sid = makeSessionKey({ profileId: "local", rawSessionId: raw });
     const wsl = { wslDistro: "Ubuntu", sourcePid: null, agentPid: null };
     official(raw, "thinking", "UserPromptSubmit", wsl);
     official(raw, "idle", "Stop", wsl);
@@ -267,11 +358,16 @@ describe("Codex compaction follow-up boundaries", () => {
     monitor(raw, "idle", "event_msg:task_complete", { turnId: "T1", recapOccurredAt: Date.now() });
     assert.equal(state.hasCodexCompactionHold(sid), true);
     official(raw, "idle", "Interrupt", wsl);
-    assert.equal(state.hasCodexCompactionHold(sid), false, "the owning official channel may still release it");
+    assert.equal(
+      state.hasCodexCompactionHold(sid),
+      false,
+      "the owning official channel may still release it"
+    );
   });
 
   it("Interrupt closes a tool-using turn without completion and rejects its late tails", () => {
-    const raw = "codex:interrupted-turn", sid = makeSessionKey({ profileId: "local", rawSessionId: raw });
+    const raw = "codex:interrupted-turn",
+      sid = makeSessionKey({ profileId: "local", rawSessionId: raw });
     official(raw, "thinking", "UserPromptSubmit");
     official(raw, "working", "PreToolUse");
     official(raw, "sweeping", "PreCompact");
@@ -288,9 +384,18 @@ describe("Codex compaction follow-up boundaries", () => {
 
   it("Interrupt retires only its official tool-use record before a later Stop", () => {
     const turns = new Map();
-    const resolve = (session, event, turn) => resolveCodexOfficialHookState({
-      agent_id: "codex", hook_source: "codex-official", session_id: session, event, turn_id: turn,
-    }, event === "PreToolUse" ? "working" : "idle", turns);
+    const resolve = (session, event, turn) =>
+      resolveCodexOfficialHookState(
+        {
+          agent_id: "codex",
+          hook_source: "codex-official",
+          session_id: session,
+          event,
+          turn_id: turn,
+        },
+        event === "PreToolUse" ? "working" : "idle",
+        turns
+      );
     resolve("owner", "PreToolUse", "T1");
     resolve("peer", "PreToolUse", "T1");
     assert.equal(resolve("owner", "Interrupt", "T1").state, "idle");
@@ -314,7 +419,10 @@ describe("Id-less compaction turn compatibility", () => {
       const fence = createFence();
       fence.observe({ sessionId: "s", event: "UserPromptSubmit", state: "thinking" });
       const before = fence.getSnapshot("s");
-      assert.equal(fence.observe({ sessionId: "s", event, state: "sweeping", turnId: "old" }).accept, false);
+      assert.equal(
+        fence.observe({ sessionId: "s", event, state: "sweeping", turnId: "old" }).accept,
+        false
+      );
       assert.deepEqual(fence.getSnapshot("s"), before);
     });
   }

@@ -137,14 +137,17 @@ function makeEligibility(autoTools = false, unattended = false) {
   });
 }
 
-function makeInteraction(intent, {
-  autoTools = false,
-  unattended = false,
-  allowDeny = false,
-  answerQuestions = false,
-  planFeedback = false,
-  nativeFallback = false,
-} = {}) {
+function makeInteraction(
+  intent,
+  {
+    autoTools = false,
+    unattended = false,
+    allowDeny = false,
+    answerQuestions = false,
+    planFeedback = false,
+    nativeFallback = false,
+  } = {}
+) {
   return Object.freeze({
     intent,
     automationEligibility: makeEligibility(autoTools, unattended),
@@ -158,9 +161,11 @@ function makeInteraction(intent, {
 }
 
 function isPassiveEventKind(eventKind) {
-  return eventKind === "notification"
-    || eventKind === "passive-notification"
-    || eventKind === "native-question";
+  return (
+    eventKind === "notification" ||
+    eventKind === "passive-notification" ||
+    eventKind === "native-question"
+  );
 }
 
 function isKnownPermissionAgent(agentId) {
@@ -185,9 +190,11 @@ function getDecisionToolKind(toolName) {
 
 function isNamespacedMcpTool(toolName) {
   const parts = toolName.split("__");
-  return parts.length >= 3
-    && parts[0].toLowerCase() === "mcp"
-    && parts.slice(1).every((part) => part.length > 0);
+  return (
+    parts.length >= 3 &&
+    parts[0].toLowerCase() === "mcp" &&
+    parts.slice(1).every((part) => part.length > 0)
+  );
 }
 
 // Codex's own connector requests also arrive as `mcp__<server>__<tool>`; they
@@ -202,8 +209,10 @@ function isCodexClaimableMcpTool(toolName) {
 
 function isTrustedClaudeCompatibleToolApproval(agentId, toolName) {
   if (agentId !== "claude-code" && agentId !== "qwen-code") return true;
-  return CLAUDE_COMPATIBLE_TOOL_APPROVAL_NAMES.has(toolName.toLowerCase())
-    || isNamespacedMcpTool(toolName);
+  return (
+    CLAUDE_COMPATIBLE_TOOL_APPROVAL_NAMES.has(toolName.toLowerCase()) ||
+    isNamespacedMcpTool(toolName)
+  );
 }
 
 /**
@@ -212,11 +221,7 @@ function isTrustedClaudeCompatibleToolApproval(agentId, toolName) {
  * Never pass through payload.interaction/capabilities/automationEligibility:
  * those fields are not part of the hook protocol and must not be user-controlled.
  */
-function classifyPermissionInteraction({
-  agentId,
-  eventKind = "permission",
-  toolName,
-} = {}) {
+function classifyPermissionInteraction({ agentId, eventKind = "permission", toolName } = {}) {
   const trustedAgentId = typeof agentId === "string" ? agentId : "";
   const trustedToolName = typeof toolName === "string" ? toolName.trim() : "";
 
@@ -230,7 +235,8 @@ function classifyPermissionInteraction({
   // A family permission named AskUserQuestion remains native-only.
   if (eventKind === "question" && isOpencodeFamily(trustedAgentId)) {
     return makeInteraction(INTERACTION_INTENT.HUMAN_QUESTION, {
-      answerQuestions: true, nativeFallback: true,
+      answerQuestions: true,
+      nativeFallback: true,
     });
   }
 
@@ -251,11 +257,9 @@ function classifyPermissionInteraction({
   // adapters may vary casing), so recognize only these reviewed aliases before
   // any generic tool/UNKNOWN compatibility path can automate them.
   const decisionToolKind = getDecisionToolKind(trustedToolName);
-  const isQuestion = decisionToolKind === DECISION_TOOL_KIND.ASK_USER_QUESTION
-    || (
-      decisionToolKind === DECISION_TOOL_KIND.CLARIFY
-      && trustedAgentId === "hermes"
-    );
+  const isQuestion =
+    decisionToolKind === DECISION_TOOL_KIND.ASK_USER_QUESTION ||
+    (decisionToolKind === DECISION_TOOL_KIND.CLARIFY && trustedAgentId === "hermes");
   if (isQuestion) {
     // ZCode 3.16.3 carries a real human-question protocol over this same
     // transport: the AskUserQuestion input schema has an optional `answers`
@@ -265,22 +269,16 @@ function classifyPermissionInteraction({
     // elicitation path implements. Manual answers only: zcode's tool taxonomy
     // is not automation-audited, so both automation modes stay off and the
     // unattended auto-answer never fires for zcode.
-    if (
-      decisionToolKind === DECISION_TOOL_KIND.ASK_USER_QUESTION
-      && trustedAgentId === "zcode"
-    ) {
+    if (decisionToolKind === DECISION_TOOL_KIND.ASK_USER_QUESTION && trustedAgentId === "zcode") {
       return makeInteraction(INTERACTION_INTENT.HUMAN_QUESTION, {
         answerQuestions: true,
         nativeFallback: true,
       });
     }
-    const canAnswerQuestions = (
-      decisionToolKind === DECISION_TOOL_KIND.ASK_USER_QUESTION
-      && (trustedAgentId === "claude-code" || trustedAgentId === "hermes")
-    ) || (
-      decisionToolKind === DECISION_TOOL_KIND.CLARIFY
-      && trustedAgentId === "hermes"
-    );
+    const canAnswerQuestions =
+      (decisionToolKind === DECISION_TOOL_KIND.ASK_USER_QUESTION &&
+        (trustedAgentId === "claude-code" || trustedAgentId === "hermes")) ||
+      (decisionToolKind === DECISION_TOOL_KIND.CLARIFY && trustedAgentId === "hermes");
     if (canAnswerQuestions) {
       return makeInteraction(INTERACTION_INTENT.HUMAN_QUESTION, {
         autoTools: true,
@@ -339,8 +337,8 @@ function classifyPermissionInteraction({
   }
 
   if (
-    isKnownPermissionAgent(trustedAgentId)
-    && isTrustedClaudeCompatibleToolApproval(trustedAgentId, trustedToolName)
+    isKnownPermissionAgent(trustedAgentId) &&
+    isTrustedClaudeCompatibleToolApproval(trustedAgentId, trustedToolName)
   ) {
     return makeInteraction(INTERACTION_INTENT.TOOL_APPROVAL, {
       autoTools: true,
@@ -374,11 +372,13 @@ function isValidInteraction(interaction) {
   if (!Object.values(INTERACTION_INTENT).includes(interaction.intent)) return false;
   const eligibility = interaction.automationEligibility;
   if (!eligibility || typeof eligibility !== "object") return false;
-  if (typeof eligibility.autoTools !== "boolean" || typeof eligibility.unattended !== "boolean") return false;
+  if (typeof eligibility.autoTools !== "boolean" || typeof eligibility.unattended !== "boolean")
+    return false;
   const capabilities = interaction.capabilities;
   if (!capabilities || typeof capabilities !== "object") return false;
-  return ["allowDeny", "answerQuestions", "planFeedback", "nativeFallback"]
-    .every((key) => typeof capabilities[key] === "boolean");
+  return ["allowDeny", "answerQuestions", "planFeedback", "nativeFallback"].every(
+    (key) => typeof capabilities[key] === "boolean"
+  );
 }
 
 /**
@@ -401,20 +401,17 @@ function evaluatePermissionAutomation({ mode, interaction, reminderHold, reviewH
     return AUTOMATION_ACTION.DEFER;
   }
 
-  const eligibility = mode === PERMISSION_AUTOMATION_MODE.AUTO_TOOLS
-    ? interaction.automationEligibility.autoTools
-    : interaction.automationEligibility.unattended;
+  const eligibility =
+    mode === PERMISSION_AUTOMATION_MODE.AUTO_TOOLS
+      ? interaction.automationEligibility.autoTools
+      : interaction.automationEligibility.unattended;
   if (!eligibility) return AUTOMATION_ACTION.DEFER;
 
   if (
-    (
-      interaction.intent === INTERACTION_INTENT.TOOL_APPROVAL
-      || (
-        mode === PERMISSION_AUTOMATION_MODE.UNATTENDED
-        && interaction.intent === INTERACTION_INTENT.UNKNOWN
-      )
-    )
-    && interaction.capabilities.allowDeny
+    (interaction.intent === INTERACTION_INTENT.TOOL_APPROVAL ||
+      (mode === PERMISSION_AUTOMATION_MODE.UNATTENDED &&
+        interaction.intent === INTERACTION_INTENT.UNKNOWN)) &&
+    interaction.capabilities.allowDeny
   ) {
     // The one place either hold applies: an ordinary tool request that
     // automation would have allowed by itself.
@@ -424,17 +421,17 @@ function evaluatePermissionAutomation({ mode, interaction, reminderHold, reviewH
   }
 
   if (
-    mode === PERMISSION_AUTOMATION_MODE.UNATTENDED
-    && interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-    && interaction.capabilities.answerQuestions
+    mode === PERMISSION_AUTOMATION_MODE.UNATTENDED &&
+    interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION &&
+    interaction.capabilities.answerQuestions
   ) {
     return AUTOMATION_ACTION.AUTO_ANSWER;
   }
 
   if (
-    mode === PERMISSION_AUTOMATION_MODE.UNATTENDED
-    && interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-    && interaction.capabilities.allowDeny
+    mode === PERMISSION_AUTOMATION_MODE.UNATTENDED &&
+    interaction.intent === INTERACTION_INTENT.PLAN_REVIEW &&
+    interaction.capabilities.allowDeny
   ) {
     return AUTOMATION_ACTION.AUTO_ALLOW;
   }
@@ -443,11 +440,11 @@ function evaluatePermissionAutomation({ mode, interaction, reminderHold, reviewH
 }
 
 function isDecisionInteraction(interaction) {
-  return isValidInteraction(interaction)
-    && (
-      interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION
-      || interaction.intent === INTERACTION_INTENT.PLAN_REVIEW
-    );
+  return (
+    isValidInteraction(interaction) &&
+    (interaction.intent === INTERACTION_INTENT.HUMAN_QUESTION ||
+      interaction.intent === INTERACTION_INTENT.PLAN_REVIEW)
+  );
 }
 
 module.exports = {

@@ -108,10 +108,20 @@ describe("QoderWork hook installer", () => {
 
   it("is idempotent on second run", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQoderWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerQoderWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     const before = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerQoderWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    const result = registerQoderWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -120,10 +130,18 @@ describe("QoderWork hook installer", () => {
   });
 
   it("preserves third-party hooks", () => {
-    const thirdParty = { matcher: "*", hooks: [{ type: "command", command: "other-tool --flag", name: "other" }] };
+    const thirdParty = {
+      matcher: "*",
+      hooks: [{ type: "command", command: "other-tool --flag", name: "other" }],
+    };
     const settingsPath = makeTempSettingsFile({ hooks: { SessionStart: [thirdParty] } });
 
-    registerQoderWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerQoderWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.hooks.SessionStart.length, 2);
@@ -136,7 +154,12 @@ describe("QoderWork hook installer", () => {
       hooks: { Stop: [{ matcher: "*", command: 'node "/old/path/qoderwork-hook.js" "Stop"' }] },
     });
 
-    const result = registerQoderWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    const result = registerQoderWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
     assert.ok(result.updated >= 1);
 
     const stop = readJson(settingsPath).hooks.Stop;
@@ -151,7 +174,12 @@ describe("QoderWork hook installer", () => {
       hooksConfig: { disabled: ['node "/x/qoderwork-hook.js" "Stop"', "user-hook"] },
     });
 
-    registerQoderWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "linux" });
+    registerQoderWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "linux",
+    });
 
     const disabled = readJson(settingsPath).hooksConfig.disabled;
     assert.ok(disabled.includes("clawd"));
@@ -162,7 +190,11 @@ describe("QoderWork hook installer", () => {
   it("skips when ~/.qoderwork/ does not exist", () => {
     const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-qoderwork-home-"));
     tempDirs.push(fakeHome);
-    const result = registerQoderWorkHooks({ silent: true, nodeBin: "/usr/local/bin/node", homeDir: fakeHome });
+    const result = registerQoderWorkHooks({
+      silent: true,
+      nodeBin: "/usr/local/bin/node",
+      homeDir: fakeHome,
+    });
 
     assert.deepStrictEqual(result, { added: 0, skipped: 0, updated: 0 });
     assert.strictEqual(fs.existsSync(path.join(fakeHome, ".qoderwork", "settings.json")), false);
@@ -170,7 +202,12 @@ describe("QoderWork hook installer", () => {
 
   it("uninstall removes only clawd entries and keeps third-party", () => {
     const settingsPath = makeTempSettingsFile({});
-    registerQoderWorkHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node", platform: "win32" });
+    registerQoderWorkHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+      platform: "win32",
+    });
 
     let settings = readJson(settingsPath);
     settings.hooks.SessionStart.unshift({
@@ -207,10 +244,12 @@ describe("QoderWork hook installer", () => {
     const legacy = buildWindowsEncodedNodeHookCommand(
       "C:\\Program Files\\nodejs\\node.exe",
       "D:/app/hooks/qoderwork-hook.js",
-      ["Stop"],
+      ["Stop"]
     );
     const settingsPath = makeTempSettingsFile({
-      hooks: { Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: legacy }] }] },
+      hooks: {
+        Stop: [{ matcher: "*", hooks: [{ name: "clawd", type: "command", command: legacy }] }],
+      },
     });
 
     const result = registerQoderWorkHooks({

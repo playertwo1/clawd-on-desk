@@ -95,6 +95,7 @@ function normalizePermissionReviewTimeoutMs(value) {
 function sanitizeReviewNote(text) {
   if (typeof text !== "string") return null;
   const cleaned = text
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u0008\u000B-\u001F\u007F]/g, " ")
     .replace(/[\r\n]+/g, " ")
     .trim();
@@ -146,7 +147,9 @@ function terminateReviewChild(child) {
         if (killer && typeof killer.on === "function") killer.on("error", () => {});
       } catch {}
     }
-    try { child.kill(); } catch {}
+    try {
+      child.kill();
+    } catch {}
     return;
   }
   // POSIX: the child was spawned detached, so it leads its own process group.
@@ -158,7 +161,9 @@ function terminateReviewChild(child) {
       return;
     } catch {}
   }
-  try { child.kill("SIGKILL"); } catch {}
+  try {
+    child.kill("SIGKILL");
+  } catch {}
 }
 
 function cancelledReviewResult(reason) {
@@ -259,7 +264,9 @@ function runPermissionReviewCommand(options = {}) {
       if (timer) clearTimeout(timer);
       timer = null;
       if (signal && abortListener) {
-        try { signal.removeEventListener("abort", abortListener); } catch {}
+        try {
+          signal.removeEventListener("abort", abortListener);
+        } catch {}
       }
       activeReviews.delete(entry);
       resolve(result);
@@ -326,7 +333,7 @@ function runPermissionReviewCommand(options = {}) {
       });
     });
 
-    child.on("close", (code, signal) => {
+    child.on("close", (code, exitSignal) => {
       if (timedOut || settled) return;
       stdout += stdoutDecoder.end();
       if (code === 0) {
@@ -365,7 +372,7 @@ function runPermissionReviewCommand(options = {}) {
         exitCode: typeof code === "number" ? code : null,
         note: lastNonEmptyLine(stdout),
         warning: false,
-        signal: signal || null,
+        signal: exitSignal || null,
       });
     });
 

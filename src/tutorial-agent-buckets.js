@@ -74,7 +74,11 @@ function bucketAgentsForTutorial({
       buckets.active.push(item);
     } else if (integrationInstalled && explicitlyMissing && !cleanupExempt) {
       buckets.cleanup.push(item);
-    } else if (!integrationInstalled && detected && (confidence === "high" || confidence === "medium")) {
+    } else if (
+      !integrationInstalled &&
+      detected &&
+      (confidence === "high" || confidence === "medium")
+    ) {
       buckets.install.push(item);
     }
   }

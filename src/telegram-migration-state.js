@@ -73,17 +73,19 @@ function normalizePrefs(prefs) {
   return {
     prefs: {
       transport: transportValid ? prefs.transport : "off",
-      nativeVerifiedAt: Number.isFinite(prefs.nativeVerifiedAt) && prefs.nativeVerifiedAt > 0
-        ? prefs.nativeVerifiedAt
-        : null,
+      nativeVerifiedAt:
+        Number.isFinite(prefs.nativeVerifiedAt) && prefs.nativeVerifiedAt > 0
+          ? prefs.nativeVerifiedAt
+          : null,
       legacyEnabled: typeof prefs.legacyEnabled === "boolean" ? prefs.legacyEnabled : null,
       migration: {
         importedAt: Number.isFinite(prefs.migration && prefs.migration.importedAt)
           ? prefs.migration.importedAt
           : null,
-        importError: typeof (prefs.migration && prefs.migration.importError) === "string"
-          ? prefs.migration.importError
-          : null,
+        importError:
+          typeof (prefs.migration && prefs.migration.importError) === "string"
+            ? prefs.migration.importError
+            : null,
       },
     },
     normalized: !transportValid,
@@ -104,13 +106,16 @@ function effect(type, payload) {
   return payload === undefined ? { type } : { type, payload };
 }
 
-function result(state, {
-  sideEffects = [],
-  prefsPatch = null,
-  errorCode = null,
-  diagnosticCode = null,
-  testOrigin = null,
-} = {}) {
+function result(
+  state,
+  {
+    sideEffects = [],
+    prefsPatch = null,
+    errorCode = null,
+    diagnosticCode = null,
+    testOrigin = null,
+  } = {}
+) {
   const out = { state, sideEffects, errorCode };
   if (prefsPatch) out.prefsPatch = prefsPatch;
   if (diagnosticCode) out.diagnosticCode = diagnosticCode;
@@ -163,20 +168,20 @@ function computeInitial({ prefs, files }) {
   }
 
   if (!normalized.normalized && p.transport === "legacy") {
-    return result(
-      f.nativeConfigComplete ? STATES.NATIVE_MIGRATION_REQUIRED : STATES.NEEDS_SETUP,
-      { diagnosticCode, testOrigin: TEST_ORIGINS.LEGACY },
-    );
+    return result(f.nativeConfigComplete ? STATES.NATIVE_MIGRATION_REQUIRED : STATES.NEEDS_SETUP, {
+      diagnosticCode,
+      testOrigin: TEST_ORIGINS.LEGACY,
+    });
   }
 
   // Missing/invalid transport is legacy only when the old enable intent is
   // explicit. main.js mirrors the v0.8 tgApproval.enabled bit into this field
   // when the historical tgMigration object did not carry it.
   if (p.legacyEnabled === true) {
-    return result(
-      f.nativeConfigComplete ? STATES.NATIVE_MIGRATION_REQUIRED : STATES.NEEDS_SETUP,
-      { diagnosticCode, testOrigin: TEST_ORIGINS.LEGACY },
-    );
+    return result(f.nativeConfigComplete ? STATES.NATIVE_MIGRATION_REQUIRED : STATES.NEEDS_SETUP, {
+      diagnosticCode,
+      testOrigin: TEST_ORIGINS.LEGACY,
+    });
   }
   return result(STATES.IDLE, { diagnosticCode, testOrigin: TEST_ORIGINS.IDLE });
 }
@@ -214,14 +219,9 @@ function applyEvent({ state, prefs, files, testOrigin }, event) {
       return result(state, { errorCode: ERROR_CODES.ILLEGAL_TRANSITION });
     }
     if (!f.nativeConfigComplete) return incompleteResult();
-    const origin = state === STATES.IDLE
-      ? TEST_ORIGINS.IDLE
-      : (testOrigin || originForPrefs(prefs));
+    const origin = state === STATES.IDLE ? TEST_ORIGINS.IDLE : testOrigin || originForPrefs(prefs);
     return result(STATES.TESTING_NATIVE, {
-      sideEffects: [
-        effect(SIDE_EFFECTS.START_NATIVE_POLLER),
-        effect(SIDE_EFFECTS.SEND_TEST_CARD),
-      ],
+      sideEffects: [effect(SIDE_EFFECTS.START_NATIVE_POLLER), effect(SIDE_EFFECTS.SEND_TEST_CARD)],
       testOrigin: origin,
     });
   }
@@ -243,13 +243,10 @@ function applyEvent({ state, prefs, files, testOrigin }, event) {
       return result(state, { errorCode: ERROR_CODES.ILLEGAL_TRANSITION });
     }
     const origin = testOrigin || originForPrefs(prefs);
-    return result(
-      origin === TEST_ORIGINS.IDLE ? STATES.IDLE : STATES.NATIVE_MIGRATION_REQUIRED,
-      {
-        sideEffects: [effect(SIDE_EFFECTS.STOP_NATIVE_POLLER)],
-        testOrigin: origin,
-      },
-    );
+    return result(origin === TEST_ORIGINS.IDLE ? STATES.IDLE : STATES.NATIVE_MIGRATION_REQUIRED, {
+      sideEffects: [effect(SIDE_EFFECTS.STOP_NATIVE_POLLER)],
+      testOrigin: origin,
+    });
   }
 
   return result(state, { errorCode: ERROR_CODES.ILLEGAL_TRANSITION });
@@ -259,7 +256,8 @@ function checkInvariants({ sideEffects } = {}) {
   const violations = [];
   const known = new Set(Object.values(SIDE_EFFECTS));
   for (const entry of Array.isArray(sideEffects) ? sideEffects : []) {
-    if (!entry || !known.has(entry.type)) violations.push(`unknown side effect: ${entry && entry.type}`);
+    if (!entry || !known.has(entry.type))
+      violations.push(`unknown side effect: ${entry && entry.type}`);
   }
   return violations;
 }

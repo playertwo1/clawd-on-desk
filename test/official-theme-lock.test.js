@@ -6,7 +6,11 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-const { commandRegistry, updateRegistry, buildThemeScopedPrefsCommit } = require("../src/settings-actions");
+const {
+  commandRegistry,
+  updateRegistry,
+  buildThemeScopedPrefsCommit,
+} = require("../src/settings-actions");
 const { createSettingsController } = require("../src/settings-controller");
 
 let tmp;
@@ -23,8 +27,17 @@ function sleep(ms) {
 
 describe("theme domain lock", () => {
   it("keeps selection, removal and official commit/uninstall in one lock domain", () => {
-    for (const name of ["setThemeSelection", "removeTheme", "officialTheme.commitInstall", "officialTheme.uninstall"]) {
-      assert.strictEqual(commandRegistry[name] && commandRegistry[name].lockKey, "theme", `${name} lockKey`);
+    for (const name of [
+      "setThemeSelection",
+      "removeTheme",
+      "officialTheme.commitInstall",
+      "officialTheme.uninstall",
+    ]) {
+      assert.strictEqual(
+        commandRegistry[name] && commandRegistry[name].lockKey,
+        "theme",
+        `${name} lockKey`
+      );
     }
     assert.strictEqual(updateRegistry.theme.lockKey, "theme");
   });
@@ -32,16 +45,22 @@ describe("theme domain lock", () => {
   it("serializes commands that share the theme lock", async () => {
     const order = [];
     const commands = {
-      first: Object.assign(async () => {
-        order.push("first-start");
-        await sleep(25);
-        order.push("first-end");
-        return { status: "ok" };
-      }, { lockKey: "theme" }),
-      second: Object.assign(async () => {
-        order.push("second");
-        return { status: "ok" };
-      }, { lockKey: "theme" }),
+      first: Object.assign(
+        async () => {
+          order.push("first-start");
+          await sleep(25);
+          order.push("first-end");
+          return { status: "ok" };
+        },
+        { lockKey: "theme" }
+      ),
+      second: Object.assign(
+        async () => {
+          order.push("second");
+          return { status: "ok" };
+        },
+        { lockKey: "theme" }
+      ),
     };
     const controller = createSettingsController({
       prefsPath: path.join(tmp, "prefs.json"),

@@ -18,7 +18,14 @@ const NOTICE_PRIORITY = Object.freeze({
   "manual-command": 2,
   "first-install": 3,
 });
-const FAILURE_PATH_KEYS = ["residuePath", "referencePath", "lockPath", "repairPath", "healthReason", "cleanupReason"];
+const FAILURE_PATH_KEYS = [
+  "residuePath",
+  "referencePath",
+  "lockPath",
+  "repairPath",
+  "healthReason",
+  "cleanupReason",
+];
 
 function noticesPath(managedRoot, profile) {
   return path.join(managedRoot, `notices-${profile}.json`);
@@ -26,11 +33,11 @@ function noticesPath(managedRoot, profile) {
 
 function isValidNoticeFile(parsed) {
   return !!(
-    parsed
-    && typeof parsed === "object"
-    && parsed.owner === NOTICE_OWNER
-    && parsed.schemaVersion === NOTICE_SCHEMA_VERSION
-    && Array.isArray(parsed.notices)
+    parsed &&
+    typeof parsed === "object" &&
+    parsed.owner === NOTICE_OWNER &&
+    parsed.schemaVersion === NOTICE_SCHEMA_VERSION &&
+    Array.isArray(parsed.notices)
   );
 }
 
@@ -137,7 +144,7 @@ async function readDshNotices(managedRoot, profile, deps = {}) {
   }
   let parsed;
   try {
-    parsed = JSON.parse(raw.charCodeAt(0) === 0xFEFF ? raw.slice(1) : raw);
+    parsed = JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw);
   } catch {
     return { notices: [], sequence: 0, error: `notices-invalid:${filePath}` };
   }
@@ -146,7 +153,10 @@ async function readDshNotices(managedRoot, profile, deps = {}) {
   }
   return {
     notices: sortNotices(parsed.notices),
-    sequence: Number.isInteger(parsed.failedSequence) && parsed.failedSequence >= 0 ? parsed.failedSequence : 0,
+    sequence:
+      Number.isInteger(parsed.failedSequence) && parsed.failedSequence >= 0
+        ? parsed.failedSequence
+        : 0,
     error: null,
   };
 }
@@ -171,8 +181,10 @@ async function writeDshNotices(managedRoot, profile, notices, sequence, deps = {
     await mkdir(path.dirname(filePath), { recursive: true });
     await writeFile(tempPath, `${JSON.stringify(body, null, 2)}\n`, { mode: 0o600 });
     await rename(tempPath, filePath);
-  } catch (err) {
-    try { await fsp.rm(tempPath, { force: true }); } catch {}
+  } catch (_err) {
+    try {
+      await fsp.rm(tempPath, { force: true });
+    } catch {}
     return { notices: existing.notices, error: `notices-write-failed:${filePath}` };
   }
   return { notices: sortNotices(notices), error: null };
@@ -250,7 +262,8 @@ async function applyDshNoticeOutcome(managedRoot, profile, outcome = {}, deps = 
     // The plugin is still registered. Old manual commands are add commands --
     // the opposite of what the user now wants -- so drop them first.
     notices = notices.filter((notice) => notice.kind !== "manual-command");
-    if (outcome.failure) ({ notices, sequence } = upsertFailedNotice(notices, sequence, profile, outcome));
+    if (outcome.failure)
+      ({ notices, sequence } = upsertFailedNotice(notices, sequence, profile, outcome));
     if (hasManualCommand(outcome)) notices = putManualNotice(notices, profile, outcome);
     return commitDshNotices(managedRoot, profile, notices, sequence, before, deps);
   }

@@ -81,7 +81,8 @@ function makeZip(entries) {
     const method = entry.method == null ? 0 : entry.method;
     const flags = entry.flags == null ? 0x0800 : entry.flags;
     const compressed = method === 8 ? zlib.deflateRawSync(raw) : raw;
-    const declaredUncompressedSize = entry.uncompressedSize == null ? raw.length : entry.uncompressedSize;
+    const declaredUncompressedSize =
+      entry.uncompressedSize == null ? raw.length : entry.uncompressedSize;
 
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
@@ -250,27 +251,35 @@ function createHarness(overrides = {}) {
     platform: overrides.platform,
     refreshDshDesktopDiscovery: overrides.refreshDshDesktopDiscovery,
     refreshWslDetection: overrides.refreshWslDetection,
-    checkForUpdates: overrides.checkForUpdates || ((manual) => {
-      calls.push(["checkForUpdates", manual]);
-      return { state: "up-to-date", version: "1.2.3" };
-    }),
+    checkForUpdates:
+      overrides.checkForUpdates ||
+      ((manual) => {
+        calls.push(["checkForUpdates", manual]);
+        return { state: "up-to-date", version: "1.2.3" };
+      }),
     getUpdateCheckSnapshot: overrides.getUpdateCheckSnapshot || (() => ({ state: "idle" })),
     clearUpdateError: overrides.clearUpdateError || (() => ({ state: "idle" })),
-    copyUpdateError: overrides.copyUpdateError || ((text) => {
-      calls.push(["copyUpdateError", text]);
-      return { status: "ok" };
-    }),
-    showTutorial: overrides.showTutorial || (() => {
-      calls.push(["showTutorial"]);
-      return { status: "ok" };
-    }),
+    copyUpdateError:
+      overrides.copyUpdateError ||
+      ((text) => {
+        calls.push(["copyUpdateError", text]);
+        return { status: "ok" };
+      }),
+    showTutorial:
+      overrides.showTutorial ||
+      (() => {
+        calls.push(["showTutorial"]);
+        return { status: "ok" };
+      }),
     aboutHeroSvgPath: overrides.aboutHeroSvgPath || path.join(__dirname, "missing-about-hero.svg"),
     getLanWsServer: overrides.getLanWsServer || (() => null),
     now: overrides.now || (() => 12345),
-    saveFeishuApproverByEmail: overrides.saveFeishuApproverByEmail || (async ({ email, signal }) => {
-      calls.push(["saveFeishuApproverByEmail", email, signal]);
-      return { status: "ok" };
-    }),
+    saveFeishuApproverByEmail:
+      overrides.saveFeishuApproverByEmail ||
+      (async ({ email, signal }) => {
+        calls.push(["saveFeishuApproverByEmail", email, signal]);
+        return { status: "ok" };
+      }),
   });
   return { ipcMain, runtime, calls, activeTheme, settingsWindow };
 }
@@ -285,11 +294,26 @@ test("Kimi quota IPC is trusted-window-only and bypasses generic settings comman
   const runtimeCalls = [];
   const kimiQuotaRuntime = {
     getStatus: () => ({ status: "ok", configured: false, mode: "manual-only" }),
-    connect: async (apiKey) => { runtimeCalls.push(["connect", apiKey]); return { status: "ok" }; },
-    refresh: async () => { runtimeCalls.push(["refresh"]); return { status: "ok" }; },
-    reconnect: async () => { runtimeCalls.push(["reconnect"]); return { status: "ok" }; },
-    disconnect: async () => { runtimeCalls.push(["disconnect"]); return { status: "ok" }; },
-    forget: async () => { runtimeCalls.push(["forget"]); return { status: "ok" }; },
+    connect: async (apiKey) => {
+      runtimeCalls.push(["connect", apiKey]);
+      return { status: "ok" };
+    },
+    refresh: async () => {
+      runtimeCalls.push(["refresh"]);
+      return { status: "ok" };
+    },
+    reconnect: async () => {
+      runtimeCalls.push(["reconnect"]);
+      return { status: "ok" };
+    },
+    disconnect: async () => {
+      runtimeCalls.push(["disconnect"]);
+      return { status: "ok" };
+    },
+    forget: async () => {
+      runtimeCalls.push(["forget"]);
+      return { status: "ok" };
+    },
   };
   const harness = createHarness({ kimiQuotaRuntime });
   assert.deepStrictEqual(await harness.ipcMain.invoke("settings:kimi-quota-status"), {
@@ -312,17 +336,20 @@ test("Kimi quota IPC is trusted-window-only and bypasses generic settings comman
     ["disconnect"],
     ["forget"],
   ]);
-  assert.equal(harness.calls.some((call) => JSON.stringify(call).includes("sk-secret")), false);
+  assert.equal(
+    harness.calls.some((call) => JSON.stringify(call).includes("sk-secret")),
+    false
+  );
 
   harness.ipcMain.invokeEvent = { sender: {}, senderFrame: null };
   assert.deepStrictEqual(
     await harness.ipcMain.invoke("settings:kimi-quota-connect", { apiKey: "sk-secret" }),
     { status: "error", message: "untrusted settings sender" }
   );
-  assert.deepStrictEqual(
-    await harness.ipcMain.invoke("settings:kimi-quota-reconnect"),
-    { status: "error", message: "untrusted settings sender" }
-  );
+  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:kimi-quota-reconnect"), {
+    status: "error",
+    message: "untrusted settings sender",
+  });
   assert.equal(runtimeCalls.length, 5);
 });
 
@@ -330,20 +357,37 @@ test("DeepSeek balance IPC is trusted-window-only and bypasses generic settings 
   const runtimeCalls = [];
   const deepseekBalanceRuntime = {
     getStatus: () => ({ status: "ok", configured: false, mode: "periodic" }),
-    connect: async (apiKey) => { runtimeCalls.push(["connect", apiKey]); return { status: "ok" }; },
-    refresh: async () => { runtimeCalls.push(["refresh"]); return { status: "ok" }; },
-    reconnect: async () => { runtimeCalls.push(["reconnect"]); return { status: "ok" }; },
-    disconnect: async () => { runtimeCalls.push(["disconnect"]); return { status: "ok" }; },
-    forget: async () => { runtimeCalls.push(["forget"]); return { status: "ok" }; },
+    connect: async (apiKey) => {
+      runtimeCalls.push(["connect", apiKey]);
+      return { status: "ok" };
+    },
+    refresh: async () => {
+      runtimeCalls.push(["refresh"]);
+      return { status: "ok" };
+    },
+    reconnect: async () => {
+      runtimeCalls.push(["reconnect"]);
+      return { status: "ok" };
+    },
+    disconnect: async () => {
+      runtimeCalls.push(["disconnect"]);
+      return { status: "ok" };
+    },
+    forget: async () => {
+      runtimeCalls.push(["forget"]);
+      return { status: "ok" };
+    },
   };
   const harness = createHarness({ deepseekBalanceRuntime });
   const generic = await harness.ipcMain.invoke("settings:command", {
-    action: "setDeepseekBalanceCollectionEnabled", payload: { enabled: true },
+    action: "setDeepseekBalanceCollectionEnabled",
+    payload: { enabled: true },
   });
   assert.strictEqual(generic.status, "error");
   assert.match(generic.message, /internal/);
   const kimi = await harness.ipcMain.invoke("settings:command", {
-    action: "setKimiQuotaCollectionEnabled", payload: { enabled: true },
+    action: "setKimiQuotaCollectionEnabled",
+    payload: { enabled: true },
   });
   assert.strictEqual(kimi.status, "error");
   assert.match(kimi.message, /internal/);
@@ -365,17 +409,20 @@ test("DeepSeek balance IPC is trusted-window-only and bypasses generic settings 
     ["disconnect"],
     ["forget"],
   ]);
-  assert.equal(harness.calls.some((call) => JSON.stringify(call).includes("sk-secret")), false);
+  assert.equal(
+    harness.calls.some((call) => JSON.stringify(call).includes("sk-secret")),
+    false
+  );
 
   harness.ipcMain.invokeEvent = { sender: {}, senderFrame: null };
   assert.deepStrictEqual(
     await harness.ipcMain.invoke("settings:deepseek-balance-connect", { apiKey: "sk-secret" }),
     { status: "error", message: "untrusted settings sender" }
   );
-  assert.deepStrictEqual(
-    await harness.ipcMain.invoke("settings:deepseek-balance-reconnect"),
-    { status: "error", message: "untrusted settings sender" }
-  );
+  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:deepseek-balance-reconnect"), {
+    status: "error",
+    message: "untrusted settings sender",
+  });
   assert.equal(runtimeCalls.length, 4);
 });
 
@@ -466,40 +513,63 @@ test("settings IPC reads, selects, and clears the shared roam fence", async () =
   const harness = createHarness({
     getLang: () => "zh",
     roamFenceSettings: {
-      getStatus: async () => { calls.push(["get"]); return initial; },
-      saveFence: async (fence) => { calls.push(["save", fence]); return { status: "ok", active: true, fence }; },
-      clearFence: async () => { calls.push(["clear"]); return { status: "ok", active: false, fence: null }; },
+      getStatus: async () => {
+        calls.push(["get"]);
+        return initial;
+      },
+      saveFence: async (fence) => {
+        calls.push(["save", fence]);
+        return { status: "ok", active: true, fence };
+      },
+      clearFence: async () => {
+        calls.push(["clear"]);
+        return { status: "ok", active: false, fence: null };
+      },
     },
     roamFencePicker: {
-      selectArea: async (payload) => { calls.push(["pick", payload]); return { status: "ok", fence: selected }; },
+      selectArea: async (payload) => {
+        calls.push(["pick", payload]);
+        return { status: "ok", fence: selected };
+      },
     },
   });
 
   assert.deepStrictEqual(await harness.ipcMain.invoke("settings:get-roam-fence"), initial);
   assert.deepStrictEqual(await harness.ipcMain.invoke("settings:select-roam-fence"), {
-    status: "ok", active: true, fence: selected,
+    status: "ok",
+    active: true,
+    fence: selected,
   });
   assert.deepStrictEqual(await harness.ipcMain.invoke("settings:clear-roam-fence"), {
-    status: "ok", active: false, fence: null,
+    status: "ok",
+    active: false,
+    fence: null,
   });
-  assert.deepStrictEqual(calls, [
-    ["get"],
-    ["pick", { lang: "zh" }],
-    ["save", selected],
-    ["clear"],
-  ]);
+  assert.deepStrictEqual(calls, [["get"], ["pick", { lang: "zh" }], ["save", selected], ["clear"]]);
 });
 
 test("roam fence IPC rejects external senders, subframes, and a navigated Settings frame", async () => {
   const calls = [];
   const harness = createHarness({
     roamFenceSettings: {
-      getStatus: async () => { calls.push("get"); return { status: "ok" }; },
-      saveFence: async () => { calls.push("save"); return { status: "ok" }; },
-      clearFence: async () => { calls.push("clear"); return { status: "ok" }; },
+      getStatus: async () => {
+        calls.push("get");
+        return { status: "ok" };
+      },
+      saveFence: async () => {
+        calls.push("save");
+        return { status: "ok" };
+      },
+      clearFence: async () => {
+        calls.push("clear");
+        return { status: "ok" };
+      },
     },
     roamFencePicker: {
-      selectArea: async () => { calls.push("pick"); return { status: "cancel" }; },
+      selectArea: async () => {
+        calls.push("pick");
+        return { status: "cancel" };
+      },
     },
   });
   const contents = harness.settingsWindow.webContents;
@@ -561,10 +631,11 @@ test("Feishu email save bypasses the controller and exposes only one final IPC r
   });
 
   const trustedEvent = harness.ipcMain.invokeEvent;
-  const invokeSave = () => harness.ipcMain.invoke("settings:command", {
-    action: "feishuApproval.saveApproverByEmail",
-    payload: { email: "foreign@example.com" },
-  });
+  const invokeSave = () =>
+    harness.ipcMain.invoke("settings:command", {
+      action: "feishuApproval.saveApproverByEmail",
+      payload: { email: "foreign@example.com" },
+    });
   for (const invokeEvent of [
     { sender: {}, senderFrame: null },
     { sender: trustedEvent.sender, senderFrame: { url: trustedEvent.senderFrame.url } },
@@ -628,7 +699,10 @@ test("Feishu email lookup B immediately supersedes A without controller serializ
   });
   await Promise.resolve();
 
-  assert.deepStrictEqual(operations.map((item) => item.email), ["a@example.com", "b@example.com"]);
+  assert.deepStrictEqual(
+    operations.map((item) => item.email),
+    ["a@example.com", "b@example.com"]
+  );
   assert.equal(operations[0].signal.aborted, true);
   assert.equal(operations[1].signal.aborted, false);
 
@@ -673,7 +747,9 @@ test("Feishu lookup cancel is sender-bound and resolves the pending save as canc
     saveFeishuApproverByEmail: ({ signal }) => {
       capturedSignal = signal;
       return new Promise((resolve) => {
-        signal.addEventListener("abort", () => resolve({ status: "ok", approverId: "ou_late" }), { once: true });
+        signal.addEventListener("abort", () => resolve({ status: "ok", approverId: "ou_late" }), {
+          once: true,
+        });
       });
     },
   });
@@ -686,15 +762,21 @@ test("Feishu lookup cancel is sender-bound and resolves the pending save as canc
   const contents = harness.settingsWindow.webContents;
   const frame = contents.mainFrame;
   harness.ipcMain.invokeEvent = { sender: {}, senderFrame: null };
-  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:command", {
-    action: "feishuApproval.cancelApproverLookup",
-  }), { status: "error", message: "untrusted settings sender" });
+  assert.deepStrictEqual(
+    await harness.ipcMain.invoke("settings:command", {
+      action: "feishuApproval.cancelApproverLookup",
+    }),
+    { status: "error", message: "untrusted settings sender" }
+  );
   assert.equal(capturedSignal.aborted, false);
 
   harness.ipcMain.invokeEvent = { sender: contents, senderFrame: frame };
-  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:command", {
-    action: "feishuApproval.cancelApproverLookup",
-  }), { status: "ok" });
+  assert.deepStrictEqual(
+    await harness.ipcMain.invoke("settings:command", {
+      action: "feishuApproval.cancelApproverLookup",
+    }),
+    { status: "ok" }
+  );
   assert.equal(capturedSignal.aborted, true);
   assert.deepStrictEqual(await pending, { status: "error", code: "lookup-cancelled" });
   harness.runtime.dispose();
@@ -723,7 +805,11 @@ test("Feishu lookup follows Settings WebContents and IPC disposal lifecycle", as
     assert.equal(capturedSignal.aborted, true, terminal);
     assert.deepStrictEqual(await pending, { status: "error", code: "lookup-cancelled" }, terminal);
     assert.equal(harness.settingsWindow.webContents.listenerCount("destroyed"), 0, terminal);
-    assert.equal(harness.settingsWindow.webContents.listenerCount("render-process-gone"), 0, terminal);
+    assert.equal(
+      harness.settingsWindow.webContents.listenerCount("render-process-gone"),
+      0,
+      terminal
+    );
     harness.runtime.dispose();
     harness.runtime.dispose();
   }
@@ -734,12 +820,17 @@ test("settings IPC does not write when roam area selection is canceled", async (
   const harness = createHarness({
     roamFenceSettings: {
       getStatus: async () => ({ status: "ok", active: false, fence: null }),
-      saveFence: async () => { saveCalls += 1; return { status: "ok" }; },
+      saveFence: async () => {
+        saveCalls += 1;
+        return { status: "ok" };
+      },
       clearFence: async () => ({ status: "ok", active: false, fence: null }),
     },
     roamFencePicker: { selectArea: async () => ({ status: "cancel" }) },
   });
-  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:select-roam-fence"), { status: "cancel" });
+  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:select-roam-fence"), {
+    status: "cancel",
+  });
   assert.strictEqual(saveCalls, 0);
 });
 
@@ -753,7 +844,10 @@ test("settings IPC preserves picker error codes and does not write an impossible
   const harness = createHarness({
     roamFenceSettings: {
       getStatus: async () => ({ status: "ok", active: false, fence: null }),
-      saveFence: async () => { saveCalls += 1; return { status: "ok" }; },
+      saveFence: async () => {
+        saveCalls += 1;
+        return { status: "ok" };
+      },
       clearFence: async () => ({ status: "ok", active: false, fence: null }),
     },
     roamFencePicker: { selectArea: async () => tooLarge },
@@ -787,20 +881,24 @@ test("settings:list-themes uses active runtime capabilities over raw metadata", 
       getPreviewSoundUrl: () => null,
       getSoundOverridesDir: () => null,
       getSoundUrl: () => null,
-      listThemesWithMetadata: () => [{
-        id: "clawd",
-        capabilities: { petTint: true, accessories: true, reactions: true },
-      }],
+      listThemesWithMetadata: () => [
+        {
+          id: "clawd",
+          capabilities: { petTint: true, accessories: true, reactions: true },
+        },
+      ],
       getThemeMetadata: () => null,
       ensureUserThemesDir: () => null,
     },
   });
 
-  assert.deepStrictEqual(await ipcMain.invoke("settings:list-themes"), [{
-    id: "clawd",
-    active: true,
-    capabilities: { petTint: true, accessories: false, reactions: true },
-  }]);
+  assert.deepStrictEqual(await ipcMain.invoke("settings:list-themes"), [
+    {
+      id: "clawd",
+      active: true,
+      capabilities: { petTint: true, accessories: false, reactions: true },
+    },
+  ]);
 });
 
 test("settings IPC opens the tutorial from Settings", async () => {
@@ -815,34 +913,43 @@ test("settings IPC opens the tutorial from Settings", async () => {
 
 test("settings IPC reports the GPU mode this process launched with (#1183)", async () => {
   const off = createHarness();
-  assert.deepStrictEqual(
-    await off.ipcMain.invoke("settings:get-startup-render-state"),
-    { hardwareAccelerationDisabled: false, petAlwaysOnTop: true },
-  );
+  assert.deepStrictEqual(await off.ipcMain.invoke("settings:get-startup-render-state"), {
+    hardwareAccelerationDisabled: false,
+    petAlwaysOnTop: true,
+  });
   off.runtime.dispose();
 
   const on = createHarness({ getHardwareAccelerationDisabledAtStartup: () => true });
-  assert.deepStrictEqual(
-    await on.ipcMain.invoke("settings:get-startup-render-state"),
-    { hardwareAccelerationDisabled: true, petAlwaysOnTop: true },
-  );
+  assert.deepStrictEqual(await on.ipcMain.invoke("settings:get-startup-render-state"), {
+    hardwareAccelerationDisabled: true,
+    petAlwaysOnTop: true,
+  });
   on.runtime.dispose();
 });
 
 test("mobile connection info reports starting until the LAN bridge has a port", async () => {
   const { ipcMain, runtime } = createHarness({
-    getLanWsServer: () => ({ getConnectionInfo: () => ({ status: "starting", port: null, lanIp: "192.0.2.1" }) }),
+    getLanWsServer: () => ({
+      getConnectionInfo: () => ({ status: "starting", port: null, lanIp: "192.0.2.1" }),
+    }),
   });
   assert.deepStrictEqual(await ipcMain.invoke("settings:mobile-connection-info"), {
-    status: "starting", message: "LAN bridge is starting",
+    status: "starting",
+    message: "LAN bridge is starting",
   });
   runtime.dispose();
 });
 
 test("mobile connection info returns pairing fields without token", async () => {
-  const info = { status: "ok", port: 23334, lanIp: "192.0.2.1",
-    pairUrl: "http://192.0.2.1:23334/mobile/?pair=ABCD1234", pairCode: "ABCD1234", pairExpiresAt: 123456,
-    pairQrSvg: "<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>" };
+  const info = {
+    status: "ok",
+    port: 23334,
+    lanIp: "192.0.2.1",
+    pairUrl: "http://192.0.2.1:23334/mobile/?pair=ABCD1234",
+    pairCode: "ABCD1234",
+    pairExpiresAt: 123456,
+    pairQrSvg: '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
+  };
   const { ipcMain, runtime } = createHarness({
     getLanWsServer: () => ({ getConnectionInfo: () => ({ ...info, token: "must-not-leak" }) }),
   });
@@ -866,34 +973,50 @@ test("settings IPC delegates controller and size preview handlers", async () => 
     await ipcMain.invoke("settings:get-pet-mouth-accessory-options"),
     listPetMouthAccessoryOptions()
   );
-  assert.deepStrictEqual(
-    await ipcMain.invoke("settings:update", null),
-    { status: "error", message: "settings:update payload must be { key, value }" }
-  );
+  assert.deepStrictEqual(await ipcMain.invoke("settings:update", null), {
+    status: "error",
+    message: "settings:update payload must be { key, value }",
+  });
   assert.deepStrictEqual(await ipcMain.invoke("settings:update", { key: "size", value: "P:20" }), {
     status: "ok",
     key: "size",
     value: "P:20",
   });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:update", { key: "tgMigration", value: { transport: "native" } }), {
-    status: "error",
-    message: "tgMigration is internal; use telegramMigration.dispatch",
-  });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:update", { key: "permissionAutomationMode", value: "auto-tools" }), {
-    status: "error",
-    message: "permission automation is gated; use the setPermissionAutomationMode command",
-  });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:update", { key: "autoApproveAllPermissions", value: true }), {
-    status: "error",
-    message: "permission automation is gated; use the setPermissionAutomationMode command",
-  });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:update", {
-    key: "mobilePermissionPreviewEnabled",
-    value: true,
-  }), {
-    status: "error",
-    message: "mobile permission preview is gated; use the setMobilePermissionPreviewEnabled command",
-  });
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:update", { key: "tgMigration", value: { transport: "native" } }),
+    {
+      status: "error",
+      message: "tgMigration is internal; use telegramMigration.dispatch",
+    }
+  );
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:update", {
+      key: "permissionAutomationMode",
+      value: "auto-tools",
+    }),
+    {
+      status: "error",
+      message: "permission automation is gated; use the setPermissionAutomationMode command",
+    }
+  );
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:update", { key: "autoApproveAllPermissions", value: true }),
+    {
+      status: "error",
+      message: "permission automation is gated; use the setPermissionAutomationMode command",
+    }
+  );
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:update", {
+      key: "mobilePermissionPreviewEnabled",
+      value: true,
+    }),
+    {
+      status: "error",
+      message:
+        "mobile permission preview is gated; use the setMobilePermissionPreviewEnabled command",
+    }
+  );
   for (const key of [
     "permissionAutomationAutoToolsWarningDismissed",
     "permissionAutomationUnattendedWarningDismissed",
@@ -903,13 +1026,19 @@ test("settings IPC delegates controller and size preview handlers", async () => 
       message: "permission automation is gated; use the setPermissionAutomationMode command",
     });
   }
-  assert.deepStrictEqual(await ipcMain.invoke("settings:command", { action: "resizePet", payload: "P:30" }), {
-    status: "ok",
-  });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:command", {
-    action: "feishuApproval.saveManualApprover",
-    payload: { idType: "union_id", approverId: "union-saved" },
-  }), { status: "ok" });
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:command", { action: "resizePet", payload: "P:30" }),
+    {
+      status: "ok",
+    }
+  );
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:command", {
+      action: "feishuApproval.saveManualApprover",
+      payload: { idType: "union_id", approverId: "union-saved" },
+    }),
+    { status: "ok" }
+  );
   for (const action of [
     "feishuApproval.commitResolvedApprover",
     "remoteSsh.applyInstallationIdentity",
@@ -943,7 +1072,11 @@ test("settings IPC delegates controller and size preview handlers", async () => 
   assert.deepStrictEqual(calls, [
     ["applyUpdate", "size", "P:20"],
     ["applyCommand", "resizePet", "P:30"],
-    ["applyCommand", "feishuApproval.saveManualApprover", { idType: "union_id", approverId: "union-saved" }],
+    [
+      "applyCommand",
+      "feishuApproval.saveManualApprover",
+      { idType: "union_id", approverId: "union-saved" },
+    ],
     ["sizeBegin"],
     ["sizePreview", "P:35"],
     ["sizeEnd", "P:35"],
@@ -960,7 +1093,7 @@ test("settings:update cannot bypass the Feishu command-only boundary", async () 
 
   assert.deepStrictEqual(
     await controller.applyCommand("feishuApproval.updateConfig", { connectionTimeoutSeconds: 30 }),
-    { status: "ok", message: undefined },
+    { status: "ok", message: undefined }
   );
   const result = await ipcMain.invoke("settings:update", {
     key: "feishuApproval",
@@ -1008,9 +1141,20 @@ test("mobile devices IPC returns display data and reports read errors", async ()
   const { ipcMain, runtime } = createHarness({
     getLanWsServer: () => ({ listDevices: () => devices, isLegacyActive: () => true }),
   });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:mobile-devices"), { status: "ok", devices, legacyActive: true });
+  assert.deepStrictEqual(await ipcMain.invoke("settings:mobile-devices"), {
+    status: "ok",
+    devices,
+    legacyActive: true,
+  });
   runtime.dispose();
-  for (const server of [null, { listDevices() { throw new Error("read failed"); } }]) {
+  for (const server of [
+    null,
+    {
+      listDevices() {
+        throw new Error("read failed");
+      },
+    },
+  ]) {
     const harness = createHarness({ getLanWsServer: () => server });
     const result = await harness.ipcMain.invoke("settings:mobile-devices");
     assert.equal(result.status, "error");
@@ -1033,7 +1177,10 @@ for (const origin of ["pair", "legacy"]) {
         assert.deepEqual(f.server.listDevices(), []);
       } else {
         assert.deepEqual(f.server.listDevices(), before);
-        assert.match(result.message, failure === "invalid-id" ? /Invalid mobile device ID/ : /Failed to revoke/);
+        assert.match(
+          result.message,
+          failure === "invalid-id" ? /Invalid mobile device ID/ : /Failed to revoke/
+        );
       }
       f.assertNoPreferenceChanges();
     });
@@ -1046,11 +1193,19 @@ for (const failure of ["none", "token", "devices"]) {
     const before = f.server.listDevices();
     f.fail(failure);
     const result = await f.ipcMain.invoke("settings:revoke-mobile-legacy");
-    assert.deepStrictEqual(result, failure === "none" ? { status: "ok", message: undefined } : {
-      status: "error",
-      message: failure === "token" ? "Failed to persist legacy revocation" : "Failed to persist mobile device reset",
-      partialRevoke: failure === "devices",
-    });
+    assert.deepStrictEqual(
+      result,
+      failure === "none"
+        ? { status: "ok", message: undefined }
+        : {
+            status: "error",
+            message:
+              failure === "token"
+                ? "Failed to persist legacy revocation"
+                : "Failed to persist mobile device reset",
+            partialRevoke: failure === "devices",
+          }
+    );
     assert.equal(f.server.isLegacyActive(), failure === "token");
     assert.deepEqual(f.server.listDevices(), before);
     f.assertNoPreferenceChanges();
@@ -1062,14 +1217,31 @@ test("device revocation commands share the mobile lock and reject malformed IDs 
   assert.equal(commandRegistry["mobilePreview.revokeDevice"].lockKey, "mobilePreview");
   assert.equal(commandRegistry["mobilePreview.revokeLegacy"].lockKey, "mobilePreview");
   let calls = 0;
-  for (const id of [null, undefined, 1, {}, "d_ABCDEF0123456789", "d_0123456789abcdef\n", "d_0123456789abcde", "d_0123456789abcdef0"]) {
-    const result = commandRegistry["mobilePreview.revokeDevice"]({ id }, {
-      revokeMobileDevice() { calls++; },
-    });
+  for (const id of [
+    null,
+    undefined,
+    1,
+    {},
+    "d_ABCDEF0123456789",
+    "d_0123456789abcdef\n",
+    "d_0123456789abcde",
+    "d_0123456789abcdef0",
+  ]) {
+    const result = commandRegistry["mobilePreview.revokeDevice"](
+      { id },
+      {
+        revokeMobileDevice() {
+          calls++;
+        },
+      }
+    );
     assert.equal(result.status, "error");
   }
   assert.equal(calls, 0);
-  assert.equal((await f.controller.applyCommand("mobilePreview.revokeDevice", null)).status, "error");
+  assert.equal(
+    (await f.controller.applyCommand("mobilePreview.revokeDevice", null)).status,
+    "error"
+  );
 });
 
 function createMobileRevocationHarness(t, origin = "legacy") {
@@ -1078,7 +1250,9 @@ function createMobileRevocationHarness(t, origin = "legacy") {
   const tokenPath = path.join(dir, "mobile-token.json");
   atomicWrite(tokenPath, { token: "a".repeat(32) });
   const store = createMobileDeviceStore({ tokenPath, now: () => 1000000, log() {} });
-  const device = store.commit((next) => store.createDevice(next, "c_" + "1".repeat(22), origin, "iPhone Safari/17"));
+  const device = store.commit((next) =>
+    store.createDevice(next, "c_" + "1".repeat(22), origin, "iPhone Safari/17")
+  );
   let failure = "none";
   let saves = 0;
   let commits = 0;
@@ -1098,14 +1272,20 @@ function createMobileRevocationHarness(t, origin = "legacy") {
   const controller = createSettingsController({
     prefsPath: path.join(dir, "prefs.json"),
     loadResult: { snapshot: prefs.getDefaults(), locked: false },
-    prefs: { save() { saves++; } },
+    prefs: {
+      save() {
+        saves++;
+      },
+    },
     injectedDeps: {
       revokeMobileDevice: server.revokeDevice,
       revokeMobileLegacy: server.revokeLegacy,
     },
   });
   const snapshot = controller.getSnapshot();
-  controller.subscribe(() => { commits++; });
+  controller.subscribe(() => {
+    commits++;
+  });
   const harness = createHarness({ settingsController: controller, getLanWsServer: () => server });
   t.after(() => harness.runtime.dispose());
   return {
@@ -1113,7 +1293,9 @@ function createMobileRevocationHarness(t, origin = "legacy") {
     controller,
     server,
     id: device.id,
-    fail(value) { failure = value; },
+    fail(value) {
+      failure = value;
+    },
     assertNoPreferenceChanges() {
       assert.equal(saves, 0);
       assert.equal(commits, 0);
@@ -1233,12 +1415,15 @@ test("settings IPC imports Clawd user theme zip packages", async () => {
         sleeping: { fallbackTo: "idle" },
       },
     };
-    fs.writeFileSync(zipPath, makeZip([
-      { name: "pixel-cat/theme.json", data: JSON.stringify(themeJson), method: 8 },
-      { name: "pixel-cat/assets/idle.svg", data: "<svg></svg>", method: 8 },
-      { name: "pixel-cat/assets/working.gif", data: "gif", method: 8 },
-      { name: "pixel-cat/assets/thinking.png", data: "png", method: 8 },
-    ]));
+    fs.writeFileSync(
+      zipPath,
+      makeZip([
+        { name: "pixel-cat/theme.json", data: JSON.stringify(themeJson), method: 8 },
+        { name: "pixel-cat/assets/idle.svg", data: "<svg></svg>", method: 8 },
+        { name: "pixel-cat/assets/working.gif", data: "gif", method: 8 },
+        { name: "pixel-cat/assets/thinking.png", data: "png", method: 8 },
+      ])
+    );
 
     let dialogParent = null;
     let dialogOptions = null;
@@ -1269,7 +1454,9 @@ test("settings IPC imports Clawd user theme zip packages", async () => {
     });
     assert.deepStrictEqual(dialogParent, { id: "parent", sender: settingsWindow.webContents });
     assert.deepStrictEqual(dialogOptions.properties, ["openFile"]);
-    assert.deepStrictEqual(dialogOptions.filters, [{ name: "Clawd theme zip", extensions: ["zip"] }]);
+    assert.deepStrictEqual(dialogOptions.filters, [
+      { name: "Clawd theme zip", extensions: ["zip"] },
+    ]);
     assert.strictEqual(
       fs.readFileSync(path.join(userThemesDir, "pixel-cat", "theme.json"), "utf8"),
       JSON.stringify(themeJson)
@@ -1309,13 +1496,16 @@ test("settings IPC rejects user theme zips carrying the reserved official owners
           sleeping: { fallbackTo: "idle" },
         },
       };
-      fs.writeFileSync(zipPath, makeZip([
-        { name: "pixel-cat/theme.json", data: JSON.stringify(themeJson), method: 8 },
-        { name: "pixel-cat/assets/idle.svg", data: "<svg></svg>", method: 8 },
-        { name: "pixel-cat/assets/working.gif", data: "gif", method: 8 },
-        { name: "pixel-cat/assets/thinking.png", data: "png", method: 8 },
-        { name: markerPath, data: JSON.stringify({ managedBy: "clawd" }), method: 8 },
-      ]));
+      fs.writeFileSync(
+        zipPath,
+        makeZip([
+          { name: "pixel-cat/theme.json", data: JSON.stringify(themeJson), method: 8 },
+          { name: "pixel-cat/assets/idle.svg", data: "<svg></svg>", method: 8 },
+          { name: "pixel-cat/assets/working.gif", data: "gif", method: 8 },
+          { name: "pixel-cat/assets/thinking.png", data: "png", method: 8 },
+          { name: markerPath, data: JSON.stringify({ managedBy: "clawd" }), method: 8 },
+        ])
+      );
 
       const { ipcMain } = createHarness({
         dialog: {
@@ -1368,13 +1558,16 @@ test("settings IPC rejects Windows DOS device names in user theme zip paths", as
           sleeping: { fallbackTo: "idle" },
         },
       };
-      fs.writeFileSync(zipPath, makeZip([
-        { name: "pixel-cat/theme.json", data: JSON.stringify(themeJson), method: 8 },
-        { name: "pixel-cat/assets/idle.svg", data: "<svg></svg>", method: 8 },
-        { name: "pixel-cat/assets/working.gif", data: "gif", method: 8 },
-        { name: "pixel-cat/assets/thinking.png", data: "png", method: 8 },
-        { name: devicePath, data: "device", method: 8 },
-      ]));
+      fs.writeFileSync(
+        zipPath,
+        makeZip([
+          { name: "pixel-cat/theme.json", data: JSON.stringify(themeJson), method: 8 },
+          { name: "pixel-cat/assets/idle.svg", data: "<svg></svg>", method: 8 },
+          { name: "pixel-cat/assets/working.gif", data: "gif", method: 8 },
+          { name: "pixel-cat/assets/thinking.png", data: "png", method: 8 },
+          { name: devicePath, data: "device", method: 8 },
+        ])
+      );
 
       const { ipcMain } = createHarness({
         dialog: {
@@ -1428,14 +1621,20 @@ test("settings IPC copies sound overrides, removes stale siblings, and invalidat
       },
     });
 
-    assert.deepStrictEqual(await ipcMain.invoke("settings:pick-sound-file", { soundName: "../nope" }), {
-      status: "error",
-      message: 'pickSoundFile.soundName "../nope" contains invalid characters',
-    });
-    assert.deepStrictEqual(await ipcMain.invoke("settings:pick-sound-file", { soundName: "complete" }), {
-      status: "ok",
-      file: "complete.wav",
-    });
+    assert.deepStrictEqual(
+      await ipcMain.invoke("settings:pick-sound-file", { soundName: "../nope" }),
+      {
+        status: "error",
+        message: 'pickSoundFile.soundName "../nope" contains invalid characters',
+      }
+    );
+    assert.deepStrictEqual(
+      await ipcMain.invoke("settings:pick-sound-file", { soundName: "complete" }),
+      {
+        status: "ok",
+        file: "complete.wav",
+      }
+    );
 
     assert.deepStrictEqual(dialogOptions.properties, ["openFile"]);
     assert.deepStrictEqual(dialogOptions.filters[0].extensions.sort(), [
@@ -1446,16 +1645,26 @@ test("settings IPC copies sound overrides, removes stale siblings, and invalidat
       "ogg",
       "wav",
     ]);
-    assert.strictEqual(fs.readFileSync(path.join(overridesDir, "complete.wav"), "utf8"), "new audio");
+    assert.strictEqual(
+      fs.readFileSync(path.join(overridesDir, "complete.wav"), "utf8"),
+      "new audio"
+    );
     assert.strictEqual(fs.existsSync(path.join(overridesDir, "complete.mp3")), false);
-    assert.strictEqual(activeTheme._soundOverrideFiles.complete, path.join(overridesDir, "complete.wav"));
+    assert.strictEqual(
+      activeTheme._soundOverrideFiles.complete,
+      path.join(overridesDir, "complete.wav")
+    );
     assert.deepStrictEqual(calls, [
-      ["applyCommand", "setSoundOverride", {
-        themeId: "clawd",
-        soundName: "complete",
-        file: "complete.wav",
-        originalName: "picked.wav",
-      }],
+      [
+        "applyCommand",
+        "setSoundOverride",
+        {
+          themeId: "clawd",
+          soundName: "complete",
+          file: "complete.wav",
+          originalName: "picked.wav",
+        },
+      ],
       ["sendToRenderer", "invalidate-sound-cache", "file:///complete.wav"],
       ["sendToRenderer", "preload-sounds", { urls: ["file:///complete.wav"] }],
     ]);
@@ -1475,31 +1684,40 @@ test("settings IPC previews sound only when not muted or in DND", async () => {
     },
     now: () => 987,
   });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:preview-sound", { soundName: "complete" }), {
-    status: "ok",
-  });
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:preview-sound", { soundName: "complete" }),
+    {
+      status: "ok",
+    }
+  );
   assert.deepStrictEqual(calls, [
     ["sendToRenderer", "play-sound", { url: "file:///complete.mp3?base=1&_t=987", volume: 0.4 }],
   ]);
 
   const muted = createHarness({ getSoundMuted: () => true });
-  assert.deepStrictEqual(await muted.ipcMain.invoke("settings:preview-sound", { soundName: "complete" }), {
-    status: "skipped",
-    reason: "muted",
-  });
+  assert.deepStrictEqual(
+    await muted.ipcMain.invoke("settings:preview-sound", { soundName: "complete" }),
+    {
+      status: "skipped",
+      reason: "muted",
+    }
+  );
 
   const dnd = createHarness({ getDoNotDisturb: () => true });
-  assert.deepStrictEqual(await dnd.ipcMain.invoke("settings:preview-sound", { soundName: "complete" }), {
-    status: "skipped",
-    reason: "dnd",
-  });
+  assert.deepStrictEqual(
+    await dnd.ipcMain.invoke("settings:preview-sound", { soundName: "complete" }),
+    {
+      status: "skipped",
+      reason: "dnd",
+    }
+  );
 });
 
 test("settings IPC serves agent/about/update/external and remove-theme dialog helpers", async () => {
   const root = makeTempDir();
   try {
     const heroSvgPath = path.join(root, "hero.svg");
-    fs.writeFileSync(heroSvgPath, "<svg id=\"hero\"></svg>", "utf8");
+    fs.writeFileSync(heroSvgPath, '<svg id="hero"></svg>', "utf8");
     let messageBoxParent = null;
     let messageBoxOptions = null;
     const { ipcMain, calls, settingsWindow } = createHarness({
@@ -1526,31 +1744,38 @@ test("settings IPC serves agent/about/update/external and remove-theme dialog he
         { id: "qwen-code", name: "Qwen Code", eventSource: "hook", capabilities: {} },
       ],
       getHookServerPort: () => 23335,
-      getRecentHookEvents: ({ agentId }) => [{
-        timestamp: 12345,
-        agentId,
-        eventType: "PreToolUse",
-        route: "state",
-        outcome: "accepted",
-      }],
+      getRecentHookEvents: ({ agentId }) => [
+        {
+          timestamp: 12345,
+          agentId,
+          eventType: "PreToolUse",
+          route: "state",
+          outcome: "accepted",
+        },
+      ],
       settingsController: {
         getSnapshot: () => ({
           lang: "en",
-          customApplications: [{
-            id: "custom-nova-ai-0123456789ab",
-            name: "Nova AI",
-            sourcePath: "C:\\NovaAI",
-            executablePath: "C:\\NovaAI\\NovaAI.exe",
-            processName: "NovaAI.exe",
-            category: "code",
-          }],
+          customApplications: [
+            {
+              id: "custom-nova-ai-0123456789ab",
+              name: "Nova AI",
+              sourcePath: "C:\\NovaAI",
+              executablePath: "C:\\NovaAI\\NovaAI.exe",
+              processName: "NovaAI.exe",
+              category: "code",
+            },
+          ],
         }),
         applyUpdate: () => ({ status: "ok" }),
         applyCommand: async () => ({ status: "ok" }),
       },
     });
 
-    assert.strictEqual(await ipcMain.invoke("settings:get-preview-sound-url"), "file:///preview.mp3");
+    assert.strictEqual(
+      await ipcMain.invoke("settings:get-preview-sound-url"),
+      "file:///preview.mp3"
+    );
     assert.deepStrictEqual(await ipcMain.invoke("settings:list-agents"), [
       // #895: cleanupSuggestionExempt is derived from prefs' complete default-
       // integration list. Both defaults must ship true, while a non-default
@@ -1607,7 +1832,7 @@ test("settings IPC serves agent/about/update/external and remove-theme dialog he
       copyright: "\u00a9 2026 Ruller_Lulu",
       authorName: "Ruller_Lulu / \u9e7f\u9e7f",
       authorUrl: "https://github.com/rullerzhou-afk",
-      heroSvgContent: "<svg id=\"hero\"></svg>",
+      heroSvgContent: '<svg id="hero"></svg>',
       pendingUpdateVersion: "",
       autoUpdateCheck: true,
       updateCheckSnapshot: { state: "idle" },
@@ -1622,7 +1847,9 @@ test("settings IPC serves agent/about/update/external and remove-theme dialog he
       version: "1.2.3",
     });
     assert.deepStrictEqual(await ipcMain.invoke("settings:clear-update-error"), { state: "idle" });
-    assert.deepStrictEqual(await ipcMain.invoke("settings:copy-update-error", "safe report"), { status: "ok" });
+    assert.deepStrictEqual(await ipcMain.invoke("settings:copy-update-error", "safe report"), {
+      status: "ok",
+    });
     assert.deepStrictEqual(await ipcMain.invoke("settings:open-external", "file:///tmp"), {
       status: "error",
       message: "Invalid URL",
@@ -1653,19 +1880,31 @@ test("settings IPC picks executable files and installation folders for discovery
     },
   });
 
-  assert.deepStrictEqual(await ipcMain.invoke("settings:pick-agent-discovery-path", { kind: "file" }), {
-    status: "ok",
-    path: selections[0],
-  });
-  assert.deepStrictEqual(await ipcMain.invoke("settings:pick-agent-discovery-path", { kind: "directory" }), {
-    status: "ok",
-    path: selections[1],
-  });
-  assert.deepStrictEqual(optionsSeen.map((options) => options.properties), [["openFile"], ["openDirectory"]]);
-  assert.deepStrictEqual(await ipcMain.invoke("settings:pick-agent-discovery-path", { kind: "anything" }), {
-    status: "error",
-    message: "pickAgentDiscoveryPath.kind must be file or directory",
-  });
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:pick-agent-discovery-path", { kind: "file" }),
+    {
+      status: "ok",
+      path: selections[0],
+    }
+  );
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:pick-agent-discovery-path", { kind: "directory" }),
+    {
+      status: "ok",
+      path: selections[1],
+    }
+  );
+  assert.deepStrictEqual(
+    optionsSeen.map((options) => options.properties),
+    [["openFile"], ["openDirectory"]]
+  );
+  assert.deepStrictEqual(
+    await ipcMain.invoke("settings:pick-agent-discovery-path", { kind: "anything" }),
+    {
+      status: "error",
+      message: "pickAgentDiscoveryPath.kind must be file or directory",
+    }
+  );
 });
 
 test("settings IPC exposes read-only agent installation detection", async () => {
@@ -1706,7 +1945,8 @@ test("settings IPC scan examines Codex locally and still withholds Claude", asyn
   const homeDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-ipc-detect-"));
   fs.mkdirSync(path.join(homeDir, ".codex"));
   const { ipcMain, runtime } = createHarness({
-    detectAgentInstallations: (options) => realDetect({ ...options, homeDir, platform: "darwin", env: {} }),
+    detectAgentInstallations: (options) =>
+      realDetect({ ...options, homeDir, platform: "darwin", env: {} }),
   });
 
   try {
@@ -1730,8 +1970,12 @@ test("the Agents scan preheats DSH desktop discovery only with refreshWsl on Win
   const calls = [];
   const harness = createHarness({
     platform: "win32",
-    refreshWslDetection: async () => { calls.push("wsl"); },
-    refreshDshDesktopDiscovery: async () => { calls.push("dsh"); },
+    refreshWslDetection: async () => {
+      calls.push("wsl");
+    },
+    refreshDshDesktopDiscovery: async () => {
+      calls.push("dsh");
+    },
     detectAgentInstallations: () => ({ checkedAt: 1, agents: [], skippedAgentIds: [] }),
   });
 
@@ -1750,53 +1994,88 @@ test("DSH notices IPC returns only unacknowledged render fields in priority orde
     readDshNotices: async () => ({
       web: [
         { id: "w-first", profile: "web", kind: "first-install", payload: {}, acknowledged: false },
-        { id: "w-manual", profile: "web", kind: "manual-command", payload: { commands: ["a", "b"] }, acknowledged: false },
+        {
+          id: "w-manual",
+          profile: "web",
+          kind: "manual-command",
+          payload: { commands: ["a", "b"] },
+          acknowledged: false,
+        },
         {
           id: "w-fail",
           profile: "web",
           kind: "failed-target",
-          payload: { operation: "install", reason: "r", message: "m", residuePath: "/private/x", lockPath: "/private/y" },
+          payload: {
+            operation: "install",
+            reason: "r",
+            message: "m",
+            residuePath: "/private/x",
+            lockPath: "/private/y",
+          },
           acknowledged: false,
         },
-        { id: "w-ack", profile: "web", kind: "failed-target", payload: { operation: "install", reason: "done" }, acknowledged: true },
+        {
+          id: "w-ack",
+          profile: "web",
+          kind: "failed-target",
+          payload: { operation: "install", reason: "done" },
+          acknowledged: true,
+        },
       ],
       desktop: [
-        { id: "d-restart", profile: "desktop", kind: "restart-required", payload: {}, acknowledged: false },
-        { id: "d-fail", profile: "desktop", kind: "failed-target", payload: { operation: "uninstall", reason: "r2", message: "m2" }, acknowledged: false },
+        {
+          id: "d-restart",
+          profile: "desktop",
+          kind: "restart-required",
+          payload: {},
+          acknowledged: false,
+        },
+        {
+          id: "d-fail",
+          profile: "desktop",
+          kind: "failed-target",
+          payload: { operation: "uninstall", reason: "r2", message: "m2" },
+          acknowledged: false,
+        },
       ],
     }),
   });
 
   const result = await harness.ipcMain.invoke("settings:dsh-notices");
 
-  assert.deepStrictEqual(result.notices.map((entry) => entry.id), [
-    "d-restart",
-    "w-fail",
-    "d-fail",
-    "w-manual",
-    "w-first",
-  ]);
-  assert.deepStrictEqual(result.notices.find((entry) => entry.id === "w-manual"), {
-    id: "w-manual",
-    profile: "web",
-    kind: "manual-command",
-    commands: ["a", "b"],
-  });
-  assert.deepStrictEqual(result.notices.find((entry) => entry.id === "w-fail"), {
-    id: "w-fail",
-    profile: "web",
-    kind: "failed-target",
-    operation: "install",
-    reason: "r",
-    message: "m",
-  });
+  assert.deepStrictEqual(
+    result.notices.map((entry) => entry.id),
+    ["d-restart", "w-fail", "d-fail", "w-manual", "w-first"]
+  );
+  assert.deepStrictEqual(
+    result.notices.find((entry) => entry.id === "w-manual"),
+    {
+      id: "w-manual",
+      profile: "web",
+      kind: "manual-command",
+      commands: ["a", "b"],
+    }
+  );
+  assert.deepStrictEqual(
+    result.notices.find((entry) => entry.id === "w-fail"),
+    {
+      id: "w-fail",
+      profile: "web",
+      kind: "failed-target",
+      operation: "install",
+      reason: "r",
+      message: "m",
+    }
+  );
   harness.runtime.dispose();
 });
 
 test("DSH notices IPC keeps the other profile when one file is unreadable", async () => {
   const warned = [];
   const originalWarn = console.warn;
-  console.warn = (...args) => { warned.push(args.map(String).join(" ")); };
+  console.warn = (...args) => {
+    warned.push(args.map(String).join(" "));
+  };
   try {
     const harness = createHarness({
       readDshNotices: async () => ({
@@ -1806,8 +2085,14 @@ test("DSH notices IPC keeps the other profile when one file is unreadable", asyn
       }),
     });
     const result = await harness.ipcMain.invoke("settings:dsh-notices");
-    assert.deepStrictEqual(result.notices.map((entry) => entry.id), ["w"]);
-    assert.ok(warned.some((line) => line.includes("desktop")), "main process should warn about the broken profile");
+    assert.deepStrictEqual(
+      result.notices.map((entry) => entry.id),
+      ["w"]
+    );
+    assert.ok(
+      warned.some((line) => line.includes("desktop")),
+      "main process should warn about the broken profile"
+    );
     harness.runtime.dispose();
   } finally {
     console.warn = originalWarn;
@@ -1823,13 +2108,33 @@ test("DSH notice acknowledge validates its input before calling through", async 
     },
   });
 
-  assert.strictEqual((await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "nope", id: "x" })).status, "error");
-  assert.strictEqual((await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "web", id: "" })).status, "error");
-  assert.strictEqual((await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "web", id: "x".repeat(201) })).status, "error");
-  assert.strictEqual((await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "web", id: 5 })).status, "error");
+  assert.strictEqual(
+    (await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "nope", id: "x" })).status,
+    "error"
+  );
+  assert.strictEqual(
+    (await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "web", id: "" })).status,
+    "error"
+  );
+  assert.strictEqual(
+    (
+      await harness.ipcMain.invoke("settings:dsh-notice-ack", {
+        profile: "web",
+        id: "x".repeat(201),
+      })
+    ).status,
+    "error"
+  );
+  assert.strictEqual(
+    (await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "web", id: 5 })).status,
+    "error"
+  );
   assert.strictEqual(calls.length, 0, "invalid input must not reach the acknowledge call");
 
-  const ok = await harness.ipcMain.invoke("settings:dsh-notice-ack", { profile: "desktop", id: "abc" });
+  const ok = await harness.ipcMain.invoke("settings:dsh-notice-ack", {
+    profile: "desktop",
+    id: "abc",
+  });
   assert.deepStrictEqual(ok, { status: "ok", found: true });
   assert.deepStrictEqual(calls, [{ options: {}, profile: "desktop", id: "abc" }]);
   harness.runtime.dispose();
@@ -1838,13 +2143,27 @@ test("DSH notice acknowledge validates its input before calling through", async 
 test("official theme IPC is owner-gated and never reachable through settings:command", async () => {
   const calls = [];
   const officialThemeMain = {
-    refreshCatalog: async () => { calls.push(["refreshCatalog"]); return "ok"; },
+    refreshCatalog: async () => {
+      calls.push(["refreshCatalog"]);
+      return "ok";
+    },
     listOfficialThemes: async (options) => {
       calls.push(["listOfficialThemes", options]);
-      return { status: "ok", catalogStatus: "ok", catalogVersion: 1, themes: [{ id: "hash-sage" }] };
+      return {
+        status: "ok",
+        catalogStatus: "ok",
+        catalogVersion: 1,
+        themes: [{ id: "hash-sage" }],
+      };
     },
-    installTheme: async (themeId) => { calls.push(["install", themeId]); return { status: "ok" }; },
-    cancelInstall: () => { calls.push(["cancel"]); return { status: "ok", cancelled: true }; },
+    installTheme: async (themeId) => {
+      calls.push(["install", themeId]);
+      return { status: "ok" };
+    },
+    cancelInstall: () => {
+      calls.push(["cancel"]);
+      return { status: "ok", cancelled: true };
+    },
     decorateThemeMetadata: (theme) => ({ ...theme, officialTheme: true }),
     isManagedTheme: () => false,
   };
@@ -1854,23 +2173,37 @@ test("official theme IPC is owner-gated and never reachable through settings:com
   assert.strictEqual(listing.status, "ok");
   assert.deepStrictEqual(calls[0], ["refreshCatalog"]);
   // refreshCatalog already ran, so the list must not trigger a second fetch.
-  assert.deepStrictEqual(
-    calls.find((call) => call[0] === "listOfficialThemes")[1],
-    { catalogReady: true },
-  );
+  assert.deepStrictEqual(calls.find((call) => call[0] === "listOfficialThemes")[1], {
+    catalogReady: true,
+  });
 
-  assert.deepStrictEqual(await harness.ipcMain.invoke("settings:install-official-theme", "hash-sage"), { status: "ok" });
-  assert.deepStrictEqual(calls.find((c) => c[0] === "install"), ["install", "hash-sage"]);
-  assert.strictEqual((await harness.ipcMain.invoke("settings:install-official-theme", "../evil")).status, "error");
+  assert.deepStrictEqual(
+    await harness.ipcMain.invoke("settings:install-official-theme", "hash-sage"),
+    { status: "ok" }
+  );
+  assert.deepStrictEqual(
+    calls.find((c) => c[0] === "install"),
+    ["install", "hash-sage"]
+  );
+  assert.strictEqual(
+    (await harness.ipcMain.invoke("settings:install-official-theme", "../evil")).status,
+    "error"
+  );
   await harness.ipcMain.invoke("settings:cancel-official-theme-install");
   assert.ok(calls.some((c) => c[0] === "cancel"));
   await harness.ipcMain.invoke("settings:uninstall-official-theme", "hash-sage");
   assert.ok(harness.calls.some((c) => c[0] === "applyCommand"));
 
-  const internal = await harness.ipcMain.invoke("settings:command", { action: "officialTheme.uninstall", payload: { themeId: "hash-sage" } });
+  const internal = await harness.ipcMain.invoke("settings:command", {
+    action: "officialTheme.uninstall",
+    payload: { themeId: "hash-sage" },
+  });
   assert.strictEqual(internal.status, "error");
   assert.match(internal.message, /internal/);
-  const internalCommit = await harness.ipcMain.invoke("settings:command", { action: "officialTheme.commitInstall", payload: {} });
+  const internalCommit = await harness.ipcMain.invoke("settings:command", {
+    action: "officialTheme.commitInstall",
+    payload: {},
+  });
   assert.strictEqual(internalCommit.status, "error");
 
   // An untrusted sender must not reach the download manager through ANY
@@ -1888,9 +2221,10 @@ test("official theme IPC is owner-gated and never reachable through settings:com
       ["settings:confirm-uninstall-official-theme", "hash-sage"],
     ];
     for (const [channel, arg] of channels) {
-      const rejected = arg === undefined
-        ? await harness.ipcMain.invoke(channel)
-        : await harness.ipcMain.invoke(channel, arg);
+      const rejected =
+        arg === undefined
+          ? await harness.ipcMain.invoke(channel)
+          : await harness.ipcMain.invoke(channel, arg);
       assert.strictEqual(rejected.status, "error", `${channel} should reject`);
       assert.match(rejected.message, /untrusted/, `${channel} message`);
     }
@@ -1945,7 +2279,6 @@ test("official theme uninstall reports unpacked space and labels archive-only fa
 
   harness.runtime.dispose();
 });
-
 
 test("#1275: startup render state reports both pet topmost launch values", async () => {
   for (const launch of [false, true]) {

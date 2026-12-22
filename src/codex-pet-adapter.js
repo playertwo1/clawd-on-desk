@@ -61,11 +61,31 @@ const WRAPPER_SPECS = [
   { filename: "codex-pet-idle-static.svg", visual: "idle-static", rowKey: "idle", mode: "static" },
   { filename: "codex-pet-waving-loop.svg", visual: "waving-loop", rowKey: "waving", mode: "loop" },
   { filename: "codex-pet-waving-once.svg", visual: "waving-once", rowKey: "waving", mode: "once" },
-  { filename: "codex-pet-jumping-loop.svg", visual: "jumping-loop", rowKey: "jumping", mode: "loop" },
-  { filename: "codex-pet-jumping-once.svg", visual: "jumping-once", rowKey: "jumping", mode: "once" },
+  {
+    filename: "codex-pet-jumping-loop.svg",
+    visual: "jumping-loop",
+    rowKey: "jumping",
+    mode: "loop",
+  },
+  {
+    filename: "codex-pet-jumping-once.svg",
+    visual: "jumping-once",
+    rowKey: "jumping",
+    mode: "once",
+  },
   { filename: "codex-pet-failed-loop.svg", visual: "failed-loop", rowKey: "failed", mode: "loop" },
-  { filename: "codex-pet-waiting-loop.svg", visual: "waiting-loop", rowKey: "waiting", mode: "loop" },
-  { filename: "codex-pet-running-loop.svg", visual: "running-loop", rowKey: "running", mode: "loop" },
+  {
+    filename: "codex-pet-waiting-loop.svg",
+    visual: "waiting-loop",
+    rowKey: "waiting",
+    mode: "loop",
+  },
+  {
+    filename: "codex-pet-running-loop.svg",
+    visual: "running-loop",
+    rowKey: "running",
+    mode: "loop",
+  },
   { filename: "codex-pet-review-loop.svg", visual: "review-loop", rowKey: "review", mode: "loop" },
 ];
 
@@ -85,9 +105,7 @@ function getDefaultCodexPetsDir(homeDir = os.homedir()) {
 }
 
 function resolveSpriteVersion(manifest) {
-  const raw = manifest && typeof manifest === "object"
-    ? manifest.spriteVersionNumber
-    : undefined;
+  const raw = manifest && typeof manifest === "object" ? manifest.spriteVersionNumber : undefined;
   const spriteVersionNumber = raw === undefined ? DEFAULT_SPRITE_VERSION_NUMBER : raw;
   const atlas = ATLAS_BY_SPRITE_VERSION[spriteVersionNumber] || null;
   if (!Number.isInteger(spriteVersionNumber) || !atlas) {
@@ -107,7 +125,13 @@ function scanCodexPetPackages(rootDir, options = {}) {
   try {
     entries = fs.readdirSync(rootDir, { withFileTypes: true });
   } catch (error) {
-    return [{ ok: false, packageDir: rootDir, errors: [`failed to read pets directory: ${error.message}`] }];
+    return [
+      {
+        ok: false,
+        packageDir: rootDir,
+        errors: [`failed to read pets directory: ${error.message}`],
+      },
+    ];
   }
 
   return entries
@@ -155,11 +179,13 @@ function validateCodexPetPackage(packageDir, options = {}) {
     typeof manifest?.description === "string" ? manifest.description : "",
     MAX_DESCRIPTION_LENGTH
   );
-  const spritesheetPath = typeof manifest?.spritesheetPath === "string" ? manifest.spritesheetPath.trim() : "";
+  const spritesheetPath =
+    typeof manifest?.spritesheetPath === "string" ? manifest.spritesheetPath.trim() : "";
   const spriteVersion = resolveSpriteVersion(manifest);
 
   if (manifest && !id) errors.push("pet.json id must be a non-empty string");
-  if (manifest && !spritesheetPath) errors.push("pet.json spritesheetPath must be a non-empty string");
+  if (manifest && !spritesheetPath)
+    errors.push("pet.json spritesheetPath must be a non-empty string");
   if (manifest && !spriteVersion.ok) errors.push(spriteVersion.error);
 
   let normalizedSpritesheetPath = null;
@@ -200,13 +226,14 @@ function validateCodexPetPackage(packageDir, options = {}) {
   }
 
   if (
-    imageInfo
-    && spriteVersion.atlas
-    && (imageInfo.width !== spriteVersion.atlas.width || imageInfo.height !== spriteVersion.atlas.height)
+    imageInfo &&
+    spriteVersion.atlas &&
+    (imageInfo.width !== spriteVersion.atlas.width ||
+      imageInfo.height !== spriteVersion.atlas.height)
   ) {
     errors.push(
-      `spritesheet for spriteVersionNumber ${spriteVersion.spriteVersionNumber} must be `
-      + `${spriteVersion.atlas.width}x${spriteVersion.atlas.height}, got ${imageInfo.width}x${imageInfo.height}`
+      `spritesheet for spriteVersionNumber ${spriteVersion.spriteVersionNumber} must be ` +
+        `${spriteVersion.atlas.width}x${spriteVersion.atlas.height}, got ${imageInfo.width}x${imageInfo.height}`
     );
   }
   if (imageInfo && imageInfo.hasAlpha !== true) {
@@ -214,25 +241,28 @@ function validateCodexPetPackage(packageDir, options = {}) {
   }
 
   const slug = derivePetSlug({ packageDir: resolvedPackageDir, id, displayName });
-  const packageInfo = errors.length === 0 ? {
-    packageDir: resolvedPackageDir,
-    petJsonPath,
-    id,
-    displayName,
-    description,
-    slug,
-    spritesheetPath: normalizedSpritesheetPath,
-    spritesheetAbsPath,
-    spritesheetAssetName: safeAssetBasename(normalizedSpritesheetPath),
-    petJsonMtimeMs: petJsonStat.mtimeMs,
-    petJsonSize: petJsonStat.size,
-    spritesheetMtimeMs: spritesheetStat.mtimeMs,
-    spritesheetSize: spritesheetStat.size,
-    spriteVersionNumber: spriteVersion.spriteVersionNumber,
-    atlas: spriteVersion.atlas,
-    image: imageInfo,
-    manifest,
-  } : null;
+  const packageInfo =
+    errors.length === 0
+      ? {
+          packageDir: resolvedPackageDir,
+          petJsonPath,
+          id,
+          displayName,
+          description,
+          slug,
+          spritesheetPath: normalizedSpritesheetPath,
+          spritesheetAbsPath,
+          spritesheetAssetName: safeAssetBasename(normalizedSpritesheetPath),
+          petJsonMtimeMs: petJsonStat.mtimeMs,
+          petJsonSize: petJsonStat.size,
+          spritesheetMtimeMs: spritesheetStat.mtimeMs,
+          spritesheetSize: spritesheetStat.size,
+          spriteVersionNumber: spriteVersion.spriteVersionNumber,
+          atlas: spriteVersion.atlas,
+          image: imageInfo,
+          manifest,
+        }
+      : null;
 
   return { ok: errors.length === 0, packageDir: resolvedPackageDir, packageInfo, errors, warnings };
 }
@@ -257,9 +287,9 @@ function materializeCodexPetTheme(packageInfo, userThemesDir, options = {}) {
   const existingMarker = readManagedMarker(themeDir);
   const recoverablePartial = !existingMarker && isRecoverablePartialThemeDir(themeDir, packageInfo);
   if (
-    fs.existsSync(themeDir)
-    && !recoverablePartial
-    && (!existingMarker || !samePath(existingMarker.sourcePackagePath, packageInfo.packageDir))
+    fs.existsSync(themeDir) &&
+    !recoverablePartial &&
+    (!existingMarker || !samePath(existingMarker.sourcePackagePath, packageInfo.packageDir))
   ) {
     throw new Error(`refusing to overwrite unmanaged or unrelated theme: ${themeId}`);
   }
@@ -279,7 +309,10 @@ function materializeCodexPetTheme(packageInfo, userThemesDir, options = {}) {
   fs.rmSync(assetsDir, { recursive: true, force: true });
   fs.mkdirSync(assetsDir, { recursive: true });
 
-  fs.copyFileSync(packageInfo.spritesheetAbsPath, path.join(assetsDir, packageInfo.spritesheetAssetName));
+  fs.copyFileSync(
+    packageInfo.spritesheetAbsPath,
+    path.join(assetsDir, packageInfo.spritesheetAssetName)
+  );
   for (const spec of WRAPPER_SPECS) {
     const svg = generateUniversalWrapperSvg({
       initialFilename: spec.filename,
@@ -298,18 +331,29 @@ function materializeCodexPetTheme(packageInfo, userThemesDir, options = {}) {
   );
 
   const themeJson = buildThemeJson(packageInfo, themeId);
-  fs.writeFileSync(path.join(themeDir, "theme.json"), `${JSON.stringify(themeJson, null, 2)}\n`, "utf8");
+  fs.writeFileSync(
+    path.join(themeDir, "theme.json"),
+    `${JSON.stringify(themeJson, null, 2)}\n`,
+    "utf8"
+  );
 
   const marker = buildMarker(packageInfo, themeId);
-  fs.writeFileSync(path.join(themeDir, MARKER_FILENAME), `${JSON.stringify(marker, null, 2)}\n`, "utf8");
+  fs.writeFileSync(
+    path.join(themeDir, MARKER_FILENAME),
+    `${JSON.stringify(marker, null, 2)}\n`,
+    "utf8"
+  );
 
   return { themeId, themeDir, marker, themeJson, operation };
 }
 
 function syncCodexPetThemes(options = {}) {
-  const userThemesDir = options.userThemesDir || (options.userDataDir ? path.join(options.userDataDir, "themes") : null);
+  const userThemesDir =
+    options.userThemesDir ||
+    (options.userDataDir ? path.join(options.userDataDir, "themes") : null);
   if (!userThemesDir) throw new Error("syncCodexPetThemes requires userThemesDir or userDataDir");
-  const codexPetsDir = options.codexPetsDir || getDefaultCodexPetsDir(options.homeDir || os.homedir());
+  const codexPetsDir =
+    options.codexPetsDir || getDefaultCodexPetsDir(options.homeDir || os.homedir());
   const scanned = scanCodexPetPackages(codexPetsDir, {
     managedMarkersByPackagePath: collectManagedMarkersByPackagePath(userThemesDir),
   });
@@ -366,7 +410,11 @@ function isMaterializedThemeUnchanged(marker, packageInfo, themeId, themeDir) {
   if (marker.sourceSpritesheetPath !== packageInfo.spritesheetPath) return false;
   if (marker.sourceSpritesheetMtimeMs !== packageInfo.spritesheetMtimeMs) return false;
   if (marker.sourceSpritesheetSize !== packageInfo.spritesheetSize) return false;
-  if (requiresPngAlphaValidationCache(packageInfo) && !isPngAlphaValidationCacheFresh(marker, packageInfo)) return false;
+  if (
+    requiresPngAlphaValidationCache(packageInfo) &&
+    !isPngAlphaValidationCacheFresh(marker, packageInfo)
+  )
+    return false;
   if (!isRegularFile(path.join(themeDir, "theme.json"))) return false;
 
   const assetsDir = path.join(themeDir, "assets");
@@ -377,7 +425,8 @@ function isMaterializedThemeUnchanged(marker, packageInfo, themeId, themeDir) {
   } catch {
     return false;
   }
-  if (!cachedSpritesheetStat.isFile() || cachedSpritesheetStat.size !== packageInfo.spritesheetSize) return false;
+  if (!cachedSpritesheetStat.isFile() || cachedSpritesheetStat.size !== packageInfo.spritesheetSize)
+    return false;
 
   for (const spec of WRAPPER_SPECS) {
     if (!isRegularFile(path.join(assetsDir, spec.filename))) return false;
@@ -443,9 +492,7 @@ function buildThemeJson(packageInfo, themeId) {
     sleepSequence: {
       mode: "direct",
     },
-    workingTiers: [
-      { minSessions: 1, file: "codex-pet-running-loop.svg" },
-    ],
+    workingTiers: [{ minSessions: 1, file: "codex-pet-running-loop.svg" }],
     jugglingTiers: [
       // Must move together with states.juggling above: getJugglingSvg() consults
       // the tier list first and only falls back to the state file, and juggling
@@ -543,14 +590,14 @@ function generateWrapperSvg({ rowKey, mode, spritesheetHref, atlas = ATLAS }) {
     `<!-- Generated by Clawd codex-pet-adapter v${ADAPTER_VERSION}: ${row.key} ${mode}. -->`,
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${atlas.frameWidth} ${atlas.frameHeight}" width="${atlas.frameWidth}" height="${atlas.frameHeight}">`,
     "  <defs>",
-    "    <clipPath id=\"codex-pet-frame\">",
+    '    <clipPath id="codex-pet-frame">',
     `      <rect x="0" y="0" width="${atlas.frameWidth}" height="${atlas.frameHeight}"/>`,
     "    </clipPath>",
     "  </defs>",
     "  <style>",
     indent(style, 4),
     "  </style>",
-    "  <g clip-path=\"url(#codex-pet-frame)\">",
+    '  <g clip-path="url(#codex-pet-frame)">',
     `    <image class="atlas" href="${escapedHref}" width="${atlas.width}" height="${atlas.height}" preserveAspectRatio="none"/>`,
     "  </g>",
     "</svg>",
@@ -565,8 +612,8 @@ function assertDirectionalTimingParity(leftRow, rightRow) {
     throw new Error("Codex Pet directional drag rows must define frame durations");
   }
   if (
-    leftDurations.length !== rightDurations.length
-    || leftDurations.some((duration, index) => duration !== rightDurations[index])
+    leftDurations.length !== rightDurations.length ||
+    leftDurations.some((duration, index) => duration !== rightDurations[index])
   ) {
     throw new Error("Codex Pet directional drag rows must use identical frame durations");
   }
@@ -634,10 +681,7 @@ function buildUniversalVisualStyle(initialSpec, atlas) {
 function generateUniversalWrapperSvg({ initialFilename, spritesheetHref, atlas = ATLAS }) {
   const initialSpec = getUniversalVisualSpec(initialFilename);
   if (!initialSpec) throw new Error(`unknown Codex Pet wrapper file: ${initialFilename}`);
-  assertDirectionalTimingParity(
-    ROWS_BY_KEY.get("running-left"),
-    ROWS_BY_KEY.get("running-right")
-  );
+  assertDirectionalTimingParity(ROWS_BY_KEY.get("running-left"), ROWS_BY_KEY.get("running-right"));
 
   const escapedHref = escapeXmlAttr(spritesheetHref);
   const initialRow = ROWS_BY_KEY.get(initialSpec.rowKey);
@@ -648,14 +692,14 @@ function generateUniversalWrapperSvg({ initialFilename, spritesheetHref, atlas =
     `<!-- Generated by Clawd codex-pet-adapter v${ADAPTER_VERSION}: universal visual bridge (${initialSpec.visual}). -->`,
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${atlas.frameWidth} ${atlas.frameHeight}" width="${atlas.frameWidth}" height="${atlas.frameHeight}" data-clawd-codex-pet-visuals="v1" data-clawd-codex-pet-visual="${initialSpec.visual}" data-clawd-drag-directional="v1" data-clawd-drag-direction="right">`,
     "  <defs>",
-    "    <clipPath id=\"codex-pet-frame\">",
+    '    <clipPath id="codex-pet-frame">',
     `      <rect x="0" y="0" width="${atlas.frameWidth}" height="${atlas.frameHeight}"/>`,
     "    </clipPath>",
     "  </defs>",
     "  <style>",
     indent(style, 4),
     "  </style>",
-    "  <g clip-path=\"url(#codex-pet-frame)\">",
+    '  <g clip-path="url(#codex-pet-frame)">',
     `    <g class="visual-row" transform="translate(0,-${initialOffsetY})">`,
     `      <image class="atlas" transform="translate(0,0)" href="${escapedHref}" width="${atlas.width}" height="${atlas.height}" preserveAspectRatio="none"/>`,
     "    </g>",
@@ -685,7 +729,9 @@ function buildKeyframes(row, animationName, atlas = ATLAS) {
     elapsed += duration;
   });
   const finalColumn = row.durations.length - 1;
-  lines.push(`  100% { transform: ${formatTranslate(finalColumn * atlas.frameWidth, row.row * atlas.frameHeight)}; }`);
+  lines.push(
+    `  100% { transform: ${formatTranslate(finalColumn * atlas.frameWidth, row.row * atlas.frameHeight)}; }`
+  );
   lines.push("}");
   return lines.join("\n");
 }
@@ -699,7 +745,9 @@ function buildHorizontalKeyframes(durations, animationName, atlas = ATLAS) {
     lines.push(`  ${pct}% { transform: ${formatTranslate(column * atlas.frameWidth, 0)}; }`);
     elapsed += duration;
   });
-  lines.push(`  100% { transform: ${formatTranslate((durations.length - 1) * atlas.frameWidth, 0)}; }`);
+  lines.push(
+    `  100% { transform: ${formatTranslate((durations.length - 1) * atlas.frameWidth, 0)}; }`
+  );
   lines.push("}");
   return lines.join("\n");
 }
@@ -709,7 +757,11 @@ function inspectSpritesheet(filePath, ext, options = {}) {
     if (ext === ".png") return inspectPngSpritesheet(filePath, options);
     if (ext === ".webp") return inspectWebpSpritesheet(filePath);
   } catch (error) {
-    return { info: null, errors: [`failed to inspect spritesheet: ${error.message}`], warnings: [] };
+    return {
+      info: null,
+      errors: [`failed to inspect spritesheet: ${error.message}`],
+      warnings: [],
+    };
   }
   return { info: null, errors: ["unsupported spritesheet extension"], warnings: [] };
 }
@@ -756,7 +808,13 @@ function inspectPngSpritesheet(filePath, options = {}) {
   if (atlas && info.width === atlas.width && info.height === atlas.height) {
     if (info.bitDepth !== 8 || info.colorType !== 6 || info.interlace !== 0) {
       warnings.push("PNG transparency validation only supports non-interlaced 8-bit RGBA atlases");
-    } else if (isUsablePngAlphaValidationCache(options.pngAlphaValidationCache, atlas.spriteVersionNumber, atlas)) {
+    } else if (
+      isUsablePngAlphaValidationCache(
+        options.pngAlphaValidationCache,
+        atlas.spriteVersionNumber,
+        atlas
+      )
+    ) {
       info.checkedUnusedTransparency = true;
       info.checkedUnusedTransparencyCached = true;
     } else {
@@ -828,7 +886,12 @@ function collectManagedMarkersByPackagePath(userThemesDir) {
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     const marker = readManagedMarker(path.join(userThemesDir, entry.name));
-    if (!marker || marker.adapterVersion !== ADAPTER_VERSION || typeof marker.sourcePackagePath !== "string") continue;
+    if (
+      !marker ||
+      marker.adapterVersion !== ADAPTER_VERSION ||
+      typeof marker.sourcePackagePath !== "string"
+    )
+      continue;
     markers.set(pathKey(marker.sourcePackagePath), marker);
   }
   return markers;
@@ -849,7 +912,8 @@ function getPngAlphaValidationCache(
   if (marker.sourceSpritesheetPath !== spritesheetPath) return null;
   if (marker.sourceSpritesheetMtimeMs !== spritesheetStat.mtimeMs) return null;
   if (marker.sourceSpritesheetSize !== spritesheetStat.size) return null;
-  if (!isUsablePngAlphaValidationCache(marker.sourcePngAlphaValidation, spriteVersionNumber, atlas)) return null;
+  if (!isUsablePngAlphaValidationCache(marker.sourcePngAlphaValidation, spriteVersionNumber, atlas))
+    return null;
   if (marker.sourcePngAlphaValidation.spritesheetMtimeMs !== spritesheetStat.mtimeMs) return null;
   if (marker.sourcePngAlphaValidation.spritesheetSize !== spritesheetStat.size) return null;
   return marker.sourcePngAlphaValidation;
@@ -870,10 +934,10 @@ function buildPngAlphaValidationCache(packageInfo) {
 
 function requiresPngAlphaValidationCache(packageInfo) {
   return !!(
-    packageInfo
-    && packageInfo.image
-    && packageInfo.image.format === "png"
-    && packageInfo.image.checkedUnusedTransparency === true
+    packageInfo &&
+    packageInfo.image &&
+    packageInfo.image.format === "png" &&
+    packageInfo.image.checkedUnusedTransparency === true
   );
 }
 
@@ -881,23 +945,23 @@ function isPngAlphaValidationCacheFresh(marker, packageInfo) {
   if (!marker || !packageInfo) return false;
   const cache = marker.sourcePngAlphaValidation;
   return !!(
-    isUsablePngAlphaValidationCache(cache, packageInfo.spriteVersionNumber, packageInfo.atlas)
-    && cache.spritesheetMtimeMs === packageInfo.spritesheetMtimeMs
-    && cache.spritesheetSize === packageInfo.spritesheetSize
+    isUsablePngAlphaValidationCache(cache, packageInfo.spriteVersionNumber, packageInfo.atlas) &&
+    cache.spritesheetMtimeMs === packageInfo.spritesheetMtimeMs &&
+    cache.spritesheetSize === packageInfo.spritesheetSize
   );
 }
 
 function isUsablePngAlphaValidationCache(cache, spriteVersionNumber, atlas) {
   return !!(
-    cache
-    && cache.schemaVersion === PNG_ALPHA_VALIDATION_SCHEMA_VERSION
-    && cache.spriteVersionNumber === spriteVersionNumber
-    && atlas
-    && cache.atlasWidth === atlas.width
-    && cache.atlasHeight === atlas.height
-    && cache.checkedUnusedTransparency === true
-    && Number.isFinite(cache.spritesheetMtimeMs)
-    && Number.isFinite(cache.spritesheetSize)
+    cache &&
+    cache.schemaVersion === PNG_ALPHA_VALIDATION_SCHEMA_VERSION &&
+    cache.spriteVersionNumber === spriteVersionNumber &&
+    atlas &&
+    cache.atlasWidth === atlas.width &&
+    cache.atlasHeight === atlas.height &&
+    cache.checkedUnusedTransparency === true &&
+    Number.isFinite(cache.spritesheetMtimeMs) &&
+    Number.isFinite(cache.spritesheetSize)
   );
 }
 
@@ -930,8 +994,16 @@ function paeth(a, b, c) {
 
 function inspectWebpSpritesheet(filePath) {
   const buffer = fs.readFileSync(filePath);
-  if (buffer.length < 16 || buffer.toString("ascii", 0, 4) !== "RIFF" || buffer.toString("ascii", 8, 12) !== "WEBP") {
-    return { info: null, errors: ["spritesheet WebP has an invalid RIFF/WEBP header"], warnings: [] };
+  if (
+    buffer.length < 16 ||
+    buffer.toString("ascii", 0, 4) !== "RIFF" ||
+    buffer.toString("ascii", 8, 12) !== "WEBP"
+  ) {
+    return {
+      info: null,
+      errors: ["spritesheet WebP has an invalid RIFF/WEBP header"],
+      warnings: [],
+    };
   }
 
   let offset = 12;
@@ -971,7 +1043,11 @@ function inspectWebpSpritesheet(filePath) {
     }
     if (type === "VP8 " && data.length >= 10) {
       if (data[3] !== 0x9d || data[4] !== 0x01 || data[5] !== 0x2a) {
-        return { info: null, errors: ["spritesheet WebP VP8 frame header is invalid"], warnings: [] };
+        return {
+          info: null,
+          errors: ["spritesheet WebP VP8 frame header is invalid"],
+          warnings: [],
+        };
       }
       return {
         info: {
@@ -988,11 +1064,16 @@ function inspectWebpSpritesheet(filePath) {
     offset = dataEnd + (length % 2);
   }
 
-  return { info: null, errors: ["spritesheet WebP is missing a VP8/VP8L/VP8X image chunk"], warnings: [] };
+  return {
+    info: null,
+    errors: ["spritesheet WebP is missing a VP8/VP8L/VP8X image chunk"],
+    warnings: [],
+  };
 }
 
 function normalizePackageRelativePath(value, packageDir) {
-  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value)) return { ok: false, error: "spritesheetPath must be relative" };
+  if (/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(value))
+    return { ok: false, error: "spritesheetPath must be relative" };
   if (path.isAbsolute(value) || /^[a-zA-Z]:[\\/]/.test(value) || value.startsWith("\\\\")) {
     return { ok: false, error: "spritesheetPath must be relative" };
   }
@@ -1019,7 +1100,10 @@ function removeOrphanManagedThemes(userThemesDir, options = {}) {
   try {
     entries = fs.readdirSync(userThemesDir, { withFileTypes: true });
   } catch (error) {
-    summary.diagnostics.push({ themeDir: userThemesDir, errors: [`failed to read user themes: ${error.message}`] });
+    summary.diagnostics.push({
+      themeDir: userThemesDir,
+      errors: [`failed to read user themes: ${error.message}`],
+    });
     return summary;
   }
 
@@ -1063,7 +1147,11 @@ function derivePetSlug({ packageDir, id, displayName }) {
   if (fromId) return fromId;
   const fromName = slugifyAscii(displayName);
   if (fromName) return fromName;
-  const hash = crypto.createHash("sha1").update(`${packageDir}|${id}|${displayName}`).digest("hex").slice(0, 8);
+  const hash = crypto
+    .createHash("sha1")
+    .update(`${packageDir}|${id}|${displayName}`)
+    .digest("hex")
+    .slice(0, 8);
   return `pet-${hash}`;
 }
 
@@ -1097,10 +1185,10 @@ function isRecoverablePartialThemeDir(themeDir, packageInfo) {
   }
 
   return !!(
-    raw.source
-    && raw.source.type === "codex-pet"
-    && typeof raw.source.packagePath === "string"
-    && samePath(raw.source.packagePath, packageInfo.packageDir)
+    raw.source &&
+    raw.source.type === "codex-pet" &&
+    typeof raw.source.packagePath === "string" &&
+    samePath(raw.source.packagePath, packageInfo.packageDir)
   );
 }
 
@@ -1108,12 +1196,12 @@ function readManagedMarker(themeDir) {
   try {
     const marker = JSON.parse(fs.readFileSync(path.join(themeDir, MARKER_FILENAME), "utf8"));
     if (
-      marker
-      && marker.managedBy === "clawd"
-      && marker.kind === "codex-pet-theme"
-      && marker.schemaVersion === 1
-      && typeof marker.generatedThemeId === "string"
-      && typeof marker.sourcePackagePath === "string"
+      marker &&
+      marker.managedBy === "clawd" &&
+      marker.kind === "codex-pet-theme" &&
+      marker.schemaVersion === 1 &&
+      typeof marker.generatedThemeId === "string" &&
+      typeof marker.sourcePackagePath === "string"
     ) {
       return marker;
     }
@@ -1195,7 +1283,10 @@ function formatTranslate(x, y) {
 
 function indent(text, spaces) {
   const prefix = " ".repeat(spaces);
-  return text.split("\n").map((line) => `${prefix}${line}`).join("\n");
+  return text
+    .split("\n")
+    .map((line) => `${prefix}${line}`)
+    .join("\n");
 }
 
 function escapeXmlAttr(value) {

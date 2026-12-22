@@ -47,7 +47,7 @@ function makeHarness({
   const controller = createHitWindowActivationController({
     isWin: true,
     pointerBits: 64,
-    hwndOf: (candidate) => candidate === win ? hwnd : null,
+    hwndOf: (candidate) => (candidate === win ? hwnd : null),
     bindings: {
       getStyle(candidate) {
         assert.strictEqual(candidate, hwnd);
@@ -178,10 +178,7 @@ describe("Windows hit-window activation controller", () => {
     armAllowed = true;
     assert.equal(h.controller.setFocusable(h.win, false), false);
 
-    assert.deepStrictEqual(h.nativeCalls, [
-      ["armMouseActivate"],
-      ["clearMouseActivate"],
-    ]);
+    assert.deepStrictEqual(h.nativeCalls, [["armMouseActivate"], ["clearMouseActivate"]]);
     assert.deepStrictEqual(h.windowMessageCalls, [
       ["hookWindowMessage", WM_MOUSEACTIVATE],
       ["unhookWindowMessage", WM_MOUSEACTIVATE],
@@ -213,7 +210,7 @@ describe("Windows hit-window activation controller", () => {
     ]);
     assert.deepStrictEqual(
       h.nativeCalls.filter((call) => call[0] === "armMouseActivate"),
-      [["armMouseActivate"], ["armMouseActivate"]],
+      [["armMouseActivate"], ["armMouseActivate"]]
     );
     assert.deepStrictEqual(errors, ["Windows hit-window mouse activation guard failed"]);
 
@@ -251,7 +248,11 @@ describe("Windows hit-window activation controller", () => {
     };
     const unavailable = createHitWindowActivationController({
       isWin: true,
-      koffi: { load() { throw new Error("user32 unavailable"); } },
+      koffi: {
+        load() {
+          throw new Error("user32 unavailable");
+        },
+      },
       onError: (error) => errors.push(error.message),
     });
 
@@ -264,9 +265,9 @@ describe("Windows hit-window activation controller", () => {
   it("routes main's fullscreen focusability changes through the native controller", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
     const start = mainSource.indexOf(
-      "const _hitWindowActivationRuntime = createHitWindowActivationRuntime({",
+      "const _hitWindowActivationRuntime = createHitWindowActivationRuntime({"
     );
-    const end = mainSource.indexOf("\n});", start);
+    const end = mainSource.indexOf("\n  });", start);
     assert.ok(start >= 0 && end > start);
     const compositionSource = mainSource.slice(start, end);
 
@@ -274,15 +275,15 @@ describe("Windows hit-window activation controller", () => {
     assert.match(compositionSource, /getHitWindow:\s*\(\)\s*=>\s*hitWin/);
     assert.match(
       mainSource,
-      /windowsHitWindowFocusable:\s*_hitWindowActivationRuntime\.windowsHitWindowFocusable/,
+      /windowsHitWindowFocusable:\s*_hitWindowActivationRuntime\.windowsHitWindowFocusable/
     );
     assert.match(
       mainSource,
-      /const setHitWinFocusable = _hitWindowActivationRuntime\.setHitWinFocusable/,
+      /const setHitWinFocusable = _hitWindowActivationRuntime\.setHitWinFocusable/
     );
     assert.match(
       mainSource,
-      /prepareActivation:\s*\(createdHitWin\)\s*=>[\s\S]*?_hitWindowActivationRuntime\.controller\.prepare\(createdHitWin\)/,
+      /prepareActivation:\s*\(createdHitWin\)\s*=>[\s\S]*?_hitWindowActivationRuntime\.controller\.prepare\(createdHitWin\)/
     );
     assert.doesNotMatch(mainSource, /hitWin\.setFocusable\(/);
     assert.match(mainSource, /setHitWinFocusable,\s*\n/);
@@ -303,10 +304,12 @@ describe("Windows hit-window activation controller", () => {
       isWin: true,
       pointerBits: 64,
       getHitWindow: () => hitWin,
-      hwndOf: (candidate) => candidate === hitWin ? 42n : null,
+      hwndOf: (candidate) => (candidate === hitWin ? 42n : null),
       bindings: {
         getStyle: () => style,
-        setStyle: (_hwnd, next) => { style = BigInt.asUintN(64, BigInt(next)); },
+        setStyle: (_hwnd, next) => {
+          style = BigInt.asUintN(64, BigInt(next));
+        },
         refreshStyle: () => true,
         armMouseActivate: () => true,
         clearMouseActivate: () => null,
@@ -321,7 +324,11 @@ describe("Windows hit-window activation controller", () => {
     const fallback = createHitWindowActivationRuntime({
       isWin: true,
       getHitWindow: () => hitWin,
-      koffi: { load() { throw new Error("synthetic unavailable"); } },
+      koffi: {
+        load() {
+          throw new Error("synthetic unavailable");
+        },
+      },
     });
     assert.equal(fallback.controller.available, false);
     assert.equal(fallback.windowsHitWindowFocusable, true);
@@ -345,6 +352,9 @@ describe("Windows hit-window activation controller", () => {
     assert.equal(setter(false), true);
     hitWin = { id: 2 };
     assert.equal(setter(true), true);
-    assert.deepStrictEqual(calls, [[1, false], [2, true]]);
+    assert.deepStrictEqual(calls, [
+      [1, false],
+      [2, true],
+    ]);
   });
 });

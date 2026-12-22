@@ -9,7 +9,10 @@ const vm = require("node:vm");
 const { test } = require("node:test");
 const { patchSigningSource, prepareMacSigning } = require("../scripts/prepare-macos-signing");
 
-const installedSource = fs.readFileSync(require.resolve("app-builder-lib/out/codeSign/macCodeSign"), "utf8");
+const installedSource = fs.readFileSync(
+  require.resolve("app-builder-lib/out/codeSign/macCodeSign"),
+  "utf8"
+);
 
 // Execute the actual locked upstream function, but never invoke security or
 // read credentials. Distinct synthetic certificate/keychain passwords catch
@@ -19,7 +22,10 @@ async function captureSigningCalls(source) {
   const exported = {};
   const stubs = {
     "builder-util": {
-      exec: async (file, args) => { calls.push({ file, args }); return ""; },
+      exec: async (file, args) => {
+        calls.push({ file, args });
+        return "";
+      },
       copyFile: async () => {},
       unlinkIfExists: async () => {},
       isEmptyOrSpaces: (value) => !value,
@@ -28,10 +34,16 @@ async function captureSigningCalls(source) {
     "../util/dynamicImport": {},
     crypto: { ...crypto, randomBytes: (length) => Buffer.alloc(length, 1) },
     "fs/promises": { rename: async () => {} },
-    "lazy-val": { Lazy: class {
-      constructor(fn) { this.fn = fn; }
-      get value() { return this.fn(); }
-    } },
+    "lazy-val": {
+      Lazy: class {
+        constructor(fn) {
+          this.fn = fn;
+        }
+        get value() {
+          return this.fn();
+        }
+      },
+    },
     os: { homedir: () => "/synthetic-home", tmpdir: () => "/synthetic-tmp" },
     path,
     "temp-file": { getTempName: () => "synthetic-root-certs" },
@@ -61,13 +73,20 @@ async function captureSigningCalls(source) {
 test("both certificates use their import passwords and the shared keychain password for partition access", async () => {
   const calls = await captureSigningCalls(patchSigningSource(installedSource));
   const option = (args, flag) => args[args.indexOf(flag) + 1];
-  const created = option(calls.find((args) => args[0] === "create-keychain"), "-p");
-  const unlocked = option(calls.find((args) => args[0] === "unlock-keychain"), "-p");
+  const created = option(
+    calls.find((args) => args[0] === "create-keychain"),
+    "-p"
+  );
+  const unlocked = option(
+    calls.find((args) => args[0] === "unlock-keychain"),
+    "-p"
+  );
   assert.equal(created, unlocked);
   const imports = calls.filter((args) => args[0] === "import");
-  assert.deepEqual(imports.map((args) => option(args, "-P")), [
-    "synthetic-application-password", "synthetic-installer-password",
-  ]);
+  assert.deepEqual(
+    imports.map((args) => option(args, "-P")),
+    ["synthetic-application-password", "synthetic-installer-password"]
+  );
   const partitions = calls.filter((args) => args[0] === "set-key-partition-list");
   assert.equal(partitions.length, 2);
   for (const args of partitions) {
@@ -107,12 +126,22 @@ test("only the recognized macOS build module is changed; version/platform mismat
 
 test("the workaround runs only in the Developer ID macOS job before signing", () => {
   const root = path.join(__dirname, "..");
-  const workflow = fs.readFileSync(path.join(root, ".github", "workflows", "build.yml"), "utf8")
+  const workflow = fs
+    .readFileSync(path.join(root, ".github", "workflows", "build.yml"), "utf8")
     .replace(/\r\n?/g, "\n");
   const macStart = workflow.indexOf("\n  build-mac:");
   const nextJob = workflow.indexOf("\n  build-linux:", macStart);
   const macJob = workflow.slice(macStart, nextJob);
-  assert.match(macJob, /name: Correct macOS signing keychain password\n\s+if: steps\.mac-signing\.outputs\.mode == 'developer-id'\n\s+run: \|\n\s+node --test test\/macos-signing-keychain\.test\.js\n\s+node scripts\/prepare-macos-signing\.js/);
-  assert.ok(macJob.indexOf("node scripts/prepare-macos-signing.js") < macJob.indexOf("name: Build macOS (Developer ID signed and notarized)"));
-  assert.doesNotMatch(workflow.slice(0, macStart) + workflow.slice(nextJob), /prepare-macos-signing/);
+  assert.match(
+    macJob,
+    /name: Correct macOS signing keychain password\n\s+if: steps\.mac-signing\.outputs\.mode == 'developer-id'\n\s+run: \|\n\s+node --test test\/macos-signing-keychain\.test\.js\n\s+node scripts\/prepare-macos-signing\.js/
+  );
+  assert.ok(
+    macJob.indexOf("node scripts/prepare-macos-signing.js") <
+      macJob.indexOf("name: Build macOS (Developer ID signed and notarized)")
+  );
+  assert.doesNotMatch(
+    workflow.slice(0, macStart) + workflow.slice(nextJob),
+    /prepare-macos-signing/
+  );
 });

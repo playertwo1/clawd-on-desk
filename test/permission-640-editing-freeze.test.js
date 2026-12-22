@@ -11,7 +11,10 @@ const { describe, it } = require("node:test");
 const __electronMock = {
   BrowserWindow: { fromWebContents: (sender) => (sender && sender.__win) || null },
   globalShortcut: {
-    register: () => {}, unregister: () => {}, unregisterAll: () => {}, isRegistered: () => false,
+    register: () => {},
+    unregister: () => {},
+    unregisterAll: () => {},
+    isRegistered: () => false,
   },
 };
 const __origModuleLoad = Module._load;
@@ -55,7 +58,9 @@ function makeBubble(overrides = {}) {
   return {
     isDestroyed: () => false,
     setBoundsCalls: [],
-    setBounds(bounds) { this.setBoundsCalls.push(bounds); },
+    setBounds(bounds) {
+      this.setBoundsCalls.push(bounds);
+    },
     getBounds: () => ({ x: 0, y: 0, width: 300, height: 200 }),
     ...overrides,
   };
@@ -71,15 +76,17 @@ describe("repositionBubbles freeze while editing (#640)", () => {
     const normal = makeBubble();
     pendingPermissions.push(
       { bubble: frozen, suggestions: [], measuredHeight: 120 },
-      { bubble: normal, suggestions: [], measuredHeight: 120 },
+      { bubble: normal, suggestions: [], measuredHeight: 120 }
     );
 
     repositionBubbles();
 
-    assert.strictEqual(frozen.setBoundsCalls.length, 0,
-      "the editing bubble must hold its position");
-    assert.strictEqual(normal.setBoundsCalls.length, 1,
-      "non-editing bubbles still get placed");
+    assert.strictEqual(
+      frozen.setBoundsCalls.length,
+      0,
+      "the editing bubble must hold its position"
+    );
+    assert.strictEqual(normal.setBoundsCalls.length, 1, "non-editing bubbles still get placed");
   });
 
   it("places every bubble again once editing ends", () => {
@@ -119,8 +126,7 @@ describe("pendingPermissions changes re-run the dodge scan (#640)", () => {
 
     removePendingPermission(perm, "test");
 
-    assert.strictEqual(syncs.length, 1,
-      "removing an editing bubble must re-run the dodge scan");
+    assert.strictEqual(syncs.length, 1, "removing an editing bubble must re-run the dodge scan");
   });
 
   it("fires on resolvePermissionEntry — the path Allow/Deny, Enter submit, and auto-close use", () => {
@@ -140,16 +146,26 @@ describe("pendingPermissions changes re-run the dodge scan (#640)", () => {
 
     resolvePermissionEntry(perm, "no-decision", "Auto-closed");
 
-    assert.strictEqual(pendingPermissions.length, 0,
-      "entry must be spliced by resolvePermissionEntry");
-    assert.strictEqual(syncs.length, 1,
-      "resolving an editing bubble must re-run the dodge scan — this is the "
-      + "production close path, which never goes through removePendingPermission");
+    assert.strictEqual(
+      pendingPermissions.length,
+      0,
+      "entry must be spliced by resolvePermissionEntry"
+    );
+    assert.strictEqual(
+      syncs.length,
+      1,
+      "resolving an editing bubble must re-run the dodge scan — this is the " +
+        "production close path, which never goes through removePendingPermission"
+    );
     if (perm.hideTimer) clearTimeout(perm.hideTimer);
   });
 
   it("survives a throwing sync without breaking the removal", () => {
-    const ctx = makeCtx({ syncImeEditingPetDodge: () => { throw new Error("boom"); } });
+    const ctx = makeCtx({
+      syncImeEditingPetDodge: () => {
+        throw new Error("boom");
+      },
+    });
     const { removePendingPermission, pendingPermissions } = initPermission(ctx);
 
     const perm = { bubble: makeBubble(), suggestions: [] };
@@ -173,8 +189,11 @@ describe("handleBubbleRendererGone (#640)", () => {
 
     handleBubbleRendererGone(bubble);
 
-    assert.strictEqual(bubble.__clawdMacImeEditing, undefined,
-      "a dead renderer can't clear the flag itself — this must");
+    assert.strictEqual(
+      bubble.__clawdMacImeEditing,
+      undefined,
+      "a dead renderer can't clear the flag itself — this must"
+    );
     assert.strictEqual(reapply.length, 1);
   });
 

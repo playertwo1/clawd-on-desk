@@ -33,13 +33,20 @@ before(() => {
 });
 after(() => {
   pidCache.__setCacheDirForTests(null);
-  try { fs.rmSync(ISO_DIR, { recursive: true, force: true }); } catch {}
+  try {
+    fs.rmSync(ISO_DIR, { recursive: true, force: true });
+  } catch {}
 });
 
 let seq = 0;
 const usedV1 = [];
 const usedV2 = [];
-function freshSid() { const s = `clawd-hook-cache-${process.pid}-${seq++}`; usedV1.push(s); usedV2.push(s); return s; }
+function freshSid() {
+  const s = `clawd-hook-cache-${process.pid}-${seq++}`;
+  usedV1.push(s);
+  usedV2.push(s);
+  return s;
+}
 afterEach(() => {
   for (const s of usedV1.splice(0)) pidCache.dropPidCache(s, CWD);
   for (const s of usedV2.splice(0)) pidCache.dropPidCacheV2(NS, s, CWD);
@@ -53,39 +60,96 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
 
   it("selects the design visual only for an explicit /design expansion", () => {
     const resolve = () => ({ stablePid: null, terminalPid: null, snapshotOk: false });
-    const design = buildStateBody("UserPromptExpansion", {
-      session_id: "design-session", cwd: CWD, expansion_type: "slash_command", command_name: "design",
-    }, resolve);
+    const design = buildStateBody(
+      "UserPromptExpansion",
+      {
+        session_id: "design-session",
+        cwd: CWD,
+        expansion_type: "slash_command",
+        command_name: "design",
+      },
+      resolve
+    );
     assert.strictEqual(design.state, "thinking");
     assert.strictEqual(design.display_svg, "claude-design");
-    assert.strictEqual(buildStateBody("UserPromptExpansion", {
-      session_id: "other-session", cwd: CWD, expansion_type: "slash_command", command_name: "review",
-    }, resolve), null);
-    assert.strictEqual(buildStateBody("UserPromptExpansion", {
-      session_id: "ordinary-session", cwd: CWD, expansion_type: "skill", command_name: "design",
-    }, resolve), null);
-    assert.strictEqual(buildStateBody("UserPromptSubmit", {
-      session_id: "new-turn", cwd: CWD, prompt: "Now explain the code",
-    }, resolve).display_svg, null);
+    assert.strictEqual(
+      buildStateBody(
+        "UserPromptExpansion",
+        {
+          session_id: "other-session",
+          cwd: CWD,
+          expansion_type: "slash_command",
+          command_name: "review",
+        },
+        resolve
+      ),
+      null
+    );
+    assert.strictEqual(
+      buildStateBody(
+        "UserPromptExpansion",
+        {
+          session_id: "ordinary-session",
+          cwd: CWD,
+          expansion_type: "skill",
+          command_name: "design",
+        },
+        resolve
+      ),
+      null
+    );
+    assert.strictEqual(
+      buildStateBody(
+        "UserPromptSubmit",
+        {
+          session_id: "new-turn",
+          cwd: CWD,
+          prompt: "Now explain the code",
+        },
+        resolve
+      ).display_svg,
+      null
+    );
   });
 
   it("does not send a clearing hint for a /design UserPromptSubmit", () => {
     const resolve = () => ({ stablePid: null, terminalPid: null, snapshotOk: false });
-    const submit = buildStateBody("UserPromptSubmit", {
-      session_id: "design-session", cwd: CWD, prompt: "/design a tiny demo",
-    }, resolve);
+    const submit = buildStateBody(
+      "UserPromptSubmit",
+      {
+        session_id: "design-session",
+        cwd: CWD,
+        prompt: "/design a tiny demo",
+      },
+      resolve
+    );
     assert.strictEqual(Object.hasOwn(submit, "display_svg"), false);
   });
 
   // Captures every resolver context and returns a preset metadata object.
   function capture(returns = emptyMeta()) {
     const calls = [];
-    const fn = (ctx) => { calls.push(ctx); return returns; };
+    const fn = (ctx) => {
+      calls.push(ctx);
+      return returns;
+    };
     fn.calls = calls;
     return fn;
   }
   function emptyMeta() {
-    return { stablePid: null, terminalPid: null, snapshotOk: false, agentPid: null, agentCommandLine: "", detectedEditor: null, pidChain: [], foregroundWtHwnd: null, tmuxSocket: null, tmuxClient: null, cacheSource: "none" };
+    return {
+      stablePid: null,
+      terminalPid: null,
+      snapshotOk: false,
+      agentPid: null,
+      agentCommandLine: "",
+      detectedEditor: null,
+      pidChain: [],
+      foregroundWtHwnd: null,
+      tmuxSocket: null,
+      tmuxClient: null,
+      cacheSource: "none",
+    };
   }
 
   it("maps session and prompt boundaries to their cache lifecycles", () => {
@@ -101,7 +165,11 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
       ["SubagentStop", "event"],
     ]) {
       const r = capture();
-      buildStateBody(event, { session_id: "s", cwd: CWD, expansion_type: "slash_command", command_name: "design" }, r);
+      buildStateBody(
+        event,
+        { session_id: "s", cwd: CWD, expansion_type: "slash_command", command_name: "design" },
+        r
+      );
       assert.strictEqual(r.calls.length, 1, `${event} calls the resolver once`);
       assert.strictEqual(r.calls[0].lifecycle, lifecycle, `${event} → ${lifecycle}`);
     }
@@ -129,7 +197,11 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
 
     const def = capture();
     buildStateBody("PreToolUse", { session_id: "default", cwd: CWD }, def);
-    assert.strictEqual(def.calls[0].cacheable, false, "session_id 'default' (#583) is non-cacheable");
+    assert.strictEqual(
+      def.calls[0].cacheable,
+      false,
+      "session_id 'default' (#583) is non-cacheable"
+    );
 
     const noCwd = capture();
     buildStateBody("PreToolUse", { session_id: "sid" }, noCwd);
@@ -137,7 +209,11 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
 
     const missingSid = capture();
     buildStateBody("PreToolUse", { cwd: CWD }, missingSid);
-    assert.strictEqual(missingSid.calls[0].sessionId, "default", "missing session_id falls back to 'default'");
+    assert.strictEqual(
+      missingSid.calls[0].sessionId,
+      "default",
+      "missing session_id falls back to 'default'"
+    );
     assert.strictEqual(missingSid.calls[0].cacheable, false);
   });
 
@@ -160,27 +236,60 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
     // #681: a hit carries the DERIVED boolean and an empty agentCommandLine —
     // v2 does not store the raw line, so this is exactly what the resolver hands
     // the adapter on a cache hit.
-    const hit = { stablePid: 4242, terminalPid: null, snapshotOk: true, agentPid: 4242, agentCommandLine: "", headless: true, detectedEditor: "code", pidChain: [], foregroundWtHwnd: null, tmuxSocket: null, tmuxClient: null, cacheSource: "v2" };
+    const hit = {
+      stablePid: 4242,
+      terminalPid: null,
+      snapshotOk: true,
+      agentPid: 4242,
+      agentCommandLine: "",
+      headless: true,
+      detectedEditor: "code",
+      pidChain: [],
+      foregroundWtHwnd: null,
+      tmuxSocket: null,
+      tmuxClient: null,
+      cacheSource: "v2",
+    };
     const body = buildStateBody("PostToolUse", { session_id: "s", cwd: CWD }, capture(hit));
     assert.strictEqual(body.source_pid, 4242);
     assert.strictEqual(body.agent_pid, 4242);
     assert.strictEqual(body.claude_pid, 4242, "backward-compat alias");
     assert.strictEqual(body.headless, true);
     assert.strictEqual(body.editor, "code");
-    assert.ok(!("pid_chain" in body), "a hit omits pid_chain (server MERGE keeps the SessionStart one)");
+    assert.ok(
+      !("pid_chain" in body),
+      "a hit omits pid_chain (server MERGE keeps the SessionStart one)"
+    );
   });
 
   it("a raw agentCommandLine on the resolver result can no longer conjure headless by itself", () => {
     // Pins the contract direction after #681: the adapter reads `headless` and
     // does NOT re-derive. If it still parsed the line, a cache hit (whose line is
     // always "") would report every headless session as interactive.
-    const hit = { stablePid: 1, terminalPid: null, snapshotOk: true, agentPid: 1, agentCommandLine: "node claude-code --print", headless: false, detectedEditor: null, pidChain: [], foregroundWtHwnd: null, tmuxSocket: null, tmuxClient: null, cacheSource: "v2" };
+    const hit = {
+      stablePid: 1,
+      terminalPid: null,
+      snapshotOk: true,
+      agentPid: 1,
+      agentCommandLine: "node claude-code --print",
+      headless: false,
+      detectedEditor: null,
+      pidChain: [],
+      foregroundWtHwnd: null,
+      tmuxSocket: null,
+      tmuxClient: null,
+      cacheSource: "v2",
+    };
     const body = buildStateBody("PostToolUse", { session_id: "s", cwd: CWD }, capture(hit));
     assert.ok(!("headless" in body), "the resolver's boolean is authoritative, not the line");
   });
 
   it("empty metadata (prompt/end miss) applies NO pid fields — never a degraded process.ppid", () => {
-    const body = buildStateBody("UserPromptSubmit", { session_id: "s", cwd: CWD }, capture(emptyMeta()));
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      { session_id: "s", cwd: CWD },
+      capture(emptyMeta())
+    );
     assert.ok(!("source_pid" in body));
     assert.ok(!("agent_pid" in body));
     assert.ok(!("claude_pid" in body));
@@ -190,13 +299,34 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
   });
 
   it("applies wt_hwnd on a foreground-safe start, but never on a prompt", () => {
-    const withHwnd = (extra) => ({ stablePid: 1, terminalPid: null, snapshotOk: true, agentPid: null, agentCommandLine: "", detectedEditor: null, pidChain: [], foregroundWtHwnd: "987654", tmuxSocket: null, tmuxClient: null, cacheSource: "fresh", ...extra });
-    const startBody = buildStateBody("SessionStart", { session_id: "s", cwd: CWD }, capture(withHwnd()));
+    const withHwnd = (extra) => ({
+      stablePid: 1,
+      terminalPid: null,
+      snapshotOk: true,
+      agentPid: null,
+      agentCommandLine: "",
+      detectedEditor: null,
+      pidChain: [],
+      foregroundWtHwnd: "987654",
+      tmuxSocket: null,
+      tmuxClient: null,
+      cacheSource: "fresh",
+      ...extra,
+    });
+    const startBody = buildStateBody(
+      "SessionStart",
+      { session_id: "s", cwd: CWD },
+      capture(withHwnd())
+    );
     assert.strictEqual(startBody.wt_hwnd, "987654");
     // Even if a (misbehaving) resolver surfaced a handle on prompt, the event
     // is foreground-safe so it *would* apply — but the real resolver returns
     // null foregroundWtHwnd for prompt, so model that here.
-    const promptBody = buildStateBody("UserPromptSubmit", { session_id: "s", cwd: CWD }, capture(withHwnd({ foregroundWtHwnd: null })));
+    const promptBody = buildStateBody(
+      "UserPromptSubmit",
+      { session_id: "s", cwd: CWD },
+      capture(withHwnd({ foregroundWtHwnd: null }))
+    );
     assert.ok(!("wt_hwnd" in promptBody));
   });
 
@@ -205,7 +335,20 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
   // POSIX walk happens to anchor the agent at process.ppid.
   for (const platform of ["darwin", "linux"]) {
     it(`issue #1392: ${platform} desktop entrypoint keeps the resolver's stable PID`, () => {
-      const meta = { stablePid: 500, terminalPid: null, snapshotOk: true, agentPid: 600, agentCommandLine: "", headless: false, detectedEditor: null, pidChain: [], foregroundWtHwnd: null, tmuxSocket: null, tmuxClient: null, cacheSource: "fresh" };
+      const meta = {
+        stablePid: 500,
+        terminalPid: null,
+        snapshotOk: true,
+        agentPid: 600,
+        agentCommandLine: "",
+        headless: false,
+        detectedEditor: null,
+        pidChain: [],
+        foregroundWtHwnd: null,
+        tmuxSocket: null,
+        tmuxClient: null,
+        cacheSource: "fresh",
+      };
       const body = buildStateBody("PreToolUse", { session_id: "s", cwd: CWD }, capture(meta), {
         env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
         platform,
@@ -222,10 +365,14 @@ describe("buildStateBody adapter → shared resolver context (#634)", () => {
 // ═══════════════════════════════════════════════════════════════════════════
 
 function snapshotJson(procs) {
-  return JSON.stringify(procs.map((p) => ({
-    ProcessId: p.pid, Name: p.name, ParentProcessId: p.ppid,
-    CommandLine: typeof p.cmd === "string" ? p.cmd : null,
-  })));
+  return JSON.stringify(
+    procs.map((p) => ({
+      ProcessId: p.pid,
+      Name: p.name,
+      ParentProcessId: p.ppid,
+      CommandLine: typeof p.cmd === "string" ? p.cmd : null,
+    }))
+  );
 }
 // The resolver walks from process.ppid by default (main() passes no startPid),
 // so the mock snapshot anchors the agent node.exe at process.ppid (alive: it's
@@ -239,7 +386,13 @@ const HEADLESS_PROCS = [
 // that HEADLESS_PROCS above carries. `headless: true` mirrors what the real
 // resolver would derive from that `--print` snapshot.
 function liveSubset(extra = {}) {
-  return { stablePid: process.pid, agentPid: process.pid, headless: true, detectedEditor: "code", ...extra };
+  return {
+    stablePid: process.pid,
+    agentPid: process.pid,
+    headless: true,
+    detectedEditor: "code",
+    ...extra,
+  };
 }
 
 // Loads clawd-hook wired to the REAL shared resolver: patches child_process for a
@@ -263,7 +416,12 @@ function loadRealResolver({ platform }) {
   // headless from a real command line) overrides them — without that seam the
   // non-Windows suite can only ever see "bash", which is exactly why it never
   // noticed headless breaking there.
-  const state = { snapshot: snapshotJson(HEADLESS_PROCS), spawns: 0, psComm: "bash", psCommand: "bash" };
+  const state = {
+    snapshot: snapshotJson(HEADLESS_PROCS),
+    spawns: 0,
+    psComm: "bash",
+    psCommand: "bash",
+  };
   const execFileSyncMock = (cmd, args) => {
     state.spawns++;
     if (cmd === "powershell.exe") return state.snapshot;
@@ -274,7 +432,12 @@ function loadRealResolver({ platform }) {
   };
 
   const realCp = require("child_process");
-  require.cache[cpKey] = { id: cpKey, filename: cpKey, loaded: true, exports: { ...realCp, execFileSync: execFileSyncMock } };
+  require.cache[cpKey] = {
+    id: cpKey,
+    filename: cpKey,
+    loaded: true,
+    exports: { ...realCp, execFileSync: execFileSyncMock },
+  };
   Object.defineProperty(process, "platform", { ...origPlatform, value: platform });
 
   delete require.cache[spKey];
@@ -295,19 +458,23 @@ function loadRealResolver({ platform }) {
   // shape, and every "cache hit = zero spawn" assertion below would pass
   // vacuously — zero spawn because the gate refused, not because the cache
   // worked. Never reads the developer's real ~/.clawd/runtime.json.
-  const makeResolve = () => sp.createPidResolver({
-    ...CLAUDE_OPTS,
-    platformConfig: sp.getPlatformConfig(),
-    readRuntimeIdentity: () => ({ ok: true, reason: null, port: 23333, ownerPid: process.pid }),
-    env: {},
-  });
+  const makeResolve = () =>
+    sp.createPidResolver({
+      ...CLAUDE_OPTS,
+      platformConfig: sp.getPlatformConfig(),
+      readRuntimeIdentity: () => ({ ok: true, reason: null, port: 23333, ownerPid: process.pid }),
+      env: {},
+    });
 
   const restore = () => {
     Object.defineProperty(process, "platform", origPlatform);
     if (hadRemote !== undefined) process.env.CLAWD_REMOTE = hadRemote;
-    if (origCp) require.cache[cpKey] = origCp; else delete require.cache[cpKey];
-    if (origSp) require.cache[spKey] = origSp; else delete require.cache[spKey];
-    if (origCh) require.cache[chKey] = origCh; else delete require.cache[chKey];
+    if (origCp) require.cache[cpKey] = origCp;
+    else delete require.cache[cpKey];
+    if (origSp) require.cache[spKey] = origSp;
+    else delete require.cache[spKey];
+    if (origCh) require.cache[chKey] = origCh;
+    else delete require.cache[chKey];
     require("../hooks/shared-process");
     require("../hooks/clawd-hook"); // put natively-loaded instances back
   };
@@ -316,7 +483,9 @@ function loadRealResolver({ platform }) {
 
 describe("clawd-hook end-to-end with the real resolver — Windows", () => {
   let env;
-  before(() => { env = loadRealResolver({ platform: "win32" }); });
+  before(() => {
+    env = loadRealResolver({ platform: "win32" });
+  });
   after(() => env.restore());
 
   function run(event, payload) {
@@ -326,9 +495,9 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
     return { body, spawns: env.state.spawns };
   }
   // Mirrors main(): prewarm no-arg resolve() on SessionStart before build.
-  function buildStateBodyPrewarmAware(env, event, payload, resolve) {
+  function buildStateBodyPrewarmAware(hookEnv, event, payload, resolve) {
     if (event === "SessionStart" && !process.env.CLAWD_REMOTE) resolve();
-    return env.buildStateBody(event, payload, resolve);
+    return hookEnv.buildStateBody(event, payload, resolve);
   }
 
   it("SessionStart prewarm resolves exactly once (build reuses the prewarmed snapshot)", () => {
@@ -347,8 +516,15 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
     assert.strictEqual(spawns, 0, "prompt hit never spawns");
     assert.strictEqual(body.source_pid, process.pid);
     assert.strictEqual(body.agent_pid, process.pid);
-    assert.strictEqual(body.headless, true, "headless comes from the cached BOOLEAN (#681), not a cached command line");
-    assert.ok(!("wt_hwnd" in body), "prompt body never carries a hook-side wt_hwnd (server samples it)");
+    assert.strictEqual(
+      body.headless,
+      true,
+      "headless comes from the cached BOOLEAN (#681), not a cached command line"
+    );
+    assert.ok(
+      !("wt_hwnd" in body),
+      "prompt body never carries a hook-side wt_hwnd (server samples it)"
+    );
   });
 
   it("UserPromptSubmit MISS: zero spawn, ships no pid fields, writes nothing", () => {
@@ -357,7 +533,11 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
     assert.strictEqual(spawns, 0, "prompt miss never spawns");
     assert.ok(!("source_pid" in body));
     assert.ok(!("agent_pid" in body));
-    assert.strictEqual(pidCache.readPidCacheV2(NS, sid, CWD), null, "a prompt miss must never write a v2");
+    assert.strictEqual(
+      pidCache.readPidCacheV2(NS, sid, CWD),
+      null,
+      "a prompt miss must never write a v2"
+    );
   });
 
   for (const cached of [false, true]) {
@@ -365,7 +545,10 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
       const sid = freshSid();
       if (cached) pidCache.writePidCacheV2(NS, sid, CWD, liveSubset());
       const { body, spawns } = run("UserPromptExpansion", {
-        session_id: sid, cwd: CWD, expansion_type: "slash_command", command_name: "design",
+        session_id: sid,
+        cwd: CWD,
+        expansion_type: "slash_command",
+        command_name: "design",
       });
       assert.strictEqual(spawns, 0);
       assert.strictEqual(body.display_svg, "claude-design");
@@ -382,10 +565,18 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
 
   it("UserPromptSubmit MISS with a dead cached PID: still zero spawn (no fallback)", () => {
     const sid = freshSid();
-    pidCache.writePidCacheV2(NS, sid, CWD, { stablePid: DEAD_PID, agentPid: process.pid, agentCommandLine: "x", detectedEditor: "code" });
+    pidCache.writePidCacheV2(NS, sid, CWD, {
+      stablePid: DEAD_PID,
+      agentPid: process.pid,
+      agentCommandLine: "x",
+      detectedEditor: "code",
+    });
     const { body, spawns } = run("UserPromptSubmit", { session_id: sid, cwd: CWD });
     assert.strictEqual(spawns, 0);
-    assert.ok(!("source_pid" in body), "never ship the dead cached pid, never degrade to process.ppid");
+    assert.ok(
+      !("source_pid" in body),
+      "never ship the dead cached pid, never degrade to process.ppid"
+    );
   });
 
   it("SessionEnd HIT: zero spawn, fills the final body, drops the cache", () => {
@@ -443,7 +634,11 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
     // headlessCheck → boolean → body. Nothing between them persists the line.
     const sid = freshSid();
     const { body } = run("PreToolUse", { session_id: sid, cwd: CWD });
-    assert.strictEqual(body.headless, true, "the --print cmdline still sets headless (#681 §4.4.10)");
+    assert.strictEqual(
+      body.headless,
+      true,
+      "the --print cmdline still sets headless (#681 §4.4.10)"
+    );
     assert.strictEqual(body.agent_pid, PPID);
   });
 
@@ -466,8 +661,10 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
     const { body, spawns } = run("PreToolUse", { session_id: sid, cwd: CWD });
     assert.strictEqual(spawns, 1, "precondition: a real walk, with a real command line in hand");
     assert.strictEqual(body.headless, true);
-    assert.ok(!JSON.stringify(body).includes("--print"),
-      "the body must carry the derived boolean, never the line it came from");
+    assert.ok(
+      !JSON.stringify(body).includes("--print"),
+      "the body must carry the derived boolean, never the line it came from"
+    );
     assert.ok(!JSON.stringify(body).includes("claude-code/cli.js"), "nor any other fragment of it");
   });
 
@@ -489,7 +686,8 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
       const { body } = run("PreToolUse", { session_id: sid, cwd: CWD });
       assert.strictEqual(body.tmux_socket, "/tmp/tmux-1000/win");
     } finally {
-      if (saved === undefined) delete process.env.TMUX; else process.env.TMUX = saved;
+      if (saved === undefined) delete process.env.TMUX;
+      else process.env.TMUX = saved;
     }
   });
 
@@ -499,7 +697,11 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
     env.state.spawns = 0;
     try {
       const resolve = env.makeResolve();
-      const body = env.buildStateBody("UserPromptSubmit", { session_id: freshSid(), cwd: CWD }, resolve);
+      const body = env.buildStateBody(
+        "UserPromptSubmit",
+        { session_id: freshSid(), cwd: CWD },
+        resolve
+      );
       assert.strictEqual(env.state.spawns, 0, "remote must not spawn");
       assert.ok(!("source_pid" in body));
       assert.strictEqual(typeof body.host, "string");
@@ -512,7 +714,9 @@ describe("clawd-hook end-to-end with the real resolver — Windows", () => {
 
 describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
   let env;
-  before(() => { env = loadRealResolver({ platform: "linux" }); });
+  before(() => {
+    env = loadRealResolver({ platform: "linux" });
+  });
   after(() => env.restore());
 
   it("UserPromptSubmit and SessionEnd still resolve fresh (no-fallback is Windows-only)", () => {
@@ -530,7 +734,11 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
     const sid = freshSid();
     const resolve = env.makeResolve();
     env.buildStateBody("PreToolUse", { session_id: sid, cwd: CWD }, resolve);
-    assert.strictEqual(pidCache.readPidCacheV2(NS, sid, CWD), null, "non-Windows must not disk-cache");
+    assert.strictEqual(
+      pidCache.readPidCacheV2(NS, sid, CWD),
+      null,
+      "non-Windows must not disk-cache"
+    );
   });
 
   // REGRESSION. #681 moved the headless derivation out of the adapter and into
@@ -553,20 +761,34 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
       env.state.psComm = "/usr/bin/node";
       env.state.psCommand = "node /opt/claude-code/cli.js";
     };
-    const restoreDefaults = () => { env.state.psComm = "bash"; env.state.psCommand = "bash"; };
+    const restoreDefaults = () => {
+      env.state.psComm = "bash";
+      env.state.psCommand = "bash";
+    };
     after(restoreDefaults);
 
     it("a --print session reports headless", () => {
       asHeadlessClaude();
-      const body = env.buildStateBody("PreToolUse", { session_id: freshSid(), cwd: CWD }, env.makeResolve());
+      const body = env.buildStateBody(
+        "PreToolUse",
+        { session_id: freshSid(), cwd: CWD },
+        env.makeResolve()
+      );
       assert.ok(body.agent_pid, "precondition: the POSIX walk found the agent");
-      assert.strictEqual(body.headless, true,
-        "macOS/Linux must derive headless too — the resolver owns it now, on every platform");
+      assert.strictEqual(
+        body.headless,
+        true,
+        "macOS/Linux must derive headless too — the resolver owns it now, on every platform"
+      );
     });
 
     it("an interactive session does not", () => {
       asInteractiveClaude();
-      const body = env.buildStateBody("PreToolUse", { session_id: freshSid(), cwd: CWD }, env.makeResolve());
+      const body = env.buildStateBody(
+        "PreToolUse",
+        { session_id: freshSid(), cwd: CWD },
+        env.makeResolve()
+      );
       assert.ok(body.agent_pid);
       assert.ok(!("headless" in body));
     });
@@ -576,7 +798,11 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
       // so it hit start / prompt / event / end alike.
       asHeadlessClaude();
       for (const event of ["SessionStart", "UserPromptSubmit", "PreToolUse", "SessionEnd"]) {
-        const body = env.buildStateBody(event, { session_id: freshSid(), cwd: CWD }, env.makeResolve());
+        const body = env.buildStateBody(
+          event,
+          { session_id: freshSid(), cwd: CWD },
+          env.makeResolve()
+        );
         assert.strictEqual(body.headless, true, `${event} must derive headless on POSIX`);
       }
     });
@@ -585,7 +811,11 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
       // The privacy boundary is platform-independent, even though the cache that
       // motivated it is Windows-only.
       asHeadlessClaude();
-      const body = env.buildStateBody("PreToolUse", { session_id: freshSid(), cwd: CWD }, env.makeResolve());
+      const body = env.buildStateBody(
+        "PreToolUse",
+        { session_id: freshSid(), cwd: CWD },
+        env.makeResolve()
+      );
       assert.ok(!JSON.stringify(body).includes("--print"));
     });
 
@@ -596,7 +826,11 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
       it(`finds a node-hosted install that Linux lists as ${comm}`, () => {
         asHeadlessClaude();
         env.state.psComm = comm;
-        const body = env.buildStateBody("PreToolUse", { session_id: freshSid(), cwd: CWD }, env.makeResolve());
+        const body = env.buildStateBody(
+          "PreToolUse",
+          { session_id: freshSid(), cwd: CWD },
+          env.makeResolve()
+        );
         assert.ok(body.agent_pid, "the command-line check must run for Node's main-thread name");
         assert.strictEqual(body.headless, true);
       });
@@ -612,10 +846,17 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
       it("claude -p reports headless via the agent-name branch", () => {
         env.state.psComm = "claude";
         env.state.psCommand = "claude -p hi";
-        const body = env.buildStateBody("PreToolUse", { session_id: freshSid(), cwd: CWD }, env.makeResolve());
+        const body = env.buildStateBody(
+          "PreToolUse",
+          { session_id: freshSid(), cwd: CWD },
+          env.makeResolve()
+        );
         assert.ok(body.agent_pid, "precondition: the NAME branch found the agent");
-        assert.strictEqual(body.headless, true,
-          "the command= re-query must reach the derivation on the name branch too");
+        assert.strictEqual(
+          body.headless,
+          true,
+          "the command= re-query must reach the derivation on the name branch too"
+        );
       });
 
       it("interactive: --permission-* flags start with --p but must not read as headless", () => {
@@ -623,12 +864,21 @@ describe("clawd-hook end-to-end with the real resolver — non-Windows", () => {
         // before the name-set lookup. The command line is the real stream-json
         // invocation whose --permission-prompt-tool/--permission-mode both open
         // with --p yet trip neither regex alternative.
-        env.state.psComm = "/Users/u/.local/share/claude-code/2.1.209/claude.app/Contents/MacOS/claude";
-        env.state.psCommand = "/Users/u/.local/share/claude-code/2.1.209/claude.app/Contents/MacOS/claude"
-          + " --output-format stream-json --verbose --input-format stream-json"
-          + " --permission-prompt-tool stdio --permission-mode auto";
-        const body = env.buildStateBody("PreToolUse", { session_id: freshSid(), cwd: CWD }, env.makeResolve());
-        assert.ok(body.agent_pid, "precondition: the absolute-path comm= still matches after basename");
+        env.state.psComm =
+          "/Users/u/.local/share/claude-code/2.1.209/claude.app/Contents/MacOS/claude";
+        env.state.psCommand =
+          "/Users/u/.local/share/claude-code/2.1.209/claude.app/Contents/MacOS/claude" +
+          " --output-format stream-json --verbose --input-format stream-json" +
+          " --permission-prompt-tool stdio --permission-mode auto";
+        const body = env.buildStateBody(
+          "PreToolUse",
+          { session_id: freshSid(), cwd: CWD },
+          env.makeResolve()
+        );
+        assert.ok(
+          body.agent_pid,
+          "precondition: the absolute-path comm= still matches after basename"
+        );
         assert.ok(!("headless" in body), "interactive must stay absent-not-false on the wire");
       });
     });
@@ -643,7 +893,8 @@ const DESKTOP_PID = 4021;
 const SIHOST_PID = 4022;
 const SVCHOST_PID = 4023;
 const WRAPPED_CLI_PID = 4010;
-const DESKTOP_CLI_CMD = "C:\\Users\\u\\AppData\\Local\\Claude-Data\\claude-code\\2.1.326\\claude.exe";
+const DESKTOP_CLI_CMD =
+  "C:\\Users\\u\\AppData\\Local\\Claude-Data\\claude-code\\2.1.326\\claude.exe";
 
 // The two hook launch shapes the resolver walks from process.ppid:
 //   PowerShell — wrapper (ppid) -> CLI -> desktop -> sihost -> svchost
@@ -655,7 +906,8 @@ function desktopChain({ wrapper = true, cliCommand = DESKTOP_CLI_CMD, includeAge
   const procs = [];
   if (wrapper) {
     procs.push({
-      pid: PPID, name: "powershell.exe",
+      pid: PPID,
+      name: "powershell.exe",
       ppid: includeAgent ? cliPid : SIHOST_PID,
       cmd: "powershell.exe -Command node clawd-hook.js",
     });
@@ -664,7 +916,9 @@ function desktopChain({ wrapper = true, cliCommand = DESKTOP_CLI_CMD, includeAge
     procs.push({ pid: cliPid, name: "claude.exe", ppid: DESKTOP_PID, cmd: cliCommand });
   }
   procs.push({
-    pid: DESKTOP_PID, name: "claude.exe", ppid: SIHOST_PID,
+    pid: DESKTOP_PID,
+    name: "claude.exe",
+    ppid: SIHOST_PID,
     cmd: "C:\\Program Files\\WindowsApps\\Claude\\app\\claude.exe",
   });
   procs.push({ pid: SIHOST_PID, name: "sihost.exe", ppid: SVCHOST_PID, cmd: "sihost.exe" });
@@ -674,20 +928,27 @@ function desktopChain({ wrapper = true, cliCommand = DESKTOP_CLI_CMD, includeAge
 
 describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () => {
   let env;
-  before(() => { env = loadRealResolver({ platform: "win32" }); });
+  before(() => {
+    env = loadRealResolver({ platform: "win32" });
+  });
   after(() => env.restore());
 
   function withAlive(t, pids) {
     const alive = new Set([process.pid, ...pids]);
     t.mock.method(process, "kill", (pid, signal) => {
       assert.strictEqual(signal, 0, "only liveness probes are allowed");
-      if (!alive.has(Number(pid))) throw Object.assign(new Error("mock dead process"), { code: "ESRCH" });
+      if (!alive.has(Number(pid)))
+        throw Object.assign(new Error("mock dead process"), { code: "ESRCH" });
       return true;
     });
     return alive;
   }
 
-  function run(event, payload, { hookEnv = {}, platform = "win32", chain, resolve = env.makeResolve() } = {}) {
+  function run(
+    event,
+    payload,
+    { hookEnv = {}, platform = "win32", chain, resolve = env.makeResolve() } = {}
+  ) {
     env.state.spawns = 0;
     if (chain) env.state.snapshot = snapshotJson(chain.procs);
     // Mirrors main(): SessionStart prewarms one no-arg snapshot, remote skips it.
@@ -700,9 +961,14 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     const chain = desktopChain({ wrapper: true });
     withAlive(t, [chain.cliPid, DESKTOP_PID, SIHOST_PID]);
     const sid = freshSid();
-    const { body, spawns } = run("SessionStart", { session_id: sid, cwd: CWD }, {
-      chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const { body, spawns } = run(
+      "SessionStart",
+      { session_id: sid, cwd: CWD },
+      {
+        chain,
+        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.strictEqual(spawns, 1, "prewarm + start build = ONE snapshot");
     assert.strictEqual(body.agent_pid, chain.cliPid);
     assert.strictEqual(body.source_pid, chain.cliPid, "not the exiting PowerShell wrapper");
@@ -716,9 +982,14 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     const chain = desktopChain({ wrapper: false });
     withAlive(t, [chain.cliPid, DESKTOP_PID, SIHOST_PID]);
     const sid = freshSid();
-    const { body } = run("SessionStart", { session_id: sid, cwd: CWD }, {
-      chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const { body } = run(
+      "SessionStart",
+      { session_id: sid, cwd: CWD },
+      {
+        chain,
+        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.strictEqual(body.agent_pid, chain.cliPid);
     assert.strictEqual(body.source_pid, chain.cliPid);
     assert.notStrictEqual(body.source_pid, SIHOST_PID);
@@ -729,14 +1000,22 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     const chain = desktopChain({ wrapper: true });
     withAlive(t, [chain.cliPid, DESKTOP_PID, SIHOST_PID]);
     const sid = freshSid();
-    const { body, spawns } = run("PostToolUse", { session_id: sid, cwd: CWD }, {
-      chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const { body, spawns } = run(
+      "PostToolUse",
+      { session_id: sid, cwd: CWD },
+      {
+        chain,
+        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.strictEqual(spawns, 1, "a cold ordinary event takes one fresh snapshot");
     assert.strictEqual(body.agent_pid, chain.cliPid);
     assert.strictEqual(body.source_pid, chain.cliPid);
-    assert.strictEqual(pidCache.readPidCacheV2(NS, sid, CWD).stablePid, chain.cliPid,
-      "eventLifecycle writes the same CLI anchor as SessionStart");
+    assert.strictEqual(
+      pidCache.readPidCacheV2(NS, sid, CWD).stablePid,
+      chain.cliPid,
+      "eventLifecycle writes the same CLI anchor as SessionStart"
+    );
   });
 
   it("issue #1392: a pre-upgrade cache hit is corrected to the agent without a snapshot", (t) => {
@@ -745,12 +1024,19 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     // The shape an older hook left behind: both PIDs are alive, so every
     // lifecycle would keep hitting this entry forever.
     pidCache.writePidCacheV2(NS, sid, CWD, {
-      stablePid: SIHOST_PID, agentPid: WRAPPED_CLI_PID, headless: false, detectedEditor: null,
+      stablePid: SIHOST_PID,
+      agentPid: WRAPPED_CLI_PID,
+      headless: false,
+      detectedEditor: null,
     });
     for (const event of ["PreToolUse", "UserPromptSubmit"]) {
-      const { body, spawns } = run(event, { session_id: sid, cwd: CWD }, {
-        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-      });
+      const { body, spawns } = run(
+        event,
+        { session_id: sid, cwd: CWD },
+        {
+          hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+        }
+      );
       assert.strictEqual(spawns, 0, `${event} hit must never spawn`);
       assert.strictEqual(body.source_pid, WRAPPED_CLI_PID, `${event} reports the CLI, not sihost`);
       assert.strictEqual(body.agent_pid, WRAPPED_CLI_PID);
@@ -771,9 +1057,14 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
   it("issue #1392: headless desktop session (claude -p) is not moved onto the agent", (t) => {
     const chain = desktopChain({ wrapper: true, cliCommand: `${DESKTOP_CLI_CMD} --print` });
     withAlive(t, [chain.cliPid]);
-    const { body } = run("PreToolUse", { session_id: freshSid(), cwd: CWD }, {
-      chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const { body } = run(
+      "PreToolUse",
+      { session_id: freshSid(), cwd: CWD },
+      {
+        chain,
+        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.strictEqual(body.agent_pid, chain.cliPid);
     assert.strictEqual(body.headless, true);
     assert.strictEqual(body.source_pid, PPID, "headless keeps the terminal-first anchor");
@@ -783,12 +1074,21 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     const chain = desktopChain({ wrapper: true, includeAgent: false });
     withAlive(t, [DESKTOP_PID, SIHOST_PID]);
     const sid = freshSid();
-    const { body } = run("PreToolUse", { session_id: sid, cwd: CWD }, {
-      chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const { body } = run(
+      "PreToolUse",
+      { session_id: sid, cwd: CWD },
+      {
+        chain,
+        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.strictEqual(body.source_pid, PPID, "the wrapper is still the best known anchor");
     assert.ok(!("agent_pid" in body));
-    assert.strictEqual(pidCache.readPidCacheV2(NS, sid, CWD), null, "a walk with no agent is not cacheable");
+    assert.strictEqual(
+      pidCache.readPidCacheV2(NS, sid, CWD),
+      null,
+      "a walk with no agent is not cacheable"
+    );
   });
 
   it("issue #1392: remote hooks still ship no PID fields", (t) => {
@@ -796,9 +1096,13 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     process.env.CLAWD_REMOTE = "1";
     try {
       withAlive(t, []);
-      const { body, spawns } = run("PreToolUse", { session_id: freshSid(), cwd: CWD }, {
-        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-      });
+      const { body, spawns } = run(
+        "PreToolUse",
+        { session_id: freshSid(), cwd: CWD },
+        {
+          hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+        }
+      );
       assert.strictEqual(spawns, 0, "remote must not spawn");
       assert.ok(!("source_pid" in body));
       assert.ok(!("agent_pid" in body));
@@ -813,8 +1117,12 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     const chain = desktopChain({ wrapper: true });
     env.state.snapshot = snapshotJson(chain.procs);
     const meta = env.makeResolve()({
-      namespace: "kimi", sessionId: "other-adapter", cacheCwd: CWD,
-      cacheable: false, lifecycle: "start", preferAgentPid: true,
+      namespace: "kimi",
+      sessionId: "other-adapter",
+      cacheCwd: CWD,
+      cacheable: false,
+      lifecycle: "start",
+      preferAgentPid: true,
     });
     assert.strictEqual(meta.agentPid, chain.cliPid);
     assert.strictEqual(meta.stablePid, PPID, "a non-whitelisted namespace keeps terminal-first");
@@ -849,13 +1157,24 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
     withAlive(t, [SIHOST_PID, WRAPPED_CLI_PID]);
     const sid = freshSid();
     pidCache.writePidCacheV2(NS, sid, CWD, {
-      stablePid: SIHOST_PID, agentPid: WRAPPED_CLI_PID, headless: true, detectedEditor: null,
+      stablePid: SIHOST_PID,
+      agentPid: WRAPPED_CLI_PID,
+      headless: true,
+      detectedEditor: null,
     });
-    const { body, spawns } = run("PreToolUse", { session_id: sid, cwd: CWD }, {
-      hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
-    });
+    const { body, spawns } = run(
+      "PreToolUse",
+      { session_id: sid, cwd: CWD },
+      {
+        hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" },
+      }
+    );
     assert.strictEqual(spawns, 0);
-    assert.strictEqual(body.source_pid, SIHOST_PID, "the adapter honours the cached headless boolean");
+    assert.strictEqual(
+      body.source_pid,
+      SIHOST_PID,
+      "the adapter honours the cached headless boolean"
+    );
     assert.strictEqual(body.agent_pid, WRAPPED_CLI_PID);
     assert.strictEqual(body.headless, true);
   });
@@ -863,11 +1182,20 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
   it("issue #1392: Cursor's imported hook never matches the desktop anchor", (t) => {
     const chain = desktopChain({ wrapper: true });
     withAlive(t, [chain.cliPid]);
-    const { body } = run("PreToolUse", {
-      session_id: freshSid(), cwd: CWD, cursor_version: "1.2.3",
-    }, { chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } });
+    const { body } = run(
+      "PreToolUse",
+      {
+        session_id: freshSid(),
+        cwd: CWD,
+        cursor_version: "1.2.3",
+      },
+      { chain, hookEnv: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" } }
+    );
     assert.strictEqual(body.agent_id, "cursor-agent");
-    assert.ok(!("claude_entrypoint" in body), "the entrypoint field is only written for claude-code");
+    assert.ok(
+      !("claude_entrypoint" in body),
+      "the entrypoint field is only written for claude-code"
+    );
     assert.strictEqual(body.agent_pid, chain.cliPid);
     assert.strictEqual(body.source_pid, PPID, "Cursor keeps the terminal-first anchor");
   });
@@ -876,7 +1204,9 @@ describe("issue #1392: Windows Claude Desktop anchors on the CLI agent PID", () 
 for (const platform of ["darwin", "linux"]) {
   describe(`issue #1392: ${platform} Claude Desktop is unchanged`, () => {
     let env;
-    before(() => { env = loadRealResolver({ platform }); });
+    before(() => {
+      env = loadRealResolver({ platform });
+    });
     after(() => env.restore());
 
     it(`issue #1392: ${platform} keeps the terminal-first anchor even with the desktop token`, () => {
@@ -885,7 +1215,7 @@ for (const platform of ["darwin", "linux"]) {
         "PreToolUse",
         { session_id: freshSid(), cwd: CWD },
         env.makeResolve(),
-        { env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" }, platform },
+        { env: { CLAUDE_CODE_ENTRYPOINT: "claude-desktop" }, platform }
       );
       assert.strictEqual(body.claude_entrypoint, "claude-desktop");
       assert.strictEqual(body.source_pid, PPID);

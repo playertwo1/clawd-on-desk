@@ -62,7 +62,8 @@ function makeZip(entries) {
     const method = entry.method == null ? 0 : entry.method;
     const flags = entry.flags == null ? 0x0800 : entry.flags;
     const compressed = method === 8 ? zlib.deflateRawSync(raw) : raw;
-    const declaredUncompressedSize = entry.uncompressedSize == null ? raw.length : entry.uncompressedSize;
+    const declaredUncompressedSize =
+      entry.uncompressedSize == null ? raw.length : entry.uncompressedSize;
 
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
@@ -163,7 +164,8 @@ test("parses clawd import URLs and rejects unsafe remote hosts", () => {
   assert.match(idn.asciiHostname, /^xn--/);
 
   assert.throws(
-    () => importer.parseClawdImportUrl("clawd://import-pet?url=http%3A%2F%2Fexample.test%2Fpet.json"),
+    () =>
+      importer.parseClawdImportUrl("clawd://import-pet?url=http%3A%2F%2Fexample.test%2Fpet.json"),
     /https/
   );
   assert.throws(
@@ -174,9 +176,10 @@ test("parses clawd import URLs and rejects unsafe remote hosts", () => {
 
 test("blocks private DNS answers in guarded lookup", async () => {
   await assert.rejects(
-    () => importer.guardedLookup("pets.example", {
-      lookup: (_host, _opts, cb) => cb(null, [{ address: "192.168.1.10", family: 4 }]),
-    }),
+    () =>
+      importer.guardedLookup("pets.example", {
+        lookup: (_host, _opts, cb) => cb(null, [{ address: "192.168.1.10", family: 4 }]),
+      }),
     /blocked/
   );
 
@@ -201,17 +204,21 @@ test("downloadHttpsBuffer re-checks redirects and enforces byte caps", async () 
     maxBytes: 16,
   });
   assert.strictEqual(buffer.toString("utf8"), "ok");
-  assert.deepStrictEqual(happy.calls.map((call) => call.hostname), ["pets.example", "cdn.example"]);
+  assert.deepStrictEqual(
+    happy.calls.map((call) => call.hostname),
+    ["pets.example", "cdn.example"]
+  );
 
   const blockedRedirect = makeHttpsRequestMock([
     { statusCode: 302, headers: { location: "https://localhost/pet.json" } },
   ]);
   await assert.rejects(
-    () => importer.downloadHttpsBuffer("https://pets.example/pet.json", {
-      lookup: publicLookup,
-      request: blockedRedirect.request,
-      maxBytes: 16,
-    }),
+    () =>
+      importer.downloadHttpsBuffer("https://pets.example/pet.json", {
+        lookup: publicLookup,
+        request: blockedRedirect.request,
+        maxBytes: 16,
+      }),
     /blocked/
   );
 
@@ -219,11 +226,12 @@ test("downloadHttpsBuffer re-checks redirects and enforces byte caps", async () 
     { statusCode: 200, headers: { "content-length": "17" } },
   ]);
   await assert.rejects(
-    () => importer.downloadHttpsBuffer("https://pets.example/pet.json", {
-      lookup: publicLookup,
-      request: tooLargeLength.request,
-      maxBytes: 16,
-    }),
+    () =>
+      importer.downloadHttpsBuffer("https://pets.example/pet.json", {
+        lookup: publicLookup,
+        request: tooLargeLength.request,
+        maxBytes: 16,
+      }),
     /exceeds/
   );
 
@@ -231,11 +239,12 @@ test("downloadHttpsBuffer re-checks redirects and enforces byte caps", async () 
     { statusCode: 200, chunks: [Buffer.alloc(10), Buffer.alloc(10)] },
   ]);
   await assert.rejects(
-    () => importer.downloadHttpsBuffer("https://pets.example/pet.json", {
-      lookup: publicLookup,
-      request: tooLargeStream.request,
-      maxBytes: 16,
-    }),
+    () =>
+      importer.downloadHttpsBuffer("https://pets.example/pet.json", {
+        lookup: publicLookup,
+        request: tooLargeStream.request,
+        maxBytes: 16,
+      }),
     /exceeds/
   );
 });
@@ -255,49 +264,59 @@ test("imports a direct pet.json only with same-directory spritesheet URLs", asyn
   });
 
   assert.strictEqual(path.basename(imported.packageDir), "tiny-atlas-png");
-  assert.strictEqual(fs.existsSync(path.join(imported.packageDir, importer.IMPORT_MARKER_FILENAME)), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(imported.packageDir, importer.IMPORT_MARKER_FILENAME)),
+    true
+  );
   assert.strictEqual(adapter.validateCodexPetPackage(imported.packageDir).ok, true);
 
   await assert.rejects(
-    () => importer.importCodexPetFromUrl("https://example.test/pets/tiny/pet.json", {
-      codexPetsDir: path.join(root, "pets2"),
-      fetchBuffer: async (url) => {
-        if (url.endsWith("pet.json")) {
-          return Buffer.from(JSON.stringify(fixtureManifest({ spritesheetPath: "../spritesheet.png" })), "utf8");
-        }
-        return spritesheet;
-      },
-    }),
+    () =>
+      importer.importCodexPetFromUrl("https://example.test/pets/tiny/pet.json", {
+        codexPetsDir: path.join(root, "pets2"),
+        fetchBuffer: async (url) => {
+          if (url.endsWith("pet.json")) {
+            return Buffer.from(
+              JSON.stringify(fixtureManifest({ spritesheetPath: "../spritesheet.png" })),
+              "utf8"
+            );
+          }
+          return spritesheet;
+        },
+      }),
     /package directory|manifest directory/
   );
 
   await assert.rejects(
-    () => importer.importCodexPetFromUrl("https://example.test/pets/tiny/pet.json", {
-      codexPetsDir: path.join(root, "pets3"),
-      fetchBuffer: async (url) => {
-        if (url.endsWith("pet.json")) return Buffer.alloc(importer.MAX_PET_JSON_BYTES + 1);
-        return spritesheet;
-      },
-    }),
+    () =>
+      importer.importCodexPetFromUrl("https://example.test/pets/tiny/pet.json", {
+        codexPetsDir: path.join(root, "pets3"),
+        fetchBuffer: async (url) => {
+          if (url.endsWith("pet.json")) return Buffer.alloc(importer.MAX_PET_JSON_BYTES + 1);
+          return spritesheet;
+        },
+      }),
     /pet\.json exceeds/
   );
 
   await assert.rejects(
-    () => importer.importCodexPetFromUrl("https://example.test/pets/tiny/pet.json", {
-      codexPetsDir: path.join(root, "pets4"),
-      fetchBuffer: async (url) => {
-        if (url.endsWith("pet.json")) return Buffer.from(JSON.stringify(manifest), "utf8");
-        return Buffer.alloc(importer.MAX_SPRITESHEET_BYTES + 1);
-      },
-    }),
+    () =>
+      importer.importCodexPetFromUrl("https://example.test/pets/tiny/pet.json", {
+        codexPetsDir: path.join(root, "pets4"),
+        fetchBuffer: async (url) => {
+          if (url.endsWith("pet.json")) return Buffer.from(JSON.stringify(manifest), "utf8");
+          return Buffer.alloc(importer.MAX_SPRITESHEET_BYTES + 1);
+        },
+      }),
     /spritesheet exceeds/
   );
 
   await assert.rejects(
-    () => importer.importCodexPetFromUrl("https://example.test/pets/tiny.zip", {
-      codexPetsDir: path.join(root, "pets5"),
-      fetchBuffer: async () => Buffer.alloc(importer.MAX_ZIP_BYTES + 1),
-    }),
+    () =>
+      importer.importCodexPetFromUrl("https://example.test/pets/tiny.zip", {
+        codexPetsDir: path.join(root, "pets5"),
+        fetchBuffer: async () => Buffer.alloc(importer.MAX_ZIP_BYTES + 1),
+      }),
     /zip package exceeds/
   );
 });
@@ -352,47 +371,65 @@ test("imports V2 zip packages with 8x11 spritesheets", async () => {
 
 test("rejects unsafe zip paths and missing package files", () => {
   assert.throws(
-    () => importer.extractCodexPetZip(makeZip([
-      { name: "../pet.json", data: JSON.stringify(fixtureManifest()) },
-      { name: "spritesheet.png", data: fixtureSpritesheet() },
-    ])),
+    () =>
+      importer.extractCodexPetZip(
+        makeZip([
+          { name: "../pet.json", data: JSON.stringify(fixtureManifest()) },
+          { name: "spritesheet.png", data: fixtureSpritesheet() },
+        ])
+      ),
     /unsafe|absolute/
   );
 
   assert.throws(
-    () => importer.extractCodexPetZip(makeZip([
-      { name: "pet.json", data: JSON.stringify(fixtureManifest({ spritesheetPath: "missing.png" })) },
-    ])),
+    () =>
+      importer.extractCodexPetZip(
+        makeZip([
+          {
+            name: "pet.json",
+            data: JSON.stringify(fixtureManifest({ spritesheetPath: "missing.png" })),
+          },
+        ])
+      ),
     /missing spritesheet/
   );
 
   assert.throws(
-    () => importer.extractCodexPetZip(makeZip([
-      { name: "pet.json", data: JSON.stringify(fixtureManifest()) },
-      { name: "other/pet.json", data: JSON.stringify(fixtureManifest()) },
-      { name: "spritesheet.png", data: fixtureSpritesheet() },
-    ])),
+    () =>
+      importer.extractCodexPetZip(
+        makeZip([
+          { name: "pet.json", data: JSON.stringify(fixtureManifest()) },
+          { name: "other/pet.json", data: JSON.stringify(fixtureManifest()) },
+          { name: "spritesheet.png", data: fixtureSpritesheet() },
+        ])
+      ),
     /exactly one pet\.json/
   );
 
   assert.throws(
-    () => importer.extractCodexPetZip(makeZip([
-      { name: "pet.json", data: JSON.stringify(fixtureManifest()), flags: 0x0801 },
-      { name: "spritesheet.png", data: fixtureSpritesheet() },
-    ])),
+    () =>
+      importer.extractCodexPetZip(
+        makeZip([
+          { name: "pet.json", data: JSON.stringify(fixtureManifest()), flags: 0x0801 },
+          { name: "spritesheet.png", data: fixtureSpritesheet() },
+        ])
+      ),
     /encrypted/
   );
 
   assert.throws(
-    () => importer.extractCodexPetZip(makeZip([
-      {
-        name: "pet.json",
-        data: Buffer.alloc(importer.MAX_PET_JSON_BYTES + 1, 0x20),
-        method: 8,
-        uncompressedSize: 2,
-      },
-      { name: "spritesheet.png", data: fixtureSpritesheet() },
-    ])),
+    () =>
+      importer.extractCodexPetZip(
+        makeZip([
+          {
+            name: "pet.json",
+            data: Buffer.alloc(importer.MAX_PET_JSON_BYTES + 1, 0x20),
+            method: 8,
+            uncompressedSize: 2,
+          },
+          { name: "spritesheet.png", data: fixtureSpritesheet() },
+        ])
+      ),
     /zip entry exceeds .*pet\.json/
   );
 });
@@ -404,14 +441,18 @@ test("does not overwrite non-pet directories in the Codex pets root", async () =
   fs.writeFileSync(path.join(petsDir, "tiny-atlas-png", "notes.txt"), "keep", "utf8");
 
   await assert.rejects(
-    () => importer.installCodexPetPackage({
-      manifest: fixtureManifest(),
-      files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
-      codexPetsDir: petsDir,
-    }),
+    () =>
+      importer.installCodexPetPackage({
+        manifest: fixtureManifest(),
+        files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
+        codexPetsDir: petsDir,
+      }),
     /refusing to overwrite/
   );
-  assert.strictEqual(fs.readFileSync(path.join(petsDir, "tiny-atlas-png", "notes.txt"), "utf8"), "keep");
+  assert.strictEqual(
+    fs.readFileSync(path.join(petsDir, "tiny-atlas-png", "notes.txt"), "utf8"),
+    "keep"
+  );
 });
 
 test("requires confirmation before replacing an existing non-Clawd-imported pet package", async () => {
@@ -419,29 +460,35 @@ test("requires confirmation before replacing an existing non-Clawd-imported pet 
   const petsDir = path.join(root, "pets");
   const targetDir = path.join(petsDir, "tiny-atlas-png");
   fs.mkdirSync(targetDir, { recursive: true });
-  fs.writeFileSync(path.join(targetDir, "pet.json"), `${JSON.stringify(fixtureManifest({ displayName: "Local" }))}\n`, "utf8");
+  fs.writeFileSync(
+    path.join(targetDir, "pet.json"),
+    `${JSON.stringify(fixtureManifest({ displayName: "Local" }))}\n`,
+    "utf8"
+  );
   fs.writeFileSync(path.join(targetDir, "spritesheet.png"), fixtureSpritesheet());
 
   await assert.rejects(
-    () => importer.installCodexPetPackage({
-      manifest: fixtureManifest({ displayName: "Remote" }),
-      files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
-      codexPetsDir: petsDir,
-    }),
+    () =>
+      importer.installCodexPetPackage({
+        manifest: fixtureManifest({ displayName: "Remote" }),
+        files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
+        codexPetsDir: petsDir,
+      }),
     /already exists locally/
   );
 
   let seenPayload = null;
   await assert.rejects(
-    () => importer.installCodexPetPackage({
-      manifest: fixtureManifest({ displayName: "Remote" }),
-      files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
-      codexPetsDir: petsDir,
-      confirmReplaceExistingPackage: async (payload) => {
-        seenPayload = payload;
-        return false;
-      },
-    }),
+    () =>
+      importer.installCodexPetPackage({
+        manifest: fixtureManifest({ displayName: "Remote" }),
+        files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
+        codexPetsDir: petsDir,
+        confirmReplaceExistingPackage: async (payload) => {
+          seenPayload = payload;
+          return false;
+        },
+      }),
     { code: importer.ERR_REPLACE_DECLINED }
   );
   assert.strictEqual(seenPayload.existingManifest.displayName, "Local");
@@ -468,25 +515,27 @@ test("requires confirmation before replacing Clawd-imported pet packages", async
   assert.ok(importer.readImportMarker(first.packageDir));
 
   await assert.rejects(
-    () => importer.installCodexPetPackage({
-      manifest: fixtureManifest({ displayName: "Second" }),
-      files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
-      codexPetsDir: petsDir,
-    }),
+    () =>
+      importer.installCodexPetPackage({
+        manifest: fixtureManifest({ displayName: "Second" }),
+        files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
+        codexPetsDir: petsDir,
+      }),
     /already exists locally/
   );
 
   let seenPayload = null;
   await assert.rejects(
-    () => importer.installCodexPetPackage({
-      manifest: fixtureManifest({ displayName: "Second" }),
-      files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
-      codexPetsDir: petsDir,
-      confirmReplaceExistingPackage: async (payload) => {
-        seenPayload = payload;
-        return false;
-      },
-    }),
+    () =>
+      importer.installCodexPetPackage({
+        manifest: fixtureManifest({ displayName: "Second" }),
+        files: [{ relativePath: "spritesheet.png", buffer: fixtureSpritesheet() }],
+        codexPetsDir: petsDir,
+        confirmReplaceExistingPackage: async (payload) => {
+          seenPayload = payload;
+          return false;
+        },
+      }),
     { code: importer.ERR_REPLACE_DECLINED }
   );
   assert.strictEqual(seenPayload.wasClawdImported, true);

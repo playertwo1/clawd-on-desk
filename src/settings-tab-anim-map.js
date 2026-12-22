@@ -3,7 +3,11 @@
 (function initSettingsTabAnimMap(root) {
   const ANIM_MAP_ROWS = [
     { stateKey: "error", labelKey: "animMapErrorLabel", descKey: "animMapErrorDesc" },
-    { stateKey: "notification", labelKey: "animMapNotificationLabel", descKey: "animMapNotificationDesc" },
+    {
+      stateKey: "notification",
+      labelKey: "animMapNotificationLabel",
+      descKey: "animMapNotificationDesc",
+    },
     { stateKey: "sweeping", labelKey: "animMapSweepingLabel", descKey: "animMapSweepingDesc" },
     { stateKey: "attention", labelKey: "animMapAttentionLabel", descKey: "animMapAttentionDesc" },
     { stateKey: "carrying", labelKey: "animMapCarryingLabel", descKey: "animMapCarryingDesc" },
@@ -38,8 +42,8 @@
     row.className = "row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control"></div>`;
     const label = row.querySelector(".row-label");
@@ -75,11 +79,12 @@
         if (!current || (seq !== undefined && current.seq !== seq)) return;
         state.transientUiState.animMapSwitches.delete(switchId);
       },
-      invoke: () => window.settingsAPI.command("setThemeOverrideDisabled", {
-        themeId,
-        stateKey: spec.stateKey,
-        disabled: readAnimMapVisualOn(themeId, spec.stateKey),
-      }),
+      invoke: () =>
+        window.settingsAPI.command("setThemeOverrideDisabled", {
+          themeId,
+          stateKey: spec.stateKey,
+          disabled: readAnimMapVisualOn(themeId, spec.stateKey),
+        }),
     });
     return row;
   }
@@ -117,13 +122,12 @@
       },
     };
     helpers.attachActivation(resetBtn, () =>
-      window.settingsAPI.command("resetThemeOverrides", { themeId })
-        .then((result) => {
-          if (result && result.status === "ok" && !result.noop) {
-            ops.showToast(t("toastAnimMapResetOk"));
-          }
-          return result;
-        })
+      window.settingsAPI.command("resetThemeOverrides", { themeId }).then((result) => {
+        if (result && result.status === "ok" && !result.noop) {
+          ops.showToast(t("toastAnimMapResetOk"));
+        }
+        return result;
+      })
     );
     resetWrap.appendChild(resetBtn);
     parent.appendChild(resetWrap);

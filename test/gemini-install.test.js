@@ -61,7 +61,11 @@ describe("Gemini hook installer", () => {
     registerGeminiHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
     const contentBefore = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerGeminiHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerGeminiHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -72,7 +76,9 @@ describe("Gemini hook installer", () => {
   it("updates stale hook paths", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        AfterTool: [{ type: "command", command: '"/old/node" "/old/path/gemini-hook.js"', name: "clawd" }],
+        AfterTool: [
+          { type: "command", command: '"/old/node" "/old/path/gemini-hook.js"', name: "clawd" },
+        ],
       },
     });
 
@@ -118,18 +124,31 @@ describe("Gemini hook installer", () => {
   it("preserves existing node path when detection fails", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        BeforeTool: [{ type: "command", command: '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/gemini-hook.js"', name: "clawd" }],
+        BeforeTool: [
+          {
+            type: "command",
+            command: '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/gemini-hook.js"',
+            name: "clawd",
+          },
+        ],
       },
     });
 
     registerGeminiHooks({ silent: true, settingsPath, nodeBin: null });
 
     const settings = readJson(settingsPath);
-    assert.ok(settings.hooks.BeforeTool[0].hooks[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node"));
+    assert.ok(
+      settings.hooks.BeforeTool[0].hooks[0].command.includes(
+        "/home/user/.nvm/versions/node/v20/bin/node"
+      )
+    );
   });
 
   it("preserves third-party hooks", () => {
-    const thirdParty = { matcher: "*", hooks: [{ type: "command", command: "other-tool --flag", name: "other" }] };
+    const thirdParty = {
+      matcher: "*",
+      hooks: [{ type: "command", command: "other-tool --flag", name: "other" }],
+    };
     const settingsPath = makeTempSettingsFile({
       hooks: {
         SessionStart: [thirdParty],
@@ -147,44 +166,6 @@ describe("Gemini hook installer", () => {
   it("splits Clawd out of shared matcher entries instead of widening third-party hooks", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        BeforeTool: [{
-          matcher: "Edit",
-          hooks: [
-            { type: "command", command: "other-tool --flag", name: "other" },
-            { type: "command", command: '"/old/node" "/old/path/gemini-hook.js"', name: "clawd" },
-          ],
-        }],
-      },
-    });
-
-    const result = registerGeminiHooks({
-      silent: true,
-      settingsPath,
-      nodeBin: "/usr/local/bin/node",
-    });
-
-    assert.ok(result.updated >= 1);
-    const settings = readJson(settingsPath);
-    assert.strictEqual(settings.hooks.BeforeTool.length, 2);
-    assert.deepStrictEqual(settings.hooks.BeforeTool[0], {
-      matcher: "Edit",
-      hooks: [{ type: "command", command: "other-tool --flag", name: "other" }],
-    });
-    assert.deepStrictEqual(settings.hooks.BeforeTool[1], {
-      matcher: "*",
-      hooks: [{
-        type: "command",
-        command: settings.hooks.BeforeTool[1].hooks[0].command,
-        name: "clawd",
-      }],
-    });
-    assert.ok(settings.hooks.BeforeTool[1].hooks[0].command.includes(MARKER));
-    assert.ok(settings.hooks.BeforeTool[1].hooks[0].command.endsWith('"BeforeTool"'));
-  });
-
-  it("removes Clawd from shared matcher entries when a dedicated Clawd entry already exists", () => {
-    const settingsPath = makeTempSettingsFile({
-      hooks: {
         BeforeTool: [
           {
             matcher: "Edit",
@@ -192,10 +173,6 @@ describe("Gemini hook installer", () => {
               { type: "command", command: "other-tool --flag", name: "other" },
               { type: "command", command: '"/old/node" "/old/path/gemini-hook.js"', name: "clawd" },
             ],
-          },
-          {
-            matcher: "*",
-            hooks: [{ type: "command", command: '"/stale/node" "/stale/path/gemini-hook.js"', name: "clawd" }],
           },
         ],
       },
@@ -216,11 +193,65 @@ describe("Gemini hook installer", () => {
     });
     assert.deepStrictEqual(settings.hooks.BeforeTool[1], {
       matcher: "*",
-      hooks: [{
-        type: "command",
-        command: settings.hooks.BeforeTool[1].hooks[0].command,
-        name: "clawd",
-      }],
+      hooks: [
+        {
+          type: "command",
+          command: settings.hooks.BeforeTool[1].hooks[0].command,
+          name: "clawd",
+        },
+      ],
+    });
+    assert.ok(settings.hooks.BeforeTool[1].hooks[0].command.includes(MARKER));
+    assert.ok(settings.hooks.BeforeTool[1].hooks[0].command.endsWith('"BeforeTool"'));
+  });
+
+  it("removes Clawd from shared matcher entries when a dedicated Clawd entry already exists", () => {
+    const settingsPath = makeTempSettingsFile({
+      hooks: {
+        BeforeTool: [
+          {
+            matcher: "Edit",
+            hooks: [
+              { type: "command", command: "other-tool --flag", name: "other" },
+              { type: "command", command: '"/old/node" "/old/path/gemini-hook.js"', name: "clawd" },
+            ],
+          },
+          {
+            matcher: "*",
+            hooks: [
+              {
+                type: "command",
+                command: '"/stale/node" "/stale/path/gemini-hook.js"',
+                name: "clawd",
+              },
+            ],
+          },
+        ],
+      },
+    });
+
+    const result = registerGeminiHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
+
+    assert.ok(result.updated >= 1);
+    const settings = readJson(settingsPath);
+    assert.strictEqual(settings.hooks.BeforeTool.length, 2);
+    assert.deepStrictEqual(settings.hooks.BeforeTool[0], {
+      matcher: "Edit",
+      hooks: [{ type: "command", command: "other-tool --flag", name: "other" }],
+    });
+    assert.deepStrictEqual(settings.hooks.BeforeTool[1], {
+      matcher: "*",
+      hooks: [
+        {
+          type: "command",
+          command: settings.hooks.BeforeTool[1].hooks[0].command,
+          name: "clawd",
+        },
+      ],
     });
     assert.ok(settings.hooks.BeforeTool[1].hooks[0].command.includes("/usr/local/bin/node"));
     assert.ok(settings.hooks.BeforeTool[1].hooks[0].command.endsWith('"BeforeTool"'));
@@ -270,7 +301,10 @@ describe("Gemini hook installer", () => {
       { platform: "win32", windowsWrapper: "cmd" }
     );
 
-    assert.strictEqual(command, 'cmd /d /s /c ""node" "D:/clawd/hooks/gemini-hook.js" "BeforeTool""');
+    assert.strictEqual(
+      command,
+      'cmd /d /s /c ""node" "D:/clawd/hooks/gemini-hook.js" "BeforeTool""'
+    );
   });
 
   it("skips when ~/.gemini/ does not exist", () => {

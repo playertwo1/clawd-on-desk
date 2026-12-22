@@ -18,7 +18,7 @@ function readNormalized(filePath) {
   return fs.readFileSync(filePath, "utf8").replace(/\r\n/g, "\n");
 }
 
-function matchSource(source, pattern, message) {
+function _matchSource(source, pattern, message) {
   const match = source.match(pattern);
   assert.ok(match, message || `missing pattern ${pattern}`);
   return match;
@@ -51,8 +51,12 @@ function loadPreloadWithElectron({
   const sendSyncCalls = [];
   const exposed = {};
   const ipcRenderer = {
-    on: (event, handler) => { ipcListeners.set(event, handler); },
-    send: (channel, ...args) => { sentToMain.push({ channel, args }); },
+    on: (event, handler) => {
+      ipcListeners.set(event, handler);
+    },
+    send: (channel, ...args) => {
+      sentToMain.push({ channel, args });
+    },
   };
   if (withSendSync) {
     ipcRenderer.sendSync = (channel) => {
@@ -69,7 +73,9 @@ function loadPreloadWithElectron({
     loaded: true,
     exports: {
       contextBridge: {
-        exposeInMainWorld: (name, api) => { exposed[name] = api; },
+        exposeInMainWorld: (name, api) => {
+          exposed[name] = api;
+        },
       },
       ipcRenderer,
       webUtils: { getPathForFile: () => "" },
@@ -106,9 +112,15 @@ class FakeElement {
     this.tagName = tagName.toUpperCase();
     this.localName = tagName.toLowerCase();
     this.style = {
-      setProperty(name, value) { this[name] = String(value); },
-      removeProperty(name) { delete this[name]; },
-      getPropertyValue(name) { return this[name] || ""; },
+      setProperty(name, value) {
+        this[name] = String(value);
+      },
+      removeProperty(name) {
+        delete this[name];
+      },
+      getPropertyValue(name) {
+        return this[name] || "";
+      },
     };
     this.attributes = new Map();
     this.attributeSetCalls = [];
@@ -140,12 +152,16 @@ class FakeElement {
       contains: (name) => String(this.className).split(/\s+/).includes(name),
       add: (...namesToAdd) => {
         const names = new Set(String(this.className).split(/\s+/).filter(Boolean));
-        namesToAdd.forEach((name) => names.add(name));
+        namesToAdd.forEach((name) => {
+          names.add(name);
+        });
         this.className = [...names].join(" ");
       },
       remove: (...namesToRemove) => {
         const names = new Set(String(this.className).split(/\s+/).filter(Boolean));
-        namesToRemove.forEach((name) => names.delete(name));
+        namesToRemove.forEach((name) => {
+          names.delete(name);
+        });
         this.className = [...names].join(" ");
       },
     };
@@ -177,7 +193,12 @@ class FakeElement {
   }
 
   getBoundingClientRect() {
-    return { x: this.offsetLeft, y: this.offsetTop, width: this.offsetWidth, height: this.offsetHeight };
+    return {
+      x: this.offsetLeft,
+      y: this.offsetTop,
+      width: this.offsetWidth,
+      height: this.offsetHeight,
+    };
   }
 
   appendChild(child) {
@@ -210,14 +231,24 @@ class FakeElement {
     };
     visit(this);
     return descendants.filter((child) => {
-      if (selector.includes("object.clawd-object")
-          && child.tagName === "OBJECT"
-          && child.classList.contains("clawd-object")) return true;
-      if (selector.includes("object") && !selector.includes("object.clawd-object")
-          && child.tagName === "OBJECT") return true;
-      if (selector.includes("img.clawd-img")
-          && child.tagName === "IMG"
-          && child.classList.contains("clawd-img")) return true;
+      if (
+        selector.includes("object.clawd-object") &&
+        child.tagName === "OBJECT" &&
+        child.classList.contains("clawd-object")
+      )
+        return true;
+      if (
+        selector.includes("object") &&
+        !selector.includes("object.clawd-object") &&
+        child.tagName === "OBJECT"
+      )
+        return true;
+      if (
+        selector.includes("img.clawd-img") &&
+        child.tagName === "IMG" &&
+        child.classList.contains("clawd-img")
+      )
+        return true;
       if (selector.split(",").some((name) => name.trim() === child.localName)) return true;
       return false;
     });
@@ -327,7 +358,10 @@ function createRendererHarness(options = {}) {
     },
     querySelector(selector) {
       if (selector !== "#pet-media-layer > object#clawd") return null;
-      return mediaLayer.children.find((child) => child.tagName === "OBJECT" && child.id === "clawd") || null;
+      return (
+        mediaLayer.children.find((child) => child.tagName === "OBJECT" && child.id === "clawd") ||
+        null
+      );
     },
     createElement(tagName) {
       return new FakeElement(tagName);
@@ -336,15 +370,22 @@ function createRendererHarness(options = {}) {
       documentListeners.set(event, callback);
     },
   };
-  const electronAPI = new Proxy({}, {
-    get(_target, prop) {
-      const name = String(prop);
-      if (name.startsWith("on")) {
-        return (callback) => { electronHandlers[name] = callback; };
-      }
-      return (...args) => { electronCalls.push({ name, args }); };
-    },
-  });
+  const electronAPI = new Proxy(
+    {},
+    {
+      get(_target, prop) {
+        const name = String(prop);
+        if (name.startsWith("on")) {
+          return (callback) => {
+            electronHandlers[name] = callback;
+          };
+        }
+        return (...args) => {
+          electronCalls.push({ name, args });
+        };
+      },
+    }
+  );
   const windowListeners = new Map();
   const mediaQueries = [];
   const getComputedStyle = (el) => ({
@@ -371,16 +412,21 @@ function createRendererHarness(options = {}) {
       },
       electronAPI,
       devicePixelRatio: options.devicePixelRatio ?? 1,
-      matchMedia: options.withoutMatchMedia ? undefined : (query) => {
-        const mediaQuery = { query, listeners: [] };
-        mediaQueries.push(mediaQuery);
-        return {
-          addEventListener(event, callback, listenerOptions) {
-            assert.strictEqual(event, "change");
-            mediaQuery.listeners.push({ callback, once: listenerOptions && listenerOptions.once });
+      matchMedia: options.withoutMatchMedia
+        ? undefined
+        : (query) => {
+            const mediaQuery = { query, listeners: [] };
+            mediaQueries.push(mediaQuery);
+            return {
+              addEventListener(event, callback, listenerOptions) {
+                assert.strictEqual(event, "change");
+                mediaQuery.listeners.push({
+                  callback,
+                  once: listenerOptions && listenerOptions.once,
+                });
+              },
+            };
           },
-        };
-      },
       getComputedStyle,
       addEventListener(event, callback) {
         windowListeners.set(event, callback);
@@ -419,15 +465,22 @@ function createRendererHarness(options = {}) {
       this.loadCalls = 0;
       this.playCalls = 0;
       this.pauseCalls = 0;
-      this.load = () => { this.loadCalls++; };
-      this.play = () => { this.playCalls++; return Promise.resolve(); };
-      this.pause = () => { this.pauseCalls++; };
+      this.load = () => {
+        this.loadCalls++;
+      };
+      this.play = () => {
+        this.playCalls++;
+        return Promise.resolve();
+      };
+      this.pause = () => {
+        this.pauseCalls++;
+      };
       audioInstances.push(this);
     },
   };
   context.globalThis = context;
 
-const source = `${readNormalized(ACCESSORY_LAYOUT)}
+  const source = `${readNormalized(ACCESSORY_LAYOUT)}
 ${readNormalized(ACCESSORY_MIRROR)}
 ${readNormalized(ACCESSORY_DESCRIPTOR)}
 ${readNormalized(RENDERER)}
@@ -520,7 +573,9 @@ globalThis.__rendererTest = {
     electronHandlers,
     api: context.__rendererTest,
     activeTimers: () => timers.filter((timer) => !timer.cleared),
-    advanceTime(ms) { now += ms; },
+    advanceTime(ms) {
+      now += ms;
+    },
     documentListeners,
     windowListeners,
     mediaQueries,
@@ -550,7 +605,10 @@ function drainActiveTimers(harness, predicate, limit = 100) {
   return count;
 }
 
-function attachFakeSvgDocument(objectEl, { withEyes = false, animations = null, withSmil = false } = {}) {
+function attachFakeSvgDocument(
+  objectEl,
+  { withEyes = false, animations = null, withSmil = false } = {}
+) {
   const root = new FakeElement("svg");
   const elements = new Map();
   const svgDoc = {
@@ -572,8 +630,14 @@ function attachFakeSvgDocument(objectEl, { withEyes = false, animations = null, 
   root.paused = false;
   root.smilTime = 0;
   root.setTimeCalls = [];
-  root.pauseAnimations = () => { root.pauseCalls++; root.paused = true; };
-  root.unpauseAnimations = () => { root.unpauseCalls++; root.paused = false; };
+  root.pauseAnimations = () => {
+    root.pauseCalls++;
+    root.paused = true;
+  };
+  root.unpauseAnimations = () => {
+    root.unpauseCalls++;
+    root.paused = false;
+  };
   root.getCurrentTime = () => Math.fround(root.smilTime);
   root.setCurrentTime = (time) => {
     root.setTimeCalls.push(time);
@@ -606,7 +670,9 @@ function attachUniversalCodexPetDocument(objectEl, visual = "idle-loop") {
   const animation = {
     currentTime: 250,
     playCalls: 0,
-    play() { this.playCalls += 1; },
+    play() {
+      this.playCalls += 1;
+    },
   };
   attached.root.setAttribute("data-clawd-codex-pet-visuals", "v1");
   attached.root.setAttribute("data-clawd-codex-pet-visual", visual);
@@ -654,11 +720,7 @@ describe("renderer directional drag reactions (#620)", () => {
 
   it("keeps drag, release, and mid-drag state changes in one Codex Pet document", () => {
     const harness = makeUniversalCodexPetHarness();
-    const attached = commitUniversalCodexPet(
-      harness,
-      "codex-pet-idle-loop.svg",
-      "idle-loop"
-    );
+    const attached = commitUniversalCodexPet(harness, "codex-pet-idle-loop.svg", "idle-loop");
     const objectEl = attached.objectEl;
     const token = harness.api.activeSwapToken;
 
@@ -666,7 +728,10 @@ describe("renderer directional drag reactions (#620)", () => {
     assert.strictEqual(harness.api.clawdEl, objectEl);
     assert.strictEqual(harness.api.pendingNext, null);
     assert.strictEqual(harness.api.activeSwapToken, token);
-    assert.strictEqual(attached.root.getAttribute("data-clawd-codex-pet-visual"), "drag-directional");
+    assert.strictEqual(
+      attached.root.getAttribute("data-clawd-codex-pet-visual"),
+      "drag-directional"
+    );
     assert.strictEqual(attached.root.getAttribute("data-clawd-drag-direction"), "left");
 
     harness.electronHandlers.onStateChange("working", "codex-pet-running-loop.svg");
@@ -678,7 +743,10 @@ describe("renderer directional drag reactions (#620)", () => {
     harness.electronHandlers.onStartDragReaction("right");
     assert.strictEqual(harness.api.clawdEl, objectEl);
     assert.strictEqual(harness.api.activeSwapToken, token);
-    assert.strictEqual(attached.root.getAttribute("data-clawd-codex-pet-visual"), "drag-directional");
+    assert.strictEqual(
+      attached.root.getAttribute("data-clawd-codex-pet-visual"),
+      "drag-directional"
+    );
     assert.strictEqual(attached.root.getAttribute("data-clawd-drag-direction"), "right");
 
     harness.electronHandlers.onEndDragReaction();
@@ -688,16 +756,15 @@ describe("renderer directional drag reactions (#620)", () => {
     assert.strictEqual(harness.api.activeSwapToken, token);
     assert.strictEqual(harness.api.currentDisplayedSvg, "codex-pet-idle-loop.svg");
     assert.strictEqual(attached.root.getAttribute("data-clawd-codex-pet-visual"), "idle-loop");
-    assert.strictEqual(harness.mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img").length, 1);
+    assert.strictEqual(
+      harness.mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img").length,
+      1
+    );
   });
 
   it("restarts an already selected universal one-shot without replacing its object", () => {
     const harness = makeUniversalCodexPetHarness();
-    const attached = commitUniversalCodexPet(
-      harness,
-      "codex-pet-idle-loop.svg",
-      "idle-loop"
-    );
+    const attached = commitUniversalCodexPet(harness, "codex-pet-idle-loop.svg", "idle-loop");
     const token = harness.api.activeSwapToken;
 
     harness.api.swapToFile("codex-pet-waving-once.svg", null, true);
@@ -714,11 +781,7 @@ describe("renderer directional drag reactions (#620)", () => {
 
   it("does not reuse a universal document after the theme asset directory changes", () => {
     const harness = makeUniversalCodexPetHarness();
-    const attached = commitUniversalCodexPet(
-      harness,
-      "codex-pet-idle-loop.svg",
-      "idle-loop"
-    );
+    const attached = commitUniversalCodexPet(harness, "codex-pet-idle-loop.svg", "idle-loop");
     const token = harness.api.activeSwapToken;
 
     harness.api.initWithConfig({
@@ -740,11 +803,7 @@ describe("renderer directional drag reactions (#620)", () => {
 
   it("honors an explicit document reload for a universal Codex Pet wrapper", () => {
     const harness = makeUniversalCodexPetHarness();
-    const attached = commitUniversalCodexPet(
-      harness,
-      "codex-pet-idle-loop.svg",
-      "idle-loop"
-    );
+    const attached = commitUniversalCodexPet(harness, "codex-pet-idle-loop.svg", "idle-loop");
     const token = harness.api.activeSwapToken;
 
     harness.api.swapToFile("codex-pet-idle-loop.svg", "idle", true, {
@@ -797,7 +856,10 @@ describe("renderer directional drag reactions (#620)", () => {
     assert.strictEqual(harness.api.activeSwapToken, token);
     assert.strictEqual(harness.api.currentDisplayedAssetUrl, displayedUrl);
     assert.strictEqual(root.getAttribute("data-clawd-drag-direction"), "left");
-    assert.strictEqual(harness.mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img").length, 1);
+    assert.strictEqual(
+      harness.mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img").length,
+      1
+    );
 
     const directionWrites = root.attributeSetCalls.length;
     harness.electronHandlers.onStartDragReaction("left");
@@ -842,7 +904,9 @@ describe("renderer directional drag reactions (#620)", () => {
 
     Object.defineProperty(pending, "contentDocument", {
       configurable: true,
-      get() { throw new Error("cross-origin"); },
+      get() {
+        throw new Error("cross-origin");
+      },
     });
     assert.doesNotThrow(() => harness.electronHandlers.onStartDragReaction("right"));
     assert.strictEqual(harness.api.clawdEl, pending);
@@ -950,8 +1014,14 @@ describe("renderer directional drag reactions (#620)", () => {
     }
     harness.electronHandlers.onEndDragReaction();
 
-    assert.strictEqual(harness.electronCalls.filter((call) => call.name === "pauseCursorPolling").length, 1);
-    assert.strictEqual(harness.electronCalls.filter((call) => call.name === "resumeFromReaction").length, 1);
+    assert.strictEqual(
+      harness.electronCalls.filter((call) => call.name === "pauseCursorPolling").length,
+      1
+    );
+    assert.strictEqual(
+      harness.electronCalls.filter((call) => call.name === "resumeFromReaction").length,
+      1
+    );
   });
 
   it("preserves the legacy second-argument direction on same-file main re-sends", () => {
@@ -995,7 +1065,10 @@ describe("renderer directional drag reactions (#620)", () => {
     const settlements = harness.electronCalls
       .filter((call) => call.name === "notifyPetVisualSettled")
       .map((call) => call.args[0]);
-    assert.deepStrictEqual(settlements.map((entry) => entry.visualGeneration), [93]);
+    assert.deepStrictEqual(
+      settlements.map((entry) => entry.visualGeneration),
+      [93]
+    );
   });
 });
 
@@ -1019,7 +1092,9 @@ describe("renderer discrete animation sampling", () => {
       this.effect = {
         // iterationStart belongs to EffectTiming, not to Animation.
         getComputedTiming: () => ({ duration, delay, iterations, iterationStart }),
-        updateTiming: (timing) => { this.calls.push(timing); },
+        updateTiming: (timing) => {
+          this.calls.push(timing);
+        },
       };
     }
   }
@@ -1081,13 +1156,17 @@ describe("renderer discrete animation sampling", () => {
     const loop = makeAnimation(12000);
     const entrance = makeAnimation(1000, { iterations: 1 });
     commitObject(harness, "sweeping.svg", [loop, entrance]);
-    assert.deepStrictEqual({ ...loop.calls[0] }, { duration: 12000, delay: 0, easing: "steps(288, end)" });
+    assert.deepStrictEqual(
+      { ...loop.calls[0] },
+      { duration: 12000, delay: 0, easing: "steps(288, end)" }
+    );
     assert.deepStrictEqual(entrance.calls, [], "one-shot animations keep their arrival timing");
   });
 
   it("snaps period and delay onto the sampling grid", () => {
     const { api } = samplingHarness(["sweeping.svg"]);
-    const snap = (durationMs, delayMs = 0) => api.computeDiscreteSamplingTiming({ durationMs, delayMs }, 24);
+    const snap = (durationMs, delayMs = 0) =>
+      api.computeDiscreteSamplingTiming({ durationMs, delayMs }, 24);
 
     const long = snap(3200);
     assert.strictEqual(long.steps, 77);
@@ -1171,7 +1250,9 @@ describe("renderer discrete animation sampling", () => {
   it("waits for ready before aligning a pending animation", async () => {
     const harness = samplingHarness(["sweeping.svg"]);
     let resolveReady;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
+    const ready = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
     const pending = makeAnimation(3200, { startTime: null });
     pending.ready = ready;
     const running = makeAnimation(3200, { startTime: 120 });
@@ -1191,7 +1272,9 @@ describe("renderer discrete animation sampling", () => {
   it("does not resume a paused animation when its ready resolves", async () => {
     const harness = samplingHarness(["sweeping.svg"]);
     let resolveReady;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
+    const ready = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
     const pending = makeAnimation(3200, { startTime: null });
     pending.ready = ready;
     const running = makeAnimation(3200, { startTime: 120 });
@@ -1209,7 +1292,9 @@ describe("renderer discrete animation sampling", () => {
   it("ignores a pending animation whose document was replaced", async () => {
     const harness = samplingHarness(["sweeping.svg"]);
     let resolveReady;
-    const ready = new Promise((resolve) => { resolveReady = resolve; });
+    const ready = new Promise((resolve) => {
+      resolveReady = resolve;
+    });
     const pending = makeAnimation(3200, { startTime: null });
     pending.ready = ready;
     const running = makeAnimation(3200, { startTime: 120 });
@@ -1232,8 +1317,12 @@ describe("renderer discrete animation sampling", () => {
     let resolveSecond;
     const first = makeAnimation(3200, { startTime: null });
     const second = makeAnimation(3200, { startTime: null });
-    first.ready = new Promise((resolve) => { resolveFirst = resolve; });
-    second.ready = new Promise((resolve) => { resolveSecond = resolve; });
+    first.ready = new Promise((resolve) => {
+      resolveFirst = resolve;
+    });
+    second.ready = new Promise((resolve) => {
+      resolveSecond = resolve;
+    });
     commitObject(harness, "sweeping.svg", [first, second]);
 
     first.startTime = 40;
@@ -1286,7 +1375,11 @@ describe("renderer discrete animation sampling", () => {
     assert.strictEqual(img.tagName, "IMG");
     attachFakeSvgDocument(img, { animations: [imgAnimation] });
     img.listeners.get("load")();
-    assert.deepStrictEqual(imgAnimation.calls, [], "the img channel exposes no contentDocument to sample");
+    assert.deepStrictEqual(
+      imgAnimation.calls,
+      [],
+      "the img channel exposes no contentDocument to sample"
+    );
   });
 
   it("reapplies the cap when the same file is committed as a fresh document", () => {
@@ -1300,14 +1393,20 @@ describe("renderer discrete animation sampling", () => {
     });
     const first = makeAnimation(12000);
     commitObject(harness, "sweeping.svg", [first]);
-    assert.deepStrictEqual(first.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      first.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
 
     const second = makeAnimation(12000);
     harness.api.swapToFile("sweeping.svg", "working", true, { forceDocumentReload: true });
     const pending = harness.api.pendingNext;
     attachAnimationDocument(pending, [second]);
     pending.listeners.get("load")();
-    assert.deepStrictEqual(second.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      second.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
   });
 
   it("keeps low-power pause working on a sampled object document", () => {
@@ -1337,7 +1436,10 @@ describe("renderer discrete animation sampling", () => {
 
     attachFakeSvgDocument(objectEl, { animations: [animation] });
     drainActiveTimers(harness, (timer) => timer.ms === 16);
-    assert.deepStrictEqual(animation.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      animation.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
   });
 
   it("stops quietly after the retry budget when the document never arrives", () => {
@@ -1347,12 +1449,16 @@ describe("renderer discrete animation sampling", () => {
     assert.ok(objectEl, "the object was committed even without a document");
 
     const drained = drainActiveTimers(harness, (timer) => timer.ms === 16, 200);
-    assert.strictEqual(drained, 60, "after the synchronous first attempt the retry budget is bounded to 60 retries");
+    assert.strictEqual(
+      drained,
+      60,
+      "after the synchronous first attempt the retry budget is bounded to 60 retries"
+    );
     assert.deepStrictEqual(animation.calls, []);
     assert.strictEqual(
       harness.warnings.filter((warning) => warning.includes("discrete sampling")).length,
       1,
-      "the exhausted retry warns at most once",
+      "the exhausted retry warns at most once"
     );
   });
 
@@ -1363,7 +1469,10 @@ describe("renderer discrete animation sampling", () => {
 
     const fallbackAnimation = makeAnimation(12000);
     commitObject(harness, "fallback.svg", [fallbackAnimation]);
-    assert.deepStrictEqual(fallbackAnimation.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      fallbackAnimation.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
 
     attachFakeSvgDocument(supersededObject, { animations: [supersededAnimation] });
     drainActiveTimers(harness, (timer) => timer.ms === 16);
@@ -1381,7 +1490,11 @@ describe("renderer discrete animation sampling", () => {
     assert.strictEqual(pendingImg.tagName, "IMG");
     // ...and that newer swap fails, so the old object keeps displaying.
     pendingImg.listeners.get("error")();
-    assert.strictEqual(harness.api.clawdEl, objectEl, "the failed swap left the old object on screen");
+    assert.strictEqual(
+      harness.api.clawdEl,
+      objectEl,
+      "the failed swap left the old object on screen"
+    );
     assert.strictEqual(harness.api.pendingNext, null);
 
     attachFakeSvgDocument(objectEl, { animations: [animation] });
@@ -1389,7 +1502,7 @@ describe("renderer discrete animation sampling", () => {
     assert.deepStrictEqual(
       animation.calls.map((call) => call.easing),
       ["steps(288, end)"],
-      "the still-displayed object finishes its pending sampling",
+      "the still-displayed object finishes its pending sampling"
     );
   });
 
@@ -1409,7 +1522,10 @@ describe("renderer discrete animation sampling", () => {
 
     attachFakeSvgDocument(objectEl, { animations: [animation] });
     drainActiveTimers(harness, (timer) => timer.ms === 16);
-    assert.deepStrictEqual(animation.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      animation.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
   });
 
   it("stops retrying once the committed object is detached from the DOM", () => {
@@ -1426,7 +1542,7 @@ describe("renderer discrete animation sampling", () => {
     assert.strictEqual(
       harness.warnings.filter((warning) => warning.includes("discrete sampling")).length,
       0,
-      "a detached object never exhausts the retry budget",
+      "a detached object never exhausts the retry budget"
     );
   });
 
@@ -1446,14 +1562,20 @@ describe("renderer discrete animation sampling", () => {
 
     assert.strictEqual(harness.api.clawdEl, freshObject);
     assert.strictEqual(objectEl.isConnected, true, "the old object is still fading out");
-    assert.deepStrictEqual(freshAnimation.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      freshAnimation.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
 
     // The retired element's document arrives while it is still connected, but it
     // is no longer the displayed object, so its retry must retire by identity.
     attachFakeSvgDocument(objectEl, { animations: [retiredAnimation] });
     drainActiveTimers(harness, (timer) => timer.ms === 16);
     assert.deepStrictEqual(retiredAnimation.calls, []);
-    assert.deepStrictEqual(freshAnimation.calls.map((call) => call.easing), ["steps(288, end)"]);
+    assert.deepStrictEqual(
+      freshAnimation.calls.map((call) => call.easing),
+      ["steps(288, end)"]
+    );
     assert.strictEqual(objectEl.isConnected, true, "the 500ms fade timer was not advanced");
   });
 
@@ -1471,19 +1593,40 @@ describe("renderer discrete animation sampling", () => {
           idleFollowSvg: "follow.svg",
           eyeTracking: { states: [] },
           viewBox: { x: 0, y: 0, width: 100, height: 100 },
-          rendering: { objectChannelFiles: ["follow.svg"], discreteSampling: sampled ? { "follow.svg": 24 } : {} },
+          rendering: {
+            objectChannelFiles: ["follow.svg"],
+            discreteSampling: sampled ? { "follow.svg": 24 } : {},
+          },
           accessorySupported: true,
-          accessoryPayload: { id: "cowboy-hat", assetFile: "cowboy-hat.svg", aspect: 16 / 7, widthScale: 1, offsetY: 0 },
+          accessoryPayload: {
+            id: "cowboy-hat",
+            assetFile: "cowboy-hat.svg",
+            aspect: 16 / 7,
+            widthScale: 1,
+            offsetY: 0,
+          },
           accessoryAttachments: { files: { "follow.svg": descriptor } },
         },
       });
       const objectEl = harness.api.pendingNext;
       const attached = attachAnimationDocument(objectEl, animations, { withEyes: true });
       let reads = 0;
-      attached.elements.set("anchor", { getCTM() { reads++; return { a: 2, b: 0, c: 0, d: 2, e: 10, f: 12 }; } });
+      attached.elements.set("anchor", {
+        getCTM() {
+          reads++;
+          return { a: 2, b: 0, c: 0, d: 2, e: 10, f: 12 };
+        },
+      });
       objectEl.listeners.get("load")();
       harness.accessory.onload();
-      return { ...harness, ...attached, objectEl, animations, slot: harness.api.accessorySlots.head, reads: () => reads };
+      return {
+        ...harness,
+        ...attached,
+        objectEl,
+        animations,
+        slot: harness.api.accessorySlots.head,
+        reads: () => reads,
+      };
     }
 
     function fire(timer) {
@@ -1502,7 +1645,11 @@ describe("renderer discrete animation sampling", () => {
       assert.strictEqual(harness.reads(), before + 1);
       assert.strictEqual(harness.slot.raf, null);
       approx(harness.slot.followTimer.ms, stepMs - 10);
-      assert.strictEqual(harness.activeTimers().filter((timer) => timer.raf || timer === harness.slot.followTimer).length, 1);
+      assert.strictEqual(
+        harness.activeTimers().filter((timer) => timer.raf || timer === harness.slot.followTimer)
+          .length,
+        1
+      );
       fire(harness.slot.followTimer);
       assert.strictEqual(harness.slot.followTimer, null);
       assert.ok(harness.slot.raf);
@@ -1518,7 +1665,9 @@ describe("renderer discrete animation sampling", () => {
         if (unrecorded) {
           // The object is unchanged but this replacement document was never sampled.
           const fresh = attachAnimationDocument(harness.objectEl, [makeAnimation(12000)]);
-          fresh.elements.set("anchor", { getCTM: () => ({ a: 2, b: 0, c: 0, d: 2, e: 10, f: 12 }) });
+          fresh.elements.set("anchor", {
+            getCTM: () => ({ a: 2, b: 0, c: 0, d: 2, e: 10, f: 12 }),
+          });
         }
         for (let i = 0; i < 3; i++) {
           fire(harness.slot.raf);
@@ -1590,7 +1739,10 @@ describe("renderer discrete animation sampling", () => {
       assert.strictEqual(harness.slot.followTimer, null);
       entrance.playState = "finished";
       fire(harness.slot.raf);
-      assert.ok(harness.slot.raf, "an initially paused animation is never counted as a finished one-shot");
+      assert.ok(
+        harness.slot.raf,
+        "an initially paused animation is never counted as a finished one-shot"
+      );
       assert.strictEqual(harness.slot.followTimer, null);
     });
 
@@ -1662,7 +1814,10 @@ describe("renderer discrete animation sampling", () => {
       body.ownerDocument = {};
       transitions = [{}];
       fire(harness.slot.raf);
-      assert.ok(harness.slot.followTimer, "a body from another document must not suppress sampling");
+      assert.ok(
+        harness.slot.followTimer,
+        "a body from another document must not suppress sampling"
+      );
     });
 
     it("uses the grid without a body target and every frame for layered tracking", () => {
@@ -1727,7 +1882,9 @@ describe("renderer discrete animation sampling", () => {
 
     it("does not enumerate document animations while following and uses a replacement representative", () => {
       const harness = followHarness();
-      harness.svgDoc.getAnimations = () => { throw new Error("follow must not enumerate animations"); };
+      harness.svgDoc.getAnimations = () => {
+        throw new Error("follow must not enumerate animations");
+      };
       harness.animations[0].currentTime = 9;
       fire(harness.slot.raf);
       approx(harness.slot.followTimer.ms, stepMs - 9);
@@ -1736,7 +1893,9 @@ describe("renderer discrete animation sampling", () => {
       const fresh = attachAnimationDocument(harness.objectEl, [freshAnimation]);
       fresh.elements.set("anchor", { getCTM: () => ({ a: 2, b: 0, c: 0, d: 2, e: 10, f: 12 }) });
       harness.api.applyDiscreteSampling(harness.objectEl, "follow.svg");
-      fresh.svgDoc.getAnimations = () => { throw new Error("follow must use the sampled representative"); };
+      fresh.svgDoc.getAnimations = () => {
+        throw new Error("follow must use the sampled representative");
+      };
       fire(harness.slot.followTimer);
       fire(harness.slot.raf);
       approx(harness.slot.followTimer.ms, stepMs - 23);
@@ -1746,17 +1905,26 @@ describe("renderer discrete animation sampling", () => {
       const harness = followHarness();
       // Geometry can be read first; a later nested-document access can fail.
       let accesses = 0;
-      Object.defineProperty(harness.objectEl, "contentDocument", { get() {
-        if (++accesses === 1) return harness.svgDoc;
-        throw new Error("document unavailable");
-      } });
+      Object.defineProperty(harness.objectEl, "contentDocument", {
+        get() {
+          if (++accesses === 1) return harness.svgDoc;
+          throw new Error("document unavailable");
+        },
+      });
       fire(harness.slot.raf);
       assert.ok(harness.slot.raf);
       assert.strictEqual(harness.slot.followTimer, null);
     });
 
     it("clears waiting follow timers on refresh, hide, page hiding and low power", () => {
-      for (const action of ["cancel", "refresh", "hide", "petHidden", "documentHidden", "lowPower"]) {
+      for (const action of [
+        "cancel",
+        "refresh",
+        "hide",
+        "petHidden",
+        "documentHidden",
+        "lowPower",
+      ]) {
         const harness = followHarness();
         fire(harness.slot.raf);
         const timer = harness.slot.followTimer;
@@ -1774,7 +1942,11 @@ describe("renderer discrete animation sampling", () => {
         assert.strictEqual(timer.cleared, true, action);
         assert.strictEqual(harness.slot.followTimer, null, action);
         assert.strictEqual(harness.activeTimers().includes(timer), false);
-        assert.strictEqual(drainActiveTimers(harness, (entry) => entry === timer), 0, "a canceled timeout cannot queue another frame");
+        assert.strictEqual(
+          drainActiveTimers(harness, (entry) => entry === timer),
+          0,
+          "a canceled timeout cannot queue another frame"
+        );
         if (action === "refresh") {
           assert.strictEqual(harness.reads(), before + 1);
           assert.strictEqual(harness.activeTimers().filter((entry) => entry.raf).length, 1);
@@ -1834,12 +2006,17 @@ describe("renderer discrete animation sampling", () => {
         animations = [animation];
         return { width: 220, height: 220 };
       };
-      svgDoc.getAnimations = () => { calls.push("animations"); return animations; };
+      svgDoc.getAnimations = () => {
+        calls.push("animations");
+        return animations;
+      };
       const pageMatrix = { a: 2, b: 0.2, c: -0.1, d: 2, e: 10, f: 12 };
       elements.set("body", {
         getCTM() {
           const zoom = Number(root.style.zoom) || 1;
-          return Object.fromEntries(Object.entries(pageMatrix).map(([key, value]) => [key, value / zoom]));
+          return Object.fromEntries(
+            Object.entries(pageMatrix).map(([key, value]) => [key, value / zoom])
+          );
         },
       });
       return { ...attached, calls, animation, retiredAnimation };
@@ -1874,7 +2051,13 @@ describe("renderer discrete animation sampling", () => {
       return {
         viewBox: { x: 0, y: 0, width: 100, height: 100 },
         accessorySupported: true,
-        accessoryPayload: { id: "cowboy-hat", assetFile: "cowboy-hat.svg", aspect: 16 / 7, widthScale: 1, offsetY: 0 },
+        accessoryPayload: {
+          id: "cowboy-hat",
+          assetFile: "cowboy-hat.svg",
+          aspect: 16 / 7,
+          widthScale: 1,
+          offsetY: 0,
+        },
         accessoryAttachments: {
           files: {
             [FILE]: {
@@ -1899,9 +2082,16 @@ describe("renderer discrete animation sampling", () => {
       const attached = commitScaleObject(harness);
       assert.strictEqual(attached.root.style.zoom, String(1 / 1.5));
       assert.deepStrictEqual(attached.calls, [
-        `zoom:${1 / 1.5}`, "display:none", "geometry", "display:", "animations",
+        `zoom:${1 / 1.5}`,
+        "display:none",
+        "geometry",
+        "display:",
+        "animations",
       ]);
-      assert.deepStrictEqual(attached.animation.calls.map((timing) => timing.easing), ["steps(288, end)"]);
+      assert.deepStrictEqual(
+        attached.animation.calls.map((timing) => timing.easing),
+        ["steps(288, end)"]
+      );
       assert.deepStrictEqual(attached.retiredAnimation.calls, []);
       harness.api.applyDiscreteSampling(attached.objectEl, FILE);
       assert.strictEqual(attached.calls.length, 5, "a document is rebuilt and sampled only once");
@@ -1910,7 +2100,11 @@ describe("renderer discrete animation sampling", () => {
     it("restores an existing inline display value", () => {
       const attached = commitScaleObject(scaleHarness(), FILE, "idle", { display: "inline" });
       assert.strictEqual(attached.root.style.display, "inline");
-      assert.deepStrictEqual(attached.calls.slice(1, 4), ["display:none", "geometry", "display:inline"]);
+      assert.deepStrictEqual(attached.calls.slice(1, 4), [
+        "display:none",
+        "geometry",
+        "display:inline",
+      ]);
     });
 
     it("skips unlisted objects, missing viewBox, non-SVG roots and images", () => {
@@ -1921,7 +2115,11 @@ describe("renderer discrete animation sampling", () => {
         const attached = commitScaleObject(harness, FILE, "idle", options);
         assert.strictEqual(attached.root.style.zoom, "");
         assert.deepStrictEqual(attached.calls, ["animations"]);
-        assert.strictEqual(attached.retiredAnimation.calls.length, 1, "sampling still runs without scale cancellation");
+        assert.strictEqual(
+          attached.retiredAnimation.calls.length,
+          1,
+          "sampling still runs without scale cancellation"
+        );
       }
       harness.api.swapToFile(FILE, "working", false);
       const img = harness.api.pendingNext;
@@ -1938,7 +2136,11 @@ describe("renderer discrete animation sampling", () => {
       fireTimer(harness, 16);
       harness.api.applyDiscreteSampling(objectEl, FILE);
       assert.deepStrictEqual(attached.calls, [
-        `zoom:${1 / 1.5}`, "display:none", "geometry", "display:", "animations",
+        `zoom:${1 / 1.5}`,
+        "display:none",
+        "geometry",
+        "display:",
+        "animations",
       ]);
       assert.strictEqual(attached.animation.calls.length, 1);
     });
@@ -1955,9 +2157,16 @@ describe("renderer discrete animation sampling", () => {
       assert.strictEqual(harness.api.currentDisplayedSvg, FILE);
       assert.strictEqual(attached.root.style.zoom, String(1 / 1.5));
       assert.deepStrictEqual(attached.calls, [
-        `zoom:${1 / 1.5}`, "display:none", "geometry", "display:", "animations",
+        `zoom:${1 / 1.5}`,
+        "display:none",
+        "geometry",
+        "display:",
+        "animations",
       ]);
-      assert.deepStrictEqual(attached.animation.calls.map((timing) => timing.easing), ["steps(288, end)"]);
+      assert.deepStrictEqual(
+        attached.animation.calls.map((timing) => timing.easing),
+        ["steps(288, end)"]
+      );
       assert.deepStrictEqual(attached.retiredAnimation.calls, []);
     });
 
@@ -1968,12 +2177,18 @@ describe("renderer discrete animation sampling", () => {
         const attached = commitScaleObject(harness);
         const committedMatrix = { ...harness.api.accessorySlots.head.lastLayout.matrix };
         fireTimer(harness, 16);
-        assert.deepStrictEqual({ ...harness.api.accessorySlots.head.lastLayout.matrix }, committedMatrix);
+        assert.deepStrictEqual(
+          { ...harness.api.accessorySlots.head.lastLayout.matrix },
+          committedMatrix
+        );
         // A display change before reload must keep using this document's zoom.
         harness.context.window.devicePixelRatio = 2;
         fireTimer(harness, 1000 / 24);
         fireTimer(harness, 16);
-        assert.deepStrictEqual({ ...harness.api.accessorySlots.head.lastLayout.matrix }, committedMatrix);
+        assert.deepStrictEqual(
+          { ...harness.api.accessorySlots.head.lastLayout.matrix },
+          committedMatrix
+        );
         assert.strictEqual(attached.root.style.zoom, scale === 1 ? "" : String(1 / scale));
       }
       const harness = scaleHarness(1.5, followConfig());
@@ -1982,7 +2197,11 @@ describe("renderer discrete animation sampling", () => {
       const matrix = { ...harness.api.accessorySlots.head.lastLayout.matrix };
       fireTimer(harness, 16);
       assert.deepStrictEqual({ ...harness.api.accessorySlots.head.lastLayout.matrix }, matrix);
-      assert.strictEqual(attached.root.style.zoom, "", "a document without a zoom entry keeps its CTM");
+      assert.strictEqual(
+        attached.root.style.zoom,
+        "",
+        "a document without a zoom entry keeps its CTM"
+      );
     });
 
     it("reloads the same file and non-idle displayed state after settling, detaching eyes first", () => {
@@ -1993,7 +2212,11 @@ describe("renderer discrete animation sampling", () => {
       harness.changeDisplayScale(2);
       assert.strictEqual(harness.api.pendingNext, null, "wait for display changes to settle");
       fireTimer(harness, 400);
-      assert.strictEqual(harness.api.eyeTarget, null, "the old document's eyes are detached before loading");
+      assert.strictEqual(
+        harness.api.eyeTarget,
+        null,
+        "the old document's eyes are detached before loading"
+      );
       assert.strictEqual(harness.api.pendingSvgFile, FILE);
       assert.strictEqual(harness.api.pendingNext.tagName, "OBJECT");
       assert.strictEqual(harness.api.pendingNext.__clawdPendingState, "mini-idle");
@@ -2069,18 +2292,30 @@ describe("renderer discrete animation sampling", () => {
         const pending = harness.api.pendingNext;
         harness.changeDisplayScale(2);
         fireTimer(harness, 400);
-        assert.strictEqual(harness.api.pendingNext, pending, "a pending swap owns the next document");
+        assert.strictEqual(
+          harness.api.pendingNext,
+          pending,
+          "a pending swap owns the next document"
+        );
         if (cancelled) {
           harness.electronHandlers.onStateChange("idle", FILE);
           assert.strictEqual(harness.api.pendingNext, null);
           fireTimer(harness, 400);
-          assert.strictEqual(harness.api.pendingSvgFile, FILE, "the unchanged old document still needs a reload");
+          assert.strictEqual(
+            harness.api.pendingSvgFile,
+            FILE,
+            "the unchanged old document still needs a reload"
+          );
         } else {
           attachScaleDocument(pending);
           pending.listeners.get("load")();
           const token = harness.api.activeSwapToken;
           fireTimer(harness, 400);
-          assert.strictEqual(harness.api.pendingNext, null, "the committed document already has the new zoom");
+          assert.strictEqual(
+            harness.api.pendingNext,
+            null,
+            "the committed document already has the new zoom"
+          );
           assert.strictEqual(harness.api.activeSwapToken, token);
         }
       }
@@ -2107,7 +2342,11 @@ describe("renderer discrete animation sampling", () => {
       fireTimer(harness, 400);
       assert.strictEqual(harness.api.pendingNext, null);
       assert.strictEqual(harness.api.clawdEl, pending);
-      assert.strictEqual(harness.api.activeSwapToken, token, "the committed zoom already matches the scale");
+      assert.strictEqual(
+        harness.api.activeSwapToken,
+        token,
+        "the committed zoom already matches the scale"
+      );
     });
 
     it("waits for system wake completion even after its object committed", () => {
@@ -2144,8 +2383,10 @@ describe("renderer discrete animation sampling", () => {
       assert.ok(fresh.svgDoc.getElementById("clawd-low-power-pause-svg"));
       assert.strictEqual(harness.api.accessorySlots.head.raf, null);
       assert.deepStrictEqual(
-        harness.electronCalls.filter((call) => call.name === "setLowPowerIdlePaused").map((call) => call.args[0]),
-        [true, false, true],
+        harness.electronCalls
+          .filter((call) => call.name === "setLowPowerIdlePaused")
+          .map((call) => call.args[0]),
+        [true, false, true]
       );
     });
 
@@ -2158,7 +2399,11 @@ describe("renderer discrete animation sampling", () => {
       fireTimer(harness, 400);
       const pending = harness.api.pendingNext;
       pending.listeners.get("error")();
-      assert.strictEqual(harness.api.pendingNext, null, "failed scale reload never falls back to an image");
+      assert.strictEqual(
+        harness.api.pendingNext,
+        null,
+        "failed scale reload never falls back to an image"
+      );
       assert.strictEqual(harness.api.clawdEl, old.objectEl);
       assert.strictEqual(harness.api.eyeTarget, old.elements.get("eyes-js"));
       assert.strictEqual(oldTimer.cleared, true);
@@ -2201,7 +2446,10 @@ describe("renderer discrete animation sampling", () => {
     it("rebuilds resolution queries and responds to a second change", () => {
       const harness = scaleHarness(1);
       commitScaleObject(harness);
-      assert.deepStrictEqual(harness.mediaQueries.map((query) => query.query), ["(resolution: 1dppx)"]);
+      assert.deepStrictEqual(
+        harness.mediaQueries.map((query) => query.query),
+        ["(resolution: 1dppx)"]
+      );
       harness.changeDisplayScale(1.5);
       assert.strictEqual(harness.mediaQueries.at(-1).query, "(resolution: 1.5dppx)");
       fireTimer(harness, 400);
@@ -2245,15 +2493,18 @@ describe("renderer displayed-visual settlement", () => {
     harness.api.pendingNext.listeners.get("load")();
     harness.electronHandlers.onStateChange(visualRequest(2, "working.svg"));
 
-    assert.deepStrictEqual(settlements(harness).map((entry) => ({
-      generation: entry.visualGeneration,
-      outcome: entry.outcome,
-      actualFile: entry.actualFile,
-      verified: entry.verified,
-    })), [
-      { generation: 1, outcome: "swapped", actualFile: "working.svg", verified: true },
-      { generation: 2, outcome: "already-displayed", actualFile: "working.svg", verified: true },
-    ]);
+    assert.deepStrictEqual(
+      settlements(harness).map((entry) => ({
+        generation: entry.visualGeneration,
+        outcome: entry.outcome,
+        actualFile: entry.actualFile,
+        verified: entry.verified,
+      })),
+      [
+        { generation: 1, outcome: "swapped", actualFile: "working.svg", verified: true },
+        { generation: 2, outcome: "already-displayed", actualFile: "working.svg", verified: true },
+      ]
+    );
   });
 
   it("retargets a same-file pending swap to the latest generation", () => {
@@ -2263,7 +2514,10 @@ describe("renderer displayed-visual settlement", () => {
     harness.electronHandlers.onStateChange(visualRequest(11, "working.svg"));
     pending.listeners.get("load")();
 
-    assert.deepStrictEqual(settlements(harness).map((entry) => entry.visualGeneration), [11]);
+    assert.deepStrictEqual(
+      settlements(harness).map((entry) => entry.visualGeneration),
+      [11]
+    );
   });
 
   for (const objectChannel of [false, true]) {
@@ -2275,15 +2529,22 @@ describe("renderer displayed-visual settlement", () => {
       const first = harness.api.pendingNext;
       first.listeners.get("load")();
       harness.electronHandlers.onStateChange({
-        ...visualRequest(13, "sweeping.svg", "sweeping"), restartAnimation: true,
+        ...visualRequest(13, "sweeping.svg", "sweeping"),
+        restartAnimation: true,
       });
       const replay = harness.api.pendingNext;
       assert.ok(replay, "completion must load a fresh animation timeline");
       assert.notStrictEqual(replay, first);
-      assert.notStrictEqual(objectChannel ? replay.data : replay.src, objectChannel ? first.data : first.src);
+      assert.notStrictEqual(
+        objectChannel ? replay.data : replay.src,
+        objectChannel ? first.data : first.src
+      );
       assert.strictEqual(replay.tagName, objectChannel ? "OBJECT" : "IMG");
       replay.listeners.get("load")();
-      assert.deepStrictEqual(settlements(harness).map(entry => entry.outcome), ["swapped", "swapped"]);
+      assert.deepStrictEqual(
+        settlements(harness).map((entry) => entry.outcome),
+        ["swapped", "swapped"]
+      );
     });
   }
 
@@ -2299,14 +2560,15 @@ describe("renderer displayed-visual settlement", () => {
     assert.strictEqual(imagePending.tagName, "IMG");
     imagePending.listeners.get("load")();
 
-    assert.deepStrictEqual(settlements(harness).map((entry) => ({
-      generation: entry.visualGeneration,
-      outcome: entry.outcome,
-      channel: entry.channel,
-      verified: entry.verified,
-    })), [
-      { generation: 20, outcome: "fallback", channel: "img", verified: true },
-    ]);
+    assert.deepStrictEqual(
+      settlements(harness).map((entry) => ({
+        generation: entry.visualGeneration,
+        outcome: entry.outcome,
+        channel: entry.channel,
+        verified: entry.verified,
+      })),
+      [{ generation: 20, outcome: "fallback", channel: "img", verified: true }]
+    );
   });
 
   it("selects the document-backed channel only for configured SVG basenames", () => {
@@ -2334,13 +2596,14 @@ describe("renderer displayed-visual settlement", () => {
     harness.electronHandlers.onStateChange(visualRequest(30, "broken.svg"));
     harness.api.pendingNext.listeners.get("error")();
 
-    assert.deepStrictEqual(settlements(harness).map((entry) => ({
-      generation: entry.visualGeneration,
-      outcome: entry.outcome,
-      verified: entry.verified,
-    })), [
-      { generation: 30, outcome: "failed", verified: false },
-    ]);
+    assert.deepStrictEqual(
+      settlements(harness).map((entry) => ({
+        generation: entry.visualGeneration,
+        outcome: entry.outcome,
+        verified: entry.verified,
+      })),
+      [{ generation: 30, outcome: "failed", verified: false }]
+    );
     assert.strictEqual(harness.api.currentDisplayedSvg, "current.svg");
   });
 
@@ -2354,13 +2617,14 @@ describe("renderer displayed-visual settlement", () => {
     assert.strictEqual(harness.api.pendingNext, pending);
     pending.listeners.get("load")();
 
-    assert.deepStrictEqual(settlements(harness).map((entry) => ({
-      generation: entry.visualGeneration,
-      outcome: entry.outcome,
-      verified: entry.verified,
-    })), [
-      { generation: 31, outcome: "swapped", verified: true },
-    ]);
+    assert.deepStrictEqual(
+      settlements(harness).map((entry) => ({
+        generation: entry.visualGeneration,
+        outcome: entry.outcome,
+        verified: entry.verified,
+      })),
+      [{ generation: 31, outcome: "swapped", verified: true }]
+    );
   });
 
   it("cancels an older different-file pending swap before ACKing the displayed visual", () => {
@@ -2381,15 +2645,18 @@ describe("renderer displayed-visual settlement", () => {
     assert.strictEqual(harness.api.currentDisplayedSvg, "notification.svg");
     notificationPulse.listeners.get("load")();
 
-    assert.deepStrictEqual(settlements(harness).map((entry) => ({
-      generation: entry.visualGeneration,
-      outcome: entry.outcome,
-      actualFile: entry.actualFile,
-    })), [
-      { generation: 39, outcome: "swapped", actualFile: "notification.svg" },
-      { generation: 40, outcome: "failed", actualFile: "notification.svg" },
-      { generation: 41, outcome: "already-displayed", actualFile: "notification.svg" },
-    ]);
+    assert.deepStrictEqual(
+      settlements(harness).map((entry) => ({
+        generation: entry.visualGeneration,
+        outcome: entry.outcome,
+        actualFile: entry.actualFile,
+      })),
+      [
+        { generation: 39, outcome: "swapped", actualFile: "notification.svg" },
+        { generation: 40, outcome: "failed", actualFile: "notification.svg" },
+        { generation: 41, outcome: "already-displayed", actualFile: "notification.svg" },
+      ]
+    );
     assert.strictEqual(harness.api.currentDisplayedSvg, "notification.svg");
   });
 
@@ -2448,7 +2715,9 @@ describe("renderer test-result reactions", () => {
 
     harness.electronHandlers.onPlayTestReaction("pass");
     assert.strictEqual(harness.particleLayer.children.length, 18);
-    assert.ok(harness.particleLayer.children.every((node) => node.className === "clawd-test-confetti"));
+    assert.ok(
+      harness.particleLayer.children.every((node) => node.className === "clawd-test-confetti")
+    );
     const firstBurst = [...harness.particleLayer.children];
 
     harness.electronHandlers.onPlayTestReaction("pass");
@@ -2530,7 +2799,10 @@ describe("hidden pet page", () => {
     harness.electronHandlers.onPetHiddenChange(true);
     harness.electronHandlers.onPetHiddenChange(false);
 
-    assert.strictEqual(harness.electronCalls.some((call) => call.name === "setLowPowerIdlePaused"), false);
+    assert.strictEqual(
+      harness.electronCalls.some((call) => call.name === "setLowPowerIdlePaused"),
+      false
+    );
     assert.strictEqual(svg.svgDoc.getElementById("clawd-low-power-pause-svg"), null);
     assert.strictEqual(svg.root.pauseCalls, 0);
     assert.strictEqual(svg.root.unpauseCalls, 0);
@@ -2553,7 +2825,10 @@ describe("hidden pet page", () => {
 
   it("hidden pet page: loaded CSS hides the html root and all descendants with important priority", () => {
     const css = readNormalized(path.join(__dirname, "..", "src", "styles.css"));
-    assert.match(css, /html\.pet-hidden\s*,\s*html\.pet-hidden\s+\*\s*\{\s*visibility:\s*hidden\s*!important\s*;\s*\}/);
+    assert.match(
+      css,
+      /html\.pet-hidden\s*,\s*html\.pet-hidden\s+\*\s*\{\s*visibility:\s*hidden\s*!important\s*;\s*\}/
+    );
     const html = readNormalized(path.join(__dirname, "..", "src", "index.html"));
     assert.match(html, /<link\b[^>]*rel="stylesheet"[^>]*href="styles\.css"[^>]*>/);
   });
@@ -2565,8 +2840,14 @@ describe("renderer low-power idle mode", () => {
     const tickSource = readNormalized(path.join(__dirname, "..", "src", "tick.js"));
     const expected = '["idle", "mini-idle", "dozing", "collapsing", "sleeping"]';
 
-    assert.ok(rendererSource.includes('DEEP_SLEEP_PAUSE_STATES = new Set(["collapsing", "sleeping"])'));
-    assert.ok(rendererSource.includes('LOW_POWER_OPTIONAL_PAUSE_STATES = new Set(["idle", "mini-idle", "dozing"])'));
+    assert.ok(
+      rendererSource.includes('DEEP_SLEEP_PAUSE_STATES = new Set(["collapsing", "sleeping"])')
+    );
+    assert.ok(
+      rendererSource.includes(
+        'LOW_POWER_OPTIONAL_PAUSE_STATES = new Set(["idle", "mini-idle", "dozing"])'
+      )
+    );
     assert.doesNotMatch(rendererSource, /LOW_POWER_PAUSE_STATES\s*=\s*new Set/);
     assert.ok(tickSource.includes(`LOW_POWER_PAUSE_STATES = new Set(${expected})`));
   });
@@ -2580,7 +2861,8 @@ describe("renderer low-power idle mode", () => {
       const animation = {
         playState: "running",
         get currentTime() {
-          return paused ? time : (time += 10);
+          if (!paused) time += 10;
+          return time;
         },
       };
       svg.root.getAnimations = () => [animation];
@@ -2699,7 +2981,10 @@ describe("renderer low-power idle mode", () => {
     assert.equal(harness.api.isReacting, true);
     assert.equal(harness.api.shouldPauseForLowPower(), false);
     harness.api.scheduleLowPowerIdlePause();
-    assert.equal(harness.activeTimers().some((timer) => timer.ms === 5000), false);
+    assert.equal(
+      harness.activeTimers().some((timer) => timer.ms === 5000),
+      false
+    );
     assert.equal(harness.api.lowPowerSvgPaused, false);
 
     const reactionTimer = harness.activeTimers().find((timer) => timer.ms === 1000);
@@ -2730,11 +3015,17 @@ describe("renderer low-power idle mode", () => {
       },
     });
 
-    assert.equal(harness.api.resolveLowPowerStaticImageOverride("sleeping", "sleep.svg"), "sleep-static.png");
+    assert.equal(
+      harness.api.resolveLowPowerStaticImageOverride("sleeping", "sleep.svg"),
+      "sleep-static.png"
+    );
     assert.equal(harness.api.resolveLowPowerStaticImageOverride("idle", "idle.svg"), null);
 
     harness.api.setLowPowerIdleMode(true);
-    assert.equal(harness.api.resolveLowPowerStaticImageOverride("idle", "idle.svg"), "idle-static.png");
+    assert.equal(
+      harness.api.resolveLowPowerStaticImageOverride("idle", "idle.svg"),
+      "idle-static.png"
+    );
   });
 
   it("counts animation delay when waiting for a low-power boundary", () => {
@@ -2842,7 +3133,9 @@ describe("renderer low-power idle mode", () => {
 
     assert.equal(harness.api.lowPowerSvgPaused, false);
     assert.equal(harness.api.eyeTarget.getAttribute("transform"), "translate(2, -1)");
-    const firstActivityTimer = harness.activeTimers().find((timer) => timer.ms === 5000 && !timer.cleared);
+    const firstActivityTimer = harness
+      .activeTimers()
+      .find((timer) => timer.ms === 5000 && !timer.cleared);
     assert.ok(firstActivityTimer);
 
     harness.electronHandlers.onEyeMove(3, -1);
@@ -2857,11 +3150,26 @@ describe("renderer low-power idle mode", () => {
     assert.ok(source.includes("function shouldSuppressPassiveTrackingForLowPower()"));
     assert.ok(source.includes("return lowPowerSvgPaused && shouldPauseForLowPower();"));
     assert.ok(source.includes("function _cancelLayerAnimLoop()"));
-    assert.ok(source.includes("for (const slotName of ACCESSORY_SLOT_NAMES) cancelAccessoryFollow(slotName);"));
+    assert.ok(
+      source.includes(
+        "for (const slotName of ACCESSORY_SLOT_NAMES) cancelAccessoryFollow(slotName);"
+      )
+    );
     assert.ok(source.includes("else {\n    refreshAccessoryLayout();\n  }"));
-    assert.ok(source.includes("if (shouldSuppressPassiveTrackingForLowPower()) { _layerAnimFrame = null; return; }"));
-    assert.ok(source.includes("if (shouldSuppressPassiveTrackingForLowPower()) {\n    _cancelLayerAnimLoop();\n    return;\n  }"));
-    assert.ok(source.includes("if (shouldSuppressPassiveTrackingForLowPower()) return;\n  if (!shouldUseCloudlingPointerBridge"));
+    assert.match(
+      source,
+      /if \(shouldSuppressPassiveTrackingForLowPower\(\)\) \{\s*_layerAnimFrame = null;\s*return;\s*\}/
+    );
+    assert.ok(
+      source.includes(
+        "if (shouldSuppressPassiveTrackingForLowPower()) {\n    _cancelLayerAnimLoop();\n    return;\n  }"
+      )
+    );
+    assert.ok(
+      source.includes(
+        "if (shouldSuppressPassiveTrackingForLowPower()) return;\n  if (!shouldUseCloudlingPointerBridge"
+      )
+    );
   });
 
   it("notifies main only when the low-power paused state changes", () => {
@@ -2871,7 +3179,11 @@ describe("renderer low-power idle mode", () => {
     assert.ok(source.includes("function setLowPowerSvgPaused(paused)"));
     assert.ok(source.includes("if (lowPowerSvgPaused === next) return;"));
     assert.ok(source.includes("window.electronAPI.setLowPowerIdlePaused(next);"));
-    assert.ok(preload.includes('setLowPowerIdlePaused: (paused) => ipcRenderer.send("low-power-idle-paused", !!paused)'));
+    assert.ok(
+      preload.includes(
+        'setLowPowerIdlePaused: (paused) => ipcRenderer.send("low-power-idle-paused", !!paused)'
+      )
+    );
   });
 
   it("relays low-power pauses to trusted scripted SVG runtimes", () => {
@@ -2897,7 +3209,8 @@ describe("renderer low-power idle mode", () => {
     const harness = createRendererHarness();
     const svg = attachFakeSvgDocument(harness.clawd, { withEyes: true });
     const scriptedPauseCalls = [];
-    harness.clawd.contentWindow.__clawdSetLowPowerPaused = (paused) => scriptedPauseCalls.push(paused);
+    harness.clawd.contentWindow.__clawdSetLowPowerPaused = (paused) =>
+      scriptedPauseCalls.push(paused);
     harness.api.setCurrentState("idle");
     harness.api.setLowPowerIdleMode(true);
     harness.api.pauseCurrentSvgForLowPower();
@@ -3020,7 +3333,11 @@ describe("renderer low-power idle mode", () => {
     const firstObject = harness.api.pendingNext;
     const firstSwapToken = harness.api.activeSwapToken;
 
-    harness.electronHandlers.onSystemWake({ id: "wake-second", trigger: "unlock-screen", attempt: 0 });
+    harness.electronHandlers.onSystemWake({
+      id: "wake-second",
+      trigger: "unlock-screen",
+      attempt: 0,
+    });
     harness.electronHandlers.onSystemWake({ id: "wake-third", trigger: "resume", attempt: 0 });
     assert.strictEqual(harness.api.pendingNext, firstObject);
     assert.equal(harness.api.activeSwapToken, firstSwapToken);
@@ -3054,15 +3371,15 @@ describe("renderer low-power idle mode", () => {
     harness.electronHandlers.onStateChange("working", "working.svg");
 
     assert.equal(wakeObject.isConnected, false);
-    const firstReport = harness.electronCalls.find((call) => (
-      call.name === "reportSystemWakeStatus" && call.args[0].id === "wake-state-1"
-    ));
+    const firstReport = harness.electronCalls.find(
+      (call) => call.name === "reportSystemWakeStatus" && call.args[0].id === "wake-state-1"
+    );
     assert.ok(firstReport, "superseded wake must report instead of timing out");
 
     harness.electronHandlers.onSystemWake({ id: "wake-state-2", trigger: "resume", attempt: 0 });
-    const secondReport = harness.electronCalls.find((call) => (
-      call.name === "reportSystemWakeStatus" && call.args[0].id === "wake-state-2"
-    ));
+    const secondReport = harness.electronCalls.find(
+      (call) => call.name === "reportSystemWakeStatus" && call.args[0].id === "wake-state-2"
+    );
     assert.ok(secondReport, "a superseded wake must not block later wake ids");
   });
 
@@ -3076,7 +3393,10 @@ describe("renderer low-power idle mode", () => {
 
     const replacementDocument = attachFakeSvgDocument(harness.clawd, { withEyes: true });
     assert.notStrictEqual(harness.api.eyeTarget.ownerDocument, replacementDocument.svgDoc);
-    assert.ok(harness.api.eyeTarget.ownerDocument.defaultView, "old document still passes the legacy ready check");
+    assert.ok(
+      harness.api.eyeTarget.ownerDocument.defaultView,
+      "old document still passes the legacy ready check"
+    );
 
     harness.electronHandlers.onSystemWake({ id: "wake-stale-2", trigger: "resume", attempt: 0 });
     const replacementObject = harness.api.pendingNext;
@@ -3115,7 +3435,10 @@ describe("renderer low-power idle mode", () => {
     assert.ok(retryObject);
     assert.notStrictEqual(retryObject, firstObject);
     assert.equal(harness.api.activeSwapToken, firstSwapToken + 1);
-    assert.equal(harness.mediaLayer.children.some((element) => element.tagName === "IMG"), false);
+    assert.equal(
+      harness.mediaLayer.children.some((element) => element.tagName === "IMG"),
+      false
+    );
 
     attachFakeSvgDocument(retryObject, { withEyes: true });
     retryObject.listeners.get("load")();
@@ -3142,7 +3465,10 @@ describe("renderer low-power idle mode", () => {
 
     assert.strictEqual(harness.api.clawdEl, harness.clawd);
     assert.equal(harness.api.pendingNext, null);
-    assert.equal(harness.mediaLayer.children.some((element) => element.tagName === "IMG"), false);
+    assert.equal(
+      harness.mediaLayer.children.some((element) => element.tagName === "IMG"),
+      false
+    );
     const report = harness.electronCalls.find((call) => call.name === "reportSystemWakeStatus");
     assert.equal(report.args[0].result, "error");
     assert.equal(report.args[0].objectReloaded, false);
@@ -3207,7 +3533,11 @@ describe("renderer low-power idle mode", () => {
   it("exposes the bounded wake IPC bridge through preload", () => {
     const preload = readNormalized(PRELOAD);
     assert.ok(preload.includes('onSystemWake: (cb) => ipcRenderer.on("system-wake"'));
-    assert.ok(preload.includes('reportSystemWakeStatus: (payload) => ipcRenderer.send("system-wake-status", payload)'));
+    assert.ok(
+      preload.includes(
+        'reportSystemWakeStatus: (payload) => ipcRenderer.send("system-wake-status", payload)'
+      )
+    );
   });
 });
 
@@ -3235,8 +3565,8 @@ describe("renderer object-channel selection", () => {
 
     assert.ok(source.includes("_trustedScriptedSvgFiles = new Set"));
     assert.ok(source.includes("_forceSvgObjectChannel"));
-    assert.ok(source.includes("|| _trustedScriptedSvgFiles.has(file)"));
-    assert.ok(source.includes("|| needsAccessoryFollow;"));
+    assert.match(source, /\|\|\s*_trustedScriptedSvgFiles\.has\(file\)/);
+    assert.match(source, /\|\|\s*needsAccessoryFollow\b/);
   });
 
   it("uses state-specific static image overrides whenever the pause policy applies", () => {
@@ -3244,10 +3574,21 @@ describe("renderer object-channel selection", () => {
 
     assert.ok(source.includes("function resolveLowPowerStaticImageOverride(state, file)"));
     assert.ok(source.includes("if (!shouldPauseAnimationsForState(state)) return null;"));
-    assert.ok(source.includes("const lowPowerStaticImageOverride = resolveLowPowerStaticImageOverride(state, requestedSvg);"));
+    assert.ok(
+      source.includes(
+        "const lowPowerStaticImageOverride = resolveLowPowerStaticImageOverride(state, requestedSvg);"
+      )
+    );
     assert.ok(source.includes("const effectiveSvg = lowPowerStaticImageOverride || requestedSvg;"));
-    assert.ok(source.includes("const desiredObjectChannel = lowPowerStaticImageOverride ? false : needsObjectChannel(state, effectiveSvg);"));
-    assert.ok(source.includes("swapToFile(effectiveSvg, state, lowPowerStaticImageOverride ? false : undefined, {"));
+    assert.match(
+      source,
+      /const desiredObjectChannel = lowPowerStaticImageOverride\s*\? false\s*: needsObjectChannel\(state, effectiveSvg\);/
+    );
+    assert.ok(
+      source.includes(
+        "swapToFile(effectiveSvg, state, lowPowerStaticImageOverride ? false : undefined, {"
+      )
+    );
   });
 
   it("waits for main's generated visual request before changing low-power media", () => {
@@ -3388,7 +3729,9 @@ describe("renderer object-channel selection", () => {
     assert.strictEqual(harness.api.pendingNext.tagName, "IMG");
     assert.strictEqual(harness.api.pendingSvgFile, "next.svg");
     assert.strictEqual(
-      harness.mediaLayer.querySelectorAll().some((el) => el.tagName === "OBJECT" && el !== harness.clawd),
+      harness.mediaLayer
+        .querySelectorAll()
+        .some((el) => el.tagName === "OBJECT" && el !== harness.clawd),
       false
     );
   });
@@ -3554,13 +3897,19 @@ describe("renderer pet tint", () => {
 
     assert.ok(source.includes('let _petTintPayload = { id: "none", filter: "" };'));
     assert.ok(source.includes("applyPetTintToElement(next);"));
-    assert.ok(source.includes("for (const element of getPetMediaElements()) applyPetTintToElement(element);"));
-    assert.ok(preload.includes(
-      'onPetTintChange: (cb) => ipcRenderer.on("pet-tint-change", (_, payload) => cb(payload))'
-    ));
-    assert.ok(main.includes(
-      "const tintId = getPetTintIdForTheme(petTint, activeTheme && activeTheme._id);"
-    ));
+    assert.ok(
+      source.includes(
+        "for (const element of getPetMediaElements()) applyPetTintToElement(element);"
+      )
+    );
+    assert.ok(
+      preload.includes(
+        'onPetTintChange: (cb) => ipcRenderer.on("pet-tint-change", (_, payload) => cb(payload))'
+      )
+    );
+    assert.ok(
+      main.includes("const tintId = getPetTintIdForTheme(petTint, activeTheme && activeTheme._id);")
+    );
   });
 });
 
@@ -3588,7 +3937,13 @@ describe("renderer pet accessory wardrobe", () => {
     };
     const attachments = config.accessoryAttachments;
     if (attachments && attachments.default && attachments.files) {
-      for (const file of ["first.svg", "reaction.svg", "static.svg", "dynamic.svg", "working.svg"]) {
+      for (const file of [
+        "first.svg",
+        "reaction.svg",
+        "static.svg",
+        "dynamic.svg",
+        "working.svg",
+      ]) {
         if (!Object.prototype.hasOwnProperty.call(attachments.files, file)) {
           attachments.files[file] = attachments.default;
         }
@@ -3664,7 +4019,10 @@ describe("renderer pet accessory wardrobe", () => {
       }
       const themeConfig = accessoryConfig({
         idleFollowSvg: "current.svg",
-        accessoryAttachments: { default: descriptor, files: { [jugglingFile]: descriptor, [miniFile]: descriptor } },
+        accessoryAttachments: {
+          default: descriptor,
+          files: { [jugglingFile]: descriptor, [miniFile]: descriptor },
+        },
         rendering: {
           objectChannelFiles: [jugglingFile],
           discreteSampling: sampled ? { [jugglingFile]: 24 } : {},
@@ -3688,7 +4046,12 @@ describe("renderer pet accessory wardrobe", () => {
       const writes = [];
       const packets = transforms.map((transform) => {
         const packet = new FakeElement("g");
-        Object.defineProperty(packet.style, "transform", { get() { reads++; return transform; } });
+        Object.defineProperty(packet.style, "transform", {
+          get() {
+            reads++;
+            return transform;
+          },
+        });
         const setAttribute = packet.setAttribute.bind(packet);
         packet.setAttribute = (name, value) => {
           writes.push({ value, visibility: object.style.visibility });
@@ -3725,7 +4088,11 @@ describe("renderer pet accessory wardrobe", () => {
 
     function runFrontCallback(harness, { raf = true } = {}) {
       const callbacks = frontCallbacks(harness);
-      assert.strictEqual(callbacks.length, 1, "expected exactly one pending callback for the balls");
+      assert.strictEqual(
+        callbacks.length,
+        1,
+        "expected exactly one pending callback for the balls"
+      );
       const [callback] = callbacks;
       assert.strictEqual(!!callback.raf, raf);
       callback.cleared = true;
@@ -3734,10 +4101,13 @@ describe("renderer pet accessory wardrobe", () => {
 
     function assertFirstPose(harness, copy, transforms = pose) {
       assert.strictEqual(harness.balls.style.visibility, "visible");
-      assert.deepStrictEqual(copy.writes, transforms.map((value) => ({
-        value: value === "none" ? "" : value,
-        visibility: "hidden",
-      })));
+      assert.deepStrictEqual(
+        copy.writes,
+        transforms.map((value) => ({
+          value: value === "none" ? "" : value,
+          visibility: "hidden",
+        }))
+      );
     }
 
     function assertUnmounted(harness) {
@@ -3816,9 +4186,9 @@ describe("renderer pet accessory wardrobe", () => {
       const previousData = harness.balls.data;
       const [queued] = frontCallbacks(harness);
 
-      const current = harness.api.withoutAccessoryLayoutRefresh(() => (
+      const current = harness.api.withoutAccessoryLayoutRefresh(() =>
         commitJuggling(harness, { transforms: nextPose })
-      ));
+      );
       assert.deepStrictEqual(frontCallbacks(harness), [queued]);
       assert.strictEqual(harness.balls.data, previousData);
 
@@ -3859,9 +4229,12 @@ describe("renderer pet accessory wardrobe", () => {
         mini.listeners.get("load")();
         assert.strictEqual(harness.api.clawdEl, mini);
         assert.strictEqual(queued.cleared, true);
-        assert.ok(harness.activeTimers().some((timer) => (
-          !beforeMiniCommit.has(timer) && !timer.raf && timer.ms === 16
-        )), "the mini eye-attachment retry is still queued");
+        assert.ok(
+          harness
+            .activeTimers()
+            .some((timer) => !beforeMiniCommit.has(timer) && !timer.raf && timer.ms === 16),
+          "the mini eye-attachment retry is still queued"
+        );
         assertUnmounted(harness);
 
         harness.electronHandlers.onMiniModeChange(false);
@@ -4062,7 +4435,7 @@ describe("renderer pet accessory wardrobe", () => {
       runFrontCallback(harness);
       const [timer] = frontCallbacks(harness);
       assert.ok(!timer.raf);
-      assert.ok(Math.abs(timer.ms - (stepMs - animation.currentTime % stepMs)) < 0.001);
+      assert.ok(Math.abs(timer.ms - (stepMs - (animation.currentTime % stepMs))) < 0.001);
       runFrontCallback(harness, { raf: false });
       assert.strictEqual(frontCallbacks(harness)[0].raf, true);
     });
@@ -4159,11 +4532,12 @@ describe("renderer pet accessory wardrobe", () => {
     });
 
     const removeHat = {
-      "taking off the hat": (harness) => harness.electronHandlers.onPetAccessorySlotsChange({
-        themeId: null,
-        accessoryGeneration: 1,
-        payloads: { head: { id: "none" } },
-      }),
+      "taking off the hat": (harness) =>
+        harness.electronHandlers.onPetAccessorySlotsChange({
+          themeId: null,
+          accessoryGeneration: 1,
+          payloads: { head: { id: "none" } },
+        }),
       "a theme config push": (harness) => harness.electronHandlers.onThemeConfig(accessoryConfig()),
       "a follow tick discovering a hidden head slot": (harness) => {
         const slot = harness.api.accessorySlots.head;
@@ -4210,12 +4584,18 @@ describe("renderer pet accessory wardrobe", () => {
       assert.strictEqual(harness.balls.style.filter, tint.filter);
       loadCopy(harness);
       runFrontCallback(harness);
-      for (const payload of [{ id: "warm", filter: "sepia(1)" }, { id: "none", filter: "" }, tint]) {
+      for (const payload of [
+        { id: "warm", filter: "sepia(1)" },
+        { id: "none", filter: "" },
+        tint,
+      ]) {
         harness.electronHandlers.onPetTintChange(payload);
         assert.strictEqual(media.style.filter, payload.filter);
         assert.strictEqual(harness.balls.style.filter, payload.filter);
       }
-      harness.electronHandlers.onThemeConfig(accessoryConfig({ petTintSupported: false, petTintPayload: tint }));
+      harness.electronHandlers.onThemeConfig(
+        accessoryConfig({ petTintSupported: false, petTintPayload: tint })
+      );
       assert.strictEqual(media.style.filter, "");
       assert.strictEqual(harness.balls.style.filter, "");
     });
@@ -4225,13 +4605,18 @@ describe("renderer pet accessory wardrobe", () => {
       const harness = jugglingHarness({ petTintPayload: tint });
       const { media } = commitJuggling(harness);
       const layout = {
-        left: "calc(-45.5% + 1.25px)", top: "auto", bottom: "calc(-5% + 2.75px)",
-        width: "189.25%", height: "123.5px",
+        left: "calc(-45.5% + 1.25px)",
+        top: "auto",
+        bottom: "calc(-5% + 2.75px)",
+        width: "189.25%",
+        height: "123.5px",
       };
       Object.assign(media.style, layout);
       media.getBoundingClientRect = () => ({ x: 104.75, y: -9.5, width: 200, height: 145 });
       Object.defineProperty(harness.balls.style, "cssText", {
-        set() { assert.fail("geometry must not replace the copy's inline styles"); },
+        set() {
+          assert.fail("geometry must not replace the copy's inline styles");
+        },
       });
       harness.electronHandlers.onPetHiddenChange(true);
       harness.windowListeners.get("resize")();
@@ -4243,7 +4628,9 @@ describe("renderer pet accessory wardrobe", () => {
       Object.defineProperty(harness.balls.style, "width", {
         configurable: true,
         get: () => layout.width,
-        set() { assert.fail("an unchanged width must not be rewritten"); },
+        set() {
+          assert.fail("an unchanged width must not be rewritten");
+        },
       });
       harness.api.refreshAccessoryLayout();
       Object.defineProperty(harness.balls.style, "width", { value: layout.width, writable: true });
@@ -4288,11 +4675,16 @@ describe("renderer pet accessory wardrobe", () => {
       const layoutError = new Error("head layout failed");
       Object.defineProperty(files, jugglingFile, {
         configurable: true,
-        get() { throw layoutError; },
+        get() {
+          throw layoutError;
+        },
       });
       for (const slot of [null, "head"]) {
         syncs = 0;
-        assert.throws(() => harness.api.refreshAccessoryLayout(slot), (error) => error === layoutError);
+        assert.throws(
+          () => harness.api.refreshAccessoryLayout(slot),
+          (error) => error === layoutError
+        );
         assert.strictEqual(syncs, 1);
       }
 
@@ -4547,7 +4939,9 @@ describe("renderer pet accessory wardrobe", () => {
     followTimer.callback();
     assert.notStrictEqual(harness.accessory.style.transform, firstTransform);
 
-    const nextFollowTimer = harness.activeTimers().find((timer) => timer.ms === 16 && timer !== followTimer);
+    const nextFollowTimer = harness
+      .activeTimers()
+      .find((timer) => timer.ms === 16 && timer !== followTimer);
     harness.api.swapToFile("static.svg", "working", false);
     harness.api.pendingNext.listeners.get("load")();
     assert.strictEqual(nextFollowTimer.cleared, true);
@@ -4707,15 +5101,20 @@ describe("renderer pet accessory wardrobe", () => {
     const settlements = harness.electronCalls
       .filter((call) => call.name === "notifyPetVisualSettled")
       .map((call) => call.args[0]);
-    assert.deepStrictEqual(settlements.map((entry) => ({
-      visualGeneration: entry.visualGeneration,
-      outcome: entry.outcome,
-      actualFile: entry.actualFile,
-    })), [{
-      visualGeneration: 41,
-      outcome: "swapped",
-      actualFile: "working.svg",
-    }]);
+    assert.deepStrictEqual(
+      settlements.map((entry) => ({
+        visualGeneration: entry.visualGeneration,
+        outcome: entry.outcome,
+        actualFile: entry.actualFile,
+      })),
+      [
+        {
+          visualGeneration: 41,
+          outcome: "swapped",
+          actualFile: "working.svg",
+        },
+      ]
+    );
   });
 
   it("keeps the latest state swap pending when an accessory payload is rebroadcast", () => {
@@ -4821,7 +5220,10 @@ describe("renderer pet accessory wardrobe", () => {
     });
     const pendingPet = harness.api.pendingNext;
     pendingPet.listeners.get("load")();
-    assert.ok(harness.api.pendingNext, "the first pet visual should briefly wait for its accessory");
+    assert.ok(
+      harness.api.pendingNext,
+      "the first pet visual should briefly wait for its accessory"
+    );
 
     const loadTimer = harness.api.accessoryAssetLoadTimer;
     assert.ok(loadTimer, "the accessory request should own one bounded load timer");
@@ -4830,7 +5232,11 @@ describe("renderer pet accessory wardrobe", () => {
 
     assert.strictEqual(harness.api.accessoryAssetSettled, true);
     assert.strictEqual(harness.api.accessoryAssetLoadTimer, null);
-    assert.strictEqual(harness.api.pendingNext, null, "timeout must release the waiting pet visual");
+    assert.strictEqual(
+      harness.api.pendingNext,
+      null,
+      "timeout must release the waiting pet visual"
+    );
     assert.strictEqual(harness.accessory.style.display, "none");
     assert.strictEqual(
       harness.electronCalls.filter((call) => call.name === "notifyPetVisualReady").length,
@@ -4839,7 +5245,11 @@ describe("renderer pet accessory wardrobe", () => {
     );
 
     harness.accessory.onload();
-    assert.strictEqual(harness.accessory.style.display, "block", "a late successful load should recover");
+    assert.strictEqual(
+      harness.accessory.style.display,
+      "block",
+      "a late successful load should recover"
+    );
   });
 
   it("does not let the img load deadline kill media already waiting for an accessory", () => {
@@ -4936,10 +5346,7 @@ describe("renderer pet accessory wardrobe", () => {
     harness.api.setLowPowerSvgPaused(true);
     assert.strictEqual(firstFollow.cleared, true);
     const callsAtPause = getCtmCalls;
-    assert.strictEqual(
-      harness.activeTimers().filter((timer) => timer.ms === 16).length,
-      0
-    );
+    assert.strictEqual(harness.activeTimers().filter((timer) => timer.ms === 16).length, 0);
 
     harness.windowListeners.get("resize")();
     harness.context.document.hidden = true;
@@ -5104,7 +5511,11 @@ describe("renderer pet accessory wardrobe", () => {
     assert.strictEqual(harness.api.lowPowerSvgPaused, true);
 
     harness.api.setLowPowerIdleMode(false);
-    assert.strictEqual(harness.api.lowPowerSvgPaused, false, "global idle pause should be released");
+    assert.strictEqual(
+      harness.api.lowPowerSvgPaused,
+      false,
+      "global idle pause should be released"
+    );
     assert.strictEqual(
       mouthSvg.root.unpauseCalls,
       unpauseBefore,
@@ -5120,7 +5531,8 @@ describe("renderer pet accessory wardrobe", () => {
   describe("accessory SMIL clock", () => {
     function smokeHarness({ withSmil = true, hidden = false, time = 0 } = {}) {
       const config = dualSlotConfig();
-      if (hidden) config.accessorySlots.mouth.attachments.files["first.svg"] = { visibility: "hidden" };
+      if (hidden)
+        config.accessorySlots.mouth.attachments.files["first.svg"] = { visibility: "hidden" };
       const harness = createRendererHarness({ initialObjectData: "", themeConfig: config });
       const attached = attachFakeSvgDocument(harness.mouthAccessory, { withSmil });
       attached.root.smilTime = time;
@@ -5132,7 +5544,8 @@ describe("renderer pet accessory wardrobe", () => {
 
     function tick(harness, ms) {
       harness.advanceTime(ms);
-      for (const timer of harness.activeTimers().filter((entry) => entry.interval)) timer.callback();
+      for (const timer of harness.activeTimers().filter((entry) => entry.interval))
+        timer.callback();
     }
 
     it("holds SMIL paused and advances one 12 Hz clock from a single-precision anchor", () => {
@@ -5148,13 +5561,19 @@ describe("renderer pet accessory wardrobe", () => {
       }
       assert.strictEqual(harness.root.getCurrentTime(), Math.fround(anchor + 1));
       tick(harness, 355);
-      assert.ok(Math.abs(harness.root.setTimeCalls.at(-1) - (anchor + 1.355)) < 1e-8, "late callbacks use elapsed wall time");
+      assert.ok(
+        Math.abs(harness.root.setTimeCalls.at(-1) - (anchor + 1.355)) < 1e-8,
+        "late callbacks use elapsed wall time"
+      );
     });
 
     it("leaves documents without SMIL on the existing pause and unpause path", () => {
       const harness = smokeHarness({ withSmil: false });
       assert.strictEqual(harness.slot.smilTimer, null);
-      assert.strictEqual(harness.activeTimers().some((timer) => timer.interval), false);
+      assert.strictEqual(
+        harness.activeTimers().some((timer) => timer.interval),
+        false
+      );
       assert.strictEqual(harness.root.pauseCalls, 1);
       assert.strictEqual(harness.root.unpauseCalls, 1);
       harness.api.setAccessorySvgLowPowerPaused("mouth", true);
@@ -5196,7 +5615,10 @@ describe("renderer pet accessory wardrobe", () => {
       harness.api.setLowPowerSvgPaused(true);
       harness.api.setLowPowerSvgPaused(false);
       assert.strictEqual(harness.slot.smilTimer, null);
-      assert.strictEqual(harness.activeTimers().some((timer) => timer.interval), false);
+      assert.strictEqual(
+        harness.activeTimers().some((timer) => timer.interval),
+        false
+      );
       assert.strictEqual(harness.root.unpauseCalls, 0);
     });
 
@@ -5225,7 +5647,10 @@ describe("renderer pet accessory wardrobe", () => {
         fresh.root.smilTime = 8;
         harness.api.refreshAccessoryLayout("mouth");
         assert.strictEqual(timer.cleared, true);
-        assert.strictEqual(harness.activeTimers().filter((entry) => entry.interval).length, withSmil ? 1 : 0);
+        assert.strictEqual(
+          harness.activeTimers().filter((entry) => entry.interval).length,
+          withSmil ? 1 : 0
+        );
         tick(harness, 500);
         assert.strictEqual(harness.root.setTimeCalls.length, oldCalls);
         if (withSmil) assert.strictEqual(fresh.root.setTimeCalls.at(-1), 8.5);
@@ -5236,7 +5661,12 @@ describe("renderer pet accessory wardrobe", () => {
       for (const throws of [false, true]) {
         const harness = smokeHarness();
         const timer = harness.slot.smilTimer;
-        if (throws) Object.defineProperty(harness.mouthAccessory, "contentDocument", { get() { throw new Error("unavailable"); } });
+        if (throws)
+          Object.defineProperty(harness.mouthAccessory, "contentDocument", {
+            get() {
+              throw new Error("unavailable");
+            },
+          });
         else harness.mouthAccessory.contentDocument = null;
         assert.strictEqual(harness.api.setAccessorySvgLowPowerPaused("mouth", false), false);
         assert.strictEqual(timer.cleared, true);
@@ -5247,7 +5677,9 @@ describe("renderer pet accessory wardrobe", () => {
     it("stops a clock whose nested timeline throws", () => {
       const harness = smokeHarness();
       const timer = harness.slot.smilTimer;
-      harness.root.setCurrentTime = () => { throw new Error("retired document"); };
+      harness.root.setCurrentTime = () => {
+        throw new Error("retired document");
+      };
       assert.doesNotThrow(() => tick(harness, 100));
       assert.strictEqual(timer.cleared, true);
       assert.strictEqual(harness.slot.smilTimer, null);
@@ -5261,7 +5693,11 @@ describe("renderer pet accessory wardrobe", () => {
       const stopped = harness.root.getCurrentTime();
       harness.api.clearAccessoryRuntime("mouth", { clearAsset: true });
       assert.strictEqual(harness.mouthAccessory.data, "");
-      assert.strictEqual(harness.mouthAccessory.contentDocument, harness.svgDoc, "the fake object retains its document");
+      assert.strictEqual(
+        harness.mouthAccessory.contentDocument,
+        harness.svgDoc,
+        "the fake object retains its document"
+      );
       assert.strictEqual(timer.cleared, true);
       assert.strictEqual(harness.slot.smilTimer, null);
       assert.strictEqual(harness.root.unpauseCalls, unpauses);
@@ -5282,7 +5718,9 @@ describe("renderer pet accessory wardrobe", () => {
         mouth: { id: "none" },
       };
       harness.electronHandlers.onPetAccessorySlotsChange({
-        themeId: "clawd", accessoryGeneration: 6, payloads,
+        themeId: "clawd",
+        accessoryGeneration: 6,
+        payloads,
       });
       assert.strictEqual(harness.mouthAccessory.data, "");
       assert.strictEqual(harness.mouthAccessory.contentDocument, harness.svgDoc);
@@ -5293,7 +5731,8 @@ describe("renderer pet accessory wardrobe", () => {
       assert.strictEqual(harness.root.getCurrentTime(), stopped);
 
       harness.electronHandlers.onPetAccessorySlotsChange({
-        themeId: "clawd", accessoryGeneration: 7,
+        themeId: "clawd",
+        accessoryGeneration: 7,
         payloads: { ...payloads, mouth: config.accessorySlots.mouth.payload },
       });
       assert.strictEqual(harness.mouthAccessory.data, "../assets/accessories/cigarette.svg");
@@ -5347,7 +5786,10 @@ describe("renderer pet accessory wardrobe", () => {
         harness.accessory.onload();
         harness.mouthAccessory.onload();
         if (phase === "timer") {
-          assert.strictEqual(drainActiveTimers(harness, (timer) => timer.raf, 2), 2);
+          assert.strictEqual(
+            drainActiveTimers(harness, (timer) => timer.raf, 2),
+            2
+          );
         }
         const slots = Object.values(harness.api.accessorySlots);
         for (const slot of slots) {
@@ -5355,7 +5797,9 @@ describe("renderer pet accessory wardrobe", () => {
           assert.strictEqual(phase === "frame" ? slot.followTimer : slot.raf, null);
         }
         assert.ok(harness.api.accessorySlots.mouth.smilTimer);
-        const queued = slots.flatMap((slot) => [slot.raf, slot.followTimer, slot.smilTimer]).filter(Boolean);
+        const queued = slots
+          .flatMap((slot) => [slot.raf, slot.followTimer, slot.smilTimer])
+          .filter(Boolean);
 
         harness.windowListeners.get("beforeunload")();
 
@@ -5365,8 +5809,14 @@ describe("renderer pet accessory wardrobe", () => {
           assert.strictEqual(slot.smilTimer, null);
         }
         assert.ok(queued.every((timer) => timer.cleared));
-        assert.strictEqual(drainActiveTimers(harness, (timer) => queued.includes(timer)), 0);
-        assert.strictEqual(harness.activeTimers().some((timer) => timer.raf || timer.interval), false);
+        assert.strictEqual(
+          drainActiveTimers(harness, (timer) => queued.includes(timer)),
+          0
+        );
+        assert.strictEqual(
+          harness.activeTimers().some((timer) => timer.raf || timer.interval),
+          false
+        );
         assert.strictEqual(mouthSvg.root.paused, true);
       }
     });
@@ -5435,14 +5885,19 @@ describe("renderer pet accessory wardrobe", () => {
       assert.deepStrictEqual(ctmCalls, callsBefore);
       assert.strictEqual(requestFrame.mock.callCount(), 0);
       assert.ok(Object.values(harness.api.accessorySlots).every((slot) => slot.raf === null));
-      assert.strictEqual(harness.electronCalls.some((call) => call.name === "setLowPowerIdlePaused"), false);
+      assert.strictEqual(
+        harness.electronCalls.some((call) => call.name === "setLowPowerIdlePaused"),
+        false
+      );
     });
 
     it("lays out a new state and file once while hidden without resuming accessories", () => {
       harness.electronHandlers.onPetHiddenChange(true);
       const callsBefore = { ...ctmCalls };
       const unpausesBefore = mouthSvg.root.unpauseCalls;
-      const positionsBefore = Object.values(harness.api.accessorySlots).map((slot) => slot.lastLayout.matrix.e);
+      const positionsBefore = Object.values(harness.api.accessorySlots).map(
+        (slot) => slot.lastLayout.matrix.e
+      );
       matrix.e += 19;
 
       harness.api.swapToFile("working.svg", "working", true);
@@ -5465,14 +5920,18 @@ describe("renderer pet accessory wardrobe", () => {
     it("removes the hidden class and refreshes the current pose before resuming in the same task", () => {
       harness.electronHandlers.onPetHiddenChange(true);
       const callsBefore = { ...ctmCalls };
-      const positionsBefore = Object.values(harness.api.accessorySlots).map((slot) => slot.lastLayout.matrix.e);
+      const positionsBefore = Object.values(harness.api.accessorySlots).map(
+        (slot) => slot.lastLayout.matrix.e
+      );
       const unpausesBefore = mouthSvg.root.unpauseCalls;
       const hiddenDuringLayout = [];
       for (const slotName of ["head", "mouth"]) {
         const target = petSvg.elements.get(`${slotName}-anchor`);
         const getCTM = target.getCTM;
         target.getCTM = () => {
-          hiddenDuringLayout.push(harness.context.document.documentElement.classList.contains("pet-hidden"));
+          hiddenDuringLayout.push(
+            harness.context.document.documentElement.classList.contains("pet-hidden")
+          );
           return getCTM();
         };
       }
@@ -5481,7 +5940,10 @@ describe("renderer pet accessory wardrobe", () => {
       harness.electronHandlers.onPetHiddenChange(false);
 
       assert.deepStrictEqual(hiddenDuringLayout, [false, false]);
-      assert.strictEqual(harness.context.document.documentElement.classList.contains("pet-hidden"), false);
+      assert.strictEqual(
+        harness.context.document.documentElement.classList.contains("pet-hidden"),
+        false
+      );
       for (const [index, slotName] of ["head", "mouth"].entries()) {
         const slot = harness.api.accessorySlots[slotName];
         assert.strictEqual(ctmCalls[slotName], callsBefore[slotName] + 1);
@@ -5504,7 +5966,10 @@ describe("renderer pet accessory wardrobe", () => {
 
       harness.electronHandlers.onPetHiddenChange(false);
 
-      assert.strictEqual(harness.context.document.documentElement.classList.contains("pet-hidden"), false);
+      assert.strictEqual(
+        harness.context.document.documentElement.classList.contains("pet-hidden"),
+        false
+      );
       assert.strictEqual(harness.api.accessorySlots.head.lastLayout.matrix.e, headPosition + 29);
       for (const slotName of ["head", "mouth"]) {
         assert.strictEqual(ctmCalls[slotName], callsBefore[slotName] + 1);
@@ -5515,7 +5980,9 @@ describe("renderer pet accessory wardrobe", () => {
 
       harness.api.setLowPowerSvgPaused(false);
 
-      assert.ok(Object.values(harness.api.accessorySlots).every((slot) => slot.raf && !slot.raf.cleared));
+      assert.ok(
+        Object.values(harness.api.accessorySlots).every((slot) => slot.raf && !slot.raf.cleared)
+      );
       assert.strictEqual(harness.api.accessorySlots.mouth.documentPaused, false);
       assert.strictEqual(mouthSvg.root.unpauseCalls, unpausesBefore + 1);
     });
@@ -5536,7 +6003,9 @@ describe("renderer pet accessory wardrobe", () => {
 
       harness.electronHandlers.onPetHiddenChange(false);
 
-      assert.ok(Object.values(harness.api.accessorySlots).every((slot) => slot.raf && !slot.raf.cleared));
+      assert.ok(
+        Object.values(harness.api.accessorySlots).every((slot) => slot.raf && !slot.raf.cleared)
+      );
       assert.strictEqual(harness.api.accessorySlots.mouth.documentPaused, false);
       assert.strictEqual(mouthSvg.root.unpauseCalls, unpausesBefore + 1);
     });
@@ -5572,7 +6041,9 @@ describe("renderer pet accessory wardrobe", () => {
 
       assert.strictEqual(mouthSvg.root.unpauseCalls, 1);
       assert.strictEqual(harness.api.accessorySlots.mouth.documentPaused, false);
-      assert.ok(Object.values(harness.api.accessorySlots).every((slot) => slot.raf && !slot.raf.cleared));
+      assert.ok(
+        Object.values(harness.api.accessorySlots).every((slot) => slot.raf && !slot.raf.cleared)
+      );
     });
 
     it("ignores duplicate hidden notifications including the initial false replay", (t) => {
@@ -5592,7 +6063,10 @@ describe("renderer pet accessory wardrobe", () => {
           assert.strictEqual(syncPause.mock.callCount(), syncsBefore);
           assert.strictEqual(mouthSvg.root.pauseCalls, pausesBefore);
           assert.strictEqual(mouthSvg.root.unpauseCalls, unpausesBefore);
-          assert.deepStrictEqual(Object.values(harness.api.accessorySlots).map((slot) => slot.raf), framesBefore);
+          assert.deepStrictEqual(
+            Object.values(harness.api.accessorySlots).map((slot) => slot.raf),
+            framesBefore
+          );
         }
         previousHidden = hidden;
       }
@@ -5674,10 +6148,23 @@ describe("renderer pet accessory wardrobe", () => {
     const harness = createRendererHarness();
     const normalize = harness.api.normalizeAccessoryPayload;
 
-    assert.strictEqual(normalize({ id: "hat", assetFile: "../hat.svg", aspect: 1, widthScale: 1, offsetY: 0 }).id, "none");
-    assert.strictEqual(normalize({ id: "hat", assetFile: "hat.svg", aspect: Infinity, widthScale: 1, offsetY: 0 }).id, "none");
-    assert.strictEqual(normalize({ id: "hat", assetFile: "hat.svg", aspect: 1, widthScale: 99, offsetY: 0 }).id, "none");
-    assert.strictEqual(normalize({ id: "none", assetFile: "hat.svg", aspect: 1, widthScale: 1, offsetY: 0 }).id, "none");
+    assert.strictEqual(
+      normalize({ id: "hat", assetFile: "../hat.svg", aspect: 1, widthScale: 1, offsetY: 0 }).id,
+      "none"
+    );
+    assert.strictEqual(
+      normalize({ id: "hat", assetFile: "hat.svg", aspect: Infinity, widthScale: 1, offsetY: 0 })
+        .id,
+      "none"
+    );
+    assert.strictEqual(
+      normalize({ id: "hat", assetFile: "hat.svg", aspect: 1, widthScale: 99, offsetY: 0 }).id,
+      "none"
+    );
+    assert.strictEqual(
+      normalize({ id: "none", assetFile: "hat.svg", aspect: 1, widthScale: 1, offsetY: 0 }).id,
+      "none"
+    );
   });
 
   it("keeps the structural stages full-size and uses independent transform properties", () => {
@@ -5687,7 +6174,9 @@ describe("renderer pet accessory wardrobe", () => {
     const preload = readNormalized(PRELOAD);
 
     assert.ok(html.indexOf('id="pet-media-layer"') < html.indexOf('id="pet-accessory-layer"'));
-    assert.ok(html.indexOf('id="pet-accessory-layer"') < html.indexOf('id="pet-mouth-accessory-layer"'));
+    assert.ok(
+      html.indexOf('id="pet-accessory-layer"') < html.indexOf('id="pet-mouth-accessory-layer"')
+    );
     assert.ok(html.includes('<div id="pet-effect-stage">'));
     assert.ok(html.includes('<div id="pet-particle-layer"></div>'));
     assert.ok(html.indexOf('src="pet-accessory-layout.js"') < html.indexOf('src="renderer.js"'));
@@ -5698,7 +6187,10 @@ describe("renderer pet accessory wardrobe", () => {
     ]) {
       const dependencyIndex = html.indexOf(`src="${dependency}"`);
       assert.notStrictEqual(dependencyIndex, -1, `${dependency} must be loaded by index.html`);
-      assert.ok(dependencyIndex < html.indexOf('src="renderer.js"'), `${dependency} must load before renderer.js`);
+      assert.ok(
+        dependencyIndex < html.indexOf('src="renderer.js"'),
+        `${dependency} must load before renderer.js`
+      );
     }
     assert.match(
       css,
@@ -5708,12 +6200,15 @@ describe("renderer pet accessory wardrobe", () => {
     assert.ok(css.includes("scale: -1 1;"));
     assert.ok(css.includes("#pet-container.roam-walk #pet-motion-stage"));
     assert.ok(css.includes("translate: 3px 0;"));
-    assert.ok(renderer.includes('mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img")'));
+    assert.ok(
+      renderer.includes('mediaLayer.querySelectorAll("object.clawd-object, img.clawd-img")')
+    );
     assert.ok(renderer.includes("const activeFlip = shouldApplyMiniAssetFlip(state);"));
     assert.ok(renderer.includes('assetDirectionStage.style.scale = activeFlip ? "-1 1" : "none";'));
-    assert.ok(preload.includes(
-      'onPetAccessorySlotsChange: (cb) => ipcRenderer.on("pet-accessory-slots-change", (_, snapshot) => cb(snapshot))'
-    ));
+    assert.match(
+      preload,
+      /onPetAccessorySlotsChange:\s*\(cb\)\s*=>\s*ipcRenderer\.on\("pet-accessory-slots-change",\s*\(_, snapshot\)\s*=>\s*cb\(snapshot\)\)/
+    );
   });
 });
 
@@ -5722,11 +6217,18 @@ describe("renderer Cloudling pointer bridge", () => {
     const source = fs.readFileSync(RENDERER, "utf8");
     const preload = fs.readFileSync(PRELOAD, "utf8");
 
-    assert.ok(source.includes('const CLOUDLING_POINTER_BRIDGE_STATES = new Set(["idle", "mini-idle", "mini-peek"]);'));
+    assert.ok(
+      source.includes(
+        'const CLOUDLING_POINTER_BRIDGE_STATES = new Set(["idle", "mini-idle", "mini-peek"]);'
+      )
+    );
     assert.ok(source.includes('typeof svgWindow.__cloudlingSetPointer === "function"'));
-    assert.ok(source.includes('svgWindow.__cloudlingSetPointer(payload);'));
-    assert.ok(source.includes('window.electronAPI.onCloudlingPointer((payload) => {'));
-    assert.ok(preload.includes('onCloudlingPointer: (callback) => ipcRenderer.on("cloudling-pointer", (_, payload) => callback(payload))'));
+    assert.ok(source.includes("svgWindow.__cloudlingSetPointer(payload);"));
+    assert.ok(source.includes("window.electronAPI.onCloudlingPointer((payload) => {"));
+    assert.match(
+      preload,
+      /onCloudlingPointer:\s*\(callback\)\s*=>\s*ipcRenderer\.on\("cloudling-pointer",\s*\(_, payload\)\s*=>\s*callback\(payload\)\)/
+    );
   });
 });
 
@@ -5817,11 +6319,7 @@ describe("renderer file-aware idle eye tracking", () => {
     const harness = createRendererHarness({
       themeConfig: { idleFollowSvg: "clawd-idle-follow.svg" },
     });
-    const nonFollowObject = restOnIdleVisual(
-      harness,
-      "clawd-idle-reading.svg",
-      { withEyes: true }
-    );
+    const nonFollowObject = restOnIdleVisual(harness, "clawd-idle-reading.svg", { withEyes: true });
 
     // Simulate tracking left behind by an older renderer or a theme reload,
     // then replace the object's document so onEyeMove sees a stale target.
@@ -5844,11 +6342,7 @@ describe("renderer file-aware idle eye tracking", () => {
     const harness = createRendererHarness({
       themeConfig: { idleFollowSvg: "clawd-idle-follow.svg" },
     });
-    const nonFollowObject = restOnIdleVisual(
-      harness,
-      "clawd-idle-reading.svg",
-      { withEyes: true }
-    );
+    const nonFollowObject = restOnIdleVisual(harness, "clawd-idle-reading.svg", { withEyes: true });
     harness.api.attachEyeTracking(nonFollowObject);
     assert.ok(harness.api.eyeTarget);
 
@@ -5879,7 +6373,11 @@ describe("renderer file-aware idle eye tracking", () => {
     restOnIdleVisual(harness, "clawd-idle-reading.svg");
     harness.api.setLowPowerIdleMode(true);
 
-    harness.electronHandlers.onSystemWake({ id: "wake-nonfollow-1", trigger: "resume", attempt: 0 });
+    harness.electronHandlers.onSystemWake({
+      id: "wake-nonfollow-1",
+      trigger: "resume",
+      attempt: 0,
+    });
 
     assert.strictEqual(harness.api.pendingNext, null, "no eye-object reload should start");
     const report = harness.electronCalls.find((call) => call.name === "reportSystemWakeStatus");
@@ -6028,7 +6526,9 @@ describe("renderer glyph flip compensation", () => {
   });
 
   it("updates idle orientation and accessory facing when the same resting file crosses sides", () => {
-    const harness = createRendererHarness({ themeConfig: { rightSideMirrorFiles: ["bubble.svg"] } });
+    const harness = createRendererHarness({
+      themeConfig: { rightSideMirrorFiles: ["bubble.svg"] },
+    });
     harness.electronHandlers.onPetScreenSide(false);
     harness.electronHandlers.onStateChange("idle", "bubble.svg");
     harness.api.pendingNext.listeners.get("load")();
@@ -6038,7 +6538,8 @@ describe("renderer glyph flip compensation", () => {
     assert.strictEqual(harness.api.pendingNext, null);
     assert.strictEqual(harness.api.clawdEl, displayed);
     assert.strictEqual(harness.assetDirectionStage.style.scale, "-1 1");
-    const report = () => harness.electronCalls.filter((call) => call.name === "reportAccessoryMirror").at(-1).args[0];
+    const report = () =>
+      harness.electronCalls.filter((call) => call.name === "reportAccessoryMirror").at(-1).args[0];
     assert.strictEqual(report(), true);
     harness.electronHandlers.onPetScreenSide(false);
     assert.strictEqual(harness.assetDirectionStage.style.scale, "none");
@@ -6065,9 +6566,10 @@ describe("renderer glyph flip compensation", () => {
     // its startup default of "upright" forever and the hat is drawn on one
     // side while it stays draggable on the other.
     const harness = createRendererHarness({ themeConfig: { hasRoamVisual: true } });
-    const reported = () => harness.electronCalls
-      .filter((call) => call.name === "reportAccessoryMirror")
-      .map((call) => call.args[0]);
+    const reported = () =>
+      harness.electronCalls
+        .filter((call) => call.name === "reportAccessoryMirror")
+        .map((call) => call.args[0]);
 
     harness.electronHandlers.onRoamHeading(true);
     harness.api.swapToFile("roam.svg", "roam", false);
@@ -6127,7 +6629,7 @@ describe("renderer glyph flip compensation", () => {
   it("notifies object-channel SVGs when mini-left glyph compensation changes", () => {
     const source = fs.readFileSync(RENDERER, "utf8");
 
-    assert.ok(source.includes("typeof svgWindow.__clawdSetGlyphFlipCompensation === \"function\""));
+    assert.ok(source.includes('typeof svgWindow.__clawdSetGlyphFlipCompensation === "function"'));
     assert.ok(source.includes("svgWindow.__clawdSetGlyphFlipCompensation(true);"));
     assert.ok(source.includes("svgWindow.__clawdSetGlyphFlipCompensation(false);"));
   });
@@ -6182,7 +6684,10 @@ describe("renderer viewport offset X (#690)", () => {
     assert.ok(!body.includes("refreshAccessoryLayout"), "must not call refreshAccessoryLayout()");
     assert.ok(!body.includes(".bottom"), "must not write any element's bottom");
     assert.ok(!body.includes(".left"), "must not write any element's left");
-    assert.ok(body.includes("container.style.translate"), "must write the composite-only translate property");
+    assert.ok(
+      body.includes("container.style.translate"),
+      "must write the composite-only translate property"
+    );
   });
 
   it("writes the translate on #pet-container only, not on any descendant layer", () => {
@@ -6230,9 +6735,10 @@ describe("renderer viewport offset X (#690)", () => {
     // normalizes a non-finite value to 0 (see the "§6.6" behavioral test
     // below for the actual proof) — this string check just confirms the
     // bridge still exists and still forwards to cb(...) at all.
-    assert.ok(preload.includes(
-      'onViewportOffsetX: (cb) => ipcRenderer.on("viewport-offset-x", (_, offsetX) => cb(Number.isFinite(offsetX) ? offsetX : 0))'
-    ));
+    assert.match(
+      preload,
+      /onViewportOffsetX:\s*\(cb\)\s*=>\s*ipcRenderer\.on\("viewport-offset-x",\s*\(_, offsetX\)\s*=>\s*cb\(Number\.isFinite\(offsetX\) \? offsetX : 0\)\)/
+    );
     // PR #751 Codex review #11 (rework batch B-6): main.js's did-finish-load
     // used to send both offsets unconditionally via two separate
     // sendToRenderer calls; it now delegates to a single runtime method,
@@ -6256,7 +6762,9 @@ describe("renderer viewport offset X (#690)", () => {
   // receives viewport-offset-x at all, while a context with a genuine
   // non-zero X offset (Linux edge-virtualization) does.
   it("resendViewportOffsets() behaviorally sends Y unconditionally and X only when non-zero", () => {
-    const createPetWindowRuntime = require(path.join(__dirname, "..", "src", "pet-window-runtime.js"));
+    const createPetWindowRuntime = require(
+      path.join(__dirname, "..", "src", "pet-window-runtime.js")
+    );
     const sent = [];
     const runtime = createPetWindowRuntime({
       sendToRenderer: (...args) => sent.push(args),
@@ -6266,7 +6774,8 @@ describe("renderer viewport offset X (#690)", () => {
     // cold-start default of 0.
     runtime.resendViewportOffsets();
     assert.deepStrictEqual(
-      sent, [["viewport-offset", 0]],
+      sent,
+      [["viewport-offset", 0]],
       "a reload with X at 0 must resend Y but must NOT send viewport-offset-x at all"
     );
 
@@ -6283,7 +6792,10 @@ describe("renderer viewport offset X (#690)", () => {
     runtime.resendViewportOffsets();
     assert.deepStrictEqual(
       sent,
-      [["viewport-offset", 0], ["viewport-offset-x", 51]],
+      [
+        ["viewport-offset", 0],
+        ["viewport-offset-x", 51],
+      ],
       "a reload with a genuine non-zero X offset must resend both"
     );
   });
@@ -6314,8 +6826,16 @@ describe("renderer viewport offset X (#690)", () => {
       loader.emitFromMain("viewport-offset-x", undefined);
       loader.emitFromMain("viewport-offset-x", -51); // legal negative value must still pass through untouched
 
-      assert.deepStrictEqual(receivedY, [0, 0, 0, 0, 20], "every non-finite Y value must be zeroed; a legal value must pass through unchanged");
-      assert.deepStrictEqual(receivedX, [0, 0, 0, 0, -51], "every non-finite X value must be zeroed; a legal negative value must pass through unchanged");
+      assert.deepStrictEqual(
+        receivedY,
+        [0, 0, 0, 0, 20],
+        "every non-finite Y value must be zeroed; a legal value must pass through unchanged"
+      );
+      assert.deepStrictEqual(
+        receivedX,
+        [0, 0, 0, 0, -51],
+        "every non-finite X value must be zeroed; a legal negative value must pass through unchanged"
+      );
     } finally {
       loader.restore();
     }
@@ -6344,7 +6864,9 @@ describe("renderer reaction preview lifecycle", () => {
 
   it("cancels a reaction preview and resumes cursor polling when settings asks", () => {
     const harness = createRendererHarness();
-    harness.electronHandlers.onPlayClickReaction("react-drag.apng", 5600, { settingsPreview: true });
+    harness.electronHandlers.onPlayClickReaction("react-drag.apng", 5600, {
+      settingsPreview: true,
+    });
     const timer = harness.timers.find((entry) => entry.ms === 5600);
     harness.electronHandlers.onCancelClickReaction();
 
@@ -6364,7 +6886,9 @@ describe("renderer reaction pause ownership", () => {
     });
     harness.electronHandlers.onStartDragReaction("right");
     assert.strictEqual(harness.api.isDragReacting, true);
-    harness.electronHandlers.onPlayClickReaction("react-surprise.apng", 4600, { settingsPreview: true });
+    harness.electronHandlers.onPlayClickReaction("react-surprise.apng", 4600, {
+      settingsPreview: true,
+    });
     harness.electronHandlers.onCancelClickReaction();
 
     // The drag is still running and still wants the cursor polling paused.
@@ -6406,7 +6930,9 @@ describe("renderer reaction preview scope", () => {
       themeConfig: { dragSvgs: { left: "drag-left.svg", right: "drag-right.svg" } },
     });
     harness.electronHandlers.onStartDragReaction("right");
-    harness.electronHandlers.onPlayClickReaction("react-surprise.apng", 4600, { settingsPreview: true });
+    harness.electronHandlers.onPlayClickReaction("react-surprise.apng", 4600, {
+      settingsPreview: true,
+    });
     harness.electronHandlers.onEndDragReaction();
 
     // The click reaction is still running and still wants polling paused.
@@ -6524,7 +7050,11 @@ describe("renderer gravity spin", () => {
     harness.electronHandlers.onViewportOffset(20);
     harness.electronHandlers.onGravityRotation(-45);
     assert.strictEqual(stage.style.rotate, "-45deg");
-    assert.strictEqual(stage.style.transformOrigin, "62.5% calc(62.5% - 20px)", "follows the viewport offset");
+    assert.strictEqual(
+      stage.style.transformOrigin,
+      "62.5% calc(62.5% - 20px)",
+      "follows the viewport offset"
+    );
 
     harness.electronHandlers.onGravityRotation(0);
     assert.strictEqual(stage.style.rotate, "");
@@ -6551,7 +7081,8 @@ describe("renderer gravity spin", () => {
     try {
       const received = [];
       loader.electronAPI.onGravityRotation((degrees) => received.push(degrees));
-      for (const value of [NaN, Infinity, undefined, "90", 37.5]) loader.emitFromMain("gravity-rotation", value);
+      for (const value of [NaN, Infinity, undefined, "90", 37.5])
+        loader.emitFromMain("gravity-rotation", value);
       assert.deepStrictEqual(received, [0, 0, 0, 0, 37.5]);
     } finally {
       loader.restore();
@@ -6562,7 +7093,14 @@ describe("renderer gravity spin", () => {
   function stubAnimate(stage) {
     const animations = [];
     stage.animate = (keyframes, timing) => {
-      const animation = { keyframes, timing, cancelled: false, cancel() { this.cancelled = true; } };
+      const animation = {
+        keyframes,
+        timing,
+        cancelled: false,
+        cancel() {
+          this.cancelled = true;
+        },
+      };
       animations.push(animation);
       return animation;
     };

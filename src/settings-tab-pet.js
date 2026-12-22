@@ -41,9 +41,11 @@
 
   function requestStartupRenderState() {
     if (startupRenderStateRequested) return;
-    if (!window.settingsAPI || typeof window.settingsAPI.getStartupRenderState !== "function") return;
+    if (!window.settingsAPI || typeof window.settingsAPI.getStartupRenderState !== "function")
+      return;
     startupRenderStateRequested = true;
-    window.settingsAPI.getStartupRenderState()
+    window.settingsAPI
+      .getStartupRenderState()
       .then((result) => {
         const v = result && result.petAlwaysOnTop;
         petAlwaysOnTopAtStartup = typeof v === "boolean" ? v : null;
@@ -54,9 +56,11 @@
 
   function isPetAlwaysOnTopRestartPending() {
     const saved = !!(state.snapshot && state.snapshot.petAlwaysOnTop);
-    return !!(i18n && i18n.IS_MAC)
-      && petAlwaysOnTopAtStartup !== null
-      && saved !== petAlwaysOnTopAtStartup;
+    return (
+      !!(i18n && i18n.IS_MAC) &&
+      petAlwaysOnTopAtStartup !== null &&
+      saved !== petAlwaysOnTopAtStartup
+    );
   }
 
   function buildPetAlwaysOnTopRow() {
@@ -71,9 +75,9 @@
       descExtraKey: restartPending ? "rowDisableHardwareAccelerationRestartPending" : null,
       actionButton: restartPending
         ? {
-          labelKey: "doctorRestartButton",
-          invoke: () => window.settingsAPI.command("restartClawd", { confirmed: true }),
-        }
+            labelKey: "doctorRestartButton",
+            invoke: () => window.settingsAPI.command("restartClawd", { confirmed: true }),
+          }
         : null,
     });
   }
@@ -88,7 +92,7 @@
     try {
       const result = await window.settingsAPI.update(
         "roamConstrainAxis",
-        value === ROAM_MOVEMENT_AXIS,
+        value === ROAM_MOVEMENT_AXIS
       );
       if (result && result.status === "ok") return true;
       const message = (result && result.message) || "unknown error";
@@ -136,9 +140,7 @@
 
   function readIdleActivityFrequency() {
     const value = state.snapshot && state.snapshot.idleActivityFrequency;
-    return IDLE_ACTIVITY_FREQUENCIES.includes(value)
-      ? value
-      : IDLE_ACTIVITY_DEFAULT_FREQUENCY;
+    return IDLE_ACTIVITY_FREQUENCIES.includes(value) ? value : IDLE_ACTIVITY_DEFAULT_FREQUENCY;
   }
 
   async function saveIdleActivityFrequency(value) {
@@ -188,7 +190,6 @@
     state.mountedControls.idleActivityFrequency = control;
     return row;
   }
-
 
   function buildRoamAreaRow() {
     const row = document.createElement("div");
@@ -257,11 +258,15 @@
         applyStatus({ status: "unknown", active: null });
         return;
       }
-      try { applyStatus(await window.settingsAPI.getRoamFence()); }
-      catch { applyStatus({ status: "unknown", active: null }); }
+      try {
+        applyStatus(await window.settingsAPI.getRoamFence());
+      } catch {
+        applyStatus({ status: "unknown", active: null });
+      }
     }
     chooseButton.addEventListener("click", async () => {
-      if (busy || !window.settingsAPI || typeof window.settingsAPI.selectRoamFence !== "function") return;
+      if (busy || !window.settingsAPI || typeof window.settingsAPI.selectRoamFence !== "function")
+        return;
       setBusy(true);
       try {
         const result = await window.settingsAPI.selectRoamFence();
@@ -271,7 +276,9 @@
         } else if (result && result.code === "pet-too-large") {
           ops.showToast(t("roamAreaPetTooLarge"), { error: true });
         } else if (result && result.status !== "cancel") {
-          ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
+          ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), {
+            error: true,
+          });
         }
       } catch (err) {
         ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
@@ -280,7 +287,8 @@
       }
     });
     resetButton.addEventListener("click", async () => {
-      if (busy || !window.settingsAPI || typeof window.settingsAPI.clearRoamFence !== "function") return;
+      if (busy || !window.settingsAPI || typeof window.settingsAPI.clearRoamFence !== "function")
+        return;
       setBusy(true);
       try {
         const result = await window.settingsAPI.clearRoamFence();
@@ -288,7 +296,9 @@
           applyStatus(result);
           ops.showToast(t("roamAreaResetDone"));
         } else {
-          ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), { error: true });
+          ops.showToast(t("toastSaveFailed") + ((result && result.message) || "unknown error"), {
+            error: true,
+          });
         }
       } catch (err) {
         ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
@@ -398,7 +408,6 @@
     return group;
   }
 
-
   // = prefsSizeToUi(9): the prefs `size` default is "P:9" (see src/prefs.js).
   const SIZE_UI_DEFAULT = 30;
 
@@ -407,12 +416,12 @@
     row.className = "row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control volume-control size-control">` +
-        `<input type="range" class="volume-slider size-slider" min="${helpers.SIZE_UI_MIN}" max="${helpers.SIZE_UI_MAX}" step="1" />` +
-        `<button type="button" class="volume-readout text-scale-readout size-readout"></button>` +
+      `<input type="range" class="volume-slider size-slider" min="${helpers.SIZE_UI_MIN}" max="${helpers.SIZE_UI_MAX}" step="1" />` +
+      `<button type="button" class="volume-readout text-scale-readout size-readout"></button>` +
       `</div>`;
     row.querySelector(".row-label").textContent = t("rowSize");
     row.querySelector(".row-desc").textContent = t("rowSizeDesc");
@@ -438,34 +447,47 @@
     }
 
     function requestContext() {
-      if (disposed || !window.settingsAPI || typeof window.settingsAPI.getSizeContext !== "function") return;
+      if (
+        disposed ||
+        !window.settingsAPI ||
+        typeof window.settingsAPI.getSizeContext !== "function"
+      )
+        return;
       if (interactionBusy) {
         ++requestId;
         refreshAfterInteraction = true;
         return;
       }
       const id = ++requestId;
-      Promise.resolve().then(() => window.settingsAPI.getSizeContext()).then((result) => {
-        if (disposed || id !== requestId) return;
-        if (interactionBusy) {
-          refreshAfterInteraction = true;
-          return;
-        }
-        if (!result || !Number.isInteger(result.ui)
-          || result.ui < helpers.SIZE_UI_MIN || result.ui > helpers.SIZE_UI_MAX
-          || typeof result.synced !== "boolean" || typeof result.overMax !== "boolean"
-          || (result.overMax && (result.synced || result.ui !== helpers.SIZE_UI_MAX))) {
+      Promise.resolve()
+        .then(() => window.settingsAPI.getSizeContext())
+        .then((result) => {
+          if (disposed || id !== requestId) return;
+          if (interactionBusy) {
+            refreshAfterInteraction = true;
+            return;
+          }
+          if (
+            !result ||
+            !Number.isInteger(result.ui) ||
+            result.ui < helpers.SIZE_UI_MIN ||
+            result.ui > helpers.SIZE_UI_MAX ||
+            typeof result.synced !== "boolean" ||
+            typeof result.overMax !== "boolean" ||
+            (result.overMax && (result.synced || result.ui !== helpers.SIZE_UI_MAX))
+          ) {
+            context = null;
+            controller.syncFromSnapshot();
+            return;
+          }
+          context = result;
+          controller.syncFromSnapshot();
+        })
+        .catch(() => {
+          if (disposed || id !== requestId || interactionBusy) return;
           context = null;
           controller.syncFromSnapshot();
-          return;
-        }
-        context = result;
-        controller.syncFromSnapshot();
-      }).catch(() => {
-        if (disposed || id !== requestId || interactionBusy) return;
-        context = null;
-        controller.syncFromSnapshot();
-      });
+        });
     }
 
     function invalidateContext() {
@@ -477,8 +499,8 @@
       const pct = helpers.sizeUiToPct(ui);
       slider.value = String(ui);
       slider.style.setProperty("--volume-fill", `${pct}%`);
-      const overMax = !interactionBusy && context && !context.synced
-        && context.overMax && ui === context.ui;
+      const overMax =
+        !interactionBusy && context && !context.synced && context.overMax && ui === context.ui;
       readout.textContent = overMax ? "100%+" : `${ui}%`;
       readout.classList.toggle("over-max", !!overMax);
       warning.hidden = !overMax;
@@ -489,9 +511,11 @@
       control.classList.toggle("pending", !!pending);
     }
 
-    const initial = (state.transientUiState.size.dragging || state.transientUiState.size.pending)
-      && state.transientUiState.size.draftUi !== null
-      ? state.transientUiState.size.draftUi : readers.readSizeUiFromSnapshot();
+    const initial =
+      (state.transientUiState.size.dragging || state.transientUiState.size.pending) &&
+      state.transientUiState.size.draftUi !== null
+        ? state.transientUiState.size.draftUi
+        : readers.readSizeUiFromSnapshot();
     applyLocalValue(initial);
     setDragging(state.transientUiState.size.dragging, state.transientUiState.size.pending);
 
@@ -540,9 +564,10 @@
 
     const onFocus = () => requestContext();
     window.addEventListener("focus", onFocus);
-    const unsubscribeContextChanged = window.settingsAPI
-      && typeof window.settingsAPI.onSizeContextChanged === "function"
-      ? window.settingsAPI.onSizeContextChanged(requestContext) : null;
+    const unsubscribeContextChanged =
+      window.settingsAPI && typeof window.settingsAPI.onSizeContextChanged === "function"
+        ? window.settingsAPI.onSizeContextChanged(requestContext)
+        : null;
     requestContext();
 
     slider.addEventListener("pointerdown", () => {
@@ -550,9 +575,15 @@
       applyLocalValue(Number(slider.value));
       void controller.pointerDown();
     });
-    slider.addEventListener("pointerup", () => { void controller.pointerUp(); });
-    slider.addEventListener("pointercancel", () => { void controller.pointerCancel(); });
-    slider.addEventListener("blur", () => { void controller.blur(); });
+    slider.addEventListener("pointerup", () => {
+      void controller.pointerUp();
+    });
+    slider.addEventListener("pointercancel", () => {
+      void controller.pointerCancel();
+    });
+    slider.addEventListener("blur", () => {
+      void controller.blur();
+    });
     slider.addEventListener("input", () => {
       invalidateContext();
       void controller.input(Number(slider.value));
@@ -569,7 +600,7 @@
     return row;
   }
 
-  function getMountedGeneralSwitch(key) {
+  function _getMountedGeneralSwitch(key) {
     const meta = state.mountedControls.generalSwitches.get(key);
     if (!meta || !document.body.contains(meta.element)) return null;
     return meta;
@@ -601,7 +632,6 @@
     return true;
   }
 
-
   function render(parent) {
     const h1 = document.createElement("h1");
     h1.textContent = t("petTitle");
@@ -612,95 +642,117 @@
     subtitle.textContent = t("petSubtitle");
     parent.appendChild(subtitle);
 
-    parent.appendChild(helpers.buildSection(t("sectionPetSize"), [
-      buildSizeSliderRow(),
-      helpers.buildSwitchRow({
-        key: "keepSizeAcrossDisplays",
-        labelKey: "rowKeepSizeAcrossDisplays",
-        descKey: "rowKeepSizeAcrossDisplaysDesc",
-      }),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionPetSize"), [
+        buildSizeSliderRow(),
+        helpers.buildSwitchRow({
+          key: "keepSizeAcrossDisplays",
+          labelKey: "rowKeepSizeAcrossDisplays",
+          descKey: "rowKeepSizeAcrossDisplaysDesc",
+        }),
+      ])
+    );
 
-    parent.appendChild(helpers.buildSection(t("sectionPetMovement"), [
-      buildIdleBehaviorGroup(),
-      helpers.buildSwitchRow({
-        key: "gravity",
-        labelKey: "rowGravity",
-        descKey: "rowGravityDesc",
-      }),
-      helpers.buildSwitchRow({
-        key: "allowEdgePinning",
-        labelKey: "rowAllowEdgePinning",
-        descKey: "rowAllowEdgePinningDesc",
-      }),
-      helpers.buildSwitchRow({
-        key: "disableMiniMode",
-        labelKey: "rowDisableMiniMode",
-        descKey: "rowDisableMiniModeDesc",
-        invert: true,
-      }),
-      ...(i18n && (i18n.IS_WIN || i18n.IS_MAC) ? [helpers.buildSwitchRow({
-        key: "fullscreenAutoHide",
-        labelKey: "rowFullscreenAutoHide",
-        descKey: "rowFullscreenAutoHideDesc",
-      })] : []),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionPetMovement"), [
+        buildIdleBehaviorGroup(),
+        helpers.buildSwitchRow({
+          key: "gravity",
+          labelKey: "rowGravity",
+          descKey: "rowGravityDesc",
+        }),
+        helpers.buildSwitchRow({
+          key: "allowEdgePinning",
+          labelKey: "rowAllowEdgePinning",
+          descKey: "rowAllowEdgePinningDesc",
+        }),
+        helpers.buildSwitchRow({
+          key: "disableMiniMode",
+          labelKey: "rowDisableMiniMode",
+          descKey: "rowDisableMiniModeDesc",
+          invert: true,
+        }),
+        ...(i18n && (i18n.IS_WIN || i18n.IS_MAC)
+          ? [
+              helpers.buildSwitchRow({
+                key: "fullscreenAutoHide",
+                labelKey: "rowFullscreenAutoHide",
+                descKey: "rowFullscreenAutoHideDesc",
+              }),
+            ]
+          : []),
+      ])
+    );
 
     // #1275: master always-on-top switch. Cross-platform — the pet body's
     // topmost band is maintained on every OS, so the opt-out is too.
-    parent.appendChild(helpers.buildSection(t("sectionPetTopmost"), [
-      buildPetAlwaysOnTopRow(),
-    ]));
+    parent.appendChild(helpers.buildSection(t("sectionPetTopmost"), [buildPetAlwaysOnTopRow()]));
 
-    parent.appendChild(helpers.buildSection(t("sectionPetGaze"), [
-      helpers.buildSwitchRow({
-        key: "eyeTrackingEnabled",
-        labelKey: "rowEyeTracking",
-        descKey: "rowEyeTrackingDesc",
-      }),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionPetGaze"), [
+        helpers.buildSwitchRow({
+          key: "eyeTrackingEnabled",
+          labelKey: "rowEyeTracking",
+          descKey: "rowEyeTrackingDesc",
+        }),
+      ])
+    );
 
-    parent.appendChild(helpers.buildSection(t("sectionPetReactions"), [
-      helpers.buildSwitchRow({
-        key: "testReactionsEnabled",
-        labelKey: "rowTestReactions",
-        descKey: "rowTestReactionsDesc",
-      }),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionPetReactions"), [
+        helpers.buildSwitchRow({
+          key: "testReactionsEnabled",
+          labelKey: "rowTestReactions",
+          descKey: "rowTestReactionsDesc",
+        }),
+      ])
+    );
   }
 
   function patchInPlace(changes, { previousSnapshot } = {}) {
     const keys = changes ? Object.keys(changes) : [];
     if (keys.length === 0) return false;
     if (!keys.every((key) => PET_IN_PLACE_KEYS.has(key))) return false;
-    if ((keys.includes("size") || keys.includes("keepSizeAcrossDisplays"))
-      && !ops.syncMountedSizeControl({ fromBroadcast: true })) return false;
-    if ((keys.includes("freeRoam") || keys.includes("roamConstrainAxis"))
-      && !getMountedRoamMovementStyle()) {
+    if (
+      (keys.includes("size") || keys.includes("keepSizeAcrossDisplays")) &&
+      !ops.syncMountedSizeControl({ fromBroadcast: true })
+    )
+      return false;
+    if (
+      (keys.includes("freeRoam") || keys.includes("roamConstrainAxis")) &&
+      !getMountedRoamMovementStyle()
+    ) {
       return false;
     }
-    if ((keys.includes("idleActivities") || keys.includes("idleActivityFrequency"))
-      && !getMountedIdleActivityFrequency()) {
+    if (
+      (keys.includes("idleActivities") || keys.includes("idleActivityFrequency")) &&
+      !getMountedIdleActivityFrequency()
+    ) {
       return false;
     }
     const idleBehavior = state.mountedControls.idleBehavior;
     const behaviorChanged = keys.includes("freeRoam") || keys.includes("idleActivities");
-    if (behaviorChanged && (!idleBehavior || !document.body.contains(idleBehavior.element))) return false;
+    if (behaviorChanged && (!idleBehavior || !document.body.contains(idleBehavior.element)))
+      return false;
     // #1275: adding or removing the restart note/button needs a new row.
-    if (keys.includes("petAlwaysOnTop")
-      && isPetAlwaysOnTopRestartPending() !== mountedPetAlwaysOnTopRestartPending) {
+    if (
+      keys.includes("petAlwaysOnTop") &&
+      isPetAlwaysOnTopRestartPending() !== mountedPetAlwaysOnTopRestartPending
+    ) {
       return false;
     }
     for (const key of keys) {
       if (key === "size" || key === "roamConstrainAxis") continue;
-      if (key === "idleActivityFrequency" || key === "freeRoam" || key === "idleActivities") continue;
+      if (key === "idleActivityFrequency" || key === "freeRoam" || key === "idleActivities")
+        continue;
       const meta = state.mountedControls.generalSwitches.get(key);
       if (!meta || !document.body.contains(meta.element)) return false;
     }
     for (const key of keys) {
       if (key === "size") continue;
       if (key === "roamConstrainAxis") continue;
-      if (key === "idleActivityFrequency" || key === "freeRoam" || key === "idleActivities") continue;
+      if (key === "idleActivityFrequency" || key === "freeRoam" || key === "idleActivities")
+        continue;
       const meta = state.mountedControls.generalSwitches.get(key);
       state.transientUiState.generalSwitches.delete(key);
       meta.control.setState({
@@ -710,13 +762,20 @@
     }
     if (behaviorChanged) {
       // Compare authoritative snapshots: the control already changed optimistically.
-      const modeChanged = !previousSnapshot || readIdleBehavior(previousSnapshot) !== readIdleBehavior();
+      const modeChanged =
+        !previousSnapshot || readIdleBehavior(previousSnapshot) !== readIdleBehavior();
       idleBehavior.syncFromSnapshot({ modeChanged });
     }
-    if ((keys.includes("freeRoam") || keys.includes("roamConstrainAxis"))
-      && !syncRoamMovementStyleFromSnapshot()) return false;
-    if ((keys.includes("idleActivities") || keys.includes("idleActivityFrequency"))
-      && !syncIdleActivityFrequencyFromSnapshot()) return false;
+    if (
+      (keys.includes("freeRoam") || keys.includes("roamConstrainAxis")) &&
+      !syncRoamMovementStyleFromSnapshot()
+    )
+      return false;
+    if (
+      (keys.includes("idleActivities") || keys.includes("idleActivityFrequency")) &&
+      !syncIdleActivityFrequencyFromSnapshot()
+    )
+      return false;
     return true;
   }
 

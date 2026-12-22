@@ -2853,7 +2853,7 @@ describe("prefs.disableHardwareAcceleration (#1183)", () => {
     );
     assert.match(
       mainSource,
-      /const _hardwareAccelerationDisabledAtStartup = isWin\s*&& !!_initialPrefsLoad\.snapshot\s*&& _initialPrefsLoad\.snapshot\.disableHardwareAcceleration === true;\s*if \(_hardwareAccelerationDisabledAtStartup\) \{\s*app\.disableHardwareAcceleration\(\);/
+      /const _hardwareAccelerationDisabledAtStartup =\s*isWin\s*&&\s*!!_initialPrefsLoad\.snapshot\s*&&\s*_initialPrefsLoad\.snapshot\.disableHardwareAcceleration === true;\s*if \(_hardwareAccelerationDisabledAtStartup\) \{\s*app\.disableHardwareAcceleration\(\);/
     );
   });
 });

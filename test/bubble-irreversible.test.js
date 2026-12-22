@@ -7,7 +7,10 @@ const vm = require("node:vm");
 const { detectIrreversible, formatReminderReason } = require("../src/bubble-format");
 const { SUPPORTED_LANGS } = require("../src/i18n");
 
-const bubbleRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
+const bubbleRenderer = fs.readFileSync(
+  path.join(__dirname, "..", "src", "bubble-renderer.js"),
+  "utf8"
+);
 const bubbleHtml = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.html"), "utf8");
 const bubbleCss = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.css"), "utf8");
 
@@ -79,8 +82,18 @@ describe("bubble wiring — badge is display-only", () => {
     const format = require("../src/bubble-format");
     const block = bubbleRenderer.slice(
       bubbleRenderer.indexOf("function renderIrreversibleBadge("),
-      bubbleRenderer.indexOf("function resetBubbleContent("));
-    const badge = { style: {}, textContent: "", setAttribute(k, v) { this[k] = v; }, removeAttribute(k) { delete this[k]; } };
+      bubbleRenderer.indexOf("function resetBubbleContent(")
+    );
+    const badge = {
+      style: {},
+      textContent: "",
+      setAttribute(k, v) {
+        this[k] = v;
+      },
+      removeAttribute(k) {
+        delete this[k];
+      },
+    };
     const render = vm.runInNewContext(`${block}; renderIrreversibleBadge`, {
       irreversibleBadge: badge,
       detectIrreversible: format.detectIrreversible,
@@ -88,7 +101,12 @@ describe("bubble wiring — badge is display-only", () => {
       bubbleText: () => "warning",
       formatReminderReason: format.formatReminderReason,
     });
-    render({ toolName: "shell", familyAgentId: "opencode", toolInput: { resources: ["cd /repo", "rm -rf /repo/src"] }, lang: "en" });
+    render({
+      toolName: "shell",
+      familyAgentId: "opencode",
+      toolInput: { resources: ["cd /repo", "rm -rf /repo/src"] },
+      lang: "en",
+    });
     assert.strictEqual(badge.style.display, "");
     assert.strictEqual(badge["data-reason"], "file-delete");
   });
@@ -100,7 +118,10 @@ describe("bubble wiring — badge is display-only", () => {
   });
   it("renderer localizes reminder tags while retaining the stable data attribute", () => {
     assert.match(bubbleRenderer, /formatReminderReason\(reminderTag, data\.lang\)/);
-    assert.match(bubbleRenderer, /setAttribute\("data-reason", reminderTag \|\| reviewTag \|\| irreversible\.tag\)/);
+    assert.match(
+      bubbleRenderer,
+      /setAttribute\("data-reason", reminderTag \|\| reviewTag \|\| irreversible\.tag\)/
+    );
     for (const lang of SUPPORTED_LANGS) {
       assert.notStrictEqual(formatReminderReason("scan-error", lang), "scan-error");
     }
@@ -116,7 +137,8 @@ describe("bubble wiring — badge is display-only", () => {
     // the badge block must not call bubbleAPI.decide — display-only invariant
     const block = bubbleRenderer.slice(
       bubbleRenderer.indexOf("function renderIrreversibleBadge("),
-      bubbleRenderer.indexOf("function resetBubbleContent("));
+      bubbleRenderer.indexOf("function resetBubbleContent(")
+    );
     assert.ok(block.length > 0);
     assert.doesNotMatch(block, /bubbleAPI\.decide/);
   });
@@ -126,7 +148,8 @@ describe("bubble wiring — badge is display-only", () => {
   it("badge is cleared by resetBubbleContent (no leakage into the next bubble)", () => {
     const reset = bubbleRenderer.slice(
       bubbleRenderer.indexOf("function resetBubbleContent"),
-      bubbleRenderer.indexOf("function show"));
+      bubbleRenderer.indexOf("function show")
+    );
     assert.match(reset, /irreversibleBadge\.style\.display = "none"/);
     assert.match(reset, /irreversibleBadge\.textContent = ""/);
   });
@@ -156,7 +179,7 @@ describe("detectIrreversible — command-position anchoring (quoted/echoed text 
     ["quoted in commit message", 'git commit -m "git push --force"'],
     ["echoed force-push", "echo git push --force"],
     ["echoed publish", "echo npm publish docs"],
-    ["node string literal", 'node -e "console.log(\'npm publish\')"'],
+    ["node string literal", "node -e \"console.log('npm publish')\""],
     ["echoed SQL", "echo 'DROP TABLE users'"],
   ];
   for (const [label, cmd] of quiet) {
@@ -185,7 +208,7 @@ describe("detectIrreversible — separators inside quotes never create fake segm
     ["&& inside double quotes", 'git commit -m "docs && git push --force"'],
     ["; inside double quotes", 'git commit -m "release; npm publish"'],
     ["; inside echo quotes", 'echo "note; rm -rf build"'],
-    ["| inside nested quotes", 'node -e "console.log(\'x | kubectl delete pods\')"'],
+    ["| inside nested quotes", "node -e \"console.log('x | kubectl delete pods')\""],
     ["newline inside single quotes", "printf 'hello\nnpm publish\n'"],
     ["unbalanced quote stays quiet", 'git commit -m "unclosed && rm -rf x'],
   ];
@@ -201,7 +224,10 @@ describe("detectIrreversible — separators inside quotes never create fake segm
   it("quiet: escaped separators outside quotes are literal (R3 lock)", () => {
     // shell은 \;를 리터럴로 취급 — 분할하면 인용-오탐과 같은 클래스의 가짜 세그먼트
     assert.strictEqual(detectIrreversible("Bash", { command: "echo docs\\; npm publish" }), null);
-    assert.strictEqual(detectIrreversible("Bash", { command: "echo docs\\| kubectl delete pods" }), null);
+    assert.strictEqual(
+      detectIrreversible("Bash", { command: "echo docs\\| kubectl delete pods" }),
+      null
+    );
   });
   it("flags: unescaped separator still splits", () => {
     const r = detectIrreversible("Bash", { command: "echo docs; npm publish" });
@@ -226,7 +252,11 @@ describe("detectIrreversible — input robustness (attacker-influenced string)",
     assert.ok(ms < 100, `took ${ms}ms`);
   });
   it("throwing property accessor never propagates (display-only helper must not break the bubble)", () => {
-    const evil = { get command() { throw new Error("boom"); } };
+    const evil = {
+      get command() {
+        throw new Error("boom");
+      },
+    };
     assert.strictEqual(detectIrreversible("Bash", evil), null);
   });
 
@@ -236,12 +266,12 @@ describe("detectIrreversible — input robustness (attacker-influenced string)",
     assert.strictEqual(r.tag, "file-delete");
   });
   it("megabyte input returns quickly and does not throw (4KB scan cap)", () => {
-    const huge = "a ".repeat(500000) + "git push --force";  // hit beyond cap → quiet is fine
+    const huge = "a ".repeat(500000) + "git push --force"; // hit beyond cap → quiet is fine
     const t0 = process.hrtime.bigint();
     const r = detectIrreversible("Bash", { command: huge });
     const ms = Number(process.hrtime.bigint() - t0) / 1e6;
     assert.ok(ms < 200, `took ${ms}ms`);
-    assert.strictEqual(r, null);   // beyond the cap — precision-first: quiet, never slow
+    assert.strictEqual(r, null); // beyond the cap — precision-first: quiet, never slow
   });
   it("destructive prefix within the cap is still caught on huge input", () => {
     const huge = "rm -rf / --no-preserve-root " + "x".repeat(1000000);
@@ -249,7 +279,10 @@ describe("detectIrreversible — input robustness (attacker-influenced string)",
     assert.ok(r && r.tag === "file-delete");
   });
   it("a commit message heredoc is not a command, one fed to a shell is", () => {
-    assert.strictEqual(detectIrreversible("Bash", { command: "git commit -m \"$(cat <<'EOF'\nrm -rf /\nEOF\n)\"" }), null);
+    assert.strictEqual(
+      detectIrreversible("Bash", { command: "git commit -m \"$(cat <<'EOF'\nrm -rf /\nEOF\n)\"" }),
+      null
+    );
     const r = detectIrreversible("Bash", { command: "bash <<'EOF'\nrm -rf /\nEOF" });
     assert.ok(r && r.tag === "file-delete");
   });

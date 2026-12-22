@@ -22,9 +22,20 @@ describe("main default idle visual wiring", () => {
       mainSource,
       /function getIdleVisualChoice\(\) \{\s*return resolveIdleVisualChoice\(getActiveTheme\(\), _settingsController\.get\("idleVisual"\)\);/
     );
-    const stateCtx = sectionBetween(mainSource, "const _stateCtx = {", 'const _state = require("./state")');
-    const tickCtx = sectionBetween(mainSource, "const _tickCtx = {", 'const _tick = require("./tick")');
-    assert.ok(stateCtx.includes("  getIdleVisualChoice,"), "state ctx should expose the live choice");
+    const stateCtx = sectionBetween(
+      mainSource,
+      "const _stateCtx = {",
+      'const _state = require("./state")'
+    );
+    const tickCtx = sectionBetween(
+      mainSource,
+      "const _tickCtx = {",
+      'const _tick = require("./tick")'
+    );
+    assert.ok(
+      stateCtx.includes("  getIdleVisualChoice,"),
+      "state ctx should expose the live choice"
+    );
     assert.ok(tickCtx.includes("  getIdleVisualChoice,"), "tick ctx should expose the live choice");
     assert.ok(
       tickCtx.includes("getEffectiveAccessoryIds: getEffectivePetAccessoryIds"),
@@ -43,27 +54,30 @@ describe("main default idle visual wiring", () => {
       "const _stateCtx = {"
     );
     assert.ok(rendererConfig.includes("cfg.idleDefaultVisual = getIdleVisualChoice();"));
-    assert.match(
-      mainSource,
-      /cfg\.petTintPayload = resolvePetTintPayload\(tintId, activeTheme\);/
-    );
+    assert.match(mainSource, /cfg\.petTintPayload = resolvePetTintPayload\(tintId, activeTheme\);/);
     assert.ok(!rendererConfig.includes("buildPetAccessorySlotsCandidate("));
-    assert.ok(rendererConfig.includes("const canonical = accessorySnapshot || getPetAccessorySlotsSnapshot(activeTheme);"));
+    assert.ok(
+      rendererConfig.includes(
+        "const canonical = accessorySnapshot || getPetAccessorySlotsSnapshot(activeTheme);"
+      )
+    );
     assert.ok(rendererConfig.includes("cfg.accessorySlots = {"));
     assert.ok(rendererConfig.includes("payload: canonical.payloads.head,"));
     assert.ok(rendererConfig.includes("payload: canonical.payloads.mouth,"));
-    assert.ok(mainSource.includes(
-      'sendToRenderer("pet-accessory-slots-change", candidate)'
-    ));
+    assert.ok(mainSource.includes('sendToRenderer("pet-accessory-slots-change", candidate)'));
     assert.ok(
-      mainSource.includes("themeConfig: buildRendererThemeConfig(initialAccessoryDelivery.snapshot),"),
+      mainSource.includes(
+        "themeConfig: buildRendererThemeConfig(initialAccessoryDelivery.snapshot),"
+      ),
       "createRenderWindow should carry the stamped config"
     );
     assert.ok(
       mainSource.includes("deliverRendererThemeConfig();"),
       "did-finish-load re-send should carry the stamped config"
     );
-    assert.ok(mainSource.includes("finalizePetAccessorySlotsDelivery(initialAccessoryDelivery, true);"));
+    assert.ok(
+      mainSource.includes("finalizePetAccessorySlotsDelivery(initialAccessoryDelivery, true);")
+    );
     assert.ok(mainSource.includes("finalizePetAccessorySlotsDelivery(delivery, delivered)"));
     assert.ok(
       !mainSource.includes("themeConfig: themeRuntime.getRendererConfig()"),
@@ -74,7 +88,9 @@ describe("main default idle visual wiring", () => {
   });
 
   it("starts and disposes the holiday accessory runtime with the app lifecycle", () => {
-    assert.ok(mainSource.includes("const holidayAccessoryRuntime = createHolidayAccessoryRuntime({"));
+    assert.ok(
+      mainSource.includes("const holidayAccessoryRuntime = createHolidayAccessoryRuntime({")
+    );
     assert.ok(mainSource.includes("holidayAccessoryRuntime.start();"));
     assert.ok(mainSource.includes("holidayAccessoryRuntime.dispose();"));
   });

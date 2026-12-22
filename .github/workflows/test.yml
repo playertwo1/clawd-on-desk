@@ -32,9 +32,11 @@ jobs:
       - name: Lint changed files (pull request)
         if: github.event_name == 'pull_request'
         run: npm run lint:changed -- --since=origin/${{ github.base_ref }}
-      - name: Lint opted-in clean targets (main)
+      - name: Lint and format check full repository (main)
         if: github.event_name != 'pull_request'
-        run: npx biome check --no-errors-on-unmatched biome.json scripts/lint-changed.js
+        run: |
+          npm run lint
+          npm run format:check
 
   test:
     timeout-minutes: 30

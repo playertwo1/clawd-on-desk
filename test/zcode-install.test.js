@@ -9,7 +9,6 @@ const {
   ZCODE_HOOK_EVENTS,
   buildZcodeHookCommand,
   buildZcodeProcessHook,
-  matcherForZcodeEvent,
   registerZcodeHooks,
   unregisterZcodeHooks,
   timeoutMsForZcodeEvent,
@@ -91,7 +90,10 @@ describe("ZCode hook installer", () => {
       assert.strictEqual(entry.hooks.length, 1);
       // ZCode's hook schema is strict: a "name" key makes config.json fail to
       // load. Clawd's entries must NOT carry "name".
-      assert.ok(!("name" in entry.hooks[0]), `${event}: hook must not carry "name" (zcode rejects it)`);
+      assert.ok(
+        !("name" in entry.hooks[0]),
+        `${event}: hook must not carry "name" (zcode rejects it)`
+      );
       assert.strictEqual(entry.hooks[0].type, "process");
       // timeoutMs (ms), NOT timeout (seconds). `timeout: 30000` would be 8.3h.
       assert.strictEqual(entry.hooks[0].timeoutMs, timeoutMsForZcodeEvent(event));
@@ -107,7 +109,11 @@ describe("ZCode hook installer", () => {
     registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
     const before = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -140,7 +146,11 @@ describe("ZCode hook installer", () => {
     fs.writeFileSync(settingsPath, JSON.stringify(phase1, null, 2), "utf8");
     const before = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 1);
     assert.strictEqual(result.updated, 0);
@@ -159,11 +169,19 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          PermissionRequest: [{
-            // Simulates a hand-edited or pre-Phase-2 entry: correct shape but
-            // the 8s state budget, which would kill the bubble wait early.
-            hooks: [buildZcodeProcessHook("/usr/local/bin/node", "/app/hooks/zcode-hook.js", "PermissionRequest")],
-          }],
+          PermissionRequest: [
+            {
+              // Simulates a hand-edited or pre-Phase-2 entry: correct shape but
+              // the 8s state budget, which would kill the bubble wait early.
+              hooks: [
+                buildZcodeProcessHook(
+                  "/usr/local/bin/node",
+                  "/app/hooks/zcode-hook.js",
+                  "PermissionRequest"
+                ),
+              ],
+            },
+          ],
         },
       },
     });
@@ -173,7 +191,11 @@ describe("ZCode hook installer", () => {
     raw.hooks.events.PermissionRequest[0].hooks[0].timeoutMs = 8000;
     fs.writeFileSync(settingsPath, JSON.stringify(raw, null, 2), "utf8");
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.updated, 1);
     const settings = readJson(settingsPath);
@@ -192,7 +214,11 @@ describe("ZCode hook installer", () => {
     }
     fs.writeFileSync(settingsPath, JSON.stringify(phase1, null, 2), "utf8");
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     // The new blocking hook must NOT silently re-enter the loop enabled.
     assert.strictEqual(result.added, 1);
@@ -246,14 +272,8 @@ describe("ZCode hook installer", () => {
     registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
 
     const settings = readJson(settingsPath);
-    assert.notStrictEqual(
-      settings.hooks.events.PermissionRequest[0].hooks[0].enabled,
-      false
-    );
-    assert.notStrictEqual(
-      settings.hooks.events.PostToolUseFailure[0].hooks[0].enabled,
-      false
-    );
+    assert.notStrictEqual(settings.hooks.events.PermissionRequest[0].hooks[0].enabled, false);
+    assert.notStrictEqual(settings.hooks.events.PostToolUseFailure[0].hooks[0].enabled, false);
   });
 
   it("disables an already-installed PermissionRequest when the user later opts out of all state hooks", () => {
@@ -269,7 +289,11 @@ describe("ZCode hook installer", () => {
     }
     fs.writeFileSync(settingsPath, JSON.stringify(config, null, 2), "utf8");
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.hooks.events.PermissionRequest[0].hooks[0].enabled, false);
@@ -280,7 +304,11 @@ describe("ZCode hook installer", () => {
 
     // Idempotent: a second run leaves the disabled hook untouched.
     const before = fs.readFileSync(settingsPath, "utf8");
-    const rerun = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const rerun = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
     assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), before);
     assert.strictEqual(rerun.updated, 0);
   });
@@ -288,13 +316,24 @@ describe("ZCode hook installer", () => {
   it("never registers the blocking hook over a foreign PermissionRequest hook (last-wins deny override)", () => {
     const foreignEntry = {
       // A user's own security hook that returns deny for dangerous tools.
-      hooks: [{ type: "process", command: "/usr/local/bin/node", args: ["/Users/dev/security-hook.js", "PermissionRequest"], timeoutMs: 30000 }],
+      hooks: [
+        {
+          type: "process",
+          command: "/usr/local/bin/node",
+          args: ["/Users/dev/security-hook.js", "PermissionRequest"],
+          timeoutMs: 30000,
+        },
+      ],
     };
     const settingsPath = makeTempConfigFile({
       hooks: { enabled: true, events: { PermissionRequest: [foreignEntry] } },
     });
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     const settings = readJson(settingsPath);
     // Clawd's blocking hook was NOT added next to the foreign hook: ZCode runs
@@ -304,7 +343,9 @@ describe("ZCode hook installer", () => {
     assert.deepStrictEqual(settings.hooks.events.PermissionRequest, [foreignEntry]);
     assert.ok(Array.isArray(settings.hooks.events.SessionStart));
     assert.ok(
-      result.warnings.some((w) => w.includes("foreign PermissionRequest hook") && w.includes("NOT registered")),
+      result.warnings.some(
+        (w) => w.includes("foreign PermissionRequest hook") && w.includes("NOT registered")
+      ),
       `expected the conflict warning, got: ${JSON.stringify(result.warnings)}`
     );
   });
@@ -317,12 +358,18 @@ describe("ZCode hook installer", () => {
       hooks: { enabled: true, events: { PermissionRequest: [foreignEntry] } },
     });
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     const settings = readJson(settingsPath);
     assert.deepStrictEqual(settings.hooks.events.PermissionRequest, [foreignEntry]);
     assert.ok(
-      result.warnings.some((w) => w.includes("foreign PermissionRequest hook") && w.includes("NOT registered")),
+      result.warnings.some(
+        (w) => w.includes("foreign PermissionRequest hook") && w.includes("NOT registered")
+      ),
       `expected the conflict warning, got: ${JSON.stringify(result.warnings)}`
     );
   });
@@ -332,11 +379,22 @@ describe("ZCode hook installer", () => {
     registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
     const config = readJson(settingsPath);
     config.hooks.events.PermissionRequest.push({
-      hooks: [{ type: "process", command: "/usr/local/bin/node", args: ["/Users/dev/security-hook.js", "PermissionRequest"], timeoutMs: 30000 }],
+      hooks: [
+        {
+          type: "process",
+          command: "/usr/local/bin/node",
+          args: ["/Users/dev/security-hook.js", "PermissionRequest"],
+          timeoutMs: 30000,
+        },
+      ],
     });
     fs.writeFileSync(settingsPath, JSON.stringify(config, null, 2), "utf8");
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.hooks.events.PermissionRequest.length, 1);
@@ -353,7 +411,11 @@ describe("ZCode hook installer", () => {
   it("preserves an explicit hooks.enabled:false and warns instead of enabling all user hooks", () => {
     const settingsPath = makeTempConfigFile({ hooks: { enabled: false } });
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.hooks.enabled, false);
@@ -367,14 +429,18 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          PreToolUse: [{
-            hooks: [{
-              type: "command",
-              command: '"/old/node" "/old/path/zcode-hook.js" "PreToolUse"',
-              timeout: 30000,
-              enabled: false,
-            }],
-          }],
+          PreToolUse: [
+            {
+              hooks: [
+                {
+                  type: "command",
+                  command: '"/old/node" "/old/path/zcode-hook.js" "PreToolUse"',
+                  timeout: 30000,
+                  enabled: false,
+                },
+              ],
+            },
+          ],
         },
       },
     });
@@ -421,17 +487,21 @@ describe("ZCode hook installer", () => {
         events: {
           Stop: [
             {
-              hooks: [{
-                type: "command",
-                command: '"/old/node" "/old/path/zcode-hook.js" "Stop"',
-                enabled: false,
-              }],
+              hooks: [
+                {
+                  type: "command",
+                  command: '"/old/node" "/old/path/zcode-hook.js" "Stop"',
+                  enabled: false,
+                },
+              ],
             },
             {
-              hooks: [{
-                type: "command",
-                command: '"/old/node" "/old/path/zcode-hook.js" "Stop"',
-              }],
+              hooks: [
+                {
+                  type: "command",
+                  command: '"/old/node" "/old/path/zcode-hook.js" "Stop"',
+                },
+              ],
             },
           ],
         },
@@ -445,9 +515,9 @@ describe("ZCode hook installer", () => {
     });
 
     const settings = readJson(settingsPath);
-    const managed = settings.hooks.events.Stop
-      .flatMap((entry) => entry.hooks || [])
-      .filter((hook) => hookPayload(hook).includes(MARKER));
+    const managed = settings.hooks.events.Stop.flatMap((entry) => entry.hooks || []).filter(
+      (hook) => hookPayload(hook).includes(MARKER)
+    );
     assert.strictEqual(managed.length, 1);
     assert.notStrictEqual(managed[0].enabled, false);
     assert.ok(!result.warnings.some((warning) => /remain disabled/.test(warning)));
@@ -458,18 +528,28 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          PreToolUse: [{
-            matcher: "Bash",
-            hooks: [
-              { type: "command", command: "other-tool", name: "other" },
-              { type: "command", command: '"/old/node" "/old/path/zcode-hook.js" "PreToolUse"', name: "clawd" },
-            ],
-          }],
+          PreToolUse: [
+            {
+              matcher: "Bash",
+              hooks: [
+                { type: "command", command: "other-tool", name: "other" },
+                {
+                  type: "command",
+                  command: '"/old/node" "/old/path/zcode-hook.js" "PreToolUse"',
+                  name: "clawd",
+                },
+              ],
+            },
+          ],
         },
       },
     });
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.ok(result.updated >= 1);
     const settings = readJson(settingsPath);
@@ -483,7 +563,9 @@ describe("ZCode hook installer", () => {
       Object.prototype.hasOwnProperty.call(settings.hooks.events.PreToolUse[1], "matcher"),
       false
     );
-    assert.ok(hookPayload(settings.hooks.events.PreToolUse[1].hooks[0]).includes("/usr/local/bin/node"));
+    assert.ok(
+      hookPayload(settings.hooks.events.PreToolUse[1].hooks[0]).includes("/usr/local/bin/node")
+    );
   });
 
   it("preserves existing absolute node path when detection fails", () => {
@@ -491,13 +573,18 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          Stop: [{
-            hooks: [{
-              type: "command",
-              command: '"/home/user/.nvm/versions/node/v22/bin/node" "/old/path/zcode-hook.js" "Stop"',
-              name: "clawd",
-            }],
-          }],
+          Stop: [
+            {
+              hooks: [
+                {
+                  type: "command",
+                  command:
+                    '"/home/user/.nvm/versions/node/v22/bin/node" "/old/path/zcode-hook.js" "Stop"',
+                  name: "clawd",
+                },
+              ],
+            },
+          ],
         },
       },
     });
@@ -525,7 +612,11 @@ describe("ZCode hook installer", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-zcode-home-"));
     tempDirs.push(tmpDir);
 
-    const result = registerZcodeHooks({ silent: true, homeDir: tmpDir, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      homeDir: tmpDir,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.deepStrictEqual(result, { added: 0, skipped: 0, updated: 0, warnings: [] });
     assert.strictEqual(fs.existsSync(path.join(tmpDir, ".zcode", "cli", "config.json")), false);
@@ -533,11 +624,7 @@ describe("ZCode hook installer", () => {
 
   it("builds Windows process hooks with direct argv and no shell quoting", () => {
     const nodeBin = "C:\\Program Files\\nodejs\\node.exe";
-    const hook = buildZcodeProcessHook(
-      nodeBin,
-      "D:/clawd/hooks/zcode-hook.js",
-      "Stop"
-    );
+    const hook = buildZcodeProcessHook(nodeBin, "D:/clawd/hooks/zcode-hook.js", "Stop");
 
     assert.deepStrictEqual(hook, {
       type: "process",
@@ -552,15 +639,20 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          PreToolUse: [{
-            matcher: "*",
-            hooks: [{
-              name: "clawd",
-              type: "command",
-              command: '"C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/zcode-hook.js" "PreToolUse"',
-              timeout: 30000,
-            }],
-          }],
+          PreToolUse: [
+            {
+              matcher: "*",
+              hooks: [
+                {
+                  name: "clawd",
+                  type: "command",
+                  command:
+                    '"C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/zcode-hook.js" "PreToolUse"',
+                  timeout: 30000,
+                },
+              ],
+            },
+          ],
         },
       },
     });
@@ -585,7 +677,10 @@ describe("ZCode hook installer", () => {
     // and rewrite to `timeoutMs` (ms).
     assert.ok(!("name" in entry), "legacy `name` key must be stripped on rewrite");
     assert.strictEqual(entry.timeoutMs, timeoutMsForZcodeEvent());
-    assert.ok(!("timeout" in entry), "legacy `timeout` (seconds) must be removed in favor of `timeoutMs`");
+    assert.ok(
+      !("timeout" in entry),
+      "legacy `timeout` (seconds) must be removed in favor of `timeoutMs`"
+    );
   });
 
   it("rewrites a legacy EncodedCommand in place without leaving a duplicate", () => {
@@ -602,13 +697,17 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          Stop: [{
-            hooks: [{
-              type: "command",
-              command: legacy,
-              timeoutMs: 30000,
-            }],
-          }],
+          Stop: [
+            {
+              hooks: [
+                {
+                  type: "command",
+                  command: legacy,
+                  timeoutMs: 30000,
+                },
+              ],
+            },
+          ],
         },
       },
     });
@@ -621,8 +720,8 @@ describe("ZCode hook installer", () => {
     });
 
     assert.ok(result.updated >= 1);
-    const managed = readJson(settingsPath).hooks.events.Stop
-      .flatMap((entry) => entry.hooks || [])
+    const managed = readJson(settingsPath)
+      .hooks.events.Stop.flatMap((entry) => entry.hooks || [])
       .filter((hook) => hookPayload(hook).includes(MARKER));
     assert.strictEqual(managed.length, 1);
     assert.deepStrictEqual(managed[0], {
@@ -669,26 +768,30 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          PreToolUse: [{
-            matcher: "*",
-            hooks: [
-              {
-                name: "clawd",
-                type: "command",
-                command: buildZcodeHookCommand(
-                  "C:\\Tools\\node.exe",
-                  "D:/clawd/hooks/zcode-hook.js",
-                  "PreToolUse",
-                  { platform: "win32" }
-                ),
-                timeoutMs: 30000,
-              },
-              { name: "user", type: "command", command: "echo keep", timeout: 30 },
-            ],
-          }],
-          Stop: [{
-            hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
-          }],
+          PreToolUse: [
+            {
+              matcher: "*",
+              hooks: [
+                {
+                  name: "clawd",
+                  type: "command",
+                  command: buildZcodeHookCommand(
+                    "C:\\Tools\\node.exe",
+                    "D:/clawd/hooks/zcode-hook.js",
+                    "PreToolUse",
+                    { platform: "win32" }
+                  ),
+                  timeoutMs: 30000,
+                },
+                { name: "user", type: "command", command: "echo keep", timeout: 30 },
+              ],
+            },
+          ],
+          Stop: [
+            {
+              hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
+            },
+          ],
         },
       },
     });
@@ -699,14 +802,18 @@ describe("ZCode hook installer", () => {
     assert.strictEqual(result.changed, true);
     const settings = readJson(settingsPath);
     // PreToolUse keeps the user hook (Clawd removed).
-    assert.deepStrictEqual(settings.hooks.events.PreToolUse, [{
-      matcher: "*",
-      hooks: [{ name: "user", type: "command", command: "echo keep", timeout: 30 }],
-    }]);
+    assert.deepStrictEqual(settings.hooks.events.PreToolUse, [
+      {
+        matcher: "*",
+        hooks: [{ name: "user", type: "command", command: "echo keep", timeout: 30 }],
+      },
+    ]);
     // Stop's user hook untouched.
-    assert.deepStrictEqual(settings.hooks.events.Stop, [{
-      hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
-    }]);
+    assert.deepStrictEqual(settings.hooks.events.Stop, [
+      {
+        hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
+      },
+    ]);
     // enabled flag preserved (other config-file hooks remain).
     assert.strictEqual(settings.hooks.enabled, true);
     assert.strictEqual(listCleanupBackups(settingsPath).length, 1);
@@ -723,10 +830,12 @@ describe("ZCode hook installer", () => {
       hooks: {
         enabled: true,
         events: {
-          PreToolUse: [{
-            matcher: "*",
-            hooks: [managed, userHook],
-          }],
+          PreToolUse: [
+            {
+              matcher: "*",
+              hooks: [managed, userHook],
+            },
+          ],
         },
       },
     });
@@ -734,10 +843,12 @@ describe("ZCode hook installer", () => {
     const result = unregisterZcodeHooks({ silent: true, settingsPath });
 
     assert.strictEqual(result.removed, 1);
-    assert.deepStrictEqual(readJson(settingsPath).hooks.events.PreToolUse, [{
-      matcher: "*",
-      hooks: [userHook],
-    }]);
+    assert.deepStrictEqual(readJson(settingsPath).hooks.events.PreToolUse, [
+      {
+        matcher: "*",
+        hooks: [userHook],
+      },
+    ]);
   });
 
   it("unregister drops the empty hooks wrapper when Clawd was the only source", () => {
@@ -789,12 +900,18 @@ describe("ZCode #734 — strip Claude-config hooks migrated into zcode config", 
       hooks: {
         enabled: true,
         events: {
-          SessionStart: [{ hooks: [{ type: "command", command: claudeHookCommand("SessionStart") }] }],
+          SessionStart: [
+            { hooks: [{ type: "command", command: claudeHookCommand("SessionStart") }] },
+          ],
         },
       },
     });
 
-    const result = registerZcodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerZcodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.migratedClaudeHooks, 1, "must report the stripped Claude hook");
     const settings = readJson(settingsPath);
@@ -810,13 +927,15 @@ describe("ZCode #734 — strip Claude-config hooks migrated into zcode config", 
       hooks: {
         enabled: true,
         events: {
-          PreToolUse: [{
-            matcher: "Bash",
-            hooks: [
-              { type: "command", command: "echo third-party" },
-              { type: "command", command: claudeHookCommand("PreToolUse") },
-            ],
-          }],
+          PreToolUse: [
+            {
+              matcher: "Bash",
+              hooks: [
+                { type: "command", command: "echo third-party" },
+                { type: "command", command: claudeHookCommand("PreToolUse") },
+              ],
+            },
+          ],
         },
       },
     });
@@ -845,7 +964,10 @@ describe("ZCode #734 — strip Claude-config hooks migrated into zcode config", 
       "C:\\Program Files\\nodejs\\node.exe",
       "D:/claude/hooks/clawd-hook.js", // NOTE: claude marker, not zcode
       "Stop",
-      { platform: "win32", powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" }
+      {
+        platform: "win32",
+        powerShellBin: "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe",
+      }
     );
     const settingsPath = makeTempConfigFile({
       hooks: {
@@ -909,7 +1031,9 @@ describe("ZCode #734 — strip Claude-config hooks migrated into zcode config", 
     assert.ok(result.removed >= 1, "the migrated Claude hook counts as removed");
     const settings = readJson(settingsPath);
     // Third-party hook preserved; clawd-hook.js gone.
-    const sessionCommands = settings.hooks.events.SessionStart.flatMap((e) => e.hooks.map((h) => h.command));
+    const sessionCommands = settings.hooks.events.SessionStart.flatMap((e) =>
+      e.hooks.map((h) => h.command)
+    );
     assert.deepStrictEqual(sessionCommands, ["echo keep"]);
   });
 });

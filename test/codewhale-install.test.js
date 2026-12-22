@@ -96,17 +96,20 @@ describe("CodeWhale hook installer", () => {
   it("preserves an existing absolute Node path when Electron node detection fails", () => {
     const configPath = makeTempConfig();
     const existingNode = "/Users/tester/.nvm/versions/node/v22.0.0/bin/node";
-    fs.writeFileSync(configPath, [
-      "[hooks]",
-      "enabled = true",
-      "",
-      "[[hooks.hooks]]",
-      "# managed by clawd-on-desk",
-      "event = \"session_start\"",
-      `command = '''"${existingNode}" "/old/clawd/hooks/codewhale-hook.js" "session_start"'''`,
-      "background = true",
-      "",
-    ].join("\n"));
+    fs.writeFileSync(
+      configPath,
+      [
+        "[hooks]",
+        "enabled = true",
+        "",
+        "[[hooks.hooks]]",
+        "# managed by clawd-on-desk",
+        'event = "session_start"',
+        `command = '''"${existingNode}" "/old/clawd/hooks/codewhale-hook.js" "session_start"'''`,
+        "background = true",
+        "",
+      ].join("\n")
+    );
 
     const result = registerCodewhaleHooks({
       configPath,
@@ -114,7 +117,9 @@ describe("CodeWhale hook installer", () => {
       isElectron: true,
       platform: "darwin",
       homeDir: "/Users/tester",
-      accessSync: () => { throw new Error("not found"); },
+      accessSync: () => {
+        throw new Error("not found");
+      },
       execFileSync: () => "",
       silent: true,
     });
@@ -143,7 +148,9 @@ describe("CodeWhale hook installer", () => {
       deepseekPath
     );
     assert.strictEqual(
-      __test.envConfigPath({ env: { CODEWHALE_CONFIG_PATH: codewhalePath, DEEPSEEK_CONFIG_PATH: deepseekPath } }),
+      __test.envConfigPath({
+        env: { CODEWHALE_CONFIG_PATH: codewhalePath, DEEPSEEK_CONFIG_PATH: deepseekPath },
+      }),
       codewhalePath
     );
 
@@ -189,7 +196,10 @@ describe("CodeWhale hook installer", () => {
       const content = read(configPath);
       assert.strictEqual(countHookBlocks(content), HOOK_ENTRIES.length + 1);
       assert.strictEqual(countManagedMarkers(content), HOOK_ENTRIES.length);
-      assert.strictEqual((content.match(/\/old\/clawd\/hooks\/codewhale-hook\.js/g) || []).length, 0);
+      assert.strictEqual(
+        (content.match(/\/old\/clawd\/hooks\/codewhale-hook\.js/g) || []).length,
+        0
+      );
       assert.ok(content.includes('command = "echo user-hook"'));
     }
 
@@ -266,11 +276,18 @@ describe("CodeWhale hook installer", () => {
 
     assert.strictEqual(hookSections.length, 1);
     assert.strictEqual(__test.sectionHasMarker(hookSections[0]), true);
-    assert.strictEqual(sections.find((section) => section.header === "hooks").lines.includes("# managed by clawd-on-desk"), false);
+    assert.strictEqual(
+      sections
+        .find((section) => section.header === "hooks")
+        .lines.includes("# managed by clawd-on-desk"),
+      false
+    );
   });
 
   it("classifies markerless codewhale-hook.js commands as legacy managed hooks", () => {
-    const sections = __test.parseTomlSections(`[hooks]\nenabled = true\n${legacyOrphanBlock("session_start")}\n`);
+    const sections = __test.parseTomlSections(
+      `[hooks]\nenabled = true\n${legacyOrphanBlock("session_start")}\n`
+    );
     const hookSection = sections.find((section) => section.header === "hooks.hooks");
 
     assert.strictEqual(__test.sectionHasMarker(hookSection), false);
@@ -312,14 +329,9 @@ describe("CodeWhale hook installer", () => {
     const configPath = makeTempConfig();
     fs.writeFileSync(
       configPath,
-      [
-        "[hooks]",
-        "enabled = false",
-        "",
-        "[projects.\"/repo\"]",
-        'trust_level = "trusted"',
-        "",
-      ].join("\n"),
+      ["[hooks]", "enabled = false", "", '[projects."/repo"]', 'trust_level = "trusted"', ""].join(
+        "\n"
+      ),
       "utf8"
     );
 

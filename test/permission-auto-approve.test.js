@@ -16,9 +16,7 @@ const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
 const initPermission = require("../src/permission");
-const {
-  classifyPermissionInteraction,
-} = require("../src/permission-automation-policy");
+const { classifyPermissionInteraction } = require("../src/permission-automation-policy");
 const { preparePermissionReminder } = require("../src/permission-reminder");
 const { createSessionAutomationStore } = require("../src/session-automation-store");
 const { createSessionAutomationCoordinator } = require("../src/session-automation-coordinator");
@@ -71,11 +69,13 @@ function makePermEntry(overrides = {}) {
     agentId: "claude-code",
     ...overrides,
   };
-  entry.interaction = overrides.interaction || classifyPermissionInteraction({
-    agentId: entry.agentId,
-    eventKind: entry.isCodexNotify || entry.isKimiNotify ? "passive-notification" : "permission",
-    toolName: entry.toolName,
-  });
+  entry.interaction =
+    overrides.interaction ||
+    classifyPermissionInteraction({
+      agentId: entry.agentId,
+      eventKind: entry.isCodexNotify || entry.isKimiNotify ? "passive-notification" : "permission",
+      toolName: entry.toolName,
+    });
   return entry;
 }
 
@@ -99,7 +99,8 @@ describe("permission automation: showPermissionBubble chokepoint", () => {
       -1,
       "entry should be resolved out of the pending list"
     );
-    void origResolve; void resolved;
+    void origResolve;
+    void resolved;
   });
 
   it("sends an allow decision down the HTTP response (Claude Code branch)", () => {
@@ -169,8 +170,13 @@ describe("permission automation: showPermissionBubble chokepoint", () => {
       writableEnded: false,
       destroyed: false,
       headersSent: false,
-      writeHead() { this.headersSent = true; },
-      end(chunk) { if (chunk !== undefined) captured.body += String(chunk); this.writableEnded = true; },
+      writeHead() {
+        this.headersSent = true;
+      },
+      end(chunk) {
+        if (chunk !== undefined) captured.body += String(chunk);
+        this.writableEnded = true;
+      },
       on() {},
       removeListener() {},
     };
@@ -317,10 +323,7 @@ describe("permission automation: showPermissionBubble chokepoint", () => {
     perm.showPermissionBubble(entry);
     assert.equal(perm.pendingPermissions.includes(entry), false);
     assert.equal(res.captured.statusCode, 200);
-    assert.equal(
-      JSON.parse(res.captured.body).hookSpecificOutput.decision.behavior,
-      "allow"
-    );
+    assert.equal(JSON.parse(res.captured.body).hookSpecificOutput.decision.behavior, "allow");
   });
 
   it("fails safe when an entry reaches the chokepoint without a valid interaction", () => {
@@ -382,11 +385,10 @@ describe("permission automation: unverified session overrides", () => {
   it("does not auto-allow an unverified request that claims a stricter per-session off record", () => {
     const res = makeCapturingRes();
     const { store, coordinator } = withRealSessionAutomation("unattended");
-    store.compareAndSet(
-      { agentId: "claude-code", sessionId: "session-test" },
-      "off",
-      { expectedGrantId: null, nextGrantId: "off-1" }
-    );
+    store.compareAndSet({ agentId: "claude-code", sessionId: "session-test" }, "off", {
+      expectedGrantId: null,
+      nextGrantId: "off-1",
+    });
     const { ctx, modes } = ctxFor(coordinator);
     const perm = initPermission(ctx);
     const entry = makePermEntry({
@@ -406,11 +408,10 @@ describe("permission automation: unverified session overrides", () => {
   it("does not auto-allow an unverified unknown tool capped by an auto-tools record", () => {
     const res = makeCapturingRes();
     const { store, coordinator } = withRealSessionAutomation("unattended");
-    store.compareAndSet(
-      { agentId: "claude-code", sessionId: "session-test" },
-      "auto-tools",
-      { expectedGrantId: null, nextGrantId: "auto-1" }
-    );
+    store.compareAndSet({ agentId: "claude-code", sessionId: "session-test" }, "auto-tools", {
+      expectedGrantId: null,
+      nextGrantId: "auto-1",
+    });
     const { ctx, modes } = ctxFor(coordinator);
     const perm = initPermission(ctx);
     const entry = makePermEntry({
@@ -447,10 +448,7 @@ describe("permission automation: unverified session overrides", () => {
     perm.showPermissionBubble(entry);
     assert.equal(perm.pendingPermissions.includes(entry), false);
     assert.equal(res.captured.statusCode, 200);
-    assert.equal(
-      JSON.parse(res.captured.body).hookSpecificOutput.decision.behavior,
-      "allow"
-    );
+    assert.equal(JSON.parse(res.captured.body).hookSpecificOutput.decision.behavior, "allow");
   });
 
   it("still auto-allows the unverified unknown tool globally without a record", () => {
@@ -473,10 +471,7 @@ describe("permission automation: unverified session overrides", () => {
     perm.showPermissionBubble(entry);
     assert.equal(perm.pendingPermissions.includes(entry), false);
     assert.equal(res.captured.statusCode, 200);
-    assert.equal(
-      JSON.parse(res.captured.body).hookSpecificOutput.decision.behavior,
-      "allow"
-    );
+    assert.equal(JSON.parse(res.captured.body).hookSpecificOutput.decision.behavior, "allow");
   });
 });
 
@@ -505,7 +500,10 @@ function makeCapturingRes() {
       if (chunk !== undefined) captured.body += String(chunk);
       this.writableEnded = true;
     },
-    destroy() { captured.destroyCalls++; this.destroyed = true; },
+    destroy() {
+      captured.destroyCalls++;
+      this.destroyed = true;
+    },
     on() {},
     removeListener() {},
   };
@@ -598,9 +596,12 @@ describe("unattended: per-agent allow wire formats", () => {
       const server = http.createServer();
       server.on("request", (req, res) => {
         let body = "";
-        req.on("data", (ch) => { body += ch; });
+        req.on("data", (ch) => {
+          body += ch;
+        });
         req.on("end", () => {
-          res.writeHead(200); res.end("{}");
+          res.writeHead(200);
+          res.end("{}");
           server.close();
           resolve({ body: JSON.parse(body || "{}"), auth: req.headers.authorization });
         });
@@ -650,23 +651,30 @@ describe("permission automation: Codex Auto claim (#1186)", () => {
   });
 
   it("leaves a destructive-reminder hold with Codex", () => {
-    const perm = initPermission(makeCtx({
-      getPermissionAutomationMode: () => "auto-tools",
-      isDestructiveReminderEnabled: () => true,
-    }));
+    const perm = initPermission(
+      makeCtx({
+        getPermissionAutomationMode: () => "auto-tools",
+        isDestructiveReminderEnabled: () => true,
+      })
+    );
     const toolInput = { command: "rm -rf /" };
     const entry = codexEntry({ toolInput, ...preparePermissionReminder("Bash", toolInput) });
     assert.equal(perm.wouldAutoAllowPermission(entry), false);
   });
 
   it("leaves session overrides and interactive subagents with Codex", () => {
-    const override = initPermission(makeCtx({
-      getPermissionAutomationMode: () => "auto-tools",
-      hasSessionAutomationOverride: () => true,
-    }));
+    const override = initPermission(
+      makeCtx({
+        getPermissionAutomationMode: () => "auto-tools",
+        hasSessionAutomationOverride: () => true,
+      })
+    );
     assert.equal(override.wouldAutoAllowPermission(codexEntry()), false);
     const perm = initPermission(makeCtx({ getPermissionAutomationMode: () => "auto-tools" }));
-    assert.equal(perm.wouldAutoAllowPermission(codexEntry({ codexInteractiveSubagent: true })), false);
+    assert.equal(
+      perm.wouldAutoAllowPermission(codexEntry({ codexInteractiveSubagent: true })),
+      false
+    );
   });
 
   it("returns a claimed request to Codex instead of opening a bubble", () => {

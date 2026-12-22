@@ -37,7 +37,7 @@ function makeExecFile(result) {
     fn.calls.push({ bin, args, options });
     const value = typeof result === "function" ? result(bin, args, fn.calls) : result;
     if (value && value.throwSync) throw value.throwSync;
-    setImmediate(() => done(value && value.error || null, value && value.stdout || ""));
+    setImmediate(() => done((value && value.error) || null, (value && value.stdout) || ""));
   };
   fn.calls = [];
   return fn;
@@ -67,11 +67,10 @@ function makeFs(files, stats = {}, readFailures = {}) {
   return fsApi;
 }
 
-function codeBuddyFiles(bundlePath, {
-  protocol = "codebuddycn",
-  applicationName = "CodeBuddy",
-  route = "x/conversation/open/y",
-} = {}) {
+function codeBuddyFiles(
+  bundlePath,
+  { protocol = "codebuddycn", applicationName = "CodeBuddy", route = "x/conversation/open/y" } = {}
+) {
   const appRoot = `${bundlePath}/Contents/Resources/app`;
   return {
     [`${appRoot}/product.json`]: JSON.stringify({ urlProtocol: protocol, applicationName }),
@@ -91,15 +90,22 @@ function psLine(processId, image) {
   return `${processId} ${image}`;
 }
 
-function winCodeBuddyFiles(appDir, {
-  protocol = "codebuddycn",
-  nameShort = "CodeBuddy CN",
-  applicationName = "buddycn",
-  route = "x/conversation/open/y",
-} = {}) {
+function winCodeBuddyFiles(
+  appDir,
+  {
+    protocol = "codebuddycn",
+    nameShort = "CodeBuddy CN",
+    applicationName = "buddycn",
+    route = "x/conversation/open/y",
+  } = {}
+) {
   const appRoot = `${appDir}\\resources\\app`;
   return {
-    [`${appRoot}\\product.json`]: JSON.stringify({ urlProtocol: protocol, nameShort, applicationName }),
+    [`${appRoot}\\product.json`]: JSON.stringify({
+      urlProtocol: protocol,
+      nameShort,
+      applicationName,
+    }),
     [`${appRoot}\\out\\main.js`]: route,
   };
 }
@@ -121,17 +127,24 @@ function winProcessLine(processId, image) {
 function alwaysCodeBuddyWindowsFs() {
   return {
     promises: {
-      readFile: async (filePath) => String(filePath).endsWith("product.json")
-        ? JSON.stringify({ urlProtocol: "codebuddycn", nameShort: "CodeBuddy CN", applicationName: "buddycn" })
-        : "x/conversation/open/y",
+      readFile: async (filePath) =>
+        String(filePath).endsWith("product.json")
+          ? JSON.stringify({
+              urlProtocol: "codebuddycn",
+              nameShort: "CodeBuddy CN",
+              applicationName: "buddycn",
+            })
+          : "x/conversation/open/y",
       stat: async () => ({ mtimeMs: 1 }),
     },
   };
 }
 
 function harnessImageFor(appDir) {
-  return `${appDir}\\resources\\app\\extensions\\genie\\harness\\node_modules`
-    + "\\@tencent-ai\\agent-harness-win32-x64\\bin\\agent-harness.exe";
+  return (
+    `${appDir}\\resources\\app\\extensions\\genie\\harness\\node_modules` +
+    "\\@tencent-ai\\agent-harness-win32-x64\\bin\\agent-harness.exe"
+  );
 }
 
 describe("PR #1386 follow-up: CodeBuddy hook titles", () => {
@@ -170,13 +183,20 @@ describe("PR #1386 follow-up: CodeBuddy hook titles", () => {
 
   it("marks a prompt fallback when the native title only contains control characters", () => {
     assert.deepEqual(
-      resolveSessionTitle({ session_title: "\u0000\u0001", prompt: "real prompt" }, "UserPromptSubmit"),
+      resolveSessionTitle(
+        { session_title: "\u0000\u0001", prompt: "real prompt" },
+        "UserPromptSubmit"
+      ),
       { title: "real prompt", fromPrompt: true }
     );
-    const body = attachSessionMetadata("UserPromptSubmit", {
-      session_title: "\u0000\u0001",
-      prompt: "real prompt",
-    }, {});
+    const body = attachSessionMetadata(
+      "UserPromptSubmit",
+      {
+        session_title: "\u0000\u0001",
+        prompt: "real prompt",
+      },
+      {}
+    );
     assert.equal(body.session_title, "real prompt");
     assert.equal(body.session_title_from_prompt, true);
   });
@@ -184,11 +204,15 @@ describe("PR #1386 follow-up: CodeBuddy hook titles", () => {
 
 describe("PR #1386 follow-up: CodeBuddy hook metadata", () => {
   it("forwards the IDE client, prompt title and transcript path", () => {
-    const body = attachSessionMetadata("UserPromptSubmit", {
-      prompt: "分辨率分别是？",
-      transcript_path: "/Users/me/.codebuddy/projects/p/s.jsonl",
-      client: "CodeBuddyIDE",
-    }, {});
+    const body = attachSessionMetadata(
+      "UserPromptSubmit",
+      {
+        prompt: "分辨率分别是？",
+        transcript_path: "/Users/me/.codebuddy/projects/p/s.jsonl",
+        client: "CodeBuddyIDE",
+      },
+      {}
+    );
     assert.deepEqual(body, {
       codebuddy_client: "CodeBuddyIDE",
       session_title: "分辨率分别是？",
@@ -198,25 +222,38 @@ describe("PR #1386 follow-up: CodeBuddy hook metadata", () => {
   });
 
   it("keeps a native title formal and omits metadata from non-prompt events", () => {
-    assert.deepEqual(attachSessionMetadata("UserPromptSubmit", {
-      session_title: "正式标题", prompt: "ignored", client: "CLI",
-    }, {}), {
-      codebuddy_client: "CLI",
-      session_title: "正式标题",
-      session_title_from_prompt: false,
-    });
+    assert.deepEqual(
+      attachSessionMetadata(
+        "UserPromptSubmit",
+        {
+          session_title: "正式标题",
+          prompt: "ignored",
+          client: "CLI",
+        },
+        {}
+      ),
+      {
+        codebuddy_client: "CLI",
+        session_title: "正式标题",
+        session_title_from_prompt: false,
+      }
+    );
     assert.deepEqual(attachSessionMetadata("Stop", { client: "CLI" }, {}), {
       codebuddy_client: "CLI",
     });
   });
 
   it("never writes the retired app bundle or URL scheme fields", () => {
-    const body = attachSessionMetadata("UserPromptSubmit", {
-      prompt: "hello",
-      client: "CodeBuddyIDE",
-      codebuddy_url_scheme: "codebuddycn",
-      codebuddy_app_bundle: "/Applications/CodeBuddy CN.app",
-    }, {});
+    const body = attachSessionMetadata(
+      "UserPromptSubmit",
+      {
+        prompt: "hello",
+        client: "CodeBuddyIDE",
+        codebuddy_url_scheme: "codebuddycn",
+        codebuddy_app_bundle: "/Applications/CodeBuddy CN.app",
+      },
+      {}
+    );
     assert.equal(Object.hasOwn(body, "codebuddy_url_scheme"), false);
     assert.equal(Object.hasOwn(body, "codebuddy_app_bundle"), false);
   });
@@ -253,36 +290,37 @@ describe("PR #1386 follow-up: CodeBuddy focus target routing", () => {
 
   it("does not use the app target for WSL, headless or PID-less sessions", () => {
     for (const osPlatform of ["darwin", "win32"]) {
-      assert.equal(getSessionFocusTarget(
-        { ...base, wslDistro: "Ubuntu", sourcePid: null },
-        { osPlatform }
-      ).canFocus, false);
-      assert.notEqual(getSessionFocusTarget(
-        { ...base, wslDistro: "Ubuntu" },
-        { osPlatform }
-      ).type, "codebuddy-ide");
-      assert.notEqual(getSessionFocusTarget(
-        { ...base, platform: "wsl" },
-        { osPlatform }
-      ).type, "codebuddy-ide");
-      assert.notEqual(getSessionFocusTarget(
-        { ...base, headless: true },
-        { osPlatform }
-      ).type, "codebuddy-ide");
-      assert.notEqual(getSessionFocusTarget(
-        { ...base, sourcePid: null },
-        { osPlatform }
-      ).type, "codebuddy-ide");
+      assert.equal(
+        getSessionFocusTarget({ ...base, wslDistro: "Ubuntu", sourcePid: null }, { osPlatform })
+          .canFocus,
+        false
+      );
+      assert.notEqual(
+        getSessionFocusTarget({ ...base, wslDistro: "Ubuntu" }, { osPlatform }).type,
+        "codebuddy-ide"
+      );
+      assert.notEqual(
+        getSessionFocusTarget({ ...base, platform: "wsl" }, { osPlatform }).type,
+        "codebuddy-ide"
+      );
+      assert.notEqual(
+        getSessionFocusTarget({ ...base, headless: true }, { osPlatform }).type,
+        "codebuddy-ide"
+      );
+      assert.notEqual(
+        getSessionFocusTarget({ ...base, sourcePid: null }, { osPlatform }).type,
+        "codebuddy-ide"
+      );
     }
   });
 
   it("keeps CLI and client-less sessions on the terminal path", () => {
     const { codebuddyClient, ...withoutClient } = base;
     for (const osPlatform of ["darwin", "win32"]) {
-      assert.equal(getSessionFocusTarget(
-        { ...base, codebuddyClient: "CLI" },
-        { osPlatform }
-      ).type, "terminal");
+      assert.equal(
+        getSessionFocusTarget({ ...base, codebuddyClient: "CLI" }, { osPlatform }).type,
+        "terminal"
+      );
       assert.equal(getSessionFocusTarget(withoutClient, { osPlatform }).type, "terminal");
     }
   });
@@ -320,7 +358,12 @@ describe("PR #1386 follow-up: CodeBuddy focus target routing", () => {
 
 describe("PR #1386 follow-up: CodeBuddy direct send", () => {
   it("keeps IDE sessions on manual paste on every platform", () => {
-    const entry = { id: "cb", agentId: "codebuddy", codebuddyClient: "CodeBuddyIDE", sourcePid: 731 };
+    const entry = {
+      id: "cb",
+      agentId: "codebuddy",
+      codebuddyClient: "CodeBuddyIDE",
+      sourcePid: 731,
+    };
     for (const osPlatform of ["darwin", "win32", "linux"]) {
       assert.deepEqual(getDirectSendFocusTarget(entry, { osPlatform }), {
         canFocus: false,
@@ -332,10 +375,13 @@ describe("PR #1386 follow-up: CodeBuddy direct send", () => {
   });
 
   it("keeps CLI sessions on the terminal delivery path", () => {
-    assert.equal(getDirectSendFocusTarget(
-      { id: "cb", agentId: "codebuddy", codebuddyClient: "CLI", sourcePid: 731 },
-      { osPlatform: "darwin" }
-    ).type, "terminal");
+    assert.equal(
+      getDirectSendFocusTarget(
+        { id: "cb", agentId: "codebuddy", codebuddyClient: "CLI", sourcePid: 731 },
+        { osPlatform: "darwin" }
+      ).type,
+      "terminal"
+    );
   });
 });
 
@@ -376,17 +422,23 @@ describe("PR #1386 follow-up: CodeBuddy app lookup", () => {
       execFile: makeExecFile({
         stdout: [
           psLine(200, `${stableBundle}/Contents/MacOS/CodeBuddy CN`),
-          psLine(100, `${insidersBundle}/Contents/Frameworks/CodeBuddy Helper.app/Contents/MacOS/CodeBuddy Helper`),
+          psLine(
+            100,
+            `${insidersBundle}/Contents/Frameworks/CodeBuddy Helper.app/Contents/MacOS/CodeBuddy Helper`
+          ),
           "",
         ].join("\n"),
       }),
-      fs: makeFs({
-        ...codeBuddyFiles(insidersBundle),
-        ...codeBuddyFiles(stableBundle),
-      }, {
-        ...codeBuddyStats(insidersBundle, 10),
-        ...codeBuddyStats(stableBundle, 20),
-      }),
+      fs: makeFs(
+        {
+          ...codeBuddyFiles(insidersBundle),
+          ...codeBuddyFiles(stableBundle),
+        },
+        {
+          ...codeBuddyStats(insidersBundle, 10),
+          ...codeBuddyStats(stableBundle, 20),
+        }
+      ),
     });
     assert.deepEqual(result, { bundlePath: insidersBundle, urlScheme: "codebuddycn" });
   });
@@ -397,10 +449,13 @@ describe("PR #1386 follow-up: CodeBuddy app lookup", () => {
       execFile: makeExecFile({
         stdout: `${psLine(400, `${otherBundle}/Contents/MacOS/Other`)}\n`,
       }),
-      fs: makeFs(codeBuddyFiles(otherBundle, {
-        protocol: "other",
-        applicationName: "Other",
-      }), codeBuddyStats(otherBundle)),
+      fs: makeFs(
+        codeBuddyFiles(otherBundle, {
+          protocol: "other",
+          applicationName: "Other",
+        }),
+        codeBuddyStats(otherBundle)
+      ),
     });
     assert.equal(result, null);
   });
@@ -427,31 +482,43 @@ describe("PR #1386 follow-up: CodeBuddy app lookup", () => {
   });
 
   it("returns null without output or candidates", async () => {
-    assert.equal(await findCodeBuddyMacApp([100], {
-      execFile: makeExecFile({ stdout: "" }),
-      fs: makeFs({}),
-    }), null);
-    assert.equal(await findCodeBuddyMacApp([], {
-      execFile: makeExecFile({ stdout: "" }),
-      fs: makeFs({}),
-    }), null);
+    assert.equal(
+      await findCodeBuddyMacApp([100], {
+        execFile: makeExecFile({ stdout: "" }),
+        fs: makeFs({}),
+      }),
+      null
+    );
+    assert.equal(
+      await findCodeBuddyMacApp([], {
+        execFile: makeExecFile({ stdout: "" }),
+        fs: makeFs({}),
+      }),
+      null
+    );
   });
 
   it("reports a scheme only for builds with a valid protocol and the route", async () => {
     const withRoute = await findCodeBuddyMacApp([100], {
-      execFile: makeExecFile({ stdout: `${psLine(100, `${bundlePath}/Contents/MacOS/CodeBuddy CN`)}\n` }),
+      execFile: makeExecFile({
+        stdout: `${psLine(100, `${bundlePath}/Contents/MacOS/CodeBuddy CN`)}\n`,
+      }),
       fs: makeFs(codeBuddyFiles(bundlePath), codeBuddyStats(bundlePath)),
     });
     assert.equal(withRoute.urlScheme, "codebuddycn");
 
     const withoutRoute = await findCodeBuddyMacApp([100], {
-      execFile: makeExecFile({ stdout: `${psLine(100, `${bundlePath}/Contents/MacOS/CodeBuddy CN`)}\n` }),
+      execFile: makeExecFile({
+        stdout: `${psLine(100, `${bundlePath}/Contents/MacOS/CodeBuddy CN`)}\n`,
+      }),
       fs: makeFs(codeBuddyFiles(bundlePath, { route: "no route" }), codeBuddyStats(bundlePath, 2)),
     });
     assert.equal(withoutRoute.urlScheme, null);
 
     const invalidProtocol = await findCodeBuddyMacApp([100], {
-      execFile: makeExecFile({ stdout: `${psLine(100, `${bundlePath}/Contents/MacOS/CodeBuddy CN`)}\n` }),
+      execFile: makeExecFile({
+        stdout: `${psLine(100, `${bundlePath}/Contents/MacOS/CodeBuddy CN`)}\n`,
+      }),
       fs: makeFs(codeBuddyFiles(bundlePath, { protocol: "1bad:" }), codeBuddyStats(bundlePath, 3)),
     });
     assert.equal(invalidProtocol.urlScheme, null);
@@ -506,12 +573,18 @@ describe("PR #1386 follow-up: CodeBuddy app lookup", () => {
     });
     const productPath = `${protocolBundle}/Contents/Resources/app/product.json`;
 
-    assert.equal((await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme, "codebuddycn");
+    assert.equal(
+      (await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme,
+      "codebuddycn"
+    );
     files[productPath] = JSON.stringify({
       urlProtocol: "codebuddycn2",
       applicationName: "CodeBuddy",
     });
-    assert.equal((await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme, "codebuddycn2");
+    assert.equal(
+      (await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme,
+      "codebuddycn2"
+    );
   });
 
   it("retries after a temporary main.js read failure", async () => {
@@ -525,7 +598,10 @@ describe("PR #1386 follow-up: CodeBuddy app lookup", () => {
     });
 
     assert.equal((await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme, null);
-    assert.equal((await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme, "codebuddycn");
+    assert.equal(
+      (await findCodeBuddyMacApp([100], { execFile, fs: fsApi })).urlScheme,
+      "codebuddycn"
+    );
   });
 
   it("does not let a late concurrent failure replace a successful route", async () => {
@@ -536,7 +612,9 @@ describe("PR #1386 follow-up: CodeBuddy app lookup", () => {
     const mainPath = `${concurrentBundle}/Contents/Resources/app/out/main.js`;
     let productReads = 0;
     let releaseProduct;
-    const productGate = new Promise((resolve) => { releaseProduct = resolve; });
+    const productGate = new Promise((resolve) => {
+      releaseProduct = resolve;
+    });
     let mainReads = 0;
     const fsApi = {
       promises: {
@@ -584,11 +662,14 @@ describe("CodeBuddy Windows app lookup", () => {
     const execFile = makeExecFile({ stdout: `${winProcessLine(45684, insidersExe)}\r\n` });
     const result = await findCodeBuddyWindowsApp([14172, 45684], {
       execFile,
-      fs: makeFs(winCodeBuddyFiles(insidersDir, {
-        protocol: "codebuddycn-insiders",
-        nameShort: "CodeBuddy CN Insiders",
-        applicationName: "buddycn-insiders",
-      }), winCodeBuddyStats(insidersDir)),
+      fs: makeFs(
+        winCodeBuddyFiles(insidersDir, {
+          protocol: "codebuddycn-insiders",
+          nameShort: "CodeBuddy CN Insiders",
+          applicationName: "buddycn-insiders",
+        }),
+        winCodeBuddyStats(insidersDir)
+      ),
     });
     assert.deepEqual(result, { bundlePath: insidersDir, urlScheme: "codebuddycn-insiders" });
     assert.equal(execFile.calls.length, 1);
@@ -609,13 +690,16 @@ describe("CodeBuddy Windows app lookup", () => {
           "",
         ].join("\r\n"),
       }),
-      fs: makeFs({
-        ...winCodeBuddyFiles(stableDir),
-        ...winCodeBuddyFiles(insidersDir, { protocol: "codebuddycn-insiders" }),
-      }, {
-        ...winCodeBuddyStats(stableDir, 10),
-        ...winCodeBuddyStats(insidersDir, 20),
-      }),
+      fs: makeFs(
+        {
+          ...winCodeBuddyFiles(stableDir),
+          ...winCodeBuddyFiles(insidersDir, { protocol: "codebuddycn-insiders" }),
+        },
+        {
+          ...winCodeBuddyStats(stableDir, 10),
+          ...winCodeBuddyStats(insidersDir, 20),
+        }
+      ),
     });
     assert.deepEqual(result, { bundlePath: insidersDir, urlScheme: "codebuddycn-insiders" });
   });
@@ -623,7 +707,10 @@ describe("CodeBuddy Windows app lookup", () => {
   it("matches by product.json even though applicationName omits CodeBuddy", async () => {
     const result = await findCodeBuddyWindowsApp([38060], {
       execFile: makeExecFile({ stdout: `${winProcessLine(38060, stableExe)}\n` }),
-      fs: makeFs(winCodeBuddyFiles(stableDir, { applicationName: "buddycn" }), winCodeBuddyStats(stableDir)),
+      fs: makeFs(
+        winCodeBuddyFiles(stableDir, { applicationName: "buddycn" }),
+        winCodeBuddyStats(stableDir)
+      ),
     });
     assert.deepEqual(result, { bundlePath: stableDir, urlScheme: "codebuddycn" });
   });
@@ -648,7 +735,9 @@ describe("CodeBuddy Windows app lookup", () => {
   it("reports no scheme for a build without the conversation route", async () => {
     const legacyDir = "C:\\Program Files\\CodeBuddy CN";
     const result = await findCodeBuddyWindowsApp([7], {
-      execFile: makeExecFile({ stdout: `${winProcessLine(7, `${legacyDir}\\CodeBuddy CN.exe`)}\n` }),
+      execFile: makeExecFile({
+        stdout: `${winProcessLine(7, `${legacyDir}\\CodeBuddy CN.exe`)}\n`,
+      }),
       fs: makeFs(winCodeBuddyFiles(legacyDir, { route: "no route" }), winCodeBuddyStats(legacyDir)),
     });
     assert.deepEqual(result, { bundlePath: legacyDir, urlScheme: null });
@@ -753,13 +842,16 @@ describe("CodeBuddy Windows app lookup", () => {
     const suffixDir = `${root}\\resources\\app\\extensions\\x`;
     const suffixed = await findCodeBuddyWindowsApp([8], {
       readImagePath: () => `${suffixDir}\\agent-harness.exe.helper.exe`,
-      fs: makeFs({
-        ...files,
-        ...winCodeBuddyFiles(suffixDir),
-      }, {
-        ...stats,
-        ...winCodeBuddyStats(suffixDir, 30),
-      }),
+      fs: makeFs(
+        {
+          ...files,
+          ...winCodeBuddyFiles(suffixDir),
+        },
+        {
+          ...stats,
+          ...winCodeBuddyStats(suffixDir, 30),
+        }
+      ),
     });
     assert.deepEqual(suffixed, { bundlePath: suffixDir, urlScheme: "codebuddycn" });
   });
@@ -784,13 +876,16 @@ describe("CodeBuddy Windows app lookup", () => {
     const appBinDir = `${root}\\resources\\app\\bin`;
     const underApp = await findCodeBuddyWindowsApp([8], {
       readImagePath: () => `${appBinDir}\\agent-harness.exe`,
-      fs: makeFs({
-        ...files,
-        ...winCodeBuddyFiles(appBinDir),
-      }, {
-        ...stats,
-        ...winCodeBuddyStats(appBinDir, 30),
-      }),
+      fs: makeFs(
+        {
+          ...files,
+          ...winCodeBuddyFiles(appBinDir),
+        },
+        {
+          ...stats,
+          ...winCodeBuddyStats(appBinDir, 30),
+        }
+      ),
     });
     assert.deepEqual(underApp, { bundlePath: appBinDir, urlScheme: "codebuddycn" });
   });
@@ -802,20 +897,35 @@ describe("CodeBuddy Windows app lookup", () => {
     assert.equal(execFile.calls.length, 0, "no process query without a valid PID");
     assert.equal(await findCodeBuddyWindowsApp([5], { execFile, fs: makeFs({}) }), null);
     const otherDir = "C:\\Apps\\Other";
-    assert.equal(await findCodeBuddyWindowsApp([6], {
-      execFile: makeExecFile({ stdout: `${winProcessLine(6, `${otherDir}\\Other.exe`)}\n` }),
-      fs: makeFs(winCodeBuddyFiles(otherDir, { protocol: "other", nameShort: "Other", applicationName: "other" }),
-        winCodeBuddyStats(otherDir)),
-    }), null);
+    assert.equal(
+      await findCodeBuddyWindowsApp([6], {
+        execFile: makeExecFile({ stdout: `${winProcessLine(6, `${otherDir}\\Other.exe`)}\n` }),
+        fs: makeFs(
+          winCodeBuddyFiles(otherDir, {
+            protocol: "other",
+            nameShort: "Other",
+            applicationName: "other",
+          }),
+          winCodeBuddyStats(otherDir)
+        ),
+      }),
+      null
+    );
   });
 
   it("survives a process query that throws or fails", async () => {
-    assert.equal(await findCodeBuddyWindowsApp([5], {
-      execFile: makeExecFile({ throwSync: new Error("spawn failed") }),
-      fs: makeFs({}),
-    }), null);
+    assert.equal(
+      await findCodeBuddyWindowsApp([5], {
+        execFile: makeExecFile({ throwSync: new Error("spawn failed") }),
+        fs: makeFs({}),
+      }),
+      null
+    );
     const result = await findCodeBuddyWindowsApp([38060], {
-      execFile: makeExecFile({ error: new Error("one pid gone"), stdout: `${winProcessLine(38060, stableExe)}\n` }),
+      execFile: makeExecFile({
+        error: new Error("one pid gone"),
+        stdout: `${winProcessLine(38060, stableExe)}\n`,
+      }),
       fs: makeFs(winCodeBuddyFiles(stableDir), winCodeBuddyStats(stableDir)),
     });
     assert.equal(result.bundlePath, stableDir);
@@ -831,13 +941,16 @@ describe("CodeBuddy Windows app lookup", () => {
         if (processId === 10) throw new Error("access denied");
         return processId === 45684 ? insidersExe : stableExe;
       },
-      fs: makeFs({
-        ...winCodeBuddyFiles(stableDir),
-        ...winCodeBuddyFiles(insidersDir, { protocol: "codebuddycn-insiders" }),
-      }, {
-        ...winCodeBuddyStats(stableDir, 30),
-        ...winCodeBuddyStats(insidersDir, 40),
-      }),
+      fs: makeFs(
+        {
+          ...winCodeBuddyFiles(stableDir),
+          ...winCodeBuddyFiles(insidersDir, { protocol: "codebuddycn-insiders" }),
+        },
+        {
+          ...winCodeBuddyStats(stableDir, 30),
+          ...winCodeBuddyStats(insidersDir, 40),
+        }
+      ),
     });
     assert.deepEqual(result, { bundlePath: insidersDir, urlScheme: "codebuddycn-insiders" });
     assert.deepEqual(asked, [10, 45684, 38060]);
@@ -867,14 +980,21 @@ describe("CodeBuddy Windows app lookup", () => {
                 return true;
               };
             }
-            return (handle) => { calls.push(["close", handle.processId]); return true; };
+            return (handle) => {
+              calls.push(["close", handle.processId]);
+              return true;
+            };
           },
         };
       },
     };
     const reader = createWindowsImagePathReader({ koffi: fakeKoffi });
     assert.equal(reader(7), image);
-    assert.deepEqual(calls.slice(0, 3), [["open", 0x1000, false, 7], ["query", 7], ["close", 7]]);
+    assert.deepEqual(calls.slice(0, 3), [
+      ["open", 0x1000, false, 7],
+      ["query", 7],
+      ["close", 7],
+    ]);
     assert.equal(reader(404), null, "an unopenable process yields null");
     assert.equal(reader(500), null, "an FFI exception yields null");
     assert.deepEqual(calls.at(-1), ["close", 500], "the handle is closed after an FFI exception");
@@ -883,7 +1003,16 @@ describe("CodeBuddy Windows app lookup", () => {
   });
 
   it("returns no reader when the FFI cannot be loaded", () => {
-    assert.equal(createWindowsImagePathReader({ koffi: { load: () => { throw new Error("no koffi"); } } }), null);
+    assert.equal(
+      createWindowsImagePathReader({
+        koffi: {
+          load: () => {
+            throw new Error("no koffi");
+          },
+        },
+      }),
+      null
+    );
   });
 });
 
@@ -1026,7 +1155,9 @@ describe("PR #1407 follow-up: CodeBuddy macOS focus end to end", () => {
       findApp: (pids) => findCodeBuddyMacApp(pids, { execFile, fs: makeFs(files, stats) }),
     });
     await result;
-    assert.deepEqual(external, ["codebuddycn-insiders://codebuddy-ide/conversation/open?id=abc-123"]);
+    assert.deepEqual(external, [
+      "codebuddycn-insiders://codebuddy-ide/conversation/open?id=abc-123",
+    ]);
     assert.equal(terminals.length, 0);
   });
 });
@@ -1036,7 +1167,10 @@ describe("PR #1407 follow-up: CodeBuddy Windows focus wiring", () => {
     const script = path.join(__dirname, "helpers", "codebuddy-windows-focus-wiring.js");
     const stdout = execFileSync(process.execPath, [script], { encoding: "utf8", timeout: 60_000 });
     const parsed = JSON.parse(stdout);
-    assert.deepEqual(parsed.result, { bundlePath: "C:\\Apps\\CodeBuddy CN", urlScheme: "codebuddycn" });
+    assert.deepEqual(parsed.result, {
+      bundlePath: "C:\\Apps\\CodeBuddy CN",
+      urlScheme: "codebuddycn",
+    });
     assert.equal(parsed.execCalls, 0, "the in-process reader must replace the Get-Process spawn");
     assert.deepEqual(parsed.closeCalls, [4242], "the Win32 handle must be closed");
   });
@@ -1053,9 +1187,10 @@ describe("PR #1386 follow-up: CodeBuddy app activation", () => {
       submitted: true,
       reason: "codebuddy-app-activation-submitted",
     });
-    assert.deepEqual(execFile.calls.map((call) => [call.bin, call.args]), [
-      ["/usr/bin/open", [bundlePath]],
-    ]);
+    assert.deepEqual(
+      execFile.calls.map((call) => [call.bin, call.args]),
+      [["/usr/bin/open", [bundlePath]]]
+    );
   });
 
   it("reports a failed submission", async () => {
@@ -1101,19 +1236,21 @@ function runCodeBuddyTarget(overrides = {}) {
           : { bundlePath: "/Applications/CodeBuddy CN.app", urlScheme: "codebuddycn" }
       );
     },
-    ...(overrides.withoutOpenApp ? {} : {
-      openApp(bundlePath) {
-        calls.open.push(bundlePath);
-        if (overrides.openApp) return overrides.openApp(bundlePath);
-        return Promise.resolve(
-          overrides.openResult || {
-            confirmed: false,
-            submitted: true,
-            reason: "codebuddy-app-activation-submitted",
-          }
-        );
-      },
-    }),
+    ...(overrides.withoutOpenApp
+      ? {}
+      : {
+          openApp(bundlePath) {
+            calls.open.push(bundlePath);
+            if (overrides.openApp) return overrides.openApp(bundlePath);
+            return Promise.resolve(
+              overrides.openResult || {
+                confirmed: false,
+                submitted: true,
+                reason: "codebuddy-app-activation-submitted",
+              }
+            );
+          },
+        }),
   });
   return { calls, result };
 }
@@ -1122,24 +1259,28 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
   it("requests the conversation deep link when the verified build supports it", async () => {
     const { calls, result } = runCodeBuddyTarget();
     await result;
-    assert.deepEqual(calls.external, [
-      "codebuddycn://codebuddy-ide/conversation/open?id=abc-123",
-    ]);
+    assert.deepEqual(calls.external, ["codebuddycn://codebuddy-ide/conversation/open?id=abc-123"]);
     assert.equal(calls.open.length, 0);
     assert.equal(calls.terminal.length, 0);
-    assert.ok(calls.logs.some((line) => line.includes("branch=codebuddy-conversation reason=opened")));
+    assert.ok(
+      calls.logs.some((line) => line.includes("branch=codebuddy-conversation reason=opened"))
+    );
   });
 
   it("falls back to app activation when the deep link rejects or throws synchronously", async () => {
     for (const openExternal of [
       () => Promise.reject(new Error("no handler")),
-      () => { throw new Error("no handler"); },
+      () => {
+        throw new Error("no handler");
+      },
     ]) {
       const { calls, result } = runCodeBuddyTarget({ openExternal });
       await result;
       assert.equal(calls.open.length, 1);
       assert.equal(calls.terminal.length, 0);
-      assert.ok(calls.logs.some((line) => line.includes("branch=codebuddy-conversation reason=open-failed")));
+      assert.ok(
+        calls.logs.some((line) => line.includes("branch=codebuddy-conversation reason=open-failed"))
+      );
       assert.ok(calls.logs.some((line) => line.includes("branch=codebuddy-app")));
     }
   });
@@ -1167,9 +1308,16 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
 
   it("falls back to the terminal when app activation is not submitted", async () => {
     for (const openApp of [
-      () => Promise.resolve({ confirmed: false, submitted: false, reason: "codebuddy-app-activation-failed" }),
+      () =>
+        Promise.resolve({
+          confirmed: false,
+          submitted: false,
+          reason: "codebuddy-app-activation-failed",
+        }),
       () => Promise.reject(new Error("open failed")),
-      () => { throw new Error("open failed"); },
+      () => {
+        throw new Error("open failed");
+      },
     ]) {
       const { calls, result } = runCodeBuddyTarget({
         app: { bundlePath: "/Applications/CodeBuddy CN.app", urlScheme: null },
@@ -1184,7 +1332,11 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
   it("treats submitted:true as success even though confirmed is false", async () => {
     const { calls, result } = runCodeBuddyTarget({
       app: { bundlePath: "/Applications/CodeBuddy CN.app", urlScheme: null },
-      openResult: { confirmed: false, submitted: true, reason: "codebuddy-app-activation-submitted" },
+      openResult: {
+        confirmed: false,
+        submitted: true,
+        reason: "codebuddy-app-activation-submitted",
+      },
     });
     await result;
     assert.equal(calls.terminal.length, 0);
@@ -1196,8 +1348,11 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
     await result;
     assert.equal(calls.open.length, 0);
     assert.equal(calls.terminal.length, 1);
-    assert.ok(calls.logs.some((line) =>
-      line.includes("branch=codebuddy-terminal-fallback reason=codebuddy-app-not-found")));
+    assert.ok(
+      calls.logs.some((line) =>
+        line.includes("branch=codebuddy-terminal-fallback reason=codebuddy-app-not-found")
+      )
+    );
   });
 
   it("uses window focus directly when no app activation is provided (Windows)", async () => {
@@ -1206,8 +1361,13 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
     await noRoute.result;
     assert.equal(noRoute.calls.external.length, 0);
     assert.equal(noRoute.calls.terminal.length, 1);
-    assert.ok(noRoute.calls.logs.some((line) =>
-      line.includes("branch=codebuddy-terminal-fallback reason=codebuddy-app-activation-unavailable")));
+    assert.ok(
+      noRoute.calls.logs.some((line) =>
+        line.includes(
+          "branch=codebuddy-terminal-fallback reason=codebuddy-app-activation-unavailable"
+        )
+      )
+    );
 
     const failedLink = runCodeBuddyTarget({
       withoutOpenApp: true,
@@ -1231,12 +1391,42 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
 
   it("PR #1407 follow-up: queries the agent's ancestors, then source, then the agent", async () => {
     const cases = [
-      { name: "agent in the middle", pidChain: [9, 7, 5, 3], sourcePid: 7, agentPid: 5, expected: [3, 7, 5] },
-      { name: "agent at the chain head", pidChain: [5, 3, 2], sourcePid: 8, agentPid: 5, expected: [3, 2, 8, 5] },
-      { name: "agent at the chain tail", pidChain: [9, 7, 5], sourcePid: 8, agentPid: 5, expected: [8, 5] },
-      { name: "agent absent from the chain", pidChain: [9, 7], sourcePid: 8, agentPid: 5, expected: [8, 5] },
+      {
+        name: "agent in the middle",
+        pidChain: [9, 7, 5, 3],
+        sourcePid: 7,
+        agentPid: 5,
+        expected: [3, 7, 5],
+      },
+      {
+        name: "agent at the chain head",
+        pidChain: [5, 3, 2],
+        sourcePid: 8,
+        agentPid: 5,
+        expected: [3, 2, 8, 5],
+      },
+      {
+        name: "agent at the chain tail",
+        pidChain: [9, 7, 5],
+        sourcePid: 8,
+        agentPid: 5,
+        expected: [8, 5],
+      },
+      {
+        name: "agent absent from the chain",
+        pidChain: [9, 7],
+        sourcePid: 8,
+        agentPid: 5,
+        expected: [8, 5],
+      },
       { name: "no agent", pidChain: [9, 7, 9], sourcePid: 7, expected: [9, 7] },
-      { name: "source equals agent", pidChain: [5, 3], sourcePid: 5, agentPid: 5, expected: [3, 5] },
+      {
+        name: "source equals agent",
+        pidChain: [5, 3],
+        sourcePid: 5,
+        agentPid: 5,
+        expected: [3, 5],
+      },
       { name: "no pids", pidChain: [9, 7], sourcePid: null, agentPid: null, expected: [9, 7] },
     ];
     for (const { name, expected, ...entry } of cases) {
@@ -1296,12 +1486,18 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
       app: { bundlePath: "/Applications/CodeBuddy CN.app", urlScheme: null },
     });
     await withoutChain.result;
-    assert.deepStrictEqual(withoutChain.calls.find[0], [7, 5], "sourcePid must be tried before agentPid");
+    assert.deepStrictEqual(
+      withoutChain.calls.find[0],
+      [7, 5],
+      "sourcePid must be tried before agentPid"
+    );
   });
 
   it("falls back to the terminal when app lookup throws or rejects", async () => {
     for (const findApp of [
-      () => { throw new Error("walk failed"); },
+      () => {
+        throw new Error("walk failed");
+      },
       () => Promise.reject(new Error("walk failed")),
     ]) {
       const { calls, result } = runCodeBuddyTarget({ findApp });
@@ -1315,7 +1511,9 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
     const onUnhandled = (reason) => unhandled.push(reason);
     process.on("unhandledRejection", onUnhandled);
     try {
-      const throwingLog = () => { throw new Error("log write failed"); };
+      const throwingLog = () => {
+        throw new Error("log write failed");
+      };
       const deepLink = runCodeBuddyTarget({ focusLog: throwingLog });
       await deepLink.result;
       assert.equal(deepLink.calls.external.length, 1);
@@ -1343,7 +1541,9 @@ describe("PR #1386 follow-up: CodeBuddy click dispatch", () => {
       });
       await deepLink.result;
       const lookup = runCodeBuddyTarget({
-        findApp: () => { throw new Error("walk\nfailed"); },
+        findApp: () => {
+          throw new Error("walk\nfailed");
+        },
       });
       await lookup.result;
       await new Promise((resolve) => setImmediate(resolve));
@@ -1371,25 +1571,39 @@ describe("PR #1386 follow-up: main CodeBuddy dispatch wiring", () => {
     const openApp = () => Promise.resolve({ submitted: true });
     const focusTerminalSession = () => true;
     const context = {
-      sessions: new Map([["codebuddy:cb", {
-        id: "codebuddy:cb",
-        agentId: "codebuddy",
-        codebuddyClient: "CodeBuddyIDE",
-        sourcePid: 12089,
-        state: "working",
-      }]]),
+      sessions: new Map([
+        [
+          "codebuddy:cb",
+          {
+            id: "codebuddy:cb",
+            agentId: "codebuddy",
+            codebuddyClient: "CodeBuddyIDE",
+            sourcePid: 12089,
+            state: "working",
+          },
+        ],
+      ]),
       process: { platform },
       mergeSessionFocusEntry,
       getSessionFocusTarget,
       focusLog: () => {},
       focusTerminalSession,
-      focusCodeBuddyIdeTarget: (args) => { dispatched.push(args); return Promise.resolve(); },
+      focusCodeBuddyIdeTarget: (args) => {
+        dispatched.push(args);
+        return Promise.resolve();
+      },
       findCodeBuddyMacApp: findApp,
       findCodeBuddyWindowsApp: findWindowsApp,
       openCodeBuddyMacApp: openApp,
-      focusCodexThreadTarget: () => { throw new Error("unexpected codex dispatch"); },
-      focusDshDesktopTarget: () => { throw new Error("unexpected dsh dispatch"); },
-      focusProcessAppWindow: () => { throw new Error("unexpected codex app dispatch"); },
+      focusCodexThreadTarget: () => {
+        throw new Error("unexpected codex dispatch");
+      },
+      focusDshDesktopTarget: () => {
+        throw new Error("unexpected dsh dispatch");
+      },
+      focusProcessAppWindow: () => {
+        throw new Error("unexpected codex app dispatch");
+      },
       publishDshFocus: () => false,
       shell: {},
     };
@@ -1400,7 +1614,8 @@ describe("PR #1386 follow-up: main CodeBuddy dispatch wiring", () => {
   }
 
   it("calls the handoff helper and returns true synchronously", () => {
-    const { returned, dispatched, findApp, openApp, focusTerminalSession } = runMainDispatch("darwin");
+    const { returned, dispatched, findApp, openApp, focusTerminalSession } =
+      runMainDispatch("darwin");
     assert.equal(returned, true);
     assert.equal(dispatched.length, 1);
     assert.equal(dispatched[0].sessionId, "codebuddy:cb");
@@ -1423,7 +1638,9 @@ describe("PR #1386 follow-up: main CodeBuddy dispatch wiring", () => {
 });
 
 class FakeClassList {
-  constructor(element) { this.element = element; }
+  constructor(element) {
+    this.element = element;
+  }
   add(...names) {
     const set = new Set(this.element.className.split(/\s+/).filter(Boolean));
     for (const name of names) set.add(name);
@@ -1432,13 +1649,17 @@ class FakeClassList {
   remove(...names) {
     const drop = new Set(names);
     this.element.className = this.element.className
-      .split(/\s+/).filter((name) => name && !drop.has(name)).join(" ");
+      .split(/\s+/)
+      .filter((name) => name && !drop.has(name))
+      .join(" ");
   }
   toggle(name, force) {
     if (force) this.add(name);
     else this.remove(name);
   }
-  contains(name) { return this.element.className.split(/\s+/).includes(name); }
+  contains(name) {
+    return this.element.className.split(/\s+/).includes(name);
+  }
 }
 
 class FakeElement {
@@ -1453,14 +1674,23 @@ class FakeElement {
     this.disabled = false;
     this.style = {};
   }
-  appendChild(child) { this.children.push(child); return child; }
-  replaceChildren(...children) { this.children = children; }
-  setAttribute(name, value) { this.attributes[name] = String(value); }
+  appendChild(child) {
+    this.children.push(child);
+    return child;
+  }
+  replaceChildren(...children) {
+    this.children = children;
+  }
+  setAttribute(name, value) {
+    this.attributes[name] = String(value);
+  }
   addEventListener(name, listener) {
     if (!this.listeners.has(name)) this.listeners.set(name, []);
     this.listeners.get(name).push(listener);
   }
-  querySelector() { return null; }
+  querySelector() {
+    return null;
+  }
   focus() {}
   select() {}
 }
@@ -1472,8 +1702,9 @@ function descendants(root) {
 }
 
 function byClass(root, className) {
-  return descendants(root).filter((element) =>
-    element.classList && element.classList.contains(className));
+  return descendants(root).filter(
+    (element) => element.classList && element.classList.contains(className)
+  );
 }
 
 async function flush() {
@@ -1483,8 +1714,10 @@ async function flush() {
 
 async function renderDashboardButtons(session) {
   const elements = new Map(
-    ["content", "title", "count", "quickBanner", "quotaSummary"]
-      .map((id) => [id, new FakeElement("div")]),
+    ["content", "title", "count", "quickBanner", "quotaSummary"].map((id) => [
+      id,
+      new FakeElement("div"),
+    ])
   );
   const document = {
     title: "",

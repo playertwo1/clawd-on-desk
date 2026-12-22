@@ -15,10 +15,7 @@ const RENDERER_SRC = fs.readFileSync(
   path.join(__dirname, "..", "src", "bubble-renderer.js"),
   "utf8"
 );
-const PERMISSION_SRC = fs.readFileSync(
-  path.join(__dirname, "..", "src", "permission.js"),
-  "utf8"
-);
+const PERMISSION_SRC = fs.readFileSync(path.join(__dirname, "..", "src", "permission.js"), "utf8");
 
 describe("bubble-renderer MCP labeling (issue #445)", () => {
   it("imports the display-only MCP parser from bubble-format", () => {
@@ -32,10 +29,7 @@ describe("bubble-renderer MCP labeling (issue #445)", () => {
     // Title is gated on BOTH an MCP-shaped name AND Codex provenance, so a
     // non-Codex MCP tool keeps the generic title and non-MCP Codex tools are
     // untouched.
-    assert.match(
-      RENDERER_SRC,
-      /else if \(mcp && data\.isCodex\) titleKey = "codexToolApproval";/
-    );
+    assert.match(RENDERER_SRC, /else if \(mcp && data\.isCodex\) titleKey = "codexToolApproval";/);
     // Default remains the generic permission title; plan review still wins.
     assert.match(RENDERER_SRC, /let titleKey = "permissionRequest";/);
     assert.match(RENDERER_SRC, /if \(isPlanReview\) titleKey = "planReview";/);
@@ -44,7 +38,7 @@ describe("bubble-renderer MCP labeling (issue #445)", () => {
   it("shows the friendly server · tool pill for MCP, raw name otherwise", () => {
     assert.match(
       RENDERER_SRC,
-      /toolPillText\.textContent = mcp \? mcp\.display : \(data\.toolName \|\| "Unknown"\);/
+      /toolPillText\.textContent = mcp \? mcp\.display : \(?data\.toolName \|\| "Unknown"\)?;/
     );
   });
 
@@ -64,8 +58,11 @@ describe("bubble-renderer MCP labeling (issue #445)", () => {
   it("defines the new title key in every supported language", () => {
     // Mirrors test/i18n.test.js parity, scoped to the key this change adds.
     const count = (RENDERER_SRC.match(/codexToolApproval:/g) || []).length;
-    assert.strictEqual(count, SUPPORTED_LANGS.length,
-      `expected codexToolApproval in all ${SUPPORTED_LANGS.length} supported locales`);
+    assert.strictEqual(
+      count,
+      SUPPORTED_LANGS.length,
+      `expected codexToolApproval in all ${SUPPORTED_LANGS.length} supported locales`
+    );
   });
 });
 

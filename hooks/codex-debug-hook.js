@@ -22,7 +22,9 @@ function readStdin() {
       resolve(data);
     };
     process.stdin.setEncoding("utf8");
-    process.stdin.on("data", (chunk) => { data += chunk; });
+    process.stdin.on("data", (chunk) => {
+      data += chunk;
+    });
     process.stdin.on("end", finish);
     process.stdin.on("error", finish);
     const timer = setTimeout(finish, 400);
@@ -33,7 +35,7 @@ function parsePayload(raw) {
   if (!raw || !raw.trim()) return null;
   // A PowerShell/.NET intermediary can prefix the payload with a UTF-8 BOM
   // (#638), which JSON.parse rejects.
-  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   try {
     return JSON.parse(raw);
   } catch {
@@ -44,9 +46,10 @@ function parsePayload(raw) {
 function buildDebugEntry(raw, now = new Date()) {
   const payload = parsePayload(raw);
   const source = payload && typeof payload === "object" ? payload : {};
-  const toolInput = source.tool_input && typeof source.tool_input === "object" && !Array.isArray(source.tool_input)
-    ? source.tool_input
-    : null;
+  const toolInput =
+    source.tool_input && typeof source.tool_input === "object" && !Array.isArray(source.tool_input)
+      ? source.tool_input
+      : null;
   return {
     captured_at: now.toISOString(),
     hook_event_name: typeof source.hook_event_name === "string" ? source.hook_event_name : null,
@@ -58,9 +61,8 @@ function buildDebugEntry(raw, now = new Date()) {
     source: typeof source.source === "string" ? source.source : null,
     stop_hook_active: typeof source.stop_hook_active === "boolean" ? source.stop_hook_active : null,
     tool_name: typeof source.tool_name === "string" ? source.tool_name : null,
-    tool_input_description: toolInput && typeof toolInput.description === "string"
-      ? toolInput.description
-      : null,
+    tool_input_description:
+      toolInput && typeof toolInput.description === "string" ? toolInput.description : null,
     tool_input_keys: toolInput ? Object.keys(toolInput).sort() : null,
     parse_ok: !!payload,
     payload: payload || raw,

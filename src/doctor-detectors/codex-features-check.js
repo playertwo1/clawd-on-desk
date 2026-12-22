@@ -87,7 +87,10 @@ function checkCodexHooksFeature(configPath, options = {}) {
     if (err && err.code === "ENOENT") {
       return { value: "uncertain", detail: "config.toml missing" };
     }
-    return { value: "uncertain", detail: err && err.message ? err.message : "config.toml unreadable" };
+    return {
+      value: "uncertain",
+      detail: err && err.message ? err.message : "config.toml unreadable",
+    };
   }
   return checkCodexHooksFeatureText(text);
 }
@@ -140,18 +143,14 @@ function normalizeTrustId(value, platform = process.platform) {
 
 function hookCommandMatchesMarker(hook, marker, platform = process.platform) {
   return !!(
-    hook
-    && typeof hook === "object"
-    && typeof marker === "string"
-    && marker
-    && (
-      (typeof hook.command === "string" && hook.command.includes(marker))
-      || (
-        platform === "win32"
-        && typeof hook.commandWindows === "string"
-        && hook.commandWindows.includes(marker)
-      )
-    )
+    hook &&
+    typeof hook === "object" &&
+    typeof marker === "string" &&
+    marker &&
+    ((typeof hook.command === "string" && hook.command.includes(marker)) ||
+      (platform === "win32" &&
+        typeof hook.commandWindows === "string" &&
+        hook.commandWindows.includes(marker)))
   );
 }
 
@@ -190,9 +189,10 @@ function supportsAdditionalContextLimit(eventName) {
 // (object keys recursively sorted), then hashes the UTF-8 JSON bytes.
 function computeCodexHookTrustedHash(eventName, group, hook, platform = process.platform) {
   if (!hook || typeof hook !== "object") return null;
-  const command = platform === "win32" && typeof hook.commandWindows === "string"
-    ? hook.commandWindows
-    : hook.command;
+  const command =
+    platform === "win32" && typeof hook.commandWindows === "string"
+      ? hook.commandWindows
+      : hook.command;
   if (typeof command !== "string" || !command.trim()) return null;
 
   const normalizedHook = {
@@ -205,17 +205,18 @@ function computeCodexHookTrustedHash(eventName, group, hook, platform = process.
     normalizedHook.statusMessage = hook.statusMessage;
   }
   if (
-    supportsAdditionalContextLimit(eventName)
-    && Number.isSafeInteger(hook.additionalContextLimit)
-    && hook.additionalContextLimit >= 0
-    && hook.additionalContextLimit !== 2500
+    supportsAdditionalContextLimit(eventName) &&
+    Number.isSafeInteger(hook.additionalContextLimit) &&
+    hook.additionalContextLimit >= 0 &&
+    hook.additionalContextLimit !== 2500
   ) {
     normalizedHook.additionalContextLimit = hook.additionalContextLimit;
   }
 
   const identity = {
-    event_name: CODEX_TRUST_EVENT_KEYS[eventName]
-      || eventName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
+    event_name:
+      CODEX_TRUST_EVENT_KEYS[eventName] ||
+      eventName.replace(/([a-z0-9])([A-Z])/g, "$1_$2").toLowerCase(),
     hooks: [normalizedHook],
   };
   const matcher = matcherForCodexTrust(eventName, group && group.matcher);
@@ -229,9 +230,10 @@ function findCodexHookTrustPositions(
   marker = "codex-hook.js",
   platform = process.platform
 ) {
-  const hooks = settings && typeof settings === "object" && settings.hooks && typeof settings.hooks === "object"
-    ? settings.hooks
-    : null;
+  const hooks =
+    settings && typeof settings === "object" && settings.hooks && typeof settings.hooks === "object"
+      ? settings.hooks
+      : null;
   if (!hooks) return [];
 
   const positions = [];

@@ -13,21 +13,26 @@ const RETIRED_SOURCE_PATHS = new Set([
 ]);
 
 function toPosix(value) {
-  return String(value || "").replace(/\\/g, "/").replace(/^\.?\//, "");
+  return String(value || "")
+    .replace(/\\/g, "/")
+    .replace(/^\.?\//, "");
 }
 
 function isRetiredPath(relativePath) {
   const normalized = toPosix(relativePath).toLowerCase();
   const basename = path.posix.basename(normalized);
-  return normalized === "sidecars/cc-connect-clawd"
-    || normalized.startsWith("sidecars/cc-connect-clawd/")
-    || basename === "cc-connect-clawd"
-    || basename === "cc-connect-clawd.exe"
-    || RETIRED_SOURCE_PATHS.has(normalized);
+  return (
+    normalized === "sidecars/cc-connect-clawd" ||
+    normalized.startsWith("sidecars/cc-connect-clawd/") ||
+    basename === "cc-connect-clawd" ||
+    basename === "cc-connect-clawd.exe" ||
+    RETIRED_SOURCE_PATHS.has(normalized)
+  );
 }
 
 function walkFiles(rootDir, currentDir = rootDir, out = []) {
-  const entries = fs.readdirSync(currentDir, { withFileTypes: true })
+  const entries = fs
+    .readdirSync(currentDir, { withFileTypes: true })
     .slice()
     .sort((a, b) => a.name.localeCompare(b.name));
   for (const entry of entries) {
@@ -61,7 +66,8 @@ function listAsarFiles(archivePath, asarModule = asar) {
   if (!fs.statSync(archivePath).isFile()) {
     throw new Error(`Required app.asar is not a file: ${archivePath}`);
   }
-  return asarModule.listPackage(archivePath)
+  return asarModule
+    .listPackage(archivePath)
     .map((entry) => toPosix(entry))
     .filter(Boolean)
     .sort((a, b) => a.localeCompare(b))
@@ -71,10 +77,7 @@ function listAsarFiles(archivePath, asarModule = asar) {
     }));
 }
 
-function inspectRetiredTelegramSidecar({
-  resourcesRoot,
-  asarModule = asar,
-} = {}) {
+function inspectRetiredTelegramSidecar({ resourcesRoot, asarModule = asar } = {}) {
   if (!resourcesRoot || typeof resourcesRoot !== "string") {
     throw new TypeError("resourcesRoot is required");
   }
@@ -84,8 +87,9 @@ function inspectRetiredTelegramSidecar({
   }
   const resourcesFiles = walkFiles(resolvedRoot);
   const asarFiles = listAsarFiles(path.join(resolvedRoot, "app.asar"), asarModule);
-  const files = [...resourcesFiles, ...asarFiles]
-    .sort((a, b) => a.source.localeCompare(b.source) || a.path.localeCompare(b.path));
+  const files = [...resourcesFiles, ...asarFiles].sort(
+    (a, b) => a.source.localeCompare(b.source) || a.path.localeCompare(b.path)
+  );
   const errors = files
     .filter((entry) => isRetiredPath(entry.path))
     .map((entry) => ({

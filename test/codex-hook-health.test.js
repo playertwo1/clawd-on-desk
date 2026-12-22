@@ -18,7 +18,13 @@ describe("classifyCodexHookDetail", () => {
   });
 
   it("treats inactive-or-user-disabled Codex states as nothing to warn about", () => {
-    for (const status of ["not-installed", "not-managed", "disabled", "manual-only", "manual-managed"]) {
+    for (const status of [
+      "not-installed",
+      "not-managed",
+      "disabled",
+      "manual-only",
+      "manual-managed",
+    ]) {
       assert.strictEqual(classifyCodexHookDetail({ status }).signature, null, status);
     }
   });
@@ -49,8 +55,10 @@ describe("classifyCodexHookDetail", () => {
 
   it("distinguishes optional hook review from permission hook review", () => {
     const optionalEvents = ["PreCompact", "PostCompact", "Interrupt", "SessionEnd"];
-    const detail = (missingEvents) => ({ status: "needs-review",
-      codexHookTrust: { value: "needs-review", missingEvents } });
+    const detail = (missingEvents) => ({
+      status: "needs-review",
+      codexHookTrust: { value: "needs-review", missingEvents },
+    });
     const optional = classifyCodexHookDetail(detail(optionalEvents));
     assert.strictEqual(optional.signature, "needs-review-optional");
     assert.strictEqual(optional.reasonKey, "codexHookHealthReasonNeedsReview");
@@ -61,8 +69,13 @@ describe("classifyCodexHookDetail", () => {
 
   it("keeps uncertain missing-event evidence on the existing review warning", () => {
     for (const missingEvents of [undefined, null, "PreCompact", {}]) {
-      assert.strictEqual(classifyCodexHookDetail({ status: "needs-review",
-        codexHookTrust: { value: "needs-review", missingEvents } }).signature, "needs-review");
+      assert.strictEqual(
+        classifyCodexHookDetail({
+          status: "needs-review",
+          codexHookTrust: { value: "needs-review", missingEvents },
+        }).signature,
+        "needs-review"
+      );
     }
   });
 
@@ -88,11 +101,19 @@ describe("classifyCodexHookDetail", () => {
 describe("getCodexHookNudgeKeys", () => {
   it("selects accurate copy for optional hooks and retains existing copy for other warnings", () => {
     assert.deepStrictEqual(getCodexHookNudgeKeys({ signature: "needs-review-optional" }), {
-      title: "codexHookHealthOptionalNudgeTitle", body: "codexHookHealthOptionalNudgeBody",
+      title: "codexHookHealthOptionalNudgeTitle",
+      body: "codexHookHealthOptionalNudgeBody",
     });
-    for (const signature of ["needs-review", "feature-disabled", "not-registered", "broken-path", null]) {
+    for (const signature of [
+      "needs-review",
+      "feature-disabled",
+      "not-registered",
+      "broken-path",
+      null,
+    ]) {
       assert.deepStrictEqual(getCodexHookNudgeKeys({ signature }), {
-        title: "codexHookHealthNudgeTitle", body: "codexHookHealthNudgeBody",
+        title: "codexHookHealthNudgeTitle",
+        body: "codexHookHealthNudgeBody",
       });
     }
   });
@@ -129,7 +150,9 @@ describe("getCodexHookHealth", () => {
   it("degrades to a healthy verdict if the probe throws", () => {
     const explodingDescriptors = {
       // .find on a non-array path is guarded; force the try/catch via a getter
-      get length() { throw new Error("boom"); },
+      get length() {
+        throw new Error("boom");
+      },
     };
     // Array.isArray(explodingDescriptors) is false → treated as no descriptor.
     const v = getCodexHookHealth({ descriptors: explodingDescriptors });
@@ -161,7 +184,10 @@ describe("decideCodexHookNotification (edge-triggered dedup)", () => {
   });
 
   it("notifies again when review switches between optional and permission hooks", () => {
-    for (const [current, previous] of [["needs-review-optional", "needs-review"], ["needs-review", "needs-review-optional"]]) {
+    for (const [current, previous] of [
+      ["needs-review-optional", "needs-review"],
+      ["needs-review", "needs-review-optional"],
+    ]) {
       const decision = decideCodexHookNotification(broken(current), previous);
       assert.strictEqual(decision.shouldNotify, true);
       assert.strictEqual(decision.nextSignature, current);
@@ -182,7 +208,9 @@ describe("decideCodexHookNotification (edge-triggered dedup)", () => {
     assert.strictEqual(d.shouldNotify, false);
     assert.strictEqual(d.nextSignature, "");
     // re-enabling later fires exactly once
-    const d2 = decideCodexHookNotification(broken("needs-review"), d.nextSignature, { notifyEnabled: true });
+    const d2 = decideCodexHookNotification(broken("needs-review"), d.nextSignature, {
+      notifyEnabled: true,
+    });
     assert.strictEqual(d2.shouldNotify, true);
   });
 
@@ -192,7 +220,9 @@ describe("decideCodexHookNotification (edge-triggered dedup)", () => {
   });
 
   it("does not record while disabled if already notified (no duplicate on re-enable)", () => {
-    const d = decideCodexHookNotification(broken("needs-review"), "needs-review", { notifyEnabled: false });
+    const d = decideCodexHookNotification(broken("needs-review"), "needs-review", {
+      notifyEnabled: false,
+    });
     assert.strictEqual(d.shouldNotify, false);
     assert.strictEqual(d.nextSignature, "needs-review");
   });

@@ -163,14 +163,14 @@ readStdinJsonDetailed({ timeoutMs: STDIN_READ_TIMEOUT_MS })
     }
     const runtimeObservation = runtimeContext.observation;
     const serverProcessChainEnabled = !!(
-      !remote
-      && process.platform === "win32"
-      && runtimeObservation
-      && runtimeObservation.agentMode !== "legacy"
-      && processAlive(runtimeObservation.ownerPid)
+      !remote &&
+      process.platform === "win32" &&
+      runtimeObservation &&
+      runtimeObservation.agentMode !== "legacy" &&
+      processAlive(runtimeObservation.ownerPid)
     );
-    const authoritativeProcessChain = serverProcessChainEnabled
-      && runtimeObservation.agentMode === "b1a-authoritative";
+    const authoritativeProcessChain =
+      serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
 
     if (hookName === "SessionStart" && !remote && !authoritativeProcessChain) resolve();
 
@@ -212,7 +212,7 @@ readStdinJsonDetailed({ timeoutMs: STDIN_READ_TIMEOUT_MS })
           namespace: "reasonix",
           sessionId: body.session_id,
           cacheCwd: body.cwd || "",
-          lifecycle: isBlockingHook ? "prompt" : (EVENT_TO_LIFECYCLE[hookName] || "event"),
+          lifecycle: isBlockingHook ? "prompt" : EVENT_TO_LIFECYCLE[hookName] || "event",
           // Cacheability keys off the raw ID. The normalized fallback would
           // otherwise make unrelated missing/default sessions share one file.
           cacheable: !!rawSessionId && rawSessionId !== "default" && !!body.cwd,

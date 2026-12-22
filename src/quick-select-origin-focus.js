@@ -13,7 +13,9 @@ module.exports = function createQuickSelectOriginFocus(options = {}) {
       const koffi = require("koffi");
       const user32 = koffi.load("user32.dll");
       const foreground = user32.func("void* __stdcall GetForegroundWindow()");
-      const ownerPid = user32.func("uint32_t __stdcall GetWindowThreadProcessId(void*, _Out_ uint32_t*)");
+      const ownerPid = user32.func(
+        "uint32_t __stdcall GetWindowThreadProcessId(void*, _Out_ uint32_t*)"
+      );
       const visible = user32.func("bool __stdcall IsWindowVisible(void*)");
       const minimized = user32.func("bool __stdcall IsIconic(void*)");
       const setForeground = user32.func("bool __stdcall SetForegroundWindow(void*)");
@@ -22,7 +24,11 @@ module.exports = function createQuickSelectOriginFocus(options = {}) {
         visible,
         minimized,
         setForeground,
-        pid: (hwnd) => { const pid = [0]; ownerPid(hwnd, pid); return pid[0]; },
+        pid: (hwnd) => {
+          const pid = [0];
+          ownerPid(hwnd, pid);
+          return pid[0];
+        },
         hwndOf: (win) => koffi.decode(win.getNativeWindowHandle(), "void *"),
         same: (a, b) => !!a && !!b && koffi.address(a) === koffi.address(b),
       };
@@ -38,7 +44,9 @@ module.exports = function createQuickSelectOriginFocus(options = {}) {
       try {
         if (!win || win.isDestroyed()) return false;
         return bindings.same(bindings.foreground(), bindings.hwndOf(win));
-      } catch { return false; }
+      } catch {
+        return false;
+      }
     },
     capture(win, previous = null) {
       try {
@@ -47,7 +55,9 @@ module.exports = function createQuickSelectOriginFocus(options = {}) {
         if (win && !win.isDestroyed() && bindings.same(hwnd, bindings.hwndOf(win))) return previous;
         const pid = bindings.pid(hwnd);
         return pid && bindings.visible(hwnd) && !bindings.minimized(hwnd) ? { hwnd, pid } : null;
-      } catch { return null; }
+      } catch {
+        return null;
+      }
     },
     restore(origin, win) {
       try {
@@ -56,7 +66,9 @@ module.exports = function createQuickSelectOriginFocus(options = {}) {
         if (!bindings.visible(origin.hwnd) || bindings.minimized(origin.hwnd)) return false;
         if (bindings.pid(origin.hwnd) !== origin.pid) return false;
         return bindings.setForeground(origin.hwnd);
-      } catch { return false; }
+      } catch {
+        return false;
+      }
     },
   };
 };

@@ -11,13 +11,25 @@ const os = require("os");
 const path = require("path");
 const { isAgentEnabled } = require("./agent-gate");
 const { atomicWriteJson, isCredentialId } = require("./quota-credential-store");
-const { normalizeDeepseekBalanceResponse, buildBalanceQuota } = require("./deepseek-balance-normalizer");
+const {
+  normalizeDeepseekBalanceResponse,
+  buildBalanceQuota,
+} = require("./deepseek-balance-normalizer");
 
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 const DEFAULT_RUNTIME_PATH = path.join(os.homedir(), ".clawd", "deepseek-balance-runtime.json");
 const FAILURE_KINDS = new Set([
-  "credential-rejected", "payment-required", "rate-limited", "server-error", "timeout", "network-error",
-  "malformed-response", "http-error", "response-too-large", "invalid-credential-input", "aborted",
+  "credential-rejected",
+  "payment-required",
+  "rate-limited",
+  "server-error",
+  "timeout",
+  "network-error",
+  "malformed-response",
+  "http-error",
+  "response-too-large",
+  "invalid-credential-input",
+  "aborted",
 ]);
 
 function sanitizeRecord(value) {
@@ -26,10 +38,13 @@ function sanitizeRecord(value) {
     version: 1,
     credentialId: value.credentialId,
   };
-  const hasBalance = ["CNY", "USD"].includes(value.currency)
-    && Number.isFinite(value.baseline) && value.baseline >= 0
-    && Number.isFinite(value.lastAmount) && value.lastAmount >= 0
-    && Number.isFinite(value.capturedAt);
+  const hasBalance =
+    ["CNY", "USD"].includes(value.currency) &&
+    Number.isFinite(value.baseline) &&
+    value.baseline >= 0 &&
+    Number.isFinite(value.lastAmount) &&
+    value.lastAmount >= 0 &&
+    Number.isFinite(value.capturedAt);
   if (hasBalance) {
     Object.assign(record, {
       currency: value.currency,
@@ -227,10 +242,13 @@ function createDeepseekBalanceRuntime(options = {}) {
     rejectedCredentialId = credentialId;
     stop();
     const previous = runtimeStore.read();
-    const record = previous?.credentialId === credentialId ? previous : {
-      version: 1,
-      credentialId,
-    };
+    const record =
+      previous?.credentialId === credentialId
+        ? previous
+        : {
+            version: 1,
+            credentialId,
+          };
     try {
       runtimeStore.write({
         ...record,
@@ -287,7 +305,12 @@ function createDeepseekBalanceRuntime(options = {}) {
       return failure("malformed-response");
     }
     const capturedAt = now();
-    const { quota, record } = buildBalanceQuota(balance, runtimeStore.read(), credential.credentialId, capturedAt);
+    const { quota, record } = buildBalanceQuota(
+      balance,
+      runtimeStore.read(),
+      credential.credentialId,
+      capturedAt
+    );
     const committed = commitLocalDeepseekQuota(quota);
     if (!committed?.accepted || committed.persisted !== true) {
       clearQuota();
@@ -400,7 +423,8 @@ function createDeepseekBalanceRuntime(options = {}) {
     const credential = inspect(true);
     const record = runtimeStore.read();
     const sameCredential = !!record && record.credentialId === credential.credentialId;
-    rejectedCredentialId = sameCredential && record.rejected === true ? credential.credentialId : null;
+    rejectedCredentialId =
+      sameCredential && record.rejected === true ? credential.credentialId : null;
     // A crash after saving a new credential but before clearing the old
     // journal must not attribute the old account's balance to the new key.
     if (!sameCredential) {
@@ -427,8 +451,10 @@ function createDeepseekBalanceRuntime(options = {}) {
     try {
       result = await setCollectionEnabled(true);
     } catch {}
-    if (disposed || (token !== generation
-        && getSettingsSnapshot()?.deepseekBalanceCollectionEnabled !== true)) {
+    if (
+      disposed ||
+      (token !== generation && getSettingsSnapshot()?.deepseekBalanceCollectionEnabled !== true)
+    ) {
       return {
         status: "error",
         reason: "superseded",
@@ -447,11 +473,13 @@ function createDeepseekBalanceRuntime(options = {}) {
     // Lifecycle stops remain synchronous while explicit Settings actions wait
     // for their own first check. A new card can also read or receive its state.
     const firstCheck = active?.generation === generation ? active.promise : null;
-    return firstCheck || {
-      status: "ok",
-      configured: true,
-      refreshed: false,
-    };
+    return (
+      firstCheck || {
+        status: "ok",
+        configured: true,
+        refreshed: false,
+      }
+    );
   }
 
   async function connect(apiKey) {
@@ -467,8 +495,11 @@ function createDeepseekBalanceRuntime(options = {}) {
       credentialStore.save(apiKey);
     } catch (error) {
       if (wasRunning) start();
-      return failure(error?.code === "DEEPSEEK_BALANCE_STORAGE_UNAVAILABLE"
-        ? "secure-storage-unavailable" : "credential-save-failed");
+      return failure(
+        error?.code === "DEEPSEEK_BALANCE_STORAGE_UNAVAILABLE"
+          ? "secure-storage-unavailable"
+          : "credential-save-failed"
+      );
     }
     const cleared = clearQuota();
     if (cleared.status !== "ok") return cleared;

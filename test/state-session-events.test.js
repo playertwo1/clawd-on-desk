@@ -31,11 +31,13 @@ describe("state session events", () => {
   it("records event, state, timestamp, and no persisted label", () => {
     const result = pushRecentEvent(null, null, null, { now: () => 1234 });
 
-    assert.deepStrictEqual(result, [{
-      at: 1234,
-      event: null,
-      state: "idle",
-    }]);
+    assert.deepStrictEqual(result, [
+      {
+        at: 1234,
+        event: null,
+        state: "idle",
+      },
+    ]);
     assert.ok(!("label" in result[0]));
   });
 
@@ -47,8 +49,14 @@ describe("state session events", () => {
     };
 
     assert.strictEqual(pickDisplayHint("working", existing, "new.svg", displayHintMap), "new.svg");
-    assert.strictEqual(pickDisplayHint("thinking", existing, "blank-but-valid.svg", displayHintMap), "blank-but-valid.svg");
-    assert.strictEqual(pickDisplayHint("juggling", existing, "evil.svg", displayHintMap), "old.svg");
+    assert.strictEqual(
+      pickDisplayHint("thinking", existing, "blank-but-valid.svg", displayHintMap),
+      "blank-but-valid.svg"
+    );
+    assert.strictEqual(
+      pickDisplayHint("juggling", existing, "evil.svg", displayHintMap),
+      "old.svg"
+    );
     assert.strictEqual(pickDisplayHint("idle", existing, "new.svg", displayHintMap), null);
   });
 
@@ -60,6 +68,9 @@ describe("state session events", () => {
     assert.strictEqual(pickDisplayHint("working", existing, null, displayHintMap), null);
     assert.strictEqual(pickDisplayHint("working", existing, "", displayHintMap), null);
     assert.strictEqual(pickDisplayHint("working", null, undefined, displayHintMap), null);
-    assert.strictEqual(pickDisplayHint("working", { displayHint: null }, "evil.svg", displayHintMap), null);
+    assert.strictEqual(
+      pickDisplayHint("working", { displayHint: null }, "evil.svg", displayHintMap),
+      null
+    );
   });
 });

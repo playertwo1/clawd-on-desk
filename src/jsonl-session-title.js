@@ -3,17 +3,14 @@
 const fs = require("fs/promises");
 const { toNumberStats, fileIdentity } = require("../hooks/file-identity");
 
-const TITLE_EVENTS = new Set([
-  "SessionStart",
-  "UserPromptSubmit",
-  "Stop",
-  "SessionEnd",
-]);
+const TITLE_EVENTS = new Set(["SessionStart", "UserPromptSubmit", "Stop", "SessionEnd"]);
 const DEFAULT_CHUNK_BYTES = 64 * 1024;
 const DEFAULT_MAX_LINE_BYTES = 2 * 1024 * 1024;
 const DEFAULT_MAX_SESSIONS = 256;
 const FILE_ANCHOR_BYTES = 64;
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
+const SESSION_TITLE_CONTROL_RE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 const CUSTOM_TITLE_MARKER = Buffer.from('"custom-title"');
 const AI_TITLE_MARKER = Buffer.from('"ai-title"');
@@ -27,10 +24,7 @@ function normalizeSessionId(value) {
 
 function normalizeSessionTitle(value) {
   if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
   if (!collapsed) return null;
   const characters = Array.from(collapsed);
   return characters.length > SESSION_TITLE_MAX
@@ -70,25 +64,34 @@ function updateAnchor(entry, bytes) {
     entry.anchor = Buffer.from(bytes.subarray(bytes.length - FILE_ANCHOR_BYTES));
     return;
   }
-  const combined = entry.anchor.length
-    ? Buffer.concat([entry.anchor, bytes])
-    : Buffer.from(bytes);
-  entry.anchor = combined.length > FILE_ANCHOR_BYTES
-    ? Buffer.from(combined.subarray(combined.length - FILE_ANCHOR_BYTES))
-    : combined;
+  const combined = entry.anchor.length ? Buffer.concat([entry.anchor, bytes]) : Buffer.from(bytes);
+  entry.anchor =
+    combined.length > FILE_ANCHOR_BYTES
+      ? Buffer.from(combined.subarray(combined.length - FILE_ANCHOR_BYTES))
+      : combined;
 }
 
 function applyTitleLine(entry, line, normalizeId) {
   if (!line || line.length === 0) return;
   let candidate = line;
-  if (candidate[candidate.length - 1] === 0x0d) candidate = candidate.subarray(0, candidate.length - 1);
-  if (candidate.length >= 3 && candidate[0] === 0xef && candidate[1] === 0xbb && candidate[2] === 0xbf) {
+  if (candidate[candidate.length - 1] === 0x0d)
+    candidate = candidate.subarray(0, candidate.length - 1);
+  if (
+    candidate.length >= 3 &&
+    candidate[0] === 0xef &&
+    candidate[1] === 0xbb &&
+    candidate[2] === 0xbf
+  ) {
     candidate = candidate.subarray(3);
   }
   if (candidate.indexOf(CUSTOM_TITLE_MARKER) < 0 && candidate.indexOf(AI_TITLE_MARKER) < 0) return;
 
   let record;
-  try { record = JSON.parse(candidate.toString("utf8")); } catch { return; }
+  try {
+    record = JSON.parse(candidate.toString("utf8"));
+  } catch {
+    return;
+  }
   if (!record || typeof record !== "object" || Array.isArray(record)) return;
   const recordSessionId = normalizeId(record.sessionId);
   if (!recordSessionId || recordSessionId !== entry.sessionId) return;
@@ -120,14 +123,11 @@ function consumeChunk(entry, chunk, maxLineBytes, normalizeId) {
   }
   if (incoming.length === 0) return;
 
-  const data = entry.partial.length
-    ? Buffer.concat([entry.partial, incoming])
-    : incoming;
+  const data = entry.partial.length ? Buffer.concat([entry.partial, incoming]) : incoming;
   entry.partial = Buffer.alloc(0);
 
   let start = 0;
-  let newline;
-  while ((newline = data.indexOf(0x0a, start)) >= 0) {
+  for (let newline = data.indexOf(0x0a, start); newline >= 0; newline = data.indexOf(0x0a, start)) {
     const line = data.subarray(start, newline);
     if (line.length <= maxLineBytes) applyTitleLine(entry, line, normalizeId);
     start = newline + 1;
@@ -144,17 +144,22 @@ function consumeChunk(entry, chunk, maxLineBytes, normalizeId) {
 function createJsonlSessionTitleTracker(options = {}) {
   const fsApi = options.fs || fs;
   const normalizeId = options.normalizeSessionId || normalizeSessionId;
-  const maxScanBytes = Number.isSafeInteger(options.maxScanBytes) && options.maxScanBytes > 0
-    ? options.maxScanBytes : Infinity;
-  const chunkBytes = Number.isSafeInteger(options.chunkBytes) && options.chunkBytes > 0
-    ? options.chunkBytes
-    : DEFAULT_CHUNK_BYTES;
-  const maxLineBytes = Number.isSafeInteger(options.maxLineBytes) && options.maxLineBytes > 0
-    ? options.maxLineBytes
-    : DEFAULT_MAX_LINE_BYTES;
-  const maxSessions = Number.isSafeInteger(options.maxSessions) && options.maxSessions > 0
-    ? options.maxSessions
-    : DEFAULT_MAX_SESSIONS;
+  const maxScanBytes =
+    Number.isSafeInteger(options.maxScanBytes) && options.maxScanBytes > 0
+      ? options.maxScanBytes
+      : Infinity;
+  const chunkBytes =
+    Number.isSafeInteger(options.chunkBytes) && options.chunkBytes > 0
+      ? options.chunkBytes
+      : DEFAULT_CHUNK_BYTES;
+  const maxLineBytes =
+    Number.isSafeInteger(options.maxLineBytes) && options.maxLineBytes > 0
+      ? options.maxLineBytes
+      : DEFAULT_MAX_LINE_BYTES;
+  const maxSessions =
+    Number.isSafeInteger(options.maxSessions) && options.maxSessions > 0
+      ? options.maxSessions
+      : DEFAULT_MAX_SESSIONS;
   const onScan = typeof options.onScan === "function" ? options.onScan : null;
   const entries = new Map();
 
@@ -192,7 +197,12 @@ function createJsonlSessionTitleTracker(options = {}) {
     let total = 0;
     while (total < actual.length) {
       const view = actual.subarray(total);
-      const bytesRead = await readInto(fd, view, entry.offset - entry.anchor.length + total, metrics);
+      const bytesRead = await readInto(
+        fd,
+        view,
+        entry.offset - entry.anchor.length + total,
+        metrics
+      );
       if (bytesRead <= 0) break;
       total += bytesRead;
     }
@@ -221,8 +231,12 @@ function createJsonlSessionTitleTracker(options = {}) {
       // An external title wins over an unread/replaced transcript baseline
       // and over an in-flight scan. A later native title record may replace
       // it; the two sources have no shared timestamp or revision.
-      if (!entry.baselinePending && entry.nativeVersion !== nativeVersion
-        && entry.externalRevision === externalRevision) entry.externalTitle = null;
+      if (
+        !entry.baselinePending &&
+        entry.nativeVersion !== nativeVersion &&
+        entry.externalRevision === externalRevision
+      )
+        entry.externalTitle = null;
       entry.nativeTitle = entry.customTitle || entry.aiTitle || null;
       if (metrics.ok) entry.baselinePending = false;
     }
@@ -237,14 +251,16 @@ function createJsonlSessionTitleTracker(options = {}) {
       }
       metrics.fileSize = stat.size;
 
-      let reset = entry.filePath !== filePath
-        || entry.identity !== fileIdentity(stat)
-        || stat.size < entry.offset;
-      if (!reset && entry.offset > 0 && !await anchorMatches(fd, entry, metrics)) reset = true;
-      if (!reset && stat.size === entry.offset && (
-        entry.modifiedTimeMs !== stat.mtimeMs
-        || entry.changedTimeMs !== stat.ctimeMs
-      )) {
+      let reset =
+        entry.filePath !== filePath ||
+        entry.identity !== fileIdentity(stat) ||
+        stat.size < entry.offset;
+      if (!reset && entry.offset > 0 && !(await anchorMatches(fd, entry, metrics))) reset = true;
+      if (
+        !reset &&
+        stat.size === entry.offset &&
+        (entry.modifiedTimeMs !== stat.mtimeMs || entry.changedTimeMs !== stat.ctimeMs)
+      ) {
         reset = true;
       }
       if (!isCurrent()) return null;
@@ -257,7 +273,11 @@ function createJsonlSessionTitleTracker(options = {}) {
       const buffer = Buffer.allocUnsafe(chunkBytes);
       let position = entry.offset;
       while (position < stat.size && metrics.contentBytesRead < maxScanBytes && isCurrent()) {
-        const length = Math.min(buffer.length, stat.size - position, maxScanBytes - metrics.contentBytesRead);
+        const length = Math.min(
+          buffer.length,
+          stat.size - position,
+          maxScanBytes - metrics.contentBytesRead
+        );
         const bytesRead = await readInto(fd, buffer.subarray(0, length), position, metrics);
         if (!isCurrent()) return null;
         if (bytesRead <= 0) break;
@@ -284,11 +304,15 @@ function createJsonlSessionTitleTracker(options = {}) {
       return isCurrent() ? effectiveTitle(entry) : null;
     } finally {
       if (fd !== undefined) {
-        try { await fd.close(); } catch {}
+        try {
+          await fd.close();
+        } catch {}
       }
       metrics.durationMs = Math.max(0, Date.now() - startedAt);
       if (onScan) {
-        try { onScan({ ...metrics }); } catch {}
+        try {
+          onScan({ ...metrics });
+        } catch {}
       }
     }
   }
@@ -322,10 +346,15 @@ function createJsonlSessionTitleTracker(options = {}) {
     // Each session has one reader. Later lifecycle requests retain their
     // order and only scan the remainder once the preceding request finishes.
     const externalRevision = entry.externalRevision;
-    const pending = (entry.pending || Promise.resolve()).then(() => scan(entry, filePath, input.event, externalRevision));
+    const pending = (entry.pending || Promise.resolve()).then(() =>
+      scan(entry, filePath, input.event, externalRevision)
+    );
     entry.pending = pending;
-    try { return await pending; }
-    finally { if (entry.pending === pending) entry.pending = null; }
+    try {
+      return await pending;
+    } finally {
+      if (entry.pending === pending) entry.pending = null;
+    }
   }
 
   function clear(sessionId = null, { preserveExternalTitle = false } = {}) {
@@ -340,7 +369,8 @@ function createJsonlSessionTitleTracker(options = {}) {
     entries.delete(normalized);
     // Replace the entry to invalidate readers, while retaining a live
     // session's explicit title across a same-id SessionStart.
-    if (preserveExternalTitle && entry.externalTitle) noteExternalTitle(normalized, entry.externalTitle);
+    if (preserveExternalTitle && entry.externalTitle)
+      noteExternalTitle(normalized, entry.externalTitle);
     return 1;
   }
 

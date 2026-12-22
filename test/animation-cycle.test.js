@@ -18,23 +18,35 @@ const {
 
 function buildGifFrame(delayCs) {
   return Buffer.from([
-    0x21, 0xf9, 0x04, 0x00,
-    delayCs & 0xff, (delayCs >> 8) & 0xff,
-    0x00, 0x00,
-    0x2c,
-    0x00, 0x00, 0x00, 0x00,
-    0x01, 0x00, 0x01, 0x00,
+    0x21,
+    0xf9,
+    0x04,
     0x00,
-    0x02, 0x02, 0x44, 0x01, 0x00,
+    delayCs & 0xff,
+    (delayCs >> 8) & 0xff,
+    0x00,
+    0x00,
+    0x2c,
+    0x00,
+    0x00,
+    0x00,
+    0x00,
+    0x01,
+    0x00,
+    0x01,
+    0x00,
+    0x00,
+    0x02,
+    0x02,
+    0x44,
+    0x01,
+    0x00,
   ]);
 }
 
 function buildGifBuffer(delaysCs) {
   const header = Buffer.from([
-    0x47, 0x49, 0x46, 0x38, 0x39, 0x61,
-    0x01, 0x00, 0x01, 0x00,
-    0x80, 0x00, 0x00,
-    0x00, 0x00, 0x00,
+    0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00,
     0xff, 0xff, 0xff,
   ]);
   const frames = delaysCs.map((delayCs) => buildGifFrame(delayCs));
@@ -62,10 +74,7 @@ function buildApngBuffer(frameDelays) {
   actl.writeUInt32BE(frameDelays.length, 0);
   actl.writeUInt32BE(0, 4);
 
-  const chunks = [
-    pngChunk("IHDR", ihdr),
-    pngChunk("acTL", actl),
-  ];
+  const chunks = [pngChunk("IHDR", ihdr), pngChunk("acTL", actl)];
 
   for (let i = 0; i < frameDelays.length; i++) {
     const { num, den } = frameDelays[i];
@@ -79,7 +88,9 @@ function buildApngBuffer(frameDelays) {
     fctl.writeUInt16BE(den, 22);
     chunks.push(pngChunk("fcTL", fctl));
     if (i === 0) {
-      chunks.push(pngChunk("IDAT", Buffer.from([0x78, 0x9c, 0x63, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01])));
+      chunks.push(
+        pngChunk("IDAT", Buffer.from([0x78, 0x9c, 0x63, 0x00, 0x00, 0x00, 0x02, 0x00, 0x01]))
+      );
     } else {
       const fdat = Buffer.alloc(4);
       fdat.writeUInt32BE(i, 0);
@@ -180,7 +191,10 @@ describe("animation-cycle raster probes", () => {
   });
 
   it("sums APNG frame delays", () => {
-    const apng = buildApngBuffer([{ num: 10, den: 10 }, { num: 15, den: 10 }]);
+    const apng = buildApngBuffer([
+      { num: 10, den: 10 },
+      { num: 15, den: 10 },
+    ]);
     assert.deepStrictEqual(probeApngCycle(apng), {
       ms: 2500,
       status: CYCLE_STATUS.EXACT,
@@ -198,7 +212,10 @@ describe("animation-cycle raster probes", () => {
   });
 
   it("treats a zero APNG denominator as an exact hundredth of a second", () => {
-    const apng = buildApngBuffer([{ num: 5, den: 0 }, { num: 5, den: 0 }]);
+    const apng = buildApngBuffer([
+      { num: 5, den: 0 },
+      { num: 5, den: 0 },
+    ]);
     assert.deepStrictEqual(probeApngCycle(apng), {
       ms: 100,
       status: CYCLE_STATUS.EXACT,
@@ -277,7 +294,11 @@ describe("probeAssetCycle", () => {
     const jpegPath = path.join(tempDir, "still.jpeg");
     const txtPath = path.join(tempDir, "readme.txt");
 
-    fs.writeFileSync(svgPath, `<svg xmlns="http://www.w3.org/2000/svg"><style>.x { animation: blink 2s infinite linear; }</style></svg>`, "utf8");
+    fs.writeFileSync(
+      svgPath,
+      `<svg xmlns="http://www.w3.org/2000/svg"><style>.x { animation: blink 2s infinite linear; }</style></svg>`,
+      "utf8"
+    );
     fs.writeFileSync(gifPath, buildGifBuffer([12]));
     fs.writeFileSync(pngPath, Buffer.from("89504e470d0a1a0a", "hex"));
     fs.writeFileSync(webpPath, Buffer.from("524946460000000057454250", "hex"));

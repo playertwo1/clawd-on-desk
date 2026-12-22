@@ -44,7 +44,12 @@ describe("formatStdinDiag", () => {
   });
 
   it("renders the never-arrived shape (bytes:0 + timeout)", () => {
-    const out = api.formatStdinDiag({ bytes: 0, timedOut: true, durationMs: 2001, parseError: null });
+    const out = api.formatStdinDiag({
+      bytes: 0,
+      timedOut: true,
+      durationMs: 2001,
+      parseError: null,
+    });
     assert.strictEqual(out, " stdin=bytes:0,timeout:1,ms:2001");
   });
 
@@ -55,7 +60,10 @@ describe("formatStdinDiag", () => {
       durationMs: 3,
       parseError: "Unexpected end of\nJSON input",
     });
-    assert.strictEqual(out, ' stdin=bytes:17,timeout:0,ms:3 stdinErr="Unexpected end of JSON input"');
+    assert.strictEqual(
+      out,
+      ' stdin=bytes:17,timeout:0,ms:3 stdinErr="Unexpected end of JSON input"'
+    );
   });
 
   it("strips quotes, backslashes, ANSI escapes, and control chars from parse errors (forged /state)", () => {
@@ -64,11 +72,18 @@ describe("formatStdinDiag", () => {
       bytes: 5,
       timedOut: false,
       durationMs: 1,
-      parseError: 'bad\" timeout:1 ' + ESC + '[2Kinject\\ed',
+      parseError: 'bad\" timeout:1 ' + ESC + "[2Kinject\\ed",
     });
-    assert.strictEqual(out, ' stdin=bytes:5,timeout:0,ms:1 stdinErr=\"bad timeout:1 [2Kinject ed\"');
+    assert.strictEqual(
+      out,
+      ' stdin=bytes:5,timeout:0,ms:1 stdinErr=\"bad timeout:1 [2Kinject ed\"'
+    );
     assert.ok(!out.includes(ESC), "ANSI escape must be stripped");
-    assert.strictEqual((out.match(/\"/g) || []).length, 2, "only the two delimiter quotes may remain");
+    assert.strictEqual(
+      (out.match(/\"/g) || []).length,
+      2,
+      "only the two delimiter quotes may remain"
+    );
   });
 
   it("caps the parse error at 80 chars and collapses whitespace", () => {

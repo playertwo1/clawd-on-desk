@@ -35,7 +35,9 @@ function makeNativeImageMock() {
       tag,
       template: false,
       isEmpty: () => false,
-      setTemplateImage(value) { this.template = value; },
+      setTemplateImage(value) {
+        this.template = value;
+      },
       resize(size) {
         calls.resizes.push(size);
         return { ...this, size };
@@ -181,13 +183,16 @@ describe("tray waiting counter icon generator", () => {
     assert.ok(whitePixels > 30, "should paint white digit pixels");
 
     // Zero count yields null
-    assert.strictEqual(createTrayWaitingIcon({
-      nativeImage: winNative,
-      platform: "win32",
-      count: 0,
-      templatePath: "/assets/tray-iconTemplate.png",
-      iconPath: "/assets/icon.png",
-    }), null);
+    assert.strictEqual(
+      createTrayWaitingIcon({
+        nativeImage: winNative,
+        platform: "win32",
+        count: 0,
+        templatePath: "/assets/tray-iconTemplate.png",
+        iconPath: "/assets/icon.png",
+      }),
+      null
+    );
 
     // macOS uses template image without resize
     const macNative = makeNativeImageMock();
@@ -216,10 +221,22 @@ describe("waiting session counter & dedupe", () => {
         { id: "s1", state: "idle", pendingAttention: true, headless: false },
         { id: "s2", state: "notification", headless: false },
         { id: "s3", state: "working", hasPendingPermission: true, headless: false },
-        { id: "s4", state: "idle", badge: "idle", lastEvent: { rawEvent: "Notification" }, headless: false },
+        {
+          id: "s4",
+          state: "idle",
+          badge: "idle",
+          lastEvent: { rawEvent: "Notification" },
+          headless: false,
+        },
         // Excluded:
         { id: "s5-headless", state: "notification", pendingAttention: true, headless: true },
-        { id: "s6-done", state: "idle", badge: "done", lastEvent: { rawEvent: "Stop" }, headless: false },
+        {
+          id: "s6-done",
+          state: "idle",
+          badge: "done",
+          lastEvent: { rawEvent: "Stop" },
+          headless: false,
+        },
         { id: "s7-sleeping", state: "sleeping", pendingAttention: true, headless: false },
         { id: "s8-hidden", state: "notification", hiddenFromHud: true, headless: false },
         // Duplicate ID of s1 must not double-count:
@@ -353,20 +370,27 @@ describe("tray waiting coordinator transitions, flash coexistence, and simulated
     });
     assert.strictEqual(restored, true);
     // Duplicate restore call for same session must be rejected
-    assert.strictEqual(restartedState.restoreSessionFromLease({
-      sessionId: "sess-restart-1",
-      agentId: "claude-code",
-      active: true,
-      state: "thinking",
-      eventAt: oldEventAt,
-      validUntil: null,
-      pid: process.pid,
-      cwd: "C:/repo/restart",
-    }), false);
+    assert.strictEqual(
+      restartedState.restoreSessionFromLease({
+        sessionId: "sess-restart-1",
+        agentId: "claude-code",
+        active: true,
+        state: "thinking",
+        eventAt: oldEventAt,
+        validUntil: null,
+        pid: process.pid,
+        cwd: "C:/repo/restart",
+      }),
+      false
+    );
 
     // Subsequent live event for the restored session updates in place, no duplicate
     const canonicalRestartId = resolveSessionIdentity("sess-restart-1", "local").sessionId;
-    restartedPending.push({ sessionId: canonicalRestartId, agentId: "claude-code", toolName: "Edit" });
+    restartedPending.push({
+      sessionId: canonicalRestartId,
+      agentId: "claude-code",
+      toolName: "Edit",
+    });
     restartedState.updateSession(canonicalRestartId, "working", "PreToolUse", {
       agentId: "claude-code",
       rawSessionId: "sess-restart-1",
@@ -439,7 +463,10 @@ describe("stateEnteredAt tracking & prefs defaults", () => {
     const canonicalRestoredId = resolveSessionIdentity("restored-1", "local").sessionId;
     const snap1 = state.buildSessionSnapshot();
     const entry1 = snap1.sessions.find((s) => s.id === canonicalRestoredId);
-    assert.ok(entry1.stateEnteredAt > oldEventAt + 500_000, "restored session timer starts at restore time");
+    assert.ok(
+      entry1.stateEnteredAt > oldEventAt + 500_000,
+      "restored session timer starts at restore time"
+    );
 
     await new Promise((r) => setTimeout(r, 20));
     // Heartbeat / same state update must not reset stateEnteredAt
@@ -506,11 +533,20 @@ describe("HUD & Dashboard state elapsed rendering", () => {
             return el.className.split(/\s+/).filter(Boolean).includes(name);
           },
         },
-        appendChild(child) { el.children.push(child); return child; },
-        append(...nodes) { el.children.push(...nodes); },
-        replaceChildren(...nodes) { el.children = [...nodes]; },
+        appendChild(child) {
+          el.children.push(child);
+          return child;
+        },
+        append(...nodes) {
+          el.children.push(...nodes);
+        },
+        replaceChildren(...nodes) {
+          el.children = [...nodes];
+        },
         addEventListener() {},
-        setAttribute(k, v) { el.attributes[k] = v; },
+        setAttribute(k, v) {
+          el.attributes[k] = v;
+        },
       };
       return el;
     }
@@ -527,7 +563,10 @@ describe("HUD & Dashboard state elapsed rendering", () => {
   }
 
   it("renders state duration alongside HUD state chip only when hudShowStateElapsed is enabled", () => {
-    const hudSource = fs.readFileSync(path.join(__dirname, "..", "src", "session-hud-renderer.js"), "utf8");
+    const hudSource = fs.readFileSync(
+      path.join(__dirname, "..", "src", "session-hud-renderer.js"),
+      "utf8"
+    );
     const dom = makeMockDom();
     let onSnapshot = null;
     const context = {
@@ -542,7 +581,9 @@ describe("HUD & Dashboard state elapsed rendering", () => {
       window: {
         sessionHudAPI: {
           onLangChange: () => {},
-          onSessionSnapshot: (cb) => { onSnapshot = cb; },
+          onSessionSnapshot: (cb) => {
+            onSnapshot = cb;
+          },
           getI18n: async () => ({ lang: "en", translations: { sessionThinking: "Thinking" } }),
           setPinned: () => {},
         },

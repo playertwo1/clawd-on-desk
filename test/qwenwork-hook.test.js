@@ -57,16 +57,20 @@ describe("QwenWork hook runtime (Phase 1 state-only)", () => {
   });
 
   it("builds a state body with agent_id=qwenwork, namespaced session, and safe metadata", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/work",
-      tool_name: "Edit",
-      tool_use_id: "tu1",
-      model: "qwenwork-model",
-      permission_mode: "default",
-      transcript_path: "/t.jsonl",
-      tool_input: { file: "a.js" },
-    }, { pidMeta: { stablePid: 123 } });
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/work",
+        tool_name: "Edit",
+        tool_use_id: "tu1",
+        model: "qwenwork-model",
+        permission_mode: "default",
+        transcript_path: "/t.jsonl",
+        tool_input: { file: "a.js" },
+      },
+      { pidMeta: { stablePid: 123 } }
+    );
 
     assert.strictEqual(body.agent_id, "qwenwork");
     assert.strictEqual(body.state, "working");
@@ -78,7 +82,9 @@ describe("QwenWork hook runtime (Phase 1 state-only)", () => {
     assert.strictEqual(body.model, "qwenwork-model");
     assert.strictEqual(body.permission_mode, "default");
     assert.strictEqual(body.transcript_path, "/t.jsonl");
-    assert.ok(typeof body.tool_input_fingerprint === "string" && body.tool_input_fingerprint.length > 0);
+    assert.ok(
+      typeof body.tool_input_fingerprint === "string" && body.tool_input_fingerprint.length > 0
+    );
     assert.strictEqual(body.source_pid, 123);
   });
 
@@ -102,58 +108,77 @@ describe("QwenWork hook runtime (Phase 1 state-only)", () => {
   });
 
   it("resolves session title from explicit session_title field", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      session_title: "My Task",
-    }, {});
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        session_title: "My Task",
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, "My Task");
   });
 
   it("resolves session title from prompt first line on UserPromptSubmit", () => {
-    const body = buildStateBody("UserPromptSubmit", {
-      session_id: "s1",
-      prompt: "Fix the login bug\nMore details here",
-    }, {});
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      {
+        session_id: "s1",
+        prompt: "Fix the login bug\nMore details here",
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, "Fix the login bug");
   });
 
   it("truncates long prompt titles to 60 chars with ellipsis", () => {
     const longPrompt = "A".repeat(80);
-    const body = buildStateBody("UserPromptSubmit", {
-      session_id: "s1",
-      prompt: longPrompt,
-    }, {});
+    const body = buildStateBody(
+      "UserPromptSubmit",
+      {
+        session_id: "s1",
+        prompt: longPrompt,
+      },
+      {}
+    );
     assert.strictEqual(body.session_title.length, 60);
     assert.ok(body.session_title.endsWith("…"));
   });
 
   it("resolves session title from parent_business_info.name on Stop events", () => {
-    const body = buildStateBody("Stop", {
-      session_id: "s1",
-      parent_business_info: { name: "Refactor auth module" },
-    }, {});
+    const body = buildStateBody(
+      "Stop",
+      {
+        session_id: "s1",
+        parent_business_info: { name: "Refactor auth module" },
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, "Refactor auth module");
   });
 
   it("does not set session_title from cwd", () => {
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/work/project",
-    }, {});
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/work/project",
+      },
+      {}
+    );
     assert.strictEqual(body.session_title, undefined);
   });
 
   it("sendHookEvent always writes {} and posts the mapped Stop body", async () => {
     const posted = [];
-    const result = await sendHookEvent(
-      { hook_event_name: "Stop", session_id: "s1" },
-      undefined,
-      {
-        env: {},
-        resolvePid: () => ({ stablePid: 7 }),
-        postState: (bodyStr, _opts, cb) => { posted.push(JSON.parse(bodyStr)); cb(true, 23333); },
-      }
-    );
+    const result = await sendHookEvent({ hook_event_name: "Stop", session_id: "s1" }, undefined, {
+      env: {},
+      resolvePid: () => ({ stablePid: 7 }),
+      postState: (bodyStr, _opts, cb) => {
+        posted.push(JSON.parse(bodyStr));
+        cb(true, 23333);
+      },
+    });
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(result.posted, true);
     assert.strictEqual(posted.length, 1);
@@ -164,11 +189,12 @@ describe("QwenWork hook runtime (Phase 1 state-only)", () => {
 
   it("sendHookEvent returns {} and does not post for unmapped events", async () => {
     let postedCount = 0;
-    const result = await sendHookEvent(
-      { hook_event_name: "InstructionsLoaded" },
-      undefined,
-      { env: {}, postState: () => { postedCount++; } }
-    );
+    const result = await sendHookEvent({ hook_event_name: "InstructionsLoaded" }, undefined, {
+      env: {},
+      postState: () => {
+        postedCount++;
+      },
+    });
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(result.posted, false);
     assert.strictEqual(postedCount, 0);
@@ -180,13 +206,26 @@ describe("QwenWork hook runtime (Phase 1 state-only)", () => {
       const result = await sendHookEvent(
         { hook_event_name: ev, session_id: "s1", tool_name: "Bash" },
         undefined,
-        { env: {}, resolvePid: () => ({}), postState: (b, _o, cb) => { posted.push(JSON.parse(b)); cb(true); } }
+        {
+          env: {},
+          resolvePid: () => ({}),
+          postState: (b, _o, cb) => {
+            posted.push(JSON.parse(b));
+            cb(true);
+          },
+        }
       );
       assert.strictEqual(result.stdout, "{}");
     }
     // Permission events map to "working" (not "notification") to avoid animation spam.
-    assert.deepStrictEqual(posted.map((b) => b.state), ["working", "working"]);
-    assert.deepStrictEqual(posted.map((b) => b.event), ["PreToolUse", "PreToolUse"]);
+    assert.deepStrictEqual(
+      posted.map((b) => b.state),
+      ["working", "working"]
+    );
+    assert.deepStrictEqual(
+      posted.map((b) => b.event),
+      ["PreToolUse", "PreToolUse"]
+    );
   });
 
   it("narrows command-line detection to the QwenWorkCN executable token", () => {
@@ -195,7 +234,10 @@ describe("QwenWork hook runtime (Phase 1 state-only)", () => {
     assert.strictEqual(isQwenWorkAgentCommandLine("C:\\tools\\QwenWorkCN.exe"), true);
     assert.strictEqual(isQwenWorkAgentCommandLine("node /x/QwenWorkCN/dist/app.js"), true);
     // Must NOT match other executables.
-    assert.strictEqual(isQwenWorkAgentCommandLine("node /home/me/qwenworkcn-notes/index.js"), false);
+    assert.strictEqual(
+      isQwenWorkAgentCommandLine("node /home/me/qwenworkcn-notes/index.js"),
+      false
+    );
     assert.strictEqual(isQwenWorkAgentCommandLine(""), false);
   });
 
@@ -232,7 +274,9 @@ describe("QwenWork hook debug logging (#843)", () => {
   const tempRoots = [];
   after(() => {
     for (const root of tempRoots) {
-      try { fs.rmSync(root, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(root, { recursive: true, force: true });
+      } catch {}
     }
   });
 
@@ -268,8 +312,11 @@ describe("QwenWork hook debug logging (#843)", () => {
 
   it("hookDebugMode requires both opt-ins for raw capture", () => {
     assert.strictEqual(hookDebugMode({}), "off");
-    assert.strictEqual(hookDebugMode({ CLAWD_QWENWORK_HOOK_DEBUG_RAW: "1" }), "off",
-      "raw alone must not enable logging");
+    assert.strictEqual(
+      hookDebugMode({ CLAWD_QWENWORK_HOOK_DEBUG_RAW: "1" }),
+      "off",
+      "raw alone must not enable logging"
+    );
     assert.strictEqual(hookDebugMode({ CLAWD_QWENWORK_HOOK_DEBUG: "1" }), "summary");
     assert.strictEqual(
       hookDebugMode({ CLAWD_QWENWORK_HOOK_DEBUG: "1", CLAWD_QWENWORK_HOOK_DEBUG_RAW: "1" }),
@@ -280,12 +327,18 @@ describe("QwenWork hook debug logging (#843)", () => {
   it("writes nothing at all when debug is not enabled", () => {
     const root = makeRoot();
     const debugPath = path.join(root, "logs", "qwenwork-hook-debug.jsonl");
-    appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, { CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath });
-    appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, {
-      CLAWD_QWENWORK_HOOK_DEBUG: "0",
-      CLAWD_QWENWORK_HOOK_DEBUG_RAW: "1",
-      CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath,
-    });
+    appendHookDebug(
+      { argvEvent: "Stop", payload: PAYLOAD },
+      { CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath }
+    );
+    appendHookDebug(
+      { argvEvent: "Stop", payload: PAYLOAD },
+      {
+        CLAWD_QWENWORK_HOOK_DEBUG: "0",
+        CLAWD_QWENWORK_HOOK_DEBUG_RAW: "1",
+        CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath,
+      }
+    );
     assert.strictEqual(fs.existsSync(debugPath), false);
     assert.strictEqual(fs.existsSync(path.dirname(debugPath)), false, "not even the directory");
   });
@@ -293,15 +346,18 @@ describe("QwenWork hook debug logging (#843)", () => {
   it("summary mode records shape, not content", () => {
     const root = makeRoot();
     const env = debugEnv(root);
-    appendHookDebug({
-      argvEvent: "UserPromptSubmit",
-      payload: PAYLOAD,
-      resolvedHookName: "UserPromptSubmit",
-      posted: true,
-      port: 23333,
-      bodyState: "thinking",
-      bodyEvent: "UserPromptSubmit",
-    }, env);
+    appendHookDebug(
+      {
+        argvEvent: "UserPromptSubmit",
+        payload: PAYLOAD,
+        resolvedHookName: "UserPromptSubmit",
+        posted: true,
+        port: 23333,
+        bodyState: "thinking",
+        bodyEvent: "UserPromptSubmit",
+      },
+      env
+    );
 
     const raw = fs.readFileSync(env.CLAWD_QWENWORK_HOOK_DEBUG_PATH, "utf8");
     for (const secret of SECRETS) {
@@ -332,7 +388,11 @@ describe("QwenWork hook debug logging (#843)", () => {
 
     const entry = JSON.parse(fs.readFileSync(env.CLAWD_QWENWORK_HOOK_DEBUG_PATH, "utf8").trim());
     assert.deepStrictEqual(entry.rawPayload, PAYLOAD);
-    assert.strictEqual(entry.payloadSummary.present, true, "the summary stays alongside the raw copy");
+    assert.strictEqual(
+      entry.payloadSummary.present,
+      true,
+      "the summary stays alongside the raw copy"
+    );
   });
 
   it("keeps error diagnostics free of echoed payload bytes unless raw is on", () => {
@@ -340,19 +400,28 @@ describe("QwenWork hook debug logging (#843)", () => {
     // Node quotes the offending input in JSON.parse errors, so a bad payload
     // can smuggle content into err.message.
     let parseError;
-    try { JSON.parse(`{"prompt": ${SECRET_PROMPT}}`); } catch (err) { parseError = err; }
+    try {
+      JSON.parse(`{"prompt": ${SECRET_PROMPT}}`);
+    } catch (err) {
+      parseError = err;
+    }
     assert.ok(parseError, "sanity: that input does not parse");
 
     const summaryEnv = debugEnv(root);
     appendHookDebug({ argvEvent: "Stop", error: parseError }, summaryEnv);
     const summaryText = fs.readFileSync(summaryEnv.CLAWD_QWENWORK_HOOK_DEBUG_PATH, "utf8");
-    assert.ok(!summaryText.includes("SECRET-PROMPT"), "summary debug leaked the parse error's input echo");
+    assert.ok(
+      !summaryText.includes("SECRET-PROMPT"),
+      "summary debug leaked the parse error's input echo"
+    );
     assert.strictEqual(JSON.parse(summaryText.trim()).error.name, "SyntaxError");
 
     const rawRoot = makeRoot();
     const rawEnv = debugEnv(rawRoot, { CLAWD_QWENWORK_HOOK_DEBUG_RAW: "1" });
     appendHookDebug({ argvEvent: "Stop", error: parseError }, rawEnv);
-    const rawEntry = JSON.parse(fs.readFileSync(rawEnv.CLAWD_QWENWORK_HOOK_DEBUG_PATH, "utf8").trim());
+    const rawEntry = JSON.parse(
+      fs.readFileSync(rawEnv.CLAWD_QWENWORK_HOOK_DEBUG_PATH, "utf8").trim()
+    );
     assert.strictEqual(rawEntry.error.message, parseError.message);
   });
 
@@ -365,7 +434,9 @@ describe("QwenWork hook debug logging (#843)", () => {
     assert.deepStrictEqual(entry.error, { name: "Error", code: "EACCES" });
   });
 
-  it("creates the debug directory 0700 and the file 0600 on POSIX", { skip: process.platform === "win32" }, () => {
+  it("creates the debug directory 0700 and the file 0600 on POSIX", {
+    skip: process.platform === "win32",
+  }, () => {
     const root = makeRoot();
     const env = debugEnv(root);
     appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, env);
@@ -375,35 +446,44 @@ describe("QwenWork hook debug logging (#843)", () => {
     assert.strictEqual(fs.statSync(debugPath).mode & 0o777, 0o600);
   });
 
-  it("tightens a pre-existing world-readable debug file on POSIX", { skip: process.platform === "win32" }, () => {
+  it("tightens a pre-existing world-readable debug file on POSIX", {
+    skip: process.platform === "win32",
+  }, () => {
     const root = makeRoot();
     const env = debugEnv(root);
     const debugPath = env.CLAWD_QWENWORK_HOOK_DEBUG_PATH;
     fs.mkdirSync(path.dirname(debugPath), { recursive: true });
-    fs.writeFileSync(debugPath, "{\"legacy\":true}\n", { mode: 0o644 });
+    fs.writeFileSync(debugPath, '{"legacy":true}\n', { mode: 0o644 });
     fs.chmodSync(debugPath, 0o644);
 
     appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, env);
     assert.strictEqual(fs.statSync(debugPath).mode & 0o777, 0o600);
   });
 
-  it("does not chmod or write through a directory debug target on POSIX", { skip: process.platform === "win32" }, () => {
+  it("does not chmod or write through a directory debug target on POSIX", {
+    skip: process.platform === "win32",
+  }, () => {
     const root = makeRoot();
     const debugPath = path.join(root, "existing-directory");
     fs.mkdirSync(debugPath, { mode: 0o755 });
     fs.chmodSync(debugPath, 0o755);
     fs.writeFileSync(path.join(debugPath, "sentinel.txt"), "keep");
 
-    appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, debugEnv(root, {
-      CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath,
-    }));
+    appendHookDebug(
+      { argvEvent: "Stop", payload: PAYLOAD },
+      debugEnv(root, {
+        CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath,
+      })
+    );
 
     assert.strictEqual(fs.statSync(debugPath).mode & 0o777, 0o755);
     assert.deepStrictEqual(fs.readdirSync(debugPath), ["sentinel.txt"]);
     assert.strictEqual(fs.readFileSync(path.join(debugPath, "sentinel.txt"), "utf8"), "keep");
   });
 
-  it("does not follow or mutate a symlink debug target on POSIX", { skip: process.platform === "win32" }, () => {
+  it("does not follow or mutate a symlink debug target on POSIX", {
+    skip: process.platform === "win32",
+  }, () => {
     const root = makeRoot();
     const targetPath = path.join(root, "target.jsonl");
     const debugPath = path.join(root, "debug-link.jsonl");
@@ -411,9 +491,12 @@ describe("QwenWork hook debug logging (#843)", () => {
     fs.chmodSync(targetPath, 0o644);
     fs.symlinkSync(targetPath, debugPath);
 
-    appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, debugEnv(root, {
-      CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath,
-    }));
+    appendHookDebug(
+      { argvEvent: "Stop", payload: PAYLOAD },
+      debugEnv(root, {
+        CLAWD_QWENWORK_HOOK_DEBUG_PATH: debugPath,
+      })
+    );
 
     assert.strictEqual(fs.readFileSync(targetPath, "utf8"), "legacy\n");
     assert.strictEqual(fs.statSync(targetPath).mode & 0o777, 0o644);
@@ -430,14 +513,18 @@ describe("QwenWork hook debug logging (#843)", () => {
     assert.ok(sizeAfterFirst > 0);
 
     // A cap equal to the current size: any further line overflows it.
-    const cappedEnv = debugEnv(root, { CLAWD_QWENWORK_HOOK_DEBUG_MAX_BYTES: String(sizeAfterFirst) });
+    const cappedEnv = debugEnv(root, {
+      CLAWD_QWENWORK_HOOK_DEBUG_MAX_BYTES: String(sizeAfterFirst),
+    });
     appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, cappedEnv);
     assert.strictEqual(fs.statSync(debugPath).size, sizeAfterFirst);
     assert.strictEqual(fs.readFileSync(debugPath, "utf8").trim().split("\n").length, 1);
 
     // Raising the cap lets logging resume — the cap is a size guard, not a
     // one-shot latch.
-    const raisedEnv = debugEnv(root, { CLAWD_QWENWORK_HOOK_DEBUG_MAX_BYTES: String(sizeAfterFirst * 4) });
+    const raisedEnv = debugEnv(root, {
+      CLAWD_QWENWORK_HOOK_DEBUG_MAX_BYTES: String(sizeAfterFirst * 4),
+    });
     appendHookDebug({ argvEvent: "Stop", payload: PAYLOAD }, raisedEnv);
     assert.strictEqual(fs.readFileSync(debugPath, "utf8").trim().split("\n").length, 2);
   });
@@ -453,13 +540,18 @@ describe("QwenWork hook debug logging (#843)", () => {
 
     assert.deepStrictEqual(summarizeHookPayload(null), { present: false });
     assert.deepStrictEqual(summarizeHookPayload(undefined), { present: false });
-    assert.deepStrictEqual(summarizeHookPayload([1, 2, 3]), { present: true, shape: "array(len=3)" });
+    assert.deepStrictEqual(summarizeHookPayload([1, 2, 3]), {
+      present: true,
+      shape: "array(len=3)",
+    });
   });
 });
 
 describe("QwenWork hook debug logging — real script (#843)", () => {
   let harness;
-  after(() => { if (harness) harness.cleanup(); });
+  after(() => {
+    if (harness) harness.cleanup();
+  });
 
   function runHook(env, payload) {
     if (!harness) harness = createSpawnedHookHarness({ prefix: "clawd-843-debug-home-" });
@@ -487,9 +579,17 @@ describe("QwenWork hook debug logging — real script (#843)", () => {
       );
 
       assert.strictEqual(r.status, 0, `stderr=${r.stderr}`);
-      assert.strictEqual(r.stdout, "{}\n", "a failed debug write must not change the hook's stdout");
+      assert.strictEqual(
+        r.stdout,
+        "{}\n",
+        "a failed debug write must not change the hook's stdout"
+      );
       assert.strictEqual(r.stderr, "");
-      assert.strictEqual(fs.statSync(blocker).isFile(), true, "and must not clobber the blocking path");
+      assert.strictEqual(
+        fs.statSync(blocker).isFile(),
+        true,
+        "and must not clobber the blocking path"
+      );
     } finally {
       fs.rmSync(blockerRoot, { recursive: true, force: true });
     }

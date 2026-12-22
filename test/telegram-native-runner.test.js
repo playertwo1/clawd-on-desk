@@ -13,8 +13,12 @@ const VALID_TOKEN = "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi_jklmnop";
 
 function tokenStore(token = VALID_TOKEN) {
   return {
-    async getToken() { return token; },
-    async hasToken() { return !!token; },
+    async getToken() {
+      return token;
+    },
+    async hasToken() {
+      return !!token;
+    },
   };
 }
 
@@ -32,7 +36,9 @@ test("sendTestCard defers TEST_FAILED when Telegram sendMessage fails", async ()
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport: server.transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "123",
     getAllowedUserId: () => "777",
   });
@@ -52,7 +58,9 @@ test("sendTestCard defers TEST_FAILED when chat id is missing", async () => {
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport: createFakeTelegramServer().transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "",
     getAllowedUserId: () => "777",
   });
@@ -67,13 +75,17 @@ test("sendTestCard aborts and drops a late send after the polling route stops", 
   let releaseSend;
   let sendStarted;
   let sendSignal;
-  const started = new Promise((resolve) => { sendStarted = resolve; });
+  const started = new Promise((resolve) => {
+    sendStarted = resolve;
+  });
   const transport = async ({ method, signal }) => {
     if (method === "getUpdates") return new Promise(() => {});
     if (method === "sendMessage") {
       sendSignal = signal;
       sendStarted();
-      return new Promise((resolve) => { releaseSend = resolve; });
+      return new Promise((resolve) => {
+        releaseSend = resolve;
+      });
     }
     return { ok: true, result: true };
   };
@@ -81,7 +93,9 @@ test("sendTestCard aborts and drops a late send after the polling route stops", 
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "123",
     getAllowedUserId: () => "777",
   });
@@ -114,7 +128,9 @@ test("sendTestCard ignores a deferred failure from an older test lifecycle", asy
           description: "Unauthorized",
         };
       }
-      return new Promise((resolve) => { releaseSecondSend = resolve; });
+      return new Promise((resolve) => {
+        releaseSecondSend = resolve;
+      });
     }
     return { ok: true, result: true };
   };
@@ -122,7 +138,9 @@ test("sendTestCard ignores a deferred failure from an older test lifecycle", asy
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "123",
     getAllowedUserId: () => "777",
   });
@@ -147,22 +165,30 @@ test("native runner sends nonce card and dispatches TEST_SUCCESS for matching ca
   let releaseFirstPoll;
   let callbackData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     callbackData = payload.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 42, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      callback_query: {
-        id: "cb-1",
-        from: { id: 777 },
-        message: { chat: { id: 123 } },
-        data: callbackData,
+    result: [
+      {
+        update_id: 1,
+        callback_query: {
+          id: "cb-1",
+          from: { id: 777 },
+          message: { chat: { id: 123 } },
+          data: callbackData,
+        },
       },
-    }],
+    ],
   }));
   server.enqueueOk("answerCallbackQuery", true);
   server.enqueueOk("editMessageReplyMarkup", { message_id: 42 });
@@ -192,8 +218,14 @@ test("native runner sends nonce card and dispatches TEST_SUCCESS for matching ca
 
   assert.equal(events.length, 1);
   assert.equal(events[0].type, EVENTS.TEST_SUCCESS);
-  assert.equal(server.calls.some((call) => call.method === "answerCallbackQuery"), true);
-  assert.equal(server.calls.some((call) => call.method === "editMessageReplyMarkup"), true);
+  assert.equal(
+    server.calls.some((call) => call.method === "answerCallbackQuery"),
+    true
+  );
+  assert.equal(
+    server.calls.some((call) => call.method === "editMessageReplyMarkup"),
+    true
+  );
   assert.equal(runner.isPolling(), false);
 });
 
@@ -204,7 +236,13 @@ test("native runner processes a matching test callback returned by the initial p
   let releaseFirstPoll;
   let callbackData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     callbackData = payload.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 43, chat: { id: 123 } } };
@@ -233,26 +271,37 @@ test("native runner processes a matching test callback returned by the initial p
 
     releaseFirstPoll({
       ok: true,
-      result: [{
-        update_id: 1,
-        callback_query: {
-          id: "cb-initial-poll",
-          from: { id: 777 },
-          message: { message_id: 43, chat: { id: 123 } },
-          data: callbackData,
+      result: [
+        {
+          update_id: 1,
+          callback_query: {
+            id: "cb-initial-poll",
+            from: { id: 777 },
+            message: { message_id: 43, chat: { id: 123 } },
+            data: callbackData,
+          },
         },
-      }],
+      ],
     });
     await tick();
     await tick();
 
-    assert.deepEqual(events.map((event) => event.type), [EVENTS.TEST_SUCCESS]);
-    assert.equal(server.calls.some((call) => call.method === "answerCallbackQuery"), true);
-    assert.equal(server.calls.some((call) => call.method === "editMessageReplyMarkup"), true);
+    assert.deepEqual(
+      events.map((event) => event.type),
+      [EVENTS.TEST_SUCCESS]
+    );
+    assert.equal(
+      server.calls.some((call) => call.method === "answerCallbackQuery"),
+      true
+    );
+    assert.equal(
+      server.calls.some((call) => call.method === "editMessageReplyMarkup"),
+      true
+    );
     assert.equal(
       server.calls.filter((call) => call.method === "getUpdates").length,
       1,
-      "the callback must be handled from the initial response without a second poll",
+      "the callback must be handled from the initial response without a second poll"
     );
     assert.equal(runner.isPolling(), false);
   } finally {
@@ -264,7 +313,13 @@ test("native runner discards an initial poll batch that resolves after stop", as
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   let textCount = 0;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
 
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
@@ -283,23 +338,28 @@ test("native runner discards an initial poll batch that resolves after stop", as
   await runner.stop();
   releaseFirstPoll({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        message_id: 10,
-        text: "continue",
-        from: { id: 777 },
-        chat: { id: 123 },
-        reply_to_message: { message_id: 44 },
+    result: [
+      {
+        update_id: 1,
+        message: {
+          message_id: 10,
+          text: "continue",
+          from: { id: 777 },
+          chat: { id: 123 },
+          reply_to_message: { message_id: 44 },
+        },
       },
-    }],
+    ],
   });
   await tick();
   await tick();
 
   assert.equal(runner.isPolling(), false);
   assert.equal(textCount, 0);
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
 });
 
 test("native runner synchronously claims a test callback and preserves a newer pending test", async () => {
@@ -308,36 +368,50 @@ test("native runner synchronously claims a test callback and preserves a newer p
   let releaseFirstPoll;
   let releaseAnswer;
   let signalAnswerStarted;
-  const answerStarted = new Promise((resolve) => { signalAnswerStarted = resolve; });
+  const answerStarted = new Promise((resolve) => {
+    signalAnswerStarted = resolve;
+  });
   let firstCallbackData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     firstCallbackData = payload.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 51 } };
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      callback_query: {
-        id: "cb-old-test",
-        from: { id: 777 },
-        message: { message_id: 51, chat: { id: 123 } },
-        data: firstCallbackData,
+    result: [
+      {
+        update_id: 1,
+        callback_query: {
+          id: "cb-old-test",
+          from: { id: 777 },
+          message: { message_id: 51, chat: { id: 123 } },
+          data: firstCallbackData,
+        },
       },
-    }],
+    ],
   }));
   server.enqueue("answerCallbackQuery", () => {
     signalAnswerStarted();
-    return new Promise((resolve) => { releaseAnswer = resolve; });
+    return new Promise((resolve) => {
+      releaseAnswer = resolve;
+    });
   });
   server.enqueueOk("sendMessage", { message_id: 52 });
 
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport: server.transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "123",
     getAllowedUserId: () => "777",
   });
@@ -355,9 +429,16 @@ test("native runner synchronously claims a test callback and preserves a newer p
 
   assert.deepEqual(events, []);
   assert.equal(runner.getStatus().pendingTest, true);
-  assert.equal(server.calls.some((call) => call.method === "editMessageReplyMarkup"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "editMessageReplyMarkup"),
+    false
+  );
   await runner.stop();
-  assert.equal(runner.getStatus().pendingTest, false, "stop synchronously clears the replacement test");
+  assert.equal(
+    runner.getStatus().pendingTest,
+    false,
+    "stop synchronously clears the replacement test"
+  );
 });
 
 test("resetOffset synchronously stops the old bot lifecycle and clears its pending test", async () => {
@@ -460,20 +541,18 @@ test("resetOffset clears old approval and elicitation without editing through th
   assert.equal(await elicitation, null);
   await tick();
   assert.deepEqual(
-    calls.filter((call) => call.method === "editMessageText"
-      || call.method === "editMessageReplyMarkup"),
-    [],
+    calls.filter(
+      (call) => call.method === "editMessageText" || call.method === "editMessageReplyMarkup"
+    ),
+    []
   );
 });
 
 test("native runner exposes a distinct route generation only while polling", async () => {
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
-    transport: async ({ method }) => (
-      method === "getUpdates"
-        ? new Promise(() => {})
-        : { ok: true, result: true }
-    ),
+    transport: async ({ method }) =>
+      method === "getUpdates" ? new Promise(() => {}) : { ok: true, result: true },
     getDispatch: () => async () => {},
     getChatId: () => "123",
     getAllowedUserId: () => "777",
@@ -500,11 +579,8 @@ test("native runner invalidates its route generation before recipient reconcilia
   let allowedUserId = "777";
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
-    transport: async ({ method }) => (
-      method === "getUpdates"
-        ? new Promise(() => {})
-        : { ok: true, result: true }
-    ),
+    transport: async ({ method }) =>
+      method === "getUpdates" ? new Promise(() => {}) : { ok: true, result: true },
     getDispatch: () => async () => {},
     getChatId: () => chatId,
     getAllowedUserId: () => allowedUserId,
@@ -533,7 +609,13 @@ test("native runner requestApproval resolves allow for matching callback", async
   let allowData = "";
   let denyData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     assert.match(payload.text, /claude-code requests Bash/);
     assert.match(payload.text, /Summary: Run tests/);
@@ -552,15 +634,17 @@ test("native runner requestApproval resolves allow for matching callback", async
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      callback_query: {
-        id: "cb-allow",
-        from: { id: 777 },
-        message: { message_id: 99, chat: { id: 123 } },
-        data: allowData,
+    result: [
+      {
+        update_id: 1,
+        callback_query: {
+          id: "cb-allow",
+          from: { id: 777 },
+          message: { message_id: 99, chat: { id: 123 } },
+          data: allowData,
+        },
       },
-    }],
+    ],
   }));
   server.enqueueOk("answerCallbackQuery", true);
   server.enqueueOk("editMessageText", { message_id: 99 });
@@ -588,12 +672,15 @@ test("native runner requestApproval resolves allow for matching callback", async
   assert.deepEqual(decision, { action: "allow" });
   // The toast and the card rewrite are fire-and-forget now; let them land.
   await tick();
-  assert.equal(server.calls.some((call) => call.method === "answerCallbackQuery"), true);
+  assert.equal(
+    server.calls.some((call) => call.method === "answerCallbackQuery"),
+    true
+  );
   const allowEdit = server.calls.find((call) => call.method === "editMessageText");
   assert.ok(allowEdit, "tapping Allow rewrites the card body with the outcome");
   assert.equal(
     allowEdit.payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Allowed</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Allowed</b>"
   );
   assert.equal(allowEdit.payload.parse_mode, "HTML");
   assert.equal(allowEdit.payload.reply_markup, undefined);
@@ -619,7 +706,9 @@ test("native runner session trust uses two-step confirmation and keeps a persist
     if (method === "getUpdates") {
       pollCount += 1;
       if (pollCount === 1) {
-        return new Promise((resolve) => { releaseFirstPoll = resolve; });
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       }
       if (pollCount === 2) {
         const id = trustOpenData.match(/^ct:([a-z0-9]+):open$/)[1];
@@ -648,7 +737,9 @@ test("native runner session trust uses two-step confirmation and keeps a persist
         };
       }
       if (pollCount === 3) {
-        return new Promise((resolve) => { releaseRevokePoll = resolve; });
+        return new Promise((resolve) => {
+          releaseRevokePoll = resolve;
+        });
       }
       return new Promise(() => {});
     }
@@ -663,11 +754,13 @@ test("native runner session trust uses two-step confirmation and keeps a persist
     getAllowedUserId: () => "777",
     onSessionGrantRevoke: (clickedGrantId) => {
       assert.equal(clickedGrantId, grantId);
-      runner.handleSessionAutomationChanges([{
-        previous: { grantId },
-        next: { grantId: "replacement-off", mode: "off" },
-        reason: "remote-revoke",
-      }]);
+      runner.handleSessionAutomationChanges([
+        {
+          previous: { grantId },
+          next: { grantId: "replacement-off", mode: "off" },
+          reason: "remote-revoke",
+        },
+      ]);
       return { status: "applied" };
     },
     onSessionAutomationRouteChange: (client) => {
@@ -702,10 +795,13 @@ test("native runner session trust uses two-step confirmation and keeps a persist
   assert.ok(cardWork);
   assert.equal(await runner.prepareSessionTrustCandidate(cardWork, { grantId }), true);
   assert.equal(runner.activateSessionTrustCandidate(cardWork, { grantId }), true);
-  assert.equal(await runner.renderActiveSessionTrust(cardWork, {
-    grantId,
-    outcome: "activated",
-  }), true);
+  assert.equal(
+    await runner.renderActiveSessionTrust(cardWork, {
+      grantId,
+      outcome: "activated",
+    }),
+    true
+  );
 
   const editsBeforeRevoke = calls.filter((call) => call.method === "editMessageText");
   assert.equal(
@@ -714,17 +810,21 @@ test("native runner session trust uses two-step confirmation and keeps a persist
     "every session-trust edit must carry a cancellable deadline signal"
   );
   assert.match(editsBeforeRevoke[0].payload.text, /Confirm:/);
-  const preparing = editsBeforeRevoke.find((call) => /Enabling session trust/.test(call.payload.text));
+  const preparing = editsBeforeRevoke.find((call) =>
+    /Enabling session trust/.test(call.payload.text)
+  );
   assert.ok(preparing, "preparing edit must succeed before activation");
   assert.equal(
     preparing.payload.reply_markup.inline_keyboard[0][0].callback_data,
-    `session-grant:revoke:${grantId}`,
+    `session-grant:revoke:${grantId}`
   );
-  const active = editsBeforeRevoke.find((call) => /Session trust is active/.test(call.payload.text));
+  const active = editsBeforeRevoke.find((call) =>
+    /Session trust is active/.test(call.payload.text)
+  );
   assert.ok(active);
   assert.equal(
     active.payload.reply_markup.inline_keyboard[0][0].callback_data,
-    `session-grant:revoke:${grantId}`,
+    `session-grant:revoke:${grantId}`
   );
   runner.syncSessionAutomationRoute({
     enabled: true,
@@ -740,15 +840,17 @@ test("native runner session trust uses two-step confirmation and keeps a persist
 
   releaseRevokePoll({
     ok: true,
-    result: [{
-      update_id: 3,
-      callback_query: {
-        id: "trust-revoke",
-        from: { id: 777 },
-        message: { message_id: 501, chat: { id: 123 } },
-        data: `session-grant:revoke:${grantId}`,
+    result: [
+      {
+        update_id: 3,
+        callback_query: {
+          id: "trust-revoke",
+          from: { id: 777 },
+          message: { message_id: 501, chat: { id: 123 } },
+          data: `session-grant:revoke:${grantId}`,
+        },
       },
-    }],
+    ],
   });
   await tick();
   await tick();
@@ -776,7 +878,9 @@ test("native runner keeps one-time approval usable when the session card-work ca
     if (method === "getUpdates") {
       pollCount += 1;
       if (pollCount === 1) {
-        return new Promise((resolve) => { releaseFirstPoll = resolve; });
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       }
       if (pollCount === 2) {
         const id = trustOpenData.match(/^ct:([a-z0-9]+):open$/)[1];
@@ -841,10 +945,11 @@ test("native runner keeps one-time approval usable when the session card-work ca
   assert.deepEqual(await decisionPromise, { action: "allow" });
   const fallback = calls
     .filter((call) => call.method === "editMessageText")
-    .find((call) => (
-      call.payload.reply_markup
-      && call.payload.reply_markup.inline_keyboard[0][0].callback_data.startsWith("cp:")
-    ));
+    .find(
+      (call) =>
+        call.payload.reply_markup &&
+        call.payload.reply_markup.inline_keyboard[0][0].callback_data.startsWith("cp:")
+    );
   assert.ok(fallback, "the original one-time Allow/Deny controls must be restored");
   assert.equal(registry.size(), 1, "the failed trust attempt must not consume another slot");
   await runner.stop();
@@ -865,7 +970,9 @@ test("native runner releases an issued session-trust handle that main never cons
     if (method === "getUpdates") {
       pollCount += 1;
       if (pollCount === 1) {
-        return new Promise((resolve) => { releaseFirstPoll = resolve; });
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       }
       if (pollCount === 2) {
         const id = trustOpenData.match(/^ct:([a-z0-9]+):open$/)[1];
@@ -921,9 +1028,12 @@ test("native runner releases an issued session-trust handle that main never cons
   const decision = await decisionPromise;
 
   assert.equal(registry.size(), 1);
-  assert.equal(runner.discardSessionTrustCardHandle(decision.cardHandle, {
-    reason: "permission-resolved",
-  }), true);
+  assert.equal(
+    runner.discardSessionTrustCardHandle(decision.cardHandle, {
+      reason: "permission-resolved",
+    }),
+    true
+  );
   await tick();
   assert.equal(registry.size(), 0);
   const terminal = calls
@@ -948,7 +1058,9 @@ test("native runner rejects an issued session-trust handle after its route chang
     if (method === "getUpdates") {
       pollCount += 1;
       if (pollCount === 1) {
-        return new Promise((resolve) => { releaseFirstPoll = resolve; });
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       }
       if (pollCount === 2) {
         const id = trustOpenData.match(/^ct:([a-z0-9]+):open$/)[1];
@@ -1018,10 +1130,13 @@ test("native runner rejects an issued session-trust handle after its route chang
     chatId: "123",
     tokenRevision: 1,
   });
-  assert.equal(runner.beginSessionTrustCandidate({
-    grantId: "grant-after-route-change",
-    cardHandle: decision.cardHandle,
-  }), null);
+  assert.equal(
+    runner.beginSessionTrustCandidate({
+      grantId: "grant-after-route-change",
+      cardHandle: decision.cardHandle,
+    }),
+    null
+  );
   assert.equal(registry.size(), 1, "terminal cleanup owns the slot until its edit settles");
   await tick();
   await tick();
@@ -1048,20 +1163,24 @@ test("native runner aborts a hung session-trust confirmation edit at its deadlin
     if (method === "getUpdates") {
       pollCount += 1;
       if (pollCount === 1) {
-        return new Promise((resolve) => { releaseFirstPoll = resolve; });
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       }
       if (pollCount === 2) {
         return {
           ok: true,
-          result: [{
-            update_id: 1,
-            callback_query: {
-              id: "hung-open",
-              from: { id: 777 },
-              message: { message_id: 503, chat: { id: 123 } },
-              data: trustOpenData,
+          result: [
+            {
+              update_id: 1,
+              callback_query: {
+                id: "hung-open",
+                from: { id: 777 },
+                message: { message_id: 503, chat: { id: 123 } },
+                data: trustOpenData,
+              },
             },
-          }],
+          ],
         };
       }
       return new Promise((resolve, reject) => {
@@ -1069,9 +1188,13 @@ test("native runner aborts a hung session-trust confirmation edit at its deadlin
           reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
           return;
         }
-        signal.addEventListener("abort", () => {
-          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-        }, { once: true });
+        signal.addEventListener(
+          "abort",
+          () => {
+            reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+          },
+          { once: true }
+        );
       });
     }
     if (method === "editMessageText") {
@@ -1114,12 +1237,14 @@ test("native runner aborts a hung session-trust confirmation edit at its deadlin
   assert.equal(
     Array.from(runner._pendingApprovals.values())[0].trustConfirming,
     false,
-    "failed confirmation edit must roll back the hidden trust-confirming state",
+    "failed confirmation edit must roll back the hidden trust-confirming state"
   );
   assert.equal(
-    calls.some((call) => call.method === "answerCallbackQuery" && call.payload.text === "Unavailable"),
+    calls.some(
+      (call) => call.method === "answerCallbackQuery" && call.payload.text === "Unavailable"
+    ),
     true,
-    "the user must receive existing unavailable feedback instead of losing the keyboard",
+    "the user must receive existing unavailable feedback instead of losing the keyboard"
   );
   const confirmationEdit = calls.find((call) => call.method === "editMessageText");
   assert.equal(confirmationEdit.payload.parse_mode, "HTML");
@@ -1141,7 +1266,10 @@ test("session-trust return failure keeps confirmation state and shows unavailabl
     }
     if (method === "getUpdates") {
       pollCount += 1;
-      if (pollCount === 1) return new Promise((resolve) => { releaseFirstPoll = resolve; });
+      if (pollCount === 1)
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       if (pollCount === 2) {
         const id = trustOpenData.match(/^ct:([a-z0-9]+):open$/)[1];
         const message = { message_id: 504, chat: { id: 123 } };
@@ -1149,19 +1277,34 @@ test("session-trust return failure keeps confirmation state and shows unavailabl
         return {
           ok: true,
           result: [
-            { update_id: 1, callback_query: { id: "return-open", from, message, data: trustOpenData } },
-            { update_id: 2, callback_query: { id: "return-no", from, message, data: `ct:${id}:no` } },
+            {
+              update_id: 1,
+              callback_query: { id: "return-open", from, message, data: trustOpenData },
+            },
+            {
+              update_id: 2,
+              callback_query: { id: "return-no", from, message, data: `ct:${id}:no` },
+            },
           ],
         };
       }
       return new Promise((resolve, reject) => {
-        signal.addEventListener("abort", () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })), { once: true });
+        signal.addEventListener(
+          "abort",
+          () => reject(Object.assign(new Error("aborted"), { name: "AbortError" })),
+          { once: true }
+        );
       });
     }
     if (method === "editMessageText") {
       editCount += 1;
       if (editCount === 2) {
-        return { ok: false, status: 400, error_code: 400, description: "Bad Request: message can't be edited" };
+        return {
+          ok: false,
+          status: 400,
+          error_code: 400,
+          description: "Bad Request: message can't be edited",
+        };
       }
       return { ok: true, result: { message_id: 504 } };
     }
@@ -1188,12 +1331,21 @@ test("session-trust return failure keeps confirmation state and shows unavailabl
   await tick();
 
   const entry = Array.from(runner._pendingApprovals.values())[0];
-  assert.equal(entry.trustConfirming, true, "the visible confirmation card must remain the state truth");
   assert.equal(
-    calls.some((call) => call.method === "answerCallbackQuery" && call.payload.text === "Unavailable"),
+    entry.trustConfirming,
     true,
+    "the visible confirmation card must remain the state truth"
   );
-  assert.equal(calls.some((call) => call.method === "editMessageReplyMarkup"), false);
+  assert.equal(
+    calls.some(
+      (call) => call.method === "answerCallbackQuery" && call.payload.text === "Unavailable"
+    ),
+    true
+  );
+  assert.equal(
+    calls.some((call) => call.method === "editMessageReplyMarkup"),
+    false
+  );
 
   await runner.stop();
   assert.equal(await decisionPromise, null);
@@ -1237,22 +1389,30 @@ test("native runner rejects a tap on a card whose allowed user was changed after
   let allowData = "";
   let currentAllowed = "777"; // config in effect when the card is sent
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     allowData = payload.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 90, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      callback_query: {
-        id: "cb-allow",
-        from: { id: 777 }, // the ORIGINAL allowed user, revoked below
-        message: { message_id: 90, chat: { id: 123 } },
-        data: allowData,
+    result: [
+      {
+        update_id: 1,
+        callback_query: {
+          id: "cb-allow",
+          from: { id: 777 }, // the ORIGINAL allowed user, revoked below
+          message: { message_id: 90, chat: { id: 123 } },
+          data: allowData,
+        },
       },
-    }],
+    ],
   }));
   server.enqueueOk("answerCallbackQuery", true);
 
@@ -1288,7 +1448,7 @@ test("native runner rejects a tap on a card whose allowed user was changed after
   assert.equal(
     server.calls.some((call) => call.method === "editMessageText"),
     false,
-    "no outcome should be written to the card",
+    "no outcome should be written to the card"
   );
   await runner.stop();
 });
@@ -1299,22 +1459,30 @@ test("native runner claims a Telegram tap atomically so a racing abort can't dro
   let allowData = "";
   const controller = new AbortController();
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     allowData = payload.reply_markup.inline_keyboard[0][0].callback_data;
     return { ok: true, result: { message_id: 70, chat: { id: 123 } } };
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      callback_query: {
-        id: "cb-allow",
-        from: { id: 777 },
-        message: { message_id: 70, chat: { id: 123 } },
-        data: allowData,
+    result: [
+      {
+        update_id: 1,
+        callback_query: {
+          id: "cb-allow",
+          from: { id: 777 },
+          message: { message_id: 70, chat: { id: 123 } },
+          data: allowData,
+        },
       },
-    }],
+    ],
   }));
   server.enqueueOk("answerCallbackQuery", true);
   server.enqueueOk("editMessageText", { message_id: 70 });
@@ -1331,7 +1499,7 @@ test("native runner claims a Telegram tap atomically so a racing abort can't dro
   await tick();
   const decisionPromise = runner.requestApproval(
     { title: "claude-code requests Bash", detail: "Summary: Run tests" },
-    { signal: controller.signal },
+    { signal: controller.signal }
   );
   await tick();
 
@@ -1348,7 +1516,7 @@ test("native runner claims a Telegram tap atomically so a racing abort can't dro
   assert.equal(edits.length, 1, "the late abort must not fire a second, conflicting card rewrite");
   assert.equal(
     edits[0].payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Allowed</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Allowed</b>"
   );
   assert.equal(edits[0].payload.parse_mode, "HTML");
   await runner.stop();
@@ -1359,10 +1527,19 @@ test("native runner requestApproval renders suggestions and returns suggestion d
   let releaseFirstPoll;
   let suggestionData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     const keyboard = payload.reply_markup.inline_keyboard;
-    assert.deepEqual(keyboard[0].map((button) => button.text), ["Allow once", "Deny"]);
+    assert.deepEqual(
+      keyboard[0].map((button) => button.text),
+      ["Allow once", "Deny"]
+    );
     assert.equal(keyboard[1][0].text, "Always Bash");
     assert.equal(keyboard[2][0].text, "Auto edits");
     assert.match(keyboard[1][0].callback_data, /^cp:[a-z0-9]+:s0$/);
@@ -1372,15 +1549,17 @@ test("native runner requestApproval renders suggestions and returns suggestion d
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      callback_query: {
-        id: "cb-suggestion",
-        from: { id: 777 },
-        message: { message_id: 101, chat: { id: 123 } },
-        data: suggestionData,
+    result: [
+      {
+        update_id: 1,
+        callback_query: {
+          id: "cb-suggestion",
+          from: { id: 777 },
+          message: { message_id: 101, chat: { id: 123 } },
+          data: suggestionData,
+        },
       },
-    }],
+    ],
   }));
   server.enqueueOk("answerCallbackQuery", true);
   server.enqueueOk("editMessageText", { message_id: 101 });
@@ -1417,7 +1596,13 @@ test("native runner rejects forged suggestion callbacks and waits for a valid de
   let forgedSuggestionData = "";
   let validSuggestionData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     const keyboard = payload.reply_markup.inline_keyboard;
     forgedSuggestionData = keyboard[0][0].callback_data.replace(/:a$/, ":s99");
@@ -1481,7 +1666,7 @@ test("native runner rejects forged suggestion callbacks and waits for a valid de
   assert.equal(edits.length, 1, "only the valid decision rewrites the card");
   assert.equal(
     edits[0].payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Applied</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Applied</b>"
   );
   assert.equal(edits[0].payload.parse_mode, "HTML");
   await runner.stop();
@@ -1493,7 +1678,13 @@ test("native runner requestApproval ignores wrong user and resolves later callba
   let denyData = "";
   let legacyDenyData = "";
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("sendMessage", (payload) => {
     denyData = payload.reply_markup.inline_keyboard[0][1].callback_data;
     assert.match(denyData, /^cp:([a-z0-9]+):d$/);
@@ -1547,15 +1738,12 @@ test("native runner requestApproval ignores wrong user and resolves later callba
   assert.deepEqual(await decisionPromise, { action: "deny" });
   // The valid tap's toast + card rewrite are fire-and-forget now; let them land.
   await tick();
-  assert.equal(
-    server.calls.filter((call) => call.method === "answerCallbackQuery").length,
-    2,
-  );
+  assert.equal(server.calls.filter((call) => call.method === "answerCallbackQuery").length, 2);
   const denyEdit = server.calls.find((call) => call.method === "editMessageText");
   assert.ok(denyEdit, "tapping Deny rewrites the card body with the outcome");
   assert.equal(
     denyEdit.payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u274C Denied</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u274C Denied</b>"
   );
   assert.equal(denyEdit.payload.parse_mode, "HTML");
   await runner.stop();
@@ -1564,7 +1752,13 @@ test("native runner requestApproval ignores wrong user and resolves later callba
 test("native runner reports approval delivery only after Telegram returns a message id", async () => {
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueOk("sendMessage", { message_id: 321, chat: { id: 123 } });
   server.enqueueOk("editMessageText", { message_id: 321 });
   const runner = createTelegramNativeRunner({
@@ -1581,7 +1775,7 @@ test("native runner reports approval delivery only after Telegram returns a mess
   const controller = new AbortController();
   const decisionPromise = runner.requestApproval(
     { title: "x", detail: "y" },
-    { signal: controller.signal, onDelivered: (report) => delivered.push(report) },
+    { signal: controller.signal, onDelivered: (report) => delivered.push(report) }
   );
   assert.deepEqual(delivered, [], "starting requestApproval is not a delivery report");
   await tick();
@@ -1597,7 +1791,13 @@ test("native runner requestApproval resolves null on abort and send failure", as
   {
     const server = createFakeTelegramServer();
     let releaseFirstPoll;
-    server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+    server.enqueue(
+      "getUpdates",
+      () =>
+        new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        })
+    );
     server.enqueueOk("sendMessage", { message_id: 1 });
 
     const runner = createTelegramNativeRunner({
@@ -1612,7 +1812,7 @@ test("native runner requestApproval resolves null on abort and send failure", as
     const controller = new AbortController();
     const promise = runner.requestApproval(
       { title: "x", detail: "y" },
-      { signal: controller.signal },
+      { signal: controller.signal }
     );
     controller.abort();
     assert.equal(await promise, null);
@@ -1623,7 +1823,13 @@ test("native runner requestApproval resolves null on abort and send failure", as
   {
     const server = createFakeTelegramServer();
     let releaseFirstPoll;
-    server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+    server.enqueue(
+      "getUpdates",
+      () =>
+        new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        })
+    );
     server.enqueueError("sendMessage", { status: 403, description: "Forbidden" });
 
     const runner = createTelegramNativeRunner({
@@ -1638,7 +1844,7 @@ test("native runner requestApproval resolves null on abort and send failure", as
     const delivered = [];
     const decision = await runner.requestApproval(
       { title: "x", detail: "y" },
-      { onDelivered: (report) => delivered.push(report) },
+      { onDelivered: (report) => delivered.push(report) }
     );
     assert.equal(decision, null);
     assert.deepEqual(delivered, [], "a failed send must not report delivery");
@@ -1653,8 +1859,20 @@ test("native runner aborts an in-flight approval send before a late Telegram suc
   let releaseFirstPoll;
   let releaseSend;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
-  server.enqueue("sendMessage", () => new Promise((resolve) => { releaseSend = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
+  server.enqueue(
+    "sendMessage",
+    () =>
+      new Promise((resolve) => {
+        releaseSend = resolve;
+      })
+  );
 
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
@@ -1671,7 +1889,7 @@ test("native runner aborts an in-flight approval send before a late Telegram suc
   const delivered = [];
   const promise = runner.requestApproval(
     { title: "claude-code requests Bash", detail: "Summary: Run tests" },
-    { signal: controller.signal, onDelivered: (report) => delivered.push(report) },
+    { signal: controller.signal, onDelivered: (report) => delivered.push(report) }
   );
   await tick();
   assert.equal(server.calls.filter((call) => call.method === "sendMessage").length, 1);
@@ -1687,13 +1905,13 @@ test("native runner aborts an in-flight approval send before a late Telegram suc
   assert.equal(
     logs.some((entry) => entry.message === "native approval card sent"),
     false,
-    "aborted approval sends must not report a late card as delivered",
+    "aborted approval sends must not report a late card as delivered"
   );
   assert.deepEqual(delivered, [], "a late send result after abort must not report delivery");
   assert.equal(
     logs.some((entry) => entry.message === "native approval send aborted"),
     true,
-    "abort should cancel the in-flight Telegram send",
+    "abort should cancel the in-flight Telegram send"
   );
 
   releaseFirstPoll({ ok: true, result: [] });
@@ -1704,7 +1922,13 @@ test("native runner rewrites approval card with status when resolved outside Tel
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueOk("sendMessage", { message_id: 99, chat: { id: 123 } });
   server.enqueueOk("editMessageText", { message_id: 99 });
 
@@ -1722,7 +1946,7 @@ test("native runner rewrites approval card with status when resolved outside Tel
   const controller = new AbortController();
   const decisionPromise = runner.requestApproval(
     { title: "claude-code requests Bash", detail: "Summary: Run tests" },
-    { signal: controller.signal },
+    { signal: controller.signal }
   );
   // Let the card send resolve so the entry records its message id.
   await tick();
@@ -1740,18 +1964,18 @@ test("native runner rewrites approval card with status when resolved outside Tel
   assert.equal(editCalls[0].payload.message_id, 99);
   assert.equal(
     editCalls[0].payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Resolved outside Telegram</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u2705 Resolved outside Telegram</b>"
   );
   assert.equal(editCalls[0].payload.parse_mode, "HTML");
   assert.equal(
     editCalls[0].payload.reply_markup,
     undefined,
-    "editMessageText without reply_markup drops the inline keyboard",
+    "editMessageText without reply_markup drops the inline keyboard"
   );
   assert.equal(
     server.calls.some((call) => call.method === "editMessageReplyMarkup"),
     false,
-    "no separate keyboard strip when the text rewrite succeeds",
+    "no separate keyboard strip when the text rewrite succeeds"
   );
 
   releaseFirstPoll({ ok: true, result: [] });
@@ -1762,7 +1986,13 @@ test("native runner appends timeout status when an approval expires", async () =
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueOk("sendMessage", { message_id: 77, chat: { id: 123 } });
   server.enqueueOk("editMessageText", { message_id: 77 });
 
@@ -1778,7 +2008,10 @@ test("native runner appends timeout status when an approval expires", async () =
   await runner.start();
   await tick();
 
-  const decisionPromise = runner.requestApproval({ title: "claude-code requests Bash", detail: "Summary: Run tests" });
+  const decisionPromise = runner.requestApproval({
+    title: "claude-code requests Bash",
+    detail: "Summary: Run tests",
+  });
   // The production approval timeout is unref'ed so it won't keep Clawd alive on
   // shutdown. Keep this test alive with a normal timer until that timeout fires.
   await delay(30);
@@ -1791,7 +2024,7 @@ test("native runner appends timeout status when an approval expires", async () =
   assert.equal(editCalls[0].payload.message_id, 77);
   assert.equal(
     editCalls[0].payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u23F3 Timed out</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u23F3 Timed out</b>"
   );
   assert.equal(editCalls[0].payload.parse_mode, "HTML");
 
@@ -1803,7 +2036,13 @@ test("native runner appends session-ended status when polling stops with a pendi
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueOk("sendMessage", { message_id: 55, chat: { id: 123 } });
   server.enqueueOk("editMessageText", { message_id: 55 });
 
@@ -1818,7 +2057,10 @@ test("native runner appends session-ended status when polling stops with a pendi
   await runner.start();
   await tick();
 
-  const decisionPromise = runner.requestApproval({ title: "claude-code requests Bash", detail: "Summary: Run tests" });
+  const decisionPromise = runner.requestApproval({
+    title: "claude-code requests Bash",
+    detail: "Summary: Run tests",
+  });
   await tick();
 
   releaseFirstPoll({ ok: true, result: [] });
@@ -1831,7 +2073,7 @@ test("native runner appends session-ended status when polling stops with a pendi
   assert.equal(editCalls[0].payload.message_id, 55);
   assert.equal(
     editCalls[0].payload.text,
-    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u23F9\uFE0F Session ended</b>",
+    "<b>claude-code requests Bash</b>\n\nSummary: Run tests\n\n<b>\u23F9\uFE0F Session ended</b>"
   );
   assert.equal(editCalls[0].payload.parse_mode, "HTML");
 });
@@ -1840,9 +2082,18 @@ test("native runner falls back to stripping the keyboard when the status rewrite
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueOk("sendMessage", { message_id: 88, chat: { id: 123 } });
-  server.enqueueError("editMessageText", { status: 400, description: "Bad Request: message can't be edited" });
+  server.enqueueError("editMessageText", {
+    status: 400,
+    description: "Bad Request: message can't be edited",
+  });
   server.enqueueOk("editMessageReplyMarkup", { message_id: 88 });
 
   const runner = createTelegramNativeRunner({
@@ -1859,7 +2110,7 @@ test("native runner falls back to stripping the keyboard when the status rewrite
   const controller = new AbortController();
   const decisionPromise = runner.requestApproval(
     { title: "claude-code requests Bash", detail: "Summary: Run tests" },
-    { signal: controller.signal },
+    { signal: controller.signal }
   );
   await tick();
 
@@ -1869,7 +2120,11 @@ test("native runner falls back to stripping the keyboard when the status rewrite
   await tick();
 
   const stripCalls = server.calls.filter((call) => call.method === "editMessageReplyMarkup");
-  assert.equal(stripCalls.length, 1, "PR #446 guarantee: stale card must lose its keyboard even if the rewrite fails");
+  assert.equal(
+    stripCalls.length,
+    1,
+    "PR #446 guarantee: stale card must lose its keyboard even if the rewrite fails"
+  );
   assert.equal(stripCalls[0].payload.chat_id, "123");
   assert.equal(stripCalls[0].payload.message_id, 88);
   assert.deepEqual(stripCalls[0].payload.reply_markup, { inline_keyboard: [] });
@@ -1913,10 +2168,13 @@ test("requestApproval plain-fallback preserves the keyboard and does not decide 
   await runner.start();
   await tick();
 
-  const decisionPromise = runner.requestApproval({
-    title: "claude-code requests Bash",
-    detail: "Summary: Run tests",
-  }, { signal: controller.signal });
+  const decisionPromise = runner.requestApproval(
+    {
+      title: "claude-code requests Bash",
+      detail: "Summary: Run tests",
+    },
+    { signal: controller.signal }
+  );
   await tick();
 
   const sends = server.calls.filter((call) => call.method === "sendMessage");
@@ -1958,10 +2216,13 @@ test("requestApproval does not start a plain fallback after the caller aborts on
   await runner.start();
   await tick();
 
-  const decision = await runner.requestApproval({
-    title: "claude-code requests Bash",
-    detail: "Summary: Run tests",
-  }, { signal: controller.signal });
+  const decision = await runner.requestApproval(
+    {
+      title: "claude-code requests Bash",
+      detail: "Summary: Run tests",
+    },
+    { signal: controller.signal }
+  );
 
   assert.equal(decision, null);
   const sends = calls.filter((call) => call.method === "sendMessage");
@@ -1999,7 +2260,11 @@ test("sendNotification posts a plain message with no inline keyboard", async () 
   const send = server.calls.find((c) => c.method === "sendMessage");
   assert.equal(send.payload.chat_id, "123");
   assert.equal(send.payload.text, "done: task X");
-  assert.equal(send.payload.parse_mode, undefined, "legacy strings must keep the existing wire contract");
+  assert.equal(
+    send.payload.parse_mode,
+    undefined,
+    "legacy strings must keep the existing wire contract"
+  );
   assert.equal(send.payload.reply_markup, undefined);
   await runner.stop();
 });
@@ -2057,7 +2322,9 @@ test("sendNotification keeps the post-429 retry plain after HTML parse fallback"
   const server = createFakeTelegramServer();
   const slept = [];
   const runner = await startPolling(server, {
-    sleep: async (ms) => { slept.push(ms); },
+    sleep: async (ms) => {
+      slept.push(ms);
+    },
   });
   server.enqueueError("sendMessage", {
     status: 400,
@@ -2104,7 +2371,9 @@ test("sendNotification retries once on 429 then succeeds", async () => {
   const server = createFakeTelegramServer();
   const slept = [];
   const runner = await startPolling(server, {
-    sleep: async (ms) => { slept.push(ms); },
+    sleep: async (ms) => {
+      slept.push(ms);
+    },
   });
   server.enqueueError("sendMessage", { status: 429, parameters: { retry_after: 2 } });
   server.enqueueOk("sendMessage", { message_id: 9 });
@@ -2120,11 +2389,15 @@ test("sendNotification does not 429-retry an old generation after stop and resta
   const server = createFakeTelegramServer();
   let releaseRetrySleep;
   let signalRetrySleep;
-  const retrySleeping = new Promise((resolve) => { signalRetrySleep = resolve; });
+  const retrySleeping = new Promise((resolve) => {
+    signalRetrySleep = resolve;
+  });
   const runner = await startPolling(server, {
     sleep: async () => {
       signalRetrySleep();
-      await new Promise((resolve) => { releaseRetrySleep = resolve; });
+      await new Promise((resolve) => {
+        releaseRetrySleep = resolve;
+      });
     },
   });
   server.enqueueError("sendMessage", { status: 429, parameters: { retry_after: 1 } });
@@ -2147,7 +2420,9 @@ test("sendNotification re-reads chat id before the 429 retry", async () => {
   let chat = "123";
   const runner = await startPolling(server, {
     getChatId: () => chat,
-    sleep: async () => { chat = ""; }, // user re-targets during retry_after
+    sleep: async () => {
+      chat = "";
+    }, // user re-targets during retry_after
   });
   server.enqueueError("sendMessage", { status: 429, parameters: { retry_after: 1 } });
 
@@ -2163,14 +2438,19 @@ test("sendNotification bails when the chat target changes during the 429 retry",
   let chat = "123";
   const runner = await startPolling(server, {
     getChatId: () => chat,
-    sleep: async () => { chat = "456"; }, // re-targeted to a DIFFERENT chat
+    sleep: async () => {
+      chat = "456";
+    }, // re-targeted to a DIFFERENT chat
   });
   server.enqueueError("sendMessage", { status: 429, parameters: { retry_after: 1 } });
 
   const res = await runner.sendNotification("retargeted mid-retry");
   assert.deepEqual(res, { ok: false, errorClass: "not_active" });
-  assert.equal(server.calls.filter((c) => c.method === "sendMessage").length, 1,
-    "must not re-fire the ping at the new chat");
+  assert.equal(
+    server.calls.filter((c) => c.method === "sendMessage").length,
+    1,
+    "must not re-fire the ping at the new chat"
+  );
   await runner.stop();
 });
 
@@ -2193,18 +2473,26 @@ test("native runner replies to /status from the configured Telegram user and cha
   let runner;
   const commands = [];
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        message_id: 10,
-        text: "/status all",
-        from: { id: 777 },
-        chat: { id: 123 },
+    result: [
+      {
+        update_id: 1,
+        message: {
+          message_id: 10,
+          text: "/status all",
+          from: { id: 777 },
+          chat: { id: 123 },
+        },
       },
-    }],
+    ],
   }));
   server.enqueue("sendMessage", (payload) => {
     assert.equal(payload.chat_id, "123");
@@ -2232,12 +2520,14 @@ test("native runner replies to /status from the configured Telegram user and cha
   await tick();
   await tick();
 
-  assert.deepEqual(commands, [{
-    command: "status",
-    args: "all",
-    chatId: "123",
-    fromId: "777",
-  }]);
+  assert.deepEqual(commands, [
+    {
+      command: "status",
+      args: "all",
+      chatId: "123",
+      fromId: "777",
+    },
+  ]);
   assert.equal(server.calls.filter((call) => call.method === "sendMessage").length, 1);
   assert.equal(runner.getStatus().pendingApprovalCount, 0);
   await runner.stop();
@@ -2248,7 +2538,13 @@ test("native runner handles /status addressed to this bot and caches its usernam
   let releaseFirstPoll;
   const commands = [];
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -2329,13 +2625,17 @@ test("native runner bounds getMe so a status command cannot block later approval
   let identityStarted;
   let identitySignal;
   let approvalCallbackData = "";
-  const identityReady = new Promise((resolve) => { identityStarted = resolve; });
+  const identityReady = new Promise((resolve) => {
+    identityStarted = resolve;
+  });
   let sendCount = 0;
   const answers = [];
   const transport = ({ method, payload, signal }) => {
     if (method === "getUpdates") {
       if (!releaseFirstPoll) {
-        return new Promise((resolve) => { releaseFirstPoll = resolve; });
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       }
       if (!updateBatchServed) {
         updateBatchServed = true;
@@ -2377,10 +2677,11 @@ test("native runner bounds getMe so a status command cannot block later approval
     }
     if (method === "sendMessage") {
       sendCount += 1;
-      const button = payload.reply_markup
-        && payload.reply_markup.inline_keyboard
-        && payload.reply_markup.inline_keyboard[0]
-        && payload.reply_markup.inline_keyboard[0][0];
+      const button =
+        payload.reply_markup &&
+        payload.reply_markup.inline_keyboard &&
+        payload.reply_markup.inline_keyboard[0] &&
+        payload.reply_markup.inline_keyboard[0][0];
       if (button && typeof button.callback_data === "string") {
         approvalCallbackData = button.callback_data;
       }
@@ -2421,7 +2722,13 @@ test("native runner ignores an addressed /status when getMe fails and retries la
   let releaseFirstPoll;
   const commands = [];
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -2496,7 +2803,13 @@ test("native runner ignores /status from the wrong Telegram user or chat", async
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   let commandCount = 0;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -2539,7 +2852,10 @@ test("native runner ignores /status from the wrong Telegram user or chat", async
   await tick();
 
   assert.equal(commandCount, 0);
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -2547,17 +2863,25 @@ test("native runner ignores /status while command handling is disabled", async (
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   let commandCount = 0;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        text: "/status",
-        from: { id: 777 },
-        chat: { id: 123 },
+    result: [
+      {
+        update_id: 1,
+        message: {
+          text: "/status",
+          from: { id: 777 },
+          chat: { id: 123 },
+        },
       },
-    }],
+    ],
   }));
   server.enqueue("getUpdates", () => new Promise(() => {}));
 
@@ -2581,7 +2905,10 @@ test("native runner ignores /status while command handling is disabled", async (
   await tick();
 
   assert.equal(commandCount, 0);
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -2593,22 +2920,30 @@ test("native runner routes allowed non-command text replies to the text handler"
   let runner;
   const textMessages = [];
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        message_id: 10,
-        text: "continue from phone",
-        from: { id: 777 },
-        chat: { id: 123 },
-        reply_to_message: {
-          message_id: 44,
-          from: { id: 999 }, // bot/self; auth must use outer message.from
+    result: [
+      {
+        update_id: 1,
+        message: {
+          message_id: 10,
+          text: "continue from phone",
+          from: { id: 777 },
+          chat: { id: 123 },
+          reply_to_message: {
+            message_id: 44,
+            from: { id: 999 }, // bot/self; auth must use outer message.from
+          },
         },
       },
-    }],
+    ],
   }));
   server.enqueue("sendMessage", (payload) => {
     assert.equal(payload.chat_id, "123");
@@ -2623,7 +2958,9 @@ test("native runner routes allowed non-command text replies to the text handler"
     getDispatch: () => async () => {},
     getChatId: () => "123",
     getAllowedUserId: () => "777",
-    onCommand: () => { throw new Error("must not route text to command handler"); },
+    onCommand: () => {
+      throw new Error("must not route text to command handler");
+    },
     onTextMessage: (payload) => {
       textMessages.push(payload);
       return { text: "focused only" };
@@ -2656,18 +2993,26 @@ test("native runner ignores authorized plain text without a reply target", async
   let releaseFirstPoll;
   let textCount = 0;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        message_id: 10,
-        text: "this has no session target",
-        from: { id: 777 },
-        chat: { id: 123 },
+    result: [
+      {
+        update_id: 1,
+        message: {
+          message_id: 10,
+          text: "this has no session target",
+          from: { id: 777 },
+          chat: { id: 123 },
+        },
       },
-    }],
+    ],
   }));
   server.enqueue("getUpdates", () => new Promise(() => {}));
 
@@ -2690,7 +3035,10 @@ test("native runner ignores authorized plain text without a reply target", async
   await tick();
 
   assert.equal(textCount, 0);
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -2698,7 +3046,13 @@ test("native runner ignores non-command text from the wrong Telegram user or cha
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   let textCount = 0;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -2741,7 +3095,10 @@ test("native runner ignores non-command text from the wrong Telegram user or cha
   await tick();
 
   assert.equal(textCount, 0);
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -2749,7 +3106,13 @@ test("native runner keeps bot commands separate but routes replied slash input t
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   const textMessages = [];
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -2831,7 +3194,13 @@ test("native runner waits for each text update before handling the next one", as
   let releaseFirstText;
   const events = [];
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -2868,7 +3237,9 @@ test("native runner waits for each text update before handling the next one", as
     onTextMessage: async ({ text }) => {
       events.push(`start:${text}`);
       if (text === "first") {
-        await new Promise((resolve) => { releaseFirstText = resolve; });
+        await new Promise((resolve) => {
+          releaseFirstText = resolve;
+        });
       }
       events.push(`end:${text}`);
       return null;
@@ -2885,12 +3256,7 @@ test("native runner waits for each text update before handling the next one", as
   await tick();
   await tick();
 
-  assert.deepEqual(events, [
-    "start:first",
-    "end:first",
-    "start:second",
-    "end:second",
-  ]);
+  assert.deepEqual(events, ["start:first", "end:first", "start:second", "end:second"]);
   await runner.stop();
 });
 
@@ -2898,13 +3264,17 @@ test("sendNotification does not plain-retry an old route after stop and restart"
   let sendCount = 0;
   let releaseHtml;
   let signalHtmlStarted;
-  const htmlStarted = new Promise((resolve) => { signalHtmlStarted = resolve; });
+  const htmlStarted = new Promise((resolve) => {
+    signalHtmlStarted = resolve;
+  });
   const transport = async ({ method }) => {
     if (method === "getUpdates") return new Promise(() => {});
     if (method === "sendMessage") {
       sendCount += 1;
       signalHtmlStarted();
-      return new Promise((resolve) => { releaseHtml = resolve; });
+      return new Promise((resolve) => {
+        releaseHtml = resolve;
+      });
     }
     return { ok: true, result: true };
   };
@@ -2938,19 +3308,29 @@ test("native runner does not revive a queued reply or ack after stop and restart
   let releaseFirstPoll;
   let releaseText;
   let signalTextStarted;
-  const textStarted = new Promise((resolve) => { signalTextStarted = resolve; });
+  const textStarted = new Promise((resolve) => {
+    signalTextStarted = resolve;
+  });
   let staleSignal = null;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
-  server.enqueueOk("getUpdates", [{
-    update_id: 1,
-    message: {
-      message_id: 20,
-      text: "old reply",
-      from: { id: 777 },
-      chat: { id: 123 },
-      reply_to_message: { message_id: 44 },
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
+  server.enqueueOk("getUpdates", [
+    {
+      update_id: 1,
+      message: {
+        message_id: 20,
+        text: "old reply",
+        from: { id: 777 },
+        chat: { id: 123 },
+        reply_to_message: { message_id: 44 },
+      },
     },
-  }]);
+  ]);
   server.enqueue("getUpdates", () => new Promise(() => {}));
 
   const runner = createTelegramNativeRunner({
@@ -2962,7 +3342,9 @@ test("native runner does not revive a queued reply or ack after stop and restart
     onTextMessage: (payload) => {
       staleSignal = payload.signal;
       signalTextStarted();
-      return new Promise((resolve) => { releaseText = resolve; });
+      return new Promise((resolve) => {
+        releaseText = resolve;
+      });
     },
   });
 
@@ -2978,7 +3360,10 @@ test("native runner does not revive a queued reply or ack after stop and restart
   await tick();
   await tick();
 
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -2987,13 +3372,23 @@ test("native runner rechecks command user and chat after the command handler awa
   let releaseFirstPoll;
   let releaseCommand;
   let signalCommandStarted;
-  const commandStarted = new Promise((resolve) => { signalCommandStarted = resolve; });
+  const commandStarted = new Promise((resolve) => {
+    signalCommandStarted = resolve;
+  });
   let allowedUser = "777";
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
-  server.enqueueOk("getUpdates", [{
-    update_id: 1,
-    message: { text: "/status", from: { id: 777 }, chat: { id: 123 } },
-  }]);
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
+  server.enqueueOk("getUpdates", [
+    {
+      update_id: 1,
+      message: { text: "/status", from: { id: 777 }, chat: { id: 123 } },
+    },
+  ]);
   server.enqueue("getUpdates", () => new Promise(() => {}));
 
   const runner = createTelegramNativeRunner({
@@ -3004,7 +3399,9 @@ test("native runner rechecks command user and chat after the command handler awa
     getAllowedUserId: () => allowedUser,
     onCommand: () => {
       signalCommandStarted();
-      return new Promise((resolve) => { releaseCommand = resolve; });
+      return new Promise((resolve) => {
+        releaseCommand = resolve;
+      });
     },
   });
 
@@ -3017,7 +3414,10 @@ test("native runner rechecks command user and chat after the command handler awa
   await tick();
   await tick();
 
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -3025,7 +3425,13 @@ test("native runner stops processing the rest of a batch after polling stops", a
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   const texts = [];
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
     result: [
@@ -3080,17 +3486,25 @@ test("native runner suppresses text handling while direct-send text is disabled"
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
   let textCount = 0;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        text: "continue",
-        from: { id: 777 },
-        chat: { id: 123 },
+    result: [
+      {
+        update_id: 1,
+        message: {
+          text: "continue",
+          from: { id: 777 },
+          chat: { id: 123 },
+        },
       },
-    }],
+    ],
   }));
   server.enqueue("getUpdates", () => new Promise(() => {}));
 
@@ -3114,7 +3528,10 @@ test("native runner suppresses text handling while direct-send text is disabled"
   await tick();
 
   assert.equal(textCount, 0);
-  assert.equal(server.calls.some((call) => call.method === "sendMessage"), false);
+  assert.equal(
+    server.calls.some((call) => call.method === "sendMessage"),
+    false
+  );
   await runner.stop();
 });
 
@@ -3128,14 +3545,16 @@ test("native runner retries transient polling errors and keeps handling updates"
   });
   server.enqueue("getUpdates", () => ({
     ok: true,
-    result: [{
-      update_id: 1,
-      message: {
-        text: "/status",
-        from: { id: 777 },
-        chat: { id: 123 },
+    result: [
+      {
+        update_id: 1,
+        message: {
+          text: "/status",
+          from: { id: 777 },
+          chat: { id: 123 },
+        },
       },
-    }],
+    ],
   }));
   server.enqueue("sendMessage", (payload) => {
     assert.equal(payload.text, "still alive");
@@ -3151,7 +3570,9 @@ test("native runner retries transient polling errors and keeps handling updates"
     getChatId: () => "123",
     getAllowedUserId: () => "777",
     pollRetryInitialMs: 25,
-    sleep: async (ms) => { slept.push(ms); },
+    sleep: async (ms) => {
+      slept.push(ms);
+    },
     onCommand: () => {
       commandCount += 1;
       return "still alive";
@@ -3176,7 +3597,13 @@ test("native runner stops polling on fatal webhook conflicts", async () => {
   const events = [];
   let routeChanges = 0;
 
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueError("getUpdates", {
     status: 409,
     description: "Conflict: can't use getUpdates method while webhook is active",
@@ -3185,10 +3612,14 @@ test("native runner stops polling on fatal webhook conflicts", async () => {
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport: server.transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "123",
     getAllowedUserId: () => "777",
-    onSessionAutomationRouteChange: () => { routeChanges += 1; },
+    onSessionAutomationRouteChange: () => {
+      routeChanges += 1;
+    },
   });
 
   await runner.start();
@@ -3199,7 +3630,11 @@ test("native runner stops polling on fatal webhook conflicts", async () => {
 
   assert.equal(runner.isPolling(), false);
   assert.equal(runner.getStatus().lastError.errorClass, "409_webhook");
-  assert.deepEqual(events, [], "active polling failures should not dispatch TEST_FAILED without a pending test");
+  assert.deepEqual(
+    events,
+    [],
+    "active polling failures should not dispatch TEST_FAILED without a pending test"
+  );
   assert.equal(routeChanges, 1, "losing the callback route must tighten active session grants");
 });
 
@@ -3212,12 +3647,20 @@ test("native runner reports initial webhook conflict during migration test setup
     status: 409,
     description: "Conflict: can't use getUpdates method while webhook is active",
   });
-  server.enqueue("sendMessage", () => new Promise((resolve) => { releaseSend = resolve; }));
+  server.enqueue(
+    "sendMessage",
+    () =>
+      new Promise((resolve) => {
+        releaseSend = resolve;
+      })
+  );
 
   const runner = createTelegramNativeRunner({
     tokenStore: tokenStore(),
     transport: server.transport,
-    getDispatch: () => async (event) => { events.push(event); },
+    getDispatch: () => async (event) => {
+      events.push(event);
+    },
     getChatId: () => "123",
     getAllowedUserId: () => "777",
   });
@@ -3235,7 +3678,11 @@ test("native runner reports initial webhook conflict during migration test setup
 
   releaseSend({ ok: true, result: { message_id: 55, chat: { id: 123 } } });
   await sendPromise;
-  assert.equal(runner.getStatus().pendingTest, false, "late sendMessage success must not resurrect the test card");
+  assert.equal(
+    runner.getStatus().pendingTest,
+    false,
+    "late sendMessage success must not resurrect the test card"
+  );
 });
 
 test("native runner drops a session-trust callback side effect after route restart", async () => {
@@ -3244,26 +3691,33 @@ test("native runner drops a session-trust callback side effect after route resta
   let releaseFirstPoll;
   let releaseTrustEdit;
   let trustEditStarted;
-  const trustEditSeen = new Promise((resolve) => { trustEditStarted = resolve; });
+  const trustEditSeen = new Promise((resolve) => {
+    trustEditStarted = resolve;
+  });
   let trustOpenData = "";
 
   const transport = async ({ method, payload, signal }) => {
     calls.push({ method, payload, signal });
     if (method === "getUpdates") {
       pollCount += 1;
-      if (pollCount === 1) return new Promise((resolve) => { releaseFirstPoll = resolve; });
+      if (pollCount === 1)
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       if (pollCount === 2) {
         return {
           ok: true,
-          result: [{
-            update_id: 1,
-            callback_query: {
-              id: "trust-open-old-route",
-              from: { id: 777 },
-              message: { message_id: 701, chat: { id: 123 } },
-              data: trustOpenData,
+          result: [
+            {
+              update_id: 1,
+              callback_query: {
+                id: "trust-open-old-route",
+                from: { id: 777 },
+                message: { message_id: 701, chat: { id: 123 } },
+                data: trustOpenData,
+              },
             },
-          }],
+          ],
         };
       }
       return new Promise(() => {});
@@ -3273,14 +3727,20 @@ test("native runner drops a session-trust callback side effect after route resta
       return { ok: true, result: { message_id: 701, chat: { id: 123 } } };
     }
     if (method === "editMessageText") {
-      const firstButton = payload.reply_markup
-        && payload.reply_markup.inline_keyboard
-        && payload.reply_markup.inline_keyboard[0]
-        && payload.reply_markup.inline_keyboard[0][0];
-      if (firstButton && typeof firstButton.callback_data === "string"
-        && firstButton.callback_data.startsWith("ct:")) {
+      const firstButton =
+        payload.reply_markup &&
+        payload.reply_markup.inline_keyboard &&
+        payload.reply_markup.inline_keyboard[0] &&
+        payload.reply_markup.inline_keyboard[0][0];
+      if (
+        firstButton &&
+        typeof firstButton.callback_data === "string" &&
+        firstButton.callback_data.startsWith("ct:")
+      ) {
         trustEditStarted();
-        return new Promise((resolve) => { releaseTrustEdit = resolve; });
+        return new Promise((resolve) => {
+          releaseTrustEdit = resolve;
+        });
       }
       return { ok: true, result: { message_id: 701 } };
     }
@@ -3316,7 +3776,7 @@ test("native runner drops a session-trust callback side effect after route resta
   assert.equal(
     calls.some((call) => call.method === "answerCallbackQuery"),
     false,
-    "an old confirmation callback must not acknowledge after restart",
+    "an old confirmation callback must not acknowledge after restart"
   );
   assert.equal(runner.getStatus().pendingApprovalCount, 0);
   await runner.stop();
@@ -3328,26 +3788,33 @@ test("native runner drops an elicitation edit that completes after route restart
   let releaseFirstPoll;
   let releaseFinalEdit;
   let finalEditStarted;
-  const finalEditSeen = new Promise((resolve) => { finalEditStarted = resolve; });
+  const finalEditSeen = new Promise((resolve) => {
+    finalEditStarted = resolve;
+  });
   let optionData = "";
 
   const transport = async ({ method, payload, signal }) => {
     calls.push({ method, payload, signal });
     if (method === "getUpdates") {
       pollCount += 1;
-      if (pollCount === 1) return new Promise((resolve) => { releaseFirstPoll = resolve; });
+      if (pollCount === 1)
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       if (pollCount === 2) {
         return {
           ok: true,
-          result: [{
-            update_id: 1,
-            callback_query: {
-              id: "elicitation-old-route",
-              from: { id: 777 },
-              message: { message_id: 702, chat: { id: 123 } },
-              data: optionData,
+          result: [
+            {
+              update_id: 1,
+              callback_query: {
+                id: "elicitation-old-route",
+                from: { id: 777 },
+                message: { message_id: 702, chat: { id: 123 } },
+                data: optionData,
+              },
             },
-          }],
+          ],
         };
       }
       return new Promise(() => {});
@@ -3359,7 +3826,9 @@ test("native runner drops an elicitation edit that completes after route restart
     if (method === "editMessageText") {
       if (typeof payload.text === "string" && /Submitted/.test(payload.text)) {
         finalEditStarted();
-        return new Promise((resolve) => { releaseFinalEdit = resolve; });
+        return new Promise((resolve) => {
+          releaseFinalEdit = resolve;
+        });
       }
       return { ok: true, result: { message_id: 702 } };
     }
@@ -3389,7 +3858,7 @@ test("native runner drops an elicitation edit that completes after route restart
   releaseFinalEdit({ ok: true, result: { message_id: 702 } });
   assert.deepEqual(await decisionPromise, {
     type: "elicitation-submit",
-    answers: { "0": "Yes" },
+    answers: { 0: "Yes" },
   });
   await tick();
   await tick();
@@ -3397,7 +3866,7 @@ test("native runner drops an elicitation edit that completes after route restart
   assert.equal(
     calls.filter((call) => call.method === "editMessageText").length,
     1,
-    "the stale completion edit must not be followed by a keyboard rewrite",
+    "the stale completion edit must not be followed by a keyboard rewrite"
   );
   assert.equal(runner.getStatus().pendingElicitationCount, 0);
   await runner.stop();
@@ -3418,31 +3887,40 @@ test("native runner does not revoke-card edit after a stale callback ack", async
   let releaseFirstPoll;
   let releaseAck;
   let ackStarted;
-  const ackSeen = new Promise((resolve) => { ackStarted = resolve; });
+  const ackSeen = new Promise((resolve) => {
+    ackStarted = resolve;
+  });
   const transport = async ({ method, payload, signal }) => {
     calls.push({ method, payload, signal });
     if (method === "getUpdates") {
       pollCount += 1;
-      if (pollCount === 1) return new Promise((resolve) => { releaseFirstPoll = resolve; });
+      if (pollCount === 1)
+        return new Promise((resolve) => {
+          releaseFirstPoll = resolve;
+        });
       if (pollCount === 2) {
         return {
           ok: true,
-          result: [{
-            update_id: 1,
-            callback_query: {
-              id: "revoke-old-route",
-              from: { id: 777 },
-              message: { message_id: 703, chat: { id: 123 } },
-              data: "session-grant:revoke:grant-stale-callback",
+          result: [
+            {
+              update_id: 1,
+              callback_query: {
+                id: "revoke-old-route",
+                from: { id: 777 },
+                message: { message_id: 703, chat: { id: 123 } },
+                data: "session-grant:revoke:grant-stale-callback",
+              },
             },
-          }],
+          ],
         };
       }
       return new Promise(() => {});
     }
     if (method === "answerCallbackQuery") {
       ackStarted();
-      return new Promise((resolve) => { releaseAck = resolve; });
+      return new Promise((resolve) => {
+        releaseAck = resolve;
+      });
     }
     return { ok: true, result: true };
   };
@@ -3471,7 +3949,7 @@ test("native runner does not revoke-card edit after a stale callback ack", async
   assert.equal(
     calls.some((call) => call.method === "editMessageText"),
     false,
-    "a stale revoke callback must not terminalize its old card",
+    "a stale revoke callback must not terminalize its old card"
   );
   assert.deepEqual([...registry.activeGrantIds()], ["grant-stale-callback"]);
   registry.release(handle);
@@ -3481,7 +3959,13 @@ test("native runner does not revoke-card edit after a stale callback ack", async
 test("native runner clears pending cards when polling exits fatally", async () => {
   const server = createFakeTelegramServer();
   let releaseFirstPoll;
-  server.enqueue("getUpdates", () => new Promise((resolve) => { releaseFirstPoll = resolve; }));
+  server.enqueue(
+    "getUpdates",
+    () =>
+      new Promise((resolve) => {
+        releaseFirstPoll = resolve;
+      })
+  );
   server.enqueueOk("sendMessage", { message_id: 801, chat: { id: 123 } });
   server.enqueueOk("sendMessage", { message_id: 802, chat: { id: 123 } });
   server.enqueueError("getUpdates", { status: 401, description: "Unauthorized" });
@@ -3517,7 +4001,7 @@ test("native runner clears pending cards when polling exits fatally", async () =
   assert.equal(
     server.calls.filter((call) => call.method === "editMessageText").length,
     2,
-    "fatal shutdown terminalizes both old cards",
+    "fatal shutdown terminalizes both old cards"
   );
 
   server.enqueue("getUpdates", () => new Promise(() => {}));

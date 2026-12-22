@@ -21,7 +21,9 @@ function makeWindow(bounds = { x: 10, y: 20, width: 100, height: 100 }) {
       destroyed: false,
       on: (event, cb) => listeners.set(event, cb),
       reload: () => calls.push(["reload"]),
-      isDestroyed() { return this.destroyed; },
+      isDestroyed() {
+        return this.destroyed;
+      },
     },
     isDestroyed: () => win.destroyed,
     isVisible: () => win.visible,
@@ -109,33 +111,29 @@ function createRuntime(overrides = {}) {
   const calls = [];
   let renderWin = overrides.renderWin || makeWindow();
   let hitWin = overrides.hitWin || makeWindow();
-  const displays = overrides.displays || [{
-    id: 1,
-    bounds: { x: 0, y: 0, width: 1000, height: 800 },
-    workArea: { x: 0, y: 0, width: 1000, height: 760 },
-  }];
+  const displays = overrides.displays || [
+    {
+      id: 1,
+      bounds: { x: 0, y: 0, width: 1000, height: 800 },
+      workArea: { x: 0, y: 0, width: 1000, height: 760 },
+    },
+  ];
   const runtime = createPetWindowRuntime({
     screen: {
-      getAllDisplays: () => (
-        typeof overrides.getAllDisplays === "function"
-          ? overrides.getAllDisplays()
-          : displays
-      ),
-      getCursorScreenPoint: () => (
+      getAllDisplays: () =>
+        typeof overrides.getAllDisplays === "function" ? overrides.getAllDisplays() : displays,
+      getCursorScreenPoint: () =>
         typeof overrides.cursor === "function"
           ? overrides.cursor()
-          : (overrides.cursor || { x: 100, y: 100 })
-      ),
-      getDisplayNearestPoint: (point) => (
+          : overrides.cursor || { x: 100, y: 100 },
+      getDisplayNearestPoint: (point) =>
         typeof overrides.getDisplayNearestPoint === "function"
           ? overrides.getDisplayNearestPoint(point)
-          : displays[0]
-      ),
-      getPrimaryDisplay: () => (
+          : displays[0],
+      getPrimaryDisplay: () =>
         typeof overrides.getPrimaryDisplay === "function"
           ? overrides.getPrimaryDisplay()
-          : displays[0]
-      ),
+          : displays[0],
     },
     isWin: overrides.isWin ?? true,
     isMac: overrides.isMac ?? false,
@@ -151,23 +149,23 @@ function createRuntime(overrides = {}) {
     getCurrentSvg: () => "idle.svg",
     getCurrentHitBox: () => overrides.hitBox || null,
     getMiniMode: () => overrides.miniMode || false,
-    getMiniTransitioning: () => typeof overrides.miniTransitioning === "function"
-      ? overrides.miniTransitioning() : (overrides.miniTransitioning || false),
+    getMiniTransitioning: () =>
+      typeof overrides.miniTransitioning === "function"
+        ? overrides.miniTransitioning()
+        : overrides.miniTransitioning || false,
     getMiniContainedSeam: () => overrides.miniContainedSeam || null,
     getMiniPeekOffset: () => 0,
     getCurrentPixelSize: () => overrides.currentPixelSize || { width: 100, height: 100 },
     getEffectiveCurrentPixelSize: () => overrides.effectivePixelSize || { width: 100, height: 100 },
     getAllowEdgePinning: () => overrides.allowEdgePinning || false,
-    getPrimaryWorkAreaSafe: () => (
+    getPrimaryWorkAreaSafe: () =>
       typeof overrides.getPrimaryWorkAreaSafe === "function"
         ? overrides.getPrimaryWorkAreaSafe()
-        : displays[0].workArea
-    ),
-    getNearestWorkArea: (x, y) => (
+        : displays[0].workArea,
+    getNearestWorkArea: (x, y) =>
       typeof overrides.getNearestWorkArea === "function"
         ? overrides.getNearestWorkArea(x, y)
-        : displays[0].workArea
-    ),
+        : displays[0].workArea,
     sendToRenderer: (...args) => calls.push(["sendToRenderer", ...args]),
     keepOutOfTaskbar: (win) => calls.push(["keepOutOfTaskbar", win]),
     repositionSessionHud: () => calls.push(["repositionSessionHud"]),
@@ -175,9 +173,8 @@ function createRuntime(overrides = {}) {
     repositionFloatingBubbles: () => calls.push(["repositionFloatingBubbles"]),
     showFloatingSurfacesForPet: () => calls.push(["showFloatingSurfacesForPet"]),
     hideFloatingSurfacesForPet: () => calls.push(["hideFloatingSurfacesForPet"]),
-    setFloatingSurfacesFullscreenSuppressed: (suppressed) => (
-      calls.push(["setFloatingSurfacesFullscreenSuppressed", suppressed])
-    ),
+    setFloatingSurfacesFullscreenSuppressed: (suppressed) =>
+      calls.push(["setFloatingSurfacesFullscreenSuppressed", suppressed]),
     syncSessionHudVisibilityAndBubbles: () => calls.push(["syncSessionHudVisibilityAndBubbles"]),
     syncPermissionShortcuts: () => calls.push(["syncPermissionShortcuts"]),
     buildTrayMenu: () => calls.push(["buildTrayMenu"]),
@@ -213,16 +210,28 @@ function createRuntime(overrides = {}) {
     // with simulated time instead of a real sleep — placed last so it wins
     // over the plain overrides.now spread above for tests that need it.
     ...(overrides.clock
-      ? { now: overrides.clock.now, setTimeout: overrides.clock.setTimeout, clearTimeout: overrides.clock.clearTimeout }
+      ? {
+          now: overrides.clock.now,
+          setTimeout: overrides.clock.setTimeout,
+          clearTimeout: overrides.clock.clearTimeout,
+        }
       : { now: overrides.now }),
   });
   return {
     runtime,
     calls,
-    get renderWin() { return renderWin; },
-    get hitWin() { return hitWin; },
-    setRenderWin: (win) => { renderWin = win; },
-    setHitWin: (win) => { hitWin = win; },
+    get renderWin() {
+      return renderWin;
+    },
+    get hitWin() {
+      return hitWin;
+    },
+    setRenderWin: (win) => {
+      renderWin = win;
+    },
+    setHitWin: (win) => {
+      hitWin = win;
+    },
   };
 }
 
@@ -230,7 +239,13 @@ describe("macOS hit-window native drift recovery", () => {
   function setup(extra = {}) {
     const clock = createFakeClock();
     const logs = [];
-    const h = createRuntime({ isWin: false, isMac: true, clock, edgeLog: (s) => logs.push(s), ...extra });
+    const h = createRuntime({
+      isWin: false,
+      isMac: true,
+      clock,
+      edgeLog: (s) => logs.push(s),
+      ...extra,
+    });
     h.runtime.syncHitWin();
     const target = { ...h.hitWin.bounds };
     clock.advance(2000);
@@ -286,7 +301,9 @@ describe("macOS hit-window native drift recovery", () => {
     assert.equal(logs.filter((s) => s.includes("action=mac-repair-limit")).length, 1);
     assert.equal(clock.pendingCount(), 0);
     // A new topology may make a previously rejected location writable.
-    h.hitWin.setBounds = (rect) => { h.hitWin.bounds = { ...rect }; };
+    h.hitWin.setBounds = (rect) => {
+      h.hitWin.bounds = { ...rect };
+    };
     h.runtime.handleDisplayMetricsChanged();
     clock.advance(5000);
     assert.deepEqual(h.hitWin.bounds, target);
@@ -410,14 +427,14 @@ describe("macOS physical edge pinning (#241)", () => {
       displays: [display],
     });
 
-    assert.deepStrictEqual(
-      runtime.clampToScreenVisual(-10_000, -10_000, 200, 200),
-      { x: 50, y: -70 },
-    );
-    assert.deepStrictEqual(
-      runtime.clampToScreenVisual(10_000, 10_000, 200, 200),
-      { x: 950, y: 650 },
-    );
+    assert.deepStrictEqual(runtime.clampToScreenVisual(-10_000, -10_000, 200, 200), {
+      x: 50,
+      y: -70,
+    });
+    assert.deepStrictEqual(runtime.clampToScreenVisual(10_000, 10_000, 200, 200), {
+      x: 950,
+      y: 650,
+    });
   });
 
   it("materializes a normal-mode top pin at the physical display top", () => {
@@ -459,13 +476,16 @@ describe("macOS physical edge pinning (#241)", () => {
       displays: [display],
     });
 
-    const placement = runtime.resolveStartupPlacement({
-      positionSaved: true,
-      miniMode: false,
-      x: 200,
-      y: -70,
-      positionDisplay: display,
-    }, { width: 200, height: 200 });
+    const placement = runtime.resolveStartupPlacement(
+      {
+        positionSaved: true,
+        miniMode: false,
+        x: 200,
+        y: -70,
+        positionDisplay: display,
+      },
+      { width: 200, height: 200 }
+    );
 
     assert.equal(placement.initialVirtualBounds.y, -70);
     assert.equal(placement.initialWindowBounds.y, 50);
@@ -487,7 +507,7 @@ describe("macOS physical edge pinning (#241)", () => {
 
     const physical = fixture.runtime.applyPetWindowBounds(
       { x: 200, y: -70, width: 200, height: 200 },
-      { workArea: display.workArea },
+      { workArea: display.workArea }
     );
 
     assert.deepStrictEqual(physical, { x: 200, y: 90, width: 200, height: 200 });
@@ -519,7 +539,7 @@ describe("macOS physical edge pinning (#241)", () => {
       runtime.clampToScreenVisual(10_000, 10_000, 200, 200, {
         workArea: displays[1].workArea,
       }),
-      { x: 2050, y: 700 },
+      { x: 2050, y: 700 }
     );
   });
 
@@ -541,7 +561,9 @@ describe("macOS physical edge pinning (#241)", () => {
       isMac: true,
       allowEdgePinning: true,
       displays,
-      getDisplayNearestPoint: () => { throw new Error("nearest unavailable"); },
+      getDisplayNearestPoint: () => {
+        throw new Error("nearest unavailable");
+      },
       getPrimaryDisplay: () => displays[0],
     });
 
@@ -578,7 +600,7 @@ describe("macOS physical edge pinning (#241)", () => {
     });
     const physical = fixture.runtime.applyPetWindowBounds(
       { ...logical, width: 200, height: 200 },
-      { workArea: displays[1].workArea },
+      { workArea: displays[1].workArea }
     );
 
     assert.deepStrictEqual(logical, { x: 200, y: 680 });
@@ -638,8 +660,12 @@ describe("macOS physical edge pinning (#241)", () => {
       isMac: true,
       allowEdgePinning: true,
       displays: [dockDisplay],
-      getDisplayNearestPoint: () => { throw new Error("screen unavailable"); },
-      getPrimaryDisplay: () => { throw new Error("primary unavailable"); },
+      getDisplayNearestPoint: () => {
+        throw new Error("screen unavailable");
+      },
+      getPrimaryDisplay: () => {
+        throw new Error("primary unavailable");
+      },
     });
 
     const rest = runtime.clampToScreenVisual(200, 10_000, 205, 205);
@@ -651,13 +677,15 @@ describe("macOS physical edge pinning (#241)", () => {
       isWin: false,
       isMac: true,
       allowEdgePinning: true,
-      getAllDisplays: () => { throw new Error("topology unavailable"); },
+      getAllDisplays: () => {
+        throw new Error("topology unavailable");
+      },
     });
 
-    assert.deepStrictEqual(
-      runtime.looseClampPetToDisplays(10_000, 10_000, 200, 200),
-      { x: 850, y: 600 },
-    );
+    assert.deepStrictEqual(runtime.looseClampPetToDisplays(10_000, 10_000, 200, 200), {
+      x: 850,
+      y: 600,
+    });
   });
 
   it("filters malformed display entries before the drag fallback", () => {
@@ -672,10 +700,10 @@ describe("macOS physical edge pinning (#241)", () => {
       getNearestWorkArea: () => workArea,
     });
 
-    assert.deepStrictEqual(
-      runtime.looseClampPetToDisplays(10_000, 10_000, 200, 200),
-      { x: 650, y: 400 },
-    );
+    assert.deepStrictEqual(runtime.looseClampPetToDisplays(10_000, 10_000, 200, 200), {
+      x: 650,
+      y: 400,
+    });
   });
 
   it("uses primary physical bounds when the display list is temporarily empty", () => {
@@ -726,20 +754,24 @@ function makeMutterClampedWindow(bounds) {
 }
 
 function create690Fixture(overrides = {}) {
-  const renderWin = overrides.renderWin || makeMutterClampedWindow({
-    x: 0,
-    y: 721,
-    width: ISSUE_690_WINDOW_SIZE.width,
-    height: ISSUE_690_WINDOW_SIZE.height,
-  });
+  const renderWin =
+    overrides.renderWin ||
+    makeMutterClampedWindow({
+      x: 0,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    });
   return createRuntime({
     isWin: false,
     isLinux: true,
-    displays: [{
-      id: 1,
-      bounds: ISSUE_690_WORK_AREA,
-      workArea: ISSUE_690_WORK_AREA,
-    }],
+    displays: [
+      {
+        id: 1,
+        bounds: ISSUE_690_WORK_AREA,
+        workArea: ISSUE_690_WORK_AREA,
+      },
+    ],
     ...overrides,
     renderWin,
   });
@@ -765,7 +797,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 red fixtu
     // Establish a non-zero X offset: logical 1768 clamps to physical 1717
     // (the Phase 0 fixture's exact numbers), offsetX=+51.
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     assert.equal(harness.runtime.getViewportOffsetX(), 51);
 
@@ -781,7 +816,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 red fixtu
     // window) — mutating .bounds directly, NOT via applyPetWindowBounds(),
     // represents a physical write our own code never issued.
     harness.renderWin.bounds = {
-      x: 800, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 800,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
     harness.renderWin.emit("move");
     clock.advance(200); // past RECONCILE_QUIET_MS
@@ -855,7 +893,9 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 red fixtu
     clock.advance(250);
 
     assert.ok(
-      edgeLogs.some((line) => line.includes("edge-hit-external-move-candidate") && line.includes("650,500")),
+      edgeLogs.some(
+        (line) => line.includes("edge-hit-external-move-candidate") && line.includes("650,500")
+      ),
       "two consecutive stable periods at the post-release position must confirm the grab ended"
     );
   });
@@ -929,8 +969,15 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
 
     const result = harness.runtime.applyPetWindowBounds(requested);
 
-    assert.equal(result.x, 1768, "Windows/macOS keep the existing physical-overflow path unchanged");
-    assert.deepStrictEqual(renderWin.calls.find((call) => call[0] === "setBounds"), ["setBounds", requested]);
+    assert.equal(
+      result.x,
+      1768,
+      "Windows/macOS keep the existing physical-overflow path unchanged"
+    );
+    assert.deepStrictEqual(
+      renderWin.calls.find((call) => call[0] === "setBounds"),
+      ["setBounds", requested]
+    );
     assert.equal(harness.runtime.getViewportOffsetX(), 0);
   });
 
@@ -945,8 +992,16 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
       isLinux: true,
       renderWin,
       displays: [
-        { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
-        { id: 2, bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, workArea: { x: 1920, y: 0, width: 1920, height: 1080 } },
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+          workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+        },
+        {
+          id: 2,
+          bounds: { x: 1920, y: 0, width: 1920, height: 1080 },
+          workArea: { x: 1920, y: 0, width: 1920, height: 1080 },
+        },
       ],
     });
     const requested = { x: 1900, y: 100, width: 203, height: 209 }; // crosses the seam at x=1920
@@ -965,7 +1020,9 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
     harness.runtime.setViewportOffsetX(-10);
 
     assert.deepStrictEqual(
-      harness.calls.filter((call) => call[0] === "sendToRenderer" && call[1] === "viewport-offset-x"),
+      harness.calls.filter(
+        (call) => call[0] === "sendToRenderer" && call[1] === "viewport-offset-x"
+      ),
       [
         ["sendToRenderer", "viewport-offset-x", 50],
         ["sendToRenderer", "viewport-offset-x", -10],
@@ -978,16 +1035,28 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
     const renderWin = makeWindow({ x: 500, y: 300, width: 100, height: 100 });
     const harness = createRuntime({ renderWin });
 
-    const result = harness.runtime.applyPetWindowBounds({ x: 500, y: 300, width: 100, height: 100 });
+    const result = harness.runtime.applyPetWindowBounds({
+      x: 500,
+      y: 300,
+      width: 100,
+      height: 100,
+    });
 
-    assert.deepStrictEqual(renderWin.calls.filter((call) => call[0] === "setBounds"), []);
+    assert.deepStrictEqual(
+      renderWin.calls.filter((call) => call[0] === "setBounds"),
+      []
+    );
     assert.deepStrictEqual(result, { x: 500, y: 300, width: 100, height: 100 });
 
-    harness.runtime.applyPetWindowBounds({ x: 500, y: 300, width: 100, height: 100 }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      { x: 500, y: 300, width: 100, height: 100 },
+      { force: true }
+    );
 
-    assert.deepStrictEqual(renderWin.calls.filter((call) => call[0] === "setBounds"), [
-      ["setBounds", { x: 500, y: 300, width: 100, height: 100 }],
-    ]);
+    assert.deepStrictEqual(
+      renderWin.calls.filter((call) => call[0] === "setBounds"),
+      [["setBounds", { x: 500, y: 300, width: 100, height: 100 }]]
+    );
   });
 
   it("updates lastLogicalBounds before the native write, so a read triggered synchronously from inside setBounds sees the new logical position", () => {
@@ -1038,7 +1107,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
     );
 
     // A clean (Y already 0) frame resets the dedup, so a later streak logs again.
-    harness.runtime.applyPetWindowBounds({ x: 100, y: 0, width: 100, height: 100 }, { assertNoYOffset: true });
+    harness.runtime.applyPetWindowBounds(
+      { x: 100, y: 0, width: 100, height: 100 },
+      { assertNoYOffset: true }
+    );
     harness.runtime.applyPetWindowBounds(
       { x: 100, y: -10, width: 100, height: 100 },
       { assertNoYOffset: true }
@@ -1062,11 +1134,13 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
       // |offsetX| that reaches the window width — exactly the "materialize
       // predicted something absurd" case I2 exists to catch, independent of
       // the (not-yet-implemented) observedClampInset learning.
-      displays: [{
-        id: 1,
-        bounds: { x: 0, y: 0, width: 10, height: 1000 },
-        workArea: { x: 0, y: 0, width: 10, height: 1000 },
-      }],
+      displays: [
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 10, height: 1000 },
+          workArea: { x: 0, y: 0, width: 10, height: 1000 },
+        },
+      ],
       edgeLog: (message) => edgeLogs.push(message),
     });
 
@@ -1076,7 +1150,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
       edgeLogs.some((line) => line.includes("edge-offset-out-of-range")),
       "the backstop must log the rejected offset"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "a rejected offset must not reach the renderer");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "a rejected offset must not reach the renderer"
+    );
     assert.equal(harness.runtime.getViewportOffsetY(), 0);
     assert.deepStrictEqual(
       harness.runtime.getPetWindowBounds(),
@@ -1152,10 +1230,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 runtime)", () => 
 
     assert.strictEqual(instances.length, 1);
     assert.deepStrictEqual(instances[0].getBounds(), placement.initialVirtualBounds);
-    assert.deepStrictEqual(
-      instances[0].calls.filter(([name]) => name === "setBounds").at(-1),
-      ["setBounds", placement.initialVirtualBounds],
-    );
+    assert.deepStrictEqual(instances[0].calls.filter(([name]) => name === "setBounds").at(-1), [
+      "setBounds",
+      placement.initialVirtualBounds,
+    ]);
   });
 });
 
@@ -1200,7 +1278,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "starts unlearned");
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     // Our own prediction (inset=0 so far) asks for physical X=1717; Mutter's
     // real usable edge is 40px further in, clamping the actual result to 1677.
@@ -1217,9 +1298,15 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // A second write reproduces the IDENTICAL candidate (the mock's
     // rightInset:40 behavior hasn't changed) -- this is the confirming
     // observation that actually commits the learn.
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     harness.renderWin.emit("move");
     clock.advance(150);
 
@@ -1242,15 +1329,28 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // A-3: two consistent observations to actually commit the learned inset
     // (see the self-bootstrap test above).
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "still pending after one observation");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "still pending after one observation"
+    );
 
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     harness.renderWin.emit("move");
     clock.advance(150);
     assert.equal(harness.runtime.getObservedClampInset(1, "right"), 40);
@@ -1268,10 +1368,15 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     );
     const lastSetBounds = renderWin.calls.filter((c) => c[0] === "setBounds").pop();
     assert.equal(
-      lastSetBounds[1].x, 1677,
+      lastSetBounds[1].x,
+      1677,
       "the request itself must already be the clamp-aware prediction, not the naive pre-learning 1717"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 91, "offset must already be correct (1768-1677), no predict-then-jump");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      91,
+      "offset must already be correct (1768-1677), no predict-then-jump"
+    );
 
     harness.renderWin.emit("move");
     clock.advance(150);
@@ -1280,7 +1385,8 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       (c) => c[0] === "sendToRenderer" && c[1] === "viewport-offset-x"
     ).length;
     assert.equal(
-      offsetXSendsAfter, offsetXSendsBefore,
+      offsetXSendsAfter,
+      offsetXSendsBefore,
       "no additional viewport-offset-x IPC once the prediction already matches actual"
     );
   });
@@ -1303,29 +1409,57 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
 
     // (a) size change
     harness.renderWin.bounds = { x: 1717, y: 721, width: 150, height: 209 };
     harness.renderWin.emit("move");
     clock.advance(150); // past RECONCILE_QUIET_MS -- runReconcile() actually runs
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "size change must not be learned as an inset");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "size change must not be learned as an inset"
+    );
 
     // Re-establish a clean write for the next sub-case.
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
 
     // (b) two-axis move (both x and y differ)
-    harness.renderWin.bounds = { x: 1700, y: 700, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+    harness.renderWin.bounds = {
+      x: 1700,
+      y: 700,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    };
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "a two-axis move must not be learned as an inset");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "a two-axis move must not be learned as an inset"
+    );
 
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
 
     // (c) single-axis but nowhere near an edge. Note this write's own
     // `expected` (1717) already sits exactly ON the workArea's raw right
@@ -1338,11 +1472,17 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // rejected is an inset that would exceed the window's own width
     // (deriveClampObservation's inset > expected.width check) — 1400 is far
     // enough in that the implied inset (317) blows past that ceiling.
-    harness.renderWin.bounds = { x: 1400, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+    harness.renderWin.bounds = {
+      x: 1400,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    };
     harness.renderWin.emit("move");
     clock.advance(150);
     assert.equal(
-      harness.runtime.getObservedClampInset(1, "right"), 0,
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
       "single-axis but not touching the clamp boundary must not be learned as an inset"
     );
   });
@@ -1351,7 +1491,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     const clock = createFakeClock();
     const insetState = { value: 40 };
     const renderWin = makeWindow({
-      x: 0, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 0,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     renderWin.setBounds = (next) => {
       renderWin.calls.push(["setBounds", next]);
@@ -1364,15 +1507,28 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
     // A-3: two consistent observations to commit the initial learn.
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "still pending after one observation");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "still pending after one observation"
+    );
 
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     harness.renderWin.emit("move");
     clock.advance(150);
     assert.equal(harness.runtime.getObservedClampInset(1, "right"), 40);
@@ -1388,7 +1544,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     );
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 40, "still the old learned value after only one drift observation");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      40,
+      "still the old learned value after only one drift observation"
+    );
 
     harness.runtime.applyPetWindowBounds(
       { x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
@@ -1399,7 +1559,9 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
     assert.equal(harness.runtime.getObservedClampInset(1, "right"), 60);
     assert.ok(
-      edgeLogs.some((line) => line.includes("inset-drift") && line.includes("old=40") && line.includes("new=60")),
+      edgeLogs.some(
+        (line) => line.includes("inset-drift") && line.includes("old=40") && line.includes("new=60")
+      ),
       "a changed inset must log inset-drift with both the old and new values"
     );
   });
@@ -1414,7 +1576,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     // No native event at all during the settle window -- advance PAST
     // SETTLE_MS + a margin before the WM's clamp geometry is observed. The
@@ -1455,7 +1620,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
     // gen1 write at t=0 (settle until t=400, sweep due t=400).
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     clock.advance(50);
     // gen2 write at t=50 (settle until t=450, sweep due t=450) -- this
@@ -1464,9 +1632,15 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // (gen1's stamped generation must not match writeGen by the time
     // anything checks it). x=1700 is not near the 1717 Mutter clamp either,
     // so this write's own offsetX starts at 0.
-    harness.runtime.applyPetWindowBounds({
-      x: 1700, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1700,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
 
     // Advance to just past gen1's ORIGINAL sweep due-time (t=400) but before
     // gen2's settle expires (t=450) -- if gen1's generation were wrongly
@@ -1475,7 +1649,12 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // write, there is no separate gen1 timer left to fire at all.
     clock.advance(360); // now at t=410
     const renderWin = harness.renderWin;
-    renderWin.bounds = { x: 1600, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+    renderWin.bounds = {
+      x: 1600,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    };
     renderWin.emit("move"); // C-1: sets nativeEventSeenThisGen=true for gen2, unconditionally; also schedules a quiet-point check due at t=510
     // gen2's OWN settle-sweep (armed at t=50, due at t=450) fires BEFORE the
     // t=510 quiet-point check the move event just scheduled (450 < 510), so
@@ -1524,22 +1703,36 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
     // gen1 write at t=0.
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     clock.advance(50);
     // gen2 write at t=50 (settle until t=450) -- writeGen is now 2; gen1's
     // own stamped gen (1) is what "a stale generation" means below. x=1700
     // is not near the 1717 Mutter clamp, so this write's own offsetX is 0.
-    harness.runtime.applyPetWindowBounds({
-      x: 1700, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1700,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
 
     clock.advance(50); // t=100, well within gen2's own settle window (until t=450)
     // A genuine external move -- NOT clamp-explainable (expected.x+width=1903
     // never reaches the raw 1920 workArea edge), so this is not a same-rect
     // no-op and not adopt-clamp either; the only question is which of (b2)
     // defer or (b3)/(c) rebase handles it.
-    harness.renderWin.bounds = { x: 1500, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+    harness.renderWin.bounds = {
+      x: 1500,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
+    };
     harness.renderWin.emit("move"); // also sets nativeEventSeenThisGen=true (C-1) -- deliberately, see below
 
     // Direct call with gen=1 (gen1's own value) while writeGen is
@@ -1557,10 +1750,15 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     harness.runtime.runReconcile("settle-sweep", 1);
 
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 1700,
+      harness.runtime.getPetWindowBounds().x,
+      1700,
       "a stale-gen direct call must be deferred (b2), not treated as gen2's own authoritative sweep (b3) -- logical must stay at gen2's own 1700, not jump to 1500"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "sanity: gen2's own offset (0) must also be untouched by the rejected stale-gen call");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "sanity: gen2's own offset (0) must also be untouched by the rejected stale-gen call"
+    );
   });
 
   it("does not orphan the quiet timer when a settle sweep fires first", () => {
@@ -1569,7 +1767,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     // A native move event schedules the RECONCILE_QUIET_MS quiet timer
     // (due t=100) strictly before the SETTLE_MS sweep (due t=400).
@@ -1582,7 +1783,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // pending-timer bookkeeping in the fake clock itself stays consistent
     // (nothing left pending once both have had their chance to run).
     clock.advance(400);
-    assert.equal(clock.pendingCount(), 0, "both the quiet and sweep timers must have resolved without leaving an orphan");
+    assert.equal(
+      clock.pendingCount(),
+      0,
+      "both the quiet and sweep timers must have resolved without leaving an orphan"
+    );
   });
 
   it("marks reconcile dirty during a drag and compensates with one terminal reconcile on release", () => {
@@ -1591,18 +1796,25 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     clock.advance(500); // let the write's own settle fully expire
 
     harness.runtime.setDragLocked(true);
     harness.renderWin.bounds = {
-      x: 800, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 800,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
     harness.renderWin.emit("move");
     clock.advance(200); // past RECONCILE_QUIET_MS -- but the drag protection must defer it
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 1768,
+      harness.runtime.getPetWindowBounds().x,
+      1768,
       "reconcile must only mark dirty while dragLocked, never run"
     );
 
@@ -1629,24 +1841,35 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     clock.advance(500); // the write's own settle-sweep resolves cleanly (roam not active yet)
 
     roaming = true;
     harness.renderWin.bounds = {
-      x: 800, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 800,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
     harness.renderWin.emit("move");
     clock.advance(200);
-    assert.equal(harness.runtime.getPetWindowBounds().x, 1768, "reconcile must not run while roam is animating");
+    assert.equal(
+      harness.runtime.getPetWindowBounds().x,
+      1768,
+      "reconcile must not run while roam is animating"
+    );
 
     roaming = false;
     harness.runtime.releaseReconcileProtection(); // mirrors roam.js's own release-point call
     clock.advance(200);
 
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 851,
+      harness.runtime.getPetWindowBounds().x,
+      851,
       "release must trigger the deferred reconcile once roam's protection period ends"
     );
   });
@@ -1698,15 +1921,26 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
-    assert.equal(harness.runtime.getViewportOffsetX(), 51, "sanity: the usual 1768/1717 offset before anything moves");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      51,
+      "sanity: the usual 1768/1717 offset before anything moves"
+    );
 
     // The write's own settle sweep (SETTLE_MS=400) becomes due WHILE roam is
     // still protected -- the protection-period branch records
     // deferredSweepGen = writeGen instead of returning outright.
     clock.advance(400);
-    assert.equal(harness.runtime.getPetWindowBounds().x, 1768, "still protected: the sweep must not resolve yet");
+    assert.equal(
+      harness.runtime.getPetWindowBounds().x,
+      1768,
+      "still protected: the sweep must not resolve yet"
+    );
 
     // Zero new writes happen here -- writeGen must not advance, or the
     // debt above would no longer match and this scenario would not occur.
@@ -1717,18 +1951,26 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // onNativeGeometryEvent() still records nativeEventSeenThisGen=true here
     // regardless, since that recording is unconditional.
     harness.renderWin.bounds = {
-      x: 900, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 900,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
     harness.renderWin.emit("move");
     clock.advance(50);
-    assert.equal(harness.runtime.getPetWindowBounds().x, 1768, "still protected: the external move must not be classified yet");
+    assert.equal(
+      harness.runtime.getPetWindowBounds().x,
+      1768,
+      "still protected: the external move must not be classified yet"
+    );
 
     roaming = false;
     harness.runtime.releaseReconcileProtection();
     clock.advance(200); // past RECONCILE_QUIET_MS
 
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 951,
+      harness.runtime.getPetWindowBounds().x,
+      951,
       "fixed: the debt's fromSettleSweep reaches (b3), and nativeEventSeenThisGen (set by the external move above, unconditionally) now correctly rebases to actual(900) + the pre-move offset(51), not bare actual(900)"
     );
     // Not a discriminating assertion (both branches land here, for different
@@ -1737,7 +1979,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // either, so its own materialize naturally computes offsetX=0 — the
     // whole point of "951" is that the OLD offset was folded into the new
     // LOGICAL position instead of surviving as a separate offset value.
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "the pre-move +51 offset is folded into the new logical X (951), not carried forward as a separate offset value");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "the pre-move +51 offset is folded into the new logical X (951), not carried forward as a separate offset value"
+    );
   });
 
   it("bounds hitWin.setBounds calls to at most 2 when the hit window is constantly clamped at a genuine edge, then adopts and records hitGeometryDrift", () => {
@@ -1750,14 +1996,17 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     hitWin.setBounds = (next) => {
       hitWin.calls.push(["setBounds", next]);
       const maxRight = 1900;
-      const clampedX = (next.x + next.width > maxRight) ? (maxRight - next.width) : next.x;
+      const clampedX = next.x + next.width > maxRight ? maxRight - next.width : next.x;
       hitWin.bounds = { ...next, x: clampedX };
     };
     const harness = create690Fixture({ hitWin, clock, edgeLog: (m) => edgeLogs.push(m) });
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.runtime.syncHitWin();
     // Requested hit rect's right edge sits at 1920 (outward-clipped to the
@@ -1772,9 +2021,17 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     clock.advance(300); // second hit reconcile: retried target still mismatched -> adopt, no further write
 
     const setBoundsCalls = hitWin.calls.filter((c) => c[0] === "setBounds").length;
-    assert.ok(setBoundsCalls <= 2, `expected <=2 total hitWin.setBounds calls, got ${setBoundsCalls}`);
     assert.ok(
-      edgeLogs.some((line) => line.includes("window=hit") && line.includes("action=adopt-clamp") && line.includes("hitDrift=-20,0")),
+      setBoundsCalls <= 2,
+      `expected <=2 total hitWin.setBounds calls, got ${setBoundsCalls}`
+    );
+    assert.ok(
+      edgeLogs.some(
+        (line) =>
+          line.includes("window=hit") &&
+          line.includes("action=adopt-clamp") &&
+          line.includes("hitDrift=-20,0")
+      ),
       "must record hitGeometryDrift once adopted"
     );
   });
@@ -1791,14 +2048,17 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     hitWin.setBounds = (next) => {
       hitWin.calls.push(["setBounds", next]);
       const maxRight = 1900;
-      const clampedX = (next.x + next.width > maxRight) ? (maxRight - next.width) : next.x;
+      const clampedX = next.x + next.width > maxRight ? maxRight - next.width : next.x;
       hitWin.bounds = { ...next, x: clampedX };
     };
     const harness = create690Fixture({ hitWin, clock });
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.runtime.syncHitWin(); // write #1: derived target, clamped by the mock
 
@@ -1808,7 +2068,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     clock.advance(300); // adopts the clamped outcome -- no further write
 
     const setBoundsCallsAfterAdopt = hitWin.calls.filter((c) => c[0] === "setBounds").length;
-    assert.equal(setBoundsCallsAfterAdopt, 2, "sanity: adoption happened after exactly the bounded retry");
+    assert.equal(
+      setBoundsCallsAfterAdopt,
+      2,
+      "sanity: adoption happened after exactly the bounded retry"
+    );
 
     // The pet hasn't moved -- syncHitWin() re-derives the exact same target
     // every time (the render window's own bounds are unchanged).
@@ -1818,7 +2082,8 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
     const setBoundsCallsAfterResync = hitWin.calls.filter((c) => c[0] === "setBounds").length;
     assert.equal(
-      setBoundsCallsAfterResync, setBoundsCallsAfterAdopt,
+      setBoundsCallsAfterResync,
+      setBoundsCallsAfterAdopt,
       "re-syncing with the same derived target must not re-initiate any new write"
     );
   });
@@ -1826,7 +2091,10 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
   it("escape hatch keeps X offset at 0 and skips X IPC, but keeps expected-write/reconcile accounting active", () => {
     const clock = createFakeClock();
     const renderWin = makeWindow({
-      x: 0, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 0,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     const harness = createRuntime({
       isLinux: true,
@@ -1838,10 +2106,17 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     const result = harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
 
-    assert.equal(result.x, 1768, "materialize must not clamp X while the escape hatch is engaged -- back to physical overflow");
+    assert.equal(
+      result.x,
+      1768,
+      "materialize must not clamp X while the escape hatch is engaged -- back to physical overflow"
+    );
     assert.equal(harness.runtime.getViewportOffsetX(), 0);
     assert.ok(
       !harness.calls.some((c) => c[0] === "sendToRenderer" && c[1] === "viewport-offset-x"),
@@ -1855,16 +2130,24 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     // continuing to work, not the whole mechanism being switched off.
     clock.advance(500);
     harness.renderWin.bounds = {
-      x: 900, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 900,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
     harness.renderWin.emit("move");
     clock.advance(200);
 
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 900,
+      harness.runtime.getPetWindowBounds().x,
+      900,
       "reconcile must still rebase; only X virtualization itself is disabled"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "X offset must stay 0 throughout, even while reconcile is actively rebasing");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "X offset must stay 0 throughout, even while reconcile is actively rebasing"
+    );
   });
 
   it("I2's offset legal-domain backstop also fires from runReconcile()'s adopt-clamp branch (§12.18)", () => {
@@ -1896,7 +2179,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({ x: 950, y: 20, width: 100, height: 100 });
-    assert.equal(harness.runtime.getViewportOffsetX(), 50, "sanity: the original write itself must still be legal");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      50,
+      "sanity: the original write itself must still be legal"
+    );
 
     harness.renderWin.bounds = { x: 800, y: 20, width: 100, height: 100 };
     harness.renderWin.emit("move");
@@ -1908,7 +2195,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     );
     assert.equal(harness.runtime.getViewportOffsetX(), 0);
     const bounds = harness.runtime.getPetWindowBounds();
-    assert.equal(bounds.x, 800, "lastLogicalBounds must hard-resync to actual, not stay at the polluted original logical value");
+    assert.equal(
+      bounds.x,
+      800,
+      "lastLogicalBounds must hard-resync to actual, not stay at the polluted original logical value"
+    );
     assert.equal(bounds.y, 20);
   });
 
@@ -1924,7 +2215,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     const harness = createRuntime({ isLinux: true, clock });
 
     harness.runtime.applyPetWindowBounds({ x: 10, y: -20, width: 100, height: 100 });
-    assert.equal(harness.runtime.getViewportOffsetY(), 20, "sanity: the write's own top-lift clamp (Y=-20 above workArea) produces a legitimate offset");
+    assert.equal(
+      harness.runtime.getViewportOffsetY(),
+      20,
+      "sanity: the write's own top-lift clamp (Y=-20 above workArea) produces a legitimate offset"
+    );
 
     // No native move event at all -- the settle-sweep (armed at write time,
     // due SETTLE_MS later) is what discovers this mismatch, with ZERO prior
@@ -1936,8 +2231,16 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     harness.renderWin.bounds = { x: 300, y: 0, width: 100, height: 100 };
     clock.advance(500); // past SETTLE_MS(400)
 
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "X offset must be zeroed by the out-of-range backstop");
-    assert.equal(harness.runtime.getViewportOffsetY(), 0, "Y offset must ALSO be zeroed by the same backstop, not left at a stale non-zero value");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "X offset must be zeroed by the out-of-range backstop"
+    );
+    assert.equal(
+      harness.runtime.getViewportOffsetY(),
+      0,
+      "Y offset must ALSO be zeroed by the same backstop, not left at a stale non-zero value"
+    );
     const bounds = harness.runtime.getPetWindowBounds();
     assert.equal(bounds.x, 300, "logical must follow physical exactly");
     assert.equal(bounds.y, 0);
@@ -1958,7 +2261,8 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
     const sends = harness.calls.filter((c) => c[0] === "sendToRenderer");
     assert.deepEqual(
-      sends, [["sendToRenderer", "viewport-offset", 0]],
+      sends,
+      [["sendToRenderer", "viewport-offset", 0]],
       "Y must always be resent (even at 0); viewport-offset-x must not be sent at all when X is 0"
     );
   });
@@ -1967,9 +2271,16 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
     const harness = create690Fixture();
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
-    assert.equal(harness.runtime.getViewportOffsetX(), 51, "sanity: the write's own Mutter clamp (1768 -> 1717) produces a genuine non-zero X offset");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      51,
+      "sanity: the write's own Mutter clamp (1768 -> 1717) produces a genuine non-zero X offset"
+    );
     harness.calls.length = 0; // isolate the resend call from the write's own initial sends
 
     harness.runtime.resendViewportOffsets();
@@ -2007,7 +2318,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       wireNativeGeometryListeners(harness);
 
       harness.runtime.applyPetWindowBounds({ x: 500, y: 20, width: 100, height: 100 });
-      assert.equal(harness.runtime.getViewportOffsetX(), 0, "sanity: 500 isn't near any clamp boundary");
+      assert.equal(
+        harness.runtime.getViewportOffsetX(),
+        0,
+        "sanity: 500 isn't near any clamp boundary"
+      );
 
       clock.advance(20);
       harness.renderWin.bounds = { x: 550, y: 30, width: 100, height: 100 };
@@ -2015,7 +2330,8 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       clock.advance(100); // t=120: past RECONCILE_QUIET_MS, well within SETTLE_MS(400)
 
       assert.equal(
-        harness.runtime.getPetWindowBounds().x, 500,
+        harness.runtime.getPetWindowBounds().x,
+        500,
         "must defer, not adopt: logical bounds untouched while still inside settle"
       );
       assert.equal(harness.runtime.getViewportOffsetX(), 0, "offset untouched while deferred");
@@ -2023,7 +2339,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       clock.advance(300); // t=420: past SETTLE_MS(400) -- the deferred chain must have rebased by now
 
       const bounds = harness.runtime.getPetWindowBounds();
-      assert.equal(bounds.x, 550, "once settle expires, the deferred mismatch rebases: logical follows actual(550) + old offset(0)");
+      assert.equal(
+        bounds.x,
+        550,
+        "once settle expires, the deferred mismatch rebases: logical follows actual(550) + old offset(0)"
+      );
       assert.equal(bounds.y, 30, "Y follows the same rebase");
     });
 
@@ -2059,38 +2379,70 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
 
       // Learn inset=40 first (two consistent observations, A-3).
       harness.runtime.applyPetWindowBounds({
-        x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
       });
       harness.renderWin.emit("move");
       clock.advance(150);
-      harness.runtime.applyPetWindowBounds({
-        x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-      }, { force: true });
+      harness.runtime.applyPetWindowBounds(
+        {
+          x: 1768,
+          y: 721,
+          width: ISSUE_690_WINDOW_SIZE.width,
+          height: ISSUE_690_WINDOW_SIZE.height,
+        },
+        { force: true }
+      );
       harness.renderWin.emit("move");
       clock.advance(150);
-      assert.equal(harness.runtime.getObservedClampInset(1, "right"), 40, "sanity: inset learned before the scenario starts");
+      assert.equal(
+        harness.runtime.getObservedClampInset(1, "right"),
+        40,
+        "sanity: inset learned before the scenario starts"
+      );
 
       // The write whose OWN snapshot must survive the clear below.
       harness.runtime.applyPetWindowBounds(
-        { x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height },
+        {
+          x: 1768,
+          y: 721,
+          width: ISSUE_690_WINDOW_SIZE.width,
+          height: ISSUE_690_WINDOW_SIZE.height,
+        },
         { force: true }
       );
-      assert.equal(renderWin.bounds.x, 1677, "prediction basis: clamped using the learned inset=40");
+      assert.equal(
+        renderWin.bounds.x,
+        1677,
+        "prediction basis: clamped using the learned inset=40"
+      );
       assert.equal(harness.runtime.getViewportOffsetX(), 91, "sanity: 1768-1677");
 
       harness.runtime.clearObservedClampInsets();
-      assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "table cleared -- but the write above already froze its own snapshot");
+      assert.equal(
+        harness.runtime.getObservedClampInset(1, "right"),
+        0,
+        "table cleared -- but the write above already froze its own snapshot"
+      );
 
       clock.advance(450); // past this write's own SETTLE_MS(400) -- no generous accept left to mask the bug
 
       // Late actual: the WM's TRUE usable edge independently drifted to
       // inset=60 (not the mock's original 40) -- 1920-60-203=1657.
-      harness.renderWin.bounds = { x: 1657, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+      harness.renderWin.bounds = {
+        x: 1657,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      };
       harness.renderWin.emit("move");
       clock.advance(150);
 
       assert.equal(
-        harness.runtime.getPetWindowBounds().x, 1768,
+        harness.runtime.getPetWindowBounds().x,
+        1768,
         "must stay adopt-clamp via the write's OWN snapshot boundary (1880): logical stays at 1768, not ratcheted to the rebase value 1748 (actual 1657 + old offset 91)"
       );
     });
@@ -2113,25 +2465,44 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       wireNativeGeometryListeners(harness);
 
       harness.runtime.applyPetWindowBounds({
-        x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
       });
       harness.renderWin.emit("move");
       clock.advance(150);
-      harness.runtime.applyPetWindowBounds({
-        x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-      }, { force: true });
+      harness.runtime.applyPetWindowBounds(
+        {
+          x: 1768,
+          y: 721,
+          width: ISSUE_690_WINDOW_SIZE.width,
+          height: ISSUE_690_WINDOW_SIZE.height,
+        },
+        { force: true }
+      );
       harness.renderWin.emit("move");
       clock.advance(150);
-      assert.equal(harness.runtime.getObservedClampInset(1, "right"), 40, "sanity: inset learned before the scenario starts");
+      assert.equal(
+        harness.runtime.getObservedClampInset(1, "right"),
+        40,
+        "sanity: inset learned before the scenario starts"
+      );
 
       // A one-off external move -- NOT a new write, no new expectedWrite
       // snapshot; the LAST write's snapshot (boundary 1880) is still current.
-      harness.renderWin.bounds = { x: 1657, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height };
+      harness.renderWin.bounds = {
+        x: 1657,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      };
       harness.renderWin.emit("move");
       clock.advance(150);
 
       assert.equal(
-        harness.runtime.getObservedClampInset(1, "right"), 40,
+        harness.runtime.getObservedClampInset(1, "right"),
+        40,
         "a single external one-off observation must not overwrite the already-learned inset"
       );
     });
@@ -2153,7 +2524,11 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       clock.advance(150);
 
       const bounds = harness.runtime.getPetWindowBounds();
-      assert.equal(bounds.x, 900, "logical must follow actual directly -- physical is truth off Linux");
+      assert.equal(
+        bounds.x,
+        900,
+        "logical must follow actual directly -- physical is truth off Linux"
+      );
       assert.equal(bounds.y, 100);
       assert.equal(harness.runtime.getViewportOffsetX(), 0, "X offset stays 0 throughout");
       assert.ok(
@@ -2222,7 +2597,9 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
       hitWin.emit("resize");
       clock.advance(750);
 
-      const writesAfterRoundingAdoption = hitWin.calls.filter((call) => call[0] === "setBounds").length;
+      const writesAfterRoundingAdoption = hitWin.calls.filter(
+        (call) => call[0] === "setBounds"
+      ).length;
       harness.runtime.syncHitWin();
       assert.equal(
         hitWin.calls.filter((call) => call[0] === "setBounds").length,
@@ -2261,7 +2638,9 @@ describe("pet-window-runtime edge virtualization (#690 Phase 2 batch 2 reconcile
         debugHarness.renderWin.emit("move");
         debugClock.advance(150);
         assert.ok(
-          warnings.some((line) => line.includes("edge-reconcile") && line.includes("action=rebase")),
+          warnings.some(
+            (line) => line.includes("edge-reconcile") && line.includes("action=rebase")
+          ),
           "the explicit debug switch must retain the diagnostic output"
         );
       } finally {
@@ -2306,9 +2685,16 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1000,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "sanity: x=1000 is nowhere near the 1717 Mutter clamp, no initial offset");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "sanity: x=1000 is nowhere near the 1717 Mutter clamp, no initial offset"
+    );
 
     // Codex's own timeline: t=20/100/180/260/340, each gap (80ms) shorter
     // than RECONCILE_QUIET_MS(100), so every move cancels the previous
@@ -2320,7 +2706,10 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
       clock.advance(eventTimes[i] - clockAt);
       clockAt = eventTimes[i];
       harness.renderWin.bounds = {
-        x: positions[i], y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+        x: positions[i],
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
       };
       harness.renderWin.emit("move");
     }
@@ -2329,14 +2718,23 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // assertion would already be moot since sawUnexplainedMismatch would
     // have been set by whichever one fired first — the burst's whole point
     // is that none of them do).
-    assert.equal(harness.runtime.getPetWindowBounds().x, 1000, "sanity: no quiet point has fired yet, logical must still read the original write");
+    assert.equal(
+      harness.runtime.getPetWindowBounds().x,
+      1000,
+      "sanity: no quiet point has fired yet, logical must still read the original write"
+    );
 
     clock.advance(400 - clockAt); // t=400: the write's OWN settle sweep (armed at t=0) fires first
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 850,
+      harness.runtime.getPetWindowBounds().x,
+      850,
       "the settle sweep must rebase to the actual position a real event chain reported, not adopt-clamp it as if nothing had happened"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "rebase's fresh write at x=850 (no clamp there either) resets offset to 0");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "rebase's fresh write at x=850 (no clamp there either) resets offset to 0"
+    );
   });
 
   // D-1 (Codex third-review #1, blocking): reproduces Codex's own
@@ -2359,15 +2757,24 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1000,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     clock.advance(10);
     // gen2 write -- resets nativeEventSeenThisGen=false (a fresh generation
     // has seen no events yet). x=900 is nowhere near the 1717 Mutter clamp,
     // so this write's own offsetX starts at 0. settleUntil = 10+400 = 410.
-    harness.runtime.applyPetWindowBounds({
-      x: 900, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 900,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
 
     clock.advance(20); // t=30: gen1's own async move echo arrives late
     // Bounds are UNCHANGED (still exactly gen2's own 900) -- this is a pure
@@ -2377,7 +2784,8 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
 
     clock.advance(100); // t=130: the quiet timer the echo armed fires
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 900,
+      harness.runtime.getPetWindowBounds().x,
+      900,
       "sanity: the echo caused no actual change, so this quiet point must land on (a) sameRect, not rebase anything yet"
     );
 
@@ -2385,16 +2793,21 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // event-less silent WM reposition -- deliberately NOT emitting "move",
     // modeling a change no native event ever reports at all.
     harness.renderWin.bounds = {
-      x: 850, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 850,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
 
     clock.advance(200); // t=410: gen2's own settle sweep (armed at t=10, due at t=410) fires
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 900,
+      harness.runtime.getPetWindowBounds().x,
+      900,
       "the settle sweep must adopt-clamp the silent reposition (logical stays at gen2's own 900, absorbed as an offset) -- NOT rebase it into logical as if a real event had reported it"
     );
     assert.equal(
-      harness.runtime.getViewportOffsetX(), 50,
+      harness.runtime.getViewportOffsetX(),
+      50,
       "the 850 physical / 900 logical gap must be absorbed as a +50 offset (adopt), not zeroed by a fresh rebase write"
     );
   });
@@ -2409,17 +2822,31 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     renderWin.emit("move");
     clock.advance(150); // t=150: (b1) has fully explained and adopted inset=40
 
-    assert.equal(harness.runtime.getPetWindowBounds().x, 1768, "sanity: the explained clamp must preserve logical X");
-    assert.equal(harness.runtime.getViewportOffsetX(), 91, "sanity: 1768 logical - 1677 physical = 91");
+    assert.equal(
+      harness.runtime.getPetWindowBounds().x,
+      1768,
+      "sanity: the explained clamp must preserve logical X"
+    );
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      91,
+      "sanity: 1768 logical - 1677 physical = 91"
+    );
 
     clock.advance(50); // t=200
     renderWin.bounds = {
-      x: 1600, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1600,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     }; // a later silent, unexplainable mismatch -- deliberately no move event
 
     clock.advance(200); // t=400: the original write's settle sweep classifies it
@@ -2445,30 +2872,51 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1000, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1000,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     clock.advance(10);
-    harness.runtime.applyPetWindowBounds({
-      x: 900, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 900,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
 
     clock.advance(20); // t=30: stale echo, no actual change
     harness.renderWin.emit("move");
     clock.advance(100); // t=130: quiet point consumes it via (a)
-    assert.equal(harness.runtime.getPetWindowBounds().x, 900, "sanity: (a) consumed the stale echo, no rebase yet");
+    assert.equal(
+      harness.runtime.getPetWindowBounds().x,
+      900,
+      "sanity: (a) consumed the stale echo, no rebase yet"
+    );
 
     clock.advance(70); // t=200 (190ms after gen2's write): a GENUINE external move this time
     harness.renderWin.bounds = {
-      x: 700, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 700,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     };
     harness.renderWin.emit("move"); // a real event -- must re-arm nativeEventSeenThisGen
 
     clock.advance(250); // t=450: past gen2's own settle (410) and whatever quiet/defer cycles land in between
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 700,
+      harness.runtime.getPetWindowBounds().x,
+      700,
       "the genuine external move after the consumption point must still correctly rebase (the bit must have been re-armed, not left permanently inert by D-1's fix)"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "rebase's fresh write at x=700 (no clamp there either) resets offset to 0");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "rebase's fresh write at x=700 (no clamp there either) resets offset to 0"
+    );
   });
 
   // Structural note (not a code change): runHitReconcile() has NO
@@ -2514,14 +2962,26 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
       renderWin,
       clock,
       displays: [
-        { id: 1, bounds: { x: 0, y: 0, width: 1000, height: 800 }, workArea: { x: 0, y: 0, width: 1000, height: 800 } },
-        { id: 2, bounds: { x: 1000, y: 0, width: 1000, height: 800 }, workArea: { x: 1000, y: 0, width: 1000, height: 800 } },
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 1000, height: 800 },
+          workArea: { x: 0, y: 0, width: 1000, height: 800 },
+        },
+        {
+          id: 2,
+          bounds: { x: 1000, y: 0, width: 1000, height: 800 },
+          workArea: { x: 1000, y: 0, width: 1000, height: 800 },
+        },
       ],
     });
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({ x: 900, y: 100, width: 100, height: 100 });
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "sanity: x=900 isn't clamped by anything at write time (right edge sits exactly on the seam, not past any outer boundary)");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "sanity: x=900 isn't clamped by anything at write time (right edge sits exactly on the seam, not past any outer boundary)"
+    );
 
     // Let the write's own settle sweep resolve first (actual still matches
     // expected at this point — a clean no-op (a) classification), so the
@@ -2536,10 +2996,15 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     clock.advance(150); // past RECONCILE_QUIET_MS, settle already long expired -- lands in (c)
 
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, 880,
+      harness.runtime.getPetWindowBounds().x,
+      880,
       "the seam-side mismatch must be rebased (logical follows the real external move), not adopted as a fabricated clamp"
     );
-    assert.equal(harness.runtime.getViewportOffsetX(), 0, "a fresh rebase write at x=880 (not clamped by anything either) must not carry forward the old adopt-clamp's fabricated inset offset");
+    assert.equal(
+      harness.runtime.getViewportOffsetX(),
+      0,
+      "a fresh rebase write at x=880 (not clamped by anything either) must not carry forward the old adopt-clamp's fabricated inset offset"
+    );
   });
 
   // D-3 matrix gap 1 (Codex third-review non-blocking #2): C-2 tightened
@@ -2578,8 +3043,16 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
       renderWin,
       clock,
       displays: [
-        { id: 1, bounds: { x: 0, y: 0, width: 1000, height: 800 }, workArea: { x: 0, y: 0, width: 1000, height: 800 } },
-        { id: 2, bounds: { x: 1000, y: 0, width: 1000, height: 800 }, workArea: { x: 1000, y: 0, width: 1000, height: 800 } },
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 1000, height: 800 },
+          workArea: { x: 0, y: 0, width: 1000, height: 800 },
+        },
+        {
+          id: 2,
+          bounds: { x: 1000, y: 0, width: 1000, height: 800 },
+          workArea: { x: 1000, y: 0, width: 1000, height: 800 },
+        },
       ],
     });
     wireNativeGeometryListeners(harness);
@@ -2592,11 +3065,13 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     clock.advance(150); // past RECONCILE_QUIET_MS -- classifies the predicted(0) vs actual(20) mismatch
 
     assert.equal(
-      harness.runtime.getPetWindowBounds().x, -20,
+      harness.runtime.getPetWindowBounds().x,
+      -20,
       "the genuine left-edge clamp must still be adopted (logical stays at the original -20 request) -- eligible-side classification must not have been over-corrected into rejecting a real clamp too"
     );
     assert.equal(
-      harness.runtime.getViewportOffsetX(), -40,
+      harness.runtime.getViewportOffsetX(),
+      -40,
       "offset must absorb the full logical(-20)-to-actual(20) gap via recomputeOffsetsFrom(), confirming this landed in (b1) adopt-clamp (not a rebase, which would have used a fresh materialize instead)"
     );
   });
@@ -2631,11 +3106,13 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // — mutating displays[0].workArea.width after construction is visible to
     // the runtime immediately, the same technique
     // test/edge-virtualization.test.js's setTopology() uses.
-    const displays = [{
-      id: 1,
-      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
-      workArea: { x: 0, y: 0, width: 1920, height: 1080 },
-    }];
+    const displays = [
+      {
+        id: 1,
+        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+      },
+    ];
     // Logical right edge (1800+150=1950) exceeds the workArea (1920), so
     // materializeVirtualBoundsRaw() software-clamps the PHYSICAL write to
     // 1920-150=1770 even with no Mutter mock at all — lastLogicalBounds
@@ -2646,14 +3123,20 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({ x: 1800, y: 100, width: 150, height: 100 });
-    assert.equal(harness.renderWin.getBounds().x, 1770, "sanity: software-clamped physical, no Mutter mock needed");
+    assert.equal(
+      harness.renderWin.getBounds().x,
+      1770,
+      "sanity: software-clamped physical, no Mutter mock needed"
+    );
 
     // Hit write #1: a genuine write (lastRequestedHitRect was null before
     // this). Captures lastHitClampBounds = resolveClampAwareBounds(hitWa)
     // using the CURRENT (unmutated) workArea width, 1920.
     harness.runtime.syncHitWin();
     const target1 = harness.hitWin.getBounds();
-    const setBoundsCallsAfterFirstSync = harness.hitWin.calls.filter((c) => c[0] === "setBounds").length;
+    const setBoundsCallsAfterFirstSync = harness.hitWin.calls.filter(
+      (c) => c[0] === "setBounds"
+    ).length;
     assert.equal(setBoundsCallsAfterFirstSync, 1, "sanity: the first sync is a genuine write");
 
     // Mutate the SAME display object's workArea width in place -- simulates
@@ -2667,9 +3150,19 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // -- is frozen from the render's last write, unaffected by the
     // mutation above), landing in the "target unchanged, no write" branch.
     harness.runtime.syncHitWin();
-    const setBoundsCallsAfterSecondSync = harness.hitWin.calls.filter((c) => c[0] === "setBounds").length;
-    assert.deepStrictEqual(harness.hitWin.getBounds(), target1, "sanity: the second sync must re-derive the identical target");
-    assert.equal(setBoundsCallsAfterSecondSync, 1, "sanity: the second sync must be a genuine no-op (target unchanged), not a second write");
+    const setBoundsCallsAfterSecondSync = harness.hitWin.calls.filter(
+      (c) => c[0] === "setBounds"
+    ).length;
+    assert.deepStrictEqual(
+      harness.hitWin.getBounds(),
+      target1,
+      "sanity: the second sync must re-derive the identical target"
+    );
+    assert.equal(
+      setBoundsCallsAfterSecondSync,
+      1,
+      "sanity: the second sync must be a genuine no-op (target unchanged), not a second write"
+    );
 
     // A late actual arrives with a small (20px) inward drift from the
     // ORIGINAL (1920-based) boundary -- clamp-explainable against the
@@ -2684,13 +3177,21 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // target again); clampObs null takes the two-level grab-judgment branch
     // instead, which never calls setBounds on its own within a single cycle.
     const actualRight = target1.x + target1.width - 20;
-    harness.hitWin.bounds = { x: actualRight - target1.width, y: target1.y, width: target1.width, height: target1.height };
+    harness.hitWin.bounds = {
+      x: actualRight - target1.width,
+      y: target1.y,
+      width: target1.width,
+      height: target1.height,
+    };
     harness.hitWin.emit("move");
     clock.advance(300); // one hit reconcile cycle (past HIT_QUIET_MS)
 
-    const setBoundsCallsAfterDrift = harness.hitWin.calls.filter((c) => c[0] === "setBounds").length;
+    const setBoundsCallsAfterDrift = harness.hitWin.calls.filter(
+      (c) => c[0] === "setBounds"
+    ).length;
     assert.equal(
-      setBoundsCallsAfterDrift, 2,
+      setBoundsCallsAfterDrift,
+      2,
       "the drifted actual must still be classified as clamp-explainable against the PRESERVED (1920-based) snapshot (one bounded-retry setBounds write), not silently unclassifiable against a wrongly-refreshed (1700-based) boundary (which would leave setBounds calls at 1, never retrying)"
     );
   });
@@ -2719,11 +3220,18 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
 
     // First observation: plants the pending candidate (not yet confirmed).
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "sanity: a single observation alone must not learn (A-3)");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "sanity: a single observation alone must not learn (A-3)"
+    );
 
     // A display is added -- a real topology event lands between the two
     // observations.
@@ -2732,14 +3240,21 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // Second observation: numerically IDENTICAL to the first
     // (displayId=1, edge=right, inset=40) -- the mock's own clamp behavior
     // hasn't changed, only the topology-event history has.
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     harness.renderWin.emit("move");
     clock.advance(150);
 
     assert.equal(
-      harness.runtime.getObservedClampInset(1, "right"), 0,
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
       "the same-value candidate reappearing after a display-added event must NOT be confirmed -- the streak was broken by the topology change, not genuinely consecutive"
     );
   });
@@ -2759,22 +3274,36 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "sanity: a single observation alone must not learn (A-3)");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "sanity: a single observation alone must not learn (A-3)"
+    );
 
     harness.runtime.handleDisplayRemoved();
 
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     harness.renderWin.emit("move");
     clock.advance(150);
 
     assert.equal(
-      harness.runtime.getObservedClampInset(1, "right"), 0,
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
       "the same-value candidate reappearing after a display-removed event must NOT be confirmed either"
     );
   });
@@ -2795,22 +3324,36 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     wireNativeGeometryListeners(harness);
 
     harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     harness.renderWin.emit("move");
     clock.advance(150);
-    assert.equal(harness.runtime.getObservedClampInset(1, "right"), 0, "sanity: a single observation alone must not learn (A-3)");
+    assert.equal(
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
+      "sanity: a single observation alone must not learn (A-3)"
+    );
 
     harness.runtime.handleDisplayMetricsChanged();
 
-    harness.runtime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    harness.runtime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     harness.renderWin.emit("move");
     clock.advance(150);
 
     assert.equal(
-      harness.runtime.getObservedClampInset(1, "right"), 0,
+      harness.runtime.getObservedClampInset(1, "right"),
+      0,
       "the same-value candidate reappearing after a display-metrics-changed event must NOT be confirmed either"
     );
   });
@@ -2837,16 +3380,29 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // Learn a real inset first (A-3's two-write confirm), so this test has
     // something observable to prove gets cleared.
     petWindowRuntime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
+      x: 1768,
+      y: 721,
+      width: ISSUE_690_WINDOW_SIZE.width,
+      height: ISSUE_690_WINDOW_SIZE.height,
     });
     renderWin.emit("move");
     clock.advance(150);
-    petWindowRuntime.applyPetWindowBounds({
-      x: 1768, y: 721, width: ISSUE_690_WINDOW_SIZE.width, height: ISSUE_690_WINDOW_SIZE.height,
-    }, { force: true });
+    petWindowRuntime.applyPetWindowBounds(
+      {
+        x: 1768,
+        y: 721,
+        width: ISSUE_690_WINDOW_SIZE.width,
+        height: ISSUE_690_WINDOW_SIZE.height,
+      },
+      { force: true }
+    );
     renderWin.emit("move");
     clock.advance(150);
-    assert.equal(petWindowRuntime.getObservedClampInset(1, "right"), 40, "sanity: render side has learned the 40px inset");
+    assert.equal(
+      petWindowRuntime.getObservedClampInset(1, "right"),
+      40,
+      "sanity: render side has learned the 40px inset"
+    );
 
     // Spy on the geometry-reflow half specifically, to prove it does NOT
     // run synchronously with the clear below.
@@ -2861,7 +3417,11 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     // cross-check below) -- a mock `screen` capturing the registered
     // listener, using this harness's own fake clock for the debounce.
     let displayMetricsListener = null;
-    const screen = { on: (event, cb) => { if (event === "display-metrics-changed") displayMetricsListener = cb; } };
+    const screen = {
+      on: (event, cb) => {
+        if (event === "display-metrics-changed") displayMetricsListener = cb;
+      },
+    };
     let displayMetricsGeometryTimer = null;
     const reapplyDisplayGeometryAfterMetricsChange = () => {
       if (displayMetricsGeometryTimer) clock.clearTimeout(displayMetricsGeometryTimer);
@@ -2879,19 +3439,32 @@ describe("PR #751 second-review batch C: event-evidence bit, per-side clamp elig
     displayMetricsListener(); // simulates screen.on("display-metrics-changed", ...) firing
 
     assert.equal(
-      petWindowRuntime.getObservedClampInset(1, "right"), 0,
+      petWindowRuntime.getObservedClampInset(1, "right"),
+      0,
       "the inset table must be cleared IMMEDIATELY, synchronously inside the raw event callback -- not waiting for the 400ms debounce"
     );
-    assert.equal(geometryReflowCalls, 0, "sanity: the geometry reflow itself must NOT have run yet -- it is still debounced");
+    assert.equal(
+      geometryReflowCalls,
+      0,
+      "sanity: the geometry reflow itself must NOT have run yet -- it is still debounced"
+    );
 
     clock.advance(400); // let the debounce elapse
-    assert.equal(geometryReflowCalls, 1, "the geometry reflow must still eventually run, once the debounce elapses");
+    assert.equal(
+      geometryReflowCalls,
+      1,
+      "the geometry reflow must still eventually run, once the debounce elapses"
+    );
   });
 
   it("D-3 (matrix gap 3, structural cross-check): main.js's actual display-metrics-changed wiring still matches the shape the assembly test above mirrors", () => {
-    const mainSource = fs.readFileSync(path.join(SRC_DIR, "main.js"), "utf8").replace(/\r\n/g, "\n");
+    const mainSource = fs
+      .readFileSync(path.join(SRC_DIR, "main.js"), "utf8")
+      .replace(/\r\n/g, "\n");
     assert.ok(
-      mainSource.includes('screen.on("display-metrics-changed", () => {\n    petWindowRuntime.clearObservedClampInsets();\n    petWindowRuntime.invalidateDisplaysCache();\n    reapplyDisplayGeometryAfterMetricsChange();\n  });'),
+      /screen\.on\("display-metrics-changed", \(\) => \{\s*petWindowRuntime\.clearObservedClampInsets\(\);\s*petWindowRuntime\.invalidateDisplaysCache\(\);\s*reapplyDisplayGeometryAfterMetricsChange\(\);\s*\}\);/.test(
+        mainSource
+      ),
       "src/main.js's display-metrics-changed listener must keep calling clearObservedClampInsets() + invalidateDisplaysCache() immediately, before the debounced geometry reflow -- a regression back to doing this only inside the debounced callback would be invisible to the runtime-level D-3/C-4 tests, which call the runtime's own methods directly and never exercise main.js's wiring shape at all"
     );
   });
@@ -2952,7 +3525,11 @@ describe("pet window close requests", () => {
         harness.hitWin.calls.length = 0;
         let prevented = 0;
 
-        win.emit("close", { preventDefault: () => { prevented += 1; } });
+        win.emit("close", {
+          preventDefault: () => {
+            prevented += 1;
+          },
+        });
 
         assert.equal(prevented, 1);
         assert.equal(win.visible, visible);
@@ -2973,7 +3550,11 @@ describe("pet window close requests", () => {
       quitting = true;
       let prevented = 0;
 
-      win.emit("close", { preventDefault: () => { prevented += 1; } });
+      win.emit("close", {
+        preventDefault: () => {
+          prevented += 1;
+        },
+      });
 
       assert.equal(prevented, 0);
     });
@@ -2985,7 +3566,11 @@ describe("pet window close requests", () => {
       });
       let prevented = 0;
 
-      win.emit("close", { preventDefault: () => { prevented += 1; } });
+      win.emit("close", {
+        preventDefault: () => {
+          prevented += 1;
+        },
+      });
 
       assert.equal(prevented, 0);
     });
@@ -3004,11 +3589,14 @@ describe("pet-window-runtime", () => {
   it("lazy-binds topmost edge helpers so main can initialize the pet runtime first", () => {
     const mainSource = fs.readFileSync(path.join(SRC_DIR, "main.js"), "utf8");
     const start = mainSource.indexOf("const petWindowRuntime = createPetWindowRuntime({");
-    const end = mainSource.indexOf("\n});", start);
+    const end = mainSource.indexOf("\n  });", start);
     const petRuntimeOptions = mainSource.slice(start, end);
 
     assert.ok(start >= 0 && end > start);
-    assert.match(petRuntimeOptions, /isNearWorkAreaEdge:\s*\(bounds\)\s*=>\s*isNearWorkAreaEdge\(bounds\)/);
+    assert.match(
+      petRuntimeOptions,
+      /isNearWorkAreaEdge:\s*\(bounds\)\s*=>\s*isNearWorkAreaEdge\(bounds\)/
+    );
     assert.doesNotMatch(petRuntimeOptions, /[,{]\s*isNearWorkAreaEdge\s*,/);
   });
 
@@ -3032,17 +3620,17 @@ describe("pet-window-runtime", () => {
     assert.equal(instances[0].options.focusable, false);
     assert.strictEqual(preparedWindow, instances[0]);
     assert.ok(
-      instances[0].calls.findIndex((call) => call[0] === "prepareActivation")
-        < instances[0].calls.findIndex((call) => call[0] === "showInactive"),
+      instances[0].calls.findIndex((call) => call[0] === "prepareActivation") <
+        instances[0].calls.findIndex((call) => call[0] === "showInactive")
     );
-    assert.deepStrictEqual(instances[0].calls.filter((call) => call[0] === "setIgnoreMouseEvents"), [
-      ["setIgnoreMouseEvents", false],
-    ]);
-    assert.deepStrictEqual(instances[0].calls.find((call) => call[0] === "setAlwaysOnTop"), [
-      "setAlwaysOnTop",
-      true,
-      "pop-up-menu",
-    ]);
+    assert.deepStrictEqual(
+      instances[0].calls.filter((call) => call[0] === "setIgnoreMouseEvents"),
+      [["setIgnoreMouseEvents", false]]
+    );
+    assert.deepStrictEqual(
+      instances[0].calls.find((call) => call[0] === "setAlwaysOnTop"),
+      ["setAlwaysOnTop", true, "pop-up-menu"]
+    );
   });
 
   it("uses legacy Windows focusability when the native activation controller is unavailable", () => {
@@ -3070,7 +3658,7 @@ describe("pet-window-runtime", () => {
     });
 
     const focusableIndex = instances[0].calls.findIndex(
-      (call) => call[0] === "setFocusable" && call[1] === true,
+      (call) => call[0] === "setFocusable" && call[1] === true
     );
     const showIndex = instances[0].calls.findIndex((call) => call[0] === "showInactive");
     assert.ok(focusableIndex >= 0 && focusableIndex < showIndex);
@@ -3082,9 +3670,8 @@ describe("pet-window-runtime", () => {
     const MAC = { isMac: true, isWin: false, isLinux: false };
 
     const callNames = (win) => win.calls.map((call) => call[0]);
-    const allWorkspacesCalls = (win) => (
-      win.calls.filter((call) => call[0] === "setVisibleOnAllWorkspaces")
-    );
+    const allWorkspacesCalls = (win) =>
+      win.calls.filter((call) => call[0] === "setVisibleOnAllWorkspaces");
 
     it("pins both Linux pet windows to all workspaces before showInactive()", () => {
       const harness = createRuntime(LINUX);
@@ -3112,15 +3699,22 @@ describe("pet-window-runtime", () => {
     it("keeps delegating macOS cross-Space visibility to reapplyMacVisibility()", () => {
       const harness = createRuntime(MAC);
       const BrowserWindow = makePatchedBrowserWindow();
-      const delegations = () => harness.calls.filter((call) => call[0] === "reapplyMacVisibility").length;
+      const delegations = () =>
+        harness.calls.filter((call) => call[0] === "reapplyMacVisibility").length;
 
       const beforeRender = delegations();
       const renderWin = createPetRenderWindowForTest(harness, BrowserWindow);
       const afterRender = delegations();
       const hitWin = createPetHitWindowForTest(harness, BrowserWindow);
 
-      assert.ok(afterRender > beforeRender, "render window creation must delegate to reapplyMacVisibility()");
-      assert.ok(delegations() > afterRender, "hit window creation must delegate to reapplyMacVisibility()");
+      assert.ok(
+        afterRender > beforeRender,
+        "render window creation must delegate to reapplyMacVisibility()"
+      );
+      assert.ok(
+        delegations() > afterRender,
+        "hit window creation must delegate to reapplyMacVisibility()"
+      );
       assert.deepStrictEqual(allWorkspacesCalls(renderWin), []);
       assert.deepStrictEqual(allWorkspacesCalls(hitWin), []);
     });
@@ -3196,7 +3790,9 @@ describe("pet-window-runtime", () => {
         const harness = createRuntime(platform);
         let hinted = 0;
         createPetRenderWindowForTest(harness, makePatchedBrowserWindow(), {
-          applyNoInputHint: () => { hinted += 1; },
+          applyNoInputHint: () => {
+            hinted += 1;
+          },
         });
         assert.equal(hinted, 0);
       }
@@ -3242,10 +3838,13 @@ describe("pet-window-runtime", () => {
     const harness = createRuntime({ crashReloadLog: (message) => logs.push(message) });
     const live = makeWindow();
 
-    assert.equal(harness.runtime.reloadWindowWebContents(live, {
-      crashKey: "renderWin",
-      details: { reason: "integrity-failure" },
-    }), false);
+    assert.equal(
+      harness.runtime.reloadWindowWebContents(live, {
+        crashKey: "renderWin",
+        details: { reason: "integrity-failure" },
+      }),
+      false
+    );
     assert.deepStrictEqual(live.calls, []);
     assert.match(logs[0], /not reloading renderWin/);
   });
@@ -3279,9 +3878,21 @@ describe("pet-window-runtime", () => {
     const runtimeSource = fs.readFileSync(path.join(SRC_DIR, "pet-window-runtime.js"), "utf8");
     const mainSource = fs.readFileSync(path.join(SRC_DIR, "main.js"), "utf8");
 
-    assert.ok(runtimeSource.includes('reloadRuntimeWindowWebContents(hitWin, { crashKey: "hitWin", details });'));
-    assert.ok(mainSource.includes('petWindowRuntime.reloadWindowWebContents(ownedHitWin, { crashKey: "hitWin", details });'));
-    assert.ok(mainSource.includes('petWindowRuntime.reloadWindowWebContents(win, { crashKey: "renderWin", details });'));
+    assert.ok(
+      runtimeSource.includes(
+        'reloadRuntimeWindowWebContents(hitWin, { crashKey: "hitWin", details });'
+      )
+    );
+    assert.ok(
+      mainSource.includes(
+        'petWindowRuntime.reloadWindowWebContents(ownedHitWin, { crashKey: "hitWin", details });'
+      )
+    );
+    assert.ok(
+      mainSource.includes(
+        'petWindowRuntime.reloadWindowWebContents(win, { crashKey: "renderWin", details });'
+      )
+    );
     assert.doesNotMatch(mainSource, /ownedHitWin\.webContents\.reload\(\)/);
   });
 
@@ -3290,7 +3901,10 @@ describe("pet-window-runtime", () => {
     const preloadSource = fs.readFileSync(path.join(SRC_DIR, "preload.js"), "utf8");
     const rendererSource = fs.readFileSync(path.join(SRC_DIR, "renderer.js"), "utf8");
 
-    assert.match(preloadSource, /notifyPetVisualReady:\s*\(\)\s*=>\s*ipcRenderer\.send\("pet-visual-ready"\)/);
+    assert.match(
+      preloadSource,
+      /notifyPetVisualReady:\s*\(\)\s*=>\s*ipcRenderer\.send\("pet-visual-ready"\)/
+    );
     assert.match(rendererSource, /notifyPetVisualReadyOnce\(\);/);
     assert.match(mainSource, /recoverVisiblePetAfterRendererLoad:\s*\(event\)\s*=>\s*\{/);
     assert.match(mainSource, /petWindowRuntime\.recoverVisiblePetAfterRendererLoad\(\);/);
@@ -3312,18 +3926,18 @@ describe("pet-window-runtime", () => {
       isQuitting: () => false,
     });
 
-    assert.deepStrictEqual(instances[0].calls.filter((call) => call[0] === "setFocusable"), [
-      ["setFocusable", false],
-    ]);
-    assert.deepStrictEqual(instances[0].calls.find((call) => call[0] === "setAlwaysOnTop"), [
-      "setAlwaysOnTop",
-      true,
-      "pop-up-menu",
-    ]);
-    assert.deepStrictEqual(instances[0].calls.find((call) => call[0] === "setBounds"), [
-      "setBounds",
-      { x: 40, y: 0, width: 120, height: 120 },
-    ]);
+    assert.deepStrictEqual(
+      instances[0].calls.filter((call) => call[0] === "setFocusable"),
+      [["setFocusable", false]]
+    );
+    assert.deepStrictEqual(
+      instances[0].calls.find((call) => call[0] === "setAlwaysOnTop"),
+      ["setAlwaysOnTop", true, "pop-up-menu"]
+    );
+    assert.deepStrictEqual(
+      instances[0].calls.find((call) => call[0] === "setBounds"),
+      ["setBounds", { x: 40, y: 0, width: 120, height: 120 }]
+    );
     assert.equal(harness.runtime.getViewportOffsetY(), 25);
   });
 
@@ -3382,9 +3996,10 @@ describe("pet-window-runtime", () => {
     instances[0].emit("query-session-end");
     instances[0].emit("session-end");
 
-    assert.deepStrictEqual(harness.calls.filter((call) => call[0] === "flushRuntimeStateToPrefs"), [
-      ["flushRuntimeStateToPrefs"],
-    ]);
+    assert.deepStrictEqual(
+      harness.calls.filter((call) => call[0] === "flushRuntimeStateToPrefs"),
+      [["flushRuntimeStateToPrefs"]]
+    );
   });
 
   it("does not flush runtime prefs for session-end events on non-Windows platforms", () => {
@@ -3406,7 +4021,10 @@ describe("pet-window-runtime", () => {
     instances[0].emit("query-session-end");
     instances[0].emit("session-end");
 
-    assert.deepStrictEqual(harness.calls.filter((call) => call[0] === "flushRuntimeStateToPrefs"), []);
+    assert.deepStrictEqual(
+      harness.calls.filter((call) => call[0] === "flushRuntimeStateToPrefs"),
+      []
+    );
   });
 
   it("keeps Linux hit windows non-focusable", () => {
@@ -3448,9 +4066,10 @@ describe("pet-window-runtime", () => {
     // configured, so getHitRectScreen() falls back to the full logical rect
     // (bounds.y=-25, height=120, i.e. bottom=95), and outward-clipping that
     // against physical.y=0/height=120 yields top=0, bottom=95 unchanged.
-    assert.deepStrictEqual(harness.hitWin.calls.filter((call) => call[0] === "setShape"), [
-      ["setShape", [{ x: 0, y: 0, width: 120, height: 95 }]],
-    ]);
+    assert.deepStrictEqual(
+      harness.hitWin.calls.filter((call) => call[0] === "setShape"),
+      [["setShape", [{ x: 0, y: 0, width: 120, height: 95 }]]]
+    );
   });
 
   it("does not move the hit window while drag owns pointer capture", () => {
@@ -3520,13 +4139,19 @@ describe("pet-window-runtime", () => {
     const harness = createRuntime({ syncImeEditingPetDodge: () => dodgeSyncs.push(true) });
 
     harness.runtime.syncHitWin();
-    assert.strictEqual(dodgeSyncs.length, 1,
-      "hitbox changes without a window move (state switch, theme reload) must re-run the dodge");
+    assert.strictEqual(
+      dodgeSyncs.length,
+      1,
+      "hitbox changes without a window move (state switch, theme reload) must re-run the dodge"
+    );
 
     harness.runtime.setDragLocked(true);
     harness.runtime.syncHitWin();
-    assert.strictEqual(dodgeSyncs.length, 1,
-      "the drag-locked early-return precedes the hook; drag unlock re-runs it via pet-interaction-ipc");
+    assert.strictEqual(
+      dodgeSyncs.length,
+      1,
+      "the drag-locked early-return precedes the hook; drag unlock re-runs it via pet-interaction-ipc"
+    );
   });
 
   it("clips the hit window to a right-side internal monitor seam", () => {
@@ -3595,8 +4220,16 @@ describe("pet-window-runtime", () => {
   // straddling the seam at x=1920.
   it("does not clip a hit rect that legitimately spans an internal monitor seam (only the genuine outer edge, if any, gets clipped)", () => {
     const displays = [
-      { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1080 } },
-      { id: 2, bounds: { x: 1920, y: 0, width: 1920, height: 1080 }, workArea: { x: 1920, y: 0, width: 1920, height: 1080 } },
+      {
+        id: 1,
+        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+      },
+      {
+        id: 2,
+        bounds: { x: 1920, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 1920, y: 0, width: 1920, height: 1080 },
+      },
     ];
     const renderWin = makeWindow({ x: 1850, y: 0, width: 203, height: 120 });
     const harness = createRuntime({ isLinux: true, renderWin, displays });
@@ -3644,7 +4277,11 @@ describe("pet-window-runtime", () => {
 
   it("does not suppress a narrow hit rect when the escape hatch is engaged, even on Linux", () => {
     const renderWin = makeWindow({ x: 0, y: 0, width: 5, height: 100 });
-    const harness = createRuntime({ isLinux: true, isEdgeVirtualizationDisabled: () => true, renderWin });
+    const harness = createRuntime({
+      isLinux: true,
+      isEdgeVirtualizationDisabled: () => true,
+      renderWin,
+    });
 
     harness.runtime.syncHitWin();
 
@@ -3671,9 +4308,10 @@ describe("pet-window-runtime", () => {
     cursor = { x: 120, y: 100 };
     harness.runtime.moveWindowForDrag();
 
-    assert.deepStrictEqual(harness.renderWin.calls.filter((call) => call[0] === "setBounds"), [
-      ["setBounds", { x: 30, y: 20, width: 100, height: 100 }],
-    ]);
+    assert.deepStrictEqual(
+      harness.renderWin.calls.filter((call) => call[0] === "setBounds"),
+      [["setBounds", { x: 30, y: 20, width: 100, height: 100 }]]
+    );
     assert.ok(harness.calls.some((call) => call[0] === "reassertWinTopmost"));
     assert.ok(harness.calls.some((call) => call[0] === "repositionAnchoredSurfaces"));
   });
@@ -3689,10 +4327,7 @@ describe("pet-window-runtime", () => {
 
     assert.deepStrictEqual(harness.renderWin.calls, []);
     assert.deepStrictEqual(harness.hitWin.calls, []);
-    assert.deepStrictEqual(harness.calls, [
-      ["reapplyMacVisibility"],
-      ["reapplyMacVisibility"],
-    ]);
+    assert.deepStrictEqual(harness.calls, [["reapplyMacVisibility"], ["reapplyMacVisibility"]]);
   });
 
   it("routes mini-mode display changes to mini handlers without writing pet bounds", () => {
@@ -3725,11 +4360,13 @@ describe("pet-window-runtime", () => {
 
   for (const handlerName of ["handleDisplayAdded", "handleDisplayMetricsChanged"]) {
     it(`${handlerName} re-materializes a Linux outer-edge position when that edge becomes an internal seam`, () => {
-      const displays = [{
-        id: 1,
-        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
-        workArea: { x: 0, y: 0, width: 1920, height: 1080 },
-      }];
+      const displays = [
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+          workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+        },
+      ];
       const renderWin = makeWindow({ x: 0, y: 700, width: 203, height: 209 });
       const harness = createRuntime({
         isWin: false,
@@ -3786,15 +4423,18 @@ describe("pet-window-runtime", () => {
   }
 
   it("handleDisplayRemoved re-materializes a Linux internal-seam position when that seam becomes an outer edge", () => {
-    const displays = [{
-      id: 1,
-      bounds: { x: 0, y: 0, width: 1920, height: 1080 },
-      workArea: { x: 0, y: 0, width: 1920, height: 1080 },
-    }, {
-      id: 2,
-      bounds: { x: 1920, y: 0, width: 1920, height: 1080 },
-      workArea: { x: 1920, y: 0, width: 1920, height: 1080 },
-    }];
+    const displays = [
+      {
+        id: 1,
+        bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 0, y: 0, width: 1920, height: 1080 },
+      },
+      {
+        id: 2,
+        bounds: { x: 1920, y: 0, width: 1920, height: 1080 },
+        workArea: { x: 1920, y: 0, width: 1920, height: 1080 },
+      },
+    ];
     const renderWin = makeWindow({ x: 0, y: 700, width: 203, height: 209 });
     const harness = createRuntime({
       isWin: false,
@@ -3917,7 +4557,11 @@ describe("pet-window-runtime", () => {
     });
   }
 
-  for (const handlerName of ["handleDisplayMetricsChanged", "handleDisplayRemoved", "handleDisplayAdded"]) {
+  for (const handlerName of [
+    "handleDisplayMetricsChanged",
+    "handleDisplayRemoved",
+    "handleDisplayAdded",
+  ]) {
     it(`${handlerName} preserves pointer capture and repairs stale hit geometry on the release sync`, () => {
       const harness = createRuntime({ isWin: false, isMac: true });
       harness.runtime.syncHitWin();
@@ -3932,15 +4576,21 @@ describe("pet-window-runtime", () => {
       assert.deepEqual(harness.hitWin.bounds, target);
       harness.hitWin.calls.length = 0;
       harness.runtime.syncHitWin();
-      assert.equal(harness.hitWin.calls.filter(([name]) => name === "setBounds").length, 0,
-        "normal steady-state sync must retain the same-target optimization");
+      assert.equal(
+        harness.hitWin.calls.filter(([name]) => name === "setBounds").length,
+        0,
+        "normal steady-state sync must retain the same-target optimization"
+      );
     });
 
     for (const protection of ["miniTransitioning", "isMiniAnimating"]) {
       it(`${handlerName} defers stale-hit repair during ${protection}`, () => {
         const harness = createRuntime({
-          isWin: false, isMac: true,
-          ...(protection === "isMiniAnimating" ? { isMiniAnimating: () => true } : { miniTransitioning: true }),
+          isWin: false,
+          isMac: true,
+          ...(protection === "isMiniAnimating"
+            ? { isMiniAnimating: () => true }
+            : { miniTransitioning: true }),
         });
         harness.runtime.syncHitWin();
         harness.hitWin.bounds.y += 363;
@@ -3979,10 +4629,10 @@ describe("pet-window-runtime", () => {
 
     assert.equal(harness.runtime.recoverVisiblePetAfterRendererLoad(), "recovered");
 
-    assert.deepStrictEqual(renderWin.calls.find((call) => call[0] === "setBounds"), [
-      "setBounds",
-      { x: 189, y: 403, width: 207, height: 207 },
-    ]);
+    assert.deepStrictEqual(
+      renderWin.calls.find((call) => call[0] === "setBounds"),
+      ["setBounds", { x: 189, y: 403, width: 207, height: 207 }]
+    );
     assert.ok(renderWin.calls.some((call) => call[0] === "showInactive"));
     assert.ok(harness.hitWin.calls.some((call) => call[0] === "showInactive"));
     assert.ok(harness.calls.some((call) => call[0] === "reassertWinTopmost"));
@@ -4089,8 +4739,14 @@ function makeCloakInspector(overrides = {}) {
     flagFor(win) {
       return typeof inspector.flag === "function" ? inspector.flag(win) : inspector.flag;
     },
-    readCloakState(win) { inspector.calls.push("read"); return inspector.flagFor(win); },
-    isOnCurrentVirtualDesktop() { inspector.calls.push("vdesk"); return inspector.onCurrent; },
+    readCloakState(win) {
+      inspector.calls.push("read");
+      return inspector.flagFor(win);
+    },
+    isOnCurrentVirtualDesktop() {
+      inspector.calls.push("vdesk");
+      return inspector.onCurrent;
+    },
     uncloak(win) {
       inspector.calls.push("uncloak");
       if (overrides.onUncloak) return overrides.onUncloak(win);
@@ -4228,8 +4884,18 @@ describe("pet-window-runtime cloak self-heal (#525)", () => {
     const timeline = [];
     const renderWin = makeWindow();
     const origShowInactive = renderWin.showInactive;
-    renderWin.showInactive = () => { timeline.push("showInactive"); origShowInactive(); };
-    const inspector = makeCloakInspector({ flag: 1, onCurrent: true, onUncloak: () => { timeline.push("uncloak"); return true; } });
+    renderWin.showInactive = () => {
+      timeline.push("showInactive");
+      origShowInactive();
+    };
+    const inspector = makeCloakInspector({
+      flag: 1,
+      onCurrent: true,
+      onUncloak: () => {
+        timeline.push("uncloak");
+        return true;
+      },
+    });
     const h = createRuntime({ cloakInspector: inspector, renderWin });
     h.runtime.setPetHidden(true);
     timeline.length = 0;
@@ -4237,7 +4903,10 @@ describe("pet-window-runtime cloak self-heal (#525)", () => {
     const uncloakIdx = timeline.indexOf("uncloak");
     const showIdx = timeline.indexOf("showInactive");
     assert.ok(uncloakIdx >= 0 && showIdx >= 0);
-    assert.ok(uncloakIdx < showIdx, `expected uncloak before showInactive, got ${JSON.stringify(timeline)}`);
+    assert.ok(
+      uncloakIdx < showIdx,
+      `expected uncloak before showInactive, got ${JSON.stringify(timeline)}`
+    );
   });
 
   it("recoverIfCloaked fails the round when one window recovers and the other stays cloaked", () => {
@@ -4245,10 +4914,13 @@ describe("pet-window-runtime cloak self-heal (#525)", () => {
     const renderWin = makeWindow();
     const hitWin = makeWindow();
     flags.set(renderWin, 1); // recovers on uncloak
-    flags.set(hitWin, 1);    // stays cloaked forever
+    flags.set(hitWin, 1); // stays cloaked forever
     const inspector = makeCloakInspector({
       flag: (win) => flags.get(win) ?? 0,
-      onUncloak: (win) => { if (win === renderWin) flags.set(renderWin, 0); return true; },
+      onUncloak: (win) => {
+        if (win === renderWin) flags.set(renderWin, 0);
+        return true;
+      },
     });
     const h = createRuntime({ cloakInspector: inspector, renderWin, hitWin });
     assert.equal(h.runtime.recoverIfCloaked(), "failed");
@@ -4280,7 +4952,10 @@ describe("pet-window-runtime cloak self-heal (#525)", () => {
     const inspector = makeCloakInspector({
       flag: (win) => flags.get(win) ?? 0,
       onUncloak: (win) => {
-        if (win === renderWin) { flags.set(renderWin, 0); return true; }
+        if (win === renderWin) {
+          flags.set(renderWin, 0);
+          return true;
+        }
         return false; // hit window's native un-cloak fails
       },
     });
@@ -4296,13 +4971,13 @@ describe("pet-window-runtime cloak self-heal (#525)", () => {
     const inspector = makeCloakInspector({ flag: 1, uncloakClears: false });
     const h = createRuntime({ cloakInspector: inspector, now: () => clock });
 
-    assert.equal(h.runtime.recoverIfCloaked(), "failed");   // streak=1, cooldown 10s
+    assert.equal(h.runtime.recoverIfCloaked(), "failed"); // streak=1, cooldown 10s
     clock += 10_001;
-    inspector.flag = 0;                                      // fault resolves on its own
-    assert.equal(h.runtime.recoverIfCloaked(), "clean");     // must reset the streak
-    inspector.flag = 1;                                      // NEW independent fault
-    assert.equal(h.runtime.recoverIfCloaked(), "failed");    // streak must restart at 1
-    clock += 10_001;                                         // fresh 10s window, not 20s
+    inspector.flag = 0; // fault resolves on its own
+    assert.equal(h.runtime.recoverIfCloaked(), "clean"); // must reset the streak
+    inspector.flag = 1; // NEW independent fault
+    assert.equal(h.runtime.recoverIfCloaked(), "failed"); // streak must restart at 1
+    clock += 10_001; // fresh 10s window, not 20s
     assert.equal(h.runtime.recoverIfCloaked(), "failed");
   });
 });
@@ -4331,7 +5006,11 @@ describe("fullscreen auto-hide visibility layer (#935)", () => {
     assert.equal(h.runtime.isPetEffectivelyHidden(), true);
     assert.deepStrictEqual(notes, []);
     assert.ok(!h.renderWin.calls.some(([name]) => name === "showInactive"));
-    assert.ok(!h.calls.some(([name, value]) => name === "setFloatingSurfacesFullscreenSuppressed" && value === false));
+    assert.ok(
+      !h.calls.some(
+        ([name, value]) => name === "setFloatingSurfacesFullscreenSuppressed" && value === false
+      )
+    );
   });
 
   it("R3: meeting restore shows the pet when fullscreen auto-hide is off", () => {
@@ -4358,9 +5037,9 @@ describe("fullscreen auto-hide visibility layer (#935)", () => {
     assert.equal(h.runtime.isPetEffectivelyHidden(), true);
     assert.ok(h.renderWin.calls.some((c) => c[0] === "hide"));
     assert.ok(h.hitWin.calls.some((c) => c[0] === "hide"));
-    assert.ok(h.calls.some((c) => (
-      c[0] === "setFloatingSurfacesFullscreenSuppressed" && c[1] === true
-    )));
+    assert.ok(
+      h.calls.some((c) => c[0] === "setFloatingSurfacesFullscreenSuppressed" && c[1] === true)
+    );
   });
 
   it("clearing the auto-hide restores the pet and its floating surfaces", () => {
@@ -4370,9 +5049,9 @@ describe("fullscreen auto-hide visibility layer (#935)", () => {
     assert.deepEqual(r, { applied: true, deferred: false, changed: true });
     assert.equal(h.runtime.isPetEffectivelyHidden(), false);
     assert.ok(h.renderWin.calls.some((c) => c[0] === "showInactive"));
-    assert.ok(h.calls.some((c) => (
-      c[0] === "setFloatingSurfacesFullscreenSuppressed" && c[1] === false
-    )));
+    assert.ok(
+      h.calls.some((c) => c[0] === "setFloatingSurfacesFullscreenSuppressed" && c[1] === false)
+    );
     assert.ok(h.calls.some((c) => c[0] === "reassertWinTopmost"));
   });
 
@@ -4385,7 +5064,7 @@ describe("fullscreen auto-hide visibility layer (#935)", () => {
 
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "reassertWinTopmost"),
-      [["reassertWinTopmost", false]],
+      [["reassertWinTopmost", false]]
     );
   });
 
@@ -4398,7 +5077,7 @@ describe("fullscreen auto-hide visibility layer (#935)", () => {
 
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "reassertWinTopmost"),
-      [["reassertWinTopmost"]],
+      [["reassertWinTopmost"]]
     );
   });
 
@@ -4508,14 +5187,17 @@ describe("hidden pet page: renderer notification", () => {
     h.runtime.setPetHidden(true);
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [["sendToRenderer", "pet-hidden-change", true]],
+      [["sendToRenderer", "pet-hidden-change", true]]
     );
 
     h.runtime.setPetHidden(false);
     h.runtime.setPetHidden(false);
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [["sendToRenderer", "pet-hidden-change", true], ["sendToRenderer", "pet-hidden-change", false]],
+      [
+        ["sendToRenderer", "pet-hidden-change", true],
+        ["sendToRenderer", "pet-hidden-change", false],
+      ]
     );
   });
 
@@ -4525,14 +5207,17 @@ describe("hidden pet page: renderer notification", () => {
     h.runtime.setFullscreenAutoHidden(true);
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [["sendToRenderer", "pet-hidden-change", true]],
+      [["sendToRenderer", "pet-hidden-change", true]]
     );
 
     h.runtime.setFullscreenAutoHidden(false);
     h.runtime.setFullscreenAutoHidden(false);
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [["sendToRenderer", "pet-hidden-change", true], ["sendToRenderer", "pet-hidden-change", false]],
+      [
+        ["sendToRenderer", "pet-hidden-change", true],
+        ["sendToRenderer", "pet-hidden-change", false],
+      ]
     );
   });
 
@@ -4547,20 +5232,23 @@ describe("hidden pet page: renderer notification", () => {
       assert.deepStrictEqual(
         h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
         [["sendToRenderer", "pet-hidden-change", true]],
-        `${first} then ${second} should notify only the first hide`,
+        `${first} then ${second} should notify only the first hide`
       );
 
       h.runtime.setFullscreenAutoHidden(false);
       assert.deepStrictEqual(
         h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
         [["sendToRenderer", "pet-hidden-change", true]],
-        "removing the fullscreen layer leaves the manual hide in effect",
+        "removing the fullscreen layer leaves the manual hide in effect"
       );
 
       h.runtime.setPetHidden(false);
       assert.deepStrictEqual(
         h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-        [["sendToRenderer", "pet-hidden-change", true], ["sendToRenderer", "pet-hidden-change", false]],
+        [
+          ["sendToRenderer", "pet-hidden-change", true],
+          ["sendToRenderer", "pet-hidden-change", false],
+        ]
       );
     }
   });
@@ -4571,33 +5259,59 @@ describe("hidden pet page: renderer notification", () => {
     h.runtime.setPetHidden(false);
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [["sendToRenderer", "pet-hidden-change", true], ["sendToRenderer", "pet-hidden-change", false]],
+      [
+        ["sendToRenderer", "pet-hidden-change", true],
+        ["sendToRenderer", "pet-hidden-change", false],
+      ]
     );
   });
 
   it("does not notify when a mini transition defers the visibility change", () => {
     const h = createRuntime({ miniTransitioning: true });
-    assert.deepStrictEqual(h.runtime.setPetHidden(true), { applied: false, deferred: true, changed: false });
-    assert.deepStrictEqual(h.runtime.setFullscreenAutoHidden(true), { applied: false, deferred: true, changed: false });
+    assert.deepStrictEqual(h.runtime.setPetHidden(true), {
+      applied: false,
+      deferred: true,
+      changed: false,
+    });
+    assert.deepStrictEqual(h.runtime.setFullscreenAutoHidden(true), {
+      applied: false,
+      deferred: true,
+      changed: false,
+    });
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [],
+      []
     );
   });
 
   it("notifies on macOS while non-topmost windows use opacity", () => {
-    const h = createRuntime({ isWin: false, isMac: true, isLinux: false, getAlwaysOnTop: () => false });
+    const h = createRuntime({
+      isWin: false,
+      isMac: true,
+      isLinux: false,
+      getAlwaysOnTop: () => false,
+    });
     h.runtime.setPetHidden(true);
     h.runtime.setPetHidden(false);
     assert.deepStrictEqual(
       h.calls.filter((c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change"),
-      [["sendToRenderer", "pet-hidden-change", true], ["sendToRenderer", "pet-hidden-change", false]],
+      [
+        ["sendToRenderer", "pet-hidden-change", true],
+        ["sendToRenderer", "pet-hidden-change", false],
+      ]
     );
     assert.deepStrictEqual(
       h.renderWin.calls.filter((c) => c[0] === "setOpacity"),
-      [["setOpacity", 0], ["setOpacity", 1]],
+      [
+        ["setOpacity", 0],
+        ["setOpacity", 1],
+      ]
     );
-    assert.ok(![...h.renderWin.calls, ...h.hitWin.calls].some((c) => c[0] === "hide" || c[0] === "showInactive"));
+    assert.ok(
+      ![...h.renderWin.calls, ...h.hitWin.calls].some(
+        (c) => c[0] === "hide" || c[0] === "showInactive"
+      )
+    );
   });
 
   it("notifies before showing the render window", () => {
@@ -4606,9 +5320,9 @@ describe("hidden pet page: renderer notification", () => {
     const showInactive = h.renderWin.showInactive;
     let notifiedBeforeShow = false;
     h.renderWin.showInactive = () => {
-      notifiedBeforeShow = h.calls.some((c) => (
-        c[0] === "sendToRenderer" && c[1] === "pet-hidden-change" && c[2] === false
-      ));
+      notifiedBeforeShow = h.calls.some(
+        (c) => c[0] === "sendToRenderer" && c[1] === "pet-hidden-change" && c[2] === false
+      );
       showInactive();
     };
 
@@ -4622,9 +5336,15 @@ describe("manual show intent hook (#935 override latch)", () => {
     const notes = [];
     const h = createRuntime({ noteManualPetShow: () => notes.push("show") });
     h.runtime.setPetHidden(false);
-    assert.deepStrictEqual(notes, ["show"], "a no-op show is still an intent (the stale-menu click)");
-    assert.ok(h.calls.some(([name]) => name === "reassertWinTopmost"),
-      "the real manual Show path must surface immediately instead of waiting for the watchdog");
+    assert.deepStrictEqual(
+      notes,
+      ["show"],
+      "a no-op show is still an intent (the stale-menu click)"
+    );
+    assert.ok(
+      h.calls.some(([name]) => name === "reassertWinTopmost"),
+      "the real manual Show path must surface immediately instead of waiting for the watchdog"
+    );
   });
 
   it("setPetHidden(false) reports intent when it lifts an auto-hide", () => {
@@ -4645,8 +5365,11 @@ describe("manual show intent hook (#935 override latch)", () => {
     });
     const result = h.runtime.setPetHidden(false);
     assert.deepStrictEqual(result, { applied: false, deferred: true, changed: false });
-    assert.deepStrictEqual(notes, ["show"],
-      "the later fullscreen retry needs to know that the user explicitly requested Show");
+    assert.deepStrictEqual(
+      notes,
+      ["show"],
+      "the later fullscreen retry needs to know that the user explicitly requested Show"
+    );
   });
 
   it("hides and the auto-hide writer never report show intent", () => {
@@ -4699,7 +5422,7 @@ describe("stranded drag-lock release (#997 / #998)", () => {
     // BEFORE the move for the input window to follow.
     assert.ok(
       harness.hitWin.calls.some((call) => call[0] === "setBounds"),
-      "hitWin bounds must be re-synced after the release",
+      "hitWin bounds must be re-synced after the release"
     );
   });
 
@@ -4715,7 +5438,7 @@ describe("stranded drag-lock release (#997 / #998)", () => {
     assert.equal(
       harness.runtime.isDragLocked(),
       true,
-      "showing the pet must not release a lock a live drag may legitimately hold",
+      "showing the pet must not release a lock a live drag may legitimately hold"
     );
   });
 
@@ -4731,8 +5454,12 @@ describe("pet-window theme config transport", () => {
     return {
       pet: undefined,
       hit: undefined,
-      setPetConfig(config) { this.pet = config; },
-      setHitConfig(config) { this.hit = config; },
+      setPetConfig(config) {
+        this.pet = config;
+      },
+      setHitConfig(config) {
+        this.hit = config;
+      },
     };
   }
 
@@ -4749,7 +5476,7 @@ describe("pet-window theme config transport", () => {
     assert.strictEqual(
       instances[0].options.webPreferences.additionalArguments,
       undefined,
-      "Windows caps the launch command line at 32,767 characters",
+      "Windows caps the launch command line at 32,767 characters"
     );
   });
 
@@ -4847,7 +5574,7 @@ describe("#1275: non-topmost Mac pet visibility preserves Space membership", () 
       assert.deepEqual(hiddenAtOpacityWrites, [false]);
       assert.deepEqual(
         h.renderWin.calls.filter(([name]) => ["hide", "showInactive", "setOpacity"].includes(name)),
-        [["setOpacity", 1]],
+        [["setOpacity", 1]]
       );
       assert.ok(!h.hitWin.calls.some(([name]) => name === "hide" || name === "showInactive"));
     });
@@ -4868,8 +5595,14 @@ describe("#1275: non-topmost Mac pet visibility preserves Space membership", () 
     assert.deepEqual(h.hitWin.calls, [["setIgnoreMouseEvents", true]]);
 
     h.runtime.setPetHidden(false);
-    assert.deepEqual(h.renderWin.calls, [["setOpacity", 0], ["setOpacity", 1]]);
-    assert.deepEqual(h.hitWin.calls, [["setIgnoreMouseEvents", true], ["setIgnoreMouseEvents", false]]);
+    assert.deepEqual(h.renderWin.calls, [
+      ["setOpacity", 0],
+      ["setOpacity", 1],
+    ]);
+    assert.deepEqual(h.hitWin.calls, [
+      ["setIgnoreMouseEvents", true],
+      ["setIgnoreMouseEvents", false],
+    ]);
   });
 
   it("#1275: recovery leaves a hidden non-topmost Mac pet transparent", () => {

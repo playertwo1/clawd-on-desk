@@ -21,23 +21,60 @@ const HTTP_TIMEOUT_MS = 150;
 const PROCESS_METADATA_TTL_MS = 2000;
 
 const TERMINAL_NAMES_WIN = [
-  "windowsterminal.exe", "cmd.exe", "powershell.exe", "pwsh.exe",
-  "code.exe", "alacritty.exe", "wezterm-gui.exe", "mintty.exe",
-  "conemu64.exe", "conemu.exe", "hyper.exe", "tabby.exe",
-  "antigravity.exe", "warp.exe", "iterm.exe", "ghostty.exe",
+  "windowsterminal.exe",
+  "cmd.exe",
+  "powershell.exe",
+  "pwsh.exe",
+  "code.exe",
+  "alacritty.exe",
+  "wezterm-gui.exe",
+  "mintty.exe",
+  "conemu64.exe",
+  "conemu.exe",
+  "hyper.exe",
+  "tabby.exe",
+  "antigravity.exe",
+  "warp.exe",
+  "iterm.exe",
+  "ghostty.exe",
 ];
 const TERMINAL_NAMES_MAC = [
-  "terminal", "iterm2", "alacritty", "wezterm-gui", "kitty",
-  "hyper", "tabby", "warp", "ghostty",
+  "terminal",
+  "iterm2",
+  "alacritty",
+  "wezterm-gui",
+  "kitty",
+  "hyper",
+  "tabby",
+  "warp",
+  "ghostty",
 ];
 const TERMINAL_NAMES_LINUX = [
-  "gnome-terminal", "kgx", "konsole", "xfce4-terminal", "tilix",
-  "alacritty", "wezterm", "wezterm-gui", "kitty", "ghostty",
-  "xterm", "lxterminal", "terminator", "tabby", "hyper", "warp",
+  "gnome-terminal",
+  "kgx",
+  "konsole",
+  "xfce4-terminal",
+  "tilix",
+  "alacritty",
+  "wezterm",
+  "wezterm-gui",
+  "kitty",
+  "ghostty",
+  "xterm",
+  "lxterminal",
+  "terminator",
+  "tabby",
+  "hyper",
+  "warp",
   "t3code",
 ];
 
-const SYSTEM_BOUNDARY_WIN = new Set(["explorer.exe", "services.exe", "winlogon.exe", "svchost.exe"]);
+const SYSTEM_BOUNDARY_WIN = new Set([
+  "explorer.exe",
+  "services.exe",
+  "winlogon.exe",
+  "svchost.exe",
+]);
 const SYSTEM_BOUNDARY_MAC = new Set(["launchd", "init", "systemd"]);
 const SYSTEM_BOUNDARY_LINUX = new Set(["systemd", "init"]);
 
@@ -85,7 +122,8 @@ function getPlatformProcessConfig() {
 let processMetadataCache = null;
 
 function normalizePort(value) {
-  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value))) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value)))
+    return null;
   const port = Number(value);
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
@@ -189,7 +227,11 @@ function getWindowsProcessSnapshot() {
     const raw = childProcess.execFileSync(
       "powershell.exe",
       [
-        "-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command",
+        "-NoProfile",
+        "-NonInteractive",
+        "-WindowStyle",
+        "Hidden",
+        "-Command",
         "Get-CimInstance Win32_Process | Select-Object ProcessId, ParentProcessId, Name | ConvertTo-Json -Compress",
       ],
       { encoding: "utf8", timeout: 3000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }
@@ -215,11 +257,13 @@ function getWindowsProcessSnapshot() {
 
 function getUnixProcessInfo(pid) {
   try {
-    const raw = childProcess.execFileSync(
-      "ps",
-      ["-o", "ppid=", "-o", "comm=", "-p", String(pid)],
-      { encoding: "utf8", timeout: 1000, windowsHide: true }
-    ).trim();
+    const raw = childProcess
+      .execFileSync("ps", ["-o", "ppid=", "-o", "comm=", "-p", String(pid)], {
+        encoding: "utf8",
+        timeout: 1000,
+        windowsHide: true,
+      })
+      .trim();
     if (!raw) return null;
     const match = raw.match(/^(\d+)\s+(.+)$/);
     if (!match) return null;
@@ -250,9 +294,10 @@ function getProcessMetadata(core) {
     let info;
     if (isWin) {
       const snap = winSnapshot.get(pid);
-      info = snap && snap.ppid > 0
-        ? { pid, ppid: snap.ppid, name: snap.name, rawName: snap.rawName }
-        : null;
+      info =
+        snap && snap.ppid > 0
+          ? { pid, ppid: snap.ppid, name: snap.name, rawName: snap.rawName }
+          : null;
     } else {
       info = getUnixProcessInfo(pid);
     }
@@ -273,15 +318,21 @@ function getProcessMetadata(core) {
     pid = info.ppid;
   }
   // The installer stages this runtime before the core, so an older core may still be loaded.
-  const sourcePid = core && typeof core.pickSourcePid === "function"
-    ? core.pickSourcePid(entries, process.platform)
-    : entries.find((entry) => entry.isTerminal || entry.isEditor)?.pid ?? 0;
+  const sourcePid =
+    core && typeof core.pickSourcePid === "function"
+      ? core.pickSourcePid(entries, process.platform)
+      : (entries.find((entry) => entry.isTerminal || entry.isEditor)?.pid ?? 0);
 
   let tmuxSocket;
   let tmuxClient;
   if (process.env.TMUX) {
     const socketPath = process.env.TMUX.split(",")[0];
-    if (socketPath && socketPath.startsWith("/") && socketPath.length <= 4096 && !/[\0\r\n]/.test(socketPath)) {
+    if (
+      socketPath &&
+      socketPath.startsWith("/") &&
+      socketPath.length <= 4096 &&
+      !/[\0\r\n]/.test(socketPath)
+    ) {
       tmuxSocket = socketPath;
     }
     if (process.env.TMUX_PANE) {
@@ -291,8 +342,16 @@ function getProcessMetadata(core) {
           ["list-clients", "-t", process.env.TMUX_PANE, "-F", "#{client_tty}"],
           { encoding: "utf8", timeout: 500 }
         );
-        const target = String(raw || "").split("\n").map((s) => s.trim()).find(Boolean);
-        if (target && target.length <= 256 && !target.startsWith("-") && /^[\w./:-]+$/.test(target)) {
+        const target = String(raw || "")
+          .split("\n")
+          .map((s) => s.trim())
+          .find(Boolean);
+        if (
+          target &&
+          target.length <= 256 &&
+          !target.startsWith("-") &&
+          /^[\w./:-]+$/.test(target)
+        ) {
           tmuxClient = target;
         }
       } catch {}
@@ -314,14 +373,15 @@ function getProcessMetadata(core) {
 function attachExtension(agentApi, core) {
   core.attach(agentApi, {
     shouldReport: (ctx) => core.shouldReport(ctx),
-    buildPayload: ({ state, event, nativeEvent, ctx }) => core.buildPayload({
-      state,
-      event,
-      nativeEvent,
-      ctx,
-      metadata: getProcessMetadata(core),
-      agentPid: process.pid,
-    }),
+    buildPayload: ({ state, event, nativeEvent, ctx }) =>
+      core.buildPayload({
+        state,
+        event,
+        nativeEvent,
+        ctx,
+        metadata: getProcessMetadata(core),
+        agentPid: process.pid,
+      }),
     postState,
   });
 }

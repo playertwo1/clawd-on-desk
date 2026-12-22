@@ -5,23 +5,25 @@
 
   function normalizeOptions(options) {
     if (!Array.isArray(options)) return [];
-    return options.map((option) => {
-      if (typeof option === "string") return { value: option, label: option };
-      if (!option || option.value == null) return null;
-      return {
-        value: String(option.value),
-        label: option.label == null ? String(option.value) : String(option.label),
-      };
-    }).filter(Boolean);
+    return options
+      .map((option) => {
+        if (typeof option === "string") return { value: option, label: option };
+        if (!option || option.value == null) return null;
+        return {
+          value: String(option.value),
+          label: option.label == null ? String(option.value) : String(option.label),
+        };
+      })
+      .filter(Boolean);
   }
 
   function createLanguagePicker(config = {}) {
     const options = normalizeOptions(config.options);
     const ariaLabel = config.ariaLabel == null ? "" : String(config.ariaLabel);
-    const viewportPlacement = config.viewportPlacement === "up"
-      || config.viewportPlacement === "down"
-      ? config.viewportPlacement
-      : null;
+    const viewportPlacement =
+      config.viewportPlacement === "up" || config.viewportPlacement === "down"
+        ? config.viewportPlacement
+        : null;
     const usesViewportPlacement = viewportPlacement !== null;
     const picker = document.createElement("div");
     const extraClassName = config.className == null ? "" : String(config.className).trim();
@@ -105,7 +107,7 @@
       if (ariaLabel) {
         trigger.setAttribute(
           "aria-label",
-          valueEl.textContent ? `${ariaLabel}: ${valueEl.textContent}` : ariaLabel,
+          valueEl.textContent ? `${ariaLabel}: ${valueEl.textContent}` : ariaLabel
         );
       }
       for (const item of optionElements) {
@@ -133,13 +135,18 @@
 
     function focusElement(element) {
       if (!element || typeof element.focus !== "function") return;
-      try { element.focus({ preventScroll: true }); } catch (_) { element.focus(); }
+      try {
+        element.focus({ preventScroll: true });
+      } catch (_) {
+        element.focus();
+      }
     }
 
     function restoreFocusIfLost(element) {
       if (!element || element.isConnected === false || typeof element.focus !== "function") return;
       const active = document.activeElement;
-      if (active && active !== document.body && active !== element && active.isConnected !== false) return;
+      if (active && active !== document.body && active !== element && active.isConnected !== false)
+        return;
       focusElement(element);
     }
 
@@ -168,10 +175,11 @@
     function findPlacementBoundary() {
       let current = picker.parentNode;
       while (current) {
-        const hasBoundary = typeof current.hasAttribute === "function"
-          ? current.hasAttribute("data-language-picker-boundary")
-          : (typeof current.getAttribute === "function"
-            && current.getAttribute("data-language-picker-boundary") != null);
+        const hasBoundary =
+          typeof current.hasAttribute === "function"
+            ? current.hasAttribute("data-language-picker-boundary")
+            : typeof current.getAttribute === "function" &&
+              current.getAttribute("data-language-picker-boundary") != null;
         if (hasBoundary) return current;
         current = current.parentNode;
       }
@@ -179,14 +187,16 @@
     }
 
     function getPlacementBounds(zoom) {
-      const viewportHeight = finiteNumber(root && root.innerHeight)
-        || finiteNumber(document && document.documentElement && document.documentElement.clientHeight);
+      const viewportHeight =
+        finiteNumber(root && root.innerHeight) ||
+        finiteNumber(document && document.documentElement && document.documentElement.clientHeight);
       if (!viewportHeight || viewportHeight <= 0) return null;
 
       let top = 0;
       let bottom = viewportHeight / zoom;
-      const viewportWidth = finiteNumber(root && root.innerWidth)
-        || finiteNumber(document && document.documentElement && document.documentElement.clientWidth);
+      const viewportWidth =
+        finiteNumber(root && root.innerWidth) ||
+        finiteNumber(document && document.documentElement && document.documentElement.clientWidth);
       let left = 0;
       let right = viewportWidth && viewportWidth > 0 ? viewportWidth / zoom : null;
       const boundary = findPlacementBoundary();
@@ -250,16 +260,20 @@
       const triggerBottom = finiteNumber(triggerRect && triggerRect.bottom);
       const triggerLeft = finiteNumber(triggerRect && triggerRect.left);
       const triggerRight = finiteNumber(triggerRect && triggerRect.right);
-      const triggerWidth = finiteNumber(triggerRect && triggerRect.width)
-        || (triggerLeft != null && triggerRight != null ? triggerRight - triggerLeft : null);
+      const triggerWidth =
+        finiteNumber(triggerRect && triggerRect.width) ||
+        (triggerLeft != null && triggerRight != null ? triggerRight - triggerLeft : null);
       if (!bounds || triggerTop == null || triggerBottom == null) return;
 
       let renderedWidth = null;
       if (usesViewportPlacement) {
         const maxWidth = bounds.right == null ? null : Math.max(0, bounds.right - bounds.left);
-        renderedWidth = triggerWidth == null
-          ? null
-          : (maxWidth == null ? triggerWidth : Math.min(triggerWidth, maxWidth));
+        renderedWidth =
+          triggerWidth == null
+            ? null
+            : maxWidth == null
+              ? triggerWidth
+              : Math.min(triggerWidth, maxWidth);
         // Measure wrapping at the final width, not the fixed menu's default
         // 100% of the viewport, before choosing a side and height limit.
         if (renderedWidth != null) menu.style.width = `${renderedWidth}px`;
@@ -280,11 +294,9 @@
         openUp = availableBelow < naturalHeight && availableAbove > availableBelow;
       }
       const availableHeight = openUp ? availableAbove : availableBelow;
-      const maxHeight = Math.floor(Math.min(
-        DEFAULT_MENU_MAX_HEIGHT_PX,
-        naturalHeight,
-        availableHeight,
-      ));
+      const maxHeight = Math.floor(
+        Math.min(DEFAULT_MENU_MAX_HEIGHT_PX, naturalHeight, availableHeight)
+      );
 
       picker.classList.toggle("open-up", openUp);
       picker.classList.toggle("menu-scrollable", maxHeight < naturalHeight);
@@ -358,7 +370,8 @@
       const optionTop = finiteNumber(option.offsetTop);
       const optionHeight = finiteNumber(option.offsetHeight);
       const viewportHeight = finiteNumber(menu.clientHeight);
-      if (optionTop == null || optionHeight == null || !viewportHeight || viewportHeight <= 0) return;
+      if (optionTop == null || optionHeight == null || !viewportHeight || viewportHeight <= 0)
+        return;
 
       const viewportTop = finiteNumber(menu.scrollTop) || 0;
       const optionBottom = optionTop + optionHeight;
@@ -391,18 +404,23 @@
 
     function shouldAnimateMenuClose() {
       if (!root || typeof root.getComputedStyle !== "function") return false;
-      if (typeof root.matchMedia === "function"
-          && root.matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+      if (
+        typeof root.matchMedia === "function" &&
+        root.matchMedia("(prefers-reduced-motion: reduce)").matches
+      )
+        return false;
       return true;
     }
 
     function parseCssTimeList(value) {
-      return String(value || "").split(",").map((part) => {
-        const token = part.trim();
-        const amount = Number.parseFloat(token);
-        if (!Number.isFinite(amount) || amount < 0) return 0;
-        return token.endsWith("ms") ? amount : amount * 1000;
-      });
+      return String(value || "")
+        .split(",")
+        .map((part) => {
+          const token = part.trim();
+          const amount = Number.parseFloat(token);
+          if (!Number.isFinite(amount) || amount < 0) return 0;
+          return token.endsWith("ms") ? amount : amount * 1000;
+        });
     }
 
     function getMenuCloseFallbackMs() {
@@ -419,7 +437,7 @@
         }
         return Math.max(
           MENU_CLOSE_FALLBACK_MIN_MS,
-          Math.ceil(longestTransitionMs + MENU_CLOSE_SAFETY_MS),
+          Math.ceil(longestTransitionMs + MENU_CLOSE_SAFETY_MS)
         );
       } catch (_) {
         return MENU_CLOSE_FALLBACK_MIN_MS;
@@ -536,19 +554,23 @@
       paintInteractivity();
       let result;
       try {
-        result = typeof config.onChange === "function"
-          ? config.onChange(entry.data.value, previous)
-          : undefined;
+        result =
+          typeof config.onChange === "function"
+            ? config.onChange(entry.data.value, previous)
+            : undefined;
       } catch (_) {
         settleChange(seq, entry.data.value, false);
         return;
       }
-      Promise.resolve(result).then((outcome) => {
-        const succeeded = outcome !== false && !(outcome && outcome.status === "error");
-        settleChange(seq, entry.data.value, succeeded);
-      }, () => {
-        settleChange(seq, entry.data.value, false);
-      });
+      Promise.resolve(result).then(
+        (outcome) => {
+          const succeeded = outcome !== false && !(outcome && outcome.status === "error");
+          settleChange(seq, entry.data.value, succeeded);
+        },
+        () => {
+          settleChange(seq, entry.data.value, false);
+        }
+      );
     }
 
     function moveFocus(index, delta) {
@@ -578,7 +600,8 @@
       if (event.key === "Home" || event.key === "End") {
         event.preventDefault();
         setOpen(true);
-        const target = event.key === "Home" ? optionElements[0] : optionElements[optionElements.length - 1];
+        const target =
+          event.key === "Home" ? optionElements[0] : optionElements[optionElements.length - 1];
         focusOption(target && target.element);
       }
     });
@@ -604,7 +627,8 @@
         }
         if (event.key === "Home" || event.key === "End") {
           event.preventDefault();
-          const target = event.key === "Home" ? optionElements[0] : optionElements[optionElements.length - 1];
+          const target =
+            event.key === "Home" ? optionElements[0] : optionElements[optionElements.length - 1];
           focusOption(target && target.element);
         }
       });
@@ -622,9 +646,8 @@
     function closeOnBoundaryScroll() {
       if (!isOpen) return;
       const active = document.activeElement;
-      const shouldRestoreFocus = active
-        && typeof menu.contains === "function"
-        && menu.contains(active);
+      const shouldRestoreFocus =
+        active && typeof menu.contains === "function" && menu.contains(active);
       setOpen(false, { focusTrigger: shouldRestoreFocus });
     }
     if (document && typeof document.addEventListener === "function") {
@@ -683,8 +706,12 @@
         pendingFocusTarget = null;
         changeSeq++;
         pendingChanges.clear();
-        if (reflowScheduled && reflowFrame != null
-            && root && typeof root.cancelAnimationFrame === "function") {
+        if (
+          reflowScheduled &&
+          reflowFrame != null &&
+          root &&
+          typeof root.cancelAnimationFrame === "function"
+        ) {
           root.cancelAnimationFrame(reflowFrame);
         }
         reflowScheduled = false;

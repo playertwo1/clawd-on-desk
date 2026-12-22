@@ -26,15 +26,21 @@ function makeFakeFs(existingPaths) {
     accessSync: (p) => {
       if (!set.has(p)) throw new Error("ENOENT");
     },
-    writeFileSync: () => { throw new Error("inspectClaudeHookHealth must never write"); },
-    renameSync: () => { throw new Error("inspectClaudeHookHealth must never write"); },
+    writeFileSync: () => {
+      throw new Error("inspectClaudeHookHealth must never write");
+    },
+    renameSync: () => {
+      throw new Error("inspectClaudeHookHealth must never write");
+    },
   };
 }
 
 function coreCommandHook(event, scriptPath, nodeBin = "node") {
   return {
     matcher: "",
-    hooks: [{ type: "command", shell: "powershell", command: `& "${nodeBin}" "${scriptPath}" ${event}` }],
+    hooks: [
+      { type: "command", shell: "powershell", command: `& "${nodeBin}" "${scriptPath}" ${event}` },
+    ],
   };
 }
 
@@ -68,14 +74,18 @@ function buildEnvOwnedSettings({
 } = {}) {
   const hooks = {};
   for (const event of CLAUDE_CORE_HOOK_EVENTS) {
-    hooks[event] = [{
-      matcher: "",
-      hooks: [{
-        type: "command",
-        command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" ' + event,
-        timeout: 5,
-      }],
-    }];
+    hooks[event] = [
+      {
+        matcher: "",
+        hooks: [
+          {
+            type: "command",
+            command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" ' + event,
+            timeout: 5,
+          },
+        ],
+      },
+    ];
   }
   hooks.PermissionRequest = [permissionHook(EXPECTED_PERMISSION_URL)];
   const env = { CLAWD_NODE_BIN: nodeBin };
@@ -127,20 +137,30 @@ describe("inspectClaudeHookHealth", () => {
 
     assert.strictEqual(report.status, "unhealthy");
     assert.strictEqual(report.repairable, true);
-    assert.ok(report.issues.some((issue) => issue.code === "script-path-missing"), JSON.stringify(report.issues));
+    assert.ok(
+      report.issues.some((issue) => issue.code === "script-path-missing"),
+      JSON.stringify(report.issues)
+    );
   });
 
   it("flags an old %TEMP% script path that still exists as stale-script-path and repairable", () => {
     const raw = JSON.stringify(buildHealthySettings({ scriptPath: OLD_TEMP_SCRIPT_PATH }));
     const options = baseOptions({
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, OLD_TEMP_SCRIPT_PATH]),
+      fs: makeFakeFs([
+        EXPECTED_HOOK_SCRIPT_PATH,
+        EXPECTED_AUTO_START_SCRIPT_PATH,
+        OLD_TEMP_SCRIPT_PATH,
+      ]),
     });
 
     const report = inspectClaudeHookHealth(raw, options);
 
     assert.strictEqual(report.status, "unhealthy");
     assert.strictEqual(report.repairable, true);
-    assert.ok(report.issues.some((issue) => issue.code === "stale-script-path"), JSON.stringify(report.issues));
+    assert.ok(
+      report.issues.some((issue) => issue.code === "stale-script-path"),
+      JSON.stringify(report.issues)
+    );
   });
 
   it("flags a stale duplicate command even when a healthy command coexists in the same event", () => {
@@ -151,10 +171,20 @@ describe("inspectClaudeHookHealth", () => {
     // checked, not just whichever one is found first.
     settings.hooks.Stop.push({
       matcher: "",
-      hooks: [{ type: "command", shell: "powershell", command: `& "node" "${OLD_TEMP_SCRIPT_PATH}" Stop` }],
+      hooks: [
+        {
+          type: "command",
+          shell: "powershell",
+          command: `& "node" "${OLD_TEMP_SCRIPT_PATH}" Stop`,
+        },
+      ],
     });
     const options = baseOptions({
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, OLD_TEMP_SCRIPT_PATH]),
+      fs: makeFakeFs([
+        EXPECTED_HOOK_SCRIPT_PATH,
+        EXPECTED_AUTO_START_SCRIPT_PATH,
+        OLD_TEMP_SCRIPT_PATH,
+      ]),
     });
 
     const report = inspectClaudeHookHealth(JSON.stringify(settings), options);
@@ -174,7 +204,9 @@ describe("inspectClaudeHookHealth", () => {
 
     assert.strictEqual(report.status, "source-script-missing");
     assert.strictEqual(report.repairable, false);
-    assert.deepStrictEqual(report.issues, [{ code: "source-script-missing", automaticRepairable: false }]);
+    assert.deepStrictEqual(report.issues, [
+      { code: "source-script-missing", automaticRepairable: false },
+    ]);
   });
 
   it("reports source-script-missing when only the auto-start source script is gone and auto-start is required", () => {
@@ -192,7 +224,10 @@ describe("inspectClaudeHookHealth", () => {
 
     assert.strictEqual(report.status, "source-script-missing");
     assert.strictEqual(report.repairable, false);
-    assert.ok(report.issues.every((issue) => issue.automaticRepairable === false), JSON.stringify(report.issues));
+    assert.ok(
+      report.issues.every((issue) => issue.automaticRepairable === false),
+      JSON.stringify(report.issues)
+    );
   });
 
   it("does not require the auto-start source script when requireAutoStart is false", () => {
@@ -211,7 +246,9 @@ describe("inspectClaudeHookHealth", () => {
   });
 
   it("flags totally missing managed core hooks as missing-managed-core-hooks and repairable", () => {
-    const raw = JSON.stringify({ hooks: { PermissionRequest: [permissionHook(EXPECTED_PERMISSION_URL)] } });
+    const raw = JSON.stringify({
+      hooks: { PermissionRequest: [permissionHook(EXPECTED_PERMISSION_URL)] },
+    });
     const options = baseOptions();
 
     const report = inspectClaudeHookHealth(raw, options);
@@ -228,12 +265,16 @@ describe("inspectClaudeHookHealth", () => {
     const report = inspectClaudeHookHealth(JSON.stringify(settings), options);
 
     assert.strictEqual(report.repairable, false);
-    assert.ok(report.issues.some((issue) => issue.code === "missing-core-event" && issue.event === "Stop"));
+    assert.ok(
+      report.issues.some((issue) => issue.code === "missing-core-event" && issue.event === "Stop")
+    );
     assert.ok(!report.issues.some((issue) => issue.automaticRepairable === true));
   });
 
   it("flags a Permission URL pointing at a stale port as repairable", () => {
-    const raw = JSON.stringify(buildHealthySettings({ permissionUrl: "http://127.0.0.1:23335/permission" }));
+    const raw = JSON.stringify(
+      buildHealthySettings({ permissionUrl: "http://127.0.0.1:23335/permission" })
+    );
     const options = baseOptions();
 
     const report = inspectClaudeHookHealth(raw, options);
@@ -262,12 +303,20 @@ describe("inspectClaudeHookHealth", () => {
     assert.strictEqual(withAutoStart.status, "healthy");
 
     const rawWithout = JSON.stringify(buildHealthySettings());
-    const autoStartNotRequired = inspectClaudeHookHealth(rawWithout, baseOptions({ requireAutoStart: false }));
+    const autoStartNotRequired = inspectClaudeHookHealth(
+      rawWithout,
+      baseOptions({ requireAutoStart: false })
+    );
     assert.strictEqual(autoStartNotRequired.status, "healthy");
 
-    const autoStartMissingButRequired = inspectClaudeHookHealth(rawWithout, baseOptions({ requireAutoStart: true }));
+    const autoStartMissingButRequired = inspectClaudeHookHealth(
+      rawWithout,
+      baseOptions({ requireAutoStart: true })
+    );
     assert.strictEqual(autoStartMissingButRequired.repairable, true);
-    assert.ok(autoStartMissingButRequired.issues.some((issue) => issue.code === "auto-start-path-missing"));
+    assert.ok(
+      autoStartMissingButRequired.issues.some((issue) => issue.code === "auto-start-path-missing")
+    );
   });
 
   it("third-party commands that fail to parse do not affect Clawd health", () => {
@@ -295,7 +344,9 @@ describe("inspectClaudeHookHealth", () => {
     const report = inspectClaudeHookHealth(raw, options);
 
     assert.strictEqual(report.repairable, false);
-    assert.ok(report.issues.some((issue) => issue.code === "command-unparseable" && issue.event === "Stop"));
+    assert.ok(
+      report.issues.some((issue) => issue.code === "command-unparseable" && issue.event === "Stop")
+    );
   });
 
   it("recognizes a Clawd command hidden inside a PowerShell -EncodedCommand wrapper", () => {
@@ -329,7 +380,9 @@ describe("inspectClaudeHookHealth", () => {
   });
 
   it("flags an invalid Node binary as repairable", () => {
-    const raw = JSON.stringify(buildHealthySettings({ nodeBin: "/usr/bin/node", events: ["Stop"] }));
+    const raw = JSON.stringify(
+      buildHealthySettings({ nodeBin: "/usr/bin/node", events: ["Stop"] })
+    );
     const options = baseOptions({
       platform: "linux",
       coreEvents: ["Stop"],
@@ -346,15 +399,22 @@ describe("inspectClaudeHookHealth", () => {
   it("classifies a safely migratable env hook before target validation and produces a repair signature (#852)", () => {
     const nodeBin = "/opt/homebrew/bin/node";
     const raw = JSON.stringify(buildEnvOwnedSettings({ nodeBin }));
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      platform: "darwin",
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, nodeBin]),
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        platform: "darwin",
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, nodeBin]),
+      })
+    );
 
     assert.strictEqual(report.repairable, true);
     assert.strictEqual(report.managedCoreEventCount, CLAUDE_CORE_HOOK_EVENTS.length);
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-migratable"));
-    assert.ok(!report.issues.some((issue) => issue.code === "node-bin-invalid" || issue.code === "script-path-missing"));
+    assert.ok(
+      !report.issues.some(
+        (issue) => issue.code === "node-bin-invalid" || issue.code === "script-path-missing"
+      )
+    );
     assert.strictEqual(buildClaudeRepairSignature(report.issues), "v1:env-state-hook");
   });
 
@@ -365,10 +425,13 @@ describe("inspectClaudeHookHealth", () => {
     settings.hooks.SessionStart[0].hooks[0].command = `"${staleNode}" "${"${CLAWD_HOOK_PATH}"}" SessionStart`;
     settings.hooks.SessionEnd[0].hooks[0].command = `"${validNode}" "${"${CLAWD_HOOK_PATH}"}" SessionEnd`;
 
-    const report = inspectClaudeHookHealth(JSON.stringify(settings), baseOptions({
-      platform: "darwin",
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, validNode]),
-    }));
+    const report = inspectClaudeHookHealth(
+      JSON.stringify(settings),
+      baseOptions({
+        platform: "darwin",
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, validNode]),
+      })
+    );
 
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-migratable"));
     assert.ok(!report.issues.some((issue) => issue.code === "env-hook-node-unresolved"));
@@ -377,14 +440,17 @@ describe("inspectClaudeHookHealth", () => {
 
   it("rejects shell-breaking env Node data before target validation (#852)", () => {
     const settings = buildEnvOwnedSettings({ nodeBin: '/tmp/a";noop;"/node' });
-    const report = inspectClaudeHookHealth(JSON.stringify(settings), baseOptions({
-      platform: "darwin",
-      fs: makeFakeFs([
-        EXPECTED_HOOK_SCRIPT_PATH,
-        EXPECTED_AUTO_START_SCRIPT_PATH,
-        '/tmp/a";noop;"/node',
-      ]),
-    }));
+    const report = inspectClaudeHookHealth(
+      JSON.stringify(settings),
+      baseOptions({
+        platform: "darwin",
+        fs: makeFakeFs([
+          EXPECTED_HOOK_SCRIPT_PATH,
+          EXPECTED_AUTO_START_SCRIPT_PATH,
+          '/tmp/a";noop;"/node',
+        ]),
+      })
+    );
 
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-node-unresolved"));
     assert.ok(!report.issues.some((issue) => issue.code === "env-hook-migratable"));
@@ -407,27 +473,40 @@ describe("inspectClaudeHookHealth", () => {
     const hostNode = "/opt/homebrew/bin/node";
     const raw = JSON.stringify(buildEnvOwnedSettings({ nodeBin: "node" }));
     let calls = 0;
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      platform: "darwin",
-      // The env-evidenced "node" is not on disk; only the injected host Node is.
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, hostNode]),
-      resolveTrustedNodeCandidate: () => { calls++; return hostNode; },
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        platform: "darwin",
+        // The env-evidenced "node" is not on disk; only the injected host Node is.
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, hostNode]),
+        resolveTrustedNodeCandidate: () => {
+          calls++;
+          return hostNode;
+        },
+      })
+    );
 
     assert.strictEqual(report.repairable, true);
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-migratable"));
     assert.ok(!report.issues.some((issue) => issue.code === "env-hook-node-unresolved"));
     assert.strictEqual(buildClaudeRepairSignature(report.issues), "v1:env-state-hook");
-    assert.strictEqual(calls, 1, "resolver must be consulted exactly once per inspection (memoized)");
+    assert.strictEqual(
+      calls,
+      1,
+      "resolver must be consulted exactly once per inspection (memoized)"
+    );
   });
 
   it("stays unresolved when the host resolver also finds no usable Node (#874)", () => {
     const raw = JSON.stringify(buildEnvOwnedSettings({ nodeBin: "node" }));
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      platform: "darwin",
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH]),
-      resolveTrustedNodeCandidate: () => null,
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        platform: "darwin",
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH]),
+        resolveTrustedNodeCandidate: () => null,
+      })
+    );
 
     assert.strictEqual(report.repairable, false);
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-node-unresolved"));
@@ -438,12 +517,15 @@ describe("inspectClaudeHookHealth", () => {
 
   it("ignores an injected Node the fs cannot confirm exists (#874)", () => {
     const raw = JSON.stringify(buildEnvOwnedSettings({ nodeBin: "node" }));
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      platform: "darwin",
-      // Injected path is NOT present on the (fake) filesystem — must be rejected.
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH]),
-      resolveTrustedNodeCandidate: () => "/phantom/bin/node",
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        platform: "darwin",
+        // Injected path is NOT present on the (fake) filesystem — must be rejected.
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH]),
+        resolveTrustedNodeCandidate: () => "/phantom/bin/node",
+      })
+    );
 
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-node-unresolved"));
     assert.ok(!report.issues.some((issue) => issue.code === "env-hook-migratable"));
@@ -452,11 +534,14 @@ describe("inspectClaudeHookHealth", () => {
   it("rejects a non-absolute injected Node even if the fs claims it exists (#874)", () => {
     const relativeNode = "node"; // installer cannot canonicalize a bare/relative value
     const raw = JSON.stringify(buildEnvOwnedSettings({ nodeBin: "node" }));
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      platform: "darwin",
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, relativeNode]),
-      resolveTrustedNodeCandidate: () => relativeNode,
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        platform: "darwin",
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, relativeNode]),
+        resolveTrustedNodeCandidate: () => relativeNode,
+      })
+    );
 
     assert.ok(report.issues.some((issue) => issue.code === "env-hook-node-unresolved"));
     assert.ok(!report.issues.some((issue) => issue.code === "env-hook-migratable"));
@@ -465,9 +550,15 @@ describe("inspectClaudeHookHealth", () => {
   it("never consults the host resolver when there is no env-indirected hook to migrate (#874)", () => {
     const raw = JSON.stringify(buildHealthySettings());
     let calls = 0;
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      resolveTrustedNodeCandidate: () => { calls++; return "/opt/homebrew/bin/node"; },
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        resolveTrustedNodeCandidate: () => {
+          calls++;
+          return "/opt/homebrew/bin/node";
+        },
+      })
+    );
 
     assert.strictEqual(report.status, "healthy");
     assert.strictEqual(calls, 0, "a spawn-capable resolver must not run for non-env configs");
@@ -477,11 +568,14 @@ describe("inspectClaudeHookHealth", () => {
     const hostNode = "/opt/homebrew/bin/node";
     // includeHookPathEnv:false => CLAWD_HOOK_PATH is not proven Clawd-owned.
     const raw = JSON.stringify(buildEnvOwnedSettings({ includeHookPathEnv: false }));
-    const report = inspectClaudeHookHealth(raw, baseOptions({
-      platform: "darwin",
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, hostNode]),
-      resolveTrustedNodeCandidate: () => hostNode,
-    }));
+    const report = inspectClaudeHookHealth(
+      raw,
+      baseOptions({
+        platform: "darwin",
+        fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, hostNode]),
+        resolveTrustedNodeCandidate: () => hostNode,
+      })
+    );
 
     assert.ok(report.issues.some((issue) => issue.code === "env-indirection-unverified"));
     assert.ok(!report.issues.some((issue) => issue.code === "env-hook-migratable"));
@@ -505,20 +599,37 @@ describe("inspectClaudeHookHealth", () => {
       CLAWD_NODE_BIN: "C:/nodejs/node.exe",
       CLAWD_HOOK_PATH: EXPECTED_HOOK_SCRIPT_PATH,
     };
-    settings.hooks.Stop.push({ matcher: "", hooks: [{
-      type: "command",
-      command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" Stop',
-    }] });
-    const report = inspectClaudeHookHealth(JSON.stringify(settings), baseOptions({
-      coreEvents: ["Stop"],
-      fs: makeFakeFs([EXPECTED_HOOK_SCRIPT_PATH, EXPECTED_AUTO_START_SCRIPT_PATH, "C:/nodejs/node.exe"]),
-    }));
+    settings.hooks.Stop.push({
+      matcher: "",
+      hooks: [
+        {
+          type: "command",
+          command: '"${CLAWD_NODE_BIN}" "${CLAWD_HOOK_PATH}" Stop',
+        },
+      ],
+    });
+    const report = inspectClaudeHookHealth(
+      JSON.stringify(settings),
+      baseOptions({
+        coreEvents: ["Stop"],
+        fs: makeFakeFs([
+          EXPECTED_HOOK_SCRIPT_PATH,
+          EXPECTED_AUTO_START_SCRIPT_PATH,
+          "C:/nodejs/node.exe",
+        ]),
+      })
+    );
 
     assert.ok(report.issues.some((issue) => issue.code === "duplicate-managed-state-hook"));
     assert.match(buildClaudeRepairSignature(report.issues), /managed-hook-duplicates/);
   });
 
-  for (const [label, raw] of [["empty string", ""], ["non-JSON text", "not json"], ["null", "null"], ["array", "[]"]]) {
+  for (const [label, raw] of [
+    ["empty string", ""],
+    ["non-JSON text", "not json"],
+    ["null", "null"],
+    ["array", "[]"],
+  ]) {
     it(`treats ${label} settings content as unreadable without writing anything`, () => {
       const report = inspectClaudeHookHealth(raw, baseOptions());
       assert.strictEqual(report.status, "unreadable");
@@ -563,12 +674,22 @@ describe("buildClaudeRepairSignature", () => {
   it("is insensitive to issue ordering and to which events/paths carried the same repair class", () => {
     const first = [
       { code: "script-path-missing", event: "Stop", scriptPath: "/a", automaticRepairable: true },
-      { code: "stale-script-path", event: "SessionStart", scriptPath: "/b", automaticRepairable: true },
+      {
+        code: "stale-script-path",
+        event: "SessionStart",
+        scriptPath: "/b",
+        automaticRepairable: true,
+      },
       { code: "permission-url-mismatch", event: "PermissionRequest", automaticRepairable: true },
     ];
     const reorderedWithDifferentPaths = [
       { code: "permission-url-mismatch", event: "PermissionRequest", automaticRepairable: true },
-      { code: "stale-script-path", event: "Notification", scriptPath: "/completely/different", automaticRepairable: true },
+      {
+        code: "stale-script-path",
+        event: "Notification",
+        scriptPath: "/completely/different",
+        automaticRepairable: true,
+      },
     ];
 
     assert.strictEqual(
@@ -578,8 +699,12 @@ describe("buildClaudeRepairSignature", () => {
   });
 
   it("changes only when the repairable class set actually changes", () => {
-    const withNodeBin = buildClaudeRepairSignature([{ code: "node-bin-invalid", automaticRepairable: true }]);
-    const withPermissionUrl = buildClaudeRepairSignature([{ code: "permission-url-mismatch", automaticRepairable: true }]);
+    const withNodeBin = buildClaudeRepairSignature([
+      { code: "node-bin-invalid", automaticRepairable: true },
+    ]);
+    const withPermissionUrl = buildClaudeRepairSignature([
+      { code: "permission-url-mismatch", automaticRepairable: true },
+    ]);
     assert.notStrictEqual(withNodeBin, withPermissionUrl);
   });
 
@@ -588,7 +713,9 @@ describe("buildClaudeRepairSignature", () => {
       { code: "missing-core-event", event: "Elicitation", automaticRepairable: false },
       { code: "node-bin-invalid", automaticRepairable: true },
     ]);
-    const clean = buildClaudeRepairSignature([{ code: "node-bin-invalid", automaticRepairable: true }]);
+    const clean = buildClaudeRepairSignature([
+      { code: "node-bin-invalid", automaticRepairable: true },
+    ]);
     assert.strictEqual(withNoise, clean);
   });
 });
@@ -613,7 +740,9 @@ describe("hasNoAutomaticRepairWork / isExplicitRepairVerified", () => {
   }
 
   function autoRepairableReport() {
-    const raw = JSON.stringify(buildHealthySettings({ permissionUrl: "http://127.0.0.1:23335/permission" }));
+    const raw = JSON.stringify(
+      buildHealthySettings({ permissionUrl: "http://127.0.0.1:23335/permission" })
+    );
     return inspectClaudeHookHealth(raw, baseOptions());
   }
 
@@ -703,7 +832,10 @@ describe("inspectClaudeHookHealth — UTF-8 BOM compatibility (#657)", () => {
 
     assert.strictEqual(report.status, "unhealthy");
     assert.strictEqual(report.repairable, true);
-    assert.ok(report.issues.some((issue) => issue.code === "script-path-missing"), JSON.stringify(report.issues));
+    assert.ok(
+      report.issues.some((issue) => issue.code === "script-path-missing"),
+      JSON.stringify(report.issues)
+    );
   });
 
   it("keeps BOM-only, BOM + malformed JSON, and BOM + non-object roots unreadable and unrepairable", () => {

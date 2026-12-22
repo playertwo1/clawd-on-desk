@@ -44,7 +44,8 @@ const UPDATE_ERROR_COPY = Object.freeze({
   },
   GIT_DIRTY_WORKTREE: {
     suffix: "DirtyWorktree",
-    message: "Local files have uncommitted changes, so the source checkout cannot be updated safely.",
+    message:
+      "Local files have uncommitted changes, so the source checkout cannot be updated safely.",
     nextStep: "Commit or stash your changes, then try the update again.",
   },
   GIT_FETCH_FAILED: {
@@ -69,7 +70,8 @@ const UPDATE_ERROR_COPY = Object.freeze({
   },
   NO_COMPATIBLE_ASSET: {
     suffix: "NoAsset",
-    message: "A newer release exists, but it has no compatible package for this platform and architecture.",
+    message:
+      "A newer release exists, but it has no compatible package for this platform and architecture.",
     nextStep: "Open the releases page and check whether a matching installer is available.",
   },
   DOWNLOAD_FAILED: {
@@ -121,9 +123,11 @@ function compareVersions(v1, v2) {
 }
 
 function getUpdateHttpStatus(err) {
-  const status = Number(err && (err.statusCode || err.status || (err.response && err.response.status)));
+  const status = Number(
+    err && (err.statusCode || err.status || (err.response && err.response.status))
+  );
   if (Number.isInteger(status) && status >= 100 && status <= 599) return status;
-  const match = /^HTTP_ERROR_([1-5]\d{2})$/i.exec(String(err && err.code || ""));
+  const match = /^HTTP_ERROR_([1-5]\d{2})$/i.exec(String((err && err.code) || ""));
   if (match) return Number(match[1]);
   const message = getErrorMessage(err);
   // builder-util-runtime HttpExecutor.doDownload emits this error without status fields.
@@ -144,9 +148,11 @@ function isUpdate404Error(err) {
   // electron-updater includes response headers/body in messages. Only legacy
   // error prefixes can imply 404; a request ID such as F404 is not a status.
   const message = getErrorMessage(err);
-  return err.code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" ||
+  return (
+    err.code === "ERR_UPDATER_CHANNEL_FILE_NOT_FOUND" ||
     /^(?:HTTP(?: error| status)?[:\s]+)?404\b/i.test(message) ||
-    /^Cannot find latest(?:-[^/\\\s]+)?\.yml\b/i.test(message);
+    /^Cannot find latest(?:-[^/\\\s]+)?\.yml\b/i.test(message)
+  );
 }
 
 function getErrorMessage(err) {
@@ -196,17 +202,24 @@ function sanitizeUpdateErrorDetail(value, maxLength = UPDATE_ERROR_DETAIL_MAX_LE
     "$1$2[REDACTED]@"
   );
   text = text.replace(
-    new RegExp(`${tokenBoundary}([a-z][a-z0-9+.-]*:\\/\\/[^\\s?#"'<>]+)(?:\\?[^\\s#"'<>]*)?(?:#[^\\s"'<>]*)?`, "gim"),
+    new RegExp(
+      `${tokenBoundary}([a-z][a-z0-9+.-]*:\\/\\/[^\\s?#"'<>]+)(?:\\?[^\\s#"'<>]*)?(?:#[^\\s"'<>]*)?`,
+      "gim"
+    ),
     "$1$2"
   );
-  text = text.replace(/\b(authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/gi, "$1: [REDACTED]");
+  text = text.replace(
+    /\b(authorization|proxy-authorization|cookie|set-cookie)\s*[:=]\s*[^\r\n]+/gi,
+    "$1: [REDACTED]"
+  );
   // Copied updater diagnostics use a stricter policy than user-facing approval
   // summaries: redact even custom lower-case names such as company_api_token.
   text = text.replace(
     /(^|[\s"'(<\[{=:,;\x60])([a-z0-9_.-]+)["']?\s*[:=]\s*(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^,;\r\n}]+)/gim,
-    (match, prefix, key) => /(?:token|password|passwd|secret|api[_-]?key|cookie|credential)/i.test(key)
-      ? `${prefix}${key}=[REDACTED]`
-      : match
+    (match, prefix, key) =>
+      /(?:token|password|passwd|secret|api[_-]?key|cookie|credential)/i.test(key)
+        ? `${prefix}${key}=[REDACTED]`
+        : match
   );
   if (text.length <= maxLength) return text.trim();
   const suffix = "\n... [truncated]";
@@ -214,13 +227,13 @@ function sanitizeUpdateErrorDetail(value, maxLength = UPDATE_ERROR_DETAIL_MAX_LE
 }
 
 function classifyUpdateError(err, meta = {}) {
-  const code = String(err && err.code || "").toUpperCase();
+  const code = String((err && err.code) || "").toUpperCase();
   const status = getUpdateHttpStatus(err);
   const message = getErrorMessage(err);
   // electron-updater GitHubProvider.getLatestVersion appends the feed after "\nXML:\n".
-  const text = (code === "ERR_UPDATER_INVALID_RELEASE_FEED"
-    ? message.split("\nXML:\n", 1)[0]
-    : message).toLowerCase();
+  const text = (
+    code === "ERR_UPDATER_INVALID_RELEASE_FEED" ? message.split("\nXML:\n", 1)[0] : message
+  ).toLowerCase();
   const phase = String(meta.phase || "").toLowerCase();
   const mode = String(meta.mode || "").toLowerCase();
 
@@ -230,33 +243,79 @@ function classifyUpdateError(err, meta = {}) {
   if (meta.releaseConfirmed === true && isUpdate404Error(err)) return "NO_COMPATIBLE_ASSET";
   if (status === 429) return "GITHUB_RATE_LIMIT";
   if (status >= 500) return "HTTP_SERVICE_ERROR";
-  if (["ENETDOWN", "ENETUNREACH", "ERR_INTERNET_DISCONNECTED", "ERR_NETWORK_CHANGED"].includes(code)
-      || text.includes("network is offline") || text.includes("network down") || text.includes("offline")) return "NETWORK_OFFLINE";
-  if (["ENOTFOUND", "EAI_AGAIN", "ERR_NAME_NOT_RESOLVED"].includes(code)
-      || text.includes("getaddrinfo") || text.includes("name not resolved")) return "DNS_FAILED";
-  if (["ETIMEDOUT", "ESOCKETTIMEDOUT", "ERR_TIMED_OUT"].includes(code)
-      || text.includes("timed out") || text.includes("timeout")) return "CONNECTION_TIMEOUT";
-  if (code.startsWith("ERR_TLS") || code.includes("CERT") || text.includes("certificate")
-      || text.includes("self signed") || text.includes("proxy")) return "TLS_OR_PROXY";
+  if (
+    ["ENETDOWN", "ENETUNREACH", "ERR_INTERNET_DISCONNECTED", "ERR_NETWORK_CHANGED"].includes(
+      code
+    ) ||
+    text.includes("network is offline") ||
+    text.includes("network down") ||
+    text.includes("offline")
+  )
+    return "NETWORK_OFFLINE";
+  if (
+    ["ENOTFOUND", "EAI_AGAIN", "ERR_NAME_NOT_RESOLVED"].includes(code) ||
+    text.includes("getaddrinfo") ||
+    text.includes("name not resolved")
+  )
+    return "DNS_FAILED";
+  if (
+    ["ETIMEDOUT", "ESOCKETTIMEDOUT", "ERR_TIMED_OUT"].includes(code) ||
+    text.includes("timed out") ||
+    text.includes("timeout")
+  )
+    return "CONNECTION_TIMEOUT";
+  if (
+    code.startsWith("ERR_TLS") ||
+    code.includes("CERT") ||
+    text.includes("certificate") ||
+    text.includes("self signed") ||
+    text.includes("proxy")
+  )
+    return "TLS_OR_PROXY";
   // Download URLs already contain "github"; a download 403 alone is no evidence of rate limiting.
-  if (status === 403 && phase !== "download" && (text.includes("rate") || text.includes("github"))) return "GITHUB_RATE_LIMIT";
-  if (text.includes("dirty worktree") || text.includes("uncommitted") || text.includes("local files have been modified")) {
+  if (status === 403 && phase !== "download" && (text.includes("rate") || text.includes("github")))
+    return "GITHUB_RATE_LIMIT";
+  if (
+    text.includes("dirty worktree") ||
+    text.includes("uncommitted") ||
+    text.includes("local files have been modified")
+  ) {
     return "GIT_DIRTY_WORKTREE";
   }
-  if (code === "ENOSPC" || code === "EACCES" || code === "EPERM" || text.includes("no space left")
-      || text.includes("permission denied") || text.includes("access denied")) return "DISK_OR_PERMISSION";
-  if (phase === "integrity" || text.includes("checksum") || text.includes("sha512") || text.includes("integrity")) {
+  if (
+    code === "ENOSPC" ||
+    code === "EACCES" ||
+    code === "EPERM" ||
+    text.includes("no space left") ||
+    text.includes("permission denied") ||
+    text.includes("access denied")
+  )
+    return "DISK_OR_PERMISSION";
+  if (
+    phase === "integrity" ||
+    text.includes("checksum") ||
+    text.includes("sha512") ||
+    text.includes("integrity")
+  ) {
     return "INTEGRITY_FAILED";
   }
-  if (phase === "dependency-install" || text.includes("npm install")) return "DEPENDENCY_INSTALL_FAILED";
-  if (mode === "git" && (text.includes("couldn't find remote ref") || text.includes("unknown revision")
-      || text.includes("not a git repository") || text.includes("no such remote") || text.includes("remote branch"))) {
+  if (phase === "dependency-install" || text.includes("npm install"))
+    return "DEPENDENCY_INSTALL_FAILED";
+  if (
+    mode === "git" &&
+    (text.includes("couldn't find remote ref") ||
+      text.includes("unknown revision") ||
+      text.includes("not a git repository") ||
+      text.includes("no such remote") ||
+      text.includes("remote branch"))
+  ) {
     return "GIT_REMOTE_OR_BRANCH";
   }
   if (phase === "git-fetch") return "GIT_FETCH_FAILED";
   if (phase === "git-apply") return "GIT_UPDATE_FAILED";
   if (phase === "download" || text.includes("download")) return "DOWNLOAD_FAILED";
-  if (text.includes("autoupdater not available") || text.includes("updater unavailable")) return "UPDATER_UNAVAILABLE";
+  if (text.includes("autoupdater not available") || text.includes("updater unavailable"))
+    return "UPDATER_UNAVAILABLE";
   if (status >= 400) return "HTTP_SERVICE_ERROR";
   return "UNKNOWN";
 }
@@ -266,21 +325,22 @@ function formatVersionForMessage(version) {
 }
 
 function shouldPromptNativeArm64({ platform, arch, isPackaged, runningUnderARM64Translation }) {
-  return platform === "win32" &&
-    arch === "x64" &&
-    !!isPackaged &&
-    !!runningUnderARM64Translation;
+  return platform === "win32" && arch === "x64" && !!isPackaged && !!runningUnderARM64Translation;
 }
 
 function findWindowsArm64InstallerAsset(release) {
   const assets = release && Array.isArray(release.assets) ? release.assets : [];
-  return assets.find((asset) => {
-    const name = String(asset && asset.name || "");
-    return /setup/i.test(name) &&
-      /arm64/i.test(name) &&
-      /\.exe$/i.test(name) &&
-      asset.browser_download_url;
-  }) || null;
+  return (
+    assets.find((asset) => {
+      const name = String((asset && asset.name) || "");
+      return (
+        /setup/i.test(name) &&
+        /arm64/i.test(name) &&
+        /\.exe$/i.test(name) &&
+        asset.browser_download_url
+      );
+    }) || null
+  );
 }
 
 function initUpdater(ctx, deps = {}) {
@@ -345,7 +405,9 @@ function initUpdater(ctx, deps = {}) {
     if (details.error) next.error = { ...details.error };
     updateCheckSnapshot = Object.freeze(next);
     if (typeof ctx.onUpdateCheckStatusChanged === "function") {
-      try { ctx.onUpdateCheckStatusChanged(cloneUpdateCheckSnapshot()); } catch {}
+      try {
+        ctx.onUpdateCheckStatusChanged(cloneUpdateCheckSnapshot());
+      } catch {}
     }
     return cloneUpdateCheckSnapshot();
   }
@@ -364,7 +426,10 @@ function initUpdater(ctx, deps = {}) {
     const timestamp = new Date(now()).toISOString();
     const phase = meta.phase || "availability-check";
     const mode = meta.mode || (getRepoRoot() ? "git" : "packaged");
-    const suggestionLabel = t("updateErrorSuggestionLabel", "Repair suggestion (for reference only):");
+    const suggestionLabel = t(
+      "updateErrorSuggestionLabel",
+      "Repair suggestion (for reference only):"
+    );
     const report = {
       code,
       phase,
@@ -379,21 +444,25 @@ function initUpdater(ctx, deps = {}) {
       arch: runtimeArch,
       mode,
     };
-    report.copyText = sanitizeUpdateErrorDetail([
-      report.title,
-      report.message,
-      "",
-      report.nextStep ? `[${suggestionLabel}] ${report.nextStep}` : null,
-      "",
-      `Code: ${report.code}`,
-      `Phase: ${report.phase}`,
-      `Time: ${report.timestamp}`,
-      `App: ${report.appVersion}`,
-      `Platform: ${report.platform}/${report.arch}`,
-      `Mode: ${report.mode}`,
-      report.detail ? "" : null,
-      report.detail || null,
-    ].filter((line) => line != null).join("\n"));
+    report.copyText = sanitizeUpdateErrorDetail(
+      [
+        report.title,
+        report.message,
+        "",
+        report.nextStep ? `[${suggestionLabel}] ${report.nextStep}` : null,
+        "",
+        `Code: ${report.code}`,
+        `Phase: ${report.phase}`,
+        `Time: ${report.timestamp}`,
+        `App: ${report.appVersion}`,
+        `Platform: ${report.platform}/${report.arch}`,
+        `Mode: ${report.mode}`,
+        report.detail ? "" : null,
+        report.detail || null,
+      ]
+        .filter((line) => line != null)
+        .join("\n")
+    );
     return report;
   }
 
@@ -447,7 +516,9 @@ function initUpdater(ctx, deps = {}) {
 
   function writePref(key, value) {
     if (typeof ctx.setUpdatePref !== "function") return;
-    try { ctx.setUpdatePref(key, value); } catch {}
+    try {
+      ctx.setUpdatePref(key, value);
+    } catch {}
   }
 
   function getDismissedMap() {
@@ -495,7 +566,8 @@ function initUpdater(ctx, deps = {}) {
 
   function clearPendingUpdate() {
     const storedPending = String(readPref("pendingUpdateVersion", "") || "");
-    if (!pendingUpdateVersion && !pendingUpdateRelease && !pendingPromptDeferred && !storedPending) return;
+    if (!pendingUpdateVersion && !pendingUpdateRelease && !pendingPromptDeferred && !storedPending)
+      return;
     pendingUpdateVersion = "";
     pendingUpdateRelease = null;
     pendingPromptDeferred = null;
@@ -551,7 +623,8 @@ function initUpdater(ctx, deps = {}) {
   function renderResolvedState() {
     if (typeof ctx.applyState === "function" && typeof ctx.resolveDisplayState === "function") {
       const resolved = ctx.resolveDisplayState();
-      const svgOverride = typeof ctx.getSvgOverride === "function" ? ctx.getSvgOverride(resolved) : null;
+      const svgOverride =
+        typeof ctx.getSvgOverride === "function" ? ctx.getSvgOverride(resolved) : null;
       ctx.applyState(resolved, svgOverride);
     }
   }
@@ -639,15 +712,25 @@ function initUpdater(ctx, deps = {}) {
   }
 
   async function showErrorBubble(detailOrReport, messageOverride = null) {
-    const candidate = typeof detailOrReport === "object" && detailOrReport !== null && !Array.isArray(detailOrReport)
-      ? detailOrReport
-      : { detail: detailOrReport, message: messageOverride };
-    const report = candidate.code && candidate.copyText
-      ? candidate
-      : buildUpdateErrorReport(candidate.error || candidate.reason || candidate.detail, candidate);
+    const candidate =
+      typeof detailOrReport === "object" &&
+      detailOrReport !== null &&
+      !Array.isArray(detailOrReport)
+        ? detailOrReport
+        : { detail: detailOrReport, message: messageOverride };
+    const report =
+      candidate.code && candidate.copyText
+        ? candidate
+        : buildUpdateErrorReport(
+            candidate.error || candidate.reason || candidate.detail,
+            candidate
+          );
     publishUpdateCheckSnapshot("error", { error: report });
     pulseState("error");
-    const suggestionLabel = t("updateErrorSuggestionLabel", "Repair suggestion (for reference only):");
+    const suggestionLabel = t(
+      "updateErrorSuggestionLabel",
+      "Repair suggestion (for reference only):"
+    );
     return showBubble({
       mode: "error",
       title: report.title,
@@ -655,8 +738,10 @@ function initUpdater(ctx, deps = {}) {
       detail: [
         report.nextStep ? `${suggestionLabel}\n${report.nextStep}` : null,
         `Code: ${report.code}`,
-        report.detail
-      ].filter(Boolean).join("\n\n"),
+        report.detail,
+      ]
+        .filter(Boolean)
+        .join("\n\n"),
       copyText: report.copyText,
       copyFeedback: {
         copied: t("updateErrorCopied", "Copied"),
@@ -678,7 +763,10 @@ function initUpdater(ctx, deps = {}) {
     return showInfoBubble(
       "up-to-date",
       t("updateNotAvailable", "You're Up to Date"),
-      t("updateNotAvailableMsg", "Clawd v{version} is the latest version.").replace("{version}", displayVersion),
+      t("updateNotAvailableMsg", "Clawd v{version} is the latest version.").replace(
+        "{version}",
+        displayVersion
+      ),
       {
         version,
         actions: [{ id: "dismiss", label: t("dismiss", "Dismiss"), variant: "secondary" }],
@@ -687,7 +775,14 @@ function initUpdater(ctx, deps = {}) {
     );
   }
 
-  async function showSuccessBubble({ title, message, version = "", actions = [], defaultAction = null, requireAction = false }) {
+  async function showSuccessBubble({
+    title,
+    message,
+    version = "",
+    actions = [],
+    defaultAction = null,
+    requireAction = false,
+  }) {
     pulseSuccessState();
     return showBubble({
       mode: "ready",
@@ -743,7 +838,9 @@ function initUpdater(ctx, deps = {}) {
     const limit = headers["x-ratelimit-limit"];
     const reset = headers["x-ratelimit-reset"];
     if (remaining != null || limit != null) {
-      parts.push(`rate limit ${remaining != null ? remaining : "?"}/${limit != null ? limit : "?"}`);
+      parts.push(
+        `rate limit ${remaining != null ? remaining : "?"}/${limit != null ? limit : "?"}`
+      );
     }
     if (reset != null) parts.push(`reset ${reset}`);
     const trimmedBody = String(body || "").trim();
@@ -773,30 +870,37 @@ function initUpdater(ctx, deps = {}) {
 
   function fetchLatestReleaseViaRedirect() {
     return new Promise((resolve, reject) => {
-      const req = httpsGet({
-        hostname: "github.com",
-        path: "/playertwo1/clawd-on-desk/releases/latest",
-        headers: {
-          "User-Agent": "Clawd-on-Desk",
-          Accept: "text/html,*/*",
+      const req = httpsGet(
+        {
+          hostname: "github.com",
+          path: "/playertwo1/clawd-on-desk/releases/latest",
+          headers: {
+            "User-Agent": "Clawd-on-Desk",
+            Accept: "text/html,*/*",
+          },
         },
-      }, (res) => {
-        const tag = extractLatestRedirectTag(res.headers && res.headers.location);
-        let data = "";
-        res.on("data", (chunk) => { data += chunk; });
-        res.on("end", () => {
-          if (res.statusCode >= 300 && res.statusCode < 400 && tag) {
-            // The redirect fallback only exposes the tag, not release assets.
-            // Windows-on-ARM64 native-installer prompts therefore fall back to
-            // the normal updater path while the GitHub API is unavailable.
-            return resolve({ tag_name: tag, assets: [] });
-          }
-          const err = new Error(`GitHub releases redirect returned ${res.statusCode}${data ? `: ${data.slice(0, 160)}` : ""}`);
-          if (res.statusCode >= 400) err.statusCode = res.statusCode;
-          reject(err);
-        });
-        res.on("error", reject);
-      });
+        (res) => {
+          const tag = extractLatestRedirectTag(res.headers && res.headers.location);
+          let data = "";
+          res.on("data", (chunk) => {
+            data += chunk;
+          });
+          res.on("end", () => {
+            if (res.statusCode >= 300 && res.statusCode < 400 && tag) {
+              // The redirect fallback only exposes the tag, not release assets.
+              // Windows-on-ARM64 native-installer prompts therefore fall back to
+              // the normal updater path while the GitHub API is unavailable.
+              return resolve({ tag_name: tag, assets: [] });
+            }
+            const err = new Error(
+              `GitHub releases redirect returned ${res.statusCode}${data ? `: ${data.slice(0, 160)}` : ""}`
+            );
+            if (res.statusCode >= 400) err.statusCode = res.statusCode;
+            reject(err);
+          });
+          res.on("error", reject);
+        }
+      );
 
       if (req && typeof req.on === "function") req.on("error", reject);
       if (req && typeof req.setTimeout === "function") {
@@ -812,40 +916,45 @@ function initUpdater(ctx, deps = {}) {
     return new Promise((resolve, reject) => {
       const headers = { "User-Agent": "Clawd-on-Desk" };
       if (lastReleaseEtag) headers["If-None-Match"] = lastReleaseEtag;
-      const req = httpsGet({
-        hostname: "api.github.com",
-        path: "/repos/playertwo1/clawd-on-desk/releases/latest",
-        headers,
-      }, (res) => {
-        // 304 Not Modified — drain and serve the cached release.
-        if (res.statusCode === 304) {
-          res.resume();
-          res.on("end", () => {
-            if (lastReleaseJson) return resolve(lastReleaseJson);
-            return reject(new Error("304 Not Modified but no cached release"));
+      const req = httpsGet(
+        {
+          hostname: "api.github.com",
+          path: "/repos/playertwo1/clawd-on-desk/releases/latest",
+          headers,
+        },
+        (res) => {
+          // 304 Not Modified — drain and serve the cached release.
+          if (res.statusCode === 304) {
+            res.resume();
+            res.on("end", () => {
+              if (lastReleaseJson) return resolve(lastReleaseJson);
+              return reject(new Error("304 Not Modified but no cached release"));
+            });
+            res.on("error", reject);
+            return;
+          }
+          let data = "";
+          res.on("data", (chunk) => {
+            data += chunk;
           });
-          res.on("error", reject);
-          return;
+          res.on("end", () => {
+            if (res.statusCode !== 200) {
+              if (res.statusCode === 404) return reject(new Error("No releases found"));
+              return reject(buildGitHubApiStatusError(res, data));
+            }
+            try {
+              const release = JSON.parse(data);
+              if (!release.tag_name) return reject(new Error("No tag_name in release"));
+              const etag = res.headers && (res.headers.etag || res.headers.ETag);
+              if (etag) lastReleaseEtag = String(etag);
+              lastReleaseJson = release;
+              resolve(release);
+            } catch (err) {
+              reject(new Error(`Failed to parse GitHub response: ${err.message}`));
+            }
+          });
         }
-        let data = "";
-        res.on("data", (chunk) => { data += chunk; });
-        res.on("end", () => {
-          if (res.statusCode !== 200) {
-            if (res.statusCode === 404) return reject(new Error("No releases found"));
-            return reject(buildGitHubApiStatusError(res, data));
-          }
-          try {
-            const release = JSON.parse(data);
-            if (!release.tag_name) return reject(new Error("No tag_name in release"));
-            const etag = res.headers && (res.headers.etag || res.headers.ETag);
-            if (etag) lastReleaseEtag = String(etag);
-            lastReleaseJson = release;
-            resolve(release);
-          } catch (err) {
-            reject(new Error(`Failed to parse GitHub response: ${err.message}`));
-          }
-        });
-      });
+      );
 
       if (req && typeof req.on === "function") req.on("error", reject);
       if (req && typeof req.setTimeout === "function") {
@@ -864,7 +973,9 @@ function initUpdater(ctx, deps = {}) {
       if (err && err.message === "No releases found") throw err;
       if (!err || err.statusCode == null) throw err;
       const reason = getErrorMessage(err);
-      log(`GitHub API latest release lookup failed (${err.statusCode}): ${reason}; trying releases/latest redirect`);
+      log(
+        `GitHub API latest release lookup failed (${err.statusCode}): ${reason}; trying releases/latest redirect`
+      );
       return fetchLatestReleaseViaRedirect();
     }
   }
@@ -946,19 +1057,21 @@ function initUpdater(ctx, deps = {}) {
 
     const { primaryLabel, messageKey } = availableUpdateCopy(installFormat);
 
-    const result = await awaitBubbleResult(showBubble({
-      mode: "available",
-      title: t("updateAvailable", "Update Available"),
-      message: messageKey.replace("{version}", displayVersion),
-      version,
-      actions: [
-        { id: "primary", label: primaryLabel, variant: "primary" },
-        { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
-      ],
-      defaultAction: "later",
-      lang: ctx.lang || "en",
-      requireAction: true,
-    }));
+    const result = await awaitBubbleResult(
+      showBubble({
+        mode: "available",
+        title: t("updateAvailable", "Update Available"),
+        message: messageKey.replace("{version}", displayVersion),
+        version,
+        actions: [
+          { id: "primary", label: primaryLabel, variant: "primary" },
+          { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
+        ],
+        defaultAction: "later",
+        lang: ctx.lang || "en",
+        requireAction: true,
+      })
+    );
 
     if (downloadedUpdate || installRequested || updateStatus === "downloading") return;
     if (result.action === "primary") {
@@ -987,9 +1100,10 @@ function initUpdater(ctx, deps = {}) {
       platform: runtimePlatform,
       arch: runtimeArch,
       isPackaged: app.isPackaged,
-      runningUnderARM64Translation: deps.runningUnderARM64Translation != null
-        ? deps.runningUnderARM64Translation
-        : app.runningUnderARM64Translation,
+      runningUnderARM64Translation:
+        deps.runningUnderARM64Translation != null
+          ? deps.runningUnderARM64Translation
+          : app.runningUnderARM64Translation,
     });
   }
 
@@ -999,9 +1113,9 @@ function initUpdater(ctx, deps = {}) {
     try {
       autoUpdaterInstance = deps.autoUpdaterFactory
         ? deps.autoUpdaterFactory({ format: installFormat })
-        : (installFormat === "appimage"
+        : installFormat === "appimage"
           ? new (require("electron-updater").AppImageUpdater)()
-          : require("electron-updater").autoUpdater);
+          : require("electron-updater").autoUpdater;
       autoUpdaterInstance.autoDownload = false;
       autoUpdaterInstance.autoInstallOnAppQuit = true;
       return autoUpdaterInstance;
@@ -1012,18 +1126,26 @@ function initUpdater(ctx, deps = {}) {
   }
 
   function availableUpdateCopy(mode) {
-    if (mode === "deb") return {
-      primaryLabel: t("updateWithApt", "Update with APT"),
-      messageKey: t("updateAptMsg", "v{version} is released. Open the APT guide, quit Clawd, then update and reopen it. The APT source may take a few minutes to catch up."),
+    if (mode === "deb")
+      return {
+        primaryLabel: t("updateWithApt", "Update with APT"),
+        messageKey: t(
+          "updateAptMsg",
+          "v{version} is released. Open the APT guide, quit Clawd, then update and reopen it. The APT source may take a few minutes to catch up."
+        ),
+      };
+    if (mode === "manual")
+      return {
+        primaryLabel: t("openUpdateDownloads", "Open Downloads"),
+        messageKey: t(
+          "updateManualLinuxMsg",
+          "v{version} is released. Open the downloads page to update this installation manually."
+        ),
+      };
+    return {
+      primaryLabel: mode === "git" ? t("updateNow", "Update Now") : t("download", "Download"),
+      messageKey: t("updateAvailableMsg", "v{version} is available. Download and install now?"),
     };
-    if (mode === "manual") return {
-      primaryLabel: t("openUpdateDownloads", "Open Downloads"),
-      messageKey: t("updateManualLinuxMsg", "v{version} is released. Open the downloads page to update this installation manually."),
-    };
-    return { primaryLabel: mode === "git"
-      ? t("updateNow", "Update Now")
-      : t("download", "Download"),
-    messageKey: t("updateAvailableMsg", "v{version} is available. Download and install now?") };
   }
 
   async function openExternalUpdate(version) {
@@ -1035,7 +1157,9 @@ function initUpdater(ctx, deps = {}) {
       dismissToResolvedState();
       publishUpdateCheckSnapshot("available", { version });
     } catch (err) {
-      void showErrorBubble(buildUpdateErrorReport(err, { phase: "open-guide", releaseConfirmed: true }));
+      void showErrorBubble(
+        buildUpdateErrorReport(err, { phase: "open-guide", releaseConfirmed: true })
+      );
     } finally {
       clearActiveCheck();
       rebuildMenus();
@@ -1046,19 +1170,21 @@ function initUpdater(ctx, deps = {}) {
   async function promptAvailableUpdate({ mode, version, onPrimary }) {
     const displayVersion = formatVersionForMessage(version);
     const { primaryLabel, messageKey } = availableUpdateCopy(mode);
-    const action = await awaitBubbleAction(showBubble({
-      mode: "available",
-      title: t("updateAvailable", "Update Available"),
-      message: messageKey.replace("{version}", displayVersion),
-      version,
-      actions: [
-        { id: "primary", label: primaryLabel, variant: "primary" },
-        { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
-      ],
-      defaultAction: "later",
-      lang: ctx.lang || "en",
-      requireAction: true,
-    }));
+    const action = await awaitBubbleAction(
+      showBubble({
+        mode: "available",
+        title: t("updateAvailable", "Update Available"),
+        message: messageKey.replace("{version}", displayVersion),
+        version,
+        actions: [
+          { id: "primary", label: primaryLabel, variant: "primary" },
+          { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
+        ],
+        defaultAction: "later",
+        lang: ctx.lang || "en",
+        requireAction: true,
+      })
+    );
 
     if (downloadedUpdate || installRequested) return null;
     if (action === "primary") return onPrimary();
@@ -1085,25 +1211,32 @@ function initUpdater(ctx, deps = {}) {
     const displayVersion = formatVersionForMessage(version);
     if (celebrate) pulseSuccessState();
     prompt.promise = (async () => {
-      const result = await awaitBubbleResult(showBubble({
-        mode: "ready",
-        title: t("updateReady", "Update Ready"),
-        message: t(
-          "updateReadyMsg",
-          "v{version} has been downloaded. Restart now to finish updating, or choose Later to finish after you quit and reopen Clawd."
-        ).replace("{version}", displayVersion),
-        version,
-        actions: [
-          { id: "primary", label: t("restartNow", "Restart Now"), variant: "primary" },
-          { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
-        ],
-        defaultAction: "later",
-        lang: ctx.lang || "en",
-        requireAction: true,
-      }));
+      const result = await awaitBubbleResult(
+        showBubble({
+          mode: "ready",
+          title: t("updateReady", "Update Ready"),
+          message: t(
+            "updateReadyMsg",
+            "v{version} has been downloaded. Restart now to finish updating, or choose Later to finish after you quit and reopen Clawd."
+          ).replace("{version}", displayVersion),
+          version,
+          actions: [
+            { id: "primary", label: t("restartNow", "Restart Now"), variant: "primary" },
+            { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
+          ],
+          defaultAction: "later",
+          lang: ctx.lang || "en",
+          requireAction: true,
+        })
+      );
 
-      if (readyPrompt !== prompt || prompt.generation !== readyPromptGeneration
-          || downloadedUpdate !== downloaded || installRequested) return null;
+      if (
+        readyPrompt !== prompt ||
+        prompt.generation !== readyPromptGeneration ||
+        downloadedUpdate !== downloaded ||
+        installRequested
+      )
+        return null;
       if (result.source === "user" && result.action === "primary") {
         return requestInstall(version);
       }
@@ -1114,12 +1247,14 @@ function initUpdater(ctx, deps = {}) {
         dismissToResolvedState();
       }
       return null;
-    })().catch((err) => {
-      log(`Ready prompt failed: ${err && err.message}`);
-      return null;
-    }).finally(() => {
-      if (readyPrompt === prompt) readyPrompt = null;
-    });
+    })()
+      .catch((err) => {
+        log(`Ready prompt failed: ${err && err.message}`);
+        return null;
+      })
+      .finally(() => {
+        if (readyPrompt === prompt) readyPrompt = null;
+      });
     return prompt.promise;
   }
 
@@ -1129,11 +1264,13 @@ function initUpdater(ctx, deps = {}) {
     invalidateReadyPrompt();
     const autoUpdater = getAutoUpdater();
     if (!autoUpdater) {
-      return showErrorBubble(buildUpdateErrorReport(new Error("AutoUpdater not available."), {
-        phase: "install",
-        mode: "packaged",
-        releaseConfirmed: true,
-      }));
+      return showErrorBubble(
+        buildUpdateErrorReport(new Error("AutoUpdater not available."), {
+          phase: "install",
+          mode: "packaged",
+          releaseConfirmed: true,
+        })
+      );
     }
 
     installRequested = true;
@@ -1148,15 +1285,20 @@ function initUpdater(ctx, deps = {}) {
       return await autoUpdater.quitAndInstall(false, true);
     } catch (err) {
       installRequested = false;
-      return showErrorBubble(buildUpdateErrorReport(err, {
-        phase: "install",
-        mode: "packaged",
-        releaseConfirmed: true,
-      }));
+      return showErrorBubble(
+        buildUpdateErrorReport(err, {
+          phase: "install",
+          mode: "packaged",
+          releaseConfirmed: true,
+        })
+      );
     }
   }
 
-  async function maybePromptNativeArm64Installer(release, { manual = false, currentVersion = app.getVersion() } = {}) {
+  async function maybePromptNativeArm64Installer(
+    release,
+    { manual = false, currentVersion = app.getVersion() } = {}
+  ) {
     if (downloadedUpdate || installRequested) return false;
     if (!isRunningX64OnWindowsArm64()) return false;
     if (!manual && (nativeArm64PromptDismissed || isSilentMode())) return false;
@@ -1175,22 +1317,24 @@ function initUpdater(ctx, deps = {}) {
     setOverlay("available");
     rebuildMenus();
 
-    const action = await awaitBubbleAction(showBubble({
-      mode: "available",
-      title: t("nativeArm64Available", "Native ARM64 Build Available"),
-      message: t(
-        "nativeArm64AvailableMsg",
-        "Clawd v{version} has a native Windows ARM64 installer. Install it for better performance and battery life?"
-      ).replace("{version}", displayVersion),
-      version,
-      actions: [
-        { id: "primary", label: t("download", "Download"), variant: "primary" },
-        { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
-      ],
-      defaultAction: "later",
-      lang: ctx.lang || "en",
-      requireAction: true,
-    }));
+    const action = await awaitBubbleAction(
+      showBubble({
+        mode: "available",
+        title: t("nativeArm64Available", "Native ARM64 Build Available"),
+        message: t(
+          "nativeArm64AvailableMsg",
+          "Clawd v{version} has a native Windows ARM64 installer. Install it for better performance and battery life?"
+        ).replace("{version}", displayVersion),
+        version,
+        actions: [
+          { id: "primary", label: t("download", "Download"), variant: "primary" },
+          { id: "later", label: t("restartLater", "Later"), variant: "secondary" },
+        ],
+        defaultAction: "later",
+        lang: ctx.lang || "en",
+        requireAction: true,
+      })
+    );
 
     if (promptToken !== nativeArm64PromptToken || downloadedUpdate || installRequested) return true;
 
@@ -1201,11 +1345,12 @@ function initUpdater(ctx, deps = {}) {
       rebuildMenus();
       await showSuccessBubble({
         title: t("updateReady", "Update Ready"),
-        message: t("nativeArm64DownloadOpened", "Opened the ARM64 installer download in your browser."),
+        message: t(
+          "nativeArm64DownloadOpened",
+          "Opened the ARM64 installer download in your browser."
+        ),
         version,
-        actions: [
-          { id: "dismiss", label: t("dismiss", "Dismiss"), variant: "secondary" },
-        ],
+        actions: [{ id: "dismiss", label: t("dismiss", "Dismiss"), variant: "secondary" }],
         defaultAction: "dismiss",
         requireAction: true,
       });
@@ -1242,11 +1387,16 @@ function initUpdater(ctx, deps = {}) {
     if (diff.includes("package.json") || diff.includes("package-lock.json")) {
       try {
         await new Promise((resolve, reject) => {
-          execFileFn("npm", ["install", "--no-fund", "--no-audit"], {
-            cwd: repoRoot,
-            timeout: DEPENDENCY_INSTALL_TIMEOUT_MS,
-            shell: runtimePlatform === "win32",
-          }, (err) => (err ? reject(err) : resolve()));
+          execFileFn(
+            "npm",
+            ["install", "--no-fund", "--no-audit"],
+            {
+              cwd: repoRoot,
+              timeout: DEPENDENCY_INSTALL_TIMEOUT_MS,
+              shell: runtimePlatform === "win32",
+            },
+            (err) => (err ? reject(err) : resolve())
+          );
         });
       } catch (err) {
         err.updatePhase = "dependency-install";
@@ -1320,12 +1470,14 @@ function initUpdater(ctx, deps = {}) {
             clearActiveCheck();
             rebuildMenus();
             clearOverlay();
-            await showErrorBubble(buildUpdateErrorReport(new Error("Local files have uncommitted changes."), {
-              code: "GIT_DIRTY_WORKTREE",
-              phase: "git-apply",
-              mode: "git",
-              detail: dirty,
-            }));
+            await showErrorBubble(
+              buildUpdateErrorReport(new Error("Local files have uncommitted changes."), {
+                code: "GIT_DIRTY_WORKTREE",
+                phase: "git-apply",
+                mode: "git",
+                detail: dirty,
+              })
+            );
             return;
           }
           await runGitUpdate(repoRoot, branch, localHead);
@@ -1334,10 +1486,12 @@ function initUpdater(ctx, deps = {}) {
         clearActiveCheck();
         rebuildMenus();
         clearOverlay();
-        await showErrorBubble(buildUpdateErrorReport(err, {
-          phase: err && err.updatePhase || "git-apply",
-          mode: "git",
-        }));
+        await showErrorBubble(
+          buildUpdateErrorReport(err, {
+            phase: (err && err.updatePhase) || "git-apply",
+            mode: "git",
+          })
+        );
       });
       return getUpdateCheckSnapshot();
     } catch (err) {
@@ -1345,7 +1499,7 @@ function initUpdater(ctx, deps = {}) {
       rebuildMenus();
       clearOverlay();
       const report = buildUpdateErrorReport(err, {
-        phase: err && err.updatePhase || "git-fetch",
+        phase: (err && err.updatePhase) || "git-fetch",
         mode: "git",
       });
       if (manual) {
@@ -1373,7 +1527,9 @@ function initUpdater(ctx, deps = {}) {
   const randomFn = deps.randomImpl || Math.random;
 
   function pickFirstDelay() {
-    return FIRST_DELAY_MIN_MS + Math.floor(randomFn() * (FIRST_DELAY_MAX_MS - FIRST_DELAY_MIN_MS + 1));
+    return (
+      FIRST_DELAY_MIN_MS + Math.floor(randomFn() * (FIRST_DELAY_MAX_MS - FIRST_DELAY_MIN_MS + 1))
+    );
   }
 
   function pickRecurringDelay() {
@@ -1502,7 +1658,7 @@ function initUpdater(ctx, deps = {}) {
     });
 
     autoUpdater.on("update-downloaded", async (info) => {
-      const version = String(info && info.version || "");
+      const version = String((info && info.version) || "");
       if (!version || installRequested) return;
       if (downloadedUpdate && downloadedUpdate.version === version) return;
       invalidateReadyPrompt();
@@ -1522,10 +1678,13 @@ function initUpdater(ctx, deps = {}) {
       const failedWhileReady = updateStatus === "ready";
       const failedAfterReleaseConfirmation = failedWhileDownloading || failedWhileReady;
       const shouldShowErrorBubble = isManualCheck() || failedAfterReleaseConfirmation;
-      const releaseConfirmed = failedAfterReleaseConfirmation || !!(activeCheck && activeCheck.releaseConfirmed);
+      const releaseConfirmed =
+        failedAfterReleaseConfirmation || !!(activeCheck && activeCheck.releaseConfirmed);
       const failurePhase = failedWhileReady
         ? "install"
-        : (failedWhileDownloading ? "download" : "availability-check");
+        : failedWhileDownloading
+          ? "download"
+          : "availability-check";
       installRequested = false;
       // macOS stages in Squirrel after update-downloaded; retry the download
       // (served from electron-updater's cache while it is still there) to
@@ -1551,11 +1710,13 @@ function initUpdater(ctx, deps = {}) {
       } else {
         rebuildMenus();
         clearOverlay();
-        await showErrorBubble(buildUpdateErrorReport(err, {
-          phase: failurePhase,
-          mode: "packaged",
-          releaseConfirmed,
-        }));
+        await showErrorBubble(
+          buildUpdateErrorReport(err, {
+            phase: failurePhase,
+            mode: "packaged",
+            releaseConfirmed,
+          })
+        );
       }
     });
   }
@@ -1645,9 +1806,11 @@ function initUpdater(ctx, deps = {}) {
 
     if (downloadedUpdate || installRequested) return getUpdateCheckSnapshot();
 
-    if (compareVersions(currentVersion, latestVersion) <= 0 &&
-        isRunningX64OnWindowsArm64() &&
-        findWindowsArm64InstallerAsset(latestRelease)) {
+    if (
+      compareVersions(currentVersion, latestVersion) <= 0 &&
+      isRunningX64OnWindowsArm64() &&
+      findWindowsArm64InstallerAsset(latestRelease)
+    ) {
       publishUpdateCheckSnapshot("available", { version: latestVersion });
       void maybePromptNativeArm64Installer(latestRelease, { manual, currentVersion });
       return getUpdateCheckSnapshot();
@@ -1686,7 +1849,8 @@ function initUpdater(ctx, deps = {}) {
       } else {
         setOverlay("available");
         await promptAvailableUpdate({
-          mode: installFormat, version: latestVersion,
+          mode: installFormat,
+          version: latestVersion,
           onPrimary: () => openExternalUpdate(latestVersion),
         });
       }
@@ -1753,8 +1917,10 @@ function initUpdater(ctx, deps = {}) {
         return t("updateReady", "Update Ready");
       default:
         if (pendingUpdateVersion) {
-          return t("checkForUpdatesPending", "Update available · v{version}")
-            .replace("{version}", formatVersionForMessage(pendingUpdateVersion));
+          return t("checkForUpdatesPending", "Update available · v{version}").replace(
+            "{version}",
+            formatVersionForMessage(pendingUpdateVersion)
+          );
         }
         return t("checkForUpdates", "Check for Updates");
     }
@@ -1765,9 +1931,10 @@ function initUpdater(ctx, deps = {}) {
     return {
       label: getUpdateMenuLabel(),
       enabled: !["checking", "downloading"].includes(updateStatus) && !hasActiveAvailableFlow,
-      click: () => updateStatus === "ready"
-        ? requestInstall(updateCheckSnapshot.version)
-        : checkForUpdates(true),
+      click: () =>
+        updateStatus === "ready"
+          ? requestInstall(updateCheckSnapshot.version)
+          : checkForUpdates(true),
     };
   }
 

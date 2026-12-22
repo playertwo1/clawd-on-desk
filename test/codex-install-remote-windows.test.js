@@ -4,10 +4,7 @@ const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const { spawnSync } = require("child_process");
-const {
-  CODEX_OFFICIAL_HOOK_EVENTS,
-  registerCodexHooks,
-} = require("../hooks/codex-install");
+const { CODEX_OFFICIAL_HOOK_EVENTS, registerCodexHooks } = require("../hooks/codex-install");
 const {
   CODEX_WINDOWS_REMOTE_HOOKS_DISABLED,
   CODEX_WINDOWS_REMOTE_OWNERSHIP_CONFLICT,
@@ -23,7 +20,8 @@ const HOOKS_DIR = path.resolve(__dirname, "..", "hooks");
 const HOOK_SCRIPT = path.join(HOOKS_DIR, "codex-hook.js").replace(/\\/g, "/");
 const INSTALL_SCRIPT = path.join(HOOKS_DIR, "codex-install.js");
 const LOCAL_WINDOWS_COMMAND = '"/bin/sh" "/mnt/c/Users/Ruller/.codex/clawd-hooks/codex-hook.js.sh"';
-const LOCAL_WINDOWS_COMMAND_WINDOWS = '& "C:\\Program Files\\nodejs\\node.exe" "C:\\Program Files\\Clawd on Desk\\resources\\app.asar.unpacked\\hooks\\codex-hook.js" --clawd-windows-stable';
+const LOCAL_WINDOWS_COMMAND_WINDOWS =
+  '& "C:\\Program Files\\nodejs\\node.exe" "C:\\Program Files\\Clawd on Desk\\resources\\app.asar.unpacked\\hooks\\codex-hook.js" --clawd-windows-stable';
 const ORCA_HOOK = {
   type: "command",
   command: "C:\\Users\\Ruller\\.orca\\agent-hooks\\codex-hook.cmd",
@@ -36,7 +34,11 @@ function makeTempCodexDir(initialHooks = null) {
   const codexDir = path.join(tmpDir, ".codex");
   fs.mkdirSync(codexDir, { recursive: true });
   if (initialHooks !== null) {
-    fs.writeFileSync(path.join(codexDir, "hooks.json"), JSON.stringify(initialHooks, null, 2), "utf8");
+    fs.writeFileSync(
+      path.join(codexDir, "hooks.json"),
+      JSON.stringify(initialHooks, null, 2),
+      "utf8"
+    );
   }
   tempDirs.push(tmpDir);
   return codexDir;
@@ -90,9 +92,17 @@ function seedEvent(codexDir, event, hooks) {
 function assertRejectedInstall(codexDir, pattern) {
   const before = fs.readFileSync(hooksPath(codexDir));
   const configPath = path.join(codexDir, "config.toml");
-  try { fs.unlinkSync(configPath); } catch { /* absent */ }
+  try {
+    fs.unlinkSync(configPath);
+  } catch {
+    /* absent */
+  }
   assert.throws(() => registerCodexHooks(remoteOptions(codexDir)), pattern);
-  assert.deepStrictEqual(fs.readFileSync(hooksPath(codexDir)), before, "rejection must not rewrite hooks.json");
+  assert.deepStrictEqual(
+    fs.readFileSync(hooksPath(codexDir)),
+    before,
+    "rejection must not rewrite hooks.json"
+  );
   assert.strictEqual(fs.existsSync(configPath), false, "rejection must not write config.toml");
 }
 
@@ -111,28 +121,24 @@ describe("issue #1316: Windows remote Codex installer ownership", () => {
     const hook = installedHook(codexDir);
     assert.match(hook.commandWindows, / "--clawd-ssh-remote"$/);
     assert.match(hook.command, / --clawd-wsl-interop --clawd-ssh-remote$/);
-    assert.strictEqual(
-      classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }),
-      "ours"
-    );
+    assert.strictEqual(classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }), "ours");
   });
 
   it("issue #1316: keeps the legacy WSL remote form byte-for-byte and its interop warning", () => {
     const codexDir = makeTempCodexDir();
-    const result = registerCodexHooks(remoteOptions(codexDir, {
-      sshRemote: false,
-      nodeBin: "C:\\node.exe",
-    }));
+    const result = registerCodexHooks(
+      remoteOptions(codexDir, {
+        sshRemote: false,
+        nodeBin: "C:\\node.exe",
+      })
+    );
 
     const hook = installedHook(codexDir);
     assert.strictEqual(
       hook.commandWindows,
       `$env:CLAWD_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}"`
     );
-    assert.strictEqual(
-      hook.command,
-      `"/mnt/c/node.exe" "${HOOK_SCRIPT}" --clawd-wsl-interop`
-    );
+    assert.strictEqual(hook.command, `"/mnt/c/node.exe" "${HOOK_SCRIPT}" --clawd-wsl-interop`);
     assert.ok(result.warnings.some((warning) => /interop/.test(warning)));
   });
 
@@ -172,11 +178,13 @@ describe("issue #1316: Windows remote Codex installer ownership", () => {
 
   it("issue #1316: rejects an unrecognised hooked entry before writing anything", () => {
     const codexDir = makeTempCodexDir();
-    seedEvent(codexDir, "SessionStart", [{
-      type: "command",
-      command: '"C:\\tools\\node.exe" "C:\\odd\\codex-hook.js" --mystery',
-      timeout: 30,
-    }]);
+    seedEvent(codexDir, "SessionStart", [
+      {
+        type: "command",
+        command: '"C:\\tools\\node.exe" "C:\\odd\\codex-hook.js" --mystery',
+        timeout: 30,
+      },
+    ]);
 
     assertRejectedInstall(
       codexDir,
@@ -199,11 +207,13 @@ describe("issue #1316: Windows remote Codex installer ownership", () => {
 
   it("issue #1316: does not claim an unchanged path without the remote flag", () => {
     const codexDir = makeTempCodexDir();
-    seedEvent(codexDir, "SessionStart", [{
-      type: "command",
-      commandWindows: `$env:CLAWD_REMOTE='1'; $env:CLAWD_SSH_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}"`,
-      timeout: 30,
-    }]);
+    seedEvent(codexDir, "SessionStart", [
+      {
+        type: "command",
+        commandWindows: `$env:CLAWD_REMOTE='1'; $env:CLAWD_SSH_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}"`,
+        timeout: 30,
+      },
+    ]);
 
     assertRejectedInstall(
       codexDir,
@@ -213,11 +223,13 @@ describe("issue #1316: Windows remote Codex installer ownership", () => {
 
   it("issue #1316: does not accept the flag when it hides in an extra argument", () => {
     const codexDir = makeTempCodexDir();
-    seedEvent(codexDir, "SessionStart", [{
-      type: "command",
-      commandWindows: `$env:CLAWD_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}" "--clawd-ssh-remote-extra"`,
-      timeout: 30,
-    }]);
+    seedEvent(codexDir, "SessionStart", [
+      {
+        type: "command",
+        commandWindows: `$env:CLAWD_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}" "--clawd-ssh-remote-extra"`,
+        timeout: 30,
+      },
+    ]);
 
     assertRejectedInstall(
       codexDir,
@@ -227,11 +239,13 @@ describe("issue #1316: Windows remote Codex installer ownership", () => {
 
   it("issue #1316: does not accept a deployment command with an extra argument", () => {
     const codexDir = makeTempCodexDir();
-    seedEvent(codexDir, "SessionStart", [{
-      type: "command",
-      commandWindows: `$env:CLAWD_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}" "--clawd-ssh-remote" "extra"`,
-      timeout: 30,
-    }]);
+    seedEvent(codexDir, "SessionStart", [
+      {
+        type: "command",
+        commandWindows: `$env:CLAWD_REMOTE='1'; & "C:\\node.exe" "${HOOK_SCRIPT}" "--clawd-ssh-remote" "extra"`,
+        timeout: 30,
+      },
+    ]);
 
     assertRejectedInstall(
       codexDir,
@@ -241,11 +255,13 @@ describe("issue #1316: Windows remote Codex installer ownership", () => {
 
   it("issue #1316: does not accept curly quotes around an otherwise owned command", () => {
     const codexDir = makeTempCodexDir();
-    seedEvent(codexDir, "SessionStart", [{
-      type: "command",
-      commandWindows: `$env:CLAWD_REMOTE='1'; & \u201CC:\\node.exe\u201D "${HOOK_SCRIPT}" "--clawd-ssh-remote"`,
-      timeout: 30,
-    }]);
+    seedEvent(codexDir, "SessionStart", [
+      {
+        type: "command",
+        commandWindows: `$env:CLAWD_REMOTE='1'; & \u201CC:\\node.exe\u201D "${HOOK_SCRIPT}" "--clawd-ssh-remote"`,
+        timeout: 30,
+      },
+    ]);
 
     assertRejectedInstall(
       codexDir,
@@ -309,12 +325,14 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
     const ours = installedHook(codexDir);
     const settings = {
       hooks: {
-        SessionStart: [{
-          matcher: "manual",
-          command: "C:\\third-party\\tool.exe --flag",
-          timeout: 30,
-          hooks: [ours],
-        }],
+        SessionStart: [
+          {
+            matcher: "manual",
+            command: "C:\\third-party\\tool.exe --flag",
+            timeout: 30,
+            hooks: [ours],
+          },
+        ],
       },
     };
     writeJson(hooksPath(codexDir), settings);
@@ -331,12 +349,14 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
   it("issue #1316: keeps a mixed group's top-level command while migrating its nested hook", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          matcher: "manual",
-          command: "C:\\third-party\\tool.exe --flag",
-          timeout: 30,
-          hooks: [localStableHook()],
-        }],
+        SessionStart: [
+          {
+            matcher: "manual",
+            command: "C:\\third-party\\tool.exe --flag",
+            timeout: 30,
+            hooks: [localStableHook()],
+          },
+        ],
       },
     });
 
@@ -371,8 +391,13 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
     assert.strictEqual(mixed.matcher, "manual");
     assert.strictEqual(Object.prototype.hasOwnProperty.call(mixed, "hooks"), false);
     assert.strictEqual(
-      entries.filter((entry) => entry.hooks && entry.hooks.some((hook) =>
-        classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }) === "ours")).length,
+      entries.filter(
+        (entry) =>
+          entry.hooks &&
+          entry.hooks.some(
+            (hook) => classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }) === "ours"
+          )
+      ).length,
       1
     );
   });
@@ -446,10 +471,7 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
       command: `"/mnt/c/node.exe" "${HOOK_SCRIPT}" --clawd-wsl-interop`,
       timeout: 30,
     };
-    assert.strictEqual(
-      classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }),
-      "conflict"
-    );
+    assert.strictEqual(classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }), "conflict");
     const codexDir = makeTempCodexDir({ hooks: { SessionStart: [{ hooks: [hook] }] } });
 
     assertRejectedInstall(
@@ -484,10 +506,7 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
     const entries = readJson(hooksPath(codexDir)).hooks.SessionStart;
     assert.strictEqual(entries.length, 1);
     assert.strictEqual(Array.isArray(entries[0].hooks), false);
-    assert.strictEqual(
-      classifyWindowsRemoteCodexHook(entries[0], { hooksDir: HOOKS_DIR }),
-      "ours"
-    );
+    assert.strictEqual(classifyWindowsRemoteCodexHook(entries[0], { hooksDir: HOOKS_DIR }), "ours");
 
     const result = unregisterRemoteOwnedCodexHooks({ codexDir, hooksDir: HOOKS_DIR });
     assert.strictEqual(result.removed, CODEX_OFFICIAL_HOOK_EVENTS.length);
@@ -496,7 +515,9 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
 
   it("issue #1316: uninstalls a commandWindows-only deployment entry", () => {
     const codexDir = makeTempCodexDir({
-      hooks: { SessionStart: [{ type: "command", commandWindows: ourCommandWindows(), timeout: 30 }] },
+      hooks: {
+        SessionStart: [{ type: "command", commandWindows: ourCommandWindows(), timeout: 30 }],
+      },
     });
 
     const result = unregisterRemoteOwnedCodexHooks({ codexDir, hooksDir: HOOKS_DIR });
@@ -508,11 +529,13 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
   it("issue #1316: migrates a commandWindows-only local entry", () => {
     const codexDir = makeTempCodexDir({
       hooks: {
-        SessionStart: [{
-          type: "command",
-          commandWindows: LOCAL_WINDOWS_COMMAND_WINDOWS,
-          timeout: 30,
-        }],
+        SessionStart: [
+          {
+            type: "command",
+            commandWindows: LOCAL_WINDOWS_COMMAND_WINDOWS,
+            timeout: 30,
+          },
+        ],
       },
     });
 
@@ -520,28 +543,26 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
 
     const entry = readJson(hooksPath(codexDir)).hooks.SessionStart[0];
     assert.strictEqual(Array.isArray(entry.hooks), false);
-    assert.strictEqual(
-      classifyWindowsRemoteCodexHook(entry, { hooksDir: HOOKS_DIR }),
-      "ours"
-    );
+    assert.strictEqual(classifyWindowsRemoteCodexHook(entry, { hooksDir: HOOKS_DIR }), "ours");
   });
 
   it("issue #1316: refuses an unsafe hook script path", () => {
     const codexDir = makeTempCodexDir();
 
     assert.throws(
-      () => registerCodexCommandHooks({
-        silent: true,
-        codexDir,
-        nodeBin: "C:\\node.exe",
-        platform: "win32",
-        remote: true,
-        sshRemote: true,
-        processEnv: {},
-        marker: "codex-hook.js",
-        scriptName: "codex-hook$.js",
-        events: ["SessionStart"],
-      }),
+      () =>
+        registerCodexCommandHooks({
+          silent: true,
+          codexDir,
+          nodeBin: "C:\\node.exe",
+          platform: "win32",
+          remote: true,
+          sshRemote: true,
+          processEnv: {},
+          marker: "codex-hook.js",
+          scriptName: "codex-hook$.js",
+          events: ["SessionStart"],
+        }),
       new RegExp(`${CODEX_WINDOWS_REMOTE_UNSAFE_PATH}: hook script path`)
     );
     assert.strictEqual(fs.existsSync(hooksPath(codexDir)), false);
@@ -601,10 +622,7 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
       ...localStableHook(),
       command: '"C:\\foreign\\tool.exe" --flag',
     };
-    assert.strictEqual(
-      classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }),
-      "conflict"
-    );
+    assert.strictEqual(classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }), "conflict");
     const codexDir = makeTempCodexDir({ hooks: { SessionStart: [{ hooks: [hook] }] } });
 
     assertRejectedInstall(
@@ -616,7 +634,8 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
   it("issue #1316: recognises local stable script names case-insensitively", () => {
     const upperStable = {
       type: "command",
-      commandWindows: '& "C:\\Program Files\\nodejs\\node.exe" "C:\\App\\Hooks\\CODEX-HOOK.JS" --clawd-windows-stable',
+      commandWindows:
+        '& "C:\\Program Files\\nodejs\\node.exe" "C:\\App\\Hooks\\CODEX-HOOK.JS" --clawd-windows-stable',
       command: LOCAL_WINDOWS_COMMAND,
       timeout: 30,
     };
@@ -652,10 +671,7 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
 
       const hook = installedHook(codexDir);
       assert.match(hook.command, /^"[^"]+" "[^"]+" --clawd-wsl-interop --clawd-ssh-remote$/);
-      assert.strictEqual(
-        classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }),
-        "ours"
-      );
+      assert.strictEqual(classifyWindowsRemoteCodexHook(hook, { hooksDir: HOOKS_DIR }), "ours");
 
       const second = registerCodexHooks(remoteOptions(codexDir));
       assert.strictEqual(second.added, 0);
@@ -675,12 +691,14 @@ describe("issue #1316: Windows remote Codex ownership edge cases", () => {
       const codexDir = makeTempCodexDir();
       fs.writeFileSync(hooksPath(codexDir), "{ not json", "utf8");
 
-      assert.throws(() => registerCodexHooks({
-        silent: true,
-        codexDir,
-        nodeBin: platform === "win32" ? "C:\\node.exe" : "/usr/local/bin/node",
-        platform,
-      }));
+      assert.throws(() =>
+        registerCodexHooks({
+          silent: true,
+          codexDir,
+          nodeBin: platform === "win32" ? "C:\\node.exe" : "/usr/local/bin/node",
+          platform,
+        })
+      );
 
       assert.strictEqual(
         fs.readFileSync(path.join(codexDir, "config.toml"), "utf8"),
@@ -698,7 +716,11 @@ describe("issue #1316: Codex hooks feature state", () => {
     ["comment line", "[features]\n# hooks = true\nhooks = false\n", "off"],
     ["spaced header", "[ features ]\nhooks = true\n", "on"],
     ["non-boolean", "[features]\nhooks = true.invalid\n", "invalid"],
-    ["multi-line example after another section", "[features]\nhooks = false\n\n[other]\nnotes = \"\"\"\n[features]\nhooks = true\n\"\"\"\n", "off"],
+    [
+      "multi-line example after another section",
+      '[features]\nhooks = false\n\n[other]\nnotes = """\n[features]\nhooks = true\n"""\n',
+      "off",
+    ],
     ["missing", "", "missing"],
   ]) {
     it(`issue #1316: reads ${label}`, () => {
@@ -711,7 +733,11 @@ describe("issue #1316: Windows SSH remote refuses a disabled Codex hooks feature
   it("issue #1316: leaves hooks.json and config.toml untouched when hooks are explicitly off", () => {
     const codexDir = makeTempCodexDir();
     const configPath = path.join(codexDir, "config.toml");
-    const hooksBefore = JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ command: "foreign" }] }] } }, null, 2);
+    const hooksBefore = JSON.stringify(
+      { hooks: { SessionStart: [{ hooks: [{ command: "foreign" }] }] } },
+      null,
+      2
+    );
     fs.writeFileSync(hooksPath(codexDir), hooksBefore, "utf8");
     fs.writeFileSync(configPath, "[features]\nhooks = false\n", "utf8");
 
@@ -741,10 +767,11 @@ describe("issue #1316: Windows remote Codex ownership unregister", () => {
 
   it("issue #1316: returns zeros when hooks.json does not exist", () => {
     const codexDir = makeTempCodexDir();
-    assert.deepStrictEqual(
-      unregisterRemoteOwnedCodexHooks({ codexDir, hooksDir: HOOKS_DIR }),
-      { removed: 0, conflicts: 0, changed: false }
-    );
+    assert.deepStrictEqual(unregisterRemoteOwnedCodexHooks({ codexDir, hooksDir: HOOKS_DIR }), {
+      removed: 0,
+      conflicts: 0,
+      changed: false,
+    });
   });
 
   it("issue #1316: keeps local and third-party hooks beside the removed deployment entry", () => {
@@ -795,12 +822,12 @@ describe("issue #1316: Windows remote Codex ownership unregister", () => {
     registerCodexHooks(remoteOptions(codexDir));
     const pathToHooks = hooksPath(codexDir);
     const withoutBom = fs.readFileSync(pathToHooks);
-    fs.writeFileSync(pathToHooks, Buffer.concat([Buffer.from([0xEF, 0xBB, 0xBF]), withoutBom]));
+    fs.writeFileSync(pathToHooks, Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), withoutBom]));
 
     unregisterRemoteOwnedCodexHooks({ codexDir, hooksDir: HOOKS_DIR });
 
     const bytes = fs.readFileSync(pathToHooks);
-    assert.notDeepStrictEqual(bytes.subarray(0, 3), Buffer.from([0xEF, 0xBB, 0xBF]));
+    assert.notDeepStrictEqual(bytes.subarray(0, 3), Buffer.from([0xef, 0xbb, 0xbf]));
   });
 
   it("issue #1316: leaves the local sidecar and config.toml alone", () => {
@@ -838,7 +865,10 @@ describe("issue #1316: non-object hooks.json handling stays baseline outside Win
   for (const [label, options] of [
     ["local POSIX", { nodeBin: "/usr/local/bin/node", platform: "linux" }],
     ["local Windows", { nodeBin: "C:\\node.exe", platform: "win32" }],
-    ["POSIX remote", { nodeBin: "/usr/local/bin/node", platform: "linux", remote: true, processEnv: {} }],
+    [
+      "POSIX remote",
+      { nodeBin: "/usr/local/bin/node", platform: "linux", remote: true, processEnv: {} },
+    ],
   ]) {
     it(`issue #1316: ${label} keeps the baseline null and [] behavior`, () => {
       const nullDir = makeTempCodexDir();
@@ -873,7 +903,7 @@ describe("issue #1316: non-object hooks.json handling stays baseline outside Win
 });
 
 describe("issue #1316: Codex hooks.json BOM handling", () => {
-  const BOM = Buffer.from([0xEF, 0xBB, 0xBF]);
+  const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 
   it("issue #1316: rewrites a BOM-prefixed file on a Windows host even when entries did not change", () => {
     const codexDir = makeTempCodexDir();
@@ -961,10 +991,14 @@ describe("issue #1316: Codex installer CLI validation", () => {
   it("issue #1316: exports the remote uninstall helper without install side effects on require", () => {
     const codexDir = makeTempCodexDir();
     const env = { ...process.env, CODEX_HOME: codexDir };
-    const result = spawnSync(process.execPath, [
-      "-e",
-      `process.stdout.write(typeof require(${JSON.stringify(INSTALL_SCRIPT)}).unregisterRemoteOwnedCodexHooks)`,
-    ], { env, encoding: "utf8", windowsHide: true, timeout: 20000 });
+    const result = spawnSync(
+      process.execPath,
+      [
+        "-e",
+        `process.stdout.write(typeof require(${JSON.stringify(INSTALL_SCRIPT)}).unregisterRemoteOwnedCodexHooks)`,
+      ],
+      { env, encoding: "utf8", windowsHide: true, timeout: 20000 }
+    );
 
     assert.strictEqual(result.status, 0, result.stderr);
     assert.strictEqual(result.stdout, "function");
@@ -1064,7 +1098,11 @@ describe("issue #1316: codex-hook recognises the independent remote flag", () =>
 
         assert.strictEqual(result.status, 0, result.stderr);
         assert.ok(result.attempts.some((attempt) => attempt.port === 23333));
-        assert.ok(result.attempts.every((attempt) => !attempt.headers || !attempt.headers["x-clawd-routing-nonce"]));
+        assert.ok(
+          result.attempts.every(
+            (attempt) => !attempt.headers || !attempt.headers["x-clawd-routing-nonce"]
+          )
+        );
       } finally {
         harness.cleanup();
       }

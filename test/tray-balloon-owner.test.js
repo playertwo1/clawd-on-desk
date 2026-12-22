@@ -48,16 +48,26 @@ test("a newer tray balloon revokes the previous click owner", () => {
   let firstClicks = 0;
   let secondClicks = 0;
 
-  assert.strictEqual(owner.show(tray, {
-    title: "Telegram",
-    content: "migrate",
-    onClick: () => { firstClicks += 1; },
-  }), true);
-  assert.strictEqual(owner.show(tray, {
-    title: "Codex",
-    content: "repair hooks",
-    onClick: () => { secondClicks += 1; },
-  }), true);
+  assert.strictEqual(
+    owner.show(tray, {
+      title: "Telegram",
+      content: "migrate",
+      onClick: () => {
+        firstClicks += 1;
+      },
+    }),
+    true
+  );
+  assert.strictEqual(
+    owner.show(tray, {
+      title: "Codex",
+      content: "repair hooks",
+      onClick: () => {
+        secondClicks += 1;
+      },
+    }),
+    true
+  );
 
   tray.emit("balloon-click");
   assert.strictEqual(firstClicks, 0);
@@ -87,7 +97,9 @@ test("close, timeout, dispose, and display failure all remove stale listeners", 
   owner.dispose();
   assert.strictEqual(tray.listenerCount("balloon-click"), 0);
 
-  tray.displayBalloon = () => { throw new Error("balloon failed"); };
+  tray.displayBalloon = () => {
+    throw new Error("balloon failed");
+  };
   assert.throws(() => owner.show(tray, { title: "four" }), /balloon failed/);
   assert.strictEqual(tray.listenerCount("balloon-click"), 0);
   assert.strictEqual(tray.listenerCount("balloon-closed"), 0);

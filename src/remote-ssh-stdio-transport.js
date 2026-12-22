@@ -81,10 +81,14 @@ function createRemoteSshStdioTransport({
     socket.setNoDelay?.(true);
     socket.on("close", () => sockets.delete(socket));
     socket.on("error", () => {
-      try { stream.destroy(); } catch {}
+      try {
+        stream.destroy();
+      } catch {}
     });
     stream.on("error", () => {
-      try { socket.destroy(); } catch {}
+      try {
+        socket.destroy();
+      } catch {}
     });
     socket.pipe(stream).pipe(socket);
   });
@@ -134,7 +138,9 @@ function createRemoteSshStdioTransport({
     heartbeatTimer = setIntervalFn(() => {
       if (closed || writePending) return;
       writePending = true;
-      heartbeat.write(Buffer.from([0]), () => { writePending = false; });
+      heartbeat.write(Buffer.from([0]), () => {
+        writePending = false;
+      });
     }, heartbeatIntervalMs);
     if (heartbeatTimer && typeof heartbeatTimer.unref === "function") heartbeatTimer.unref();
   }
@@ -150,10 +156,14 @@ function createRemoteSshStdioTransport({
     startupBuffer = Buffer.alloc(0);
     if (cooperative) sendControl(STDIO_SHUTDOWN_STREAM);
     for (const socket of sockets) {
-      try { socket.destroy(); } catch {}
+      try {
+        socket.destroy();
+      } catch {}
     }
     sockets.clear();
-    try { mux.end(); } catch {}
+    try {
+      mux.end();
+    } catch {}
   }
 
   return {

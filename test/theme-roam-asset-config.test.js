@@ -19,7 +19,8 @@ const THEMES_DIR = path.join(__dirname, "..", "themes");
 const SHARED_SVG_DIR = path.join(__dirname, "..", "assets", "svg");
 
 function loadBuiltinThemes() {
-  return fs.readdirSync(THEMES_DIR, { withFileTypes: true })
+  return fs
+    .readdirSync(THEMES_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => {
       const jsonPath = path.join(THEMES_DIR, entry.name, "theme.json");
@@ -53,7 +54,10 @@ describe("builtin theme roam asset config", () => {
       for (const file of roam) {
         const inTheme = fs.existsSync(path.join(dir, "assets", file));
         const inShared = fs.existsSync(path.join(SHARED_SVG_DIR, file));
-        assert.ok(inTheme || inShared, `${id}: states.roam file "${file}" not found in theme assets or shared assets/svg`);
+        assert.ok(
+          inTheme || inShared,
+          `${id}: states.roam file "${file}" not found in theme assets or shared assets/svg`
+        );
       }
     }
   });
@@ -70,8 +74,8 @@ describe("builtin theme roam asset config", () => {
         const hasOffset = fo && ((fo.x || 0) !== 0 || (fo.y || 0) !== 0);
         assert.ok(
           !hasOffset,
-          `${id}: "${file}" is used by both a top-level state and a mini state but has a nonzero fileOffsets entry `
-          + `(${JSON.stringify(fo)}) — the two layout pipelines interpret it differently; bind a dedicated copy instead`
+          `${id}: "${file}" is used by both a top-level state and a mini state but has a nonzero fileOffsets entry ` +
+            `(${JSON.stringify(fo)}) — the two layout pipelines interpret it differently; bind a dedicated copy instead`
         );
       }
     }

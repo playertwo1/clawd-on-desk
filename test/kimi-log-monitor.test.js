@@ -4,10 +4,7 @@ const KimiLogMonitor = require("../agents/kimi-log-monitor");
 
 describe("KimiLogMonitor lifecycle (hook-only stub)", () => {
   it("constructor/start/stop do not throw", () => {
-    const monitor = new KimiLogMonitor(
-      { id: "kimi-cli" },
-      () => {}
-    );
+    const monitor = new KimiLogMonitor({ id: "kimi-cli" }, () => {});
     assert.doesNotThrow(() => monitor.start());
     assert.doesNotThrow(() => monitor.stop());
   });

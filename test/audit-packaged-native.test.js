@@ -50,21 +50,26 @@ function fakeMachFat(cpus) {
   const buffer = Buffer.alloc(8 + cpus.length * 20);
   Buffer.from("cafebabe", "hex").copy(buffer, 0);
   buffer.writeUInt32BE(cpus.length, 4);
-  cpus.forEach((cpu, index) => buffer.writeUInt32BE(cpu, 8 + index * 20));
+  cpus.forEach((cpu, index) => {
+    buffer.writeUInt32BE(cpu, 8 + index * 20);
+  });
   return buffer;
 }
 
-async function makeAppRoot(root, targetId, {
-  logicalOnlyNative = false,
-  unknownKoffiLogical = false,
-} = {}) {
+async function makeAppRoot(
+  root,
+  targetId,
+  { logicalOnlyNative = false, unknownKoffiLogical = false } = {}
+) {
   const target = require("../src/native-package-target").getReleaseTarget(targetId);
-  const appRoot = target.runtimePlatform === "darwin"
-    ? path.join(root, "Clawd on Desk.app")
-    : path.join(root, "app");
-  const resources = target.runtimePlatform === "darwin"
-    ? path.join(appRoot, "Contents", "Resources")
-    : path.join(appRoot, "resources");
+  const appRoot =
+    target.runtimePlatform === "darwin"
+      ? path.join(root, "Clawd on Desk.app")
+      : path.join(root, "app");
+  const resources =
+    target.runtimePlatform === "darwin"
+      ? path.join(appRoot, "Contents", "Resources")
+      : path.join(appRoot, "resources");
   const koffiNode = path.join(
     resources,
     "app.asar.unpacked",
@@ -73,24 +78,35 @@ async function makeAppRoot(root, targetId, {
     "build",
     "koffi",
     target.koffiTriplet,
-    "koffi.node",
+    "koffi.node"
   );
   fs.mkdirSync(path.dirname(koffiNode), { recursive: true });
 
   let targetBinary;
-  if (target.format === "PE") targetBinary = fakePe(target.architecture === "x64" ? 0x8664 : 0xaa64);
+  if (target.format === "PE")
+    targetBinary = fakePe(target.architecture === "x64" ? 0x8664 : 0xaa64);
   else if (target.format === "ELF") targetBinary = fakeElf(0x003e);
   else targetBinary = fakeMachThin(target.architecture === "x86_64" ? 0x01000007 : 0x0100000c);
   fs.writeFileSync(koffiNode, targetBinary);
-  const executable = target.runtimePlatform === "darwin"
-    ? path.join(appRoot, "Contents", "MacOS", "Clawd on Desk")
-    : path.join(appRoot, target.runtimePlatform === "win32" ? "Clawd.exe" : "clawd");
+  const executable =
+    target.runtimePlatform === "darwin"
+      ? path.join(appRoot, "Contents", "MacOS", "Clawd on Desk")
+      : path.join(appRoot, target.runtimePlatform === "win32" ? "Clawd.exe" : "clawd");
   fs.mkdirSync(path.dirname(executable), { recursive: true });
   fs.writeFileSync(executable, targetBinary);
-  if (target.runtimePlatform === "win32") fs.writeFileSync(path.join(resources, "elevate.exe"), fakePe(0x014c));
+  if (target.runtimePlatform === "win32")
+    fs.writeFileSync(path.join(resources, "elevate.exe"), fakePe(0x014c));
 
   const source = path.join(root, "asar-source");
-  const logicalNode = path.join(source, "node_modules", "koffi", "build", "koffi", target.koffiTriplet, "koffi.node");
+  const logicalNode = path.join(
+    source,
+    "node_modules",
+    "koffi",
+    "build",
+    "koffi",
+    target.koffiTriplet,
+    "koffi.node"
+  );
   fs.mkdirSync(path.dirname(logicalNode), { recursive: true });
   fs.writeFileSync(logicalNode, "logical");
   if (logicalOnlyNative) {
@@ -106,7 +122,7 @@ async function makeAppRoot(root, targetId, {
       "build",
       "koffi",
       "evil_triplet",
-      "koffi.node",
+      "koffi.node"
     );
     fs.mkdirSync(path.dirname(unknown), { recursive: true });
     fs.writeFileSync(unknown, targetBinary);
@@ -121,17 +137,20 @@ test("native parsers identify PE, ELF, thin Mach-O, and fat Mach-O architectures
   assert.deepEqual(parseNativeBuffer(fakeElf(0x003e)).architectures, ["x86_64"]);
   assert.deepEqual(parseNativeBuffer(fakeElf(0x00b7, { endian: "big" })).architectures, ["arm64"]);
   assert.deepEqual(parseNativeBuffer(fakeMachThin(0x01000007)).architectures, ["x86_64"]);
-  assert.deepEqual(
-    parseNativeBuffer(fakeMachFat([0x01000007, 0x0100000c])).architectures,
-    ["x86_64", "arm64"],
-  );
+  assert.deepEqual(parseNativeBuffer(fakeMachFat([0x01000007, 0x0100000c])).architectures, [
+    "x86_64",
+    "arm64",
+  ]);
   assert.equal(parseNativeBuffer(Buffer.from("plain text")), null);
 });
 
 test("malformed native-looking headers fail closed", () => {
   assert.throws(() => parseNativeBuffer(Buffer.from("MZ")), /Truncated PE/);
   assert.throws(() => parseNativeBuffer(Buffer.from([0x7f, 0x45, 0x4c, 0x46])), /Truncated ELF/);
-  assert.throws(() => parseNativeBuffer(Buffer.from("cafebabe00000002", "hex")), /Truncated fat Mach-O/);
+  assert.throws(
+    () => parseNativeBuffer(Buffer.from("cafebabe00000002", "hex")),
+    /Truncated fat Mach-O/
+  );
 });
 
 test("Windows audit records the exact elevate exception and one Koffi addon", async (t) => {
@@ -150,7 +169,7 @@ test("Windows audit records the exact elevate exception and one Koffi addon", as
   assert.equal(
     report.binaries.some((entry) => entry.path.includes("\\")),
     false,
-    "manifest-relative paths must be POSIX-normalized",
+    "manifest-relative paths must be POSIX-normalized"
   );
   assert.equal(stableJson(report).endsWith("\n"), true);
 });
@@ -165,7 +184,7 @@ test("logical native candidates inside app.asar require a physical unpacked payl
   assert.equal(orphan.disposition, "error");
   assert.equal(
     report.errors.some((entry) => entry.code === "logical-native-without-physical-payload"),
-    true,
+    true
   );
 });
 
@@ -177,10 +196,11 @@ test("unknown Koffi logical triplets never receive the known-stale exemption", a
   const unknown = report.logicalNative.find((entry) => /evil_triplet/.test(entry.path));
   assert.equal(unknown.disposition, "error");
   assert.equal(
-    report.errors.some((entry) => (
-      entry.code === "logical-native-without-physical-payload" && /evil_triplet/.test(entry.path)
-    )),
-    true,
+    report.errors.some(
+      (entry) =>
+        entry.code === "logical-native-without-physical-payload" && /evil_triplet/.test(entry.path)
+    ),
+    true
   );
 });
 
@@ -197,7 +217,10 @@ test("zero, duplicate, and wrong-triplet physical Koffi payloads hard-fail", asy
   const zero = await makeAppRoot(zeroRoot, "windows-x64");
   fs.rmSync(zero.koffiNode);
   const zeroReport = auditPackagedNative({ appRoot: zero.appRoot, targetId: "windows-x64" });
-  assert.equal(zeroReport.errors.some((entry) => entry.code === "unexpected-koffi-native-count"), true);
+  assert.equal(
+    zeroReport.errors.some((entry) => entry.code === "unexpected-koffi-native-count"),
+    true
+  );
 
   const duplicate = await makeAppRoot(duplicateRoot, "windows-x64");
   const duplicateNode = path.join(
@@ -208,12 +231,18 @@ test("zero, duplicate, and wrong-triplet physical Koffi payloads hard-fail", asy
     "build",
     "koffi",
     "win32_arm64",
-    "koffi.node",
+    "koffi.node"
   );
   fs.mkdirSync(path.dirname(duplicateNode), { recursive: true });
   fs.copyFileSync(duplicate.koffiNode, duplicateNode);
-  const duplicateReport = auditPackagedNative({ appRoot: duplicate.appRoot, targetId: "windows-x64" });
-  assert.equal(duplicateReport.errors.some((entry) => entry.code === "unexpected-koffi-native-count"), true);
+  const duplicateReport = auditPackagedNative({
+    appRoot: duplicate.appRoot,
+    targetId: "windows-x64",
+  });
+  assert.equal(
+    duplicateReport.errors.some((entry) => entry.code === "unexpected-koffi-native-count"),
+    true
+  );
 
   const wrong = await makeAppRoot(wrongRoot, "windows-x64");
   const wrongNode = path.join(
@@ -224,12 +253,15 @@ test("zero, duplicate, and wrong-triplet physical Koffi payloads hard-fail", asy
     "build",
     "koffi",
     "win32_arm64",
-    "koffi.node",
+    "koffi.node"
   );
   fs.mkdirSync(path.dirname(wrongNode), { recursive: true });
   fs.renameSync(wrong.koffiNode, wrongNode);
   const wrongReport = auditPackagedNative({ appRoot: wrong.appRoot, targetId: "windows-x64" });
-  assert.equal(wrongReport.errors.some((entry) => entry.code === "wrong-koffi-native-target"), true);
+  assert.equal(
+    wrongReport.errors.some((entry) => entry.code === "wrong-koffi-native-target"),
+    true
+  );
 });
 
 test("macOS audit reads app.asar from Contents/Resources", async (t) => {
@@ -248,17 +280,29 @@ test("foreign binaries and wrong Koffi triplets hard-fail", async (t) => {
   const fixture = await makeAppRoot(root, "windows-x64");
   fs.writeFileSync(path.join(fixture.resources, "foreign.exe"), fakePe(0xaa64));
   const report = auditPackagedNative({ appRoot: fixture.appRoot, targetId: "windows-x64" });
-  assert.equal(report.errors.some((entry) => entry.code === "foreign-native-binary"), true);
-  assert.equal(report.binaries.find((entry) => entry.path === "resources/foreign.exe").disposition, "error");
+  assert.equal(
+    report.errors.some((entry) => entry.code === "foreign-native-binary"),
+    true
+  );
+  assert.equal(
+    report.binaries.find((entry) => entry.path === "resources/foreign.exe").disposition,
+    "error"
+  );
 });
 
 test("near-miss elevate helpers never receive the exception", () => {
   const parsed = parseNativeBuffer(fakePe(0x014c));
-  assert.equal(getException(policy, "windows-x64", "resources/elevate.exe", parsed).id, "electron-builder-nsis-elevate-helper");
+  assert.equal(
+    getException(policy, "windows-x64", "resources/elevate.exe", parsed).id,
+    "electron-builder-nsis-elevate-helper"
+  );
   assert.equal(getException(policy, "windows-x64", "other/elevate.exe", parsed), null);
   assert.equal(getException(policy, "darwin-x64", "resources/elevate.exe", parsed), null);
   assert.equal(getException(policy, "windows-x64", "resources/Elevate.exe", parsed), null);
-  assert.equal(getException(policy, "windows-x64", "resources/elevate.exe", parseNativeBuffer(fakePe(0x8664))), null);
+  assert.equal(
+    getException(policy, "windows-x64", "resources/elevate.exe", parseNativeBuffer(fakePe(0x8664))),
+    null
+  );
 });
 
 test("audit CLI parser requires explicit app root and target", () => {
@@ -267,6 +311,6 @@ test("audit CLI parser requires explicit app root and target", () => {
   assert.throws(() => parseArgs(["--wat"]), /Unknown argument/);
   assert.deepEqual(
     parseArgs(["--app-root", "dist/app", "--target", "linux-x64", "--output", "out.json"]),
-    { appRoot: "dist/app", targetId: "linux-x64", output: "out.json" },
+    { appRoot: "dist/app", targetId: "linux-x64", output: "out.json" }
   );
 });

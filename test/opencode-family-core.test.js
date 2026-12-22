@@ -88,7 +88,10 @@ describe("opencode-family plugin factory", () => {
       mc.__test.buildStateBody("working", "PreToolUse", "ses_child").headless,
       undefined
     );
-    const mcIdle = mc.__test.translateEvent({ type: "session.idle", properties: { sessionID: "ses_child" } });
+    const mcIdle = mc.__test.translateEvent({
+      type: "session.idle",
+      properties: { sessionID: "ses_child" },
+    });
     assert.strictEqual(mcIdle.event, "Stop"); // not SessionEnd — no cross-instance child state
     oc.__test._sessionParentById.clear();
   });
@@ -102,14 +105,14 @@ describe("opencode-family plugin factory", () => {
         type: "session.idle",
         properties: { sessionID: "ses_root" },
       }),
-      { state: "attention", event: "Stop" },
+      { state: "attention", event: "Stop" }
     );
     assert.deepStrictEqual(
       plugin.__test.translateEvent({
         type: "session.deleted",
         properties: { sessionID: "ses_root" },
       }),
-      { state: "sleeping", event: "SessionEnd" },
+      { state: "sleeping", event: "SessionEnd" }
     );
   });
 
@@ -127,9 +130,18 @@ describe("opencode-family plugin factory", () => {
     // Per-session dedup map: distinct objects, no cross-instance visibility.
     assert.notStrictEqual(oc.__test._lastStatePerSession, mc.__test._lastStatePerSession);
     assert.notStrictEqual(oc.__test._statePostTailBySession, mc.__test._statePostTailBySession);
-    assert.notStrictEqual(oc.__test._sessionInstanceDirectoryById, mc.__test._sessionInstanceDirectoryById);
-    assert.notStrictEqual(oc.__test._permissionTargetByRequestId, mc.__test._permissionTargetByRequestId);
-    assert.notStrictEqual(oc.__test._permissionPostTailByRequestId, mc.__test._permissionPostTailByRequestId);
+    assert.notStrictEqual(
+      oc.__test._sessionInstanceDirectoryById,
+      mc.__test._sessionInstanceDirectoryById
+    );
+    assert.notStrictEqual(
+      oc.__test._permissionTargetByRequestId,
+      mc.__test._permissionTargetByRequestId
+    );
+    assert.notStrictEqual(
+      oc.__test._permissionPostTailByRequestId,
+      mc.__test._permissionPostTailByRequestId
+    );
     oc.__test._lastStatePerSession.set("opencode:ses_x", "working");
     assert.strictEqual(mc.__test._lastStatePerSession.size, 0);
     oc.__test._lastStatePerSession.clear();
@@ -141,7 +153,7 @@ describe("opencode-family plugin factory", () => {
     assert.strictEqual(oc.__test._cachedPort, null);
     oc.__test._cachedPort = 23334;
     assert.strictEqual(oc.__test._cachedPort, 23334); // getter reads live state
-    assert.strictEqual(mc.__test._cachedPort, null);   // not shared
+    assert.strictEqual(mc.__test._cachedPort, null); // not shared
     oc.__test._cachedPort = null;
 
     // Bridge state starts empty in both (startBridge only runs at plugin init
@@ -358,8 +370,16 @@ describe("opencode-family registry", () => {
     for (const agentId of Object.keys(OPENCODE_FAMILY)) {
       // eslint-disable-next-line global-require
       const agent = require(`../agents/${agentId}`);
-      assert.strictEqual(agent.eventMap, FAMILY_EVENT_MAP, `${agentId} eventMap must be the shared object`);
-      assert.strictEqual(agent.capabilities, FAMILY_CAPABILITIES, `${agentId} capabilities must be the shared object`);
+      assert.strictEqual(
+        agent.eventMap,
+        FAMILY_EVENT_MAP,
+        `${agentId} eventMap must be the shared object`
+      );
+      assert.strictEqual(
+        agent.capabilities,
+        FAMILY_CAPABILITIES,
+        `${agentId} capabilities must be the shared object`
+      );
       assert.strictEqual(agent.eventSource, "plugin-event");
       assert.strictEqual(agent.id, agentId);
     }
@@ -434,7 +454,10 @@ describe("opencode-family registry", () => {
     // migration (plan §3.2).
     const { resolvePluginDir } = require("../hooks/opencode-install");
     if (process.platform === "win32") {
-      assert.strictEqual(resolvePluginDir("D:/app/clawd/hooks"), "D:/app/clawd/hooks/opencode-plugin");
+      assert.strictEqual(
+        resolvePluginDir("D:/app/clawd/hooks"),
+        "D:/app/clawd/hooks/opencode-plugin"
+      );
       assert.strictEqual(
         resolvePluginDir("D:/app/Clawd/resources/app.asar/hooks"),
         "D:/app/Clawd/resources/app.asar.unpacked/hooks/opencode-plugin"
@@ -468,10 +491,16 @@ describe("opencode-family registry", () => {
 describe("opencode-family Orca pane key", () => {
   it("derives the pane key from the environment alone", async () => {
     const { orcaPaneKeyFromEnv } = await loadCore();
-    assert.strictEqual(orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "tab-1:leaf-1" }), "tab-1:leaf-1");
+    assert.strictEqual(
+      orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "tab-1:leaf-1" }),
+      "tab-1:leaf-1"
+    );
     // Inherited by a child shell without the TERM_PROGRAM confirmation.
     assert.strictEqual(orcaPaneKeyFromEnv({ ORCA_PANE_KEY: "tab-1:leaf-1" }), null);
-    assert.strictEqual(orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "no-separator" }), null);
+    assert.strictEqual(
+      orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "no-separator" }),
+      null
+    );
     for (const marker of NESTED_TERMINAL_ENV) {
       assert.strictEqual(
         orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "tab-1:leaf-1", [marker]: "1" }),
@@ -491,7 +520,9 @@ describe("opencode-family Orca pane key", () => {
     // Orca's detached daemon is exactly the case where the walk reports no
     // terminal, so a pane key emitted inside that gate would never ship for the
     // sessions the feature exists to focus.
-    assert.ok(gateEnd > gate && emit > gateEnd,
-      "the pane key must be emitted outside the _stablePid gate");
+    assert.ok(
+      gateEnd > gate && emit > gateEnd,
+      "the pane key must be emitted outside the _stablePid gate"
+    );
   });
 });

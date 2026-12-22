@@ -19,7 +19,9 @@ const tempLogPaths = new Set();
 
 afterEach(() => {
   for (const logPath of tempLogPaths) {
-    try { fs.unlinkSync(logPath); } catch {}
+    try {
+      fs.unlinkSync(logPath);
+    } catch {}
   }
   tempLogPaths.clear();
 });
@@ -41,12 +43,21 @@ function loadPermissionWithElectron(fakeElectron) {
 function makeFakeElectron(shortcutCalls) {
   return {
     BrowserWindow: Object.assign(class {}, {
-      fromWebContents(sender) { return sender && sender.__window ? sender.__window : null; },
+      fromWebContents(sender) {
+        return sender && sender.__window ? sender.__window : null;
+      },
     }),
     globalShortcut: {
-      register(accelerator) { shortcutCalls.push(["register", accelerator]); return true; },
-      unregister(accelerator) { shortcutCalls.push(["unregister", accelerator]); },
-      isRegistered() { return false; },
+      register(accelerator) {
+        shortcutCalls.push(["register", accelerator]);
+        return true;
+      },
+      unregister(accelerator) {
+        shortcutCalls.push(["unregister", accelerator]);
+      },
+      isRegistered() {
+        return false;
+      },
     },
   };
 }
@@ -62,11 +73,19 @@ function makeBubble(onHide) {
           if (onHide) onHide();
         }
       },
-      isDestroyed() { return false; },
+      isDestroyed() {
+        return false;
+      },
     },
-    isDestroyed() { return this.destroyed; },
-    isVisible() { return !this.destroyed; },
-    destroy() { this.destroyed = true; },
+    isDestroyed() {
+      return this.destroyed;
+    },
+    isVisible() {
+      return !this.destroyed;
+    },
+    destroy() {
+      this.destroyed = true;
+    },
   };
   return bubble;
 }
@@ -97,12 +116,26 @@ function makeRuntimeHarness() {
     onPermissionsChanged: (reason) => changed.push(reason),
     onPermissionResolved: (entry, meta) => resolved.push({ entry, meta }),
     cancelSessionTrustCandidate: (entry, meta) => sessionTrustCancels.push({ entry, meta }),
-    repositionUpdateBubble: () => { layout.update += 1; },
-    repositionSessionHud: () => { layout.hud += 1; },
+    repositionUpdateBubble: () => {
+      layout.update += 1;
+    },
+    repositionSessionHud: () => {
+      layout.hud += 1;
+    },
     permDebugLog,
   };
   const api = initPermission(ctx);
-  return { api, ctx, shortcutCalls, resolved, changed, layout, sessionTrustCancels, logs, permDebugLog };
+  return {
+    api,
+    ctx,
+    shortcutCalls,
+    resolved,
+    changed,
+    layout,
+    sessionTrustCancels,
+    logs,
+    permDebugLog,
+  };
 }
 
 function readPermissionDebugLog(harness) {
@@ -249,13 +282,23 @@ describe("opencode-family external lifecycle runtime", () => {
     const exactA = familyEntry();
     const exactB = familyEntry({
       bubble: makeBubble(() => {
-        allExactWereDeadAtHide = !api.pendingPermissions.includes(exactA)
-          && !api.pendingPermissions.includes(exactB);
+        allExactWereDeadAtHide =
+          !api.pendingPermissions.includes(exactA) && !api.pendingPermissions.includes(exactB);
       }),
-      _delayTimer: setTimeout(() => { timerFires += 1; }, 40),
-      autoCloseTimer: setTimeout(() => { timerFires += 1; }, 40),
-      autoExpireTimer: setTimeout(() => { timerFires += 1; }, 40),
-      remoteApprovalAbortController: { abort: () => { remoteAborts += 1; } },
+      _delayTimer: setTimeout(() => {
+        timerFires += 1;
+      }, 40),
+      autoCloseTimer: setTimeout(() => {
+        timerFires += 1;
+      }, 40),
+      autoExpireTimer: setTimeout(() => {
+        timerFires += 1;
+      }, 40),
+      remoteApprovalAbortController: {
+        abort: () => {
+          remoteAborts += 1;
+        },
+      },
       sessionTrustCandidate: { mode: "always" },
     });
     exactA.bubble = makeBubble();
@@ -285,7 +328,11 @@ describe("opencode-family external lifecycle runtime", () => {
     assertSecretAbsentFromLifecycleLogs(harness, "token_life");
 
     assert.deepStrictEqual(api.pendingPermissions, [sameSessionOtherRequest, otherAgent]);
-    assert.strictEqual(allExactWereDeadAtHide, true, "all exact entries must be non-live before renderer teardown");
+    assert.strictEqual(
+      allExactWereDeadAtHide,
+      true,
+      "all exact entries must be non-live before renderer teardown"
+    );
     assert.strictEqual(exactA.bubble.hidden, true);
     assert.strictEqual(exactB.bubble.hidden, true);
     assert.strictEqual(exactB._delayTimer, null);
@@ -296,9 +343,11 @@ describe("opencode-family external lifecycle runtime", () => {
     assert.strictEqual(reverseRequests, 0);
     assert.deepStrictEqual(harness.changed, ["resolved-externally"]);
     assert.strictEqual(harness.resolved.length, 2);
-    assert.ok(harness.resolved.every(({ meta }) => (
-      meta.reason === "resolved-externally" && meta.hasPendingForSession === true
-    )));
+    assert.ok(
+      harness.resolved.every(
+        ({ meta }) => meta.reason === "resolved-externally" && meta.hasPendingForSession === true
+      )
+    );
 
     await new Promise((resolve) => setTimeout(resolve, 80));
     assert.strictEqual(timerFires, 0, "cleared timers must not resolve a second time");
@@ -638,7 +687,11 @@ describe("opencode-family lifecycle route → real runtime", () => {
       lifecycle_bridge_token: "token_route",
     });
     assert.strictEqual(unknownLifecycleResult.res.statusCode, 200);
-    assert.strictEqual(harness.api.pendingPermissions.length, 1, "unknown lifecycle must not clean a live entry");
+    assert.strictEqual(
+      harness.api.pendingPermissions.length,
+      1,
+      "unknown lifecycle must not clean a live entry"
+    );
 
     harness.ctx.doNotDisturb = true;
     harness.ctx.isAgentEnabled = () => false;
@@ -658,15 +711,24 @@ describe("opencode-family lifecycle route → real runtime", () => {
     assert.deepStrictEqual(lifecycleResult.recorder, []);
     assert.strictEqual(harness.api.pendingPermissions.length, 0);
     assert.strictEqual(entry.bubble.hidden, true);
-    assert.strictEqual(harness.calls.updateSession.length, 1, "lifecycle must not publish another PermissionRequest");
+    assert.strictEqual(
+      harness.calls.updateSession.length,
+      1,
+      "lifecycle must not publish another PermissionRequest"
+    );
     assert.strictEqual(harness.calls.showPermissionBubble.length, 1);
     assert.deepStrictEqual(harness.calls.replyOpencodeFamilyPermission, []);
     assert.deepStrictEqual(harness.calls.maybeStartRemoteApproval, []);
-    assert.deepStrictEqual(harness.resolved.map(({ meta }) => meta), [{
-      reason: "resolved-externally",
-      hasPendingForSession: false,
-      behavior: "no-decision",
-    }]);
+    assert.deepStrictEqual(
+      harness.resolved.map(({ meta }) => meta),
+      [
+        {
+          reason: "resolved-externally",
+          hasPendingForSession: false,
+          behavior: "no-decision",
+        },
+      ]
+    );
     assertSecretAbsentFromLifecycleLogs(harness, "token_route");
     harness.api.cleanup();
   });
@@ -701,9 +763,21 @@ describe("opencode-family lifecycle route → real runtime", () => {
       bridge_url: "http://127.0.0.1:43210",
       bridge_token: "token_duplicates",
     };
-    await postPermission(harness.ctx, { agent_id: "opencode", session_id: "opencode:ses-duplicates", ...common });
-    await postPermission(harness.ctx, { agent_id: "opencode", session_id: "opencode:ses-duplicates", ...common });
-    await postPermission(harness.ctx, { agent_id: "mimocode", session_id: "mimocode:ses-duplicates", ...common });
+    await postPermission(harness.ctx, {
+      agent_id: "opencode",
+      session_id: "opencode:ses-duplicates",
+      ...common,
+    });
+    await postPermission(harness.ctx, {
+      agent_id: "opencode",
+      session_id: "opencode:ses-duplicates",
+      ...common,
+    });
+    await postPermission(harness.ctx, {
+      agent_id: "mimocode",
+      session_id: "mimocode:ses-duplicates",
+      ...common,
+    });
     assert.strictEqual(harness.api.pendingPermissions.length, 3);
 
     await postPermission(harness.ctx, {
@@ -714,7 +788,11 @@ describe("opencode-family lifecycle route → real runtime", () => {
       lifecycle_bridge_url: "http://127.0.0.1:43210",
       lifecycle_bridge_token: "wrong_token",
     });
-    assert.strictEqual(harness.api.pendingPermissions.length, 3, "wrong generation token cannot clean anything");
+    assert.strictEqual(
+      harness.api.pendingPermissions.length,
+      3,
+      "wrong generation token cannot clean anything"
+    );
 
     const opencodeCompletion = {
       agent_id: "opencode",
@@ -729,7 +807,11 @@ describe("opencode-family lifecycle route → real runtime", () => {
     assert.strictEqual(harness.api.pendingPermissions[0].agentId, "mimocode");
 
     await postPermission(harness.ctx, opencodeCompletion);
-    assert.strictEqual(harness.api.pendingPermissions.length, 1, "duplicate lifecycle is idempotent");
+    assert.strictEqual(
+      harness.api.pendingPermissions.length,
+      1,
+      "duplicate lifecycle is idempotent"
+    );
 
     await postPermission(harness.ctx, {
       ...opencodeCompletion,

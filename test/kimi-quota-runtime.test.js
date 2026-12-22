@@ -13,10 +13,12 @@ function response(remaining = "90") {
     kind: "success",
     value: {
       usage: { remaining, limit: "100", resetTime: "2026-08-21T01:20:19.901916Z" },
-      limits: [{
-        window: { duration: 300, timeUnit: "TIME_UNIT_MINUTE" },
-        detail: { remaining, limit: "100", resetTime: "2026-08-14T16:20:19.901916Z" },
-      }],
+      limits: [
+        {
+          window: { duration: 300, timeUnit: "TIME_UNIT_MINUTE" },
+          detail: { remaining, limit: "100", resetTime: "2026-08-14T16:20:19.901916Z" },
+        },
+      ],
     },
   };
 }
@@ -32,19 +34,25 @@ function harness(options = {}) {
   let clears = 0;
   let nextId = credential && credential.credentialId === ID_A ? ID_B : ID_A;
   const credentialStore = {
-    inspectMetadata: () => credential
-      ? { configured: true, credentialId: credential.credentialId }
-      : { configured: false },
-    inspect: () => credential
-      ? { configured: true, decryptable: true, credentialId: credential.credentialId }
-      : { configured: false, decryptable: false },
+    inspectMetadata: () =>
+      credential
+        ? { configured: true, credentialId: credential.credentialId }
+        : { configured: false },
+    inspect: () =>
+      credential
+        ? { configured: true, decryptable: true, credentialId: credential.credentialId }
+        : { configured: false, decryptable: false },
     load: () => credential && { ...credential },
     save: (apiKey) => {
       const replaced = Boolean(credential);
       credential = { apiKey, credentialId: nextId };
       return { credentialId: nextId, replaced };
     },
-    forget: () => { const had = Boolean(credential); credential = null; return had; },
+    forget: () => {
+      const had = Boolean(credential);
+      credential = null;
+      return had;
+    },
   };
   const bindingStore = {
     read: () => ({ ...binding }),
@@ -80,10 +88,18 @@ function harness(options = {}) {
   return {
     runtime,
     commits,
-    get clears() { return clears; },
-    get credential() { return credential; },
-    get binding() { return binding; },
-    setSettings(next) { settings = { ...settings, ...next }; },
+    get clears() {
+      return clears;
+    },
+    get credential() {
+      return credential;
+    },
+    get binding() {
+      return binding;
+    },
+    setSettings(next) {
+      settings = { ...settings, ...next };
+    },
   };
 }
 
@@ -140,7 +156,10 @@ test("startup reconciles by opaque credential identity without decrypting the ke
     },
     bindingStore: {
       read: () => ({ ...binding }),
-      write: (value) => { binding = { ...value }; return binding; },
+      write: (value) => {
+        binding = { ...value };
+        return binding;
+      },
     },
     client: { fetchUsage: async () => response() },
     getSettingsSnapshot: () => ({
@@ -164,7 +183,12 @@ test("response commit rechecks the canonical enabled gate", async () => {
     enabled: true,
     credential: { apiKey: "sk-old", credentialId: ID_A },
     binding: { version: 1, lastQuotaCredentialId: ID_A, lastQuotaCapturedAt: 100 },
-    client: { fetchUsage: () => new Promise((resolve) => { resolveFetch = resolve; }) },
+    client: {
+      fetchUsage: () =>
+        new Promise((resolve) => {
+          resolveFetch = resolve;
+        }),
+    },
   });
   const pending = h.runtime.refresh();
   await new Promise((resolve) => setImmediate(resolve));

@@ -17,10 +17,13 @@ function writeThemeZip(dir, folder) {
     version: "1.0.0",
     states: { idle: ["idle.svg"], working: ["idle.svg"], thinking: ["idle.svg"] },
   });
-  fs.writeFileSync(zipPath, buildZip([
-    { name: `${folder}/theme.json`, data: themeJson },
-    { name: `${folder}/assets/idle.svg`, data: "<svg xmlns=\"http://www.w3.org/2000/svg\"/>" },
-  ]));
+  fs.writeFileSync(
+    zipPath,
+    buildZip([
+      { name: `${folder}/theme.json`, data: themeJson },
+      { name: `${folder}/assets/idle.svg`, data: '<svg xmlns="http://www.w3.org/2000/svg"/>' },
+    ])
+  );
   return zipPath;
 }
 
@@ -31,7 +34,10 @@ describe("user theme import keeps official theme ids reserved", () => {
       try {
         const userThemesDir = path.join(tmp, "themes");
         const zipPath = writeThemeZip(tmp, id);
-        assert.throws(() => importUserThemeZip(zipPath, { userThemesDir }), new RegExp(`theme id "${id}" is reserved`));
+        assert.throws(
+          () => importUserThemeZip(zipPath, { userThemesDir }),
+          new RegExp(`theme id "${id}" is reserved`)
+        );
         assert.strictEqual(fs.existsSync(path.join(userThemesDir, id)), false);
       } finally {
         fs.rmSync(tmp, { recursive: true, force: true });

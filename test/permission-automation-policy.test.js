@@ -19,12 +19,20 @@ function evaluate(mode, interaction) {
 describe("native question protocol capability", () => {
   it("grants only explicit family question ingress and never approval automation", () => {
     for (const agentId of ["opencode", "mimocode"]) {
-      const native = classifyPermissionInteraction({ agentId, eventKind: "question", toolName: "AskUserQuestion" });
+      const native = classifyPermissionInteraction({
+        agentId,
+        eventKind: "question",
+        toolName: "AskUserQuestion",
+      });
       assert.strictEqual(native.capabilities.answerQuestions, true);
       assert.strictEqual(native.capabilities.allowDeny, false);
       assert.strictEqual(native.automationEligibility.autoTools, false);
       assert.strictEqual(native.automationEligibility.unattended, false);
-      const permission = classifyPermissionInteraction({ agentId, eventKind: "permission", toolName: "AskUserQuestion" });
+      const permission = classifyPermissionInteraction({
+        agentId,
+        eventKind: "permission",
+        toolName: "AskUserQuestion",
+      });
       assert.strictEqual(permission.capabilities.answerQuestions, false);
     }
   });
@@ -106,12 +114,7 @@ describe("permission automation interaction classifier", () => {
   });
 
   it("never lets a reviewed decision alias fall through as an ordinary tool approval", () => {
-    const aliases = [
-      "askuserquestion",
-      "AskUserQuestionTool",
-      "exitplanmode",
-      "ExitPlanModeTool",
-    ];
+    const aliases = ["askuserquestion", "AskUserQuestionTool", "exitplanmode", "ExitPlanModeTool"];
     for (const agentId of [
       "claude-code",
       "codebuddy",
@@ -161,7 +164,11 @@ describe("permission automation interaction classifier", () => {
           toolName,
         });
         assert.strictEqual(interaction.intent, testCase.intent, `${testCase.agentId}:${toolName}`);
-        assert.strictEqual(interaction.capabilities.allowDeny, true, `${testCase.agentId}:${toolName}`);
+        assert.strictEqual(
+          interaction.capabilities.allowDeny,
+          true,
+          `${testCase.agentId}:${toolName}`
+        );
         assert.strictEqual(
           evaluate(PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, interaction),
           testCase.autoToolsAction,
@@ -216,23 +223,28 @@ describe("permission automation interaction classifier", () => {
   });
 
   it("never gives Claude plan-review capabilities to a tool-name collision", () => {
-    for (const agentId of [
-      "codex",
-      "qwen-code",
-      "copilot-cli",
-      "hermes",
-      "opencode",
-      "zcode",
-    ]) {
+    for (const agentId of ["codex", "qwen-code", "copilot-cli", "hermes", "opencode", "zcode"]) {
       for (const toolName of ["ExitPlanMode", "exitplanmode", "ExitPlanModeTool"]) {
         const interaction = classifyPermissionInteraction({
           agentId,
           toolName,
         });
-        assert.strictEqual(interaction.intent, INTERACTION_INTENT.UNKNOWN, `${agentId}:${toolName}`);
+        assert.strictEqual(
+          interaction.intent,
+          INTERACTION_INTENT.UNKNOWN,
+          `${agentId}:${toolName}`
+        );
         assert.strictEqual(interaction.capabilities.planFeedback, false, `${agentId}:${toolName}`);
-        assert.strictEqual(interaction.automationEligibility.autoTools, false, `${agentId}:${toolName}`);
-        assert.strictEqual(interaction.automationEligibility.unattended, false, `${agentId}:${toolName}`);
+        assert.strictEqual(
+          interaction.automationEligibility.autoTools,
+          false,
+          `${agentId}:${toolName}`
+        );
+        assert.strictEqual(
+          interaction.automationEligibility.unattended,
+          false,
+          `${agentId}:${toolName}`
+        );
       }
     }
   });
@@ -261,7 +273,10 @@ describe("permission automation interaction classifier", () => {
     );
     assert.strictEqual(interaction.capabilities.allowDeny, true);
     assert.strictEqual(interaction.capabilities.nativeFallback, true);
-    for (const mode of [PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, PERMISSION_AUTOMATION_MODE.UNATTENDED]) {
+    for (const mode of [
+      PERMISSION_AUTOMATION_MODE.AUTO_TOOLS,
+      PERMISSION_AUTOMATION_MODE.UNATTENDED,
+    ]) {
       assert.strictEqual(
         evaluatePermissionAutomation({ mode, interaction }),
         AUTOMATION_ACTION.DEFER
@@ -282,7 +297,10 @@ describe("permission automation interaction classifier", () => {
       { ...interaction.automationEligibility },
       { autoTools: false, unattended: false }
     );
-    for (const mode of [PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, PERMISSION_AUTOMATION_MODE.UNATTENDED]) {
+    for (const mode of [
+      PERMISSION_AUTOMATION_MODE.AUTO_TOOLS,
+      PERMISSION_AUTOMATION_MODE.UNATTENDED,
+    ]) {
       assert.strictEqual(
         evaluatePermissionAutomation({ mode, interaction }),
         AUTOMATION_ACTION.DEFER
@@ -306,7 +324,10 @@ describe("permission automation interaction classifier", () => {
       { ...interaction.automationEligibility },
       { autoTools: false, unattended: false }
     );
-    for (const mode of [PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, PERMISSION_AUTOMATION_MODE.UNATTENDED]) {
+    for (const mode of [
+      PERMISSION_AUTOMATION_MODE.AUTO_TOOLS,
+      PERMISSION_AUTOMATION_MODE.UNATTENDED,
+    ]) {
       assert.strictEqual(
         evaluatePermissionAutomation({ mode, interaction }),
         AUTOMATION_ACTION.DEFER
@@ -326,7 +347,10 @@ describe("permission automation interaction classifier", () => {
       { ...interaction.automationEligibility },
       { autoTools: false, unattended: false }
     );
-    for (const mode of [PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, PERMISSION_AUTOMATION_MODE.UNATTENDED]) {
+    for (const mode of [
+      PERMISSION_AUTOMATION_MODE.AUTO_TOOLS,
+      PERMISSION_AUTOMATION_MODE.UNATTENDED,
+    ]) {
       assert.strictEqual(evaluate(mode, interaction), AUTOMATION_ACTION.DEFER, mode);
     }
     const question = classifyPermissionInteraction({
@@ -335,7 +359,10 @@ describe("permission automation interaction classifier", () => {
     });
     assert.strictEqual(question.intent, INTERACTION_INTENT.HUMAN_QUESTION);
     assert.strictEqual(question.capabilities.answerQuestions, false);
-    assert.strictEqual(evaluate(PERMISSION_AUTOMATION_MODE.UNATTENDED, question), AUTOMATION_ACTION.DEFER);
+    assert.strictEqual(
+      evaluate(PERMISSION_AUTOMATION_MODE.UNATTENDED, question),
+      AUTOMATION_ACTION.DEFER
+    );
   });
 
   it("defaults unknown agents to unknown with no automation eligibility", () => {
@@ -400,7 +427,7 @@ describe("permission automation interaction classifier", () => {
           mode: PERMISSION_AUTOMATION_MODE.AUTO_TOOLS,
           interaction,
         }),
-          AUTOMATION_ACTION.DEFER
+        AUTOMATION_ACTION.DEFER
       );
       assert.strictEqual(interaction.automationEligibility.unattended, true);
       assert.strictEqual(interaction.capabilities.allowDeny, true);
@@ -480,9 +507,18 @@ describe("evaluatePermissionAutomation", () => {
     // interaction may ever be automated for it.
     for (const toolName of ["Bash", "AskUserQuestion", "ExitPlanMode"]) {
       const interaction = classifyPermissionInteraction({ agentId: "grok-build", toolName });
-      assert.strictEqual(evaluate(PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, interaction), AUTOMATION_ACTION.DEFER);
-      assert.strictEqual(evaluate(PERMISSION_AUTOMATION_MODE.UNATTENDED, interaction), AUTOMATION_ACTION.DEFER);
-      assert.strictEqual(evaluate(PERMISSION_AUTOMATION_MODE.OFF, interaction), AUTOMATION_ACTION.DEFER);
+      assert.strictEqual(
+        evaluate(PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, interaction),
+        AUTOMATION_ACTION.DEFER
+      );
+      assert.strictEqual(
+        evaluate(PERMISSION_AUTOMATION_MODE.UNATTENDED, interaction),
+        AUTOMATION_ACTION.DEFER
+      );
+      assert.strictEqual(
+        evaluate(PERMISSION_AUTOMATION_MODE.OFF, interaction),
+        AUTOMATION_ACTION.DEFER
+      );
     }
   });
 
@@ -518,7 +554,10 @@ describe("evaluatePermissionAutomation", () => {
 
   it("fails safe for invalid mode, missing interaction, and malformed capabilities", () => {
     assert.strictEqual(evaluate("future", claudeTool), AUTOMATION_ACTION.DEFER);
-    assert.strictEqual(evaluate(PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, null), AUTOMATION_ACTION.DEFER);
+    assert.strictEqual(
+      evaluate(PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, null),
+      AUTOMATION_ACTION.DEFER
+    );
     assert.strictEqual(
       evaluate(PERMISSION_AUTOMATION_MODE.UNATTENDED, {
         ...claudeTool,
@@ -531,7 +570,10 @@ describe("evaluatePermissionAutomation", () => {
 
   it("auto-tools handles CodeBuddy tools but defers CodeBuddy decisions", () => {
     const tool = classifyPermissionInteraction({ agentId: "codebuddy", toolName: "Bash" });
-    const question = classifyPermissionInteraction({ agentId: "codebuddy", toolName: "AskUserQuestion" });
+    const question = classifyPermissionInteraction({
+      agentId: "codebuddy",
+      toolName: "AskUserQuestion",
+    });
     assert.strictEqual(
       evaluate(PERMISSION_AUTOMATION_MODE.AUTO_TOOLS, tool),
       AUTOMATION_ACTION.AUTO_ALLOW

@@ -68,10 +68,14 @@ function createMeetingModeController(options = {}) {
       enabledDnd = !isDnd();
       try {
         if (enabledDnd) enableDnd();
-      } catch (err) { log(`meeting mode enableDnd failed: ${err}`); }
+      } catch (err) {
+        log(`meeting mode enableDnd failed: ${err}`);
+      }
       try {
         if (hidPet) hidePet();
-      } catch (err) { log(`meeting mode hidePet failed: ${err}`); }
+      } catch (err) {
+        log(`meeting mode hidePet failed: ${err}`);
+      }
       log(`meeting mode on: ${mins} min (hidPet=${hidPet} enabledDnd=${enabledDnd})`);
     } else {
       log(`meeting mode extended: ${mins} min`);
@@ -95,10 +99,14 @@ function createMeetingModeController(options = {}) {
       // DND first, so the wake animation starts while the pet comes back.
       try {
         if (restoreDnd && isDnd()) disableDnd();
-      } catch (err) { log(`meeting mode disableDnd failed: ${err}`); }
+      } catch (err) {
+        log(`meeting mode disableDnd failed: ${err}`);
+      }
       try {
         if (restorePet && isPetHidden()) showPet();
-      } catch (err) { log(`meeting mode showPet failed: ${err}`); }
+      } catch (err) {
+        log(`meeting mode showPet failed: ${err}`);
+      }
     } finally {
       ending = false;
     }

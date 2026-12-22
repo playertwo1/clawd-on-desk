@@ -38,13 +38,22 @@ function createHarness({ dragLocked = false, includeReleaseEntry = true } = {}) 
     hide: () => calls.push("owner.hide"),
   };
   const fakeElectron = {
-    app: { quit: () => {}, setActivationPolicy: () => {}, dock: { show: () => {}, hide: () => {} } },
+    app: {
+      quit: () => {},
+      setActivationPolicy: () => {},
+      dock: { show: () => {}, hide: () => {} },
+    },
     BrowserWindow: function BrowserWindow() {},
     Menu: { buildFromTemplate: (template) => ({ template }) },
     Tray: function Tray() {},
     nativeImage: {
       createFromPath() {
-        return { resize() { return this; }, setTemplateImage() {} };
+        return {
+          resize() {
+            return this;
+          },
+          setTemplateImage() {},
+        };
       },
     },
     screen: { getCursorScreenPoint: () => ({ x: 12, y: 34 }) },
@@ -63,7 +72,9 @@ function createHarness({ dragLocked = false, includeReleaseEntry = true } = {}) 
     contextMenuOwner: owner,
     petHidden: false,
     reapplyMacVisibility: () => calls.push("reapplyMacVisibility"),
-    get dragLocked() { return dragLocked; },
+    get dragLocked() {
+      return dragLocked;
+    },
   };
   if (includeReleaseEntry) {
     ctx.releaseStrandedDragLock = () => {
@@ -74,13 +85,19 @@ function createHarness({ dragLocked = false, includeReleaseEntry = true } = {}) 
   const menu = initMenu(ctx);
   let closeCallback = null;
   const fakeMenu = {
-    popup: (opts) => { closeCallback = opts.callback; },
+    popup: (opts) => {
+      closeCallback = opts.callback;
+    },
   };
 
   return {
     calls,
-    get releaseAttempts() { return releaseAttempts; },
-    get menuOpen() { return ctx.menuOpen; },
+    get releaseAttempts() {
+      return releaseAttempts;
+    },
+    get menuOpen() {
+      return ctx.menuOpen;
+    },
     popup() {
       menu.popupMenuAt(fakeMenu);
       assert.ok(closeCallback, "popup must capture the close callback");
@@ -91,9 +108,10 @@ function createHarness({ dragLocked = false, includeReleaseEntry = true } = {}) 
 
 // Linux hides the menu owner a moment after close; other platforms hide it
 // synchronously, so only Linux has to wait.
-const ownerHideDelay = () => (process.platform === "linux"
-  ? new Promise((resolve) => setTimeout(resolve, 560))
-  : Promise.resolve());
+const ownerHideDelay = () =>
+  process.platform === "linux"
+    ? new Promise((resolve) => setTimeout(resolve, 560))
+    : Promise.resolve();
 
 describe("context menu close releases a stranded drag lock (#1260)", () => {
   it("releases the lock through the shared recovery when the menu closes with the lock held", async () => {

@@ -90,8 +90,12 @@ describe("pet accessory layout", () => {
     const reflected = computeDynamicAccessoryLayout(input);
     const normalized = computeDynamicAccessoryLayout({ ...input, normalizeReflection: "x" });
 
-    assert.ok(reflected.matrix.a * reflected.matrix.d - reflected.matrix.b * reflected.matrix.c < 0);
-    assert.ok(normalized.matrix.a * normalized.matrix.d - normalized.matrix.b * normalized.matrix.c > 0);
+    assert.ok(
+      reflected.matrix.a * reflected.matrix.d - reflected.matrix.b * reflected.matrix.c < 0
+    );
+    assert.ok(
+      normalized.matrix.a * normalized.matrix.d - normalized.matrix.b * normalized.matrix.c > 0
+    );
     assert.deepStrictEqual(normalized.bounds, reflected.bounds);
     assert.deepStrictEqual(
       {
@@ -114,23 +118,38 @@ describe("pet accessory layout", () => {
       stageSize: { width: 200, height: 200 },
     };
 
-    assert.strictEqual(computeStaticAccessoryLayout({ ...base, frame: { ...base.frame, width: Infinity } }), null);
-    assert.strictEqual(computeStaticAccessoryLayout({ ...base, accessory: { ...ACCESSORY, aspect: 0 } }), null);
-    assert.strictEqual(computeStaticAccessoryLayout({ ...base, mediaBox: { ...base.mediaBox, width: 0 } }), null);
-    assert.strictEqual(computeDynamicAccessoryLayout({
-      mediaOffset: { x: 0, y: 0 },
-      matrix: { a: 1000, b: 0, c: 0, d: 1000, e: 0, f: 0 },
-      frame: base.frame,
-      accessory: ACCESSORY,
-      stageSize: base.stageSize,
-    }), null);
-    assert.strictEqual(computeDynamicAccessoryLayout({
-      mediaOffset: { x: 0, y: 0 },
-      matrix: { a: 0, b: 0, c: 0, d: 0, e: 20, f: 20 },
-      frame: base.frame,
-      accessory: ACCESSORY,
-      stageSize: base.stageSize,
-    }), null);
+    assert.strictEqual(
+      computeStaticAccessoryLayout({ ...base, frame: { ...base.frame, width: Infinity } }),
+      null
+    );
+    assert.strictEqual(
+      computeStaticAccessoryLayout({ ...base, accessory: { ...ACCESSORY, aspect: 0 } }),
+      null
+    );
+    assert.strictEqual(
+      computeStaticAccessoryLayout({ ...base, mediaBox: { ...base.mediaBox, width: 0 } }),
+      null
+    );
+    assert.strictEqual(
+      computeDynamicAccessoryLayout({
+        mediaOffset: { x: 0, y: 0 },
+        matrix: { a: 1000, b: 0, c: 0, d: 1000, e: 0, f: 0 },
+        frame: base.frame,
+        accessory: ACCESSORY,
+        stageSize: base.stageSize,
+      }),
+      null
+    );
+    assert.strictEqual(
+      computeDynamicAccessoryLayout({
+        mediaOffset: { x: 0, y: 0 },
+        matrix: { a: 0, b: 0, c: 0, d: 0, e: 20, f: 20 },
+        frame: base.frame,
+        accessory: ACCESSORY,
+        stageSize: base.stageSize,
+      }),
+      null
+    );
   });
 
   it("compares only finite layout geometry with an epsilon", () => {

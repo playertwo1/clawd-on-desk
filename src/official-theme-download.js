@@ -77,7 +77,10 @@ function createNonce() {
 }
 
 function requiredSpaceBytes(entry) {
-  const headroom = Math.max(SPACE_HEADROOM_FLOOR_BYTES, Math.ceil(entry.archive.bytes * SPACE_HEADROOM_RATIO));
+  const headroom = Math.max(
+    SPACE_HEADROOM_FLOOR_BYTES,
+    Math.ceil(entry.archive.bytes * SPACE_HEADROOM_RATIO)
+  );
   return entry.archive.bytes + entry.archive.unpackedBytes + headroom;
 }
 
@@ -103,7 +106,7 @@ function assertEnoughSpace({ entry, dir, statfs }) {
   if (available < required) {
     throw downloadError(
       DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_SPACE,
-      `not enough free space: need ~${required} bytes, have ${available}`,
+      `not enough free space: need ~${required} bytes, have ${available}`
     );
   }
   return required;
@@ -166,21 +169,36 @@ function downloadArchive(options = {}) {
 
   return new Promise((resolve, reject) => {
     if (!entry || !entry.archive || !entry.id || !entry.version) {
-      reject(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, "downloadArchive requires a catalog entry"));
+      reject(
+        downloadError(
+          DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+          "downloadArchive requires a catalog entry"
+        )
+      );
       return;
     }
     if (!isSafeNonce(nonce)) {
-      reject(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, "downloadArchive requires a safe nonce"));
+      reject(
+        downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, "downloadArchive requires a safe nonce")
+      );
       return;
     }
     const initial = validateArchiveUrl(entry.archive.url, { id: entry.id, version: entry.version });
     if (!initial.ok) {
-      reject(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `invalid archive URL: ${initial.errors.join("; ")}`));
+      reject(
+        downloadError(
+          DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+          `invalid archive URL: ${initial.errors.join("; ")}`
+        )
+      );
       return;
     }
 
     const dirs = officialThemeDirs(userDataDir, path);
-    const partPath = path.join(dirs.downloads, officialArtifactName(entry.id, entry.version, nonce, ".part"));
+    const partPath = path.join(
+      dirs.downloads,
+      officialArtifactName(entry.id, entry.version, nonce, ".part")
+    );
 
     let settled = false;
     let stallTimer = null;
@@ -220,13 +238,24 @@ function downloadArchive(options = {}) {
       req = null;
       response = null;
       out = null;
-      try { if (res && typeof res.removeAllListeners === "function") res.removeAllListeners(); } catch {}
-      try { if (res && typeof res.destroy === "function") res.destroy(); } catch {}
-      try { if (request && typeof request.removeAllListeners === "function") request.removeAllListeners(); } catch {}
-      try { if (request && typeof request.abort === "function") request.abort(); } catch {}
+      try {
+        if (res && typeof res.removeAllListeners === "function") res.removeAllListeners();
+      } catch {}
+      try {
+        if (res && typeof res.destroy === "function") res.destroy();
+      } catch {}
+      try {
+        if (request && typeof request.removeAllListeners === "function")
+          request.removeAllListeners();
+      } catch {}
+      try {
+        if (request && typeof request.abort === "function") request.abort();
+      } catch {}
       void (async () => {
         await waitForStreamClose(stream, outClosed || !stream);
-        try { fs.rmSync(partPath, { force: true }); } catch {}
+        try {
+          fs.rmSync(partPath, { force: true });
+        } catch {}
         reject(err);
       })();
     };
@@ -243,14 +272,15 @@ function downloadArchive(options = {}) {
       resolve(payload);
     };
 
-    const buildRequest = typeof requestImpl === "function"
-      ? requestImpl
-      : (requestOptions) => {
-          if (!net || typeof net.request !== "function") {
-            throw new Error("official theme download requires a network client");
-          }
-          return net.request(requestOptions);
-        };
+    const buildRequest =
+      typeof requestImpl === "function"
+        ? requestImpl
+        : (requestOptions) => {
+            if (!net || typeof net.request !== "function") {
+              throw new Error("official theme download requires a network client");
+            }
+            return net.request(requestOptions);
+          };
 
     const emitProgress = () => {
       if (typeof onProgress !== "function") return;
@@ -272,14 +302,20 @@ function downloadArchive(options = {}) {
       if (!(stallTimeoutMs > 0)) return;
       stallTimer = setTimeoutFn(() => {
         stallTimer = null;
-        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_STALLED, "download stalled: no bytes received"));
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_STALLED,
+            "download stalled: no bytes received"
+          )
+        );
       }, stallTimeoutMs);
     };
 
     const failWrite = (err) => {
-      const code = err && (err.code === "ENOSPC" || err.code === "EDQUOT")
-        ? DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL
-        : DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED;
+      const code =
+        err && (err.code === "ENOSPC" || err.code === "EDQUOT")
+          ? DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL
+          : DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED;
       fail(downloadError(code, `download write failed: ${err && err.message}`));
     };
 
@@ -288,7 +324,8 @@ function downloadArchive(options = {}) {
         fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED, "download cancelled"));
         return;
       }
-      signalHandler = () => fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED, "download cancelled"));
+      signalHandler = () =>
+        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED, "download cancelled"));
       signal.addEventListener("abort", signalHandler, { once: true });
     }
 
@@ -298,14 +335,26 @@ function downloadArchive(options = {}) {
       assertEnoughSpace({ entry, dir: dirs.downloads, statfs });
       out = fs.createWriteStream(partPath, { flags: "wx" });
       out.on("error", failWrite);
-      out.on("close", () => { outClosed = true; });
+      out.on("close", () => {
+        outClosed = true;
+      });
     } catch (err) {
       if (err && err.code && knownCodes.has(err.code)) {
         fail(err);
       } else if (err && (err.code === "ENOSPC" || err.code === "EDQUOT")) {
-        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL, `download could not start: ${err.message}`));
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL,
+            `download could not start: ${err.message}`
+          )
+        );
       } else {
-        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `download could not start: ${err && err.message}`));
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+            `download could not start: ${err && err.message}`
+          )
+        );
       }
       return;
     }
@@ -313,11 +362,18 @@ function downloadArchive(options = {}) {
     try {
       req = buildRequest(buildRequestOptions(entry.archive.url));
     } catch (err) {
-      fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `download request failed: ${err && err.message}`));
+      fail(
+        downloadError(
+          DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+          `download request failed: ${err && err.message}`
+        )
+      );
       return;
     }
     if (!req || typeof req.on !== "function") {
-      fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, "network client returned no request"));
+      fail(
+        downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, "network client returned no request")
+      );
       return;
     }
 
@@ -325,7 +381,12 @@ function downloadArchive(options = {}) {
       // Manual mode cancels unless followRedirect() runs synchronously here.
       if (settled) return;
       if (redirects >= LIMITS.maxRedirects) {
-        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `too many redirects (>${LIMITS.maxRedirects})`));
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+            `too many redirects (>${LIMITS.maxRedirects})`
+          )
+        );
         return;
       }
       const result = validateRedirectUrl(redirectUrl);
@@ -339,14 +400,20 @@ function downloadArchive(options = {}) {
         if (typeof req.followRedirect === "function") req.followRedirect();
         else throw new Error("request cannot follow redirect");
       } catch (err) {
-        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `followRedirect failed: ${err && err.message}`));
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+            `followRedirect failed: ${err && err.message}`
+          )
+        );
       }
     });
 
     req.on("error", (err) => {
-      const code = err && (err.code === "ENOSPC" || err.code === "EDQUOT")
-        ? DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL
-        : DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED;
+      const code =
+        err && (err.code === "ENOSPC" || err.code === "EDQUOT")
+          ? DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL
+          : DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED;
       fail(downloadError(code, `download request error: ${err && err.message}`));
     });
 
@@ -355,8 +422,15 @@ function downloadArchive(options = {}) {
       response = res;
       const statusCode = res && res.statusCode;
       if (statusCode !== 200) {
-        try { if (typeof res.resume === "function") res.resume(); } catch {}
-        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `download returned HTTP ${statusCode}`));
+        try {
+          if (typeof res.resume === "function") res.resume();
+        } catch {}
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+            `download returned HTTP ${statusCode}`
+          )
+        );
         return;
       }
       const headers = (res && res.headers) || {};
@@ -366,13 +440,27 @@ function downloadArchive(options = {}) {
       const parsed = Number(rawLength);
       if (Number.isFinite(parsed) && parsed >= 0) headerBytes = parsed;
 
-      res.on("error", (err) => fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED, `download response error: ${err && err.message}`)));
-      res.on("aborted", () => fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED, "download aborted by server")));
+      res.on("error", (err) =>
+        fail(
+          downloadError(
+            DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+            `download response error: ${err && err.message}`
+          )
+        )
+      );
+      res.on("aborted", () =>
+        fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED, "download aborted by server"))
+      );
       res.on("data", (chunk) => {
         if (settled || !out) return;
         received += chunk.length;
         if (received > entry.archive.bytes || received > LIMITS.archiveMaxBytes) {
-          fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY, "downloaded bytes exceed the catalog size"));
+          fail(
+            downloadError(
+              DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+              "downloaded bytes exceed the catalog size"
+            )
+          );
           return;
         }
         hash.update(chunk);
@@ -386,11 +474,15 @@ function downloadArchive(options = {}) {
           return;
         }
         if (!wrote) {
-          try { if (typeof res.pause === "function") res.pause(); } catch {}
+          try {
+            if (typeof res.pause === "function") res.pause();
+          } catch {}
           out.once("drain", () => {
             if (settled) return;
             armStallTimer();
-            try { if (typeof res.resume === "function") res.resume(); } catch {}
+            try {
+              if (typeof res.resume === "function") res.resume();
+            } catch {}
           });
         }
       });
@@ -400,11 +492,21 @@ function downloadArchive(options = {}) {
         const finalize = () => {
           if (settled) return;
           if (headerBytes !== null && headerBytes !== received) {
-            fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY, `content-length ${headerBytes} != received ${received}`));
+            fail(
+              downloadError(
+                DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+                `content-length ${headerBytes} != received ${received}`
+              )
+            );
             return;
           }
           if (received !== entry.archive.bytes) {
-            fail(downloadError(DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY, `received ${received} bytes, expected ${entry.archive.bytes}`));
+            fail(
+              downloadError(
+                DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+                `received ${received} bytes, expected ${entry.archive.bytes}`
+              )
+            );
             return;
           }
           const sha256 = hash.digest("hex");

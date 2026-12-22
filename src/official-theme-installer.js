@@ -64,7 +64,15 @@ function isPlainObject(value) {
 
 // ── Marker ──
 
-function buildMarker({ id, version, archiveSha256, sourceRepository, installedAt, category, author }) {
+function buildMarker({
+  id,
+  version,
+  archiveSha256,
+  sourceRepository,
+  installedAt,
+  category,
+  author,
+}) {
   return {
     schemaVersion: MARKER_SCHEMA_VERSION,
     managedBy: MARKER_MANAGED_BY,
@@ -90,12 +98,17 @@ function normalizeMarker(value) {
   if (value.kind !== MARKER_KIND) return null;
   if (typeof value.id !== "string" || !ID_PATTERN.test(value.id)) return null;
   if (typeof value.version !== "string" || !VERSION_PATTERN.test(value.version)) return null;
-  if (typeof value.archiveSha256 !== "string" || !SHA256_PATTERN.test(value.archiveSha256)) return null;
+  if (typeof value.archiveSha256 !== "string" || !SHA256_PATTERN.test(value.archiveSha256))
+    return null;
   // Ownership requires the exact distribution repository; a foreign or missing
   // source is not a managed official theme.
   if (value.sourceRepository !== OFFICIAL_SOURCE_REPOSITORY) return null;
   if (!isValidMarkerTimestamp(value.installedAt)) return null;
-  try { themeAttribution(value); } catch { return null; }
+  try {
+    themeAttribution(value);
+  } catch {
+    return null;
+  }
   return {
     schemaVersion: MARKER_SCHEMA_VERSION,
     managedBy: MARKER_MANAGED_BY,
@@ -138,15 +151,23 @@ function writeOfficialThemeMarker(themeDir, marker, deps = {}) {
   const fs = deps.fs || defaultFs;
   const path = deps.path || defaultPath;
   const normalized = normalizeMarker(marker);
-  if (!normalized) throw installError(INSTALL_ERROR_CODES.MARKER_INVALID, "refusing to write an invalid official theme marker");
+  if (!normalized)
+    throw installError(
+      INSTALL_ERROR_CODES.MARKER_INVALID,
+      "refusing to write an invalid official theme marker"
+    );
   const markerPath = path.join(themeDir, MARKER_FILENAME);
   const tmp = `${markerPath}.tmp-${process.pid}-${Date.now()}`;
   fs.writeFileSync(tmp, JSON.stringify(normalized, null, 2), "utf8");
   fs.renameSync(tmp, markerPath);
   const readback = readOfficialThemeMarker(themeDir, deps);
-  if (!readback || readback.id !== normalized.id || readback.version !== normalized.version
-    || readback.archiveSha256 !== normalized.archiveSha256
-    || readback.sourceRepository !== normalized.sourceRepository) {
+  if (
+    !readback ||
+    readback.id !== normalized.id ||
+    readback.version !== normalized.version ||
+    readback.archiveSha256 !== normalized.archiveSha256 ||
+    readback.sourceRepository !== normalized.sourceRepository
+  ) {
     throw installError(INSTALL_ERROR_CODES.MARKER_INVALID, "official theme marker readback failed");
   }
   return readback;
@@ -156,11 +177,13 @@ function markersMatch(a, b) {
   const left = normalizeMarker(a);
   const right = normalizeMarker(b);
   if (!left || !right) return false;
-  return left.id === right.id
-    && left.version === right.version
-    && left.archiveSha256 === right.archiveSha256
-    && left.sourceRepository === right.sourceRepository
-    && JSON.stringify(themeAttribution(left)) === JSON.stringify(themeAttribution(right));
+  return (
+    left.id === right.id &&
+    left.version === right.version &&
+    left.archiveSha256 === right.archiveSha256 &&
+    left.sourceRepository === right.sourceRepository &&
+    JSON.stringify(themeAttribution(left)) === JSON.stringify(themeAttribution(right))
+  );
 }
 
 // ── ZIP entry validation ──
@@ -217,24 +240,28 @@ function zipEntryHasZip64(entry) {
 }
 
 function isEncryptedEntry(entry) {
-  return !!(entry && ((entry.generalPurposeBitFlag || 0) & 0x1));
+  return !!(entry && (entry.generalPurposeBitFlag || 0) & 0x1);
 }
 
 // ── Streaming extraction ──
 
 function defaultOpenZip(partPath, yauzl) {
   return new Promise((resolve, reject) => {
-    yauzl.open(partPath, {
-      lazyEntries: true,
-      autoClose: true,
-      decodeStrings: true,
-      validateEntrySizes: true,
-      // Reject backslash separators instead of silently normalizing them.
-      strictFileNames: true,
-    }, (err, zipfile) => {
-      if (err) reject(err);
-      else resolve(zipfile);
-    });
+    yauzl.open(
+      partPath,
+      {
+        lazyEntries: true,
+        autoClose: true,
+        decodeStrings: true,
+        validateEntrySizes: true,
+        // Reject backslash separators instead of silently normalizing them.
+        strictFileNames: true,
+      },
+      (err, zipfile) => {
+        if (err) reject(err);
+        else resolve(zipfile);
+      }
+    );
   });
 }
 
@@ -261,8 +288,12 @@ function writeEntryToFile({ fs, stream, destPath, onBytes, onCreate }) {
     const fail = (err) => {
       if (settled) return;
       settled = true;
-      try { stream.destroy(); } catch {}
-      try { out.destroy(); } catch {}
+      try {
+        stream.destroy();
+      } catch {}
+      try {
+        out.destroy();
+      } catch {}
       reject(err);
     };
     let readEnded = false;
@@ -289,7 +320,11 @@ function writeEntryToFile({ fs, stream, destPath, onBytes, onCreate }) {
       }
       if (!out.write(chunk)) {
         stream.pause();
-        out.once("drain", () => { try { stream.resume(); } catch {} });
+        out.once("drain", () => {
+          try {
+            stream.resume();
+          } catch {}
+        });
       }
     });
     stream.on("end", () => {
@@ -335,8 +370,12 @@ async function extractArchiveToStaging(options = {}) {
     const write = activeWrite;
     activeRead = null;
     activeWrite = null;
-    try { if (read && typeof read.destroy === "function") read.destroy(); } catch {}
-    try { if (write && typeof write.destroy === "function") write.destroy(); } catch {}
+    try {
+      if (read && typeof read.destroy === "function") read.destroy();
+    } catch {}
+    try {
+      if (write && typeof write.destroy === "function") write.destroy();
+    } catch {}
   };
 
   // Abort must settle the extraction promise deterministically: close the zip,
@@ -344,7 +383,9 @@ async function extractArchiveToStaging(options = {}) {
   const onAbort = () => {
     if (aborted) return;
     aborted = true;
-    try { if (zipfile && typeof zipfile.close === "function") zipfile.close(); } catch {}
+    try {
+      if (zipfile && typeof zipfile.close === "function") zipfile.close();
+    } catch {}
     destroyActive();
     if (typeof innerFail === "function") {
       innerFail(installError(INSTALL_ERROR_CODES.CANCELLED, "extraction cancelled"));
@@ -352,7 +393,9 @@ async function extractArchiveToStaging(options = {}) {
   };
   if (signal) {
     if (signal.aborted) {
-      try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch {}
+      try {
+        fs.rmSync(stagingDir, { recursive: true, force: true });
+      } catch {}
       throw installError(INSTALL_ERROR_CODES.CANCELLED, "extraction cancelled");
     }
     signal.addEventListener("abort", onAbort, { once: true });
@@ -362,7 +405,10 @@ async function extractArchiveToStaging(options = {}) {
     try {
       zipfile = await openZip(partPath, yauzl);
     } catch (err) {
-      throw installError(INSTALL_ERROR_CODES.ZIP_INVALID, `zip could not be opened: ${err && err.message}`);
+      throw installError(
+        INSTALL_ERROR_CODES.ZIP_INVALID,
+        `zip could not be opened: ${err && err.message}`
+      );
     }
 
     if (aborted) throw installError(INSTALL_ERROR_CODES.CANCELLED, "extraction cancelled");
@@ -382,53 +428,89 @@ async function extractArchiveToStaging(options = {}) {
       const succeed = finish(resolve);
       const next = () => {
         if (settled || aborted) return;
-        try { zipfile.readEntry(); } catch (err) { fail(err); }
+        try {
+          zipfile.readEntry();
+        } catch (err) {
+          fail(err);
+        }
       };
 
-      zipfile.on("error", (err) => fail(installError(INSTALL_ERROR_CODES.ZIP_INVALID, `zip error: ${err && err.message}`)));
+      zipfile.on("error", (err) =>
+        fail(installError(INSTALL_ERROR_CODES.ZIP_INVALID, `zip error: ${err && err.message}`))
+      );
       zipfile.on("end", () => succeed());
       zipfile.on("entry", (entry) => {
         (async () => {
           if (settled || aborted) return;
           entryCount += 1;
           if (entryCount > limits.maxEntries) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_LIMIT, `archive exceeds ${limits.maxEntries} entries`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_LIMIT,
+              `archive exceeds ${limits.maxEntries} entries`
+            );
           }
           if (isEncryptedEntry(entry)) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENCRYPTED, "encrypted archive entries are not supported");
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENCRYPTED,
+              "encrypted archive entries are not supported"
+            );
           }
           if (zipEntryHasZip64(entry)) {
-            throw installError(INSTALL_ERROR_CODES.ZIP64_UNSUPPORTED, "ZIP64 entries are not supported");
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP64_UNSUPPORTED,
+              "ZIP64 entries are not supported"
+            );
           }
           const resolved = resolveArchiveEntryPath(entry.fileName, id);
           if (!resolved.ok) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_PATH, `invalid archive entry "${entry.fileName}": ${resolved.reason}`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_PATH,
+              `invalid archive entry "${entry.fileName}": ${resolved.reason}`
+            );
           }
           if (!resolved.isDirectoryEntry && resolved.relativePath === "") {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_PATH, `archive entry "${entry.fileName}" must be the top-level directory`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_PATH,
+              `archive entry "${entry.fileName}" must be the top-level directory`
+            );
           }
           const mode = decodeZipMode(entry.externalFileAttributes);
           if (mode === null || (mode & S_IFMT) === 0) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE, `archive entry "${entry.fileName}" has no explicit Unix file mode`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE,
+              `archive entry "${entry.fileName}" has no explicit Unix file mode`
+            );
           }
           const fileType = mode & S_IFMT;
           const expectDirectory = resolved.isDirectoryEntry;
           if (expectDirectory && fileType !== S_IFDIR) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE, `archive entry "${entry.fileName}" is marked as a directory but carries a non-directory mode`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE,
+              `archive entry "${entry.fileName}" is marked as a directory but carries a non-directory mode`
+            );
           }
           if (!expectDirectory && fileType !== S_IFREG) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE, `archive entry "${entry.fileName}" is not a regular file`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_TYPE,
+              `archive entry "${entry.fileName}" is not a regular file`
+            );
           }
           // Case-insensitive collisions on every platform: the official packs
           // are authored by us, and Windows would collide regardless.
           const collisionKey = resolved.relativePath.normalize("NFC").toLowerCase();
           if (seenPaths.has(collisionKey)) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_DUPLICATE, `duplicate or case-colliding archive entry "${entry.fileName}"`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_DUPLICATE,
+              `duplicate or case-colliding archive entry "${entry.fileName}"`
+            );
           }
           seenPaths.add(collisionKey);
 
           if (expectedRelPathUnsafe(resolved.relativePath)) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_PATH, `archive entry escapes staging: "${entry.fileName}"`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_PATH,
+              `archive entry escapes staging: "${entry.fileName}"`
+            );
           }
 
           if (resolved.isTopLevel && expectDirectory) {
@@ -438,7 +520,10 @@ async function extractArchiveToStaging(options = {}) {
           }
           const destPath = path.join(stagingDir, ...resolved.relativePath.split("/"));
           if (!isInside(stagingDir, destPath, path)) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_ENTRY_PATH, `archive entry escapes staging: "${entry.fileName}"`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_ENTRY_PATH,
+              `archive entry escapes staging: "${entry.fileName}"`
+            );
           }
 
           if (expectDirectory) {
@@ -448,19 +533,30 @@ async function extractArchiveToStaging(options = {}) {
           }
 
           if (!Number.isInteger(entry.uncompressedSize) || entry.uncompressedSize < 0) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_INVALID, `archive entry "${entry.fileName}" has no valid size`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_INVALID,
+              `archive entry "${entry.fileName}" has no valid size`
+            );
           }
           if (entry.uncompressedSize > limits.perEntryMaxBytes) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_LIMIT, `archive entry "${entry.fileName}" exceeds ${limits.perEntryMaxBytes} bytes`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_LIMIT,
+              `archive entry "${entry.fileName}" exceeds ${limits.perEntryMaxBytes} bytes`
+            );
           }
           if (totalUnpacked + entry.uncompressedSize > limits.totalMaxBytes) {
-            throw installError(INSTALL_ERROR_CODES.ZIP_LIMIT, `archive exceeds ${limits.totalMaxBytes} unpacked bytes`);
+            throw installError(
+              INSTALL_ERROR_CODES.ZIP_LIMIT,
+              `archive exceeds ${limits.totalMaxBytes} unpacked bytes`
+            );
           }
 
           fs.mkdirSync(path.dirname(destPath), { recursive: true });
           const stream = await openEntryStream(zipfile, entry);
           if (settled || aborted) {
-            try { if (typeof stream.destroy === "function") stream.destroy(); } catch {}
+            try {
+              if (typeof stream.destroy === "function") stream.destroy();
+            } catch {}
             return;
           }
           activeRead = stream;
@@ -468,11 +564,16 @@ async function extractArchiveToStaging(options = {}) {
             fs,
             stream,
             destPath,
-            onCreate: (writeStream) => { activeWrite = writeStream; },
+            onCreate: (writeStream) => {
+              activeWrite = writeStream;
+            },
             onBytes: (bytes) => {
               totalUnpacked += bytes;
               if (totalUnpacked > limits.totalMaxBytes) {
-                throw installError(INSTALL_ERROR_CODES.ZIP_LIMIT, `archive exceeds ${limits.totalMaxBytes} unpacked bytes`);
+                throw installError(
+                  INSTALL_ERROR_CODES.ZIP_LIMIT,
+                  `archive exceeds ${limits.totalMaxBytes} unpacked bytes`
+                );
               }
             },
           });
@@ -489,11 +590,15 @@ async function extractArchiveToStaging(options = {}) {
   } catch (err) {
     // Any extraction failure removes staging: no visible half-install may
     // survive, and the manager never has to reason about a partial tree.
-    try { fs.rmSync(stagingDir, { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(stagingDir, { recursive: true, force: true });
+    } catch {}
     throw err;
   } finally {
     if (signal) signal.removeEventListener("abort", onAbort);
-    try { if (zipfile && typeof zipfile.close === "function") zipfile.close(); } catch {}
+    try {
+      if (zipfile && typeof zipfile.close === "function") zipfile.close();
+    } catch {}
   }
 }
 
@@ -508,7 +613,10 @@ function isInside(rootDir, candidatePath, pathModule = defaultPath) {
   const root = pathModule.resolve(rootDir);
   const candidate = pathModule.resolve(candidatePath);
   const relative = pathModule.relative(root, candidate);
-  return relative === "" || (!!relative && !relative.startsWith("..") && !pathModule.isAbsolute(relative));
+  return (
+    relative === "" ||
+    (!!relative && !relative.startsWith("..") && !pathModule.isAbsolute(relative))
+  );
 }
 
 // ── Commit ──
@@ -519,12 +627,18 @@ function lstatDirectory(pathModule, fs, target) {
     stat = fs.lstatSync(target);
   } catch (err) {
     if (err && err.code === "ENOENT") {
-      throw installError(INSTALL_ERROR_CODES.COMMIT_FAILED, `staging directory does not exist: ${target}`);
+      throw installError(
+        INSTALL_ERROR_CODES.COMMIT_FAILED,
+        `staging directory does not exist: ${target}`
+      );
     }
     throw err;
   }
   if (stat.isSymbolicLink() || !stat.isDirectory()) {
-    throw installError(INSTALL_ERROR_CODES.COMMIT_FAILED, `refusing to use non-directory path ${target}`);
+    throw installError(
+      INSTALL_ERROR_CODES.COMMIT_FAILED,
+      `refusing to use non-directory path ${target}`
+    );
   }
   return stat;
 }
@@ -536,22 +650,38 @@ function commitStagedInstall(options = {}) {
   const fs = options.fs || defaultFs;
   const path = options.path || defaultPath;
   const {
-    stagingRoot, stagingDir, targetDir, themeCacheDir, id, marker,
-    validateStaging, validateTarget, now,
+    stagingRoot,
+    stagingDir,
+    targetDir,
+    themeCacheDir,
+    id,
+    marker,
+    validateStaging,
+    validateTarget,
   } = options;
 
   // Re-check the staging directory is the expected direct child and not a link.
   const stagingParent = path.resolve(path.dirname(stagingDir));
   if (stagingParent !== path.resolve(stagingRoot)) {
-    throw installError(INSTALL_ERROR_CODES.COMMIT_FAILED, "staging directory is not inside the manager staging root");
+    throw installError(
+      INSTALL_ERROR_CODES.COMMIT_FAILED,
+      "staging directory is not inside the manager staging root"
+    );
   }
   lstatDirectory(path, fs, stagingDir);
 
   // Target must not exist in any form (managed or not).
   let targetStat = null;
-  try { targetStat = fs.lstatSync(targetDir); } catch (err) { if (!err || err.code !== "ENOENT") throw err; }
+  try {
+    targetStat = fs.lstatSync(targetDir);
+  } catch (err) {
+    if (!err || err.code !== "ENOENT") throw err;
+  }
   if (targetStat) {
-    throw installError(INSTALL_ERROR_CODES.TARGET_CONFLICT, `theme directory already exists: ${targetDir}`);
+    throw installError(
+      INSTALL_ERROR_CODES.TARGET_CONFLICT,
+      `theme directory already exists: ${targetDir}`
+    );
   }
 
   if (typeof validateStaging === "function") {
@@ -559,7 +689,7 @@ function commitStagedInstall(options = {}) {
     if (!result || result.ok !== true) {
       throw installError(
         INSTALL_ERROR_CODES.THEME_INVALID,
-        `staged theme failed validation: ${(result && result.errors && result.errors.join("; ")) || "unknown error"}`,
+        `staged theme failed validation: ${(result && result.errors && result.errors.join("; ")) || "unknown error"}`
       );
     }
   }
@@ -567,20 +697,28 @@ function commitStagedInstall(options = {}) {
   // The marker must exist and match before the rename is allowed to happen.
   const stagingMarker = readOfficialThemeMarker(stagingDir, { fs, path });
   if (!stagingMarker || !markersMatch(stagingMarker, marker)) {
-    throw installError(INSTALL_ERROR_CODES.MARKER_INVALID, "staged official theme marker is missing or mismatched");
+    throw installError(
+      INSTALL_ERROR_CODES.MARKER_INVALID,
+      "staged official theme marker is missing or mismatched"
+    );
   }
 
   // Remove any stale theme cache for this id so same-size assets cannot hit an
   // old mtime+size cache entry. Best effort: a missing cache is fine.
   if (themeCacheDir) {
-    try { fs.rmSync(path.join(themeCacheDir, id), { recursive: true, force: true }); } catch {}
+    try {
+      fs.rmSync(path.join(themeCacheDir, id), { recursive: true, force: true });
+    } catch {}
   }
 
   try {
     fs.mkdirSync(path.dirname(targetDir), { recursive: true });
     fs.renameSync(stagingDir, targetDir);
   } catch (err) {
-    throw installError(INSTALL_ERROR_CODES.COMMIT_FAILED, `could not commit theme directory: ${err && err.message}`);
+    throw installError(
+      INSTALL_ERROR_CODES.COMMIT_FAILED,
+      `could not commit theme directory: ${err && err.message}`
+    );
   }
 
   let readback = null;
@@ -592,7 +730,11 @@ function commitStagedInstall(options = {}) {
 
   if (!readback || readback.ok !== true) {
     return cleanupFailedCommit({
-      fs, path, targetDir, marker, errors: (readback && readback.errors) || [],
+      fs,
+      path,
+      targetDir,
+      marker,
+      errors: (readback && readback.errors) || [],
     });
   }
 

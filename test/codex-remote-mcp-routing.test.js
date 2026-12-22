@@ -78,17 +78,16 @@ describe("Codex remote MCP: nonlocal routing classification", () => {
       resolveCodexApprovalRoute({ tool_name: "mcp__playwright__browser_navigate", ...nonlocal }),
       { owner: "codex", reason: "request-reviewer-unavailable" }
     );
-    assert.deepEqual(
-      resolveCodexApprovalRoute({ tool_name: "Bash", ...nonlocal }),
-      { owner: "codex", reason: "nonlocal" }
-    );
+    assert.deepEqual(resolveCodexApprovalRoute({ tool_name: "Bash", ...nonlocal }), {
+      owner: "codex",
+      reason: "nonlocal",
+    });
     assert.deepEqual(
       resolveCodexApprovalRoute({ tool_name: "mcp__playwright__browser_navigate" }),
       { owner: "codex", reason: "request-reviewer-unavailable" }
     );
   });
 });
-
 
 describe("Codex remote MCP: claim checks do not read transcripts", () => {
   function localBashFixture(t) {
@@ -100,13 +99,16 @@ describe("Codex remote MCP: claim checks do not read transcripts", () => {
     const session = "01a119d3-1893-7f42-aadc-fa33ca4166a8";
     const turn = "01a119d7-24b5-7010-9da2-d8791ff8a1d1";
     const file = path.join(sessions, `rollout-${session}.jsonl`);
-    fs.writeFileSync(file, [
-      JSON.stringify({ type: "session_meta", payload: { id: session } }),
-      JSON.stringify({
-        type: "turn_context",
-        payload: { turn_id: turn, approvals_reviewer: "user", approval_policy: "on-request" },
-      }),
-    ].join("\n") + "\n");
+    fs.writeFileSync(
+      file,
+      [
+        JSON.stringify({ type: "session_meta", payload: { id: session } }),
+        JSON.stringify({
+          type: "turn_context",
+          payload: { turn_id: turn, approvals_reviewer: "user", approval_policy: "on-request" },
+        }),
+      ].join("\n") + "\n"
+    );
     t.after(() => {
       if (priorCodexHome === undefined) delete process.env.CODEX_HOME;
       else process.env.CODEX_HOME = priorCodexHome;

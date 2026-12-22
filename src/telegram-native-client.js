@@ -70,15 +70,17 @@ function classifyError(err) {
     return ERROR_CLASSES.UNKNOWN;
   }
   const code = String(err.code || err.causeCode || (err.cause && err.cause.code) || "");
-  if (code === "ENOTFOUND"
-    || code === "EAI_AGAIN"
-    || code === "ECONNREFUSED"
-    || code === "ECONNRESET"
-    || code === "ECONNABORTED"
-    || code === "ETIMEDOUT"
-    || code === "UND_ERR_CONNECT_TIMEOUT"
-    || code === "UND_ERR_HEADERS_TIMEOUT"
-    || code === "UND_ERR_SOCKET") {
+  if (
+    code === "ENOTFOUND" ||
+    code === "EAI_AGAIN" ||
+    code === "ECONNREFUSED" ||
+    code === "ECONNRESET" ||
+    code === "ECONNABORTED" ||
+    code === "ETIMEDOUT" ||
+    code === "UND_ERR_CONNECT_TIMEOUT" ||
+    code === "UND_ERR_HEADERS_TIMEOUT" ||
+    code === "UND_ERR_SOCKET"
+  ) {
     return ERROR_CLASSES.NETWORK;
   }
   const message = String(err.message || "");
@@ -89,7 +91,11 @@ function classifyError(err) {
   // not TIMEOUT: the poll loop treats TIMEOUT as user-stop and exits, while a
   // genuine user abort is already handled above (err.name === "AbortError").
   // PROXY_CONNECTION_FAILED is narrowed so proxy cert/auth errors aren't mislabeled.
-  if (/net::ERR_(PROXY_CONNECTION_FAILED|TUNNEL_|SOCKS_|CONNECTION_|NAME_NOT_RESOLVED|TIMED_OUT|NETWORK_CHANGED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE|EMPTY_RESPONSE|ABORTED)/i.test(message)) {
+  if (
+    /net::ERR_(PROXY_CONNECTION_FAILED|TUNNEL_|SOCKS_|CONNECTION_|NAME_NOT_RESOLVED|TIMED_OUT|NETWORK_CHANGED|INTERNET_DISCONNECTED|ADDRESS_UNREACHABLE|EMPTY_RESPONSE|ABORTED)/i.test(
+      message
+    )
+  ) {
     return ERROR_CLASSES.NETWORK;
   }
   if (/fetch failed|network|socket|timeout/i.test(message)) return ERROR_CLASSES.NETWORK;
@@ -176,14 +182,13 @@ class TelegramNativeClient {
   // ever issues one HTTP call so tests stay deterministic.
   async getUpdates({ timeout = 25, signal } = {}) {
     const offsetGeneration = this._offsetGeneration;
-    const updates = await this._call(
-      "getUpdates",
-      { offset: this._offset, timeout },
-      { signal },
-    );
-    if (!(signal && signal.aborted)
-      && offsetGeneration === this._offsetGeneration
-      && Array.isArray(updates) && updates.length > 0) {
+    const updates = await this._call("getUpdates", { offset: this._offset, timeout }, { signal });
+    if (
+      !(signal && signal.aborted) &&
+      offsetGeneration === this._offsetGeneration &&
+      Array.isArray(updates) &&
+      updates.length > 0
+    ) {
       const lastId = updates[updates.length - 1].update_id;
       if (Number.isInteger(lastId)) {
         this._offset = Math.max(this._offset, lastId + 1);
@@ -215,12 +220,12 @@ async function pollWithConflictRetry(
     now = () => Date.now(),
     sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
     signal,
-  } = {},
+  } = {}
 ) {
   const startedAt = now();
   let delay = initialDelayMs;
   let attempts = 0;
-  let lastConflictErr = null;
+  let _lastConflictErr = null;
 
   while (true) {
     if (signal && signal.aborted) {
@@ -237,7 +242,7 @@ async function pollWithConflictRetry(
       // Only loop on plain 409 conflict — webhook conflict is fatal because it
       // requires user action (deleteWebhook), not waiting.
       if (cls !== ERROR_CLASSES.CONFLICT) throw err;
-      lastConflictErr = err;
+      _lastConflictErr = err;
       const elapsed = now() - startedAt;
       const remaining = totalDeadlineMs - elapsed;
       if (remaining <= 0) {

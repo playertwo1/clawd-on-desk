@@ -22,7 +22,8 @@ function handleFor(xid, size = 8) {
   const buf = Buffer.alloc(size);
   const le = os.endianness() === "LE";
   if (size >= 8) {
-    if (le) buf.writeBigUInt64LE(BigInt(xid)); else buf.writeBigUInt64BE(BigInt(xid));
+    if (le) buf.writeBigUInt64LE(BigInt(xid));
+    else buf.writeBigUInt64BE(BigInt(xid));
   } else if (le) {
     buf.writeUInt32LE(xid);
   } else {
@@ -58,16 +59,19 @@ function makeBindings({ connectionError = 0, requestError = null } = {}) {
       return connectionError;
     },
     changePropertyChecked: (conn, mode, window, property, type, format, length, data) => {
-      calls.push(["changePropertyChecked", {
-        sameConnection: conn === connection,
-        mode,
-        window,
-        property,
-        type,
-        format,
-        length,
-        fields: decodeFields(data),
-      }]);
+      calls.push([
+        "changePropertyChecked",
+        {
+          sameConnection: conn === connection,
+          mode,
+          window,
+          property,
+          type,
+          format,
+          length,
+          fields: decodeFields(data),
+        },
+      ]);
       return cookie;
     },
     requestCheck: (conn, checkedCookie) => {
@@ -112,17 +116,20 @@ describe("linux-x11-input-hint", () => {
     assert.deepStrictEqual(bindings.calls, [
       ["connect", ":1", null],
       ["hasError", true],
-      ["changePropertyChecked", {
-        sameConnection: true,
-        mode: 0,
-        window: 0x00a00004,
-        // WM_HINTS is predefined atom 35 in the X11 core protocol.
-        property: 35,
-        type: 35,
-        format: 32,
-        length: 9,
-        fields: NO_INPUT_WM_HINTS,
-      }],
+      [
+        "changePropertyChecked",
+        {
+          sameConnection: true,
+          mode: 0,
+          window: 0x00a00004,
+          // WM_HINTS is predefined atom 35 in the X11 core protocol.
+          property: 35,
+          type: 35,
+          format: 32,
+          length: 9,
+          fields: NO_INPUT_WM_HINTS,
+        },
+      ],
       ["requestCheck", true, true],
       ["disconnect", true],
     ]);
@@ -137,7 +144,15 @@ describe("linux-x11-input-hint", () => {
 
   it("stays inert off the X11 backend and never loads Koffi", () => {
     let koffiLoads = 0;
-    const koffi = new Proxy({}, { get() { koffiLoads += 1; throw new Error("must not load"); } });
+    const koffi = new Proxy(
+      {},
+      {
+        get() {
+          koffiLoads += 1;
+          throw new Error("must not load");
+        },
+      }
+    );
     const hint = createLinuxX11InputHint({ isLinuxX11: false, koffi });
     assert.equal(hint.available, false);
     assert.equal(hint.applyNoInputHint(makeWindow()), false);
@@ -146,8 +161,16 @@ describe("linux-x11-input-hint", () => {
 
   it("degrades to a reported no-op when libxcb cannot be loaded", () => {
     const errors = [];
-    const koffi = { load: () => { throw new Error("libxcb.so.1: cannot open shared object file"); } };
-    const hint = createLinuxX11InputHint({ isLinuxX11: true, koffi, onError: (e) => errors.push(e.message) });
+    const koffi = {
+      load: () => {
+        throw new Error("libxcb.so.1: cannot open shared object file");
+      },
+    };
+    const hint = createLinuxX11InputHint({
+      isLinuxX11: true,
+      koffi,
+      onError: (e) => errors.push(e.message),
+    });
     assert.equal(hint.available, false);
     assert.equal(hint.applyNoInputHint(makeWindow()), false);
     assert.deepStrictEqual(errors, ["libxcb.so.1: cannot open shared object file"]);
@@ -164,10 +187,17 @@ describe("linux-x11-input-hint", () => {
   it("still disconnects and reports when the X connection fails", () => {
     const errors = [];
     const bindings = makeBindings({ connectionError: 1 });
-    const hint = createLinuxX11InputHint({ isLinuxX11: true, bindings, onError: (e) => errors.push(e.message) });
+    const hint = createLinuxX11InputHint({
+      isLinuxX11: true,
+      bindings,
+      onError: (e) => errors.push(e.message),
+    });
 
     assert.equal(hint.applyNoInputHint(makeWindow()), false);
-    assert.deepStrictEqual(bindings.calls.map((call) => call[0]), ["connect", "hasError", "disconnect"]);
+    assert.deepStrictEqual(
+      bindings.calls.map((call) => call[0]),
+      ["connect", "hasError", "disconnect"]
+    );
     assert.deepStrictEqual(errors, ["X11 connection failed (xcb_connection_has_error 1)"]);
   });
 
@@ -175,7 +205,11 @@ describe("linux-x11-input-hint", () => {
     const errors = [];
     const requestError = { kind: "xcb_generic_error_t" };
     const bindings = makeBindings({ requestError });
-    const hint = createLinuxX11InputHint({ isLinuxX11: true, bindings, onError: (e) => errors.push(e.message) });
+    const hint = createLinuxX11InputHint({
+      isLinuxX11: true,
+      bindings,
+      onError: (e) => errors.push(e.message),
+    });
 
     assert.equal(hint.applyNoInputHint(makeWindow()), false);
     assert.deepStrictEqual(bindings.calls.slice(-3), [
@@ -189,8 +223,14 @@ describe("linux-x11-input-hint", () => {
   it("contains a throwing native call instead of propagating it", () => {
     const errors = [];
     const bindings = makeBindings();
-    bindings.changePropertyChecked = () => { throw new Error("native call failed"); };
-    const hint = createLinuxX11InputHint({ isLinuxX11: true, bindings, onError: (e) => errors.push(e.message) });
+    bindings.changePropertyChecked = () => {
+      throw new Error("native call failed");
+    };
+    const hint = createLinuxX11InputHint({
+      isLinuxX11: true,
+      bindings,
+      onError: (e) => errors.push(e.message),
+    });
 
     assert.doesNotThrow(() => assert.equal(hint.applyNoInputHint(makeWindow()), false));
     assert.equal(bindings.calls.at(-1)[0], "disconnect");
@@ -219,10 +259,13 @@ describe("linux-x11-input-hint", () => {
       } catch {}
     }
   }
-  const realBindingSkip = process.platform !== "linux"
-    ? "Linux only"
-    : (!koffiLoadError && !libxcbLoadable && "needs libxcb.so.1");
-  it("calls the real libxcb bindings with the C prototypes on Linux", { skip: realBindingSkip }, () => {
+  const realBindingSkip =
+    process.platform !== "linux"
+      ? "Linux only"
+      : !koffiLoadError && !libxcbLoadable && "needs libxcb.so.1";
+  it("calls the real libxcb bindings with the C prototypes on Linux", {
+    skip: realBindingSkip,
+  }, () => {
     if (koffiLoadError) throw koffiLoadError;
     const bindings = loadXcbBindings(koffi);
     const prototype = (fn) => ({
@@ -234,7 +277,14 @@ describe("linux-x11-input-hint", () => {
     assert.deepStrictEqual(prototype(bindings.hasError).args, ["void *"]);
     const change = prototype(bindings.changePropertyChecked);
     assert.deepStrictEqual(change.args, [
-      "void *", "uint8_t", "uint32_t", "uint32_t", "uint32_t", "uint8_t", "uint32_t", "void *",
+      "void *",
+      "uint8_t",
+      "uint32_t",
+      "uint32_t",
+      "uint32_t",
+      "uint8_t",
+      "uint32_t",
+      "void *",
     ]);
     assert.equal(change.result.size, 4); // xcb_void_cookie_t { unsigned int sequence; }
     assert.deepStrictEqual(Object.keys(change.result.members), ["sequence"]);
@@ -248,7 +298,14 @@ describe("linux-x11-input-hint", () => {
     try {
       assert.notEqual(bindings.hasError(connection), 0);
       const cookie = bindings.changePropertyChecked(
-        connection, 0, 0x1234, 35, 35, 32, 9, encodeNoInputWmHints(),
+        connection,
+        0,
+        0x1234,
+        35,
+        35,
+        32,
+        9,
+        encodeNoInputWmHints()
       );
       assert.equal(typeof cookie.sequence, "number");
       assert.equal(bindings.requestCheck(connection, cookie), null);
@@ -273,14 +330,14 @@ describe("linux-x11-input-hint", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
     assert.match(
       mainSource,
-      /createLinuxX11InputHint\(\{\s*isLinuxX11:\s*isLinux && app\.commandLine\.getSwitchValue\("ozone-platform"\) === "x11",\s*displayName:\s*app\.commandLine\.getSwitchValue\("display"\),\s*onError:/,
+      /createLinuxX11InputHint\(\{\s*isLinuxX11:\s*isLinux && app\.commandLine\.getSwitchValue\("ozone-platform"\) === "x11",\s*displayName:\s*app\.commandLine\.getSwitchValue\("display"\),\s*onError:/
     );
     const start = mainSource.indexOf("petWindowRuntime.createRenderWindow({");
     const end = mainSource.indexOf("});", start);
     assert.ok(start >= 0 && end > start);
     assert.match(
       mainSource.slice(start, end),
-      /applyNoInputHint:\s*\(createdWindow\)\s*=>\s*_linuxX11InputHint\.applyNoInputHint\(createdWindow\)/,
+      /applyNoInputHint:\s*\(createdWindow\)\s*=>\s*_linuxX11InputHint\.applyNoInputHint\(createdWindow\)/
     );
   });
 });

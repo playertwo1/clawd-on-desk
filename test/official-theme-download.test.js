@@ -65,7 +65,9 @@ function makeMidFlightNet(body) {
       const req = new EventEmitter();
       req.options = options;
       req.followRedirect = () => {};
-      req.abort = () => { req.aborted = true; };
+      req.abort = () => {
+        req.aborted = true;
+      };
       req.end = () => {
         const response = new EventEmitter();
         response.statusCode = 200;
@@ -73,7 +75,9 @@ function makeMidFlightNet(body) {
         response.paused = false;
         response.resume = () => {};
         response.pause = () => {};
-        response.destroy = () => { response.destroyed = true; };
+        response.destroy = () => {
+          response.destroyed = true;
+        };
         req.response = response;
         req.emit("response", response);
         response.emit("data", body.subarray(0, 4));
@@ -118,7 +122,10 @@ describe("official theme download", () => {
     let seenOptions = null;
     const net = createFakeNet((req, options) => {
       seenOptions = options;
-      streamResponse(req, { chunks: [body.subarray(0, 5), body.subarray(5)], headers: { "content-length": String(body.length) } });
+      streamResponse(req, {
+        chunks: [body.subarray(0, 5), body.subarray(5)],
+        headers: { "content-length": String(body.length) },
+      });
     });
 
     const result = await download.downloadArchive({
@@ -136,7 +143,10 @@ describe("official theme download", () => {
     assert.strictEqual(result.sha256, entry.archive.sha256);
     assert.ok(fs.existsSync(result.partPath));
     assert.ok(result.partPath.endsWith(".part"));
-    assert.deepStrictEqual(progress, [...progress].sort((a, b) => a - b));
+    assert.deepStrictEqual(
+      progress,
+      [...progress].sort((a, b) => a - b)
+    );
     assert.strictEqual(progress[progress.length - 1], body.length);
 
     assert.strictEqual(seenOptions.redirect, "manual");
@@ -152,17 +162,36 @@ describe("official theme download", () => {
     const entry = makeEntry(body);
     const okNet = createFakeNet((req) => streamResponse(req, { chunks: [body] }));
     const ok = await download.downloadArchive({
-      fs, path, net: okNet, entry, nonce: "b".repeat(32), userDataDir: tmp, statfs: () => 1e12,
+      fs,
+      path,
+      net: okNet,
+      entry,
+      nonce: "b".repeat(32),
+      userDataDir: tmp,
+      statfs: () => 1e12,
     });
     assert.strictEqual(ok.bytes, body.length);
 
-    const badNet = createFakeNet((req) => streamResponse(req, { chunks: [body], headers: { "content-length": "999" } }));
+    const badNet = createFakeNet((req) =>
+      streamResponse(req, { chunks: [body], headers: { "content-length": "999" } })
+    );
     const before = fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [];
     await assert.rejects(
-      download.downloadArchive({ fs, path, net: badNet, entry, nonce: "c".repeat(32), userDataDir: tmp, statfs: () => 1e12 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+      download.downloadArchive({
+        fs,
+        path,
+        net: badNet,
+        entry,
+        nonce: "c".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY
     );
-    assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], before);
+    assert.deepStrictEqual(
+      fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [],
+      before
+    );
   });
 
   it("rejects when actual bytes differ from the catalog size", async () => {
@@ -170,8 +199,16 @@ describe("official theme download", () => {
     const entry = makeEntry(Buffer.from("short-longer"));
     const net = createFakeNet((req) => streamResponse(req, { chunks: [body] }));
     await assert.rejects(
-      download.downloadArchive({ fs, path, net, entry, nonce: "d".repeat(32), userDataDir: tmp, statfs: () => 1e12 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+      download.downloadArchive({
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "d".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY
     );
   });
 
@@ -180,8 +217,16 @@ describe("official theme download", () => {
     const entry = makeEntry(Buffer.alloc(8, 1));
     const net = createFakeNet((req) => streamResponse(req, { chunks: [body] }));
     await assert.rejects(
-      download.downloadArchive({ fs, path, net, entry, nonce: "e".repeat(32), userDataDir: tmp, statfs: () => 1e12 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+      download.downloadArchive({
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "e".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY
     );
     assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], []);
   });
@@ -193,8 +238,16 @@ describe("official theme download", () => {
     entry.archive.bytes = body.length;
     const net = createFakeNet((req) => streamResponse(req, { chunks: [body] }));
     await assert.rejects(
-      download.downloadArchive({ fs, path, net, entry, nonce: "f".repeat(32), userDataDir: tmp, statfs: () => 1e12 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY,
+      download.downloadArchive({
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "f".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY
     );
   });
 
@@ -202,11 +255,22 @@ describe("official theme download", () => {
     const body = Buffer.from("redirected-body");
     const entry = makeEntry(body);
     const net = createFakeNet((req) => {
-      req.emit("redirect", 302, "GET", "https://release-assets.githubusercontent.com/github-production-release-asset/x");
+      req.emit(
+        "redirect",
+        302,
+        "GET",
+        "https://release-assets.githubusercontent.com/github-production-release-asset/x"
+      );
       streamResponse(req, { chunks: [body] });
     });
     const result = await download.downloadArchive({
-      fs, path, net, entry, nonce: "1".repeat(32), userDataDir: tmp, statfs: () => 1e12,
+      fs,
+      path,
+      net,
+      entry,
+      nonce: "1".repeat(32),
+      userDataDir: tmp,
+      statfs: () => 1e12,
     });
     assert.strictEqual(result.bytes, body.length);
     assert.strictEqual(net.requests[0].followedRedirects, 1);
@@ -218,8 +282,16 @@ describe("official theme download", () => {
       req.emit("redirect", 302, "GET", "https://new-cdn.example/asset");
     });
     await assert.rejects(
-      download.downloadArchive({ fs, path, net, entry, nonce: "2".repeat(32), userDataDir: tmp, statfs: () => 1e12 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_HOST_UNSUPPORTED,
+      download.downloadArchive({
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "2".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_HOST_UNSUPPORTED
     );
     assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], []);
   });
@@ -232,8 +304,16 @@ describe("official theme download", () => {
       }
     });
     await assert.rejects(
-      download.downloadArchive({ fs, path, net, entry, nonce: "3".repeat(32), userDataDir: tmp, statfs: () => 1e12 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED,
+      download.downloadArchive({
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "3".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_FAILED
     );
   });
 
@@ -246,9 +326,16 @@ describe("official theme download", () => {
     });
     await assert.rejects(
       download.downloadArchive({
-        fs, path, net, entry, nonce: "4".repeat(32), userDataDir: tmp, statfs: () => 1e12, signal: controller.signal,
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "4".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+        signal: controller.signal,
       }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED,
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED
     );
     assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], []);
   });
@@ -258,8 +345,16 @@ describe("official theme download", () => {
     const entry = makeEntry(body);
     const net = createFakeNet(() => {});
     await assert.rejects(
-      download.downloadArchive({ fs, path, net, entry, nonce: "5".repeat(32), userDataDir: tmp, statfs: () => 0 }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_SPACE,
+      download.downloadArchive({
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "5".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 0,
+      }),
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_SPACE
     );
     assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], []);
   });
@@ -301,7 +396,7 @@ describe("official theme download", () => {
         userDataDir: tmp,
         statfs: () => 1e12,
       }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL,
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_DISK_FULL
     );
     assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], []);
   });
@@ -311,21 +406,33 @@ describe("official theme download", () => {
     const entry = makeEntry(body);
     // A timer that fires immediately models "no bytes for N seconds".
     const net = createFakeNet((req) => {
-      req.emit("response", Object.assign(new (require("node:events").EventEmitter)(), {
-        statusCode: 200,
-        headers: {},
-        resume: () => {},
-        pause: () => {},
-        destroy: () => {},
-      }));
+      req.emit(
+        "response",
+        Object.assign(new (require("node:events").EventEmitter)(), {
+          statusCode: 200,
+          headers: {},
+          resume: () => {},
+          pause: () => {},
+          destroy: () => {},
+        })
+      );
     });
     await assert.rejects(
       download.downloadArchive({
-        fs, path, net, entry, nonce: "6".repeat(32), userDataDir: tmp, statfs: () => 1e12,
-        setTimeout: (fn) => { fn(); return 1; },
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "6".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+        setTimeout: (fn) => {
+          fn();
+          return 1;
+        },
         clearTimeout: () => {},
       }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_STALLED,
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_STALLED
     );
   });
 
@@ -338,22 +445,35 @@ describe("official theme download", () => {
     const controller = new AbortController();
     const partPath = path.join(
       download.officialThemeDirs(tmp).downloads,
-      download.officialArtifactName("hash-sage", "1.0.0", "a".repeat(32), ".part"),
+      download.officialArtifactName("hash-sage", "1.0.0", "a".repeat(32), ".part")
     );
 
     const promise = download.downloadArchive({
-      fs: fakeFs, path, net, entry, nonce: "a".repeat(32), userDataDir: tmp,
-      statfs: () => 1e12, signal: controller.signal,
+      fs: fakeFs,
+      path,
+      net,
+      entry,
+      nonce: "a".repeat(32),
+      userDataDir: tmp,
+      statfs: () => 1e12,
+      signal: controller.signal,
     });
     const req = net.requests[0];
     assert.strictEqual(shared.closed, false, "handle is open mid-download");
     assert.ok(fs.existsSync(partPath), ".part exists mid-download");
 
     controller.abort();
-    await assert.rejects(promise, (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED);
+    await assert.rejects(
+      promise,
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_CANCELLED
+    );
 
     assert.strictEqual(shared.rmAttempts.length, 1);
-    assert.strictEqual(shared.rmAttempts[0].closedAtRm, true, "rm must run after the handle closed");
+    assert.strictEqual(
+      shared.rmAttempts[0].closedAtRm,
+      true,
+      "rm must run after the handle closed"
+    );
     assert.strictEqual(req.aborted, true, "request aborted");
     assert.strictEqual(req.response.destroyed, true, "response destroyed");
     assert.strictEqual(fs.existsSync(partPath), false, ".part removed");
@@ -374,16 +494,28 @@ describe("official theme download", () => {
     const net = makeMidFlightNet(body);
     const partPath = path.join(
       download.officialThemeDirs(tmp).downloads,
-      download.officialArtifactName("hash-sage", "1.0.0", "c".repeat(32), ".part"),
+      download.officialArtifactName("hash-sage", "1.0.0", "c".repeat(32), ".part")
     );
 
     const promise = download.downloadArchive({
-      fs: fakeFs, path, net, entry, nonce: "c".repeat(32), userDataDir: tmp, statfs: () => 1e12,
+      fs: fakeFs,
+      path,
+      net,
+      entry,
+      nonce: "c".repeat(32),
+      userDataDir: tmp,
+      statfs: () => 1e12,
     });
     const req = net.requests[0];
     req.response.emit("end");
-    await assert.rejects(promise, (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY);
-    assert.strictEqual(shared.rmAttempts.every((attempt) => attempt.closedAtRm), true);
+    await assert.rejects(
+      promise,
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_INTEGRITY
+    );
+    assert.strictEqual(
+      shared.rmAttempts.every((attempt) => attempt.closedAtRm),
+      true
+    );
     assert.strictEqual(fs.existsSync(partPath), false);
   });
 
@@ -393,10 +525,16 @@ describe("official theme download", () => {
     const started = Date.now();
     await assert.rejects(
       download.downloadArchive({
-        fs, path, net, entry, nonce: "d".repeat(32), userDataDir: tmp,
-        statfs: () => 1e12, stallTimeoutMs: 15,
+        fs,
+        path,
+        net,
+        entry,
+        nonce: "d".repeat(32),
+        userDataDir: tmp,
+        statfs: () => 1e12,
+        stallTimeoutMs: 15,
       }),
-      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_STALLED,
+      (err) => err.code === download.DOWNLOAD_ERROR_CODES.DOWNLOAD_STALLED
     );
     assert.ok(Date.now() - started < 5000, "must not hang");
     assert.deepStrictEqual(fs.existsSync(downloadsDir()) ? fs.readdirSync(downloadsDir()) : [], []);
@@ -418,10 +556,19 @@ describe("official theme download", () => {
   it("parses only strict artifact names", () => {
     assert.deepStrictEqual(
       download.parseOfficialArtifactName("hash-sage-1.0.0-abcdef0123456789", path),
-      { id: "hash-sage", version: "1.0.0", nonce: "abcdef0123456789", suffix: "", safeName: "hash-sage-1.0.0-abcdef0123456789" },
+      {
+        id: "hash-sage",
+        version: "1.0.0",
+        nonce: "abcdef0123456789",
+        suffix: "",
+        safeName: "hash-sage-1.0.0-abcdef0123456789",
+      }
     );
     assert.strictEqual(download.parseOfficialArtifactName("hash-sage-1.0.0.part", path), null);
-    assert.strictEqual(download.parseOfficialArtifactName("Hash-Sage-1.0.0-abcdef0123456789", path), null);
+    assert.strictEqual(
+      download.parseOfficialArtifactName("Hash-Sage-1.0.0-abcdef0123456789", path),
+      null
+    );
     assert.strictEqual(download.parseOfficialArtifactName("hash-sage-1.0.0-zz", path), null);
   });
 });

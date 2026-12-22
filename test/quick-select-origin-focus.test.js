@@ -10,12 +10,39 @@ function harness() {
   let minimized = false;
   const restored = [];
   const win = { isDestroyed: () => false };
-  const focus = createOriginFocus({ platform: "win32", bindings: {
-    foreground: () => foreground, pid: () => pid, visible: () => visible, minimized: () => minimized,
-    hwndOf: () => 30, same: (a, b) => a === b,
-    setForeground: (hwnd) => { restored.push(hwnd); foreground = hwnd; return true; },
-  } });
-  return { focus, win, restored, setForeground: (value) => { foreground = value; }, setPid: (value) => { pid = value; }, setVisible: (value) => { visible = value; }, setMinimized: (value) => { minimized = value; } };
+  const focus = createOriginFocus({
+    platform: "win32",
+    bindings: {
+      foreground: () => foreground,
+      pid: () => pid,
+      visible: () => visible,
+      minimized: () => minimized,
+      hwndOf: () => 30,
+      same: (a, b) => a === b,
+      setForeground: (hwnd) => {
+        restored.push(hwnd);
+        foreground = hwnd;
+        return true;
+      },
+    },
+  });
+  return {
+    focus,
+    win,
+    restored,
+    setForeground: (value) => {
+      foreground = value;
+    },
+    setPid: (value) => {
+      pid = value;
+    },
+    setVisible: (value) => {
+      visible = value;
+    },
+    setMinimized: (value) => {
+      minimized = value;
+    },
+  };
 }
 
 test("restores only the captured HWND with the same owning PID while the palette is foreground", () => {
@@ -35,7 +62,12 @@ test("repeated shortcut in the palette preserves its original source", () => {
 });
 
 test("another foreground window, replaced HWND owner, minimized or hidden source prevents restoration", () => {
-  for (const change of [h => h.setForeground(99), h => h.setPid(99), h => h.setVisible(false), h => h.setMinimized(true)]) {
+  for (const change of [
+    (h) => h.setForeground(99),
+    (h) => h.setPid(99),
+    (h) => h.setVisible(false),
+    (h) => h.setMinimized(true),
+  ]) {
     const h = harness();
     const source = h.focus.capture(null);
     h.setForeground(30);
@@ -50,7 +82,14 @@ test("missing origins, destroyed windows, unavailable native bindings and non-Wi
   h.setForeground(30);
   assert.equal(h.focus.restore(null, h.win), false);
   assert.equal(h.focus.restore({ hwnd: 10, pid: 20 }, { isDestroyed: () => true }), false);
-  const broken = createOriginFocus({ platform: "win32", bindings: { foreground() { throw Error("unavailable"); } } });
+  const broken = createOriginFocus({
+    platform: "win32",
+    bindings: {
+      foreground() {
+        throw Error("unavailable");
+      },
+    },
+  });
   assert.equal(broken.capture(null), null);
   assert.equal(broken.restore({ hwnd: 10, pid: 20 }, h.win), false);
   const mac = createOriginFocus({ platform: "darwin" });

@@ -2,13 +2,13 @@
 
 function isUsableWorkArea(workArea) {
   return !!(
-    workArea
-    && Number.isFinite(workArea.x)
-    && Number.isFinite(workArea.y)
-    && Number.isFinite(workArea.width)
-    && workArea.width > 0
-    && Number.isFinite(workArea.height)
-    && workArea.height > 0
+    workArea &&
+    Number.isFinite(workArea.x) &&
+    Number.isFinite(workArea.y) &&
+    Number.isFinite(workArea.width) &&
+    workArea.width > 0 &&
+    Number.isFinite(workArea.height) &&
+    workArea.height > 0
   );
 }
 

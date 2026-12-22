@@ -5,7 +5,11 @@ const path = require("path");
 const os = require("os");
 const { loadFocusWithMock } = require("./helpers/load-focus-with-mock");
 
-const { orcaPaneKeyFromEnv, applyOrcaPaneKey, NESTED_TERMINAL_ENV } = require("../hooks/shared-process");
+const {
+  orcaPaneKeyFromEnv,
+  applyOrcaPaneKey,
+  NESTED_TERMINAL_ENV,
+} = require("../hooks/shared-process");
 
 const PANE_KEY = "8ce1fff7-tab:9813824b-leaf";
 const CWD = "D:\\Repos\\Apps\\clawd-on-desk";
@@ -56,11 +60,16 @@ function mockOrcaCli(opts = {}) {
   let switchIdx = 0;
 
   const mock = function (cmd, args, options, cb) {
-    if (typeof options === "function") { cb = options; options = {}; }
+    if (typeof options === "function") {
+      cb = options;
+      options = {};
+    }
     calls.push({ cmd, args: [...args] });
 
     if (cmd === "ps" && psComm && args[1] === "pid=,comm=") {
-      const pids = String(args[3] || "").split(",").filter(Boolean);
+      const pids = String(args[3] || "")
+        .split(",")
+        .filter(Boolean);
       if (cb) cb(null, pids.map((pid) => `${pid} ${psComm}`).join("\n"), "");
       return;
     }
@@ -109,11 +118,17 @@ function mockOrcaCli(opts = {}) {
       switchIdx += 1;
       const answer = () => {
         if (result.ok) {
-          if (cb) cb(null, JSON.stringify({ ok: true, result: { focus: { handle: args[3] } } }), "");
+          if (cb)
+            cb(null, JSON.stringify({ ok: true, result: { focus: { handle: args[3] } } }), "");
         } else {
           // A failing `--json` command still prints its envelope on stdout and
           // exits non-zero, so the error and the payload arrive together.
-          if (cb) cb(new Error("exit 1"), JSON.stringify({ ok: false, error: { code: result.code } }), "");
+          if (cb)
+            cb(
+              new Error("exit 1"),
+              JSON.stringify({ ok: false, error: { code: result.code } }),
+              ""
+            );
         }
       };
       if (switchDelayMs > 0) setTimeout(answer, switchDelayMs);
@@ -123,13 +138,19 @@ function mockOrcaCli(opts = {}) {
     if (cb) cb(new Error(`unexpected args: ${joined}`), "", "");
   };
 
-  return { mock, calls, switchCalls: () => calls.filter(c => c.args.join(" ").startsWith("terminal switch")) };
+  return {
+    mock,
+    calls,
+    switchCalls: () => calls.filter((c) => c.args.join(" ").startsWith("terminal switch")),
+  };
 }
 
 function withFocus(opts, fn) {
   const cliMock = mockOrcaCli(opts);
   const logs = [];
-  const { initFocus, cleanup } = loadFocusWithMock(cliMock.mock, { platform: opts.platform || "darwin" });
+  const { initFocus, cleanup } = loadFocusWithMock(cliMock.mock, {
+    platform: opts.platform || "darwin",
+  });
   try {
     const api = initFocus({ focusLog: (m) => logs.push(String(m)) });
     return fn(api.__test, cliMock, logs, api);
@@ -148,22 +169,31 @@ const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
   it("reads the pane key only when TERM_PROGRAM confirms Orca", () => {
-    assert.strictEqual(orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: PANE_KEY }), PANE_KEY);
+    assert.strictEqual(
+      orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: PANE_KEY }),
+      PANE_KEY
+    );
     // A shell launched from an Orca terminal inherits ORCA_PANE_KEY; without the
     // TERM_PROGRAM confirmation it would claim a pane it does not own.
     assert.strictEqual(orcaPaneKeyFromEnv({ ORCA_PANE_KEY: PANE_KEY }), null);
     assert.strictEqual(orcaPaneKeyFromEnv({ TERM_PROGRAM: "tmux", ORCA_PANE_KEY: PANE_KEY }), null);
     assert.strictEqual(orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca", ORCA_PANE_KEY: "junk" }), null);
     assert.strictEqual(orcaPaneKeyFromEnv({ TERM_PROGRAM: "Orca" }), null);
-    assert.strictEqual(orcaPaneKeyFromEnv({
-      CLAWD_REMOTE: "1",
-      CLAWD_SSH_REMOTE: "1",
-      ORCA_PANE_KEY: PANE_KEY,
-    }), PANE_KEY);
-    assert.strictEqual(orcaPaneKeyFromEnv({
-      CLAWD_REMOTE: "1",
-      ORCA_PANE_KEY: PANE_KEY,
-    }), null);
+    assert.strictEqual(
+      orcaPaneKeyFromEnv({
+        CLAWD_REMOTE: "1",
+        CLAWD_SSH_REMOTE: "1",
+        ORCA_PANE_KEY: PANE_KEY,
+      }),
+      PANE_KEY
+    );
+    assert.strictEqual(
+      orcaPaneKeyFromEnv({
+        CLAWD_REMOTE: "1",
+        ORCA_PANE_KEY: PANE_KEY,
+      }),
+      null
+    );
     assert.strictEqual(orcaPaneKeyFromEnv({}), null);
     assert.strictEqual(orcaPaneKeyFromEnv(null), null);
   });
@@ -185,12 +215,15 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
     // carry a stale key. tmux >= 3.2 also sets TERM_PROGRAM=tmux, which the
     // TERM_PROGRAM check rejects on its own.
     assert.ok(NESTED_TERMINAL_ENV.includes("TMUX"));
-    assert.strictEqual(orcaPaneKeyFromEnv({
-      CLAWD_REMOTE: "1",
-      CLAWD_SSH_REMOTE: "1",
-      ORCA_PANE_KEY: PANE_KEY,
-      TMUX: "/tmp/tmux.sock,1,0",
-    }), null);
+    assert.strictEqual(
+      orcaPaneKeyFromEnv({
+        CLAWD_REMOTE: "1",
+        CLAWD_SSH_REMOTE: "1",
+        ORCA_PANE_KEY: PANE_KEY,
+        TMUX: "/tmp/tmux.sock,1,0",
+      }),
+      null
+    );
   });
 
   it("adds orca_pane_key to a body only when the env supplies one", () => {
@@ -245,7 +278,8 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
   it("is copied before every focus-capable producer leaves through its remote branch", () => {
     const fs = require("fs");
     const hooksDir = path.join(__dirname, "..", "hooks");
-    const files = fs.readdirSync(hooksDir)
+    const files = fs
+      .readdirSync(hooksDir)
       .filter((name) => name.endsWith("-hook.js"))
       .map((name) => path.join(hooksDir, name))
       .filter((file) => /["']?pid_chain["']?\s*[:=]/.test(fs.readFileSync(file, "utf8")));
@@ -255,12 +289,16 @@ describe("orcaPaneKeyFromEnv / applyOrcaPaneKey", () => {
     for (const file of files) {
       const lines = fs.readFileSync(file, "utf8").split(/\r?\n/);
       for (let i = 0; i < lines.length; i++) {
-        if (!/^\s*if \((?:process\.env\.CLAWD_REMOTE|options\.remote|remote)\) \{\s*$/.test(lines[i])) continue;
+        if (
+          !/^\s*if \((?:process\.env\.CLAWD_REMOTE|options\.remote|remote)\) \{\s*$/.test(lines[i])
+        )
+          continue;
         const nearby = lines.slice(i, i + 8);
         if (!nearby.some((line) => /body\.host\s*=/.test(line))) continue;
         checked += 1;
-        const boundary = nearby.findIndex((line, offset) =>
-          offset > 0 && (/^\s*\}\s*else\b/.test(line) || /^\s*return body;\s*$/.test(line))
+        const boundary = nearby.findIndex(
+          (line, offset) =>
+            offset > 0 && (/^\s*\}\s*else\b/.test(line) || /^\s*return body;\s*$/.test(line))
         );
         const branch = nearby.slice(0, boundary >= 0 ? boundary + 1 : nearby.length).join("\n");
         if (!/applyOrcaPaneKey\s*\(\s*body\b/.test(branch)) {
@@ -299,23 +337,31 @@ describe("Orca pane key validator copies", () => {
       // whole-file match would pass no matter what the validator itself did.
       const validatorPrefix = src.slice(Math.max(0, at - 500), at);
       const trimsDirectly = validatorPrefix.includes(".trim()");
-      const trimsViaNormalizer = /normalizeString\([^)]*\)/.test(validatorPrefix)
-        && /function normalizeString\([^)]*\)\s*\{[\s\S]{0,120}\.trim\(\)/.test(src);
-      assert.ok(trimsDirectly || trimsViaNormalizer,
-        `${rel} must trim before matching`);
+      const trimsViaNormalizer =
+        /normalizeString\([^)]*\)/.test(validatorPrefix) &&
+        /function normalizeString\([^)]*\)\s*\{[\s\S]{0,120}\.trim\(\)/.test(src);
+      assert.ok(trimsDirectly || trimsViaNormalizer, `${rel} must trim before matching`);
     }
     const py = fs.readFileSync(path.join(repo, "hooks/hermes-plugin/__init__.py"), "utf8");
-    assert.ok(py.includes(String.raw`r"[\w-]+:[\w-]+"`), "the Python copy must use the same pattern");
-    assert.ok(/re\.fullmatch\(r"\[\\w-\]\+:\[\\w-\]\+", pane_key, re\.ASCII\)/.test(py),
-      "the Python copy must pin \\w to ASCII so it is not laxer than the JS copies");
+    assert.ok(
+      py.includes(String.raw`r"[\w-]+:[\w-]+"`),
+      "the Python copy must use the same pattern"
+    );
+    assert.ok(
+      /re\.fullmatch\(r"\[\\w-\]\+:\[\\w-\]\+", pane_key, re\.ASCII\)/.test(py),
+      "the Python copy must pin \\w to ASCII so it is not laxer than the JS copies"
+    );
   });
 
   // This gate is what decides whether Clawd hijacks focus to Orca. A marker added
   // to shared-process.js alone would leave the standalone copies trusting an
   // inherited key, with the wrong window reported as a successful focus.
   it("keeps the nested-terminal marker list in step across every copy", () => {
-    for (const rel of ["hooks/pi-family-extension-core.js",
-      "hooks/opencode-family-plugin/core.mjs", "hooks/hermes-plugin/__init__.py"]) {
+    for (const rel of [
+      "hooks/pi-family-extension-core.js",
+      "hooks/opencode-family-plugin/core.mjs",
+      "hooks/hermes-plugin/__init__.py",
+    ]) {
       const src = fs.readFileSync(path.join(repo, rel), "utf8");
       const match = /NESTED_TERMINAL_ENV\s*=\s*[[(]/.exec(src);
       assert.ok(match, `${rel} must declare the nested-terminal marker list`);
@@ -338,23 +384,32 @@ describe("Orca window raise", () => {
         t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
         await settle(t);
         const strays = cli.calls.filter((c) => !/(^|[\\/])orca(\.exe)?$/i.test(c.cmd));
-        assert.deepStrictEqual(strays.map((c) => c.cmd), [],
-          `no window-raise helper may be spawned from Node: ${JSON.stringify(cli.calls)}`);
+        assert.deepStrictEqual(
+          strays.map((c) => c.cmd),
+          [],
+          `no window-raise helper may be spawned from Node: ${JSON.stringify(cli.calls)}`
+        );
         assert.ok(cli.switchCalls().length > 0, "the pane switch still runs");
       });
     });
   }
 
   it("activates the Orca bundle by absolute path on macOS", async () => {
-    await withFocus({ platform: "darwin", macBundles: ["/Applications/Orca.app"] }, async (t, cli) => {
-      t.orcaHandleCache.clear();
-      const outcome = await t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
-      const opens = cli.calls.filter((c) => c.cmd === "/usr/bin/open");
-      // An absolute bundle path cannot resolve to OrcaSlicer the way `open -a Orca`
-      // can, needs no Automation consent, and reopens a minimized window.
-      assert.deepStrictEqual(opens.map((c) => c.args), [["/Applications/Orca.app"]]);
-      assert.strictEqual(outcome.ok, true);
-    });
+    await withFocus(
+      { platform: "darwin", macBundles: ["/Applications/Orca.app"] },
+      async (t, cli) => {
+        t.orcaHandleCache.clear();
+        const outcome = await t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
+        const opens = cli.calls.filter((c) => c.cmd === "/usr/bin/open");
+        // An absolute bundle path cannot resolve to OrcaSlicer the way `open -a Orca`
+        // can, needs no Automation consent, and reopens a minimized window.
+        assert.deepStrictEqual(
+          opens.map((c) => c.args),
+          [["/Applications/Orca.app"]]
+        );
+        assert.strictEqual(outcome.ok, true);
+      }
+    );
   });
 
   it("raises only after the switch has succeeded, so a miss never steals focus", async () => {
@@ -362,14 +417,19 @@ describe("Orca window raise", () => {
       { terminals: [] },
       { switchResults: [{ ok: false, code: "terminal_not_writable" }] },
     ]) {
-      await withFocus({ platform: "darwin", macBundles: ["/Applications/Orca.app"], ...opts },
+      await withFocus(
+        { platform: "darwin", macBundles: ["/Applications/Orca.app"], ...opts },
         async (t, cli) => {
           t.orcaHandleCache.clear();
           const outcome = await t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
           assert.strictEqual(outcome.ok, false);
-          assert.deepStrictEqual(cli.calls.filter((c) => c.cmd === "/usr/bin/open"), [],
-            "a failed switch must not pull Orca forward");
-        });
+          assert.deepStrictEqual(
+            cli.calls.filter((c) => c.cmd === "/usr/bin/open"),
+            [],
+            "a failed switch must not pull Orca forward"
+          );
+        }
+      );
     }
   });
 
@@ -379,7 +439,10 @@ describe("Orca window raise", () => {
       const outcome = await t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
       // Every candidate is tried and every one is refused, so nothing is activated.
       assert.ok(cli.calls.filter((c) => c.cmd === "/usr/bin/open").length > 0);
-      assert.ok(logs.some((l) => l.includes("reason=orca-app-not-found")), logs.join("|"));
+      assert.ok(
+        logs.some((l) => l.includes("reason=orca-app-not-found")),
+        logs.join("|")
+      );
       assert.ok(!logs.some((l) => l.includes("reason=orca-app-raised")), logs.join("|"));
       // The tab did move, so the switch outcome stays true: only the raise is lost,
       // which is the same shape as orca-window-ambiguous on Windows.
@@ -395,7 +458,10 @@ describe("Orca window raise", () => {
       await t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
       const opens = cli.calls.filter((c) => c.cmd === "/usr/bin/open").map((c) => c.args[0]);
       assert.deepStrictEqual(opens, ["/Applications/Orca.app", userBundle]);
-      assert.ok(logs.some((l) => l.includes("reason=orca-app-raised")), logs.join("|"));
+      assert.ok(
+        logs.some((l) => l.includes("reason=orca-app-raised")),
+        logs.join("|")
+      );
     });
   });
 });
@@ -459,7 +525,10 @@ describe("Orca pane key normalization", () => {
       assert.strictEqual(fromCamel.orcaPaneKey, PANE_KEY);
       assert.strictEqual(fromSnake.orcaPaneKey, PANE_KEY);
       assert.strictEqual(fromMeta.orcaPaneKey, PANE_KEY);
-      assert.strictEqual(t.normalizeFocusRequest({ sourcePid: 10, orcaPaneKey: "junk" }).orcaPaneKey, null);
+      assert.strictEqual(
+        t.normalizeFocusRequest({ sourcePid: 10, orcaPaneKey: "junk" }).orcaPaneKey,
+        null
+      );
     });
   });
 
@@ -469,7 +538,10 @@ describe("Orca pane key normalization", () => {
       // editor, so "orca" must never become an editor value.
       assert.strictEqual(t.normalizeFocusRequest({ sourcePid: 10, editor: "orca" }).editor, null);
       assert.strictEqual(t.normalizeFocusRequest({ sourcePid: 10, editor: "code" }).editor, "code");
-      assert.strictEqual(t.normalizeFocusRequest({ sourcePid: 10, editor: "cursor" }).editor, "cursor");
+      assert.strictEqual(
+        t.normalizeFocusRequest({ sourcePid: 10, editor: "cursor" }).editor,
+        "cursor"
+      );
     });
   });
 });
@@ -482,8 +554,20 @@ describe("Orca CLI discovery", () => {
       withFocus({ platform: "win32" }, (t) => {
         const candidates = t.orcaCliCandidates();
         assert.strictEqual(candidates[0], "orca");
-        assert.ok(candidates.some(c => c === path.join(
-          "C:\\Users\\t\\AppData\\Local", "Programs", "orca", "resources", "bin", "orca.exe")));
+        assert.ok(
+          candidates.some(
+            (c) =>
+              c ===
+              path.join(
+                "C:\\Users\\t\\AppData\\Local",
+                "Programs",
+                "orca",
+                "resources",
+                "bin",
+                "orca.exe"
+              )
+          )
+        );
       });
     } finally {
       if (prev === undefined) delete process.env.LOCALAPPDATA;
@@ -498,12 +582,24 @@ describe("Orca CLI discovery", () => {
       assert.ok(candidates.includes("/opt/homebrew/bin/orca"));
       assert.ok(candidates.includes("/usr/local/bin/orca"));
       assert.ok(candidates.includes("/Applications/Orca.app/Contents/Resources/bin/orca"));
-      assert.ok(candidates.includes(path.posix.join(
-        os.homedir().replace(/\\/g, "/"), "Applications", "Orca.app", "Contents", "Resources", "bin", "orca"
-      )));
-      assert.ok(candidates.includes(path.posix.join(
-        os.homedir().replace(/\\/g, "/"), ".local", "bin", "orca"
-      )));
+      assert.ok(
+        candidates.includes(
+          path.posix.join(
+            os.homedir().replace(/\\/g, "/"),
+            "Applications",
+            "Orca.app",
+            "Contents",
+            "Resources",
+            "bin",
+            "orca"
+          )
+        )
+      );
+      assert.ok(
+        candidates.includes(
+          path.posix.join(os.homedir().replace(/\\/g, "/"), ".local", "bin", "orca")
+        )
+      );
     });
   });
 
@@ -522,9 +618,10 @@ describe("Orca CLI discovery", () => {
 });
 
 describe("resolveOrcaHandle", () => {
-  const resolveHandle = (t, key, cwd) => new Promise((resolve) => {
-    t.resolveOrcaHandle(key, cwd, (result) => resolve(result));
-  });
+  const resolveHandle = (t, key, cwd) =>
+    new Promise((resolve) => {
+      t.resolveOrcaHandle(key, cwd, (result) => resolve(result));
+    });
 
   it("resolves the live handle from the pane key", async () => {
     await withFocus({}, async (t) => {
@@ -546,7 +643,12 @@ describe("resolveOrcaHandle", () => {
   it("prefers the longest matching worktree so a nested session keeps its own tab", async () => {
     const terminals = [
       { handle: "term_outer", tabId: "outer", leafId: "leaf", worktreePath: "D:/Repos/Apps" },
-      { handle: "term_inner", tabId: "inner", leafId: "leaf", worktreePath: "D:/Repos/Apps/clawd-on-desk" },
+      {
+        handle: "term_inner",
+        tabId: "inner",
+        leafId: "leaf",
+        worktreePath: "D:/Repos/Apps/clawd-on-desk",
+      },
     ];
     await withFocus({ terminals }, async (t) => {
       const res = await resolveHandle(t, "gone-tab:gone-leaf", `${CWD}\\src`);
@@ -562,8 +664,18 @@ describe("resolveOrcaHandle", () => {
     // listed first and logged a successful switch, so a Direct Send reply could
     // land in the other pane's composer.
     const terminals = [
-      { handle: "term_first", tabId: "a", leafId: "leaf", worktreePath: "D:/Repos/Apps/clawd-on-desk" },
-      { handle: "term_second", tabId: "b", leafId: "leaf", worktreePath: "D:\\Repos\\Apps\\clawd-on-desk" },
+      {
+        handle: "term_first",
+        tabId: "a",
+        leafId: "leaf",
+        worktreePath: "D:/Repos/Apps/clawd-on-desk",
+      },
+      {
+        handle: "term_second",
+        tabId: "b",
+        leafId: "leaf",
+        worktreePath: "D:\\Repos\\Apps\\clawd-on-desk",
+      },
     ];
     await withFocus({ terminals }, async (t) => {
       const res = await resolveHandle(t, "gone-tab:gone-leaf", `${CWD}\\src`);
@@ -576,8 +688,18 @@ describe("resolveOrcaHandle", () => {
   it("still resolves an exact pane key while other terminals tie on the worktree", async () => {
     // The tie only decides the fallback; an exact key is never ambiguous.
     const terminals = [
-      { handle: "term_first", tabId: "a", leafId: "leaf", worktreePath: "D:/Repos/Apps/clawd-on-desk" },
-      { handle: LIVE_HANDLE, tabId: "8ce1fff7-tab", leafId: "9813824b-leaf", worktreePath: "D:/Repos/Apps/clawd-on-desk" },
+      {
+        handle: "term_first",
+        tabId: "a",
+        leafId: "leaf",
+        worktreePath: "D:/Repos/Apps/clawd-on-desk",
+      },
+      {
+        handle: LIVE_HANDLE,
+        tabId: "8ce1fff7-tab",
+        leafId: "9813824b-leaf",
+        worktreePath: "D:/Repos/Apps/clawd-on-desk",
+      },
     ];
     await withFocus({ terminals }, async (t) => {
       const res = await resolveHandle(t, PANE_KEY, CWD);
@@ -595,12 +717,14 @@ describe("resolveOrcaHandle", () => {
   });
 
   it("returns null on an ok:false envelope or unparseable output", async () => {
-    await withFocus({ listPayload: JSON.stringify({ ok: false, error: { code: "runtime_unavailable" } }) },
+    await withFocus(
+      { listPayload: JSON.stringify({ ok: false, error: { code: "runtime_unavailable" } }) },
       async (t) => {
         const res = await resolveHandle(t, PANE_KEY, CWD);
         assert.strictEqual(res.handle, null);
         assert.strictEqual(res.match, null);
-      });
+      }
+    );
 
     await withFocus({ listPayload: "not json" }, async (t) => {
       const res = await resolveHandle(t, PANE_KEY, CWD);
@@ -616,47 +740,71 @@ describe("scheduleOrcaPaneFocus", () => {
       t.orcaHandleCache.clear();
       t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
       await settle(t);
-      assert.deepStrictEqual(cli.switchCalls().map(c => c.args[3]), [LIVE_HANDLE]);
-      assert.ok(logs.some(l => l.includes("branch=orca reason=orca-pane-switched")), logs.join("|"));
+      assert.deepStrictEqual(
+        cli.switchCalls().map((c) => c.args[3]),
+        [LIVE_HANDLE]
+      );
+      assert.ok(
+        logs.some((l) => l.includes("branch=orca reason=orca-pane-switched")),
+        logs.join("|")
+      );
       assert.strictEqual(t.orcaHandleCache.get(PANE_KEY), LIVE_HANDLE);
     });
   });
 
   it("re-resolves exactly once when a cached handle has gone stale", async () => {
-    await withFocus({ switchResults: [{ ok: false, code: "terminal_handle_stale" }, { ok: true }] },
+    await withFocus(
+      { switchResults: [{ ok: false, code: "terminal_handle_stale" }, { ok: true }] },
       async (t, cli, logs) => {
         t.orcaHandleCache.clear();
         t.orcaHandleCache.set(PANE_KEY, STALE_HANDLE);
         t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
         await settle(t);
         // Stale cached handle first, then the freshly resolved one — and no third try.
-        assert.deepStrictEqual(cli.switchCalls().map(c => c.args[3]), [STALE_HANDLE, LIVE_HANDLE]);
-        assert.ok(logs.some(l => l.includes("reason=orca-pane-switched")), logs.join("|"));
+        assert.deepStrictEqual(
+          cli.switchCalls().map((c) => c.args[3]),
+          [STALE_HANDLE, LIVE_HANDLE]
+        );
+        assert.ok(
+          logs.some((l) => l.includes("reason=orca-pane-switched")),
+          logs.join("|")
+        );
         assert.strictEqual(t.orcaHandleCache.get(PANE_KEY), LIVE_HANDLE);
-      });
+      }
+    );
   });
 
   it("does not retry when a freshly resolved handle is itself rejected as stale", async () => {
-    await withFocus({ switchResults: [{ ok: false, code: "terminal_handle_stale" }] },
+    await withFocus(
+      { switchResults: [{ ok: false, code: "terminal_handle_stale" }] },
       async (t, cli, logs) => {
         t.orcaHandleCache.clear();
         t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
         await settle(t);
         assert.strictEqual(cli.switchCalls().length, 1);
-        assert.ok(logs.some(l => l.includes("reason=orca-handle-stale")), logs.join("|"));
+        assert.ok(
+          logs.some((l) => l.includes("reason=orca-handle-stale")),
+          logs.join("|")
+        );
         assert.strictEqual(t.orcaHandleCache.has(PANE_KEY), false);
-      });
+      }
+    );
   });
 
   it("reports a non-stale switch failure without caching the handle", async () => {
-    await withFocus({ switchResults: [{ ok: false, code: "terminal_not_writable" }] },
+    await withFocus(
+      { switchResults: [{ ok: false, code: "terminal_not_writable" }] },
       async (t, cli, logs) => {
         t.orcaHandleCache.clear();
         t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
         await settle(t);
-        assert.ok(logs.some(l => l.includes("reason=orca-switch-failed")), logs.join("|"));
+        assert.ok(
+          logs.some((l) => l.includes("reason=orca-switch-failed")),
+          logs.join("|")
+        );
         assert.strictEqual(t.orcaHandleCache.has(PANE_KEY), false);
-      });
+      }
+    );
   });
 
   it("reports pane-not-found instead of switching a guessed terminal", async () => {
@@ -665,7 +813,10 @@ describe("scheduleOrcaPaneFocus", () => {
       t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
       await settle(t);
       assert.strictEqual(cli.switchCalls().length, 0);
-      assert.ok(logs.some(l => l.includes("reason=orca-pane-not-found")), logs.join("|"));
+      assert.ok(
+        logs.some((l) => l.includes("reason=orca-pane-not-found")),
+        logs.join("|")
+      );
     });
   });
 
@@ -681,20 +832,32 @@ describe("scheduleOrcaPaneFocus", () => {
         "/usr/local/bin/orca",
         "/Applications/Orca.app/Contents/Resources/bin/orca",
         path.posix.join(
-          os.homedir().replace(/\\/g, "/"), "Applications", "Orca.app", "Contents", "Resources", "bin", "orca"
+          os.homedir().replace(/\\/g, "/"),
+          "Applications",
+          "Orca.app",
+          "Contents",
+          "Resources",
+          "bin",
+          "orca"
         ),
         path.posix.join(os.homedir().replace(/\\/g, "/"), ".local", "bin", "orca"),
       ];
-      await withFocus({ platform: "darwin", missingBinaries: noOrcaAnywhere }, async (t, cli, logs) => {
-        t.orcaHandleCache.clear();
-        t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
-        await settle(t);
-        assert.strictEqual(cli.switchCalls().length, 0);
-        // Not orca-pane-not-found: "Orca is not installed / not on PATH" and
-        // "that pane is gone" need different fixes, and focus-debug.log is the
-        // only place anyone will see the difference.
-        assert.ok(logs.some(l => l.includes("reason=orca-cli-not-found")), logs.join("|"));
-      });
+      await withFocus(
+        { platform: "darwin", missingBinaries: noOrcaAnywhere },
+        async (t, cli, logs) => {
+          t.orcaHandleCache.clear();
+          t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
+          await settle(t);
+          assert.strictEqual(cli.switchCalls().length, 0);
+          // Not orca-pane-not-found: "Orca is not installed / not on PATH" and
+          // "that pane is gone" need different fixes, and focus-debug.log is the
+          // only place anyone will see the difference.
+          assert.ok(
+            logs.some((l) => l.includes("reason=orca-cli-not-found")),
+            logs.join("|")
+          );
+        }
+      );
     } finally {
       if (prev !== undefined) process.env.LOCALAPPDATA = prev;
     }
@@ -753,13 +916,33 @@ describe("scheduleOrcaPaneFocus outcome", () => {
   for (const [label, opts, key, reason] of [
     ["a missing pane", { terminals: [] }, PANE_KEY, "orca-pane-not-found"],
     ["a CLI that never answers", { timeoutOn: ["terminal list"] }, PANE_KEY, "orca-cli-timeout"],
-    ["a rejected switch", { switchResults: [{ ok: false, code: "terminal_not_writable" }] }, PANE_KEY, "orca-switch-failed"],
-    ["an ambiguous worktree", {
-      terminals: [
-        { handle: "term_first", tabId: "a", leafId: "leaf", worktreePath: "D:/Repos/Apps/clawd-on-desk" },
-        { handle: "term_second", tabId: "b", leafId: "leaf", worktreePath: "D:/Repos/Apps/clawd-on-desk" },
-      ],
-    }, "gone-tab:gone-leaf", "orca-pane-ambiguous"],
+    [
+      "a rejected switch",
+      { switchResults: [{ ok: false, code: "terminal_not_writable" }] },
+      PANE_KEY,
+      "orca-switch-failed",
+    ],
+    [
+      "an ambiguous worktree",
+      {
+        terminals: [
+          {
+            handle: "term_first",
+            tabId: "a",
+            leafId: "leaf",
+            worktreePath: "D:/Repos/Apps/clawd-on-desk",
+          },
+          {
+            handle: "term_second",
+            tabId: "b",
+            leafId: "leaf",
+            worktreePath: "D:/Repos/Apps/clawd-on-desk",
+          },
+        ],
+      },
+      "gone-tab:gone-leaf",
+      "orca-pane-ambiguous",
+    ],
   ]) {
     it(`reports ${label} as a failed outcome`, async () => {
       await withFocus({ platform: "win32", ...opts }, async (t) => {
@@ -777,7 +960,15 @@ describe("Windows Orca window fallback", () => {
   it("gates the Orca branch on the orcaHosted flag", () => {
     withFocus({ platform: "win32" }, (t) => {
       const off = t.makeFocusCmd(4242, ["clawd-on-desk"], null, null, "tok");
-      const on = t.makeFocusCmd(4242, ["clawd-on-desk"], null, null, "tok", ["clawd-on-desk"], true);
+      const on = t.makeFocusCmd(
+        4242,
+        ["clawd-on-desk"],
+        null,
+        null,
+        "tok",
+        ["clawd-on-desk"],
+        true
+      );
       // Sixth-arg callers must keep working — the flag defaults to off.
       assert.match(off, /\$orcaHosted = \$false/);
       assert.match(on, /\$orcaHosted = \$true/);
@@ -794,7 +985,15 @@ describe("Windows Orca window fallback", () => {
 
   it("tries the Orca window before every other branch in the script", () => {
     withFocus({ platform: "win32" }, (t) => {
-      const script = t.makeFocusCmd(4242, ["clawd-on-desk"], "key", 4660, "tok", ["clawd-on-desk"], true);
+      const script = t.makeFocusCmd(
+        4242,
+        ["clawd-on-desk"],
+        "key",
+        4660,
+        "tok",
+        ["clawd-on-desk"],
+        true
+      );
       const orcaAt = script.indexOf("if ($orcaHosted) {");
       const cacheAt = script.indexOf("$reason = 'cached-window'");
       const wtHwndAt = script.indexOf("$reason = 'wt-hwnd-from-hook'");
@@ -803,8 +1002,12 @@ describe("Windows Orca window fallback", () => {
       // comment above the Orca branch mentions that reason by name too.
       const wtFallbackAt = script.indexOf("$reason = 'wt-title-mismatch-single-wt-window'");
       assert.ok(orcaAt > 0 && cacheAt > 0 && wtHwndAt > 0 && walkAt > 0 && wtFallbackAt > 0);
-      for (const [label, at] of [["cached-window", cacheAt], ["wt-hwnd-from-hook", wtHwndAt],
-        ["the process-tree walk", walkAt], ["the WT title fallbacks", wtFallbackAt]]) {
+      for (const [label, at] of [
+        ["cached-window", cacheAt],
+        ["wt-hwnd-from-hook", wtHwndAt],
+        ["the process-tree walk", walkAt],
+        ["the WT title fallbacks", wtFallbackAt],
+      ]) {
         assert.ok(orcaAt < at, `Orca branch must precede ${label}`);
       }
     });
@@ -817,20 +1020,36 @@ describe("Windows Orca window fallback", () => {
       // and src/state.js makes it sticky, so one SessionStart next to a Windows
       // Terminal window would otherwise focus that terminal for the rest of the
       // session — and report it as a success.
-      const script = t.makeFocusCmd(4242, ["clawd-on-desk"], "key", 4660, "tok", ["clawd-on-desk"], true);
+      const script = t.makeFocusCmd(
+        4242,
+        ["clawd-on-desk"],
+        "key",
+        4660,
+        "tok",
+        ["clawd-on-desk"],
+        true
+      );
       assert.match(script, /\$wtHwndFromHook = \[IntPtr\]\(\[int64\]4660\)/);
       assert.match(script, /\$orcaHosted = \$true/);
-      assert.ok(script.includes("if (-not $focused -and -not $orcaHosted) {"),
-        "the window cache must be gated off for Orca sessions");
+      assert.ok(
+        script.includes("if (-not $focused -and -not $orcaHosted) {"),
+        "the window cache must be gated off for Orca sessions"
+      );
       // Get-ClawdCachedWindow evicts the stored entry on a validation miss, so it
       // has to be read inside that gate rather than before it — otherwise an Orca
       // focus drops another path's cache entry as a side effect.
       const cacheGateAt = script.indexOf("if (-not $focused -and -not $orcaHosted) {");
       const cacheReadAt = script.indexOf("$cachedHwnd = Get-ClawdCachedWindow");
-      assert.ok(cacheGateAt > 0 && cacheReadAt > cacheGateAt,
-        "the cache must not be read, and evicted, ahead of the Orca gate");
-      assert.ok(script.includes("if (-not $focused -and -not $orcaHosted -and $wtHwndFromHook -ne [IntPtr]::Zero)"),
-        "the recorded wt_hwnd must be gated off for Orca sessions");
+      assert.ok(
+        cacheGateAt > 0 && cacheReadAt > cacheGateAt,
+        "the cache must not be read, and evicted, ahead of the Orca gate"
+      );
+      assert.ok(
+        script.includes(
+          "if (-not $focused -and -not $orcaHosted -and $wtHwndFromHook -ne [IntPtr]::Zero)"
+        ),
+        "the recorded wt_hwnd must be gated off for Orca sessions"
+      );
       // On orca-window-missing the reason must stay negative rather than being
       // overwritten by a fallback that focused an unrelated window.
       assert.strictEqual(t.isPositiveFocusReason("orca-window-missing"), false);
@@ -848,21 +1067,33 @@ describe("Windows Orca window fallback", () => {
       assert.match(conhostGate, /\$consoleRecoveryReasons -contains \$reason/);
       // The WT title guess stays locked out, though — for an Orca session it can
       // only ever name an unrelated terminal.
-      assert.ok(script.includes("if (-not $focused -and $reason -eq 'no-parent-window') {"),
-        "the WT title fallback must stay gated on no-parent-window alone");
+      assert.ok(
+        script.includes("if (-not $focused -and $reason -eq 'no-parent-window') {"),
+        "the WT title fallback must stay gated on no-parent-window alone"
+      );
     });
   });
 
   it("never caches the Orca window, whose title cannot satisfy the cache check", () => {
     withFocus({ platform: "win32" }, (t) => {
-      const script = t.makeFocusCmd(4242, ["clawd-on-desk"], "key", null, "tok", ["clawd-on-desk"], true);
+      const script = t.makeFocusCmd(
+        4242,
+        ["clawd-on-desk"],
+        "key",
+        null,
+        "tok",
+        ["clawd-on-desk"],
+        true
+      );
       const block = script.slice(
         script.indexOf("if ($orcaHosted) {"),
         script.indexOf("$cachedHwnd = Get-ClawdCachedWindow")
       );
       assert.ok(block.length > 0);
-      assert.ok(!block.includes("Save-ClawdFocusCache"),
-        "the Orca window title is just 'Orca', so a cached entry would fail Test-ClawdWindowTitleMatch");
+      assert.ok(
+        !block.includes("Save-ClawdFocusCache"),
+        "the Orca window title is just 'Orca', so a cached entry would fail Test-ClawdWindowTitleMatch"
+      );
     });
   });
 
@@ -884,10 +1115,14 @@ describe("Orca CLI that never answers", () => {
       await withFocus({ platform: "win32", timeoutOn: [step] }, async (t, cli, logs) => {
         t.scheduleOrcaPaneFocus(PANE_KEY, CWD);
         await settle(t);
-        assert.ok(logs.some((l) => l.includes("reason=orca-cli-timeout")),
-          `expected orca-cli-timeout, got ${JSON.stringify(logs)}`);
-        assert.ok(!logs.some((l) => /orca-pane-not-found|orca-switch-failed/.test(l)),
-          `a timeout must not be reported as pane-not-found or switch-failed: ${JSON.stringify(logs)}`);
+        assert.ok(
+          logs.some((l) => l.includes("reason=orca-cli-timeout")),
+          `expected orca-cli-timeout, got ${JSON.stringify(logs)}`
+        );
+        assert.ok(
+          !logs.some((l) => /orca-pane-not-found|orca-switch-failed/.test(l)),
+          `a timeout must not be reported as pane-not-found or switch-failed: ${JSON.stringify(logs)}`
+        );
       });
     });
   }
@@ -905,8 +1140,10 @@ describe("Orca focus wiring", () => {
     // screen reader — so a pane switch there would move a tab in a window that never
     // comes forward, which is worse than doing nothing.
     const linuxBranch = src.slice(src.indexOf("branch=linux-command-submitted") - 800);
-    assert.ok(!/scheduleOrcaPaneFocus/.test(linuxBranch.slice(0, 800)),
-      "the Linux branch must not dispatch the pane switch");
+    assert.ok(
+      !/scheduleOrcaPaneFocus/.test(linuxBranch.slice(0, 800)),
+      "the Linux branch must not dispatch the pane switch"
+    );
   });
 
   it("reaches the pane switch and the raise through the public macOS focus call", async () => {
@@ -927,7 +1164,10 @@ describe("Orca focus wiring", () => {
         cli.calls.filter((c) => c.cmd === "/usr/bin/open").map((c) => c.args),
         [["/Applications/Orca.app"]]
       );
-      assert.ok(logs.some((l) => l.includes("reason=orca-pane-switched")), logs.join("|"));
+      assert.ok(
+        logs.some((l) => l.includes("reason=orca-pane-switched")),
+        logs.join("|")
+      );
     });
   });
 
@@ -954,72 +1194,92 @@ describe("Orca focus wiring", () => {
   // daemon, which is the fixture the suite was missing: without psComm the generic
   // raise finds no bundle and silently skips `open`, hiding the ordering entirely.
   it("never raises Orca on macOS when the pane is gone", async () => {
-    await withFocus({ platform: "darwin", terminals: [], psComm: ORCA_DAEMON_COMM }, async (t, cli, logs, focus) => {
-      t.orcaHandleCache.clear();
-      focus.focusTerminalWindow({
-        sourcePid: 3333,
-        cwd: CWD,
-        sessionId: "session-orca-mac-gone",
-        agentId: "claude-code",
-        orcaPaneKey: PANE_KEY,
-      });
-      await settle(t);
-      // `open` launches Orca, and the terminal daemon outlives its window, so a
-      // sticky key pointing at a dead session would cold-start the IDE on a click.
-      assert.deepStrictEqual(cli.calls.filter((c) => c.cmd === "/usr/bin/open").map((c) => c.args), []);
-      assert.ok(logs.some((l) => l.includes("reason=orca-pane-not-found")), logs.join("|"));
-    });
+    await withFocus(
+      { platform: "darwin", terminals: [], psComm: ORCA_DAEMON_COMM },
+      async (t, cli, logs, focus) => {
+        t.orcaHandleCache.clear();
+        focus.focusTerminalWindow({
+          sourcePid: 3333,
+          cwd: CWD,
+          sessionId: "session-orca-mac-gone",
+          agentId: "claude-code",
+          orcaPaneKey: PANE_KEY,
+        });
+        await settle(t);
+        // `open` launches Orca, and the terminal daemon outlives its window, so a
+        // sticky key pointing at a dead session would cold-start the IDE on a click.
+        assert.deepStrictEqual(
+          cli.calls.filter((c) => c.cmd === "/usr/bin/open").map((c) => c.args),
+          []
+        );
+        assert.ok(
+          logs.some((l) => l.includes("reason=orca-pane-not-found")),
+          logs.join("|")
+        );
+      }
+    );
   });
 
   it("completes the pane switch before raising Orca on macOS", async () => {
-    await withFocus({ platform: "darwin", psComm: ORCA_DAEMON_COMM }, async (t, cli, logs, focus) => {
-      t.orcaHandleCache.clear();
-      focus.focusTerminalWindow({
-        sourcePid: 3333,
-        cwd: CWD,
-        sessionId: "session-orca-mac-order",
-        agentId: "claude-code",
-        orcaPaneKey: PANE_KEY,
-      });
-      await settle(t);
-      // Exactly one raise: the generic path must not have contributed a second.
-      assert.deepStrictEqual(
-        cli.calls.filter((c) => c.cmd === "/usr/bin/open").map((c) => c.args),
-        [["/Applications/Orca.app"]]
-      );
-      const switchAt = cli.calls.findIndex((c) => c.args.join(" ").startsWith("terminal switch"));
-      const openAt = cli.calls.findIndex((c) => c.cmd === "/usr/bin/open");
-      assert.ok(switchAt >= 0 && openAt > switchAt, JSON.stringify(cli.calls));
-    });
+    await withFocus(
+      { platform: "darwin", psComm: ORCA_DAEMON_COMM },
+      async (t, cli, logs, focus) => {
+        t.orcaHandleCache.clear();
+        focus.focusTerminalWindow({
+          sourcePid: 3333,
+          cwd: CWD,
+          sessionId: "session-orca-mac-order",
+          agentId: "claude-code",
+          orcaPaneKey: PANE_KEY,
+        });
+        await settle(t);
+        // Exactly one raise: the generic path must not have contributed a second.
+        assert.deepStrictEqual(
+          cli.calls.filter((c) => c.cmd === "/usr/bin/open").map((c) => c.args),
+          [["/Applications/Orca.app"]]
+        );
+        const switchAt = cli.calls.findIndex((c) => c.args.join(" ").startsWith("terminal switch"));
+        const openAt = cli.calls.findIndex((c) => c.cmd === "/usr/bin/open");
+        assert.ok(switchAt >= 0 && openAt > switchAt, JSON.stringify(cli.calls));
+      }
+    );
   });
 
   it("holds the macOS in-flight guard until the Orca CLI sequence settles", async () => {
-    await withFocus({
-      platform: "darwin",
-      psComm: ORCA_DAEMON_COMM,
-      switchDelayMs: 2000,
-    }, async (t, cli, logs, focus) => {
-      t.orcaHandleCache.clear();
-      const request = (sourcePid, sessionId) => focus.focusTerminalWindow({
-        sourcePid, cwd: CWD, sessionId, agentId: "claude-code", orcaPaneKey: PANE_KEY,
-      });
-      // Counted by `terminal switch`, not `terminal list`: the second request hits the
-      // handle cache the first one populated and never lists at all.
-      const switches = () => cli.switchCalls().length;
+    await withFocus(
+      {
+        platform: "darwin",
+        psComm: ORCA_DAEMON_COMM,
+        switchDelayMs: 2000,
+      },
+      async (t, cli, logs, focus) => {
+        t.orcaHandleCache.clear();
+        const request = (sourcePid, sessionId) =>
+          focus.focusTerminalWindow({
+            sourcePid,
+            cwd: CWD,
+            sessionId,
+            agentId: "claude-code",
+            orcaPaneKey: PANE_KEY,
+          });
+        // Counted by `terminal switch`, not `terminal list`: the second request hits the
+        // handle cache the first one populated and never lists at all.
+        const switches = () => cli.switchCalls().length;
 
-      request(3333, "session-orca-mac-first");
-      // Deliberately past MAC_FOCUS_THROTTLE_MS: inside it the throttle would defer
-      // the second request on its own and prove nothing about the in-flight guard.
-      await wait(1700);
-      request(4444, "session-orca-mac-second");
-      await wait(200);
-      assert.strictEqual(switches(), 1, JSON.stringify(cli.calls));
+        request(3333, "session-orca-mac-first");
+        // Deliberately past MAC_FOCUS_THROTTLE_MS: inside it the throttle would defer
+        // the second request on its own and prove nothing about the in-flight guard.
+        await wait(1700);
+        request(4444, "session-orca-mac-second");
+        await wait(200);
+        assert.strictEqual(switches(), 1, JSON.stringify(cli.calls));
 
-      // A guard that never releases would deadlock the queue, which the assertion
-      // above cannot tell apart from a working one.
-      await wait(1200);
-      assert.strictEqual(switches(), 2, JSON.stringify(cli.calls));
-    });
+        // A guard that never releases would deadlock the queue, which the assertion
+        // above cannot tell apart from a working one.
+        await wait(1200);
+        assert.strictEqual(switches(), 2, JSON.stringify(cli.calls));
+      }
+    );
   });
 
   it("carries the pane key through every focus-entry builder", () => {
@@ -1034,7 +1294,10 @@ describe("Orca focus wiring", () => {
     const sites = [
       ["src/main.js", "if (entry.orcaPaneKey) focusEntry.orcaPaneKey = entry.orcaPaneKey;"],
       ["src/main.js", "orcaPaneKey: session.orcaPaneKey,"],
-      ["src/main.js", "if (!session || (!session.sourcePid && !session.orcaPaneKey)) return false;"],
+      [
+        "src/main.js",
+        "if (!session || (!session.sourcePid && !session.orcaPaneKey)) return false;",
+      ],
       ["src/permission.js", "if (perm.orcaPaneKey) focusEntry.orcaPaneKey = perm.orcaPaneKey;"],
       ["src/state-session-snapshot.js", "orcaPaneKey: (session && session.orcaPaneKey) || null,"],
     ];

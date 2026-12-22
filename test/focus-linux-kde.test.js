@@ -15,7 +15,10 @@ function mockExecFile(replies = {}) {
   const calls = [];
   const scripts = [];
   const mock = function (cmd, args, options, cb) {
-    if (typeof options === "function") { cb = options; options = {}; }
+    if (typeof options === "function") {
+      cb = options;
+      options = {};
+    }
     calls.push({ cmd, args: [...args] });
     const method = cmd === "gdbus" ? args[args.indexOf("--method") + 1] : cmd;
     if (method === "org.kde.kwin.Scripting.loadScript") {
@@ -34,7 +37,9 @@ function mockExecFile(replies = {}) {
 }
 
 function gdbusMethods(calls) {
-  return calls.filter((call) => call.cmd === "gdbus").map((call) => call.args[call.args.indexOf("--method") + 1]);
+  return calls
+    .filter((call) => call.cmd === "gdbus")
+    .map((call) => call.args[call.args.indexOf("--method") + 1]);
 }
 
 function gdbusCall(calls, method) {
@@ -108,7 +113,8 @@ describe("KDE Plasma Wayland focus", () => {
   }
 
   it("selects the Konsole tab, then raises its window through a KWin script", {
-    skip: process.platform !== "linux" ? "reads /proc/<pid>/environ of a real child process" : false,
+    skip:
+      process.platform !== "linux" ? "reads /proc/<pid>/environ of a real child process" : false,
   }, async () => {
     const shell = konsoleShell();
     const konsolePid = process.pid;
@@ -117,7 +123,10 @@ describe("KDE Plasma Wayland focus", () => {
     const logs = [];
     try {
       const focus = initFocus({ focusLog: (msg) => logs.push(msg) });
-      const result = focus.focusTerminalWindow({ sourcePid: konsolePid, pidChain: [shell.pid, konsolePid] });
+      const result = focus.focusTerminalWindow({
+        sourcePid: konsolePid,
+        pidChain: [shell.pid, konsolePid],
+      });
       assert.strictEqual(result.reason, "linux-command-submitted");
 
       const line = await waitForLog(logs, /branch=linux-kwin/);
@@ -132,7 +141,13 @@ describe("KDE Plasma Wayland focus", () => {
       ]);
       const select = gdbusCall(calls, "org.kde.konsole.Window.setCurrentSession");
       assert.deepStrictEqual(select.args.slice(0, 7), [
-        "call", "--session", "--dest", KONSOLE_SERVICE, "--object-path", "/Windows/2", "--method",
+        "call",
+        "--session",
+        "--dest",
+        KONSOLE_SERVICE,
+        "--object-path",
+        "/Windows/2",
+        "--method",
       ]);
       assert.strictEqual(select.args[8], "24");
       const run = gdbusCall(calls, "org.kde.kwin.Script.run");
@@ -150,7 +165,8 @@ describe("KDE Plasma Wayland focus", () => {
   });
 
   it("ignores Konsole variables leaked to a process Konsole does not own", {
-    skip: process.platform !== "linux" ? "reads /proc/<pid>/environ of a real child process" : false,
+    skip:
+      process.platform !== "linux" ? "reads /proc/<pid>/environ of a real child process" : false,
   }, async () => {
     // e.g. an IDE launched from a Konsole tab: its terminals inherit the variables.
     const shell = konsoleShell();
@@ -299,7 +315,9 @@ describe("KDE Plasma Wayland focus", () => {
 
 describe("X11 focus", () => {
   let restoreEnv;
-  beforeEach(() => { restoreEnv = withSessionEnv("x11", "KDE"); });
+  beforeEach(() => {
+    restoreEnv = withSessionEnv("x11", "KDE");
+  });
   afterEach(() => restoreEnv());
 
   async function runX11(replies) {
@@ -357,7 +375,7 @@ describe("gdbus and KWin script helpers", () => {
   });
 
   it("embeds untrusted captions as string literals", () => {
-    const script = helpers.buildKwinActivateScript(42, "\"; workspace.activeWindow = null; \"");
+    const script = helpers.buildKwinActivateScript(42, '"; workspace.activeWindow = null; "');
     assert.doesNotThrow(() => new Function("workspace", script));
     assert.match(script, /const captionPrefix = "\\"; workspace\.activeWindow = null; \\"";/);
   });

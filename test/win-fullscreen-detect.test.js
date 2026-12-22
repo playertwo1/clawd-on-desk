@@ -26,7 +26,10 @@ function fakeKoffi(behavior) {
       if (behavior.loadedDlls) behavior.loadedDlls.push(dll);
       return {
         func(signature) {
-          if (behavior.processFuncUnavailable && signature.includes(behavior.processFuncUnavailable)) {
+          if (
+            behavior.processFuncUnavailable &&
+            signature.includes(behavior.processFuncUnavailable)
+          ) {
             throw new Error("process binding unavailable");
           }
           if (signature.includes("GetForegroundWindow")) {
@@ -50,7 +53,8 @@ function fakeKoffi(behavior) {
           }
           if (signature.includes("QueryFullProcessImageNameW")) {
             return (handle, flags, nameOut, sizeOut) => {
-              if (behavior.processCalls) behavior.processCalls.push(["QueryFullProcessImageNameW", handle, flags]);
+              if (behavior.processCalls)
+                behavior.processCalls.push(["QueryFullProcessImageNameW", handle, flags]);
               if (behavior.queryImageThrows) throw new Error("QueryFullProcessImageNameW exploded");
               if (behavior.queryImage === false) return false;
               const name = behavior.imagePath || "C:\\Apps\\Other.exe";
@@ -133,8 +137,12 @@ const BORDERLESS_STYLE = 0;
 describe("issue #1282: screen capture overlay observation", () => {
   function captureBehavior(overrides = {}) {
     return {
-      hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-      className: "XamlWindow", imagePath: "C:\\WindowsApps\\SnippingTool.exe",
+      hwnd: {},
+      hMonitor: {},
+      winRect: FULLSCREEN_RECT,
+      monitorRect: MONITOR,
+      className: "XamlWindow",
+      imagePath: "C:\\WindowsApps\\SnippingTool.exe",
       processCalls: [],
       ...overrides,
     };
@@ -142,12 +150,18 @@ describe("issue #1282: screen capture overlay observation", () => {
 
   for (const className of ["XamlWindow", "xAMLwINDOW"]) {
     it(`issue #1282: marks fullscreen ${className} owned by Snipping Tool case-insensitively`, () => {
-      const behavior = captureBehavior({ className, imagePath: "C:\\WindowsApps\\sNIPPINGtOOL.EXE" });
+      const behavior = captureBehavior({
+        className,
+        imagePath: "C:\\WindowsApps\\sNIPPINGtOOL.EXE",
+      });
       const probe = createForegroundFullscreenProbe({ isWin: true, koffi: fakeKoffi(behavior) });
 
       assert.strictEqual(probe(), "4242");
       assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242", captureOverlay: true,
+        reliable: true,
+        foregroundId: "4242",
+        fullscreenId: "4242",
+        captureOverlay: true,
       });
       assert.deepStrictEqual(behavior.processCalls, [
         ["OpenProcess", 0x1000, false, 42],
@@ -156,9 +170,15 @@ describe("issue #1282: screen capture overlay observation", () => {
       ]);
       behavior.imagePath = "C:\\WindowsApps\\Other.exe";
       assert.strictEqual(probe(), "4242");
-      assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242",
-      }, "process identity must be queried again rather than cached");
+      assert.deepStrictEqual(
+        probe.getLastObservation(),
+        {
+          reliable: true,
+          foregroundId: "4242",
+          fullscreenId: "4242",
+        },
+        "process identity must be queried again rather than cached"
+      );
     });
   }
 
@@ -168,7 +188,10 @@ describe("issue #1282: screen capture overlay observation", () => {
     const probe = createForegroundFullscreenProbe({ isWin: true, koffi });
     assert.strictEqual(probe(), true);
     assert.deepStrictEqual(probe.getLastObservation(), {
-      reliable: true, foregroundId: null, fullscreenId: true, captureOverlay: true,
+      reliable: true,
+      foregroundId: null,
+      fullscreenId: true,
+      captureOverlay: true,
     });
   });
 
@@ -177,7 +200,9 @@ describe("issue #1282: screen capture overlay observation", () => {
     const probe = createForegroundFullscreenProbe({ isWin: true, koffi: fakeKoffi(behavior) });
     assert.strictEqual(probe(), "4242");
     assert.deepStrictEqual(probe.getLastObservation(), {
-      reliable: true, foregroundId: "4242", fullscreenId: "4242",
+      reliable: true,
+      foregroundId: "4242",
+      fullscreenId: "4242",
     });
     assert.deepStrictEqual(behavior.processCalls.at(-1), ["CloseHandle", "process-handle"]);
   });
@@ -188,49 +213,66 @@ describe("issue #1282: screen capture overlay observation", () => {
       const probe = createForegroundFullscreenProbe({ isWin: true, koffi: fakeKoffi(behavior) });
       assert.strictEqual(probe(), "4242");
       assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242",
+        reliable: true,
+        foregroundId: "4242",
+        fullscreenId: "4242",
       });
       assert.deepStrictEqual(behavior.processCalls, []);
     });
   }
 
   for (const [miss, value, closesHandle] of [
-    ["pid", 0, false], ["openProcess", false, false], ["queryImage", false, true],
+    ["pid", 0, false],
+    ["openProcess", false, false],
+    ["queryImage", false, true],
   ]) {
     it(`issue #1282: ${miss} miss preserves fullscreen without reporting a call error`, () => {
       const behavior = captureBehavior({ [miss]: value });
       const errors = [];
       const probe = createForegroundFullscreenProbe({
-        isWin: true, koffi: fakeKoffi(behavior), onCallError: (err) => errors.push(err),
+        isWin: true,
+        koffi: fakeKoffi(behavior),
+        onCallError: (err) => errors.push(err),
       });
       assert.strictEqual(probe(), "4242");
       assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242",
+        reliable: true,
+        foregroundId: "4242",
+        fullscreenId: "4242",
       });
       assert.deepStrictEqual(errors, []);
-      assert.deepStrictEqual(behavior.processCalls.filter(([name]) => name === "CloseHandle"),
-        closesHandle ? [["CloseHandle", "process-handle"]] : []);
+      assert.deepStrictEqual(
+        behavior.processCalls.filter(([name]) => name === "CloseHandle"),
+        closesHandle ? [["CloseHandle", "process-handle"]] : []
+      );
       if (miss === "pid") assert.deepStrictEqual(behavior.processCalls, []);
     });
   }
 
   for (const [failure, closesHandle] of [
-    ["openProcessThrows", false], ["queryImageThrows", true],
+    ["openProcessThrows", false],
+    ["queryImageThrows", true],
   ]) {
     it(`issue #1282: ${failure} preserves fullscreen and reports a call error`, () => {
       const behavior = captureBehavior({ [failure]: true });
       const errors = [];
       const probe = createForegroundFullscreenProbe({
-        isWin: true, koffi: fakeKoffi(behavior), onCallError: (err) => errors.push(err),
+        isWin: true,
+        koffi: fakeKoffi(behavior),
+        onCallError: (err) => errors.push(err),
       });
       assert.strictEqual(probe(), "4242");
       assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242",
+        reliable: true,
+        foregroundId: "4242",
+        fullscreenId: "4242",
       });
       assert.strictEqual(errors.length, 1);
       assert.ok(errors[0] instanceof Error);
-      assert.deepStrictEqual(behavior.processCalls.filter(([name]) => name === "CloseHandle"),
-        closesHandle ? [["CloseHandle", "process-handle"]] : []);
+      assert.deepStrictEqual(
+        behavior.processCalls.filter(([name]) => name === "CloseHandle"),
+        closesHandle ? [["CloseHandle", "process-handle"]] : []
+      );
     });
   }
 
@@ -239,28 +281,42 @@ describe("issue #1282: screen capture overlay observation", () => {
       const behavior = captureBehavior(closeBehavior);
       const errors = [];
       const probe = createForegroundFullscreenProbe({
-        isWin: true, koffi: fakeKoffi(behavior), onCallError: (err) => errors.push(err),
+        isWin: true,
+        koffi: fakeKoffi(behavior),
+        onCallError: (err) => errors.push(err),
       });
       assert.strictEqual(probe(), "4242");
       assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242", captureOverlay: true,
+        reliable: true,
+        foregroundId: "4242",
+        fullscreenId: "4242",
+        captureOverlay: true,
       });
       assert.deepStrictEqual(errors, []);
       assert.deepStrictEqual(behavior.processCalls.at(-1), ["CloseHandle", "process-handle"]);
     });
   }
 
-  for (const binding of ["GetWindowThreadProcessId", "OpenProcess", "QueryFullProcessImageNameW", "CloseHandle"]) {
+  for (const binding of [
+    "GetWindowThreadProcessId",
+    "OpenProcess",
+    "QueryFullProcessImageNameW",
+    "CloseHandle",
+  ]) {
     it(`issue #1282: an unavailable ${binding} binding only disables the capture marker`, () => {
       const errors = [];
       const behavior = captureBehavior({ processFuncUnavailable: binding });
       const probe = createForegroundFullscreenProbe({
-        isWin: true, koffi: fakeKoffi(behavior), onError: (err) => errors.push(err),
+        isWin: true,
+        koffi: fakeKoffi(behavior),
+        onError: (err) => errors.push(err),
       });
       assert.strictEqual(errors.length, 1);
       assert.strictEqual(probe(), "4242");
       assert.deepStrictEqual(probe.getLastObservation(), {
-        reliable: true, foregroundId: "4242", fullscreenId: "4242",
+        reliable: true,
+        foregroundId: "4242",
+        fullscreenId: "4242",
       });
       assert.deepStrictEqual(behavior.processCalls, []);
     });
@@ -271,7 +327,9 @@ describe("issue #1282: screen capture overlay observation", () => {
     const probe = createForegroundFullscreenProbe({ isWin: true, koffi: fakeKoffi(behavior) });
     assert.strictEqual(probe(), false);
     assert.deepStrictEqual(probe.getLastObservation(), {
-      reliable: true, foregroundId: "4242", fullscreenId: null,
+      reliable: true,
+      foregroundId: "4242",
+      fullscreenId: null,
     });
     assert.deepStrictEqual(behavior.processCalls, []);
   });
@@ -288,7 +346,11 @@ describe("issue #1282: screen capture overlay observation", () => {
       assert.strictEqual(probe.getLastObservation().captureOverlay, true);
       Object.assign(behavior, next);
       assert.strictEqual(probe(), false);
-      assert.deepStrictEqual(probe.getLastObservation(), { reliable, foregroundId, fullscreenId: null });
+      assert.deepStrictEqual(probe.getLastObservation(), {
+        reliable,
+        foregroundId,
+        fullscreenId: null,
+      });
     });
   }
 
@@ -388,8 +450,14 @@ describe("createForegroundFullscreenProbe", () => {
     let reported = null;
     const probe = createForegroundFullscreenProbe({
       isWin: true,
-      koffi: { load() { throw new Error("user32 unavailable"); } },
-      onError: (err) => { reported = err; },
+      koffi: {
+        load() {
+          throw new Error("user32 unavailable");
+        },
+      },
+      onError: (err) => {
+        reported = err;
+      },
     });
     assert.strictEqual(probe(), false);
     assert.ok(reported instanceof Error);
@@ -433,8 +501,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({ hwnd: {}, getWindowRectThrows: true }),
-      onError: () => { initErrors++; },
-      onCallError: () => { callErrors++; },
+      onError: () => {
+        initErrors++;
+      },
+      onCallError: () => {
+        callErrors++;
+      },
     });
     assert.strictEqual(probe(), false);
     assert.strictEqual(initErrors, 0);
@@ -448,7 +520,10 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
         className: "Progman",
       }),
     });
@@ -459,7 +534,10 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
         className: "WorkerW",
       }),
     });
@@ -475,8 +553,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "XamlExplorerHostIslandWindow", style: WIN11_SHELL_HOST_STYLE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "XamlExplorerHostIslandWindow",
+        style: WIN11_SHELL_HOST_STYLE,
       }),
     });
     assert.strictEqual(probe(), false);
@@ -486,8 +568,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "Windows.UI.Core.CoreWindow", style: WIN11_SHELL_HOST_STYLE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "Windows.UI.Core.CoreWindow",
+        style: WIN11_SHELL_HOST_STYLE,
       }),
     });
     assert.strictEqual(probe(), false);
@@ -497,13 +583,19 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "XamlExplorerHostIslandWindow", style: WIN11_SHELL_HOST_STYLE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "XamlExplorerHostIslandWindow",
+        style: WIN11_SHELL_HOST_STYLE,
       }),
     });
     probe();
     assert.deepStrictEqual(probe.getLastObservation(), {
-      reliable: true, foregroundId: "4242", fullscreenId: null,
+      reliable: true,
+      foregroundId: "4242",
+      fullscreenId: null,
     });
   });
 
@@ -511,8 +603,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "ApplicationFrameWindow", style: WIN11_SHELL_HOST_STYLE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "ApplicationFrameWindow",
+        style: WIN11_SHELL_HOST_STYLE,
       }),
     });
     assert.strictEqual(probe(), "4242");
@@ -522,7 +618,10 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
         className: "Chrome_WidgetWin_1",
       }),
     });
@@ -533,7 +632,10 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
         className: null,
       }),
     });
@@ -549,8 +651,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "Chrome_WidgetWin_1", style: MAXIMIZED_NORMAL_STYLE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "Chrome_WidgetWin_1",
+        style: MAXIMIZED_NORMAL_STYLE,
       }),
     });
     assert.strictEqual(probe(), false);
@@ -560,8 +666,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "UnrealWindow", style: BORDERLESS_STYLE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "UnrealWindow",
+        style: BORDERLESS_STYLE,
       }),
     });
     assert.strictEqual(probe(), "4242");
@@ -573,8 +683,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "UnrealWindow", style: WS_MAXIMIZE,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "UnrealWindow",
+        style: WS_MAXIMIZE,
       }),
     });
     assert.strictEqual(probe(), "4242");
@@ -584,8 +698,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "Chrome_WidgetWin_1", styleFuncUnavailable: true,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "Chrome_WidgetWin_1",
+        styleFuncUnavailable: true,
       }),
     });
     assert.strictEqual(probe(), "4242");
@@ -597,8 +715,12 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "Chrome_WidgetWin_1", style: 0,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "Chrome_WidgetWin_1",
+        style: 0,
       }),
     });
     assert.strictEqual(probe(), "4242");
@@ -611,10 +733,16 @@ describe("createForegroundFullscreenProbe", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi({
-        hwnd: {}, hMonitor: {}, winRect: FULLSCREEN_RECT, monitorRect: MONITOR,
-        className: "Chrome_WidgetWin_1", styleThrows: true,
+        hwnd: {},
+        hMonitor: {},
+        winRect: FULLSCREEN_RECT,
+        monitorRect: MONITOR,
+        className: "Chrome_WidgetWin_1",
+        styleThrows: true,
       }),
-      onCallError: () => { callErrors++; },
+      onCallError: () => {
+        callErrors++;
+      },
     });
     assert.strictEqual(probe(), false);
     assert.strictEqual(callErrors, 1);
@@ -624,7 +752,11 @@ describe("createForegroundFullscreenProbe", () => {
 // #935: positive verdicts carry an opaque per-window id (still truthy for
 // every boolean consumer) so the auto-hide override can bind to the app.
 describe("fullscreen probe identity (#935)", () => {
-  const base = { hMonitor: {}, winRect: { left: 0, top: 0, right: 1920, bottom: 1080 }, monitorRect: { left: 0, top: 0, right: 1920, bottom: 1080 } };
+  const base = {
+    hMonitor: {},
+    winRect: { left: 0, top: 0, right: 1920, bottom: 1080 },
+    monitorRect: { left: 0, top: 0, right: 1920, bottom: 1080 },
+  };
 
   it("keeps the id stable per window and distinct across windows", () => {
     const behavior = { ...base, hwnd: { addr: 7 }, addressOf: (ptr) => BigInt(ptr.addr) };
@@ -670,7 +802,9 @@ describe("fullscreen probe identity (#935)", () => {
 
   it("degrades to plain true when koffi.address throws", () => {
     const koffi = fakeKoffi({ ...base, hwnd: {} });
-    koffi.address = () => { throw new Error("address exploded"); };
+    koffi.address = () => {
+      throw new Error("address exploded");
+    };
     const probe = createForegroundFullscreenProbe({ isWin: true, koffi });
     assert.strictEqual(probe(), true);
   });
@@ -691,7 +825,9 @@ describe("fullscreen probe identity (#935)", () => {
     const probe = createForegroundFullscreenProbe({
       isWin: true,
       koffi: fakeKoffi(behavior),
-      onCallError: () => { callErrors += 1; },
+      onCallError: () => {
+        callErrors += 1;
+      },
     });
 
     assert.strictEqual(probe.isWindowIdAlive("not-an-address"), null);

@@ -32,9 +32,13 @@ function createTelegramMigrationController({
   now = Date.now,
   onSnapshotChanged = () => {},
 }) {
-  if (!native || typeof native.isPolling !== "function"
-    || typeof native.start !== "function" || typeof native.stop !== "function"
-    || typeof native.sendTestCard !== "function") {
+  if (
+    !native ||
+    typeof native.isPolling !== "function" ||
+    typeof native.start !== "function" ||
+    typeof native.stop !== "function" ||
+    typeof native.sendTestCard !== "function"
+  ) {
     throw new TypeError("migration-controller: native handle required");
   }
   if (typeof readPrefs !== "function" || typeof writePrefs !== "function") {
@@ -68,9 +72,10 @@ function createTelegramMigrationController({
     prefs = {
       nativeVerifiedAt: Number.isFinite(raw.nativeVerifiedAt) ? raw.nativeVerifiedAt : null,
       legacyEnabled: typeof raw.legacyEnabled === "boolean" ? raw.legacyEnabled : null,
-      migration: raw.migration && typeof raw.migration === "object"
-        ? raw.migration
-        : { importedAt: null, importError: null },
+      migration:
+        raw.migration && typeof raw.migration === "object"
+          ? raw.migration
+          : { importedAt: null, importError: null },
     };
     if (Object.prototype.hasOwnProperty.call(raw, "transport")) {
       prefs.transport = raw.transport;
@@ -170,9 +175,7 @@ function createTelegramMigrationController({
   }
 
   function targetForOrigin(origin) {
-    return origin === TEST_ORIGINS.IDLE
-      ? STATES.IDLE
-      : STATES.NATIVE_MIGRATION_REQUIRED;
+    return origin === TEST_ORIGINS.IDLE ? STATES.IDLE : STATES.NATIVE_MIGRATION_REQUIRED;
   }
 
   function recordFailure(outcome, errorClass) {
@@ -202,17 +205,22 @@ function createTelegramMigrationController({
       code: err && err.code ? String(err.code).slice(0, 64) : "APPLY_FAILED",
       eventType: EVENTS.USER_TEST_NATIVE,
     };
-    recordFailure("native-start-failed", sanitizeErrorClass(
-      err && err.errorClass,
-      err && err.code === "TOKEN_MISSING" ? ERROR_CLASSES.TOKEN_MISSING : "apply-failed",
-    ));
+    recordFailure(
+      "native-start-failed",
+      sanitizeErrorClass(
+        err && err.errorClass,
+        err && err.code === "TOKEN_MISSING" ? ERROR_CLASSES.TOKEN_MISSING : "apply-failed"
+      )
+    );
     emitSnapshotChanged();
   }
 
   function isLateTerminal(event) {
-    return event
-      && [EVENTS.TEST_SUCCESS, EVENTS.TEST_FAILED, EVENTS.TEST_TIMEOUT].includes(event.type)
-      && state !== STATES.TESTING_NATIVE;
+    return (
+      event &&
+      [EVENTS.TEST_SUCCESS, EVENTS.TEST_FAILED, EVENTS.TEST_TIMEOUT].includes(event.type) &&
+      state !== STATES.TESTING_NATIVE
+    );
   }
 
   async function dispatchNow(event) {
@@ -326,7 +334,8 @@ function createTelegramMigrationController({
 
   async function reconcileNow({ identityChanged = false } = {}) {
     const wasTesting = state === STATES.TESTING_NATIVE;
-    const wasRuntimeActive = state === STATES.NATIVE_ACTIVE || wasTesting || native.isPolling() === true;
+    const wasRuntimeActive =
+      state === STATES.NATIVE_ACTIVE || wasTesting || native.isPolling() === true;
     const priorOrigin = testOrigin;
 
     readPrefsNow();
@@ -366,8 +375,8 @@ function createTelegramMigrationController({
 
     state = next.state;
     diagnosticCode = next.diagnosticCode || null;
-    testOrigin = next.testOrigin
-      || (state === STATES.NATIVE_MIGRATION_REQUIRED ? priorOrigin : null);
+    testOrigin =
+      next.testOrigin || (state === STATES.NATIVE_MIGRATION_REQUIRED ? priorOrigin : null);
     if (wasTesting) {
       recordFailure("failed", identityChanged ? "apply-failed" : "unknown");
     }

@@ -66,7 +66,12 @@ function makeHarness(t) {
   const binDir = path.join(root, "bin");
   fs.mkdirSync(binDir, { recursive: true });
   fs.writeFileSync(path.join(binDir, "dsh"), "#!/bin/sh\n");
-  return { root, dshHome: path.join(root, ".dsh"), managedRoot: path.join(root, "managed"), binDir };
+  return {
+    root,
+    dshHome: path.join(root, ".dsh"),
+    managedRoot: path.join(root, "managed"),
+    binDir,
+  };
 }
 
 function writeProfile(harness, profile) {
@@ -85,10 +90,17 @@ function makeCli(harness) {
     const manifestPath = path.join(harness.dshHome, "profiles", profile, "package.json");
     const manifest = fs.existsSync(manifestPath)
       ? readJson(manifestPath)
-      : { name: `dsh-profile-${profile}`, private: true, dependencies: {}, dsh: { profile: { bundles: [] } } };
+      : {
+          name: `dsh-profile-${profile}`,
+          private: true,
+          dependencies: {},
+          dsh: { profile: { bundles: [] } },
+        };
     if (action === "remove") {
       delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n) => n !== BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (n) => n !== BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       fs.rmSync(packageDir(harness.dshHome, profile), { recursive: true, force: true });
       return { code: 0 };
@@ -165,20 +177,49 @@ test("notices written and read back in priority order", async (t) => {
     owner: "clawd-on-desk",
     schemaVersion: 1,
     notices: [
-      { id: "first-install:f", kind: "first-install", profile: "web", bundleHash: "f", payload: {}, createdAt: "2026-01-01T00:00:04.000Z", acknowledged: false },
-      { id: "manual-command:g", kind: "manual-command", profile: "web", bundleHash: "g", payload: { commands: ["a"] }, createdAt: "2026-01-01T00:00:03.000Z", acknowledged: false },
-      { id: "failed-target:x:1", kind: "failed-target", profile: "web", payload: { reason: "x" }, createdAt: "2026-01-01T00:00:02.000Z", acknowledged: false },
-      { id: "restart-required:r", kind: "restart-required", profile: "web", bundleHash: "r", payload: {}, createdAt: "2026-01-01T00:00:01.000Z", acknowledged: false },
+      {
+        id: "first-install:f",
+        kind: "first-install",
+        profile: "web",
+        bundleHash: "f",
+        payload: {},
+        createdAt: "2026-01-01T00:00:04.000Z",
+        acknowledged: false,
+      },
+      {
+        id: "manual-command:g",
+        kind: "manual-command",
+        profile: "web",
+        bundleHash: "g",
+        payload: { commands: ["a"] },
+        createdAt: "2026-01-01T00:00:03.000Z",
+        acknowledged: false,
+      },
+      {
+        id: "failed-target:x:1",
+        kind: "failed-target",
+        profile: "web",
+        payload: { reason: "x" },
+        createdAt: "2026-01-01T00:00:02.000Z",
+        acknowledged: false,
+      },
+      {
+        id: "restart-required:r",
+        kind: "restart-required",
+        profile: "web",
+        bundleHash: "r",
+        payload: {},
+        createdAt: "2026-01-01T00:00:01.000Z",
+        acknowledged: false,
+      },
     ],
   });
   const { notices, error } = await readDshNotices(root, "web");
   assert.strictEqual(error, null);
-  assert.deepStrictEqual(notices.map((n) => n.kind), [
-    "restart-required",
-    "failed-target",
-    "manual-command",
-    "first-install",
-  ]);
+  assert.deepStrictEqual(
+    notices.map((n) => n.kind),
+    ["restart-required", "failed-target", "manual-command", "first-install"]
+  );
 });
 
 test("a foreign notices file is neither overwritten nor deleted", async (t) => {
@@ -189,7 +230,11 @@ test("a foreign notices file is neither overwritten nor deleted", async (t) => {
   const read = await readDshNotices(root, "web");
   assert.ok(read.error);
   assert.deepStrictEqual(read.notices, []);
-  const applied = await applyDshNoticeOutcome(root, "web", { operation: "install", status: "ok", bundleHash: "x" });
+  const applied = await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "ok",
+    bundleHash: "x",
+  });
   assert.ok(applied.error);
   assert.deepStrictEqual(fs.readFileSync(filePath), before);
 });
@@ -209,16 +254,29 @@ test("a failed notice write leaves the original file unchanged", async (t) => {
   await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "keep" } });
   const filePath = noticesPath(root, "web");
   const before = fs.readFileSync(filePath);
-  const applied = await applyDshNoticeOutcome(root, "web",
+  const applied = await applyDshNoticeOutcome(
+    root,
+    "web",
     { operation: "install", failure: { reason: "replace" } },
-    { writeFile: async (target) => { fs.writeFileSync(target, "partial", "utf8"); throw new Error("disk full"); } });
+    {
+      writeFile: async (target) => {
+        fs.writeFileSync(target, "partial", "utf8");
+        throw new Error("disk full");
+      },
+    }
+  );
   assert.ok(applied.error);
   assert.deepStrictEqual(fs.readFileSync(filePath), before);
 });
 
 test("acknowledge only marks the matching id and reports unknown ids", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "install", status: "ok", restartRequired: true, bundleHash: "h" });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "ok",
+    restartRequired: true,
+    bundleHash: "h",
+  });
   await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "one" } });
   const notices = await noticesFor(root, "web");
   const failure = notices.find((n) => n.kind === "failed-target");
@@ -247,22 +305,45 @@ test("clearDshNotices empties a profile and tolerates a missing file", async (t)
 
 test("restart-required survives a weaker update and a failure; a new generation replaces it", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", status: "ok", restartRequired: true, bundleHash: "h1" });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    status: "ok",
+    restartRequired: true,
+    bundleHash: "h1",
+  });
   // `updated: false` re-verifies and a failure must not clear or weaken it.
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", status: "ok", restartRequired: false, bundleHash: "h1" });
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", failure: { reason: "boom" } });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    status: "ok",
+    restartRequired: false,
+    bundleHash: "h1",
+  });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    failure: { reason: "boom" },
+  });
   let notices = await noticesFor(root, "desktop");
   const restart = notices.find((n) => n.kind === "restart-required");
   assert.ok(restart);
   assert.strictEqual(restart.bundleHash, "h1");
   // A repeat of the same generation keeps the id, createdAt and acknowledgement.
   await acknowledgeDshNotice(root, "desktop", restart.id);
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", status: "ok", restartRequired: true, bundleHash: "h1" });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    status: "ok",
+    restartRequired: true,
+    bundleHash: "h1",
+  });
   notices = await noticesFor(root, "desktop");
   assert.strictEqual(notices.filter((n) => n.kind === "restart-required").length, 1);
   assert.strictEqual(notices.find((n) => n.kind === "restart-required").acknowledged, true);
   // A new generation replaces the old one; only one restart notice at a time.
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", status: "ok", restartRequired: true, bundleHash: "h2" });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    status: "ok",
+    restartRequired: true,
+    bundleHash: "h2",
+  });
   notices = await noticesFor(root, "desktop");
   const restarts = notices.filter((n) => n.kind === "restart-required");
   assert.strictEqual(restarts.length, 1);
@@ -284,22 +365,34 @@ test("a failure with a different reason replaces the old one with a new id", asy
 
 test("the same failure is refreshed and a later failure gets a new id after a success", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "startup-sync", failure: { reason: "plugin-disabled-in-dsh", message: "m1" } });
-  await applyDshNoticeOutcome(root, "web", { operation: "startup-sync", failure: { reason: "plugin-disabled-in-dsh", message: "m2" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "startup-sync",
+    failure: { reason: "plugin-disabled-in-dsh", message: "m1" },
+  });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "startup-sync",
+    failure: { reason: "plugin-disabled-in-dsh", message: "m2" },
+  });
   let notices = await noticesFor(root, "web");
   assert.strictEqual(notices.filter((n) => n.kind === "failed-target").length, 1);
   const first = notices.find((n) => n.kind === "failed-target");
   assert.strictEqual(first.payload.message, "m2");
   assert.strictEqual(first.payload.operation, "install");
   await acknowledgeDshNotice(root, "web", first.id);
-  await applyDshNoticeOutcome(root, "web", { operation: "startup-sync", failure: { reason: "plugin-disabled-in-dsh", message: "m3" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "startup-sync",
+    failure: { reason: "plugin-disabled-in-dsh", message: "m3" },
+  });
   notices = await noticesFor(root, "web");
   assert.strictEqual(notices[0].acknowledged, true);
 
   // Success clears the failure; the next same failure is a brand new id.
   await applyDshNoticeOutcome(root, "web", { operation: "install", status: "ok" });
   assert.deepStrictEqual(await noticesFor(root, "web"), []);
-  await applyDshNoticeOutcome(root, "web", { operation: "startup-sync", failure: { reason: "plugin-disabled-in-dsh", message: "again" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "startup-sync",
+    failure: { reason: "plugin-disabled-in-dsh", message: "again" },
+  });
   notices = await noticesFor(root, "web");
   assert.strictEqual(notices.length, 1);
   assert.match(notices[0].id, /failed-target:plugin-disabled-in-dsh:2$/);
@@ -308,10 +401,16 @@ test("the same failure is refreshed and a later failure gets a new id after a su
 
 test("failures of different categories keep separate ids despite the same reason", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "cli-unavailable" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    failure: { reason: "cli-unavailable" },
+  });
   const installed = (await noticesFor(root, "web")).find((n) => n.kind === "failed-target");
   assert.strictEqual(installed.payload.operation, "install");
-  await applyDshNoticeOutcome(root, "web", { operation: "uninstall", failure: { reason: "cli-unavailable" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "uninstall",
+    failure: { reason: "cli-unavailable" },
+  });
   const uninstalled = (await noticesFor(root, "web")).find((n) => n.kind === "failed-target");
   assert.strictEqual(uninstalled.payload.operation, "uninstall");
   assert.notStrictEqual(uninstalled.id, installed.id);
@@ -319,19 +418,34 @@ test("failures of different categories keep separate ids despite the same reason
 
 test("a manual command is keyed by content and removed on a web success", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "install", status: "error", manualCommands: ["old"], manualBundleHash: "g1" });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "error",
+    manualCommands: ["old"],
+    manualBundleHash: "g1",
+  });
   let manuals = (await noticesFor(root, "web")).filter((n) => n.kind === "manual-command");
   assert.strictEqual(manuals.length, 1);
   const firstId = manuals[0].id;
   await acknowledgeDshNotice(root, "web", firstId);
   // Same command content: same id, acknowledgement kept.
-  await applyDshNoticeOutcome(root, "web", { operation: "install", status: "error", manualCommands: ["old"], manualBundleHash: "g1" });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "error",
+    manualCommands: ["old"],
+    manualBundleHash: "g1",
+  });
   manuals = (await noticesFor(root, "web")).filter((n) => n.kind === "manual-command");
   assert.strictEqual(manuals.length, 1);
   assert.strictEqual(manuals[0].id, firstId);
   assert.strictEqual(manuals[0].acknowledged, true);
   // Different content: replaced by a fresh, unacknowledged record.
-  await applyDshNoticeOutcome(root, "web", { operation: "install", status: "error", manualCommands: ["a", "b"], manualBundleHash: "g2" });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "error",
+    manualCommands: ["a", "b"],
+    manualBundleHash: "g2",
+  });
   manuals = (await noticesFor(root, "web")).filter((n) => n.kind === "manual-command");
   assert.strictEqual(manuals.length, 1);
   assert.deepStrictEqual(manuals[0].payload.commands, ["a", "b"]);
@@ -345,11 +459,17 @@ test("a manual command is keyed by content and removed on a web success", async 
 
 test("uninstall clears the confirmed side and keeps a failed side", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "cli-unavailable" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    failure: { reason: "cli-unavailable" },
+  });
   assert.strictEqual((await noticesFor(root, "web")).length, 1);
   await applyDshNoticeOutcome(root, "web", { operation: "uninstall", removedOk: true });
   assert.deepStrictEqual(await noticesFor(root, "web"), []);
-  await applyDshNoticeOutcome(root, "desktop", { operation: "uninstall", failure: { reason: "carrier-unavailable" } });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "uninstall",
+    failure: { reason: "carrier-unavailable" },
+  });
   const desktop = await noticesFor(root, "desktop");
   const failed = desktop.find((n) => n.kind === "failed-target");
   assert.strictEqual(failed.payload.operation, "uninstall");
@@ -357,7 +477,12 @@ test("uninstall clears the confirmed side and keeps a failed side", async (t) =>
 
 test("an uninstall that drops an install-side manual command records the remove command", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "install", status: "error", manualCommands: ["add generation"], manualBundleHash: "g1" });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "error",
+    manualCommands: ["add generation"],
+    manualBundleHash: "g1",
+  });
   await applyDshNoticeOutcome(root, "web", {
     operation: "uninstall",
     failure: { reason: "cli-unavailable" },
@@ -373,14 +498,28 @@ test("an uninstall that drops an install-side manual command records the remove 
 
 test("an uninstall failure without a manual command still drops the old add command", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "web", { operation: "install", status: "error", manualCommands: ["add generation"], manualBundleHash: "g1" });
-  await applyDshNoticeOutcome(root, "web", { operation: "uninstall", failure: { reason: "ownership-not-proven" } });
-  assert.strictEqual((await noticesFor(root, "web")).some((n) => n.kind === "manual-command"), false);
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    status: "error",
+    manualCommands: ["add generation"],
+    manualBundleHash: "g1",
+  });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "uninstall",
+    failure: { reason: "ownership-not-proven" },
+  });
+  assert.strictEqual(
+    (await noticesFor(root, "web")).some((n) => n.kind === "manual-command"),
+    false
+  );
 });
 
 test("a never-installed side is cleared when its uninstall is skipped", async (t) => {
   const harness = makeHarness(t);
-  await applyDshNoticeOutcome(harness.managedRoot, "web", { operation: "install", failure: { reason: "plugin-add-failed" } });
+  await applyDshNoticeOutcome(harness.managedRoot, "web", {
+    operation: "install",
+    failure: { reason: "plugin-add-failed" },
+  });
   assert.strictEqual((await noticesFor(harness.managedRoot, "web")).length, 1);
   const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness)));
   assert.strictEqual(result.status, "skipped");
@@ -390,15 +529,26 @@ test("a never-installed side is cleared when its uninstall is skipped", async (t
 
 test("a not-applicable install clears a stale failed-target", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", failure: { reason: "carrier-unavailable" } });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    failure: { reason: "carrier-unavailable" },
+  });
   await applyDshNoticeOutcome(root, "desktop", { operation: "install", notApplicable: true });
   assert.deepStrictEqual(await noticesFor(root, "desktop"), []);
 });
 
 test("a not-applicable uninstall clears the whole profile", async (t) => {
   const root = makeRoot(t);
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", failure: { reason: "carrier-unavailable" } });
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", status: "ok", restartRequired: true, bundleHash: "h" });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    failure: { reason: "carrier-unavailable" },
+  });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    status: "ok",
+    restartRequired: true,
+    bundleHash: "h",
+  });
   await applyDshNoticeOutcome(root, "desktop", { operation: "uninstall", notApplicable: true });
   assert.deepStrictEqual(await noticesFor(root, "desktop"), []);
 });
@@ -412,7 +562,10 @@ test("clearing keeps the failed sequence so ids are never reused", async (t) => 
   const next = (await noticesFor(root, "web")).find((n) => n.kind === "failed-target");
   assert.match(next.id, /failed-target:two:2$/);
   // An uninstall-confirmed clear keeps the sequence too.
-  await applyDshNoticeOutcome(root, "desktop", { operation: "install", failure: { reason: "one" } });
+  await applyDshNoticeOutcome(root, "desktop", {
+    operation: "install",
+    failure: { reason: "one" },
+  });
   await applyDshNoticeOutcome(root, "desktop", { operation: "uninstall", removedOk: true });
   assert.strictEqual(readJson(noticesPath(root, "desktop")).failedSequence, 1);
 });
@@ -421,7 +574,10 @@ test("nothing is written when the content did not change", async (t) => {
   const root = makeRoot(t);
   const writes = [];
   const deps = {
-    writeFile: async (target, data, opts) => { writes.push(target); return fsp.writeFile(target, data, opts); },
+    writeFile: async (target, data, opts) => {
+      writes.push(target);
+      return fsp.writeFile(target, data, opts);
+    },
   };
   // A profile with nothing to say does not get a file.
   await applyDshNoticeOutcome(root, "desktop", { operation: "startup-sync", status: "ok" }, deps);
@@ -430,7 +586,12 @@ test("nothing is written when the content did not change", async (t) => {
   // A repeated identical outcome does not rewrite the file.
   await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "one" } });
   const before = fs.readFileSync(noticesPath(root, "web"));
-  await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "one" } }, deps);
+  await applyDshNoticeOutcome(
+    root,
+    "web",
+    { operation: "install", failure: { reason: "one" } },
+    deps
+  );
   assert.strictEqual(writes.length, 0);
   assert.deepStrictEqual(fs.readFileSync(noticesPath(root, "web")), before);
 });
@@ -443,10 +604,18 @@ test("an install writes a first-install notice for desktop and the uninstall cle
   const harness = makeHarness(t);
   writeProfile(harness, "desktop");
   await installDeepSeekHarnessBridge(desktopOptions(harness, makeCli(harness)));
-  const state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot, desktopDiscovery: desktopFound(harness) });
+  const state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+    desktopDiscovery: desktopFound(harness),
+  });
   assert.ok(state.desktop.some((n) => n.kind === "first-install"));
   await uninstallDeepSeekHarnessBridge(desktopOptions(harness, makeCli(harness)));
-  const after = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot, desktopDiscovery: desktopFound(harness) });
+  const after = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+    desktopDiscovery: desktopFound(harness),
+  });
   assert.deepStrictEqual(after.desktop, []);
 });
 
@@ -454,9 +623,13 @@ test("startup sync records a disabled plugin as a failed-target notice", async (
   const harness = makeHarness(t);
   const profileDir = path.join(harness.dshHome, "profiles", "web");
   // Dependency present but no bundle row: DSH disabled.
-  const bundleHash = require("../hooks/dsh-install").__test.hashBridgeDirectorySync(fs, SOURCE_DIR, {
-    supportedDshRange: FAMILY.range,
-  });
+  const bundleHash = require("../hooks/dsh-install").__test.hashBridgeDirectorySync(
+    fs,
+    SOURCE_DIR,
+    {
+      supportedDshRange: FAMILY.range,
+    }
+  );
   const generationDir = path.join(harness.managedRoot, "generations", bundleHash);
   fs.mkdirSync(generationDir, { recursive: true });
   fs.cpSync(SOURCE_DIR, generationDir, { recursive: true });
@@ -476,8 +649,13 @@ test("startup sync records a disabled plugin as a failed-target notice", async (
     dependencies: { [BRIDGE_PACKAGE_NAME]: `file:${generationDir}` },
     dsh: { profile: { bundles: ["@deepseek-ai/dsh-base"] } },
   });
-  await installDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness), { operation: "startup-sync" }));
-  const state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot });
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, makeCli(harness), { operation: "startup-sync" })
+  );
+  const state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+  });
   const failed = state.web.find((n) => n.kind === "failed-target");
   assert.ok(failed);
   assert.strictEqual(failed.payload.reason, "plugin-disabled-in-dsh");
@@ -489,7 +667,10 @@ test("a healthy web manual fallback clears the failed notices", async (t) => {
   const cli = makeCli(harness);
   await installDeepSeekHarnessBridge(orchOptions(harness, cli));
   // A stale failure from an earlier attempt; the fallback success must clear it.
-  await applyDshNoticeOutcome(harness.managedRoot, "web", { operation: "install", failure: { reason: "cli-unavailable" } });
+  await applyDshNoticeOutcome(harness.managedRoot, "web", {
+    operation: "install",
+    failure: { reason: "cli-unavailable" },
+  });
   assert.strictEqual((await noticesFor(harness.managedRoot, "web")).length, 1);
 
   const noCli = { commandInfo: null, dshCommand: false, env: { PATH: "" } };
@@ -524,14 +705,19 @@ test("a confirmed manual web removal clears the side's notices without a CLI", a
     },
   };
   await installDeepSeekHarnessBridge(orchOptions(harness, linkedCli));
-  await applyDshNoticeOutcome(harness.managedRoot, "web", { operation: "install", failure: { reason: "cli-unavailable" } });
+  await applyDshNoticeOutcome(harness.managedRoot, "web", {
+    operation: "install",
+    failure: { reason: "cli-unavailable" },
+  });
   assert.strictEqual((await noticesFor(harness.managedRoot, "web")).length, 1);
 
   // The user runs the manual remove: dependency and bundle row go, link stays.
   const manifestPath = path.join(harness.dshHome, "profiles", "web", "package.json");
   const manifest = readJson(manifestPath);
   delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((n) => n !== BRIDGE_PACKAGE_NAME);
+  manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+    (n) => n !== BRIDGE_PACKAGE_NAME
+  );
   writeJson(manifestPath, manifest);
 
   const noCli = { commandInfo: null, dshCommand: false, env: { PATH: "" } };
@@ -548,13 +734,23 @@ test("a CLI-less repair records the failure and the manual command together", as
   const cli = makeCli(harness);
   await installDeepSeekHarnessBridge(orchOptions(harness, cli));
   // A changed source forces a repair; with no CLI it stages a manual add.
-  const noCli = { commandInfo: null, dshCommand: false, env: { PATH: "" }, sourceDir: updatedSource(harness, "updated") };
-  const repair = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { ...noCli, operation: "explicit-repair" }));
+  const noCli = {
+    commandInfo: null,
+    dshCommand: false,
+    env: { PATH: "" },
+    sourceDir: updatedSource(harness, "updated"),
+  };
+  const repair = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { ...noCli, operation: "explicit-repair" })
+  );
   assert.strictEqual(repair.status, "error");
   assert.strictEqual(repair.reason, "cli-unavailable");
   assert.ok(repair.manualCommand);
 
-  let state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot });
+  let state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+  });
   const failed = state.web.find((n) => n.kind === "failed-target");
   const manual = state.web.find((n) => n.kind === "manual-command");
   assert.ok(failed, "the failure is recorded");
@@ -566,20 +762,32 @@ test("a CLI-less repair records the failure and the manual command together", as
 
   // Re-running the same repair keeps both ids; an acknowledgement sticks.
   await acknowledgeDshNotice(harness.managedRoot, "web", manualId);
-  const again = await installDeepSeekHarnessBridge(orchOptions(harness, cli, { ...noCli, operation: "explicit-repair" }));
+  const again = await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { ...noCli, operation: "explicit-repair" })
+  );
   assert.strictEqual(again.reason, "cli-unavailable");
-  state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot });
+  state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+  });
   assert.strictEqual(state.web.find((n) => n.kind === "manual-command").id, manualId);
   assert.strictEqual(state.web.find((n) => n.kind === "manual-command").acknowledged, true);
   assert.strictEqual(state.web.find((n) => n.kind === "failed-target").id, failedId);
 
   // A CLI-less uninstall swaps in the remove command and an uninstall failure.
-  const removed = await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, {
-    commandInfo: null, dshCommand: false, env: { PATH: "" },
-  }));
+  const removed = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      env: { PATH: "" },
+    })
+  );
   assert.strictEqual(removed.reason, "cli-unavailable");
   assert.match(removed.manualCommand, /'remove'/);
-  state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot });
+  state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+  });
   const manualAfter = state.web.find((n) => n.kind === "manual-command");
   const failedAfter = state.web.find((n) => n.kind === "failed-target");
   assert.ok(manualAfter.payload.commands.every((line) => line.includes("remove")));
@@ -594,7 +802,10 @@ test("an add failure that discards its generation reports no manual command", as
   let addCalls = 0;
   const failAdd = {
     runDshCommand: async (args) => {
-      if (args[3] === "add") { addCalls += 1; return { code: 1, stderr: "add failed" }; }
+      if (args[3] === "add") {
+        addCalls += 1;
+        return { code: 1, stderr: "add failed" };
+      }
       return { code: 1, stderr: "unexpected" };
     },
   };
@@ -609,12 +820,19 @@ test("an add failure that discards its generation reports no manual command", as
   assert.deepStrictEqual(entries, []);
   const notices = await noticesFor(harness.managedRoot, "web");
   assert.ok(notices.some((n) => n.kind === "failed-target"));
-  assert.strictEqual(notices.some((n) => n.kind === "manual-command"), false);
+  assert.strictEqual(
+    notices.some((n) => n.kind === "manual-command"),
+    false
+  );
 });
 
 test("a notice write failure only adds a warning", async (t) => {
   const harness = makeHarness(t);
-  writeJson(noticesPath(harness.managedRoot, "web"), { owner: "someone-else", schemaVersion: 1, notices: [] });
+  writeJson(noticesPath(harness.managedRoot, "web"), {
+    owner: "someone-else",
+    schemaVersion: 1,
+    notices: [],
+  });
   const result = await installDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness)));
   assert.strictEqual(result.status, "ok");
   assert.ok(result.warnings.some((line) => line.includes("notice write skipped")));
@@ -624,16 +842,27 @@ test("acknowledge waits for an in-flight operation instead of racing it", async 
   const harness = makeHarness(t);
   const root = harness.managedRoot;
   writeProfile(harness, "web");
-  await applyDshNoticeOutcome(root, "web", { operation: "install", failure: { reason: "plugin-add-failed", message: "seed" } });
+  await applyDshNoticeOutcome(root, "web", {
+    operation: "install",
+    failure: { reason: "plugin-add-failed", message: "seed" },
+  });
   const seeded = (await noticesFor(root, "web")).find((n) => n.kind === "failed-target");
 
   let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
   let markStarted;
-  const started = new Promise((resolve) => { markStarted = resolve; });
+  const started = new Promise((resolve) => {
+    markStarted = resolve;
+  });
   const blocking = {
     runDshCommand: async (args) => {
-      if (args[3] === "add") { markStarted(); await gate; return { code: 1, stderr: "add failed" }; }
+      if (args[3] === "add") {
+        markStarted();
+        await gate;
+        return { code: 1, stderr: "add failed" };
+      }
       return { code: 1, stderr: "unexpected" };
     },
   };
@@ -644,7 +873,10 @@ test("acknowledge waits for an in-flight operation instead of racing it", async 
   const ack = acknowledgeDeepSeekHarnessNotice(
     { dshHome: harness.dshHome, managedRoot: root },
     { profile: "web", id: seeded.id }
-  ).then((value) => { ackFinished = true; return value; });
+  ).then((value) => {
+    ackFinished = true;
+    return value;
+  });
   await new Promise((resolve) => setTimeout(resolve, 25));
   assert.strictEqual(ackFinished, false, "the acknowledgement must wait for the operation");
 
@@ -666,21 +898,37 @@ test("both profiles install, change generation, and clear on uninstall", async (
   await installDeepSeekHarnessBridge(orchOptions(harness, cli, both));
 
   // A new source replaces the previous generation on both profiles.
-  await installDeepSeekHarnessBridge(orchOptions(harness, cli, { ...both, sourceDir: updatedSource(harness, "updated") }));
-  let state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot, desktopDiscovery: desktopFound(harness) });
+  await installDeepSeekHarnessBridge(
+    orchOptions(harness, cli, { ...both, sourceDir: updatedSource(harness, "updated") })
+  );
+  let state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+    desktopDiscovery: desktopFound(harness),
+  });
   const restarts = state.desktop.filter((n) => n.kind === "restart-required");
   assert.strictEqual(restarts.length, 1);
-  assert.strictEqual(state.web.some((n) => n.kind === "manual-command"), false);
+  assert.strictEqual(
+    state.web.some((n) => n.kind === "manual-command"),
+    false
+  );
 
   await uninstallDeepSeekHarnessBridge(orchOptions(harness, cli, both));
-  state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot, desktopDiscovery: desktopFound(harness) });
+  state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+    desktopDiscovery: desktopFound(harness),
+  });
   assert.deepStrictEqual(state.web, []);
   assert.deepStrictEqual(state.desktop, []);
 });
 
 test("readDeepSeekHarnessNotices returns both profiles", async (t) => {
   const harness = makeHarness(t);
-  const state = await readDeepSeekHarnessNotices({ dshHome: harness.dshHome, managedRoot: harness.managedRoot });
+  const state = await readDeepSeekHarnessNotices({
+    dshHome: harness.dshHome,
+    managedRoot: harness.managedRoot,
+  });
   assert.deepStrictEqual(state.web, []);
   assert.deepStrictEqual(state.desktop, []);
 });

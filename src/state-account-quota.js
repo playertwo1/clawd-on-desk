@@ -92,6 +92,7 @@ const SEEN_QUANTUM_MS = 60 * 1000;
 
 function normalizeSourceHost(host) {
   if (typeof host !== "string") return null;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   const cleaned = host.replace(/[\x00-\x1f\x7f]/g, "").trim();
   return cleaned ? cleaned.slice(0, SOURCE_HOST_MAX_LENGTH) : null;
 }
@@ -109,8 +110,9 @@ function comparableGroup(group) {
 }
 
 function hasReportedWindow(group) {
-  return Object.values(group || {}).some((bucket) =>
-    Number.isFinite(bucket && bucket.windowMinutes) && bucket.windowMinutes > 0);
+  return Object.values(group || {}).some(
+    (bucket) => Number.isFinite(bucket && bucket.windowMinutes) && bucket.windowMinutes > 0
+  );
 }
 
 function isWindowAwareCodexProvider(providerKey) {
@@ -141,9 +143,10 @@ function expireBuckets(group, nowMs, rawSeenByBucket = null) {
     // as broken — renderers show expired buckets as a dimmed reset state.
     const { capturedAt, seenAt, ...cloned } = bucket;
     const lastSeenAt = Math.floor(Number(seenAt || 0) / SEEN_QUANTUM_MS) * SEEN_QUANTUM_MS;
-    const outputBucket = Number.isFinite(bucket.resetAt) && bucket.resetAt <= nowMs
-      ? { ...cloned, lastSeenAt, expired: true }
-      : { ...cloned, lastSeenAt };
+    const outputBucket =
+      Number.isFinite(bucket.resetAt) && bucket.resetAt <= nowMs
+        ? { ...cloned, lastSeenAt, expired: true }
+        : { ...cloned, lastSeenAt };
     out[field] = outputBucket;
     if (rawSeenByBucket) rawSeenByBucket.set(outputBucket, Number(seenAt));
   }
@@ -158,11 +161,19 @@ function expireBuckets(group, nowMs, rawSeenByBucket = null) {
 function sanitizeIncomingGroup(group, existingGroup, nowMs) {
   const out = {};
   for (const [field, bucket] of Object.entries(group)) {
-    if (Number.isFinite(bucket.resetAt)
-      && (bucket.resetAt <= nowMs || bucket.resetAt > nowMs + MAX_RESET_AHEAD_MS)) continue;
+    if (
+      Number.isFinite(bucket.resetAt) &&
+      (bucket.resetAt <= nowMs || bucket.resetAt > nowMs + MAX_RESET_AHEAD_MS)
+    )
+      continue;
     const existing = existingGroup && existingGroup[field];
-    if (existing && Number.isFinite(existing.capturedAt) && Number.isFinite(bucket.capturedAt)
-      && bucket.capturedAt < existing.capturedAt) continue;
+    if (
+      existing &&
+      Number.isFinite(existing.capturedAt) &&
+      Number.isFinite(bucket.capturedAt) &&
+      bucket.capturedAt < existing.capturedAt
+    )
+      continue;
     out[field] = bucket;
   }
   return Object.keys(out).length ? out : null;
@@ -171,14 +182,19 @@ function sanitizeIncomingGroup(group, existingGroup, nowMs) {
 function createAccountQuotaStore(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   // options.persistPath: undefined -> default path, null -> in-memory only.
-  const persistPath = options.persistPath === undefined ? DEFAULT_PERSIST_PATH : options.persistPath;
+  const persistPath =
+    options.persistPath === undefined ? DEFAULT_PERSIST_PATH : options.persistPath;
   const logWarn = typeof options.logWarn === "function" ? options.logWarn : () => {};
   const codexProfileSources = Array.isArray(options.codexProfiles)
     ? new Set(options.codexProfiles.map((profile) => profile.quotaSource))
     : null;
 
   function isQuotaSourceEnabled(sourceKey) {
-    return !codexProfileSources || !sourceKey?.startsWith("codex-profile:") || codexProfileSources.has(sourceKey);
+    return (
+      !codexProfileSources ||
+      !sourceKey?.startsWith("codex-profile:") ||
+      codexProfileSources.has(sourceKey)
+    );
   }
 
   // Map<hostKey, { host, [providerKey]: { group, updatedAt, lastSeenAt } }>
@@ -207,9 +223,8 @@ function createAccountQuotaStore(options = {}) {
       if (!entry || typeof entry !== "object") continue;
       if (sources.size >= MAX_SOURCES) break;
       const host = normalizeSourceHost(entry.host);
-      const sourceKey = typeof entry.sourceKey === "string"
-        ? normalizeSourceHost(entry.sourceKey)
-        : host;
+      const sourceKey =
+        typeof entry.sourceKey === "string" ? normalizeSourceHost(entry.sourceKey) : host;
       if (!isQuotaSourceEnabled(sourceKey)) {
         droppedProfileSource = true;
         continue;
@@ -232,15 +247,22 @@ function createAccountQuotaStore(options = {}) {
         const lastSeenAt = Number(stored.lastSeenAt);
         const fallbackSeenAt = Number.isFinite(lastSeenAt)
           ? lastSeenAt
-          : (Number.isFinite(updatedAt) ? updatedAt : nowMs);
-        group = Object.fromEntries(Object.entries(group).map(([field, bucket]) => {
-          const rawBucket = stored.group && stored.group[field];
-          const rawSeenAt = Number(rawBucket && rawBucket.seenAt);
-          return [field, {
-            ...bucket,
-            seenAt: Number.isFinite(rawSeenAt) ? rawSeenAt : fallbackSeenAt,
-          }];
-        }));
+          : Number.isFinite(updatedAt)
+            ? updatedAt
+            : nowMs;
+        group = Object.fromEntries(
+          Object.entries(group).map(([field, bucket]) => {
+            const rawBucket = stored.group && stored.group[field];
+            const rawSeenAt = Number(rawBucket && rawBucket.seenAt);
+            return [
+              field,
+              {
+                ...bucket,
+                seenAt: Number.isFinite(rawSeenAt) ? rawSeenAt : fallbackSeenAt,
+              },
+            ];
+          })
+        );
         record[providerKey] = {
           group,
           updatedAt: Number.isFinite(updatedAt) ? updatedAt : nowMs,
@@ -268,10 +290,11 @@ function createAccountQuotaStore(options = {}) {
         if (!stored) continue;
         for (const [field, bucket] of Object.entries(stored.group)) {
           const seenAt = Number(bucket.seenAt);
-          const unconfirmedTooLong = !Number.isFinite(seenAt)
-            || seenAt + PROVIDER_RETENTION_MS <= nowMs;
-          const resetTooLongAgo = Number.isFinite(bucket.resetAt)
-            && bucket.resetAt + EXPIRED_BUCKET_DROP_AFTER_MS <= nowMs;
+          const unconfirmedTooLong =
+            !Number.isFinite(seenAt) || seenAt + PROVIDER_RETENTION_MS <= nowMs;
+          const resetTooLongAgo =
+            Number.isFinite(bucket.resetAt) &&
+            bucket.resetAt + EXPIRED_BUCKET_DROP_AFTER_MS <= nowMs;
           if (unconfirmedTooLong || resetTooLongAgo) {
             delete stored.group[field];
             pruned = true;
@@ -297,13 +320,17 @@ function createAccountQuotaStore(options = {}) {
 
   function persistNow() {
     if (!persistPath) return true;
-    const body = JSON.stringify({
-      version: 6,
-      sources: Array.from(sources.entries()).map(([sourceKey, record]) => ({
-        sourceKey,
-        ...record,
-      })),
-    }, null, 2);
+    const body = JSON.stringify(
+      {
+        version: 6,
+        sources: Array.from(sources.entries()).map(([sourceKey, record]) => ({
+          sourceKey,
+          ...record,
+        })),
+      },
+      null,
+      2
+    );
     const dir = path.dirname(persistPath);
     const tmpPath = path.join(dir, `.account-quota.${process.pid}.tmp`);
     try {
@@ -312,7 +339,9 @@ function createAccountQuotaStore(options = {}) {
       fs.renameSync(tmpPath, persistPath);
       return true;
     } catch (err) {
-      try { fs.unlinkSync(tmpPath); } catch {}
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {}
       logWarn("Clawd: account-quota persist failed:", err && err.message);
       return false;
     }
@@ -365,23 +394,28 @@ function createAccountQuotaStore(options = {}) {
       if (windowAwareCodex && existing) {
         const incomingCapture = newestCapture(group);
         const existingCapture = newestCapture(existing.group);
-        if (incomingCapture !== null && existingCapture !== null
-          && incomingCapture < existingCapture) continue;
+        if (
+          incomingCapture !== null &&
+          existingCapture !== null &&
+          incomingCapture < existingCapture
+        )
+          continue;
       }
       const accepted = sanitizeIncomingGroup(group, existing && existing.group, nowMs);
       if (!accepted) continue;
       acceptedAny = true;
-      const observed = Object.fromEntries(Object.entries(accepted).map(([field, bucket]) => [
-        field,
-        { ...bucket, seenAt: nowMs },
-      ]));
+      const observed = Object.fromEntries(
+        Object.entries(accepted).map(([field, bucket]) => [field, { ...bucket, seenAt: nowMs }])
+      );
       // Legacy reports and other providers merge per bucket: a partial
       // report must not evict a sibling that is still valid. Window-aware
       // Codex reports are the exception because rate_limits is a complete
       // snapshot and omission is how a removed service-side window appears.
       const merged = windowAwareCodex
         ? observed
-        : (existing ? { ...existing.group, ...observed } : observed);
+        : existing
+          ? { ...existing.group, ...observed }
+          : observed;
       if (!record) {
         record = { host: sourceHost };
         sources.set(key, record);
@@ -390,8 +424,10 @@ function createAccountQuotaStore(options = {}) {
       if (!valueChanged && existing) {
         for (const field of Object.keys(observed)) {
           const priorSeenAt = Number(existing.group[field] && existing.group[field].seenAt);
-          if (!Number.isFinite(priorSeenAt)
-            || Math.floor(nowMs / SEEN_QUANTUM_MS) > Math.floor(priorSeenAt / SEEN_QUANTUM_MS)) {
+          if (
+            !Number.isFinite(priorSeenAt) ||
+            Math.floor(nowMs / SEEN_QUANTUM_MS) > Math.floor(priorSeenAt / SEEN_QUANTUM_MS)
+          ) {
             seenAdvanced = true;
             break;
           }
@@ -442,7 +478,7 @@ function createAccountQuotaStore(options = {}) {
   // Deliberately NOT the
   // default: with different subscriptions per machine a merged view lies,
   // which is why the per-source shape exists in the first place.
-  function snapshot(options = {}) {
+  function snapshot(snapshotOptions = {}) {
     const nowMs = now();
     if (pruneStale(nowMs)) schedulePersist();
     const out = [];
@@ -479,10 +515,11 @@ function createAccountQuotaStore(options = {}) {
       if (!b.host) return 1;
       return a.host.localeCompare(b.host);
     });
-    const localCodexProfiles = out.filter((entry) => typeof entry.sourceKey === "string"
-      && entry.sourceKey.startsWith("codex-profile:"));
+    const localCodexProfiles = out.filter(
+      (entry) => typeof entry.sourceKey === "string" && entry.sourceKey.startsWith("codex-profile:")
+    );
     const mergeableSources = out.filter((entry) => !localCodexProfiles.includes(entry));
-    if (options.mergeSources !== true || mergeableSources.length <= 1) return out;
+    if (snapshotOptions.mergeSources !== true || mergeableSources.length <= 1) return out;
 
     // The merged view is a single synthetic source; nothing can collide with it.
     const merged = { sourceKey: null, host: null };
@@ -492,14 +529,16 @@ function createAccountQuotaStore(options = {}) {
         .map((entry) => entry[providerKey])
         .filter(Boolean);
       const hasLiveProvider = providerCandidates.some((candidate) =>
-        Object.values(candidate.group).some((bucket) => bucket.expired !== true));
+        Object.values(candidate.group).some((bucket) => bucket.expired !== true)
+      );
       // When at least one reporter still has live data, a reporter whose
       // entire provider has expired says "nothing" and contributes no stale
       // sibling fields. Mixed reporters remain eligible so their live bucket
       // can win independently while their expired sibling loses to live data.
       const eligibleCandidates = hasLiveProvider
         ? providerCandidates.filter((candidate) =>
-          Object.values(candidate.group).some((bucket) => bucket.expired !== true))
+            Object.values(candidate.group).some((bucket) => bucket.expired !== true)
+          )
         : providerCandidates;
       const group = {};
       const selected = [];
@@ -516,9 +555,7 @@ function createAccountQuotaStore(options = {}) {
           const live = bucket.expired !== true;
           const rawSeenAt = Number(rawSeenByBucket.get(bucket));
           const seenAt = Number.isFinite(rawSeenAt) ? rawSeenAt : Number(bucket.lastSeenAt);
-          if (!best
-            || (live && !bestLive)
-            || (live === bestLive && seenAt > bestSeenAt)) {
+          if (!best || (live && !bestLive) || (live === bestLive && seenAt > bestSeenAt)) {
             best = { candidate, bucket };
             bestLive = live;
             bestSeenAt = seenAt;

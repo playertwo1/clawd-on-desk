@@ -30,9 +30,10 @@ function readEntries(snapshot) {
 
 function buildCommit(snapshot, configDirs) {
   const agents = (snapshot && snapshot.agents) || {};
-  const claude = agents[CLAUDE_AGENT_ID] && typeof agents[CLAUDE_AGENT_ID] === "object"
-    ? agents[CLAUDE_AGENT_ID]
-    : {};
+  const claude =
+    agents[CLAUDE_AGENT_ID] && typeof agents[CLAUDE_AGENT_ID] === "object"
+      ? agents[CLAUDE_AGENT_ID]
+      : {};
   return {
     agents: {
       ...agents,
@@ -45,10 +46,10 @@ function buildCommit(snapshot, configDirs) {
 function shouldWriteHooks(snapshot) {
   const claude = snapshot && snapshot.agents && snapshot.agents[CLAUDE_AGENT_ID];
   return !!(
-    claude
-    && claude.integrationInstalled !== false
-    && claude.enabled !== false
-    && snapshot.manageClaudeHooksAutomatically !== false
+    claude &&
+    claude.integrationInstalled !== false &&
+    claude.enabled !== false &&
+    snapshot.manageClaudeHooksAutomatically !== false
   );
 }
 
@@ -59,8 +60,14 @@ function primaryDir(deps) {
 }
 
 function isFailedResult(result) {
-  return result === false
-    || !!(result && typeof result === "object" && (result.status === "error" || result.status === "skipped"));
+  return (
+    result === false ||
+    !!(
+      result &&
+      typeof result === "object" &&
+      (result.status === "error" || result.status === "skipped")
+    )
+  );
 }
 
 async function addClaudeConfigDir(payload, deps = {}) {
@@ -68,15 +75,20 @@ async function addClaudeConfigDir(payload, deps = {}) {
     return { status: "error", message: "addClaudeConfigDir: payload must be an object" };
   }
   const dir = normalizeClaudeConfigDir(payload.dir);
-  if (!dir) return { status: "error", message: "addClaudeConfigDir.dir must be an absolute folder path" };
+  if (!dir)
+    return { status: "error", message: "addClaudeConfigDir.dir must be an absolute folder path" };
   if (sameClaudeConfigDir(dir, primaryDir(deps))) {
     return { status: "error", reason: "primary", message: "Clawd already manages this folder" };
   }
   const snapshot = deps.snapshot || {};
   const entries = readEntries(snapshot);
-  if (entries.some((entry) => sameClaudeConfigDir(entry.dir, dir))) return { status: "ok", noop: true };
+  if (entries.some((entry) => sameClaudeConfigDir(entry.dir, dir)))
+    return { status: "ok", noop: true };
   if (entries.length >= MAX_CLAUDE_CONFIG_DIRS) {
-    return { status: "error", message: `At most ${MAX_CLAUDE_CONFIG_DIRS} Claude config folders can be added` };
+    return {
+      status: "error",
+      message: `At most ${MAX_CLAUDE_CONFIG_DIRS} Claude config folders can be added`,
+    };
   }
   const installed = shouldWriteHooks(snapshot);
   if (installed) {
@@ -90,7 +102,10 @@ async function addClaudeConfigDir(payload, deps = {}) {
       return { status: "error", message: `Installing Claude hooks failed: ${err && err.message}` };
     }
     if (isFailedResult(result)) {
-      return { status: "error", message: (result && (result.message || result.reason)) || "Installing Claude hooks failed" };
+      return {
+        status: "error",
+        message: (result && (result.message || result.reason)) || "Installing Claude hooks failed",
+      };
     }
   }
   const label = normalizeClaudeConfigDirLabel(payload.label);
@@ -102,9 +117,17 @@ async function removeClaudeConfigDir(payload, deps = {}) {
     return { status: "error", message: "removeClaudeConfigDir: payload must be an object" };
   }
   const dir = normalizeClaudeConfigDir(payload.dir);
-  if (!dir) return { status: "error", message: "removeClaudeConfigDir.dir must be an absolute folder path" };
+  if (!dir)
+    return {
+      status: "error",
+      message: "removeClaudeConfigDir.dir must be an absolute folder path",
+    };
   if (sameClaudeConfigDir(dir, primaryDir(deps))) {
-    return { status: "error", reason: "primary", message: "The primary Claude folder cannot be removed" };
+    return {
+      status: "error",
+      reason: "primary",
+      message: "The primary Claude folder cannot be removed",
+    };
   }
   const snapshot = deps.snapshot || {};
   const entries = readEntries(snapshot);
@@ -120,7 +143,10 @@ async function removeClaudeConfigDir(payload, deps = {}) {
       return { status: "error", message: `Removing Claude hooks failed: ${err && err.message}` };
     }
     if (isFailedResult(result)) {
-      return { status: "error", message: (result && (result.message || result.reason)) || "Removing Claude hooks failed" };
+      return {
+        status: "error",
+        message: (result && (result.message || result.reason)) || "Removing Claude hooks failed",
+      };
     }
   }
   return { status: "ok", commit: buildCommit(snapshot, remaining) };
@@ -131,7 +157,11 @@ function setClaudeConfigDirLabel(payload, deps = {}) {
     return { status: "error", message: "setClaudeConfigDirLabel: payload must be an object" };
   }
   const dir = normalizeClaudeConfigDir(payload.dir);
-  if (!dir) return { status: "error", message: "setClaudeConfigDirLabel.dir must be an absolute folder path" };
+  if (!dir)
+    return {
+      status: "error",
+      message: "setClaudeConfigDirLabel.dir must be an absolute folder path",
+    };
   if (typeof payload.label !== "string") {
     return { status: "error", message: "setClaudeConfigDirLabel.label must be a string" };
   }
@@ -152,7 +182,10 @@ function setClaudeConfigDirLabel(payload, deps = {}) {
   }
   if (!label) return { status: "ok", noop: true };
   if (entries.length >= MAX_CLAUDE_CONFIG_DIRS) {
-    return { status: "error", message: `At most ${MAX_CLAUDE_CONFIG_DIRS} Claude config folders can be listed` };
+    return {
+      status: "error",
+      message: `At most ${MAX_CLAUDE_CONFIG_DIRS} Claude config folders can be listed`,
+    };
   }
   return { status: "ok", commit: buildCommit(snapshot, [{ dir, label }, ...entries]) };
 }

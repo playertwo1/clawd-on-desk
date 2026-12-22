@@ -73,7 +73,9 @@ describe("Antigravity context usage parser", () => {
 
   it("prefers model.display_name over model.id", () => {
     assert.strictEqual(
-      resolveAntigravityModelLabel({ model: { id: "gemini-pro-agent", display_name: "Gemini 3.1 Pro (High)" } }),
+      resolveAntigravityModelLabel({
+        model: { id: "gemini-pro-agent", display_name: "Gemini 3.1 Pro (High)" },
+      }),
       "Gemini 3.1 Pro (High)"
     );
     assert.strictEqual(
@@ -154,7 +156,10 @@ describe("Antigravity account quota parser", () => {
 
   it("clamps out-of-range fractions into [0, 100]", () => {
     const quota = resolveAntigravityQuota({
-      quota: { "gemini-5h": { remaining_fraction: 1.4 }, "gemini-weekly": { remaining_fraction: -0.2 } },
+      quota: {
+        "gemini-5h": { remaining_fraction: 1.4 },
+        "gemini-weekly": { remaining_fraction: -0.2 },
+      },
     });
     assert.strictEqual(quota.geminiFiveHour.usedPercent, 0);
     assert.strictEqual(quota.geminiWeekly.usedPercent, 100);

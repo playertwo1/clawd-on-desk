@@ -22,11 +22,7 @@ function isSessionWaitingForUser(entry) {
   if (entry.effectiveState === "notification" || entry.state === "notification") return true;
   if (entry.hasPendingPermission === true) return true;
   const rawEvent = entry.lastEvent && entry.lastEvent.rawEvent;
-  if (
-    entry.badge !== "done"
-    && entry.badge !== "interrupted"
-    && WAITING_RAW_EVENTS.has(rawEvent)
-  ) {
+  if (entry.badge !== "done" && entry.badge !== "interrupted" && WAITING_RAW_EVENTS.has(rawEvent)) {
     return true;
   }
   return false;
@@ -58,16 +54,20 @@ function createTrayWaitingCoordinator(options = {}) {
   const getTray = typeof options.getTray === "function" ? options.getTray : () => null;
   const isEnabled = typeof options.isEnabled === "function" ? options.isEnabled : () => false;
   const isFlashing = typeof options.isFlashing === "function" ? options.isFlashing : () => false;
-  const isFlashHighlight = typeof options.isFlashHighlight === "function" ? options.isFlashHighlight : () => false;
-  const getFlashIcon = typeof options.getFlashIcon === "function" ? options.getFlashIcon : () => null;
-  const getNormalIconOverride = typeof options.getNormalIcon === "function" ? options.getNormalIcon : null;
+  const isFlashHighlight =
+    typeof options.isFlashHighlight === "function" ? options.isFlashHighlight : () => false;
+  const getFlashIcon =
+    typeof options.getFlashIcon === "function" ? options.getFlashIcon : () => null;
+  const getNormalIconOverride =
+    typeof options.getNormalIcon === "function" ? options.getNormalIcon : null;
   const nativeImage = options.nativeImage || null;
   const platform = options.platform || process.platform;
   const paths = options.paths || {};
   const t = typeof options.t === "function" ? options.t : (k) => k;
-  const getMeetingModeTooltip = typeof options.getMeetingModeTooltip === "function"
-    ? options.getMeetingModeTooltip
-    : () => null;
+  const getMeetingModeTooltip =
+    typeof options.getMeetingModeTooltip === "function"
+      ? options.getMeetingModeTooltip
+      : () => null;
   const defaultTooltip = options.defaultTooltip || "Clawd Desktop Pet";
 
   let cachedNormalIcon = null;
@@ -120,7 +120,7 @@ function createTrayWaitingCoordinator(options = {}) {
     if (currentCount > 0) {
       nextIcon = resolveWaitingIcon(currentCount);
     } else if (isFlashing()) {
-      nextIcon = isFlashHighlight() ? (getFlashIcon() || resolveNormalIcon()) : resolveNormalIcon();
+      nextIcon = isFlashHighlight() ? getFlashIcon() || resolveNormalIcon() : resolveNormalIcon();
     } else {
       nextIcon = resolveNormalIcon();
     }

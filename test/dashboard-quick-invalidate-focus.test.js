@@ -38,21 +38,54 @@ class FakeWindow {
     this.contentView = { children: [] };
     this.handlers = new Map();
   }
-  isDestroyed() { return this.destroyed; }
-  isVisible() { return this.visible; }
-  isFocused() { return this.focused; }
-  isMinimized() { return this.minimized; }
-  show() { this.visible = true; this.shownCount += 1; }
-  hide() { this.visible = false; this.hiddenCount += 1; }
-  restore() { this.minimized = false; this.restoreCount += 1; }
-  focus() { this.focused = true; this.focusCount += 1; }
-  destroy() { this.destroyed = true; this.destroyCount += 1; this.emit("closed"); }
-  getOpacity() { return this.opacity; }
-  setOpacity(value) { this.opacity = value; this.opacityCalls.push(value); }
-  setIgnoreMouseEvents(value) { this.ignoreMouseCalls.push(value); }
+  isDestroyed() {
+    return this.destroyed;
+  }
+  isVisible() {
+    return this.visible;
+  }
+  isFocused() {
+    return this.focused;
+  }
+  isMinimized() {
+    return this.minimized;
+  }
+  show() {
+    this.visible = true;
+    this.shownCount += 1;
+  }
+  hide() {
+    this.visible = false;
+    this.hiddenCount += 1;
+  }
+  restore() {
+    this.minimized = false;
+    this.restoreCount += 1;
+  }
+  focus() {
+    this.focused = true;
+    this.focusCount += 1;
+  }
+  destroy() {
+    this.destroyed = true;
+    this.destroyCount += 1;
+    this.emit("closed");
+  }
+  getOpacity() {
+    return this.opacity;
+  }
+  setOpacity(value) {
+    this.opacity = value;
+    this.opacityCalls.push(value);
+  }
+  setIgnoreMouseEvents(value) {
+    this.ignoreMouseCalls.push(value);
+  }
   setBounds() {}
   setMenuBarVisibility() {}
-  on(event, handler) { this.handlers.set(event, handler); }
+  on(event, handler) {
+    this.handlers.set(event, handler);
+  }
   emit(event, ...args) {
     const handler = this.handlers.get(event);
     if (handler) handler(...args);
@@ -65,7 +98,10 @@ function fakeOriginFocus(options = {}) {
   const calls = { capture: 0, restore: [], holdsForeground: 0 };
   return {
     calls,
-    capture() { calls.capture += 1; return options.origin === undefined ? "origin-hwnd" : options.origin; },
+    capture() {
+      calls.capture += 1;
+      return options.origin === undefined ? "origin-hwnd" : options.origin;
+    },
     restore(origin) {
       calls.restore.push(origin);
       if (options.holdsForeground === false) return false;
@@ -105,20 +141,20 @@ function harness(options = {}) {
   const quick = createDashboardQuickMode({
     platform: options.platform || "win32",
     electron: {
-      BaseWindow: class {
-        constructor(opts) {
-          const win = new FakeWindow("quick");
-          win.opts = opts;
-          created.push(win);
-          return win;
-        }
+      BaseWindow: function BaseWindow(opts) {
+        const win = new FakeWindow("quick");
+        win.opts = opts;
+        created.push(win);
+        return win;
       },
     },
     t: (key) => key,
     originFocus,
     getBackgroundColor: () => "#000000",
     getSessionSnapshot: () => ({
-      sessions: [{ id: "s1", canFocus: true, displayTitle: "S1", agentName: "Codex", badge: "idle" }],
+      sessions: [
+        { id: "s1", canFocus: true, displayTitle: "S1", agentName: "Codex", badge: "idle" },
+      ],
       groups: [{ host: "local", ids: ["s1"] }],
     }),
     focusSession: () => ({ reason: "submitted" }),
@@ -131,7 +167,7 @@ function harness(options = {}) {
       attachments.push(win === normal ? "normal" : "quick");
       if (!pageAlive) return false;
       for (const host of [normal, ...created]) {
-        host.contentView.children = host.contentView.children.filter(child => child !== view);
+        host.contentView.children = host.contentView.children.filter((child) => child !== view);
       }
       win.contentView.children.push(view);
       return true;
@@ -151,7 +187,7 @@ function harness(options = {}) {
     killPage: () => {
       pageAlive = false;
       for (const host of [normal, ...created]) {
-        host.contentView.children = host.contentView.children.filter(child => child !== view);
+        host.contentView.children = host.contentView.children.filter((child) => child !== view);
       }
     },
     quickWindow: () => created[0] || null,
@@ -195,7 +231,10 @@ test("a submitted jump keeps the foreground it was handed", () => {
   const h = harness();
   const started = h.borrow();
   h.quickWindow().focused = true;
-  assert.equal(h.quick.activate({ sessionId: "s1", revision: started.revision }).status, "submitted");
+  assert.equal(
+    h.quick.activate({ sessionId: "s1", revision: started.revision }).status,
+    "submitted"
+  );
 
   h.quick.invalidateRound("navigation");
 
@@ -245,7 +284,11 @@ test("a source that can no longer take focus falls back to the window holding th
   assert.equal(h.focusPageCalls.length, pageFocusBefore + 1, "and the page itself is focused");
   assert.equal(h.normal.shownCount, 0, "nothing was shown that the user had not opened");
   assert.equal(h.normal.restoreCount, 0);
-  assert.equal(h.quickWindow().destroyCount, 0, "a successful ordinary return keeps the reusable shell");
+  assert.equal(
+    h.quickWindow().destroyCount,
+    0,
+    "a successful ordinary return keeps the reusable shell"
+  );
 });
 
 test("the fallback proves it still owns the foreground after hiding, not before", () => {
@@ -299,7 +342,11 @@ test("a page that is gone is never focused as a blank window", () => {
   assert.equal(h.normal.focusCount, 0, "there is no page to hand the keyboard to");
   assert.equal(h.focusPageCalls.length, pageFocusBefore);
   assert.deepEqual(h.normal.contentView.children, [], "the dead view was not reattached");
-  assert.equal(h.quickWindow().destroyCount, 1, "the empty stranded shell still retires after page loss");
+  assert.equal(
+    h.quickWindow().destroyCount,
+    1,
+    "the empty stranded shell still retires after page loss"
+  );
 });
 
 test("the ordinary host being activated by the user is not a foreground return", () => {

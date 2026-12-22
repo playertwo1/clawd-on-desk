@@ -7,7 +7,11 @@
 
 const os = require("os");
 const path = require("path");
-const { atomicWriteJson, createQuotaCredentialStore, isCredentialId } = require("./quota-credential-store");
+const {
+  atomicWriteJson,
+  createQuotaCredentialStore,
+  isCredentialId,
+} = require("./quota-credential-store");
 
 const CREDENTIAL_VERSION = 1;
 const CREDENTIAL_KIND = "kimi-code-api-key";
@@ -21,9 +25,15 @@ const STORAGE_UNAVAILABLE = "KIMI_QUOTA_STORAGE_UNAVAILABLE";
 const CREDENTIAL_INVALID = "KIMI_QUOTA_CREDENTIAL_INVALID";
 
 const config = {
-  CREDENTIAL_VERSION, CREDENTIAL_KIND, DEFAULT_CREDENTIAL_PATH, MAX_API_KEY_LENGTH,
-  STORAGE_UNAVAILABLE, CREDENTIAL_INVALID, keyName: "Kimi Code API Key",
-  recordName: "Kimi quota credential record", secretName: "Kimi key",
+  CREDENTIAL_VERSION,
+  CREDENTIAL_KIND,
+  DEFAULT_CREDENTIAL_PATH,
+  MAX_API_KEY_LENGTH,
+  STORAGE_UNAVAILABLE,
+  CREDENTIAL_INVALID,
+  keyName: "Kimi Code API Key",
+  recordName: "Kimi quota credential record",
+  secretName: "Kimi key",
 };
 
 function createKimiQuotaCredentialStore(options = {}) {
@@ -31,8 +41,13 @@ function createKimiQuotaCredentialStore(options = {}) {
 }
 
 function validateApiKey(value) {
-  if (typeof value !== "string" || value.length < 1 || value.length > MAX_API_KEY_LENGTH
-      || value.trim() !== value || /[\r\n\0]/.test(value)) {
+  if (
+    typeof value !== "string" ||
+    value.length < 1 ||
+    value.length > MAX_API_KEY_LENGTH ||
+    value.trim() !== value ||
+    /[\r\n\0]/.test(value)
+  ) {
     const error = new Error("Kimi Code API Key is invalid");
     error.code = CREDENTIAL_INVALID;
     throw error;
@@ -41,7 +56,14 @@ function validateApiKey(value) {
 }
 
 module.exports = {
-  CREDENTIAL_INVALID, CREDENTIAL_KIND, CREDENTIAL_VERSION, DEFAULT_CREDENTIAL_PATH,
-  MAX_API_KEY_LENGTH, STORAGE_UNAVAILABLE, atomicWriteJson, createKimiQuotaCredentialStore,
-  isCredentialId, validateApiKey,
+  CREDENTIAL_INVALID,
+  CREDENTIAL_KIND,
+  CREDENTIAL_VERSION,
+  DEFAULT_CREDENTIAL_PATH,
+  MAX_API_KEY_LENGTH,
+  STORAGE_UNAVAILABLE,
+  atomicWriteJson,
+  createKimiQuotaCredentialStore,
+  isCredentialId,
+  validateApiKey,
 };

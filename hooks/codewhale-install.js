@@ -57,10 +57,10 @@ function normalizePath(p) {
 
 function envConfigPath(options = {}) {
   const env = options.env || process.env;
-  const value = env && (
-    (typeof env.CODEWHALE_CONFIG_PATH === "string" && env.CODEWHALE_CONFIG_PATH.trim())
-    || (typeof env.DEEPSEEK_CONFIG_PATH === "string" && env.DEEPSEEK_CONFIG_PATH.trim())
-  );
+  const value =
+    env &&
+    ((typeof env.CODEWHALE_CONFIG_PATH === "string" && env.CODEWHALE_CONFIG_PATH.trim()) ||
+      (typeof env.DEEPSEEK_CONFIG_PATH === "string" && env.DEEPSEEK_CONFIG_PATH.trim()));
   return value ? path.resolve(String(value).trim()) : null;
 }
 
@@ -72,7 +72,10 @@ function resolveCodewhaleConfigPath(options = {}) {
 }
 
 function hasExplicitConfigPath(options = {}) {
-  return !!(typeof options.configPath === "string" && options.configPath.trim()) || !!envConfigPath(options);
+  return (
+    !!(typeof options.configPath === "string" && options.configPath.trim()) ||
+    !!envConfigPath(options)
+  );
 }
 
 function extractExistingCodewhaleNodeBin(sections) {
@@ -92,9 +95,10 @@ function extractExistingCodewhaleNodeBin(sections) {
 }
 
 function buildHookEntry(event, background, hookScriptPath, options = {}) {
-  const nodeBin = options.nodeBin !== undefined
-    ? options.nodeBin
-    : (resolveNodeBin(options) || options.existingNodeBin || "node");
+  const nodeBin =
+    options.nodeBin !== undefined
+      ? options.nodeBin
+      : resolveNodeBin(options) || options.existingNodeBin || "node";
   const nodePath = normalizePath(nodeBin);
   const hookPath = normalizePath(hookScriptPath);
 
@@ -134,11 +138,11 @@ function parseTomlSections(content) {
   let current = { header: null, startLine: 0, lines: [] };
   let inHooksTable = false;
 
-  function takeTrailingManagedMarker(lines) {
-    let markerIndex = lines.length - 1;
-    while (markerIndex >= 0 && !String(lines[markerIndex] || "").trim()) markerIndex--;
-    if (markerIndex < 0 || !String(lines[markerIndex]).includes(MANAGED_MARKER)) return [];
-    return lines.splice(markerIndex);
+  function takeTrailingManagedMarker(targetLines) {
+    let markerIndex = targetLines.length - 1;
+    while (markerIndex >= 0 && !String(targetLines[markerIndex] || "").trim()) markerIndex--;
+    if (markerIndex < 0 || !String(targetLines[markerIndex]).includes(MANAGED_MARKER)) return [];
+    return targetLines.splice(markerIndex);
   }
 
   for (let i = 0; i < lines.length; i++) {
@@ -151,7 +155,11 @@ function parseTomlSections(content) {
       if (current.lines.length > 0 || current.header) {
         sections.push({ ...current, endLine: i - 1 });
       }
-      current = { header: "hooks.hooks", startLine: i - leadingMarker.length, lines: [...leadingMarker, line] };
+      current = {
+        header: "hooks.hooks",
+        startLine: i - leadingMarker.length,
+        lines: [...leadingMarker, line],
+      };
       inHooksTable = true;
       continue;
     }
@@ -188,10 +196,10 @@ function sectionHasMarker(section) {
 }
 
 function sectionHasClawdHookCommand(section) {
-  return section.lines.some((line) => (
-    /^\s*command\s*=/.test(String(line || "")) &&
-    String(line || "").includes(HOOK_SCRIPT_MARKER)
-  ));
+  return section.lines.some(
+    (line) =>
+      /^\s*command\s*=/.test(String(line || "")) && String(line || "").includes(HOOK_SCRIPT_MARKER)
+  );
 }
 
 function sectionIsManagedHook(section) {
@@ -276,9 +284,7 @@ function registerCodewhaleHooks(options = {}) {
   // Parse existing config
   const sections = parseTomlSections(content);
   const existingNodeBin = extractExistingCodewhaleNodeBin(sections);
-  const entryOptions = existingNodeBin
-    ? { ...options, existingNodeBin }
-    : options;
+  const entryOptions = existingNodeBin ? { ...options, existingNodeBin } : options;
 
   // Find existing clawd-managed hook entries
   const managedHookIndices = [];

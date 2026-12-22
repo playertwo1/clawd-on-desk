@@ -31,7 +31,7 @@ describe("opencode plugin installer", () => {
   it("creates opencode.json when missing and registers the plugin path", () => {
     const configPath = path.join(
       fs.mkdtempSync(path.join(os.tmpdir(), "clawd-opencode-install-")),
-      "opencode.json",
+      "opencode.json"
     );
     tempDirs.push(path.dirname(configPath));
     const pluginDir = "/fake/clawd/hooks/opencode-plugin";
@@ -168,14 +168,18 @@ describe("opencode plugin installer", () => {
       assert.strictEqual(result.added, false);
       assert.strictEqual(result.reason, "opencode-not-found");
     } finally {
-      if (prevHome !== undefined) process.env.HOME = prevHome; else delete process.env.HOME;
+      if (prevHome !== undefined) process.env.HOME = prevHome;
+      else delete process.env.HOME;
       if (prevUserProfile !== undefined) process.env.USERPROFILE = prevUserProfile;
       else delete process.env.USERPROFILE;
     }
   });
 
   it("initializes plugin array when config has none", () => {
-    const configPath = makeTempConfigDir({ $schema: "https://opencode.ai/config.json", theme: "dark" });
+    const configPath = makeTempConfigDir({
+      $schema: "https://opencode.ai/config.json",
+      theme: "dark",
+    });
     const pluginDir = "/fake/clawd/hooks/opencode-plugin";
 
     registerOpencodePlugin({ silent: true, configPath, pluginDir });
@@ -202,12 +206,12 @@ describe("resolvePluginDir", () => {
     const result = resolvePluginDir("/Applications/Clawd.app/Contents/Resources/app.asar/hooks");
     assert.ok(
       result.includes("app.asar.unpacked/hooks/opencode-plugin"),
-      `expected app.asar.unpacked segment, got: ${result}`,
+      `expected app.asar.unpacked segment, got: ${result}`
     );
     // Should not contain a bare app.asar/ segment (only app.asar.unpacked/)
     assert.ok(
       !/app\.asar\/(?!unpacked)/.test(result),
-      `bare app.asar/ segment remained: ${result}`,
+      `bare app.asar/ segment remained: ${result}`
     );
   });
 
@@ -242,7 +246,10 @@ describe("opencode installer wrapper surface (plan §5 contract)", () => {
     // contract from the other side: a result with skipped:true and no config
     // dir must carry exactly this reason. (Full behavior is covered by the
     // configPath-driven cases above; this pins the reason literal.)
-    const src = require("fs").readFileSync(require.resolve("../hooks/opencode-family-install.js"), "utf8");
+    const src = require("fs").readFileSync(
+      require.resolve("../hooks/opencode-family-install.js"),
+      "utf8"
+    );
     assert.match(src, /reason: `\$\{agentId\}-not-found`/);
   });
 });
@@ -305,7 +312,10 @@ describe("opencode installer CLI entry (node hooks/opencode-install.js)", () => 
     const config = readConfig(configPath);
     // opencode 2.x registers ONLY the `plugins` key; the legacy `plugin` key is
     // left free of the v1 function entry opencode 2.x rejects.
-    assert.ok(!Object.hasOwn(config, "plugin") || config.plugin.length === 0, "v1 key is not registered on a v2 host");
+    assert.ok(
+      !Object.hasOwn(config, "plugin") || config.plugin.length === 0,
+      "v1 key is not registered on a v2 host"
+    );
     const registered = config.plugins;
     assert.strictEqual(registered.length, 1);
     // #1026: packaged/source paths are no longer registered directly. The
@@ -315,8 +325,14 @@ describe("opencode installer CLI entry (node hooks/opencode-install.js)", () => 
       registered[0].includes("/.clawd/integrations/opencode-family/opencode/homes/"),
       `expected managed generation path, got ${registered[0]}`
     );
-    assert.ok(/\/generations\/[0-9a-f]{64}\/opencode-plugin-v2$/.test(registered[0]), registered[0]);
-    assert.ok(fs.existsSync(path.join(registered[0].replace(/\//g, path.sep))), "generation plugin dir must exist");
+    assert.ok(
+      /\/generations\/[0-9a-f]{64}\/opencode-plugin-v2$/.test(registered[0]),
+      registered[0]
+    );
+    assert.ok(
+      fs.existsSync(path.join(registered[0].replace(/\//g, path.sep))),
+      "generation plugin dir must exist"
+    );
 
     const out2 = runCli(["--uninstall"], home);
     // On a v2 host only the v2 `plugins` entry exists; uninstall sweeps it.
@@ -334,6 +350,9 @@ describe("opencode installer CLI entry (node hooks/opencode-install.js)", () => 
     // creates ~/.config/opencode as a side effect and would defeat the skip.
     const out = runCli([], home, { CLAWD_OPENCODE_HOST: "unknown" });
     assert.match(out, /not found — skipping opencode plugin registration/);
-    assert.strictEqual(fs.existsSync(path.join(home, ".config", "opencode", "opencode.json")), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(home, ".config", "opencode", "opencode.json")),
+      false
+    );
   });
 });

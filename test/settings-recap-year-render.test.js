@@ -16,40 +16,96 @@ const vm = require("node:vm");
 const SOURCE = fs.readFileSync(path.join(__dirname, "..", "src", "settings-tab-recap.js"), "utf8");
 
 const STRINGS = {
-  recapTitle: "Footprints", recapSubtitle: "Look back on your work trail.", recapPeriodLabel: "Period",
-  recapPeriod_today: "Today", recapPeriod_week: "Week", recapPeriod_month: "Month", recapPeriod_year: "Year",
-  recapTimelineLabel: "Timeline", recapTimelineDays: "days", recapTimelineHours: "hours",
-  recapTimelineTodayBars: "bars", recapGridInstructions: "grid",
-  recapHeadline: "You worked with {count} agents", recapInteractionHint: "hint",
-  recapRecordingSince: "Since {date}", recapAgentHighlightAria: "Highlight {agent}",
-  recapMetricTurns: "Turns completed", recapMetricTools: "Tool calls", recapMetricSignals: "Activity signals",
-  recapMetricUnavailable: "-", recapMetricUnavailableReason: "unavailable",
-  recapCellActivity: "{when}: {count} signals", recapDayCovered: "{date}: covered",
-  recapDayPartial: "{date}: partial", recapDayUncovered: "{date}: uncovered",
-  recapCellFuture: "{when}: future", recapCellNotStarted: "{when}: not started",
-  recapCellGap: "{when}: gap", recapCellFold: "folded", recapTooltipTotal: "{count} signals",
-  recapStatusCovered: "covered", recapStatusPartial: "partial", recapStatusUncovered: "uncovered",
-  recapStatusFuture: "future", recapStatusNotStarted: "not started", recapStatusGap: "gap",
-  recapTooltipAgent: "{count} ({percent}%)", recapLookingAt: "Looking at {agent}: {count} {unit}",
-  recapCellUnitHour: "hours", recapCellUnitDay: "days", recapEmptyBody: "empty",
-  recapRecordingLabel: "Record", recapRecordingDesc: "desc", recapRecordingPaused: "paused",
-  recapClearLabel: "Clear", recapClearDesc: "clear desc", recapClearAction: "Clear", recapClearing: "Clearing",
-  recapPrivacyTitle: "Privacy", recapLoading: "Loading", recapRetry: "Retry",
-  recapUnavailable: "unavailable", recapLoadFailed: "failed",
+  recapTitle: "Footprints",
+  recapSubtitle: "Look back on your work trail.",
+  recapPeriodLabel: "Period",
+  recapPeriod_today: "Today",
+  recapPeriod_week: "Week",
+  recapPeriod_month: "Month",
+  recapPeriod_year: "Year",
+  recapTimelineLabel: "Timeline",
+  recapTimelineDays: "days",
+  recapTimelineHours: "hours",
+  recapTimelineTodayBars: "bars",
+  recapGridInstructions: "grid",
+  recapHeadline: "You worked with {count} agents",
+  recapInteractionHint: "hint",
+  recapRecordingSince: "Since {date}",
+  recapAgentHighlightAria: "Highlight {agent}",
+  recapMetricTurns: "Turns completed",
+  recapMetricTools: "Tool calls",
+  recapMetricSignals: "Activity signals",
+  recapMetricUnavailable: "-",
+  recapMetricUnavailableReason: "unavailable",
+  recapCellActivity: "{when}: {count} signals",
+  recapDayCovered: "{date}: covered",
+  recapDayPartial: "{date}: partial",
+  recapDayUncovered: "{date}: uncovered",
+  recapCellFuture: "{when}: future",
+  recapCellNotStarted: "{when}: not started",
+  recapCellGap: "{when}: gap",
+  recapCellFold: "folded",
+  recapTooltipTotal: "{count} signals",
+  recapStatusCovered: "covered",
+  recapStatusPartial: "partial",
+  recapStatusUncovered: "uncovered",
+  recapStatusFuture: "future",
+  recapStatusNotStarted: "not started",
+  recapStatusGap: "gap",
+  recapTooltipAgent: "{count} ({percent}%)",
+  recapLookingAt: "Looking at {agent}: {count} {unit}",
+  recapCellUnitHour: "hours",
+  recapCellUnitDay: "days",
+  recapEmptyBody: "empty",
+  recapRecordingLabel: "Record",
+  recapRecordingDesc: "desc",
+  recapRecordingPaused: "paused",
+  recapClearLabel: "Clear",
+  recapClearDesc: "clear desc",
+  recapClearAction: "Clear",
+  recapClearing: "Clearing",
+  recapPrivacyTitle: "Privacy",
+  recapLoading: "Loading",
+  recapRetry: "Retry",
+  recapUnavailable: "unavailable",
+  recapLoadFailed: "failed",
 };
 
 class ClassList {
-  constructor(element) { this.element = element; }
-  values() { return new Set(String(this.element.className || "").split(/\s+/).filter(Boolean)); }
-  write(values) { this.element.className = [...values].join(" "); }
-  add(...names) { markTouched(this.element); const values = this.values(); for (const name of names) values.add(name); this.write(values); }
-  remove(...names) { markTouched(this.element); const values = this.values(); for (const name of names) values.delete(name); this.write(values); }
-  contains(name) { return this.values().has(name); }
+  constructor(element) {
+    this.element = element;
+  }
+  values() {
+    return new Set(
+      String(this.element.className || "")
+        .split(/\s+/)
+        .filter(Boolean)
+    );
+  }
+  write(values) {
+    this.element.className = [...values].join(" ");
+  }
+  add(...names) {
+    markTouched(this.element);
+    const values = this.values();
+    for (const name of names) values.add(name);
+    this.write(values);
+  }
+  remove(...names) {
+    markTouched(this.element);
+    const values = this.values();
+    for (const name of names) values.delete(name);
+    this.write(values);
+  }
+  contains(name) {
+    return this.values().has(name);
+  }
   toggle(name, force) {
     markTouched(this.element);
     const values = this.values();
     const on = force === undefined ? !values.has(name) : !!force;
-    if (on) values.add(name); else values.delete(name);
+    if (on) values.add(name);
+    else values.delete(name);
     this.write(values);
     return on;
   }
@@ -57,7 +113,11 @@ class ClassList {
 
 let touchedCells = null;
 function markTouched(element) {
-  if (touchedCells && typeof element.className === "string" && element.className.includes("recap-cell")) {
+  if (
+    touchedCells &&
+    typeof element.className === "string" &&
+    element.className.includes("recap-cell")
+  ) {
     touchedCells.add(element);
   }
 }
@@ -78,18 +138,39 @@ class FakeElement {
     this.id = undefined;
     this.style = {
       values: {},
-      setProperty(name, value) { this.values[name] = String(value); },
-      removeProperty(name) { delete this.values[name]; },
-      getPropertyValue(name) { return this.values[name] || ""; },
+      setProperty(name, value) {
+        this.values[name] = String(value);
+      },
+      removeProperty(name) {
+        delete this.values[name];
+      },
+      getPropertyValue(name) {
+        return this.values[name] || "";
+      },
     };
     this.classList = new ClassList(this);
   }
-  get textContent() { return this._textContent + this.children.map((child) => child.textContent).join(""); }
-  set textContent(value) { this._textContent = value == null ? "" : String(value); this.children = []; }
-  get title() { return this.getAttribute("title") || ""; }
-  set title(value) { this.setAttribute("title", value); }
-  appendChild(child) { child.parentNode = this; this.children.push(child); return child; }
-  append(...children) { for (const child of children) this.appendChild(child); }
+  get textContent() {
+    return this._textContent + this.children.map((child) => child.textContent).join("");
+  }
+  set textContent(value) {
+    this._textContent = value == null ? "" : String(value);
+    this.children = [];
+  }
+  get title() {
+    return this.getAttribute("title") || "";
+  }
+  set title(value) {
+    this.setAttribute("title", value);
+  }
+  appendChild(child) {
+    child.parentNode = this;
+    this.children.push(child);
+    return child;
+  }
+  append(...children) {
+    for (const child of children) this.appendChild(child);
+  }
   remove() {
     if (!this.parentNode) return;
     const index = this.parentNode.children.indexOf(this);
@@ -106,8 +187,12 @@ class FakeElement {
       this.dataset[key] = String(value);
     }
   }
-  getAttribute(name) { return this.attributes[name]; }
-  removeAttribute(name) { delete this.attributes[name]; }
+  getAttribute(name) {
+    return this.attributes[name];
+  }
+  removeAttribute(name) {
+    delete this.attributes[name];
+  }
   addEventListener(type, callback) {
     if (!this.eventListeners[type]) this.eventListeners[type] = [];
     this.eventListeners[type].push(callback);
@@ -137,13 +222,17 @@ class FakeElement {
     });
     return matches;
   }
-  querySelector(selector) { return this.querySelectorAll(selector)[0] || null; }
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null;
+  }
   _matches(selector) {
     if (selector.startsWith(".")) return this.classList.contains(selector.slice(1));
     return this.tagName.toLowerCase() === selector.toLowerCase();
   }
   focus() {}
-  matches() { return false; }
+  matches() {
+    return false;
+  }
 }
 
 function walk(root, callback) {
@@ -154,10 +243,16 @@ function walk(root, callback) {
 function makeIntlCounter() {
   const counts = { dateTimeFormat: 0, numberFormat: 0 };
   class DateTimeFormat extends Intl.DateTimeFormat {
-    constructor(...args) { super(...args); counts.dateTimeFormat += 1; }
+    constructor(...args) {
+      super(...args);
+      counts.dateTimeFormat += 1;
+    }
   }
   class NumberFormat extends Intl.NumberFormat {
-    constructor(...args) { super(...args); counts.numberFormat += 1; }
+    constructor(...args) {
+      super(...args);
+      counts.numberFormat += 1;
+    }
   }
   return { counts, value: { DateTimeFormat, NumberFormat } };
 }
@@ -172,14 +267,16 @@ function sampleDay(localDate) {
     localDate,
     coverage: { coverageMinutes, hourCapacities },
     hourCapacities,
-    rows: [{
-      agentId: "codex",
-      scope: "local",
-      scopeInstance: "local-1",
-      metrics: { sessionsStarted: 1, turnsCompleted: 2, toolCalls: 2, activityEvents: 3 },
-      sessionsStartedPartial: false,
-      hours,
-    }],
+    rows: [
+      {
+        agentId: "codex",
+        scope: "local",
+        scopeInstance: "local-1",
+        metrics: { sessionsStarted: 1, turnsCompleted: 2, toolCalls: 2, activityEvents: 3 },
+        sessionsStartedPartial: false,
+        hours,
+      },
+    ],
   };
 }
 
@@ -239,7 +336,11 @@ function mountRecapTab({ queryRecap }) {
     clearTimeout,
     window: null,
     globalThis: null,
-    settingsAPI: { queryRecap, update: async () => ({ status: "ok" }), clearRecap: async () => ({ status: "ok" }) },
+    settingsAPI: {
+      queryRecap,
+      update: async () => ({ status: "ok" }),
+      clearRecap: async () => ({ status: "ok" }),
+    },
   };
   context.window = context;
   context.globalThis = context;
@@ -262,10 +363,19 @@ function mountRecapTab({ queryRecap }) {
       return { element, setValue() {} };
     },
     createSubpageHost: () => ({
-      render(panel, renderBody) { panel.children = []; renderBody(panel); return true; },
+      render(panel, renderBody) {
+        panel.children = [];
+        renderBody(panel);
+        return true;
+      },
       dispose() {},
     }),
-    buildSwitch: () => ({ element: makeElement("button"), setState() {}, setOnToggle() {}, dispose() {} }),
+    buildSwitch: () => ({
+      element: makeElement("button"),
+      setState() {},
+      setOnToggle() {},
+      dispose() {},
+    }),
     buildSection: (title, rows) => {
       const section = makeElement("section");
       section.setAttribute("aria-label", String(title));
@@ -291,7 +401,9 @@ function mountRecapTab({ queryRecap }) {
     core,
     pane,
     counts: intl.counts,
-    setPeriod(period) { periodChange(period); },
+    setPeriod(period) {
+      periodChange(period);
+    },
     async settle() {
       for (let index = 0; index < 8; index += 1) await Promise.resolve();
     },
@@ -315,18 +427,25 @@ test("year render constructs a bounded number of Intl formatters and reuses them
   const cells = harness.content.querySelectorAll(".recap-cell");
   assert.equal(cells.length, 372, "the year grid keeps 12 rows x 31 columns");
   const firstBuild = { ...harness.counts };
-  assert.ok(firstBuild.dateTimeFormat <= 12,
-    `year render must not build one DateTimeFormat per cell (got ${firstBuild.dateTimeFormat})`);
-  assert.ok(firstBuild.numberFormat <= 6,
-    `year render must not build one NumberFormat per cell (got ${firstBuild.numberFormat})`);
+  assert.ok(
+    firstBuild.dateTimeFormat <= 12,
+    `year render must not build one DateTimeFormat per cell (got ${firstBuild.dateTimeFormat})`
+  );
+  assert.ok(
+    firstBuild.numberFormat <= 6,
+    `year render must not build one NumberFormat per cell (got ${firstBuild.numberFormat})`
+  );
 
   payload = sampleView();
   payload.days[0].rows[0].metrics.activityEvents += 5;
   harness.core.tabs.recap.applyDataChanged();
   await harness.settle();
   yearCard(harness);
-  assert.deepEqual(harness.counts, firstBuild,
-    "a live data refresh reuses the cached formatters instead of rebuilding them");
+  assert.deepEqual(
+    harness.counts,
+    firstBuild,
+    "a live data refresh reuses the cached formatters instead of rebuilding them"
+  );
 });
 
 test("year cells delegate mousedown to the grid instead of subscribing one listener per cell", async () => {
@@ -337,13 +456,19 @@ test("year cells delegate mousedown to the grid instead of subscribing one liste
   const grid = harness.content.querySelector(".recap-grid");
   const cells = harness.content.querySelectorAll(".recap-cell");
   assert.equal(cells.length, 372);
-  assert.equal(grid.eventListeners.mousedown.length, 1, "the grid owns the delegated mousedown handler");
+  assert.equal(
+    grid.eventListeners.mousedown.length,
+    1,
+    "the grid owns the delegated mousedown handler"
+  );
   for (const cell of cells) {
-    assert.equal(cell.eventListeners.mousedown, undefined,
-      "a year cell must not own a mousedown listener");
+    assert.equal(
+      cell.eventListeners.mousedown,
+      undefined,
+      "a year cell must not own a mousedown listener"
+    );
     if (cell.classList.contains("recap-cell-blank")) {
-      assert.deepEqual(Object.keys(cell.eventListeners), [],
-        "placeholder cells stay inert");
+      assert.deepEqual(Object.keys(cell.eventListeners), [], "placeholder cells stay inert");
       continue;
     }
     assert.equal(cell.eventListeners.mouseenter.length, 1);
@@ -354,10 +479,16 @@ test("year cells delegate mousedown to the grid instead of subscribing one liste
   // and all 365 cells share one mouseenter/mouseleave function reference.
   const gridcells = cells.filter((cell) => cell.getAttribute("role") === "gridcell");
   assert.equal(gridcells.length, 365);
-  assert.equal(new Set(gridcells.map((cell) => cell.eventListeners.mouseenter[0])).size, 1,
-    "all year gridcells share one mouseenter handler instead of 365 closures");
-  assert.equal(new Set(gridcells.map((cell) => cell.eventListeners.mouseleave[0])).size, 1,
-    "all year gridcells share one mouseleave handler instead of 365 closures");
+  assert.equal(
+    new Set(gridcells.map((cell) => cell.eventListeners.mouseenter[0])).size,
+    1,
+    "all year gridcells share one mouseenter handler instead of 365 closures"
+  );
+  assert.equal(
+    new Set(gridcells.map((cell) => cell.eventListeners.mouseleave[0])).size,
+    1,
+    "all year gridcells share one mouseleave handler instead of 365 closures"
+  );
   gridcells[60].dispatchEvent({ type: "mousedown", bubbles: true });
   assert.equal(grid.getAttribute("aria-activedescendant"), gridcells[60].id);
   assert.equal(gridcells[60].classList.contains("recap-cell-keyboard"), true);
@@ -380,17 +511,27 @@ test("agent hover only rewrites the cells that actually match", async () => {
   touchedCells = new Set();
   try {
     rows[0].dispatchEvent({ type: "mouseenter" });
-    assert.ok(touchedCells.size <= activityCells.length + 2,
-      `hover must touch only matching cells (touched ${touchedCells.size} of 372)`);
+    assert.ok(
+      touchedCells.size <= activityCells.length + 2,
+      `hover must touch only matching cells (touched ${touchedCells.size} of 372)`
+    );
     assert.equal(activityCells[0].classList.contains("recap-cell-hit"), true);
-    assert.equal(harness.content.querySelector(".recap-grid").classList.contains("recap-grid-dim"), true);
+    assert.equal(
+      harness.content.querySelector(".recap-grid").classList.contains("recap-grid-dim"),
+      true
+    );
 
     touchedCells = new Set();
     rows[0].dispatchEvent({ type: "mouseleave" });
-    assert.ok(touchedCells.size <= activityCells.length + 2,
-      `unhover must restore only the highlighted cells (touched ${touchedCells.size} of 372)`);
+    assert.ok(
+      touchedCells.size <= activityCells.length + 2,
+      `unhover must restore only the highlighted cells (touched ${touchedCells.size} of 372)`
+    );
     assert.equal(activityCells[0].classList.contains("recap-cell-hit"), false);
-    assert.equal(harness.content.querySelector(".recap-grid").classList.contains("recap-grid-dim"), false);
+    assert.equal(
+      harness.content.querySelector(".recap-grid").classList.contains("recap-grid-dim"),
+      false
+    );
   } finally {
     touchedCells = null;
   }
@@ -401,20 +542,27 @@ test("agent hover replaces the shared cell depth and restores the total depth on
   await harness.settle();
   harness.setPeriod("year");
   await harness.settle();
-  const row = harness.content.querySelectorAll(".recap-agent-row")
+  const row = harness.content
+    .querySelectorAll(".recap-agent-row")
     .find((node) => node.querySelector("strong").textContent === "claude-code");
   const cell = harness.content.querySelector(".recap-cell-activity");
   assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-3"]);
 
   row.dispatchEvent({ type: "mouseenter" });
   assert.equal(cell.classList.contains("recap-cell-hit"), true);
-  assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-1"],
-    "the shared cell uses only the hovered agent's depth");
+  assert.deepEqual(
+    cell.className.match(/recap-depth-\d+/g),
+    ["recap-depth-1"],
+    "the shared cell uses only the hovered agent's depth"
+  );
 
   row.dispatchEvent({ type: "mouseleave" });
   assert.equal(cell.classList.contains("recap-cell-hit"), false);
-  assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-3"],
-    "leaving restores only the total depth");
+  assert.deepEqual(
+    cell.className.match(/recap-depth-\d+/g),
+    ["recap-depth-3"],
+    "leaving restores only the total depth"
+  );
 });
 
 test("switching agent rows directly keeps the shared cell depth exclusive", async () => {
@@ -431,8 +579,11 @@ test("switching agent rows directly keeps the shared cell depth exclusive", asyn
   assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-3"]);
   claudeRow.dispatchEvent({ type: "mouseenter" });
   assert.equal(cell.classList.contains("recap-cell-hit"), true);
-  assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-1"],
-    "switching rows replaces the previous agent's depth");
+  assert.deepEqual(
+    cell.className.match(/recap-depth-\d+/g),
+    ["recap-depth-1"],
+    "switching rows replaces the previous agent's depth"
+  );
   codexRow.dispatchEvent({ type: "mouseenter" });
   assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-3"]);
   codexRow.dispatchEvent({ type: "mouseleave" });
@@ -446,7 +597,8 @@ test("a live data refresh keeps the highlighted shared cell depth exclusive acro
   await harness.settle();
   const initialCard = yearCard(harness);
   const initialCells = harness.content.querySelectorAll(".recap-cell");
-  const row = harness.content.querySelectorAll(".recap-agent-row")
+  const row = harness.content
+    .querySelectorAll(".recap-agent-row")
     .find((node) => node.querySelector("strong").textContent === "claude-code");
   const cell = harness.content.querySelector(".recap-cell-activity");
   row.dispatchEvent({ type: "mouseenter" });
@@ -457,11 +609,17 @@ test("a live data refresh keeps the highlighted shared cell depth exclusive acro
   await harness.settle();
 
   assert.equal(yearCard(harness), initialCard);
-  assert.deepEqual(harness.content.querySelectorAll(".recap-cell"), initialCells,
-    "the live refresh patches the existing year grid cells in place");
+  assert.deepEqual(
+    harness.content.querySelectorAll(".recap-cell"),
+    initialCells,
+    "the live refresh patches the existing year grid cells in place"
+  );
   assert.equal(cell.classList.contains("recap-cell-hit"), true);
-  assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-2"],
-    "the highlighted agent's updated count replaces the total and previous depths");
+  assert.deepEqual(
+    cell.className.match(/recap-depth-\d+/g),
+    ["recap-depth-2"],
+    "the highlighted agent's updated count replaces the total and previous depths"
+  );
   row.dispatchEvent({ type: "mouseleave" });
   assert.equal(cell.classList.contains("recap-cell-hit"), false);
   assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-3"]);
@@ -493,8 +651,11 @@ for (const period of ["year", "today"]) {
     await harness.settle();
     const card = yearCard(harness);
     const key = period === "today" ? "2026-08-29T09" : "2026-08-29";
-    const cell = harness.content.querySelectorAll(".recap-cell").find((node) => node.dataset.cellKey === key);
-    const row = harness.content.querySelectorAll(".recap-agent-row")
+    const cell = harness.content
+      .querySelectorAll(".recap-cell")
+      .find((node) => node.dataset.cellKey === key);
+    const row = harness.content
+      .querySelectorAll(".recap-agent-row")
       .find((node) => node.querySelector("strong").textContent === "claude-code");
     row.dispatchEvent({ type: "mouseenter" });
     assert.equal(cell.classList.contains("recap-cell-hit"), true);
@@ -507,8 +668,11 @@ for (const period of ["year", "today"]) {
     assert.equal(yearCard(harness), card, "the retained agent row allows an in-place refresh");
     assert.equal(cell.classList.contains("recap-cell-hit"), false);
     if (period === "today") {
-      assert.equal(cell.style.getPropertyValue("--recap-bar-ratio"), "0.25",
-        "the remaining 3 signals use the current maximum of 12");
+      assert.equal(
+        cell.style.getPropertyValue("--recap-bar-ratio"),
+        "0.25",
+        "the remaining 3 signals use the current maximum of 12"
+      );
     }
     assert.deepEqual(cell.className.match(/recap-depth-\d+/g), ["recap-depth-1"]);
     row.dispatchEvent({ type: "mouseleave" });
@@ -558,7 +722,10 @@ for (const { field, period, nextDate } of [
     const nextCard = yearCard(harness);
     assert.notEqual(nextCard, card, "date boundaries require a fresh card");
     assert.notEqual(nextCard.querySelector("h2").textContent, title);
-    assert.match(nextCard.querySelector("h2").textContent, period === "today" ? /August 30/ : /Aug 24/);
+    assert.match(
+      nextCard.querySelector("h2").textContent,
+      period === "today" ? /August 30/ : /Aug 24/
+    );
   });
 }
 
@@ -579,12 +746,18 @@ test("a live data refresh waits for the settings pane to stop scrolling", async 
   harness.pane.dispatchEvent({ type: "scroll" });
   for (let index = 0; index < 5; index += 1) harness.core.tabs.recap.applyDataChanged();
   await new Promise((resolve) => setTimeout(resolve, 120));
-  assert.equal(queries, queriesAfterLoad,
-    "no background rebuild starts while the pane is scrolling");
+  assert.equal(
+    queries,
+    queriesAfterLoad,
+    "no background rebuild starts while the pane is scrolling"
+  );
 
   await new Promise((resolve) => setTimeout(resolve, 320));
-  assert.equal(queries, queriesAfterLoad + 1,
-    "exactly one coalesced refresh runs once the scroll settles");
+  assert.equal(
+    queries,
+    queriesAfterLoad + 1,
+    "exactly one coalesced refresh runs once the scroll settles"
+  );
 });
 
 test("cell hover hints are suppressed while the settings pane scrolls", async () => {
@@ -592,18 +765,25 @@ test("cell hover hints are suppressed while the settings pane scrolls", async ()
   await harness.settle();
   harness.setPeriod("year");
   await harness.settle();
-  const cell = harness.content.querySelectorAll(".recap-cell-activity")
+  const cell = harness.content
+    .querySelectorAll(".recap-cell-activity")
     .find((node) => node.getAttribute("role") === "gridcell");
   assert.ok(cell, "the year grid renders at least one cell with per-agent counts");
 
   harness.pane.dispatchEvent({ type: "scroll" });
   cell.dispatchEvent({ type: "mouseenter" });
-  assert.equal(cell.querySelectorAll(".recap-cell-segments").length, 0,
-    "content streaming under the pointer must not build hint overlays");
+  assert.equal(
+    cell.querySelectorAll(".recap-cell-segments").length,
+    0,
+    "content streaming under the pointer must not build hint overlays"
+  );
 
   await new Promise((resolve) => setTimeout(resolve, 320));
-  assert.equal(cell.querySelectorAll(".recap-cell-segments").length, 1,
-    "a cell hovered when scrolling stops reveals its hint once the scroll settles");
+  assert.equal(
+    cell.querySelectorAll(".recap-cell-segments").length,
+    1,
+    "a cell hovered when scrolling stops reveals its hint once the scroll settles"
+  );
   cell.dispatchEvent({ type: "mouseleave" });
 });
 
@@ -614,7 +794,13 @@ test("Escape cancels a cell preview deferred by scrolling", async () => {
   harness.pane.dispatchEvent({ type: "scroll" });
   cell.dispatchEvent({ type: "mouseenter" });
   assert.equal(harness.content.querySelectorAll(".recap-cell-peek").length, 0);
-  const event = { type: "keydown", key: "Escape", preventDefault() { this.defaultPrevented = true; } };
+  const event = {
+    type: "keydown",
+    key: "Escape",
+    preventDefault() {
+      this.defaultPrevented = true;
+    },
+  };
   cell.dispatchEvent(event);
 
   await new Promise((resolve) => setTimeout(resolve, 400));
@@ -627,7 +813,12 @@ test("Escape cancels a cell preview deferred by scrolling", async () => {
 
 test("leaving Footprints unbinds scrolling and cancels deferred refreshes and previews", async () => {
   let queries = 0;
-  const harness = mountRecapTab({ queryRecap: async () => { queries += 1; return sampleView(); } });
+  const harness = mountRecapTab({
+    queryRecap: async () => {
+      queries += 1;
+      return sampleView();
+    },
+  });
   await harness.settle();
   const queriesAfterLoad = queries;
   const cell = harness.content.querySelector(".recap-cell-activity");
@@ -657,10 +848,16 @@ test("a live data refresh on the year view patches only the changed day cell in 
   const activeCell = initialCells.find((node) => node.dataset.cellKey === "2026-08-29");
   activeCell.dispatchEvent({ type: "mouseenter" });
   await new Promise((resolve) => setTimeout(resolve, 110));
-  assert.equal(harness.content.querySelectorAll(".recap-cell-popover").length, 1,
-    "hovering the cell opens its preview popover before the live refresh");
-  assert.match(harness.content.querySelector(".recap-cell-popover").textContent, /3 signals.*3 \(100%\)/,
-    "popover initially shows the pre-refresh activity count");
+  assert.equal(
+    harness.content.querySelectorAll(".recap-cell-popover").length,
+    1,
+    "hovering the cell opens its preview popover before the live refresh"
+  );
+  assert.match(
+    harness.content.querySelector(".recap-cell-popover").textContent,
+    /3 signals.*3 \(100%\)/,
+    "popover initially shows the pre-refresh activity count"
+  );
 
   payload = sampleView();
   payload.days[0].rows[0].metrics.activityEvents = 12;
@@ -668,18 +865,33 @@ test("a live data refresh on the year view patches only the changed day cell in 
   harness.core.tabs.recap.applyDataChanged();
   await harness.settle();
 
-  assert.equal(yearCard(harness), initialCard,
-    "live refresh patches the mounted year card in place without tearing down 372 DOM nodes");
+  assert.equal(
+    yearCard(harness),
+    initialCard,
+    "live refresh patches the mounted year card in place without tearing down 372 DOM nodes"
+  );
   const afterCells = harness.content.querySelectorAll(".recap-cell");
   assert.deepEqual(afterCells, initialCells, "all 372 cell DOM nodes are preserved");
-  assert.equal(activeCell.classList.contains("recap-depth-2"), true,
-    "the changed day cell updates its depth class in place");
-  assert.equal(activeCell.querySelector(".recap-cell-segments").querySelectorAll("i")[0].style.flex, "12 1 0%",
-    "open preview segments refresh to the updated count");
-  assert.match(harness.content.querySelector(".recap-cell-popover").textContent, /12 signals.*12 \(100%\)/,
-    "open preview popover refreshes immediately to the updated count");
+  assert.equal(
+    activeCell.classList.contains("recap-depth-2"),
+    true,
+    "the changed day cell updates its depth class in place"
+  );
+  assert.equal(
+    activeCell.querySelector(".recap-cell-segments").querySelectorAll("i")[0].style.flex,
+    "12 1 0%",
+    "open preview segments refresh to the updated count"
+  );
+  assert.match(
+    harness.content.querySelector(".recap-cell-popover").textContent,
+    /12 signals.*12 \(100%\)/,
+    "open preview popover refreshes immediately to the updated count"
+  );
   const rowMetrics = harness.content.querySelector(".recap-agent-row").querySelectorAll("dd");
-  assert.deepEqual(rowMetrics.map((dd) => dd.textContent), ["2", "7", "12"],
-    "agent row metrics update in place");
+  assert.deepEqual(
+    rowMetrics.map((dd) => dd.textContent),
+    ["2", "7", "12"],
+    "agent row metrics update in place"
+  );
   activeCell.dispatchEvent({ type: "mouseleave" });
 });

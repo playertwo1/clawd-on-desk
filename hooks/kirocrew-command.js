@@ -19,7 +19,8 @@ function parseTwoTokenCommand(command) {
       if (index >= command.length) return null;
       token = command.slice(start, index);
       index++;
-      if (!token || /[$`%!]/.test(token) || (index < command.length && !/\s/.test(command[index]))) return null;
+      if (!token || /[$`%!]/.test(token) || (index < command.length && !/\s/.test(command[index])))
+        return null;
     } else {
       const start = index;
       while (index < command.length && !/\s/.test(command[index])) {

@@ -70,7 +70,9 @@ function tryLaunch(bin, args, opts) {
       resolved = true;
       child.removeListener("error", onError);
       child.on("error", () => {});
-      try { child.unref(); } catch {}
+      try {
+        child.unref();
+      } catch {}
       resolve({ ok: true, child });
     };
     const onError = (err) => {
@@ -135,13 +137,13 @@ async function findClaudeCmd(plat = platform(), deps = {}) {
   if (plat === "win32") {
     candidates.push(
       path.join(process.env.APPDATA || "", "npm", "claude.cmd"),
-      path.join(process.env.LOCALAPPDATA || "", "npm", "claude.cmd"),
+      path.join(process.env.LOCALAPPDATA || "", "npm", "claude.cmd")
     );
   } else {
     candidates.push(
       path.join(homedir(), ".npm-global", "bin", "claude"),
       "/usr/local/bin/claude",
-      path.join(homedir(), ".local", "bin", "claude"),
+      path.join(homedir(), ".local", "bin", "claude")
     );
   }
   for (const p of candidates) {
@@ -156,7 +158,8 @@ async function findClaudeCmd(plat = platform(), deps = {}) {
 
 function buildClaudeArgs(mode, sessionId) {
   const args = [];
-  if (mode === "dangerous" || mode === "resume-dangerous") args.push("--dangerously-skip-permissions");
+  if (mode === "dangerous" || mode === "resume-dangerous")
+    args.push("--dangerously-skip-permissions");
   if (mode === "continue") args.push("-c");
   if (mode === "resume" || mode === "resume-dangerous") {
     const normalizedSessionId = normalizeClaudeSessionId(sessionId);
@@ -199,7 +202,13 @@ function buildPowerShellClaudeProfilePrefix(profile) {
 // only user-entered arg is the resume session ID, which buildClaudeArgs
 // validates before this point. The argv-array candidates (wt.exe `--`) need no
 // quoting — the OS passes argv verbatim without a shell.
-function buildTerminalCandidates(claudePath, claudeArgs, plat = platform(), workDir, profile = null) {
+function buildTerminalCandidates(
+  claudePath,
+  claudeArgs,
+  plat = platform(),
+  workDir,
+  profile = null
+) {
   if (plat === "win32") {
     // cmd.exe /k: command paths with spaces must use cmd's special
     // `""C:\Program Files\...\claude.cmd" args"` form. Plain quoteForCmd on
@@ -209,8 +218,10 @@ function buildTerminalCandidates(claudePath, claudeArgs, plat = platform(), work
     // before cmd.exe can pass it through an npm .cmd shim's second parse.
     const cmdLine = buildCmdLaunchCommand(claudePath, claudeArgs);
     // powershell.exe -Command: call operator `&` + single-quoted PS strings.
-    const psCmd = buildPowerShellClaudeProfilePrefix(profile)
-      + "& " + [claudePath, ...claudeArgs].map(quoteForPowerShell).join(" ");
+    const psCmd =
+      buildPowerShellClaudeProfilePrefix(profile) +
+      "& " +
+      [claudePath, ...claudeArgs].map(quoteForPowerShell).join(" ");
     // wt.exe runs its commandline through CreateProcess (no shell), which cannot
     // execute an npm .cmd/.bat shim or an extensionless POSIX script directly —
     // that raises ERROR_BAD_EXE_FORMAT (0x800700c1). The ordinary launch path
@@ -234,10 +245,22 @@ function buildTerminalCandidates(claudePath, claudeArgs, plat = platform(), work
     // gives that tab an explicit set/unset operation before invoking Claude.
     const wtArgs = profile
       ? [
-        "--", "powershell.exe", "-NoExit", "-EncodedCommand",
-        Buffer.from(psCmd, "utf16le").toString("base64"),
-      ]
-      : ["--", "cmd.exe", "/d", "/v:off", "/k", "call", quoteCmdExecutablePath(claudePath), ...claudeArgs];
+          "--",
+          "powershell.exe",
+          "-NoExit",
+          "-EncodedCommand",
+          Buffer.from(psCmd, "utf16le").toString("base64"),
+        ]
+      : [
+          "--",
+          "cmd.exe",
+          "/d",
+          "/v:off",
+          "/k",
+          "call",
+          quoteCmdExecutablePath(claudePath),
+          ...claudeArgs,
+        ];
     return [
       {
         bin: "wt.exe",
@@ -259,8 +282,9 @@ function buildTerminalCandidates(claudePath, claudeArgs, plat = platform(), work
     // Terminal.app's `do script` shell always starts at $HOME — it does NOT
     // inherit the osascript process cwd — so the working directory must be an
     // explicit `cd` inside the command (`--` guards leading-dash dir names).
-    const claudeCmd = buildPosixClaudeProfilePrefix(profile)
-      + [claudePath, ...claudeArgs].map(quoteForPosixShellArg).join(" ");
+    const claudeCmd =
+      buildPosixClaudeProfilePrefix(profile) +
+      [claudePath, ...claudeArgs].map(quoteForPosixShellArg).join(" ");
     const cmd = workDir ? `cd -- ${quoteForPosixShellArg(workDir)} && ${claudeCmd}` : claudeCmd;
     const appleScript = `tell application "Terminal" to do script "${escapeAppleScriptString(cmd)}"`;
     return [{ bin: "osascript", args: ["-e", appleScript] }];
@@ -268,8 +292,9 @@ function buildTerminalCandidates(claudePath, claudeArgs, plat = platform(), work
 
   // Linux: POSIX shell quote each token, keep the terminal open after claude
   // exits with `; exec bash`. The whole string is one argv to `bash -c`.
-  const cmd = buildPosixClaudeProfilePrefix(profile)
-    + [claudePath, ...claudeArgs].map(quoteForPosixShellArg).join(" ");
+  const cmd =
+    buildPosixClaudeProfilePrefix(profile) +
+    [claudePath, ...claudeArgs].map(quoteForPosixShellArg).join(" ");
   const keepOpen = `${cmd}; exec bash`;
   return [
     { bin: "x-terminal-emulator", args: ["-e", "bash", "-c", keepOpen] },
@@ -317,7 +342,7 @@ function buildShellTerminalCandidates(dir, plat = platform()) {
       {
         bin: "powershell.exe",
         args: ["-NoExit", "-Command", `Set-Location -LiteralPath ${quoteForPowerShell(dir)}`],
-      },
+      }
     );
     return candidates;
   }
@@ -396,7 +421,13 @@ async function launchClaudeSession(mode, cwd, sessionId, deps = {}, profile = nu
     ...(normalizedProfile ? { env: buildClaudeLaunchEnv(normalizedProfile) } : {}),
   };
 
-  const candidates = buildTerminalCandidates(claudePath, claudeArgs, plat, workDir, normalizedProfile);
+  const candidates = buildTerminalCandidates(
+    claudePath,
+    claudeArgs,
+    plat,
+    workDir,
+    normalizedProfile
+  );
   let lastError = null;
   for (const candidate of candidates) {
     const result = await _tryLaunch(candidate.bin, candidate.args, {

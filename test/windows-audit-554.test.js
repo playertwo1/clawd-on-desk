@@ -24,7 +24,8 @@ test("second-instance relaunch exits hidden state through the pet visibility sta
     "hidden relaunch must use setPetHidden(false), not bare showInactive()"
   );
   assert.ok(
-    handler.indexOf("prepManualPetVisibility()") < handler.indexOf("petWindowRuntime.setPetHidden(false)"),
+    handler.indexOf("prepManualPetVisibility()") <
+      handler.indexOf("petWindowRuntime.setPetHidden(false)"),
     "hidden relaunch should use the shared manual visibility prep before showing the pet"
   );
   assert.ok(
@@ -43,7 +44,7 @@ test("issue #1335: second-instance checks the render window is live before showi
   assert.match(
     handler,
     /if \(win && !win\.isDestroyed\(\)\) \{\s*win\.showInactive\(\);/,
-    "the render window must be live before showInactive()",
+    "the render window must be live before showInactive()"
   );
 });
 
@@ -62,7 +63,8 @@ test("hitWin renderer crash clears transient interaction state before reloading"
   const start = source.indexOf("onRenderProcessGone: (details, ownedHitWin) => {");
   assert.ok(start >= 0, "hitWin render-process-gone handler should be present");
 
-  const reload = 'petWindowRuntime.reloadWindowWebContents(ownedHitWin, { crashKey: "hitWin", details });';
+  const reload =
+    'petWindowRuntime.reloadWindowWebContents(ownedHitWin, { crashKey: "hitWin", details });';
   const end = source.indexOf(reload, start) + reload.length;
   const handler = source.slice(start, end);
 

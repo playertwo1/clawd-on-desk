@@ -40,13 +40,17 @@ function classifyClaudeHookHealthStatus(healthStatus) {
     return makeVerdict({ available: false, status: "unknown" });
   }
   const status = typeof healthStatus.status === "string" ? healthStatus.status : "unknown";
-  const degradedReason = typeof healthStatus.degradedReason === "string"
-    ? healthStatus.degradedReason
-    : null;
+  const degradedReason =
+    typeof healthStatus.degradedReason === "string" ? healthStatus.degradedReason : null;
 
   const direct = CLAUDE_HOOK_BADGE_SIGNATURES[status];
   if (direct) {
-    return makeVerdict({ available: true, status, signature: direct.signature, reasonKey: direct.reasonKey });
+    return makeVerdict({
+      available: true,
+      status,
+      signature: direct.signature,
+      reasonKey: direct.reasonKey,
+    });
   }
   // The source hook script is gone, so no automatic repair can succeed — the
   // one degraded reason that is a real, user-actionable breakage rather than a

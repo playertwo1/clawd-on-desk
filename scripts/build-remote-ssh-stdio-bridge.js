@@ -17,19 +17,21 @@ function readBridgeNotice(noticeText) {
 
 function validateBridgeNotice(notice, inputs) {
   const documented = new Set(
-    Array.from(notice.matchAll(/`((?:@[^/\s`]+\/)?[^@/\s`]+)@[^\s`]+`/g), ([, name]) => name),
+    Array.from(notice.matchAll(/`((?:@[^/\s`]+\/)?[^@/\s`]+)@[^\s`]+`/g), ([, name]) => name)
   );
   const missing = new Set();
   for (const input of inputs) {
     const parts = input.split(/[/\\]/);
     const index = parts.lastIndexOf("node_modules") + 1;
     if (index === 0) continue;
-    const name = parts[index].startsWith("@") ? parts.slice(index, index + 2).join("/") : parts[index];
+    const name = parts[index].startsWith("@")
+      ? parts.slice(index, index + 2).join("/")
+      : parts[index];
     if (!documented.has(name)) missing.add(name);
   }
   if (missing.size) {
     throw new Error(
-      `NOTICE.md Remote SSH stdio bridge section is missing bundled packages: ${[...missing].sort().join(", ")}`,
+      `NOTICE.md Remote SSH stdio bridge section is missing bundled packages: ${[...missing].sort().join(", ")}`
     );
   }
 }
@@ -40,7 +42,10 @@ async function buildRemoteSshBridge({
   logLevel = "info",
 } = {}) {
   const notice = readBridgeNotice(noticeText);
-  const { metafile, outputFiles: [output] } = await build({
+  const {
+    metafile,
+    outputFiles: [output],
+  } = await build({
     absWorkingDir: root,
     entryPoints: [path.join(root, "scripts", "remote-ssh-stdio-bridge-entry.js")],
     outfile: path.join(root, "hooks", "remote-ssh-stdio-bridge.js"),

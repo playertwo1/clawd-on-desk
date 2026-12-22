@@ -4,7 +4,9 @@
 // used by mac-window.js; loading that path would change the pet's visibility.
 function loadSkyLight() {
   const koffi = require("koffi");
-  const lib = koffi.load("/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight");
+  const lib = koffi.load(
+    "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight"
+  );
   return {
     SLSMainConnectionID: lib.func("SLSMainConnectionID", "int", []),
     SLSGetActiveSpace: lib.func("SLSGetActiveSpace", "uint64", ["int"]),

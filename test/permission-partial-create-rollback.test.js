@@ -39,7 +39,9 @@ function createRollbackHarness({ throwAt }) {
           if (event === "did-finish-load") this._didFinishLoad = cb;
         },
         on() {},
-        send: (...args) => { this.sentEvents.push(args); },
+        send: (...args) => {
+          this.sentEvents.push(args);
+        },
       };
       createdWindows.push(this);
     }
@@ -57,7 +59,9 @@ function createRollbackHarness({ throwAt }) {
     on(event, cb) {
       if (event === "closed") this._closedHandler = cb;
     }
-    isDestroyed() { return this.destroyed; }
+    isDestroyed() {
+      return this.destroyed;
+    }
     destroy() {
       this.destroyed = true;
       if (typeof this._closedHandler === "function") this._closedHandler();
@@ -66,17 +70,27 @@ function createRollbackHarness({ throwAt }) {
 
   const fakeElectron = {
     BrowserWindow: Object.assign(FakeBrowserWindow, {
-      fromWebContents() { return null; },
+      fromWebContents() {
+        return null;
+      },
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const permissionFactory = loadPermissionWithElectron(fakeElectron);
   const api = permissionFactory({
-    win: { isDestroyed() { return false; } },
+    win: {
+      isDestroyed() {
+        return false;
+      },
+    },
     hideBubbles: false,
     doNotDisturb: false,
     bubbleFollowPet: false,
@@ -122,10 +136,12 @@ function makeAskEntry(api, sessionId) {
     agentId: "claude-code",
     toolName: "AskUserQuestion",
     toolInput: {
-      questions: [{
-        question: "Choose one",
-        options: [{ label: "One", description: "First option" }],
-      }],
+      questions: [
+        {
+          question: "Choose one",
+          options: [{ label: "One", description: "First option" }],
+        },
+      ],
     },
     interaction: classifyPermissionInteraction({
       agentId: "claude-code",
@@ -177,8 +193,11 @@ describe("showPermissionBubble partial-create rollback", () => {
     const next = makeAskEntry(api, "ask-next");
     api.showPermissionBubble(next);
 
-    assert.strictEqual(next.expanded, true,
-      "the failed window must not leave a stale expanded owner behind");
+    assert.strictEqual(
+      next.expanded,
+      true,
+      "the failed window must not leave a stale expanded owner behind"
+    );
     assert.strictEqual(createdWindows[1].destroyed, false);
   });
 });

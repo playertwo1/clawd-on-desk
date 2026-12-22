@@ -31,7 +31,11 @@ function makeTempHomeWithCopilot(initialJson) {
   const hooksDir = path.join(copilotDir, "hooks");
   fs.mkdirSync(hooksDir, { recursive: true });
   if (initialJson !== undefined) {
-    fs.writeFileSync(path.join(hooksDir, "hooks.json"), JSON.stringify(initialJson, null, 2), "utf8");
+    fs.writeFileSync(
+      path.join(hooksDir, "hooks.json"),
+      JSON.stringify(initialJson, null, 2),
+      "utf8"
+    );
   }
   tempDirs.push(tmpDir);
   return { homeDir: tmpDir, hooksPath: path.join(hooksDir, "hooks.json") };
@@ -48,7 +52,9 @@ function readJson(filePath) {
 }
 
 function listCleanupBackups(dir) {
-  return fs.readdirSync(dir).filter((name) => name.includes(".clawd-cleanup-") && name.endsWith(".bak"));
+  return fs
+    .readdirSync(dir)
+    .filter((name) => name.includes(".clawd-cleanup-") && name.endsWith(".bak"));
 }
 
 afterEach(() => {
@@ -61,8 +67,18 @@ describe("COPILOT_HOOK_EVENTS", () => {
   it("state events stay exactly 12 (Clawd EVENT_TO_STATE coverage)", () => {
     assert.strictEqual(COPILOT_STATE_HOOK_EVENTS.length, 12);
     for (const event of [
-      "sessionStart", "userPromptSubmitted", "preToolUse", "postToolUse", "postToolUseFailure", "sessionEnd",
-      "errorOccurred", "agentStop", "subagentStart", "subagentStop", "preCompact", "notification",
+      "sessionStart",
+      "userPromptSubmitted",
+      "preToolUse",
+      "postToolUse",
+      "postToolUseFailure",
+      "sessionEnd",
+      "errorOccurred",
+      "agentStop",
+      "subagentStart",
+      "subagentStop",
+      "preCompact",
+      "notification",
     ]) {
       assert.ok(COPILOT_STATE_HOOK_EVENTS.includes(event), `missing state event ${event}`);
     }
@@ -81,7 +97,10 @@ describe("COPILOT_HOOK_EVENTS", () => {
 
   it("permission events do not overlap with state events", () => {
     for (const event of COPILOT_PERMISSION_HOOK_EVENTS) {
-      assert.ok(!COPILOT_STATE_HOOK_EVENTS.includes(event), `${event} cannot be both state and permission`);
+      assert.ok(
+        !COPILOT_STATE_HOOK_EVENTS.includes(event),
+        `${event} cannot be both state and permission`
+      );
     }
   });
 });
@@ -112,7 +131,11 @@ describe("isCopilotPermissionRegistrable", () => {
 
   it("allows update when only Clawd-managed entries are present", () => {
     const arr = [
-      { type: "command", bash: "node \"path/copilot-hook.js\" \"permissionRequest\"", powershell: "..." },
+      {
+        type: "command",
+        bash: 'node "path/copilot-hook.js" "permissionRequest"',
+        powershell: "...",
+      },
     ];
     assert.strictEqual(isCopilotPermissionRegistrable(arr), true);
   });
@@ -126,7 +149,7 @@ describe("isCopilotPermissionRegistrable", () => {
 
   it("refuses registration even if a Clawd entry sits alongside a user entry", () => {
     const arr = [
-      { type: "command", bash: "node \"path/copilot-hook.js\" \"permissionRequest\"" },
+      { type: "command", bash: 'node "path/copilot-hook.js" "permissionRequest"' },
       { type: "command", bash: "/usr/bin/user-audit-hook" },
     ];
     assert.strictEqual(isCopilotPermissionRegistrable(arr), false);
@@ -148,29 +171,46 @@ describe("hasUserPermissionHookInOtherFiles", () => {
   it("returns false when the directory has only hooks.json", () => {
     const { root, hooksDir, hooksPath } = makeTmpHooksDir();
     try {
-      fs.writeFileSync(hooksPath, JSON.stringify({ version: 1, hooks: { permissionRequest: [{}] } }));
+      fs.writeFileSync(
+        hooksPath,
+        JSON.stringify({ version: 1, hooks: { permissionRequest: [{}] } })
+      );
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when sibling files have no permissionRequest", () => {
     const { root, hooksDir, hooksPath } = makeTmpHooksDir();
     try {
-      fs.writeFileSync(path.join(hooksDir, "my-team.json"), JSON.stringify({
-        version: 1, hooks: { preToolUse: [{ type: "command", bash: "echo state" }] },
-      }));
+      fs.writeFileSync(
+        path.join(hooksDir, "my-team.json"),
+        JSON.stringify({
+          version: 1,
+          hooks: { preToolUse: [{ type: "command", bash: "echo state" }] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns true when ANY sibling file declares a permissionRequest", () => {
     const { root, hooksDir, hooksPath } = makeTmpHooksDir();
     try {
-      fs.writeFileSync(path.join(hooksDir, "security-audit.json"), JSON.stringify({
-        version: 1, hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
-      }));
+      fs.writeFileSync(
+        path.join(hooksDir, "security-audit.json"),
+        JSON.stringify({
+          version: 1,
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), true);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("treats Clawd-marker sibling entries as user-authored (Clawd never writes outside hooks.json)", () => {
@@ -178,11 +218,21 @@ describe("hasUserPermissionHookInOtherFiles", () => {
     // it — treat conservatively, do not assume we can re-register safely.
     const { root, hooksDir, hooksPath } = makeTmpHooksDir();
     try {
-      fs.writeFileSync(path.join(hooksDir, "backup.json"), JSON.stringify({
-        version: 1, hooks: { permissionRequest: [{ type: "command", bash: "node copilot-hook.js permissionRequest" }] },
-      }));
+      fs.writeFileSync(
+        path.join(hooksDir, "backup.json"),
+        JSON.stringify({
+          version: 1,
+          hooks: {
+            permissionRequest: [
+              { type: "command", bash: "node copilot-hook.js permissionRequest" },
+            ],
+          },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), true);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("ignores non-json files in the hooks directory", () => {
@@ -191,7 +241,9 @@ describe("hasUserPermissionHookInOtherFiles", () => {
       fs.writeFileSync(path.join(hooksDir, "README.md"), "permissionRequest: [{}]");
       fs.writeFileSync(path.join(hooksDir, "log.txt"), "ignored");
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when sibling JSON is malformed (transient FS hiccup must not block Clawd)", () => {
@@ -199,11 +251,16 @@ describe("hasUserPermissionHookInOtherFiles", () => {
     try {
       fs.writeFileSync(path.join(hooksDir, "broken.json"), "{ not valid json");
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when the directory does not exist", () => {
-    const result = hasUserPermissionHookInOtherFiles(path.join(os.tmpdir(), "clawd-nope-" + Date.now()), "hooks.json");
+    const result = hasUserPermissionHookInOtherFiles(
+      path.join(os.tmpdir(), "clawd-nope-" + Date.now()),
+      "hooks.json"
+    );
     assert.strictEqual(result, false);
   });
 
@@ -214,24 +271,34 @@ describe("hasUserPermissionHookInOtherFiles", () => {
     // PowerShell still triggers safe-v1 instead of silently failing to parse.
     const { root, hooksDir, hooksPath } = makeTmpHooksDir();
     try {
-      const bom = Buffer.from([0xEF, 0xBB, 0xBF]);
-      const body = Buffer.from(JSON.stringify({
-        version: 1,
-        hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/user-audit" }] },
-      }));
+      const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+      const body = Buffer.from(
+        JSON.stringify({
+          version: 1,
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/user-audit" }] },
+        })
+      );
       fs.writeFileSync(path.join(hooksDir, "security-audit.json"), Buffer.concat([bom, body]));
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), true);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("treats an empty permissionRequest array in a sibling as 'no hook' (registrable still allowed)", () => {
     const { root, hooksDir, hooksPath } = makeTmpHooksDir();
     try {
-      fs.writeFileSync(path.join(hooksDir, "extras.json"), JSON.stringify({
-        version: 1, hooks: { permissionRequest: [] },
-      }));
+      fs.writeFileSync(
+        path.join(hooksDir, "extras.json"),
+        JSON.stringify({
+          version: 1,
+          hooks: { permissionRequest: [] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInOtherFiles(hooksDir, hooksPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
@@ -248,7 +315,9 @@ describe("hasUserPermissionHookInSettingsJson", () => {
     const { root, settingsPath } = makeTmpSettings();
     try {
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when settings.json has no inline hooks block", () => {
@@ -256,39 +325,55 @@ describe("hasUserPermissionHookInSettingsJson", () => {
     try {
       fs.writeFileSync(settingsPath, JSON.stringify({ disableAllHooks: false }));
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false when hooks block has no permissionRequest", () => {
     const { root, settingsPath } = makeTmpSettings();
     try {
-      fs.writeFileSync(settingsPath, JSON.stringify({
-        hooks: { preToolUse: [{ type: "command", bash: "echo p" }] },
-      }));
+      fs.writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          hooks: { preToolUse: [{ type: "command", bash: "echo p" }] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns true when an inline permissionRequest hook exists", () => {
     const { root, settingsPath } = makeTmpSettings();
     try {
-      fs.writeFileSync(settingsPath, JSON.stringify({
-        hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
-      }));
+      fs.writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), true);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("parses settings.json written with a UTF-8 BOM", () => {
     const { root, settingsPath } = makeTmpSettings();
     try {
-      const bom = Buffer.from([0xEF, 0xBB, 0xBF]);
-      const body = Buffer.from(JSON.stringify({
-        hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
-      }));
+      const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+      const body = Buffer.from(
+        JSON.stringify({
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/bin/audit" }] },
+        })
+      );
       fs.writeFileSync(settingsPath, Buffer.concat([bom, body]));
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), true);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("returns false for malformed settings.json (transient FS hiccup must not block Clawd)", () => {
@@ -296,17 +381,24 @@ describe("hasUserPermissionHookInSettingsJson", () => {
     try {
       fs.writeFileSync(settingsPath, "{ not valid json");
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("treats an empty permissionRequest array as 'no hook'", () => {
     const { root, settingsPath } = makeTmpSettings();
     try {
-      fs.writeFileSync(settingsPath, JSON.stringify({
-        hooks: { permissionRequest: [] },
-      }));
+      fs.writeFileSync(
+        settingsPath,
+        JSON.stringify({
+          hooks: { permissionRequest: [] },
+        })
+      );
       assert.strictEqual(hasUserPermissionHookInSettingsJson(settingsPath), false);
-    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 
@@ -398,7 +490,7 @@ describe("buildCopilotHookCommands", () => {
       "/usr/bin/node",
       "/home/u/.claude/hooks/copilot-hook.js",
       "sessionStart",
-      { remote: true, env: {} },
+      { remote: true, env: {} }
     );
     assert.match(bash, /^CLAWD_REMOTE=1 /);
     assert.doesNotMatch(bash, /CLAWD_SSH_REMOTE|CLAWD_REMOTE_IDENTITY_PATH/);
@@ -451,31 +543,60 @@ describe("registerCopilotHooks", () => {
 
   it("adds notification and postToolUseFailure to an existing 11-event config and leaves the next install unchanged", () => {
     const oldEvents = [
-      "sessionStart", "userPromptSubmitted", "preToolUse", "postToolUse", "sessionEnd",
-      "errorOccurred", "agentStop", "subagentStart", "subagentStop", "preCompact", "permissionRequest",
+      "sessionStart",
+      "userPromptSubmitted",
+      "preToolUse",
+      "postToolUse",
+      "sessionEnd",
+      "errorOccurred",
+      "agentStop",
+      "subagentStart",
+      "subagentStop",
+      "preCompact",
+      "permissionRequest",
     ];
-    const oldHooks = Object.fromEntries(oldEvents.map((event) => [
-      event, [buildCopilotHookEntry("node", "/p/copilot-hook.js", event)],
-    ]));
+    const oldHooks = Object.fromEntries(
+      oldEvents.map((event) => [
+        event,
+        [buildCopilotHookEntry("node", "/p/copilot-hook.js", event)],
+      ])
+    );
     const { homeDir, hooksPath } = makeTempHomeWithCopilot({ version: 1, hooks: oldHooks });
     const options = {
-      silent: true, homeDir, hooksPath, env: {}, platform: "linux",
-      nodeBin: "node", hookScript: "/p/copilot-hook.js",
+      silent: true,
+      homeDir,
+      hooksPath,
+      env: {},
+      platform: "linux",
+      nodeBin: "node",
+      hookScript: "/p/copilot-hook.js",
     };
 
     const result = registerCopilotHooks(options);
     assert.deepStrictEqual(result, {
-      added: 2, updated: 0, skipped: 11, configChanged: true, permissionSkippedDueToUserHook: false,
+      added: 2,
+      updated: 0,
+      skipped: 11,
+      configChanged: true,
+      permissionSkippedDueToUserHook: false,
     });
     const config = readJson(hooksPath);
-    assert.deepStrictEqual(config.hooks.notification, [buildCopilotHookEntry("node", "/p/copilot-hook.js", "notification")]);
-    assert.deepStrictEqual(config.hooks.postToolUseFailure, [buildCopilotHookEntry("node", "/p/copilot-hook.js", "postToolUseFailure")]);
+    assert.deepStrictEqual(config.hooks.notification, [
+      buildCopilotHookEntry("node", "/p/copilot-hook.js", "notification"),
+    ]);
+    assert.deepStrictEqual(config.hooks.postToolUseFailure, [
+      buildCopilotHookEntry("node", "/p/copilot-hook.js", "postToolUseFailure"),
+    ]);
     for (const event of oldEvents) assert.deepStrictEqual(config.hooks[event], oldHooks[event]);
 
     const before = fs.readFileSync(hooksPath, "utf8");
     const beforeMtime = fs.statSync(hooksPath).mtimeMs;
     assert.deepStrictEqual(registerCopilotHooks(options), {
-      added: 0, updated: 0, skipped: 13, configChanged: false, permissionSkippedDueToUserHook: false,
+      added: 0,
+      updated: 0,
+      skipped: 13,
+      configChanged: false,
+      permissionSkippedDueToUserHook: false,
     });
     assert.strictEqual(fs.readFileSync(hooksPath, "utf8"), before);
     assert.strictEqual(fs.statSync(hooksPath).mtimeMs, beforeMtime);
@@ -483,21 +604,36 @@ describe("registerCopilotHooks", () => {
 
   it("preserves user notification entries during registration and uninstall", () => {
     const userEntry = {
-      type: "command", bash: "echo user-notification", powershell: "Write-Host user-notification",
-      timeoutSec: 7, matcher: "agent_completed",
+      type: "command",
+      bash: "echo user-notification",
+      powershell: "Write-Host user-notification",
+      timeoutSec: 7,
+      matcher: "agent_completed",
     };
-    const { homeDir, hooksPath } = makeTempHomeWithCopilot({ version: 1, hooks: { notification: [userEntry] } });
+    const { homeDir, hooksPath } = makeTempHomeWithCopilot({
+      version: 1,
+      hooks: { notification: [userEntry] },
+    });
     const options = {
-      silent: true, homeDir, hooksPath, env: {}, platform: "linux",
-      nodeBin: "node", hookScript: "/p/copilot-hook.js",
+      silent: true,
+      homeDir,
+      hooksPath,
+      env: {},
+      platform: "linux",
+      nodeBin: "node",
+      hookScript: "/p/copilot-hook.js",
     };
 
     registerCopilotHooks(options);
     assert.deepStrictEqual(readJson(hooksPath).hooks.notification, [
-      userEntry, buildCopilotHookEntry("node", "/p/copilot-hook.js", "notification"),
+      userEntry,
+      buildCopilotHookEntry("node", "/p/copilot-hook.js", "notification"),
     ]);
     assert.strictEqual(unregisterCopilotHooks(options).removed, 13);
-    assert.deepStrictEqual(readJson(hooksPath), { version: 1, hooks: { notification: [userEntry] } });
+    assert.deepStrictEqual(readJson(hooksPath), {
+      version: 1,
+      hooks: { notification: [userEntry] },
+    });
   });
 
   it("creates hooks.json from scratch with all events on first install", () => {
@@ -526,8 +662,11 @@ describe("registerCopilotHooks", () => {
       assert.strictEqual(settings.hooks[event].length, 1);
       const entry = settings.hooks[event][0];
       assert.strictEqual(entry.type, "command");
-      assert.strictEqual(entry.timeoutSec, timeoutSecForCopilotEvent(event),
-        `timeoutSec mismatch for ${event}`);
+      assert.strictEqual(
+        entry.timeoutSec,
+        timeoutSecForCopilotEvent(event),
+        `timeoutSec mismatch for ${event}`
+      );
       assert.ok(entry.bash.includes("/usr/local/bin/node"));
       assert.ok(entry.bash.includes("/srv/clawd/hooks/copilot-hook.js"));
       assert.ok(entry.bash.includes(event));
@@ -562,7 +701,9 @@ describe("registerCopilotHooks", () => {
       const entry = settings.hooks[event][0];
       assert.ok(entry.bash.startsWith("CLAWD_REMOTE=1 CLAWD_SSH_REMOTE=1 "));
       assert.ok(entry.bash.includes(event));
-      assert.ok(entry.powershell.startsWith("$env:CLAWD_REMOTE='1'; $env:CLAWD_SSH_REMOTE='1'; & "));
+      assert.ok(
+        entry.powershell.startsWith("$env:CLAWD_REMOTE='1'; $env:CLAWD_SSH_REMOTE='1'; & ")
+      );
       assert.ok(entry.powershell.includes(event));
     }
   });
@@ -585,7 +726,13 @@ describe("registerCopilotHooks", () => {
 
   it("is idempotent on second run (no rewrite when state matches)", () => {
     const { homeDir, hooksPath } = makeTempHomeWithCopilot();
-    registerCopilotHooks({ env: {}, silent: true, homeDir, nodeBin: "node", hookScript: "/p/copilot-hook.js" });
+    registerCopilotHooks({
+      env: {},
+      silent: true,
+      homeDir,
+      nodeBin: "node",
+      hookScript: "/p/copilot-hook.js",
+    });
     const before = fs.readFileSync(hooksPath, "utf8");
     const beforeMtime = fs.statSync(hooksPath).mtimeMs;
 
@@ -872,7 +1019,10 @@ describe("registerCopilotHooks", () => {
     // Hook written into the env-redirected path
     assert.ok(fs.existsSync(path.join(customCopilot, "hooks", "hooks.json")));
     // Not into the default fallback path
-    assert.strictEqual(fs.existsSync(path.join(fakeHome, ".copilot", "hooks", "hooks.json")), false);
+    assert.strictEqual(
+      fs.existsSync(path.join(fakeHome, ".copilot", "hooks", "hooks.json")),
+      false
+    );
   });
 
   it("options.copilotHome wins over env.COPILOT_HOME and homeDir", () => {
@@ -1016,8 +1166,11 @@ describe("registerCopilotHooks", () => {
 
     const settings = readJson(hooksPath);
     assert.strictEqual(settings.hooks.permissionRequest.length, 1);
-    assert.deepStrictEqual(settings.hooks.permissionRequest[0], userPermissionHook,
-      "user permission hook must be preserved byte-for-byte");
+    assert.deepStrictEqual(
+      settings.hooks.permissionRequest[0],
+      userPermissionHook,
+      "user permission hook must be preserved byte-for-byte"
+    );
   });
 
   it("safe-v1: skips permissionRequest when a sibling *.json declares the same event", () => {
@@ -1032,17 +1185,23 @@ describe("registerCopilotHooks", () => {
     const hooksDir = path.dirname(hooksPath);
     fs.writeFileSync(
       path.join(hooksDir, "security-audit.json"),
-      JSON.stringify({
-        version: 1,
-        hooks: {
-          permissionRequest: [{
-            type: "command",
-            bash: "/usr/local/bin/user-audit-hook.sh",
-            timeoutSec: 30,
-          }],
+      JSON.stringify(
+        {
+          version: 1,
+          hooks: {
+            permissionRequest: [
+              {
+                type: "command",
+                bash: "/usr/local/bin/user-audit-hook.sh",
+                timeoutSec: 30,
+              },
+            ],
+          },
         },
-      }, null, 2),
-      "utf8",
+        null,
+        2
+      ),
+      "utf8"
     );
 
     const result = registerCopilotHooks({
@@ -1055,13 +1214,17 @@ describe("registerCopilotHooks", () => {
 
     assert.strictEqual(result.added, COPILOT_STATE_HOOK_EVENTS.length);
     assert.strictEqual(result.skipped, 1);
-    assert.strictEqual(result.permissionSkippedDueToUserHook, true,
-      "cross-file safe-v1 must trigger the same skip flag as in-file safe-v1");
+    assert.strictEqual(
+      result.permissionSkippedDueToUserHook,
+      true,
+      "cross-file safe-v1 must trigger the same skip flag as in-file safe-v1"
+    );
 
     const settings = readJson(hooksPath);
     assert.ok(
-      !Array.isArray(settings.hooks.permissionRequest) || settings.hooks.permissionRequest.length === 0,
-      "hooks.json permissionRequest array must remain empty when a sibling owns the event",
+      !Array.isArray(settings.hooks.permissionRequest) ||
+        settings.hooks.permissionRequest.length === 0,
+      "hooks.json permissionRequest array must remain empty when a sibling owns the event"
     );
   });
 
@@ -1077,8 +1240,8 @@ describe("registerCopilotHooks", () => {
     };
     const oldClawd = {
       type: "command",
-      bash: "\"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
-      powershell: "& \"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
+      bash: '"/old/node" "/old/copilot-hook.js" "permissionRequest"',
+      powershell: '& "/old/node" "/old/copilot-hook.js" "permissionRequest"',
       timeoutSec: 60,
     };
     const { homeDir, hooksPath } = makeTempHomeWithCopilot({
@@ -1097,10 +1260,16 @@ describe("registerCopilotHooks", () => {
     assert.strictEqual(result.permissionSkippedDueToUserHook, true);
 
     const settings = readJson(hooksPath);
-    assert.strictEqual(settings.hooks.permissionRequest.length, 1,
-      "the legacy Clawd entry must be removed; only the user entry survives");
-    assert.deepStrictEqual(settings.hooks.permissionRequest[0], userHook,
-      "user hook must be preserved byte-for-byte");
+    assert.strictEqual(
+      settings.hooks.permissionRequest.length,
+      1,
+      "the legacy Clawd entry must be removed; only the user entry survives"
+    );
+    assert.deepStrictEqual(
+      settings.hooks.permissionRequest[0],
+      userHook,
+      "user hook must be preserved byte-for-byte"
+    );
   });
 
   it("safe-v1: removes an existing Clawd permissionRequest entry when a sibling *.json declares the event", () => {
@@ -1109,8 +1278,8 @@ describe("registerCopilotHooks", () => {
     // merges all *.json in the hooks directory.
     const oldClawd = {
       type: "command",
-      bash: "\"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
-      powershell: "& \"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
+      bash: '"/old/node" "/old/copilot-hook.js" "permissionRequest"',
+      powershell: '& "/old/node" "/old/copilot-hook.js" "permissionRequest"',
       timeoutSec: 60,
     };
     const { homeDir, hooksPath } = makeTempHomeWithCopilot({
@@ -1120,11 +1289,15 @@ describe("registerCopilotHooks", () => {
     const hooksDir = path.dirname(hooksPath);
     fs.writeFileSync(
       path.join(hooksDir, "security-audit.json"),
-      JSON.stringify({
-        version: 1,
-        hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/user-audit.sh" }] },
-      }, null, 2),
-      "utf8",
+      JSON.stringify(
+        {
+          version: 1,
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/user-audit.sh" }] },
+        },
+        null,
+        2
+      ),
+      "utf8"
     );
 
     const result = registerCopilotHooks({
@@ -1140,7 +1313,7 @@ describe("registerCopilotHooks", () => {
     assert.strictEqual(
       Array.isArray(settings.hooks.permissionRequest) ? settings.hooks.permissionRequest.length : 0,
       0,
-      "Clawd entry must be stripped from hooks.json when a sibling file owns the event",
+      "Clawd entry must be stripped from hooks.json when a sibling file owns the event"
     );
   });
 
@@ -1156,17 +1329,23 @@ describe("registerCopilotHooks", () => {
     };
     const oldClawd = {
       type: "command",
-      bash: "\"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
-      powershell: "& \"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
+      bash: '"/old/node" "/old/copilot-hook.js" "permissionRequest"',
+      powershell: '& "/old/node" "/old/copilot-hook.js" "permissionRequest"',
       timeoutSec: 60,
     };
     const { homeDir, hooksPath } = makeTempHomeWithCopilot(undefined);
     // Write hooks.json WITH a BOM, mimicking PowerShell.
-    const bom = Buffer.from([0xEF, 0xBB, 0xBF]);
-    const body = Buffer.from(JSON.stringify({
-      version: 1,
-      hooks: { permissionRequest: [userHook, oldClawd] },
-    }, null, 2));
+    const bom = Buffer.from([0xef, 0xbb, 0xbf]);
+    const body = Buffer.from(
+      JSON.stringify(
+        {
+          version: 1,
+          hooks: { permissionRequest: [userHook, oldClawd] },
+        },
+        null,
+        2
+      )
+    );
     fs.writeFileSync(hooksPath, Buffer.concat([bom, body]));
 
     const result = registerCopilotHooks({
@@ -1177,11 +1356,17 @@ describe("registerCopilotHooks", () => {
       hookScript: "/srv/clawd/hooks/copilot-hook.js",
     });
 
-    assert.strictEqual(result.permissionSkippedDueToUserHook, true,
-      "BOM must not block safe-v1 from triggering");
+    assert.strictEqual(
+      result.permissionSkippedDueToUserHook,
+      true,
+      "BOM must not block safe-v1 from triggering"
+    );
     const settings = readJson(hooksPath);
-    assert.strictEqual(settings.hooks.permissionRequest.length, 1,
-      "old Clawd entry must be stripped despite the BOM");
+    assert.strictEqual(
+      settings.hooks.permissionRequest.length,
+      1,
+      "old Clawd entry must be stripped despite the BOM"
+    );
     assert.deepStrictEqual(settings.hooks.permissionRequest[0], userHook);
   });
 
@@ -1194,9 +1379,17 @@ describe("registerCopilotHooks", () => {
       hooks: {}, // hooks.json clean
     });
     const settingsPath = path.join(homeDir, ".copilot", "settings.json");
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/inline-audit" }] },
-    }, null, 2), "utf8");
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify(
+        {
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/inline-audit" }] },
+        },
+        null,
+        2
+      ),
+      "utf8"
+    );
 
     const result = registerCopilotHooks({
       env: {},
@@ -1206,20 +1399,24 @@ describe("registerCopilotHooks", () => {
       hookScript: "/srv/clawd/hooks/copilot-hook.js",
     });
 
-    assert.strictEqual(result.permissionSkippedDueToUserHook, true,
-      "settings.json inline hook must trigger the same skip flag as in-file/sibling safe-v1");
+    assert.strictEqual(
+      result.permissionSkippedDueToUserHook,
+      true,
+      "settings.json inline hook must trigger the same skip flag as in-file/sibling safe-v1"
+    );
     const settings = readJson(hooksPath);
     assert.ok(
-      !Array.isArray(settings.hooks.permissionRequest) || settings.hooks.permissionRequest.length === 0,
-      "hooks.json permissionRequest array must remain empty when settings.json owns the event",
+      !Array.isArray(settings.hooks.permissionRequest) ||
+        settings.hooks.permissionRequest.length === 0,
+      "hooks.json permissionRequest array must remain empty when settings.json owns the event"
     );
   });
 
   it("safe-v1: strips a leftover Clawd entry when settings.json inline hook appears later", () => {
     const oldClawd = {
       type: "command",
-      bash: "\"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
-      powershell: "& \"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
+      bash: '"/old/node" "/old/copilot-hook.js" "permissionRequest"',
+      powershell: '& "/old/node" "/old/copilot-hook.js" "permissionRequest"',
       timeoutSec: 60,
     };
     const { homeDir, hooksPath } = makeTempHomeWithCopilot({
@@ -1227,9 +1424,17 @@ describe("registerCopilotHooks", () => {
       hooks: { permissionRequest: [oldClawd] },
     });
     const settingsPath = path.join(homeDir, ".copilot", "settings.json");
-    fs.writeFileSync(settingsPath, JSON.stringify({
-      hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/inline-audit" }] },
-    }, null, 2), "utf8");
+    fs.writeFileSync(
+      settingsPath,
+      JSON.stringify(
+        {
+          hooks: { permissionRequest: [{ type: "command", bash: "/usr/local/bin/inline-audit" }] },
+        },
+        null,
+        2
+      ),
+      "utf8"
+    );
 
     const result = registerCopilotHooks({
       env: {},
@@ -1244,15 +1449,15 @@ describe("registerCopilotHooks", () => {
     assert.strictEqual(
       Array.isArray(settings.hooks.permissionRequest) ? settings.hooks.permissionRequest.length : 0,
       0,
-      "Clawd entry in hooks.json must be stripped when settings.json owns the event",
+      "Clawd entry in hooks.json must be stripped when settings.json owns the event"
     );
   });
 
   it("safe-v1: still updates Clawd-managed permissionRequest entry in place", () => {
     const existingClawd = {
       type: "command",
-      bash: "\"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
-      powershell: "& \"/old/node\" \"/old/copilot-hook.js\" \"permissionRequest\"",
+      bash: '"/old/node" "/old/copilot-hook.js" "permissionRequest"',
+      powershell: '& "/old/node" "/old/copilot-hook.js" "permissionRequest"',
       timeoutSec: 60,
     };
     const { homeDir, hooksPath } = makeTempHomeWithCopilot({
@@ -1289,11 +1494,21 @@ it("issue #1316: Windows remote Copilot keeps native env, Node and script paths 
     COPILOT_HOME: "C:\\Users\\O'Connell User\\.copilot",
   };
   const { homeDir, hooksPath } = makeTempHomeWithCopilot({ version: 1, hooks: {} });
-  registerCopilotHooks({ platform: "win32", homeDir, hooksPath, nodeBin, hookScript, remote: true, env, silent: true });
+  registerCopilotHooks({
+    platform: "win32",
+    homeDir,
+    hooksPath,
+    nodeBin,
+    hookScript,
+    remote: true,
+    env,
+    silent: true,
+  });
   for (const event of COPILOT_HOOK_EVENTS) {
     const hook = readJson(hooksPath).hooks[event][0];
     assert.deepStrictEqual(parsePowerShellEnvCommand(hook.powershell), {
-      env: { CLAWD_REMOTE: "1", ...env }, args: [nodeBin, hookScript, event],
+      env: { CLAWD_REMOTE: "1", ...env },
+      args: [nodeBin, hookScript, event],
     });
     assert.match(hook.powershell, /O''Connell User/);
     assert.ok(hook.powershell.endsWith(`& "${nodeBin}" "${hookScript}" "${event}"`));
@@ -1305,7 +1520,9 @@ it("issue #1316: owned Copilot uninstall preserves local paths, lookalikes and f
   const hooksDir = "C:\\Users\\O'Connell User\\.claude\\hooks";
   const script = "C:/Users/O'Connell User/.claude/hooks/copilot-hook.js";
   const remote = buildCopilotHookEntry("C:/Program Files/node.exe", script, "sessionStart", {
-    remote: true, sshRemote: true, env: { CLAWD_REMOTE_IDENTITY_PATH: `${hooksDir}\\clawd-remote.json` },
+    remote: true,
+    sshRemote: true,
+    env: { CLAWD_REMOTE_IDENTITY_PATH: `${hooksDir}\\clawd-remote.json` },
   });
   const survivors = [
     buildCopilotHookEntry("C:/node.exe", "C:/Local App/hooks/copilot-hook.js", "sessionStart"),
@@ -1317,14 +1534,34 @@ it("issue #1316: owned Copilot uninstall preserves local paths, lookalikes and f
     { bash: remote.bash + " && echo foreign" },
     { powershell: '& "audit.exe" "third-party"' },
   ];
-  const { hooksPath, homeDir } = makeTempHomeWithCopilot({ version: 1, custom: "keep", hooks: {
-    sessionStart: [remote, { powershell: remote.powershell.toUpperCase().replace(/\$ENV:/g, "$env:") }, ...survivors],
-    agentStop: [{ bash: remote.bash }],
-  } });
-  const options = { env: {}, hooksDir, routingNonce: "a".repeat(32), hooksPath, homeDir, platform: "win32", silent: true };
+  const { hooksPath, homeDir } = makeTempHomeWithCopilot({
+    version: 1,
+    custom: "keep",
+    hooks: {
+      sessionStart: [
+        remote,
+        { powershell: remote.powershell.toUpperCase().replace(/\$ENV:/g, "$env:") },
+        ...survivors,
+      ],
+      agentStop: [{ bash: remote.bash }],
+    },
+  });
+  const options = {
+    env: {},
+    hooksDir,
+    routingNonce: "a".repeat(32),
+    hooksPath,
+    homeDir,
+    platform: "win32",
+    silent: true,
+  };
   const result = unregisterRemoteOwnedCopilotHooks(options);
   assert.strictEqual(result.removed, 3);
-  assert.deepStrictEqual(readJson(hooksPath), { version: 1, custom: "keep", hooks: { sessionStart: survivors } });
+  assert.deepStrictEqual(readJson(hooksPath), {
+    version: 1,
+    custom: "keep",
+    hooks: { sessionStart: survivors },
+  });
   const bytes = fs.readFileSync(hooksPath);
   assert.strictEqual(unregisterRemoteOwnedCopilotHooks(options).removed, 0);
   assert.deepStrictEqual(fs.readFileSync(hooksPath), bytes);
@@ -1337,22 +1574,61 @@ it("issue #1316: Copilot owned uninstall CLI uses explicit hooks-dir and keeps l
   const hooksDir = path.join(dir, "remote-hooks");
   fs.mkdirSync(path.join(copilotHome, "hooks"), { recursive: true });
   const hooksPath = path.join(copilotHome, "hooks", "hooks.json");
-  const own = buildCopilotHookEntry("/usr/bin/node", `${hooksDir}/copilot-hook.js`, "sessionStart", { remote: true });
-  const local = buildCopilotHookEntry("/usr/bin/node", "/local-app/copilot-hook.js", "sessionStart");
+  const own = buildCopilotHookEntry(
+    "/usr/bin/node",
+    `${hooksDir}/copilot-hook.js`,
+    "sessionStart",
+    { remote: true }
+  );
+  const local = buildCopilotHookEntry(
+    "/usr/bin/node",
+    "/local-app/copilot-hook.js",
+    "sessionStart"
+  );
   fs.writeFileSync(hooksPath, JSON.stringify({ hooks: { sessionStart: [own, local] } }));
-  const result = spawnSync(process.execPath, [require.resolve("../hooks/copilot-install"), "--remote-uninstall-owned", "--hooks-dir", hooksDir, "--routing-nonce", "a".repeat(32)], {
-    encoding: "utf8", env: { ...process.env, HOME: dir, USERPROFILE: dir, COPILOT_HOME: copilotHome, NODE_OPTIONS: "" }, timeout: 10000,
-  });
+  const result = spawnSync(
+    process.execPath,
+    [
+      require.resolve("../hooks/copilot-install"),
+      "--remote-uninstall-owned",
+      "--hooks-dir",
+      hooksDir,
+      "--routing-nonce",
+      "a".repeat(32),
+    ],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        HOME: dir,
+        USERPROFILE: dir,
+        COPILOT_HOME: copilotHome,
+        NODE_OPTIONS: "",
+      },
+      timeout: 10000,
+    }
+  );
   assert.strictEqual(result.status, 0, result.stderr);
   assert.deepStrictEqual(readJson(hooksPath).hooks.sessionStart, [local]);
 });
 
 it("issue #1316: owned Copilot uninstall preserves four PowerShell arguments without writing", () => {
   const { unregisterRemoteOwnedCopilotHooks } = require("../hooks/copilot-install");
-  const hook = { type: "command", powershell: '& "node" "C:/remote/copilot-hook.js" "sessionStart" "extra"' };
+  const hook = {
+    type: "command",
+    powershell: '& "node" "C:/remote/copilot-hook.js" "sessionStart" "extra"',
+  };
   const { hooksPath, homeDir } = makeTempHomeWithCopilot({ hooks: { sessionStart: [hook] } });
   const bytes = fs.readFileSync(hooksPath);
-  const result = unregisterRemoteOwnedCopilotHooks({ env: {}, hooksDir: "C:/remote", routingNonce: "a".repeat(32), platform: "win32", hooksPath, homeDir, silent: true });
+  const result = unregisterRemoteOwnedCopilotHooks({
+    env: {},
+    hooksDir: "C:/remote",
+    routingNonce: "a".repeat(32),
+    platform: "win32",
+    hooksPath,
+    homeDir,
+    silent: true,
+  });
   assert.strictEqual(result.removed, 0);
   assert.strictEqual(result.changed, false);
   assert.deepStrictEqual(fs.readFileSync(hooksPath), bytes);
@@ -1361,10 +1637,20 @@ it("issue #1316: owned Copilot uninstall preserves four PowerShell arguments wit
 for (const separator of ["/", "\\"]) {
   it(`issue #1316: owned Copilot uninstall accepts a trailing ${separator === "/" ? "slash" : "backslash"}`, () => {
     const { unregisterRemoteOwnedCopilotHooks } = require("../hooks/copilot-install");
-    const hook = { type: "command", powershell: '& "node" "C:/Remote User/Hooks/copilot-hook.js" "sessionStart"' };
+    const hook = {
+      type: "command",
+      powershell: '& "node" "C:/Remote User/Hooks/copilot-hook.js" "sessionStart"',
+    };
     const { hooksPath, homeDir } = makeTempHomeWithCopilot({ hooks: { sessionStart: [hook] } });
-    const result = unregisterRemoteOwnedCopilotHooks({ env: {}, hooksDir: `C:\\Remote User\\Hooks${separator}`,
-      routingNonce: "a".repeat(32), platform: "win32", hooksPath, homeDir, silent: true });
+    const result = unregisterRemoteOwnedCopilotHooks({
+      env: {},
+      hooksDir: `C:\\Remote User\\Hooks${separator}`,
+      routingNonce: "a".repeat(32),
+      platform: "win32",
+      hooksPath,
+      homeDir,
+      silent: true,
+    });
     assert.strictEqual(result.removed, 1);
     assert.deepStrictEqual(readJson(hooksPath).hooks, {});
   });
@@ -1374,9 +1660,18 @@ it("issue #1316: owned Copilot uninstall preserves different POSIX path case", (
   const { unregisterRemoteOwnedCopilotHooks } = require("../hooks/copilot-install");
   const same = { powershell: '& "node" "/srv/remote/hooks/copilot-hook.js" "sessionStart"' };
   const different = { powershell: '& "node" "/srv/Remote/hooks/copilot-hook.js" "sessionStart"' };
-  const { hooksPath, homeDir } = makeTempHomeWithCopilot({ hooks: { sessionStart: [same, different] } });
-  const result = unregisterRemoteOwnedCopilotHooks({ env: {}, hooksDir: "/srv/remote/hooks", routingNonce: "a".repeat(32),
-    platform: "linux", hooksPath, homeDir, silent: true });
+  const { hooksPath, homeDir } = makeTempHomeWithCopilot({
+    hooks: { sessionStart: [same, different] },
+  });
+  const result = unregisterRemoteOwnedCopilotHooks({
+    env: {},
+    hooksDir: "/srv/remote/hooks",
+    routingNonce: "a".repeat(32),
+    platform: "linux",
+    hooksPath,
+    homeDir,
+    silent: true,
+  });
   assert.strictEqual(result.removed, 1);
   assert.deepStrictEqual(readJson(hooksPath).hooks.sessionStart, [different]);
 });
@@ -1384,8 +1679,16 @@ it("issue #1316: owned Copilot uninstall preserves different POSIX path case", (
 for (const remote of [false, true]) {
   it(`issue #1316: current Windows Copilot hooks remove BOM without changing entries remote=${remote}`, () => {
     const temp = makeTempHomeWithCopilot();
-    const options = { ...temp, platform: "win32", nodeBin: "C:\\Node\\node.exe", hookScript: "C:\\Users\\remote\\.claude\\hooks\\copilot-hook.js",
-      remote, sshRemote: remote, silent: true, env: {} };
+    const options = {
+      ...temp,
+      platform: "win32",
+      nodeBin: "C:\\Node\\node.exe",
+      hookScript: "C:\\Users\\remote\\.claude\\hooks\\copilot-hook.js",
+      remote,
+      sshRemote: remote,
+      silent: true,
+      env: {},
+    };
     registerCopilotHooks(options);
     const original = readJson(temp.hooksPath);
     original.custom = { keep: true };
@@ -1402,11 +1705,21 @@ for (const remote of [false, true]) {
   });
 }
 it("issue #1316: owned Copilot uninstall removes BOM even when every entry is foreign", () => {
-  const original = { version: 1, custom: { keep: true }, hooks: { sessionStart: [{ type: "command", powershell: "foreign-hook" }] } };
+  const original = {
+    version: 1,
+    custom: { keep: true },
+    hooks: { sessionStart: [{ type: "command", powershell: "foreign-hook" }] },
+  };
   const temp = makeTempHomeWithCopilot(original);
   fs.writeFileSync(temp.hooksPath, `\uFEFF${JSON.stringify(original)}`, "utf8");
-  const result = require("../hooks/copilot-install").unregisterRemoteOwnedCopilotHooks({ env: {}, ...temp,
-    hooksDir: "C:\\Users\\remote\\.claude\\hooks", routingNonce: "a".repeat(32), platform: "win32", silent: true });
+  const result = require("../hooks/copilot-install").unregisterRemoteOwnedCopilotHooks({
+    env: {},
+    ...temp,
+    hooksDir: "C:\\Users\\remote\\.claude\\hooks",
+    routingNonce: "a".repeat(32),
+    platform: "win32",
+    silent: true,
+  });
   assert.strictEqual(result.removed, 0);
   assert.strictEqual(result.configChanged, true);
   assert.strictEqual(result.changed, true);
@@ -1417,8 +1730,13 @@ it("issue #1316: owned Copilot uninstall removes BOM from a config without a hoo
   const original = { version: 1, custom: "keep" };
   const temp = makeTempHomeWithCopilot(original);
   fs.writeFileSync(temp.hooksPath, `\uFEFF${JSON.stringify(original)}`, "utf8");
-  const result = require("../hooks/copilot-install").unregisterRemoteOwnedCopilotHooks({ env: {}, ...temp,
-    hooksDir: "C:\\Users\\remote\\.claude\\hooks", routingNonce: "a".repeat(32), silent: true });
+  const result = require("../hooks/copilot-install").unregisterRemoteOwnedCopilotHooks({
+    env: {},
+    ...temp,
+    hooksDir: "C:\\Users\\remote\\.claude\\hooks",
+    routingNonce: "a".repeat(32),
+    silent: true,
+  });
   assert.strictEqual(result.configChanged, true);
   assert.deepStrictEqual(readJson(temp.hooksPath), original);
 });

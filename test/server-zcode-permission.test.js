@@ -7,18 +7,24 @@ const { describe, it } = require("node:test");
 const initServer = require("../src/server");
 const { makeSessionKey } = require("../src/session-key");
 
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makeFakeHttp() {
   let capturedHandler = null;
   function createHttpServer(handler) {
     capturedHandler = handler;
     const server = new EventEmitter();
-    server.listen = function (port) { this.boundPort = port; this.emit("listening"); };
-    server.address = function () { return { port: this.boundPort }; };
+    server.listen = function (port) {
+      this.boundPort = port;
+      this.emit("listening");
+    };
+    server.address = function () {
+      return { port: this.boundPort };
+    };
     server.close = function () {};
     return server;
   }
@@ -193,8 +199,8 @@ describe("ZCode /permission path", () => {
     const remoteEntries = [];
     const { handler, pendingPermissions, shown } = startServer({
       getBubblePolicy: () => ({ enabled: false, autoCloseMs: null }),
-      maybeStartRemoteApproval(entry) {
-        remoteEntries.push(entry);
+      maybeStartRemoteApproval(permEntry) {
+        remoteEntries.push(permEntry);
         return true;
       },
     });
@@ -255,8 +261,8 @@ describe("ZCode /permission path", () => {
     const remoteEntries = [];
     const { handler, pendingPermissions, shown } = startServer({
       getBubblePolicy: () => ({ enabled: false, autoCloseMs: null }),
-      maybeStartRemoteApproval(entry) {
-        remoteEntries.push(entry);
+      maybeStartRemoteApproval(permEntry) {
+        remoteEntries.push(permEntry);
         return true;
       },
       updateSession() {
@@ -432,7 +438,10 @@ describe("ZCode /permission path", () => {
 
   it("stamps the not-inspected review hold without running the command (review configured)", async () => {
     const { handler, pendingPermissions } = startServer({
-      getPermissionReviewConfig: () => ({ command: ["/bin/echo", "zcode-review-probe"], timeoutMs: 1000 }),
+      getPermissionReviewConfig: () => ({
+        command: ["/bin/echo", "zcode-review-probe"],
+        timeoutMs: 1000,
+      }),
     });
 
     const req = makeReq({
@@ -464,7 +473,10 @@ describe("ZCode /permission path", () => {
 
   it("runs the review gate for answerable AskUserQuestion and stamps the hold", async () => {
     const { handler, pendingPermissions } = startServer({
-      getPermissionReviewConfig: () => ({ command: ["/bin/echo", "zcode-review-probe"], timeoutMs: 1000 }),
+      getPermissionReviewConfig: () => ({
+        command: ["/bin/echo", "zcode-review-probe"],
+        timeoutMs: 1000,
+      }),
     });
 
     const req = makeReq({

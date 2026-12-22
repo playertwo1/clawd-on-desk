@@ -19,6 +19,9 @@ npm run build:linux
 npm run build:all
 npm install
 npm test
+npm run lint:changed
+npm run lint
+npm run format:check
 npm run verify:electron
 npm run verify:release
 npm run audit:assets

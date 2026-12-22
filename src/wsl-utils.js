@@ -19,11 +19,7 @@ const WSL_EXE = "wsl.exe";
 const DEFAULT_TIMEOUT_MS = 15000;
 
 // Distro names that are infrastructure, not user dev environments.
-const EXCLUDED_DISTROS = new Set([
-  "docker-desktop",
-  "docker-desktop-data",
-  "DevHOME",
-]);
+const EXCLUDED_DISTROS = new Set(["docker-desktop", "docker-desktop-data", "DevHOME"]);
 
 function isWindows() {
   return process.platform === "win32";
@@ -51,7 +47,9 @@ function spawnWsl(args, options = {}) {
     const timer = setTimeout(() => {
       if (done) return;
       done = true;
-      try { child.kill("SIGTERM"); } catch {}
+      try {
+        child.kill("SIGTERM");
+      } catch {}
       resolve({
         code: -1,
         stdout: Buffer.concat(stdoutChunks).toString("utf8"),
@@ -60,8 +58,12 @@ function spawnWsl(args, options = {}) {
       });
     }, timeout);
 
-    child.stdout.on("data", (d) => { stdoutChunks.push(d); });
-    child.stderr.on("data", (d) => { stderrChunks.push(d); });
+    child.stdout.on("data", (d) => {
+      stdoutChunks.push(d);
+    });
+    child.stderr.on("data", (d) => {
+      stderrChunks.push(d);
+    });
 
     child.on("error", (err) => {
       if (done) return;
@@ -93,7 +95,9 @@ function spawnWsl(args, options = {}) {
 
 function parseDistroList(raw) {
   if (!raw) return [];
-  return raw.replace(/\0/g, "").split(/\r?\n/)
+  return raw
+    .replace(/\0/g, "")
+    .split(/\r?\n/)
     .map((s) => s.trim())
     .filter(Boolean);
 }
@@ -125,7 +129,12 @@ async function execInWsl(distro, command, options = {}) {
     return { code: -1, stdout: "", stderr: "not on Windows", error: new Error("not on Windows") };
   }
   if (!distro || !command) {
-    return { code: -1, stdout: "", stderr: "distro and command required", error: new Error("distro and command required") };
+    return {
+      code: -1,
+      stdout: "",
+      stderr: "distro and command required",
+      error: new Error("distro and command required"),
+    };
   }
 
   const shell = options.shell || "bash";

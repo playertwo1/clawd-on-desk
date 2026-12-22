@@ -23,8 +23,11 @@ const PROVIDER_WINDOWS = {
 
 function normalizeQuotaAlertThresholds(value) {
   if (!Array.isArray(value)) return [...DEFAULT_QUOTA_ALERT_THRESHOLDS];
-  const normalized = [...new Set(value.filter((entry) => Number.isInteger(entry) && entry > 0 && entry < 100))]
-    .sort((a, b) => b - a).slice(0, 5);
+  const normalized = [
+    ...new Set(value.filter((entry) => Number.isInteger(entry) && entry > 0 && entry < 100)),
+  ]
+    .sort((a, b) => b - a)
+    .slice(0, 5);
   return normalized.length ? normalized : [...DEFAULT_QUOTA_ALERT_THRESHOLDS];
 }
 
@@ -37,13 +40,20 @@ function finiteNumber(value) {
 }
 
 function isCached(value) {
-  return value.cached === true || value.fromCache === true || value.stale === true || value.fresh === false;
+  return (
+    value.cached === true ||
+    value.fromCache === true ||
+    value.stale === true ||
+    value.fresh === false
+  );
 }
 
 function historyKey(sourceKey, providerKey, windowKey, windowMinutes) {
   // Persist only a digest, not host/profile labels or any account/session IDs.
-  return crypto.createHash("sha256")
-    .update(JSON.stringify([sourceKey, providerKey, windowKey, windowMinutes])).digest("hex");
+  return crypto
+    .createHash("sha256")
+    .update(JSON.stringify([sourceKey, providerKey, windowKey, windowMinutes]))
+    .digest("hex");
 }
 
 // Consume the UNMERGED account-quota store snapshot, never a session's quota:
@@ -60,7 +70,8 @@ function createQuotaAlerts(options = {}) {
   const now = typeof options.now === "function" ? options.now : Date.now;
   const notify = typeof options.notify === "function" ? options.notify : () => false;
   const logWarn = typeof options.logWarn === "function" ? options.logWarn : () => {};
-  const historyPath = typeof options.historyPath === "string" && options.historyPath ? options.historyPath : null;
+  const historyPath =
+    typeof options.historyPath === "string" && options.historyPath ? options.historyPath : null;
   const startedAt = now();
   const records = new Map();
   const pending = new Map();
@@ -72,7 +83,9 @@ function createQuotaAlerts(options = {}) {
 
   function warn(message, error) {
     // Do not relay filesystem paths, source labels, or raw payloads to logs.
-    try { logWarn(message, error && typeof error.code === "string" ? error.code : undefined); } catch {}
+    try {
+      logWarn(message, error && typeof error.code === "string" ? error.code : undefined);
+    } catch {}
   }
 
   function prune(nowMs) {
@@ -102,14 +115,40 @@ function createQuotaAlerts(options = {}) {
       const nowMs = now();
       for (const record of raw.records.slice(0, MAX_HISTORY_RECORDS)) {
         if (!isObject(record) || !/^[a-f0-9]{64}$/.test(record.key || "")) continue;
-        if (!finiteNumber(record.resetAt) || record.resetAt <= 0 || record.resetAt > nowMs + MAX_RESET_AHEAD_MS) continue;
-        if (!finiteNumber(record.observedAt) || record.observedAt <= 0 || record.observedAt > nowMs
-          || record.observedAt + HISTORY_RETENTION_MS <= nowMs) continue;
-        if (!finiteNumber(record.remainingPercent) || record.remainingPercent < 0 || record.remainingPercent > 100) continue;
-        const lowObservedAt = finiteNumber(record.lowObservedAt) && record.lowObservedAt > 0
-          && record.lowObservedAt <= record.observedAt ? record.lowObservedAt : 0;
+        if (
+          !finiteNumber(record.resetAt) ||
+          record.resetAt <= 0 ||
+          record.resetAt > nowMs + MAX_RESET_AHEAD_MS
+        )
+          continue;
+        if (
+          !finiteNumber(record.observedAt) ||
+          record.observedAt <= 0 ||
+          record.observedAt > nowMs ||
+          record.observedAt + HISTORY_RETENTION_MS <= nowMs
+        )
+          continue;
+        if (
+          !finiteNumber(record.remainingPercent) ||
+          record.remainingPercent < 0 ||
+          record.remainingPercent > 100
+        )
+          continue;
+        const lowObservedAt =
+          finiteNumber(record.lowObservedAt) &&
+          record.lowObservedAt > 0 &&
+          record.lowObservedAt <= record.observedAt
+            ? record.lowObservedAt
+            : 0;
         const notified = Array.isArray(record.notified)
-          ? [...new Set(record.notified.filter((value) => Number.isInteger(value) && value > 0 && value <= 100))] : [];
+          ? [
+              ...new Set(
+                record.notified.filter(
+                  (value) => Number.isInteger(value) && value > 0 && value <= 100
+                )
+              ),
+            ]
+          : [];
         records.set(record.key, {
           key: record.key,
           resetAt: record.resetAt,
@@ -122,7 +161,8 @@ function createQuotaAlerts(options = {}) {
         });
       }
     } catch (error) {
-      if (!error || error.code !== "ENOENT") warn("Clawd: quota alert history could not be read", error);
+      if (!error || error.code !== "ENOENT")
+        warn("Clawd: quota alert history could not be read", error);
     }
   }
 
@@ -139,13 +179,18 @@ function createQuotaAlerts(options = {}) {
     const tmpPath = `${historyPath}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
     try {
       fs.mkdirSync(path.dirname(historyPath), { recursive: true });
-      fs.writeFileSync(tmpPath, JSON.stringify({ version: 1, records: [...records.values()] }),
-        { encoding: "utf8", mode: 0o600, flag: "wx" });
+      fs.writeFileSync(tmpPath, JSON.stringify({ version: 1, records: [...records.values()] }), {
+        encoding: "utf8",
+        mode: 0o600,
+        flag: "wx",
+      });
       fs.renameSync(tmpPath, historyPath);
       dirty = false;
       return true;
     } catch (error) {
-      try { fs.unlinkSync(tmpPath); } catch {}
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {}
       warn("Clawd: quota alert history could not be saved", error);
       return false;
     }
@@ -164,15 +209,27 @@ function createQuotaAlerts(options = {}) {
     if (config.suppressed === true || pending.has(record.key)) return false;
     const candidate = `${event.type}:${event.threshold ?? ""}`;
     const previous = failures.get(record.key);
-    if (previous && previous.record === record && previous.candidate === candidate
-      && now() < previous.nextAttemptAt) return false;
+    if (
+      previous &&
+      previous.record === record &&
+      previous.candidate === candidate &&
+      now() < previous.nextAttemptAt
+    )
+      return false;
     const failed = () => {
       if (disposed || records.get(record.key) !== record) return;
-      const previous = failures.get(record.key);
-      const attempts = previous && previous.record === record && previous.candidate === candidate
-        ? Math.min(previous.attempts + 1, 10) : 1;
-      failures.set(record.key, { record, candidate, attempts,
-        nextAttemptAt: now() + Math.min(FAILURE_RETRY_CAP_MS, FAILURE_RETRY_BASE_MS * 2 ** (attempts - 1)) });
+      const prevFailure = failures.get(record.key);
+      const attempts =
+        prevFailure && prevFailure.record === record && prevFailure.candidate === candidate
+          ? Math.min(prevFailure.attempts + 1, 10)
+          : 1;
+      failures.set(record.key, {
+        record,
+        candidate,
+        attempts,
+        nextAttemptAt:
+          now() + Math.min(FAILURE_RETRY_CAP_MS, FAILURE_RETRY_BASE_MS * 2 ** (attempts - 1)),
+      });
     };
     try {
       const result = notify(event);
@@ -183,23 +240,33 @@ function createQuotaAlerts(options = {}) {
       }
       const token = {};
       pending.set(record.key, token);
-      Promise.resolve(result).then((shown) => {
-        // Never apply an old window's acknowledgement to its replacement, or
-        // persist a late callback after shutdown. One in-flight send per key.
-        if (shown === true && !disposed && pending.get(record.key) === token
-          && records.get(record.key) === record) {
-          acknowledge();
-          failures.delete(record.key);
-          dirty = true;
-          flush();
-        } else if (shown !== true && pending.get(record.key) === token) {
-          failed();
-        }
-      }, (error) => {
-        if (pending.get(record.key) === token) failed();
-        warn("Clawd: quota alert notification could not be shown", error);
-      })
-        .finally(() => { if (pending.get(record.key) === token) pending.delete(record.key); });
+      Promise.resolve(result)
+        .then(
+          (shown) => {
+            // Never apply an old window's acknowledgement to its replacement, or
+            // persist a late callback after shutdown. One in-flight send per key.
+            if (
+              shown === true &&
+              !disposed &&
+              pending.get(record.key) === token &&
+              records.get(record.key) === record
+            ) {
+              acknowledge();
+              failures.delete(record.key);
+              dirty = true;
+              flush();
+            } else if (shown !== true && pending.get(record.key) === token) {
+              failed();
+            }
+          },
+          (error) => {
+            if (pending.get(record.key) === token) failed();
+            warn("Clawd: quota alert notification could not be shown", error);
+          }
+        )
+        .finally(() => {
+          if (pending.get(record.key) === token) pending.delete(record.key);
+        });
       return false;
     } catch (error) {
       failed();
@@ -208,14 +275,35 @@ function createQuotaAlerts(options = {}) {
     }
   }
 
-  function observeWindow(source, providerKey, windowKey, bucket, config, thresholds, nowMs, delivered) {
+  function observeWindow(
+    source,
+    providerKey,
+    windowKey,
+    bucket,
+    config,
+    thresholds,
+    nowMs,
+    delivered
+  ) {
     if (!isObject(bucket) || isCached(bucket) || bucket.expired === true) return;
-    if (!finiteNumber(bucket.usedPercent) || bucket.usedPercent < 0 || bucket.usedPercent > 100) return;
-    if (!finiteNumber(bucket.resetAt) || bucket.resetAt <= nowMs || bucket.resetAt > nowMs + MAX_RESET_AHEAD_MS) return;
+    if (!finiteNumber(bucket.usedPercent) || bucket.usedPercent < 0 || bucket.usedPercent > 100)
+      return;
+    if (
+      !finiteNumber(bucket.resetAt) ||
+      bucket.resetAt <= nowMs ||
+      bucket.resetAt > nowMs + MAX_RESET_AHEAD_MS
+    )
+      return;
     const observedAt = bucket.lastSeenAt;
-    if (!finiteNumber(observedAt) || observedAt <= startedAt || observedAt > nowMs
-      || observedAt + QUOTA_ALERT_MAX_AGE_MS < nowMs) return;
-    const windowMinutes = finiteNumber(bucket.windowMinutes) && bucket.windowMinutes > 0 ? bucket.windowMinutes : null;
+    if (
+      !finiteNumber(observedAt) ||
+      observedAt <= startedAt ||
+      observedAt > nowMs ||
+      observedAt + QUOTA_ALERT_MAX_AGE_MS < nowMs
+    )
+      return;
+    const windowMinutes =
+      finiteNumber(bucket.windowMinutes) && bucket.windowMinutes > 0 ? bucket.windowMinutes : null;
     const key = historyKey(source.sourceKey, providerKey, windowKey, windowMinutes);
     const prior = records.get(key);
     if (prior && (observedAt < prior.observedAt || bucket.resetAt < prior.resetAt)) return;
@@ -226,9 +314,14 @@ function createQuotaAlerts(options = {}) {
       // observed low predecessor whose window has ended may arm recovery.
       const followsLowWindow = prior && prior.recoveryPending && prior.resetAt <= nowMs;
       record = {
-        key, resetAt: bucket.resetAt, observedAt, remainingPercent, notified: [],
+        key,
+        resetAt: bucket.resetAt,
+        observedAt,
+        remainingPercent,
+        notified: [],
         lowObservedAt: followsLowWindow ? prior.lowObservedAt : 0,
-        recoveryPending: Boolean(followsLowWindow), recovered: false,
+        recoveryPending: Boolean(followsLowWindow),
+        recovered: false,
       };
       records.set(key, record);
       dirty = true;
@@ -241,8 +334,17 @@ function createQuotaAlerts(options = {}) {
     if (highestThreshold === undefined) return;
     const common = {
       sourceKey: source.sourceKey,
-      host: typeof source.host === "string" ? source.host.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 64) : null,
-      providerKey, windowKey, windowMinutes, resetAt: bucket.resetAt, remainingPercent, observedAt,
+      host:
+        typeof source.host === "string"
+          ? // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+            source.host.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 64)
+          : null,
+      providerKey,
+      windowKey,
+      windowMinutes,
+      resetAt: bucket.resetAt,
+      remainingPercent,
+      observedAt,
     };
     if (remainingPercent <= highestThreshold) {
       if (!record.recovered && (!record.recoveryPending || record.lowObservedAt < observedAt)) {
@@ -250,14 +352,18 @@ function createQuotaAlerts(options = {}) {
         record.lowObservedAt = observedAt;
         dirty = true;
       }
-      const eligible = thresholds.filter((threshold) => remainingPercent <= threshold && !record.notified.includes(threshold));
+      const eligible = thresholds.filter(
+        (level) => remainingPercent <= level && !record.notified.includes(level)
+      );
       const threshold = eligible.at(-1);
       if (threshold === undefined) return;
       const event = { type: "low", ...common, threshold };
       // A jump straight to 9% emits only the most urgent 10% notification and
       // also consumes the less urgent 20% candidate for this window.
       const acknowledge = () => {
-        record.notified = [...new Set([...record.notified, ...thresholds.filter((value) => value >= threshold)])];
+        record.notified = [
+          ...new Set([...record.notified, ...thresholds.filter((value) => value >= threshold)]),
+        ];
       };
       if (!deliver(event, config, record, acknowledge)) return;
       acknowledge();
@@ -265,10 +371,17 @@ function createQuotaAlerts(options = {}) {
       dirty = true;
       return;
     }
-    if (config.recoveryEnabled === true && record.recoveryPending && !record.recovered
-      && observedAt > record.lowObservedAt) {
+    if (
+      config.recoveryEnabled === true &&
+      record.recoveryPending &&
+      !record.recovered &&
+      observedAt > record.lowObservedAt
+    ) {
       const event = { type: "recovered", ...common };
-      const acknowledge = () => { record.recoveryPending = false; record.recovered = true; };
+      const acknowledge = () => {
+        record.recoveryPending = false;
+        record.recovered = true;
+      };
       if (!deliver(event, config, record, acknowledge)) return;
       acknowledge();
       delivered.push(event);
@@ -277,7 +390,14 @@ function createQuotaAlerts(options = {}) {
   }
 
   function observe(accountQuotaSnapshot, config = {}) {
-    if (disposed || observing || !isObject(config) || config.enabled !== true || !Array.isArray(accountQuotaSnapshot)) return [];
+    if (
+      disposed ||
+      observing ||
+      !isObject(config) ||
+      config.enabled !== true ||
+      !Array.isArray(accountQuotaSnapshot)
+    )
+      return [];
     const nowMs = now();
     if (!finiteNumber(nowMs)) return [];
     const thresholds = normalizeQuotaAlertThresholds(config.thresholds);
@@ -285,13 +405,29 @@ function createQuotaAlerts(options = {}) {
     observing = true;
     try {
       for (const source of accountQuotaSnapshot.slice(0, 12)) {
-        if (!isObject(source) || isCached(source) || typeof source.sourceKey !== "string"
-          || source.sourceKey.length > 64 || /[\x00-\x1f\x7f]/.test(source.sourceKey)) continue;
+        if (
+          !isObject(source) ||
+          isCached(source) ||
+          typeof source.sourceKey !== "string" ||
+          source.sourceKey.length > 64 ||
+          // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
+          /[\x00-\x1f\x7f]/.test(source.sourceKey)
+        )
+          continue;
         for (const [providerKey, windows] of Object.entries(PROVIDER_WINDOWS)) {
           const provider = source[providerKey];
           if (!isObject(provider) || isCached(provider) || !isObject(provider.group)) continue;
           for (const windowKey of windows) {
-            observeWindow(source, providerKey, windowKey, provider.group[windowKey], config, thresholds, nowMs, delivered);
+            observeWindow(
+              source,
+              providerKey,
+              windowKey,
+              provider.group[windowKey],
+              config,
+              thresholds,
+              nowMs,
+              delivered
+            );
           }
         }
       }

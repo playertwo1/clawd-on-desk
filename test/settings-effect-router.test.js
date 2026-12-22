@@ -61,7 +61,8 @@ function createHarness(options = {}) {
     clearCodexNotifyBubbles: (...args) => calls.push(["clearCodexNotifyBubbles", ...args]),
     clearCodexUserInputBubbles: (...args) => calls.push(["clearCodexUserInputBubbles", ...args]),
     clearKimiNotifyBubbles: (...args) => calls.push(["clearKimiNotifyBubbles", ...args]),
-    clearKiroDesktopReminderCards: (...args) => calls.push(["clearKiroDesktopReminderCards", ...args]),
+    clearKiroDesktopReminderCards: (...args) =>
+      calls.push(["clearKiroDesktopReminderCards", ...args]),
     refreshPassiveNotifyAutoClose: () => calls.push(["refreshPassiveNotifyAutoClose"]),
     hideUpdateBubbleForPolicy: () => calls.push(["hideUpdateBubbleForPolicy"]),
     refreshUpdateBubbleAutoClose: () => calls.push(["refreshUpdateBubbleAutoClose"]),
@@ -83,10 +84,12 @@ function createHarness(options = {}) {
 function makeWindow(name, calls, options = {}) {
   return {
     isDestroyed: () => !!options.destroyed,
-    webContents: options.noWebContents ? null : {
-      isDestroyed: () => !!options.webContentsDestroyed,
-      send: (...args) => calls.push(["windowSend", name, ...args]),
-    },
+    webContents: options.noWebContents
+      ? null
+      : {
+          isDestroyed: () => !!options.webContentsDestroyed,
+          send: (...args) => calls.push(["windowSend", name, ...args]),
+        },
   };
 }
 
@@ -94,8 +97,10 @@ describe("settings-effect-router", () => {
   it("refreshes HUD preference changes in both directions without lifecycle cleanup or permission decisions", () => {
     const { calls, emit } = createHarness();
     for (const changes of [
-      { sessionHudHideCompletedCodexEphemeral: true }, { sessionHudHideCompletedCodexEphemeral: false },
-      { sessionHudHideActiveCodexEphemeral: true }, { sessionHudHideActiveCodexEphemeral: false },
+      { sessionHudHideCompletedCodexEphemeral: true },
+      { sessionHudHideCompletedCodexEphemeral: false },
+      { sessionHudHideActiveCodexEphemeral: true },
+      { sessionHudHideActiveCodexEphemeral: false },
       { sessionHudHideCompletedCodexEphemeral: true, sessionHudHideActiveCodexEphemeral: true },
     ]) {
       calls.length = 0;
@@ -193,10 +198,7 @@ describe("settings-effect-router", () => {
     ]) {
       const { calls, emit } = createHarness();
       emit(changes);
-      const expected = [
-        ["updateMirrors", changes],
-        ["repositionFloatingBubbles"],
-      ];
+      const expected = [["updateMirrors", changes], ["repositionFloatingBubbles"]];
       // The existing quick-menu follow toggle still needs its label/checkmark
       // rebuilt; the two new Settings-only preference keys do not.
       if ("bubbleFollowPet" in changes) expected.push(["rebuildAllMenus"]);
@@ -236,15 +238,12 @@ describe("settings-effect-router", () => {
     const { calls, emit } = createHarness();
 
     emit({ textScale: 1.25 });
-    assert.deepStrictEqual(calls, [
-      ["updateMirrors", { textScale: 1.25 }],
-      ["applyTextScale"],
-    ]);
+    assert.deepStrictEqual(calls, [["updateMirrors", { textScale: 1.25 }], ["applyTextScale"]]);
 
     calls.length = 0;
-    emit({ textScaleByDisplay: { "1": 1.35 } });
+    emit({ textScaleByDisplay: { 1: 1.35 } });
     assert.deepStrictEqual(calls, [
-      ["updateMirrors", { textScaleByDisplay: { "1": 1.35 } }],
+      ["updateMirrors", { textScaleByDisplay: { 1: 1.35 } }],
       ["applyTextScale"],
     ]);
   });
@@ -386,12 +385,14 @@ describe("settings-effect-router", () => {
         mobilePermissionPreviewEnabled: true,
       },
       routerOptions: {
-        disableMobilePermissionObservation: () => calls.push(["disableMobilePermissionObservation"]),
-        enqueueMobilePreviewReconcile: (snapshot) => calls.push([
-          "enqueueMobilePreviewReconcile",
-          snapshot.mobilePreviewEnabled,
-          snapshot.mobilePermissionPreviewEnabled,
-        ]),
+        disableMobilePermissionObservation: () =>
+          calls.push(["disableMobilePermissionObservation"]),
+        enqueueMobilePreviewReconcile: (snapshot) =>
+          calls.push([
+            "enqueueMobilePreviewReconcile",
+            snapshot.mobilePreviewEnabled,
+            snapshot.mobilePermissionPreviewEnabled,
+          ]),
       },
     });
 
@@ -444,7 +445,8 @@ describe("settings-effect-router", () => {
   it("delegates eye tracking changes to the injected tick transition (#1276)", () => {
     const { calls, emit } = createHarness({
       routerOptions: {
-        applyEyeTrackingEnabledChange: (enabled) => calls.push(["applyEyeTrackingEnabledChange", enabled]),
+        applyEyeTrackingEnabledChange: (enabled) =>
+          calls.push(["applyEyeTrackingEnabledChange", enabled]),
       },
     });
 
@@ -509,7 +511,10 @@ describe("settings-effect-router", () => {
     const { calls, emit } = createHarness();
 
     emit({ soundVolume: 0.5 });
-    assert.strictEqual(calls.some((call) => call[0] === "rebuildAllMenus"), false);
+    assert.strictEqual(
+      calls.some((call) => call[0] === "rebuildAllMenus"),
+      false
+    );
 
     calls.length = 0;
     emit({ theme: "calico", size: "M" });
@@ -528,10 +533,14 @@ describe("settings-effect-router", () => {
     emit({ petTint: { clawd: "gold", cloudling: "matcha" } });
     assert.deepStrictEqual(calls, [
       ["updateMirrors", { petTint: { clawd: "gold", cloudling: "matcha" } }],
-      ["sendToRenderer", "pet-tint-change", {
-        id: "gold",
-        filter: "sepia(0.8) saturate(2.2) hue-rotate(-18deg) brightness(1.05)",
-      }],
+      [
+        "sendToRenderer",
+        "pet-tint-change",
+        {
+          id: "gold",
+          filter: "sepia(0.8) saturate(2.2) hue-rotate(-18deg) brightness(1.05)",
+        },
+      ],
     ]);
 
     calls.length = 0;
@@ -589,20 +598,24 @@ describe("settings-effect-router", () => {
     emit({ petAccessory: { clawd: "wizard-hat", cloudling: "halo" } });
     assert.deepStrictEqual(calls, [
       ["updateMirrors", { petAccessory: { clawd: "wizard-hat", cloudling: "halo" } }],
-      ["sendToRenderer", "pet-accessory-slots-change", {
-        themeId: "clawd",
-        payloads: {
-          head: {
-            id: "wizard-hat",
-            assetFile: "wizard-hat.svg",
-            aspect: 15 / 16,
-            widthScale: 0.95,
-            offsetY: 0.3,
+      [
+        "sendToRenderer",
+        "pet-accessory-slots-change",
+        {
+          themeId: "clawd",
+          payloads: {
+            head: {
+              id: "wizard-hat",
+              assetFile: "wizard-hat.svg",
+              aspect: 15 / 16,
+              widthScale: 0.95,
+              offsetY: 0.3,
+            },
+            mouth: { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 },
           },
-          mouth: { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 },
+          accessoryGeneration: 1,
         },
-        accessoryGeneration: 1,
-      }],
+      ],
       ["repositionFloatingBubbles"],
     ]);
 
@@ -615,17 +628,24 @@ describe("settings-effect-router", () => {
     emit({ petAccessory: { calico: "halo" } });
     assert.deepStrictEqual(calls, [
       ["updateMirrors", { petAccessory: { calico: "halo" } }],
-      ["sendToRenderer", "pet-accessory-slots-change", {
-        themeId: "calico",
-        payloads: {
-          head: { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 },
-          mouth: { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 },
+      [
+        "sendToRenderer",
+        "pet-accessory-slots-change",
+        {
+          themeId: "calico",
+          payloads: {
+            head: { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 },
+            mouth: { id: "none", assetFile: null, aspect: 1, widthScale: 1, offsetY: 0 },
+          },
+          accessoryGeneration: 2,
         },
-        accessoryGeneration: 2,
-      }],
+      ],
       ["repositionFloatingBubbles"],
     ]);
-    assert.strictEqual(calls.some((call) => call[0] === "rebuildAllMenus"), false);
+    assert.strictEqual(
+      calls.some((call) => call[0] === "rebuildAllMenus"),
+      false
+    );
   });
 
   it("temporarily resolves the holiday accessory from an independent opt-in", () => {
@@ -672,7 +692,10 @@ describe("settings-effect-router", () => {
     calls.length = 0;
     emit({ holidayAccessoryEnabled: {} });
     assert.strictEqual(calls[1][2].payloads.head.id, "halo");
-    assert.strictEqual(calls.some((call) => call[0] === "rebuildAllMenus"), false);
+    assert.strictEqual(
+      calls.some((call) => call[0] === "rebuildAllMenus"),
+      false
+    );
   });
 
   it("delivers a complete atomic snapshot when only the mouth selection changes", () => {
@@ -714,7 +737,10 @@ describe("settings-effect-router", () => {
 
     emit({ petMouthAccessory: { clawd: "cigarette" } });
     assert.strictEqual(getPetAccessorySlotsSnapshot(clawd), null);
-    assert.strictEqual(calls.some((call) => call[0] === "syncHitWin"), false);
+    assert.strictEqual(
+      calls.some((call) => call[0] === "syncHitWin"),
+      false
+    );
     assert.strictEqual(logs.length, 1);
     assert.match(String(logs[0][0]), /renderer delivery failed/);
   });
@@ -733,12 +759,10 @@ describe("settings-effect-router", () => {
     });
 
     emit({ petAccessory: { clawd: "top-hat" } });
-    assert.deepStrictEqual(calls.map((call) => call[0]), [
-      "updateMirrors",
-      "sendToRenderer",
-      "syncHitWin",
-      "repositionFloatingBubbles",
-    ]);
+    assert.deepStrictEqual(
+      calls.map((call) => call[0]),
+      ["updateMirrors", "sendToRenderer", "syncHitWin", "repositionFloatingBubbles"]
+    );
   });
 
   it("stays quiet when the hit window defers, e.g. changing hats mid-drag", () => {
@@ -757,11 +781,10 @@ describe("settings-effect-router", () => {
 
     // The renderer still gets the new hat and the canonical payload is already
     // committed, so the next sync applies the envelope. Nothing failed.
-    assert.deepStrictEqual(calls.map((call) => call[0]), [
-      "updateMirrors",
-      "sendToRenderer",
-      "syncHitWin",
-    ]);
+    assert.deepStrictEqual(
+      calls.map((call) => call[0]),
+      ["updateMirrors", "sendToRenderer", "syncHitWin"]
+    );
     assert.deepStrictEqual(logs, []);
   });
 
@@ -811,7 +834,10 @@ describe("settings-effect-router", () => {
     });
 
     emit({ shortcuts: { togglePet: "Ctrl+A", openDashboard: "Ctrl+D" } });
-    assert.strictEqual(calls.some((call) => call[0] === "rebuildAllMenus"), false);
+    assert.strictEqual(
+      calls.some((call) => call[0] === "rebuildAllMenus"),
+      false
+    );
 
     calls.length = 0;
     emit({ shortcuts: { togglePet: "Ctrl+B" } });
@@ -839,21 +865,27 @@ describe("settings-effect-router", () => {
     emit({ showTray: true });
 
     assert.deepStrictEqual(logs, [["Clawd: tray toggle failed:", "tray broke"]]);
-    assert.deepStrictEqual(calls, [
-      ["updateMirrors", { showTray: true }],
-      ["rebuildAllMenus"],
-    ]);
+    assert.deepStrictEqual(calls, [["updateMirrors", { showTray: true }], ["rebuildAllMenus"]]);
   });
 
   it("triggers a cleanup sweep + forced snapshot when any stale-cleanup config key changes", () => {
-    for (const key of ["sessionStaleMs", "workingStaleMs", "codexWorkingStaleMs", "detachedIdleStaleMs"]) {
+    for (const key of [
+      "sessionStaleMs",
+      "workingStaleMs",
+      "codexWorkingStaleMs",
+      "detachedIdleStaleMs",
+    ]) {
       const { calls, emit } = createHarness();
       emit({ [key]: key === "detachedIdleStaleMs" ? 60_000 : 900_000 });
-      assert.deepStrictEqual(calls, [
-        ["updateMirrors", { [key]: key === "detachedIdleStaleMs" ? 60_000 : 900_000 }],
-        ["cleanStaleSessions"],
-        ["emitSessionSnapshot", { force: true }],
-      ], `expected stale-cleanup branch to fire for ${key}`);
+      assert.deepStrictEqual(
+        calls,
+        [
+          ["updateMirrors", { [key]: key === "detachedIdleStaleMs" ? 60_000 : 900_000 }],
+          ["cleanStaleSessions"],
+          ["emitSessionSnapshot", { force: true }],
+        ],
+        `expected stale-cleanup branch to fire for ${key}`
+      );
     }
   });
 
@@ -867,7 +899,6 @@ describe("settings-effect-router", () => {
   });
 });
 
-
 for (const changes of [
   { notificationBubbleAutoCloseSeconds: 0 },
   { hideBubbles: true },
@@ -876,7 +907,7 @@ for (const changes of [
   it(`kiro-desktop: policy change ${Object.keys(changes)[0]} clears reminder cards`, () => {
     const harness = createHarness();
     harness.emit(changes);
-    assert.ok(harness.calls.some(call => call[0] === "clearKiroDesktopReminderCards"));
+    assert.ok(harness.calls.some((call) => call[0] === "clearKiroDesktopReminderCards"));
     harness.router.dispose();
   });
 }
@@ -909,12 +940,11 @@ describe("issue #1323: theme appearance routing", () => {
   });
 });
 
-
 describe("quota ring selection effects", () => {
   it("remeasures and repositions when manual provider selection changes", () => {
     const { emit, calls } = createHarness();
     emit({ quotaRingShownProviders: ["kimiQuota"] });
-    assert.strictEqual(calls.filter(call => call[0] === "syncSessionHudVisibility").length, 1);
-    assert.strictEqual(calls.filter(call => call[0] === "repositionFloatingBubbles").length, 1);
+    assert.strictEqual(calls.filter((call) => call[0] === "syncSessionHudVisibility").length, 1);
+    assert.strictEqual(calls.filter((call) => call[0] === "repositionFloatingBubbles").length, 1);
   });
 });

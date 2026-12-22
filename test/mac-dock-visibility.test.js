@@ -47,10 +47,7 @@ describe("macOS Dock visibility coordinator", () => {
 
     await coordinator.apply(true);
 
-    assert.deepStrictEqual(calls, [
-      ["policy", "regular"],
-      ["reapply"],
-    ]);
+    assert.deepStrictEqual(calls, [["policy", "regular"], ["reapply"]]);
   });
 
   it("contains an icon-policy callback failure without blocking Dock promotion", async () => {
@@ -58,7 +55,9 @@ describe("macOS Dock visibility coordinator", () => {
     const warnings = [];
     const coordinator = createMacDockVisibilityCoordinator({
       dockIconPath: "/app/assets/dock-icon.png",
-      shouldInstallDockIcon: () => { throw new Error("version failure"); },
+      shouldInstallDockIcon: () => {
+        throw new Error("version failure");
+      },
       app: {
         setActivationPolicy: (policy) => calls.push(["policy", policy]),
       },
@@ -71,14 +70,10 @@ describe("macOS Dock visibility coordinator", () => {
 
     await coordinator.apply(true);
 
-    assert.deepStrictEqual(calls, [
-      ["policy", "regular"],
-      ["reapply"],
+    assert.deepStrictEqual(calls, [["policy", "regular"], ["reapply"]]);
+    assert.deepStrictEqual(warnings, [
+      ["Clawd: failed to resolve macOS Dock icon policy:", "version failure"],
     ]);
-    assert.deepStrictEqual(warnings, [[
-      "Clawd: failed to resolve macOS Dock icon policy:",
-      "version failure",
-    ]]);
   });
 
   it("hides Dock immediately through accessory policy without DockHide", async () => {
@@ -98,10 +93,7 @@ describe("macOS Dock visibility coordinator", () => {
 
     await coordinator.apply(false);
 
-    assert.deepStrictEqual(calls, [
-      ["policy", "accessory"],
-      ["reapply"],
-    ]);
+    assert.deepStrictEqual(calls, [["policy", "accessory"], ["reapply"]]);
   });
 
   it("preserves a focused Settings window while switching to accessory policy", async () => {
@@ -149,10 +141,7 @@ describe("macOS Dock visibility coordinator", () => {
 
     await coordinator.apply(false);
 
-    assert.deepStrictEqual(calls, [
-      ["policy", "accessory"],
-      ["reapply"],
-    ]);
+    assert.deepStrictEqual(calls, [["policy", "accessory"], ["reapply"]]);
   });
 
   it("collapses a same-turn show-hide-show burst to the final visible state", async () => {
@@ -199,7 +188,9 @@ describe("macOS Dock visibility coordinator", () => {
     const warnings = [];
     const coordinator = createMacDockVisibilityCoordinator({
       app: {
-        setActivationPolicy: () => { throw new Error("native failure"); },
+        setActivationPolicy: () => {
+          throw new Error("native failure");
+        },
       },
       logWarn: (...args) => warnings.push(args),
     });
@@ -207,9 +198,6 @@ describe("macOS Dock visibility coordinator", () => {
     await coordinator.apply(false);
 
     assert.strictEqual(warnings.length, 1);
-    assert.deepStrictEqual(warnings[0], [
-      "Clawd: macOS Dock transition failed:",
-      "native failure",
-    ]);
+    assert.deepStrictEqual(warnings[0], ["Clawd: macOS Dock transition failed:", "native failure"]);
   });
 });

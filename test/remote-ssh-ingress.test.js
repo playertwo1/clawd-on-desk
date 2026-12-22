@@ -32,10 +32,14 @@ function dispatch(handler, { method = "POST", path = "/state", nonce } = {}) {
 
 test("remote ingress rejects the local permission marker even with a valid nonce", () => {
   const handler = createIngressRequestHandler({
-    remoteProfile: {profileId:"test"}, getAcceptedNonces:()=>["a".repeat(32)],
-    routeRequest:()=>assert.fail("local ownership marker must never enter the remote router"),
+    remoteProfile: { profileId: "test" },
+    getAcceptedNonces: () => ["a".repeat(32)],
+    routeRequest: () => assert.fail("local ownership marker must never enter the remote router"),
   });
-  assert.equal(dispatch(handler,{path:"/permission/clawd-on-desk",nonce:"a".repeat(32)}).statusCode,404);
+  assert.equal(
+    dispatch(handler, { path: "/permission/clawd-on-desk", nonce: "a".repeat(32) }).statusCode,
+    404
+  );
 });
 
 test("ingress rejects missing/wrong nonce as generic 404 without the Clawd header", async () => {
@@ -70,7 +74,10 @@ test("ingress accepts current and unexpired previous nonce and stamps trusted pr
   });
   assert.equal(dispatch(handler, { nonce: "a".repeat(32) }).statusCode, 200);
   assert.equal(dispatch(handler, { nonce: "b".repeat(32) }).statusCode, 200);
-  assert.deepEqual(seen.map((item) => item.remoteProfile.profileId), ["profile-a", "profile-a"]);
+  assert.deepEqual(
+    seen.map((item) => item.remoteProfile.profileId),
+    ["profile-a", "profile-a"]
+  );
 });
 
 test("permission path nonce is accepted and stripped before route dispatch", () => {
@@ -117,8 +124,12 @@ test("close force-disconnects in-flight permission requests", async () => {
   };
   fakeServer.address = () => ({ port: 34567 });
   let closedAll = 0;
-  fakeServer.closeAllConnections = () => { closedAll += 1; };
-  fakeServer.close = () => { fakeServer.listening = false; };
+  fakeServer.closeAllConnections = () => {
+    closedAll += 1;
+  };
+  fakeServer.close = () => {
+    fakeServer.listening = false;
+  };
   const ingress = createRemoteSshIngress({
     remoteProfile: { profileId: "profile-a" },
     getAcceptedNonces: () => ["d".repeat(32)],
@@ -151,13 +162,17 @@ test("ingress teardown closes an in-flight permission response and runs its abor
   fakeServer.closeAllConnections = () => {
     if (activeResponse) activeResponse.emit("close");
   };
-  fakeServer.close = () => { fakeServer.listening = false; };
+  fakeServer.close = () => {
+    fakeServer.listening = false;
+  };
   const ingress = createRemoteSshIngress({
     remoteProfile: { profileId: "profile-a" },
     getAcceptedNonces: () => [nonce],
     routeRequest: (_req, res) => {
       pending += 1;
-      res.once("close", () => { pending -= 1; });
+      res.once("close", () => {
+        pending -= 1;
+      });
     },
     createServer(handler) {
       requestHandler = handler;
@@ -183,8 +198,12 @@ test("ingress coalesces concurrent starts and cannot finish listening after clos
   const fakeServer = new EventEmitter();
   let listenCalls = 0;
   let closeAllCalls = 0;
-  fakeServer.listen = () => { listenCalls += 1; };
-  fakeServer.closeAllConnections = () => { closeAllCalls += 1; };
+  fakeServer.listen = () => {
+    listenCalls += 1;
+  };
+  fakeServer.closeAllConnections = () => {
+    closeAllCalls += 1;
+  };
   fakeServer.close = () => {};
   fakeServer.address = () => ({ address: "127.0.0.1", port: 34569 });
   const ingress = createRemoteSshIngress({

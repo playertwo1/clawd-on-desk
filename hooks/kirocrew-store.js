@@ -17,9 +17,8 @@ function nativeApis(platform) {
   if (nativeApiCache.has(platform)) return nativeApiCache.get(platform);
   const koffi = require("koffi");
   if (platform !== "win32") {
-    const lib = platform === "darwin"
-      ? koffi.load("/usr/lib/libSystem.B.dylib")
-      : koffi.load("libc.so.6");
+    const lib =
+      platform === "darwin" ? koffi.load("/usr/lib/libSystem.B.dylib") : koffi.load("libc.so.6");
     const api = { koffi, flock: lib.func("int flock(int fd, int operation)"), errno: koffi.errno };
     nativeApiCache.set(platform, api);
     return api;
@@ -38,9 +37,15 @@ function nativeApis(platform) {
     koffi,
     HANDLE,
     OVERLAPPED,
-    CreateFileW: kernel32.func("KCREW_HANDLE __stdcall CreateFileW(const char16_t *name, uint32_t access, uint32_t share, void *security, uint32_t creation, uint32_t flags, KCREW_HANDLE template_file)"),
-    LockFileEx: kernel32.func("int __stdcall LockFileEx(KCREW_HANDLE file, uint32_t flags, uint32_t reserved, uint32_t low, uint32_t high, KCREW_OVERLAPPED *overlapped)"),
-    UnlockFileEx: kernel32.func("int __stdcall UnlockFileEx(KCREW_HANDLE file, uint32_t reserved, uint32_t low, uint32_t high, KCREW_OVERLAPPED *overlapped)"),
+    CreateFileW: kernel32.func(
+      "KCREW_HANDLE __stdcall CreateFileW(const char16_t *name, uint32_t access, uint32_t share, void *security, uint32_t creation, uint32_t flags, KCREW_HANDLE template_file)"
+    ),
+    LockFileEx: kernel32.func(
+      "int __stdcall LockFileEx(KCREW_HANDLE file, uint32_t flags, uint32_t reserved, uint32_t low, uint32_t high, KCREW_OVERLAPPED *overlapped)"
+    ),
+    UnlockFileEx: kernel32.func(
+      "int __stdcall UnlockFileEx(KCREW_HANDLE file, uint32_t reserved, uint32_t low, uint32_t high, KCREW_OVERLAPPED *overlapped)"
+    ),
     CloseHandle: kernel32.func("int __stdcall CloseHandle(KCREW_HANDLE handle)"),
     GetLastError: kernel32.func("uint32_t __stdcall GetLastError(void)"),
   };
@@ -91,7 +96,11 @@ function acquireKiroCrewLock(filePath, options = {}) {
       throw error;
     }
     return () => {
-      try { api.flock(opened.fd, LOCK_UN); } finally { fs.closeSync(opened.fd); }
+      try {
+        api.flock(opened.fd, LOCK_UN);
+      } finally {
+        fs.closeSync(opened.fd);
+      }
     };
   }
 
@@ -105,8 +114,11 @@ function acquireKiroCrewLock(filePath, options = {}) {
     throw error;
   }
   return () => {
-    try { opened.api.UnlockFileEx(opened.handle, 0, 1, 0, opened.overlapped); }
-    finally { opened.api.CloseHandle(opened.handle); }
+    try {
+      opened.api.UnlockFileEx(opened.handle, 0, 1, 0, opened.overlapped);
+    } finally {
+      opened.api.CloseHandle(opened.handle);
+    }
   };
 }
 
@@ -125,7 +137,11 @@ function acquireKiroCrewDirectoryLock(directoryPath, options = {}) {
     throw error;
   }
   return () => {
-    try { api.flock(fd, LOCK_UN); } finally { fs.closeSync(fd); }
+    try {
+      api.flock(fd, LOCK_UN);
+    } finally {
+      fs.closeSync(fd);
+    }
   };
 }
 
@@ -151,7 +167,10 @@ function writeKiroCrewStoreAtomic(filePath, data, options = {}) {
   const platform = options.platform || process.platform;
   const dir = path.dirname(filePath);
   fs.mkdirSync(dir, { recursive: true });
-  const tempPath = path.join(dir, `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${require("crypto").randomBytes(4).toString("hex")}.tmp`);
+  const tempPath = path.join(
+    dir,
+    `.${path.basename(filePath)}.${process.pid}.${Date.now()}.${require("crypto").randomBytes(4).toString("hex")}.tmp`
+  );
   let fd = null;
   try {
     // Load the native API before opening the temp file so a missing runtime
@@ -171,8 +190,14 @@ function writeKiroCrewStoreAtomic(filePath, data, options = {}) {
     fd = null;
     fs.renameSync(tempPath, filePath);
   } catch (error) {
-    if (fd !== null) { try { fs.closeSync(fd); } catch {} }
-    try { fs.unlinkSync(tempPath); } catch {}
+    if (fd !== null) {
+      try {
+        fs.closeSync(fd);
+      } catch {}
+    }
+    try {
+      fs.unlinkSync(tempPath);
+    } catch {}
     throw error;
   }
 }

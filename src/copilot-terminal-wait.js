@@ -30,14 +30,14 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
     for (const [sessionId, session] of sessions) {
       let changed = false;
       for (const [key, entries] of session.pending) {
-        const retained = entries.filter(entry => at - entry.pendingSince <= MAX_PENDING_AGE_MS);
+        const retained = entries.filter((entry) => at - entry.pendingSince <= MAX_PENDING_AGE_MS);
         if (retained.length === entries.length) continue;
         changed = true;
         if (retained.length) session.pending.set(key, retained);
         else session.pending.delete(key);
       }
       for (const [key, entries] of session.unconsumed) {
-        const retained = entries.filter(entry => at - entry.at <= MAX_UNCONSUMED_AGE_MS);
+        const retained = entries.filter((entry) => at - entry.at <= MAX_UNCONSUMED_AGE_MS);
         if (retained.length) session.unconsumed.set(key, retained);
         else session.unconsumed.delete(key);
       }
@@ -57,7 +57,8 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
   function clearThrough(entriesByKey, ts) {
     let changed = false;
     for (const [key, entries] of entriesByKey) {
-      const retained = ts === null ? [] : entries.filter(entry => entry.ts !== null && entry.ts > ts);
+      const retained =
+        ts === null ? [] : entries.filter((entry) => entry.ts !== null && entry.ts > ts);
       if (retained.length === entries.length) continue;
       changed = true;
       if (retained.length) entriesByKey.set(key, retained);
@@ -87,7 +88,8 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
       pruneExpired();
       const boundary = ["userPromptSubmitted", "agentStop", "sessionEnd"].includes(event);
       const notification = event === "Notification" && !!opts.copilotWaitKey;
-      const completion = (event === "postToolUse" || event === "postToolUseFailure") && opts.copilotToolKeys?.length;
+      const completion =
+        (event === "postToolUse" || event === "postToolUseFailure") && opts.copilotToolKeys?.length;
       if (!boundary && !notification && !completion) return;
       let session = sessions.get(sessionId);
       if (!session) {
@@ -95,7 +97,10 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
         session = { pending: new Map(), unconsumed: new Map(), boundaryTs: 0 };
         sessions.set(sessionId, session);
       }
-      const ts = Number.isFinite(opts.copilotEventTs) && opts.copilotEventTs > 0 ? opts.copilotEventTs : null;
+      const ts =
+        Number.isFinite(opts.copilotEventTs) && opts.copilotEventTs > 0
+          ? opts.copilotEventTs
+          : null;
       if (boundary) {
         // A late boundary must not retire requests from a newer prompt.
         const changed = clearThrough(session.pending, ts);
@@ -105,13 +110,27 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
       } else if (notification) {
         if (ts !== null && ts <= session.boundaryTs) return;
         const key = opts.copilotWaitKey;
-        if (take(session.unconsumed, key, entry => ts === null || entry.ts === null || entry.ts >= ts)) return;
+        if (
+          take(
+            session.unconsumed,
+            key,
+            (entry) => ts === null || entry.ts === null || entry.ts >= ts
+          )
+        )
+          return;
         append(session.pending, key, { ts, pendingSince: now() }, "pendingSince");
         notify(sessionId);
       } else {
         let changed = false;
         for (const key of new Set(opts.copilotToolKeys)) {
-          if (take(session.pending, key, entry => ts === null || entry.ts === null || entry.ts <= ts)) changed = true;
+          if (
+            take(
+              session.pending,
+              key,
+              (entry) => ts === null || entry.ts === null || entry.ts <= ts
+            )
+          )
+            changed = true;
           else append(session.unconsumed, key, { ts, at: now() }, "at");
         }
         if (changed) notify(sessionId);
@@ -119,7 +138,9 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
     },
     clearSession,
     clearAll() {
-      const pendingIds = [...sessions].filter(([, session]) => hasPending(session)).map(([id]) => id);
+      const pendingIds = [...sessions]
+        .filter(([, session]) => hasPending(session))
+        .map(([id]) => id);
       sessions.clear();
       for (const id of pendingIds) notify(id);
     },
@@ -128,7 +149,10 @@ function createCopilotTerminalWait({ now = Date.now } = {}) {
       pruneExpired();
       return new Set([...sessions].filter(([, session]) => hasPending(session)).map(([id]) => id));
     },
-    onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 }
 

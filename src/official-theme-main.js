@@ -100,14 +100,17 @@ function createOfficialThemeMain(options = {}) {
   const net = options.net || null;
   const themeLoader = options.themeLoader;
   const settingsController = options.settingsController;
-  const userDataDir = options.userDataDir
-    || (app && typeof app.getPath === "function" ? app.getPath("userData") : null);
+  const userDataDir =
+    options.userDataDir ||
+    (app && typeof app.getPath === "function" ? app.getPath("userData") : null);
   const getActiveTheme = options.getActiveTheme || (() => null);
-  const waitForThemeReloadSettled = options.waitForThemeReloadSettled || (() => Promise.resolve({ status: "settled" }));
+  const waitForThemeReloadSettled =
+    options.waitForThemeReloadSettled || (() => Promise.resolve({ status: "settled" }));
   const rebuildAllMenus = options.rebuildAllMenus || (() => {});
   const sendToSettingsWindow = options.sendToSettingsWindow || (() => {});
-  const getAppVersion = options.getAppVersion
-    || (() => (app && typeof app.getVersion === "function" ? app.getVersion() : "0.0.0"));
+  const getAppVersion =
+    options.getAppVersion ||
+    (() => (app && typeof app.getVersion === "function" ? app.getVersion() : "0.0.0"));
   const now = options.now || (() => Date.now());
   const nowIso = options.nowIso || (() => new Date().toISOString());
   const downloadImpl = options.downloadArchive || downloadModule.downloadArchive;
@@ -201,9 +204,10 @@ function createOfficialThemeMain(options = {}) {
   function isBuiltinThemeId(themeId) {
     if (!state.builtinThemeIds) {
       state.builtinThemeIds = new Set(
-        themeLoader.discoverThemes()
+        themeLoader
+          .discoverThemes()
           .filter((theme) => theme && theme.builtin === true)
-          .map((theme) => theme.id),
+          .map((theme) => theme.id)
       );
     }
     return state.builtinThemeIds.has(themeId);
@@ -230,7 +234,7 @@ function createOfficialThemeMain(options = {}) {
     const ceiling = Math.max(
       state.maxCatalogVersion,
       cache ? cache.catalogVersion : 0,
-      snapshot ? snapshot.catalogVersion : 0,
+      snapshot ? snapshot.catalogVersion : 0
     );
     if (nextCatalog.catalogVersion < ceiling) {
       // Do not overwrite the higher valid catalog; surface it so the caller can
@@ -252,7 +256,9 @@ function createOfficialThemeMain(options = {}) {
     if (!written) {
       // Keep the new in-memory last-known-good; a persistence failure must not
       // roll this process back to an older disk copy.
-      console.warn("Clawd: official theme catalog cache write failed; keeping in-memory last-known-good");
+      console.warn(
+        "Clawd: official theme catalog cache write failed; keeping in-memory last-known-good"
+      );
     }
   }
 
@@ -291,7 +297,7 @@ function createOfficialThemeMain(options = {}) {
           throw err;
         }
         return state.catalogStatus;
-      } catch (err) {
+      } catch (_err) {
         if (!state.catalog) adoptCache();
         state.catalogStatus = "offline";
         return state.catalogStatus;
@@ -390,8 +396,9 @@ function createOfficialThemeMain(options = {}) {
       const lastMs = Number.isFinite(state.operation.lastBroadcastAt)
         ? state.operation.lastBroadcastAt
         : 0;
-      const finalByte = state.operation.totalBytes > 0
-        && state.operation.receivedBytes >= state.operation.totalBytes;
+      const finalByte =
+        state.operation.totalBytes > 0 &&
+        state.operation.receivedBytes >= state.operation.totalBytes;
       if (!finalByte && percent <= lastPercent && currentMs - lastMs < PROGRESS_MIN_INTERVAL_MS) {
         return false;
       }
@@ -430,12 +437,13 @@ function createOfficialThemeMain(options = {}) {
       officialTheme: true,
       ...attributionFields(entry, installed),
       officialThemeState: null,
-      officialThemeVersion: entry ? entry.version : (installed ? installed.version : null),
+      officialThemeVersion: entry ? entry.version : installed ? installed.version : null,
       officialThemeInstalledVersion: installed ? installed.version : null,
       officialThemeCatalogVersion: catalogVersion == null ? null : catalogVersion,
       officialThemeBytes: entry ? entry.archive.bytes : null,
       officialThemeUnpackedBytes: entry ? entry.archive.unpackedBytes : null,
-      officialThemeProgress: state.operation && state.operation.id === id ? progressSnapshot() : null,
+      officialThemeProgress:
+        state.operation && state.operation.id === id ? progressSnapshot() : null,
       officialThemeError: errorFor(id),
       officialThemeCanUninstall: !!installed,
       officialThemeConflict: false,
@@ -465,14 +473,17 @@ function createOfficialThemeMain(options = {}) {
     const key = `${entry.id}:${entry.version}:${entry.preview.sha256}`;
     let pending = state.previewPromises.get(key);
     if (!pending) {
-      pending = Promise.resolve(ensurePreviewFile({
-        fs,
-        path,
-        net,
-        requestImpl: options.requestImpl,
-        entry,
-        userDataDir,
-      })).then((result) => (result && result.path) || null)
+      pending = Promise.resolve(
+        ensurePreviewFile({
+          fs,
+          path,
+          net,
+          requestImpl: options.requestImpl,
+          entry,
+          userDataDir,
+        })
+      )
+        .then((result) => (result && result.path) || null)
         .catch(() => null)
         .finally(() => state.previewPromises.delete(key));
       state.previewPromises.set(key, pending);
@@ -504,9 +515,8 @@ function createOfficialThemeMain(options = {}) {
       const installed = state.installed.get(id) || null;
       const baseTheme = baseById.get(id) || null;
       const builtinConflict = !!(baseTheme && baseTheme.builtin === true);
-      const remotePreviewPath = !baseTheme || !baseTheme.previewFileUrl
-        ? await resolvePreviewPath(entry)
-        : null;
+      const remotePreviewPath =
+        !baseTheme || !baseTheme.previewFileUrl ? await resolvePreviewPath(entry) : null;
       const themeDir = path.join(dirs.themes, id);
       const conflict = builtinConflict || (!installed && dirExists(themeDir));
       let derived;
@@ -578,7 +588,11 @@ function createOfficialThemeMain(options = {}) {
         officialTheme: true,
         managedOfficialTheme: true,
         ...attributionFields(entry, installed),
-        officialThemeState: entry ? derived.state : (installed.repairRequired ? "repair-required" : "installed"),
+        officialThemeState: entry
+          ? derived.state
+          : installed.repairRequired
+            ? "repair-required"
+            : "installed",
         officialThemeVersion: installed.version,
         officialThemeCatalogVersion: catalog ? catalog.catalogVersion : null,
         officialThemeCanUninstall: true,
@@ -611,7 +625,9 @@ function createOfficialThemeMain(options = {}) {
 
   async function cleanupPart(partPath) {
     if (!partPath) return;
-    try { fs.rmSync(partPath, { force: true }); } catch {}
+    try {
+      fs.rmSync(partPath, { force: true });
+    } catch {}
   }
 
   async function cleanupStaging(stagingDir) {
@@ -641,7 +657,11 @@ function createOfficialThemeMain(options = {}) {
   // rapid clicks both start.
   async function installTheme(themeId) {
     if (state.operation || state.installInFlight) {
-      return { status: "error", code: MANAGER_ERROR_CODES.BUSY, message: "another official theme operation is in progress" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.BUSY,
+        message: "another official theme operation is in progress",
+      };
     }
     state.installInFlight = true;
     try {
@@ -654,15 +674,27 @@ function createOfficialThemeMain(options = {}) {
 
   async function runInstall(themeId) {
     if (typeof themeId !== "string" || !themeId) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_FOUND, message: "themeId is required" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_FOUND,
+        message: "themeId is required",
+      };
     }
     await ensureCatalogReady();
     if (!state.catalog) {
-      return { status: "error", code: MANAGER_ERROR_CODES.CATALOG_UNAVAILABLE, message: "official theme catalog is unavailable" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.CATALOG_UNAVAILABLE,
+        message: "official theme catalog is unavailable",
+      };
     }
     const entry = catalogEntry(themeId);
     if (!entry) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_FOUND, message: `unknown official theme "${themeId}"` };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_FOUND,
+        message: `unknown official theme "${themeId}"`,
+      };
     }
     if (catalogModule.compareSemver(getAppVersion(), entry.minAppVersion) < 0) {
       return {
@@ -705,7 +737,10 @@ function createOfficialThemeMain(options = {}) {
 
     const nonce = downloadModule.createNonce();
     const controller = new AbortController();
-    const stagingDir = path.join(dirs.staging, downloadModule.officialArtifactName(themeId, entry.version, nonce));
+    const stagingDir = path.join(
+      dirs.staging,
+      downloadModule.officialArtifactName(themeId, entry.version, nonce)
+    );
     let partPath = null;
     state.lastError = null;
     state.operation = {
@@ -761,7 +796,7 @@ function createOfficialThemeMain(options = {}) {
       if (!extracted || extracted.unpackedBytes !== entry.archive.unpackedBytes) {
         throw managerError(
           MANAGER_ERROR_CODES.INSTALL_FAILED,
-          `theme package unpacked byte count did not match catalog (${extracted && extracted.unpackedBytes} != ${entry.archive.unpackedBytes})`,
+          `theme package unpacked byte count did not match catalog (${extracted && extracted.unpackedBytes} != ${entry.archive.unpackedBytes})`
         );
       }
 
@@ -769,7 +804,7 @@ function createOfficialThemeMain(options = {}) {
       if (!shape || !shape.ok) {
         throw managerError(
           MANAGER_ERROR_CODES.INSTALL_FAILED,
-          `theme package failed validation: ${(shape && shape.errors && shape.errors.join("; ")) || "unknown error"}`,
+          `theme package failed validation: ${(shape && shape.errors && shape.errors.join("; ")) || "unknown error"}`
         );
       }
 
@@ -796,7 +831,7 @@ function createOfficialThemeMain(options = {}) {
       if (!commitResult || commitResult.status !== "ok") {
         const err = managerError(
           (commitResult && commitResult.code) || MANAGER_ERROR_CODES.INSTALL_FAILED,
-          (commitResult && commitResult.message) || "official theme install could not be committed",
+          (commitResult && commitResult.message) || "official theme install could not be committed"
         );
         state.lastError = { id: themeId, code: err.code, message: err.message };
         await cleanupStaging(stagingDir);
@@ -806,7 +841,9 @@ function createOfficialThemeMain(options = {}) {
 
       await cleanupPart(partPath);
       scanInstalled();
-      try { rebuildAllMenus(); } catch {}
+      try {
+        rebuildAllMenus();
+      } catch {}
       return { status: "ok", id: themeId, version: entry.version };
     } catch (err) {
       const normalized = normalizeInstallError(err);
@@ -840,10 +877,18 @@ function createOfficialThemeMain(options = {}) {
     const archiveSha256 = payload && payload.archiveSha256;
     const nonce = payload && payload.nonce;
     if (typeof themeId !== "string" || !themeId) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_FOUND, message: "themeId is required" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_FOUND,
+        message: "themeId is required",
+      };
     }
     if (!state.catalog) {
-      return { status: "error", code: MANAGER_ERROR_CODES.CATALOG_UNAVAILABLE, message: "official theme catalog is unavailable" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.CATALOG_UNAVAILABLE,
+        message: "official theme catalog is unavailable",
+      };
     }
     if (isBuiltinThemeId(themeId)) {
       return {
@@ -856,14 +901,29 @@ function createOfficialThemeMain(options = {}) {
     // Re-resolve URL/version/bytes/sha from the validated catalog; the caller's
     // fields are only a consistency check, never the source of truth.
     if (!entry || entry.version !== version || entry.archive.sha256 !== archiveSha256) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_FOUND, message: "catalog no longer matches the staged install" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_FOUND,
+        message: "catalog no longer matches the staged install",
+      };
     }
     if (!downloadModule.isSafeNonce(nonce)) {
-      return { status: "error", code: MANAGER_ERROR_CODES.INSTALL_FAILED, message: "invalid staging nonce" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.INSTALL_FAILED,
+        message: "invalid staging nonce",
+      };
     }
-    const stagingDir = path.join(dirs.staging, downloadModule.officialArtifactName(themeId, version, nonce));
+    const stagingDir = path.join(
+      dirs.staging,
+      downloadModule.officialArtifactName(themeId, version, nonce)
+    );
     if (!installerModule.isInside(dirs.staging, stagingDir, path)) {
-      return { status: "error", code: MANAGER_ERROR_CODES.INSTALL_FAILED, message: "staging path escaped the manager root" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.INSTALL_FAILED,
+        message: "staging path escaped the manager root",
+      };
     }
     const targetDir = path.join(dirs.themes, themeId);
     const marker = installerModule.buildMarker({
@@ -907,18 +967,23 @@ function createOfficialThemeMain(options = {}) {
 
     scanInstalled();
     if (result.status === "installed") {
-      try { rebuildAllMenus(); } catch {}
+      try {
+        rebuildAllMenus();
+      } catch {}
       return { status: "ok", themeId, version };
     }
-    const code = result.status === "repair-required"
-      ? MANAGER_ERROR_CODES.REPAIR_REQUIRED
-      : MANAGER_ERROR_CODES.INSTALL_FAILED;
-    const details = Array.isArray(result.errors) && result.errors.length > 0
-      ? `: ${result.errors.join("; ")}`
-      : "";
-    const message = result.status === "repair-required"
-      ? `theme install left an incomplete directory; uninstall and retry${details}`
-      : `theme install could not be committed${details}`;
+    const code =
+      result.status === "repair-required"
+        ? MANAGER_ERROR_CODES.REPAIR_REQUIRED
+        : MANAGER_ERROR_CODES.INSTALL_FAILED;
+    const details =
+      Array.isArray(result.errors) && result.errors.length > 0
+        ? `: ${result.errors.join("; ")}`
+        : "";
+    const message =
+      result.status === "repair-required"
+        ? `theme install left an incomplete directory; uninstall and retry${details}`
+        : `theme install could not be committed${details}`;
     state.lastError = { id: themeId, code, message };
     return { status: "error", code, message };
   }
@@ -929,14 +994,16 @@ function createOfficialThemeMain(options = {}) {
     if (typeof themeId !== "string" || !themeId) return null;
     const rootResolved = path.resolve(dirs.themes);
     const targetDir = path.resolve(path.join(dirs.themes, themeId));
-    if (path.dirname(targetDir) !== rootResolved || path.basename(targetDir) !== themeId) return null;
+    if (path.dirname(targetDir) !== rootResolved || path.basename(targetDir) !== themeId)
+      return null;
     return { targetDir, rootResolved };
   }
 
   function readTargetMarker(targetDir) {
     try {
       const stat = fs.lstatSync(targetDir);
-      if (stat.isSymbolicLink() || !stat.isDirectory()) return { ok: false, reason: "not a plain directory" };
+      if (stat.isSymbolicLink() || !stat.isDirectory())
+        return { ok: false, reason: "not a plain directory" };
     } catch (err) {
       if (err && err.code === "ENOENT") return { ok: true, missing: true };
       return { ok: false, reason: err && err.message };
@@ -954,7 +1021,9 @@ function createOfficialThemeMain(options = {}) {
     for (const value of Object.values(sounds)) {
       const filename = value && typeof value.file === "string" ? path.basename(value.file) : "";
       if (!filename) continue;
-      try { fs.rmSync(path.join(overridesRoot, filename), { force: true }); } catch {}
+      try {
+        fs.rmSync(path.join(overridesRoot, filename), { force: true });
+      } catch {}
     }
     try {
       if (fs.readdirSync(overridesRoot).length === 0) fs.rmdirSync(overridesRoot);
@@ -969,9 +1038,14 @@ function createOfficialThemeMain(options = {}) {
     const themeId = payload && payload.themeId;
     const target = resolveManagedTarget(themeId);
     if (!target) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_MANAGED, message: "invalid theme id" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_MANAGED,
+        message: "invalid theme id",
+      };
     }
-    const selectTheme = helpers && typeof helpers.selectTheme === "function" ? helpers.selectTheme : null;
+    const selectTheme =
+      helpers && typeof helpers.selectTheme === "function" ? helpers.selectTheme : null;
     const snapshot = deps.snapshot || {};
     const prior = readTargetMarker(target.targetDir);
     if (prior.missing) {
@@ -979,11 +1053,22 @@ function createOfficialThemeMain(options = {}) {
       // clears. Still report success.
       scannerRemove(themeId);
       cleanupSoundOverrides(themeId, snapshot);
-      try { fs.rmSync(path.join(dirs.themeCache, themeId), { recursive: true, force: true }); } catch {}
-      return { status: "ok", commit: {}, uninstallStatus: "ok", removed: { id: themeId, version: null } };
+      try {
+        fs.rmSync(path.join(dirs.themeCache, themeId), { recursive: true, force: true });
+      } catch {}
+      return {
+        status: "ok",
+        commit: {},
+        uninstallStatus: "ok",
+        removed: { id: themeId, version: null },
+      };
     }
     if (!prior.ok) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_MANAGED, message: `refusing to uninstall: ${prior.reason}` };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_MANAGED,
+        message: `refusing to uninstall: ${prior.reason}`,
+      };
     }
     const marker = prior.marker;
 
@@ -1011,7 +1096,11 @@ function createOfficialThemeMain(options = {}) {
       try {
         selection = selectTheme("clawd", targetVariant, targetOverrides);
       } catch (err) {
-        return { status: "error", code: MANAGER_ERROR_CODES.DELETE_FAILED, message: `could not switch away from active theme: ${err && err.message}` };
+        return {
+          status: "error",
+          code: MANAGER_ERROR_CODES.DELETE_FAILED,
+          message: `could not switch away from active theme: ${err && err.message}`,
+        };
       }
       if (!selection || selection.status !== "ok") {
         return {
@@ -1020,7 +1109,8 @@ function createOfficialThemeMain(options = {}) {
           message: (selection && selection.message) || "could not switch away from active theme",
         };
       }
-      const resolvedVariant = typeof selection.variantId === "string" ? selection.variantId : targetVariant;
+      const resolvedVariant =
+        typeof selection.variantId === "string" ? selection.variantId : targetVariant;
       const nextVariantMap = { ...currentVariantMap };
       // The command also clears this theme's scoped prefs; remove its variant
       // entry here too so the merged commit cannot resurrect it. Clawd's
@@ -1039,25 +1129,48 @@ function createOfficialThemeMain(options = {}) {
       if (!settled || settled.status !== "settled") {
         // Runtime has switched; prefs must follow, but the old assets may still
         // be held open. Leave the target and ask for a retry after restart.
-        return { status: "ok", commit, uninstallStatus: "retry-required", reason: "reload-not-settled", removed: null };
+        return {
+          status: "ok",
+          commit,
+          uninstallStatus: "retry-required",
+          reason: "reload-not-settled",
+          removed: null,
+        };
       }
     }
 
     // Re-check active=false and marker identity immediately before deletion.
     const stillActive = !!(getActiveTheme() && getActiveTheme()._id === themeId);
     if (stillActive) {
-      return { status: "error", code: MANAGER_ERROR_CODES.DELETE_FAILED, message: "theme became active again; refusing to delete" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.DELETE_FAILED,
+        message: "theme became active again; refusing to delete",
+      };
     }
     const reverify = readTargetMarker(target.targetDir);
-    if (!reverify.ok || !reverify.marker
-      || !installerModule.markersMatch(reverify.marker, marker)) {
-      return { status: "error", code: MANAGER_ERROR_CODES.NOT_MANAGED, message: "theme ownership changed; refusing to delete" };
+    if (
+      !reverify.ok ||
+      !reverify.marker ||
+      !installerModule.markersMatch(reverify.marker, marker)
+    ) {
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.NOT_MANAGED,
+        message: "theme ownership changed; refusing to delete",
+      };
     }
 
     const removal = await rmWithRetry(fs, target.targetDir, path);
     if (!removal.ok) {
       if (switched) {
-        return { status: "ok", commit, uninstallStatus: "retry-required", reason: "delete-failed", removed: null };
+        return {
+          status: "ok",
+          commit,
+          uninstallStatus: "retry-required",
+          reason: "delete-failed",
+          removed: null,
+        };
       }
       return {
         status: "error",
@@ -1067,15 +1180,29 @@ function createOfficialThemeMain(options = {}) {
     }
     if (fs.existsSync(target.targetDir)) {
       if (switched) {
-        return { status: "ok", commit, uninstallStatus: "retry-required", reason: "delete-failed", removed: null };
+        return {
+          status: "ok",
+          commit,
+          uninstallStatus: "retry-required",
+          reason: "delete-failed",
+          removed: null,
+        };
       }
-      return { status: "error", code: MANAGER_ERROR_CODES.DELETE_FAILED, message: "theme directory still present after removal" };
+      return {
+        status: "error",
+        code: MANAGER_ERROR_CODES.DELETE_FAILED,
+        message: "theme directory still present after removal",
+      };
     }
 
     scannerRemove(themeId);
     cleanupSoundOverrides(themeId, snapshot);
-    try { fs.rmSync(path.join(dirs.themeCache, themeId), { recursive: true, force: true }); } catch {}
-    try { rebuildAllMenus(); } catch {}
+    try {
+      fs.rmSync(path.join(dirs.themeCache, themeId), { recursive: true, force: true });
+    } catch {}
+    try {
+      rebuildAllMenus();
+    } catch {}
 
     // Readback: the theme must no longer resolve.
     let stillResolves = false;
@@ -1086,7 +1213,13 @@ function createOfficialThemeMain(options = {}) {
       stillResolves = false;
     }
     if (stillResolves) {
-      return { status: "ok", commit, uninstallStatus: "retry-required", reason: "readback", removed: null };
+      return {
+        status: "ok",
+        commit,
+        uninstallStatus: "retry-required",
+        reason: "readback",
+        removed: null,
+      };
     }
 
     return {
@@ -1112,7 +1245,11 @@ function createOfficialThemeMain(options = {}) {
     const removed = [];
     for (const root of [dirs.downloads, dirs.staging]) {
       let entries = [];
-      try { entries = fs.readdirSync(root, { withFileTypes: true }); } catch { continue; }
+      try {
+        entries = fs.readdirSync(root, { withFileTypes: true });
+      } catch {
+        continue;
+      }
       for (const entry of entries) {
         const parsed = downloadModule.parseOfficialArtifactName(entry.name, path);
         if (!parsed) continue;
@@ -1121,7 +1258,11 @@ function createOfficialThemeMain(options = {}) {
         if (liveNonce && parsed.nonce === liveNonce) continue;
         const full = path.join(root, entry.name);
         let stat;
-        try { stat = fs.lstatSync(full); } catch { continue; }
+        try {
+          stat = fs.lstatSync(full);
+        } catch {
+          continue;
+        }
         if (stat.isSymbolicLink()) continue;
         if (stat.mtimeMs > cutoff) continue;
         try {

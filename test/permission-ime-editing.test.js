@@ -15,7 +15,10 @@ const { describe, it } = require("node:test");
 const __electronMock = {
   BrowserWindow: { fromWebContents: (sender) => (sender && sender.__win) || null },
   globalShortcut: {
-    register: () => {}, unregister: () => {}, unregisterAll: () => {}, isRegistered: () => false,
+    register: () => {},
+    unregister: () => {},
+    unregisterAll: () => {},
+    isRegistered: () => false,
   },
 };
 const __origModuleLoad = Module._load;

@@ -47,8 +47,8 @@ const EXCLUDED_STATES = new Set([
 ]);
 
 function normalizeFrequency(value) {
-  return typeof value === "string"
-    && Object.prototype.hasOwnProperty.call(IDLE_ACTIVITY_FREQUENCIES, value)
+  return typeof value === "string" &&
+    Object.prototype.hasOwnProperty.call(IDLE_ACTIVITY_FREQUENCIES, value)
     ? value
     : DEFAULT_FREQUENCY;
 }
@@ -93,7 +93,8 @@ function createIdleActivityController(options = {}) {
   const random = typeof options.random === "function" ? options.random : Math.random;
   const now = typeof options.now === "function" ? options.now : Date.now;
   const setTimer = typeof options.setTimeout === "function" ? options.setTimeout : setTimeout;
-  const clearTimer = typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
+  const clearTimer =
+    typeof options.clearTimeout === "function" ? options.clearTimeout : clearTimeout;
 
   let enabled = false;
   let frequency = DEFAULT_FREQUENCY;
@@ -155,11 +156,11 @@ function createIdleActivityController(options = {}) {
     const onLogicalSettlement = (settlement) => {
       if (playing !== attempt) return;
       if (
-        !settlement
-        || settlement.status !== "committed"
-        || !Number.isSafeInteger(settlement.visualGeneration)
-        || getCurrentState() !== "idle"
-        || !isVisualGenerationCurrent(settlement.visualGeneration)
+        !settlement ||
+        settlement.status !== "committed" ||
+        !Number.isSafeInteger(settlement.visualGeneration) ||
+        getCurrentState() !== "idle" ||
+        !isVisualGenerationCurrent(settlement.visualGeneration)
       ) {
         abandon();
         return;
@@ -227,8 +228,10 @@ function createIdleActivityController(options = {}) {
   }
 
   function isAnimating() {
-    return playing !== null
-      && (!playing.committed || isVisualGenerationCurrent(playing.visualGeneration));
+    return (
+      playing !== null &&
+      (!playing.committed || isVisualGenerationCurrent(playing.visualGeneration))
+    );
   }
 
   function noteIdleEntered() {

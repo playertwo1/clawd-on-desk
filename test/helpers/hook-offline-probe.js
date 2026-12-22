@@ -26,8 +26,12 @@ const { EventEmitter } = require("events");
 // ── 1. HTTP ──────────────────────────────────────────────────────────────────
 function blockedRequest(autoFail = false) {
   const req = new EventEmitter();
-  const fail = () => process.nextTick(() => req.emit("error", new Error("blocked by the #681 offline probe")));
-  req.end = () => { fail(); return req; };
+  const fail = () =>
+    process.nextTick(() => req.emit("error", new Error("blocked by the #681 offline probe")));
+  req.end = () => {
+    fail();
+    return req;
+  };
   req.destroy = () => req;
   req.setTimeout = () => req;
   if (autoFail) fail();
@@ -40,15 +44,18 @@ http.request = () => blockedRequest();
 const spawns = [];
 cp.execFileSync = function recordingExecFileSync(file) {
   spawns.push(String(file));
-  throw Object.assign(
-    new Error("#681 probe: a spawn was attempted while Clawd is offline"),
-    { code: "ECLAWDPROBE" }
-  );
+  throw Object.assign(new Error("#681 probe: a spawn was attempted while Clawd is offline"), {
+    code: "ECLAWDPROBE",
+  });
 };
 
 // ── 3. Report ────────────────────────────────────────────────────────────────
 process.on("exit", () => {
   const out = process.env.CLAWD_PROBE_OUT;
   if (!out) return;
-  try { fs.writeFileSync(out, JSON.stringify(spawns), "utf8"); } catch { /* best effort */ }
+  try {
+    fs.writeFileSync(out, JSON.stringify(spawns), "utf8");
+  } catch {
+    /* best effort */
+  }
 });

@@ -43,7 +43,9 @@ function existingFileStat(fsModule, filePath) {
 }
 
 function parseSemverTriplet(value) {
-  const match = String(value || "").trim().match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);
+  const match = String(value || "")
+    .trim()
+    .match(/^v?(\d+)\.(\d+)\.(\d+)(?:[-+].*)?$/);
   return match ? match.slice(1).map(Number) : null;
 }
 
@@ -138,8 +140,12 @@ function verifyElectronInstall(options = {}) {
   if (electronVersion !== "unknown" && existingFileStat(fsModule, projectPackageJsonPath)) {
     try {
       const projectPackage = JSON.parse(fsModule.readFileSync(projectPackageJsonPath, "utf8"));
-      const declaredSpec = projectPackage.devDependencies && projectPackage.devDependencies.electron;
-      if (typeof declaredSpec !== "string" || !electronVersionSatisfiesSpec(electronVersion, declaredSpec)) {
+      const declaredSpec =
+        projectPackage.devDependencies && projectPackage.devDependencies.electron;
+      if (
+        typeof declaredSpec !== "string" ||
+        !electronVersionSatisfiesSpec(electronVersion, declaredSpec)
+      ) {
         invalid.push({
           path: projectPackageJsonPath,
           reason: `installed Electron ${electronVersion} does not satisfy declared range ${JSON.stringify(declaredSpec)}`,
@@ -217,7 +223,6 @@ function verifyElectronInstall(options = {}) {
         const helperPath = pathModule.join(frameworksRoot, appName);
         if (!isExistingDirectory(fsModule, helperPath)) missing.push(helperPath);
       }
-
     }
 
     return {

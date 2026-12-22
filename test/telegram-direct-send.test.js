@@ -69,7 +69,10 @@ test("direct send maps a completion notification reply to the exact local sessio
     osPlatform: "win32",
   });
 
-  assert.equal(direct.registerCompletionNotification({ messageId: 42, sessionId: "sess-local-1" }), true);
+  assert.equal(
+    direct.registerCompletionNotification({ messageId: 42, sessionId: "sess-local-1" }),
+    true
+  );
   const res = await direct.handleTextMessage({
     text: "continue please",
     replyToMessageId: 42,
@@ -85,13 +88,15 @@ test("direct send maps a completion notification reply to the exact local sessio
   assert.equal(direct._deliveries.get(res.deliveryId).status, "focused");
   assert.match(res.text, /focus-only dogfood mode/);
   assert.doesNotMatch(res.text, /continue please/);
-  assert.deepEqual(focused, [{
-    sessionId: "sess-local-1",
-    options: {
-      requestSource: "telegram-direct-send",
-      fallbackEntry: localTerminalEntry(),
+  assert.deepEqual(focused, [
+    {
+      sessionId: "sess-local-1",
+      options: {
+        requestSource: "telegram-direct-send",
+        fallbackEntry: localTerminalEntry(),
+      },
     },
-  }]);
+  ]);
 });
 
 test("direct send routes replies to their own sessions when notifications overlap", async () => {
@@ -216,7 +221,9 @@ test("direct send does not resolve a chat-scoped mapping from another chat", asy
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     osPlatform: "win32",
   });
 
@@ -255,21 +262,36 @@ test("direct send caps mappings and evicts the oldest chat-scoped entry", async 
   direct.registerCompletionNotification({ messageId: 88, chatId: "123", sessionId: "sess-new" });
 
   assert.equal(direct._mappings.size, 2);
-  assert.equal((await direct.handleTextMessage({
-    text: "old",
-    replyToMessageId: 77,
-    chatId: "123",
-  })).status, "unmapped");
-  assert.equal((await direct.handleTextMessage({
-    text: "middle",
-    replyToMessageId: 77,
-    chatId: "456",
-  })).sessionId, "sess-middle");
-  assert.equal((await direct.handleTextMessage({
-    text: "new",
-    replyToMessageId: 88,
-    chatId: "123",
-  })).sessionId, "sess-new");
+  assert.equal(
+    (
+      await direct.handleTextMessage({
+        text: "old",
+        replyToMessageId: 77,
+        chatId: "123",
+      })
+    ).status,
+    "unmapped"
+  );
+  assert.equal(
+    (
+      await direct.handleTextMessage({
+        text: "middle",
+        replyToMessageId: 77,
+        chatId: "456",
+      })
+    ).sessionId,
+    "sess-middle"
+  );
+  assert.equal(
+    (
+      await direct.handleTextMessage({
+        text: "new",
+        replyToMessageId: 88,
+        chatId: "123",
+      })
+    ).sessionId,
+    "sess-new"
+  );
 });
 
 test("direct send consumes only the successfully submitted chat-scoped mapping", async () => {
@@ -290,9 +312,21 @@ test("direct send consumes only the successfully submitted chat-scoped mapping",
   direct.registerCompletionNotification({ messageId: 77, chatId: "123", sessionId: "sess-one" });
   direct.registerCompletionNotification({ messageId: 77, chatId: "456", sessionId: "sess-two" });
 
-  const sent = await direct.handleTextMessage({ text: "first", replyToMessageId: 77, chatId: "123" });
-  const replay = await direct.handleTextMessage({ text: "again", replyToMessageId: 77, chatId: "123" });
-  const otherChat = await direct.handleTextMessage({ text: "other", replyToMessageId: 77, chatId: "456" });
+  const sent = await direct.handleTextMessage({
+    text: "first",
+    replyToMessageId: 77,
+    chatId: "123",
+  });
+  const replay = await direct.handleTextMessage({
+    text: "again",
+    replyToMessageId: 77,
+    chatId: "123",
+  });
+  const otherChat = await direct.handleTextMessage({
+    text: "other",
+    replyToMessageId: 77,
+    chatId: "456",
+  });
 
   assert.equal(sent.status, "sent_with_enter");
   assert.equal(replay.status, "unmapped");
@@ -305,7 +339,9 @@ test("direct send consumes mappings after uncertain console writes without fallb
     const direct = createTelegramDirectSend({
       isEnabled: () => true,
       getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
-      focusSession: () => { throw new Error("must not focus"); },
+      focusSession: () => {
+        throw new Error("must not focus");
+      },
       deliveryAdapter: {
         requiresFocus: false,
         deliver: async () => ({ status: "failed", delivered: false, errorClass }),
@@ -316,9 +352,21 @@ test("direct send consumes mappings after uncertain console writes without fallb
       osPlatform: "win32",
     });
 
-    direct.registerCompletionNotification({ messageId: 90, chatId: "123", sessionId: "sess-local-1" });
-    const first = await direct.handleTextMessage({ text: "reply", replyToMessageId: 90, chatId: "123" });
-    const replay = await direct.handleTextMessage({ text: "again", replyToMessageId: 90, chatId: "123" });
+    direct.registerCompletionNotification({
+      messageId: 90,
+      chatId: "123",
+      sessionId: "sess-local-1",
+    });
+    const first = await direct.handleTextMessage({
+      text: "reply",
+      replyToMessageId: 90,
+      chatId: "123",
+    });
+    const replay = await direct.handleTextMessage({
+      text: "again",
+      replyToMessageId: 90,
+      chatId: "123",
+    });
 
     assert.equal(first.status, "failed");
     assert.equal(first.deliveryResult.errorClass, errorClass);
@@ -362,7 +410,11 @@ test("direct send falls back to clipboard when the platform paste adapter is uns
     focusSession: () => confirmedFocusResult(),
     deliveryAdapter: createWindowsPasteOnlyDeliveryAdapter({
       osPlatform: "darwin",
-      clipboard: { writeText: () => { throw new Error("must not touch paste clipboard"); } },
+      clipboard: {
+        writeText: () => {
+          throw new Error("must not touch paste clipboard");
+        },
+      },
     }),
     fallbackAdapter: createClipboardFallbackDeliveryAdapter({
       clipboard: {
@@ -444,7 +496,9 @@ test("direct send ignores normal text while the feature flag is disabled", async
   const direct = createTelegramDirectSend({
     isEnabled: () => false,
     getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
   });
 
   direct.registerCompletionNotification({ messageId: 42, sessionId: "sess-local-1" });
@@ -455,7 +509,9 @@ test("direct send asks for a reply target when no completion mapping exists", as
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
   });
 
   const res = await direct.handleTextMessage({ text: "continue", replyToMessageId: 404 });
@@ -467,7 +523,9 @@ test("direct send falls back when the mapped session is no longer live", async (
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
   });
 
   direct.registerCompletionNotification({ messageId: 42, sessionId: "sess-local-1" });
@@ -480,7 +538,9 @@ test("direct send copies fallback when the mapped session is no longer live", as
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     fallbackAdapter: createClipboardFallbackDeliveryAdapter({
       clipboard: { writeText: (value) => writes.push(value) },
     }),
@@ -517,12 +577,17 @@ test("direct send never focuses remote, headless, sleeping, or permission-pendin
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: blocked }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     osPlatform: "win32",
   });
 
   for (const entry of blocked) {
-    direct.registerCompletionNotification({ messageId: entry.id.length + 100, sessionId: entry.id });
+    direct.registerCompletionNotification({
+      messageId: entry.id.length + 100,
+      sessionId: entry.id,
+    });
     const res = await direct.handleTextMessage({
       text: "continue",
       replyToMessageId: entry.id.length + 100,
@@ -532,23 +597,45 @@ test("direct send never focuses remote, headless, sleeping, or permission-pendin
 });
 
 test("known ephemeral Desktop metadata forbids queue and paste even with a stale store/PID", async () => {
-  const entry = codexDesktopEntry({ codexClientEphemeral: true, sourcePid: 731,
-    codexHome: "C:\\synthetic-store", transcriptPath: null });
+  const entry = codexDesktopEntry({
+    codexClientEphemeral: true,
+    sourcePid: 731,
+    codexHome: "C:\\synthetic-store",
+    transcriptPath: null,
+  });
   const copied = [];
   let executions = 0;
-  const queue = createCodexQueueDeliveryAdapter({ osPlatform: "win32", executableCandidates: ["synthetic-codex.exe"],
-    execFile() { executions++; throw new Error("ephemeral thread cannot execute queue"); } });
+  const queue = createCodexQueueDeliveryAdapter({
+    osPlatform: "win32",
+    executableCandidates: ["synthetic-codex.exe"],
+    execFile() {
+      executions++;
+      throw new Error("ephemeral thread cannot execute queue");
+    },
+  });
   assert.equal(queue.canDeliver(entry), false);
-  const direct = createTelegramDirectSend({ isEnabled: () => true, getSessionSnapshot: () => ({ sessions: [entry] }),
-    focusSession: () => { throw new Error("ephemeral delivery cannot focus/paste"); },
-    deliveryAdapter: { deliver: () => { throw new Error("Console injection is forbidden"); } },
+  const direct = createTelegramDirectSend({
+    isEnabled: () => true,
+    getSessionSnapshot: () => ({ sessions: [entry] }),
+    focusSession: () => {
+      throw new Error("ephemeral delivery cannot focus/paste");
+    },
+    deliveryAdapter: {
+      deliver: () => {
+        throw new Error("Console injection is forbidden");
+      },
+    },
     getDeliveryAdapter: () => queue,
-    fallbackAdapter: createClipboardFallbackDeliveryAdapter({ clipboard: { writeText: text => copied.push(text) } }), osPlatform: "win32",
+    fallbackAdapter: createClipboardFallbackDeliveryAdapter({
+      clipboard: { writeText: (text) => copied.push(text) },
+    }),
+    osPlatform: "win32",
   });
   direct.registerCompletionNotification({ messageId: 421, sessionId: entry.id });
   const response = await direct.handleTextMessage({ text: "manual reply", replyToMessageId: 421 });
   assert.equal(response.status, "fallback_copied");
-  assert.equal(executions, 0); assert.deepEqual(copied, ["manual reply"]);
+  assert.equal(executions, 0);
+  assert.deepEqual(copied, ["manual reply"]);
 });
 
 test("direct send keeps Codex Desktop on the clipboard path even with a source pid", async () => {
@@ -578,7 +665,10 @@ test("direct send keeps Codex Desktop on the clipboard path even with a source p
 
   assert.equal(res.status, "fallback_copied");
   assert.equal(res.deliveryResult.status, "fallback_copied");
-  assert.equal(direct._deliveries.get(res.deliveryId).fallbackReason, "codex_desktop_requires_manual_paste");
+  assert.equal(
+    direct._deliveries.get(res.deliveryId).fallbackReason,
+    "codex_desktop_requires_manual_paste"
+  );
   assert.deepEqual(focused, []);
   assert.deepEqual(pasted, []);
   assert.deepEqual(copied, ["continue"]);
@@ -592,7 +682,10 @@ test("direct send keeps Codex Desktop without a pid on the same safe fallback pa
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [entry] }),
-    focusSession: () => { focused += 1; return confirmedFocusResult(); },
+    focusSession: () => {
+      focused += 1;
+      return confirmedFocusResult();
+    },
     fallbackAdapter: createClipboardFallbackDeliveryAdapter({
       clipboard: { writeText: (value) => copied.push(value) },
     }),
@@ -605,7 +698,10 @@ test("direct send keeps Codex Desktop without a pid on the same safe fallback pa
   assert.equal(res.status, "fallback_copied");
   assert.equal(focused, 0);
   assert.deepEqual(copied, ["continue"]);
-  assert.equal(direct._deliveries.get(res.deliveryId).fallbackReason, "codex_desktop_requires_manual_paste");
+  assert.equal(
+    direct._deliveries.get(res.deliveryId).fallbackReason,
+    "codex_desktop_requires_manual_paste"
+  );
 });
 
 test("direct send blocks Desktop identity even when navigation would choose a terminal", async () => {
@@ -637,10 +733,16 @@ test("direct send blocks Desktop identity even when navigation would choose a te
   for (const [index, entry] of cases.entries()) {
     const messageId = 50 + index;
     direct.registerCompletionNotification({ messageId, sessionId: entry.id });
-    const res = await direct.handleTextMessage({ text: `continue-${index}`, replyToMessageId: messageId });
+    const res = await direct.handleTextMessage({
+      text: `continue-${index}`,
+      replyToMessageId: messageId,
+    });
 
     assert.equal(res.status, "fallback_copied");
-    assert.equal(direct._deliveries.get(res.deliveryId).fallbackReason, "codex_desktop_requires_manual_paste");
+    assert.equal(
+      direct._deliveries.get(res.deliveryId).fallbackReason,
+      "codex_desktop_requires_manual_paste"
+    );
   }
 
   assert.deepEqual(focused, []);
@@ -652,7 +754,9 @@ test("direct send rejects sessions with an authoritative interactive pending per
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
     getPendingPermissions: () => [{ sessionId: "sess-local-1", agentId: "claude-code" }],
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     osPlatform: "win32",
   });
 
@@ -763,13 +867,10 @@ test("direct send copies fallback when focus is unconfirmed without calling deli
   const delivery = direct._deliveries.get(res.deliveryId);
   assert.equal(delivery.status, "fallback_copied");
   assert.equal(delivery.errorClass, "focus_unconfirmed");
-  assert.deepEqual(delivery.statusHistory.map((item) => item.status), [
-    "received",
-    "target_resolved",
-    "focus_requested",
-    "focus_unconfirmed",
-    "fallback_copied",
-  ]);
+  assert.deepEqual(
+    delivery.statusHistory.map((item) => item.status),
+    ["received", "target_resolved", "focus_requested", "focus_unconfirmed", "fallback_copied"]
+  );
   assert.match(res.text, /Copied text to this computer's clipboard/);
   assert.doesNotMatch(res.text, /continue/);
 });
@@ -784,7 +885,12 @@ test("direct send calls the delivery adapter only after confirmed focus and reco
     focusSession: () => confirmedFocusResult({ token: "focus-token-3" }),
     deliveryAdapter: async (payload) => {
       calls.push(payload);
-      return { status: "pasted_without_enter", delivered: true, autoEnter: false, clipboardRestored: true };
+      return {
+        status: "pasted_without_enter",
+        delivered: true,
+        autoEnter: false,
+        clipboardRestored: true,
+      };
     },
     osPlatform: "win32",
   });
@@ -814,14 +920,17 @@ test("direct send calls the delivery adapter only after confirmed focus and reco
   assert.equal(delivery.agentId, "claude-code");
   assert.equal(delivery.focusResult.confirmed, true);
   assert.equal(delivery.deliveryResult.status, "pasted_without_enter");
-  assert.deepEqual(delivery.statusHistory.map((item) => item.status), [
-    "received",
-    "target_resolved",
-    "focus_requested",
-    "focus_confirmed",
-    "delivery_attempted",
-    "pasted_without_enter",
-  ]);
+  assert.deepEqual(
+    delivery.statusHistory.map((item) => item.status),
+    [
+      "received",
+      "target_resolved",
+      "focus_requested",
+      "focus_confirmed",
+      "delivery_attempted",
+      "pasted_without_enter",
+    ]
+  );
   assert.doesNotMatch(res.text, /continue/);
   assert.match(res.text, /previous clipboard text was restored/);
   assert.doesNotMatch(res.text, /still on this computer's clipboard/);
@@ -886,15 +995,18 @@ test("direct send copies fallback after delivery adapter failure without logging
   const delivery = direct._deliveries.get(res.deliveryId);
   assert.equal(delivery.status, "fallback_copied");
   assert.equal(delivery.fallbackReason, "paste_shortcut_failed");
-  assert.deepEqual(delivery.statusHistory.map((item) => item.status), [
-    "received",
-    "target_resolved",
-    "focus_requested",
-    "focus_confirmed",
-    "delivery_attempted",
-    "failed",
-    "fallback_copied",
-  ]);
+  assert.deepEqual(
+    delivery.statusHistory.map((item) => item.status),
+    [
+      "received",
+      "target_resolved",
+      "focus_requested",
+      "focus_confirmed",
+      "delivery_attempted",
+      "failed",
+      "fallback_copied",
+    ]
+  );
   assert.match(res.text, /Copied text to this computer's clipboard/);
   assert.doesNotMatch(res.text, /secret prompt/);
   const serializedLogs = JSON.stringify(logs);
@@ -930,7 +1042,11 @@ test("clipboard fallback adapter copies text and reports clipboard failures", as
   assert.equal(unavailable.errorClass, "clipboard_unavailable");
 
   const writeFailed = await createClipboardFallbackDeliveryAdapter({
-    clipboard: { writeText: () => { throw new Error("denied"); } },
+    clipboard: {
+      writeText: () => {
+        throw new Error("denied");
+      },
+    },
   }).copy({ promptText: "x" });
   assert.equal(writeFailed.status, "failed");
   assert.equal(writeFailed.errorClass, "clipboard_write_failed");
@@ -963,7 +1079,9 @@ test("Windows paste-only adapter writes clipboard, waits before Ctrl+V, preserve
       execCalls.push({ cmd, args, opts });
       cb(null, "", "");
     },
-    delay: async (ms) => { delays.push(ms); },
+    delay: async (ms) => {
+      delays.push(ms);
+    },
     readyDelayMs: 25,
   });
 
@@ -1001,7 +1119,9 @@ test("Windows paste-only adapter can restore clipboard on success when explicitl
       },
     },
     execFile: (cmd, args, opts, cb) => cb(null, "", ""),
-    delay: async (ms) => { delays.push(ms); },
+    delay: async (ms) => {
+      delays.push(ms);
+    },
     readyDelayMs: 10,
     restoreDelayMs: 25,
     restoreClipboardOnSuccess: true,
@@ -1028,7 +1148,9 @@ test("Windows paste-only adapter waits longer for editor-hosted terminals", asyn
       writeText: () => {},
     },
     execFile: (cmd, args, opts, cb) => cb(null, "", ""),
-    delay: async (ms) => { delays.push(ms); },
+    delay: async (ms) => {
+      delays.push(ms);
+    },
     readyDelayMs: 25,
   });
 
@@ -1051,7 +1173,9 @@ test("Windows paste-only adapter pastes into Orca only after an exact pane match
       writeText: () => {},
     },
     execFile: (cmd, args, opts, cb) => cb(null, "", ""),
-    delay: async (ms) => { delays.push(ms); },
+    delay: async (ms) => {
+      delays.push(ms);
+    },
     readyDelayMs: 25,
   });
 
@@ -1092,7 +1216,10 @@ test("Windows paste-only adapter refuses to paste when the Orca pane is unconfir
         readText: () => "previous",
         writeText: (value) => writes.push(value),
       },
-      execFile: (cmd, args, opts, cb) => { execCalls.push(args); cb(null, "", ""); },
+      execFile: (cmd, args, opts, cb) => {
+        execCalls.push(args);
+        cb(null, "", "");
+      },
       delay: async () => {},
       readyDelayMs: 25,
     });
@@ -1140,16 +1267,22 @@ test("direct send preserves editor metadata from real session snapshots for past
   const deliveredEntries = [];
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
-    getSessionSnapshot: () => buildSessionSnapshot(new Map([
-      ["sess-local-1", {
-        agentId: "claude-code",
-        state: "idle",
-        updatedAt: 1000,
-        sourcePid: 1234,
-        editor: "code",
-        recentEvents: [{ event: "Stop", at: 1000 }],
-      }],
-    ])),
+    getSessionSnapshot: () =>
+      buildSessionSnapshot(
+        new Map([
+          [
+            "sess-local-1",
+            {
+              agentId: "claude-code",
+              state: "idle",
+              updatedAt: 1000,
+              sourcePid: 1234,
+              editor: "code",
+              recentEvents: [{ event: "Stop", at: 1000 }],
+            },
+          ],
+        ])
+      ),
     focusSession: () => confirmedFocusResult(),
     deliveryAdapter: {
       deliver: async (payload) => {
@@ -1181,24 +1314,33 @@ test("direct send gates the Orca paste using a real session snapshot", async () 
       writeText: () => {},
     },
     execFile: (cmd, args, opts, cb) => cb(null, "", ""),
-    delay: async (ms) => { delays.push(ms); },
+    delay: async (ms) => {
+      delays.push(ms);
+    },
     readyDelayMs: 25,
   });
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
-    getSessionSnapshot: () => buildSessionSnapshot(new Map([
-      ["sess-local-1", {
-        agentId: "claude-code",
-        state: "idle",
-        updatedAt: 1000,
-        sourcePid: 1234,
-        orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
-        recentEvents: [{ event: "Stop", at: 1000 }],
-      }],
-    ])),
-    focusSession: () => confirmedFocusResult({
-      orcaPane: { ok: true, match: "exact", reason: "orca-pane-switched" },
-    }),
+    getSessionSnapshot: () =>
+      buildSessionSnapshot(
+        new Map([
+          [
+            "sess-local-1",
+            {
+              agentId: "claude-code",
+              state: "idle",
+              updatedAt: 1000,
+              sourcePid: 1234,
+              orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+              recentEvents: [{ event: "Stop", at: 1000 }],
+            },
+          ],
+        ])
+      ),
+    focusSession: () =>
+      confirmedFocusResult({
+        orcaPane: { ok: true, match: "exact", reason: "orca-pane-switched" },
+      }),
     deliveryAdapter: adapter,
     osPlatform: "win32",
   });
@@ -1215,25 +1357,35 @@ test("direct send falls back to the clipboard when the Orca pane is unconfirmed"
   const execCalls = [];
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
-    getSessionSnapshot: () => buildSessionSnapshot(new Map([
-      ["sess-local-1", {
-        agentId: "claude-code",
-        state: "idle",
-        updatedAt: 1000,
-        sourcePid: 1234,
-        orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
-        recentEvents: [{ event: "Stop", at: 1000 }],
-      }],
-    ])),
+    getSessionSnapshot: () =>
+      buildSessionSnapshot(
+        new Map([
+          [
+            "sess-local-1",
+            {
+              agentId: "claude-code",
+              state: "idle",
+              updatedAt: 1000,
+              sourcePid: 1234,
+              orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+              recentEvents: [{ event: "Stop", at: 1000 }],
+            },
+          ],
+        ])
+      ),
     // The window came forward, so the focus itself is genuinely confirmed; only the
     // pane switch is not.
-    focusSession: () => confirmedFocusResult({
-      orcaPane: { ok: false, match: null, reason: "orca-cli-timeout" },
-    }),
+    focusSession: () =>
+      confirmedFocusResult({
+        orcaPane: { ok: false, match: null, reason: "orca-cli-timeout" },
+      }),
     deliveryAdapter: createWindowsPasteOnlyDeliveryAdapter({
       osPlatform: "win32",
       clipboard: { readText: () => "previous", writeText: () => {} },
-      execFile: (cmd, args, opts, cb) => { execCalls.push(args); cb(null, "", ""); },
+      execFile: (cmd, args, opts, cb) => {
+        execCalls.push(args);
+        cb(null, "", "");
+      },
       delay: async () => {},
     }),
     fallbackAdapter: createClipboardFallbackDeliveryAdapter({
@@ -1261,19 +1413,26 @@ test("the focus gate carries the Orca pane outcome through to the adapter", asyn
   const seen = [];
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
-    getSessionSnapshot: () => buildSessionSnapshot(new Map([
-      ["sess-local-1", {
-        agentId: "claude-code",
-        state: "idle",
-        updatedAt: 1000,
-        sourcePid: 1234,
-        orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
-        recentEvents: [{ event: "Stop", at: 1000 }],
-      }],
-    ])),
-    focusSession: () => confirmedFocusResult({
-      orcaPane: { ok: true, match: "exact", reason: "orca-pane-switched" },
-    }),
+    getSessionSnapshot: () =>
+      buildSessionSnapshot(
+        new Map([
+          [
+            "sess-local-1",
+            {
+              agentId: "claude-code",
+              state: "idle",
+              updatedAt: 1000,
+              sourcePid: 1234,
+              orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+              recentEvents: [{ event: "Stop", at: 1000 }],
+            },
+          ],
+        ])
+      ),
+    focusSession: () =>
+      confirmedFocusResult({
+        orcaPane: { ok: true, match: "exact", reason: "orca-pane-switched" },
+      }),
     deliveryAdapter: {
       deliver: async (payload) => {
         seen.push(payload.focusResult);
@@ -1421,7 +1580,9 @@ test("Windows paste-only adapter does not send keys when clipboard write fails",
     osPlatform: "win32",
     clipboard: {
       readText: () => "previous",
-      writeText: () => { throw new Error("clipboard denied"); },
+      writeText: () => {
+        throw new Error("clipboard denied");
+      },
     },
     execFile: (cmd, args, opts, cb) => {
       execCalls.push({ cmd, args, opts });
@@ -1483,7 +1644,9 @@ test("direct send expires notification mappings", async () => {
     now: () => ts,
     mappingTtlMs: 10,
     getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
   });
 
   direct.registerCompletionNotification({ messageId: 42, sessionId: "sess-local-1" });
@@ -1506,16 +1669,23 @@ test("direct send reports a completion mapping as replyable only until it expire
   });
 
   const context = direct.createCompletionNotificationContext(target);
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 43,
-    sessionId: target.id,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 43,
+      sessionId: target.id,
+      notificationContext: context,
+    }),
+    true
+  );
   assert.equal(direct.hasReplyableCompletionMapping(target.id, target), true);
-  assert.equal(direct.hasReplyableCompletionMapping(target.id, {
-    ...target,
-    agentPid: 9876,
-  }), false, "a reused session identity must not be retained by an older mapping");
+  assert.equal(
+    direct.hasReplyableCompletionMapping(target.id, {
+      ...target,
+      agentPid: 9876,
+    }),
+    false,
+    "a reused session identity must not be retained by an older mapping"
+  );
 
   ts += 11;
   assert.equal(direct.hasReplyableCompletionMapping(target.id, target), false);
@@ -1537,21 +1707,30 @@ test("direct send derives the Codex store when checking a raw retained session",
   });
   const context = direct.createCompletionNotificationContext(target);
 
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 431,
-    sessionId: target.id,
-    notificationContext: context,
-  }), true);
-  assert.equal(direct.hasReplyableCompletionMapping(target.id, {
-    ...target,
-    codexHome: undefined,
-    transcriptPath: `${codexHome}\\sessions\\2026\\09\\15\\rollout.jsonl`,
-  }), true);
-  assert.equal(direct.hasReplyableCompletionMapping(target.id, {
-    ...target,
-    codexHome: undefined,
-    transcriptPath: "C:\\Users\\tester\\.codex-other\\sessions\\2026\\09\\15\\rollout.jsonl",
-  }), false);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 431,
+      sessionId: target.id,
+      notificationContext: context,
+    }),
+    true
+  );
+  assert.equal(
+    direct.hasReplyableCompletionMapping(target.id, {
+      ...target,
+      codexHome: undefined,
+      transcriptPath: `${codexHome}\\sessions\\2026\\09\\15\\rollout.jsonl`,
+    }),
+    true
+  );
+  assert.equal(
+    direct.hasReplyableCompletionMapping(target.id, {
+      ...target,
+      codexHome: undefined,
+      transcriptPath: "C:\\Users\\tester\\.codex-other\\sessions\\2026\\09\\15\\rollout.jsonl",
+    }),
+    false
+  );
 });
 
 test("direct send stops reporting completion mappings after their native route changes", () => {
@@ -1563,12 +1742,15 @@ test("direct send stops reporting completion mappings after their native route c
   });
   const context = direct.createCompletionNotificationContext(target);
 
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 44,
-    chatId: "123",
-    sessionId: target.id,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 44,
+      chatId: "123",
+      sessionId: target.id,
+      notificationContext: context,
+    }),
+    true
+  );
   assert.equal(direct.hasReplyableCompletionMapping(target.id, target), true);
 
   routeGeneration = 32;
@@ -1586,7 +1768,9 @@ test("direct send keeps a mapping and copies fallback while the Console helper i
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [localTerminalEntry()] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     deliveryAdapter: {
       requiresFocus: false,
       deliver: async () => {
@@ -1602,14 +1786,26 @@ test("direct send keeps a mapping and copies fallback while the Console helper i
     osPlatform: "win32",
   });
 
-  direct.registerCompletionNotification({ messageId: 91, chatId: "123", sessionId: "sess-local-1" });
-  const quarantined = await direct.handleTextMessage({ text: "reply", replyToMessageId: 91, chatId: "123" });
-  const retried = await direct.handleTextMessage({ text: "reply", replyToMessageId: 91, chatId: "123" });
+  direct.registerCompletionNotification({
+    messageId: 91,
+    chatId: "123",
+    sessionId: "sess-local-1",
+  });
+  const quarantined = await direct.handleTextMessage({
+    text: "reply",
+    replyToMessageId: 91,
+    chatId: "123",
+  });
+  const retried = await direct.handleTextMessage({
+    text: "reply",
+    replyToMessageId: 91,
+    chatId: "123",
+  });
 
   assert.equal(quarantined.status, "fallback_copied");
   assert.equal(
     direct._deliveries.get(quarantined.deliveryId).fallbackReason,
-    "console_input_helper_quarantined",
+    "console_input_helper_quarantined"
   );
   assert.equal(retried.status, "sent_with_enter");
   assert.deepEqual(fallbackWrites, ["reply"]);
@@ -1623,7 +1819,9 @@ test("direct send preserves oversized replies and copies them without Console su
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [target] }),
-    focusSession: () => { throw new Error("oversized reply must not focus"); },
+    focusSession: () => {
+      throw new Error("oversized reply must not focus");
+    },
     deliveryAdapter: {
       requiresFocus: false,
       deliver: async () => {
@@ -1654,7 +1852,11 @@ test("direct send preserves oversized replies and copies them without Console su
   assert.equal(deliveryCount, 0);
   assert.deepEqual(copied, [reply]);
   assert.equal(direct._deliveries.get(result.deliveryId).fallbackReason, "reply_too_long");
-  assert.equal(direct._mappings.size, 1, "manual clipboard fallback keeps the reply target reusable");
+  assert.equal(
+    direct._mappings.size,
+    1,
+    "manual clipboard fallback keeps the reply target reusable"
+  );
 });
 
 test("the delivery ack names the display tag, not the key envelope or raw prefix", () => {
@@ -1664,11 +1866,16 @@ test("the delivery ack names the display tag, not the key envelope or raw prefix
 
   function ackFor(rawSessionId, overrides = {}) {
     const identity = resolveSessionIdentity(rawSessionId, "local");
-    return formatDeliveryAck("sent_with_enter", {
-      id: identity.sessionId,
-      rawSessionId: identity.rawSessionId,
-      ...overrides,
-    }, null, t);
+    return formatDeliveryAck(
+      "sent_with_enter",
+      {
+        id: identity.sessionId,
+        rawSessionId: identity.rawSessionId,
+        ...overrides,
+      },
+      null,
+      t
+    );
   }
 
   const a = ackFor("11111111-2222-3333-4444-555555555555");
@@ -1752,7 +1959,9 @@ test("direct send uses a focusless terminal-channel adapter and passes peer sess
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [target, peer] }),
-    focusSession: () => { throw new Error("focus must not run for terminal-channel delivery"); },
+    focusSession: () => {
+      throw new Error("focus must not run for terminal-channel delivery");
+    },
     deliveryAdapter: {
       requiresFocus: false,
       deliver: async (payload) => {
@@ -1784,13 +1993,10 @@ test("direct send uses a focusless terminal-channel adapter and passes peer sess
   assert.equal(deliveries.length, 1);
   assert.equal(deliveries[0].entry.agentPid, 2111);
   assert.deepEqual(deliveries[0].otherSessionAgentPids, [2222]);
-  assert.deepEqual(direct._deliveries.get(result.deliveryId).statusHistory.map((item) => item.status), [
-    "received",
-    "target_resolved",
-    "target_revalidated",
-    "delivery_attempted",
-    "sent_with_enter",
-  ]);
+  assert.deepEqual(
+    direct._deliveries.get(result.deliveryId).statusHistory.map((item) => item.status),
+    ["received", "target_resolved", "target_revalidated", "delivery_attempted", "sent_with_enter"]
+  );
 });
 
 test("direct send rechecks its feature gate before Console input and does not fall back", async () => {
@@ -1845,7 +2051,9 @@ test("direct send drops a queued reply whose original poll signal was aborted", 
   let deliveryCount = 0;
   let releaseFirst;
   let firstStarted;
-  const started = new Promise((resolve) => { firstStarted = resolve; });
+  const started = new Promise((resolve) => {
+    firstStarted = resolve;
+  });
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [target] }),
@@ -1855,7 +2063,9 @@ test("direct send drops a queued reply whose original poll signal was aborted", 
         deliveryCount += 1;
         if (deliveryCount === 1) {
           firstStarted();
-          await new Promise((resolve) => { releaseFirst = resolve; });
+          await new Promise((resolve) => {
+            releaseFirst = resolve;
+          });
         }
         return { status: "focus_only", delivered: false };
       },
@@ -1900,10 +2110,18 @@ test("direct send rejects an aborted signal at focus and Console validation with
         return { status: "sent_with_enter", delivered: true };
       },
     },
-    fallbackAdapter: { copy: async () => { fallbackCount += 1; } },
+    fallbackAdapter: {
+      copy: async () => {
+        fallbackCount += 1;
+      },
+    },
     osPlatform: "win32",
   });
-  focusDirect.registerCompletionNotification({ messageId: 954, chatId: "123", sessionId: target.id });
+  focusDirect.registerCompletionNotification({
+    messageId: 954,
+    chatId: "123",
+    sessionId: target.id,
+  });
   const focused = await focusDirect.handleTextMessage({
     text: "stale focus",
     replyToMessageId: 954,
@@ -1926,10 +2144,18 @@ test("direct send rejects an aborted signal at focus and Console validation with
         return { status: "failed", delivered: false, errorClass: validation.errorClass };
       },
     },
-    fallbackAdapter: { copy: async () => { fallbackCount += 1; } },
+    fallbackAdapter: {
+      copy: async () => {
+        fallbackCount += 1;
+      },
+    },
     osPlatform: "win32",
   });
-  inputDirect.registerCompletionNotification({ messageId: 955, chatId: "123", sessionId: target.id });
+  inputDirect.registerCompletionNotification({
+    messageId: 955,
+    chatId: "123",
+    sessionId: target.id,
+  });
   const validated = await inputDirect.handleTextMessage({
     text: "stale input",
     replyToMessageId: 955,
@@ -1950,23 +2176,29 @@ test("direct send invalidates old notification routes and accepts the new genera
   assert.equal(
     direct.isCompletionNotificationRouteCurrent(oldContext),
     false,
-    "recipient and token invalidation must suppress a queued completion notification",
+    "recipient and token invalidation must suppress a queued completion notification"
   );
   assert.equal(direct.isCompletionNotificationContextCurrent(oldContext), false);
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 960,
-    chatId: "123",
-    sessionId: "sess-route",
-    notificationContext: oldContext,
-  }), false);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 960,
+      chatId: "123",
+      sessionId: "sess-route",
+      notificationContext: oldContext,
+    }),
+    false
+  );
 
   const currentContext = direct.createCompletionNotificationContext({ id: "sess-route" });
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 961,
-    chatId: "123",
-    sessionId: "sess-route",
-    notificationContext: currentContext,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 961,
+      chatId: "123",
+      sessionId: "sess-route",
+      notificationContext: currentContext,
+    }),
+    true
+  );
   assert.equal(direct._mappings.size, 1);
 });
 
@@ -1978,12 +2210,15 @@ test("direct send mapping-only invalidation keeps the notification route current
 
   assert.equal(direct.isCompletionNotificationRouteCurrent(context), true);
   assert.equal(direct.isCompletionNotificationContextCurrent(context), false);
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9601,
-    chatId: "123",
-    sessionId: "sess-toggle",
-    notificationContext: context,
-  }), false);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9601,
+      chatId: "123",
+      sessionId: "sess-toggle",
+      notificationContext: context,
+    }),
+    false
+  );
 });
 
 test("direct send binds completion contexts to the active native polling route", () => {
@@ -1991,7 +2226,7 @@ test("direct send binds completion contexts to the active native polling route",
   let polling = true;
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
-    getRouteGeneration: () => polling ? generation : null,
+    getRouteGeneration: () => (polling ? generation : null),
   });
 
   const context = direct.createCompletionNotificationContext({ id: "sess-native-route" });
@@ -2005,12 +2240,15 @@ test("direct send binds completion contexts to the active native polling route",
   assert.equal(direct.isCompletionNotificationRouteCurrent(context), false);
   assert.equal(direct.isCompletionNotificationRouteCurrent(stoppedContext), false);
   assert.equal(direct.isCompletionNotificationContextCurrent(context), false);
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9611,
-    chatId: "123",
-    sessionId: "sess-native-route",
-    notificationContext: context,
-  }), false);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9611,
+      chatId: "123",
+      sessionId: "sess-native-route",
+      notificationContext: context,
+    }),
+    false
+  );
 
   polling = true;
   generation = 12;
@@ -2023,22 +2261,28 @@ test("direct send rejects context-free mappings when a native route is bound", (
     getRouteGeneration: () => 12,
   });
 
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 96115,
-    chatId: "123",
-    sessionId: "sess-context-required",
-  }), false);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 96115,
+      chatId: "123",
+      sessionId: "sess-context-required",
+    }),
+    false
+  );
 
   const incompleteContext = direct.createCompletionNotificationContext({
     id: "sess-context-required",
   });
   delete incompleteContext.routeGeneration;
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 96116,
-    chatId: "123",
-    sessionId: "sess-context-required",
-    notificationContext: incompleteContext,
-  }), false);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 96116,
+      chatId: "123",
+      sessionId: "sess-context-required",
+      notificationContext: incompleteContext,
+    }),
+    false
+  );
   assert.equal(direct._mappings.size, 0);
 });
 
@@ -2049,17 +2293,22 @@ test("direct send does not reuse a completion mapping after native polling resta
     isEnabled: () => true,
     getRouteGeneration: () => routeGeneration,
     getSessionSnapshot: () => ({ sessions: [target] }),
-    focusSession: () => { throw new Error("stale mapping must not focus"); },
+    focusSession: () => {
+      throw new Error("stale mapping must not focus");
+    },
     osPlatform: "win32",
   });
 
   const context = direct.createCompletionNotificationContext({ id: target.id });
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9612,
-    chatId: "123",
-    sessionId: target.id,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9612,
+      chatId: "123",
+      sessionId: target.id,
+      notificationContext: context,
+    }),
+    true
+  );
 
   // The native runner increments its route generation on every stop/start,
   // even when the bot token and recipient remain unchanged.
@@ -2095,13 +2344,16 @@ test("direct send captures the terminal and Codex store identity when completion
   // a new agent process. Registration must retain the identity from the
   // completion snapshot, rather than the later callback arguments.
   current = { ...original, agentPid: 3222, codexHome: "D:\\reused-codex" };
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9613,
-    chatId: "123",
-    sessionId: original.id,
-    agentPid: current.agentPid,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9613,
+      chatId: "123",
+      sessionId: original.id,
+      agentPid: current.agentPid,
+      notificationContext: context,
+    }),
+    true
+  );
   const mapping = direct._mappings.values().next().value;
   assert.equal(mapping.agentPid, 2111);
   assert.equal(mapping.codexHome, "C:\\Users\\tester\\.codex");
@@ -2139,13 +2391,16 @@ test("direct send falls back when Console input lacks a PID captured at notifica
 
   const context = direct.createCompletionNotificationContext({ id: original.id });
   current = { ...original, agentPid: 3222 };
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9614,
-    chatId: "123",
-    sessionId: original.id,
-    agentPid: current.agentPid,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9614,
+      chatId: "123",
+      sessionId: original.id,
+      agentPid: current.agentPid,
+      notificationContext: context,
+    }),
+    true
+  );
 
   const result = await direct.handleTextMessage({
     text: "copy instead of targeting the later process",
@@ -2203,7 +2458,9 @@ test("direct send suppresses a success returned after adapter route invalidation
   const target = localTerminalEntry({ id: "sess-route-return-race", agentPid: 2111 });
   let releaseDelivery;
   let deliveryStarted;
-  const started = new Promise((resolve) => { deliveryStarted = resolve; });
+  const started = new Promise((resolve) => {
+    deliveryStarted = resolve;
+  });
   let direct;
   direct = createTelegramDirectSend({
     isEnabled: () => true,
@@ -2213,7 +2470,9 @@ test("direct send suppresses a success returned after adapter route invalidation
       deliver: async (payload) => {
         assert.equal(payload.validateBeforeInput().ok, true);
         deliveryStarted();
-        await new Promise((resolve) => { releaseDelivery = resolve; });
+        await new Promise((resolve) => {
+          releaseDelivery = resolve;
+        });
         return { status: "sent_with_enter", delivered: true, autoEnter: true };
       },
     },
@@ -2224,12 +2483,15 @@ test("direct send suppresses a success returned after adapter route invalidation
   });
 
   const context = direct.createCompletionNotificationContext({ id: target.id });
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9621,
-    chatId: "123",
-    sessionId: target.id,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9621,
+      chatId: "123",
+      sessionId: target.id,
+      notificationContext: context,
+    }),
+    true
+  );
 
   const delivery = direct.handleTextMessage({
     text: "continue",
@@ -2253,14 +2515,18 @@ test("direct send suppresses a success returned after adapter route invalidation
 test("direct send does not report a stale asynchronous fallback as copied", async () => {
   let releaseFallback;
   let fallbackStarted;
-  const started = new Promise((resolve) => { fallbackStarted = resolve; });
+  const started = new Promise((resolve) => {
+    fallbackStarted = resolve;
+  });
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [] }),
     fallbackAdapter: {
       copy: async () => {
         fallbackStarted();
-        return new Promise((resolve) => { releaseFallback = resolve; });
+        return new Promise((resolve) => {
+          releaseFallback = resolve;
+        });
       },
     },
     osPlatform: "win32",
@@ -2294,7 +2560,9 @@ test("direct send does not report a stale asynchronous fallback as copied", asyn
 test("direct send marks an aborted asynchronous fallback as cancelled", async () => {
   let releaseFallback;
   let fallbackStarted;
-  const started = new Promise((resolve) => { fallbackStarted = resolve; });
+  const started = new Promise((resolve) => {
+    fallbackStarted = resolve;
+  });
   const controller = new AbortController();
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
@@ -2302,7 +2570,9 @@ test("direct send marks an aborted asynchronous fallback as cancelled", async ()
     fallbackAdapter: {
       copy: async () => {
         fallbackStarted();
-        return new Promise((resolve) => { releaseFallback = resolve; });
+        return new Promise((resolve) => {
+          releaseFallback = resolve;
+        });
       },
     },
     osPlatform: "win32",
@@ -2359,8 +2629,16 @@ test("direct send retires every older notification for a submitted session", asy
     notificationContext: secondContext,
   });
 
-  const sent = await direct.handleTextMessage({ text: "first", replyToMessageId: 963, chatId: "123" });
-  const replay = await direct.handleTextMessage({ text: "second", replyToMessageId: 964, chatId: "123" });
+  const sent = await direct.handleTextMessage({
+    text: "first",
+    replyToMessageId: 963,
+    chatId: "123",
+  });
+  const replay = await direct.handleTextMessage({
+    text: "second",
+    replyToMessageId: 964,
+    chatId: "123",
+  });
   const delayedRegistered = direct.registerCompletionNotification({
     messageId: 965,
     chatId: "123",
@@ -2386,7 +2664,9 @@ test("direct send preserves a completion created after Console input before its 
   let deliveryCount = 0;
   let signalInputWritten;
   let releaseFirstDelivery;
-  const inputWritten = new Promise((resolve) => { signalInputWritten = resolve; });
+  const inputWritten = new Promise((resolve) => {
+    signalInputWritten = resolve;
+  });
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [target] }),
@@ -2398,7 +2678,9 @@ test("direct send preserves a completion created after Console input before its 
         assert.equal(validation.ok, true);
         if (deliveryCount === 1) {
           signalInputWritten();
-          await new Promise((resolve) => { releaseFirstDelivery = resolve; });
+          await new Promise((resolve) => {
+            releaseFirstDelivery = resolve;
+          });
         }
         return { status: "sent_with_enter", delivered: true, autoEnter: true };
       },
@@ -2422,12 +2704,15 @@ test("direct send preserves a completion created after Console input before its 
   await inputWritten;
 
   const freshContext = direct.createCompletionNotificationContext({ id: target.id });
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 970,
-    chatId: "123",
-    sessionId: target.id,
-    notificationContext: freshContext,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 970,
+      chatId: "123",
+      sessionId: target.id,
+      notificationContext: freshContext,
+    }),
+    true
+  );
 
   releaseFirstDelivery();
   assert.equal((await firstDelivery).status, "sent_with_enter");
@@ -2512,7 +2797,9 @@ test("direct send rejects a reused session id when the notification terminal cha
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [current] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     deliveryAdapter: {
       requiresFocus: false,
       deliver: async (payload) => deliveries.push(payload),
@@ -2537,7 +2824,9 @@ test("direct send rejects a reused session when only the agent process changed",
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [current] }),
-    focusSession: () => { throw new Error("must not focus"); },
+    focusSession: () => {
+      throw new Error("must not focus");
+    },
     deliveryAdapter: {
       requiresFocus: false,
       deliver: async (payload) => deliveries.push(payload),
@@ -2627,43 +2916,79 @@ test("direct send rejects a reused session when mapped UI identity changes", asy
 test("direct send uses the real queue admission guard for a Desktop sidechat without transcript/store", async () => {
   const entry = codexDesktopEntry({
     rawSessionId: "codex:019e115a-4df2-7ed0-b90e-8e6345aca777",
-    codexOriginator: "Codex Desktop", transcriptPath: null, codexHome: null,
-    sourcePid: 14220, agentPid: 14220,
+    codexOriginator: "Codex Desktop",
+    transcriptPath: null,
+    codexHome: null,
+    sourcePid: 14220,
+    agentPid: 14220,
   });
   let execCalls = 0;
   let consoleCalls = 0;
   let adapterSelections = 0;
   const copied = [];
   const queueAdapter = createCodexQueueDeliveryAdapter({
-    osPlatform: "win32", executable: "synthetic-codex.exe", executableCandidates: ["synthetic-codex.exe"],
+    osPlatform: "win32",
+    executable: "synthetic-codex.exe",
+    executableCandidates: ["synthetic-codex.exe"],
     env: { CODEX_HOME: "C:\\synthetic\\ambient-store" },
-    execFile() { execCalls++; throw new Error("a no-transcript sidechat must not execute queue"); },
+    execFile() {
+      execCalls++;
+      throw new Error("a no-transcript sidechat must not execute queue");
+    },
   });
   assert.equal(queueAdapter.canDeliver(entry), false);
   const direct = createTelegramDirectSend({
     isEnabled: () => true,
     getSessionSnapshot: () => ({ sessions: [entry] }),
-    focusSession: () => { throw new Error("queue selection cannot authorize focus/input"); },
-    deliveryAdapter: { deliver: async () => { consoleCalls++; throw new Error("must not inject into the shared app-server Console"); } },
+    focusSession: () => {
+      throw new Error("queue selection cannot authorize focus/input");
+    },
+    deliveryAdapter: {
+      deliver: async () => {
+        consoleCalls++;
+        throw new Error("must not inject into the shared app-server Console");
+      },
+    },
     getDeliveryAdapter: ({ entry: selected }) => {
       assert.equal(selected.codexOriginator, "Codex Desktop");
       adapterSelections++;
       return queueAdapter;
     },
-    fallbackAdapter: createClipboardFallbackDeliveryAdapter({ clipboard: { writeText: text => copied.push(text) } }),
+    fallbackAdapter: createClipboardFallbackDeliveryAdapter({
+      clipboard: { writeText: (text) => copied.push(text) },
+    }),
     osPlatform: "win32",
   });
   const context = direct.createCompletionNotificationContext(entry);
   assert.equal(context.identity.codexHome, null);
-  assert.equal(direct.registerCompletionNotification({ messageId: 9970, chatId: "123", sessionId: entry.id, notificationContext: context }), true);
-  const result = await direct.handleTextMessage({ text: "review this reply manually", replyToMessageId: 9970, chatId: "123" });
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9970,
+      chatId: "123",
+      sessionId: entry.id,
+      notificationContext: context,
+    }),
+    true
+  );
+  const result = await direct.handleTextMessage({
+    text: "review this reply manually",
+    replyToMessageId: 9970,
+    chatId: "123",
+  });
   assert.equal(result.status, "fallback_copied");
   assert.equal(result.deliveryResult.autoEnter, false);
   assert.equal(execCalls, 0);
   assert.equal(consoleCalls, 0);
-  assert.ok(adapterSelections > 0, "the real Codex adapter must be selected, then refuse admission");
+  assert.ok(
+    adapterSelections > 0,
+    "the real Codex adapter must be selected, then refuse admission"
+  );
   assert.deepEqual(copied, ["review this reply manually"]);
-  assert.equal(entry.codexHome, null, "the ambient environment store must not be promoted into session provenance");
+  assert.equal(
+    entry.codexHome,
+    null,
+    "the ambient environment store must not be promoted into session provenance"
+  );
 });
 
 test("direct send routes known Codex Desktop and CLI replies through the focusless queue", async () => {
@@ -2693,7 +3018,8 @@ test("direct send routes known Codex Desktop and CLI replies through the focusle
       requiresFocusableTarget: false,
       requiresMappedAgentPid: false,
       requiresPidDisambiguation: false,
-      canDeliver: (entry) => entry && ["codex_work_desktop", "codex-tui"].includes(entry.codexOriginator),
+      canDeliver: (entry) =>
+        entry && ["codex_work_desktop", "codex-tui"].includes(entry.codexOriginator),
       deliver: async (payload) => {
         delivered.push({ sessionId: payload.sessionId, promptText: payload.promptText });
         return { status: "queued", delivered: true, autoEnter: true };
@@ -2707,18 +3033,22 @@ test("direct send routes known Codex Desktop and CLI replies through the focusle
         return confirmedFocusResult();
       },
       deliveryAdapter: consoleAdapter,
-      getDeliveryAdapter: ({ entry }) => entry.agentId === "codex" ? queueAdapter : consoleAdapter,
+      getDeliveryAdapter: ({ entry }) =>
+        entry.agentId === "codex" ? queueAdapter : consoleAdapter,
       osPlatform: "win32",
     });
 
-    assert.equal(direct.registerCompletionNotification({
-      messageId,
-      sessionId: session.id,
-      agentId: session.agentId,
-      sourcePid: session.sourcePid,
-      agentPid: session.agentPid,
-      codexOriginator: session.codexOriginator,
-    }), true);
+    assert.equal(
+      direct.registerCompletionNotification({
+        messageId,
+        sessionId: session.id,
+        agentId: session.agentId,
+        sourcePid: session.sourcePid,
+        agentPid: session.agentPid,
+        codexOriginator: session.codexOriginator,
+      }),
+      true
+    );
     const result = await direct.handleTextMessage({
       text: "Please continue from Telegram",
       replyToMessageId: messageId,
@@ -2728,10 +3058,12 @@ test("direct send routes known Codex Desktop and CLI replies through the focusle
     assert.equal(result.deliveryResult.status, "queued", codexOriginator);
     assert.match(result.text, /Codex session/);
     assert.deepEqual(focused, []);
-    assert.deepEqual(delivered, [{
-      sessionId: session.id,
-      promptText: "Please continue from Telegram",
-    }]);
+    assert.deepEqual(delivered, [
+      {
+        sessionId: session.id,
+        promptText: "Please continue from Telegram",
+      },
+    ]);
   }
 });
 
@@ -2839,13 +3171,19 @@ test("direct send does not apply Console PID ambiguity to Codex Desktop queue se
     deliveryAdapter: queueAdapter,
     osPlatform: "win32",
   });
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9972,
-    sessionId: target.id,
-    agentId: target.agentId,
-    agentPid: target.agentPid,
-  }), true);
-  const result = await direct.handleTextMessage({ text: "same app-server", replyToMessageId: 9972 });
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9972,
+      sessionId: target.id,
+      agentId: target.agentId,
+      agentPid: target.agentPid,
+    }),
+    true
+  );
+  const result = await direct.handleTextMessage({
+    text: "same app-server",
+    replyToMessageId: 9972,
+  });
   assert.equal(result.status, "queued");
   assert.equal(calls, 1);
 });
@@ -2891,12 +3229,15 @@ test("direct send copies replies when an unknown Codex originator selects the qu
     osPlatform: "win32",
   });
   const context = direct.createCompletionNotificationContext(target);
-  assert.equal(direct.registerCompletionNotification({
-    messageId: 9973,
-    chatId: "123",
-    sessionId: target.id,
-    notificationContext: context,
-  }), true);
+  assert.equal(
+    direct.registerCompletionNotification({
+      messageId: 9973,
+      chatId: "123",
+      sessionId: target.id,
+      notificationContext: context,
+    }),
+    true
+  );
 
   const result = await direct.handleTextMessage({
     text: "keep this out of the shared app-server Console",

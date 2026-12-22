@@ -60,7 +60,11 @@ function isRetryableErrorClass(errorClass) {
 function retryAfterMsFrom(headers, maxDelayMs) {
   if (!headers || typeof headers.get !== "function") return 0;
   let raw = null;
-  try { raw = headers.get("retry-after"); } catch { return 0; }
+  try {
+    raw = headers.get("retry-after");
+  } catch {
+    return 0;
+  }
   const seconds = Number(String(raw || "").trim());
   if (!Number.isFinite(seconds) || seconds <= 0) return 0;
   return Math.min(seconds * 1000, maxDelayMs);
@@ -112,12 +116,14 @@ function classifySlackApiError(error) {
 // click.
 function destinationSignature(transport, config, secrets) {
   if (transport === "webhook") {
-    return crypto.createHash("sha256")
+    return crypto
+      .createHash("sha256")
       .update(JSON.stringify(["webhook", secrets.webhookUrl]))
       .digest("hex");
   }
   if (transport === "bot") {
-    return crypto.createHash("sha256")
+    return crypto
+      .createHash("sha256")
       .update(JSON.stringify(["bot", secrets.botToken, config.channelId]))
       .digest("hex");
   }
@@ -139,7 +145,9 @@ function destinationSignature(transport, config, secrets) {
 function scrubCredentials(body, secrets) {
   const source = secrets && typeof secrets === "object" ? secrets : {};
   // Short values would risk mangling ordinary text; real credentials are long.
-  const values = [source.webhookUrl, source.botToken].filter((v) => typeof v === "string" && v.length >= 12);
+  const values = [source.webhookUrl, source.botToken].filter(
+    (v) => typeof v === "string" && v.length >= 12
+  );
   if (!values.length) return body;
   let json = JSON.stringify(body);
   if (!json) return body;
@@ -150,7 +158,11 @@ function scrubCredentials(body, secrets) {
     touched = true;
   }
   if (!touched) return body;
-  try { return JSON.parse(json); } catch { return body; }
+  try {
+    return JSON.parse(json);
+  } catch {
+    return body;
+  }
 }
 
 function createSlackNotifyClient({
@@ -186,8 +198,12 @@ function createSlackNotifyClient({
   // lanes entirely, so a manual diagnostic adds a third.
   const completionLane = { queue: [], active: null, draining: null };
   const permissionLane = { queue: [], active: null, draining: null };
-  const queueCapacity = Number.isFinite(maxQueue) ? Math.max(1, Math.floor(maxQueue)) : DEFAULT_MAX_QUEUE;
-  const attemptLimit = Number.isFinite(maxAttempts) ? Math.max(1, Math.floor(maxAttempts)) : DEFAULT_MAX_ATTEMPTS;
+  const queueCapacity = Number.isFinite(maxQueue)
+    ? Math.max(1, Math.floor(maxQueue))
+    : DEFAULT_MAX_QUEUE;
+  const attemptLimit = Number.isFinite(maxAttempts)
+    ? Math.max(1, Math.floor(maxAttempts))
+    : DEFAULT_MAX_ATTEMPTS;
   let primed = false;
 
   function laneFor(kind) {
@@ -195,11 +211,17 @@ function createSlackNotifyClient({
   }
 
   function safeLog(level, message, meta) {
-    try { log(level, message, meta); } catch {}
+    try {
+      log(level, message, meta);
+    } catch {}
   }
 
   function readConfig() {
-    try { return settings.normalizeSlackNotify(getConfig()); } catch { return settings.cloneDefaultSlackNotify(); }
+    try {
+      return settings.normalizeSlackNotify(getConfig());
+    } catch {
+      return settings.cloneDefaultSlackNotify();
+    }
   }
   function readSecrets() {
     try {
@@ -213,7 +235,9 @@ function createSlackNotifyClient({
     try {
       const value = getLang();
       return typeof value === "string" && value ? value : "en";
-    } catch { return "en"; }
+    } catch {
+      return "en";
+    }
   }
 
   function readDeliveryContext() {
@@ -270,7 +294,11 @@ function createSlackNotifyClient({
     let timer = null;
     if (typeof AbortController === "function" && Number.isFinite(timeoutMs) && timeoutMs > 0) {
       controller = new AbortController();
-      timer = setTimeout(() => { try { controller.abort(); } catch {} }, timeoutMs);
+      timer = setTimeout(() => {
+        try {
+          controller.abort();
+        } catch {}
+      }, timeoutMs);
       if (timer && typeof timer.unref === "function") timer.unref();
     }
     try {
@@ -289,7 +317,8 @@ function createSlackNotifyClient({
       let bodyText = "";
       let bodyReadError = null;
       try {
-        if (!res || typeof res.text !== "function") throw new Error("response body reader is unavailable");
+        if (!res || typeof res.text !== "function")
+          throw new Error("response body reader is unavailable");
         bodyText = await res.text();
       } catch (err) {
         bodyReadError = err || new Error("response body could not be read");
@@ -331,7 +360,7 @@ function createSlackNotifyClient({
     // both transports opt out.
     const payload = scrubCredentials(
       { text: message.text, blocks: message.blocks, unfurl_links: false, unfurl_media: false },
-      secrets,
+      secrets
     );
 
     if (ready.transport === "webhook") {
@@ -367,13 +396,18 @@ function createSlackNotifyClient({
     const res = await postJson(
       CHAT_POST_URL,
       { authorization: `Bearer ${secrets.botToken}` },
-      { channel: config.channelId, ...payload },
+      { channel: config.channelId, ...payload }
     );
     if (res.errorClass) return { ok: false, errorClass: res.errorClass, error: res.error };
     // The HTTP status is authoritative. In particular, Slack's 429 body is
     // commonly { ok:false, error:"ratelimited" }; parsing that first used to
     // turn a retryable response into the permanent class "slack-ratelimited".
-    if (!res.ok) return { ok: false, errorClass: classifyHttpStatus(res.status), retryAfterMs: res.retryAfterMs };
+    if (!res.ok)
+      return {
+        ok: false,
+        errorClass: classifyHttpStatus(res.status),
+        retryAfterMs: res.retryAfterMs,
+      };
     if (res.bodyReadError) {
       return {
         ok: false,
@@ -382,7 +416,11 @@ function createSlackNotifyClient({
       };
     }
     let parsed = null;
-    try { parsed = res.bodyText ? JSON.parse(res.bodyText) : null; } catch { parsed = null; }
+    try {
+      parsed = res.bodyText ? JSON.parse(res.bodyText) : null;
+    } catch {
+      parsed = null;
+    }
     if (parsed && parsed.ok === true) return { ok: true, messageId: parsed.ts };
     if (parsed && parsed.ok === false) {
       return {
@@ -397,7 +435,6 @@ function createSlackNotifyClient({
   async function sendMessage(message) {
     return sendMessageWithContext(message, readDeliveryContext());
   }
-
 
   function sleep(ms) {
     if (typeof sleepImpl === "function") return sleepImpl(ms);
@@ -432,17 +469,29 @@ function createSlackNotifyClient({
     if (outcome !== "sent") {
       safeLog("warn", `slack ${item.kind} ${outcome}`, { id: item.id, kind: item.kind, ...meta });
     }
-    try { item.resolve(result); } catch {}
+    try {
+      item.resolve(result);
+    } catch {}
   }
 
-  function enqueueAutomatic({ kind, id = "", key = "", message, context, isStillRelevant = null, carriesOutput = false }) {
+  function enqueueAutomatic({
+    kind,
+    id = "",
+    key = "",
+    message,
+    context,
+    isStillRelevant = null,
+    carriesOutput = false,
+  }) {
     if (key && inFlightKeys.has(key)) {
       return Promise.resolve({ ok: false, errorClass: "duplicate" });
     }
 
     const delivery = context || readDeliveryContext();
     let resolveItem;
-    const promise = new Promise((resolve) => { resolveItem = resolve; });
+    const promise = new Promise((resolve) => {
+      resolveItem = resolve;
+    });
     const item = {
       kind,
       id,
@@ -475,13 +524,23 @@ function createSlackNotifyClient({
     if (lane.queue.length + (lane.active ? 1 : 0) >= queueCapacity) {
       const dropped = lane.queue.shift();
       if (dropped) {
-        settle(dropped, "dropped (queue full)", { ok: false, errorClass: "queue-full" }, {
-          maxQueue: queueCapacity,
-        });
+        settle(
+          dropped,
+          "dropped (queue full)",
+          { ok: false, errorClass: "queue-full" },
+          {
+            maxQueue: queueCapacity,
+          }
+        );
       } else {
-        settle(item, "dropped (queue full)", { ok: false, errorClass: "queue-full" }, {
-          maxQueue: queueCapacity,
-        });
+        settle(
+          item,
+          "dropped (queue full)",
+          { ok: false, errorClass: "queue-full" },
+          {
+            maxQueue: queueCapacity,
+          }
+        );
         return promise;
       }
     }
@@ -516,10 +575,15 @@ function createSlackNotifyClient({
         // the fire-and-forget snapshot path.
         const active = lane.active;
         if (active && !active.settled) {
-          settle(active, "not delivered (queue failure)", {
-            ok: false,
-            errorClass: "queue-failed",
-          }, { error: err && err.message });
+          settle(
+            active,
+            "not delivered (queue failure)",
+            {
+              ok: false,
+              errorClass: "queue-failed",
+            },
+            { error: err && err.message }
+          );
         }
       })
       .finally(() => {
@@ -540,7 +604,11 @@ function createSlackNotifyClient({
       while (item && !item.settled) {
         if (item.isStillRelevant) {
           let relevant = false;
-          try { relevant = item.isStillRelevant() === true; } catch { relevant = false; }
+          try {
+            relevant = item.isStillRelevant() === true;
+          } catch {
+            relevant = false;
+          }
           if (!relevant) {
             settle(item, "cancelled (no longer relevant)", { ok: false, errorClass: "cancelled" });
             break;
@@ -576,11 +644,17 @@ function createSlackNotifyClient({
         // There is no signal that separates the two, so this is a choice.
         const narrowedOutput = item.carriesOutput === true && delivery.config.outputMode !== "full";
         if (delivery.destinationKey !== item.destinationKey) {
-          settle(item, "cancelled (destination changed)", { ok: false, errorClass: "stale-config" });
+          settle(item, "cancelled (destination changed)", {
+            ok: false,
+            errorClass: "stale-config",
+          });
           break;
         }
         if (narrowedOutput) {
-          settle(item, "cancelled (assistant output disabled)", { ok: false, errorClass: "stale-config" });
+          settle(item, "cancelled (assistant output disabled)", {
+            ok: false,
+            errorClass: "stale-config",
+          });
           break;
         }
         if (!automaticGateAllows(item, delivery.config)) {
@@ -604,7 +678,9 @@ function createSlackNotifyClient({
 
         const errorClass = (res && res.errorClass) || "unknown";
         if (!isRetryableErrorClass(errorClass)) {
-          settle(item, "not delivered (permanent)", res || { ok: false, errorClass }, { errorClass });
+          settle(item, "not delivered (permanent)", res || { ok: false, errorClass }, {
+            errorClass,
+          });
           break;
         }
 
@@ -622,10 +698,15 @@ function createSlackNotifyClient({
         try {
           await sleep((res && res.retryAfterMs) || backoff);
         } catch (err) {
-          settle(item, "not delivered (retry wait failed)", {
-            ok: false,
-            errorClass: "retry-wait-failed",
-          }, { error: err && err.message });
+          settle(
+            item,
+            "not delivered (retry wait failed)",
+            {
+              ok: false,
+              errorClass: "retry-wait-failed",
+            },
+            { error: err && err.message }
+          );
         }
       }
       lane.active = null;
@@ -637,8 +718,12 @@ function createSlackNotifyClient({
   // picked up rather than spinning.
   async function drained() {
     while (
-      completionLane.draining || completionLane.active || completionLane.queue.length
-      || permissionLane.draining || permissionLane.active || permissionLane.queue.length
+      completionLane.draining ||
+      completionLane.active ||
+      completionLane.queue.length ||
+      permissionLane.draining ||
+      permissionLane.active ||
+      permissionLane.queue.length
     ) {
       if (!completionLane.draining && completionLane.queue.length) startLaneDrain(completionLane);
       if (!permissionLane.draining && permissionLane.queue.length) startLaneDrain(permissionLane);
@@ -646,7 +731,6 @@ function createSlackNotifyClient({
       if (current) await current;
     }
   }
-
 
   // Startup recovery rebuilds a snapshot for sessions that outlived the last
   // run, but that snapshot only reached Dashboard/HUD. Slack's first snapshot
@@ -691,14 +775,21 @@ function createSlackNotifyClient({
       }
       // Per-event gating: "interrupted" is the error/aborted family.
       const interrupted = entry.badge === "interrupted";
-      if (interrupted && !config.notifyOnError) { lastNotified.set(entry.id, key); continue; }
-      if (!interrupted && !config.notifyOnDone) { lastNotified.set(entry.id, key); continue; }
+      if (interrupted && !config.notifyOnError) {
+        lastNotified.set(entry.id, key);
+        continue;
+      }
+      if (!interrupted && !config.notifyOnDone) {
+        lastNotified.set(entry.id, key);
+        continue;
+      }
       toSend.push(entry);
     }
 
     for (const id of Array.from(lastNotified.keys())) {
       // Only the completion lane carries session ids; permission items have none.
-      if (!seenIds.has(id) && !completionLane.queue.some((item) => item.id === id)) lastNotified.delete(id);
+      if (!seenIds.has(id) && !completionLane.queue.some((item) => item.id === id))
+        lastNotified.delete(id);
     }
 
     primed = true;
@@ -718,11 +809,21 @@ function createSlackNotifyClient({
         // entry exactly as a formatting failure does.
         carriesOutput = includeOutput && !!prepareAssistantOutput(entry);
       } catch (err) {
-        safeLog("warn", "slack completion format threw", { id: entry.id, error: err && err.message });
+        safeLog("warn", "slack completion format threw", {
+          id: entry.id,
+          error: err && err.message,
+        });
         continue;
       }
       if (!message) continue;
-      enqueueCompletion(entry.id, dedupeKey(entry), message, entry.badge === "interrupted", delivery, carriesOutput);
+      enqueueCompletion(
+        entry.id,
+        dedupeKey(entry),
+        message,
+        entry.badge === "interrupted",
+        delivery,
+        carriesOutput
+      );
     }
   }
 
@@ -731,8 +832,10 @@ function createSlackNotifyClient({
   function notifyPermissionRequest(payload, options = {}) {
     const delivery = readDeliveryContext();
     const config = delivery.config;
-    if (!config.enabled || !config.notifyOnPermission) return Promise.resolve({ ok: false, errorClass: "disabled" });
-    if (!delivery.state.transport) return Promise.resolve({ ok: false, errorClass: "not-configured" });
+    if (!config.enabled || !config.notifyOnPermission)
+      return Promise.resolve({ ok: false, errorClass: "disabled" });
+    if (!delivery.state.transport)
+      return Promise.resolve({ ok: false, errorClass: "not-configured" });
     let message = null;
     try {
       message = buildPermissionMessage(payload, { lang: readLang() });

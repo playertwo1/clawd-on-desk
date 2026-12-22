@@ -67,11 +67,15 @@ describe("Cursor hook installer", () => {
   });
 
   it("fails closed and preserves a third-party encoded command containing the marker substring", () => {
-    const command = formatNodeHookCommand("C:\\Vendor Node\\node.exe", "D:/vendor/my-cursor-hook.js", {
-      platform: "win32",
-      windowsWrapper: "encoded",
-      args: ["--vendor-mode"],
-    });
+    const command = formatNodeHookCommand(
+      "C:\\Vendor Node\\node.exe",
+      "D:/vendor/my-cursor-hook.js",
+      {
+        platform: "win32",
+        windowsWrapper: "encoded",
+        args: ["--vendor-mode"],
+      }
+    );
     const thirdParty = { command, timeout: 23, matcher: "Shell" };
     const hooksPath = makeTempHooksFile({ version: 1, hooks: { stop: [thirdParty] } });
     const before = fs.readFileSync(hooksPath, "utf8");
@@ -114,7 +118,11 @@ describe("Cursor hook installer", () => {
 
   it("refuses to overwrite hooks.json when it changes after the initial read", () => {
     const hooksPath = makeTempHooksFile({ version: 1, hooks: {} });
-    const takeover = JSON.stringify({ version: 1, hooks: { stop: [{ command: "third-party-takeover" }] } }, null, 2);
+    const takeover = JSON.stringify(
+      { version: 1, hooks: { stop: [{ command: "third-party-takeover" }] } },
+      null,
+      2
+    );
     const originalReadFileSync = fs.readFileSync;
     let reads = 0;
     fs.readFileSync = function patchedReadFileSync(file, ...args) {
@@ -243,11 +251,16 @@ describe("Cursor hook installer", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-cursor-appimage-legacy-"));
     tempDirs.push(root);
     const hooksPath = path.join(root, "hooks.json");
-    const legacyScript = "/tmp/.mount_Clawd-ABC123/resources/app.asar.unpacked/hooks/cursor-hook.js";
-    fs.writeFileSync(hooksPath, JSON.stringify({
-      version: 1,
-      hooks: { stop: [{ command: `"/usr/bin/node" "${legacyScript}"` }] },
-    }), "utf8");
+    const legacyScript =
+      "/tmp/.mount_Clawd-ABC123/resources/app.asar.unpacked/hooks/cursor-hook.js";
+    fs.writeFileSync(
+      hooksPath,
+      JSON.stringify({
+        version: 1,
+        hooks: { stop: [{ command: `"/usr/bin/node" "${legacyScript}"` }] },
+      }),
+      "utf8"
+    );
 
     const result = registerCursorHooks({
       silent: true,
@@ -270,11 +283,7 @@ describe("Cursor hook installer", () => {
   it("does not claim another AppImage's same-basename Cursor hook", () => {
     for (const mount of ["VendorABC", "ClawdSABC123"]) {
       const command = `"/usr/bin/node" "/tmp/.mount_${mount}/resources/app.asar.unpacked/hooks/cursor-hook.js"`;
-      const classification = classifyCursorHookCommand(
-        command,
-        CURRENT_SCRIPT,
-        "linux"
-      );
+      const classification = classifyCursorHookCommand(command, CURRENT_SCRIPT, "linux");
       assert.strictEqual(classification.classification, "ambiguous", mount);
       assert.notStrictEqual(classification.classification, "owned", mount);
     }
@@ -354,7 +363,7 @@ describe("Cursor hook installer", () => {
       },
     });
 
-    const result = registerCursorHooks({
+    const _result = registerCursorHooks({
       silent: true,
       hooksPath,
       nodeBin: null,
@@ -362,7 +371,9 @@ describe("Cursor hook installer", () => {
     });
 
     const settings = readJson(hooksPath);
-    assert.ok(settings.hooks.stop[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node"));
+    assert.ok(
+      settings.hooks.stop[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node")
+    );
   });
 
   it("preserves third-party hooks", () => {
@@ -416,16 +427,20 @@ describe("Cursor hook installer", () => {
       "win32"
     );
     assert.strictEqual(settings.hooks.stop[0].command, expected);
-    assert.ok(settings.hooks.stop[0].command.startsWith('& "C:\\Program Files\\nodejs\\node.exe" '));
+    assert.ok(
+      settings.hooks.stop[0].command.startsWith('& "C:\\Program Files\\nodejs\\node.exe" ')
+    );
   });
 
   it("preserves an existing Windows node path when detection fails", () => {
     const hooksPath = makeTempHooksFile({
       version: 1,
       hooks: {
-        stop: [{
-          command: `cmd /d /s /c ""C:\\Program Files\\nodejs\\node.exe" "${CURRENT_SCRIPT}""`,
-        }],
+        stop: [
+          {
+            command: `cmd /d /s /c ""C:\\Program Files\\nodejs\\node.exe" "${CURRENT_SCRIPT}""`,
+          },
+        ],
       },
     });
 
@@ -443,34 +458,54 @@ describe("Cursor hook installer", () => {
 
   it("does not append or rewrite Windows hooks on repeated registration", () => {
     const hooksPath = makeTempHooksFile({});
-    const options = { silent: true, hooksPath, nodeBin: "C:\\Program Files\\nodejs\\node.exe", platform: "win32" };
+    const options = {
+      silent: true,
+      hooksPath,
+      nodeBin: "C:\\Program Files\\nodejs\\node.exe",
+      platform: "win32",
+    };
     registerCursorHooks(options);
     const before = fs.readFileSync(hooksPath, "utf8");
     for (let attempt = 0; attempt < 2; attempt++) {
-      assert.deepStrictEqual(registerCursorHooks(options), { added: 0, updated: 0, skipped: CURSOR_HOOK_EVENTS.length });
+      assert.deepStrictEqual(registerCursorHooks(options), {
+        added: 0,
+        updated: 0,
+        skipped: CURSOR_HOOK_EVENTS.length,
+      });
       assert.strictEqual(fs.readFileSync(hooksPath, "utf8"), before);
-      for (const entries of Object.values(readJson(hooksPath).hooks)) assert.strictEqual(entries.length, 1);
+      for (const entries of Object.values(readJson(hooksPath).hooks))
+        assert.strictEqual(entries.length, 1);
     }
   });
 
   it("migrates encoded and cmd hooks, removes owned duplicates, and preserves third-party settings", () => {
     const encoded = formatNodeHookCommand("C:\\Old Node\\node.exe", CURRENT_SCRIPT, {
-      platform: "win32", windowsWrapper: "encoded",
+      platform: "win32",
+      windowsWrapper: "encoded",
     });
     const foreign = { command: "other-tool", timeout: 9 };
     const hooksPath = makeTempHooksFile({
       version: 1,
       customSetting: true,
-      hooks: Object.fromEntries(CURSOR_HOOK_EVENTS.map((event) => [event, [
-        foreign,
-        { command: encoded, timeout: 7, matcher: "Shell", enabled: false },
-        { command: `cmd /d /s /c ""node" "${CURRENT_SCRIPT}""` },
-        { command: encoded },
-        { name: "clawd", command: "user-owned-hook" },
-      ]])),
+      hooks: Object.fromEntries(
+        CURSOR_HOOK_EVENTS.map((event) => [
+          event,
+          [
+            foreign,
+            { command: encoded, timeout: 7, matcher: "Shell", enabled: false },
+            { command: `cmd /d /s /c ""node" "${CURRENT_SCRIPT}""` },
+            { command: encoded },
+            { name: "clawd", command: "user-owned-hook" },
+          ],
+        ])
+      ),
     });
     const options = { silent: true, hooksPath, nodeBin: null, platform: "win32" };
-    assert.deepStrictEqual(registerCursorHooks(options), { added: 0, updated: CURSOR_HOOK_EVENTS.length, skipped: 0 });
+    assert.deepStrictEqual(registerCursorHooks(options), {
+      added: 0,
+      updated: CURSOR_HOOK_EVENTS.length,
+      skipped: 0,
+    });
     const settings = readJson(hooksPath);
     assert.strictEqual(settings.customSetting, true);
     for (const entries of Object.values(settings.hooks)) {
@@ -481,28 +516,54 @@ describe("Cursor hook installer", () => {
       assert.strictEqual(entries[1].enabled, false);
       assert.ok(entries[1].command.startsWith('& "C:\\Old Node\\node.exe" '));
       assert.ok(entries[1].command.includes(CURSOR_HOOK_SENTINEL));
-      assert.strictEqual(entries.filter((entry) => commandMatchesMarker(entry.command, MARKER)).length, 1);
+      assert.strictEqual(
+        entries.filter((entry) => commandMatchesMarker(entry.command, MARKER)).length,
+        1
+      );
       assert.deepStrictEqual(entries[2], { name: "clawd", command: "user-owned-hook" });
     }
     const before = fs.readFileSync(hooksPath, "utf8");
-    assert.deepStrictEqual(registerCursorHooks(options), { added: 0, updated: 0, skipped: CURSOR_HOOK_EVENTS.length });
+    assert.deepStrictEqual(registerCursorHooks(options), {
+      added: 0,
+      updated: 0,
+      skipped: CURSOR_HOOK_EVENTS.length,
+    });
     assert.strictEqual(fs.readFileSync(hooksPath, "utf8"), before);
   });
 
   it("uninstalls encoded/legacy/duplicate owned hooks without touching third-party hooks", () => {
-    const encoded = formatNodeHookCommand("node", CURRENT_SCRIPT, { platform: "win32", windowsWrapper: "encoded" });
+    const encoded = formatNodeHookCommand("node", CURRENT_SCRIPT, {
+      platform: "win32",
+      windowsWrapper: "encoded",
+    });
     const foreign = { command: "other-hook", name: "clawd" };
-    const hooksPath = makeTempHooksFile({ version: 1, hooks: {
-      stop: [{ command: encoded }, { command: encoded }, { command: `"node" "${CURRENT_SCRIPT}"` }, foreign],
-      customEvent: [{ command: "custom-hook" }],
-    } });
+    const hooksPath = makeTempHooksFile({
+      version: 1,
+      hooks: {
+        stop: [
+          { command: encoded },
+          { command: encoded },
+          { command: `"node" "${CURRENT_SCRIPT}"` },
+          foreign,
+        ],
+        customEvent: [{ command: "custom-hook" }],
+      },
+    });
     const result = unregisterCursorHooks({ silent: true, hooksPath, platform: "win32" });
     assert.strictEqual(result.removed, 3);
-    assert.deepStrictEqual(readJson(hooksPath).hooks, { stop: [foreign], customEvent: [{ command: "custom-hook" }] });
-    assert.strictEqual(unregisterCursorHooks({ silent: true, hooksPath, platform: "win32" }).changed, false);
+    assert.deepStrictEqual(readJson(hooksPath).hooks, {
+      stop: [foreign],
+      customEvent: [{ command: "custom-hook" }],
+    });
+    assert.strictEqual(
+      unregisterCursorHooks({ silent: true, hooksPath, platform: "win32" }).changed,
+      false
+    );
   });
 
-  it("executes spaced Windows paths through both observed Cursor stdin bridges", { skip: process.platform !== "win32" }, (t) => {
+  it("executes spaced Windows paths through both observed Cursor stdin bridges", {
+    skip: process.platform !== "win32",
+  }, (t) => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-cursor-launch-"));
     tempDirs.push(root);
     const appDir = path.join(root, "Clawd on Desk", "中文 hooks");
@@ -512,7 +573,10 @@ describe("Cursor hook installer", () => {
     // Test command quoting and pipe integrity independently of the production
     // 400ms deadline: hosted Windows runners can deliver the first byte later.
     // shared-process.test.js separately checks the reader's timeout contract.
-    fs.writeFileSync(script, `require(${JSON.stringify(helper)}).readStdinJsonDetailed({ timeoutMs: 5000 }).then(result => console.log(JSON.stringify(result)));`);
+    fs.writeFileSync(
+      script,
+      `require(${JSON.stringify(helper)}).readStdinJsonDetailed({ timeoutMs: 5000 }).then(result => console.log(JSON.stringify(result)));`
+    );
     const payload = { hook_event_name: "beforeSubmitPrompt", prompt: "check paths and stdin" };
     const input = path.join(root, "payload.json");
     fs.writeFileSync(input, JSON.stringify(payload));
@@ -525,15 +589,27 @@ describe("Cursor hook installer", () => {
     const launcherFile = path.join(root, "launcher.ps1");
     for (const [index, launcher] of launchers.entries()) {
       fs.writeFileSync(launcherFile, "\ufeff" + launcher);
-      const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", launcherFile], {
-        encoding: "utf8", windowsHide: true, timeout: 10000,
-      });
+      const result = spawnSync(
+        "powershell.exe",
+        ["-NoProfile", "-NonInteractive", "-File", launcherFile],
+        {
+          encoding: "utf8",
+          windowsHide: true,
+          timeout: 10000,
+        }
+      );
       assert.ifError(result.error);
       assert.strictEqual(result.status, 0, result.stderr);
       assert.strictEqual(result.stderr, "");
       const received = JSON.parse(result.stdout.trim());
-      t.diagnostic(`Cursor stdin bridge ${index + 1}: ${received.bytes} bytes in ${received.durationMs}ms (timedOut=${received.timedOut})`);
-      assert.deepStrictEqual(received.payload, payload, `Cursor stdin bridge ${index + 1}: ${JSON.stringify(received)}`);
+      t.diagnostic(
+        `Cursor stdin bridge ${index + 1}: ${received.bytes} bytes in ${received.durationMs}ms (timedOut=${received.timedOut})`
+      );
+      assert.deepStrictEqual(
+        received.payload,
+        payload,
+        `Cursor stdin bridge ${index + 1}: ${JSON.stringify(received)}`
+      );
     }
   });
 });

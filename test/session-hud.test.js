@@ -843,8 +843,8 @@ describe("session HUD v5 three-state runtime contracts (source-level)", () => {
       mainSrc,
       /let quotaRingDisplayMode = _settingsController\.get\("quotaRingDisplayMode"\)/
     );
-    assert.match(mainSrc, /get quotaRingDisplayMode\(\) \{ return quotaRingDisplayMode; \}/);
-    assert.match(mainSrc, /quotaRingDisplayMode: \(v\) => \{ quotaRingDisplayMode = v; \}/);
+    assert.match(mainSrc, /get quotaRingDisplayMode\(\) \{\s*return quotaRingDisplayMode;\s*\}/);
+    assert.match(mainSrc, /quotaRingDisplayMode: \(v\) => \{\s*quotaRingDisplayMode = v;\s*\}/);
   });
 
   it("does not create or manage a quota hover-card window", () => {
@@ -941,14 +941,14 @@ describe("quota ring selection eligibility", () => {
       main,
       /let quotaRingShownProviders = _settingsController\.get\("quotaRingShownProviders"\)/
     );
-    assert.match(main, /get quotaRingShownProviders\(\) \{ return quotaRingShownProviders; \}/);
+    assert.match(main, /get quotaRingShownProviders\(\) \{\s*return quotaRingShownProviders;\s*\}/);
     assert.match(
       main,
-      /quotaRingShownProviders: \(v\) => \{ quotaRingShownProviders = Array\.isArray\(v\) \? v : null; \}/
+      /quotaRingShownProviders: \(v\) => \{\s*quotaRingShownProviders = Array\.isArray\(v\) \? v : null;\s*\}/
     );
     assert.match(
       hud,
-      /shownQuotaProviders: Array\.isArray\(ctx\.quotaRingShownProviders\) \? ctx\.quotaRingShownProviders : null/
+      /shownQuotaProviders: Array\.isArray\(ctx\.quotaRingShownProviders\)\s*\? ctx\.quotaRingShownProviders\s*: null/
     );
   });
 });

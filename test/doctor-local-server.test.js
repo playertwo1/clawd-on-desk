@@ -19,7 +19,9 @@ function makeServer({
   function createHttpServer() {
     const server = new EventEmitter();
     server.listening = listening;
-    server.listen = function (_port, _host) { this.emit("listening"); };
+    server.listen = function (_port, _host) {
+      this.emit("listening");
+    };
     server.close = function () {};
     server.address = function () {
       return this.listening ? { address: "127.0.0.1", port: addressPort } : null;
@@ -106,7 +108,11 @@ describe("checkLocalServer", () => {
     assert.strictEqual(result.level, "warning");
     assert.strictEqual(result.runtime.runtimeOwnerPid, 4242);
     assert.strictEqual(result.runtime.runtimeOwnerAlive, false);
-    assert.strictEqual(result.runtime.runtimeIdentityValid, true, "the FILE is well-formed; its owner is just gone");
+    assert.strictEqual(
+      result.runtime.runtimeIdentityValid,
+      true,
+      "the FILE is well-formed; its owner is just gone"
+    );
     assert.match(result.detail, /4242 \(not running\)/);
   });
 

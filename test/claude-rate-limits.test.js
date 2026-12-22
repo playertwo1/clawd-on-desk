@@ -3,7 +3,10 @@
 const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
-const { resolveClaudeRateLimitQuota, resolveClaudeModelLabel } = require("../hooks/claude-rate-limits");
+const {
+  resolveClaudeRateLimitQuota,
+  resolveClaudeModelLabel,
+} = require("../hooks/claude-rate-limits");
 
 describe("Claude Code rate limit quota parser", () => {
   it("maps five_hour and seven_day into claudeFiveHour/claudeWeekly, converting resets_at to epoch-ms", () => {
@@ -45,10 +48,15 @@ describe("Claude Code rate limit quota parser", () => {
 
   it("resolves model label preferring display_name over id", () => {
     assert.strictEqual(
-      resolveClaudeModelLabel({ model: { id: "claude-sonnet-5", display_name: "Claude Sonnet 5" } }),
+      resolveClaudeModelLabel({
+        model: { id: "claude-sonnet-5", display_name: "Claude Sonnet 5" },
+      }),
       "Claude Sonnet 5"
     );
-    assert.strictEqual(resolveClaudeModelLabel({ model: { id: "claude-sonnet-5" } }), "claude-sonnet-5");
+    assert.strictEqual(
+      resolveClaudeModelLabel({ model: { id: "claude-sonnet-5" } }),
+      "claude-sonnet-5"
+    );
     assert.strictEqual(resolveClaudeModelLabel({}), null);
   });
 });

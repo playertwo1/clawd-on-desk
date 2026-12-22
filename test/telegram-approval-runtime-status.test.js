@@ -9,9 +9,7 @@ const {
   buildTelegramStatusDiagnostic,
   formatTelegramStatusDiagnostic,
 } = require("../src/telegram-approval-runtime-status");
-const {
-  ALLOWED_TEST_ERROR_CLASSES,
-} = require("../src/telegram-verification-failure");
+const { ALLOWED_TEST_ERROR_CLASSES } = require("../src/telegram-verification-failure");
 
 const COMPLETE_CONFIG_DISABLED = {
   enabled: false,
@@ -31,17 +29,19 @@ const COMPLETE_CONFIG_OUTPUT_FULL = {
 
 function sessionSnapshot() {
   return {
-    sessions: [{
-      id: "session-secret-abc123",
-      displaySessionTag: "deadbeef00",
-      agentId: "claude-code",
-      state: "working",
-      badge: "running",
-      updatedAt: 10_000,
-      cwd: "D:\\secret\\repo",
-      displayTitle: "do not leak prompt",
-      lastEvent: { rawEvent: "PreToolUse", at: 9_000 },
-    }],
+    sessions: [
+      {
+        id: "session-secret-abc123",
+        displaySessionTag: "deadbeef00",
+        agentId: "claude-code",
+        state: "working",
+        badge: "running",
+        updatedAt: 10_000,
+        cwd: "D:\\secret\\repo",
+        displayTitle: "do not leak prompt",
+        lastEvent: { rawEvent: "PreToolUse", at: 9_000 },
+      },
+    ],
   };
 }
 
@@ -190,12 +190,15 @@ test("timeout projection wins over a stale class and malformed classes become un
     nativePolling: false,
   });
   assert.equal(malformed.errorCode, "unknown");
-  assert.doesNotMatch(JSON.stringify({
-    errorCode: malformed.errorCode,
-    failureOutcome: malformed.failureOutcome,
-    reason: malformed.reason,
-    message: malformed.message,
-  }), /secret raw/);
+  assert.doesNotMatch(
+    JSON.stringify({
+      errorCode: malformed.errorCode,
+      failureOutcome: malformed.failureOutcome,
+      reason: malformed.reason,
+      message: malformed.message,
+    }),
+    /secret raw/
+  );
 });
 
 test("malformed terminal outcomes cannot forge a failed status", () => {
@@ -255,7 +258,12 @@ test("stale legacy failure fields are ignored after disable", () => {
       // legacy failed runtimeStatus lingers. It must NOT keep the badge red.
       state: "IDLE",
       transport: "off",
-      runtimeStatus: { transport: "legacy", status: "failed", reason: "sidecar_runtime_failed", message: "boom" },
+      runtimeStatus: {
+        transport: "legacy",
+        status: "failed",
+        reason: "sidecar_runtime_failed",
+        message: "boom",
+      },
     },
     nativePolling: false,
   });
@@ -267,8 +275,14 @@ test("stale legacy failure fields are ignored after disable", () => {
 test("native selection only includes live native states", () => {
   assert.equal(isNativeTelegramApprovalSelected({ state: "NATIVE_ACTIVE" }), true);
   assert.equal(isNativeTelegramApprovalSelected({ state: "TESTING_NATIVE" }), true);
-  assert.equal(isNativeTelegramApprovalSelected({ state: "NATIVE_MIGRATION_REQUIRED", transport: "legacy" }), false);
-  assert.equal(isNativeTelegramApprovalSelected({ state: "NEEDS_SETUP", transport: "native" }), false);
+  assert.equal(
+    isNativeTelegramApprovalSelected({ state: "NATIVE_MIGRATION_REQUIRED", transport: "legacy" }),
+    false
+  );
+  assert.equal(
+    isNativeTelegramApprovalSelected({ state: "NEEDS_SETUP", transport: "native" }),
+    false
+  );
   assert.equal(isNativeTelegramApprovalSelected({ state: "IDLE", transport: "off" }), false);
 });
 
@@ -354,7 +368,10 @@ test("R3 diagnostic formatter follows the Clawd language setting", () => {
   assert.match(text, /审批: 可用/);
   assert.match(text, /完成通知: 开启, 输出=完整回答, 裸通知=关闭/);
   assert.match(text, /待处理审批: 2/);
-  assert.match(text, /最新会话: claude-code #deadbeef00 状态=working 标记=running; 最近 hook: PreToolUse 3 秒前/);
+  assert.match(
+    text,
+    /最新会话: claude-code #deadbeef00 状态=working 标记=running; 最近 hook: PreToolUse 3 秒前/
+  );
   assert.doesNotMatch(text, /Transport:|Native polling:|Latest session:/);
 });
 
@@ -471,10 +488,13 @@ test("R2 diagnostic reports the projected off verification failure", () => {
     outcome: "failed",
     message: "",
   });
-  assert.match(formatTelegramStatusDiagnostic(diagnostic), /Last error: approval code=401 outcome=failed/);
+  assert.match(
+    formatTelegramStatusDiagnostic(diagnostic),
+    /Last error: approval code=401 outcome=failed/
+  );
   assert.match(
     formatTelegramStatusDiagnostic(diagnostic, { lang: "zh" }),
-    /最近错误: approval 代码=401 结果=failed/,
+    /最近错误: approval 代码=401 结果=failed/
   );
 });
 
@@ -517,7 +537,8 @@ test("R2 diagnostic redacts token, Telegram ids, paths, and tool-like secrets fr
     configured: true,
     tokenStored: true,
     reason: "native-error",
-    message: "bot 123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi_jklmnop chat 987654321 path D:\\Users\\me\\secret\\file.txt command npm test -- --token sk-1234567890abcdef",
+    message:
+      "bot 123456:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghi_jklmnop chat 987654321 path D:\\Users\\me\\secret\\file.txt command npm test -- --token sk-1234567890abcdef",
   };
   const diagnostic = buildTelegramStatusDiagnostic({
     config: COMPLETE_CONFIG_DISABLED,
@@ -559,15 +580,17 @@ test("distinct local sessions get distinct short ids in the diagnostic", () => {
       config: COMPLETE_CONFIG_OUTPUT_FULL,
       token: TOKEN_STORED,
       sessionSnapshot: {
-        sessions: [{
-          id: identity.sessionId,
-          rawSessionId: identity.rawSessionId,
-          agentId: "claude-code",
-          state: "working",
-          badge: "running",
-          updatedAt: 10_000,
-          lastEvent: { rawEvent: "PreToolUse", at: 9_000 },
-        }],
+        sessions: [
+          {
+            id: identity.sessionId,
+            rawSessionId: identity.rawSessionId,
+            agentId: "claude-code",
+            state: "working",
+            badge: "running",
+            updatedAt: 10_000,
+            lastEvent: { rawEvent: "PreToolUse", at: 9_000 },
+          },
+        ],
       },
       now: 12_000,
     });
@@ -629,15 +652,17 @@ test("hashes a token-shaped session id without leaking a raw prefix", () => {
     config: COMPLETE_CONFIG_OUTPUT_FULL,
     token: TOKEN_STORED,
     sessionSnapshot: {
-      sessions: [{
-        id: identity.sessionId,
-        rawSessionId: identity.rawSessionId,
-        agentId: "claude-code",
-        state: "working",
-        badge: "running",
-        updatedAt: 10_000,
-        lastEvent: { rawEvent: "PreToolUse", at: 9_000 },
-      }],
+      sessions: [
+        {
+          id: identity.sessionId,
+          rawSessionId: identity.rawSessionId,
+          agentId: "claude-code",
+          state: "working",
+          badge: "running",
+          updatedAt: 10_000,
+          lastEvent: { rawEvent: "PreToolUse", at: 9_000 },
+        },
+      ],
     },
     now: 12_000,
   });

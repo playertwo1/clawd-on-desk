@@ -34,12 +34,18 @@ function loadPermissionWithElectron(fakeElectron) {
 function makeHarness() {
   const fakeElectron = {
     BrowserWindow: Object.assign(class {}, {
-      fromWebContents(sender) { return sender && sender.__window ? sender.__window : null; },
+      fromWebContents(sender) {
+        return sender && sender.__window ? sender.__window : null;
+      },
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const initPermission = loadPermissionWithElectron(fakeElectron);
@@ -65,7 +71,9 @@ function startBridge() {
     let waiter = null;
     const server = http.createServer((req, res) => {
       let body = "";
-      req.on("data", (c) => { body += c; });
+      req.on("data", (c) => {
+        body += c;
+      });
       req.on("end", () => {
         requests.push({
           path: req.url,
@@ -74,24 +82,34 @@ function startBridge() {
         });
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end('{"ok":true}');
-        if (waiter) { const w = waiter; waiter = null; w(); }
+        if (waiter) {
+          const w = waiter;
+          waiter = null;
+          w();
+        }
       });
     });
-    server.on("error", (err) => { throw err; });
+    server.on("error", (err) => {
+      throw err;
+    });
     server.listen(0, "127.0.0.1", () => {
       resolveStart({
         requests,
         url: `http://127.0.0.1:${server.address().port}`,
         // Hard deadline: a mutated reply path that stops POSTing must turn
         // this red within the window, not hang the runner.
-        firstRequest: (timeoutMs = 2000) => new Promise((resolve, reject) => {
-          if (requests.length) return resolve();
-          const timer = setTimeout(
-            () => reject(new Error(`bridge received no request within ${timeoutMs}ms`)),
-            timeoutMs
-          );
-          waiter = () => { clearTimeout(timer); resolve(); };
-        }),
+        firstRequest: (timeoutMs = 2000) =>
+          new Promise((resolve, reject) => {
+            if (requests.length) return resolve();
+            const timer = setTimeout(
+              () => reject(new Error(`bridge received no request within ${timeoutMs}ms`)),
+              timeoutMs
+            );
+            waiter = () => {
+              clearTimeout(timer);
+              resolve();
+            };
+          }),
         close: () => new Promise((r) => server.close(r)),
       });
     });
@@ -107,8 +125,12 @@ function makeFakeBubble() {
         if (event === "permission-hide") bubble.hidden = true;
       },
     },
-    isDestroyed() { return this.destroyed; },
-    destroy() { this.destroyed = true; },
+    isDestroyed() {
+      return this.destroyed;
+    },
+    destroy() {
+      this.destroyed = true;
+    },
   };
   return bubble;
 }

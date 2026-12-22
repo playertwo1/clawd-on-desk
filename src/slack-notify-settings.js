@@ -40,6 +40,7 @@ function trimString(value, maxLen = 512) {
 // URL parsers may otherwise ignore CR/LF/TAB while the writer preserves them,
 // turning a value that passed validation into a different value on restart.
 function hasControlChars(value) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   return typeof value === "string" && /[\u0000-\u001f\u007f]/.test(value);
 }
 
@@ -71,8 +72,10 @@ function normalizeSlackNotify(value, defaultsValue = DEFAULT_SLACK_NOTIFY) {
   }
   if (typeof value.notifyOnDone === "boolean") out.notifyOnDone = value.notifyOnDone;
   if (typeof value.notifyOnError === "boolean") out.notifyOnError = value.notifyOnError;
-  if (typeof value.notifyOnPermission === "boolean") out.notifyOnPermission = value.notifyOnPermission;
-  if (value.outputMode !== undefined) out.outputMode = normalizeOutputMode(value.outputMode, out.outputMode);
+  if (typeof value.notifyOnPermission === "boolean")
+    out.notifyOnPermission = value.notifyOnPermission;
+  if (value.outputMode !== undefined)
+    out.outputMode = normalizeOutputMode(value.outputMode, out.outputMode);
   return out;
 }
 
@@ -86,9 +89,11 @@ const ALLOWED_KEYS = new Set([
 ]);
 
 function validateSlackNotify(value) {
-  if (!isPlainObject(value)) return { status: "error", message: "slackNotify must be a plain object" };
+  if (!isPlainObject(value))
+    return { status: "error", message: "slackNotify must be a plain object" };
   for (const key of Object.keys(value)) {
-    if (!ALLOWED_KEYS.has(key)) return { status: "error", message: `slackNotify.${key} is not supported` };
+    if (!ALLOWED_KEYS.has(key))
+      return { status: "error", message: `slackNotify.${key} is not supported` };
   }
   if (typeof value.enabled !== "boolean") {
     return { status: "error", message: "slackNotify.enabled must be a boolean" };
@@ -100,7 +105,10 @@ function validateSlackNotify(value) {
     return { status: "error", message: "slackNotify.channelId is too long" };
   }
   if (typeof value.channelId === "string" && hasControlChars(value.channelId)) {
-    return { status: "error", message: "slackNotify.channelId must not contain control characters" };
+    return {
+      status: "error",
+      message: "slackNotify.channelId must not contain control characters",
+    };
   }
   for (const key of ["notifyOnDone", "notifyOnError", "notifyOnPermission"]) {
     if (value[key] !== undefined && typeof value[key] !== "boolean") {
@@ -154,7 +162,12 @@ function resolveSlackTransport(config, secrets) {
   const source = isPlainObject(secrets) ? secrets : {};
   if (isValidWebhookUrl(source.webhookUrl)) return "webhook";
   if (hasControlChars(rawConfig.channelId)) return null;
-  if (isValidBotToken(source.botToken) && normalized.channelId && !hasControlChars(normalized.channelId)) return "bot";
+  if (
+    isValidBotToken(source.botToken) &&
+    normalized.channelId &&
+    !hasControlChars(normalized.channelId)
+  )
+    return "bot";
   return null;
 }
 
@@ -200,7 +213,13 @@ function buildSecretsEnvFile(secrets) {
 // Mirrors the Feishu writer: atomic temp-file + rename, 0o600, and only the keys
 // present in the incoming payload are updated so saving one field does not wipe
 // the other. Errors carry a stable `code` for the UI plus an English diagnostic.
-function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, platform = process.platform } = {}) {
+function writeSecretsEnvFile({
+  fs,
+  path: pathModule = path,
+  filePath,
+  secrets,
+  platform = process.platform,
+} = {}) {
   if (!fs || typeof fs.writeFileSync !== "function") {
     return { status: "error", code: "write-failed", message: "writeSecretsEnvFile requires fs" };
   }
@@ -214,8 +233,9 @@ function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, p
   // resolution, a malformed one would also mask a perfectly good bot token.
   // An empty string is not a value; it is the explicit "clear this" signal.
   if (
-    typeof incoming.webhookUrl === "string"
-    && (hasControlChars(incoming.webhookUrl) || (incoming.webhookUrl.trim() && !isValidWebhookUrl(incoming.webhookUrl)))
+    typeof incoming.webhookUrl === "string" &&
+    (hasControlChars(incoming.webhookUrl) ||
+      (incoming.webhookUrl.trim() && !isValidWebhookUrl(incoming.webhookUrl)))
   ) {
     return {
       status: "error",
@@ -224,8 +244,9 @@ function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, p
     };
   }
   if (
-    typeof incoming.botToken === "string"
-    && (hasControlChars(incoming.botToken) || (incoming.botToken.trim() && !isValidBotToken(incoming.botToken)))
+    typeof incoming.botToken === "string" &&
+    (hasControlChars(incoming.botToken) ||
+      (incoming.botToken.trim() && !isValidBotToken(incoming.botToken)))
   ) {
     return {
       status: "error",
@@ -269,11 +290,15 @@ function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, p
     );
     fs.writeFileSync(tmpPath, buildSecretsEnvFile(next), { encoding: "utf8", mode: 0o600 });
     if (platform !== "win32" && typeof fs.chmodSync === "function") {
-      try { fs.chmodSync(tmpPath, 0o600); } catch {}
+      try {
+        fs.chmodSync(tmpPath, 0o600);
+      } catch {}
     }
     fs.renameSync(tmpPath, filePath);
     if (platform !== "win32" && typeof fs.chmodSync === "function") {
-      try { fs.chmodSync(filePath, 0o600); } catch {}
+      try {
+        fs.chmodSync(filePath, 0o600);
+      } catch {}
     }
     return { status: "ok", secretsStored: true, filePath };
   } catch (err) {
@@ -281,7 +306,9 @@ function writeSecretsEnvFile({ fs, path: pathModule = path, filePath, secrets, p
     // complete temp file behind on failure. Never delete the destination here;
     // only clean the uniquely named temp file we own, best-effort.
     if (tmpPath && typeof fs.unlinkSync === "function") {
-      try { fs.unlinkSync(tmpPath); } catch {}
+      try {
+        fs.unlinkSync(tmpPath);
+      } catch {}
     }
     return {
       status: "error",
@@ -313,7 +340,11 @@ function secretStatus({ fs, filePath } = {}) {
   let fileExists = false;
   let secretFileMtimeMs = 0;
   if (fs && filePath && typeof fs.existsSync === "function") {
-    try { fileExists = fs.existsSync(filePath); } catch { fileExists = false; }
+    try {
+      fileExists = fs.existsSync(filePath);
+    } catch {
+      fileExists = false;
+    }
     if (fileExists && typeof fs.statSync === "function") {
       try {
         const stat = fs.statSync(filePath);
@@ -329,7 +360,6 @@ function secretStatus({ fs, filePath } = {}) {
     secretFileMtimeMs,
   };
 }
-
 
 // The four questions the UI needs answered separately, because collapsing them
 // into one "ready" flag is what made a perfectly good webhook report itself as
@@ -379,23 +409,44 @@ function readiness(config, secrets) {
   // Transport validity is the same question describeTransport answers; keep the
   // richer error messages below for logs while the codes stay stable.
   const valid = validateSlackNotify(normalized);
-  if (valid.status !== "ok") return { ready: false, reason: "invalid-config", message: valid.message, config: normalized };
+  if (valid.status !== "ok")
+    return { ready: false, reason: "invalid-config", message: valid.message, config: normalized };
   const source = isPlainObject(secrets) ? secrets : {};
   const hasWebhook = typeof source.webhookUrl === "string" && source.webhookUrl.trim();
   const hasBotToken = typeof source.botToken === "string" && source.botToken.trim();
   if (!hasWebhook && !hasBotToken) {
-    return { ready: false, reason: "missing-secret", message: "Webhook URL or bot token is not configured", config: normalized };
+    return {
+      ready: false,
+      reason: "missing-secret",
+      message: "Webhook URL or bot token is not configured",
+      config: normalized,
+    };
   }
   const transport = resolveSlackTransport(normalized, source);
   if (!transport) {
     if (hasWebhook) {
-      return { ready: false, reason: "invalid-secret", message: "Webhook URL must be an https://hooks.slack.com/ address", config: normalized };
+      return {
+        ready: false,
+        reason: "invalid-secret",
+        message: "Webhook URL must be an https://hooks.slack.com/ address",
+        config: normalized,
+      };
     }
     // Only a bot token was supplied — it is either malformed or has no channel.
     if (!isValidBotToken(source.botToken)) {
-      return { ready: false, reason: "invalid-secret", message: `Bot token must start with ${BOT_TOKEN_PREFIX}`, config: normalized };
+      return {
+        ready: false,
+        reason: "invalid-secret",
+        message: `Bot token must start with ${BOT_TOKEN_PREFIX}`,
+        config: normalized,
+      };
     }
-    return { ready: false, reason: "invalid-config", message: "Channel id is required when using a bot token", config: normalized };
+    return {
+      ready: false,
+      reason: "invalid-config",
+      message: "Channel id is required when using a bot token",
+      config: normalized,
+    };
   }
   return { ready: true, transport, config: normalized };
 }

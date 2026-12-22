@@ -6,7 +6,8 @@ const pkg = require("../package.json");
 const lock = require("../package-lock.json");
 
 const EXPECTED_VERSION = "2.16.3";
-const EXPECTED_INTEGRITY = "sha512-E9y1AsgYGlaxMhcZzHr8y96QF2U5XzA12GGVAfbWqIubTwPNMXQarfBzePNXHe0xtIEtNd6ifAv3GAKYGUeBAQ==";
+const EXPECTED_INTEGRITY =
+  "sha512-E9y1AsgYGlaxMhcZzHr8y96QF2U5XzA12GGVAfbWqIubTwPNMXQarfBzePNXHe0xtIEtNd6ifAv3GAKYGUeBAQ==";
 
 test("Koffi native code is pinned exactly in package and lock metadata", () => {
   assert.equal(pkg.dependencies.koffi, EXPECTED_VERSION);
@@ -15,7 +16,10 @@ test("Koffi native code is pinned exactly in package and lock metadata", () => {
   assert.equal(entry.version, EXPECTED_VERSION);
   assert.equal(entry.integrity, EXPECTED_INTEGRITY);
   assert.equal(entry.hasInstallScript, true);
-  assert.match(entry.resolved, /^https:\/\/(?:registry\.npmjs\.org|registry\.npmmirror\.com)\/koffi\//);
+  assert.match(
+    entry.resolved,
+    /^https:\/\/(?:registry\.npmjs\.org|registry\.npmmirror\.com)\/koffi\//
+  );
 });
 
 test("electron-builder runs the reviewed safe afterPack hook", () => {

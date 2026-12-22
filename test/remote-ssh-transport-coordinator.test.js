@@ -33,7 +33,12 @@ function parallelInspection(p) {
 
 function fakeChild() {
   const child = new EventEmitter();
-  child.stdin = { endCalls: 0, end() { this.endCalls += 1; } };
+  child.stdin = {
+    endCalls: 0,
+    end() {
+      this.endCalls += 1;
+    },
+  };
   child.kill = () => {};
   return child;
 }
@@ -52,15 +57,22 @@ test("serialized spawn is rejected before raw spawn without a live opaque lease"
   let spawnCalls = 0;
   const coordinator = createRemoteSshTransportCoordinator({
     inspectEffectiveTransport: serializedInspection,
-    spawn: () => { spawnCalls += 1; return fakeChild(); },
+    spawn: () => {
+      spawnCalls += 1;
+      return fakeChild();
+    },
   });
-  assert.throws(() => coordinator.spawnManagedTransportChild({
-    reservationToken: {},
-    profileId: "p1",
-    role: "node-resolve",
-    tool: "ssh",
-    args: [],
-  }), /reservation is no longer active/);
+  assert.throws(
+    () =>
+      coordinator.spawnManagedTransportChild({
+        reservationToken: {},
+        profileId: "p1",
+        role: "node-resolve",
+        tool: "ssh",
+        args: [],
+      }),
+    /reservation is no longer active/
+  );
   assert.equal(spawnCalls, 0);
 });
 
@@ -82,19 +94,28 @@ test("one serialized lease admits at most one live child until close", async () 
     tool: "ssh",
     args: ["space", "node -v"],
   });
-  assert.throws(() => acquired.context.spawn({
-    attemptToken: acquired.context.attemptToken,
-    role: "probe",
-    tool: "ssh",
-    args: ["space", "probe"],
-  }), /already has a live child/);
+  assert.throws(
+    () =>
+      acquired.context.spawn({
+        attemptToken: acquired.context.attemptToken,
+        role: "probe",
+        tool: "ssh",
+        args: ["space", "probe"],
+      }),
+    /already has a live child/
+  );
   first.emit("exit", 0, null);
-  assert.throws(() => acquired.context.spawn({
-    attemptToken: acquired.context.attemptToken,
-    role: "probe",
-    tool: "ssh",
-    args: ["space", "probe"],
-  }), /already has a live child/, "exit must not release admission");
+  assert.throws(
+    () =>
+      acquired.context.spawn({
+        attemptToken: acquired.context.attemptToken,
+        role: "probe",
+        tool: "ssh",
+        args: ["space", "probe"],
+      }),
+    /already has a live child/,
+    "exit must not release admission"
+  );
   first.emit("close", 0, null);
   const second = acquired.context.spawn({
     attemptToken: acquired.context.attemptToken,
@@ -140,8 +161,12 @@ test("same-key profiles receive safe conflict snapshots until the owner releases
   assert.deepEqual(conflict.conflictingProfileIds, [first.id]);
   assert.equal(Object.hasOwn(conflict, "transportKey"), false);
   assert.equal(Object.hasOwn(conflict, "inspection"), false);
-  assert.ok(events.some((snapshot) => snapshot.profileId === second.id
-    && snapshot.transportOwnerProfileId === first.id));
+  assert.ok(
+    events.some(
+      (snapshot) =>
+        snapshot.profileId === second.id && snapshot.transportOwnerProfileId === first.id
+    )
+  );
 
   coordinator.release(acquired.context);
   assert.equal(coordinator.snapshotForProfile(second.id).transportPhase, "idle");
@@ -238,26 +263,30 @@ test("deleting a profile while its first inspection is pending cannot recreate a
   assert.equal(coordinator._profileInspections.has(testProfile.id), false);
   assert.equal(
     coordinator.listSnapshots().some((snapshot) => snapshot.profileId === testProfile.id),
-    false,
+    false
   );
 });
 
 test("a retained serialized occupancy stays visible after display inspection drifts to parallel", async () => {
-  const modes = new Map([["p1", "serialized"], ["p2", "serialized"]]);
+  const modes = new Map([
+    ["p1", "serialized"],
+    ["p2", "serialized"],
+  ]);
   const coordinator = createRemoteSshTransportCoordinator({
-    inspectEffectiveTransport: async (p) => modes.get(p.id) === "parallel"
-      ? {
-          mode: "parallel",
-          kind: "standard",
-          key: `parallel:${p.host}`,
-          fingerprint: `effective:${p.host}`,
-        }
-      : {
-          mode: "serialized",
-          kind: "codespaces-stdio",
-          key: "codespace:retained-ui",
-          fingerprint: `effective:${p.host}`,
-        },
+    inspectEffectiveTransport: async (p) =>
+      modes.get(p.id) === "parallel"
+        ? {
+            mode: "parallel",
+            kind: "standard",
+            key: `parallel:${p.host}`,
+            fingerprint: `effective:${p.host}`,
+          }
+        : {
+            mode: "serialized",
+            kind: "codespaces-stdio",
+            key: "codespace:retained-ui",
+            fingerprint: `effective:${p.host}`,
+          },
   });
   const ownerProfile = profile("p1", "owner-alias");
   const conflictProfile = profile("p2", "conflict-alias");
@@ -275,8 +304,11 @@ test("a retained serialized occupancy stays visible after display inspection dri
   coordinator.onStatusChanged((snapshot) => events.push(snapshot));
   await coordinator.refreshProfileInspections([ownerProfile]);
   assert.deepEqual(coordinator.snapshotForProfile(ownerProfile.id).conflictingProfileIds, []);
-  assert.ok(events.some((snapshot) => snapshot.profileId === conflictProfile.id
-    && snapshot.transportPhase === "idle"));
+  assert.ok(
+    events.some(
+      (snapshot) => snapshot.profileId === conflictProfile.id && snapshot.transportPhase === "idle"
+    )
+  );
   coordinator.release(owner.context);
 });
 
@@ -323,10 +355,7 @@ test("profile snapshot exposes desired connection intent during an owned operati
   });
 
   coordinator.recordDisconnectIntent(testProfile.id);
-  assert.equal(
-    coordinator.snapshotForProfile(testProfile.id).transportDesiredConnected,
-    false,
-  );
+  assert.equal(coordinator.snapshotForProfile(testProfile.id).transportDesiredConnected, false);
   coordinator.release(operation.context);
 });
 
@@ -420,12 +449,16 @@ test("owner operation takeover invalidates the old connection lease", async () =
   const oldAttempt = connection.context.attemptToken;
   const operation = await coordinator.acquireOperation(profile(), "deploy");
   assert.equal(operation.ok, true);
-  assert.throws(() => connection.context.spawn({
-    attemptToken: oldAttempt,
-    role: "stale",
-    tool: "ssh",
-    args: [],
-  }), /no longer active/);
+  assert.throws(
+    () =>
+      connection.context.spawn({
+        attemptToken: oldAttempt,
+        role: "stale",
+        tool: "ssh",
+        args: [],
+      }),
+    /no longer active/
+  );
 });
 
 test("connection preparation cannot be taken over after a remote lock attempt starts", async () => {
@@ -465,7 +498,7 @@ test("a completed owner operation can transition its lease back to connection ow
     inspectEffectiveTransport: serializedInspection,
   });
   const testProfile = profile("resume-transition-profile");
-  const connection = await coordinator.acquireConnection(testProfile);
+  const _connection = await coordinator.acquireConnection(testProfile);
   const operation = await coordinator.acquireOwnedOperation(testProfile, "deploy");
   assert.equal(operation.ok, true);
 
@@ -496,7 +529,9 @@ test("drain waits for close, not exit", async () => {
   const operation = await coordinator.acquireOperation(profile(), "deploy");
   const drain = coordinator.waitForDrain(operation.context, (owned) => owned.stdin.end());
   let settled = false;
-  drain.then(() => { settled = true; });
+  drain.then(() => {
+    settled = true;
+  });
   child.emit("exit", 0, null);
   await new Promise((resolve) => setImmediate(resolve));
   assert.equal(settled, false);
@@ -510,7 +545,10 @@ test("pre-lock drain quarantine recovers only after the tracked child later clos
   const coordinator = createRemoteSshTransportCoordinator({
     inspectEffectiveTransport: serializedInspection,
     spawn: () => fakeChild(),
-    setTimeout: (fn) => { timers.push(fn); return fn; },
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return fn;
+    },
     clearTimeout: () => {},
   });
   const connection = await coordinator.acquireConnection(profile());
@@ -545,7 +583,10 @@ test("a signaled outer SSH close never proves a quarantined ProxyCommand transpo
   const coordinator = createRemoteSshTransportCoordinator({
     inspectEffectiveTransport: serializedInspection,
     spawn: () => fakeChild(),
-    setTimeout: (fn) => { timers.push(fn); return fn; },
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return fn;
+    },
     clearTimeout: () => {},
   });
   const connection = await coordinator.acquireConnection(profile());
@@ -593,7 +634,10 @@ test("late close after deploy-lock acquisition remains failed for manual inspect
   const coordinator = createRemoteSshTransportCoordinator({
     inspectEffectiveTransport: serializedInspection,
     spawn: () => fakeChild(),
-    setTimeout: (fn) => { timers.push(fn); return fn; },
+    setTimeout: (fn) => {
+      timers.push(fn);
+      return fn;
+    },
     clearTimeout: () => {},
   });
   const operation = await coordinator.acquireOperation(profile(), "deploy");
@@ -700,21 +744,25 @@ test("interactive SSH stays blocked when a live serialized target freshly inspec
 });
 
 test("interactive SSH honors a retained occupancy token for a drifted sibling alias", async () => {
-  const modes = new Map([["owner", "serialized"], ["sibling", "serialized"]]);
+  const modes = new Map([
+    ["owner", "serialized"],
+    ["sibling", "serialized"],
+  ]);
   const coordinator = createRemoteSshTransportCoordinator({
-    inspectEffectiveTransport: async (p) => modes.get(p.id) === "parallel"
-      ? {
-          mode: "parallel",
-          kind: "standard",
-          key: `parallel:${p.host}`,
-          fingerprint: `parallel-fp:${p.host}`,
-        }
-      : {
-          mode: "serialized",
-          kind: "codespaces-stdio",
-          key: "codespace:interactive-retained",
-          fingerprint: `serialized-fp:${p.host}`,
-        },
+    inspectEffectiveTransport: async (p) =>
+      modes.get(p.id) === "parallel"
+        ? {
+            mode: "parallel",
+            kind: "standard",
+            key: `parallel:${p.host}`,
+            fingerprint: `parallel-fp:${p.host}`,
+          }
+        : {
+            mode: "serialized",
+            kind: "codespaces-stdio",
+            key: "codespace:interactive-retained",
+            fingerprint: `serialized-fp:${p.host}`,
+          },
   });
   const ownerProfile = profile("owner", "owner-alias");
   const siblingProfile = profile("sibling", "sibling-alias");
@@ -758,7 +806,9 @@ test("verified timeout after lock acquisition fails closed for manual inspection
 test("app shutdown sends EOF to the exact persistent tunnel and admits no new work", async () => {
   const child = fakeChild();
   child.killCalls = 0;
-  child.kill = () => { child.killCalls += 1; };
+  child.kill = () => {
+    child.killCalls += 1;
+  };
   const coordinator = createRemoteSshTransportCoordinator({
     inspectEffectiveTransport: serializedInspection,
     spawn: () => child,

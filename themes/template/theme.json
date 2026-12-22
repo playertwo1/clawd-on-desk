@@ -50,15 +50,15 @@
 
   "states": {
     "_comment": "Each state can be an array of filenames or an object like { files: [...], fallbackTo: \"attention\" }. SVG, GIF, APNG, WebP, PNG, JPG, JPEG all work. Only eyeTracking.states entries MUST be SVG.",
-    "idle":         ["idle-follow.svg"],
-    "thinking":     ["thinking.gif"],
-    "working":      ["typing.gif"],
-    "juggling":     ["juggling.gif"],
-    "error":        { "fallbackTo": "attention" },
-    "attention":    ["happy.gif"],
+    "idle": ["idle-follow.svg"],
+    "thinking": ["thinking.gif"],
+    "working": ["typing.gif"],
+    "juggling": ["juggling.gif"],
+    "error": { "fallbackTo": "attention" },
+    "attention": ["happy.gif"],
     "notification": ["notification.gif"],
-    "sleeping":     ["sleeping.gif"],
-    "waking":       ["waking.gif"]
+    "sleeping": ["sleeping.gif"],
+    "waking": ["waking.gif"]
   },
 
   "_comment_optional_states": "Optional extras. fallbackTo is only allowed on error / attention / notification / sweeping / carrying / sleeping / roam. Omit other optional states only if you are okay with them visually degrading to idle. Bind states.roam to a dedicated right-facing walk visual to replace the default free-roam bob; add top-level roamFlipAssets: true if your walk art faces left.",
@@ -69,18 +69,30 @@
   },
 
   "workingTiers": [
-    { "_comment": "Show different animations based on concurrent session count", "minSessions": 3, "file": "building.gif" },
+    {
+      "_comment": "Show different animations based on concurrent session count",
+      "minSessions": 3,
+      "file": "building.gif"
+    },
     { "minSessions": 2, "file": "juggling.gif" },
     { "minSessions": 1, "file": "typing.gif" }
   ],
 
   "jugglingTiers": [
-    { "_comment": "Optional subagent-specific overrides. minSessions counts live subagents here, despite the legacy field name. Omit this whole block to use states.juggling[0] if you provide that state.", "minSessions": 2, "file": "conducting.gif" },
+    {
+      "_comment": "Optional subagent-specific overrides. minSessions counts live subagents here, despite the legacy field name. Omit this whole block to use states.juggling[0] if you provide that state.",
+      "minSessions": 2,
+      "file": "conducting.gif"
+    },
     { "minSessions": 1, "file": "juggling.gif" }
   ],
 
   "idleAnimations": [
-    { "_comment": "Random animations played during idle. Omit this whole array (or leave it empty) to keep idle on states.idle[0]. duration in ms.", "file": "idle-look.gif", "duration": 6500 }
+    {
+      "_comment": "Random animations played during idle. Omit this whole array (or leave it empty) to keep idle on states.idle[0]. duration in ms.",
+      "file": "idle-look.gif",
+      "duration": 6500
+    }
   ],
 
   "timings": {
@@ -98,16 +110,20 @@
 
   "reactions": {
     "_comment": "Click/drag reaction animations. Optional drag fileLeft/fileRight play on horizontal drag; omitted directions fall back to file. Omit the whole block to disable click and drag reactions.",
-    "drag":       { "file": "react-drag.gif", "fileLeft": "react-drag-left.gif", "fileRight": "react-drag-right.gif" },
-    "clickLeft":  { "file": "react-left.gif",  "duration": 2500 },
+    "drag": {
+      "file": "react-drag.gif",
+      "fileLeft": "react-drag-left.gif",
+      "fileRight": "react-drag-right.gif"
+    },
+    "clickLeft": { "file": "react-left.gif", "duration": 2500 },
     "clickRight": { "file": "react-right.gif", "duration": 2500 },
-    "double":     { "files": ["react-double.gif"], "duration": 3500 }
+    "double": { "files": ["react-double.gif"], "duration": 3500 }
   },
 
   "sounds": {
     "_comment": "Map logical sound names to audio files in sounds/ subdirectory. Omit this block to use built-in defaults. Set a value to null to disable that sound.",
     "complete": "complete.mp3",
-    "confirm":  "confirm.mp3"
+    "confirm": "confirm.mp3"
   },
 
   "miniMode": {

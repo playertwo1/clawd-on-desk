@@ -37,6 +37,7 @@ npm start
 
 ```bash
 npm test                 # 完整测试（node --test），提 PR 前必跑
+npm run lint:changed     # 对改动文件运行 Biome lint 和格式检查
 npm run audit:assets     # 新增或修改素材后检查仓库素材
 npm run create-theme     # 生成一个新主题的骨架
 bash test-demo.sh        # 轮播各个动画状态，肉眼快速检查
@@ -88,7 +89,7 @@ Clawd 通过 hook、日志轮询、plugin 或 extension 感知 AI 编程工具�
 
 1. Fork 仓库，从 `main` 开分支。
 2. 一个 PR 只做一件事。修一个 bug 和顺手重构，请分成两个 PR。
-3. 本地跑 `npm test`，确认通过。
+3. 本地跑 `npm test` 和 `npm run lint:changed`，确认都通过。
 4. 填 PR 模板。审核的人最先看的就是这四节：
    - **摘要**：解决什么问题，最终行为是什么；关联 Issue（`Closes #123`）。
    - **变更内容**：按职责归类，不要逐文件罗列。

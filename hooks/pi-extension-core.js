@@ -22,10 +22,7 @@ const DEFAULT_EVENT_BINDINGS = Object.freeze([
 ]);
 
 function buildPayload(options = {}) {
-  return buildBasePayload(
-    { agentId: PI_AGENT_ID, hookSource: PI_HOOK_SOURCE },
-    options
-  );
+  return buildBasePayload({ agentId: PI_AGENT_ID, hookSource: PI_HOOK_SOURCE }, options);
 }
 
 function attach(pi, deps = {}) {

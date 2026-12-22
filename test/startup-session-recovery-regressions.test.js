@@ -66,9 +66,8 @@ function leaseOptions(recoveryDir, eventAt) {
     recoveryDir,
     eventAt,
     platform: "win32",
-    getProcessStartIdentities: (pids) => new Map(
-      pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`]),
-    ),
+    getProcessStartIdentities: (pids) =>
+      new Map(pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`])),
   };
 }
 
@@ -117,26 +116,28 @@ describe("startup session recovery regressions", () => {
 
   it("rejects a valid lease when the integration is enabled but not installed", () => {
     recoveryDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-recovery-installed-"));
-    updateRecoveryLeaseFromStateBody(
-      leaseBody(),
-      leaseOptions(recoveryDir, 1000),
-    );
+    updateRecoveryLeaseFromStateBody(leaseBody(), leaseOptions(recoveryDir, 1000));
     let restoreCalls = 0;
     const enabled = true;
     const installed = false;
 
-    const restored = restoreSessionsFromRecoveryLeases({
-      restoreSessionFromLease: () => { restoreCalls += 1; return true; },
-    }, {
-      recoveryDir,
-      now: 2000,
-      processKill: () => true,
-      platform: "win32",
-      isAgentEnabled: () => enabled && installed,
-      getProcessStartIdentities: (pids) => new Map(
-        pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`]),
-      ),
-    });
+    const restored = restoreSessionsFromRecoveryLeases(
+      {
+        restoreSessionFromLease: () => {
+          restoreCalls += 1;
+          return true;
+        },
+      },
+      {
+        recoveryDir,
+        now: 2000,
+        processKill: () => true,
+        platform: "win32",
+        isAgentEnabled: () => enabled && installed,
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`])),
+      }
+    );
 
     assert.deepStrictEqual(restored, []);
     assert.strictEqual(restoreCalls, 0);
@@ -144,12 +145,12 @@ describe("startup session recovery regressions", () => {
 
   it("never persists a title synthesized from the prompt", () => {
     recoveryDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-recovery-title-"));
-    const body = leaseBody({ session_title: "Sensitive prompt used as fallback", session_title_from_prompt: true });
+    const body = leaseBody({
+      session_title: "Sensitive prompt used as fallback",
+      session_title_from_prompt: true,
+    });
 
-    const result = updateRecoveryLeaseFromStateBody(
-      body,
-      leaseOptions(recoveryDir, 1000),
-    );
+    const result = updateRecoveryLeaseFromStateBody(body, leaseOptions(recoveryDir, 1000));
     const filePath = getLeaseFilePath("claude-code", "real-session-1", { recoveryDir });
     const persisted = readLeaseFile(filePath);
 
@@ -160,10 +161,11 @@ describe("startup session recovery regressions", () => {
 
   it("waits for the HTTP server to listen before loading recovery leases", () => {
     const mainSource = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
-    const startIndex = mainSource.indexOf("startHttpServer().then((port) => {");
+    const startIndex = mainSource.search(/startHttpServer\(\)\s*\.then\(\(port\) => \{/);
     const portGuardIndex = mainSource.indexOf("if (port == null) return;", startIndex);
     const restoreIndex = mainSource.indexOf("restoreSessionsFromRecoveryLeases(_state", startIndex);
-    const completionIndex = mainSource.indexOf("}).catch(() => {});", startIndex);
+    const completionIndex =
+      mainSource.slice(startIndex).search(/\}\)\s*\.catch\(\(\) => \{\}\);/) + startIndex;
 
     assert.notStrictEqual(startIndex, -1, "startup must await startHttpServer's promise");
     assert.ok(portGuardIndex > startIndex, "a failed bind must skip recovery");
@@ -174,7 +176,7 @@ describe("startup session recovery regressions", () => {
     assert.match(
       recoveryBlock,
       /_runtimeAgentGate\.isAgentEnabled\(agentId\)\s*&&\s*_runtimeAgentGate\.isAgentIntegrationInstalled\(agentId\)/,
-      "main must require authoritative enabled and installed integration state",
+      "main must require authoritative enabled and installed integration state"
     );
   });
 });

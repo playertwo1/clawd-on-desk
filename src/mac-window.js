@@ -79,18 +79,23 @@ function initSkyLight() {
   // system-level Space and move overlay windows into it so Space swipes do not
   // animate or temporarily hide them.
   const koffi = require("koffi");
-  const lib = koffi.load("/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight");
+  const lib = koffi.load(
+    "/System/Library/PrivateFrameworks/SkyLight.framework/Versions/A/SkyLight"
+  );
 
   const SLSMainConnectionID = lib.func("SLSMainConnectionID", "int", []);
   const SLSSpaceCreate = lib.func("SLSSpaceCreate", "int", ["int", "int", "int"]);
-  const SLSSpaceSetAbsoluteLevel = lib.func("SLSSpaceSetAbsoluteLevel", "int", ["int", "int", "int"]);
-  const SLSShowSpaces = lib.func("SLSShowSpaces", "int", ["int", "void *"]);
-  const SLSSpaceAddWindowsAndRemoveFromSpaces = lib.func("SLSSpaceAddWindowsAndRemoveFromSpaces", "int", [
+  const SLSSpaceSetAbsoluteLevel = lib.func("SLSSpaceSetAbsoluteLevel", "int", [
     "int",
     "int",
-    "void *",
     "int",
   ]);
+  const SLSShowSpaces = lib.func("SLSShowSpaces", "int", ["int", "void *"]);
+  const SLSSpaceAddWindowsAndRemoveFromSpaces = lib.func(
+    "SLSSpaceAddWindowsAndRemoveFromSpaces",
+    "int",
+    ["int", "int", "void *", "int"]
+  );
   const connection = SLSMainConnectionID();
   const space = SLSSpaceCreate(connection, 1, 0);
 
@@ -113,7 +118,11 @@ function initSkyLight() {
 function resolveSkyLightDeDelegateApi(lib) {
   try {
     return {
-      SLSRemoveWindowsFromSpaces: lib.func("SLSRemoveWindowsFromSpaces", "int", ["int", "void *", "void *"]),
+      SLSRemoveWindowsFromSpaces: lib.func("SLSRemoveWindowsFromSpaces", "int", [
+        "int",
+        "void *",
+        "void *",
+      ]),
       SLSGetActiveSpace: lib.func("SLSGetActiveSpace", "uint64", ["int"]),
     };
   } catch {
@@ -154,7 +163,10 @@ function delegateWindowToStationarySpace(nsWindow) {
     return true;
   } catch (err) {
     if (!warnedSkyLightFailure) {
-      console.warn("Clawd: failed to move macOS window into stationary SkyLight space:", err.message);
+      console.warn(
+        "Clawd: failed to move macOS window into stationary SkyLight space:",
+        err.message
+      );
       warnedSkyLightFailure = true;
     }
     return false;
@@ -234,9 +246,15 @@ function runDeDelegateTransaction({
     // The add/remove/level sequence is one transaction from the caller's point
     // of view. If any step fails, make the original stationary configuration
     // visible and clickable again as far as the remaining native calls allow.
-    try { restoreStationary(); } catch {}
-    try { setNativeLevel(CGAssistiveTechHighWindowLevel); } catch {}
-    try { if (onFailure) onFailure(err); } catch {}
+    try {
+      restoreStationary();
+    } catch {}
+    try {
+      setNativeLevel(CGAssistiveTechHighWindowLevel);
+    } catch {}
+    try {
+      if (onFailure) onFailure(err);
+    } catch {}
     return false;
   }
 }
@@ -296,14 +314,20 @@ function deDelegateWindowFromStationarySpace(browserWindow, level = 0) {
       },
       onFailure: (err) => {
         if (!warnedSkyLightFailure) {
-          console.warn("Clawd: failed to de-delegate window from stationary SkyLight space:", err.message);
+          console.warn(
+            "Clawd: failed to de-delegate window from stationary SkyLight space:",
+            err.message
+          );
           warnedSkyLightFailure = true;
         }
       },
     });
   } catch (err) {
     if (!warnedSkyLightFailure) {
-      console.warn("Clawd: failed to de-delegate window from stationary SkyLight space:", err.message);
+      console.warn(
+        "Clawd: failed to de-delegate window from stationary SkyLight space:",
+        err.message
+      );
       warnedSkyLightFailure = true;
     }
     return false;

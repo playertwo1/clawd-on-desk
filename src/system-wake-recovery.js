@@ -74,13 +74,13 @@ function createSystemWakeRecovery(options = {}) {
     activeWake = null;
     log(
       `system-wake id=${wake.id} trigger=${wake.trigger} result=timeout ` +
-      "receiptMs=- lowPowerWasPaused=- pauseStyleRemoved=- eyeTrackingReady=- " +
-      "eyeTargetWasCurrentDocument=- objectReloaded=- eyeTargetRebound=- late=-"
+        "receiptMs=- lowPowerWasPaused=- pauseStyleRemoved=- eyeTrackingReady=- " +
+        "eyeTargetWasCurrentDocument=- objectReloaded=- eyeTargetRebound=- late=-"
     );
   }
 
-  function trigger(trigger) {
-    if (!VALID_TRIGGERS.has(trigger)) return null;
+  function trigger(triggerKind) {
+    if (!VALID_TRIGGERS.has(triggerKind)) return null;
     const startedAt = Number(now());
 
     // Windows commonly emits resume and unlock-screen as one burst. Keep one
@@ -90,7 +90,7 @@ function createSystemWakeRecovery(options = {}) {
 
     const wake = {
       id: `wake-${Math.max(0, startedAt).toString(36)}-${++wakeSequence}`,
-      trigger,
+      trigger: triggerKind,
       startedAt,
       timers: [],
       timeoutTimer: null,
@@ -121,11 +121,11 @@ function createSystemWakeRecovery(options = {}) {
     if (activeWake && status.id === activeWake.id) {
       wake = activeWake;
     } else if (
-      lastWake
-      && status.id === lastWake.id
-      && lastWake.timedOut
-      && !lastWake.recovered
-      && status.result === "resumed"
+      lastWake &&
+      status.id === lastWake.id &&
+      lastWake.timedOut &&
+      !lastWake.recovered &&
+      status.result === "resumed"
     ) {
       wake = lastWake;
       late = true;
@@ -147,13 +147,13 @@ function createSystemWakeRecovery(options = {}) {
     }
     log(
       `system-wake id=${wake.id} trigger=${wake.trigger} result=${status.result} ` +
-      `receiptMs=${receiptMs} lowPowerWasPaused=${status.lowPowerWasPaused ? 1 : 0} ` +
-      `pauseStyleRemoved=${status.pauseStyleRemoved ? 1 : 0} ` +
-      `eyeTrackingReady=${status.eyeTrackingReady ? 1 : 0} ` +
-      `eyeTargetWasCurrentDocument=${status.eyeTargetWasCurrentDocument ? 1 : 0} ` +
-      `objectReloaded=${status.objectReloaded ? 1 : 0} ` +
-      `eyeTargetRebound=${status.eyeTargetRebound ? 1 : 0} ` +
-      `late=${late ? 1 : 0}`
+        `receiptMs=${receiptMs} lowPowerWasPaused=${status.lowPowerWasPaused ? 1 : 0} ` +
+        `pauseStyleRemoved=${status.pauseStyleRemoved ? 1 : 0} ` +
+        `eyeTrackingReady=${status.eyeTrackingReady ? 1 : 0} ` +
+        `eyeTargetWasCurrentDocument=${status.eyeTargetWasCurrentDocument ? 1 : 0} ` +
+        `objectReloaded=${status.objectReloaded ? 1 : 0} ` +
+        `eyeTargetRebound=${status.eyeTargetRebound ? 1 : 0} ` +
+        `late=${late ? 1 : 0}`
     );
     return true;
   }

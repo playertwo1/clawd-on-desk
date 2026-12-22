@@ -20,7 +20,8 @@ function parseArgs(argv) {
   if (!options.executable) throw new Error("--executable is required");
   if (!options.targetId) throw new Error("--target is required");
   if (!options.output) throw new Error("--output is required");
-  if (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 1000) throw new Error("--timeout-ms must be >= 1000");
+  if (!Number.isInteger(options.timeoutMs) || options.timeoutMs < 1000)
+    throw new Error("--timeout-ms must be >= 1000");
   getReleaseTarget(options.targetId);
   options.executable = path.resolve(options.executable);
   options.output = path.resolve(options.output);
@@ -32,8 +33,10 @@ function cleanupSmokeUserData(outputPath, report) {
   if (!candidate) return { cleaned: false, reason: "not-reported" };
   const resolvedOutputParent = path.dirname(path.resolve(outputPath));
   const resolvedCandidate = path.resolve(candidate);
-  if (path.dirname(resolvedCandidate) !== resolvedOutputParent ||
-      !/^\.koffi-smoke-user-data-\d+$/.test(path.basename(resolvedCandidate))) {
+  if (
+    path.dirname(resolvedCandidate) !== resolvedOutputParent ||
+    !/^\.koffi-smoke-user-data-\d+$/.test(path.basename(resolvedCandidate))
+  ) {
     throw new Error(`Refusing unsafe smoke user-data cleanup path: ${resolvedCandidate}`);
   }
   if (!fs.existsSync(resolvedCandidate)) return { cleaned: false, reason: "already-absent" };

@@ -6,7 +6,7 @@ const { formatDetail } = require("./bubble-format");
 // Truncate large string values in objects (recursive) — bubble only needs a preview
 const PREVIEW_MAX = 500;
 const DETAIL_TEXT_MAX_BYTES = 128 * 1024;
-const ELICITATION_DETAIL_CONTENT_BYTES = DETAIL_TEXT_MAX_BYTES - (8 * 1024);
+const ELICITATION_DETAIL_CONTENT_BYTES = DETAIL_TEXT_MAX_BYTES - 8 * 1024;
 const MAX_PERMISSION_SUGGESTIONS = 20;
 const MAX_ELICITATION_QUESTIONS = 5;
 const MAX_ELICITATION_OPTIONS = 5;
@@ -24,14 +24,15 @@ const DETAIL_JSON_OBJECT_KEYS_MAX = 64;
 
 function truncateDeep(obj, depth) {
   if ((depth || 0) > 10) return obj;
-  if (Array.isArray(obj)) return obj.map(v => truncateDeep(v, (depth || 0) + 1));
+  if (Array.isArray(obj)) return obj.map((v) => truncateDeep(v, (depth || 0) + 1));
   if (obj && typeof obj === "object") {
     const out = {};
     for (const [k, v] of Object.entries(obj)) out[k] = truncateDeep(v, (depth || 0) + 1);
     return out;
   }
   return typeof obj === "string" && obj.length > PREVIEW_MAX
-    ? obj.slice(0, PREVIEW_MAX) + "\u2026" : obj;
+    ? obj.slice(0, PREVIEW_MAX) + "\u2026"
+    : obj;
 }
 
 function clampPreviewText(value, max) {
@@ -62,7 +63,7 @@ function clampUtf8Text(value, maxBytes = DETAIL_TEXT_MAX_BYTES) {
   // Do not leave a dangling UTF-16 high surrogate before the ellipsis.
   if (low > 0) {
     const last = text.charCodeAt(low - 1);
-    if (last >= 0xD800 && last <= 0xDBFF) low -= 1;
+    if (last >= 0xd800 && last <= 0xdbff) low -= 1;
   }
   return { text: `${text.slice(0, low)}${suffix}`, truncated: true };
 }
@@ -117,12 +118,12 @@ function serializeBoundedDetailJson(value) {
 }
 
 function preparePermissionDetail(toolName, rawInput, options = {}) {
-  const input = rawInput && typeof rawInput === "object" && !Array.isArray(rawInput)
-    ? rawInput
-    : {};
-  const description = typeof options.description === "string" && options.description.trim()
-    ? options.description.trim()
-    : null;
+  const input =
+    rawInput && typeof rawInput === "object" && !Array.isArray(rawInput) ? rawInput : {};
+  const description =
+    typeof options.description === "string" && options.description.trim()
+      ? options.description.trim()
+      : null;
   const detailInput = description ? { ...input, description } : input;
   let structuralTruncated = false;
   const rawText = formatDetail(toolName, detailInput, {
@@ -159,23 +160,23 @@ function normalizePermissionSuggestions(rawSuggestions) {
     : [];
   const addRulesItems = suggestions.filter((entry) => entry.type === "addRules");
   const nonAddRules = suggestions.filter((entry) => entry.type !== "addRules");
-  const mergedAddRules = addRulesItems.length > 1
-    ? {
-        type: "addRules",
-        destination: addRulesItems[0].destination || "localSettings",
-        behavior: addRulesItems[0].behavior || "allow",
-        rules: addRulesItems.flatMap((entry) => (
-          Array.isArray(entry.rules) ? entry.rules : [{ toolName: entry.toolName, ruleContent: entry.ruleContent }]
-        )),
-      }
-    : addRulesItems[0] || null;
+  const mergedAddRules =
+    addRulesItems.length > 1
+      ? {
+          type: "addRules",
+          destination: addRulesItems[0].destination || "localSettings",
+          behavior: addRulesItems[0].behavior || "allow",
+          rules: addRulesItems.flatMap((entry) =>
+            Array.isArray(entry.rules)
+              ? entry.rules
+              : [{ toolName: entry.toolName, ruleContent: entry.ruleContent }]
+          ),
+        }
+      : addRulesItems[0] || null;
 
   if (!mergedAddRules) return nonAddRules.slice(0, MAX_PERMISSION_SUGGESTIONS);
   if (nonAddRules.length + 1 <= MAX_PERMISSION_SUGGESTIONS) return [...nonAddRules, mergedAddRules];
-  return [
-    ...nonAddRules.slice(0, MAX_PERMISSION_SUGGESTIONS - 1),
-    mergedAddRules,
-  ];
+  return [...nonAddRules.slice(0, MAX_PERMISSION_SUGGESTIONS - 1), mergedAddRules];
 }
 
 function normalizeElicitationToolInput(toolInput) {
@@ -192,15 +193,19 @@ function normalizeElicitationToolInput(toolInput) {
 // or options would let the user approve a different choice set than the agent
 // actually sent.
 function prepareElicitationToolInput(toolInput) {
-  const wireInput = toolInput && typeof toolInput === "object" && !Array.isArray(toolInput)
-    ? toolInput
-    : {};
+  const wireInput =
+    toolInput && typeof toolInput === "object" && !Array.isArray(toolInput) ? toolInput : {};
   const rawQuestions = Array.isArray(wireInput.questions) ? wireInput.questions : [];
   if (!rawQuestions.length) {
     return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "no-questions" };
   }
   if (rawQuestions.length > MAX_ELICITATION_QUESTIONS) {
-    return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "too-many-questions" };
+    return {
+      displayInput: { questions: [] },
+      wireInput,
+      canAnswer: false,
+      reason: "too-many-questions",
+    };
   }
 
   const answerKeys = new Set();
@@ -210,14 +215,29 @@ function prepareElicitationToolInput(toolInput) {
   for (let index = 0; index < rawQuestions.length; index++) {
     const question = rawQuestions[index];
     if (!question || typeof question !== "object" || Array.isArray(question)) {
-      return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "invalid-question" };
+      return {
+        displayInput: { questions: [] },
+        wireInput,
+        canAnswer: false,
+        reason: "invalid-question",
+      };
     }
     const answerKey = typeof question.question === "string" ? question.question : "";
     if (!answerKey.trim()) {
-      return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "missing-answer-key" };
+      return {
+        displayInput: { questions: [] },
+        wireInput,
+        canAnswer: false,
+        reason: "missing-answer-key",
+      };
     }
     if (answerKeys.has(answerKey)) {
-      return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "duplicate-answer-key" };
+      return {
+        displayInput: { questions: [] },
+        wireInput,
+        canAnswer: false,
+        reason: "duplicate-answer-key",
+      };
     }
     answerKeys.add(answerKey);
     const detailBudget = createUtf8Budget(
@@ -233,14 +253,24 @@ function prepareElicitationToolInput(toolInput) {
 
     const rawOptions = Array.isArray(question.options) ? question.options : [];
     if (rawOptions.length > MAX_ELICITATION_OPTIONS) {
-      return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "too-many-options" };
+      return {
+        displayInput: { questions: [] },
+        wireInput,
+        canAnswer: false,
+        reason: "too-many-options",
+      };
     }
     const options = [];
     const detailOptions = [];
     const optionAnswerKeys = new Set();
     for (const option of rawOptions) {
       if (!option || typeof option !== "object" || Array.isArray(option)) {
-        return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "invalid-option" };
+        return {
+          displayInput: { questions: [] },
+          wireInput,
+          canAnswer: false,
+          reason: "invalid-option",
+        };
       }
       const rawLabel = typeof option.label === "string" ? option.label : "";
       const displayLabel = clampPreviewText(rawLabel, MAX_ELICITATION_OPTION_LABEL);
@@ -248,13 +278,28 @@ function prepareElicitationToolInput(toolInput) {
       // the wire contract carries stable option ids too, never render a label
       // whose preview normalization would change the upstream answer.
       if (!displayLabel) {
-        return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "missing-option-label" };
+        return {
+          displayInput: { questions: [] },
+          wireInput,
+          canAnswer: false,
+          reason: "missing-option-label",
+        };
       }
       if (displayLabel !== rawLabel) {
-        return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "unsafe-option-label-preview" };
+        return {
+          displayInput: { questions: [] },
+          wireInput,
+          canAnswer: false,
+          reason: "unsafe-option-label-preview",
+        };
       }
       if (optionAnswerKeys.has(rawLabel)) {
-        return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "duplicate-option-label" };
+        return {
+          displayInput: { questions: [] },
+          wireInput,
+          canAnswer: false,
+          reason: "duplicate-option-label",
+        };
       }
       optionAnswerKeys.add(rawLabel);
       options.push({
@@ -272,7 +317,12 @@ function prepareElicitationToolInput(toolInput) {
     }
     const displayQuestion = clampPreviewText(answerKey, MAX_ELICITATION_PROMPT);
     if (displayQuestions.has(displayQuestion)) {
-      return { displayInput: { questions: [] }, wireInput, canAnswer: false, reason: "duplicate-display-question" };
+      return {
+        displayInput: { questions: [] },
+        wireInput,
+        canAnswer: false,
+        reason: "duplicate-display-question",
+      };
     }
     displayQuestions.add(displayQuestion);
     questions.push({
@@ -297,10 +347,11 @@ function prepareElicitationToolInput(toolInput) {
   return {
     displayInput: { questions },
     detailDisplayInput: { questions: detailQuestions },
-    detailTruncated: detailQuestions.some((question) => (
-      question.detailTruncated === true
-      || question.options.some((option) => option.detailTruncated === true)
-    )),
+    detailTruncated: detailQuestions.some(
+      (question) =>
+        question.detailTruncated === true ||
+        question.options.some((option) => option.detailTruncated === true)
+    ),
     wireInput,
     canAnswer: true,
     reason: null,
@@ -338,17 +389,13 @@ function normalizeToolMatchValue(value, depth = 0) {
 function buildToolInputFingerprint(toolInput) {
   if (!toolInput || typeof toolInput !== "object") return null;
   const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
+  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 function normalizeCodexPermissionToolInput(rawInput, description) {
   const base = rawInput && typeof rawInput === "object" ? truncateDeep(rawInput) : {};
-  const trimmedDescription = typeof description === "string" && description.trim()
-    ? description.trim()
-    : null;
+  const trimmedDescription =
+    typeof description === "string" && description.trim() ? description.trim() : null;
   if (!trimmedDescription) return base;
   return {
     ...base,
@@ -357,21 +404,21 @@ function normalizeCodexPermissionToolInput(rawInput, description) {
 }
 
 function findPendingPermissionForStateEvent(pendingPermissions, options) {
-  const sessionId = typeof options.sessionId === "string" && options.sessionId
-    ? options.sessionId
-    : "default";
-  const sourceAgentId = typeof options.agentId === "string" && options.agentId
-    ? options.agentId
-    : null;
+  const sessionId =
+    typeof options.sessionId === "string" && options.sessionId ? options.sessionId : "default";
+  const sourceAgentId =
+    typeof options.agentId === "string" && options.agentId ? options.agentId : null;
   const hasSubagentScope = Object.prototype.hasOwnProperty.call(options, "subagentId");
-  const sourceSubagentId = typeof options.subagentId === "string" && options.subagentId
-    ? options.subagentId
-    : null;
-  const sessionPending = pendingPermissions.filter((perm) => (
-    perm && perm.res && perm.sessionId === sessionId
-      && (!sourceAgentId || perm.agentId === sourceAgentId)
-      && (!hasSubagentScope || (perm.subagentId || null) === sourceSubagentId)
-  ));
+  const sourceSubagentId =
+    typeof options.subagentId === "string" && options.subagentId ? options.subagentId : null;
+  const sessionPending = pendingPermissions.filter(
+    (perm) =>
+      perm &&
+      perm.res &&
+      perm.sessionId === sessionId &&
+      (!sourceAgentId || perm.agentId === sourceAgentId) &&
+      (!hasSubagentScope || (perm.subagentId || null) === sourceSubagentId)
+  );
   if (!sessionPending.length) return null;
 
   const toolUseId = normalizeHookToolUseId(options.toolUseId);
@@ -380,18 +427,19 @@ function findPendingPermissionForStateEvent(pendingPermissions, options) {
     if (matchByToolUseId) return matchByToolUseId;
   }
 
-  const toolName = typeof options.toolName === "string" && options.toolName
-    ? options.toolName
-    : null;
-  const toolInputFingerprint = typeof options.toolInputFingerprint === "string" && options.toolInputFingerprint
-    ? options.toolInputFingerprint
-    : null;
+  const toolName =
+    typeof options.toolName === "string" && options.toolName ? options.toolName : null;
+  const toolInputFingerprint =
+    typeof options.toolInputFingerprint === "string" && options.toolInputFingerprint
+      ? options.toolInputFingerprint
+      : null;
   if (toolName && toolInputFingerprint) {
-    const matchesByFingerprint = sessionPending.filter((perm) => (
-      perm.toolName === toolName
-        && perm.toolInputFingerprint === toolInputFingerprint
-        && (!toolUseId || !perm.toolUseId)
-    ));
+    const matchesByFingerprint = sessionPending.filter(
+      (perm) =>
+        perm.toolName === toolName &&
+        perm.toolInputFingerprint === toolInputFingerprint &&
+        (!toolUseId || !perm.toolUseId)
+    );
     if (matchesByFingerprint.length === 1) return matchesByFingerprint[0];
   }
 

@@ -7,7 +7,7 @@ const os = require("node:os");
 const path = require("node:path");
 const { toNumberStats, fileIdentity, readStats } = require("../hooks/file-identity");
 
-test("H1: nanosecond conversion matches native doubles, including negative times", t => {
+test("H1: nanosecond conversion matches native doubles, including negative times", (t) => {
   assert.equal(toNumberStats({ mtimeNs: 1700000000000000123n }).mtimeMs, 1700000000000.0002);
   assert.equal(toNumberStats({ mtimeNs: -1n }).mtimeMs, -9.999999974752427e-7);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "file-identity-"));
@@ -20,8 +20,16 @@ test("H1: nanosecond conversion matches native doubles, including negative times
     for (const field of ["size", "mode", "atimeMs", "mtimeMs", "ctimeMs", "birthtimeMs"]) {
       assert.equal(actual[field], expected[field], field);
     }
-    for (const method of ["isFile", "isDirectory", "isSymbolicLink", "isBlockDevice",
-      "isCharacterDevice", "isFIFO", "isSocket"]) assert.equal(actual[method](), expected[method]());
+    for (const method of [
+      "isFile",
+      "isDirectory",
+      "isSymbolicLink",
+      "isBlockDevice",
+      "isCharacterDevice",
+      "isFIFO",
+      "isSocket",
+    ])
+      assert.equal(actual[method](), expected[method]());
     assert.equal("mtime" in actual, false);
     assert.equal(fileIdentity(actual), fileIdentity(fs.statSync(target, { bigint: true })));
   }
@@ -32,16 +40,29 @@ test("H2: exact inode strings distinguish colliding Number IDs", () => {
   const b = { ...a, ino: a.ino + 1n };
   assert.equal(Number(a.ino), Number(b.ino));
   assert.notEqual(fileIdentity(toNumberStats(a)), fileIdentity(toNumberStats(b)));
-  assert.equal(fileIdentity({ ...a, ino: Number(a.ino) }), fileIdentity({ ...b, ino: Number(b.ino) }));
-  const deviceA = { dev: a.ino, ino: 5n }, deviceB = { dev: b.ino, ino: 5n };
+  assert.equal(
+    fileIdentity({ ...a, ino: Number(a.ino) }),
+    fileIdentity({ ...b, ino: Number(b.ino) })
+  );
+  const deviceA = { dev: a.ino, ino: 5n },
+    deviceB = { dev: b.ino, ino: 5n };
   assert.equal(Number(deviceA.dev), Number(deviceB.dev));
   assert.notEqual(fileIdentity(toNumberStats(deviceA)), fileIdentity(toNumberStats(deviceB)));
 });
 
 test("H3: ordinary and mixed stats retain numeric fields and equivalent identities", () => {
-  for (const value of [null, undefined, { dev: 3, ino: 4, size: 10 }]) assert.equal(toNumberStats(value), value);
-  const mixed = { dev: 3n, ino: 4n, mode: 33188n, size: 10, mtimeMs: 42n, atimeMs: 3,
-    ctimeNs: 123456789n, birthtimeMs: 2n };
+  for (const value of [null, undefined, { dev: 3, ino: 4, size: 10 }])
+    assert.equal(toNumberStats(value), value);
+  const mixed = {
+    dev: 3n,
+    ino: 4n,
+    mode: 33188n,
+    size: 10,
+    mtimeMs: 42n,
+    atimeMs: 3,
+    ctimeNs: 123456789n,
+    birthtimeMs: 2n,
+  };
   const view = toNumberStats(mixed);
   assert.equal(view.size, 10);
   assert.equal(view.mode, 33188);
@@ -83,12 +104,14 @@ test("H3/V15: spread-and-modified stats compute their own identity", () => {
   assert.notEqual(fileIdentity(copy), fileIdentity(view));
 });
 
-test("collision fixture shares exact IDs across path, fd and async stats", async t => {
+test("collision fixture shares exact IDs across path, fd and async stats", async (t) => {
   const { collidingFileIds } = require("./helpers/colliding-file-ids");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "identity-helper-"));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const file = path.join(dir, "file"), peer = path.join(dir, "peer");
-  fs.writeFileSync(file, "x"); fs.writeFileSync(peer, "x");
+  const file = path.join(dir, "file"),
+    peer = path.join(dir, "peer");
+  fs.writeFileSync(file, "x");
+  fs.writeFileSync(peer, "x");
   const ids = collidingFileIds(t);
   const expected = ids.snapshot(file);
   ids.assertCollision(expected, ids.snapshot(peer));
@@ -110,5 +133,8 @@ test("collision fixture shares exact IDs across path, fd and async stats", async
     assert.equal((await fs.promises.lstat(file)).ino, Number(expected));
     assert.equal((await handle.stat()).ino, Number(expected));
     assert.equal(typeof (await handle.stat({ bigint: true })).size, "bigint");
-  } finally { fs.closeSync(fd); await handle.close(); }
+  } finally {
+    fs.closeSync(fd);
+    await handle.close();
+  }
 });

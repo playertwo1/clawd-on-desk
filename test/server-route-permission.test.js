@@ -110,7 +110,8 @@ function makeCtx(overrides = {}) {
       calls.dismissOpencodeFamilyPermissionResolvedExternally.push(payload);
       return 0;
     },
-    resolvePermissionEntry: (entry, behavior, message, options) => calls.resolved.push({ entry, behavior, message, options }),
+    resolvePermissionEntry: (entry, behavior, message, options) =>
+      calls.resolved.push({ entry, behavior, message, options }),
     maybeStartRemoteApproval: (entry) => calls.maybeStartRemoteApproval.push(entry),
     addPendingPermission(entry) {
       calls.addPendingPermission.push(entry);
@@ -235,37 +236,56 @@ describe("Claude ExitPlanMode updatedInput compatibility", () => {
       metadata: { source: "permission-hook", untouched: true },
       steps: ["first", "second"],
     };
-    const res = await callPermissionPostThroughAutomation(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "claude:exact-plan-input",
-      tool_name: "ExitPlanMode",
-      tool_input: rawInput,
-    }), "off", { showPermissionBubble() {} });
+    const res = await callPermissionPostThroughAutomation(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "claude:exact-plan-input",
+        tool_name: "ExitPlanMode",
+        tool_input: rawInput,
+      }),
+      "off",
+      { showPermissionBubble() {} }
+    );
 
     assert.strictEqual(res.permission.pendingPermissions.length, 1);
     const entry = res.permission.pendingPermissions[0];
-    assert.notStrictEqual(entry.toolInput.plan, rawInput.plan, "display copy should remain truncated");
-    assert.deepStrictEqual(entry.planReviewWireInput, rawInput, "wire input must remain unmodified");
+    assert.notStrictEqual(
+      entry.toolInput.plan,
+      rawInput.plan,
+      "display copy should remain truncated"
+    );
+    assert.deepStrictEqual(
+      entry.planReviewWireInput,
+      rawInput,
+      "wire input must remain unmodified"
+    );
 
     res.permission.resolvePermissionEntry(entry, "allow");
 
-    assert.strictEqual(res.body, JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PermissionRequest",
-        decision: {
-          behavior: "allow",
-          updatedInput: rawInput,
+    assert.strictEqual(
+      res.body,
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PermissionRequest",
+          decision: {
+            behavior: "allow",
+            updatedInput: rawInput,
+          },
         },
-      },
-    }));
+      })
+    );
   });
 
   it("drops the connection instead of allowing when the request omitted tool_input", async () => {
-    const res = await callPermissionPostThroughAutomation(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "claude:missing-plan-input",
-      tool_name: "ExitPlanMode",
-    }), "off", { showPermissionBubble() {} });
+    const res = await callPermissionPostThroughAutomation(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "claude:missing-plan-input",
+        tool_name: "ExitPlanMode",
+      }),
+      "off",
+      { showPermissionBubble() {} }
+    );
 
     assert.strictEqual(res.permission.pendingPermissions.length, 1);
     const entry = res.permission.pendingPermissions[0];
@@ -275,31 +295,71 @@ describe("Claude ExitPlanMode updatedInput compatibility", () => {
 
     assert.strictEqual(res.body, "", "fallback must not write a decision payload");
     assert.strictEqual(res.writableFinished, false, "fallback must not end with a false allow");
-    assert.strictEqual(res.destroyed, true, "connection drop returns control to Claude's native prompt");
+    assert.strictEqual(
+      res.destroyed,
+      true,
+      "connection drop returns control to Claude's native prompt"
+    );
     assert.deepStrictEqual(res.permission.pendingPermissions, []);
   });
 });
 
 describe("server-route-permission helpers", () => {
   it("preserves bubble bypass decisions for CC, Codex, and opencode", () => {
-    assert.strictEqual(shouldBypassCCBubble({ hideBubbles: true }, interaction("claude-code", "Bash"), "claude-code"), true);
-    assert.strictEqual(shouldBypassCCBubble({ hideBubbles: true }, interaction("claude-code", "ExitPlanMode"), "claude-code"), false);
-    assert.strictEqual(shouldBypassCCBubble({ hideBubbles: true }, interaction("claude-code", "AskUserQuestion"), "claude-code"), false);
+    assert.strictEqual(
+      shouldBypassCCBubble(
+        { hideBubbles: true },
+        interaction("claude-code", "Bash"),
+        "claude-code"
+      ),
+      true
+    );
+    assert.strictEqual(
+      shouldBypassCCBubble(
+        { hideBubbles: true },
+        interaction("claude-code", "ExitPlanMode"),
+        "claude-code"
+      ),
+      false
+    );
+    assert.strictEqual(
+      shouldBypassCCBubble(
+        { hideBubbles: true },
+        interaction("claude-code", "AskUserQuestion"),
+        "claude-code"
+      ),
+      false
+    );
     assert.strictEqual(shouldBypassCodexBubble({ hideBubbles: true }), true);
-    assert.strictEqual(shouldBypassCodexBubble({
-      isAgentPermissionsEnabled: (agentId) => agentId !== "codex",
-    }), true);
-    assert.strictEqual(shouldBypassFamilyBubble({
-      isAgentPermissionsEnabled: (agentId) => agentId !== "opencode",
-    }, "opencode"), true);
+    assert.strictEqual(
+      shouldBypassCodexBubble({
+        isAgentPermissionsEnabled: (agentId) => agentId !== "codex",
+      }),
+      true
+    );
+    assert.strictEqual(
+      shouldBypassFamilyBubble(
+        {
+          isAgentPermissionsEnabled: (agentId) => agentId !== "opencode",
+        },
+        "opencode"
+      ),
+      true
+    );
     assert.strictEqual(shouldBypassCopilotBubble({ hideBubbles: true }), true);
-    assert.strictEqual(shouldBypassCopilotBubble({
-      isAgentPermissionsEnabled: (agentId) => agentId !== "copilot-cli",
-    }), true);
-    assert.strictEqual(shouldBypassCopilotBubble({
-      isAgentPermissionsEnabled: () => true,
-    isCodexPermissionInterceptEnabled: () => true,
-    }), false);
+    assert.strictEqual(
+      shouldBypassCopilotBubble({
+        isAgentPermissionsEnabled: (agentId) => agentId !== "copilot-cli",
+      }),
+      true
+    );
+    assert.strictEqual(
+      shouldBypassCopilotBubble({
+        isAgentPermissionsEnabled: () => true,
+        isCodexPermissionInterceptEnabled: () => true,
+      }),
+      false
+    );
   });
 
   it("bypasses CC subagent bubbles only for subagent-origin requests with the sub-gate off", () => {
@@ -308,16 +368,58 @@ describe("server-route-permission helpers", () => {
     const subagent = { source: "subagent", subagentId: "uuid-1", subagentType: "Explore" };
     const mainThread = { source: "explicit" };
 
-    assert.strictEqual(shouldBypassCCSubagentBubble(gateOff, interaction("claude-code", "Bash"), "claude-code", subagent), true);
-    assert.strictEqual(shouldBypassCCSubagentBubble(gateOn, interaction("claude-code", "Bash"), "claude-code", subagent), false);
-    assert.strictEqual(shouldBypassCCSubagentBubble(gateOff, interaction("claude-code", "Bash"), "claude-code", mainThread), false);
+    assert.strictEqual(
+      shouldBypassCCSubagentBubble(
+        gateOff,
+        interaction("claude-code", "Bash"),
+        "claude-code",
+        subagent
+      ),
+      true
+    );
+    assert.strictEqual(
+      shouldBypassCCSubagentBubble(
+        gateOn,
+        interaction("claude-code", "Bash"),
+        "claude-code",
+        subagent
+      ),
+      false
+    );
+    assert.strictEqual(
+      shouldBypassCCSubagentBubble(
+        gateOff,
+        interaction("claude-code", "Bash"),
+        "claude-code",
+        mainThread
+      ),
+      false
+    );
     // UX flows stay exempt, mirroring shouldBypassCCBubble.
-    assert.strictEqual(shouldBypassCCSubagentBubble(gateOff, interaction("claude-code", "ExitPlanMode"), "claude-code", subagent), false);
-    assert.strictEqual(shouldBypassCCSubagentBubble(gateOff, interaction("claude-code", "AskUserQuestion"), "claude-code", subagent), false);
+    assert.strictEqual(
+      shouldBypassCCSubagentBubble(
+        gateOff,
+        interaction("claude-code", "ExitPlanMode"),
+        "claude-code",
+        subagent
+      ),
+      false
+    );
+    assert.strictEqual(
+      shouldBypassCCSubagentBubble(
+        gateOff,
+        interaction("claude-code", "AskUserQuestion"),
+        "claude-code",
+        subagent
+      ),
+      false
+    );
     // Missing gate reader (older ctx) keeps current behavior: bubble.
-    assert.strictEqual(shouldBypassCCSubagentBubble({}, interaction("claude-code", "Bash"), "claude-code", subagent), false);
+    assert.strictEqual(
+      shouldBypassCCSubagentBubble({}, interaction("claude-code", "Bash"), "claude-code", subagent),
+      false
+    );
   });
-
 });
 
 describe("server-route-permission POST", () => {
@@ -328,11 +430,14 @@ describe("server-route-permission POST", () => {
         label: "qwen",
         agentId: "qwen-code",
         body: {
-          agent_id: "qwen-code", session_id: "qwen-code:review-gate",
-          tool_name: "Bash", tool_input: { command: "echo qwen" },
+          agent_id: "qwen-code",
+          session_id: "qwen-code:review-gate",
+          tool_name: "Bash",
+          tool_input: { command: "echo qwen" },
         },
         disabled: (ctx, marker) => {
-          ctx.isAgentPermissionsEnabled = (agentId) => !fs.existsSync(marker) || agentId !== "qwen-code";
+          ctx.isAgentPermissionsEnabled = (agentId) =>
+            !fs.existsSync(marker) || agentId !== "qwen-code";
         },
         done: (res) => res.statusCode === 204,
       },
@@ -340,12 +445,16 @@ describe("server-route-permission POST", () => {
         label: "opencode-v2",
         agentId: "opencode",
         body: {
-          agent_id: "opencode", hook_source: "opencode-plugin-v2",
-          session_id: "opencode:review-v2", request_id: "review-v2",
-          tool_name: "bash", tool_input: { command: "echo v2" },
+          agent_id: "opencode",
+          hook_source: "opencode-plugin-v2",
+          session_id: "opencode:review-v2",
+          request_id: "review-v2",
+          tool_name: "bash",
+          tool_input: { command: "echo v2" },
         },
         disabled: (ctx, marker) => {
-          ctx.isAgentPermissionsEnabled = (agentId) => !fs.existsSync(marker) || agentId !== "opencode";
+          ctx.isAgentPermissionsEnabled = (agentId) =>
+            !fs.existsSync(marker) || agentId !== "opencode";
         },
         done: (res) => res.statusCode === 204,
       },
@@ -353,28 +462,37 @@ describe("server-route-permission POST", () => {
         label: "opencode-v1",
         agentId: "opencode",
         body: {
-          agent_id: "opencode", hook_source: "opencode-plugin",
-          session_id: "opencode:review-v1", request_id: "review-v1",
-          tool_name: "bash", tool_input: { command: "echo v1" },
-          bridge_url: "http://127.0.0.1:43210", bridge_token: "review-v1-token",
+          agent_id: "opencode",
+          hook_source: "opencode-plugin",
+          session_id: "opencode:review-v1",
+          request_id: "review-v1",
+          tool_name: "bash",
+          tool_input: { command: "echo v1" },
+          bridge_url: "http://127.0.0.1:43210",
+          bridge_token: "review-v1-token",
         },
         disabled: (ctx, marker) => {
-          ctx.isAgentPermissionsEnabled = (agentId) => !fs.existsSync(marker) || agentId !== "opencode";
+          ctx.isAgentPermissionsEnabled = (agentId) =>
+            !fs.existsSync(marker) || agentId !== "opencode";
         },
-        done: (res) => res.ctx.pendingPermissions.length === 0
-          && res.ctx.calls.showPermissionBubble.length === 0
-          && res.ctx.calls.logs.some((line) => line.includes("family-bubbles-disabled")),
+        done: (res) =>
+          res.ctx.pendingPermissions.length === 0 &&
+          res.ctx.calls.showPermissionBubble.length === 0 &&
+          res.ctx.calls.logs.some((line) => line.includes("family-bubbles-disabled")),
       },
       {
         label: "copilot",
         agentId: "copilot-cli",
         body: {
-          agent_id: "copilot-cli", hook_source: "copilot-hook",
-          session_id: "copilot:review-gate", tool_name: "edit",
+          agent_id: "copilot-cli",
+          hook_source: "copilot-hook",
+          session_id: "copilot:review-gate",
+          tool_name: "edit",
           tool_input: { filePath: "a.txt" },
         },
         disabled: (ctx, marker) => {
-          ctx.isAgentPermissionsEnabled = (agentId) => !fs.existsSync(marker) || agentId !== "copilot-cli";
+          ctx.isAgentPermissionsEnabled = (agentId) =>
+            !fs.existsSync(marker) || agentId !== "copilot-cli";
         },
         done: (res) => res.statusCode === 204,
       },
@@ -382,11 +500,14 @@ describe("server-route-permission POST", () => {
         label: "hermes",
         agentId: "hermes",
         body: {
-          agent_id: "hermes", session_id: "hermes:review-gate",
-          tool_name: "execute_bash", tool_input: { command: "echo hermes" },
+          agent_id: "hermes",
+          session_id: "hermes:review-gate",
+          tool_name: "execute_bash",
+          tool_input: { command: "echo hermes" },
         },
         disabled: (ctx, marker) => {
-          ctx.isAgentPermissionsEnabled = (agentId) => !fs.existsSync(marker) || agentId !== "hermes";
+          ctx.isAgentPermissionsEnabled = (agentId) =>
+            !fs.existsSync(marker) || agentId !== "hermes";
         },
         done: (res) => res.statusCode === 204,
       },
@@ -394,8 +515,10 @@ describe("server-route-permission POST", () => {
         label: "claude-subagent",
         agentId: "claude-code",
         body: {
-          agent_id: "0199f2c5-1bb8-7892-9e3b-1d6f4a1c2b3d", agent_type: "code-reviewer",
-          session_id: "claude:review-subagent", tool_name: "Bash",
+          agent_id: "0199f2c5-1bb8-7892-9e3b-1d6f4a1c2b3d",
+          agent_type: "code-reviewer",
+          session_id: "claude:review-subagent",
+          tool_name: "Bash",
           tool_input: { command: "echo subagent" },
         },
         disabled: (ctx, marker) => {
@@ -423,8 +546,14 @@ describe("server-route-permission POST", () => {
           ctx: ctxOverrides,
         });
         await waitForRoute(() => fs.existsSync(marker), `${testCase.label} review did not start`);
-        await waitForRoute(() => fs.existsSync(doneMarker), `${testCase.label} review did not finish`);
-        await waitForRoute(() => testCase.done(res), `${testCase.label} did not return native fallback`);
+        await waitForRoute(
+          () => fs.existsSync(doneMarker),
+          `${testCase.label} review did not finish`
+        );
+        await waitForRoute(
+          () => testCase.done(res),
+          `${testCase.label} did not return native fallback`
+        );
         assert.strictEqual(res.ctx.pendingPermissions.length, 0, testCase.label);
         assert.strictEqual(res.ctx.calls.showPermissionBubble.length, 0, testCase.label);
         assert.deepStrictEqual(
@@ -448,26 +577,34 @@ describe("server-route-permission POST", () => {
       `require("fs").writeFileSync(${JSON.stringify(startedMarker)}, "started");setTimeout(() => { require("fs").writeFileSync(${JSON.stringify(doneMarker)}, "done"); process.exit(0); }, 180);`,
     ];
     try {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "qwen-code",
-        session_id: "qwen-code:review-dnd",
-        tool_name: "Bash",
-        tool_input: { command: "echo qwen" },
-      }), {
-        ctx: {
-          getPermissionAutomationMode: () => "auto-tools",
-        },
-        onContext: (ctx) => {
-          ctx.getPermissionReviewConfig = () => {
-            setTimeout(() => { ctx.doNotDisturb = true; }, 10);
-            return { command, timeoutMs: 5000 };
-          };
-        },
-      });
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "qwen-code",
+          session_id: "qwen-code:review-dnd",
+          tool_name: "Bash",
+          tool_input: { command: "echo qwen" },
+        }),
+        {
+          ctx: {
+            getPermissionAutomationMode: () => "auto-tools",
+          },
+          onContext: (ctx) => {
+            ctx.getPermissionReviewConfig = () => {
+              setTimeout(() => {
+                ctx.doNotDisturb = true;
+              }, 10);
+              return { command, timeoutMs: 5000 };
+            };
+          },
+        }
+      );
 
       await waitForRoute(() => fs.existsSync(startedMarker), "DND review did not start");
       await waitForRoute(() => fs.existsSync(doneMarker), "DND review did not finish");
-      await waitForRoute(() => res.recorder.some((entry) => entry.outcome), "DND review did not record an outcome");
+      await waitForRoute(
+        () => res.recorder.some((entry) => entry.outcome),
+        "DND review did not record an outcome"
+      );
       assert.strictEqual(res.statusCode, 204);
       assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["dnd"]);
       assert.deepStrictEqual(res.ctx.pendingPermissions, []);
@@ -495,13 +632,15 @@ describe("server-route-permission POST", () => {
     ];
 
     for (const { agentId, body } of cases) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: agentId,
-        session_id: `${agentId}:stamp`,
-        tool_name: "Bash",
-        tool_input: { command: "npm test" },
-        ...body,
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: agentId,
+          session_id: `${agentId}:stamp`,
+          tool_name: "Bash",
+          tool_input: { command: "npm test" },
+          ...body,
+        })
+      );
       assert.strictEqual(res.ctx.pendingPermissions.length, 1, agentId);
       const entry = res.ctx.pendingPermissions[0];
       assert.strictEqual(isValidInteraction(entry.interaction), true, agentId);
@@ -538,13 +677,15 @@ describe("server-route-permission POST", () => {
     ];
 
     for (const { agentId, body } of cases) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: agentId,
-        session_id: `${agentId}:detail`,
-        tool_name: "Bash",
-        tool_input: { command },
-        ...body,
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: agentId,
+          session_id: `${agentId}:detail`,
+          tool_name: "Bash",
+          tool_input: { command },
+          ...body,
+        })
+      );
       assert.strictEqual(res.ctx.pendingPermissions.length, 1, agentId);
       const entry = res.ctx.pendingPermissions[0];
       assert.strictEqual(entry.detailText.endsWith(marker), true, agentId);
@@ -569,49 +710,58 @@ describe("server-route-permission POST", () => {
       "- Preserve paragraphs.",
       "- Preserve list structure.",
     ].join("\n");
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "claude-code:ask-detail",
-      tool_name: "AskUserQuestion",
-      tool_input: {
-        questions: [{
-          question,
-          header: "Approach",
-          multiSelect: false,
-          options: [
-            { label: "Option A", description: "Keep the compact window." },
-            { label: "Option B", description: optionDescription },
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "claude-code:ask-detail",
+        tool_name: "AskUserQuestion",
+        tool_input: {
+          questions: [
+            {
+              question,
+              header: "Approach",
+              multiSelect: false,
+              options: [
+                { label: "Option A", description: "Keep the compact window." },
+                { label: "Option B", description: optionDescription },
+              ],
+            },
           ],
-        }],
-      },
-    }));
+        },
+      })
+    );
 
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
     const entry = res.ctx.pendingPermissions[0];
     assert.strictEqual(entry.toolInput.questions[0].question.includes(marker), false);
     assert.strictEqual(entry.elicitationDetailInput.questions[0].question, question);
-    assert.strictEqual(entry.elicitationDetailInput.questions[0].options[1].description, optionDescription);
+    assert.strictEqual(
+      entry.elicitationDetailInput.questions[0].options[1].description,
+      optionDescription
+    );
     assert.strictEqual(entry.elicitationWireInput.questions[0].question, question);
   });
 
   it("uses the raw permission session id and ignores sender eligibility claims", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "default",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      sessionAutomationEligible: true,
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "default",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        sessionAutomationEligible: true,
+      })
+    );
 
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
-    assert.deepStrictEqual(
-      res.ctx.pendingPermissions[0].sessionAutomationIdentity,
-      { eligible: false, reason: "placeholder-session-id" }
-    );
-    assert.deepStrictEqual(
-      res.ctx.calls.updateSession[0][3].sessionAutomationIdentity,
-      { eligible: false, reason: "placeholder-session-id" }
-    );
+    assert.deepStrictEqual(res.ctx.pendingPermissions[0].sessionAutomationIdentity, {
+      eligible: false,
+      reason: "placeholder-session-id",
+    });
+    assert.deepStrictEqual(res.ctx.calls.updateSession[0][3].sessionAutomationIdentity, {
+      eligible: false,
+      reason: "placeholder-session-id",
+    });
   });
 
   it("runs ordinary CodeBuddy tools, including Hermes-only clarify names, through auto-tools end to end", async () => {
@@ -620,12 +770,15 @@ describe("server-route-permission POST", () => {
       ["clarify", { topic: "release notes" }],
       ["clarifyTool", { topic: "release notes" }],
     ]) {
-      const res = await callPermissionPostThroughAutomation(JSON.stringify({
-        agent_id: "codebuddy",
-        session_id: `codebuddy:auto-tools:${toolName}`,
-        tool_name: toolName,
-        tool_input: toolInput,
-      }), "auto-tools");
+      const res = await callPermissionPostThroughAutomation(
+        JSON.stringify({
+          agent_id: "codebuddy",
+          session_id: `codebuddy:auto-tools:${toolName}`,
+          tool_name: toolName,
+          tool_input: toolInput,
+        }),
+        "auto-tools"
+      );
 
       assert.strictEqual(res.statusCode, 200, toolName);
       assert.strictEqual(res.permission.pendingPermissions.length, 0, toolName);
@@ -652,10 +805,7 @@ describe("server-route-permission POST", () => {
     });
     const unattended = await callPermissionPostThroughAutomation(body, "unattended");
     assert.strictEqual(unattended.statusCode, 200);
-    assert.strictEqual(
-      JSON.parse(unattended.body).hookSpecificOutput.decision.behavior,
-      "allow"
-    );
+    assert.strictEqual(JSON.parse(unattended.body).hookSpecificOutput.decision.behavior, "allow");
     assert.strictEqual(unattended.permission.pendingPermissions.length, 0);
 
     const autoTools = await callPermissionPostThroughAutomation(body, "auto-tools", {
@@ -672,17 +822,22 @@ describe("server-route-permission POST", () => {
 
   it("normalizes unattended Claude question aliases before generating the wire response", async () => {
     for (const toolName of ["askuserquestion", "AskUserQuestionTool"]) {
-      const res = await callPermissionPostThroughAutomation(JSON.stringify({
-        agent_id: "claude-code",
-        session_id: `claude:${toolName}`,
-        tool_name: toolName,
-        tool_input: {
-          questions: [{
-            question: "Which approach?",
-            options: [{ label: "A" }, { label: "B" }],
-          }],
-        },
-      }), "unattended");
+      const res = await callPermissionPostThroughAutomation(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: `claude:${toolName}`,
+          tool_name: toolName,
+          tool_input: {
+            questions: [
+              {
+                question: "Which approach?",
+                options: [{ label: "A" }, { label: "B" }],
+              },
+            ],
+          },
+        }),
+        "unattended"
+      );
 
       assert.strictEqual(res.statusCode, 200, toolName);
       assert.strictEqual(res.destroyed, false, toolName);
@@ -698,31 +853,39 @@ describe("server-route-permission POST", () => {
       );
       assert.deepStrictEqual(
         decision.updatedInput.questions,
-        [{
-          question: "Which approach?",
-          options: [{ label: "A" }, { label: "B" }],
-        }],
+        [
+          {
+            question: "Which approach?",
+            options: [{ label: "A" }, { label: "B" }],
+          },
+        ],
         toolName
       );
     }
   });
 
   it("releases a deferred decision entry when the blocking hook client disconnects", async () => {
-    const res = await callPermissionPostThroughAutomation(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "claude:disconnect-question",
-      tool_name: "AskUserQuestion",
-      tool_input: {
-        questions: [{
-          question: "Continue?",
-          options: [{ label: "Yes" }, { label: "No" }],
-        }],
-      },
-    }), "auto-tools", {
-      // Keep the real entry/resolver lifecycle while avoiding an Electron
-      // window in this route-level integration test.
-      showPermissionBubble() {},
-    });
+    const res = await callPermissionPostThroughAutomation(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "claude:disconnect-question",
+        tool_name: "AskUserQuestion",
+        tool_input: {
+          questions: [
+            {
+              question: "Continue?",
+              options: [{ label: "Yes" }, { label: "No" }],
+            },
+          ],
+        },
+      }),
+      "auto-tools",
+      {
+        // Keep the real entry/resolver lifecycle while avoiding an Electron
+        // window in this route-level integration test.
+        showPermissionBubble() {},
+      }
+    );
 
     assert.strictEqual(res.permission.pendingPermissions.length, 1);
     res.emit("close");
@@ -734,7 +897,11 @@ describe("server-route-permission POST", () => {
   it("stamps questions conservatively and treats unverified plan-name collisions as unknown", async () => {
     const cases = [
       { agentId: "codex", toolName: "AskUserQuestion", intent: INTERACTION_INTENT.HUMAN_QUESTION },
-      { agentId: "qwen-code", toolName: "AskUserQuestion", intent: INTERACTION_INTENT.HUMAN_QUESTION },
+      {
+        agentId: "qwen-code",
+        toolName: "AskUserQuestion",
+        intent: INTERACTION_INTENT.HUMAN_QUESTION,
+      },
       { agentId: "copilot-cli", toolName: "ExitPlanMode", intent: INTERACTION_INTENT.UNKNOWN },
       { agentId: "hermes", toolName: "clarify", intent: INTERACTION_INTENT.HUMAN_QUESTION },
       {
@@ -750,16 +917,19 @@ describe("server-route-permission POST", () => {
     ];
 
     for (const { agentId, toolName, intent, extra = {} } of cases) {
-      const toolInput = intent === INTERACTION_INTENT.HUMAN_QUESTION
-        ? { questions: [{ question: "Continue?" }] }
-        : { plan: "ship it" };
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: agentId,
-        session_id: `${agentId}:decision-stamp`,
-        tool_name: toolName,
-        tool_input: toolInput,
-        ...extra,
-      }));
+      const toolInput =
+        intent === INTERACTION_INTENT.HUMAN_QUESTION
+          ? { questions: [{ question: "Continue?" }] }
+          : { plan: "ship it" };
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: agentId,
+          session_id: `${agentId}:decision-stamp`,
+          tool_name: toolName,
+          tool_input: toolInput,
+          ...extra,
+        })
+      );
       assert.strictEqual(res.ctx.pendingPermissions.length, 1, `${agentId}:${toolName}`);
       const entry = res.ctx.pendingPermissions[0];
       assert.strictEqual(isValidInteraction(entry.interaction), true, `${agentId}:${toolName}`);
@@ -779,34 +949,45 @@ describe("server-route-permission POST", () => {
       tool_name: "Bash",
       tool_input: { command: "npm test" },
     });
-    const postFor = (profileId) => callPermissionPost(body, {
-      options: {
-        remoteProfile: {
-          profileId,
-          displayHost: "same-display-host",
+    const postFor = (profileId) =>
+      callPermissionPost(body, {
+        options: {
+          remoteProfile: {
+            profileId,
+            displayHost: "same-display-host",
+          },
         },
-      },
-    });
+      });
     const [a, b] = await Promise.all([postFor("profile-a"), postFor("profile-b")]);
     const aId = makeSessionKey({ profileId: "profile-a", rawSessionId: "same-raw" });
     const bId = makeSessionKey({ profileId: "profile-b", rawSessionId: "same-raw" });
     assert.strictEqual(a.ctx.pendingPermissions[0].sessionId, aId);
     assert.strictEqual(b.ctx.pendingPermissions[0].sessionId, bId);
-    assert.notStrictEqual(a.ctx.pendingPermissions[0].sessionId, b.ctx.pendingPermissions[0].sessionId);
-    assert.deepStrictEqual({
-      profileId: a.ctx.pendingPermissions[0].profileId,
-      rawSessionId: a.ctx.pendingPermissions[0].rawSessionId,
-      host: a.ctx.pendingPermissions[0].host,
-    }, {
-      profileId: "profile-a",
-      rawSessionId: "same-raw",
-      host: "same-display-host",
-    });
+    assert.notStrictEqual(
+      a.ctx.pendingPermissions[0].sessionId,
+      b.ctx.pendingPermissions[0].sessionId
+    );
+    assert.deepStrictEqual(
+      {
+        profileId: a.ctx.pendingPermissions[0].profileId,
+        rawSessionId: a.ctx.pendingPermissions[0].rawSessionId,
+        host: a.ctx.pendingPermissions[0].host,
+      },
+      {
+        profileId: "profile-a",
+        rawSessionId: "same-raw",
+        host: "same-display-host",
+      }
+    );
     assert.deepStrictEqual(a.ctx.calls.updateSession[0].slice(0, 3), [
-      aId, "notification", "PermissionRequest",
+      aId,
+      "notification",
+      "PermissionRequest",
     ]);
     assert.deepStrictEqual(b.ctx.calls.updateSession[0].slice(0, 3), [
-      bId, "notification", "PermissionRequest",
+      bId,
+      "notification",
+      "PermissionRequest",
     ]);
   });
 
@@ -830,13 +1011,16 @@ describe("server-route-permission POST", () => {
   });
 
   it("returns no-decision for Codex DND fallback", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -845,62 +1029,69 @@ describe("server-route-permission POST", () => {
   });
 
   it("keeps Codex native fallback side effects split before external review", async () => {
-    const intercept = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      hook_source: "codex-official",
-      session_id: "codex:intercept-bubble-off",
-      wsl_distro: "Ubuntu",
-      tool_name: "Bash",
-      tool_input: { command: "echo native" },
-    }), {
-      ctx: {
-        getCodexPermissionMode: () => "intercept",
-        getBubblePolicy: () => ({ enabled: false, autoCloseMs: 0 }),
-      },
-    });
+    const intercept = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:intercept-bubble-off",
+        wsl_distro: "Ubuntu",
+        tool_name: "Bash",
+        tool_input: { command: "echo native" },
+      }),
+      {
+        ctx: {
+          getCodexPermissionMode: () => "intercept",
+          getBubblePolicy: () => ({ enabled: false, autoCloseMs: 0 }),
+        },
+      }
+    );
     assert.strictEqual(intercept.statusCode, 204);
     assert.deepStrictEqual(intercept.ctx.calls.updateSession, []);
 
-    const mcp = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      hook_source: "codex-official",
-      session_id: "codex:auto-mcp",
-      tool_name: "mcp__github__get_issue",
-      tool_input: { number: 1 },
-    }), {
-      ctx: {
-        getCodexPermissionMode: () => "auto",
-        getBubblePolicy: () => ({ enabled: true, autoCloseMs: 0 }),
-      },
-    });
+    const mcp = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: "codex:auto-mcp",
+        tool_name: "mcp__github__get_issue",
+        tool_input: { number: 1 },
+      }),
+      {
+        ctx: {
+          getCodexPermissionMode: () => "auto",
+          getBubblePolicy: () => ({ enabled: true, autoCloseMs: 0 }),
+        },
+      }
+    );
     assert.strictEqual(mcp.statusCode, 204);
-    assert.deepStrictEqual(mcp.ctx.calls.updateSession.map((args) => args.slice(0, 3)), [[
-      localSessionKey("codex:auto-mcp"),
-      "notification",
-      "PermissionRequest",
-    ]]);
+    assert.deepStrictEqual(
+      mcp.ctx.calls.updateSession.map((args) => args.slice(0, 3)),
+      [[localSessionKey("codex:auto-mcp"), "notification", "PermissionRequest"]]
+    );
   });
 
   it("passes Codex Desktop focus metadata through permission bubbles", async () => {
     const sessionId = "codex:019e115a-4df2-7ed0-b90e-8e6345aca777";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      session_id: sessionId,
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      source_pid: 456,
-      agent_pid: 456,
-      pid_chain: [789, 456, -1],
-      tmux_socket: "/tmp/tmux-1000/work",
-      tmux_client: "/dev/pts/7",
-      orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
-      cwd: "/repo",
-      platform: "webui",
-      model: "gpt-5.4",
-      codex_originator: "Codex Desktop",
-      codex_source: "vscode",
-      hook_source: "codex-official",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        session_id: sessionId,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        source_pid: 456,
+        agent_pid: 456,
+        pid_chain: [789, 456, -1],
+        tmux_socket: "/tmp/tmux-1000/work",
+        tmux_client: "/dev/pts/7",
+        orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
+        cwd: "/repo",
+        platform: "webui",
+        model: "gpt-5.4",
+        codex_originator: "Codex Desktop",
+        codex_source: "vscode",
+        hook_source: "codex-official",
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -919,32 +1110,34 @@ describe("server-route-permission POST", () => {
     assert.strictEqual(entry.model, "gpt-5.4");
     assert.strictEqual(entry.codexOriginator, "Codex Desktop");
     assert.strictEqual(entry.codexSource, "vscode");
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey(sessionId),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "codex",
-        hookSource: "codex-official",
-        sourcePid: 456,
-        agentPid: 456,
-        pidChain: [789, 456],
-        tmuxSocket: "/tmp/tmux-1000/work",
-        tmuxClient: "/dev/pts/7",
-        orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
-        cwd: "/repo",
-        platform: "webui",
-        model: "gpt-5.4",
-        codexOriginator: "Codex Desktop",
-        codexSource: "vscode",
-        profileId: "local",
-        rawSessionId: sessionId,
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "unsupported-codex-session-source",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey(sessionId),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "codex",
+          hookSource: "codex-official",
+          sourcePid: 456,
+          agentPid: 456,
+          pidChain: [789, 456],
+          tmuxSocket: "/tmp/tmux-1000/work",
+          tmuxClient: "/dev/pts/7",
+          orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+          cwd: "/repo",
+          platform: "webui",
+          model: "gpt-5.4",
+          codexOriginator: "Codex Desktop",
+          codexSource: "vscode",
+          profileId: "local",
+          rawSessionId: sessionId,
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "unsupported-codex-session-source",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [entry]);
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, [entry]);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, [entry]);
@@ -952,108 +1145,118 @@ describe("server-route-permission POST", () => {
 
   it("strips Codex permission process metadata on the profile-bound ingress", async () => {
     const sessionId = "codex:019e115a-4df2-7ed0-b90e-8e6345aca777";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      session_id: sessionId,
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      source_pid: 456,
-      agent_pid: 456,
-      pid_chain: [789, 456, -1],
-      editor: "cursor",
-      tmux_socket: "/tmp/tmux-1000/work",
-      tmux_client: "/dev/pts/7",
-      orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
-      cwd: "/repo",
-      host: "spoofed-by-hook",
-      platform: "webui",
-      model: "gpt-5.4",
-      codex_originator: "Codex Desktop",
-      codex_source: "vscode",
-      hook_source: "codex-official",
-    }), {
-      options: {
-        remoteProfile: { profileId: "ssh-work", displayHost: "workbox" },
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        session_id: sessionId,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        source_pid: 456,
+        agent_pid: 456,
+        pid_chain: [789, 456, -1],
+        editor: "cursor",
+        tmux_socket: "/tmp/tmux-1000/work",
+        tmux_client: "/dev/pts/7",
+        orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
+        cwd: "/repo",
+        host: "spoofed-by-hook",
+        platform: "webui",
+        model: "gpt-5.4",
+        codex_originator: "Codex Desktop",
+        codex_source: "vscode",
+        hook_source: "codex-official",
+      }),
+      {
+        options: {
+          remoteProfile: { profileId: "ssh-work", displayHost: "workbox" },
+        },
+      }
+    );
 
     const remoteSessionId = makeSessionKey({ profileId: "ssh-work", rawSessionId: sessionId });
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      remoteSessionId,
-      "notification",
-      "PermissionRequest",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        remoteSessionId,
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "codex",
+          hookSource: "codex-official",
+          sourcePid: null,
+          agentPid: null,
+          pidChain: null,
+          editor: null,
+          tmuxSocket: null,
+          tmuxClient: null,
+          // Survives the gate — it is the one terminal identity the secure
+          // transport is still allowed to send.
+          orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
+          cwd: "/repo",
+          host: "workbox",
+          platform: "webui",
+          model: "gpt-5.4",
+          codexOriginator: "Codex Desktop",
+          codexSource: "vscode",
+          profileId: "ssh-work",
+          rawSessionId: sessionId,
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "remote-session-lifecycle-not-authoritative",
+          },
+        },
+      ],
+    ]);
+    // The Codex permEntry never carried an `editor` key, hence the `?? null`.
+    const entry = res.ctx.pendingPermissions[0];
+    assert.deepStrictEqual(
       {
-        agentId: "codex",
-        hookSource: "codex-official",
+        sourcePid: entry.sourcePid ?? null,
+        agentPid: entry.agentPid ?? null,
+        pidChain: entry.pidChain ?? null,
+        editor: entry.editor ?? null,
+        tmuxSocket: entry.tmuxSocket ?? null,
+        tmuxClient: entry.tmuxClient ?? null,
+        orcaPaneKey: entry.orcaPaneKey ?? null,
+        cwd: entry.cwd ?? null,
+      },
+      {
         sourcePid: null,
         agentPid: null,
         pidChain: null,
         editor: null,
         tmuxSocket: null,
         tmuxClient: null,
-        // Survives the gate — it is the one terminal identity the secure
-        // transport is still allowed to send.
         orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
         cwd: "/repo",
-        host: "workbox",
-        platform: "webui",
-        model: "gpt-5.4",
-        codexOriginator: "Codex Desktop",
-        codexSource: "vscode",
-        profileId: "ssh-work",
-        rawSessionId: sessionId,
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "remote-session-lifecycle-not-authoritative",
-        },
-      },
-    ]]);
-    // The Codex permEntry never carried an `editor` key, hence the `?? null`.
-    const entry = res.ctx.pendingPermissions[0];
-    assert.deepStrictEqual({
-      sourcePid: entry.sourcePid ?? null,
-      agentPid: entry.agentPid ?? null,
-      pidChain: entry.pidChain ?? null,
-      editor: entry.editor ?? null,
-      tmuxSocket: entry.tmuxSocket ?? null,
-      tmuxClient: entry.tmuxClient ?? null,
-      orcaPaneKey: entry.orcaPaneKey ?? null,
-      cwd: entry.cwd ?? null,
-    }, {
-      sourcePid: null,
-      agentPid: null,
-      pidChain: null,
-      editor: null,
-      tmuxSocket: null,
-      tmuxClient: null,
-      orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
-      cwd: "/repo",
-    });
+      }
+    );
   });
 
   it("strips WSL permission process metadata without changing Codex automation eligibility", async () => {
     const sessionId = "codex:019e115a-4df2-7ed0-b90e-8e6345aca777";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      session_id: sessionId,
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      source_pid: 456,
-      agent_pid: 456,
-      pid_chain: [789, 456, -1],
-      editor: "cursor",
-      tmux_socket: "/tmp/tmux-1000/work",
-      tmux_client: "/dev/pts/7",
-      orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
-      cwd: "/repo",
-      wsl_distro: "Ubuntu",
-      host: "wsl:Ubuntu",
-      platform: "cli",
-      model: "gpt-5.4",
-      codex_originator: "codex-tui",
-      codex_source: "cli",
-      hook_source: "codex-official",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        session_id: sessionId,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        source_pid: 456,
+        agent_pid: 456,
+        pid_chain: [789, 456, -1],
+        editor: "cursor",
+        tmux_socket: "/tmp/tmux-1000/work",
+        tmux_client: "/dev/pts/7",
+        orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
+        cwd: "/repo",
+        wsl_distro: "Ubuntu",
+        host: "wsl:Ubuntu",
+        platform: "cli",
+        model: "gpt-5.4",
+        codex_originator: "codex-tui",
+        codex_source: "cli",
+        hook_source: "codex-official",
+      })
+    );
 
     const opts = res.ctx.calls.updateSession[0][3];
     assert.strictEqual(opts.sourcePid ?? null, null);
@@ -1083,23 +1286,28 @@ describe("server-route-permission POST", () => {
 
   it("keeps a WSL Codex interactive subagent eligible for global auto-approval", async () => {
     const sessionId = "codex:019e115a-4df2-7ed0-b90e-8e6345aca778";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      session_id: sessionId,
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      hook_source: "codex-official",
-      codex_session_role: "subagent",
-      codex_originator: "codex-tui",
-      codex_source: "cli",
-      source_pid: 456,
-      agent_pid: 456,
-      pid_chain: [789, 456, -1],
-      wsl_distro: "Ubuntu",
-      host: "wsl:Ubuntu",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        session_id: sessionId,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        hook_source: "codex-official",
+        codex_session_role: "subagent",
+        codex_originator: "codex-tui",
+        codex_source: "cli",
+        source_pid: 456,
+        agent_pid: 456,
+        pid_chain: [789, 456, -1],
+        wsl_distro: "Ubuntu",
+        host: "wsl:Ubuntu",
+      })
+    );
 
-    assert.ok(res.ctx.pendingPermissions[0], "the WSL subagent request must produce a permission entry");
+    assert.ok(
+      res.ctx.pendingPermissions[0],
+      "the WSL subagent request must produce a permission entry"
+    );
     const entry = res.ctx.pendingPermissions[0];
     assert.strictEqual(entry.codexInteractiveSubagent, true);
     assert.deepStrictEqual(entry.sessionAutomationIdentity, {
@@ -1112,20 +1320,22 @@ describe("server-route-permission POST", () => {
   });
 
   it("strips WSL process metadata for the qwen-code permission builder", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "qwen-code",
-      session_id: "qwen-code:wsl-session",
-      tool_name: "Bash",
-      tool_input: { command: "ls" },
-      source_pid: 111,
-      agent_pid: 222,
-      pid_chain: [333, 222, -1],
-      tmux_socket: "/tmp/tmux-1000/work",
-      tmux_client: "/dev/pts/7",
-      orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
-      cwd: "/repo",
-      wsl_distro: "Ubuntu",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "qwen-code",
+        session_id: "qwen-code:wsl-session",
+        tool_name: "Bash",
+        tool_input: { command: "ls" },
+        source_pid: 111,
+        agent_pid: 222,
+        pid_chain: [333, 222, -1],
+        tmux_socket: "/tmp/tmux-1000/work",
+        tmux_client: "/dev/pts/7",
+        orca_pane_key: "8ce1fff7-tab:9813824b-leaf",
+        cwd: "/repo",
+        wsl_distro: "Ubuntu",
+      })
+    );
 
     const opts = res.ctx.calls.updateSession[0][3];
     assert.strictEqual(opts.sourcePid ?? null, null);
@@ -1218,7 +1428,7 @@ describe("server-route-permission POST", () => {
     });
     assert.strictEqual(
       Object.prototype.hasOwnProperty.call(local.ctx.calls.updateSession[0][3], "host"),
-      false,
+      false
     );
   });
 
@@ -1228,8 +1438,6 @@ describe("server-route-permission POST", () => {
     // that same object, so dropping one field from one of them kills Orca tab
     // focus for that agent without failing any behavioural test. Assert the
     // replication directly rather than duplicating four whole bubble tests.
-    const fs = require("node:fs");
-    const path = require("node:path");
     const lines = fs
       .readFileSync(path.join(__dirname, "..", "src", "server-route-permission.js"), "utf8")
       .split("\n");
@@ -1250,20 +1458,25 @@ describe("server-route-permission POST", () => {
 
   it("returns no-decision for headless Codex sessions before auto-pilot can allow", async () => {
     const sessionId = "codex:headless-subagent";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codex",
-      session_id: sessionId,
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        sessions: new Map([[localSessionKey(sessionId), { agentId: "codex", headless: true }]]),
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codex",
+        session_id: sessionId,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          sessions: new Map([[localSessionKey(sessionId), { agentId: "codex", headless: true }]]),
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["accepted"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "accepted",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, []);
@@ -1271,35 +1484,42 @@ describe("server-route-permission POST", () => {
   });
 
   it("silently drops disabled opencode permissions after ACK", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      tool_name: "Bash",
-      request_id: "req-1",
-      bridge_url: "http://127.0.0.1:1234",
-      bridge_token: "token",
-    }), {
-      ctx: {
-        isAgentEnabled: (agentId) => agentId !== "opencode",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        tool_name: "Bash",
+        request_id: "req-1",
+        bridge_url: "http://127.0.0.1:1234",
+        bridge_token: "token",
+      }),
+      {
+        ctx: {
+          isAgentEnabled: (agentId) => agentId !== "opencode",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body, "ok");
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["disabled"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "disabled",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.replyOpencodeFamilyPermission, []);
   });
 
   it("routes opencode permissions by hook_source when agent_id is missing", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      hook_source: "opencode-plugin",
-      session_id: "opencode:s1",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      request_id: "req-1",
-      bridge_url: "http://127.0.0.1:1234",
-      bridge_token: "token",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        hook_source: "opencode-plugin",
+        session_id: "opencode:s1",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        request_id: "req-1",
+        bridge_url: "http://127.0.0.1:1234",
+        bridge_token: "token",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body, "ok");
@@ -1307,32 +1527,36 @@ describe("server-route-permission POST", () => {
     const entry = res.ctx.pendingPermissions[0];
     assert.strictEqual(entry.agentId, "opencode");
     assert.strictEqual(entry.familyRequestId, "req-1");
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey("opencode:s1"),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "opencode",
-        profileId: "local",
-        rawSessionId: "opencode:s1",
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "permission-session-association-not-authoritative",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey("opencode:s1"),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "opencode",
+          profileId: "local",
+          rawSessionId: "opencode:s1",
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "permission-session-association-not-authoritative",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["accepted"]);
   });
 
   it("keeps an opencode permission with a missing tool name manually actionable but never automatable", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      session_id: "opencode:unknown",
-      tool_input: { command: "custom action" },
-      request_id: "req-unknown",
-      bridge_url: "http://127.0.0.1:1234",
-      bridge_token: "token",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        session_id: "opencode:unknown",
+        tool_input: { command: "custom action" },
+        request_id: "req-unknown",
+        bridge_url: "http://127.0.0.1:1234",
+        bridge_token: "token",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -1355,14 +1579,16 @@ describe("server-route-permission POST", () => {
       "http://192.168.1.20:1234",
       "http://example.com:1234",
     ]) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "opencode",
-        session_id: "opencode:invalid-bridge",
-        tool_name: "Bash",
-        request_id: "req-invalid-bridge",
-        bridge_url: bridgeUrl,
-        bridge_token: "token",
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "opencode",
+          session_id: "opencode:invalid-bridge",
+          tool_name: "Bash",
+          request_id: "req-invalid-bridge",
+          bridge_url: bridgeUrl,
+          bridge_token: "token",
+        })
+      );
       assert.strictEqual(res.statusCode, 200, bridgeUrl);
       assert.deepStrictEqual(res.ctx.pendingPermissions, [], bridgeUrl);
       assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [], bridgeUrl);
@@ -1372,43 +1598,53 @@ describe("server-route-permission POST", () => {
 
   it("silently drops headless opencode sessions before auto-pilot can bridge allow", async () => {
     const sessionId = "opencode:headless";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      hook_source: "codex-official",
-      codex_session_role: "subagent",
-      codex_originator: "codex-tui",
-      session_id: sessionId,
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      request_id: "req-headless",
-      bridge_url: "http://127.0.0.1:1234",
-      bridge_token: "token",
-    }), {
-      ctx: {
-        sessions: new Map([[localSessionKey(sessionId), { agentId: "opencode", headless: true }]]),
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        hook_source: "codex-official",
+        codex_session_role: "subagent",
+        codex_originator: "codex-tui",
+        session_id: sessionId,
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        request_id: "req-headless",
+        bridge_url: "http://127.0.0.1:1234",
+        bridge_token: "token",
+      }),
+      {
+        ctx: {
+          sessions: new Map([
+            [localSessionKey(sessionId), { agentId: "opencode", headless: true }],
+          ]),
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.body, "ok");
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["accepted"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "accepted",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
     assert.deepStrictEqual(res.ctx.calls.replyOpencodeFamilyPermission, []);
   });
 
   it("silently drops opencode permissions during DND — no bubble, no bridge reply", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      session_id: "opencode:dnd",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      request_id: "req-dnd",
-      bridge_url: "http://127.0.0.1:1234",
-      bridge_token: "token",
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        session_id: "opencode:dnd",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        request_id: "req-dnd",
+        bridge_url: "http://127.0.0.1:1234",
+        bridge_token: "token",
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     // Fire-and-forget: 200 ACK satisfies the plugin; skipping the bridge
     // reply lets the TUI fall back to its own prompt.
@@ -1421,19 +1657,24 @@ describe("server-route-permission POST", () => {
   });
 
   it("rescues a failed opencode bubble with an immediate bridge reject", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      session_id: "opencode:boom",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      request_id: "req-boom",
-      bridge_url: "http://127.0.0.1:1234",
-      bridge_token: "token",
-    }), {
-      ctx: {
-        showPermissionBubble: () => { throw new Error("BrowserWindow boom"); },
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        session_id: "opencode:boom",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        request_id: "req-boom",
+        bridge_url: "http://127.0.0.1:1234",
+        bridge_token: "token",
+      }),
+      {
+        ctx: {
+          showPermissionBubble: () => {
+            throw new Error("BrowserWindow boom");
+          },
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     // Ghost entry popped, TUI unblocked via reject — without this the plugin
@@ -1450,38 +1691,47 @@ describe("server-route-permission POST", () => {
 
   it("routes a strict family replied lifecycle before every create/decision gate and never records a request", async () => {
     const lifecycleCalls = [];
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      hook_source: "opencode-plugin",
-      permission_event: "replied",
-      session_id: "opencode:ses-life",
-      request_id: "per-life",
-      lifecycle_bridge_url: "http://127.0.0.1:43210",
-      lifecycle_bridge_token: "token_life",
-    }), {
-      ctx: {
-        doNotDisturb: true,
-        hideBubbles: true,
-        isAgentEnabled: () => false,
-        isAgentPermissionsEnabled: () => false,
-        dismissOpencodeFamilyPermissionResolvedExternally: (identity) => {
-          lifecycleCalls.push(identity);
-          return 1;
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        hook_source: "opencode-plugin",
+        permission_event: "replied",
+        session_id: "opencode:ses-life",
+        request_id: "per-life",
+        lifecycle_bridge_url: "http://127.0.0.1:43210",
+        lifecycle_bridge_token: "token_life",
+      }),
+      {
+        ctx: {
+          doNotDisturb: true,
+          hideBubbles: true,
+          isAgentEnabled: () => false,
+          isAgentPermissionsEnabled: () => false,
+          dismissOpencodeFamilyPermissionResolvedExternally: (identity) => {
+            lifecycleCalls.push(identity);
+            return 1;
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
     assert.strictEqual(res.body, "ok");
-    assert.deepStrictEqual(lifecycleCalls, [{
-      agentId: "opencode",
-      requestId: "per-life",
-      sessionId: localSessionKey("opencode:ses-life"),
-      bridgeUrl: "http://127.0.0.1:43210",
-      bridgeToken: "token_life",
-    }]);
-    assert.deepStrictEqual(res.recorder, [], "lifecycle must not create a PermissionRequest recorder");
+    assert.deepStrictEqual(lifecycleCalls, [
+      {
+        agentId: "opencode",
+        requestId: "per-life",
+        sessionId: localSessionKey("opencode:ses-life"),
+        bridgeUrl: "http://127.0.0.1:43210",
+        bridgeToken: "token_life",
+      },
+    ]);
+    assert.deepStrictEqual(
+      res.recorder,
+      [],
+      "lifecycle must not create a PermissionRequest recorder"
+    );
     assert.deepStrictEqual(res.ctx.calls.updateSession, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, []);
@@ -1500,15 +1750,17 @@ describe("server-route-permission POST", () => {
       { request_id: "" },
     ];
     for (const delta of invalidBodies) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "opencode",
-        permission_event: "replied",
-        session_id: "opencode:strict",
-        request_id: "per-strict",
-        lifecycle_bridge_url: "http://127.0.0.1:43210",
-        lifecycle_bridge_token: "token_strict",
-        ...delta,
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "opencode",
+          permission_event: "replied",
+          session_id: "opencode:strict",
+          request_id: "per-strict",
+          lifecycle_bridge_url: "http://127.0.0.1:43210",
+          lifecycle_bridge_token: "token_strict",
+          ...delta,
+        })
+      );
       assert.strictEqual(res.statusCode, 200);
       assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
       assert.deepStrictEqual(res.recorder, []);
@@ -1523,14 +1775,16 @@ describe("server-route-permission POST", () => {
   });
 
   it("fails closed for unknown permission_event instead of creating an unknown family bubble", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "opencode",
-      permission_event: "resolved-someday",
-      session_id: "opencode:unknown-event",
-      request_id: "per-unknown-event",
-      lifecycle_bridge_url: "http://127.0.0.1:1234",
-      lifecycle_bridge_token: "token-unknown-event",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "opencode",
+        permission_event: "resolved-someday",
+        session_id: "opencode:unknown-event",
+        request_id: "per-unknown-event",
+        lifecycle_bridge_url: "http://127.0.0.1:1234",
+        lifecycle_bridge_token: "token-unknown-event",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(res.recorder, []);
@@ -1572,23 +1826,33 @@ describe("server-route-permission POST", () => {
     handlePermissionPost(req, res, {
       ctx,
       createRequestHookRecorder: () => ({
-        accepted() {}, droppedByDisabled() {}, droppedByDnd() {},
-        droppedInvalidAgent() {}, droppedUnsupported() {},
+        accepted() {},
+        droppedByDisabled() {},
+        droppedByDnd() {},
+        droppedInvalidAgent() {},
+        droppedUnsupported() {},
       }),
     });
 
     assert.strictEqual(pendingAtAck, 0, "ACK is written immediately before enqueue");
-    assert.strictEqual(ctx.pendingPermissions.length, 1, "enqueue completes before the handler returns");
+    assert.strictEqual(
+      ctx.pendingPermissions.length,
+      1,
+      "enqueue completes before the handler returns"
+    );
     assert.strictEqual(ctx.pendingPermissions[0].familyRequestId, "per-sync");
   });
 
   it("destroys the Claude/CodeBuddy connection during DND", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     assert.strictEqual(res.destroyed, true);
     assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["dnd"]);
@@ -1596,14 +1860,17 @@ describe("server-route-permission POST", () => {
   });
 
   it("allows legacy Pi permission requests during DND to preserve Pi YOLO behavior", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "pi",
-      session_id: "pi:sid",
-      tool_name: "bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "pi",
+        session_id: "pi:sid",
+        tool_name: "bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -1613,14 +1880,17 @@ describe("server-route-permission POST", () => {
   });
 
   it("returns no-decision for Antigravity DND fallback", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "antigravity-cli",
-      session_id: "antigravity:sid",
-      tool_name: "run_command",
-      tool_input: { CommandLine: "npm test", Cwd: "/repo" },
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "antigravity-cli",
+        session_id: "antigravity:sid",
+        tool_name: "run_command",
+        tool_input: { CommandLine: "npm test", Cwd: "/repo" },
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -1633,16 +1903,19 @@ describe("server-route-permission POST", () => {
     // bubble switch) no longer participates in any decision — kept here as
     // a regression guard so a future Settings change cannot accidentally
     // re-introduce a bubble path through the subgate.
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "antigravity-cli",
-      session_id: "antigravity:sid",
-      tool_name: "write_to_file",
-      tool_input: { TargetFile: "out.txt", CodeContent: "x" },
-    }), {
-      ctx: {
-        isAgentPermissionsEnabled: (agentId) => agentId !== "antigravity-cli",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "antigravity-cli",
+        session_id: "antigravity:sid",
+        tool_name: "write_to_file",
+        tool_input: { TargetFile: "out.txt", CodeContent: "x" },
+      }),
+      {
+        ctx: {
+          isAgentPermissionsEnabled: (agentId) => agentId !== "antigravity-cli",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -1650,20 +1923,25 @@ describe("server-route-permission POST", () => {
   });
 
   it("returns no-decision when the Antigravity agent master switch is off", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "antigravity-cli",
-      session_id: "antigravity:sid",
-      tool_name: "run_command",
-      tool_input: { CommandLine: "npm test", Cwd: "/repo" },
-    }), {
-      ctx: {
-        isAgentEnabled: (agentId) => agentId !== "antigravity-cli",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "antigravity-cli",
+        session_id: "antigravity:sid",
+        tool_name: "run_command",
+        tool_input: { CommandLine: "npm test", Cwd: "/repo" },
+      }),
+      {
+        ctx: {
+          isAgentEnabled: (agentId) => agentId !== "antigravity-cli",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["disabled"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "disabled",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
   });
 
@@ -1673,19 +1951,21 @@ describe("server-route-permission POST", () => {
     // server-side antigravity branch never creates a Clawd bubble. The
     // hook will print decision:"ask" and agy's own native menu owns the
     // permission decision.
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "antigravity-cli",
-      session_id: "antigravity:sid",
-      tool_name: "run_command",
-      tool_input: { CommandLine: "npm test", Cwd: "/repo" },
-      tool_use_id: "tool-1",
-      source_pid: 456,
-      agent_pid: 456,
-      pid_chain: [789, 456, -1],
-      cwd: "/repo",
-      host: "devbox",
-      platform: "win32",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "antigravity-cli",
+        session_id: "antigravity:sid",
+        tool_name: "run_command",
+        tool_input: { CommandLine: "npm test", Cwd: "/repo" },
+        tool_use_id: "tool-1",
+        source_pid: 456,
+        agent_pid: 456,
+        pid_chain: [789, 456, -1],
+        cwd: "/repo",
+        host: "devbox",
+        platform: "win32",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -1710,12 +1990,14 @@ describe("server-route-permission POST", () => {
         label: "elicitation",
         toolName: "AskUserQuestion",
         toolInput: {
-          questions: [{
-            question: "Continue?",
-            header: "Review",
-            options: [{ label: "Yes", description: "Continue" }],
-            multiSelect: false,
-          }],
+          questions: [
+            {
+              question: "Continue?",
+              header: "Review",
+              options: [{ label: "Yes", description: "Continue" }],
+              multiSelect: false,
+            },
+          ],
         },
         ctx: { isAgentPermissionsEnabled: () => false },
       },
@@ -1740,13 +2022,16 @@ describe("server-route-permission POST", () => {
     ];
 
     for (const testCase of cases) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "qwenwork",
-        session_id: "qwenwork:sid",
-        tool_name: testCase.toolName,
-        tool_input: testCase.toolInput,
-        tool_use_id: "tool-qwenwork-1",
-      }), { ctx: testCase.ctx });
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "qwenwork",
+          session_id: "qwenwork:sid",
+          tool_name: testCase.toolName,
+          tool_input: testCase.toolInput,
+          tool_use_id: "tool-qwenwork-1",
+        }),
+        { ctx: testCase.ctx }
+      );
 
       assert.strictEqual(res.statusCode, 204, testCase.label);
       assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID, testCase.label);
@@ -1767,13 +2052,15 @@ describe("server-route-permission POST", () => {
   });
 
   it("allows legacy Pi permission requests without creating a bubble", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "pi",
-      session_id: "pi:sid",
-      tool_name: "write",
-      tool_input: { path: "out.txt", content: "x" },
-      tool_use_id: "tool-1",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "pi",
+        session_id: "pi:sid",
+        tool_name: "write",
+        tool_input: { path: "out.txt", content: "x" },
+        tool_use_id: "tool-1",
+      })
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -1787,16 +2074,19 @@ describe("server-route-permission POST", () => {
   });
 
   it("allows legacy Pi permission requests when the Pi agent is disabled", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "pi",
-      session_id: "pi:sid",
-      tool_name: "edit",
-      tool_input: { path: "a.txt" },
-    }), {
-      ctx: {
-        isAgentEnabled: (agentId) => agentId !== "pi",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "pi",
+        session_id: "pi:sid",
+        tool_name: "edit",
+        tool_input: { path: "a.txt" },
+      }),
+      {
+        ctx: {
+          isAgentEnabled: (agentId) => agentId !== "pi",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -1806,13 +2096,15 @@ describe("server-route-permission POST", () => {
   });
 
   it("pushes a normal Claude permission entry and shows the bubble", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      tool_use_id: "tool-1",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        tool_use_id: "tool-1",
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -1824,20 +2116,22 @@ describe("server-route-permission POST", () => {
     assert.strictEqual(entry.toolName, "Bash");
     assert.strictEqual(entry.toolUseId, "tool-1");
     assert.strictEqual(entry.agentId, "claude-code");
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey("sid"),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "claude-code",
-        profileId: "local",
-        rawSessionId: "sid",
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "identity-verification-required",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey("sid"),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "claude-code",
+          profileId: "local",
+          rawSessionId: "sid",
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "identity-verification-required",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [entry]);
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, [entry]);
     assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["accepted"]);
@@ -1845,98 +2139,123 @@ describe("server-route-permission POST", () => {
 
   it("returns no-decision for a currently registered state-only custom AI", async () => {
     const id = "custom-nova-ai-0123456789ab";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: id,
-      session_id: "nova:sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      tool_use_id: "tool-custom-1",
-    }), { ctx: { getCustomAgentIds: () => [id] } });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: id,
+        session_id: "nova:sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        tool_use_id: "tool-custom-1",
+      }),
+      { ctx: { getCustomAgentIds: () => [id] } }
+    );
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.ctx.pendingPermissions.length, 0);
-    assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["unsupported"]);
+    assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), [
+      "unsupported",
+    ]);
   });
 
   it("rejects stale custom ids without creating a Claude permission bubble", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "custom-stale-0123456789ab",
-      hook_source: "copilot-hook",
-      session_id: "stale:sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "custom-stale-0123456789ab",
+        hook_source: "copilot-hook",
+        session_id: "stale:sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.ctx.pendingPermissions.length, 0);
     assert.strictEqual(res.ctx.calls.showPermissionBubble.length, 0);
-    assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["invalid-agent"]);
+    assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), [
+      "invalid-agent",
+    ]);
   });
 
   it("rejects an invalid overlong Claude subagent id instead of creating an unmatchable entry", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "x".repeat(257),
-      session_id: "sid-overlong-subagent",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "x".repeat(257),
+        session_id: "sid-overlong-subagent",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      })
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.ctx.pendingPermissions.length, 0);
     assert.strictEqual(res.ctx.calls.showPermissionBubble.length, 0);
-    assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["invalid-agent"]);
+    assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), [
+      "invalid-agent",
+    ]);
   });
 
   it("starts remote approval only after a Claude bubble is shown", async () => {
     const order = [];
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        showPermissionBubble: () => order.push("bubble"),
-        maybeStartRemoteApproval: () => order.push("remote"),
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          showPermissionBubble: () => order.push("bubble"),
+          maybeStartRemoteApproval: () => order.push("remote"),
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.deepStrictEqual(order, ["bubble", "remote"]);
   });
 
   it("does not start remote approval when a Claude bubble fails", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        showPermissionBubble: () => {
-          throw new Error("no window");
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          showPermissionBubble: () => {
+            throw new Error("no window");
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.destroyed, true);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, []);
-    assert.deepStrictEqual(res.ctx.calls.removePendingPermission.map((item) => item.reason), ["bubble-failed"]);
+    assert.deepStrictEqual(
+      res.ctx.calls.removePendingPermission.map((item) => item.reason),
+      ["bubble-failed"]
+    );
   });
 
   it("routes to Telegram-only approval when permission bubbles are disabled but remote approval picks it up", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      tool_use_id: "tool-1",
-    }), {
-      ctx: {
-        hideBubbles: true,
-        maybeStartRemoteApproval: () => true,
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        tool_use_id: "tool-1",
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          maybeStartRemoteApproval: () => true,
+        },
+      }
+    );
 
     // Connection must stay open — it's answered later once Telegram responds.
     assert.strictEqual(res.destroyed, false);
@@ -1947,41 +2266,50 @@ describe("server-route-permission POST", () => {
     assert.strictEqual(entry.sessionId, localSessionKey("sid"));
     assert.strictEqual(entry.agentId, "claude-code");
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey("sid"),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "claude-code",
-        profileId: "local",
-        rawSessionId: "sid",
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "identity-verification-required",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey("sid"),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "claude-code",
+          profileId: "local",
+          rawSessionId: "sid",
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "identity-verification-required",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
   });
 
   it("skips external review before a Claude per-agent permission gate fallback", async () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-cc-review-gate-"));
     const marker = path.join(tempRoot, "reviewed");
     try {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "claude-code",
-        session_id: "claude:gate-off",
-        tool_name: "Bash",
-        tool_input: { command: "echo native" },
-      }), {
-        ctx: {
-          getPermissionAutomationMode: () => "auto-tools",
-          getPermissionReviewConfig: () => ({
-            command: [process.execPath, "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`],
-            timeoutMs: 5000,
-          }),
-          isAgentPermissionsEnabled: (agentId) => agentId !== "claude-code",
-        },
-      });
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "claude:gate-off",
+          tool_name: "Bash",
+          tool_input: { command: "echo native" },
+        }),
+        {
+          ctx: {
+            getPermissionAutomationMode: () => "auto-tools",
+            getPermissionReviewConfig: () => ({
+              command: [
+                process.execPath,
+                "-e",
+                `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`,
+              ],
+              timeoutMs: 5000,
+            }),
+            isAgentPermissionsEnabled: (agentId) => agentId !== "claude-code",
+          },
+        }
+      );
       assert.strictEqual(res.destroyed, true);
       assert.strictEqual(fs.existsSync(marker), false);
       assert.deepStrictEqual(res.ctx.pendingPermissions, []);
@@ -1994,24 +2322,34 @@ describe("server-route-permission POST", () => {
     const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-cc-review-remote-"));
     const marker = path.join(tempRoot, "reviewed");
     try {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "claude-code",
-        session_id: "claude:remote-review",
-        tool_name: "Bash",
-        tool_input: { command: "echo remote" },
-      }), {
-        ctx: {
-          hideBubbles: true,
-          getPermissionAutomationMode: () => "auto-tools",
-          getPermissionReviewConfig: () => ({
-            command: [process.execPath, "-e", `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`],
-            timeoutMs: 5000,
-          }),
-          maybeStartRemoteApproval: () => true,
-        },
-      });
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "claude:remote-review",
+          tool_name: "Bash",
+          tool_input: { command: "echo remote" },
+        }),
+        {
+          ctx: {
+            hideBubbles: true,
+            getPermissionAutomationMode: () => "auto-tools",
+            getPermissionReviewConfig: () => ({
+              command: [
+                process.execPath,
+                "-e",
+                `require("fs").writeFileSync(${JSON.stringify(marker)}, "called");process.exit(0);`,
+              ],
+              timeoutMs: 5000,
+            }),
+            maybeStartRemoteApproval: () => true,
+          },
+        }
+      );
       await waitForRoute(() => fs.existsSync(marker), "Claude remote-only review did not run");
-      await waitForRoute(() => res.ctx.pendingPermissions.length === 1, "Claude remote-only request was not queued");
+      await waitForRoute(
+        () => res.ctx.pendingPermissions.length === 1,
+        "Claude remote-only request was not queued"
+      );
       assert.strictEqual(res.destroyed, false);
       assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
       assert.strictEqual(res.ctx.pendingPermissions[0].remoteOnly, true);
@@ -2022,30 +2360,33 @@ describe("server-route-permission POST", () => {
 
   it("resolves a remote-only entry from the session override before sending a remote card", async () => {
     let sawSessionOnly = false;
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      tool_use_id: "tool-session-auto",
-    }), {
-      ctx: {
-        hideBubbles: true,
-        maybeAutoResolveSessionPermission(entry, options) {
-          assert.strictEqual(this.pendingPermissions.includes(entry), true);
-          assert.deepStrictEqual(options, { sessionOnly: true });
-          sawSessionOnly = true;
-          this.resolvePermissionEntry(entry, "allow", "session automation");
-          this.removePendingPermission(entry, "resolved-by-session-automation");
-          entry.res.writeHead(200);
-          entry.res.end("allow");
-          return true;
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        tool_use_id: "tool-session-auto",
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          maybeAutoResolveSessionPermission(entry, options) {
+            assert.strictEqual(this.pendingPermissions.includes(entry), true);
+            assert.deepStrictEqual(options, { sessionOnly: true });
+            sawSessionOnly = true;
+            this.resolvePermissionEntry(entry, "allow", "session automation");
+            this.removePendingPermission(entry, "resolved-by-session-automation");
+            entry.res.writeHead(200);
+            entry.res.end("allow");
+            return true;
+          },
+          maybeStartRemoteApproval: () => {
+            throw new Error("remote client must not run after session automation");
+          },
         },
-        maybeStartRemoteApproval: () => {
-          throw new Error("remote client must not run after session automation");
-        },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(sawSessionOnly, true);
     assert.strictEqual(res.statusCode, 200);
@@ -2055,30 +2396,33 @@ describe("server-route-permission POST", () => {
   });
 
   it("keeps trusted remote profile metadata on Telegram-only approval entries", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "same-raw",
-      host: "spoofed-by-hook",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-      tool_use_id: "tool-remote",
-    }), {
-      ctx: {
-        hideBubbles: true,
-        maybeStartRemoteApproval: () => true,
-      },
-      options: {
-        remoteProfile: {
-          profileId: "profile-a",
-          displayHost: "trusted-host",
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "same-raw",
+        host: "spoofed-by-hook",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+        tool_use_id: "tool-remote",
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          maybeStartRemoteApproval: () => true,
         },
-      },
-    });
+        options: {
+          remoteProfile: {
+            profileId: "profile-a",
+            displayHost: "trusted-host",
+          },
+        },
+      }
+    );
 
     const entry = res.ctx.pendingPermissions[0];
     assert.strictEqual(
       entry.sessionId,
-      makeSessionKey({ profileId: "profile-a", rawSessionId: "same-raw" }),
+      makeSessionKey({ profileId: "profile-a", rawSessionId: "same-raw" })
     );
     assert.strictEqual(entry.profileId, "profile-a");
     assert.strictEqual(entry.rawSessionId, "same-raw");
@@ -2101,17 +2445,20 @@ describe("server-route-permission POST", () => {
   });
 
   it("falls back to destroying the connection when bubbles are disabled and remote approval has nowhere to send it", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        hideBubbles: true,
-        maybeStartRemoteApproval: () => false,
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          maybeStartRemoteApproval: () => false,
+        },
+      }
+    );
 
     assert.strictEqual(res.destroyed, true);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
@@ -2128,24 +2475,27 @@ describe("server-route-permission POST", () => {
     // bypassed. Returning true makes a bypass keep the connection open, which
     // res.destroyed then catches — and the call log catches it directly.
     const remoteCalls = [];
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        hideBubbles: true,
-        // Stronger opt-out: the user disabled permission handling for this
-        // agent entirely — its requests must never reach a remote channel,
-        // even though the global bubble toggle alone would route there.
-        isAgentPermissionsEnabled: () => false,
-        maybeStartRemoteApproval: (entry) => {
-          remoteCalls.push(entry);
-          return true;
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          // Stronger opt-out: the user disabled permission handling for this
+          // agent entirely — its requests must never reach a remote channel,
+          // even though the global bubble toggle alone would route there.
+          isAgentPermissionsEnabled: () => false,
+          maybeStartRemoteApproval: (entry) => {
+            remoteCalls.push(entry);
+            return true;
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.deepStrictEqual(remoteCalls, []);
     assert.strictEqual(res.destroyed, true);
@@ -2155,35 +2505,42 @@ describe("server-route-permission POST", () => {
   });
 
   it("returns terminal fallback when an elicitation bubble fails", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "AskUserQuestion",
-      tool_input: { questions: [{ question: "Continue?" }] },
-    }), {
-      ctx: {
-        showPermissionBubble: () => {
-          throw new Error("no window");
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "AskUserQuestion",
+        tool_input: { questions: [{ question: "Continue?" }] },
+      }),
+      {
+        ctx: {
+          showPermissionBubble: () => {
+            throw new Error("no window");
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, 200);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, []);
-    assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [{
-      behavior: "deny",
-      message: "Elicitation bubble unavailable; answer in terminal",
-    }]);
+    assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [
+      {
+        behavior: "deny",
+        message: "Elicitation bubble unavailable; answer in terminal",
+      },
+    ]);
   });
 
   it("starts remote approval for Claude AskUserQuestion after the bubble is shown", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "AskUserQuestion",
-      tool_input: { questions: [{ question: "Continue?" }] },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "AskUserQuestion",
+        tool_input: { questions: [{ question: "Continue?" }] },
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2202,12 +2559,14 @@ describe("server-route-permission POST", () => {
       ["exitplanmode", { plan: "ship it" }],
       ["ExitPlanModeTool", { plan: "ship it" }],
     ]) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "codebuddy",
-        session_id: `cb-${toolName}`,
-        tool_name: toolName,
-        tool_input: toolInput,
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "codebuddy",
+          session_id: `cb-${toolName}`,
+          tool_name: toolName,
+          tool_input: toolInput,
+        })
+      );
 
       assert.strictEqual(res.destroyed, true, toolName);
       assert.deepStrictEqual(res.ctx.pendingPermissions, [], toolName);
@@ -2217,18 +2576,21 @@ describe("server-route-permission POST", () => {
   });
 
   it("keeps local Claude permission pending if remote approval startup throws", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        maybeStartRemoteApproval: () => {
-          throw new Error("sidecar unavailable");
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          maybeStartRemoteApproval: () => {
+            throw new Error("sidecar unavailable");
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2276,14 +2638,17 @@ describe("server-route-permission POST", () => {
   // approval (plan §6, Phase 6 lifecycle table).
 
   it("returns no-decision for Copilot DND fallback", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt", newString: "x", oldString: "" },
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt", newString: "x", oldString: "" },
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -2293,51 +2658,64 @@ describe("server-route-permission POST", () => {
   });
 
   it("returns no-decision when the Copilot agent master switch is off", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "powershell",
-      tool_input: { command: "ls" },
-    }), {
-      ctx: {
-        isAgentEnabled: (agentId) => agentId !== "copilot-cli",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "powershell",
+        tool_input: { command: "ls" },
+      }),
+      {
+        ctx: {
+          isAgentEnabled: (agentId) => agentId !== "copilot-cli",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["disabled"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "disabled",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
   });
 
   it("returns no-decision when the global permission bubble gate is off (Copilot)", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }), {
-      ctx: { hideBubbles: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      }),
+      {
+        ctx: { hideBubbles: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["accepted"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "accepted",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
   });
 
   it("returns no-decision when the per-agent Copilot permission subgate is off", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }), {
-      ctx: {
-        isAgentPermissionsEnabled: (agentId) => agentId !== "copilot-cli",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      }),
+      {
+        ctx: {
+          isAgentPermissionsEnabled: (agentId) => agentId !== "copilot-cli",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -2347,23 +2725,30 @@ describe("server-route-permission POST", () => {
 
   it("returns no-decision for headless Copilot sessions before auto-pilot can allow", async () => {
     const sessionId = "copilot:headless";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      hook_source: "codex-official",
-      codex_session_role: "subagent",
-      codex_originator: "codex-tui",
-      session_id: sessionId,
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }), {
-      ctx: {
-        sessions: new Map([[localSessionKey(sessionId), { agentId: "copilot-cli", headless: true }]]),
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        hook_source: "codex-official",
+        codex_session_role: "subagent",
+        codex_originator: "codex-tui",
+        session_id: sessionId,
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      }),
+      {
+        ctx: {
+          sessions: new Map([
+            [localSessionKey(sessionId), { agentId: "copilot-cli", headless: true }],
+          ]),
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["accepted"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "accepted",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, []);
@@ -2372,18 +2757,20 @@ describe("server-route-permission POST", () => {
 
   it("pushes a Copilot permission entry with isCopilotCli=true and shows the bubble", async () => {
     const sessionId = "copilot:01HQABCD";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: sessionId,
-      tool_name: "edit",
-      tool_input: { filePath: "src/a.ts", newString: "x", oldString: "" },
-      tool_use_id: "tool-1",
-      source_pid: 1234,
-      agent_pid: 1234,
-      pid_chain: [9999, 1234, -1],
-      cwd: "D:/repo",
-      host: "devbox",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: sessionId,
+        tool_name: "edit",
+        tool_input: { filePath: "src/a.ts", newString: "x", oldString: "" },
+        tool_use_id: "tool-1",
+        source_pid: 1234,
+        agent_pid: 1234,
+        pid_chain: [9999, 1234, -1],
+        cwd: "D:/repo",
+        host: "devbox",
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2399,37 +2786,41 @@ describe("server-route-permission POST", () => {
     assert.deepStrictEqual(entry.pidChain, [9999, 1234]);
     assert.strictEqual(entry.cwd, "D:/repo");
     assert.strictEqual(entry.host, "devbox");
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey(sessionId),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "copilot-cli",
-        sourcePid: 1234,
-        agentPid: 1234,
-        pidChain: [9999, 1234],
-        cwd: "D:/repo",
-        host: "devbox",
-        profileId: "local",
-        rawSessionId: sessionId,
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "session-lifecycle-not-authoritative",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey(sessionId),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "copilot-cli",
+          sourcePid: 1234,
+          agentPid: 1234,
+          pidChain: [9999, 1234],
+          cwd: "D:/repo",
+          host: "devbox",
+          profileId: "local",
+          rawSessionId: sessionId,
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "session-lifecycle-not-authoritative",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [entry]);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, [entry]);
     assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["accepted"]);
   });
 
   it("does NOT start remote approval for Copilot (v1 excludes Telegram)", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2437,33 +2828,41 @@ describe("server-route-permission POST", () => {
   });
 
   it("recovers via 204 when the Copilot bubble fails to construct", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }), {
-      ctx: {
-        showPermissionBubble: () => {
-          throw new Error("no window");
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      }),
+      {
+        ctx: {
+          showPermissionBubble: () => {
+            throw new Error("no window");
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
-    assert.deepStrictEqual(res.ctx.calls.removePendingPermission.map((item) => item.reason), ["copilot-bubble-failed"]);
+    assert.deepStrictEqual(
+      res.ctx.calls.removePendingPermission.map((item) => item.reason),
+      ["copilot-bubble-failed"]
+    );
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, []);
   });
 
   it("resolves Copilot abort as no-decision (NOT deny) when the connection closes", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "copilot-cli",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "copilot-cli",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      })
+    );
 
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
     const entry = res.ctx.pendingPermissions[0];
@@ -2475,12 +2874,14 @@ describe("server-route-permission POST", () => {
   });
 
   it("routes Copilot permissions by hook_source when agent_id is missing", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      hook_source: "copilot-hook",
-      session_id: "copilot:s1",
-      tool_name: "edit",
-      tool_input: { filePath: "a.txt" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        hook_source: "copilot-hook",
+        session_id: "copilot:s1",
+        tool_name: "edit",
+        tool_input: { filePath: "a.txt" },
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2496,14 +2897,17 @@ describe("server-route-permission POST", () => {
   // plugin falls back to its native clarify or terminal-based approval.
 
   it("returns no-decision for Hermes DND fallback", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: "hermes:s1",
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }), {
-      ctx: { doNotDisturb: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: "hermes:s1",
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      }),
+      {
+        ctx: { doNotDisturb: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -2513,51 +2917,64 @@ describe("server-route-permission POST", () => {
   });
 
   it("returns no-decision when the Hermes agent master switch is off", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: "hermes:s1",
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }), {
-      ctx: {
-        isAgentEnabled: (agentId) => agentId !== "hermes",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: "hermes:s1",
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      }),
+      {
+        ctx: {
+          isAgentEnabled: (agentId) => agentId !== "hermes",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["disabled"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "disabled",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
   });
 
   it("returns no-decision when the global permission bubble gate is off (Hermes)", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: "hermes:s1",
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }), {
-      ctx: { hideBubbles: true },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: "hermes:s1",
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      }),
+      {
+        ctx: { hideBubbles: true },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["accepted"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "accepted",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
   });
 
   it("returns no-decision when the per-agent Hermes permission subgate is off", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: "hermes:s1",
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }), {
-      ctx: {
-        isAgentPermissionsEnabled: (agentId) => agentId !== "hermes",
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: "hermes:s1",
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      }),
+      {
+        ctx: {
+          isAgentPermissionsEnabled: (agentId) => agentId !== "hermes",
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
@@ -2567,23 +2984,28 @@ describe("server-route-permission POST", () => {
 
   it("returns no-decision for headless Hermes sessions before auto-pilot can allow", async () => {
     const sessionId = "hermes:headless";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      hook_source: "codex-official",
-      codex_session_role: "subagent",
-      codex_originator: "codex-tui",
-      session_id: sessionId,
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }), {
-      ctx: {
-        sessions: new Map([[localSessionKey(sessionId), { agentId: "hermes", headless: true }]]),
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        hook_source: "codex-official",
+        codex_session_role: "subagent",
+        codex_originator: "codex-tui",
+        session_id: sessionId,
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      }),
+      {
+        ctx: {
+          sessions: new Map([[localSessionKey(sessionId), { agentId: "hermes", headless: true }]]),
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["accepted"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "accepted",
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, []);
@@ -2592,18 +3014,20 @@ describe("server-route-permission POST", () => {
 
   it("pushes a Hermes permission entry with isHermes=true and full metadata", async () => {
     const sessionId = "hermes:01HQABCD";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: sessionId,
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-      tool_use_id: "tool-1",
-      source_pid: 1234,
-      agent_pid: 1234,
-      pid_chain: [9999, 1234, -1],
-      cwd: "/home/user/repo",
-      editor: "cursor",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: sessionId,
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+        tool_use_id: "tool-1",
+        source_pid: 1234,
+        agent_pid: 1234,
+        pid_chain: [9999, 1234, -1],
+        cwd: "/home/user/repo",
+        editor: "cursor",
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2619,25 +3043,27 @@ describe("server-route-permission POST", () => {
     assert.deepStrictEqual(entry.pidChain, [9999, 1234]);
     assert.strictEqual(entry.cwd, "/home/user/repo");
     assert.strictEqual(entry.editor, "cursor");
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey(sessionId),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "hermes",
-        sourcePid: 1234,
-        agentPid: 1234,
-        pidChain: [9999, 1234],
-        cwd: "/home/user/repo",
-        editor: "cursor",
-        profileId: "local",
-        rawSessionId: sessionId,
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "session-lifecycle-not-authoritative",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey(sessionId),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "hermes",
+          sourcePid: 1234,
+          agentPid: 1234,
+          pidChain: [9999, 1234],
+          cwd: "/home/user/repo",
+          editor: "cursor",
+          profileId: "local",
+          rawSessionId: sessionId,
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "session-lifecycle-not-authoritative",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [entry]);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, [entry]);
     assert.deepStrictEqual(res.recorder.map((item) => item.outcome).filter(Boolean), ["accepted"]);
@@ -2645,14 +3071,18 @@ describe("server-route-permission POST", () => {
 
   it("handles Hermes clarify tool as an elicitation entry", async () => {
     const sessionId = "hermes:clarify-s1";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: sessionId,
-      tool_name: "clarify",
-      tool_input: { questions: [{ question: "Which approach?", options: [{ label: "A" }, { label: "B" }] }] },
-      cwd: "/home/user/repo",
-      agent_pid: 5678,
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: sessionId,
+        tool_name: "clarify",
+        tool_input: {
+          questions: [{ question: "Which approach?", options: [{ label: "A" }, { label: "B" }] }],
+        },
+        cwd: "/home/user/repo",
+        agent_pid: 5678,
+      })
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2662,55 +3092,65 @@ describe("server-route-permission POST", () => {
     assert.strictEqual(entry.isElicitation, true);
     assert.strictEqual(entry.toolName, "clarify");
     // updateSession should be called with "Elicitation" kind, not "PermissionRequest"
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey(sessionId),
-      "notification",
-      "Elicitation",
-      {
-        agentId: "hermes",
-        cwd: "/home/user/repo",
-        agentPid: 5678,
-        profileId: "local",
-        rawSessionId: sessionId,
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "session-lifecycle-not-authoritative",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey(sessionId),
+        "notification",
+        "Elicitation",
+        {
+          agentId: "hermes",
+          cwd: "/home/user/repo",
+          agentPid: 5678,
+          profileId: "local",
+          rawSessionId: sessionId,
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "session-lifecycle-not-authoritative",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [entry]);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, [entry]);
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, [entry]);
   });
 
   it("returns 204 so the Hermes plugin blocks and asks the user to retry when the bubble fails", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: "hermes:s1",
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }), {
-      ctx: {
-        showPermissionBubble: () => {
-          throw new Error("no window");
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: "hermes:s1",
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      }),
+      {
+        ctx: {
+          showPermissionBubble: () => {
+            throw new Error("no window");
+          },
         },
-      },
-    });
+      }
+    );
 
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
-    assert.deepStrictEqual(res.ctx.calls.removePendingPermission.map((item) => item.reason), ["hermes-bubble-failed"]);
+    assert.deepStrictEqual(
+      res.ctx.calls.removePendingPermission.map((item) => item.reason),
+      ["hermes-bubble-failed"]
+    );
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, []);
   });
 
   it("resolves Hermes abort as no-decision when the connection closes", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "hermes",
-      session_id: "hermes:s1",
-      tool_name: "execute_bash",
-      tool_input: { command: "rm -rf /tmp/test" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "hermes",
+        session_id: "hermes:s1",
+        tool_name: "execute_bash",
+        tool_input: { command: "rm -rf /tmp/test" },
+      })
+    );
 
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
     const entry = res.ctx.pendingPermissions[0];
@@ -2725,19 +3165,21 @@ describe("server-route-permission POST", () => {
 
   it("creates an independent DSH approval entry with no Claude response vocabulary", async () => {
     const rawSessionId = "deepseek-harness:session-1";
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      hook_source: "dsh-plugin",
-      session_id: rawSessionId,
-      tool_name: "execute_shell",
-      tool_use_id: "call-1",
-      tool_input: { command: "must-not-cross-the-public-contract" },
-      reason: `  Run the formatter\u0000 safely\r\n${"x".repeat(600)}`,
-      source_pid: 111,
-      agent_pid: 222,
-      pid_chain: [111, 222],
-      cwd: "C:/repo",
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "deepseek-harness",
+        hook_source: "dsh-plugin",
+        session_id: rawSessionId,
+        tool_name: "execute_shell",
+        tool_use_id: "call-1",
+        tool_input: { command: "must-not-cross-the-public-contract" },
+        reason: `  Run the formatter\u0000 safely\r\n${"x".repeat(600)}`,
+        source_pid: 111,
+        agent_pid: 222,
+        pid_chain: [111, 222],
+        cwd: "C:/repo",
+      })
+    );
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.destroyed, false);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -2750,6 +3192,7 @@ describe("server-route-permission POST", () => {
     assert.deepStrictEqual(Object.keys(entry.toolInput), ["description"]);
     assert.match(entry.toolInput.description, /^Run the formatter safely /);
     assert.ok(entry.toolInput.description.length <= 500);
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     assert.doesNotMatch(entry.toolInput.description, /[\u0000-\u001F\u007F-\u009F]/);
     assert.strictEqual(JSON.stringify(entry.toolInput).includes("must-not-cross"), false);
     assert.deepStrictEqual(entry.suggestions, []);
@@ -2780,7 +3223,9 @@ describe("server-route-permission POST", () => {
     assert.strictEqual(web.ctx.calls.updateSession[0][3].dshCarrier, undefined);
     assert.strictEqual(web.ctx.pendingPermissions[0].dshCarrier, undefined);
 
-    const foreignSource = await callPermissionPost(JSON.stringify({ ...base, hook_source: "external" }));
+    const foreignSource = await callPermissionPost(
+      JSON.stringify({ ...base, hook_source: "external" })
+    );
     assert.strictEqual(foreignSource.ctx.calls.updateSession[0][3].dshCarrier, undefined);
 
     const remote = await callPermissionPost(JSON.stringify(base), {
@@ -2793,17 +3238,21 @@ describe("server-route-permission POST", () => {
   });
 
   it("leaves DSH ask_user_question with the native provider", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      session_id: "deepseek-harness:q1",
-      tool_name: "ask_user_question",
-      tool_input: { questions: [{ id: "q1", question: "Continue?" }] },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "deepseek-harness",
+        session_id: "deepseek-harness:q1",
+        tool_name: "ask_user_question",
+        tool_input: { questions: [{ id: "q1", question: "Continue?" }] },
+      })
+    );
     assert.strictEqual(res.statusCode, 204);
     assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
-    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), ["unsupported"]);
+    assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+      "unsupported",
+    ]);
   });
 
   it("returns DSH no-decision for DND, headless, disabled, and the per-agent gate", async () => {
@@ -2811,38 +3260,52 @@ describe("server-route-permission POST", () => {
       { ctx: { doNotDisturb: true }, outcome: "dnd" },
       { extra: { headless: true }, outcome: "accepted" },
       { ctx: { isAgentEnabled: (agentId) => agentId !== "deepseek-harness" }, outcome: "disabled" },
-      { ctx: { isAgentPermissionsEnabled: (agentId) => agentId !== "deepseek-harness" }, outcome: "accepted" },
+      {
+        ctx: { isAgentPermissionsEnabled: (agentId) => agentId !== "deepseek-harness" },
+        outcome: "accepted",
+      },
     ];
     for (const testCase of cases) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "deepseek-harness",
-        session_id: "deepseek-harness:fallback",
-        tool_name: "execute_shell",
-        tool_input: {},
-        ...(testCase.extra || {}),
-      }), { ctx: testCase.ctx || {} });
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "deepseek-harness",
+          session_id: "deepseek-harness:fallback",
+          tool_name: "execute_shell",
+          tool_input: {},
+          ...(testCase.extra || {}),
+        }),
+        { ctx: testCase.ctx || {} }
+      );
       assert.strictEqual(res.statusCode, 204, testCase.outcome);
       assert.strictEqual(res.headers[CLAWD_SERVER_HEADER], CLAWD_SERVER_ID, testCase.outcome);
       assert.deepStrictEqual(res.ctx.pendingPermissions, [], testCase.outcome);
       assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [], testCase.outcome);
-      assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [testCase.outcome]);
+      assert.deepStrictEqual(res.recorder.map((entry) => entry.outcome).filter(Boolean), [
+        testCase.outcome,
+      ]);
     }
   });
 
   it("routes DSH to remote-only approval when local bubbles are off, but never crosses a disabled agent gate", async () => {
     const remoteCalls = [];
-    const remote = await callPermissionPost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      session_id: "deepseek-harness:remote",
-      tool_name: "execute_shell",
-      tool_input: {},
-      reason: "Needs a visible remote explanation",
-    }), {
-      ctx: {
-        hideBubbles: true,
-        maybeStartRemoteApproval(entry) { remoteCalls.push(entry); return true; },
-      },
-    });
+    const remote = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "deepseek-harness",
+        session_id: "deepseek-harness:remote",
+        tool_name: "execute_shell",
+        tool_input: {},
+        reason: "Needs a visible remote explanation",
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          maybeStartRemoteApproval(entry) {
+            remoteCalls.push(entry);
+            return true;
+          },
+        },
+      }
+    );
     assert.strictEqual(remote.statusCode, null);
     assert.strictEqual(remote.ctx.pendingPermissions.length, 1);
     assert.strictEqual(remote.ctx.pendingPermissions[0].remoteOnly, true);
@@ -2853,53 +3316,77 @@ describe("server-route-permission POST", () => {
     });
 
     const blockedCalls = [];
-    const blocked = await callPermissionPost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      session_id: "deepseek-harness:blocked",
-      tool_name: "execute_shell",
-      tool_input: {},
-    }), {
-      ctx: {
-        hideBubbles: true,
-        isAgentPermissionsEnabled: () => false,
-        maybeStartRemoteApproval(entry) { blockedCalls.push(entry); return true; },
-      },
-    });
+    const blocked = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "deepseek-harness",
+        session_id: "deepseek-harness:blocked",
+        tool_name: "execute_shell",
+        tool_input: {},
+      }),
+      {
+        ctx: {
+          hideBubbles: true,
+          isAgentPermissionsEnabled: () => false,
+          maybeStartRemoteApproval(entry) {
+            blockedCalls.push(entry);
+            return true;
+          },
+        },
+      }
+    );
     assert.strictEqual(blocked.statusCode, 204);
     assert.deepStrictEqual(blockedCalls, []);
     assert.deepStrictEqual(blocked.ctx.pendingPermissions, []);
   });
 
   it("returns DSH no-decision and removes the pending entry when bubble creation fails", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      session_id: "deepseek-harness:bubble-fail",
-      tool_name: "execute_shell",
-      tool_input: {},
-    }), {
-      ctx: { showPermissionBubble() { throw new Error("no window"); } },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "deepseek-harness",
+        session_id: "deepseek-harness:bubble-fail",
+        tool_name: "execute_shell",
+        tool_input: {},
+      }),
+      {
+        ctx: {
+          showPermissionBubble() {
+            throw new Error("no window");
+          },
+        },
+      }
+    );
     assert.strictEqual(res.statusCode, 204);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
-    assert.deepStrictEqual(res.ctx.calls.removePendingPermission.map((item) => item.reason), ["dsh-bubble-failed"]);
+    assert.deepStrictEqual(
+      res.ctx.calls.removePendingPermission.map((item) => item.reason),
+      ["dsh-bubble-failed"]
+    );
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, []);
   });
 
   it("returns DSH no-decision without enqueue when the session update fails", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "deepseek-harness",
-      session_id: "deepseek-harness:update-fail",
-      tool_name: "execute_shell",
-      tool_input: {},
-    }), {
-      ctx: { updateSession() { throw new Error("state unavailable"); } },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "deepseek-harness",
+        session_id: "deepseek-harness:update-fail",
+        tool_name: "execute_shell",
+        tool_input: {},
+      }),
+      {
+        ctx: {
+          updateSession() {
+            throw new Error("state unavailable");
+          },
+        },
+      }
+    );
     assert.strictEqual(res.statusCode, 204);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
     assert.deepStrictEqual(res.ctx.calls.addPendingPermission, []);
-    assert.deepStrictEqual(res.ctx.calls.removePendingPermission.map((item) => item.reason), [
-      "dsh-update-session-failed",
-    ]);
+    assert.deepStrictEqual(
+      res.ctx.calls.removePendingPermission.map((item) => item.reason),
+      ["dsh-update-session-failed"]
+    );
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, []);
     assert.deepStrictEqual(res.ctx.calls.maybeStartRemoteApproval, []);
   });
@@ -2922,18 +3409,19 @@ describe("server-route-permission Windows B1a Codex metadata", () => {
     instanceGeneration: generation,
     agents: { codex: mode },
   });
-  const body = (extra = {}) => JSON.stringify({
-    agent_id: "codex",
-    hook_source: "codex-official",
-    hook_event_name: "PermissionRequest",
-    session_id: "codex:b1a-permission",
-    tool_name: "Shell",
-    tool_input: { command: "echo ok" },
-    source_pid: 11,
-    agent_pid: 12,
-    pid_chain: [11, 12],
-    ...extra,
-  });
+  const body = (extra = {}) =>
+    JSON.stringify({
+      agent_id: "codex",
+      hook_source: "codex-official",
+      hook_event_name: "PermissionRequest",
+      session_id: "codex:b1a-permission",
+      tool_name: "Shell",
+      tool_input: { command: "echo ok" },
+      source_pid: 11,
+      agent_pid: 12,
+      pid_chain: [11, 12],
+      ...extra,
+    });
 
   it("replaces bubble and transient-session focus with the fresh walk", async () => {
     let resolverCalls = 0;
@@ -2944,11 +3432,14 @@ describe("server-route-permission Windows B1a Codex metadata", () => {
         windowsProcessChainRuntime: runtime("b1a-authoritative"),
         resolveWindowsProcessMetadata: ({ agentId, hookPid, preferAgentPid }) => {
           resolverCalls++;
-          assert.deepStrictEqual({ agentId, hookPid, preferAgentPid }, {
-            agentId: "codex",
-            hookPid: 7654,
-            preferAgentPid: false,
-          });
+          assert.deepStrictEqual(
+            { agentId, hookPid, preferAgentPid },
+            {
+              agentId: "codex",
+              hookPid: 7654,
+              preferAgentPid: false,
+            }
+          );
           return {
             status: "ok",
             sourcePid: 101,
@@ -3032,7 +3523,10 @@ describe("server-route-permission Windows B1a Codex metadata", () => {
         options: {
           isWinHost: true,
           windowsProcessChainRuntime: runtime("b1a-authoritative"),
-          resolveWindowsProcessMetadata: () => { resolverCalls++; return { status: "ok" }; },
+          resolveWindowsProcessMetadata: () => {
+            resolverCalls++;
+            return { status: "ok" };
+          },
         },
       });
       assert.strictEqual(resolverCalls, 0);
@@ -3064,10 +3558,16 @@ describe("server-route-permission Windows B1a Codex metadata", () => {
     assert.strictEqual(records[0].comparison.all, false);
     assert.strictEqual(records[0].comparison.editor, true);
     assert.deepStrictEqual(records[0].legacyMetadata, {
-      sourcePid: 11, agentPid: 12, pidChain: [11, 12], editor: "code",
+      sourcePid: 11,
+      agentPid: 12,
+      pidChain: [11, 12],
+      editor: "code",
     });
     assert.deepStrictEqual(records[0].candidateMetadata, {
-      sourcePid: 21, agentPid: 22, pidChain: [21, 22], editor: "code",
+      sourcePid: 21,
+      agentPid: 22,
+      pidChain: [21, 22],
+      editor: "code",
     });
   });
 
@@ -3117,7 +3617,10 @@ describe("server-route-permission Windows B1a Codex metadata", () => {
       options: {
         isWinHost: true,
         windowsProcessChainRuntime: runtime("b1a-authoritative"),
-        resolveWindowsProcessMetadata: () => { mismatchCalls++; return { status: "ok" }; },
+        resolveWindowsProcessMetadata: () => {
+          mismatchCalls++;
+          return { status: "ok" };
+        },
       },
     });
     assert.strictEqual(mismatchCalls, 0);
@@ -3135,23 +3638,39 @@ describe("server-route-permission local Codex profile routing", () => {
       else process.env.CODEX_HOME = savedHome;
     });
     process.env.CODEX_HOME = "relative-home";
-    const profiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
-    }, { home, env: process.env });
+    const profiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: path.join(home, "company") }],
+      },
+      { home, env: process.env }
+    );
     const uuid = "aaaaaaaa-1111-4111-8111-111111111111";
     const rawSessionId = `codex:${uuid}`;
     const request = (profile, reviewer) => {
       const sessions = path.join(profile.home, "sessions");
       fs.mkdirSync(sessions, { recursive: true });
       const transcript = path.join(sessions, `rollout-${uuid}.jsonl`);
-      fs.writeFileSync(transcript, [
-        { type: "session_meta", payload: { id: uuid } },
-        { type: "turn_context", payload: { turn_id: "A", approvals_reviewer: reviewer, approval_policy: "on-request" } },
-      ].map((record) => JSON.stringify(record) + "\n").join(""));
+      fs.writeFileSync(
+        transcript,
+        [
+          { type: "session_meta", payload: { id: uuid } },
+          {
+            type: "turn_context",
+            payload: { turn_id: "A", approvals_reviewer: reviewer, approval_policy: "on-request" },
+          },
+        ]
+          .map((record) => JSON.stringify(record) + "\n")
+          .join("")
+      );
       return JSON.stringify({
-        agent_id: "codex", hook_source: "codex-official", session_id: rawSessionId,
-        turn_id: "A", transcript_path: transcript, permission_mode: "default",
-        tool_name: "Bash", tool_input: { command: "echo test" },
+        agent_id: "codex",
+        hook_source: "codex-official",
+        session_id: rawSessionId,
+        turn_id: "A",
+        transcript_path: transcript,
+        permission_mode: "default",
+        tool_name: "Bash",
+        tool_input: { command: "echo test" },
       });
     };
     const ctx = { getCodexProfiles: () => profiles, getCodexPermissionMode: () => "auto" };
@@ -3161,41 +3680,67 @@ describe("server-route-permission local Codex profile routing", () => {
         ...ctx,
         getPermissionAutomationMode: () => "auto-tools",
         getPermissionReviewConfig: () => ({
-          command: [process.execPath, "-e", `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "done")`],
+          command: [
+            process.execPath,
+            "-e",
+            `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "done")`,
+          ],
           timeoutMs: 5000,
         }),
       },
     });
-    assert.notStrictEqual(reviewed.statusCode, 204, "the extra profile's human reviewer can enter review");
-    await waitForRoute(() => reviewed.ctx.pendingPermissions.length > 0 || reviewed.statusCode === 204,
-      "Codex review did not settle");
+    assert.notStrictEqual(
+      reviewed.statusCode,
+      204,
+      "the extra profile's human reviewer can enter review"
+    );
+    await waitForRoute(
+      () => reviewed.ctx.pendingPermissions.length > 0 || reviewed.statusCode === 204,
+      "Codex review did not settle"
+    );
     assert.strictEqual(fs.existsSync(marker), true);
-    assert.strictEqual(reviewed.ctx.pendingPermissions[0]?.sessionId,
-      codexProfileIdentity(rawSessionId, profiles[1]).sessionId);
+    assert.strictEqual(
+      reviewed.ctx.pendingPermissions[0]?.sessionId,
+      codexProfileIdentity(rawSessionId, profiles[1]).sessionId
+    );
 
     const invalidated = request(profiles[1], "user");
     const transcript = JSON.parse(invalidated).transcript_path;
-    const latestTurnContext = JSON.stringify({ type: "turn_context", payload: {
-      turn_id: "A", approvals_reviewer: "auto_review", approval_policy: "on-request",
-    } }) + "\n";
+    const latestTurnContext =
+      JSON.stringify({
+        type: "turn_context",
+        payload: {
+          turn_id: "A",
+          approvals_reviewer: "auto_review",
+          approval_policy: "on-request",
+        },
+      }) + "\n";
     const rechecked = await callPermissionPost(invalidated, {
       ctx: {
         ...ctx,
         getPermissionAutomationMode: () => "auto-tools",
         getPermissionReviewConfig: () => ({
-          command: [process.execPath, "-e",
-            `require("node:fs").appendFileSync(${JSON.stringify(transcript)}, ${JSON.stringify(latestTurnContext)})`],
+          command: [
+            process.execPath,
+            "-e",
+            `require("node:fs").appendFileSync(${JSON.stringify(transcript)}, ${JSON.stringify(latestTurnContext)})`,
+          ],
           timeoutMs: 5000,
         }),
       },
     });
-    await waitForRoute(() => rechecked.ctx.pendingPermissions.length > 0 || rechecked.statusCode === 204,
-      "Codex review did not settle after the reviewer changed");
+    await waitForRoute(
+      () => rechecked.ctx.pendingPermissions.length > 0 || rechecked.statusCode === 204,
+      "Codex review did not settle after the reviewer changed"
+    );
     assert.ok(fs.readFileSync(transcript, "utf8").endsWith(latestTurnContext));
     assert.strictEqual(rechecked.statusCode, 204);
     assert.strictEqual(rechecked.ctx.pendingPermissions.length, 0);
 
-    for (const [profile, reviewer] of [[profiles[0], "user"], [profiles[1], "auto_review"]]) {
+    for (const [profile, reviewer] of [
+      [profiles[0], "user"],
+      [profiles[1], "auto_review"],
+    ]) {
       const native = await callPermissionPost(request(profile, reviewer), { ctx });
       assert.strictEqual(native.statusCode, 204);
       assert.strictEqual(native.ctx.pendingPermissions.length, 0);
@@ -3203,8 +3748,6 @@ describe("server-route-permission local Codex profile routing", () => {
   });
 
   it("retains native default permission handling when config is missing or invalid", async () => {
-    const os = require("node:os");
-    const path = require("node:path");
     const home = path.join(os.tmpdir(), "clawd-default-codex-route");
     const rawSessionId = "codex:default-permission-key";
     const body = JSON.stringify({
@@ -3224,22 +3767,30 @@ describe("server-route-permission local Codex profile routing", () => {
       assert.equal(response.ctx.calls.updateSession[0][0], localSessionKey(rawSessionId));
       assert.equal(response.ctx.calls.updateSession[0][3].profileId, "local");
       assert.equal(response.ctx.calls.updateSession[0][3].codexProfileId, undefined);
-      assert.equal(response.ctx.pendingPermissions.length, 1,
-        "default Codex requests still enter Clawd's permission handling");
+      assert.equal(
+        response.ctx.pendingPermissions.length,
+        1,
+        "default Codex requests still enter Clawd's permission handling"
+      );
       assert.equal(response.ctx.pendingPermissions[0].sessionId, localSessionKey(rawSessionId));
-      assert.notEqual(response.statusCode, 204, "invalid extra config must not trigger native fallback");
+      assert.notEqual(
+        response.statusCode,
+        204,
+        "invalid extra config must not trigger native fallback"
+      );
     }
   });
 
   it("PR #1196 follow-up: routes Codex permissions by rollout directory and defaults without one", async () => {
-    const os = require("node:os");
-    const path = require("node:path");
     const home = path.join(os.tmpdir(), "clawd-codex-permission-profiles");
     const defaultHome = path.join(home, ".codex");
     const companyHome = path.join(home, "company-codex");
-    const profiles = normalizeCodexProfileConfig({
-      profiles: [{ id: "company", label: "Company", home: companyHome }],
-    }, { home, env: {} });
+    const profiles = normalizeCodexProfileConfig(
+      {
+        profiles: [{ id: "company", label: "Company", home: companyHome }],
+      },
+      { home, env: {} }
+    );
     const rawSessionId = "codex:shared-permission-id";
     const base = {
       agent_id: "codex",
@@ -3250,10 +3801,13 @@ describe("server-route-permission local Codex profile routing", () => {
       tool_name: "Bash",
       tool_input: { command: "npm test" },
     };
-    const personal = await callPermissionPost(JSON.stringify({
-      ...base,
-      transcript_path: path.join(defaultHome, "sessions", "personal.jsonl"),
-    }), { ctx: { getCodexProfiles: () => profiles } });
+    const personal = await callPermissionPost(
+      JSON.stringify({
+        ...base,
+        transcript_path: path.join(defaultHome, "sessions", "personal.jsonl"),
+      }),
+      { ctx: { getCodexProfiles: () => profiles } }
+    );
     assert.equal(personal.ctx.calls.updateSession[0][0], localSessionKey(rawSessionId));
     assert.equal(Object.hasOwn(personal.ctx.calls.updateSession[0][3], "codexProfileId"), false);
 
@@ -3267,11 +3821,16 @@ describe("server-route-permission local Codex profile routing", () => {
     assert.equal(company.ctx.pendingPermissions[0].sessionId, companyId);
 
     for (const [configured, transcript] of [
-      [profiles, undefined], [profiles.slice(0, 1), undefined], [profiles.slice(0, 1), "relative.jsonl"],
+      [profiles, undefined],
+      [profiles.slice(0, 1), undefined],
+      [profiles.slice(0, 1), "relative.jsonl"],
     ]) {
-      const result = await callPermissionPost(JSON.stringify({ ...base, transcript_path: transcript }), {
-        ctx: { getCodexProfiles: () => configured },
-      });
+      const result = await callPermissionPost(
+        JSON.stringify({ ...base, transcript_path: transcript }),
+        {
+          ctx: { getCodexProfiles: () => configured },
+        }
+      );
       assert.equal(result.ctx.pendingPermissions[0].sessionId, localSessionKey(rawSessionId));
       assert.equal(result.ctx.calls.updateSession[0][0], localSessionKey(rawSessionId));
       assert.equal(Object.hasOwn(result.ctx.calls.updateSession[0][3], "codexProfileId"), false);
@@ -3306,30 +3865,34 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
     assert.strictEqual(entry.agentId, "claude-code");
     assert.strictEqual(entry.subagentId, SUBAGENT_UUID);
     assert.strictEqual(entry.subagentType, "code-reviewer");
-    assert.deepStrictEqual(res.ctx.calls.updateSession, [[
-      localSessionKey("sid"),
-      "notification",
-      "PermissionRequest",
-      {
-        agentId: "claude-code",
-        profileId: "local",
-        rawSessionId: "sid",
-        sessionAutomationIdentity: {
-          eligible: false,
-          reason: "identity-verification-required",
+    assert.deepStrictEqual(res.ctx.calls.updateSession, [
+      [
+        localSessionKey("sid"),
+        "notification",
+        "PermissionRequest",
+        {
+          agentId: "claude-code",
+          profileId: "local",
+          rawSessionId: "sid",
+          sessionAutomationIdentity: {
+            eligible: false,
+            reason: "identity-verification-required",
+          },
         },
-      },
-    ]]);
+      ],
+    ]);
     assert.deepStrictEqual(res.ctx.calls.showPermissionBubble, [entry]);
   });
 
   it("stamps main-thread CC entries with null subagent fields", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      })
+    );
 
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
     const entry = res.ctx.pendingPermissions[0];
@@ -3342,12 +3905,14 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
     ["elicitation", "AskUserQuestion", { questions: [{ question: "Continue?" }] }],
   ]) {
     it(`records a disconnected Claude ${label} as no-decision, not a user denial`, async () => {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: "claude-code",
-        session_id: "sid-disconnect",
-        tool_name: toolName,
-        tool_input: toolInput,
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: "claude-code",
+          session_id: "sid-disconnect",
+          tool_name: toolName,
+          tool_input: toolInput,
+        })
+      );
 
       assert.strictEqual(res.ctx.pendingPermissions.length, 1);
       const entry = res.ctx.pendingPermissions[0];
@@ -3397,15 +3962,18 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
   });
 
   it("keeps bubbling main-thread requests while the subagent sub-gate is off", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      session_id: "sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        isAgentSubagentPermissionsEnabled: () => false,
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        session_id: "sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          isAgentSubagentPermissionsEnabled: () => false,
+        },
+      }
+    );
 
     assert.strictEqual(res.statusCode, null);
     assert.strictEqual(res.destroyed, false);
@@ -3414,14 +3982,17 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
   });
 
   it("still bubbles subagent AskUserQuestion as elicitation when the sub-gate is off", async () => {
-    const res = await callPermissionPost(subagentBody({
-      tool_name: "AskUserQuestion",
-      tool_input: { questions: [{ question: "Continue?" }] },
-    }), {
-      ctx: {
-        isAgentSubagentPermissionsEnabled: () => false,
-      },
-    });
+    const res = await callPermissionPost(
+      subagentBody({
+        tool_name: "AskUserQuestion",
+        tool_input: { questions: [{ question: "Continue?" }] },
+      }),
+      {
+        ctx: {
+          isAgentSubagentPermissionsEnabled: () => false,
+        },
+      }
+    );
 
     assert.strictEqual(res.destroyed, false);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -3432,14 +4003,17 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
   });
 
   it("still bubbles subagent ExitPlanMode when the sub-gate is off", async () => {
-    const res = await callPermissionPost(subagentBody({
-      tool_name: "ExitPlanMode",
-      tool_input: { plan: "ship it" },
-    }), {
-      ctx: {
-        isAgentSubagentPermissionsEnabled: () => false,
-      },
-    });
+    const res = await callPermissionPost(
+      subagentBody({
+        tool_name: "ExitPlanMode",
+        tool_input: { plan: "ship it" },
+      }),
+      {
+        ctx: {
+          isAgentSubagentPermissionsEnabled: () => false,
+        },
+      }
+    );
 
     assert.strictEqual(res.destroyed, false);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -3454,7 +4028,8 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
     // session_id is the PARENT session's id.
     const realBody = {
       session_id: "0c2c2e1a-614f-4928-84bf-f4baf5e197f4",
-      transcript_path: "/Users/tester/.claude/projects/-Users-tester-repo/0c2c2e1a-614f-4928-84bf-f4baf5e197f4.jsonl",
+      transcript_path:
+        "/Users/tester/.claude/projects/-Users-tester-repo/0c2c2e1a-614f-4928-84bf-f4baf5e197f4.jsonl",
       cwd: "/Users/tester/repo",
       permission_mode: "default",
       agent_id: "a8fb8638225be89d4",
@@ -3492,43 +4067,53 @@ describe("server-route-permission POST — CC subagent requests (#451)", () => {
     });
 
     assert.strictEqual(res.destroyed, false);
-    assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [{
-      behavior: "deny",
-      message: "Non-interactive session; auto-denied",
-    }]);
+    assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [
+      {
+        behavior: "deny",
+        message: "Non-interactive session; auto-denied",
+      },
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
   });
 
   it("lets PASSTHROUGH tools auto-allow before the subagent sub-gate", async () => {
-    const res = await callPermissionPost(subagentBody({
-      tool_name: "TaskList",
-      tool_input: {},
-    }), {
-      ctx: {
-        PASSTHROUGH_TOOLS: new Set(["TaskList"]),
-        isAgentSubagentPermissionsEnabled: () => false,
-      },
-    });
+    const res = await callPermissionPost(
+      subagentBody({
+        tool_name: "TaskList",
+        tool_input: {},
+      }),
+      {
+        ctx: {
+          PASSTHROUGH_TOOLS: new Set(["TaskList"]),
+          isAgentSubagentPermissionsEnabled: () => false,
+        },
+      }
+    );
 
     assert.strictEqual(res.destroyed, false);
-    assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [{
-      behavior: "allow",
-      message: undefined,
-    }]);
+    assert.deepStrictEqual(res.ctx.calls.sendPermissionResponse, [
+      {
+        behavior: "allow",
+        message: undefined,
+      },
+    ]);
     assert.deepStrictEqual(res.ctx.pendingPermissions, []);
   });
 
   it("keeps CodeBuddy requests on the explicit identity, unaffected by the subagent sub-gate", async () => {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "codebuddy",
-      session_id: "cb:sid",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }), {
-      ctx: {
-        isAgentSubagentPermissionsEnabled: () => false,
-      },
-    });
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "codebuddy",
+        session_id: "cb:sid",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      }),
+      {
+        ctx: {
+          isAgentSubagentPermissionsEnabled: () => false,
+        },
+      }
+    );
 
     assert.strictEqual(res.destroyed, false);
     assert.strictEqual(res.ctx.pendingPermissions.length, 1);
@@ -3579,13 +4164,15 @@ describe("destructive-action reminder — the route stamps what it accepted", ()
   ];
 
   async function stampFor(agentId, extra, command) {
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: agentId,
-      session_id: `${agentId}:reminder`,
-      tool_name: "Bash",
-      tool_input: { command },
-      ...extra,
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: agentId,
+        session_id: `${agentId}:reminder`,
+        tool_name: "Bash",
+        tool_input: { command },
+        ...extra,
+      })
+    );
     assert.strictEqual(res.ctx.pendingPermissions.length, 1, agentId);
     return res.ctx.pendingPermissions[0].permissionReminder;
   }
@@ -3611,10 +4198,11 @@ describe("destructive-action reminder — the route stamps what it accepted", ()
       await stampFor("claude-code", {}, "git push --force-with-lease origin main"),
       { hold: false, tag: "force-push", exception: "force-with-lease" }
     );
-    assert.deepStrictEqual(
-      await stampFor("claude-code", {}, "npm publish --dry-run"),
-      { hold: false, tag: "publish", exception: "dry-run" }
-    );
+    assert.deepStrictEqual(await stampFor("claude-code", {}, "npm publish --dry-run"), {
+      hold: false,
+      tag: "publish",
+      exception: "dry-run",
+    });
   });
 
   it("fails closed on takeover regressions before an automatic allow can use the stamp", async () => {
@@ -3641,10 +4229,7 @@ describe("destructive-action reminder — the route stamps what it accepted", ()
   });
 
   it("keeps an incomplete quote caused only by the scan budget as unmatched", async () => {
-    assert.strictEqual(
-      await stampFor("claude-code", {}, `echo "${"x".repeat(5000)}"`),
-      null
-    );
+    assert.strictEqual(await stampFor("claude-code", {}, `echo "${"x".repeat(5000)}"`), null);
   });
 
   it("carries a view on every accepted request", async () => {
@@ -3654,18 +4239,23 @@ describe("destructive-action reminder — the route stamps what it accepted", ()
     // so it could not see that a bubbles-disabled install had no reminder at all.
     const { NOT_INSPECTED_TAG } = require("../src/permission-reminder");
     for (const { agentId, body } of ADAPTERS) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: agentId,
-        session_id: `${agentId}:reminder-total`,
-        tool_name: "Bash",
-        tool_input: { command: "git push --force origin main" },
-        ...body,
-      }));
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: agentId,
+          session_id: `${agentId}:reminder-total`,
+          tool_name: "Bash",
+          tool_input: { command: "git push --force origin main" },
+          ...body,
+        })
+      );
       const [entry] = res.ctx.pendingPermissions;
       assert.ok(entry, agentId);
       assert.notStrictEqual(entry.permissionReminder, undefined, agentId);
-      assert.notStrictEqual(entry.permissionReminder.tag, NOT_INSPECTED_TAG,
-        `${agentId}: the safety net must be unreachable on a real path`);
+      assert.notStrictEqual(
+        entry.permissionReminder.tag,
+        NOT_INSPECTED_TAG,
+        `${agentId}: the safety net must be unreachable on a real path`
+      );
       assert.deepStrictEqual(entry.permissionReminder, { hold: true, tag: "force-push" }, agentId);
     }
   });
@@ -3688,19 +4278,28 @@ describe("destructive-action reminder — the route stamps what it accepted", ()
       ["deepseek-harness", { reason: "run a generated command" }, null],
     ];
     for (const [agentId, extra, expected] of cases) {
-      const res = await callPermissionPost(JSON.stringify({
-        agent_id: agentId,
-        session_id: `${agentId}:reminder-remote-only`,
-        tool_name: "Bash",
-        tool_input: { command: "git push --force origin main" },
-        ...extra,
-      }), bubblesOff);
+      const res = await callPermissionPost(
+        JSON.stringify({
+          agent_id: agentId,
+          session_id: `${agentId}:reminder-remote-only`,
+          tool_name: "Bash",
+          tool_input: { command: "git push --force origin main" },
+          ...extra,
+        }),
+        bubblesOff
+      );
       const [entry] = res.ctx.pendingPermissions;
       assert.ok(entry, `${agentId}: a remote-only request must still be pending`);
-      assert.strictEqual(res.ctx.calls.showPermissionBubble.length, 0,
-        `${agentId}: this arm must exercise the remote-only branch, not the ordinary one`);
-      assert.notStrictEqual(entry.permissionReminder, undefined,
-        `${agentId}: a remote-only entry must carry a view`);
+      assert.strictEqual(
+        res.ctx.calls.showPermissionBubble.length,
+        0,
+        `${agentId}: this arm must exercise the remote-only branch, not the ordinary one`
+      );
+      assert.notStrictEqual(
+        entry.permissionReminder,
+        undefined,
+        `${agentId}: a remote-only entry must carry a view`
+      );
       if (entry.permissionReminder) {
         assert.notStrictEqual(entry.permissionReminder.tag, NOT_INSPECTED_TAG, agentId);
       }
@@ -3710,12 +4309,14 @@ describe("destructive-action reminder — the route stamps what it accepted", ()
 
   it("stamps from the accepted input, not from the truncated display copy", async () => {
     const command = `echo ${"x".repeat(PREVIEW_MAX + 100)} && npm publish`;
-    const res = await callPermissionPost(JSON.stringify({
-      agent_id: "claude-code",
-      session_id: "claude:reminder-long",
-      tool_name: "Bash",
-      tool_input: { command },
-    }));
+    const res = await callPermissionPost(
+      JSON.stringify({
+        agent_id: "claude-code",
+        session_id: "claude:reminder-long",
+        tool_name: "Bash",
+        tool_input: { command },
+      })
+    );
     const entry = res.ctx.pendingPermissions[0];
     assert.ok(
       !String(entry.toolInput.command).includes("npm publish"),

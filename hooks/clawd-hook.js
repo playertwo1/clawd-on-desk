@@ -6,12 +6,26 @@
 const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
-const { postStateToRunningServer, readHostPrefix, resolveWslDistro, applySshRemoteFlag, isRemoteHookRuntime } = require("./server-config");
+const {
+  postStateToRunningServer,
+  readHostPrefix,
+  resolveWslDistro,
+  applySshRemoteFlag,
+  isRemoteHookRuntime,
+} = require("./server-config");
 const { fitStateBodyToByteBudget } = require("./state-payload-size");
 const { extractClaudeContextUsageFromEntries } = require("./context-usage");
-const { createPidResolver, readStdinJsonDetailed, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  createPidResolver,
+  readStdinJsonDetailed,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
 const { updateRecoveryLeaseFromStateBody } = require("./session-recovery-lease");
-const { recordSessionHistoryFromStateBody, resolveClaudeProfileFromEnv } = require("./session-history");
+const {
+  recordSessionHistoryFromStateBody,
+  resolveClaudeProfileFromEnv,
+} = require("./session-history");
 const { normalizeClaudeConfigDir } = require("./claude-config-dirs");
 const { normalizeModelId } = require("./claude-rate-limits");
 const { normalizeClaudePhaseId, extractClaudeBatchToolUseIds } = require("./claude-tool-batch");
@@ -39,6 +53,7 @@ const API_ERROR_TYPES = new Set([
   "unknown",
   "max_output_tokens",
 ]);
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F]+/g;
 // Claude Code reports its launcher in CLAUDE_CODE_ENTRYPOINT. Clawd only
 // forwards a small opaque token; the server decides what it means. The same
@@ -53,24 +68,28 @@ const TOOL_MATCH_STRING_MAX = 240;
 const TOOL_MATCH_ARRAY_MAX = 16;
 const TOOL_MATCH_OBJECT_KEYS_MAX = 32;
 const TOOL_MATCH_DEPTH_MAX = 6;
+// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
 const ASSISTANT_OUTPUT_CONTROL_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001F\u007F-\u009F]+/g;
 const CURSOR_VERSION_MAX = 128;
 
 function resolveReportingAgentId(payload) {
-  const cursorVersion = payload && typeof payload.cursor_version === "string"
-    ? payload.cursor_version.trim()
-    : "";
+  const cursorVersion =
+    payload && typeof payload.cursor_version === "string" ? payload.cursor_version.trim() : "";
   const isCursorCompatibilityHook =
-    cursorVersion.length > 0
-    && cursorVersion.length <= CURSOR_VERSION_MAX
-    && !/[\0\r\n]/.test(cursorVersion);
+    cursorVersion.length > 0 &&
+    cursorVersion.length <= CURSOR_VERSION_MAX &&
+    !/[\0\r\n]/.test(cursorVersion);
   return isCursorCompatibilityHook ? "cursor-agent" : "claude-code";
 }
 
 function normalizeClaudeEntrypoint(value) {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
-  if (!trimmed || trimmed.length > CLAUDE_ENTRYPOINT_MAX_LENGTH || !CLAUDE_ENTRYPOINT_RE.test(trimmed)) {
+  if (
+    !trimmed ||
+    trimmed.length > CLAUDE_ENTRYPOINT_MAX_LENGTH ||
+    !CLAUDE_ENTRYPOINT_RE.test(trimmed)
+  ) {
     return null;
   }
   return trimmed;
@@ -78,10 +97,7 @@ function normalizeClaudeEntrypoint(value) {
 
 function normalizeTitle(value) {
   if (typeof value !== "string") return null;
-  const collapsed = value
-    .replace(SESSION_TITLE_CONTROL_RE, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  const collapsed = value.replace(SESSION_TITLE_CONTROL_RE, " ").replace(/\s+/g, " ").trim();
   if (!collapsed) return null;
   return collapsed.length > SESSION_TITLE_MAX
     ? `${collapsed.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
@@ -132,7 +148,9 @@ function readTranscriptTailEntries(transcriptPath) {
     return null;
   } finally {
     if (fd !== null) {
-      try { fs.closeSync(fd); } catch {}
+      try {
+        fs.closeSync(fd);
+      } catch {}
     }
   }
 
@@ -143,7 +161,11 @@ function readTranscriptTailEntries(transcriptPath) {
   for (const line of lines) {
     if (!line.trim()) continue;
     let obj;
-    try { obj = JSON.parse(line); } catch { continue; }
+    try {
+      obj = JSON.parse(line);
+    } catch {
+      continue;
+    }
     if (obj && typeof obj === "object") entries.push(obj);
   }
   return entries;
@@ -217,10 +239,12 @@ function entryMatchesSession(entry, sessionId) {
 
 function assistantEntryLooksSubagent(entry) {
   if (!entry || typeof entry !== "object") return false;
-  return entry.isSidechain === true
-    || entry.isSubagent === true
-    || entry.is_subagent === true
-    || entry.subagent === true;
+  return (
+    entry.isSidechain === true ||
+    entry.isSubagent === true ||
+    entry.is_subagent === true ||
+    entry.subagent === true
+  );
 }
 
 function assistantEntryIsTurnBoundary(entry, sessionId) {
@@ -251,24 +275,27 @@ function assistantTextPartsFromContent(content) {
 function assistantTextFromEntry(entry) {
   if (!entry || typeof entry !== "object") return "";
   const message = entry.message && typeof entry.message === "object" ? entry.message : null;
-  const content = message && Object.prototype.hasOwnProperty.call(message, "content")
-    ? message.content
-    : entry.content;
+  const content =
+    message && Object.prototype.hasOwnProperty.call(message, "content")
+      ? message.content
+      : entry.content;
   return normalizeAssistantOutputText(assistantTextPartsFromContent(content).join("\n\n"));
 }
 
 function assistantEntryHasToolUse(entry) {
   if (!entry || typeof entry !== "object") return false;
   const message = entry.message && typeof entry.message === "object" ? entry.message : null;
-  const content = message && Object.prototype.hasOwnProperty.call(message, "content")
-    ? message.content
-    : entry.content;
+  const content =
+    message && Object.prototype.hasOwnProperty.call(message, "content")
+      ? message.content
+      : entry.content;
   if (!Array.isArray(content)) return false;
-  return content.some((block) => (
-    block
-    && typeof block === "object"
-    && (block.type === "tool_use" || block.type === "server_tool_use")
-  ));
+  return content.some(
+    (block) =>
+      block &&
+      typeof block === "object" &&
+      (block.type === "tool_use" || block.type === "server_tool_use")
+  );
 }
 
 // options.rejectToolUse — treat the newest matching assistant entry as a
@@ -280,9 +307,8 @@ function assistantEntryHasToolUse(entry) {
 // reschedules instead of synthesizing a premature completion (#908 review).
 function extractLastAssistantTextFromEntries(entries, sessionId, options = {}) {
   if (!Array.isArray(entries) || !entries.length) return null;
-  const maxLen = Number.isInteger(options.maxLen) && options.maxLen > 0
-    ? options.maxLen
-    : ASSISTANT_OUTPUT_MAX;
+  const maxLen =
+    Number.isInteger(options.maxLen) && options.maxLen > 0 ? options.maxLen : ASSISTANT_OUTPUT_MAX;
   const rejectToolUse = options.rejectToolUse === true;
   for (let i = entries.length - 1; i >= 0; i--) {
     const entry = entries[i];
@@ -364,10 +390,7 @@ function normalizeToolMatchValue(value, depth = 0) {
 function buildToolInputFingerprint(toolInput) {
   if (!toolInput || typeof toolInput !== "object") return null;
   const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
+  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 // #1326: Claude Desktop's built-in end-of-turn tool. Kept in sync with
@@ -392,13 +415,13 @@ function buildClaudeTurnAsk(toolName, toolInput) {
   const result = { ask };
   const actions = Array.isArray(toolInput.actions)
     ? toolInput.actions
-      .slice(0, 4)
-      .map((action) => {
-        if (!action || typeof action !== "object") return null;
-        const label = clampHookText(action.label, 60);
-        return label ? { label } : null;
-      })
-      .filter(Boolean)
+        .slice(0, 4)
+        .map((action) => {
+          if (!action || typeof action !== "object") return null;
+          const label = clampHookText(action.label, 60);
+          return label ? { label } : null;
+        })
+        .filter(Boolean)
     : [];
   if (actions.length) result.actions = actions;
   return result;
@@ -453,17 +476,20 @@ function isSubagentToolStart(event, payload) {
   // or PreToolUse(Agent) today, sometimes without a native SubagentStart. Keep
   // PostToolUse as working: state.js holds juggling until Stop/UserPromptSubmit,
   // or until a real SubagentStop if Claude emits one.
-  return event === "PreToolUse"
-    && payload
-    && typeof payload.tool_name === "string"
-    && (payload.tool_name === "Task" || payload.tool_name === "Agent");
+  return (
+    event === "PreToolUse" &&
+    payload &&
+    typeof payload.tool_name === "string" &&
+    (payload.tool_name === "Task" || payload.tool_name === "Agent")
+  );
 }
 
 // Test-result reactions are deliberately conservative: only commands whose
 // shell segment STARTS with a known test runner qualify. This avoids reacting
 // to prose/echoes such as `echo "run npm test"`, while still supporting the
 // common `cd app && npm test` and `FOO=1 pytest` forms.
-const TEST_RUNNER_SEGMENT_RE = /^(?:(?:env\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*)?(?:(?:npx|bunx|pnpm\s+(?:exec|dlx)|yarn\s+(?:exec|dlx)|npm\s+exec)\s+)?(?:npm\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|npm\s+t(?:\s|$)|pnpm\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|yarn\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|bun\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|jest(?:\s|$)|vitest(?:\s|$)|mocha(?:\s|$)|ava(?:\s|$)|tap(?:\s|$)|node\s+--test(?:\s|$)|pytest(?:\s|$)|py\.test(?:\s|$)|python(?:3(?:\.\d+)?)?\s+-m\s+pytest(?:\s|$)|uv\s+run\s+pytest(?:\s|$)|go\s+test(?:\s|$)|cargo\s+test(?:\s|$)|(?:bundle\s+exec\s+)?rspec(?:\s|$)|(?:\.\/vendor\/bin\/)?phpunit(?:\s|$)|(?:\.\/)?gradlew?\s+test(?:\s|$)|\.\/mvnw\s+test(?:\s|$)|mvn(?:\s+[^\s]+)*\s+test(?:\s|$)|dotnet\s+test(?:\s|$)|ctest(?:\s|$)|deno\s+test(?:\s|$)|rake\s+test(?:\s|$)|mix\s+test(?:\s|$)|swift\s+test(?:\s|$)|make\s+test(?:\s|$))/i;
+const TEST_RUNNER_SEGMENT_RE =
+  /^(?:(?:env\s+)?(?:[A-Za-z_][A-Za-z0-9_]*=[^\s]+\s+)*)?(?:(?:npx|bunx|pnpm\s+(?:exec|dlx)|yarn\s+(?:exec|dlx)|npm\s+exec)\s+)?(?:npm\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|npm\s+t(?:\s|$)|pnpm\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|yarn\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|bun\s+(?:run\s+)?test(?::[\w.-]+)?(?:\s|$)|jest(?:\s|$)|vitest(?:\s|$)|mocha(?:\s|$)|ava(?:\s|$)|tap(?:\s|$)|node\s+--test(?:\s|$)|pytest(?:\s|$)|py\.test(?:\s|$)|python(?:3(?:\.\d+)?)?\s+-m\s+pytest(?:\s|$)|uv\s+run\s+pytest(?:\s|$)|go\s+test(?:\s|$)|cargo\s+test(?:\s|$)|(?:bundle\s+exec\s+)?rspec(?:\s|$)|(?:\.\/vendor\/bin\/)?phpunit(?:\s|$)|(?:\.\/)?gradlew?\s+test(?:\s|$)|\.\/mvnw\s+test(?:\s|$)|mvn(?:\s+[^\s]+)*\s+test(?:\s|$)|dotnet\s+test(?:\s|$)|ctest(?:\s|$)|deno\s+test(?:\s|$)|rake\s+test(?:\s|$)|mix\s+test(?:\s|$)|swift\s+test(?:\s|$)|make\s+test(?:\s|$))/i;
 
 function splitShellSegments(command) {
   const segments = [];
@@ -518,17 +544,19 @@ function isRecognizedTestCommand(command) {
 function isDirectTestCommand(command) {
   if (typeof command !== "string" || !command.trim()) return false;
   const segments = splitShellSegments(command);
-  if (!segments.length || !TEST_RUNNER_SEGMENT_RE.test(segments[segments.length - 1].text)) return false;
-  return segments.slice(0, -1).every((segment) => (
-    segment.operator === "&&" && /^cd(?:\s|$)/i.test(segment.text)
-  ));
+  if (!segments.length || !TEST_RUNNER_SEGMENT_RE.test(segments[segments.length - 1].text))
+    return false;
+  return segments
+    .slice(0, -1)
+    .every((segment) => segment.operator === "&&" && /^cd(?:\s|$)/i.test(segment.text));
 }
 
 function collectToolResponseText(response) {
   if (typeof response === "string") return response;
   if (!response || typeof response !== "object") return "";
-  const parts = [response.stdout, response.stderr, response.output, response.text]
-    .filter((value) => typeof value === "string");
+  const parts = [response.stdout, response.stderr, response.output, response.text].filter(
+    (value) => typeof value === "string"
+  );
   if (typeof response.content === "string") parts.push(response.content);
   else if (Array.isArray(response.content)) {
     for (const item of response.content) {
@@ -545,9 +573,7 @@ function collectToolResponseText(response) {
 function classifyTestResult(event, payload) {
   if (!payload || payload.tool_name !== "Bash") return null;
   const toolInput = payload.tool_input;
-  const command = toolInput && typeof toolInput.command === "string"
-    ? toolInput.command
-    : "";
+  const command = toolInput && typeof toolInput.command === "string" ? toolInput.command : "";
   if (!isRecognizedTestCommand(command)) return null;
   const failedToolEvent = event === "PostToolUseFailure";
   if (failedToolEvent && isDirectTestCommand(command)) return "fail";
@@ -557,10 +583,10 @@ function classifyTestResult(event, payload) {
   if (!text) return null;
 
   const hasExplicitRunnerFailureSummary =
-    /[1-9]\d*\s+(?:failed|failing)\b/i.test(text)
-    || /(?:^|\n)[#\s]*fail(?:ed|ures)?[:\s]+[1-9]\d*/i.test(text)
-    || /\bfailures?[:=]\s*[1-9]\d*/i.test(text)
-    || /test result:\s*FAILED|\btests? failed\b/.test(text);
+    /[1-9]\d*\s+(?:failed|failing)\b/i.test(text) ||
+    /(?:^|\n)[#\s]*fail(?:ed|ures)?[:\s]+[1-9]\d*/i.test(text) ||
+    /\bfailures?[:=]\s*[1-9]\d*/i.test(text) ||
+    /test result:\s*FAILED|\btests? failed\b/.test(text);
   if (hasExplicitRunnerFailureSummary) {
     return "fail";
   }
@@ -568,21 +594,26 @@ function classifyTestResult(event, payload) {
   // Generic build/exit/error summaries are safe only for a successful tool
   // event whose recognized test runner actually completed.
   if (failedToolEvent) return null;
-  if (/(?:^|\n)\s*(?:FAIL|FAILED|✗|✖|✘)\b|AssertionError|Traceback \(most recent|panic:/.test(text)
-      || /[1-9]\d*\s+errors?\b/i.test(text)
-      || /\bBUILD FAIL(?:ED|URE)\b/.test(text)
-      || /\bexit (?:code|status) [1-9]/.test(text)) return "fail";
+  if (
+    /(?:^|\n)\s*(?:FAIL|FAILED|✗|✖|✘)\b|AssertionError|Traceback \(most recent|panic:/.test(text) ||
+    /[1-9]\d*\s+errors?\b/i.test(text) ||
+    /\bBUILD FAIL(?:ED|URE)\b/.test(text) ||
+    /\bexit (?:code|status) [1-9]/.test(text)
+  )
+    return "fail";
 
   const hasNonZeroPassCount =
-    /[1-9]\d*\s+pass(?:ed|ing)\b/i.test(text)
-    || /(?:^|\n)[#\s]*pass(?:ed)?[:\s]+[1-9]\d*/i.test(text);
+    /[1-9]\d*\s+pass(?:ed|ing)\b/i.test(text) ||
+    /(?:^|\n)[#\s]*pass(?:ed)?[:\s]+[1-9]\d*/i.test(text);
   if (hasNonZeroPassCount) return "pass";
-  if (/\b(?:all tests passed|test result:\s*ok|tests? passed)\b/i.test(text)
-      || /(?:^|\n)ok\s+\S/i.test(text)
-      || /(?:^|\n)\s*PASS\b/.test(text)
-      || /\bBUILD SUCCESS(?:FUL)?\b/.test(text)
-      || /(?:^|\n)\s*Passed!\s*$/m.test(text)
-      || /✓|✔/.test(text)) {
+  if (
+    /\b(?:all tests passed|test result:\s*ok|tests? passed)\b/i.test(text) ||
+    /(?:^|\n)ok\s+\S/i.test(text) ||
+    /(?:^|\n)\s*PASS\b/.test(text) ||
+    /\bBUILD SUCCESS(?:FUL)?\b/.test(text) ||
+    /(?:^|\n)\s*Passed!\s*$/m.test(text) ||
+    /✓|✔/.test(text)
+  ) {
     return "pass";
   }
   return null;
@@ -636,7 +667,16 @@ function shouldPreferClaudeDesktopAgentPid(body, options = {}) {
 //     agent_pid, pid_chain, etc. are all left off (never a degraded
 //     process.ppid). source_pid is guarded so an empty result ships no null pid.
 function applyResolvedFields(body, resolved, event, { preferAgentPid = false } = {}) {
-  const { stablePid, agentPid, headless, detectedEditor, pidChain, foregroundWtHwnd, tmuxSocket, tmuxClient } = resolved;
+  const {
+    stablePid,
+    agentPid,
+    headless,
+    detectedEditor,
+    pidChain,
+    foregroundWtHwnd,
+    tmuxSocket,
+    tmuxClient,
+  } = resolved;
   // #1392: cache hits return the pre-upgrade anchor unchanged and carry no start
   // identity, so the adapter corrects the reported value just like the resolver
   // corrects a fresh walk; prompt/end must never spawn. Claude keeps the same
@@ -675,17 +715,30 @@ function buildStateBody(event, payload, resolve, options = {}) {
     const toolUseIds = extractClaudeBatchToolUseIds(payload.tool_calls);
     // A child batch cannot describe its parent's model phase. This minimal
     // event deliberately avoids transcript reads and process-resolution work.
-    if (!promptId || !toolUseIds || !normalizeClaudePhaseId(payload.session_id)
-      || (payload.agent_id && payload.agent_id !== "claude-code")
-      || resolveReportingAgentId(payload) !== "claude-code") return null;
-    return { state, event, agent_id: "claude-code", session_id: payload.session_id,
-      prompt_id: promptId, tool_use_ids: toolUseIds };
+    if (
+      !promptId ||
+      !toolUseIds ||
+      !normalizeClaudePhaseId(payload.session_id) ||
+      (payload.agent_id && payload.agent_id !== "claude-code") ||
+      resolveReportingAgentId(payload) !== "claude-code"
+    )
+      return null;
+    return {
+      state,
+      event,
+      agent_id: "claude-code",
+      session_id: payload.session_id,
+      prompt_id: promptId,
+      tool_use_ids: toolUseIds,
+    };
   }
   // UserPromptExpansion includes structured command metadata. Only an explicit
   // user-typed /design should select the design visual.
-  if (event === "UserPromptExpansion" && !(
-    payload.expansion_type === "slash_command" && payload.command_name === "design"
-  )) return null;
+  if (
+    event === "UserPromptExpansion" &&
+    !(payload.expansion_type === "slash_command" && payload.command_name === "design")
+  )
+    return null;
 
   const sessionId = payload.session_id || "default";
   const cwd = payload.cwd || "";
@@ -697,23 +750,22 @@ function buildStateBody(event, payload, resolve, options = {}) {
   // PostCompact: keep the EVENT_TO_STATE "thinking" for auto-compact (context
   // full, work resumes right after), but settle a manual /compact to idle.
   // Neither is "attention" anymore — see #406.
-  const postCompactState = event === "PostCompact"
-    ? (payload.trigger === "manual" ? "idle" : "thinking")
-    : null;
+  const postCompactState =
+    event === "PostCompact" ? (payload.trigger === "manual" ? "idle" : "thinking") : null;
   const resolvedState = syntheticSubagentStart
     ? "juggling"
-    : (postCompactState
-        || ((event === "SessionEnd" && source === "clear") ? "sweeping" : state));
+    : postCompactState || (event === "SessionEnd" && source === "clear" ? "sweeping" : state);
   const resolvedEvent = syntheticSubagentStart ? "SubagentStart" : event;
 
   const body = { state: resolvedState, session_id: sessionId, event: resolvedEvent };
   if (promptId) body.prompt_id = promptId;
   if (event === "UserPromptExpansion") body.display_svg = "claude-design";
   if (
-    event === "UserPromptSubmit"
-    && typeof payload.prompt === "string"
-    && !/^\s*\/design(?:\s|$)/.test(payload.prompt)
-  ) body.display_svg = null;
+    event === "UserPromptSubmit" &&
+    typeof payload.prompt === "string" &&
+    !/^\s*\/design(?:\s|$)/.test(payload.prompt)
+  )
+    body.display_svg = null;
   if (syntheticSubagentStart) {
     body.subagent_lifecycle_source = "synthetic-tool";
   } else if (event === "SubagentStart" || event === "SubagentStop") {
@@ -730,23 +782,20 @@ function buildStateBody(event, payload, resolve, options = {}) {
   // subagent provenance. Keep the public Clawd agent_id canonical, but preserve
   // that identity separately so a SubagentStop/PostToolUse event can settle
   // only the matching subagent's pending permission.
-  const reportedSubagentId = typeof payload.agent_id === "string"
-    ? payload.agent_id.trim()
-    : "";
+  const reportedSubagentId = typeof payload.agent_id === "string" ? payload.agent_id.trim() : "";
   if (
-    reportedSubagentId
-    && reportedSubagentId !== "claude-code"
-    && reportedSubagentId.length <= 256
-    && !/[\0\r\n]/.test(reportedSubagentId)
+    reportedSubagentId &&
+    reportedSubagentId !== "claude-code" &&
+    reportedSubagentId.length <= 256 &&
+    !/[\0\r\n]/.test(reportedSubagentId)
   ) {
     body.subagent_id = reportedSubagentId;
-    const reportedSubagentType = typeof payload.agent_type === "string"
-      ? payload.agent_type.trim()
-      : "";
+    const reportedSubagentType =
+      typeof payload.agent_type === "string" ? payload.agent_type.trim() : "";
     if (
-      reportedSubagentType
-      && reportedSubagentType.length <= 128
-      && !/[\0\r\n]/.test(reportedSubagentType)
+      reportedSubagentType &&
+      reportedSubagentType.length <= 128 &&
+      !/[\0\r\n]/.test(reportedSubagentType)
     ) {
       body.subagent_type = reportedSubagentType;
     }
@@ -756,7 +805,8 @@ function buildStateBody(event, payload, resolve, options = {}) {
   // folder the session runs in. Unset means ~/.claude and is sent as nothing.
   if (body.agent_id === "claude-code") {
     const profile = resolveClaudeProfileFromEnv({ env: options.env });
-    const configDir = profile && profile.kind === "custom" ? normalizeClaudeConfigDir(profile.configDir) : null;
+    const configDir =
+      profile && profile.kind === "custom" ? normalizeClaudeConfigDir(profile.configDir) : null;
     if (configDir) body.claude_config_dir = configDir;
   }
   // The Claude desktop app keeps one long-lived process per opened
@@ -772,8 +822,11 @@ function buildStateBody(event, payload, resolve, options = {}) {
   // omits it). state.js merges it stickily, so one report is enough.
   const model = normalizeModelId(payload.model);
   if (model) body.model = model;
-  const toolName = typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
-  const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
+  const toolName =
+    typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
+  const toolUseId = normalizeToolUseId(
+    payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID
+  );
   const toolInputFingerprint = buildToolInputFingerprint(
     payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null
   );
@@ -803,7 +856,7 @@ function buildStateBody(event, payload, resolve, options = {}) {
   // sessionId must not be filtered out just because session_id was missing.
   const contextUsage = extractClaudeContextUsageFromEntries(
     transcriptEntries,
-    payload.session_id || null,
+    payload.session_id || null
   );
   if (contextUsage) body.context_usage = contextUsage;
   const sessionTitle =
@@ -861,9 +914,10 @@ function buildStateBody(event, payload, resolve, options = {}) {
         if (!entry || typeof entry !== "object" || Array.isArray(entry)) return count;
         const prototype = Object.getPrototypeOf(entry);
         if (prototype !== Object.prototype && prototype !== null) return count;
-        const type = typeof entry.type === "string"
-          ? entry.type.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase())
-          : "";
+        const type =
+          typeof entry.type === "string"
+            ? entry.type.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase())
+            : "";
         return count + (type === "subagent" ? 1 : 0);
       }, 0);
       body.background_subagents_count = subagentCount;
@@ -958,7 +1012,12 @@ function launchedByGrok(env = process.env) {
 }
 
 function main() {
-  applySshRemoteFlag({ argv: process.argv, env: process.env, scriptDir: __dirname, homedir: os.homedir() });
+  applySshRemoteFlag({
+    argv: process.argv,
+    env: process.env,
+    scriptDir: __dirname,
+    homedir: os.homedir(),
+  });
   // Grok scans ~/.claude/settings.json by default. Those Claude hooks must not
   // report a phantom claude-code session; Grok events go through grok-hook.js.
   if (launchedByGrok()) {
@@ -1012,10 +1071,8 @@ function main() {
       // which is every PID after a reboot. Keep a separate durable row so a
       // session interrupted by a restart can still be found and resumed.
       recordSessionHistoryFromStateBody(body, persistenceOptions);
-      postStateToRunningServer(
-        JSON.stringify(fitted.body),
-        { timeoutMs: statePostTimeoutMs },
-        () => process.exit(0)
+      postStateToRunningServer(JSON.stringify(fitted.body), { timeoutMs: statePostTimeoutMs }, () =>
+        process.exit(0)
       );
     })
     .catch(() => process.exit(0));

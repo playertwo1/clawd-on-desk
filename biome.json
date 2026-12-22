@@ -20,8 +20,7 @@
       "!node_modules",
       "!dist",
       "!package-lock.json",
-      "!src/main.js",
-      "!test/run-tests.js"
+      "!hooks/remote-ssh-stdio-bridge.js"
     ]
   },
   "formatter": {

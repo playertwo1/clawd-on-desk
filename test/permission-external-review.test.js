@@ -35,7 +35,9 @@ function liveResponse() {
     writableFinished: false,
     writeHead() {},
     end() {},
-    destroy() { this.destroyed = true; },
+    destroy() {
+      this.destroyed = true;
+    },
     on() {},
     once() {},
     removeListener() {},
@@ -48,10 +50,11 @@ describe("external review command — process lifecycle", () => {
     assert.deepStrictEqual(normalizePermissionReviewCommand(undefined), []);
     assert.deepStrictEqual(normalizePermissionReviewCommand(null), []);
     assert.deepStrictEqual(normalizePermissionReviewCommand([]), []);
-    assert.deepStrictEqual(
-      normalizePermissionReviewCommand(["python", "-u", "gate.py"]),
-      ["python", "-u", "gate.py"]
-    );
+    assert.deepStrictEqual(normalizePermissionReviewCommand(["python", "-u", "gate.py"]), [
+      "python",
+      "-u",
+      "gate.py",
+    ]);
     for (const invalid of [
       "python gate.py",
       { command: ["python"] },
@@ -61,10 +64,18 @@ describe("external review command — process lifecycle", () => {
       Array.from({ length: 33 }, () => "x"),
       ["x".repeat(4097)],
     ]) {
-      assert.deepStrictEqual(normalizePermissionReviewCommand(invalid), [], JSON.stringify(invalid));
+      assert.deepStrictEqual(
+        normalizePermissionReviewCommand(invalid),
+        [],
+        JSON.stringify(invalid)
+      );
     }
     const copy = ["python"];
-    assert.notStrictEqual(normalizePermissionReviewCommand(copy), copy, "never share the stored array");
+    assert.notStrictEqual(
+      normalizePermissionReviewCommand(copy),
+      copy,
+      "never share the stored array"
+    );
   });
 
   it("bounds the timeout to the documented range and defaults otherwise", () => {
@@ -90,18 +101,24 @@ describe("external review command — process lifecycle", () => {
     const allowed = await runPermissionReviewCommand({ command, timeoutMs: 5000, payload });
     assert.strictEqual(allowed.hold, false);
     assert.strictEqual(allowed.exitCode, 0);
-    assert.deepStrictEqual(JSON.parse(allowed.note), {
-      tool: "Bash",
-      toolInput: { command: "npm test" },
-      agent: "claude-code",
-      sessionId: "claude:1",
-      cwd: "C:\\work",
-    }, "stdin is the documented {tool, toolInput, agent, sessionId, cwd} object");
+    assert.deepStrictEqual(
+      JSON.parse(allowed.note),
+      {
+        tool: "Bash",
+        toolInput: { command: "npm test" },
+        agent: "claude-code",
+        sessionId: "claude:1",
+        cwd: "C:\\work",
+      },
+      "stdin is the documented {tool, toolInput, agent, sessionId, cwd} object"
+    );
   });
 
   it("maps exit 1 to a human card and uses the last stdout line as the note", async () => {
     const result = await runPermissionReviewCommand({
-      command: nodeCommand("process.stdout.write('first line\\n  blocked: production branch  \\n\\n');process.exit(1);"),
+      command: nodeCommand(
+        "process.stdout.write('first line\\n  blocked: production branch  \\n\\n');process.exit(1);"
+      ),
       timeoutMs: 5000,
       payload: { toolName: "Bash", toolInput: {}, agentId: "claude-code", sessionId: "s", cwd: "" },
     });
@@ -124,7 +141,10 @@ describe("external review command — process lifecycle", () => {
   });
 
   it("holds on every other exit code and on a signal", async () => {
-    for (const [code, tag] of [[3, "exit-3"], [127, "exit-127"]]) {
+    for (const [code, tag] of [
+      [3, "exit-3"],
+      [127, "exit-127"],
+    ]) {
       const result = await runPermissionReviewCommand({
         command: nodeCommand(`process.exit(${code});`),
         timeoutMs: 5000,
@@ -148,7 +168,9 @@ describe("external review command — process lifecycle", () => {
       command: ["anything"],
       timeoutMs: 5000,
       payload: {},
-      spawnImpl() { throw new Error("EACCES"); },
+      spawnImpl() {
+        throw new Error("EACCES");
+      },
     });
     assert.strictEqual(throwing.hold, true);
     assert.strictEqual(throwing.tag, "unavailable");
@@ -185,7 +207,10 @@ describe("external review command — process lifecycle", () => {
       command: ["node"],
       timeoutMs: 5000,
       payload: { toolInput: { blob: "x".repeat(1024 * 1024 + 1) } },
-      spawnImpl() { spawned = true; throw new Error("must not spawn"); },
+      spawnImpl() {
+        spawned = true;
+        throw new Error("must not spawn");
+      },
     });
     assert.strictEqual(spawned, false);
     assert.strictEqual(result.hold, true);
@@ -195,7 +220,8 @@ describe("external review command — process lifecycle", () => {
   it("bounds concurrency instead of forking one process per request", async () => {
     const command = nodeCommand("setTimeout(()=>{}, 700);");
     const runs = Array.from({ length: 5 }, () =>
-      runPermissionReviewCommand({ command, timeoutMs: 5000, payload: {} }));
+      runPermissionReviewCommand({ command, timeoutMs: 5000, payload: {} })
+    );
     const results = await Promise.all(runs);
     const busy = results.filter((result) => result.tag === "busy");
     assert.strictEqual(busy.length, 1, "only the over-limit request is refused");
@@ -263,8 +289,14 @@ describe("external review — policy", () => {
   });
 
   it("leaves questions and plan review on their existing branches", () => {
-    const question = classifyPermissionInteraction({ agentId: "claude-code", toolName: "AskUserQuestion" });
-    const plan = classifyPermissionInteraction({ agentId: "claude-code", toolName: "ExitPlanMode" });
+    const question = classifyPermissionInteraction({
+      agentId: "claude-code",
+      toolName: "AskUserQuestion",
+    });
+    const plan = classifyPermissionInteraction({
+      agentId: "claude-code",
+      toolName: "ExitPlanMode",
+    });
     assert.strictEqual(
       evaluatePermissionAutomation({ mode: "unattended", interaction: question, reviewHold: true }),
       AUTOMATION_ACTION.AUTO_ANSWER
@@ -278,7 +310,11 @@ describe("external review — policy", () => {
       interaction: question,
       reminderHold: true,
     });
-    assert.strictEqual(reminderQuestion, AUTOMATION_ACTION.AUTO_ANSWER, "reminder behavior unchanged");
+    assert.strictEqual(
+      reminderQuestion,
+      AUTOMATION_ACTION.AUTO_ANSWER,
+      "reminder behavior unchanged"
+    );
   });
 
   it("is inert when no caller passes it", () => {
@@ -332,9 +368,19 @@ function makeRuntime(ctxOverrides = {}, entryOverrides = {}) {
 
 describe("external review — runtime", () => {
   it("allows when the command cleared the request", () => {
-    const { permission, entry } = makeRuntime({}, {
-      permissionReview: { configured: true, hold: false, tag: "allowed", note: null, warning: false, exitCode: 0 },
-    });
+    const { permission, entry } = makeRuntime(
+      {},
+      {
+        permissionReview: {
+          configured: true,
+          hold: false,
+          tag: "allowed",
+          note: null,
+          warning: false,
+          exitCode: 0,
+        },
+      }
+    );
     assert.doesNotThrow(() => permission.showPermissionBubble(entry));
     assert.strictEqual(permission.pendingPermissions.indexOf(entry), -1);
   });
@@ -366,7 +412,9 @@ describe("external review — runtime", () => {
 
   it("fails closed when the setting cannot be read", () => {
     const { permission, entry } = makeRuntime({
-      getPermissionReviewConfig: () => { throw new Error("settings unavailable"); },
+      getPermissionReviewConfig: () => {
+        throw new Error("settings unavailable");
+      },
     });
     assert.throws(() => permission.showPermissionBubble(entry));
     assert.strictEqual(permission.pendingPermissions.indexOf(entry), 0);
@@ -395,14 +443,30 @@ describe("external review — runtime", () => {
   it("blocks a session-grant sweep, while a cleared sibling still resolves", () => {
     const held = makeRuntime();
     assert.strictEqual(
-      held.permission.canAutoResolvePendingPermission(held.entry, { sessionOnly: true, mode: "auto-tools" }),
+      held.permission.canAutoResolvePendingPermission(held.entry, {
+        sessionOnly: true,
+        mode: "auto-tools",
+      }),
       false
     );
-    const cleared = makeRuntime({}, {
-      permissionReview: { configured: true, hold: false, tag: "allowed", note: null, warning: false, exitCode: 0 },
-    });
+    const cleared = makeRuntime(
+      {},
+      {
+        permissionReview: {
+          configured: true,
+          hold: false,
+          tag: "allowed",
+          note: null,
+          warning: false,
+          exitCode: 0,
+        },
+      }
+    );
     assert.strictEqual(
-      cleared.permission.canAutoResolvePendingPermission(cleared.entry, { sessionOnly: true, mode: "auto-tools" }),
+      cleared.permission.canAutoResolvePendingPermission(cleared.entry, {
+        sessionOnly: true,
+        mode: "auto-tools",
+      }),
       true
     );
   });
@@ -410,7 +474,10 @@ describe("external review — runtime", () => {
   it("never applies to a question card", () => {
     const { permission, entry } = makeRuntime(
       { getPermissionAutomationMode: () => "unattended" },
-      { toolName: "AskUserQuestion", toolInput: { questions: [{ question: "Which?", options: [{ label: "A" }] }] } }
+      {
+        toolName: "AskUserQuestion",
+        toolInput: { questions: [{ question: "Which?", options: [{ label: "A" }] }] },
+      }
     );
     entry.interaction = classifyPermissionInteraction({
       agentId: "claude-code",
@@ -454,9 +521,18 @@ function makeRes() {
   res.headersSent = false;
   res.writableFinished = false;
   res.destroyed = false;
-  res.writeHead = function writeHead(code) { this.statusCode = code; this.headersSent = true; };
-  res.end = function end(data) { if (data) this.body += String(data); this.writableFinished = true; };
-  res.destroy = function destroy() { this.destroyed = true; this.emit("close"); };
+  res.writeHead = function writeHead(code) {
+    this.statusCode = code;
+    this.headersSent = true;
+  };
+  res.end = function end(data) {
+    if (data) this.body += String(data);
+    this.writableFinished = true;
+  };
+  res.destroy = function destroy() {
+    this.destroyed = true;
+    this.emit("close");
+  };
   return res;
 }
 
@@ -543,7 +619,7 @@ describe("external review — route", () => {
           timeoutMs: 5000,
         }),
       },
-      show: (entry) => shown.push(entry),
+      show: (item) => shown.push(item),
     });
     await waitFor(() => shown.length === 1);
     const entry = shown[0];
@@ -557,10 +633,7 @@ describe("external review — route", () => {
     const { res, permission } = await postPermission(CLAUDE_BODY);
     await waitFor(() => res.writableFinished);
     assert.strictEqual(permission.pendingPermissions.length, 0);
-    assert.strictEqual(
-      JSON.parse(res.body).hookSpecificOutput.decision.behavior,
-      "allow"
-    );
+    assert.strictEqual(JSON.parse(res.body).hookSpecificOutput.decision.behavior, "allow");
   });
 
   it("does not run anything when the setting is empty, and keeps today's behavior", async () => {
@@ -593,7 +666,7 @@ describe("external review — route", () => {
             timeoutMs: 5000,
           }),
         },
-        show: (entry) => shown.push(entry),
+        show: (item) => shown.push(item),
       }
     );
     await waitFor(() => shown.length === 1);
@@ -647,7 +720,9 @@ describe("external review — route", () => {
     const shown = [];
     let dnd = false;
     const ctxOverrides = {
-      get doNotDisturb() { return dnd; },
+      get doNotDisturb() {
+        return dnd;
+      },
       getPermissionReviewConfig: () => ({
         command: nodeCommand("setTimeout(()=>process.exit(0), 400);"),
         timeoutMs: 5000,
@@ -678,7 +753,9 @@ describe("external review — route", () => {
     });
     // Flip DND while the gate is running: the exit-0 result was authorized
     // for the state at accept time and must not answer now.
-    setTimeout(() => { dnd = true; }, 100);
+    setTimeout(() => {
+      dnd = true;
+    }, 100);
     await waitFor(() => res.destroyed);
     assert.deepStrictEqual(shown, []);
     assert.strictEqual(permission.pendingPermissions.length, 0);
@@ -694,7 +771,7 @@ describe("external review — route", () => {
           timeoutMs: 60000,
         }),
       },
-      show: (entry) => shown.push(entry),
+      show: (item) => shown.push(item),
     });
     setTimeout(() => stopActivePermissionReviews(), 100);
     const { res, permission } = await request;
@@ -732,7 +809,10 @@ describe("external review — cancellation", () => {
       timeoutMs: 5000,
       payload: {},
       signal: controller.signal,
-      spawnImpl() { spawned = true; throw new Error("must not spawn"); },
+      spawnImpl() {
+        spawned = true;
+        throw new Error("must not spawn");
+      },
     });
     assert.strictEqual(spawned, false);
     assert.strictEqual(result.cancelled, true);

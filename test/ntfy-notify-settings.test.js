@@ -72,7 +72,8 @@ describe("ntfyNotify preferences & validation", () => {
     assert.strictEqual(ntfySettings.isValidTopic("bad\ntopic"), false);
 
     assert.strictEqual(
-      ntfySettings.validateNtfyNotify({ enabled: true, serverUrl: "https://ntfy.sh", topic: "" }).status,
+      ntfySettings.validateNtfyNotify({ enabled: true, serverUrl: "https://ntfy.sh", topic: "" })
+        .status,
       "error"
     );
     assert.strictEqual(
@@ -86,10 +87,7 @@ describe("ntfyNotify preferences & validation", () => {
       }).status,
       "ok"
     );
-    assert.strictEqual(
-      ntfySettings.normalizeServerUrl("https://ntfy.sh///"),
-      "https://ntfy.sh"
-    );
+    assert.strictEqual(ntfySettings.normalizeServerUrl("https://ntfy.sh///"), "https://ntfy.sh");
   });
 });
 
@@ -135,7 +133,10 @@ describe("ntfy token store", () => {
     assert.strictEqual(fs.existsSync(recordPath), true);
 
     const rawOnDisk = fs.readFileSync(recordPath, "utf8");
-    assert.ok(!rawOnDisk.includes("tk_super_secret_token_9876"), "disk file must not store plaintext token");
+    assert.ok(
+      !rawOnDisk.includes("tk_super_secret_token_9876"),
+      "disk file must not store plaintext token"
+    );
 
     const maskedInfo = store.readMaskedToken();
     assert.strictEqual(maskedInfo.configured, true);

@@ -6,15 +6,25 @@ const RESUME_CONFIRMATION_MS = 30_000;
 
 // One owner in main, surviving Dashboard recreation. Terminal spawn is only
 // submission; the normal hook/state path is the evidence that a session is live.
-function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaudeSession,
-  historyOptions = {}, now = Date.now } = {}) {
+function createSessionHistoryRuntime({
+  getSessions,
+  isAgentEnabled,
+  launchClaudeSession,
+  historyOptions = {},
+  now = Date.now,
+} = {}) {
   const launches = new Map();
 
   function activeIds() {
     const ids = new Set();
     for (const session of getSessions().values()) {
-      if (session.agentId === "claude-code" && (session.profileId || "local") === "local"
-        && !session.host && !session.wslDistro && session.rawSessionId) {
+      if (
+        session.agentId === "claude-code" &&
+        (session.profileId || "local") === "local" &&
+        !session.host &&
+        !session.wslDistro &&
+        session.rawSessionId
+      ) {
         ids.add(session.rawSessionId);
       }
     }
@@ -52,8 +62,9 @@ function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaude
     if (!inFlightHistory) {
       loadPromise = startHistoryLoad().promise;
     } else {
-      const sessionEndedDuringFlight = [...inFlightHistory.activeIdsSnapshot]
-        .some((id) => !currentBefore.has(id));
+      const sessionEndedDuringFlight = [...inFlightHistory.activeIdsSnapshot].some(
+        (id) => !currentBefore.has(id)
+      );
       if (!sessionEndedDuringFlight) {
         loadPromise = inFlightHistory.promise;
       } else {
@@ -81,8 +92,9 @@ function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaude
         // not by CLAUDE_CONFIG_DIR. Treat every profile row with that raw id
         // as one conservative launch unit so two Dashboard clicks cannot
         // create processes that immediately collapse into the same live key.
-        const pending = launches.get(row.historyKey)
-          || [...launches.values()].find((entry) => entry.sessionId === row.sessionId);
+        const pending =
+          launches.get(row.historyKey) ||
+          [...launches.values()].find((entry) => entry.sessionId === row.sessionId);
         return { ...row, resumePending: !!pending, resumeRetryAt: pending?.retryAt || null };
       });
   }
@@ -93,14 +105,18 @@ function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaude
     }
     const existingPending = launches.get(historyKey);
     if (existingPending) return existingPending.promise;
-    const target = await resolveResumeTarget(agentId, historyKey, { ...historyOptions, isAgentEnabled });
+    const target = await resolveResumeTarget(agentId, historyKey, {
+      ...historyOptions,
+      isAgentEnabled,
+    });
     if (!isAgentEnabled(agentId)) return { status: "error", reason: "agent-unavailable" };
     if (!target) return { status: "error", reason: "unresolvable" };
     if (activeIds().has(target.sessionId)) return { status: "already-running" };
     const pending = launches.get(historyKey);
     if (pending) return pending.promise;
-    const sameSessionPending = [...launches.values()]
-      .find((entry) => entry.sessionId === target.sessionId);
+    const sameSessionPending = [...launches.values()].find(
+      (item) => item.sessionId === target.sessionId
+    );
     if (sameSessionPending) return sameSessionPending.promise;
     // Bound memory even if a compromised trusted renderer asks for many rows.
     if (launches.size >= 200) return { status: "error", reason: "busy" };
@@ -117,7 +133,12 @@ function createSessionHistoryRuntime({ getSessions, isAgentEnabled, launchClaude
         // Gate again at dispatch, in case settings changed before this microtask.
         if (!isAgentEnabled(agentId)) return { status: "error", reason: "agent-unavailable" };
         if (activeIds().has(target.sessionId)) return { status: "already-running" };
-        const result = await launchClaudeSession("resume", target.cwd, target.sessionId, target.profile);
+        const result = await launchClaudeSession(
+          "resume",
+          target.cwd,
+          target.sessionId,
+          target.profile
+        );
         if (!result || result.ok !== true) {
           return { status: "error", reason: "launch-failed", message: result?.message };
         }

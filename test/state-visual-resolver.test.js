@@ -42,7 +42,10 @@ describe("state-visual-resolver bindings", () => {
     assert.deepStrictEqual(bindings.error, { files: ["error.svg"], fallbackTo: "attention" });
     assert.deepStrictEqual(bindings.working, { files: ["from-binding.svg"], fallbackTo: "idle" });
     assert.deepStrictEqual(bindings.idle, { files: ["mini-idle.svg"], fallbackTo: null });
-    assert.deepStrictEqual(bindings["mini-working"], { files: ["mini-working.svg"], fallbackTo: null });
+    assert.deepStrictEqual(bindings["mini-working"], {
+      files: ["mini-working.svg"],
+      fallbackTo: null,
+    });
   });
 
   it("resolves direct files, fallback chains, cycles, and idle fallback", () => {
@@ -62,8 +65,14 @@ describe("state-visual-resolver bindings", () => {
   });
 
   it("keeps pickStateFile random selection injectable", () => {
-    assert.strictEqual(pickStateFile(["a.svg", "b.svg"], () => 0.75), "b.svg");
-    assert.strictEqual(pickStateFile([], () => 0.75), null);
+    assert.strictEqual(
+      pickStateFile(["a.svg", "b.svg"], () => 0.75),
+      "b.svg"
+    );
+    assert.strictEqual(
+      pickStateFile([], () => 0.75),
+      null
+    );
     assert.strictEqual(hasOwnVisualFiles({ working: { files: ["a.svg"] } }, "working"), true);
     assert.strictEqual(hasOwnVisualFiles({ working: { files: [] } }, "working"), false);
   });
@@ -75,9 +84,13 @@ describe("state-visual-resolver bindings", () => {
     };
     const bindings = buildStateBindings(theme);
     for (const roll of [0, 0.49, 0.99]) {
-      assert.ok(["idle-a.svg", "idle-b.svg"].includes(resolveVisualBinding("idle", bindings, {
-        pickStateFile: (files) => pickStateFile(files, () => roll),
-      })));
+      assert.ok(
+        ["idle-a.svg", "idle-b.svg"].includes(
+          resolveVisualBinding("idle", bindings, {
+            pickStateFile: (files) => pickStateFile(files, () => roll),
+          })
+        )
+      );
     }
     assert.deepStrictEqual(bindings.idle.files, ["idle-a.svg", "idle-b.svg"]);
   });
@@ -86,16 +99,23 @@ describe("state-visual-resolver bindings", () => {
 describe("state-visual-resolver SVG overrides", () => {
   it("executing uses its own art or the complete working tier/hint fallback", () => {
     const options = {
-      sessions: new Map([["a", session("executing")], ["b", session("working")]]),
+      sessions: new Map([
+        ["a", session("executing")],
+        ["b", session("working")],
+      ]),
       theme: { workingTiers: [{ minSessions: 2, files: ["two.svg"] }] },
-      stateSvgs: { working: ["one.svg"] }, displayHintMap: { design: "design.svg" },
+      stateSvgs: { working: ["one.svg"] },
+      displayHintMap: { design: "design.svg" },
     };
     assert.strictEqual(getSvgOverride("executing", options), "two.svg");
     options.sessions.get("a").displayHint = "design";
     assert.strictEqual(getSvgOverride("executing", options), "design.svg");
     options.stateSvgs.executing = ["execute.svg"];
     assert.strictEqual(getSvgOverride("executing", options), "execute.svg");
-    assert.strictEqual(resolveVisualBinding("executing", buildStateBindings({ states: { working: ["one.svg"] } })), "one.svg");
+    assert.strictEqual(
+      resolveVisualBinding("executing", buildStateBindings({ states: { working: ["one.svg"] } })),
+      "one.svg"
+    );
   });
 
   it("counts active working sessions and selects tiered files", () => {
@@ -106,11 +126,21 @@ describe("state-visual-resolver SVG overrides", () => {
       ["d", session("working", { headless: true })],
     ]);
 
-    assert.strictEqual(countActiveSessionsByStates(sessions, new Set(["working", "thinking", "juggling"])), 3);
-    assert.deepStrictEqual(selectTieredStateFiles([
-      { minSessions: 3, file: "three.svg" },
-      { minSessions: 2, file: "two.svg" },
-    ], 3, ["one.svg"]), ["three.svg"]);
+    assert.strictEqual(
+      countActiveSessionsByStates(sessions, new Set(["working", "thinking", "juggling"])),
+      3
+    );
+    assert.deepStrictEqual(
+      selectTieredStateFiles(
+        [
+          { minSessions: 3, file: "three.svg" },
+          { minSessions: 2, file: "two.svg" },
+        ],
+        3,
+        ["one.svg"]
+      ),
+      ["three.svg"]
+    );
   });
 
   it("selects a tier's files pool, preferring files over file", () => {
@@ -119,10 +149,19 @@ describe("state-visual-resolver SVG overrides", () => {
       { minSessions: 2, files: ["two-a.svg", "two-b.svg"] },
       { minSessions: 1, file: "one.svg" },
     ];
-    assert.deepStrictEqual(selectTieredStateFiles(tiers, 4, ["base.svg"]), ["three-a.svg", "three-b.svg"]);
-    assert.deepStrictEqual(selectTieredStateFiles(tiers, 2, ["base.svg"]), ["two-a.svg", "two-b.svg"]);
+    assert.deepStrictEqual(selectTieredStateFiles(tiers, 4, ["base.svg"]), [
+      "three-a.svg",
+      "three-b.svg",
+    ]);
+    assert.deepStrictEqual(selectTieredStateFiles(tiers, 2, ["base.svg"]), [
+      "two-a.svg",
+      "two-b.svg",
+    ]);
     assert.deepStrictEqual(selectTieredStateFiles(tiers, 1, ["base.svg"]), ["one.svg"]);
-    assert.deepStrictEqual(selectTieredStateFiles(tiers, 0, ["base-a.svg", "base-b.svg"]), ["base-a.svg", "base-b.svg"]);
+    assert.deepStrictEqual(selectTieredStateFiles(tiers, 0, ["base-a.svg", "base-b.svg"]), [
+      "base-a.svg",
+      "base-b.svg",
+    ]);
     assert.deepStrictEqual(selectTieredStateFiles(null, 5, ["base.svg"]), ["base.svg"]);
   });
 
@@ -133,11 +172,14 @@ describe("state-visual-resolver SVG overrides", () => {
       ["new", session("working", { updatedAt: 2000, displayHint: "read" })],
     ]);
 
-    assert.strictEqual(getWinningSessionDisplayHint(sessions, "working", {
-      build: "building.svg",
-      read: "reading.svg",
-      secret: "secret.svg",
-    }), "reading.svg");
+    assert.strictEqual(
+      getWinningSessionDisplayHint(sessions, "working", {
+        build: "building.svg",
+        read: "reading.svg",
+        secret: "secret.svg",
+      }),
+      "reading.svg"
+    );
   });
 
   it("resolves update, idle, working, juggling, thinking, and null overrides", () => {
@@ -180,7 +222,10 @@ describe("state-visual-resolver SVG overrides", () => {
       getSvgOverride("idle", { ...base, idleDefaultVisual: "idle-reading.svg" }),
       "idle-reading.svg"
     );
-    assert.strictEqual(getSvgOverride("idle", { ...base, idleDefaultVisual: null }), "idle-follow.svg");
+    assert.strictEqual(
+      getSvgOverride("idle", { ...base, idleDefaultVisual: null }),
+      "idle-follow.svg"
+    );
     assert.strictEqual(getSvgOverride("idle", base), "idle-follow.svg");
   });
 
@@ -228,7 +273,10 @@ describe("state-visual-resolver stable picks for long-running states", () => {
 
   it("returns single files without drawing and forgets everything on clear", () => {
     let calls = 0;
-    const picker = createStableVisualPicker(() => { calls += 1; return 0.9; });
+    const picker = createStableVisualPicker(() => {
+      calls += 1;
+      return 0.9;
+    });
     assert.strictEqual(picker.pick("thinking", ["only.svg"]), "only.svg");
     assert.strictEqual(picker.pick("thinking", []), null);
     assert.strictEqual(calls, 0);
@@ -294,7 +342,11 @@ describe("state-visual-resolver stable picks for long-running states", () => {
       sessions: new Map([["t1", session("thinking", { displayHint: "plan" })]]),
       displayHintMap: { plan: "planning.svg" },
       theme: {},
-      stateSvgs: { working: ["w.svg"], juggling: ["j.svg"], thinking: ["think-a.svg", "think-b.svg"] },
+      stateSvgs: {
+        working: ["w.svg"],
+        juggling: ["j.svg"],
+        thinking: ["think-a.svg", "think-b.svg"],
+      },
       pickVisualFile: () => assert.fail("hinted states must not draw from the pool"),
     };
     assert.strictEqual(getSvgOverride("thinking", options), "planning.svg");

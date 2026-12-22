@@ -19,9 +19,11 @@ function runTraeHook(payload, options = {}) {
 }
 
 function postedBody(result) {
-  const post = result.attempts && result.attempts.find(
-    (attempt) => attempt.kind === "request" && typeof attempt.body === "string"
-  );
+  const post =
+    result.attempts &&
+    result.attempts.find(
+      (attempt) => attempt.kind === "request" && typeof attempt.body === "string"
+    );
   assert.ok(post, `expected a recorded POST attempt; attempts=${JSON.stringify(result.attempts)}`);
   return JSON.parse(post.body);
 }
@@ -62,7 +64,10 @@ describe("traecode hook title derivation", () => {
 
   it("refuses secret-looking prompts instead of leaking them as titles", () => {
     assert.strictEqual(
-      resolveSessionTitle({ prompt: "我的 api_key 是 sk-abcdefghijklmnopqrstuvwxyz" }, "UserPromptSubmit"),
+      resolveSessionTitle(
+        { prompt: "我的 api_key 是 sk-abcdefghijklmnopqrstuvwxyz" },
+        "UserPromptSubmit"
+      ),
       null
     );
   });
@@ -75,10 +80,7 @@ describe("traecode hook title derivation", () => {
   });
 
   it("does not derive a title from prompts on non-UserPromptSubmit events", () => {
-    assert.strictEqual(
-      resolveSessionTitle({ prompt: "你能做什么" }, "Stop"),
-      null
-    );
+    assert.strictEqual(resolveSessionTitle({ prompt: "你能做什么" }, "Stop"), null);
   });
 });
 
@@ -147,12 +149,15 @@ describe("traecode hook lifecycle", () => {
 
   it("skips the POST entirely when the session id is missing or blank", () => {
     for (const missing of [undefined, "", "   ", "default"]) {
-      const result = runTraeHook({
-        session_id: missing,
-        cwd: "/tmp/project",
-        hook_event_name: "UserPromptSubmit",
-        prompt: "没有 session 的事件",
-      }, { httpContract: "expect-none" });
+      const result = runTraeHook(
+        {
+          session_id: missing,
+          cwd: "/tmp/project",
+          hook_event_name: "UserPromptSubmit",
+          prompt: "没有 session 的事件",
+        },
+        { httpContract: "expect-none" }
+      );
 
       assert.strictEqual(result.status, 0, `session_id=${JSON.stringify(missing)}`);
       assert.strictEqual(result.stdout.trim(), "{}", `session_id=${JSON.stringify(missing)}`);
@@ -160,11 +165,14 @@ describe("traecode hook lifecycle", () => {
   });
 
   it("answers TraeCode immediately even when the POST is blocked (offline)", () => {
-    const result = runTraeHook({
-      session_id: "sess-abc-4",
-      cwd: "/tmp/project",
-      hook_event_name: "PreToolUse",
-    }, { httpContract: "block" });
+    const result = runTraeHook(
+      {
+        session_id: "sess-abc-4",
+        cwd: "/tmp/project",
+        hook_event_name: "PreToolUse",
+      },
+      { httpContract: "block" }
+    );
 
     assert.strictEqual(result.status, 0);
     assert.strictEqual(result.stdout.trim(), "{}");

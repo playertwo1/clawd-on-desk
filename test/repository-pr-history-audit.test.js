@@ -11,7 +11,7 @@ const audit = require("../scripts/audit-pr-history-assets");
 
 const POLICY = { thresholds: { largeTrackedBinaryMediaBytes: 1024 } };
 
-function findingRules(report) {
+function _findingRules(report) {
   return report.findings.map((finding) => `${finding.rule}:${finding.path}`);
 }
 
@@ -36,14 +36,30 @@ describe("PR-history asset audit analysis", () => {
     const exact = audit.analyzePrHistoryAssets({
       blobs: [blob],
       policy: POLICY,
-      allowlist: [{ path: "assets/needed.png", oid: "c".repeat(40), bytes: 8192, owner: "design-assets", reason: "runtime asset" }],
+      allowlist: [
+        {
+          path: "assets/needed.png",
+          oid: "c".repeat(40),
+          bytes: 8192,
+          owner: "design-assets",
+          reason: "runtime asset",
+        },
+      ],
     });
     assert.deepStrictEqual(exact.findings, []);
 
     const oidMismatch = audit.analyzePrHistoryAssets({
       blobs: [blob],
       policy: POLICY,
-      allowlist: [{ path: "assets/needed.png", oid: "d".repeat(40), bytes: 8192, owner: "design-assets", reason: "runtime asset" }],
+      allowlist: [
+        {
+          path: "assets/needed.png",
+          oid: "d".repeat(40),
+          bytes: 8192,
+          owner: "design-assets",
+          reason: "runtime asset",
+        },
+      ],
     });
     assert.strictEqual(oidMismatch.findings.length, 1);
     assert.match(oidMismatch.findings[0].message, /allowlisted oid\/bytes/);
@@ -51,7 +67,15 @@ describe("PR-history asset audit analysis", () => {
     const bytesMismatch = audit.analyzePrHistoryAssets({
       blobs: [blob],
       policy: POLICY,
-      allowlist: [{ path: "assets/needed.png", oid: "c".repeat(40), bytes: 1, owner: "design-assets", reason: "runtime asset" }],
+      allowlist: [
+        {
+          path: "assets/needed.png",
+          oid: "c".repeat(40),
+          bytes: 1,
+          owner: "design-assets",
+          reason: "runtime asset",
+        },
+      ],
     });
     assert.strictEqual(bytesMismatch.findings.length, 1);
   });
@@ -71,22 +95,46 @@ describe("PR-history asset audit analysis", () => {
   it("rejects allowlist entries with an unregistered or unknown owner", () => {
     const owners = { "design-assets": "x" };
     const unregistered = audit.validateAllowlistEntries(
-      [{ path: "assets/needed.png", oid: "c".repeat(40), bytes: 8192, owner: "nobody", reason: "x" }],
-      owners,
+      [
+        {
+          path: "assets/needed.png",
+          oid: "c".repeat(40),
+          bytes: 8192,
+          owner: "nobody",
+          reason: "x",
+        },
+      ],
+      owners
     );
     assert.strictEqual(unregistered.valid.length, 0);
     assert.strictEqual(unregistered.findings[0].rule, "allowlist-entry-invalid");
     assert.match(unregistered.findings[0].message, /owner-unregistered/);
 
     const unknownOwner = audit.validateAllowlistEntries(
-      [{ path: "assets/needed.png", oid: "c".repeat(40), bytes: 8192, owner: "unknown", reason: "x" }],
-      owners,
+      [
+        {
+          path: "assets/needed.png",
+          oid: "c".repeat(40),
+          bytes: 8192,
+          owner: "unknown",
+          reason: "x",
+        },
+      ],
+      owners
     );
     assert.strictEqual(unknownOwner.valid.length, 0);
 
     const ok = audit.validateAllowlistEntries(
-      [{ path: "assets/needed.png", oid: "c".repeat(40), bytes: 8192, owner: "design-assets", reason: "x" }],
-      owners,
+      [
+        {
+          path: "assets/needed.png",
+          oid: "c".repeat(40),
+          bytes: 8192,
+          owner: "design-assets",
+          reason: "x",
+        },
+      ],
+      owners
     );
     assert.strictEqual(ok.valid.length, 1);
     assert.deepStrictEqual(ok.findings, []);
@@ -100,25 +148,49 @@ describe("PR-history asset audit analysis", () => {
         { path: "themes/hash-sage/README.md", oid: "1".repeat(40), bytes: 10 },
       ],
       policy: POLICY,
-      allowlist: [{ path: "themes/hash-sage/assets/idle.apng", oid: "e".repeat(40), bytes: 10, owner: "theme-runtime", reason: "nope" }],
+      allowlist: [
+        {
+          path: "themes/hash-sage/assets/idle.apng",
+          oid: "e".repeat(40),
+          bytes: 10,
+          owner: "theme-runtime",
+          reason: "nope",
+        },
+      ],
     });
     assert.strictEqual(report.findings.length, 3);
-    for (const finding of report.findings) assert.strictEqual(finding.rule, "hash-sage-asset-in-history");
+    for (const finding of report.findings)
+      assert.strictEqual(finding.rule, "hash-sage-asset-in-history");
   });
 
   it("fails any themes/whale-chan blob unconditionally", () => {
     const report = audit.analyzePrHistoryAssets({
       blobs: [
         { path: "themes/whale-chan/theme.json", oid: "2".repeat(40), bytes: 10 },
-        { path: "themes/whale-chan/assets/whale-chan-idle.apng", oid: "3".repeat(40), bytes: 10 * 1024 * 1024 },
+        {
+          path: "themes/whale-chan/assets/whale-chan-idle.apng",
+          oid: "3".repeat(40),
+          bytes: 10 * 1024 * 1024,
+        },
       ],
       policy: POLICY,
-      allowlist: [{ path: "themes/whale-chan/theme.json", oid: "2".repeat(40), bytes: 10, owner: "theme-runtime", reason: "nope" }],
+      allowlist: [
+        {
+          path: "themes/whale-chan/theme.json",
+          oid: "2".repeat(40),
+          bytes: 10,
+          owner: "theme-runtime",
+          reason: "nope",
+        },
+      ],
     });
     assert.strictEqual(report.findings.length, 2);
     for (const finding of report.findings) {
       assert.strictEqual(finding.rule, "whale-chan-asset-in-history");
-      assert.strictEqual(finding.message, "themes/whale-chan/** must never appear in PR-reachable history");
+      assert.strictEqual(
+        finding.message,
+        "themes/whale-chan/** must never appear in PR-reachable history"
+      );
     }
   });
 
@@ -142,18 +214,25 @@ describe("PR-history asset audit on a real git range", () => {
   let repo;
   beforeEach(() => {
     repo = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-pr-history-"));
-    const git = (...args) => execFileSync("git", args, {
-      cwd: repo,
-      encoding: "utf8",
-      env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@x", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@x" },
-    });
-    git("init", "-q");
-    git("config", "user.email", "t@x");
-    git("config", "user.name", "t");
+    const runGit = (...args) =>
+      execFileSync("git", args, {
+        cwd: repo,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: "t",
+          GIT_AUTHOR_EMAIL: "t@x",
+          GIT_COMMITTER_NAME: "t",
+          GIT_COMMITTER_EMAIL: "t@x",
+        },
+      });
+    runGit("init", "-q");
+    runGit("config", "user.email", "t@x");
+    runGit("config", "user.name", "t");
     fs.writeFileSync(path.join(repo, "README.md"), "base");
-    git("add", ".");
-    git("commit", "-qm", "base");
-    git("branch", "-M", "main");
+    runGit("add", ".");
+    runGit("commit", "-qm", "base");
+    runGit("branch", "-M", "main");
   });
   afterEach(() => {
     fs.rmSync(repo, { recursive: true, force: true });
@@ -249,7 +328,7 @@ describe("PR-history asset audit on a real git range", () => {
     fs.mkdirSync(path.join(repo, "themes", "hash-sage", "assets"), { recursive: true });
     fs.copyFileSync(
       path.join(repo, "seed", "existing.png"),
-      path.join(repo, "themes", "hash-sage", "assets", "copied.png"),
+      path.join(repo, "themes", "hash-sage", "assets", "copied.png")
     );
     git("add", "-A");
     git("commit", "-qm", "copy base blob to forbidden path");
@@ -296,13 +375,15 @@ describe("PR-history asset audit on a real git range", () => {
       policy: {
         ...POLICY,
         owners: { "docs-readme": "x" },
-        prHistoryAssetAllowlist: [{
-          path: "docs.png",
-          oid,
-          bytes: 4096,
-          owner: "docs-readme",
-          reason: "reviewed",
-        }],
+        prHistoryAssetAllowlist: [
+          {
+            path: "docs.png",
+            oid,
+            bytes: 4096,
+            owner: "docs-readme",
+            reason: "reviewed",
+          },
+        ],
       },
     });
     assert.deepStrictEqual(allowed.findings, []);
@@ -327,7 +408,15 @@ describe("PR-history asset audit on a real git range", () => {
       policy: {
         ...POLICY,
         owners: { "docs-readme": "x" },
-        prHistoryAssetAllowlist: [{ path: "docs.png", oid: "0".repeat(40), bytes: 4096, owner: "docs-readme", reason: "stale" }],
+        prHistoryAssetAllowlist: [
+          {
+            path: "docs.png",
+            oid: "0".repeat(40),
+            bytes: 4096,
+            owner: "docs-readme",
+            reason: "stale",
+          },
+        ],
       },
     });
     assert.ok(stale.findings.some((finding) => finding.rule === "large-binary-in-pr-history"));
@@ -344,7 +433,10 @@ describe("PR-history asset audit on a real git range", () => {
 
     const base2 = git("rev-parse", "HEAD").trim();
     fs.mkdirSync(path.join(repo, "themes", "hash-sage", "assets"), { recursive: true });
-    fs.writeFileSync(path.join(repo, "themes", "hash-sage", "assets", "idle.apng"), Buffer.alloc(16, 2));
+    fs.writeFileSync(
+      path.join(repo, "themes", "hash-sage", "assets", "idle.apng"),
+      Buffer.alloc(16, 2)
+    );
     git("add", ".");
     git("commit", "-qm", "hash sage asset");
     report = audit.runAudit({ repoRoot: repo, base: base2, policy: POLICY });

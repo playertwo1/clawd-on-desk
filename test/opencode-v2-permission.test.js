@@ -49,7 +49,11 @@ test("v2 allow: decision arrives as 200 JSON on the held connection", async (t) 
   const posted = postPermission(h.port, makeV2Payload());
   await waitUntil(() => h.shown.length === 1);
 
-  assert.strictEqual(h.permission.pendingPermissions.length, 1, "pending entry held while awaiting");
+  assert.strictEqual(
+    h.permission.pendingPermissions.length,
+    1,
+    "pending entry held while awaiting"
+  );
   assert.strictEqual(posted.settled, false, "connection must stay open");
 
   const entry = h.shown[0];
@@ -126,7 +130,9 @@ test("v2 agent disabled answers 204", async (t) => {
 });
 
 test("v2 per-agent permission sub-gate answers 204", async (t) => {
-  const h = await createPermissionIngressHarness({ ctxOverrides: { isAgentPermissionsEnabled: () => false } });
+  const h = await createPermissionIngressHarness({
+    ctxOverrides: { isAgentPermissionsEnabled: () => false },
+  });
   t.after(() => h.close());
 
   const posted = postPermission(h.port, makeV2Payload());
@@ -136,7 +142,9 @@ test("v2 per-agent permission sub-gate answers 204", async (t) => {
 });
 
 test("v2 bubbles disabled without remote channel answers 204", async (t) => {
-  const h = await createPermissionIngressHarness({ ctxOverrides: { getBubblePolicy: () => ({ enabled: false, autoCloseMs: 0 }) } });
+  const h = await createPermissionIngressHarness({
+    ctxOverrides: { getBubblePolicy: () => ({ enabled: false, autoCloseMs: 0 }) },
+  });
   t.after(() => h.close());
 
   const posted = postPermission(h.port, makeV2Payload());
@@ -185,14 +193,20 @@ test("legacy v1 hook_source keeps the fire-and-forget 200-ACK contract", async (
 // showed no hint. The v2 adapter must alias a lone shell resource to command.
 test("PR #1045 follow-up: a v2 shell resource feeds the destructive-action reminder", async (t) => {
   const h = await setup(t);
-  const posted = postPermission(h.port, makeV2Payload({
-    tool_input: { resource: "git push --force origin main" },
-  }));
+  const posted = postPermission(
+    h.port,
+    makeV2Payload({
+      tool_input: { resource: "git push --force origin main" },
+    })
+  );
   await waitUntil(() => h.shown.length === 1);
 
   const entry = h.shown[0];
-  assert.strictEqual(entry.permissionReminder && entry.permissionReminder.hold, true,
-    "the v2 resource is scanned as a shell command");
+  assert.strictEqual(
+    entry.permissionReminder && entry.permissionReminder.hold,
+    true,
+    "the v2 resource is scanned as a shell command"
+  );
   assert.ok(entry.permissionReminder.tag, "destructive hint tag present");
   // Raw payload preserved: resource stays for display, the stored tool_input
   // keeps the original v2 shape.
@@ -212,14 +226,16 @@ test("PR #1045 follow-up: a v2 shell resource feeds the destructive-action remin
 
 test("PR #1045 follow-up: a benign v2 shell resource gets no reminder hold", async (t) => {
   const h = await setup(t);
-  const posted = postPermission(h.port, makeV2Payload({
-    tool_input: { resource: "npm test" },
-  }));
+  const posted = postPermission(
+    h.port,
+    makeV2Payload({
+      tool_input: { resource: "npm test" },
+    })
+  );
   await waitUntil(() => h.shown.length === 1);
 
   const entry = h.shown[0];
-  assert.strictEqual(entry.permissionReminder, null,
-    "an ordinary command must not be held");
+  assert.strictEqual(entry.permissionReminder, null, "an ordinary command must not be held");
   h.permission.resolvePermissionEntry(entry, "allow");
   const result = await posted.response;
   assert.strictEqual(result.status, 200);
@@ -227,15 +243,21 @@ test("PR #1045 follow-up: a benign v2 shell resource gets no reminder hold", asy
 
 test("PR #1045 follow-up: a non-shell v2 resource is not command-mapped", async (t) => {
   const h = await setup(t);
-  const posted = postPermission(h.port, makeV2Payload({
-    tool_name: "write",
-    tool_input: { resource: "git push --force origin main" },
-  }));
+  const posted = postPermission(
+    h.port,
+    makeV2Payload({
+      tool_name: "write",
+      tool_input: { resource: "git push --force origin main" },
+    })
+  );
   await waitUntil(() => h.shown.length === 1);
 
   const entry = h.shown[0];
-  assert.strictEqual(entry.permissionReminder, null,
-    "file-path-like resources of non-shell tools must not scan as commands");
+  assert.strictEqual(
+    entry.permissionReminder,
+    null,
+    "file-path-like resources of non-shell tools must not scan as commands"
+  );
   h.permission.resolvePermissionEntry(entry, "deny", "nope");
   const result = await posted.response;
   assert.strictEqual(result.status, 200);
@@ -245,15 +267,15 @@ test("PR #1045 follow-up: mapOpencodeV2ShellResource aliasing rules", () => {
   const { mapOpencodeV2ShellResource } = require("../src/server-route-permission");
 
   // Lone shell resource → command alias, original kept.
-  assert.deepStrictEqual(
-    mapOpencodeV2ShellResource("shell", { resource: "rm -rf /tmp/x" }),
-    { resource: "rm -rf /tmp/x", command: "rm -rf /tmp/x" }
-  );
+  assert.deepStrictEqual(mapOpencodeV2ShellResource("shell", { resource: "rm -rf /tmp/x" }), {
+    resource: "rm -rf /tmp/x",
+    command: "rm -rf /tmp/x",
+  });
   // Tool-name matching is case-insensitive (same gate the reminder uses).
-  assert.deepStrictEqual(
-    mapOpencodeV2ShellResource("Shell", { resource: "x" }),
-    { resource: "x", command: "x" }
-  );
+  assert.deepStrictEqual(mapOpencodeV2ShellResource("Shell", { resource: "x" }), {
+    resource: "x",
+    command: "x",
+  });
   // An existing command key wins — never clobbered.
   assert.deepStrictEqual(
     mapOpencodeV2ShellResource("shell", { command: "safe", resource: "rm -rf /tmp/x" }),
@@ -262,28 +284,31 @@ test("PR #1045 follow-up: mapOpencodeV2ShellResource aliasing rules", () => {
   // Multi-resource shell commands are joined for scanning, retaining the payload.
   const multi = { resources: ["a", "b"] };
   assert.deepStrictEqual(mapOpencodeV2ShellResource("shell", multi), {
-    resources: ["a", "b"], command: "a\nb",
+    resources: ["a", "b"],
+    command: "a\nb",
   });
   const read = { resource: "/etc/hosts" };
   assert.strictEqual(mapOpencodeV2ShellResource("read", read), read);
   // Degenerate inputs pass through.
   assert.strictEqual(mapOpencodeV2ShellResource("shell", null), null);
   assert.strictEqual(mapOpencodeV2ShellResource("shell", "raw"), "raw");
-  assert.deepStrictEqual(
-    mapOpencodeV2ShellResource("shell", { resource: 42 }),
-    { resource: 42 }
-  );
+  assert.deepStrictEqual(mapOpencodeV2ShellResource("shell", { resource: 42 }), { resource: 42 });
 });
 
 test("issue #1039 follow-up: a destructive multi-resource shell ask waits under automation", async (t) => {
-  const h = await createPermissionIngressHarness({ ctxOverrides: {
-    getEffectivePermissionAutomationMode: () => "auto-tools",
-    isDestructiveReminderEnabled: () => true,
-  } });
+  const h = await createPermissionIngressHarness({
+    ctxOverrides: {
+      getEffectivePermissionAutomationMode: () => "auto-tools",
+      isDestructiveReminderEnabled: () => true,
+    },
+  });
   t.after(() => h.close());
-  const posted = postPermission(h.port, makeV2Payload({
-    tool_input: { resources: ["cd /repo", "rm -rf /repo/src"] },
-  }));
+  const posted = postPermission(
+    h.port,
+    makeV2Payload({
+      tool_input: { resources: ["cd /repo", "rm -rf /repo/src"] },
+    })
+  );
   await waitUntil(() => h.shown.length === 1);
   assert.strictEqual(h.shown[0].permissionReminder.tag, "file-delete");
   assert.strictEqual(posted.settled, false);
@@ -292,14 +317,19 @@ test("issue #1039 follow-up: a destructive multi-resource shell ask waits under 
 });
 
 test("issue #1039 follow-up: benign multi-resource shell asks have no reminder hold", async (t) => {
-  const h = await createPermissionIngressHarness({ ctxOverrides: {
-    getEffectivePermissionAutomationMode: () => "auto-tools",
-    isDestructiveReminderEnabled: () => true,
-  } });
+  const h = await createPermissionIngressHarness({
+    ctxOverrides: {
+      getEffectivePermissionAutomationMode: () => "auto-tools",
+      isDestructiveReminderEnabled: () => true,
+    },
+  });
   t.after(() => h.close());
-  const posted = postPermission(h.port, makeV2Payload({
-    tool_input: { resources: ["cd /repo", "npm test"] },
-  }));
+  const posted = postPermission(
+    h.port,
+    makeV2Payload({
+      tool_input: { resources: ["cd /repo", "npm test"] },
+    })
+  );
   await waitUntil(() => h.shown.length === 1);
   assert.strictEqual(h.shown[0].permissionReminder, null);
   assert.strictEqual(posted.settled, false);
@@ -310,13 +340,30 @@ test("issue #1039 follow-up: benign multi-resource shell asks have no reminder h
 test("issue #1039 follow-up: multi-resource shell alias only downgrades automatic approval", () => {
   const { mapOpencodeV2ShellResource } = require("../src/server-route-permission");
   const { preparePermissionReminder, reminderHolds } = require("../src/permission-reminder");
-  const { classifyPermissionInteraction, evaluatePermissionAutomation, AUTOMATION_ACTION } = require("../src/permission-automation-policy");
+  const {
+    classifyPermissionInteraction,
+    evaluatePermissionAutomation,
+    AUTOMATION_ACTION,
+  } = require("../src/permission-automation-policy");
   const interaction = classifyPermissionInteraction({ agentId: "opencode", toolName: "shell" });
   const action = (resources) => {
-    const { permissionReminder: reminder } = preparePermissionReminder("shell", mapOpencodeV2ShellResource("shell", { resources }));
-    return { reminder, action: evaluatePermissionAutomation({ mode: "auto-tools", interaction, reminderHold: reminderHolds(reminder) }) };
+    const { permissionReminder: reminder } = preparePermissionReminder(
+      "shell",
+      mapOpencodeV2ShellResource("shell", { resources })
+    );
+    return {
+      reminder,
+      action: evaluatePermissionAutomation({
+        mode: "auto-tools",
+        interaction,
+        reminderHold: reminderHolds(reminder),
+      }),
+    };
   };
   assert.strictEqual(action(["cd /repo", "rm -rf /repo/src"]).action, AUTOMATION_ACTION.DEFER);
   assert.strictEqual(action(["cd /repo", "npm test"]).action, AUTOMATION_ACTION.AUTO_ALLOW);
-  assert.strictEqual(mapOpencodeV2ShellResource("shell", { resources: ["rm -rf /", { value: "x" }] }).command, undefined);
+  assert.strictEqual(
+    mapOpencodeV2ShellResource("shell", { resources: ["rm -rf /", { value: "x" }] }).command,
+    undefined
+  );
 });

@@ -12,7 +12,12 @@ const {
   readHostPrefix,
   applyWslSourceFields,
 } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
 
 const TOOL_MATCH_STRING_MAX = 240;
 const TOOL_MATCH_ARRAY_MAX = 16;
@@ -77,16 +82,15 @@ function normalizeToolMatchValue(value, depth = 0) {
 function buildToolInputFingerprint(toolInput) {
   if (!toolInput || typeof toolInput !== "object") return null;
   const normalized = normalizeToolMatchValue(toolInput);
-  return crypto
-    .createHash("sha1")
-    .update(JSON.stringify(normalized))
-    .digest("hex");
+  return crypto.createHash("sha1").update(JSON.stringify(normalized)).digest("hex");
 }
 
 function resolveHookName(payload, argvEvent) {
-  return (payload && typeof payload.hook_event_name === "string" && payload.hook_event_name)
-    || (typeof argvEvent === "string" ? argvEvent : "")
-    || "";
+  return (
+    (payload && typeof payload.hook_event_name === "string" && payload.hook_event_name) ||
+    (typeof argvEvent === "string" ? argvEvent : "") ||
+    ""
+  );
 }
 
 function readHookDebugMaxBytes(env = process.env) {
@@ -99,8 +103,8 @@ function readHookDebugMaxBytes(env = process.env) {
 
 function appendHookDebug(entry, env = process.env) {
   if (env.CLAWD_QWEN_HOOK_DEBUG !== "1") return;
-  const debugPath = env.CLAWD_QWEN_HOOK_DEBUG_PATH
-    || path.join(os.homedir(), ".clawd", "qwen-hook-debug.jsonl");
+  const debugPath =
+    env.CLAWD_QWEN_HOOK_DEBUG_PATH || path.join(os.homedir(), ".clawd", "qwen-hook-debug.jsonl");
   try {
     const line = `${JSON.stringify(entry)}\n`;
     const maxBytes = readHookDebugMaxBytes(env);
@@ -119,9 +123,11 @@ function appendHookDebug(entry, env = process.env) {
 function isQwenAgentCommandLine(cmd) {
   if (typeof cmd !== "string") return false;
   const normalized = cmd.toLowerCase().replace(/\\/g, "/");
-  return normalized.includes("@qwen-code/qwen-code")
-    || normalized.includes("/node_modules/.bin/qwen")
-    || /(^|[\s"'/])qwen(\.js)?($|[\s"'/])/.test(normalized);
+  return (
+    normalized.includes("@qwen-code/qwen-code") ||
+    normalized.includes("/node_modules/.bin/qwen") ||
+    /(^|[\s"'/])qwen(\.js)?($|[\s"'/])/.test(normalized)
+  );
 }
 
 // #634: lifecycle for the shared resolver's cross-process pid cache. Stop is
@@ -137,9 +143,10 @@ const EVENT_TO_LIFECYCLE = {
 // its "qwen-code:default" fallback would defeat the #583 same-key guard; a
 // literal raw "default" is rejected for the same reason.
 function pidCacheContext(hookName, payload, body) {
-  const raw = payload && payload.session_id != null && payload.session_id !== ""
-    ? String(payload.session_id)
-    : "";
+  const raw =
+    payload && payload.session_id != null && payload.session_id !== ""
+      ? String(payload.session_id)
+      : "";
   return {
     namespace: "qwen-code",
     sessionId: body.session_id,
@@ -161,9 +168,13 @@ function applyLocalProcessFields(body, resolve, ctx) {
 }
 
 function maybeAddToolMetadata(body, payload) {
-  const toolName = typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
-  const toolUseId = normalizeToolUseId(payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID);
-  const toolInput = payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
+  const toolName =
+    typeof payload.tool_name === "string" && payload.tool_name ? payload.tool_name : null;
+  const toolUseId = normalizeToolUseId(
+    payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID
+  );
+  const toolInput =
+    payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : null;
   const toolInputFingerprint = buildToolInputFingerprint(toolInput);
   if (toolName) body.tool_name = toolName;
   if (toolUseId) body.tool_use_id = toolUseId;
@@ -206,8 +217,8 @@ function buildStateBody(hookName, payload, resolve, options = {}) {
 
 function sanitizeQwenPermissionDecision(decision) {
   if (!decision || typeof decision !== "object") return null;
-  const behavior = decision.behavior === "deny" ? "deny"
-    : (decision.behavior === "allow" ? "allow" : null);
+  const behavior =
+    decision.behavior === "deny" ? "deny" : decision.behavior === "allow" ? "allow" : null;
   if (!behavior) return null;
   const out = { behavior };
   if (behavior === "deny" && typeof decision.message === "string" && decision.message) {
@@ -239,22 +250,22 @@ function sanitizeQwenPermissionOutput(rawBody) {
   } catch {
     return buildQwenNoDecisionOutput();
   }
-  const decision = parsed
-    && parsed.hookSpecificOutput
-    && parsed.hookSpecificOutput.hookEventName === "PermissionRequest"
-    ? parsed.hookSpecificOutput.decision
-    : null;
+  const decision =
+    parsed &&
+    parsed.hookSpecificOutput &&
+    parsed.hookSpecificOutput.hookEventName === "PermissionRequest"
+      ? parsed.hookSpecificOutput.decision
+      : null;
   return buildQwenPermissionOutput(decision);
 }
 
 function buildPermissionBody(hookName, payload, resolve, options = {}) {
   if (hookName !== "PermissionRequest") return null;
-  const rawToolInput = payload && payload.tool_input && typeof payload.tool_input === "object"
-    ? payload.tool_input
-    : {};
-  const toolName = payload && typeof payload.tool_name === "string"
-    ? payload.tool_name.trim()
-    : "";
+  const rawToolInput =
+    payload && payload.tool_input && typeof payload.tool_input === "object"
+      ? payload.tool_input
+      : {};
+  const toolName = payload && typeof payload.tool_name === "string" ? payload.tool_name.trim() : "";
   if (!toolName || /^unknown$/i.test(toolName)) return null;
   const body = {
     agent_id: "qwen-code",
@@ -273,7 +284,9 @@ function buildPermissionBody(hookName, payload, resolve, options = {}) {
     body.transcript_path = payload.transcript_path;
   }
 
-  const toolUseId = normalizeToolUseId(payload && (payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID));
+  const toolUseId = normalizeToolUseId(
+    payload && (payload.tool_use_id ?? payload.toolUseId ?? payload.toolUseID)
+  );
   const toolInputFingerprint = buildToolInputFingerprint(rawToolInput);
   if (toolUseId) body.tool_use_id = toolUseId;
   if (toolInputFingerprint) body.tool_input_fingerprint = toolInputFingerprint;
@@ -313,9 +326,13 @@ async function run(payload, argvEvent, deps = {}) {
   const permissionBody = buildPermissionBody(hookName, payload || {}, resolve, { remote, host });
   if (permissionBody) {
     return new Promise((resolveRun) => {
-      requestQwenPermission(permissionBody, (stdout) => {
-        resolveRun({ hookName, stdout, body: permissionBody, posted: true });
-      }, deps);
+      requestQwenPermission(
+        permissionBody,
+        (stdout) => {
+          resolveRun({ hookName, stdout, body: permissionBody, posted: true });
+        },
+        deps
+      );
     });
   }
 
@@ -325,49 +342,69 @@ async function run(payload, argvEvent, deps = {}) {
   return new Promise((resolveRun) => {
     const postState = deps.postState || postStateToRunningServer;
     postState(JSON.stringify(body), { timeoutMs: 100 }, (posted, port) => {
-      resolveRun({ hookName, stdout: buildQwenNoDecisionOutput(), body, posted: !!posted, port: port || null });
+      resolveRun({
+        hookName,
+        stdout: buildQwenNoDecisionOutput(),
+        body,
+        posted: !!posted,
+        port: port || null,
+      });
     });
   });
 }
 
 async function main(argvEvent = process.argv[2], deps = {}) {
   try {
-    const payload = deps.payload !== undefined
-      ? deps.payload
-      : await (deps.readStdinJson || readStdinJson)();
+    const payload =
+      deps.payload !== undefined ? deps.payload : await (deps.readStdinJson || readStdinJson)();
     const config = getPlatformConfig();
-    const resolve = deps.resolvePid || createPidResolver({
-      agentNames: { win: new Set(["qwen.exe"]), mac: new Set(["qwen"]), linux: new Set(["qwen"]) },
-      agentCmdlineCheck: isQwenAgentCommandLine,
-      platformConfig: config,
-    });
+    const resolve =
+      deps.resolvePid ||
+      createPidResolver({
+        agentNames: {
+          win: new Set(["qwen.exe"]),
+          mac: new Set(["qwen"]),
+          linux: new Set(["qwen"]),
+        },
+        agentCmdlineCheck: isQwenAgentCommandLine,
+        platformConfig: config,
+      });
     const result = await run(payload || {}, argvEvent, {
       ...deps,
       resolvePid: resolve,
       readHostPrefix: deps.readHostPrefix || readHostPrefix,
     });
-    appendHookDebug({
-      at: new Date().toISOString(),
-      event: result.hookName,
-      posted: result.posted,
-      body_event: result.body && result.body.event,
-      body_state: result.body && result.body.state,
-    }, deps.env || process.env);
+    appendHookDebug(
+      {
+        at: new Date().toISOString(),
+        event: result.hookName,
+        posted: result.posted,
+        body_event: result.body && result.body.event,
+        body_state: result.body && result.body.state,
+      },
+      deps.env || process.env
+    );
     process.stdout.write(`${result.stdout}\n`);
   } catch (err) {
-    appendHookDebug({
-      at: new Date().toISOString(),
-      error: err && err.message ? err.message : String(err),
-    }, deps.env || process.env);
+    appendHookDebug(
+      {
+        at: new Date().toISOString(),
+        error: err && err.message ? err.message : String(err),
+      },
+      deps.env || process.env
+    );
     process.stdout.write(`${buildQwenNoDecisionOutput()}\n`);
   }
 }
 
 if (require.main === module) {
-  main().then(() => process.exit(0), () => {
-    process.stdout.write(`${buildQwenNoDecisionOutput()}\n`);
-    process.exit(0);
-  });
+  main().then(
+    () => process.exit(0),
+    () => {
+      process.stdout.write(`${buildQwenNoDecisionOutput()}\n`);
+      process.exit(0);
+    }
+  );
 }
 
 module.exports = {

@@ -45,7 +45,11 @@ function readJson(filePath) {
 // entry. These helpers return the registered entry from whichever key is active
 // and the generation directory it points at.
 function managedEntry(config) {
-  const list = Array.isArray(config.plugins) ? config.plugins : (Array.isArray(config.plugin) ? config.plugin : []);
+  const list = Array.isArray(config.plugins)
+    ? config.plugins
+    : Array.isArray(config.plugin)
+      ? config.plugin
+      : [];
   return list[0];
 }
 
@@ -154,9 +158,9 @@ describe("#1026 canonicalizer", () => {
     };
     windowsLikeRealpath.native = windowsLikeRealpath;
     const windowsLikeFs = new Proxy(fs, {
-      get(target, key, receiver) {
+      get(proxyTarget, key, receiver) {
         if (key === "realpathSync") return windowsLikeRealpath;
-        return Reflect.get(target, key, receiver);
+        return Reflect.get(proxyTarget, key, receiver);
       },
     });
 
@@ -191,7 +195,12 @@ describe("#1026 managed installer register/unregister", () => {
       },
     });
 
-    const registered = registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home, fs: deniedFs });
+    const registered = registerOpencodePlugin({
+      silent: true,
+      v2Host: "v2",
+      homeDir: home,
+      fs: deniedFs,
+    });
     assert.strictEqual(registered.status, "error");
     assert.strictEqual(registered.reason, "config-dir-identity-unresolved");
     assert.deepStrictEqual(fs.readFileSync(configPath), before);
@@ -237,7 +246,10 @@ describe("#1026 managed installer register/unregister", () => {
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.added, true);
     const config = readJson(path.join(home, ".config", "opencode", "opencode.json"));
-    assert.ok(!Object.hasOwn(config, "plugin") || config.plugin.length === 0, "v1 key is not registered on a v2 host");
+    assert.ok(
+      !Object.hasOwn(config, "plugin") || config.plugin.length === 0,
+      "v1 key is not registered on a v2 host"
+    );
     assert.strictEqual(config.plugins.length, 1);
     const entry = config.plugins[0];
     assert.ok(entry.includes("/.clawd/integrations/opencode-family/opencode/homes/"), entry);
@@ -253,8 +265,17 @@ describe("#1026 managed installer register/unregister", () => {
     assert.strictEqual(mg.bundleBytesMatch(pluginDir, OPENCODE_CFG, sourceFiles, fs), true);
 
     // Owner record exists and is self-owned.
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
-    const owner = mg.readOwnerRecord(target, "opencode", fs, { platform: process.platform, pluginDirName: "opencode-plugin" });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
+    const owner = mg.readOwnerRecord(target, "opencode", fs, {
+      platform: process.platform,
+      pluginDirName: "opencode-plugin",
+    });
     assert.strictEqual(owner.state, "owned");
     assert.strictEqual(owner.record.activeSourceRoot, path.dirname(resolveSourcePluginDir()));
   });
@@ -282,7 +303,10 @@ describe("#1026 managed installer register/unregister", () => {
   it("configPath-only unregister preserves an unproven missing basename and warns managed-root-unknown", () => {
     const dir = tmp("clawd-managed-config-only-");
     const configPath = path.join(dir, "opencode.json");
-    const managed = "/some/home/.clawd/integrations/opencode-family/opencode/homes/x/generations/" + "a".repeat(64) + "/opencode-plugin";
+    const managed =
+      "/some/home/.clawd/integrations/opencode-family/opencode/homes/x/generations/" +
+      "a".repeat(64) +
+      "/opencode-plugin";
     fs.writeFileSync(configPath, JSON.stringify({ plugin: [managed, "@vendor/keep"] }), "utf8");
     const result = unregisterOpencodePlugin({ silent: true, configPath });
     assert.strictEqual(result.status, "error");
@@ -316,7 +340,13 @@ describe("#1026 managed installer register/unregister", () => {
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
     const entry = managedEntry(readJson(configPath));
     const genDir = generationDirOf(entry);
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
 
     const busyFs = Object.create(fs);
     busyFs.rmSync = (candidate, options) => {
@@ -332,17 +362,26 @@ describe("#1026 managed installer register/unregister", () => {
     assert.strictEqual(removed.status, "ok");
     assert.strictEqual(removed.registrationRemoved, true);
     assert.strictEqual(removed.managedFilesRemoved, false);
-    assert.strictEqual(fs.existsSync(genDir), false, "canonical hash slot must be retired before recursive cleanup");
+    assert.strictEqual(
+      fs.existsSync(genDir),
+      false,
+      "canonical hash slot must be retired before recursive cleanup"
+    );
     assert.strictEqual(removed.residualPaths.length, 1);
     assert.ok(path.basename(removed.residualPaths[0]).startsWith(".cleanup-"));
     assert.strictEqual(fs.existsSync(removed.residualPaths[0]), true);
-    assert.ok(removed.warnings.some((warning) => warning.includes("managed generation cleanup incomplete")));
+    assert.ok(
+      removed.warnings.some((warning) => warning.includes("managed generation cleanup incomplete"))
+    );
     assert.deepStrictEqual(readJson(configPath).plugin || [], [], "v1 key swept");
     assert.deepStrictEqual(readJson(configPath).plugins || [], [], "v2 key swept");
-    assert.strictEqual(mg.readOwnerRecord(target, "opencode", fs, {
-      platform: process.platform,
-      pluginDirName: "opencode-plugin",
-    }).state, "released");
+    assert.strictEqual(
+      mg.readOwnerRecord(target, "opencode", fs, {
+        platform: process.platform,
+        pluginDirName: "opencode-plugin",
+      }).state,
+      "released"
+    );
 
     const restored = registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
     assert.strictEqual(restored.status, "ok", JSON.stringify(restored));
@@ -356,7 +395,13 @@ describe("#1026 managed installer register/unregister", () => {
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
     const entry = managedEntry(readJson(configPath));
     const genDir = generationDirOf(entry);
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     fs.writeFileSync(configPath, JSON.stringify({ plugin: [] }, null, 2), "utf8");
     const sourcePluginDir = resolveSourcePluginDir();
     const released = mg.releaseOwnerRecord(
@@ -365,7 +410,7 @@ describe("#1026 managed installer register/unregister", () => {
       path.dirname(sourcePluginDir),
       path.join(sourcePluginDir, "index.mjs"),
       fs,
-      { platform: process.platform, pluginDirName: "opencode-plugin" },
+      { platform: process.platform, pluginDirName: "opencode-plugin" }
     );
     assert.strictEqual(released.released, true);
     fs.rmSync(path.join(genDir, "manifest.json"));
@@ -375,8 +420,16 @@ describe("#1026 managed installer register/unregister", () => {
     assert.strictEqual(restored.added, true);
     assert.strictEqual(restored.residualPaths.length, 1);
     assert.ok(path.basename(restored.residualPaths[0]).startsWith(".recovery-"));
-    assert.ok(restored.warnings.some((warning) => warning.includes("released managed residual was quarantined")));
-    assert.strictEqual(fs.existsSync(restored.residualPaths[0]), true, "suspicious old bytes must be preserved out of band");
+    assert.ok(
+      restored.warnings.some((warning) =>
+        warning.includes("released managed residual was quarantined")
+      )
+    );
+    assert.strictEqual(
+      fs.existsSync(restored.residualPaths[0]),
+      true,
+      "suspicious old bytes must be preserved out of band"
+    );
     assert.strictEqual(mg.inspectGeneration(genDir, OPENCODE_CFG, "opencode", { fs }).ok, true);
     assert.deepStrictEqual(readJson(configPath).plugins, [entry], "v2 key re-registered");
   });
@@ -387,7 +440,13 @@ describe("#1026 managed installer register/unregister", () => {
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
     const entry = managedEntry(readJson(configPath));
     const genDir = generationDirOf(entry);
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     fs.writeFileSync(configPath, JSON.stringify({ plugin: [] }, null, 2), "utf8");
     const sourcePluginDir = resolveSourcePluginDir();
     mg.releaseOwnerRecord(
@@ -396,7 +455,7 @@ describe("#1026 managed installer register/unregister", () => {
       path.dirname(sourcePluginDir),
       path.join(sourcePluginDir, "index.mjs"),
       fs,
-      { platform: process.platform, pluginDirName: "opencode-plugin" },
+      { platform: process.platform, pluginDirName: "opencode-plugin" }
     );
     const owner = readJson(target.ownerPath);
     owner.knownRegisteredPaths = [];
@@ -413,7 +472,13 @@ describe("#1026 managed installer register/unregister", () => {
 
   it("keeps a foreign owner record byte-identical and warns", () => {
     const home = makeHome("clawd-managed-foreign-owner-");
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     fs.mkdirSync(target.targetRoot, { recursive: true });
     const foreign = {
       schema: 1,
@@ -435,7 +500,13 @@ describe("#1026 managed installer register/unregister", () => {
 
   it("refuses to overwrite a foreign/corrupt owner record", () => {
     const home = makeHome("clawd-managed-bad-owner-");
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     fs.mkdirSync(target.targetRoot, { recursive: true });
     fs.writeFileSync(target.ownerPath, "{ not json");
     const before = fs.readFileSync(target.ownerPath, "utf8");
@@ -453,8 +524,17 @@ describe("#1026 managed installer register/unregister", () => {
     // source via a pluginDir override is not a materialization case; instead
     // call the materializer directly with a bogus source dir.
     const bogus = path.join(tmp("clawd-bogus-src-"), "opencode-plugin");
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
-    const result = mg.materializeGeneration(target, OPENCODE_CFG, bogus, { fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
+    const result = mg.materializeGeneration(target, OPENCODE_CFG, bogus, {
+      fs,
+      platform: process.platform,
+    });
     assert.strictEqual(result.ok, false);
     assert.strictEqual(result.reason, "packaging-error");
     assert.deepStrictEqual(readJson(configPath).plugin, ["@vendor/keep"]);
@@ -464,7 +544,10 @@ describe("#1026 managed installer register/unregister", () => {
     const home = makeHome("clawd-managed-conflict-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
-    const pluginDir = path.join(generationDirOf(managedEntry(readJson(configPath))), "opencode-plugin");
+    const pluginDir = path.join(
+      generationDirOf(managedEntry(readJson(configPath))),
+      "opencode-plugin"
+    );
     fs.writeFileSync(path.join(pluginDir, "index.mjs"), "// tampered\n", "utf8");
 
     const result = registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
@@ -496,7 +579,10 @@ describe("#1026 generator materialization", () => {
     // declares v2PluginDirName.
     const v2Dir = path.join(hooks, OPENCODE_CFG.v2PluginDirName);
     fs.mkdirSync(v2Dir, { recursive: true });
-    fs.writeFileSync(path.join(v2Dir, "index.mjs"), "export default { id: 'x', setup: async () => () => {} };\n");
+    fs.writeFileSync(
+      path.join(v2Dir, "index.mjs"),
+      "export default { id: 'x', setup: async () => () => {} };\n"
+    );
     return { pluginDir, familyDir };
   }
 
@@ -504,13 +590,25 @@ describe("#1026 generator materialization", () => {
     const srcRoot = tmp("clawd-src-space-");
     const { pluginDir: srcPluginDir } = makeFakeSource(srcRoot, "opencode-plugin");
     const home = makeHome("clawd-mat-space-");
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
 
-    const result = mg.materializeGeneration(target, OPENCODE_CFG, srcPluginDir, { fs, platform: process.platform });
+    const result = mg.materializeGeneration(target, OPENCODE_CFG, srcPluginDir, {
+      fs,
+      platform: process.platform,
+    });
     assert.strictEqual(result.ok, true, result.message);
     const files = mg.readSourceBundle(OPENCODE_CFG, srcPluginDir, fs).files;
     assert.strictEqual(mg.bundleBytesMatch(result.pluginDir, OPENCODE_CFG, files, fs), true);
-    assert.strictEqual(mg.inspectGeneration(result.generationDir, OPENCODE_CFG, "opencode", { fs }).ok, true);
+    assert.strictEqual(
+      mg.inspectGeneration(result.generationDir, OPENCODE_CFG, "opencode", { fs }).ok,
+      true
+    );
   });
 
   it("bundleHash is deterministic and changes with any file byte", () => {
@@ -520,7 +618,9 @@ describe("#1026 generator materialization", () => {
     const h1 = mg.computeBundleHash("opencode", files);
     const h2 = mg.computeBundleHash("opencode", [...files].reverse());
     assert.strictEqual(h1, h2, "path ordering must not matter");
-    const mutated = files.map((f, i) => (i === 0 ? { ...f, bytes: Buffer.concat([f.bytes, Buffer.from("x")]) } : f));
+    const mutated = files.map((f, i) =>
+      i === 0 ? { ...f, bytes: Buffer.concat([f.bytes, Buffer.from("x")]) } : f
+    );
     assert.notStrictEqual(mg.computeBundleHash("opencode", mutated), h1);
   });
 });
@@ -528,7 +628,13 @@ describe("#1026 generator materialization", () => {
 describe("#1026 target lock", () => {
   it("does not let a second acquire in, and lets a different configDir proceed", () => {
     const home = makeHome("clawd-managed-lock-");
-    const targetA = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const targetA = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const first = mg.acquireTargetLock(targetA, { operation: "register", fs });
     assert.strictEqual(first.ok, true);
     const second = mg.acquireTargetLock(targetA, { operation: "register", fs });
@@ -536,7 +642,13 @@ describe("#1026 target lock", () => {
     assert.strictEqual(second.reason, "locked");
     mg.releaseTargetLock(targetA, first.lock, fs);
 
-    const targetB = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", managedRoot: tmp("clawd-lock-b-"), fs, platform: process.platform });
+    const targetB = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      managedRoot: tmp("clawd-lock-b-"),
+      fs,
+      platform: process.platform,
+    });
     const other = mg.acquireTargetLock(targetB, { operation: "register", fs });
     assert.strictEqual(other.ok, true);
     mg.releaseTargetLock(targetB, other.lock, fs);
@@ -544,7 +656,13 @@ describe("#1026 target lock", () => {
 
   it("releases only its own token", () => {
     const home = makeHome("clawd-managed-lock-token-");
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const held = mg.acquireTargetLock(target, { operation: "register", fs });
     assert.strictEqual(mg.releaseTargetLock(target, { token: "not-mine" }, fs), false);
     assert.strictEqual(fs.existsSync(target.lockFilePath), true);
@@ -553,17 +671,26 @@ describe("#1026 target lock", () => {
 
   it("does not take over a live-PID lock", () => {
     const home = makeHome("clawd-managed-lock-live-");
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     fs.mkdirSync(target.lockPath, { recursive: true });
-    fs.writeFileSync(target.lockFilePath, JSON.stringify({
-      schema: 1,
-      owner: "clawd-on-desk.opencode-family.target.lock",
-      token: "t",
-      pid: process.pid,
-      operation: "register",
-      startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-      timeoutMs: 1000,
-    }));
+    fs.writeFileSync(
+      target.lockFilePath,
+      JSON.stringify({
+        schema: 1,
+        owner: "clawd-on-desk.opencode-family.target.lock",
+        token: "t",
+        pid: process.pid,
+        operation: "register",
+        startedAt: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+        timeoutMs: 1000,
+      })
+    );
     const result = mg.acquireTargetLock(target, { operation: "register", fs });
     assert.strictEqual(result.ok, false);
     assert.strictEqual(result.reason, "locked");
@@ -573,7 +700,10 @@ describe("#1026 target lock", () => {
 describe("#1026 entry ownership classifier", () => {
   const ctx = {
     pluginDirName: "opencode-plugin",
-    expectedCanonicalDir: "/home/u/.clawd/integrations/opencode-family/opencode/homes/h/generations/" + "a".repeat(64) + "/opencode-plugin",
+    expectedCanonicalDir:
+      "/home/u/.clawd/integrations/opencode-family/opencode/homes/h/generations/" +
+      "a".repeat(64) +
+      "/opencode-plugin",
     targetRoot: "/home/u/.clawd/integrations/opencode-family/opencode/homes/h",
     sourcePluginDir: "/app/hooks/opencode-plugin",
     knownRegisteredPaths: new Set(),
@@ -595,37 +725,41 @@ describe("#1026 entry ownership classifier", () => {
   });
 
   it("classifies npm specifiers, foreign basenames and modified copies", () => {
-    const result = ownership.classifyPluginEntries([
-      "@vendor/opencode-plugin",
-      "/opt/other/opencode-plugin",
-      "/app/hooks/opencode-plugin",
-    ], {
-      ...ctx,
-      exists: (p) => p !== "/app/hooks/opencode-plugin",
-    });
+    const result = ownership.classifyPluginEntries(
+      ["@vendor/opencode-plugin", "/opt/other/opencode-plugin", "/app/hooks/opencode-plugin"],
+      {
+        ...ctx,
+        exists: (p) => p !== "/app/hooks/opencode-plugin",
+      }
+    );
     assert.strictEqual(result.entries[0].category, "foreign");
     assert.strictEqual(result.entries[1].category, "foreign");
     assert.strictEqual(result.entries[2].category, "legacy-source-exact");
   });
 
   it("fails closed on a modified Clawd-like copy and never plans an append", () => {
-    const result = ownership.planEffectiveArray(["/opt/copy/opencode-plugin"], {
-      ...ctx,
-      exists: () => true,
-      isClawdLike: () => true,
-    }, { canonicalEntry: ctx.expectedCanonicalDir, configPath: "/c/opencode.json" });
+    const result = ownership.planEffectiveArray(
+      ["/opt/copy/opencode-plugin"],
+      {
+        ...ctx,
+        exists: () => true,
+        isClawdLike: () => true,
+      },
+      { canonicalEntry: ctx.expectedCanonicalDir, configPath: "/c/opencode.json" }
+    );
     assert.strictEqual(result.action, "needs-review");
     assert.strictEqual(result.reason, "clawd-like-modified");
   });
 
   it("converges safe duplicates and keeps one canonical tuple's options", () => {
-    const plan = ownership.planEffectiveArray([
-      [ctx.expectedCanonicalDir, { model: "m" }],
-      ctx.expectedCanonicalDir,
-    ], {
-      ...ctx,
-      inspectExpectedGeneration: () => ({ ok: true }),
-    }, { canonicalEntry: ctx.expectedCanonicalDir, configPath: "/c/opencode.json" });
+    const plan = ownership.planEffectiveArray(
+      [[ctx.expectedCanonicalDir, { model: "m" }], ctx.expectedCanonicalDir],
+      {
+        ...ctx,
+        inspectExpectedGeneration: () => ({ ok: true }),
+      },
+      { canonicalEntry: ctx.expectedCanonicalDir, configPath: "/c/opencode.json" }
+    );
     assert.strictEqual(plan.action, "edit");
     assert.deepStrictEqual(plan.remove, [1]);
     assert.strictEqual(plan.replace.length, 1);
@@ -638,10 +772,14 @@ describe("#1026 entry ownership classifier", () => {
   });
 
   it("refuses conflicting tuple options", () => {
-    const plan = ownership.planEffectiveArray([
-      [ctx.expectedCanonicalDir, { model: "a" }],
-      ["/app/hooks/opencode-plugin", { model: "b" }],
-    ], ctx, { canonicalEntry: ctx.expectedCanonicalDir, configPath: "/c/opencode.json" });
+    const plan = ownership.planEffectiveArray(
+      [
+        [ctx.expectedCanonicalDir, { model: "a" }],
+        ["/app/hooks/opencode-plugin", { model: "b" }],
+      ],
+      ctx,
+      { canonicalEntry: ctx.expectedCanonicalDir, configPath: "/c/opencode.json" }
+    );
     assert.strictEqual(plan.action, "ownership-conflict");
   });
 
@@ -655,10 +793,13 @@ describe("#1026 entry ownership classifier", () => {
   });
 
   it("treats multiple missing basename-like paths as unknown (fail closed)", () => {
-    const result = ownership.classifyPluginEntries(["/old/opencode-plugin", "/older/opencode-plugin"], {
-      ...ctx,
-      exists: () => false,
-    });
+    const result = ownership.classifyPluginEntries(
+      ["/old/opencode-plugin", "/older/opencode-plugin"],
+      {
+        ...ctx,
+        exists: () => false,
+      }
+    );
     assert.ok(result.entries.every((entry) => entry.category === "unknown"));
   });
 });
@@ -677,7 +818,13 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
   it("takes over a dead previous source owner when config is already current", () => {
     const home = makeHome("clawd-r3-takeover-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
     const configBefore = fs.readFileSync(configPath, "utf8");
 
@@ -702,13 +849,25 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
   it("Doctor-equivalent registration also recovers the dead owner", () => {
     const home = makeHome("clawd-r3-doctor-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const owner = JSON.parse(fs.readFileSync(target.ownerPath, "utf8"));
     owner.activeSourceRoot = path.join(home, "dead-src");
     owner.activeSourceMarker = path.join(home, "dead-src", "opencode-plugin", "index.mjs");
     fs.writeFileSync(target.ownerPath, JSON.stringify(owner, null, 2));
 
-    const result = registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home, source: "doctor", automatic: false });
+    const result = registerOpencodePlugin({
+      silent: true,
+      v2Host: "v2",
+      homeDir: home,
+      source: "doctor",
+      automatic: false,
+    });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.ownerUpdated, true);
     const after = JSON.parse(fs.readFileSync(target.ownerPath, "utf8"));
@@ -718,7 +877,13 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
   it("still returns owner-conflict and preserves bytes for a live other source", () => {
     const home = makeHome("clawd-r3-live-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const otherRoot = path.join(home, "other-src");
     const otherMarker = path.join(otherRoot, "opencode-plugin", "index.mjs");
     fs.mkdirSync(path.dirname(otherMarker), { recursive: true });
@@ -738,7 +903,13 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
   it("unregister returns owner-conflict before mutating a live other source", () => {
     const home = makeHome("clawd-r3-live-unregister-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
     const otherRoot = path.join(home, "other-src");
     const otherMarker = path.join(otherRoot, "opencode-plugin", "index.mjs");
@@ -783,7 +954,13 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
   it("race-to-no-op: converges state between preflight and lock and does nothing", () => {
     const home = makeHome("clawd-r3-noop-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const configPath = path.join(home, ".config", "opencode", "opencode.json");
     const configBefore = fs.readFileSync(configPath, "utf8");
     const gensBefore = fs.readdirSync(target.generationsDir).sort();
@@ -815,15 +992,29 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
     assert.strictEqual(result.skipped, true);
     assert.strictEqual(result.ownerUpdated, false);
     assert.deepStrictEqual(result.mutatedPaths, []);
-    assert.strictEqual(fs.readFileSync(target.ownerPath, "utf8"), ownerAfterConverge, "owner bytes untouched by this run");
+    assert.strictEqual(
+      fs.readFileSync(target.ownerPath, "utf8"),
+      ownerAfterConverge,
+      "owner bytes untouched by this run"
+    );
     assert.strictEqual(fs.readFileSync(configPath, "utf8"), configBefore);
-    assert.deepStrictEqual(fs.readdirSync(target.generationsDir).sort(), gensBefore, "no new generation");
+    assert.deepStrictEqual(
+      fs.readdirSync(target.generationsDir).sort(),
+      gensBefore,
+      "no new generation"
+    );
   });
 
   it("surfaces a failed lock release as success-with-warning, not clean success", () => {
     const home = makeHome("clawd-r3-release-");
     registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home });
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     // Make this source dead so the run performs a real owner takeover.
     const owner = JSON.parse(fs.readFileSync(target.ownerPath, "utf8"));
     owner.activeSourceRoot = path.join(home, "dead-src");
@@ -847,10 +1038,18 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
       },
     });
 
-    const result = registerOpencodePlugin({ silent: true, v2Host: "v2", homeDir: home, fs: fakeFs });
+    const result = registerOpencodePlugin({
+      silent: true,
+      v2Host: "v2",
+      homeDir: home,
+      fs: fakeFs,
+    });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.lockReleaseFailed, true);
-    assert.ok(result.warnings.some((w) => w.includes(lockDir)), "warning must name the lock path");
+    assert.ok(
+      result.warnings.some((w) => w.includes(lockDir)),
+      "warning must name the lock path"
+    );
     assert.ok(result.residualPaths.includes(lockDir));
     // The owner takeover still happened.
     const after = JSON.parse(fs.readFileSync(target.ownerPath, "utf8"));
@@ -859,34 +1058,55 @@ describe("#1026 r3 dead-owner takeover / race-to-noop / release reporting", () =
 });
 
 describe("#1026 plugin orphan inert gate", () => {
-  function writeManagedLayout(root, { ownerOverrides = {}, writeOwner = true, agentId = "opencode" } = {}) {
+  function writeManagedLayout(
+    root,
+    { ownerOverrides = {}, writeOwner = true, agentId = "opencode" } = {}
+  ) {
     const crypto = require("crypto");
     const canonicalConfigDir = path.join(root, ".config", "opencode");
     const configHash = crypto.createHash("sha256").update(canonicalConfigDir).digest("hex");
     const bundleHash = "a".repeat(64);
-    const agentHome = path.join(root, ".clawd", "integrations", "opencode-family", agentId, "homes", configHash);
+    const agentHome = path.join(
+      root,
+      ".clawd",
+      "integrations",
+      "opencode-family",
+      agentId,
+      "homes",
+      configHash
+    );
     const genDir = path.join(agentHome, "generations", bundleHash);
     const familyDir = path.join(genDir, "opencode-family-plugin");
     fs.mkdirSync(familyDir, { recursive: true });
     const sourceFamily = path.join(__dirname, "..", "hooks", "opencode-family-plugin");
     fs.copyFileSync(path.join(sourceFamily, "core.mjs"), path.join(familyDir, "core.mjs"));
-    fs.copyFileSync(path.join(sourceFamily, "session-ids.mjs"), path.join(familyDir, "session-ids.mjs"));
+    fs.copyFileSync(
+      path.join(sourceFamily, "session-ids.mjs"),
+      path.join(familyDir, "session-ids.mjs")
+    );
     const marker = path.join(root, "app", "hooks", "opencode-plugin", "index.mjs");
     fs.mkdirSync(path.dirname(marker), { recursive: true });
     fs.writeFileSync(marker, "export default async () => ({});\n");
     if (writeOwner) {
-      fs.writeFileSync(path.join(agentHome, "owner.json"), JSON.stringify({
-        schema: 1,
-        owner: "clawd-on-desk.opencode-family.target",
-        agentId,
-        canonicalConfigDir,
-        configDirHash: configHash,
-        activeSourceRoot: path.dirname(path.dirname(marker)),
-        activeSourceMarker: marker,
-        knownRegisteredPaths: [],
-        updatedAt: "x",
-        ...ownerOverrides,
-      }, null, 2));
+      fs.writeFileSync(
+        path.join(agentHome, "owner.json"),
+        JSON.stringify(
+          {
+            schema: 1,
+            owner: "clawd-on-desk.opencode-family.target",
+            agentId,
+            canonicalConfigDir,
+            configDirHash: configHash,
+            activeSourceRoot: path.dirname(path.dirname(marker)),
+            activeSourceMarker: marker,
+            knownRegisteredPaths: [],
+            updatedAt: "x",
+            ...ownerOverrides,
+          },
+          null,
+          2
+        )
+      );
     }
     return { corePath: path.join(familyDir, "core.mjs"), marker };
   }
@@ -901,16 +1121,29 @@ describe("#1026 plugin orphan inert gate", () => {
     process.env.USERPROFILE = fakeHome;
     try {
       const mod = await import(pathToFileURL(corePath).href);
-      const gate = mod.evaluateManagedLayoutGate(pathToFileURL(corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+      const gate = mod.evaluateManagedLayoutGate(pathToFileURL(corePath).href, {
+        agentId: "opencode",
+        pluginDirName: "opencode-plugin",
+      });
       assert.strictEqual(gate.mode, "inert");
-      const plugin = mod.createOpencodeFamilyPlugin({ agentId: "opencode", hookSource: "opencode-plugin", logFileName: "opencode-plugin.log", sessionIdPrefix: "opencode:" });
+      const plugin = mod.createOpencodeFamilyPlugin({
+        agentId: "opencode",
+        hookSource: "opencode-plugin",
+        logFileName: "opencode-plugin.log",
+        sessionIdPrefix: "opencode:",
+      });
       const handler = await plugin({});
       assert.strictEqual(typeof handler.event, "function");
       // resetDebugLog() would have created the debug log; inert must not.
-      assert.strictEqual(fs.existsSync(path.join(fakeHome, ".clawd", "opencode-plugin.log")), false);
+      assert.strictEqual(
+        fs.existsSync(path.join(fakeHome, ".clawd", "opencode-plugin.log")),
+        false
+      );
     } finally {
-      if (prevHome !== undefined) process.env.HOME = prevHome; else delete process.env.HOME;
-      if (prevProfile !== undefined) process.env.USERPROFILE = prevProfile; else delete process.env.USERPROFILE;
+      if (prevHome !== undefined) process.env.HOME = prevHome;
+      else delete process.env.HOME;
+      if (prevProfile !== undefined) process.env.USERPROFILE = prevProfile;
+      else delete process.env.USERPROFILE;
     }
   });
 
@@ -919,27 +1152,41 @@ describe("#1026 plugin orphan inert gate", () => {
     const mod = await import(pathToFileURL(core).href);
 
     const foreign = tmp("clawd-inert-foreign-");
-    const foreignLayout = writeManagedLayout(foreign, { ownerOverrides: { owner: "someone-else" } });
+    const foreignLayout = writeManagedLayout(foreign, {
+      ownerOverrides: { owner: "someone-else" },
+    });
     assert.strictEqual(
-      mod.evaluateManagedLayoutGate(pathToFileURL(foreignLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" }).mode,
+      mod.evaluateManagedLayoutGate(pathToFileURL(foreignLayout.corePath).href, {
+        agentId: "opencode",
+        pluginDirName: "opencode-plugin",
+      }).mode,
       "inert"
     );
 
     const mismatch = tmp("clawd-inert-agent-");
     const mismatchLayout = writeManagedLayout(mismatch, { agentId: "mimocode" });
     assert.strictEqual(
-      mod.evaluateManagedLayoutGate(pathToFileURL(mismatchLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" }).mode,
+      mod.evaluateManagedLayoutGate(pathToFileURL(mismatchLayout.corePath).href, {
+        agentId: "opencode",
+        pluginDirName: "opencode-plugin",
+      }).mode,
       "inert"
     );
 
     const deadMarker = tmp("clawd-inert-marker-");
     const deadLayout = writeManagedLayout(deadMarker);
     assert.strictEqual(
-      mod.evaluateManagedLayoutGate(pathToFileURL(deadLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" }).mode,
+      mod.evaluateManagedLayoutGate(pathToFileURL(deadLayout.corePath).href, {
+        agentId: "opencode",
+        pluginDirName: "opencode-plugin",
+      }).mode,
       "managed-live"
     );
     fs.rmSync(deadLayout.marker);
-    const after = mod.evaluateManagedLayoutGate(pathToFileURL(deadLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+    const after = mod.evaluateManagedLayoutGate(pathToFileURL(deadLayout.corePath).href, {
+      agentId: "opencode",
+      pluginDirName: "opencode-plugin",
+    });
     assert.strictEqual(after.mode, "inert");
     assert.strictEqual(after.reason, "source-marker-missing");
   });
@@ -947,7 +1194,10 @@ describe("#1026 plugin orphan inert gate", () => {
   it("source-direct layouts are never treated as inert", async () => {
     const sourceCore = path.join(__dirname, "..", "hooks", "opencode-family-plugin", "core.mjs");
     const mod = await import(pathToFileURL(sourceCore).href);
-    const result = mod.evaluateManagedLayoutGate(pathToFileURL(sourceCore).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+    const result = mod.evaluateManagedLayoutGate(pathToFileURL(sourceCore).href, {
+      agentId: "opencode",
+      pluginDirName: "opencode-plugin",
+    });
     assert.strictEqual(result.mode, "source-direct");
   });
 
@@ -958,59 +1208,106 @@ describe("#1026 plugin orphan inert gate", () => {
     // Wrong plugin directory under the same root.
     const wrongPlugin = tmp("clawd-inert-plugin-");
     const wrongLayout = writeManagedLayout(wrongPlugin);
-    const wrongOwnerPath = path.join(path.dirname(path.dirname(path.dirname(path.dirname(wrongLayout.corePath)))), "owner.json");
+    const wrongOwnerPath = path.join(
+      path.dirname(path.dirname(path.dirname(path.dirname(wrongLayout.corePath)))),
+      "owner.json"
+    );
     const wrongOwner = JSON.parse(fs.readFileSync(wrongOwnerPath, "utf8"));
-    wrongOwner.activeSourceMarker = path.join(path.dirname(wrongOwner.activeSourceRoot), "mimocode-plugin", "index.mjs");
+    wrongOwner.activeSourceMarker = path.join(
+      path.dirname(wrongOwner.activeSourceRoot),
+      "mimocode-plugin",
+      "index.mjs"
+    );
     fs.writeFileSync(wrongOwnerPath, JSON.stringify(wrongOwner, null, 2));
-    const wrongGate = mod.evaluateManagedLayoutGate(pathToFileURL(wrongLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+    const wrongGate = mod.evaluateManagedLayoutGate(pathToFileURL(wrongLayout.corePath).href, {
+      agentId: "opencode",
+      pluginDirName: "opencode-plugin",
+    });
     assert.strictEqual(wrongGate.mode, "inert");
     assert.strictEqual(wrongGate.reason, "source-marker-plugin-dir");
 
     // Root/marker mismatch.
     const wrongRoot = tmp("clawd-inert-root-");
     const rootLayout = writeManagedLayout(wrongRoot);
-    const rootOwnerPath = path.join(path.dirname(path.dirname(path.dirname(path.dirname(rootLayout.corePath)))), "owner.json");
+    const rootOwnerPath = path.join(
+      path.dirname(path.dirname(path.dirname(path.dirname(rootLayout.corePath)))),
+      "owner.json"
+    );
     const rootOwner = JSON.parse(fs.readFileSync(rootOwnerPath, "utf8"));
     rootOwner.activeSourceRoot = path.join(wrongRoot, "elsewhere");
     fs.writeFileSync(rootOwnerPath, JSON.stringify(rootOwner, null, 2));
-    const rootGate = mod.evaluateManagedLayoutGate(pathToFileURL(rootLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+    const rootGate = mod.evaluateManagedLayoutGate(pathToFileURL(rootLayout.corePath).href, {
+      agentId: "opencode",
+      pluginDirName: "opencode-plugin",
+    });
     assert.strictEqual(rootGate.mode, "inert");
     assert.strictEqual(rootGate.reason, "source-marker-root-mismatch");
 
     // No active source root at all.
     const released = tmp("clawd-inert-released-");
-    const releasedLayout = writeManagedLayout(released, { ownerOverrides: { activeSourceRoot: null, activeSourceMarker: null } });
-    const releasedGate = mod.evaluateManagedLayoutGate(pathToFileURL(releasedLayout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+    const releasedLayout = writeManagedLayout(released, {
+      ownerOverrides: { activeSourceRoot: null, activeSourceMarker: null },
+    });
+    const releasedGate = mod.evaluateManagedLayoutGate(
+      pathToFileURL(releasedLayout.corePath).href,
+      { agentId: "opencode", pluginDirName: "opencode-plugin" }
+    );
     assert.strictEqual(releasedGate.mode, "inert");
   });
 
   it("goes inert on malformed owner records (missing dir, bad hash, oversized history)", async () => {
     const core = path.join(__dirname, "..", "hooks", "opencode-family-plugin", "core.mjs");
     const mod = await import(pathToFileURL(core).href);
-    const gate = (layout) => mod.evaluateManagedLayoutGate(pathToFileURL(layout.corePath).href, {
-      agentId: "opencode",
-      pluginDirName: "opencode-plugin",
-    }).mode;
+    const gate = (layout) =>
+      mod.evaluateManagedLayoutGate(pathToFileURL(layout.corePath).href, {
+        agentId: "opencode",
+        pluginDirName: "opencode-plugin",
+      }).mode;
 
     const missingDir = tmp("clawd-inert-nodir-");
-    assert.strictEqual(gate(writeManagedLayout(missingDir, {
-      ownerOverrides: { canonicalConfigDir: undefined },
-    })), "inert");
+    assert.strictEqual(
+      gate(
+        writeManagedLayout(missingDir, {
+          ownerOverrides: { canonicalConfigDir: undefined },
+        })
+      ),
+      "inert"
+    );
 
     const badHash = tmp("clawd-inert-badhash-");
-    assert.strictEqual(gate(writeManagedLayout(badHash, {
-      ownerOverrides: { canonicalConfigDir: "/some/other/dir" },
-    })), "inert");
+    assert.strictEqual(
+      gate(
+        writeManagedLayout(badHash, {
+          ownerOverrides: { canonicalConfigDir: "/some/other/dir" },
+        })
+      ),
+      "inert"
+    );
 
     const overCap = tmp("clawd-inert-overcap-");
-    assert.strictEqual(gate(writeManagedLayout(overCap, {
-      ownerOverrides: { knownRegisteredPaths: Array.from({ length: 17 }, (_, i) => `/managed/${i}/opencode-plugin`) },
-    })), "inert");
+    assert.strictEqual(
+      gate(
+        writeManagedLayout(overCap, {
+          ownerOverrides: {
+            knownRegisteredPaths: Array.from(
+              { length: 17 },
+              (_, i) => `/managed/${i}/opencode-plugin`
+            ),
+          },
+        })
+      ),
+      "inert"
+    );
 
     const relative = tmp("clawd-inert-relpath-");
-    assert.strictEqual(gate(writeManagedLayout(relative, {
-      ownerOverrides: { knownRegisteredPaths: ["relative/opencode-plugin"] },
-    })), "inert");
+    assert.strictEqual(
+      gate(
+        writeManagedLayout(relative, {
+          ownerOverrides: { knownRegisteredPaths: ["relative/opencode-plugin"] },
+        })
+      ),
+      "inert"
+    );
   });
 
   it("goes inert when the active source marker is a directory (#1026 r1)", async () => {
@@ -1020,7 +1317,10 @@ describe("#1026 plugin orphan inert gate", () => {
     fs.mkdirSync(layout.marker, { recursive: true });
     const core = path.join(__dirname, "..", "hooks", "opencode-family-plugin", "core.mjs");
     const mod = await import(pathToFileURL(core).href);
-    const gate = mod.evaluateManagedLayoutGate(pathToFileURL(layout.corePath).href, { agentId: "opencode", pluginDirName: "opencode-plugin" });
+    const gate = mod.evaluateManagedLayoutGate(pathToFileURL(layout.corePath).href, {
+      agentId: "opencode",
+      pluginDirName: "opencode-plugin",
+    });
     assert.strictEqual(gate.mode, "inert");
     assert.strictEqual(gate.reason, "source-marker-not-a-file");
   });
@@ -1058,7 +1358,10 @@ describe("#1026 r1 tuple migration (OpenCode 1.18.31 contract)", () => {
   it("converges duplicate tuples with identical options to one canonical entry", () => {
     const legacy = resolveSourcePluginDir().replace(/\\/g, "/");
     const options = { model: "m" };
-    const configPath = configWith([[legacy, options], [legacy, options]]);
+    const configPath = configWith([
+      [legacy, options],
+      [legacy, options],
+    ]);
     const canonical = "/managed/opencode-plugin";
 
     const result = registerOpencodePlugin({ silent: true, configPath, pluginDir: canonical });
@@ -1069,10 +1372,17 @@ describe("#1026 r1 tuple migration (OpenCode 1.18.31 contract)", () => {
 
   it("refuses conflicting tuple options with zero config mutation", () => {
     const legacy = resolveSourcePluginDir().replace(/\\/g, "/");
-    const configPath = configWith([[legacy, { model: "a" }], [legacy, { model: "b" }]]);
+    const configPath = configWith([
+      [legacy, { model: "a" }],
+      [legacy, { model: "b" }],
+    ]);
     const before = fs.readFileSync(configPath, "utf8");
 
-    const result = registerOpencodePlugin({ silent: true, configPath, pluginDir: "/managed/opencode-plugin" });
+    const result = registerOpencodePlugin({
+      silent: true,
+      configPath,
+      pluginDir: "/managed/opencode-plugin",
+    });
     assert.strictEqual(result.status, "error");
     assert.match(result.reason, /tuple-options-conflict|ownership-conflict/);
     assert.strictEqual(fs.readFileSync(configPath, "utf8"), before);
@@ -1083,11 +1393,18 @@ describe("#1026 r1 tuple migration (OpenCode 1.18.31 contract)", () => {
     const configPath = configWith([[legacy, "/not-an-object"]]);
     const before = fs.readFileSync(configPath, "utf8");
 
-    const result = registerOpencodePlugin({ silent: true, configPath, pluginDir: "/managed/opencode-plugin" });
+    const result = registerOpencodePlugin({
+      silent: true,
+      configPath,
+      pluginDir: "/managed/opencode-plugin",
+    });
     assert.strictEqual(result.status, "ok", JSON.stringify(result));
     const written = JSON.parse(fs.readFileSync(configPath, "utf8"));
     // The malformed entry is left byte-preserved and canonical is appended.
-    assert.deepStrictEqual(written.plugin, [[legacy, "/not-an-object"], "/managed/opencode-plugin"]);
+    assert.deepStrictEqual(written.plugin, [
+      [legacy, "/not-an-object"],
+      "/managed/opencode-plugin",
+    ]);
     assert.notStrictEqual(fs.readFileSync(configPath, "utf8"), before);
   });
 });
@@ -1110,7 +1427,10 @@ describe("#1026 r1 uninstall must never report a remaining active entry removed"
   function makeModifiedCopy(root) {
     const copy = path.join(root, "workaround", "opencode-plugin");
     fs.mkdirSync(copy, { recursive: true });
-    fs.writeFileSync(path.join(copy, "index.mjs"), 'import { createOpencodeFamilyPlugin } from "../opencode-family-plugin/core.mjs";\nexport default createOpencodeFamilyPlugin({});\n');
+    fs.writeFileSync(
+      path.join(copy, "index.mjs"),
+      'import { createOpencodeFamilyPlugin } from "../opencode-family-plugin/core.mjs";\nexport default createOpencodeFamilyPlugin({});\n'
+    );
     fs.mkdirSync(path.join(root, "workaround", "opencode-family-plugin"), { recursive: true });
     fs.writeFileSync(path.join(root, "workaround", "opencode-family-plugin", "core.mjs"), "");
     return copy.replace(/\\/g, "/");
@@ -1136,7 +1456,10 @@ describe("#1026 r1 uninstall must never report a remaining active entry removed"
     const result = unregisterOpencodePlugin({ silent: true, homeDir: home });
     assert.strictEqual(result.status, "error");
     assert.strictEqual(result.registrationRemoved, false);
-    assert.deepStrictEqual(JSON.parse(fs.readFileSync(configPath, "utf8")).plugin, ["/a/opencode-plugin", "/b/opencode-plugin"]);
+    assert.deepStrictEqual(JSON.parse(fs.readFileSync(configPath, "utf8")).plugin, [
+      "/a/opencode-plugin",
+      "/b/opencode-plugin",
+    ]);
   });
 
   it("returns error for a managed-corrupt entry that stays active", () => {
@@ -1146,12 +1469,22 @@ describe("#1026 r1 uninstall must never report a remaining active entry removed"
     // this in the opposite order accidentally builds the corrupt fixture under
     // a different configDirHash and tests an unrelated absent target.
     const configPath = homeConfig(home, []);
-    const target = mg.resolveManagedTarget({ cfg: OPENCODE_CFG, agentId: "opencode", homeDir: home, fs, platform: process.platform });
+    const target = mg.resolveManagedTarget({
+      cfg: OPENCODE_CFG,
+      agentId: "opencode",
+      homeDir: home,
+      fs,
+      platform: process.platform,
+    });
     const genDir = path.join(target.generationsDir, "a".repeat(64));
     const pluginDir = path.join(genDir, "opencode-plugin");
     fs.mkdirSync(pluginDir, { recursive: true });
     fs.writeFileSync(path.join(genDir, "manifest.json"), "{ broken");
-    fs.writeFileSync(configPath, JSON.stringify({ plugin: [pluginDir.replace(/\\/g, "/")] }), "utf8");
+    fs.writeFileSync(
+      configPath,
+      JSON.stringify({ plugin: [pluginDir.replace(/\\/g, "/")] }),
+      "utf8"
+    );
 
     const result = unregisterOpencodePlugin({ silent: true, homeDir: home });
     assert.strictEqual(result.status, "error");

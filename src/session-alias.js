@@ -43,22 +43,19 @@ function normalizeSessionScope(agentId, sessionId, options = {}) {
 function sessionAliasKey(host, agentId, sessionId, options = {}) {
   const normalizedSessionId = normalizeSessionId(sessionId);
   if (!normalizedSessionId) return null;
-  const profileId = options && typeof options.profileId === "string"
-    ? options.profileId.trim()
-    : "";
-  const codexProfileId = options && typeof options.codexProfileId === "string"
-    ? options.codexProfileId.trim()
-    : "";
-  const parts = [
-    normalizeSessionHost(host),
-    normalizeSessionAgent(agentId),
-    normalizedSessionId,
-  ];
+  const profileId =
+    options && typeof options.profileId === "string" ? options.profileId.trim() : "";
+  const codexProfileId =
+    options && typeof options.codexProfileId === "string" ? options.codexProfileId.trim() : "";
+  const parts = [normalizeSessionHost(host), normalizeSessionAgent(agentId), normalizedSessionId];
   if (profileId && profileId !== "local") {
     parts.unshift(`profile:${encodeURIComponent(profileId)}`);
   }
-  if (normalizeSessionAgent(agentId) === "codex"
-    && codexProfileId && codexProfileId !== "default") {
+  if (
+    normalizeSessionAgent(agentId) === "codex" &&
+    codexProfileId &&
+    codexProfileId !== "default"
+  ) {
     parts.unshift(`codex-profile:${encodeURIComponent(codexProfileId)}`);
   }
   const scope = normalizeSessionScope(agentId, normalizedSessionId, options);
@@ -69,6 +66,7 @@ function sessionAliasKey(host, agentId, sessionId, options = {}) {
 function sanitizeSessionAlias(value) {
   if (typeof value !== "string") return null;
   const cleaned = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim();

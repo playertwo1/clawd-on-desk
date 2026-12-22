@@ -24,22 +24,24 @@ describe("Claude hook recovery lease ordering", () => {
     home = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-hook-recovery-"));
     hookHarness = createSpawnedHookHarness({ home });
     recoveryDir = path.join(home, ".clawd", "session-recovery-v1");
-    updateRecoveryLeaseFromStateBody({
-      agent_id: "claude-code",
-      session_id: "offline-session",
-      event: "SessionStart",
-      state: "idle",
-      agent_pid: process.pid,
-      source_pid: process.pid,
-      cwd: "C:/work/project",
-    }, {
-      recoveryDir,
-      eventAt: 1000,
-      platform: "win32",
-      getProcessStartIdentities: (pids) => new Map(
-        pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`]),
-      ),
-    });
+    updateRecoveryLeaseFromStateBody(
+      {
+        agent_id: "claude-code",
+        session_id: "offline-session",
+        event: "SessionStart",
+        state: "idle",
+        agent_pid: process.pid,
+        source_pid: process.pid,
+        cwd: "C:/work/project",
+      },
+      {
+        recoveryDir,
+        eventAt: 1000,
+        platform: "win32",
+        getProcessStartIdentities: (pids) =>
+          new Map(pids.filter(Boolean).map((pid) => [pid, `win32:test-${pid}`])),
+      }
+    );
   });
 
   afterEach(() => fs.rmSync(home, { recursive: true, force: true }));
@@ -58,7 +60,9 @@ describe("Claude hook recovery lease ordering", () => {
     assert.strictEqual(result.status, 0, result.stderr);
     assert.strictEqual(result.stdout, "");
     assert.strictEqual(result.stderr, "");
-    const lease = readLeaseFile(getLeaseFilePath("claude-code", "offline-session", { recoveryDir }));
+    const lease = readLeaseFile(
+      getLeaseFilePath("claude-code", "offline-session", { recoveryDir })
+    );
     assert.strictEqual(lease.active, true);
     assert.strictEqual(lease.state, "working");
   });
@@ -69,7 +73,9 @@ describe("Claude hook recovery lease ordering", () => {
     assert.strictEqual(result.status, 0, result.stderr);
     assert.strictEqual(result.stdout, "");
     assert.strictEqual(result.stderr, "");
-    const lease = readLeaseFile(getLeaseFilePath("claude-code", "offline-session", { recoveryDir }));
+    const lease = readLeaseFile(
+      getLeaseFilePath("claude-code", "offline-session", { recoveryDir })
+    );
     assert.strictEqual(lease.active, false);
     assert.strictEqual(lease.state, null);
   });
@@ -83,8 +89,10 @@ describe("Claude hook recovery lease ordering", () => {
     });
     const beforeLease = fs.readFileSync(leaseFile, "utf8");
     const beforeHistory = fs.readFileSync(historyFile, "utf8");
-    const result = run("PostToolBatch", { prompt_id: "prompt-1",
-      tool_calls: [{ tool_use_id: "tool-1", tool_response: "private response" }] });
+    const result = run("PostToolBatch", {
+      prompt_id: "prompt-1",
+      tool_calls: [{ tool_use_id: "tool-1", tool_response: "private response" }],
+    });
     assert.equal(result.status, 0, result.stderr);
     assert.equal(result.stdout, "");
     assert.equal(fs.readFileSync(leaseFile, "utf8"), beforeLease);
@@ -101,7 +109,9 @@ describe("Claude hook recovery lease ordering", () => {
     assert.ok(endedAt);
     const result = run("SubagentStop");
     assert.strictEqual(result.status, 0, result.stderr);
-    const lease = readLeaseFile(getLeaseFilePath("claude-code", "offline-session", { recoveryDir }));
+    const lease = readLeaseFile(
+      getLeaseFilePath("claude-code", "offline-session", { recoveryDir })
+    );
     assert.strictEqual(lease.active, false);
     assert.strictEqual(lease.state, null);
     assert.strictEqual(readHistoryFile(historyFile).endedAt, endedAt);

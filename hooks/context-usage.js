@@ -2,7 +2,8 @@
 
 const DEFAULT_CLAUDE_CONTEXT_LIMIT = 200000;
 const CLAUDE_1M_CONTEXT_LIMIT = 1000000;
-const CLAUDE_PLATFORM_MODEL_SUFFIX = "(?:-\\d{8}(?:-v\\d+(?::\\d+)?)?|(?:-v\\d+)?@\\d{8}|-v\\d+(?::\\d+)?)?";
+const CLAUDE_PLATFORM_MODEL_SUFFIX =
+  "(?:-\\d{8}(?:-v\\d+(?::\\d+)?)?|(?:-v\\d+)?@\\d{8}|-v\\d+(?::\\d+)?)?";
 
 // Anthropic ships the 1M-token context window as the model default (no beta
 // header) for these families; transcripts never carry an explicit "[1m]"
@@ -10,11 +11,19 @@ const CLAUDE_PLATFORM_MODEL_SUFFIX = "(?:-\\d{8}(?:-v\\d+(?::\\d+)?)?|(?:-v\\d+)
 // Source: https://platform.claude.com/docs/en/build-with-claude/context-windows
 // ("Context window sizes by model") — update this list as new models ship.
 const CLAUDE_1M_CONTEXT_MODEL_TOKENS = [
-  "opus-4-6", "opus-4-7", "opus-4-8", "opus-5",
-  "sonnet-4-6", "sonnet-5",
-  "fable-5", "mythos-5", "mythos-preview",
+  "opus-4-6",
+  "opus-4-7",
+  "opus-4-8",
+  "opus-5",
+  "sonnet-4-6",
+  "sonnet-5",
+  "fable-5",
+  "mythos-5",
+  "mythos-preview",
 ];
-const CLAUDE_1M_CONTEXT_MODEL_BASES = CLAUDE_1M_CONTEXT_MODEL_TOKENS.map((token) => `claude-${token}`);
+const CLAUDE_1M_CONTEXT_MODEL_BASES = CLAUDE_1M_CONTEXT_MODEL_TOKENS.map(
+  (token) => `claude-${token}`
+);
 const CLAUDE_1M_CONTEXT_MODEL_RE = new RegExp(
   `(?:^|[^a-z0-9])(?:${CLAUDE_1M_CONTEXT_MODEL_BASES.join("|")})${CLAUDE_PLATFORM_MODEL_SUFFIX}$`,
   "i"
@@ -62,13 +71,18 @@ function normalizeUsageNumber(value) {
 function resolveClaudeContextLimit(model) {
   const raw = typeof model === "string" ? model.trim().toLowerCase() : "";
   if (!raw) return null;
-  if (CLAUDE_1M_CONTEXT_MARKER_RE.test(raw) || CLAUDE_1M_CONTEXT_MODEL_RE.test(raw)) return CLAUDE_1M_CONTEXT_LIMIT;
+  if (CLAUDE_1M_CONTEXT_MARKER_RE.test(raw) || CLAUDE_1M_CONTEXT_MODEL_RE.test(raw))
+    return CLAUDE_1M_CONTEXT_LIMIT;
   if (CLAUDE_200K_CONTEXT_MODEL_RE.test(raw)) return DEFAULT_CLAUDE_CONTEXT_LIMIT;
   return null;
 }
 
 function readStatuslineUsageComponent(usage, key) {
-  if (!Object.prototype.hasOwnProperty.call(usage, key) || usage[key] === null || usage[key] === undefined) {
+  if (
+    !Object.prototype.hasOwnProperty.call(usage, key) ||
+    usage[key] === null ||
+    usage[key] === undefined
+  ) {
     return 0;
   }
   const value = usage[key];
@@ -77,7 +91,8 @@ function readStatuslineUsageComponent(usage, key) {
 
 function extractClaudeStatuslineContextUsage(payload) {
   const contextWindow = payload && payload.context_window;
-  if (!contextWindow || typeof contextWindow !== "object" || Array.isArray(contextWindow)) return null;
+  if (!contextWindow || typeof contextWindow !== "object" || Array.isArray(contextWindow))
+    return null;
   const currentUsage = contextWindow.current_usage;
   if (!currentUsage || typeof currentUsage !== "object" || Array.isArray(currentUsage)) return null;
 
@@ -91,31 +106,34 @@ function extractClaudeStatuslineContextUsage(payload) {
   const limit = contextWindow.context_window_size;
   if (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0) return null;
   const reportedPercent = contextWindow.used_percentage;
-  const percent = typeof reportedPercent === "number" && Number.isFinite(reportedPercent)
-    ? Math.max(0, Math.min(100, Math.round(reportedPercent)))
-    : Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
+  const percent =
+    typeof reportedPercent === "number" && Number.isFinite(reportedPercent)
+      ? Math.max(0, Math.min(100, Math.round(reportedPercent)))
+      : Math.max(0, Math.min(100, Math.round((used / limit) * 100)));
   return { used, limit, percent, source: "claude" };
 }
 
 function computeClaudeUsageFromEntry(entry) {
-  const message = entry && entry.message && typeof entry.message === "object"
-    ? entry.message
-    : null;
-  const usage = message && message.usage && typeof message.usage === "object"
-    ? message.usage
-    : (entry && entry.usage && typeof entry.usage === "object" ? entry.usage : null);
+  const message =
+    entry && entry.message && typeof entry.message === "object" ? entry.message : null;
+  const usage =
+    message && message.usage && typeof message.usage === "object"
+      ? message.usage
+      : entry && entry.usage && typeof entry.usage === "object"
+        ? entry.usage
+        : null;
   if (!usage) return null;
 
   const used =
-    normalizeUsageNumber(usage.input_tokens)
-    + normalizeUsageNumber(usage.cache_read_input_tokens)
-    + normalizeUsageNumber(usage.cache_creation_input_tokens);
+    normalizeUsageNumber(usage.input_tokens) +
+    normalizeUsageNumber(usage.cache_read_input_tokens) +
+    normalizeUsageNumber(usage.cache_creation_input_tokens);
   if (!Number.isFinite(used) || used <= 0) return null;
 
   const model =
-    (message && typeof message.model === "string" && message.model)
-    || (typeof entry.model === "string" && entry.model)
-    || "";
+    (message && typeof message.model === "string" && message.model) ||
+    (typeof entry.model === "string" && entry.model) ||
+    "";
   const limit = resolveClaudeContextLimit(model);
   const out = { used, source: "claude" };
   if (limit) {
@@ -138,10 +156,12 @@ function entryMatchesSession(entry, sessionId) {
 
 function entryLooksSubagent(entry) {
   if (!entry || typeof entry !== "object") return false;
-  return entry.isSidechain === true
-    || entry.isSubagent === true
-    || entry.is_subagent === true
-    || entry.subagent === true;
+  return (
+    entry.isSidechain === true ||
+    entry.isSubagent === true ||
+    entry.is_subagent === true ||
+    entry.subagent === true
+  );
 }
 
 function extractClaudeContextUsageFromEntries(entries, sessionId) {

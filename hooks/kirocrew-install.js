@@ -38,12 +38,7 @@ const MARKER = "kirocrew-hook.js";
 // 1), a stale node path (127), or a governance policy that disables
 // script_hooks (returns 2) would all deny tool calls. The remaining four
 // events only warn on failure and are sufficient to drive the pet.
-const KIROCREW_HOOK_EVENTS = [
-  "AgentSpawn",
-  "UserPromptSubmit",
-  "PostToolUse",
-  "Stop",
-];
+const KIROCREW_HOOK_EVENTS = ["AgentSpawn", "UserPromptSubmit", "PostToolUse", "Stop"];
 
 const HOOK_TIMEOUT_SECONDS = 5; // generous for a localhost POST; well under the 300s cap
 
@@ -160,8 +155,14 @@ function acquireStoreLocks(hooksPath, options = {}) {
   }
   return {
     release() {
-      try { releaseHooks(); } finally {
-        try { releaseHome(); } finally { releaseGateway(); }
+      try {
+        releaseHooks();
+      } finally {
+        try {
+          releaseHome();
+        } finally {
+          releaseGateway();
+        }
       }
     },
   };
@@ -196,27 +197,41 @@ function registerKiroCrewHooks(options = {}) {
   const crewDir = path.dirname(hooksPath);
   if (!fs.existsSync(crewDir)) {
     return {
-      status: "skipped", reason: "kirocrew-not-installed",
+      status: "skipped",
+      reason: "kirocrew-not-installed",
       message: "KiroCrew home was not found; skipped hook registration",
-      added: 0, updated: 0, skipped: 0, hooksPath, gatewayRunning: false,
+      added: 0,
+      updated: 0,
+      skipped: 0,
+      hooksPath,
+      gatewayRunning: false,
     };
   }
 
-  const resolvedNodeBin =
-    options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
+  const resolvedNodeBin = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
   if (typeof resolvedNodeBin !== "string" || !resolvedNodeBin.trim()) {
     return {
-      status: "error", reason: "node-not-found",
+      status: "error",
+      reason: "node-not-found",
       message: "Could not find a Node.js executable for KiroCrew hooks",
-      added: 0, updated: 0, skipped: 0, hooksPath, gatewayRunning: false,
+      added: 0,
+      updated: 0,
+      skipped: 0,
+      hooksPath,
+      gatewayRunning: false,
     };
   }
   const desiredCommand = formatHookCommand(resolvedNodeBin, getHookScriptPath(), options.platform);
   if (!isOwnedKiroCrewCommand(desiredCommand)) {
     return {
-      status: "error", reason: "unsupported-hook-command",
+      status: "error",
+      reason: "unsupported-hook-command",
       message: "The Node.js or hook path cannot be represented as a safe KiroCrew command",
-      added: 0, updated: 0, skipped: 0, hooksPath, gatewayRunning: false,
+      added: 0,
+      updated: 0,
+      skipped: 0,
+      hooksPath,
+      gatewayRunning: false,
     };
   }
 
@@ -229,11 +244,17 @@ function registerKiroCrewHooks(options = {}) {
     locks = acquireStoreLocks(hooksPath, options);
     if (locks.blocked) {
       return {
-        status: "error", reason: locks.blocked, blocked: locks.blocked,
-        message: locks.blocked === "gateway-running"
-          ? "The KiroCrew gateway is active or holds its lock; stop it before installing hooks"
-          : "KiroCrew hooks.json is being changed by another process; retry the install",
-        added: 0, updated: 0, skipped: 0, hooksPath,
+        status: "error",
+        reason: locks.blocked,
+        blocked: locks.blocked,
+        message:
+          locks.blocked === "gateway-running"
+            ? "The KiroCrew gateway is active or holds its lock; stop it before installing hooks"
+            : "KiroCrew hooks.json is being changed by another process; retry the install",
+        added: 0,
+        updated: 0,
+        skipped: 0,
+        hooksPath,
         gatewayRunning: locks.blocked === "gateway-running",
       };
     }
@@ -243,20 +264,31 @@ function registerKiroCrewHooks(options = {}) {
     const store = readHooksStore(hooksPath);
     store.hooks = Array.isArray(store.hooks) ? store.hooks : [];
     const before = store.hooks.length;
-    store.hooks = store.hooks.filter((hook) => !(
-      hook && typeof hook === "object" && hook.event === "PreToolUse"
-      && isOwnedKiroCrewCommand(hook.command)
-    ));
+    store.hooks = store.hooks.filter(
+      (hook) =>
+        !(
+          hook &&
+          typeof hook === "object" &&
+          hook.event === "PreToolUse" &&
+          isOwnedKiroCrewCommand(hook.command)
+        )
+    );
     removedObsolete = before - store.hooks.length;
 
     for (const event of KIROCREW_HOOK_EVENTS) {
-      const existing = store.hooks.find((hook) => (
-        hook && typeof hook === "object" && hook.event === event
-        && isOwnedKiroCrewCommand(hook.command)
-      ));
+      const existing = store.hooks.find(
+        (hook) =>
+          hook &&
+          typeof hook === "object" &&
+          hook.event === event &&
+          isOwnedKiroCrewCommand(hook.command)
+      );
       if (existing) {
         let changed = false;
-        if (existing.command !== desiredCommand) { existing.command = desiredCommand; changed = true; }
+        if (existing.command !== desiredCommand) {
+          existing.command = desiredCommand;
+          changed = true;
+        }
         if (existing.enabled === false && options.preserveDisabled !== true) {
           existing.enabled = true;
           changed = true;
@@ -270,7 +302,9 @@ function registerKiroCrewHooks(options = {}) {
     }
 
     if (added > 0 || updated > 0 || removedObsolete > 0) {
-      writeKiroCrewStoreAtomic(hooksPath, store, { platform: options.platform || process.platform });
+      writeKiroCrewStoreAtomic(hooksPath, store, {
+        platform: options.platform || process.platform,
+      });
     } else if (fs.existsSync(hooksPath)) {
       const platform = options.platform || process.platform;
       if (platform === "win32") {
@@ -281,9 +315,14 @@ function registerKiroCrewHooks(options = {}) {
     }
   } catch (err) {
     return {
-      status: "error", reason: "store-write-failed",
+      status: "error",
+      reason: "store-write-failed",
       message: err && err.message ? err.message : "Failed to update KiroCrew hooks.json",
-      added: 0, updated: 0, skipped, hooksPath, gatewayRunning: false,
+      added: 0,
+      updated: 0,
+      skipped,
+      hooksPath,
+      gatewayRunning: false,
     };
   } finally {
     if (locks && typeof locks.release === "function") locks.release();
@@ -303,7 +342,15 @@ function registerKiroCrewHooks(options = {}) {
     }
   }
 
-  return { status: "ok", added, updated, skipped, removedObsolete, hooksPath, gatewayRunning: false };
+  return {
+    status: "ok",
+    added,
+    updated,
+    skipped,
+    removedObsolete,
+    hooksPath,
+    gatewayRunning: false,
+  };
 }
 
 /**
@@ -319,7 +366,14 @@ function unregisterKiroCrewHooks(options = {}) {
     if (!options.silent) {
       console.log("Clawd: KiroCrew home not found — nothing to remove");
     }
-    return { status: "ok", removed: 0, changed: false, registrationRemoved: true, hooksPath, gatewayRunning: false };
+    return {
+      status: "ok",
+      removed: 0,
+      changed: false,
+      registrationRemoved: true,
+      hooksPath,
+      gatewayRunning: false,
+    };
   }
   let removed = 0;
   let changed = false;
@@ -328,29 +382,48 @@ function unregisterKiroCrewHooks(options = {}) {
     locks = acquireStoreLocks(hooksPath, options);
     if (locks.blocked) {
       return {
-        status: "error", reason: locks.blocked, blocked: locks.blocked,
-        message: locks.blocked === "gateway-running"
-          ? "The KiroCrew gateway is active or holds its lock; stop it before uninstalling hooks"
-          : "KiroCrew hooks.json is being changed by another process; retry the uninstall",
-        removed: 0, changed: false, registrationRemoved: false, hooksPath,
+        status: "error",
+        reason: locks.blocked,
+        blocked: locks.blocked,
+        message:
+          locks.blocked === "gateway-running"
+            ? "The KiroCrew gateway is active or holds its lock; stop it before uninstalling hooks"
+            : "KiroCrew hooks.json is being changed by another process; retry the uninstall",
+        removed: 0,
+        changed: false,
+        registrationRemoved: false,
+        hooksPath,
         gatewayRunning: locks.blocked === "gateway-running",
       };
     }
     const store = readHooksStore(hooksPath);
     store.hooks = Array.isArray(store.hooks) ? store.hooks : [];
     const before = store.hooks.length;
-    store.hooks = store.hooks.filter((hook) => !(
-      hook && typeof hook === "object" && typeof hook.command === "string"
-      && isOwnedKiroCrewCommand(hook.command)
-    ));
+    store.hooks = store.hooks.filter(
+      (hook) =>
+        !(
+          hook &&
+          typeof hook === "object" &&
+          typeof hook.command === "string" &&
+          isOwnedKiroCrewCommand(hook.command)
+        )
+    );
     removed = before - store.hooks.length;
     changed = removed > 0;
-    if (changed) writeKiroCrewStoreAtomic(hooksPath, store, { platform: options.platform || process.platform });
+    if (changed)
+      writeKiroCrewStoreAtomic(hooksPath, store, {
+        platform: options.platform || process.platform,
+      });
   } catch (err) {
     return {
-      status: "error", reason: "store-write-failed",
+      status: "error",
+      reason: "store-write-failed",
       message: err && err.message ? err.message : "Failed to update KiroCrew hooks.json",
-      removed: 0, changed: false, registrationRemoved: false, hooksPath, gatewayRunning: false,
+      removed: 0,
+      changed: false,
+      registrationRemoved: false,
+      hooksPath,
+      gatewayRunning: false,
     };
   } finally {
     if (locks && typeof locks.release === "function") locks.release();
@@ -359,11 +432,20 @@ function unregisterKiroCrewHooks(options = {}) {
   if (!options.silent) {
     console.log(`Clawd: KiroCrew hooks removed: ${removed}`);
     if (changed) {
-      console.log("Clawd: start the KiroCrew gateway so the removal takes effect (it reads hooks.json at startup).");
+      console.log(
+        "Clawd: start the KiroCrew gateway so the removal takes effect (it reads hooks.json at startup)."
+      );
     }
   }
 
-  return { status: "ok", removed, changed, registrationRemoved: true, hooksPath, gatewayRunning: false };
+  return {
+    status: "ok",
+    removed,
+    changed,
+    registrationRemoved: true,
+    hooksPath,
+    gatewayRunning: false,
+  };
 }
 
 module.exports = {

@@ -55,7 +55,12 @@ function makeHarness(t) {
   const binDir = path.join(root, "bin");
   fs.mkdirSync(binDir, { recursive: true });
   fs.writeFileSync(path.join(binDir, "dsh"), "#!/bin/sh\n");
-  return { root, dshHome: path.join(root, ".dsh"), managedRoot: path.join(root, "managed"), binDir };
+  return {
+    root,
+    dshHome: path.join(root, ".dsh"),
+    managedRoot: path.join(root, "managed"),
+    binDir,
+  };
 }
 
 function managedRootOf(harness) {
@@ -63,7 +68,9 @@ function managedRootOf(harness) {
 }
 
 function targetBundleHash() {
-  return dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, { supportedDshRange: FAMILY_RANGE });
+  return dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, {
+    supportedDshRange: FAMILY_RANGE,
+  });
 }
 
 function writeGeneration(dir, bundleHash) {
@@ -101,19 +108,24 @@ function writeProfile(harness, profile, { dependency = null, bundles = [] } = {}
 }
 
 function writeLatch(harness, profile, content) {
-  const fileName = profile === "desktop" ? "inspection-required-desktop.json" : "inspection-required.json";
+  const fileName =
+    profile === "desktop" ? "inspection-required-desktop.json" : "inspection-required.json";
   const filePath = path.join(managedRootOf(harness), fileName);
   if (typeof content === "string") {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, content, "utf8");
   } else {
-    writeJson(filePath, content || { owner: "clawd-on-desk", schemaVersion: 1, reason: "test", detail: "" });
+    writeJson(
+      filePath,
+      content || { owner: "clawd-on-desk", schemaVersion: 1, reason: "test", detail: "" }
+    );
   }
   return filePath;
 }
 
 function latchPath(harness, profile) {
-  const fileName = profile === "desktop" ? "inspection-required-desktop.json" : "inspection-required.json";
+  const fileName =
+    profile === "desktop" ? "inspection-required-desktop.json" : "inspection-required.json";
   return path.join(managedRootOf(harness), fileName);
 }
 
@@ -142,7 +154,10 @@ function recordFor(harness, profile, state, overrides = {}) {
 }
 
 function writeRecord(harness, profile, record) {
-  const filePath = dshInstallTest.repairOperationPath({ managedRoot: harness.managedRoot, profile });
+  const filePath = dshInstallTest.repairOperationPath({
+    managedRoot: harness.managedRoot,
+    profile,
+  });
   writeJson(filePath, record);
   return filePath;
 }
@@ -156,12 +171,18 @@ function makeCli(harness, options = {}) {
     const manifestPath = path.join(harness.dshHome, "profiles", profile, "package.json");
     const manifest = fs.existsSync(manifestPath)
       ? readJson(manifestPath)
-      : { name: `dsh-profile-${profile}`, private: true, dependencies: {}, dsh: { profile: { bundles: [] } } };
+      : {
+          name: `dsh-profile-${profile}`,
+          private: true,
+          dependencies: {},
+          dsh: { profile: { bundles: [] } },
+        };
     if (action === "remove") {
       if (options.failRemove) return { code: 1, stderr: "remove denied" };
       delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles
-        .filter((name) => name !== BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       fs.rmSync(packageDir(harness.dshHome, profile), { recursive: true, force: true });
       return { code: 0 };
@@ -238,7 +259,10 @@ function installDesktop(harness, overrides = {}) {
 // Symmetric: acting on web while desktop has state, and vice versa
 // ---------------------------------------------------------------------------
 
-for (const [acting, other] of [["web", "desktop"], ["desktop", "web"]]) {
+for (const [acting, other] of [
+  ["web", "desktop"],
+  ["desktop", "web"],
+]) {
   const act = acting === "web" ? installWeb : installDesktop;
 
   test(`${acting} install succeeds and does not clean while ${other} has a removal residue`, async (t) => {
@@ -350,10 +374,14 @@ test("the other side's valid operation record keeps its generation and cleans th
   const protectedHash = "b".repeat(64);
   const protectedDir = writeStrayGeneration(harness, protectedHash);
   const stray = writeStrayGeneration(harness, "c".repeat(64));
-  writeRecord(harness, "desktop", recordFor(harness, "desktop", "remove-pending", {
-    targetBundleHash: protectedHash,
-    targetGenerationDir: protectedDir,
-  }));
+  writeRecord(
+    harness,
+    "desktop",
+    recordFor(harness, "desktop", "remove-pending", {
+      targetBundleHash: protectedHash,
+      targetGenerationDir: protectedDir,
+    })
+  );
   const result = await installWeb(harness);
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(fs.existsSync(protectedDir), true);
@@ -397,7 +425,9 @@ test("an unreadable inspection latch pauses cleanup", async (t) => {
 test("a broken web manual reference pauses desktop cleanup and is left untouched", async (t) => {
   const harness = makeHarness(t);
   const stray = writeStrayGeneration(harness);
-  const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+  const referencePath = dshInstallTest.manualGenerationReferencePath({
+    managedRoot: harness.managedRoot,
+  });
   fs.mkdirSync(path.dirname(referencePath), { recursive: true });
   fs.writeFileSync(referencePath, "{ not-json", "utf8");
   const before = fs.readFileSync(referencePath);
@@ -451,9 +481,11 @@ test("a paused cleanup after uninstall is reported as a warning", async (t) => {
   const stray = writeStrayGeneration(harness, "d".repeat(64));
   const error = new Error("EACCES: permission denied");
   error.code = "EACCES";
-  const result = await uninstallDeepSeekHarnessBridge(orchOptions(harness, makeCli(harness), {
-    __testKeepaliveHooks: { readdirProfilesError: error },
-  }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    orchOptions(harness, makeCli(harness), {
+      __testKeepaliveHooks: { readdirProfilesError: error },
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.registrationRemoved, true);
   assert.ok(Array.isArray(result.warnings) && result.warnings.length > 0);
@@ -499,7 +531,11 @@ test("clearInspectionLatch refuses a symlinked record and leaves the target inta
     /ownership is invalid/
   );
   assert.strictEqual(fs.lstatSync(latch).isSymbolicLink(), true);
-  assert.deepStrictEqual(readJson(target), { owner: "clawd-on-desk", schemaVersion: 1, reason: "still-valid" });
+  assert.deepStrictEqual(readJson(target), {
+    owner: "clawd-on-desk",
+    schemaVersion: 1,
+    reason: "still-valid",
+  });
 });
 
 test("clearInspectionLatch refuses a dangling record", async (t) => {

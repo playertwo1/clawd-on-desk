@@ -32,7 +32,7 @@ function previewCachePath(entry, userDataDir, pathModule = defaultPath) {
   if (!entry || !entry.preview || !entry.id || !entry.version) return null;
   return pathModule.join(
     previewCacheDir(userDataDir, pathModule),
-    `${entry.id}-${entry.version}-${entry.preview.sha256.slice(0, 16)}.webp`,
+    `${entry.id}-${entry.version}-${entry.preview.sha256.slice(0, 16)}.webp`
   );
 }
 
@@ -47,7 +47,9 @@ function readVerifiedPreview({ fs = defaultFs, target, preview }) {
     const buffer = fs.readFileSync(target);
     if (verifyPreviewBuffer(buffer, preview)) return buffer;
   } catch {}
-  try { fs.rmSync(target, { force: true }); } catch {}
+  try {
+    fs.rmSync(target, { force: true });
+  } catch {}
   return null;
 }
 
@@ -77,10 +79,18 @@ function ensurePreviewFile(options = {}) {
 
   return new Promise((resolve, reject) => {
     if (!entry || !entry.preview || !userDataDir) {
-      reject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, "preview entry and userDataDir are required"));
+      reject(
+        previewError(
+          PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+          "preview entry and userDataDir are required"
+        )
+      );
       return;
     }
-    const validated = catalog.validatePreviewUrl(entry.preview.url, { id: entry.id, version: entry.version });
+    const validated = catalog.validatePreviewUrl(entry.preview.url, {
+      id: entry.id,
+      version: entry.version,
+    });
     if (!validated.ok) {
       reject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, validated.errors.join("; ")));
       return;
@@ -105,14 +115,20 @@ function ensurePreviewFile(options = {}) {
     const cleanup = () => {
       if (timer) clearTimeoutFn(timer);
       timer = null;
-      try { fs.rmSync(tmp, { force: true }); } catch {}
+      try {
+        fs.rmSync(tmp, { force: true });
+      } catch {}
     };
     const finishReject = (err) => {
       if (settled) return;
       settled = true;
       cleanup();
-      try { if (response && typeof response.destroy === "function") response.destroy(); } catch {}
-      try { if (req && typeof req.abort === "function") req.abort(); } catch {}
+      try {
+        if (response && typeof response.destroy === "function") response.destroy();
+      } catch {}
+      try {
+        if (req && typeof req.abort === "function") req.abort();
+      } catch {}
       reject(err);
     };
     const armTimeout = () => {
@@ -123,29 +139,40 @@ function ensurePreviewFile(options = {}) {
         finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_STALLED, "preview download stalled"));
       }, timeoutMs);
     };
-    const buildRequest = typeof requestImpl === "function"
-      ? requestImpl
-      : (requestOptions) => {
-          if (!net || typeof net.request !== "function") throw new Error("preview download requires a network client");
-          return net.request(requestOptions);
-        };
+    const buildRequest =
+      typeof requestImpl === "function"
+        ? requestImpl
+        : (requestOptions) => {
+            if (!net || typeof net.request !== "function")
+              throw new Error("preview download requires a network client");
+            return net.request(requestOptions);
+          };
 
     try {
       fs.mkdirSync(dir, { recursive: true });
       req = buildRequest(buildPreviewRequestOptions(entry.preview.url));
     } catch (err) {
-      finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, `preview request failed: ${err && err.message}`));
+      finishReject(
+        previewError(
+          PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+          `preview request failed: ${err && err.message}`
+        )
+      );
       return;
     }
     if (!req || typeof req.on !== "function") {
-      finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, "network client returned no request"));
+      finishReject(
+        previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, "network client returned no request")
+      );
       return;
     }
 
     req.on("redirect", (_statusCode, _method, redirectUrl) => {
       if (settled) return;
       if (redirects >= catalog.LIMITS.maxRedirects) {
-        finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, "too many preview redirects"));
+        finishReject(
+          previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, "too many preview redirects")
+        );
         return;
       }
       const result = catalog.validateRedirectUrl(redirectUrl);
@@ -158,17 +185,32 @@ function ensurePreviewFile(options = {}) {
         if (typeof req.followRedirect === "function") req.followRedirect();
         else throw new Error("request cannot follow redirect");
       } catch (err) {
-        finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, `preview redirect failed: ${err && err.message}`));
+        finishReject(
+          previewError(
+            PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+            `preview redirect failed: ${err && err.message}`
+          )
+        );
       }
     });
     req.on("error", (err) => {
-      finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, `preview request error: ${err && err.message}`));
+      finishReject(
+        previewError(
+          PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+          `preview request error: ${err && err.message}`
+        )
+      );
     });
     req.on("response", (res) => {
       if (settled) return;
       response = res;
       if (!res || res.statusCode !== 200) {
-        finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, `preview returned HTTP ${res && res.statusCode}`));
+        finishReject(
+          previewError(
+            PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+            `preview returned HTTP ${res && res.statusCode}`
+          )
+        );
         return;
       }
       const rawLength = Array.isArray(res.headers && res.headers["content-length"])
@@ -176,20 +218,25 @@ function ensurePreviewFile(options = {}) {
         : res.headers && res.headers["content-length"];
       const parsedLength = Number(rawLength);
       if (Number.isFinite(parsedLength) && parsedLength >= 0) headerBytes = parsedLength;
-      res.on("error", (err) => finishReject(previewError(
-        PREVIEW_ERROR_CODES.PREVIEW_FAILED,
-        `preview response error: ${err && err.message}`,
-      )));
-      res.on("aborted", () => finishReject(previewError(
-        PREVIEW_ERROR_CODES.PREVIEW_FAILED,
-        "preview response aborted",
-      )));
+      res.on("error", (err) =>
+        finishReject(
+          previewError(
+            PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+            `preview response error: ${err && err.message}`
+          )
+        )
+      );
+      res.on("aborted", () =>
+        finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, "preview response aborted"))
+      );
       res.on("data", (chunk) => {
         if (settled) return;
         const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
         received += buffer.length;
         if (received > entry.preview.bytes || received > catalog.PREVIEW_MAX_BYTES) {
-          finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY, "preview exceeds declared size"));
+          finishReject(
+            previewError(PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY, "preview exceeds declared size")
+          );
           return;
         }
         chunks.push(buffer);
@@ -198,12 +245,16 @@ function ensurePreviewFile(options = {}) {
       res.on("end", () => {
         if (settled) return;
         if (headerBytes !== null && headerBytes !== received) {
-          finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY, "preview content-length mismatch"));
+          finishReject(
+            previewError(PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY, "preview content-length mismatch")
+          );
           return;
         }
         const buffer = Buffer.concat(chunks, received);
         if (!verifyPreviewBuffer(buffer, entry.preview)) {
-          finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY, "preview digest or size mismatch"));
+          finishReject(
+            previewError(PREVIEW_ERROR_CODES.PREVIEW_INTEGRITY, "preview digest or size mismatch")
+          );
           return;
         }
         try {
@@ -212,7 +263,12 @@ function ensurePreviewFile(options = {}) {
         } catch (err) {
           cleanup();
           if (!readVerifiedPreview({ fs, target, preview: entry.preview })) {
-            finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, `preview cache write failed: ${err && err.message}`));
+            finishReject(
+              previewError(
+                PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+                `preview cache write failed: ${err && err.message}`
+              )
+            );
             return;
           }
         }
@@ -227,7 +283,12 @@ function ensurePreviewFile(options = {}) {
       if (typeof req.end === "function") req.end();
       else throw new Error("request cannot start");
     } catch (err) {
-      finishReject(previewError(PREVIEW_ERROR_CODES.PREVIEW_FAILED, `preview request failed: ${err && err.message}`));
+      finishReject(
+        previewError(
+          PREVIEW_ERROR_CODES.PREVIEW_FAILED,
+          `preview request failed: ${err && err.message}`
+        )
+      );
     }
   });
 }

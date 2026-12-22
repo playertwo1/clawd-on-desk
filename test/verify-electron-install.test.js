@@ -35,7 +35,10 @@ function createFixture(platform = "darwin") {
   const distRoot = path.join(packageRoot, "dist");
   const platformPath = expectedPlatformPath(platform);
   fs.mkdirSync(packageRoot, { recursive: true });
-  writeFile(path.join(rootDir, "package.json"), JSON.stringify({ devDependencies: { electron: "^41.10.2" } }));
+  writeFile(
+    path.join(rootDir, "package.json"),
+    JSON.stringify({ devDependencies: { electron: "^41.10.2" } })
+  );
   writeFile(path.join(packageRoot, "package.json"), JSON.stringify({ version: "41.10.2" }));
   writeFile(path.join(packageRoot, "path.txt"), platformPath);
   writeFile(path.join(distRoot, platformPath), "binary", platform === "win32" ? undefined : 0o755);
@@ -45,7 +48,13 @@ function createFixture(platform = "darwin") {
   if (platform === "darwin") {
     const frameworksRoot = path.join(distRoot, "Electron.app", "Contents", "Frameworks");
     writeFile(
-      path.join(frameworksRoot, "Electron Framework.framework", "Versions", "A", "Electron Framework"),
+      path.join(
+        frameworksRoot,
+        "Electron Framework.framework",
+        "Versions",
+        "A",
+        "Electron Framework"
+      ),
       "framework"
     );
     for (const appName of MAC_HELPER_APPS) {
@@ -69,8 +78,14 @@ function verifyFixture(fixture, platform = "darwin", options = {}) {
 function captureStream() {
   let value = "";
   return {
-    stream: { write(chunk) { value += String(chunk); } },
-    value() { return value; },
+    stream: {
+      write(chunk) {
+        value += String(chunk);
+      },
+    },
+    value() {
+      return value;
+    },
   };
 }
 
@@ -372,15 +387,22 @@ test("CLI success is concise", () => {
 test("package lifecycle and launch wiring cover install and development entry points", () => {
   const pkg = require("../package.json");
   assert.equal(pkg.scripts["verify:electron"], "node scripts/verify-electron-install.js");
-  assert.equal(pkg.scripts.postinstall, "node scripts/verify-electron-install.js --context postinstall");
+  assert.equal(
+    pkg.scripts.postinstall,
+    "node scripts/verify-electron-install.js --context postinstall"
+  );
   for (const [name, command] of Object.entries(pkg.scripts)) {
     if (name.startsWith("prebuild")) {
-      assert.doesNotMatch(command, /verify-electron-install/, `${name} must not gate the builder distribution`);
+      assert.doesNotMatch(
+        command,
+        /verify-electron-install/,
+        `${name} must not gate the builder distribution`
+      );
     }
   }
 
   const launchSource = fs.readFileSync(path.join(__dirname, "..", "launch.js"), "utf8");
-  const verifierIndex = launchSource.indexOf("verifyElectronInstall({ context: \"launch\" })");
+  const verifierIndex = launchSource.indexOf('verifyElectronInstall({ context: "launch" })');
   const electronRequireIndex = launchSource.indexOf('const electron = require("electron")');
   assert.notEqual(verifierIndex, -1, "launch verifier wiring must exist");
   assert.notEqual(electronRequireIndex, -1, "Electron module resolution wiring must exist");

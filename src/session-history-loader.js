@@ -88,8 +88,16 @@ function getClaudeProjectsDir(profile, options = {}) {
  *
  * Returns Promise<true (present) | false (confidently missing) | null (unknown)>.
  */
-async function probeTranscript(agentId, sessionId, cwd, profile, options = {}, projectEntriesCache = null) {
-  return (await locateTranscript(agentId, sessionId, cwd, profile, options, projectEntriesCache)).present;
+async function probeTranscript(
+  agentId,
+  sessionId,
+  cwd,
+  profile,
+  options = {},
+  projectEntriesCache = null
+) {
+  return (await locateTranscript(agentId, sessionId, cwd, profile, options, projectEntriesCache))
+    .present;
 }
 
 // Same verdict as probeTranscript, plus the path and lstat metadata of the
@@ -97,12 +105,21 @@ async function probeTranscript(agentId, sessionId, cwd, profile, options = {}, p
 // regular-file / not-a-symlink / non-empty check, in whichever project
 // directory the lookup found it. The path and stat are null unless
 // present === true, so callers never read a file the probe did not vouch for.
-async function locateTranscript(agentId, sessionId, cwd, profile, options = {}, projectEntriesCache = null) {
+async function locateTranscript(
+  agentId,
+  sessionId,
+  cwd,
+  profile,
+  options = {},
+  projectEntriesCache = null
+) {
   const unknown = { present: null, path: null, stat: null };
   if (agentId !== "claude-code") return unknown;
   try {
     if (!sessionId || normalizeClaudeSessionId(sessionId) !== sessionId) return unknown;
-  } catch { return unknown; }
+  } catch {
+    return unknown;
+  }
   const dirName = encodeClaudeProjectDir(cwd);
   if (!dirName) return unknown;
   const projectsDir = getClaudeProjectsDir(profile, options);
@@ -112,7 +129,12 @@ async function locateTranscript(agentId, sessionId, cwd, profile, options = {}, 
     const stat = await fs.promises.lstat(projectDir);
     if (!stat.isDirectory() || stat.isSymbolicLink()) return unknown;
   } catch {
-    const located = await findTranscriptAcrossProjects(projectsDir, sessionId, projectEntriesCache, options);
+    const located = await findTranscriptAcrossProjects(
+      projectsDir,
+      sessionId,
+      projectEntriesCache,
+      options
+    );
     return located.present === true ? located : unknown;
   }
   try {
@@ -145,15 +167,18 @@ function clearTranscriptIndexCache() {
 }
 
 function getTranscriptIndexBudget(options = {}) {
-  const maxDirs = Number.isFinite(options.maxTranscriptIndexDirs) && options.maxTranscriptIndexDirs >= 0
-    ? Math.floor(options.maxTranscriptIndexDirs)
-    : DEFAULT_MAX_INDEX_DIRS;
-  const maxEntries = Number.isFinite(options.maxTranscriptIndexEntries) && options.maxTranscriptIndexEntries >= 0
-    ? Math.floor(options.maxTranscriptIndexEntries)
-    : DEFAULT_MAX_INDEX_ENTRIES;
-  const ttlMs = Number.isFinite(options.transcriptIndexTtlMs) && options.transcriptIndexTtlMs >= 0
-    ? options.transcriptIndexTtlMs
-    : DEFAULT_TRANSCRIPT_INDEX_TTL_MS;
+  const maxDirs =
+    Number.isFinite(options.maxTranscriptIndexDirs) && options.maxTranscriptIndexDirs >= 0
+      ? Math.floor(options.maxTranscriptIndexDirs)
+      : DEFAULT_MAX_INDEX_DIRS;
+  const maxEntries =
+    Number.isFinite(options.maxTranscriptIndexEntries) && options.maxTranscriptIndexEntries >= 0
+      ? Math.floor(options.maxTranscriptIndexEntries)
+      : DEFAULT_MAX_INDEX_ENTRIES;
+  const ttlMs =
+    Number.isFinite(options.transcriptIndexTtlMs) && options.transcriptIndexTtlMs >= 0
+      ? options.transcriptIndexTtlMs
+      : DEFAULT_TRANSCRIPT_INDEX_TTL_MS;
   const cacheNow = typeof options.cacheNow === "function" ? options.cacheNow : Date.now;
   return { maxDirs, maxEntries, ttlMs, cacheNow };
 }
@@ -174,7 +199,12 @@ function pruneTranscriptIndexCache(nowMs) {
 // { present: null, path: null, stat: null } when the scan cannot claim absence
 // (the projects root or a subdirectory is unreadable, or the scan hit its
 // directory/entry budget).
-async function findTranscriptAcrossProjects(projectsDir, sessionId, projectEntriesCache, options = {}) {
+async function findTranscriptAcrossProjects(
+  projectsDir,
+  sessionId,
+  projectEntriesCache,
+  options = {}
+) {
   const cache = projectEntriesCache || new Map();
   const resolvedRoot = path.resolve(projectsDir);
   const { maxDirs, maxEntries, ttlMs, cacheNow } = getTranscriptIndexBudget(options);
@@ -198,15 +228,17 @@ async function findTranscriptAcrossProjects(projectsDir, sessionId, projectEntri
         const entry = { promise: indexPromise, expiresAt: nowMs + ttlMs };
         transcriptIndexCache.set(indexKey, entry);
         // Never cache a failed root scan (null) across refreshes.
-        indexPromise.then((result) => {
-          if (!result && transcriptIndexCache.get(indexKey) === entry) {
-            transcriptIndexCache.delete(indexKey);
-          }
-        }).catch(() => {
-          if (transcriptIndexCache.get(indexKey) === entry) {
-            transcriptIndexCache.delete(indexKey);
-          }
-        });
+        indexPromise
+          .then((result) => {
+            if (!result && transcriptIndexCache.get(indexKey) === entry) {
+              transcriptIndexCache.delete(indexKey);
+            }
+          })
+          .catch(() => {
+            if (transcriptIndexCache.get(indexKey) === entry) {
+              transcriptIndexCache.delete(indexKey);
+            }
+          });
       }
     }
     cache.set(indexKey, indexPromise);
@@ -228,7 +260,9 @@ async function findTranscriptAcrossProjects(projectsDir, sessionId, projectEntri
           stat: { mtimeMs: stat.mtimeMs, size: stat.size },
         };
       }
-    } catch { /* keep scanning the other project directories */ }
+    } catch {
+      /* keep scanning the other project directories */
+    }
   }
   return { present: null, path: null, stat: null }; // named in the index, but no copy could be verified
 }
@@ -244,10 +278,13 @@ async function buildTranscriptIndex(projectsDir, cache, options = {}, budget = n
 
   let subdirsPromise = cache.get(projectsDir);
   if (subdirsPromise === undefined) {
-    subdirsPromise = fs.promises.readdir(projectsDir, { withFileTypes: true })
-      .then((entries) => entries
-        .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
-        .map((entry) => entry.name))
+    subdirsPromise = fs.promises
+      .readdir(projectsDir, { withFileTypes: true })
+      .then((entries) =>
+        entries
+          .filter((entry) => entry.isDirectory() && !entry.isSymbolicLink())
+          .map((entry) => entry.name)
+      )
       .catch(() => null);
     cache.set(projectsDir, subdirsPromise);
   }
@@ -314,13 +351,11 @@ async function buildTranscriptIndex(projectsDir, cache, options = {}, budget = n
  *     Dashboard's collapsed group — the probe is a hint, never a gate.
  */
 async function loadResumableSessionHistory(options = {}) {
-  const limit = Number.isFinite(options.limit) && options.limit > 0
-    ? options.limit
-    : DEFAULT_HISTORY_LIMIT;
+  const limit =
+    Number.isFinite(options.limit) && options.limit > 0 ? options.limit : DEFAULT_HISTORY_LIMIT;
   const concurrency = resolveIoConcurrency(options);
-  const activeRawSessionIds = options.activeRawSessionIds instanceof Set
-    ? options.activeRawSessionIds
-    : new Set();
+  const activeRawSessionIds =
+    options.activeRawSessionIds instanceof Set ? options.activeRawSessionIds : new Set();
 
   const records = await loadSessionHistoryAsync({ ...options, limit: undefined });
   const candidateRecords = records.filter((record) => !activeRawSessionIds.has(record.sessionId));
@@ -345,13 +380,19 @@ async function loadResumableSessionHistory(options = {}) {
     const profileVerified = record.version >= 2 && !!normalizeClaudeProfile(record.profile);
     const located = profileVerified
       ? await locateTranscript(
-        record.agentId, record.sessionId, record.cwd, record.profile, options, projectEntriesCache,
-      )
+          record.agentId,
+          record.sessionId,
+          record.cwd,
+          record.profile,
+          options,
+          projectEntriesCache
+        )
       : { present: null, path: null, stat: null };
     const transcript = located.present;
-    const cwdExists = profileVerified && transcript === true
-      ? await checkExistingDirectoryCached(record.cwd)
-      : false;
+    const cwdExists =
+      profileVerified && transcript === true
+        ? await checkExistingDirectoryCached(record.cwd)
+        : false;
     const row = {
       agentId: record.agentId,
       sessionId: record.sessionId,
@@ -371,9 +412,7 @@ async function loadResumableSessionHistory(options = {}) {
       // (resolveResumeTarget refuses vanished folders, so leading with them
       // would offer a resume that always fails). Rows that fail either check
       // still render, folded, with their button untouched.
-      group: profileVerified && transcript === true && cwdExists
-        ? "confirmed"
-        : "other",
+      group: profileVerified && transcript === true && cwdExists ? "confirmed" : "other",
     };
     if (transcript === true) {
       locatedTranscripts.set(row, { path: located.path, stat: located.stat });
@@ -393,7 +432,9 @@ async function loadResumableSessionHistory(options = {}) {
   // cwd is gone but the file survives) are shown folded and still named; the
   // rest have no verified file to read.
   const visible = [...confirmed.slice(0, limit), ...other];
-  const needsTitle = visible.filter((row) => !row.title && row.transcriptPresent === true && locatedTranscripts.has(row));
+  const needsTitle = visible.filter(
+    (row) => !row.title && row.transcriptPresent === true && locatedTranscripts.has(row)
+  );
   await mapWithConcurrency(needsTitle, concurrency, async (row) => {
     const info = locatedTranscripts.get(row);
     if (info && info.path) {
@@ -486,12 +527,14 @@ async function readTitleFromTranscript(transcriptPath, size) {
         const content = entry.message && entry.message.content;
         // A real tool result is a typed block in the content array; a user who
         // merely types the word "tool_result" is not one.
-        if (Array.isArray(content)
-          && content.some((part) => part && part.type === "tool_result")) continue;
-        const raw = typeof content === "string" ? content
-          : Array.isArray(content)
-            ? (content.find((part) => part && part.type === "text") || {}).text || ""
-            : "";
+        if (Array.isArray(content) && content.some((part) => part && part.type === "tool_result"))
+          continue;
+        const raw =
+          typeof content === "string"
+            ? content
+            : Array.isArray(content)
+              ? (content.find((part) => part && part.type === "text") || {}).text || ""
+              : "";
         const clean = String(raw).trim();
         const slash = clean.match(/^<command-message>([\w:-]+)/);
         if (slash) {
@@ -513,7 +556,11 @@ async function readTitleFromTranscript(transcriptPath, size) {
   } finally {
     // A read error must not leak the descriptor it was opened with.
     if (handle !== null) {
-      try { await handle.close(); } catch { /* the read result decides */ }
+      try {
+        await handle.close();
+      } catch {
+        /* the read result decides */
+      }
     }
   }
 }
@@ -527,11 +574,15 @@ async function readTitleFromTranscript(transcriptPath, size) {
  * session is relaunched in.
  */
 async function resolveResumeTarget(agentId, historyKey, options = {}) {
-  if (agentId !== "claude-code" || typeof historyKey !== "string"
-    || !/^[a-f0-9]{32}$/.test(historyKey)) return null;
+  if (
+    agentId !== "claude-code" ||
+    typeof historyKey !== "string" ||
+    !/^[a-f0-9]{32}$/.test(historyKey)
+  )
+    return null;
   const records = await loadSessionHistoryAsync({ ...options, limit: undefined });
   const match = records.find(
-    (record) => record.agentId === agentId && record.historyKey === historyKey,
+    (record) => record.agentId === agentId && record.historyKey === historyKey
   );
   if (!match) return null;
   const profile = match.version >= 2 ? normalizeClaudeProfile(match.profile) : null;

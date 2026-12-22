@@ -50,7 +50,10 @@ test("synthetic isolated env resolves every mutable hook path away from poison H
     assert.equal(claudeInstall.resolveClaudeHome({ env, homeDir: poison }), layout.claudeConfigDir);
     assert.equal(codexInstall.resolveCodexHome({ env, homeDir: poison }), layout.codexHome);
     assert.equal(copilotInstall.resolveCopilotHome({ env, homeDir: poison }), layout.copilotHome);
-    assert.equal(monitorTest.resolveCodexSessionDir({ env, homeDir: poison }), layout.codexSessionsDir);
+    assert.equal(
+      monitorTest.resolveCodexSessionDir({ env, homeDir: poison }),
+      layout.codexSessionsDir
+    );
     assert.equal(statuslineTest.resolveChainSidecarPath({ env }), layout.statuslineSidecarFile);
     assert.equal(serverConfig.resolveRemoteIdentityPath({ env }), layout.identityFile);
     assert.equal(serverConfig.resolveSshSecureMarkerPath({ env }), layout.secureMarkerFile);
@@ -59,21 +62,27 @@ test("synthetic isolated env resolves every mutable hook path away from poison H
     fs.mkdirSync(layout.claudeHooksDir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(layout.hostPrefixFile, "runtime-a\n", { mode: 0o600 });
     assert.equal(serverConfig.readHostPrefix({ env }), "runtime-a");
-    assert.equal(serverConfig.recordSecureTransportFailure("state-delivery-failed", {
-      env,
-      now: () => 1_700_000_000_000,
-    }), true);
+    assert.equal(
+      serverConfig.recordSecureTransportFailure("state-delivery-failed", {
+        env,
+        now: () => 1_700_000_000_000,
+      }),
+      true
+    );
     assert.equal(fs.existsSync(layout.lastLogFile), true);
 
-    const lease = recoveryLease.updateRecoveryLeaseFromStateBody({
-      agent_id: "claude-code",
-      session_id: "session-a",
-      state: "working",
-      event: "PreToolUse",
-    }, {
-      remote: true,
-      recoveryDir: path.join(poison, ".clawd", "session-recovery-v1"),
-    });
+    const lease = recoveryLease.updateRecoveryLeaseFromStateBody(
+      {
+        agent_id: "claude-code",
+        session_id: "session-a",
+        state: "working",
+        event: "PreToolUse",
+      },
+      {
+        remote: true,
+        recoveryDir: path.join(poison, ".clawd", "session-recovery-v1"),
+      }
+    );
     assert.deepEqual(lease, { written: false, reason: "remote-filesystem" });
     assert.equal(fs.existsSync(poison), false);
 
@@ -127,16 +136,20 @@ test("remote hook modules execute in a fresh process without reading or writing 
     fs.mkdirSync(layout.claudeHooksDir, { recursive: true, mode: 0o700 });
     fs.writeFileSync(layout.hostPrefixFile, "runtime-child\n", { mode: 0o600 });
     fs.writeFileSync(layout.secureMarkerFile, "clawd-ssh-secure-v1\n", { mode: 0o600 });
-    fs.writeFileSync(layout.identityFile, JSON.stringify({
-      version: 2,
-      layoutVersion: layout.layoutVersion,
-      runtimeKey: layout.runtimeKey,
-      profileId: "profile-child",
-      installId: "a".repeat(64),
-      remotePort: 23334,
-      routingNonce: "b".repeat(32),
-      deployedAt: 1,
-    }), { mode: 0o600 });
+    fs.writeFileSync(
+      layout.identityFile,
+      JSON.stringify({
+        version: 2,
+        layoutVersion: layout.layoutVersion,
+        runtimeKey: layout.runtimeKey,
+        profileId: "profile-child",
+        installId: "a".repeat(64),
+        remotePort: 23334,
+        routingNonce: "b".repeat(32),
+        deployedAt: 1,
+      }),
+      { mode: 0o600 }
+    );
 
     const script = [
       "const path=require('path');",
@@ -171,15 +184,18 @@ test("remote hook modules execute in a fresh process without reading or writing 
 });
 
 test("two isolated layouts expose disjoint complete live path sets, including wrapper evidence", () => {
-  const layouts = ["runtime_a", "runtime_b"].map((runtimeKey) => (
+  const layouts = ["runtime_a", "runtime_b"].map((runtimeKey) =>
     resolveRemoteRuntimeLayout({
       runtimeMode: "profile-isolated",
       runtimeKey,
       remoteHome: "/home/shared",
     })
-  ));
+  );
   const sets = layouts.map(collectRemoteLayoutPathSet);
-  assert.deepEqual([...sets[0]].filter((item) => sets[1].has(item)), []);
+  assert.deepEqual(
+    [...sets[0]].filter((item) => sets[1].has(item)),
+    []
+  );
   for (const layout of layouts) {
     for (const required of [
       "identityFile",
@@ -216,7 +232,8 @@ test("remote-capable modules resolve mutable HOME paths at call time, never modu
     "src/remote-ssh-runtime.js",
     "src/remote-ssh-deploy.js",
   ];
-  const moduleConstant = /^\s*(?:const|let|var)\s+[A-Z0-9_]*(?:HOME|DIR|PATH|FILE)[A-Z0-9_]*\s*=.*(?:os\.)?homedir\(\)/m;
+  const moduleConstant =
+    /^\s*(?:const|let|var)\s+[A-Z0-9_]*(?:HOME|DIR|PATH|FILE)[A-Z0-9_]*\s*=.*(?:os\.)?homedir\(\)/m;
   for (const relative of files) {
     const source = fs.readFileSync(path.join(REPO_ROOT, relative), "utf8");
     assert.doesNotMatch(source, moduleConstant, relative);

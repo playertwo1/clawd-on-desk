@@ -12,7 +12,6 @@ const {
   BRIDGE_SOURCE_FILES,
   DSH_RESTART_HINT,
   DSH_VERSION_FAMILIES,
-  SUPPORTED_DSH_RANGE,
   SUPPORTED_DSH_VERSION,
   VERIFIED_DSH_ARTIFACTS,
   dshContractForMarker,
@@ -45,9 +44,7 @@ function readJson(filePath) {
 }
 
 function canonicalRealpath(filePath) {
-  return fs.realpathSync.native
-    ? fs.realpathSync.native(filePath)
-    : fs.realpathSync(filePath);
+  return fs.realpathSync.native ? fs.realpathSync.native(filePath) : fs.realpathSync(filePath);
 }
 
 function makeHarness({ profile = true } = {}) {
@@ -85,7 +82,12 @@ function makeOfficialCli(harness, options = {}) {
       installedGenerationDir = generationDir;
       const manifest = fs.existsSync(manifestPath)
         ? readJson(manifestPath)
-        : { name: "dsh-profile-web", private: true, dependencies: {}, dsh: { profile: { bundles: [] } } };
+        : {
+            name: "dsh-profile-web",
+            private: true,
+            dependencies: {},
+            dsh: { profile: { bundles: [] } },
+          };
       manifest.dependencies ||= {};
       manifest.dsh ||= { profile: { bundles: [] } };
       manifest.dsh.profile ||= { bundles: [] };
@@ -108,11 +110,17 @@ function makeOfficialCli(harness, options = {}) {
     if (action === "remove") {
       const manifest = readJson(manifestPath);
       delete manifest.dependencies[BRIDGE_PACKAGE_NAME];
-      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter((name) => name !== BRIDGE_PACKAGE_NAME);
+      manifest.dsh.profile.bundles = manifest.dsh.profile.bundles.filter(
+        (name) => name !== BRIDGE_PACKAGE_NAME
+      );
       writeJson(manifestPath, manifest);
       if (options.retargetResidueTo) {
         fs.rmSync(packageDir(harness.profileDir), { recursive: true, force: true });
-        fs.symlinkSync(options.retargetResidueTo, packageDir(harness.profileDir), process.platform === "win32" ? "junction" : "dir");
+        fs.symlinkSync(
+          options.retargetResidueTo,
+          packageDir(harness.profileDir),
+          process.platform === "win32" ? "junction" : "dir"
+        );
       } else if (!options.leaveResolvedResidue) {
         fs.rmSync(packageDir(harness.profileDir), { recursive: true, force: true });
       }
@@ -120,7 +128,13 @@ function makeOfficialCli(harness, options = {}) {
     }
     return { code: 1, stderr: `unexpected dsh args: ${args.join(" ")}` };
   };
-  return { calls, runDshCommand, get installedGenerationDir() { return installedGenerationDir; } };
+  return {
+    calls,
+    runDshCommand,
+    get installedGenerationDir() {
+      return installedGenerationDir;
+    },
+  };
 }
 
 function installOptions(harness, cli, overrides = {}) {
@@ -136,7 +150,14 @@ function installOptions(harness, cli, overrides = {}) {
     dshVersion: SUPPORTED_DSH_VERSION,
     dshInstallRoot: null,
     silent: true,
-    desktopDiscovery: { status: "not-found", appRoot: null, launcherPath: null, staticVersion: null, checkedPaths: [], reason: null },
+    desktopDiscovery: {
+      status: "not-found",
+      appRoot: null,
+      launcherPath: null,
+      staticVersion: null,
+      checkedPaths: [],
+      reason: null,
+    },
     ...overrides,
   };
 }
@@ -219,17 +240,26 @@ test("DSH detection is async and distinguishes the host from the managed plugin"
   const harness = makeHarness();
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   assert.strictEqual(await isDshInstalled({ dshHome: harness.dshHome }), true);
-  assert.strictEqual(await isBridgeInstalled({ dshHome: harness.dshHome, resolveCommandForInspection: false }), false);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    await isBridgeInstalled({ dshHome: harness.dshHome, resolveCommandForInspection: false }),
+    false
+  );
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("an empty home without a CLI is not a DSH installation", async (t) => {
   const harness = makeHarness({ profile: false });
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  assert.strictEqual(await isDshInstalled({ dshHome: harness.dshHome, dshCommandAvailable: false }), false);
+  assert.strictEqual(
+    await isDshInstalled({ dshHome: harness.dshHome, dshCommandAvailable: false }),
+    false
+  );
 });
 
 test("packaged bridge source resolves outside app.asar on Windows paths", () => {
@@ -242,10 +272,23 @@ test("Windows CLI discovery follows a pnpm-style shim instead of assuming one gl
 }, async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-dsh-shim-"));
   const shim = path.join(root, "dsh.cmd");
-  const binJs = path.join(root, "pnpm-global", "5", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js");
+  const binJs = path.join(
+    root,
+    "pnpm-global",
+    "5",
+    "node_modules",
+    "@deepseek-ai",
+    "dsh",
+    "lib",
+    "bin.js"
+  );
   fs.mkdirSync(path.dirname(binJs), { recursive: true });
   fs.writeFileSync(binJs, "export {};\n", "utf8");
-  fs.writeFileSync(shim, '@echo off\r\n"node" "%~dp0pnpm-global\\5\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js" %*\r\n', "utf8");
+  fs.writeFileSync(
+    shim,
+    '@echo off\r\n"node" "%~dp0pnpm-global\\5\\node_modules\\@deepseek-ai\\dsh\\lib\\bin.js" %*\r\n',
+    "utf8"
+  );
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
   const command = await resolveDshCommand({
     platform: "win32",
@@ -266,7 +309,16 @@ test("POSIX CLI discovery resolves the DSH entrypoint through an absolute Node b
 }, async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-dsh-posix-cli-"));
   const dshPath = path.join(root, "homebrew", "bin", "dsh");
-  const binJs = path.join(root, "homebrew", "lib", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js");
+  const binJs = path.join(
+    root,
+    "homebrew",
+    "lib",
+    "node_modules",
+    "@deepseek-ai",
+    "dsh",
+    "lib",
+    "bin.js"
+  );
   const nodePath = path.join(root, "homebrew", "opt", "node@22", "bin", "node");
   fs.mkdirSync(path.dirname(dshPath), { recursive: true });
   fs.mkdirSync(path.dirname(binJs), { recursive: true });
@@ -307,7 +359,16 @@ test("POSIX CLI discovery uses interactive shell startup only as a fallback", {
 }, async (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-dsh-posix-cli-fallback-"));
   const dshPath = path.join(root, "interactive", "bin", "dsh");
-  const binJs = path.join(root, "interactive", "lib", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js");
+  const binJs = path.join(
+    root,
+    "interactive",
+    "lib",
+    "node_modules",
+    "@deepseek-ai",
+    "dsh",
+    "lib",
+    "bin.js"
+  );
   const nodePath = path.join(root, "node", "bin", "node");
   fs.mkdirSync(path.dirname(dshPath), { recursive: true });
   fs.mkdirSync(path.dirname(binJs), { recursive: true });
@@ -346,7 +407,16 @@ test("POSIX DSH install and uninstall reuse a GUI-safe PATH for pnpm mutations",
   const cli = makeOfficialCli(harness);
   const toolRoot = path.join(harness.root, "toolchain");
   const dshPath = path.join(toolRoot, "homebrew", "bin", "dsh");
-  const binJs = path.join(toolRoot, "homebrew", "lib", "node_modules", "@deepseek-ai", "dsh", "lib", "bin.js");
+  const binJs = path.join(
+    toolRoot,
+    "homebrew",
+    "lib",
+    "node_modules",
+    "@deepseek-ai",
+    "dsh",
+    "lib",
+    "bin.js"
+  );
   const nodePath = path.join(toolRoot, "node", "bin", "node");
   const pnpmPath = path.join(toolRoot, "pnpm", "bin", "pnpm");
   for (const filePath of [binJs, nodePath, pnpmPath]) {
@@ -360,7 +430,7 @@ test("POSIX DSH install and uninstall reuse a GUI-safe PATH for pnpm mutations",
 
   const guiPath = "/usr/bin:/bin:/usr/sbin:/sbin";
   const mutationEnvs = [];
-  const runCommand = async (program, args, options) => {
+  const runCommand = async (program, args, cmdOptions) => {
     if (program === "/bin/zsh" && args[1] === "command -v dsh") {
       assert.deepStrictEqual(args, ["-lc", "command -v dsh"]);
       return { code: 0, stdout: `${dshPath}\n` };
@@ -370,15 +440,15 @@ test("POSIX DSH install and uninstall reuse a GUI-safe PATH for pnpm mutations",
       return { code: 0, stdout: `${pnpmPath}\n` };
     }
     if (program === pnpmPath && args[0] === "--version") {
-      assert.ok(options.env.PATH.split(path.delimiter).includes(path.dirname(nodePath)));
+      assert.ok(cmdOptions.env.PATH.split(path.delimiter).includes(path.dirname(nodePath)));
       return { code: 0, stdout: "10.30.3\n" };
     }
     if (program === nodePath && args[0] === canonicalBinJs && args[1] === "--version") {
-      assert.ok(options.env.PATH.split(path.delimiter).includes(path.dirname(nodePath)));
+      assert.ok(cmdOptions.env.PATH.split(path.delimiter).includes(path.dirname(nodePath)));
       return { code: 0, stdout: `${SUPPORTED_DSH_VERSION}\n` };
     }
     if (program === nodePath && args[0] === canonicalBinJs && args[1] === "plugin") {
-      mutationEnvs.push(options.env);
+      mutationEnvs.push(cmdOptions.env);
       return cli.runDshCommand(args.slice(1));
     }
     return { code: 1, stderr: `unexpected command: ${program} ${args.join(" ")}` };
@@ -427,7 +497,10 @@ test("the cross-process DSH mutation lock rejects a concurrent owner and release
 test("a stale DSH mutation lock is recovered only after ESRCH proves its owner is dead", async (t) => {
   const harness = makeHarness();
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const stranded = await dshInstallTest.acquireMutationLock({ managedRoot: harness.managedRoot, timeoutMs: 1000 });
+  const stranded = await dshInstallTest.acquireMutationLock({
+    managedRoot: harness.managedRoot,
+    timeoutMs: 1000,
+  });
   const ownerPath = path.join(stranded.lockPath, "owner.json");
   const owner = readJson(ownerPath);
   owner.pid = 424242;
@@ -448,7 +521,7 @@ test("a stale DSH mutation lock is recovered only after ESRCH proves its owner i
   assert.strictEqual(recovered.lockPath, stranded.lockPath);
   assert.strictEqual(
     fs.readdirSync(harness.managedRoot).some((name) => name.startsWith("mutation.lock.stale-")),
-    false,
+    false
   );
   await recovered.release();
 });
@@ -457,13 +530,15 @@ test("a live, fresh, unknown, or corrupt DSH mutation lock remains fail-closed w
   for (const scenario of ["live", "fresh", "unknown", "corrupt"]) {
     const harness = makeHarness();
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-    const stranded = await dshInstallTest.acquireMutationLock({ managedRoot: harness.managedRoot, timeoutMs: 1000 });
+    const stranded = await dshInstallTest.acquireMutationLock({
+      managedRoot: harness.managedRoot,
+      timeoutMs: 1000,
+    });
     const ownerPath = path.join(stranded.lockPath, "owner.json");
     const owner = readJson(ownerPath);
     owner.pid = 434343;
-    owner.createdAt = scenario === "fresh"
-      ? "2026-08-14T00:00:02.500Z"
-      : "2026-08-14T00:00:00.000Z";
+    owner.createdAt =
+      scenario === "fresh" ? "2026-08-14T00:00:02.500Z" : "2026-08-14T00:00:00.000Z";
     if (scenario === "corrupt") delete owner.schemaVersion;
     writeJson(ownerPath, owner);
     const processKill = () => {
@@ -489,7 +564,7 @@ test("a live, fresh, unknown, or corrupt DSH mutation lock remains fail-closed w
         if (scenario === "corrupt") assert.match(err.message, /owner metadata is invalid/);
         return true;
       },
-      scenario,
+      scenario
     );
   }
 });
@@ -497,7 +572,10 @@ test("a live, fresh, unknown, or corrupt DSH mutation lock remains fail-closed w
 test("two stale-lock contenders cannot both acquire the canonical DSH mutation lock", async (t) => {
   const harness = makeHarness();
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const stranded = await dshInstallTest.acquireMutationLock({ managedRoot: harness.managedRoot, timeoutMs: 1000 });
+  const stranded = await dshInstallTest.acquireMutationLock({
+    managedRoot: harness.managedRoot,
+    timeoutMs: 1000,
+  });
   const ownerPath = path.join(stranded.lockPath, "owner.json");
   const owner = readJson(ownerPath);
   owner.pid = 444444;
@@ -588,10 +666,15 @@ test("mutation-lock cleanup never recursively removes unexpected contents", asyn
       return true;
     }
   );
-  assert.strictEqual(fs.readFileSync(path.join(ownerWriteLockPath, "unexpected.txt"), "utf8"), "preserve");
+  assert.strictEqual(
+    fs.readFileSync(path.join(ownerWriteLockPath, "unexpected.txt"), "utf8"),
+    "preserve"
+  );
 
   fs.rmSync(ownerWriteLockPath, { recursive: true, force: true });
-  const releaseLock = await dshInstallTest.acquireMutationLock({ managedRoot: harness.managedRoot });
+  const releaseLock = await dshInstallTest.acquireMutationLock({
+    managedRoot: harness.managedRoot,
+  });
   fs.writeFileSync(path.join(releaseLock.lockPath, "unexpected.txt"), "preserve", "utf8");
   await assert.rejects(releaseLock.release(), (err) => {
     assert.strictEqual(err.code, "DSH_MUTATION_LOCKED");
@@ -599,7 +682,10 @@ test("mutation-lock cleanup never recursively removes unexpected contents", asyn
     assert.match(err.message, /unexpected lock contents/);
     return true;
   });
-  assert.strictEqual(fs.readFileSync(path.join(releaseLock.lockPath, "unexpected.txt"), "utf8"), "preserve");
+  assert.strictEqual(
+    fs.readFileSync(path.join(releaseLock.lockPath, "unexpected.txt"), "utf8"),
+    "preserve"
+  );
 });
 
 test("mutation-lock release detects an owner swap at the cleanup seam", async (t) => {
@@ -623,7 +709,10 @@ test("mutation-lock release detects an owner swap at the cleanup seam", async (t
     return true;
   });
   const retained = fs.readdirSync(lock.lockPath);
-  assert.strictEqual(retained.some((name) => name.startsWith("owner.release-")), true);
+  assert.strictEqual(
+    retained.some((name) => name.startsWith("owner.release-")),
+    true
+  );
 });
 
 test("explicit install promotes an immutable generation and verifies both profile rows and marker", async (t) => {
@@ -650,11 +739,14 @@ test("explicit install promotes an immutable generation and verifies both profil
   assert.strictEqual(health.marker.owner, "clawd-on-desk");
   assert.strictEqual(health.marker.bundleHash, path.basename(result.generation));
   assert.strictEqual(health.marker.installedDshVersionAssumedAtStaging, false);
-  assert.strictEqual(await isBridgeInstalled({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    resolveCommandForInspection: false,
-  }), true);
+  assert.strictEqual(
+    await isBridgeInstalled({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      resolveCommandForInspection: false,
+    }),
+    true
+  );
 });
 
 test("register is an installing operation and a repeated install is idempotent", async (t) => {
@@ -674,11 +766,15 @@ test("startup sync does not initialize a missing web profile; explicit repair ma
   const harness = makeHarness({ profile: false });
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const startup = await installDeepSeekHarnessBridge(installOptions(harness, cli, { operation: "startup-sync" }));
+  const startup = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { operation: "startup-sync" })
+  );
   assert.strictEqual(startup.status, "error");
   assert.strictEqual(startup.reason, "repair-required");
   assert.strictEqual(cli.calls.length, 0);
-  const repaired = await installDeepSeekHarnessBridge(installOptions(harness, cli, { operation: "explicit-repair" }));
+  const repaired = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(repaired.status, "ok");
   assert.strictEqual(repaired.updated, true);
 });
@@ -687,38 +783,53 @@ test("unsupported DSH versions fail before pnpm or profile mutation", async (t) 
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.3.0-alpha.1",
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.3.0-alpha.1",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-unsupported");
   assert.strictEqual(result.detectedVersion, "0.3.0-alpha.1");
   assert.deepStrictEqual(cli.calls, []);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("npx-only hosts get an exact manual command and can later pass read-only verification", async (t) => {
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const unavailable = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-  }));
+  const unavailable = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+    })
+  );
   assert.strictEqual(unavailable.status, "error");
   assert.strictEqual(unavailable.reason, "cli-unavailable");
   assert.strictEqual(unavailable.manualGenerationReferenced, true);
-  const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+  const referencePath = dshInstallTest.manualGenerationReferencePath({
+    managedRoot: harness.managedRoot,
+  });
   const reference = readJson(referencePath);
   const generationDir = path.join(harness.managedRoot, "generations", reference.bundleHash);
-  assert.match(unavailable.manualCommand, new RegExp(`@deepseek-ai/dsh@${SUPPORTED_DSH_VERSION.replace(/\./g, "\\.")}`));
+  assert.match(
+    unavailable.manualCommand,
+    new RegExp(`@deepseek-ai/dsh@${SUPPORTED_DSH_VERSION.replace(/\./g, "\\.")}`)
+  );
   assert.match(unavailable.manualCommand, /DSH_HOME=/);
   assert.match(unavailable.manualCommand, /'add'/);
   assert.strictEqual(reference.bundleHash, path.basename(generationDir));
-  assert.strictEqual(readJson(path.join(generationDir, "clawd-manifest.json")).installedDshVersionAssumedAtStaging, true);
+  assert.strictEqual(
+    readJson(path.join(generationDir, "clawd-manifest.json")).installedDshVersionAssumedAtStaging,
+    true
+  );
   await dshInstallTest.cleanUnreferencedGenerations(null, {
     dshHome: harness.dshHome,
     managedRoot: harness.managedRoot,
@@ -726,10 +837,12 @@ test("npx-only hosts get an exact manual command and can later pass read-only ve
   assert.strictEqual(fs.existsSync(generationDir), true);
   await cli.runDshCommand(["plugin", "--profile", "web", "add", generationDir]);
 
-  const verified = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-  }));
+  const verified = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+    })
+  );
   assert.strictEqual(verified.status, "ok");
   assert.strictEqual(verified.updated, false);
   assert.strictEqual(fs.existsSync(referencePath), false);
@@ -742,24 +855,32 @@ test("npx-only uninstall selects the exact contract recorded by each supported m
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
     await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: version }));
 
-    const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-      commandInfo: null,
-      dshCommand: false,
-      dshVersion: undefined,
-    }));
+    const result = await uninstallDeepSeekHarnessBridge(
+      installOptions(harness, cli, {
+        commandInfo: null,
+        dshCommand: false,
+        dshVersion: undefined,
+      })
+    );
 
     assert.strictEqual(result.status, "error", version);
     assert.strictEqual(result.reason, "cli-unavailable", version);
-    assert.match(result.manualCommand, new RegExp(`@deepseek-ai/dsh@${version.replace(/\./g, "\\.")}`), version);
+    assert.match(
+      result.manualCommand,
+      new RegExp(`@deepseek-ai/dsh@${version.replace(/\./g, "\\.")}`),
+      version
+    );
     assert.match(result.manualCommand, /'remove'/, version);
     assert.strictEqual(
-      (await inspectDeepSeekHarnessIntegration({
-        dshHome: harness.dshHome,
-        managedRoot: harness.managedRoot,
-        resolveCommandForInspection: false,
-      })).status,
+      (
+        await inspectDeepSeekHarnessIntegration({
+          dshHome: harness.dshHome,
+          managedRoot: harness.managedRoot,
+          resolveCommandForInspection: false,
+        })
+      ).status,
       "healthy",
-      version,
+      version
     );
   }
 });
@@ -769,24 +890,34 @@ test("an rc.6 marker stays in the 0.1 family and keeps pinning 0.1.0-rc.6 when n
   const cli = makeOfficialCli(harness);
   const updatedSource = path.join(harness.root, "updated-rc6-source");
   fs.cpSync(SOURCE_DIR, updatedSource, { recursive: true });
-  fs.appendFileSync(path.join(updatedSource, "lib", "index.js"), "\n// updated rc.6 bridge source\n", "utf8");
+  fs.appendFileSync(
+    path.join(updatedSource, "lib", "index.js"),
+    "\n// updated rc.6 bridge source\n",
+    "utf8"
+  );
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.1.0-rc.6" }));
 
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-    dshVersion: undefined,
-    operation: "explicit-repair",
-    sourceDir: updatedSource,
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      dshVersion: undefined,
+      operation: "explicit-repair",
+      sourceDir: updatedSource,
+    })
+  );
 
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "cli-unavailable");
   assert.strictEqual(result.manualGenerationReferenced, true);
   assert.match(result.manualCommand, /@deepseek-ai\/dsh@0\.1\.0-rc\.6/);
-  const reference = readJson(dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot }));
-  const marker = readJson(path.join(harness.managedRoot, "generations", reference.bundleHash, "clawd-manifest.json"));
+  const reference = readJson(
+    dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot })
+  );
+  const marker = readJson(
+    path.join(harness.managedRoot, "generations", reference.bundleHash, "clawd-manifest.json")
+  );
   assert.strictEqual(marker.installedDshVersion, "0.1.0-rc.6");
   assert.strictEqual(marker.supportedDshRange, FAMILY_01_RANGE);
 });
@@ -799,9 +930,15 @@ test("explicit uninstall removes an unclaimed manual npx generation reference", 
     commandInfo: null,
     dshCommand: false,
   });
-  const unavailable = await installDeepSeekHarnessBridge(options);
-  const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
-  const generationDir = path.join(harness.managedRoot, "generations", readJson(referencePath).bundleHash);
+  const _unavailable = await installDeepSeekHarnessBridge(options);
+  const referencePath = dshInstallTest.manualGenerationReferencePath({
+    managedRoot: harness.managedRoot,
+  });
+  const generationDir = path.join(
+    harness.managedRoot,
+    "generations",
+    readJson(referencePath).bundleHash
+  );
   assert.strictEqual(fs.existsSync(referencePath), true);
   assert.strictEqual(fs.existsSync(generationDir), true);
 
@@ -821,9 +958,15 @@ test("malformed or foreign manual generation anchors fail closed and retain ever
       commandInfo: null,
       dshCommand: false,
     });
-    const unavailable = await installDeepSeekHarnessBridge(options);
-    const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
-    const generationDir = path.join(harness.managedRoot, "generations", readJson(referencePath).bundleHash);
+    const _unavailable = await installDeepSeekHarnessBridge(options);
+    const referencePath = dshInstallTest.manualGenerationReferencePath({
+      managedRoot: harness.managedRoot,
+    });
+    const generationDir = path.join(
+      harness.managedRoot,
+      "generations",
+      readJson(referencePath).bundleHash
+    );
     if (scenario === "truncated") {
       fs.writeFileSync(referencePath, "{", "utf8");
     } else {
@@ -849,7 +992,10 @@ test("malformed or foreign manual generation anchors fail closed and retain ever
     const uninstallResult = await uninstallDeepSeekHarnessBridge(options);
     assert.strictEqual(uninstallResult.status, "ok", scenario);
     assert.strictEqual(uninstallResult.registrationRemoved, true, scenario);
-    assert.ok(uninstallResult.warnings.some((line) => line.includes(referencePath)), scenario);
+    assert.ok(
+      uninstallResult.warnings.some((line) => line.includes(referencePath)),
+      scenario
+    );
     assert.strictEqual(fs.existsSync(generationDir), true, scenario);
     assert.strictEqual(fs.existsSync(referencePath), true, scenario);
   }
@@ -862,7 +1008,9 @@ test("manual generation cleanup preserves an anchor swapped before or during its
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
     const options = installOptions(harness, cli, { commandInfo: null, dshCommand: false });
     await installDeepSeekHarnessBridge(options);
-    const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+    const referencePath = dshInstallTest.manualGenerationReferencePath({
+      managedRoot: harness.managedRoot,
+    });
     const original = readJson(referencePath);
     const generationDir = path.join(harness.managedRoot, "generations", original.bundleHash);
     const replacement = {
@@ -870,24 +1018,28 @@ test("manual generation cleanup preserves an anchor swapped before or during its
       bundleHash: "f".repeat(64),
       createdAt: "2026-08-14T12:34:56.000Z",
     };
-    const hooks = scenario === "before-move"
-      ? {
-          beforeClearMove() {
-            writeJson(referencePath, replacement);
-          },
-        }
-      : {
-          afterClearMove() {
-            writeJson(referencePath, replacement);
-          },
-        };
+    const hooks =
+      scenario === "before-move"
+        ? {
+            beforeClearMove() {
+              writeJson(referencePath, replacement);
+            },
+          }
+        : {
+            afterClearMove() {
+              writeJson(referencePath, replacement);
+            },
+          };
     const result = await uninstallDeepSeekHarnessBridge({
       ...options,
       __testManualGenerationReferenceHooks: hooks,
     });
     assert.strictEqual(result.status, "ok", scenario);
     assert.strictEqual(result.registrationRemoved, true, scenario);
-    assert.ok(result.warnings.some((line) => line.includes(referencePath)), scenario);
+    assert.ok(
+      result.warnings.some((line) => line.includes(referencePath)),
+      scenario
+    );
     assert.strictEqual(readJson(referencePath).bundleHash, replacement.bundleHash, scenario);
     assert.strictEqual(fs.existsSync(generationDir), true, scenario);
   }
@@ -900,38 +1052,45 @@ test("manual reference clearing residues remain a persistent inspection fence", 
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
     const options = installOptions(harness, cli, { commandInfo: null, dshCommand: false });
     await installDeepSeekHarnessBridge(options);
-    const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+    const referencePath = dshInstallTest.manualGenerationReferencePath({
+      managedRoot: harness.managedRoot,
+    });
     const original = readJson(referencePath);
     const generationDir = path.join(harness.managedRoot, "generations", original.bundleHash);
-    const hooks = scenario === "restore-link-failure"
-      ? {
-          beforeClearMove() {
-            writeJson(referencePath, {
-              ...original,
-              bundleHash: "e".repeat(64),
-              createdAt: "2026-08-14T12:34:56.000Z",
-            });
-          },
-          beforeRestore() {
-            fs.writeFileSync(referencePath, "blocking concurrent anchor", "utf8");
-          },
-        }
-      : {
-          beforeIsolatedUnlink() {
-            const err = new Error("simulated unlink denial");
-            err.code = "EPERM";
-            throw err;
-          },
-        };
+    const hooks =
+      scenario === "restore-link-failure"
+        ? {
+            beforeClearMove() {
+              writeJson(referencePath, {
+                ...original,
+                bundleHash: "e".repeat(64),
+                createdAt: "2026-08-14T12:34:56.000Z",
+              });
+            },
+            beforeRestore() {
+              fs.writeFileSync(referencePath, "blocking concurrent anchor", "utf8");
+            },
+          }
+        : {
+            beforeIsolatedUnlink() {
+              const err = new Error("simulated unlink denial");
+              err.code = "EPERM";
+              throw err;
+            },
+          };
     const first = await uninstallDeepSeekHarnessBridge({
       ...options,
       __testManualGenerationReferenceHooks: hooks,
     });
     assert.strictEqual(first.status, "ok", scenario);
     assert.strictEqual(first.registrationRemoved, true, scenario);
-    assert.ok(first.warnings.some((line) => line.includes("manual generation reference is invalid")), scenario);
+    assert.ok(
+      first.warnings.some((line) => line.includes("manual generation reference is invalid")),
+      scenario
+    );
     assert.strictEqual(fs.existsSync(generationDir), true, scenario);
-    const residue = fs.readdirSync(path.dirname(referencePath))
+    const residue = fs
+      .readdirSync(path.dirname(referencePath))
       .find((name) => name.startsWith(`${path.basename(referencePath)}.clearing-`));
     assert.ok(residue, scenario);
     if (scenario === "restore-link-failure") fs.unlinkSync(referencePath);
@@ -939,7 +1098,10 @@ test("manual reference clearing residues remain a persistent inspection fence", 
     const second = await uninstallDeepSeekHarnessBridge(options);
     assert.strictEqual(second.status, "ok", scenario);
     assert.strictEqual(second.registrationRemoved, true, scenario);
-    assert.ok(second.warnings.some((line) => line.includes(".clearing-")), scenario);
+    assert.ok(
+      second.warnings.some((line) => line.includes(".clearing-")),
+      scenario
+    );
     assert.strictEqual(fs.existsSync(generationDir), true, scenario);
   }
 });
@@ -951,7 +1113,9 @@ test("an unreadable manual-reference directory is never treated as an empty resi
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
     const options = installOptions(harness, cli, { commandInfo: null, dshCommand: false });
     await installDeepSeekHarnessBridge(options);
-    const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+    const referencePath = dshInstallTest.manualGenerationReferencePath({
+      managedRoot: harness.managedRoot,
+    });
     const reference = readJson(referencePath);
     const generationDir = path.join(harness.managedRoot, "generations", reference.bundleHash);
     fs.renameSync(referencePath, `${referencePath}.clearing-stranded`);
@@ -967,23 +1131,46 @@ test("an unreadable manual-reference directory is never treated as an empty resi
     });
     assert.strictEqual(result.status, "ok", code);
     assert.strictEqual(result.registrationRemoved, true, code);
-    assert.ok(result.warnings.some((line) => line.includes(resolveManagedRoot({ managedRoot: harness.managedRoot }))), code);
+    assert.ok(
+      result.warnings.some((line) =>
+        line.includes(resolveManagedRoot({ managedRoot: harness.managedRoot }))
+      ),
+      code
+    );
     assert.strictEqual(fs.existsSync(generationDir), true, code);
   }
 });
 
 test("manual add and remove commands pin and shell-quote the canonical target DSH_HOME", () => {
   const windowsHome = "D:\\alternate O'Brien\\.dsh";
-  const windowsAdd = dshInstallTest.buildManualDshCommand([
-    "npx", `@deepseek-ai/dsh@${SUPPORTED_DSH_VERSION}`, "plugin", "--profile", "web", "add", "D:\\managed O'Brien\\generation",
-  ], { platform: "win32", dshHome: windowsHome });
+  const windowsAdd = dshInstallTest.buildManualDshCommand(
+    [
+      "npx",
+      `@deepseek-ai/dsh@${SUPPORTED_DSH_VERSION}`,
+      "plugin",
+      "--profile",
+      "web",
+      "add",
+      "D:\\managed O'Brien\\generation",
+    ],
+    { platform: "win32", dshHome: windowsHome }
+  );
   assert.match(windowsAdd, /^\$env:DSH_HOME='D:\\alternate O''Brien\\\.dsh'; & 'npx' /);
   assert.match(windowsAdd, /'add' 'D:\\managed O''Brien\\generation'$/);
 
   const posixHome = "/srv/alternate O'Brien/.dsh";
-  const posixRemove = dshInstallTest.buildManualDshCommand([
-    "npx", `@deepseek-ai/dsh@${SUPPORTED_DSH_VERSION}`, "plugin", "--profile", "web", "remove", BRIDGE_PACKAGE_NAME,
-  ], { platform: "linux", dshHome: posixHome });
+  const posixRemove = dshInstallTest.buildManualDshCommand(
+    [
+      "npx",
+      `@deepseek-ai/dsh@${SUPPORTED_DSH_VERSION}`,
+      "plugin",
+      "--profile",
+      "web",
+      "remove",
+      BRIDGE_PACKAGE_NAME,
+    ],
+    { platform: "linux", dshHome: posixHome }
+  );
   assert.match(posixRemove, /^DSH_HOME='\/srv\/alternate O'\\''Brien\/\.dsh' 'npx' /);
   assert.match(posixRemove, /'remove' '@dsh-external\/dsh-clawd-bridge'$/);
 });
@@ -1001,7 +1188,10 @@ test("a DSH_HOME alias is frozen to one real target for namespace, CLI env, and 
   const frozen = dshInstallTest.resolveCanonicalDshHome({ dshHome: alias });
   assert.strictEqual(frozen, canonicalA);
   const managedRoot = resolveManagedRoot({ dshHome: alias, homeDir: root });
-  const hashInput = (process.platform === "win32" ? canonicalA.toLowerCase() : canonicalA).replace(/\\/g, "/");
+  const hashInput = (process.platform === "win32" ? canonicalA.toLowerCase() : canonicalA).replace(
+    /\\/g,
+    "/"
+  );
   const expectedNamespace = crypto.createHash("sha256").update(hashInput, "utf8").digest("hex");
   assert.strictEqual(path.basename(managedRoot), expectedNamespace);
   const manual = dshInstallTest.buildManualDshCommand(["npx", "pkg"], {
@@ -1018,13 +1208,15 @@ test("a DSH_HOME alias is frozen to one real target for namespace, CLI env, and 
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   let observedDshHome;
   const cli = makeOfficialCli(harness);
-  await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshHome: harness.dshHome,
-    runDshCommand: async (args, operationOptions) => {
-      observedDshHome = operationOptions.env.DSH_HOME;
-      return cli.runDshCommand(args);
-    },
-  }));
+  await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshHome: harness.dshHome,
+      runDshCommand: async (args, operationOptions) => {
+        observedDshHome = operationOptions.env.DSH_HOME;
+        return cli.runDshCommand(args);
+      },
+    })
+  );
   assert.strictEqual(observedDshHome, canonicalRealpath(harness.dshHome));
 });
 
@@ -1055,8 +1247,9 @@ test("an absent DSH_HOME beneath a symlink keeps one canonical namespace through
   assert.strictEqual(fs.existsSync(dshHome), false);
   assert.strictEqual(dshInstallTest.resolveCanonicalDshHome(options), canonicalDshHome);
   const managedRootBefore = resolveManagedRoot(options);
-  const hashInput = (process.platform === "win32" ? canonicalDshHome.toLowerCase() : canonicalDshHome)
-    .replace(/\\/g, "/");
+  const hashInput = (
+    process.platform === "win32" ? canonicalDshHome.toLowerCase() : canonicalDshHome
+  ).replace(/\\/g, "/");
   const expectedNamespace = crypto.createHash("sha256").update(hashInput, "utf8").digest("hex");
   assert.strictEqual(path.basename(managedRootBefore), expectedNamespace);
 
@@ -1081,16 +1274,18 @@ test("a managed-root alias remains owned after package inspection resolves its r
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
 
   const cli = makeOfficialCli(harness, { materializeAsLink: true });
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    managedRoot: path.join(managedAlias, "deepseek-harness"),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      managedRoot: path.join(managedAlias, "deepseek-harness"),
+    })
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.health.status, "healthy");
   assert.strictEqual(result.health.owned, true);
   assert.strictEqual(
     result.health.managedRoot,
-    path.join(canonicalRealpath(managedTarget), "deepseek-harness"),
+    path.join(canonicalRealpath(managedTarget), "deepseek-harness")
   );
 });
 
@@ -1129,7 +1324,11 @@ test("failed upgrade discards only the new unreferenced generation, not the old 
   const installed = await installDeepSeekHarnessBridge(installOptions(harness, cli));
   const alternateSource = path.join(harness.root, "alternate-source-for-discard");
   fs.cpSync(SOURCE_DIR, alternateSource, { recursive: true });
-  fs.appendFileSync(path.join(alternateSource, "lib", "index.js"), "\n// discard candidate\n", "utf8");
+  fs.appendFileSync(
+    path.join(alternateSource, "lib", "index.js"),
+    "\n// discard candidate\n",
+    "utf8"
+  );
   const bundle = await dshInstallTest.readSourceBundle({ sourceDir: alternateSource });
   const candidate = await dshInstallTest.promoteGeneration(bundle, {
     managedRoot: harness.managedRoot,
@@ -1169,7 +1368,10 @@ test("a foreign same-name package is never overwritten or removed", async (t) =>
   manifest.dependencies[BRIDGE_PACKAGE_NAME] = "file:C:/user/fork";
   manifest.dsh.profile.bundles.push(BRIDGE_PACKAGE_NAME);
   writeJson(manifestPath, manifest);
-  writeJson(path.join(packageDir(harness.profileDir), "package.json"), { name: BRIDGE_PACKAGE_NAME, version: "99.0.0-user" });
+  writeJson(path.join(packageDir(harness.profileDir), "package.json"), {
+    name: BRIDGE_PACKAGE_NAME,
+    version: "99.0.0-user",
+  });
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   const install = await installDeepSeekHarnessBridge(installOptions(harness, cli));
@@ -1177,7 +1379,10 @@ test("a foreign same-name package is never overwritten or removed", async (t) =>
   assert.strictEqual(install.reason, "profile-entry-foreign-or-conflicting");
   assert.strictEqual(remove.reason, "ownership-not-proven");
   assert.strictEqual(cli.calls.length, 0);
-  assert.strictEqual(readJson(path.join(packageDir(harness.profileDir), "package.json")).version, "99.0.0-user");
+  assert.strictEqual(
+    readJson(path.join(packageDir(harness.profileDir), "package.json")).version,
+    "99.0.0-user"
+  );
 });
 
 test("installation-anchor shadowing wins over a healthy profile package and fails closed", async (t) => {
@@ -1186,10 +1391,13 @@ test("installation-anchor shadowing wins over a healthy profile package and fail
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
   const installRoot = path.join(harness.root, "dsh-install");
-  writeJson(path.join(installRoot, "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"), "package.json"), {
-    name: BRIDGE_PACKAGE_NAME,
-    version: "foreign-shadow",
-  });
+  writeJson(
+    path.join(installRoot, "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"), "package.json"),
+    {
+      name: BRIDGE_PACKAGE_NAME,
+      version: "foreign-shadow",
+    }
+  );
   const health = await inspectDeepSeekHarnessIntegration({
     dshHome: harness.dshHome,
     commandInfo: { installRoot },
@@ -1214,7 +1422,7 @@ test("sync disk inspection discovers installation-first shadowing from the real 
   fs.writeFileSync(
     path.join(binDir, "dsh.cmd"),
     '@echo off\r\n"node" "%~dp0node_modules\\@deepseek-ai\\dsh\\lib\\bin.js" %*\r\n',
-    "utf8",
+    "utf8"
   );
   writeJson(path.join(dshRoot, "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"), "package.json"), {
     name: BRIDGE_PACKAGE_NAME,
@@ -1246,7 +1454,7 @@ test("sync disk inspection compares the installed DSH package version", {
   fs.writeFileSync(
     path.join(binDir, "dsh.cmd"),
     '@echo off\r\n"node" "%~dp0node_modules\\@deepseek-ai\\dsh\\lib\\bin.js" %*\r\n',
-    "utf8",
+    "utf8"
   );
   writeJson(path.join(dshRoot, "package.json"), {
     name: "@deepseek-ai/dsh",
@@ -1269,7 +1477,12 @@ test("the official profiles/node_modules fallback participates in health resolut
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
   const profilePlugin = packageDir(harness.profileDir);
-  const fallbackPlugin = path.join(harness.dshHome, "profiles", "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"));
+  const fallbackPlugin = path.join(
+    harness.dshHome,
+    "profiles",
+    "node_modules",
+    ...BRIDGE_PACKAGE_NAME.split("/")
+  );
   fs.mkdirSync(path.dirname(fallbackPlugin), { recursive: true });
   fs.cpSync(profilePlugin, fallbackPlugin, { recursive: true });
   fs.rmSync(profilePlugin, { recursive: true, force: true });
@@ -1288,7 +1501,12 @@ test("a healthy profile-local winner ignores a foreign lower-priority profiles f
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
-  const fallbackPlugin = path.join(harness.dshHome, "profiles", "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"));
+  const fallbackPlugin = path.join(
+    harness.dshHome,
+    "profiles",
+    "node_modules",
+    ...BRIDGE_PACKAGE_NAME.split("/")
+  );
   writeJson(path.join(fallbackPlugin, "package.json"), {
     name: BRIDGE_PACKAGE_NAME,
     version: "99.0.0-foreign",
@@ -1308,7 +1526,12 @@ test("a managed-looking flat fallback cannot claim ownership or trigger Repair",
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
-  const fallbackPlugin = path.join(harness.dshHome, "profiles", "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"));
+  const fallbackPlugin = path.join(
+    harness.dshHome,
+    "profiles",
+    "node_modules",
+    ...BRIDGE_PACKAGE_NAME.split("/")
+  );
   fs.mkdirSync(path.dirname(fallbackPlugin), { recursive: true });
   fs.cpSync(packageDir(harness.profileDir), fallbackPlugin, { recursive: true });
   const manifestPath = path.join(harness.profileDir, "package.json");
@@ -1318,9 +1541,11 @@ test("a managed-looking flat fallback cannot claim ownership or trigger Repair",
   fs.rmSync(packageDir(harness.profileDir), { recursive: true, force: true });
   const beforeCalls = cli.calls.length;
 
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    operation: "explicit-repair",
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "profile-entry-foreign-or-conflicting");
   assert.strictEqual(cli.calls.length, beforeCalls);
@@ -1336,12 +1561,21 @@ test("generation cleanup ignores flat fallback copies and links", async (t) => {
       dshVersion: SUPPORTED_DSH_VERSION,
       clawdVersion: "1.2.3",
     });
-    const fallbackPlugin = path.join(harness.dshHome, "profiles", "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"));
+    const fallbackPlugin = path.join(
+      harness.dshHome,
+      "profiles",
+      "node_modules",
+      ...BRIDGE_PACKAGE_NAME.split("/")
+    );
     fs.mkdirSync(path.dirname(fallbackPlugin), { recursive: true });
     if (materialization === "copy") {
       fs.cpSync(generation.generationDir, fallbackPlugin, { recursive: true });
     } else {
-      fs.symlinkSync(generation.generationDir, fallbackPlugin, process.platform === "win32" ? "junction" : "dir");
+      fs.symlinkSync(
+        generation.generationDir,
+        fallbackPlugin,
+        process.platform === "win32" ? "junction" : "dir"
+      );
     }
     await dshInstallTest.cleanUnreferencedGenerations(null, {
       dshHome: harness.dshHome,
@@ -1360,12 +1594,21 @@ test("uninstall uses the official remove command and verifies the resolved packa
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.removed, true);
   assert.strictEqual(result.skipped, false);
-  assert.deepStrictEqual(cli.calls[1], ["plugin", "--profile", "web", "remove", BRIDGE_PACKAGE_NAME]);
+  assert.deepStrictEqual(cli.calls[1], [
+    "plugin",
+    "--profile",
+    "web",
+    "remove",
+    BRIDGE_PACKAGE_NAME,
+  ]);
   assert.strictEqual(fs.existsSync(packageDir(harness.profileDir)), false);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("uninstall models and unlinks the exact managed profile junction observed after real rc.6 pnpm remove", async (t) => {
@@ -1381,11 +1624,14 @@ test("uninstall models and unlinks the exact managed profile junction observed a
   assert.strictEqual(result.removed, true);
   assert.strictEqual(fs.existsSync(packageDir(harness.profileDir)), false);
   assert.strictEqual(fs.existsSync(installed.generation), false);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("explicit uninstall cleans an unreferenced generation after a complete manual official remove", async (t) => {
@@ -1395,11 +1641,14 @@ test("explicit uninstall cleans an unreferenced generation after a complete manu
   const installed = await installDeepSeekHarnessBridge(installOptions(harness, cli));
   await cli.runDshCommand(["plugin", "--profile", "web", "remove", BRIDGE_PACKAGE_NAME]);
   const callsBeforeUninstall = cli.calls.length;
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
   assert.strictEqual(fs.existsSync(installed.generation), true);
 
   const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli));
@@ -1416,7 +1665,10 @@ test("explicit uninstall recovers an exact managed junction left by a manual off
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
   await cli.runDshCommand(["plugin", "--profile", "web", "remove", BRIDGE_PACKAGE_NAME]);
   const callsBeforeUninstall = cli.calls.length;
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), false);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    false
+  );
 
   const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli));
 
@@ -1429,28 +1681,35 @@ test("npx-only uninstall cleans the exact managed junction left by a manual offi
   const harness = makeHarness();
   const cli = makeOfficialCli(harness, { materializeAsLink: true, leaveResolvedResidue: true });
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const installed = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.1.0-rc.6",
-  }));
+  const installed = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.1.0-rc.6",
+    })
+  );
   await cli.runDshCommand(["plugin", "--profile", "web", "remove", BRIDGE_PACKAGE_NAME]);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "managed-residue");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "managed-residue"
+  );
 
   let lockObservedDuringUnlink = false;
-  const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-    dshVersion: undefined,
-    unlinkManagedProfileLink: async (isolatedPath) => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "mutation.lock")), true);
-      lockObservedDuringUnlink = true;
-      await fs.promises.unlink(isolatedPath);
-    },
-  }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      dshVersion: undefined,
+      unlinkManagedProfileLink: async (isolatedPath) => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "mutation.lock")), true);
+        lockObservedDuringUnlink = true;
+        await fs.promises.unlink(isolatedPath);
+      },
+    })
+  );
 
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.removed, true);
@@ -1458,11 +1717,14 @@ test("npx-only uninstall cleans the exact managed junction left by a manual offi
   assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "mutation.lock")), false);
   assert.strictEqual(fs.existsSync(packageDir(harness.profileDir)), false);
   assert.strictEqual(fs.existsSync(installed.generation), false);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("managed residue isolation preserves a foreign link swapped before unlink", async (t) => {
@@ -1475,14 +1737,20 @@ test("managed residue isolation preserves a foreign link swapped before unlink",
   fs.mkdirSync(foreign, { recursive: true });
   fs.writeFileSync(path.join(foreign, "sentinel.txt"), "foreign\n");
 
-  const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-    __testManagedProfileResidueHooks: {
-      beforeIsolateMove: async ({ linkDir }) => {
-        await fs.promises.unlink(linkDir);
-        await fs.promises.symlink(foreign, linkDir, process.platform === "win32" ? "junction" : "dir");
+  const result = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      __testManagedProfileResidueHooks: {
+        beforeIsolateMove: async ({ linkDir }) => {
+          await fs.promises.unlink(linkDir);
+          await fs.promises.symlink(
+            foreign,
+            linkDir,
+            process.platform === "win32" ? "junction" : "dir"
+          );
+        },
       },
-    },
-  }));
+    })
+  );
 
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "inspection-required");
@@ -1490,7 +1758,10 @@ test("managed residue isolation preserves a foreign link swapped before unlink",
   assert.strictEqual(fs.realpathSync(packageDir(harness.profileDir)), fs.realpathSync(foreign));
   assert.strictEqual(fs.readFileSync(path.join(foreign, "sentinel.txt"), "utf8"), "foreign\n");
   assert.strictEqual(fs.existsSync(installed.generation), true);
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    true
+  );
 });
 
 test("an interrupted managed residue isolation fences retries and preserves every generation", async (t) => {
@@ -1513,7 +1784,7 @@ test("an interrupted managed residue isolation fences retries and preserves ever
   assert.strictEqual(path.basename(asyncHealth.residuePath), path.basename(isolatedLink));
   assert.strictEqual(
     canonicalRealpath(path.dirname(asyncHealth.residuePath)),
-    canonicalRealpath(path.dirname(isolatedLink)),
+    canonicalRealpath(path.dirname(isolatedLink))
   );
   const syncHealth = inspectDeepSeekHarnessDiskSync({
     dshHome: harness.dshHome,
@@ -1551,7 +1822,7 @@ test("an interrupted managed residue isolation fences retries and preserves ever
   assert.strictEqual(path.basename(result.residuePath), path.basename(isolatedLink));
   assert.strictEqual(
     canonicalRealpath(path.dirname(result.residuePath)),
-    canonicalRealpath(path.dirname(isolatedLink)),
+    canonicalRealpath(path.dirname(isolatedLink))
   );
   assert.strictEqual(fs.existsSync(installed.generation), true);
   assert.strictEqual(fs.existsSync(isolatedLink), true);
@@ -1562,15 +1833,20 @@ test("explicit uninstall recovers exact residue after an unknown remove result",
   const cli = makeOfficialCli(harness, { materializeAsLink: true, leaveResolvedResidue: true });
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
-  const unknown = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-    runDshCommand: async (args) => {
-      await cli.runDshCommand(args);
-      return { code: 1, timedOut: true, stderr: "remove outcome unknown" };
-    },
-  }));
+  const unknown = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      runDshCommand: async (args) => {
+        await cli.runDshCommand(args);
+        return { code: 1, timedOut: true, stderr: "remove outcome unknown" };
+      },
+    })
+  );
   assert.strictEqual(unknown.status, "error");
   assert.strictEqual(unknown.reason, "inspection-required");
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    true
+  );
   const callsAfterUnknown = cli.calls.length;
 
   const recovered = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli));
@@ -1578,7 +1854,10 @@ test("explicit uninstall recovers exact residue after an unknown remove result",
   assert.strictEqual(recovered.status, "ok");
   assert.strictEqual(cli.calls.length, callsAfterUnknown);
   assert.strictEqual(fs.existsSync(packageDir(harness.profileDir)), false);
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), false);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    false
+  );
 });
 
 test("uninstall never unlinks a managed-looking residue outside its DSH_HOME namespace", async (t) => {
@@ -1604,22 +1883,27 @@ test("a profile junction unlink failure latches inspection and a later explicit 
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
   let lockObservedDuringFailure = false;
-  const first = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-    unlinkManagedProfileLink: async () => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "mutation.lock")), true);
-      lockObservedDuringFailure = true;
-      const err = new Error("busy junction");
-      err.code = "EPERM";
-      throw err;
-    },
-  }));
+  const first = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      unlinkManagedProfileLink: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "mutation.lock")), true);
+        lockObservedDuringFailure = true;
+        const err = new Error("busy junction");
+        err.code = "EPERM";
+        throw err;
+      },
+    })
+  );
   assert.strictEqual(first.status, "error");
   assert.strictEqual(first.cleanupReason, "residue-unlink-failed");
   assert.strictEqual(lockObservedDuringFailure, true);
   assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "mutation.lock")), false);
   assert.strictEqual(fs.lstatSync(packageDir(harness.profileDir)).isSymbolicLink(), true);
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    true
+  );
   const callsAfterFirst = cli.calls.length;
 
   const recovered = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli));
@@ -1627,7 +1911,10 @@ test("a profile junction unlink failure latches inspection and a later explicit 
   assert.strictEqual(recovered.status, "ok");
   assert.strictEqual(cli.calls.length, callsAfterFirst);
   assert.strictEqual(fs.existsSync(packageDir(harness.profileDir)), false);
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), false);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    false
+  );
 });
 
 test("uninstall refuses an unsupported live DSH version before any remove mutation", async (t) => {
@@ -1636,9 +1923,11 @@ test("uninstall refuses an unsupported live DSH version before any remove mutati
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
   const beforeRemoveCalls = cli.calls.length;
-  const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.3.0-alpha.1",
-  }));
+  const result = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.3.0-alpha.1",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-unsupported");
   assert.strictEqual(result.detectedVersion, "0.3.0-alpha.1");
@@ -1653,7 +1942,12 @@ test("uninstall succeeds when DSH leaves a lower-priority flat fallback behind",
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   const install = await installDeepSeekHarnessBridge(installOptions(harness, cli));
-  const fallbackPlugin = path.join(harness.dshHome, "profiles", "node_modules", ...BRIDGE_PACKAGE_NAME.split("/"));
+  const fallbackPlugin = path.join(
+    harness.dshHome,
+    "profiles",
+    "node_modules",
+    ...BRIDGE_PACKAGE_NAME.split("/")
+  );
   fs.mkdirSync(path.dirname(fallbackPlugin), { recursive: true });
   fs.cpSync(packageDir(harness.profileDir), fallbackPlugin, { recursive: true });
 
@@ -1661,11 +1955,14 @@ test("uninstall succeeds when DSH leaves a lower-priority flat fallback behind",
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(fs.existsSync(fallbackPlugin), true);
   assert.strictEqual(fs.existsSync(install.generation), false);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("separate DSH_HOME values never share a deletable managed generation", async (t) => {
@@ -1691,10 +1988,13 @@ test("separate DSH_HOME values never share a deletable managed generation", asyn
   const secondInstall = await installDeepSeekHarnessBridge(secondOptions);
   assert.strictEqual(firstInstall.status, "ok");
   assert.strictEqual(secondInstall.status, "ok");
-  assert.notStrictEqual(path.dirname(path.dirname(firstInstall.generation)), path.dirname(path.dirname(secondInstall.generation)));
+  assert.notStrictEqual(
+    path.dirname(path.dirname(firstInstall.generation)),
+    path.dirname(path.dirname(secondInstall.generation))
+  );
   assert.notStrictEqual(
     resolveManagedRoot({ homeDir: clawdHome, dshHome: first.dshHome }),
-    resolveManagedRoot({ homeDir: clawdHome, dshHome: second.dshHome }),
+    resolveManagedRoot({ homeDir: clawdHome, dshHome: second.dshHome })
   );
 
   const removed = await uninstallDeepSeekHarnessBridge(firstOptions);
@@ -1724,11 +2024,14 @@ test("uninstall failure and resolved-package residue are reported as errors", as
   const failed = await uninstallDeepSeekHarnessBridge(installOptions(first, firstCli));
   assert.strictEqual(failed.status, "error");
   assert.strictEqual(failed.reason, "plugin-remove-failed");
-  assert.strictEqual(await isBridgeInstalled({
-    dshHome: first.dshHome,
-    managedRoot: first.managedRoot,
-    resolveCommandForInspection: false,
-  }), true);
+  assert.strictEqual(
+    await isBridgeInstalled({
+      dshHome: first.dshHome,
+      managedRoot: first.managedRoot,
+      resolveCommandForInspection: false,
+    }),
+    true
+  );
 
   await installDeepSeekHarnessBridge(installOptions(second, secondCli));
   const residueCli = makeOfficialCli(second, { leaveResolvedResidue: true });
@@ -1745,9 +2048,11 @@ test("an already healthy bridge still gates the live DSH version before returnin
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.3.0-alpha.1",
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.3.0-alpha.1",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-unsupported");
   assert.strictEqual(cli.calls.length, 1);
@@ -1773,17 +2078,22 @@ test("a corrupt web profile is never rewritten by install or startup repair", as
   fs.writeFileSync(manifestPath, "{ not-json", "utf8");
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    operation: "explicit-repair",
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "profile-corrupt");
   assert.deepStrictEqual(cli.calls, []);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "profile-corrupt");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "profile-corrupt"
+  );
   assert.strictEqual(fs.readFileSync(manifestPath, "utf8"), "{ not-json");
 });
 
@@ -1792,8 +2102,14 @@ test("tampered managed bytes fail closed before add or remove", async (t) => {
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
-  fs.appendFileSync(path.join(packageDir(harness.profileDir), "lib", "index.js"), "\n// tampered\n", "utf8");
-  const install = await installDeepSeekHarnessBridge(installOptions(harness, cli, { operation: "explicit-repair" }));
+  fs.appendFileSync(
+    path.join(packageDir(harness.profileDir), "lib", "index.js"),
+    "\n// tampered\n",
+    "utf8"
+  );
+  const install = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { operation: "explicit-repair" })
+  );
   const remove = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli));
   assert.strictEqual(install.reason, "generation-integrity-failed");
   assert.strictEqual(remove.reason, "ownership-not-proven");
@@ -1813,21 +2129,34 @@ test("unknown add results persist an inspection latch and startup never replays 
   const first = await installDeepSeekHarnessBridge(installOptions(harness, unknown));
   assert.strictEqual(first.reason, "inspection-required");
   assert.strictEqual(unknownCalls.length, 1);
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), true);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    managedRoot: harness.managedRoot,
-    dshInstallRoot: null,
-  }).status, "inspection-required");
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    true
+  );
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      managedRoot: harness.managedRoot,
+      dshInstallRoot: null,
+    }).status,
+    "inspection-required"
+  );
 
   const good = makeOfficialCli(harness);
-  const startup = await installDeepSeekHarnessBridge(installOptions(harness, good, { operation: "startup-sync" }));
+  const startup = await installDeepSeekHarnessBridge(
+    installOptions(harness, good, { operation: "startup-sync" })
+  );
   assert.strictEqual(startup.reason, "inspection-required");
   assert.deepStrictEqual(good.calls, []);
 
-  const repaired = await installDeepSeekHarnessBridge(installOptions(harness, good, { operation: "explicit-repair" }));
+  const repaired = await installDeepSeekHarnessBridge(
+    installOptions(harness, good, { operation: "explicit-repair" })
+  );
   assert.strictEqual(repaired.status, "ok");
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), false);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    false
+  );
 });
 
 test("a healthy or absent fast path cannot clear an inspection latch outside the mutation lock", async (t) => {
@@ -1858,19 +2187,27 @@ test("a healthy or absent fast path cannot clear an inspection latch outside the
   }
 
   const healthyCalls = healthyCli.calls.length;
-  const healthyResult = await installDeepSeekHarnessBridge(installOptions(healthy, healthyCli, { operation: "explicit-repair" }));
+  const healthyResult = await installDeepSeekHarnessBridge(
+    installOptions(healthy, healthyCli, { operation: "explicit-repair" })
+  );
   assert.strictEqual(healthyResult.status, "error");
   assert.strictEqual(healthyResult.reason, "unexpected-error");
   assert.match(healthyResult.message, /already locked/);
   assert.match(healthyResult.lockPath, /mutation\.lock/);
   assert.strictEqual(healthyCli.calls.length, healthyCalls);
-  assert.strictEqual(fs.existsSync(path.join(healthy.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(healthy.managedRoot, "inspection-required.json")),
+    true
+  );
 
   const absentResult = await uninstallDeepSeekHarnessBridge(installOptions(absent, absentCli));
   assert.strictEqual(absentResult.status, "error");
   assert.ok(absentResult.warnings.some((line) => line.includes("already locked")));
   assert.deepStrictEqual(absentCli.calls, []);
-  assert.strictEqual(fs.existsSync(path.join(absent.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(absent.managedRoot, "inspection-required.json")),
+    true
+  );
 });
 
 test("the locked version probe runs before a healthy fast return or latch clear", async (t) => {
@@ -1878,7 +2215,11 @@ test("the locked version probe runs before a healthy fast return or latch clear"
   const cli = makeOfficialCli(harness);
   const alternateSource = path.join(harness.root, "locked-current-source");
   fs.cpSync(SOURCE_DIR, alternateSource, { recursive: true });
-  fs.appendFileSync(path.join(alternateSource, "lib", "index.js"), "\n// locked current generation\n", "utf8");
+  fs.appendFileSync(
+    path.join(alternateSource, "lib", "index.js"),
+    "\n// locked current generation\n",
+    "utf8"
+  );
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli));
 
@@ -1903,23 +2244,28 @@ test("the locked version probe runs before a healthy fast return or latch clear"
     fs.rmSync(target, { recursive: true, force: true });
     fs.cpSync(alternateGeneration.generationDir, target, { recursive: true });
   };
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    sourceDir: alternateSource,
-    operation: "explicit-repair",
-    dshVersion: undefined,
-    runCommand: async (_command, args) => {
-      assert.deepStrictEqual(args, ["--version"]);
-      probes += 1;
-      if (probes === 1) activateAlternateGeneration();
-      return { code: 0, stdout: probes === 1 ? SUPPORTED_DSH_VERSION : "0.3.0-alpha.1" };
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      sourceDir: alternateSource,
+      operation: "explicit-repair",
+      dshVersion: undefined,
+      runCommand: async (_command, args) => {
+        assert.deepStrictEqual(args, ["--version"]);
+        probes += 1;
+        if (probes === 1) activateAlternateGeneration();
+        return { code: 0, stdout: probes === 1 ? SUPPORTED_DSH_VERSION : "0.3.0-alpha.1" };
+      },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-unsupported");
   assert.strictEqual(result.detectedVersion, "0.3.0-alpha.1");
   assert.strictEqual(probes, 2);
   assert.strictEqual(cli.calls.length, 1);
-  assert.strictEqual(fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")), true);
+  assert.strictEqual(
+    fs.existsSync(path.join(harness.managedRoot, "inspection-required.json")),
+    true
+  );
 });
 
 test("a supported host version change under the lock aborts before plugin mutation", async (t) => {
@@ -1928,14 +2274,16 @@ test("a supported host version change under the lock aborts before plugin mutati
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   let probes = 0;
 
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async (_command, args) => {
-      assert.deepStrictEqual(args, ["--version"]);
-      probes += 1;
-      return { code: 0, stdout: probes === 1 ? "0.1.0-rc.6" : "0.1.1-rc.2" };
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async (_command, args) => {
+        assert.deepStrictEqual(args, ["--version"]);
+        probes += 1;
+        return { code: 0, stdout: probes === 1 ? "0.1.0-rc.6" : "0.1.1-rc.2" };
+      },
+    })
+  );
 
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-changed");
@@ -1943,10 +2291,13 @@ test("a supported host version change under the lock aborts before plugin mutati
   assert.strictEqual(result.detectedVersion, "0.1.1-rc.2");
   assert.strictEqual(probes, 2);
   assert.deepStrictEqual(cli.calls, []);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("newer managed generations win and same-version hash conflicts require explicit repair", async (t) => {
@@ -1954,21 +2305,29 @@ test("newer managed generations win and same-version hash conflicts require expl
   const cli = makeOfficialCli(harness);
   const alternateSource = path.join(harness.root, "alternate-source");
   fs.cpSync(SOURCE_DIR, alternateSource, { recursive: true });
-  fs.appendFileSync(path.join(alternateSource, "lib", "index.js"), "\n// alternate generation\n", "utf8");
+  fs.appendFileSync(
+    path.join(alternateSource, "lib", "index.js"),
+    "\n// alternate generation\n",
+    "utf8"
+  );
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli, { clawdVersion: "9.0.0" }));
-  const older = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "8.0.0",
-    sourceDir: alternateSource,
-    operation: "explicit-repair",
-  }));
+  const older = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "8.0.0",
+      sourceDir: alternateSource,
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(older.status, "skipped");
   assert.strictEqual(older.reason, "newer-managed-generation");
-  const sameVersion = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "9.0.0",
-    sourceDir: alternateSource,
-    operation: "startup-sync",
-  }));
+  const sameVersion = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "9.0.0",
+      sourceDir: alternateSource,
+      operation: "startup-sync",
+    })
+  );
   assert.strictEqual(sameVersion.status, "error");
   assert.strictEqual(sameVersion.reason, "generation-conflict");
   assert.strictEqual(cli.calls.length, 1);
@@ -1977,81 +2336,104 @@ test("newer managed generations win and same-version hash conflicts require expl
 test("the version-family table admits every host in a verified minor", () => {
   assert.deepStrictEqual(
     VERIFIED_DSH_ARTIFACTS.map((entry) => entry.version),
-    ["0.2.0-rc.2", "0.1.5-rc.3", "0.1.5-rc.1", "0.1.1-rc.2", "0.1.0-rc.6"],
+    ["0.2.0-rc.2", "0.1.5-rc.3", "0.1.5-rc.1", "0.1.1-rc.2", "0.1.0-rc.6"]
   );
   assert.deepStrictEqual(
     DSH_VERSION_FAMILIES.map((family) => family.family),
-    ["0.2", "0.1"],
+    ["0.2", "0.1"]
   );
   assert.strictEqual(supportedDshRangeLabel(), ">=0.2.0-rc.2 <0.3.0-0 or >=0.1.0-rc.6 <0.2.0-0");
   for (let index = 0; index < VERIFIED_DSH_ARTIFACTS.length - 1; index += 1) {
     assert.strictEqual(
       dshInstallTest.compareDshVersions(
         VERIFIED_DSH_ARTIFACTS[index].version,
-        VERIFIED_DSH_ARTIFACTS[index + 1].version,
+        VERIFIED_DSH_ARTIFACTS[index + 1].version
       ),
       1,
-      `${VERIFIED_DSH_ARTIFACTS[index].version} must be newer than ${VERIFIED_DSH_ARTIFACTS[index + 1].version}`,
+      `${VERIFIED_DSH_ARTIFACTS[index].version} must be newer than ${VERIFIED_DSH_ARTIFACTS[index + 1].version}`
     );
   }
   for (const entry of VERIFIED_DSH_ARTIFACTS) {
     assert.ok(
       dshInstallTest.dshFamilyForVersion(entry.version),
-      `${entry.version} must belong to a family at or above its floor`,
+      `${entry.version} must belong to a family at or above its floor`
     );
   }
   for (const family of DSH_VERSION_FAMILIES) {
     assert.ok(
       VERIFIED_DSH_ARTIFACTS.some((entry) => entry.version === family.minVersion),
-      `${family.family} minVersion must be a verified artifact`,
+      `${family.family} minVersion must be a verified artifact`
     );
     const [major, minor] = family.family.split(".").map(Number);
     assert.strictEqual(
       family.range,
       `>=${family.minVersion} <${major}.${minor + 1}.0-0`,
-      `${family.family} range must name its floor and the next minor exactly`,
+      `${family.family} range must name its floor and the next minor exactly`
     );
     assert.ok(
       dshInstallTest.dshFamilyForVersion(family.minVersion).family === family.family,
-      `${family.family} minVersion must resolve to its own family`,
+      `${family.family} minVersion must resolve to its own family`
     );
   }
   const metadata = readJson(path.join(SOURCE_DIR, "package.json")).clawd;
-  assert.deepStrictEqual(metadata.versionFamilies, DSH_VERSION_FAMILIES.map((family) => ({
-    family: family.family,
-    minVersion: family.minVersion,
-    range: family.range,
-  })));
-  assert.deepStrictEqual(metadata.verifiedArtifacts, VERIFIED_DSH_ARTIFACTS.map((entry) => ({
-    version: entry.version,
-    artifact: entry.artifact,
-    integrity: entry.integrity,
-  })));
+  assert.deepStrictEqual(
+    metadata.versionFamilies,
+    DSH_VERSION_FAMILIES.map((family) => ({
+      family: family.family,
+      minVersion: family.minVersion,
+      range: family.range,
+    }))
+  );
+  assert.deepStrictEqual(
+    metadata.verifiedArtifacts,
+    VERIFIED_DSH_ARTIFACTS.map((entry) => ({
+      version: entry.version,
+      artifact: entry.artifact,
+      integrity: entry.integrity,
+    }))
+  );
   assert.strictEqual(metadata.preferredFamilyRange, DSH_VERSION_FAMILIES[0].range);
   assert.strictEqual(metadata.latestVerifiedArtifact, VERIFIED_DSH_ARTIFACTS[0].artifact);
   assert.strictEqual(metadata.latestVerifiedArtifactIntegrity, VERIFIED_DSH_ARTIFACTS[0].integrity);
-  assert.strictEqual(metadata.sourceAuditBaselineCommit, "47f943859bef60e4160492346772ded9b24f765a");
+  assert.strictEqual(
+    metadata.sourceAuditBaselineCommit,
+    "47f943859bef60e4160492346772ded9b24f765a"
+  );
 });
 
 test("marker contracts accept both listed versions and reject unlisted or mismatched markers", () => {
   assert.strictEqual(dshContractForVersion("0.1.1-rc.2").supportedDshRange, "=0.1.1-rc.2");
-  assert.strictEqual(dshContractForVersion("0.1.0-rc.6").verifiedDshArtifact, "@deepseek-ai/dsh@0.1.0-rc.6");
+  assert.strictEqual(
+    dshContractForVersion("0.1.0-rc.6").verifiedDshArtifact,
+    "@deepseek-ai/dsh@0.1.0-rc.6"
+  );
   assert.strictEqual(dshContractForVersion("0.1.0-rc.7"), null);
   assert.strictEqual(
-    dshContractForMarker({ installedDshVersion: "0.1.0-rc.6", supportedDshRange: "=0.1.0-rc.6" }).version,
-    "0.1.0-rc.6",
+    dshContractForMarker({ installedDshVersion: "0.1.0-rc.6", supportedDshRange: "=0.1.0-rc.6" })
+      .version,
+    "0.1.0-rc.6"
   );
   assert.strictEqual(
     dshContractForMarker({ installedDshVersion: "0.1.1-rc.2", supportedDshRange: "=0.1.0-rc.6" }),
-    null,
+    null
   );
-  assert.strictEqual(dshContractForMarker({ installedDshVersion: "0.1.0-rc.7", supportedDshRange: "=0.1.0-rc.7" }), null);
   assert.strictEqual(
-    dshContractForMarker({ installedDshVersion: "0.2.1", supportedDshRange: FAMILY_02_RANGE }).supportedDshRange,
-    FAMILY_02_RANGE,
+    dshContractForMarker({ installedDshVersion: "0.1.0-rc.7", supportedDshRange: "=0.1.0-rc.7" }),
+    null
   );
-  assert.strictEqual(dshContractForMarker({ installedDshVersion: "0.3.0", supportedDshRange: FAMILY_02_RANGE }), null);
-  assert.strictEqual(dshContractForMarker({ installedDshVersion: "0.2.0-rc.1", supportedDshRange: FAMILY_02_RANGE }), null);
+  assert.strictEqual(
+    dshContractForMarker({ installedDshVersion: "0.2.1", supportedDshRange: FAMILY_02_RANGE })
+      .supportedDshRange,
+    FAMILY_02_RANGE
+  );
+  assert.strictEqual(
+    dshContractForMarker({ installedDshVersion: "0.3.0", supportedDshRange: FAMILY_02_RANGE }),
+    null
+  );
+  assert.strictEqual(
+    dshContractForMarker({ installedDshVersion: "0.2.0-rc.1", supportedDshRange: FAMILY_02_RANGE }),
+    null
+  );
   assert.strictEqual(dshContractForMarker(null), null);
 });
 
@@ -2059,7 +2441,9 @@ test("rc.6 hosts install, repair, and uninstall under their own contract", async
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const installed = await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.1.0-rc.6" }));
+  const installed = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.1.0-rc.6" })
+  );
   assert.strictEqual(installed.status, "ok");
   assert.strictEqual(installed.updated, true);
   const health = await inspectDeepSeekHarnessIntegration({
@@ -2073,22 +2457,29 @@ test("rc.6 hosts install, repair, and uninstall under their own contract", async
   assert.strictEqual(health.marker.verifiedDshArtifact, "@deepseek-ai/dsh@0.1.0-rc.6");
   assert.strictEqual(
     health.marker.verifiedDshArtifactIntegrity,
-    "sha512-brpZfED7ieRa2PQ5tUxMhHrM1pb2CmKFVM/f6yMULBDMicahk+Z2OsHgTwTDnoiZm23Ftu9rQz0NN4pflaoJcg==",
+    "sha512-brpZfED7ieRa2PQ5tUxMhHrM1pb2CmKFVM/f6yMULBDMicahk+Z2OsHgTwTDnoiZm23Ftu9rQz0NN4pflaoJcg=="
   );
-  const repaired = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.1.0-rc.6",
-    operation: "explicit-repair",
-  }));
+  const repaired = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.1.0-rc.6",
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(repaired.status, "ok");
   assert.strictEqual(repaired.updated, false);
   assert.strictEqual(cli.calls.length, 1);
-  const removed = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.1.0-rc.6" }));
+  const removed = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.1.0-rc.6" })
+  );
   assert.strictEqual(removed.status, "ok");
   assert.strictEqual(removed.removed, true);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("a default install records the preferred family and its newest artifact", async (t) => {
@@ -2127,7 +2518,7 @@ test("an rc.1 host installs under its own contract and records it", async (t) =>
   assert.strictEqual(health.marker.verifiedDshArtifact, "@deepseek-ai/dsh@0.1.5-rc.1");
   assert.strictEqual(
     health.marker.verifiedDshArtifactIntegrity,
-    dshContractForVersion("0.1.5-rc.1").verifiedDshArtifactIntegrity,
+    dshContractForVersion("0.1.5-rc.1").verifiedDshArtifactIntegrity
   );
 });
 
@@ -2147,7 +2538,7 @@ test("an rc.3 host installs under its own contract and records it", async (t) =>
   assert.strictEqual(health.marker.verifiedDshArtifact, "@deepseek-ai/dsh@0.1.5-rc.3");
   assert.strictEqual(
     health.marker.verifiedDshArtifactIntegrity,
-    "sha512-c0W6Xqc4ChjFcCJkbzPeIxZQdnbKqe+QAcJzWGtogg0ZzsnZRcw3vopMyZ5oZU6E2fmyqGcyDR1sBeiCH4yHcg==",
+    "sha512-c0W6Xqc4ChjFcCJkbzPeIxZQdnbKqe+QAcJzWGtogg0ZzsnZRcw3vopMyZ5oZU6E2fmyqGcyDR1sBeiCH4yHcg=="
   );
 });
 
@@ -2167,7 +2558,7 @@ test("a 0.2.0-rc.2 host installs under its own contract and records it", async (
   assert.strictEqual(health.marker.verifiedDshArtifact, "@deepseek-ai/dsh@0.2.0-rc.2");
   assert.strictEqual(
     health.marker.verifiedDshArtifactIntegrity,
-    "sha512-EAJ3gPNcVt/uv8X19PMm9NkVhWgT7xXNMk0UKCVm+IQ5rpSQOcsMUa0HWlnYYVybKMsccjcRB21vVVsaXQ6IdA==",
+    "sha512-EAJ3gPNcVt/uv8X19PMm9NkVhWgT7xXNMk0UKCVm+IQ5rpSQOcsMUa0HWlnYYVybKMsccjcRB21vVVsaXQ6IdA=="
   );
 });
 
@@ -2184,10 +2575,12 @@ test("an rc.3 generation migrates to 0.2.0-rc.2 when the host is upgraded", asyn
   const rc3Hash = rc3Health.marker.bundleHash;
   const rc3GenerationDir = path.join(harness.managedRoot, "generations", rc3Hash);
   assert.strictEqual(fs.existsSync(rc3GenerationDir), true);
-  const migrated = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.2.0-rc.2",
-    operation: "explicit-repair",
-  }));
+  const migrated = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.2.0-rc.2",
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(migrated.status, "ok");
   assert.strictEqual(migrated.updated, true);
   assert.strictEqual(cli.calls.length, 2);
@@ -2203,7 +2596,7 @@ test("an rc.3 generation migrates to 0.2.0-rc.2 when the host is upgraded", asyn
   assert.strictEqual(fs.existsSync(rc3GenerationDir), false);
   assert.strictEqual(
     fs.existsSync(path.join(harness.managedRoot, "generations", rc2Health.marker.bundleHash)),
-    true,
+    true
   );
 });
 
@@ -2211,10 +2604,12 @@ test("startup sync replaces an rc.3 generation staged by an older Clawd", async 
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.2.3",
-    dshVersion: "0.1.5-rc.3",
-  }));
+  await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.2.3",
+      dshVersion: "0.1.5-rc.3",
+    })
+  );
   const rc3Health = await inspectDeepSeekHarnessIntegration({
     dshHome: harness.dshHome,
     managedRoot: harness.managedRoot,
@@ -2223,11 +2618,13 @@ test("startup sync replaces an rc.3 generation staged by an older Clawd", async 
   const rc3Hash = rc3Health.marker.bundleHash;
   const rc3GenerationDir = path.join(harness.managedRoot, "generations", rc3Hash);
   assert.strictEqual(fs.existsSync(rc3GenerationDir), true);
-  const migrated = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.2.4",
-    dshVersion: "0.2.0-rc.2",
-    operation: "startup-sync",
-  }));
+  const migrated = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.2.4",
+      dshVersion: "0.2.0-rc.2",
+      operation: "startup-sync",
+    })
+  );
   assert.strictEqual(migrated.status, "ok");
   assert.strictEqual(migrated.updated, true);
   const rc2Health = await inspectDeepSeekHarnessIntegration({
@@ -2243,7 +2640,7 @@ test("startup sync replaces an rc.3 generation staged by an older Clawd", async 
   assert.strictEqual(fs.existsSync(rc3GenerationDir), false);
   assert.strictEqual(
     fs.existsSync(path.join(harness.managedRoot, "generations", rc2Health.marker.bundleHash)),
-    true,
+    true
   );
 });
 
@@ -2251,10 +2648,12 @@ test("startup sync keeps the rc.3 generation when only DSH is upgraded", async (
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.2.3",
-    dshVersion: "0.1.5-rc.3",
-  }));
+  await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.2.3",
+      dshVersion: "0.1.5-rc.3",
+    })
+  );
   const rc3Health = await inspectDeepSeekHarnessIntegration({
     dshHome: harness.dshHome,
     managedRoot: harness.managedRoot,
@@ -2264,11 +2663,13 @@ test("startup sync keeps the rc.3 generation when only DSH is upgraded", async (
   const rc3GenerationDir = path.join(harness.managedRoot, "generations", rc3Hash);
   const profileManifestPath = path.join(harness.profileDir, "package.json");
   const profileManifestBefore = fs.readFileSync(profileManifestPath);
-  const conflict = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.2.3",
-    dshVersion: "0.2.0-rc.2",
-    operation: "startup-sync",
-  }));
+  const conflict = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.2.3",
+      dshVersion: "0.2.0-rc.2",
+      operation: "startup-sync",
+    })
+  );
   assert.strictEqual(conflict.status, "error");
   assert.strictEqual(conflict.reason, "generation-conflict");
   const unchanged = await inspectDeepSeekHarnessIntegration({
@@ -2296,10 +2697,12 @@ test("an rc.6 generation is reused when the host moves within the 0.1 family", a
   const rc6Hash = rc6Health.marker.bundleHash;
   const profileManifestPath = path.join(harness.profileDir, "package.json");
   const profileManifestBefore = fs.readFileSync(profileManifestPath);
-  const reused = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: "0.1.1-rc.2",
-    operation: "explicit-repair",
-  }));
+  const reused = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: "0.1.1-rc.2",
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(reused.status, "ok");
   assert.strictEqual(reused.updated, false);
   assert.strictEqual(cli.calls.length, 1);
@@ -2325,7 +2728,12 @@ test("a marker staged for an unlisted DSH version reports version-unsupported", 
     managedRoot: harness.managedRoot,
     resolveCommandForInspection: false,
   });
-  const manifestPath = path.join(harness.managedRoot, "generations", health.marker.bundleHash, "clawd-manifest.json");
+  const manifestPath = path.join(
+    harness.managedRoot,
+    "generations",
+    health.marker.bundleHash,
+    "clawd-manifest.json"
+  );
   const profileManifestPath = path.join(packageDir(harness.profileDir), "clawd-manifest.json");
   for (const target of [manifestPath, profileManifestPath]) {
     const manifest = readJson(target);
@@ -2345,7 +2753,10 @@ test("a marker staged for an unlisted DSH version reports version-unsupported", 
     dshCommand: false,
     dshVersion: undefined,
   });
-  const repair = await installDeepSeekHarnessBridge({ ...noCliOptions, operation: "explicit-repair" });
+  const repair = await installDeepSeekHarnessBridge({
+    ...noCliOptions,
+    operation: "explicit-repair",
+  });
   assert.strictEqual(repair.status, "error");
   assert.strictEqual(repair.reason, "version-unsupported");
   assert.strictEqual(repair.detectedVersion, "0.1.0-rc.7");
@@ -2356,30 +2767,49 @@ test("a marker staged for an unlisted DSH version reports version-unsupported", 
   assert.strictEqual(removed.detectedVersion, "0.1.0-rc.7");
   assert.strictEqual(removed.manualCommand, undefined);
   assert.strictEqual(
-    fs.existsSync(dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot })),
-    false,
+    fs.existsSync(
+      dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot })
+    ),
+    false
   );
 });
 
 test("install rejects a malformed host token or a version below its family floor", async (t) => {
   const invalidTokens = [
-    "0.2.0-", "0.2.0+", "0.2.0+build", "0.2.0-rc.2.", "00.2.0", "0.2.0-rc..1", "0.2.0-01",
-    "0.2.01", "0.2.0-rc.02",
+    "0.2.0-",
+    "0.2.0+",
+    "0.2.0+build",
+    "0.2.0-rc.2.",
+    "00.2.0",
+    "0.2.0-rc..1",
+    "0.2.0-01",
+    "0.2.01",
+    "0.2.0-rc.02",
   ];
   for (const raw of [...invalidTokens, "0.2.0-beta.9"]) {
     const harness = makeHarness();
     const cli = makeOfficialCli(harness);
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-    const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-      dshVersion: raw,
-    }));
+    const result = await installDeepSeekHarnessBridge(
+      installOptions(harness, cli, {
+        dshVersion: raw,
+      })
+    );
     assert.strictEqual(result.status, "error", raw);
-    assert.strictEqual(result.reason, invalidTokens.includes(raw) ? "version-invalid" : "version-unsupported", raw);
+    assert.strictEqual(
+      result.reason,
+      invalidTokens.includes(raw) ? "version-invalid" : "version-unsupported",
+      raw
+    );
     assert.deepStrictEqual(cli.calls, [], raw);
-    assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-      dshHome: harness.dshHome,
-      dshInstallRoot: null,
-    }).status, "absent", raw);
+    assert.strictEqual(
+      inspectDeepSeekHarnessDiskSync({
+        dshHome: harness.dshHome,
+        dshInstallRoot: null,
+      }).status,
+      "absent",
+      raw
+    );
   }
 });
 
@@ -2388,9 +2818,11 @@ test("install accepts a strict host version surrounded by allowed output noise",
     const harness = makeHarness();
     const cli = makeOfficialCli(harness);
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-    const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-      dshVersion: raw,
-    }));
+    const result = await installDeepSeekHarnessBridge(
+      installOptions(harness, cli, {
+        dshVersion: raw,
+      })
+    );
     assert.strictEqual(result.status, "ok", raw);
     assert.strictEqual(result.updated, true, raw);
   }
@@ -2400,13 +2832,19 @@ test("install reads a strict host version even when stderr carries a Node warnin
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async (_command, args) => {
-      assert.deepStrictEqual(args, ["--version"]);
-      return { code: 0, stdout: "0.2.0-rc.2\n", stderr: "(node:1) Warning: experimental loader\n" };
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async (_command, args) => {
+        assert.deepStrictEqual(args, ["--version"]);
+        return {
+          code: 0,
+          stdout: "0.2.0-rc.2\n",
+          stderr: "(node:1) Warning: experimental loader\n",
+        };
+      },
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
 });
@@ -2415,10 +2853,12 @@ test("install ignores a single-word noise line that does not start with a digit"
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async () => ({ code: 0, stdout: "0.2.0-rc.2\n", stderr: "Warning\n" }),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async () => ({ code: 0, stdout: "0.2.0-rc.2\n", stderr: "Warning\n" }),
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
 });
@@ -2427,38 +2867,34 @@ test("install treats several candidate version lines as an unknown host version"
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async () => ({ code: 0, stdout: "0.2.0-rc.2\n0.2.1\n" }),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async () => ({ code: 0, stdout: "0.2.0-rc.2\n0.2.1\n" }),
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-invalid");
   assert.deepStrictEqual(cli.calls, []);
 });
 
 test("DSH versions compare by SemVer precedence without losing integer precision", () => {
-  const ordered = [
-    "0.2.0-rc.2",
-    "0.2.0-rc.10",
-    "0.2.0",
-    "0.2.1-alpha.1",
-    "0.2.1",
-  ];
+  const ordered = ["0.2.0-rc.2", "0.2.0-rc.10", "0.2.0", "0.2.1-alpha.1", "0.2.1"];
   for (let index = 0; index < ordered.length - 1; index += 1) {
     assert.strictEqual(
       dshInstallTest.compareDshVersions(ordered[index], ordered[index + 1]),
       -1,
-      `${ordered[index]} < ${ordered[index + 1]}`,
+      `${ordered[index]} < ${ordered[index + 1]}`
     );
     assert.strictEqual(
       dshInstallTest.compareDshVersions(ordered[index + 1], ordered[index]),
       1,
-      `${ordered[index + 1]} > ${ordered[index]}`,
+      `${ordered[index + 1]} > ${ordered[index]}`
     );
   }
   assert.strictEqual(
     dshInstallTest.compareDshVersions("0.2.0-rc.9007199254740993", "0.2.0-rc.9007199254740992"),
-    1,
+    1
   );
   assert.strictEqual(dshInstallTest.compareDshVersions("0.2.0-1", "0.2.0-alpha"), -1);
   assert.strictEqual(dshInstallTest.compareDshVersions("0.2.0-rc", "0.2.0-rc.1"), -1);
@@ -2468,15 +2904,25 @@ test("DSH versions compare by SemVer precedence without losing integer precision
 
 test("strict DSH parsing rejects leading zeros, empty identifiers, and build metadata", () => {
   for (const token of [
-    "00.2.0", "0.02.0", "0.2.00", "0.2.0-01", "0.2.0-rc.01",
-    "0.2.0-", "0.2.0-rc..1", "0.2.0-rc.2.", "0.2.0+", "0.2.0+build",
+    "00.2.0",
+    "0.02.0",
+    "0.2.00",
+    "0.2.0-01",
+    "0.2.0-rc.01",
+    "0.2.0-",
+    "0.2.0-rc..1",
+    "0.2.0-rc.2.",
+    "0.2.0+",
+    "0.2.0+build",
   ]) {
     assert.strictEqual(dshInstallTest.parseStrictDshVersion(token), null, token);
   }
-  assert.deepStrictEqual(
-    dshInstallTest.parseStrictDshVersion("0.2.0-rc.2"),
-    { major: "0", minor: "2", patch: "0", prerelease: ["rc", "2"] },
-  );
+  assert.deepStrictEqual(dshInstallTest.parseStrictDshVersion("0.2.0-rc.2"), {
+    major: "0",
+    minor: "2",
+    patch: "0",
+    prerelease: ["rc", "2"],
+  });
 });
 
 test("DSH family admission follows the verified minor and its floor", () => {
@@ -2521,11 +2967,13 @@ test("a higher Clawd version migrates a historical exact generation to its famil
     const cli = makeOfficialCli(harness);
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
     const { generationDir } = writeHistoricalGeneration(harness, version);
-    const migrated = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-      clawdVersion: "1.2.4",
-      dshVersion: version,
-      operation: "startup-sync",
-    }));
+    const migrated = await installDeepSeekHarnessBridge(
+      installOptions(harness, cli, {
+        clawdVersion: "1.2.4",
+        dshVersion: version,
+        operation: "startup-sync",
+      })
+    );
     assert.strictEqual(migrated.status, "ok", version);
     assert.strictEqual(migrated.updated, true, version);
     const health = await inspectDeepSeekHarnessIntegration({
@@ -2550,14 +2998,20 @@ test("historical markers follow the Clawd version rules when the host stays in t
     const harness = makeHarness();
     const cli = makeOfficialCli(harness);
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-    const { bundleHash, generationDir } = writeHistoricalGeneration(harness, "0.2.0-rc.2", scenario.markerClawd);
+    const { bundleHash, generationDir } = writeHistoricalGeneration(
+      harness,
+      "0.2.0-rc.2",
+      scenario.markerClawd
+    );
     const profileManifestPath = path.join(harness.profileDir, "package.json");
     const profileManifestBefore = fs.readFileSync(profileManifestPath);
-    const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-      clawdVersion: scenario.runClawd,
-      dshVersion: "0.2.1",
-      operation: "startup-sync",
-    }));
+    const result = await installDeepSeekHarnessBridge(
+      installOptions(harness, cli, {
+        clawdVersion: scenario.runClawd,
+        dshVersion: "0.2.1",
+        operation: "startup-sync",
+      })
+    );
     assert.strictEqual(result.reason, scenario.outcome, scenario.runClawd);
     assert.deepStrictEqual(cli.calls, [], scenario.runClawd);
     const health = await inspectDeepSeekHarnessIntegration({
@@ -2568,7 +3022,11 @@ test("historical markers follow the Clawd version rules when the host stays in t
     assert.strictEqual(health.marker.supportedDshRange, "=0.2.0-rc.2", scenario.runClawd);
     assert.strictEqual(health.marker.bundleHash, bundleHash, scenario.runClawd);
     assert.strictEqual(fs.existsSync(generationDir), true, scenario.runClawd);
-    assert.deepStrictEqual(fs.readFileSync(profileManifestPath), profileManifestBefore, scenario.runClawd);
+    assert.deepStrictEqual(
+      fs.readFileSync(profileManifestPath),
+      profileManifestBefore,
+      scenario.runClawd
+    );
   }
 });
 
@@ -2577,11 +3035,13 @@ test("a higher Clawd version replaces a historical marker through startup sync",
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   const { generationDir } = writeHistoricalGeneration(harness, "0.2.0-rc.2", "1.2.3");
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.2.4",
-    dshVersion: "0.2.1",
-    operation: "startup-sync",
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.2.4",
+      dshVersion: "0.2.1",
+      operation: "startup-sync",
+    })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
   const health = await inspectDeepSeekHarnessIntegration({
@@ -2601,12 +3061,18 @@ test("tampered historical bridge bytes fail integrity before migration", async (
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   writeHistoricalGeneration(harness, "0.2.0-rc.2");
-  fs.appendFileSync(path.join(packageDir(harness.profileDir), "lib", "index.js"), "\n// tampered\n", "utf8");
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.2.4",
-    dshVersion: "0.2.1",
-    operation: "explicit-repair",
-  }));
+  fs.appendFileSync(
+    path.join(packageDir(harness.profileDir), "lib", "index.js"),
+    "\n// tampered\n",
+    "utf8"
+  );
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.2.4",
+      dshVersion: "0.2.1",
+      operation: "explicit-repair",
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "generation-integrity-failed");
   assert.deepStrictEqual(cli.calls, []);
@@ -2646,8 +3112,12 @@ test("a family marker for an admitted but unlisted version verifies by range ide
 });
 
 test("different DSH families never share a generation hash", () => {
-  const hash02 = dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, { supportedDshRange: FAMILY_02_RANGE });
-  const hash01 = dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, { supportedDshRange: FAMILY_01_RANGE });
+  const hash02 = dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, {
+    supportedDshRange: FAMILY_02_RANGE,
+  });
+  const hash01 = dshInstallTest.hashBridgeDirectorySync(fs, SOURCE_DIR, {
+    supportedDshRange: FAMILY_01_RANGE,
+  });
   assert.notStrictEqual(hash02, hash01);
 });
 
@@ -2655,7 +3125,9 @@ test("a same-family host upgrade reuses the staged generation", async (t) => {
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const first = await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.2.0-rc.2" }));
+  const first = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.2.0-rc.2" })
+  );
   assert.strictEqual(first.status, "ok");
   assert.strictEqual(first.updated, true);
   const before = await inspectDeepSeekHarnessIntegration({
@@ -2665,7 +3137,9 @@ test("a same-family host upgrade reuses the staged generation", async (t) => {
   });
   const profileManifestPath = path.join(harness.profileDir, "package.json");
   const profileManifestBefore = fs.readFileSync(profileManifestPath);
-  const second = await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.2.1" }));
+  const second = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.2.1" })
+  );
   assert.strictEqual(second.status, "ok");
   assert.strictEqual(second.updated, false);
   assert.strictEqual(cli.calls.length, 1);
@@ -2683,7 +3157,9 @@ test("an admitted but unlisted host installs and records its own version", async
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.2.1" }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.2.1" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
   const health = await inspectDeepSeekHarnessIntegration({
@@ -2702,24 +3178,29 @@ test("a same-family version change under the lock aborts before plugin mutation"
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   let probes = 0;
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async (_command, args) => {
-      assert.deepStrictEqual(args, ["--version"]);
-      probes += 1;
-      return { code: 0, stdout: probes === 1 ? "0.2.0-rc.2" : "0.2.1" };
-    },
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async (_command, args) => {
+        assert.deepStrictEqual(args, ["--version"]);
+        probes += 1;
+        return { code: 0, stdout: probes === 1 ? "0.2.0-rc.2" : "0.2.1" };
+      },
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-changed");
   assert.strictEqual(result.expectedVersion, "0.2.0-rc.2");
   assert.strictEqual(result.detectedVersion, "0.2.1");
   assert.strictEqual(probes, 2);
   assert.deepStrictEqual(cli.calls, []);
-  assert.strictEqual(inspectDeepSeekHarnessDiskSync({
-    dshHome: harness.dshHome,
-    dshInstallRoot: null,
-  }).status, "absent");
+  assert.strictEqual(
+    inspectDeepSeekHarnessDiskSync({
+      dshHome: harness.dshHome,
+      dshInstallRoot: null,
+    }).status,
+    "absent"
+  );
 });
 
 test("npx-only Repair pins the family's newest verified artifact for an unlisted marker version", async (t) => {
@@ -2727,68 +3208,98 @@ test("npx-only Repair pins the family's newest verified artifact for an unlisted
   const cli = makeOfficialCli(harness);
   const updatedSource = path.join(harness.root, "updated-0.2-source");
   fs.cpSync(SOURCE_DIR, updatedSource, { recursive: true });
-  fs.appendFileSync(path.join(updatedSource, "lib", "index.js"), "\n// updated 0.2 bridge source\n", "utf8");
+  fs.appendFileSync(
+    path.join(updatedSource, "lib", "index.js"),
+    "\n// updated 0.2 bridge source\n",
+    "utf8"
+  );
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.2.1" }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-    dshVersion: undefined,
-    operation: "explicit-repair",
-    sourceDir: updatedSource,
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      dshVersion: undefined,
+      operation: "explicit-repair",
+      sourceDir: updatedSource,
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "cli-unavailable");
   assert.match(result.manualCommand, /@deepseek-ai\/dsh@0\.2\.0-rc\.2/);
-  const reference = readJson(dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot }));
-  const marker = readJson(path.join(harness.managedRoot, "generations", reference.bundleHash, "clawd-manifest.json"));
+  const reference = readJson(
+    dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot })
+  );
+  const marker = readJson(
+    path.join(harness.managedRoot, "generations", reference.bundleHash, "clawd-manifest.json")
+  );
   assert.strictEqual(marker.installedDshVersion, "0.2.1");
   assert.strictEqual(marker.supportedDshRange, FAMILY_02_RANGE);
 });
 
 test("npx-only uninstall pins the marker's artifact when listed and the family's newest otherwise", async (t) => {
-  for (const [version, artifact] of [["0.1.5-rc.1", "0.1.5-rc.1"], ["0.2.1", "0.2.0-rc.2"]]) {
+  for (const [version, artifact] of [
+    ["0.1.5-rc.1", "0.1.5-rc.1"],
+    ["0.2.1", "0.2.0-rc.2"],
+  ]) {
     const harness = makeHarness();
     const cli = makeOfficialCli(harness);
     t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
     await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: version }));
-    const result = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-      commandInfo: null,
-      dshCommand: false,
-      dshVersion: undefined,
-    }));
+    const result = await uninstallDeepSeekHarnessBridge(
+      installOptions(harness, cli, {
+        commandInfo: null,
+        dshCommand: false,
+        dshVersion: undefined,
+      })
+    );
     assert.strictEqual(result.status, "error", version);
     assert.strictEqual(result.reason, "cli-unavailable", version);
-    assert.match(result.manualCommand, new RegExp(`@deepseek-ai/dsh@${artifact.replace(/\./g, "\\.")}`), version);
+    assert.match(
+      result.manualCommand,
+      new RegExp(`@deepseek-ai/dsh@${artifact.replace(/\./g, "\\.")}`),
+      version
+    );
   }
 });
 
 test("dshMarkerIdentity never conflates the hash contract with the staged version", () => {
   const marker = { installedDshVersion: "0.2.1", supportedDshRange: FAMILY_02_RANGE };
-  assert.strictEqual(
-    dshInstallTest.dshMarkerIdentity(marker),
-    `${FAMILY_02_RANGE}\0${"0.2.1"}`,
+  assert.strictEqual(dshInstallTest.dshMarkerIdentity(marker), `${FAMILY_02_RANGE}\0${"0.2.1"}`);
+  assert.notStrictEqual(
+    dshInstallTest.dshMarkerIdentity({
+      installedDshVersion: "0.2.2",
+      supportedDshRange: FAMILY_02_RANGE,
+    }),
+    dshInstallTest.dshMarkerIdentity(marker)
   );
   assert.notStrictEqual(
-    dshInstallTest.dshMarkerIdentity({ installedDshVersion: "0.2.2", supportedDshRange: FAMILY_02_RANGE }),
-    dshInstallTest.dshMarkerIdentity(marker),
-  );
-  assert.notStrictEqual(
-    dshInstallTest.dshMarkerIdentity({ installedDshVersion: "0.2.0-rc.2", supportedDshRange: "=0.2.0-rc.2" }),
-    dshInstallTest.dshMarkerIdentity(marker),
+    dshInstallTest.dshMarkerIdentity({
+      installedDshVersion: "0.2.0-rc.2",
+      supportedDshRange: "=0.2.0-rc.2",
+    }),
+    dshInstallTest.dshMarkerIdentity(marker)
   );
   assert.strictEqual(
-    dshInstallTest.dshMarkerIdentity({ installedDshVersion: "0.1.0-rc.7", supportedDshRange: "=0.1.0-rc.7" }),
-    null,
+    dshInstallTest.dshMarkerIdentity({
+      installedDshVersion: "0.1.0-rc.7",
+      supportedDshRange: "=0.1.0-rc.7",
+    }),
+    null
   );
-  assert.strictEqual(dshInstallTest.dshMarkerIdentity(marker), dshInstallTest.dshMarkerIdentity({ ...marker }));
+  assert.strictEqual(
+    dshInstallTest.dshMarkerIdentity(marker),
+    dshInstallTest.dshMarkerIdentity({ ...marker })
+  );
 });
 
 test("an admitted host in a family with several verified artifacts pins the newest", async (t) => {
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.1.6" }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.1.6" })
+  );
   assert.strictEqual(result.status, "ok");
   assert.strictEqual(result.updated, true);
   const health = await inspectDeepSeekHarnessIntegration({
@@ -2806,26 +3317,34 @@ test("npx-only Repair and uninstall of a 0.1-family marker pin the family's newe
   const cli = makeOfficialCli(harness);
   const updatedSource = path.join(harness.root, "updated-0.1-source");
   fs.cpSync(SOURCE_DIR, updatedSource, { recursive: true });
-  fs.appendFileSync(path.join(updatedSource, "lib", "index.js"), "\n// updated 0.1 bridge source\n", "utf8");
+  fs.appendFileSync(
+    path.join(updatedSource, "lib", "index.js"),
+    "\n// updated 0.1 bridge source\n",
+    "utf8"
+  );
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
   writeFamilyGeneration(harness, DSH_VERSION_FAMILIES[1], "0.1.0-rc.7");
 
-  const repair = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-    dshVersion: undefined,
-    operation: "explicit-repair",
-    sourceDir: updatedSource,
-  }));
+  const repair = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      dshVersion: undefined,
+      operation: "explicit-repair",
+      sourceDir: updatedSource,
+    })
+  );
   assert.strictEqual(repair.status, "error");
   assert.strictEqual(repair.reason, "cli-unavailable");
   assert.match(repair.manualCommand, /@deepseek-ai\/dsh@0\.1\.5-rc\.3/);
 
-  const removed = await uninstallDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-    dshVersion: undefined,
-  }));
+  const removed = await uninstallDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+      dshVersion: undefined,
+    })
+  );
   assert.strictEqual(removed.status, "error");
   assert.strictEqual(removed.reason, "cli-unavailable");
   assert.match(removed.manualCommand, /@deepseek-ai\/dsh@0\.1\.5-rc\.3/);
@@ -2849,10 +3368,12 @@ test("install treats a version line on stdout and another on stderr as an unknow
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const result = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    dshVersion: undefined,
-    runCommand: async () => ({ code: 0, stdout: "0.2.1\n", stderr: "0.2.2\n" }),
-  }));
+  const result = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      dshVersion: undefined,
+      runCommand: async () => ({ code: 0, stdout: "0.2.1\n", stderr: "0.2.2\n" }),
+    })
+  );
   assert.strictEqual(result.status, "error");
   assert.strictEqual(result.reason, "version-invalid");
   assert.deepStrictEqual(cli.calls, []);
@@ -2862,19 +3383,25 @@ test("a CLI install reuses the generation staged earlier without a CLI in the sa
   const harness = makeHarness();
   const cli = makeOfficialCli(harness);
   t.after(() => fs.rmSync(harness.root, { recursive: true, force: true }));
-  const staged = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    commandInfo: null,
-    dshCommand: false,
-  }));
+  const staged = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      commandInfo: null,
+      dshCommand: false,
+    })
+  );
   assert.strictEqual(staged.reason, "cli-unavailable");
   assert.strictEqual(staged.manualGenerationReferenced, true);
-  const referencePath = dshInstallTest.manualGenerationReferencePath({ managedRoot: harness.managedRoot });
+  const referencePath = dshInstallTest.manualGenerationReferencePath({
+    managedRoot: harness.managedRoot,
+  });
   const reference = readJson(referencePath);
   const generationDir = path.join(harness.managedRoot, "generations", reference.bundleHash);
   const markerPath = path.join(generationDir, "clawd-manifest.json");
   const markerBefore = fs.readFileSync(markerPath);
 
-  const installed = await installDeepSeekHarnessBridge(installOptions(harness, cli, { dshVersion: "0.2.1" }));
+  const installed = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, { dshVersion: "0.2.1" })
+  );
 
   assert.strictEqual(installed.status, "ok");
   assert.strictEqual(installed.updated, true);
@@ -2885,10 +3412,9 @@ test("a CLI install reuses the generation staged earlier without a CLI in the sa
   const marker = readJson(markerPath);
   assert.strictEqual(marker.installedDshVersion, "0.2.0-rc.2");
   assert.strictEqual(marker.installedDshVersionAssumedAtStaging, true);
-  assert.deepStrictEqual(
-    fs.readdirSync(path.join(harness.managedRoot, "generations")),
-    [reference.bundleHash],
-  );
+  assert.deepStrictEqual(fs.readdirSync(path.join(harness.managedRoot, "generations")), [
+    reference.bundleHash,
+  ]);
   assert.strictEqual(fs.existsSync(referencePath), false);
 });
 
@@ -2938,11 +3464,13 @@ test("a generation staged before the browser half stays healthy and migrates", a
   });
   assert.strictEqual(health.status, "healthy");
 
-  const migrated = await installDeepSeekHarnessBridge(installOptions(harness, cli, {
-    clawdVersion: "1.3.0",
-    dshVersion: SUPPORTED_DSH_VERSION,
-    operation: "startup-sync",
-  }));
+  const migrated = await installDeepSeekHarnessBridge(
+    installOptions(harness, cli, {
+      clawdVersion: "1.3.0",
+      dshVersion: SUPPORTED_DSH_VERSION,
+      operation: "startup-sync",
+    })
+  );
   assert.strictEqual(migrated.status, "ok");
   assert.strictEqual(migrated.updated, true);
 });

@@ -68,10 +68,13 @@ describe("doctor hook command parser", () => {
     const scriptPath = "D:/Program Files/Clawd/hooks/zcode-hook.js";
 
     assert.deepStrictEqual(
-      validateHookTarget({ nodeBin, scriptPath }, {
-        platform: "win32",
-        fs: fakeFs([nodeBin, scriptPath]),
-      }),
+      validateHookTarget(
+        { nodeBin, scriptPath },
+        {
+          platform: "win32",
+          fs: fakeFs([nodeBin, scriptPath]),
+        }
+      ),
       { ok: true, nodeBin, scriptPath }
     );
   });
@@ -81,12 +84,15 @@ describe("doctor hook command parser", () => {
     const scriptPath = "D:/Program Files/Clawd/hooks/zcode-hook.js";
 
     assert.deepStrictEqual(
-      validateHookTarget({ nodeBin: cmdBin, scriptPath }, {
-        platform: "win32",
-        fs: fakeFs([cmdBin, scriptPath]),
-        requireAbsoluteNode: true,
-        requireNodeExecutable: true,
-      }),
+      validateHookTarget(
+        { nodeBin: cmdBin, scriptPath },
+        {
+          platform: "win32",
+          fs: fakeFs([cmdBin, scriptPath]),
+          requireAbsoluteNode: true,
+          requireNodeExecutable: true,
+        }
+      ),
       {
         ok: false,
         issue: "nodeBin-invalid",
@@ -95,12 +101,15 @@ describe("doctor hook command parser", () => {
       }
     );
     assert.deepStrictEqual(
-      validateHookTarget({ nodeBin: "node", scriptPath }, {
-        platform: "win32",
-        fs: fakeFs([scriptPath]),
-        requireAbsoluteNode: true,
-        requireNodeExecutable: true,
-      }),
+      validateHookTarget(
+        { nodeBin: "node", scriptPath },
+        {
+          platform: "win32",
+          fs: fakeFs([scriptPath]),
+          requireAbsoluteNode: true,
+          requireNodeExecutable: true,
+        }
+      ),
       {
         ok: false,
         issue: "nodeBin-invalid",

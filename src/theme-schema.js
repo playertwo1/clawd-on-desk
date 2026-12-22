@@ -9,12 +9,20 @@ const DEFAULT_SOUNDS = {
 
 const DEFAULT_TIMINGS = {
   minDisplay: {
-    attention: 4000, error: 5000, sweeping: 5500,
-    notification: 2500, carrying: 3000, working: 1000, thinking: 1000,
+    attention: 4000,
+    error: 5000,
+    sweeping: 5500,
+    notification: 2500,
+    carrying: 3000,
+    working: 1000,
+    thinking: 1000,
   },
   autoReturn: {
-    attention: 4000, error: 5000, sweeping: 300000,
-    notification: 2500, carrying: 3000,
+    attention: 4000,
+    error: 5000,
+    sweeping: 300000,
+    notification: 2500,
+    carrying: 3000,
   },
   yawnDuration: 3000,
   wakeDuration: 1500,
@@ -30,8 +38,10 @@ const DEFAULT_HITBOXES = {
 };
 
 const DEFAULT_OBJECT_SCALE = {
-  widthRatio: 1.9, heightRatio: 1.3,
-  offsetX: -0.45, offsetY: -0.25,
+  widthRatio: 1.9,
+  heightRatio: 1.3,
+  offsetX: -0.45,
+  offsetY: -0.25,
 };
 const DEFAULT_LAYOUT = {
   centerXRatio: 0.5,
@@ -90,8 +100,13 @@ function validateTheme(cfg) {
   if (!cfg.name) errors.push("missing required field: name");
   if (!cfg.version) errors.push("missing required field: version");
 
-  if (!cfg.viewBox || cfg.viewBox.width == null || cfg.viewBox.height == null ||
-      cfg.viewBox.x == null || cfg.viewBox.y == null) {
+  if (
+    !cfg.viewBox ||
+    cfg.viewBox.width == null ||
+    cfg.viewBox.height == null ||
+    cfg.viewBox.x == null ||
+    cfg.viewBox.y == null
+  ) {
     errors.push("missing or incomplete viewBox (need x, y, width, height)");
   }
 
@@ -123,10 +138,11 @@ function validateTheme(cfg) {
 
   // eyeTracking.states listed states must use .svg if enabled
   if (cfg.eyeTracking && cfg.eyeTracking.enabled && cfg.states) {
-    for (const stateName of (cfg.eyeTracking.states || [])) {
-      const files = getStateFiles(cfg.states[stateName]).length > 0
-        ? getStateFiles(cfg.states[stateName])
-        : (cfg.miniMode && cfg.miniMode.states && cfg.miniMode.states[stateName]);
+    for (const stateName of cfg.eyeTracking.states || []) {
+      const files =
+        getStateFiles(cfg.states[stateName]).length > 0
+          ? getStateFiles(cfg.states[stateName])
+          : cfg.miniMode && cfg.miniMode.states && cfg.miniMode.states[stateName];
       if (files) {
         for (const f of files) {
           if (!f.endsWith(".svg")) {
@@ -148,8 +164,8 @@ function validateTheme(cfg) {
     if (!isPlainObject(cfg.updateVisuals)) {
       errors.push("updateVisuals must be an object when present");
     } else if (
-      cfg.updateVisuals.checking !== undefined
-      && (typeof cfg.updateVisuals.checking !== "string" || !cfg.updateVisuals.checking)
+      cfg.updateVisuals.checking !== undefined &&
+      (typeof cfg.updateVisuals.checking !== "string" || !cfg.updateVisuals.checking)
     ) {
       errors.push("updateVisuals.checking must be a non-empty string when present");
     }
@@ -173,15 +189,15 @@ function validateTheme(cfg) {
   if (cfg.updateBubbleAnchorBox !== undefined) {
     const box = cfg.updateBubbleAnchorBox;
     if (
-      !isPlainObject(box)
-      || box.x == null
-      || box.y == null
-      || box.width == null
-      || box.height == null
-      || !Number.isFinite(box.x)
-      || !Number.isFinite(box.y)
-      || !Number.isFinite(box.width)
-      || !Number.isFinite(box.height)
+      !isPlainObject(box) ||
+      box.x == null ||
+      box.y == null ||
+      box.width == null ||
+      box.height == null ||
+      !Number.isFinite(box.x) ||
+      !Number.isFinite(box.y) ||
+      !Number.isFinite(box.width) ||
+      !Number.isFinite(box.height)
     ) {
       errors.push("updateBubbleAnchorBox must include finite x, y, width, height");
     }
@@ -192,20 +208,21 @@ function validateTheme(cfg) {
       errors.push("rendering must be an object when present");
     } else {
       if (
-        cfg.rendering.svgChannel !== undefined
-        && cfg.rendering.svgChannel !== "auto"
-        && cfg.rendering.svgChannel !== "object"
+        cfg.rendering.svgChannel !== undefined &&
+        cfg.rendering.svgChannel !== "auto" &&
+        cfg.rendering.svgChannel !== "object"
       ) {
-        errors.push(`rendering.svgChannel must be "auto" or "object", got ${cfg.rendering.svgChannel}`);
+        errors.push(
+          `rendering.svgChannel must be "auto" or "object", got ${cfg.rendering.svgChannel}`
+        );
       }
       if (
-        cfg.rendering.objectChannelFiles !== undefined
-        && (!Array.isArray(cfg.rendering.objectChannelFiles)
-          || cfg.rendering.objectChannelFiles.some((file) => (
-            typeof file !== "string"
-            || basenameOnly(file) !== file
-            || !file.endsWith(".svg")
-          )))
+        cfg.rendering.objectChannelFiles !== undefined &&
+        (!Array.isArray(cfg.rendering.objectChannelFiles) ||
+          cfg.rendering.objectChannelFiles.some(
+            (file) =>
+              typeof file !== "string" || basenameOnly(file) !== file || !file.endsWith(".svg")
+          ))
       ) {
         errors.push("rendering.objectChannelFiles must contain SVG basenames only");
       }
@@ -219,27 +236,34 @@ function validateTheme(cfg) {
         // no-op, so it is rejected instead of accepted as a typo.
         const sampling = cfg.rendering.discreteSampling;
         if (!isPlainObject(sampling)) {
-          errors.push("rendering.discreteSampling must be an object mapping SVG basenames to a sample rate");
+          errors.push(
+            "rendering.discreteSampling must be an object mapping SVG basenames to a sample rate"
+          );
         } else {
           const objectChannelFiles = Array.isArray(cfg.rendering.objectChannelFiles)
-            ? cfg.rendering.objectChannelFiles.filter((file) => (
-              typeof file === "string"
-              && basenameOnly(file) === file
-              && file.endsWith(".svg")
-            ))
+            ? cfg.rendering.objectChannelFiles.filter(
+                (file) =>
+                  typeof file === "string" && basenameOnly(file) === file && file.endsWith(".svg")
+              )
             : [];
           const forceObjectChannel = cfg.rendering.svgChannel === "object";
           for (const [file, rate] of Object.entries(sampling)) {
             if (typeof file !== "string" || basenameOnly(file) !== file || !file.endsWith(".svg")) {
-              errors.push(`rendering.discreteSampling keys must contain SVG basenames only, got ${JSON.stringify(file)}`);
+              errors.push(
+                `rendering.discreteSampling keys must contain SVG basenames only, got ${JSON.stringify(file)}`
+              );
               continue;
             }
             if (!Number.isInteger(rate) || rate < 1 || rate > 60) {
-              errors.push(`rendering.discreteSampling["${file}"] must be an integer between 1 and 60, got ${JSON.stringify(rate)}`);
+              errors.push(
+                `rendering.discreteSampling["${file}"] must be an integer between 1 and 60, got ${JSON.stringify(rate)}`
+              );
               continue;
             }
             if (!forceObjectChannel && !objectChannelFiles.includes(file)) {
-              errors.push(`rendering.discreteSampling["${file}"] must also be listed in rendering.objectChannelFiles (or set rendering.svgChannel to "object")`);
+              errors.push(
+                `rendering.discreteSampling["${file}"] must also be listed in rendering.objectChannelFiles (or set rendering.svgChannel to "object")`
+              );
             }
           }
         }
@@ -255,15 +279,14 @@ function validateTheme(cfg) {
       errors.push("customization must be an object when present");
     } else {
       if (
-        cfg.customization.petTint !== undefined
-        && typeof cfg.customization.petTint !== "boolean"
+        cfg.customization.petTint !== undefined &&
+        typeof cfg.customization.petTint !== "boolean"
       ) {
-        errors.push(`customization.petTint must be a boolean, got ${JSON.stringify(cfg.customization.petTint)}`);
+        errors.push(
+          `customization.petTint must be a boolean, got ${JSON.stringify(cfg.customization.petTint)}`
+        );
       }
-      const accessoryResult = normalizeAccessoryAttachments(
-        cfg.customization.accessories,
-        cfg
-      );
+      const accessoryResult = normalizeAccessoryAttachments(cfg.customization.accessories, cfg);
       errors.push(...accessoryResult.errors);
       const mouthAccessoryResult = normalizeMouthAccessoryAttachments(
         cfg.customization.mouthAccessories,
@@ -279,8 +302,14 @@ function validateTheme(cfg) {
 
   if (Array.isArray(cfg.idleAnimations)) {
     cfg.idleAnimations.forEach((entry, index) => {
-      if (entry && entry.mirrorOnRightSide !== undefined && typeof entry.mirrorOnRightSide !== "boolean") {
-        errors.push(`idleAnimations[${index}].mirrorOnRightSide must be a boolean, got ${JSON.stringify(entry.mirrorOnRightSide)}`);
+      if (
+        entry &&
+        entry.mirrorOnRightSide !== undefined &&
+        typeof entry.mirrorOnRightSide !== "boolean"
+      ) {
+        errors.push(
+          `idleAnimations[${index}].mirrorOnRightSide must be a boolean, got ${JSON.stringify(entry.mirrorOnRightSide)}`
+        );
       }
     });
   }
@@ -296,7 +325,9 @@ function validateTheme(cfg) {
     const entry = normalizedStates[stateKey];
     if (!entry.fallbackTo) continue;
     if (!VISUAL_FALLBACK_STATES.has(stateKey)) {
-      errors.push(`states.${stateKey}.fallbackTo is only allowed on error/attention/notification/sweeping/carrying/sleeping/roam`);
+      errors.push(
+        `states.${stateKey}.fallbackTo is only allowed on error/attention/notification/sweeping/carrying/sleeping/roam`
+      );
       continue;
     }
     if (!Object.prototype.hasOwnProperty.call(normalizedStates, entry.fallbackTo)) {
@@ -333,7 +364,10 @@ function validateTheme(cfg) {
     }
   }
 
-  if (fallbackStateKeys.length > 0 && !fallbackStateKeys.some((stateKey) => hasStateFiles(normalizedStates[stateKey]))) {
+  if (
+    fallbackStateKeys.length > 0 &&
+    !fallbackStateKeys.some((stateKey) => hasStateFiles(normalizedStates[stateKey]))
+  ) {
     errors.push("theme must declare at least one state with real files");
   }
 
@@ -341,14 +375,22 @@ function validateTheme(cfg) {
     for (const stateName of MINI_REQUIRED_STATES) {
       const files = cfg.miniMode.states && cfg.miniMode.states[stateName];
       if (!Array.isArray(files) || files.length === 0) {
-        errors.push(`miniMode.supported=true requires miniMode.states.${stateName} to be a non-empty array`);
+        errors.push(
+          `miniMode.supported=true requires miniMode.states.${stateName} to be a non-empty array`
+        );
       }
     }
     for (const stateName of MINI_OPTIONAL_PEEK_STATES) {
       if (!Object.prototype.hasOwnProperty.call(cfg.miniMode.states || {}, stateName)) continue;
       const files = cfg.miniMode.states[stateName];
-      if (!Array.isArray(files) || !files.length || files.some((file) => typeof file !== "string" || !file)) {
-        errors.push(`miniMode.states.${stateName} must be a non-empty array of files when declared`);
+      if (
+        !Array.isArray(files) ||
+        !files.length ||
+        files.some((file) => typeof file !== "string" || !file)
+      ) {
+        errors.push(
+          `miniMode.states.${stateName} must be a non-empty array of files when declared`
+        );
       }
     }
   }
@@ -379,8 +421,12 @@ function normalizeIdleVisualOptions(value, warn = console.warn) {
   const options = [];
   value.forEach((entry, index) => {
     const file = entry && entry.file;
-    if (!isPlainObject(entry) || typeof file !== "string"
-      || basenameOnly(file) !== file || !SAFE_THEME_ASSET_BASENAME.test(file)) {
+    if (
+      !isPlainObject(entry) ||
+      typeof file !== "string" ||
+      basenameOnly(file) !== file ||
+      !SAFE_THEME_ASSET_BASENAME.test(file)
+    ) {
       warn(`[theme-loader] idleVisualOptions[${index}] dropped: file must be a safe basename`);
       return;
     }
@@ -421,26 +467,29 @@ function normalizeIdleEasterEggs(value) {
       errors
     );
     const file = basenameOnly(entry.file);
-    const safeFile = typeof entry.file === "string"
-      && entry.file === file
-      && SAFE_THEME_ASSET_BASENAME.test(file);
+    const safeFile =
+      typeof entry.file === "string" && entry.file === file && SAFE_THEME_ASSET_BASENAME.test(file);
     if (!safeFile) errors.push(`${pathName}.file must be a safe basename`);
 
-    const safeDuration = Number.isFinite(entry.duration)
-      && entry.duration >= 100
-      && entry.duration <= IDLE_EASTER_EGG_MAX_DURATION_MS;
+    const safeDuration =
+      Number.isFinite(entry.duration) &&
+      entry.duration >= 100 &&
+      entry.duration <= IDLE_EASTER_EGG_MAX_DURATION_MS;
     if (!safeDuration) {
-      errors.push(`${pathName}.duration must be between 100 and ${IDLE_EASTER_EGG_MAX_DURATION_MS}`);
+      errors.push(
+        `${pathName}.duration must be between 100 and ${IDLE_EASTER_EGG_MAX_DURATION_MS}`
+      );
     }
-    const safeChance = Number.isFinite(entry.chance)
-      && entry.chance > 0
-      && entry.chance <= 1;
+    const safeChance = Number.isFinite(entry.chance) && entry.chance > 0 && entry.chance <= 1;
     if (!safeChance) errors.push(`${pathName}.chance must be greater than 0 and at most 1`);
-    const safeCooldown = Number.isFinite(entry.cooldownMs)
-      && entry.cooldownMs >= 0
-      && entry.cooldownMs <= IDLE_EASTER_EGG_MAX_COOLDOWN_MS;
+    const safeCooldown =
+      Number.isFinite(entry.cooldownMs) &&
+      entry.cooldownMs >= 0 &&
+      entry.cooldownMs <= IDLE_EASTER_EGG_MAX_COOLDOWN_MS;
     if (!safeCooldown) {
-      errors.push(`${pathName}.cooldownMs must be between 0 and ${IDLE_EASTER_EGG_MAX_COOLDOWN_MS}`);
+      errors.push(
+        `${pathName}.cooldownMs must be between 0 and ${IDLE_EASTER_EGG_MAX_COOLDOWN_MS}`
+      );
     }
 
     const requires = entry.requiresAccessories;
@@ -486,7 +535,8 @@ function getStateBindingEntry(entry) {
   if (isPlainObject(entry)) {
     return {
       files: Array.isArray(entry.files) ? [...entry.files] : [],
-      fallbackTo: (typeof entry.fallbackTo === "string" && entry.fallbackTo) ? entry.fallbackTo : null,
+      fallbackTo:
+        typeof entry.fallbackTo === "string" && entry.fallbackTo ? entry.fallbackTo : null,
     };
   }
   return { files: [], fallbackTo: null };
@@ -533,11 +583,13 @@ function validateTierFiles(cfg) {
     group.forEach((tier, index) => {
       if (!isPlainObject(tier) || tier.files === undefined) return;
       if (
-        !Array.isArray(tier.files)
-        || tier.files.length === 0
-        || tier.files.some((file) => typeof file !== "string" || !file)
+        !Array.isArray(tier.files) ||
+        tier.files.length === 0 ||
+        tier.files.some((file) => typeof file !== "string" || !file)
       ) {
-        errors.push(`${groupName}[${index}].files must be a non-empty array of file names when present`);
+        errors.push(
+          `${groupName}[${index}].files must be a non-empty array of file names when present`
+        );
       }
     });
   }
@@ -556,14 +608,14 @@ function normalizeStateBindings(states) {
 
 function hasReactionBindings(reactions) {
   if (!isPlainObject(reactions)) return false;
-  return Object.values(reactions).some((entry) =>
-    isPlainObject(entry)
-    && (
-      (typeof entry.file === "string" && entry.file.length > 0)
-      || (typeof entry.fileLeft === "string" && entry.fileLeft.length > 0)
-      || (typeof entry.fileRight === "string" && entry.fileRight.length > 0)
-      || (Array.isArray(entry.files) && entry.files.some((file) => typeof file === "string" && file.length > 0))
-    )
+  return Object.values(reactions).some(
+    (entry) =>
+      isPlainObject(entry) &&
+      ((typeof entry.file === "string" && entry.file.length > 0) ||
+        (typeof entry.fileLeft === "string" && entry.fileLeft.length > 0) ||
+        (typeof entry.fileRight === "string" && entry.fileRight.length > 0) ||
+        (Array.isArray(entry.files) &&
+          entry.files.some((file) => typeof file === "string" && file.length > 0)))
   );
 }
 
@@ -573,10 +625,10 @@ function isMiniSupported(cfg) {
 
 function supportsIdleTracking(cfg) {
   return !!(
-    isPlainObject(cfg && cfg.eyeTracking)
-    && cfg.eyeTracking.enabled
-    && Array.isArray(cfg.eyeTracking.states)
-    && cfg.eyeTracking.states.includes("idle")
+    isPlainObject(cfg && cfg.eyeTracking) &&
+    cfg.eyeTracking.enabled &&
+    Array.isArray(cfg.eyeTracking.states) &&
+    cfg.eyeTracking.states.includes("idle")
   );
 }
 
@@ -587,7 +639,7 @@ function deriveIdleMode(cfg) {
 }
 
 function deriveSleepMode(cfg) {
-  return (cfg && cfg.sleepSequence && cfg.sleepSequence.mode === "direct") ? "direct" : "full";
+  return cfg && cfg.sleepSequence && cfg.sleepSequence.mode === "direct" ? "direct" : "full";
 }
 
 function isSvgFilename(value) {
@@ -596,19 +648,16 @@ function isSvgFilename(value) {
 
 function hasScriptedSvgRuntime(cfg, options = {}) {
   const trustedRuntimeAllowed = !!options.trustedRuntimeAllowed;
-  const scriptedFiles = cfg
-    && cfg.trustedRuntime
-    && Array.isArray(cfg.trustedRuntime.scriptedSvgFiles)
-    ? cfg.trustedRuntime.scriptedSvgFiles
-    : [];
+  const scriptedFiles =
+    cfg && cfg.trustedRuntime && Array.isArray(cfg.trustedRuntime.scriptedSvgFiles)
+      ? cfg.trustedRuntime.scriptedSvgFiles
+      : [];
   if (trustedRuntimeAllowed && scriptedFiles.some((file) => isSvgFilename(file))) return true;
   return !!(
-    isPlainObject(cfg && cfg.rendering)
-    && (
-      cfg.rendering.svgChannel === "object"
-      || (Array.isArray(cfg.rendering.objectChannelFiles)
-        && cfg.rendering.objectChannelFiles.some((file) => isSvgFilename(file)))
-    )
+    isPlainObject(cfg && cfg.rendering) &&
+    (cfg.rendering.svgChannel === "object" ||
+      (Array.isArray(cfg.rendering.objectChannelFiles) &&
+        cfg.rendering.objectChannelFiles.some((file) => isSvgFilename(file))))
   );
 }
 
@@ -700,10 +749,7 @@ function projectThemeVisualUsages(cfg) {
       addVisualUsage(usages, `completion-hint:${hint}`, file, `completionVisualMap.${hint}`);
     }
   }
-  if (
-    isPlainObject(cfg && cfg.updateVisuals)
-    && typeof cfg.updateVisuals.checking === "string"
-  ) {
+  if (isPlainObject(cfg && cfg.updateVisuals) && typeof cfg.updateVisuals.checking === "string") {
     addVisualUsage(
       usages,
       "normal:update-checking",
@@ -711,10 +757,7 @@ function projectThemeVisualUsages(cfg) {
       "updateVisuals.checking"
     );
   }
-  if (
-    isPlainObject(cfg && cfg.timings)
-    && typeof cfg.timings.dndSleepTransitionSvg === "string"
-  ) {
+  if (isPlainObject(cfg && cfg.timings) && typeof cfg.timings.dndSleepTransitionSvg === "string") {
     addVisualUsage(
       usages,
       "dnd:sleep-transition",
@@ -722,9 +765,7 @@ function projectThemeVisualUsages(cfg) {
       "timings.dndSleepTransitionSvg"
     );
   }
-  const lowPower = cfg
-    && cfg.rendering
-    && cfg.rendering.lowPowerStaticImageOverrides;
+  const lowPower = cfg && cfg.rendering && cfg.rendering.lowPowerStaticImageOverrides;
   for (const [state, override] of Object.entries(lowPower || {})) {
     if (!isPlainObject(override)) continue;
     const isMiniState = state.startsWith("mini-");
@@ -757,7 +798,7 @@ function projectThemeVisualUsages(cfg) {
     return {
       ...usage,
       effectiveViewBox: effectiveViewBox ? { ...effectiveViewBox } : null,
-      viewBoxSource: fileViewBox ? "file" : (isMini && miniViewBox ? "mini" : "root"),
+      viewBoxSource: fileViewBox ? "file" : isMini && miniViewBox ? "mini" : "root",
     };
   });
 }
@@ -790,11 +831,11 @@ function normalizeAccessoryFrame(value, viewBox, pathName, errors, targetLocal =
       return null;
     }
     if (
-      width > 4 * viewBox.width
-      || cx < viewBox.x - viewBox.width
-      || cx > viewBox.x + 2 * viewBox.width
-      || baseY < viewBox.y - viewBox.height
-      || baseY > viewBox.y + 2 * viewBox.height
+      width > 4 * viewBox.width ||
+      cx < viewBox.x - viewBox.width ||
+      cx > viewBox.x + 2 * viewBox.width ||
+      baseY < viewBox.y - viewBox.height ||
+      baseY > viewBox.y + 2 * viewBox.height
     ) {
       errors.push(`${pathName} exceeds effective viewBox bounds`);
       return null;
@@ -809,30 +850,18 @@ function normalizeAccessoryFollowTarget(value, pathName, errors) {
     return null;
   }
   hasOnlyKeys(value, new Set(["id", "frame", "normalizeReflection"]), pathName, errors);
-  if (
-    typeof value.id !== "string"
-    || !/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(value.id)
-  ) {
+  if (typeof value.id !== "string" || !/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(value.id)) {
     errors.push(`${pathName}.id must be a safe exact SVG id`);
   }
-  const frame = normalizeAccessoryFrame(
-    value.frame,
-    null,
-    `${pathName}.frame`,
-    errors,
-    true
-  );
-  if (
-    value.normalizeReflection !== undefined
-    && value.normalizeReflection !== "x"
-  ) {
+  const frame = normalizeAccessoryFrame(value.frame, null, `${pathName}.frame`, errors, true);
+  if (value.normalizeReflection !== undefined && value.normalizeReflection !== "x") {
     errors.push(`${pathName}.normalizeReflection must be "x" when present`);
   }
   if (
-    typeof value.id !== "string"
-    || !/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(value.id)
-    || !frame
-    || (value.normalizeReflection !== undefined && value.normalizeReflection !== "x")
+    typeof value.id !== "string" ||
+    !/^[A-Za-z_][A-Za-z0-9_.:-]{0,127}$/.test(value.id) ||
+    !frame ||
+    (value.normalizeReflection !== undefined && value.normalizeReflection !== "x")
   ) {
     return null;
   }
@@ -883,14 +912,15 @@ function normalizeAccessoryStaticSection(value, viewBox, pathName, errors) {
     `${pathName}.staticFrame`,
     errors
   );
-  const hitBoxPadding = value.hitBoxPadding === undefined
-    ? null
-    : normalizeAccessoryHitBoxPadding(
-      value.hitBoxPadding,
-      viewBox,
-      `${pathName}.hitBoxPadding`,
-      errors
-    );
+  const hitBoxPadding =
+    value.hitBoxPadding === undefined
+      ? null
+      : normalizeAccessoryHitBoxPadding(
+          value.hitBoxPadding,
+          viewBox,
+          `${pathName}.hitBoxPadding`,
+          errors
+        );
   if (!staticFrame || (value.hitBoxPadding !== undefined && !hitBoxPadding)) return null;
   return hitBoxPadding ? { staticFrame, hitBoxPadding } : { staticFrame };
 }
@@ -917,9 +947,9 @@ function normalizeAccessoryFileDescriptor(value, viewBox, pathName, errors) {
       return null;
     }
     if (
-      value.staticFrame !== undefined
-      || value.followTarget !== undefined
-      || value.hitBoxPadding !== undefined
+      value.staticFrame !== undefined ||
+      value.followTarget !== undefined ||
+      value.hitBoxPadding !== undefined
     ) {
       errors.push(`${pathName} hidden descriptors cannot define placement`);
       return null;
@@ -932,26 +962,25 @@ function normalizeAccessoryFileDescriptor(value, viewBox, pathName, errors) {
     `${pathName}.staticFrame`,
     errors
   );
-  const followTarget = value.followTarget === undefined
-    ? null
-    : normalizeAccessoryFollowTarget(
-      value.followTarget,
-      `${pathName}.followTarget`,
-      errors
-    );
-  const hitBoxPadding = value.hitBoxPadding === undefined
-    ? null
-    : normalizeAccessoryHitBoxPadding(
-      value.hitBoxPadding,
-      viewBox,
-      `${pathName}.hitBoxPadding`,
-      errors
-    );
+  const followTarget =
+    value.followTarget === undefined
+      ? null
+      : normalizeAccessoryFollowTarget(value.followTarget, `${pathName}.followTarget`, errors);
+  const hitBoxPadding =
+    value.hitBoxPadding === undefined
+      ? null
+      : normalizeAccessoryHitBoxPadding(
+          value.hitBoxPadding,
+          viewBox,
+          `${pathName}.hitBoxPadding`,
+          errors
+        );
   if (
-    !staticFrame
-    || (value.followTarget !== undefined && !followTarget)
-    || (value.hitBoxPadding !== undefined && !hitBoxPadding)
-  ) return null;
+    !staticFrame ||
+    (value.followTarget !== undefined && !followTarget) ||
+    (value.hitBoxPadding !== undefined && !hitBoxPadding)
+  )
+    return null;
   return {
     staticFrame,
     ...(followTarget ? { followTarget } : {}),
@@ -1015,9 +1044,9 @@ function normalizeAttachmentCollection(value, cfg, options) {
       for (const [rawFile, descriptor] of Object.entries(value.files)) {
         const file = basenameOnly(rawFile);
         if (
-          typeof rawFile !== "string"
-          || rawFile !== file
-          || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(file)
+          typeof rawFile !== "string" ||
+          rawFile !== file ||
+          !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(file)
         ) {
           errors.push(`${pathName}.files["${rawFile}"] must be a safe basename`);
           continue;
@@ -1031,9 +1060,10 @@ function normalizeAttachmentCollection(value, cfg, options) {
           errors.push(`${pathName}.files["${file}"] has multiple effective viewBoxes`);
           continue;
         }
-        const effectiveViewBox = uniqueViewBoxes.size === 1
-          ? [...uniqueViewBoxes.values()][0]
-          : (getCanonicalFileViewBoxes(cfg)[file] || rootViewBox);
+        const effectiveViewBox =
+          uniqueViewBoxes.size === 1
+            ? [...uniqueViewBoxes.values()][0]
+            : getCanonicalFileViewBoxes(cfg)[file] || rootViewBox;
         const normalizedDescriptor = normalizeAccessoryFileDescriptor(
           descriptor,
           effectiveViewBox,
@@ -1069,10 +1099,7 @@ function normalizeAttachmentCollection(value, cfg, options) {
         for (const [rawFile, descriptor] of Object.entries(itemOverride.files)) {
           const file = basenameOnly(rawFile);
           const descriptorPath = `${itemPath}.files["${rawFile}"]`;
-          if (
-            rawFile !== file
-            || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(file)
-          ) {
+          if (rawFile !== file || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/.test(file)) {
             errors.push(`${descriptorPath} must use a safe basename`);
             continue;
           }
@@ -1127,10 +1154,7 @@ function normalizeMouthAccessoryAttachments(value, cfg) {
 }
 
 function deriveAttachmentCapability(cfg, fieldName, normalize) {
-  const parsed = normalize(
-    cfg && cfg.customization && cfg.customization[fieldName],
-    cfg
-  );
+  const parsed = normalize(cfg && cfg.customization && cfg.customization[fieldName], cfg);
   if (parsed.errors.length > 0 || !parsed.value) return false;
   const attachments = parsed.value;
   const usages = projectThemeVisualUsages(cfg);
@@ -1167,11 +1191,7 @@ function deriveAccessoryCapability(cfg) {
 }
 
 function deriveMouthAccessoryCapability(cfg) {
-  return deriveAttachmentCapability(
-    cfg,
-    "mouthAccessories",
-    normalizeMouthAccessoryAttachments
-  );
+  return deriveAttachmentCapability(cfg, "mouthAccessories", normalizeMouthAccessoryAttachments);
 }
 
 /**
@@ -1230,15 +1250,12 @@ function resolveEffectiveAttachmentCollection(authoredCfg, effectiveCfg, options
         `effective ${pathName}.files["${file}"]`,
         errors
       );
-      resolved.files[file] = errors.length === 0 && descriptor
-        ? descriptor
-        : { visibility: "hidden" };
+      resolved.files[file] =
+        errors.length === 0 && descriptor ? descriptor : { visibility: "hidden" };
       continue;
     }
 
-    const miniFlags = new Set(
-      usages.map((usage) => usage.stateFamily.startsWith("mini:"))
-    );
+    const miniFlags = new Set(usages.map((usage) => usage.stateFamily.startsWith("mini:")));
     if (miniFlags.size !== 1) {
       resolved.files[file] = { visibility: "hidden" };
       continue;
@@ -1247,10 +1264,7 @@ function resolveEffectiveAttachmentCollection(authoredCfg, effectiveCfg, options
     const isMini = [...miniFlags][0];
     const expectedViewBoxSource = isMini ? "mini" : "root";
     const fallback = isMini ? authored.mini : authored.default;
-    if (
-      !fallback
-      || usages.some((usage) => usage.viewBoxSource !== expectedViewBoxSource)
-    ) {
+    if (!fallback || usages.some((usage) => usage.viewBoxSource !== expectedViewBoxSource)) {
       resolved.files[file] = { visibility: "hidden" };
       continue;
     }
@@ -1262,9 +1276,8 @@ function resolveEffectiveAttachmentCollection(authoredCfg, effectiveCfg, options
       `effective ${pathName}.files["${file}"]`,
       errors
     );
-    resolved.files[file] = errors.length === 0 && descriptor
-      ? descriptor
-      : { visibility: "hidden" };
+    resolved.files[file] =
+      errors.length === 0 && descriptor ? descriptor : { visibility: "hidden" };
   }
 
   if (authored.itemOverrides) {
@@ -1289,9 +1302,8 @@ function resolveEffectiveAttachmentCollection(authoredCfg, effectiveCfg, options
           `effective ${pathName}.itemOverrides["${itemId}"].files["${file}"]`,
           errors
         );
-        resolvedItem.files[file] = errors.length === 0 && normalized
-          ? normalized
-          : { visibility: "hidden" };
+        resolvedItem.files[file] =
+          errors.length === 0 && normalized ? normalized : { visibility: "hidden" };
       }
       if (Object.keys(resolvedItem.files).length > 0) {
         resolved.itemOverrides[itemId] = resolvedItem;
@@ -1301,7 +1313,6 @@ function resolveEffectiveAttachmentCollection(authoredCfg, effectiveCfg, options
 
   return resolved;
 }
-
 
 function resolveEffectiveAccessoryAttachments(authoredCfg, effectiveCfg) {
   return resolveEffectiveAttachmentCollection(authoredCfg, effectiveCfg, {
@@ -1324,9 +1335,9 @@ function resolveEffectiveMouthAccessoryAttachments(authoredCfg, effectiveCfg) {
 function buildCapabilities(cfg, options = {}) {
   return {
     eyeTracking: !!(
-      isPlainObject(cfg && cfg.eyeTracking)
-      && cfg.eyeTracking.enabled
-      && hasNonEmptyArray(cfg.eyeTracking.states)
+      isPlainObject(cfg && cfg.eyeTracking) &&
+      cfg.eyeTracking.enabled &&
+      hasNonEmptyArray(cfg.eyeTracking.states)
     ),
     miniMode: isMiniSupported(cfg),
     idleAnimations: hasNonEmptyArray(cfg && cfg.idleAnimations),
@@ -1336,10 +1347,7 @@ function buildCapabilities(cfg, options = {}) {
     idleMode: deriveIdleMode(cfg),
     sleepMode: deriveSleepMode(cfg),
     powerProfile: derivePowerProfile(cfg, options),
-    petTint: !!(
-      isPlainObject(cfg && cfg.customization)
-      && cfg.customization.petTint === true
-    ),
+    petTint: !!(isPlainObject(cfg && cfg.customization) && cfg.customization.petTint === true),
     accessories: deriveAccessoryCapability(cfg),
     mouthAccessories: deriveMouthAccessoryCapability(cfg),
   };
@@ -1350,7 +1358,9 @@ function buildCapabilities(cfg, options = {}) {
 // are pre-mirrored so text reads the right way round (src/mirrored-files.js).
 function validateMirroredFiles(value) {
   if (!isPlainObject(value)) {
-    return [`mirroredFiles must be an object mapping a file to its mirrored-display variant, got ${JSON.stringify(value)}`];
+    return [
+      `mirroredFiles must be an object mapping a file to its mirrored-display variant, got ${JSON.stringify(value)}`,
+    ];
   }
   const errors = [];
   for (const [from, to] of Object.entries(value)) {
@@ -1456,7 +1466,9 @@ function normalizeMiniPeekMotion(value, key) {
     if (typeof v === "number" && Number.isFinite(v) && v >= min && v <= max) {
       out[field] = v;
     } else {
-      console.warn(`[theme-loader] miniMode.${key}.${field} dropped: expected number in ${min}–${max}`);
+      console.warn(
+        `[theme-loader] miniMode.${key}.${field} dropped: expected number in ${min}–${max}`
+      );
     }
   }
   return out;
@@ -1630,10 +1642,7 @@ function mergeDefaults(raw, themeId, isBuiltin) {
   theme.trustedRuntime = normalizeTrustedRuntime(raw.trustedRuntime, isBuiltin, themeId);
   theme.rendering = normalizeRendering(raw.rendering);
   theme.customization = {
-    petTint: !!(
-      isPlainObject(raw.customization)
-      && raw.customization.petTint === true
-    ),
+    petTint: !!(isPlainObject(raw.customization) && raw.customization.petTint === true),
     accessories: null,
     mouthAccessories: null,
   };
@@ -1642,9 +1651,9 @@ function mergeDefaults(raw, themeId, isBuiltin) {
   theme.objectScale = { ...DEFAULT_OBJECT_SCALE, ...(raw.objectScale || {}) };
   {
     const vb = theme.viewBox || { width: 1, height: 1 };
-    const aspect = (vb.width && vb.height) ? (vb.width / vb.height) : 1;
+    const aspect = vb.width && vb.height ? vb.width / vb.height : 1;
     const os = theme.objectScale;
-    const derivedObjBottom = os.objBottom != null ? os.objBottom : (1 - os.offsetY - os.heightRatio);
+    const derivedObjBottom = os.objBottom != null ? os.objBottom : 1 - os.offsetY - os.heightRatio;
     const rawOs = raw.objectScale || {};
 
     if (os.imgWidthRatio == null) {
@@ -1654,7 +1663,7 @@ function mergeDefaults(raw, themeId, isBuiltin) {
       os.imgOffsetX = os.offsetX + Math.max(0, (os.widthRatio - os.imgWidthRatio) / 2);
     }
     if (os.imgBottom == null) {
-      const fittedHeightRatio = aspect > 0 ? (os.imgWidthRatio / aspect) : os.heightRatio;
+      const fittedHeightRatio = aspect > 0 ? os.imgWidthRatio / aspect : os.heightRatio;
       os.imgBottom = derivedObjBottom + Math.max(0, (os.heightRatio - fittedHeightRatio) / 2);
     }
   }
@@ -1677,7 +1686,7 @@ function mergeDefaults(raw, themeId, isBuiltin) {
   theme.eyeTracking = { ...DEFAULT_EYE_TRACKING, ...(raw.eyeTracking || {}) };
   theme.eyeTracking.ids = {
     ...DEFAULT_EYE_TRACKING.ids,
-    ...(raw.eyeTracking && raw.eyeTracking.ids || {}),
+    ...((raw.eyeTracking && raw.eyeTracking.ids) || {}),
   };
 
   theme.sleepSequence = { mode: deriveSleepMode(raw) };
@@ -1696,9 +1705,11 @@ function mergeDefaults(raw, themeId, isBuiltin) {
       offsetRatio: 0.486,
       ...raw.miniMode,
       ...(Object.prototype.hasOwnProperty.call(raw.miniMode, "peek")
-        ? { peek: normalizeMiniPeekMotion(raw.miniMode.peek, "peek") } : {}),
+        ? { peek: normalizeMiniPeekMotion(raw.miniMode.peek, "peek") }
+        : {}),
       ...(Object.prototype.hasOwnProperty.call(raw.miniMode, "sleepPeek")
-        ? { sleepPeek: normalizeMiniPeekMotion(raw.miniMode.sleepPeek, "sleepPeek") } : {}),
+        ? { sleepPeek: normalizeMiniPeekMotion(raw.miniMode.sleepPeek, "sleepPeek") }
+        : {}),
       viewBox: normalizeViewBox(raw.miniMode.viewBox),
       timings: {
         minDisplay: {},
@@ -1708,7 +1719,13 @@ function mergeDefaults(raw, themeId, isBuiltin) {
       glyphFlips: raw.miniMode.glyphFlips || {},
     };
   } else {
-    theme.miniMode = { supported: false, states: {}, viewBox: null, timings: { minDisplay: {}, autoReturn: {} }, glyphFlips: {} };
+    theme.miniMode = {
+      supported: false,
+      states: {},
+      viewBox: null,
+      timings: { minDisplay: {}, autoReturn: {} },
+      glyphFlips: {},
+    };
   }
 
   theme.customization.accessories = normalizeAccessoryAttachments(
@@ -1790,7 +1807,8 @@ function mergeDefaults(raw, themeId, isBuiltin) {
     for (const [k, v] of Object.entries(theme.displayHintMap)) theme.displayHintMap[k] = bn(v);
   }
   if (theme.completionVisualMap) {
-    for (const [k, v] of Object.entries(theme.completionVisualMap)) theme.completionVisualMap[k] = bn(v);
+    for (const [k, v] of Object.entries(theme.completionVisualMap))
+      theme.completionVisualMap[k] = bn(v);
   }
   if (theme.workingTiers) {
     for (const t of theme.workingTiers) {
@@ -1805,7 +1823,9 @@ function mergeDefaults(raw, themeId, isBuiltin) {
     }
   }
   if (Array.isArray(theme.idleAnimations)) {
-    for (const a of theme.idleAnimations) { if (a && a.file) a.file = bn(a.file); }
+    for (const a of theme.idleAnimations) {
+      if (a && a.file) a.file = bn(a.file);
+    }
   }
   if (theme.updateVisuals) {
     if (typeof theme.updateVisuals.checking === "string" && theme.updateVisuals.checking) {
@@ -1815,14 +1835,15 @@ function mergeDefaults(raw, themeId, isBuiltin) {
     }
   }
   if (
-    theme.timings
-    && typeof theme.timings.dndSleepTransitionSvg === "string"
-    && theme.timings.dndSleepTransitionSvg
+    theme.timings &&
+    typeof theme.timings.dndSleepTransitionSvg === "string" &&
+    theme.timings.dndSleepTransitionSvg
   ) {
     theme.timings.dndSleepTransitionSvg = bn(theme.timings.dndSleepTransitionSvg);
   }
   if (Array.isArray(theme.wideHitboxFiles)) theme.wideHitboxFiles = theme.wideHitboxFiles.map(bn);
-  if (Array.isArray(theme.sleepingHitboxFiles)) theme.sleepingHitboxFiles = theme.sleepingHitboxFiles.map(bn);
+  if (Array.isArray(theme.sleepingHitboxFiles))
+    theme.sleepingHitboxFiles = theme.sleepingHitboxFiles.map(bn);
 
   return theme;
 }

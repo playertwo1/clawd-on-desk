@@ -11,18 +11,24 @@ const initServer = require("../src/server");
 const { MAX_STATE_BODY_BYTES } = require("../src/server-route-state");
 const { makeSessionKey } = require("../src/session-key");
 
-const localSessionKey = (rawSessionId) => makeSessionKey({
-  profileId: "local",
-  rawSessionId,
-});
+const localSessionKey = (rawSessionId) =>
+  makeSessionKey({
+    profileId: "local",
+    rawSessionId,
+  });
 
 function makeFakeHttp() {
   let capturedHandler = null;
   function createHttpServer(handler) {
     capturedHandler = handler;
     const server = new EventEmitter();
-    server.listen = function (port) { this.boundPort = port; this.emit("listening"); };
-    server.address = function () { return { port: this.boundPort }; };
+    server.listen = function (port) {
+      this.boundPort = port;
+      this.emit("listening");
+    };
+    server.address = function () {
+      return { port: this.boundPort };
+    };
     server.close = function () {};
     return server;
   }
@@ -37,10 +43,7 @@ function makeReq(method, url, body) {
     host: "127.0.0.1:23333",
     "content-type": "application/json",
   };
-  req.rawHeaders = [
-    "Host", "127.0.0.1:23333",
-    "Content-Type", "application/json",
-  ];
+  req.rawHeaders = ["Host", "127.0.0.1:23333", "Content-Type", "application/json"];
   // Emit data/end asynchronously — mirrors real http.IncomingMessage behavior
   setImmediate(() => {
     if (body != null) req.emit("data", Buffer.from(body));
@@ -135,12 +138,16 @@ function startServer(overrides) {
 describe("/state session_title handling", () => {
   it("passes session_title through to updateSession opts", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-      event: "PreToolUse",
-      session_title: "Fix login bug",
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+        event: "PreToolUse",
+        session_title: "Fix login bug",
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls.length, 1);
@@ -149,21 +156,29 @@ describe("/state session_title handling", () => {
 
   it("trims whitespace on session_title", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-      session_title: "   Padded Title   ",
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+        session_title: "   Padded Title   ",
+      })
+    );
     await callHandler(handler, req);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, "Padded Title");
   });
 
   it("passes null when session_title is absent (keeps 200)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, null);
@@ -171,11 +186,15 @@ describe("/state session_title handling", () => {
 
   it("ignores non-string session_title and keeps 200 (matches cwd/agent_id style)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-      session_title: 12345,
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+        session_title: 12345,
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, null);
@@ -183,11 +202,15 @@ describe("/state session_title handling", () => {
 
   it("ignores empty/whitespace session_title and keeps 200", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-      session_title: "   ",
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+        session_title: "   ",
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, null);
@@ -195,11 +218,15 @@ describe("/state session_title handling", () => {
 
   it("ignores object session_title and keeps 200", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-      session_title: { nested: "bad" },
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+        session_title: { nested: "bad" },
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, null);
@@ -207,13 +234,17 @@ describe("/state session_title handling", () => {
 
   it("passes sessionTitleFromPrompt for a marked non-empty title (#1125)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "thinking",
-      session_id: "sid-1",
-      event: "UserPromptSubmit",
-      session_title: "Prompt first line",
-      session_title_from_prompt: true,
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "thinking",
+        session_id: "sid-1",
+        event: "UserPromptSubmit",
+        session_title: "Prompt first line",
+        session_title_from_prompt: true,
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, "Prompt first line");
@@ -222,38 +253,50 @@ describe("/state session_title handling", () => {
 
   it("does not treat a string marker as prompt-derived (#1125)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "thinking",
-      session_id: "sid-1",
-      event: "UserPromptSubmit",
-      session_title: "Prompt first line",
-      session_title_from_prompt: "true",
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "thinking",
+        session_id: "sid-1",
+        event: "UserPromptSubmit",
+        session_title: "Prompt first line",
+        session_title_from_prompt: "true",
+      })
+    );
     await callHandler(handler, req);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitleFromPrompt, false);
   });
 
   it("does not treat a numeric marker as prompt-derived (#1125)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "thinking",
-      session_id: "sid-1",
-      event: "UserPromptSubmit",
-      session_title: "Prompt first line",
-      session_title_from_prompt: 1,
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "thinking",
+        session_id: "sid-1",
+        event: "UserPromptSubmit",
+        session_title: "Prompt first line",
+        session_title_from_prompt: 1,
+      })
+    );
     await callHandler(handler, req);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitleFromPrompt, false);
   });
 
   it("does not mark a request with no title as prompt-derived (#1125)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "thinking",
-      session_id: "sid-1",
-      event: "UserPromptSubmit",
-      session_title_from_prompt: true,
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "thinking",
+        session_id: "sid-1",
+        event: "UserPromptSubmit",
+        session_title_from_prompt: true,
+      })
+    );
     await callHandler(handler, req);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitle, null);
     assert.strictEqual(updateSessionCalls[0][3].sessionTitleFromPrompt, false);
@@ -263,13 +306,17 @@ describe("/state session_title handling", () => {
 describe("/state MAX_STATE_BODY_BYTES cap", () => {
   it("accepts a normal payload with session_title (returns 200)", async () => {
     const { handler, updateSessionCalls } = startServer();
-    const req = makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-1",
-      session_title: "Normal Title",
-      cwd: "/some/path",
-      pid_chain: [1, 2, 3, 4, 5],
-    }));
+    const req = makeReq(
+      "POST",
+      "/state",
+      JSON.stringify({
+        state: "working",
+        session_id: "sid-1",
+        session_title: "Normal Title",
+        cwd: "/some/path",
+        pid_chain: [1, 2, 3, 4, 5],
+      })
+    );
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
     assert.strictEqual(updateSessionCalls.length, 1);
@@ -298,7 +345,10 @@ describe("/state MAX_STATE_BODY_BYTES cap", () => {
       session_title: "t".repeat(MAX_STATE_BODY_BYTES - 600),
     };
     const body = JSON.stringify(payload);
-    assert.ok(body.length < MAX_STATE_BODY_BYTES, `test payload is ${body.length} bytes, should be < ${MAX_STATE_BODY_BYTES}`);
+    assert.ok(
+      body.length < MAX_STATE_BODY_BYTES,
+      `test payload is ${body.length} bytes, should be < ${MAX_STATE_BODY_BYTES}`
+    );
     const req = makeReq("POST", "/state", body);
     const res = await callHandler(handler, req);
     assert.strictEqual(res.statusCode, 200);
@@ -314,24 +364,38 @@ describe("/state Codex subagent role handling", () => {
       },
     });
 
-    await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      session_id: "codex:sub",
-      event: "PreToolUse",
-      turn_id: "turn-1",
-      codex_session_role: "subagent",
-    })));
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "idle",
-      agent_id: "codex",
-      hook_source: "codex-official",
-      session_id: "codex:sub",
-      event: "Stop",
-      turn_id: "turn-1",
-      codex_session_role: "subagent",
-    })));
+    await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          agent_id: "codex",
+          hook_source: "codex-official",
+          session_id: "codex:sub",
+          event: "PreToolUse",
+          turn_id: "turn-1",
+          codex_session_role: "subagent",
+        })
+      )
+    );
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "idle",
+          agent_id: "codex",
+          hook_source: "codex-official",
+          session_id: "codex:sub",
+          event: "Stop",
+          turn_id: "turn-1",
+          codex_session_role: "subagent",
+        })
+      )
+    );
 
     assert.strictEqual(res.statusCode, 200);
     const last = updateSessionCalls[updateSessionCalls.length - 1];
@@ -345,29 +409,52 @@ describe("/state Codex subagent role handling", () => {
 describe("/state claude_config_dir handling (#1250)", () => {
   async function post(payload) {
     const { handler, updateSessionCalls } = startServer();
-    const res = await callHandler(handler, makeReq("POST", "/state", JSON.stringify({
-      state: "working",
-      session_id: "sid-profile",
-      event: "PreToolUse",
-      ...payload,
-    })));
+    const res = await callHandler(
+      handler,
+      makeReq(
+        "POST",
+        "/state",
+        JSON.stringify({
+          state: "working",
+          session_id: "sid-profile",
+          event: "PreToolUse",
+          ...payload,
+        })
+      )
+    );
     assert.strictEqual(res.statusCode, 200);
     return updateSessionCalls[0][3];
   }
 
   it("passes a normalized Claude profile folder to updateSession", async () => {
-    const opts = await post({ agent_id: "claude-code", claude_config_dir: "/home/u/.claude-work/" });
+    const opts = await post({
+      agent_id: "claude-code",
+      claude_config_dir: "/home/u/.claude-work/",
+    });
     assert.strictEqual(opts.claudeConfigDir, "/home/u/.claude-work");
   });
 
   it("accepts Windows folders reported by a Windows hook", async () => {
-    const opts = await post({ agent_id: "claude-code", claude_config_dir: "C:\\Users\\u\\.claude-work" });
+    const opts = await post({
+      agent_id: "claude-code",
+      claude_config_dir: "C:\\Users\\u\\.claude-work",
+    });
     assert.strictEqual(opts.claudeConfigDir, "C:\\Users\\u\\.claude-work");
   });
 
   it("ignores the field for other agents and for unusable values", async () => {
-    assert.strictEqual((await post({ agent_id: "codex", claude_config_dir: "/home/u/.claude-work" })).claudeConfigDir, undefined);
-    assert.strictEqual((await post({ agent_id: "claude-code", claude_config_dir: "relative" })).claudeConfigDir, undefined);
-    assert.strictEqual((await post({ agent_id: "claude-code", claude_config_dir: 7 })).claudeConfigDir, undefined);
+    assert.strictEqual(
+      (await post({ agent_id: "codex", claude_config_dir: "/home/u/.claude-work" }))
+        .claudeConfigDir,
+      undefined
+    );
+    assert.strictEqual(
+      (await post({ agent_id: "claude-code", claude_config_dir: "relative" })).claudeConfigDir,
+      undefined
+    );
+    assert.strictEqual(
+      (await post({ agent_id: "claude-code", claude_config_dir: 7 })).claudeConfigDir,
+      undefined
+    );
   });
 });

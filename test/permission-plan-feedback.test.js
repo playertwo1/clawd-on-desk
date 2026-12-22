@@ -20,7 +20,10 @@ const { classifyPermissionInteraction } = require("../src/permission-automation-
 const __electronMock = {
   BrowserWindow: { fromWebContents: (sender) => (sender && sender.__win) || null },
   globalShortcut: {
-    register: () => {}, unregister: () => {}, unregisterAll: () => {}, isRegistered: () => false,
+    register: () => {},
+    unregister: () => {},
+    unregisterAll: () => {},
+    isRegistered: () => false,
   },
 };
 const __origModuleLoad = Module._load;
@@ -44,7 +47,9 @@ function createMockResponse() {
     writableEnded: false,
     destroyed: false,
     headersSent: false,
-    setHeader(key, value) { captured.headers[key] = value; },
+    setHeader(key, value) {
+      captured.headers[key] = value;
+    },
     writeHead(status, headers) {
       captured.statusCode = status;
       this.headersSent = true;
@@ -59,7 +64,8 @@ function createMockResponse() {
       this.writableEnded = true;
     },
     on(evt, fn) {
-      (captured.listeners[evt] = captured.listeners[evt] || []).push(fn);
+      if (!captured.listeners[evt]) captured.listeners[evt] = [];
+      captured.listeners[evt].push(fn);
     },
     removeListener(evt, fn) {
       const arr = captured.listeners[evt] || [];
@@ -127,10 +133,12 @@ function makePlanPermEntry(res, overrides = {}) {
     agentId: "claude-code",
     ...overrides,
   };
-  entry.interaction = entry.interaction || classifyPermissionInteraction({
-    agentId: entry.agentId,
-    toolName: entry.toolName,
-  });
+  entry.interaction =
+    entry.interaction ||
+    classifyPermissionInteraction({
+      agentId: entry.agentId,
+      toolName: entry.toolName,
+    });
   return entry;
 }
 
@@ -164,15 +172,18 @@ describe("permission plan-feedback handleDecide", () => {
 
     perm.resolvePermissionEntry(permEntry, "allow");
 
-    assert.strictEqual(res.captured.body, JSON.stringify({
-      hookSpecificOutput: {
-        hookEventName: "PermissionRequest",
-        decision: {
-          behavior: "allow",
-          updatedInput: planReviewWireInput,
+    assert.strictEqual(
+      res.captured.body,
+      JSON.stringify({
+        hookSpecificOutput: {
+          hookEventName: "PermissionRequest",
+          decision: {
+            behavior: "allow",
+            updatedInput: planReviewWireInput,
+          },
         },
-      },
-    }));
+      })
+    );
   });
 
   it("falls back to Claude's native prompt when exact plan input is unavailable", () => {
@@ -186,7 +197,11 @@ describe("permission plan-feedback handleDecide", () => {
 
     assert.strictEqual(res.captured.ended, false, "must not emit a false allow decision");
     assert.strictEqual(res.captured.body, null, "fallback must not write a response body");
-    assert.strictEqual(res.destroyed, true, "socket drop returns control to Claude's native prompt");
+    assert.strictEqual(
+      res.destroyed,
+      true,
+      "socket drop returns control to Claude's native prompt"
+    );
     assert.strictEqual(ctx.focusTerminalCalls.length, 1);
     assert.strictEqual(perm.pendingPermissions.indexOf(permEntry), -1);
   });
@@ -252,7 +267,7 @@ describe("permission plan-feedback handleDecide", () => {
   it("empty feedback dismisses for terminal: destroys the socket without writing a decision", () => {
     const ctx = makeCtx();
     const perm = initPermission(ctx);
-    const { pendingPermissions, handleDecide } = perm;
+    const { pendingPermissions } = perm;
 
     const res = createMockResponse();
     const fakeBubble = {
@@ -277,13 +292,25 @@ describe("permission plan-feedback handleDecide", () => {
     // parked: CC blocks on the PermissionRequest hook (600s) with nothing in
     // the terminal until the connection dies, and a dropped connection is a
     // non-blocking hook error that sends CC to its native prompt (issue #689).
-    assert.strictEqual(res.captured.ended, false, "No decision body may be written by dismiss-for-terminal");
+    assert.strictEqual(
+      res.captured.ended,
+      false,
+      "No decision body may be written by dismiss-for-terminal"
+    );
     assert.strictEqual(res.captured.body, null, "Response body must stay empty");
-    assert.strictEqual(res.destroyed, true, "Hook socket must be destroyed so CC falls back to its native prompt");
+    assert.strictEqual(
+      res.destroyed,
+      true,
+      "Hook socket must be destroyed so CC falls back to its native prompt"
+    );
 
     // The socket-close abort handler must be detached before the destroy so
     // the close event can't double-resolve the already-removed entry.
-    assert.deepStrictEqual(res.captured.listeners.close || [], [], "close listener should be removed");
+    assert.deepStrictEqual(
+      res.captured.listeners.close || [],
+      [],
+      "close listener should be removed"
+    );
 
     // Entry should be removed
     assert.strictEqual(
@@ -359,12 +386,19 @@ describe("permission plan-feedback handleDecide routing (IPC entry point)", () =
   it("routes ExitPlanMode plan-feedback to deny + trimmed message", () => {
     const { perm, res, bubble, permEntry } = setup();
 
-    perm.handleDecide(makeEventFor(bubble), { type: "plan-feedback", feedback: "  改成只用 React  " });
+    perm.handleDecide(makeEventFor(bubble), {
+      type: "plan-feedback",
+      feedback: "  改成只用 React  ",
+    });
 
     assert.strictEqual(res.captured.ended, true);
     const parsed = JSON.parse(res.captured.body);
     assert.strictEqual(parsed.hookSpecificOutput.decision.behavior, "deny");
-    assert.strictEqual(parsed.hookSpecificOutput.decision.message, "改成只用 React", "feedback should be trimmed");
+    assert.strictEqual(
+      parsed.hookSpecificOutput.decision.message,
+      "改成只用 React",
+      "feedback should be trimmed"
+    );
     assert.strictEqual(perm.pendingPermissions.indexOf(permEntry), -1);
   });
 
@@ -397,7 +431,10 @@ describe("permission plan-feedback handleDecide routing (IPC entry point)", () =
   it("does NOT treat a plan-feedback object as feedback for a non-ExitPlanMode tool", () => {
     const { perm, res, bubble, permEntry } = setup({ toolName: "Bash" });
 
-    perm.handleDecide(makeEventFor(bubble), { type: "plan-feedback", feedback: "must not become a message" });
+    perm.handleDecide(makeEventFor(bubble), {
+      type: "plan-feedback",
+      feedback: "must not become a message",
+    });
 
     // toolName guard fails → falls through to the default branch: an object
     // behavior !== "allow" becomes a plain deny, and crucially NO feedback
@@ -426,7 +463,10 @@ describe("permission plan-feedback handleDecide routing (IPC entry point)", () =
 
     const bubbleHtml = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.html"), "utf8");
     const bubbleCss = fs.readFileSync(path.join(__dirname, "..", "src", "bubble.css"), "utf8");
-    const bubbleRenderer = fs.readFileSync(path.join(__dirname, "..", "src", "bubble-renderer.js"), "utf8");
+    const bubbleRenderer = fs.readFileSync(
+      path.join(__dirname, "..", "src", "bubble-renderer.js"),
+      "utf8"
+    );
 
     assert.match(
       bubbleHtml,
@@ -443,8 +483,15 @@ describe("permission plan-feedback handleDecide routing (IPC entry point)", () =
     const ctx = {};
     vm.runInNewContext(`strings = ${match[1]};`, ctx);
     for (const lang of SUPPORTED_LANGS) {
-      assert.strictEqual(typeof ctx.strings[lang].planFeedbackLabel, "string", `${lang} missing planFeedbackLabel`);
-      assert.ok(ctx.strings[lang].planFeedbackLabel.trim().length > 0, `${lang} empty planFeedbackLabel`);
+      assert.strictEqual(
+        typeof ctx.strings[lang].planFeedbackLabel,
+        "string",
+        `${lang} missing planFeedbackLabel`
+      );
+      assert.ok(
+        ctx.strings[lang].planFeedbackLabel.trim().length > 0,
+        `${lang} empty planFeedbackLabel`
+      );
       assert.notStrictEqual(
         ctx.strings[lang].planFeedbackLabel,
         ctx.strings[lang].planFeedbackPlaceholder,

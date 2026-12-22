@@ -15,7 +15,10 @@ test("session folder opener re-resolves a local session and opens its existing c
   const sessions = new Map([["s1", { cwd, host: null, platform: null, headless: false }]]);
   const openSessionFolder = createSessionFolderOpener({
     getSession: (id) => sessions.get(id),
-    openPath: async (folder) => { opened.push(folder); return ""; },
+    openPath: async (folder) => {
+      opened.push(folder);
+      return "";
+    },
   });
 
   assert.deepStrictEqual(await openSessionFolder("s1"), { status: "ok" });
@@ -37,7 +40,10 @@ test("session folder opener rejects renderer-supplied paths and unsafe sessions"
   ]);
   const openSessionFolder = createSessionFolderOpener({
     getSession: (id) => sessions.get(id),
-    openPath: async (folder) => { opened.push(folder); return ""; },
+    openPath: async (folder) => {
+      opened.push(folder);
+      return "";
+    },
   });
 
   for (const payload of [

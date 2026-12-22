@@ -12,14 +12,22 @@ const originalLoad = Module._load;
 let createMenu;
 try {
   Module._load = function loadWithFakeElectron(request, parent, isMain) {
-    if (request === "electron") return {
-      app: { quit() {}, setActivationPolicy() {}, dock: { show() {}, hide() {} } },
-      BrowserWindow: function BrowserWindow() {},
-      Menu: { buildFromTemplate: (template) => ({ template }) },
-      Tray: function Tray() {},
-      nativeImage: { createFromPath: () => ({ resize() { return this; }, setTemplateImage() {} }) },
-      screen: { getAllDisplays: () => [], getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
-    };
+    if (request === "electron")
+      return {
+        app: { quit() {}, setActivationPolicy() {}, dock: { show() {}, hide() {} } },
+        BrowserWindow: function BrowserWindow() {},
+        Menu: { buildFromTemplate: (template) => ({ template }) },
+        Tray: function Tray() {},
+        nativeImage: {
+          createFromPath: () => ({
+            resize() {
+              return this;
+            },
+            setTemplateImage() {},
+          }),
+        },
+        screen: { getAllDisplays: () => [], getCursorScreenPoint: () => ({ x: 0, y: 0 }) },
+      };
     return originalLoad.call(this, request, parent, isMain);
   };
   delete require.cache[menuPath];
@@ -33,13 +41,17 @@ function createClock() {
   let id = 0;
   const timers = new Map();
   return {
-    get now() { return now; },
+    get now() {
+      return now;
+    },
     setTimeout(callback, delay) {
       const next = ++id;
       timers.set(next, { callback, at: now + delay });
       return next;
     },
-    clearTimeout(timerId) { timers.delete(timerId); },
+    clearTimeout(timerId) {
+      timers.delete(timerId);
+    },
     advance(ms) {
       const until = now + ms;
       while (true) {
@@ -82,22 +94,41 @@ async function withHarness(initial, run) {
     const ctx = {
       win: { isDestroyed: () => false, getBounds: () => ({ ...bounds }) },
       sessions: new Map(),
-      get currentSize() { return currentSize; },
+      get currentSize() {
+        return currentSize;
+      },
       set currentSize(key) {
         if (key === currentSize) return; // settings controller's same-value noop
         currentSize = key;
         frozen = null; // main's size mirror setter
       },
-      resetKeepSizeFrozen: () => { frozen = null; },
-      doNotDisturb: false, lang: "en", showTray: true, showDock: true,
-      openAtLogin: false, bubbleFollowPet: false, hideBubbles: false,
-      soundMuted: false, menuOpen: false, tray: null, contextMenuOwner: null,
-      contextMenu: null, isQuitting: false, pendingPermissions: [],
-      dragLocked: false, miniTransitioning: false,
-      getMiniMode: () => false, getMiniTransitioning: () => false,
+      resetKeepSizeFrozen: () => {
+        frozen = null;
+      },
+      doNotDisturb: false,
+      lang: "en",
+      showTray: true,
+      showDock: true,
+      openAtLogin: false,
+      bubbleFollowPet: false,
+      hideBubbles: false,
+      soundMuted: false,
+      menuOpen: false,
+      tray: null,
+      contextMenuOwner: null,
+      contextMenu: null,
+      isQuitting: false,
+      pendingPermissions: [],
+      dragLocked: false,
+      miniTransitioning: false,
+      getMiniMode: () => false,
+      getMiniTransitioning: () => false,
       getActiveThemeCapabilities: () => ({ miniMode: true }),
-      openSettingsWindow() {}, togglePetVisibility() {}, enableDoNotDisturb() {},
-      disableDoNotDisturb() {}, miniHandleResize: () => false,
+      openSettingsWindow() {},
+      togglePetVisibility() {},
+      enableDoNotDisturb() {},
+      disableDoNotDisturb() {},
+      miniHandleResize: () => false,
       getPetWindowBounds: () => ({ ...bounds }),
       applyPetWindowBounds(next) {
         Object.assign(bounds, next);
@@ -105,33 +136,63 @@ async function withHarness(initial, run) {
       },
       getCurrentPixelSize: () => pixelFor(currentSize),
       getPixelSizeFor: pixelFor,
-      getEffectiveCurrentPixelSize: () => frozen || (frozen = pixelFor(currentSize)),
+      getEffectiveCurrentPixelSize: () => {
+        if (!frozen) frozen = pixelFor(currentSize);
+        return frozen;
+      },
       isProportionalMode: () => true,
-      repositionBubbles() {}, syncHitWin() {}, repositionAnchoredSurfaces() {},
-      flushRuntimeStateToPrefs: () => persisted.push({
-        size: currentSize,
-        frozen: { ...ctx.getEffectiveCurrentPixelSize() },
-      }),
-      reapplyMacVisibility() {}, clampToScreenVisual: (x, y) => ({ x, y }),
+      repositionBubbles() {},
+      syncHitWin() {},
+      repositionAnchoredSurfaces() {},
+      flushRuntimeStateToPrefs: () =>
+        persisted.push({
+          size: currentSize,
+          frozen: { ...ctx.getEffectiveCurrentPixelSize() },
+        }),
+      reapplyMacVisibility() {},
+      clampToScreenVisual: (x, y) => ({ x, y }),
       getNearestWorkArea: () => workArea,
       getCurrentState: () => state,
-      applyState: (value) => { state = value; },
-      setState: (value) => { state = value; },
+      applyState: (value) => {
+        state = value;
+      },
+      setState: (value) => {
+        state = value;
+      },
       isSizePreviewActive: () => previewActive,
     };
     const roam = createRoam(ctx);
     ctx.cancelRoam = () => roam.cancelRoam();
     const menu = createMenu(ctx);
     const session = createSettingsSizePreviewSession({
-      beginProtection: async () => { previewActive = true; },
-      endProtection: async () => { previewActive = false; },
+      beginProtection: async () => {
+        previewActive = true;
+      },
+      endProtection: async () => {
+        previewActive = false;
+      },
       applyPreview: async (key) => menu.resizeWindow(key, { mode: "preview" }),
-      commitFinal: async (key) => { menu.resizeWindow(key); return { status: "ok" }; },
+      commitFinal: async (key) => {
+        menu.resizeWindow(key);
+        return { status: "ok" };
+      },
     });
     roam.setEnabled(true);
-    await run({ clock, ctx, roam, menu, session, bounds, writes, persisted,
-      get state() { return state; },
-      get frozen() { return frozen; },
+    await run({
+      clock,
+      ctx,
+      roam,
+      menu,
+      session,
+      bounds,
+      writes,
+      persisted,
+      get state() {
+        return state;
+      },
+      get frozen() {
+        return frozen;
+      },
     });
   } finally {
     global.setTimeout = saved.setTimeout;
@@ -220,16 +281,18 @@ it("preserves a direct commit made during an active walk without preview", async
 });
 
 it("re-seeds another display's frozen size on a same-value commit", async () => {
-  await withHarness({ size: "P:10.5", width: 361,
-    frozen: { width: 361, height: 361 } }, async (h) => {
-    await h.session.preview("P:11");
-    await h.session.preview("P:10.5");
-    await h.session.end("P:10.5");
-    assert.equal(h.bounds.width, 180);
-    assert.deepEqual(h.frozen, { width: 180, height: 180 });
-    assert.deepEqual(h.persisted.at(-1).frozen, { width: 180, height: 180 });
-    h.roam.tick();
-    h.clock.advance(8000);
-    assert.equal(h.writes.at(-1).bounds.width, 180);
-  });
+  await withHarness(
+    { size: "P:10.5", width: 361, frozen: { width: 361, height: 361 } },
+    async (h) => {
+      await h.session.preview("P:11");
+      await h.session.preview("P:10.5");
+      await h.session.end("P:10.5");
+      assert.equal(h.bounds.width, 180);
+      assert.deepEqual(h.frozen, { width: 180, height: 180 });
+      assert.deepEqual(h.persisted.at(-1).frozen, { width: 180, height: 180 });
+      h.roam.tick();
+      h.clock.advance(8000);
+      assert.equal(h.writes.at(-1).bounds.width, 180);
+    }
+  );
 });

@@ -23,12 +23,14 @@ const TERMINAL_EVENTS = new Set(["Stop", "StopFailure", "ApiError", "SessionEnd"
 // and cancelled calls need not send a result. Permission fallbacks suppress it
 // until a proven new prompt or accepted batch, including when Pre arrives late.
 function createClaudeToolPhaseLedger(options = {}) {
-  const maxSessions = Number.isSafeInteger(options.maxSessions) && options.maxSessions > 0
-    ? Math.min(options.maxSessions, MAX_SESSIONS)
-    : MAX_SESSIONS;
-  const maxTools = Number.isSafeInteger(options.maxTools) && options.maxTools > 0
-    ? Math.min(options.maxTools, MAX_TOOLS)
-    : MAX_TOOLS;
+  const maxSessions =
+    Number.isSafeInteger(options.maxSessions) && options.maxSessions > 0
+      ? Math.min(options.maxSessions, MAX_SESSIONS)
+      : MAX_SESSIONS;
+  const maxTools =
+    Number.isSafeInteger(options.maxTools) && options.maxTools > 0
+      ? Math.min(options.maxTools, MAX_TOOLS)
+      : MAX_TOOLS;
   const records = new Map();
 
   function remember(set, value, limit) {
@@ -88,6 +90,7 @@ function createClaudeToolPhaseLedger(options = {}) {
 
   function normalizedSessionId(value) {
     const id = typeof value === "string" ? value.trim() : "";
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
     return id && id.length <= 1024 && !/[\u0000-\u001f\u007f]/u.test(id) ? id : null;
   }
 
@@ -136,9 +139,11 @@ function createClaudeToolPhaseLedger(options = {}) {
     }
     const event = input.event;
     const isPrompt = event === "UserPromptSubmit";
-    const isPre = event === "PreToolUse"
-      || (event === "SubagentStart" && input.subagentLifecycleSource === "synthetic-tool"
-        && normalizeIdentity(input.toolUseId) !== null);
+    const isPre =
+      event === "PreToolUse" ||
+      (event === "SubagentStart" &&
+        input.subagentLifecycleSource === "synthetic-tool" &&
+        normalizeIdentity(input.toolUseId) !== null);
     const isPost = POST_EVENTS.has(event);
     const isTerminal = TERMINAL_EVENTS.has(event);
     if (!isPrompt && !isPre && !isPost && !isBatch && !isTerminal) {
@@ -162,13 +167,14 @@ function createClaudeToolPhaseLedger(options = {}) {
     }
     const toolUseId = normalizeIdentity(input.toolUseId);
     const countRetiredFirstPre = () => {
-      if (!isPre || !promptId || !toolUseId
-        || record.retiredFirstPres.get(toolUseId) !== promptId) return false;
+      if (!isPre || !promptId || !toolUseId || record.retiredFirstPres.get(toolUseId) !== promptId)
+        return false;
       record.retiredFirstPres.delete(toolUseId);
       return true;
     };
     if (promptId && record.retiredPromptIds.has(promptId)) {
-      return isBatch ? { accept: false, reason: "retired-prompt" }
+      return isBatch
+        ? { accept: false, reason: "retired-prompt" }
         : { ...preservePhase("retired-prompt", true), countToolCall: countRetiredFirstPre() };
     }
     if (isPrompt) {
@@ -226,15 +232,27 @@ function createClaudeToolPhaseLedger(options = {}) {
         // Keep bounded evidence without adopting or reopening that turn. Only
         // a later ordinary callback with the exact new prompt may adopt it.
         const ids = normalizeClaudeBatchToolUseIds(input.toolUseIds);
-        if (input.allowThinking !== false && promptId && record.promptId && promptId !== record.promptId
-          && ids && !ids.some(id => record.retiredToolIds.has(id))) {
+        if (
+          input.allowThinking !== false &&
+          promptId &&
+          record.promptId &&
+          promptId !== record.promptId &&
+          ids &&
+          !ids.some((id) => record.retiredToolIds.has(id))
+        ) {
           const queued = record.queuedBatches.get(promptId) || [];
-          if (queued.some(batch => batch.size === ids.length && ids.every(id => batch.has(id)))) {
+          if (
+            queued.some((batch) => batch.size === ids.length && ids.every((id) => batch.has(id)))
+          ) {
             return { accept: false, reason: "queued-batch" };
           }
-          const total = [...record.queuedBatches.values()].flat().reduce((n, batch) => n + batch.size, 0);
-          if (total + ids.length <= maxTools && (record.queuedBatches.has(promptId)
-            || record.queuedBatches.size < MAX_RETIRED_PROMPTS)) {
+          const total = [...record.queuedBatches.values()]
+            .flat()
+            .reduce((n, batch) => n + batch.size, 0);
+          if (
+            total + ids.length <= maxTools &&
+            (record.queuedBatches.has(promptId) || record.queuedBatches.size < MAX_RETIRED_PROMPTS)
+          ) {
             queued.push(new Set(ids));
             record.queuedBatches.set(promptId, queued);
             return { accept: false, reason: "queued-batch" };
@@ -267,8 +285,9 @@ function createClaudeToolPhaseLedger(options = {}) {
         // Batch hooks skip PID discovery and can overtake fast Pre/Post hooks.
         // Retain the whole boundary, but never invent starts or change phase
         // until every named tool has supplied ordinary correlated evidence.
-        const duplicate = record.earlyBatches.some(batch => batch.size === batchIds.size
-          && ids.every(id => batch.has(id)));
+        const duplicate = record.earlyBatches.some(
+          (batch) => batch.size === batchIds.size && ids.every((id) => batch.has(id))
+        );
         const retainedIds = record.earlyBatches.reduce((count, batch) => count + batch.size, 0);
         if (!duplicate && retainedIds + ids.length > maxTools) {
           record.unconfirmable = true;
@@ -279,7 +298,7 @@ function createClaudeToolPhaseLedger(options = {}) {
         return { accept: false, reason: "early-batch" };
       }
       for (const id of ids) record.tools.get(id).batchSettled = true;
-      record.earlyBatches = record.earlyBatches.filter(batch => !ids.some(id => batch.has(id)));
+      record.earlyBatches = record.earlyBatches.filter((batch) => !ids.some((id) => batch.has(id)));
       record.suppressExecuting = false;
       record.suppressNextAdoption = false;
       return { accept: true, thinking: true, reason: "batch-settled" };
@@ -293,9 +312,10 @@ function createClaudeToolPhaseLedger(options = {}) {
         knownTool.preObserved = true;
         // SubagentStart still owns collaboration lifecycle after Batch→Post.
         // Its tool may be settled, but the launched child is not finished.
-        if (event === "SubagentStart") return knownTool.nativeChildEnded
-          ? { ...preservePhase("settled-subagent-tail"), countToolCall }
-          : { accept: true, reason: "settled-subagent-start" };
+        if (event === "SubagentStart")
+          return knownTool.nativeChildEnded
+            ? { ...preservePhase("settled-subagent-tail"), countToolCall }
+            : { accept: true, reason: "settled-subagent-start" };
         return { ...preservePhase("settled-tool-tail"), countToolCall };
       }
       // Async batch and result hooks can arrive in either order. A current
@@ -319,41 +339,70 @@ function createClaudeToolPhaseLedger(options = {}) {
       record.unconfirmable = true;
       return { accept: true, reason: "uncorrelated-tool" };
     }
-    const earlyBatchTool = record.earlyBatches.some(batch => batch.has(toolUseId));
-    const freshStart = event === "PreToolUse" && !record.unconfirmable
-      && !record.suppressExecuting && !earlyBatchTool
-      && (!knownTool || (!knownTool.preObserved && !knownTool.resultObserved));
+    const earlyBatchTool = record.earlyBatches.some((batch) => batch.has(toolUseId));
+    const freshStart =
+      event === "PreToolUse" &&
+      !record.unconfirmable &&
+      !record.suppressExecuting &&
+      !earlyBatchTool &&
+      (!knownTool || (!knownTool.preObserved && !knownTool.resultObserved));
     if (isPre || earlyBatchTool) {
       if (!knownTool) {
         if (record.tools.size >= maxTools) {
           record.unconfirmable = true;
           return { accept: true, reason: "tool-capacity" };
         }
-        record.tools.set(toolUseId, { batchSettled: false, preObserved: isPre, resultObserved: isPost });
+        record.tools.set(toolUseId, {
+          batchSettled: false,
+          preObserved: isPre,
+          resultObserved: isPost,
+        });
       }
       if (isPre) record.tools.get(toolUseId).preObserved = true;
       if (!record.unconfirmable) {
-        const ready = record.earlyBatches.find(batch => [...batch].every(id => record.tools.has(id)));
+        const ready = record.earlyBatches.find((batch) =>
+          [...batch].every((id) => record.tools.has(id))
+        );
         if (ready) {
-          const otherUnsettled = [...record.tools].some(([id, tool]) => !tool.batchSettled && !ready.has(id));
+          const otherUnsettled = [...record.tools].some(
+            ([id, tool]) => !tool.batchSettled && !ready.has(id)
+          );
           for (const id of ready) record.tools.get(id).batchSettled = true;
-          record.earlyBatches = record.earlyBatches.filter(batch => ![...ready].some(id => batch.has(id)));
-          if (input.allowThinking === false) return {
-            accept: true, errorCue: event === "PostToolUseFailure", reason: "reordered-batch-suppressed",
-          };
+          record.earlyBatches = record.earlyBatches.filter(
+            (batch) => ![...ready].some((id) => batch.has(id))
+          );
+          if (input.allowThinking === false)
+            return {
+              accept: true,
+              errorCue: event === "PostToolUseFailure",
+              reason: "reordered-batch-suppressed",
+            };
           // Newer work can start before this older boundary's delayed tail.
           // Settle the old evidence without replacing that newer work's phase.
-          if (otherUnsettled) return event === "PostToolUseFailure"
-            ? { accept: true, preservePhase: true, errorCue: true, reason: "settled-tool-failure" }
-            : preservePhase("settled-tool-tail");
+          if (otherUnsettled)
+            return event === "PostToolUseFailure"
+              ? {
+                  accept: true,
+                  preservePhase: true,
+                  errorCue: true,
+                  reason: "settled-tool-failure",
+                }
+              : preservePhase("settled-tool-tail");
           record.suppressExecuting = false;
           record.suppressNextAdoption = false;
-          return { accept: true, thinking: true, errorCue: event === "PostToolUseFailure",
-            reason: "reordered-batch-settled" };
+          return {
+            accept: true,
+            thinking: true,
+            errorCue: event === "PostToolUseFailure",
+            reason: "reordered-batch-settled",
+          };
         }
       }
-      return { accept: true, reason: isPre ? "tool-start" : "early-batch-result",
-        ...(freshStart ? { freshStart: true } : {}) };
+      return {
+        accept: true,
+        reason: isPre ? "tool-start" : "early-batch-result",
+        ...(freshStart ? { freshStart: true } : {}),
+      };
     }
     if (!knownTool) {
       // A fast tool's result can beat its own Pre; real turns have shown this.
@@ -365,7 +414,11 @@ function createClaudeToolPhaseLedger(options = {}) {
         record.unconfirmable = true;
         return { accept: true, reason: "tool-capacity" };
       }
-      record.tools.set(toolUseId, { batchSettled: false, preObserved: false, resultObserved: true });
+      record.tools.set(toolUseId, {
+        batchSettled: false,
+        preObserved: false,
+        resultObserved: true,
+      });
       return { accept: true, reason: "result-before-start" };
     }
     return { accept: true, reason: "tool-result" };
@@ -374,8 +427,12 @@ function createClaudeToolPhaseLedger(options = {}) {
   return {
     observe,
     suppressExecution,
-    clear() { records.clear(); },
-    get size() { return records.size; },
+    clear() {
+      records.clear();
+    },
+    get size() {
+      return records.size;
+    },
   };
 }
 

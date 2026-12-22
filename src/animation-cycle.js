@@ -16,7 +16,13 @@ const CSS_DIRECTION_TOKENS = new Set(["normal", "reverse", "alternate", "alterna
 const CSS_FILL_TOKENS = new Set(["none", "forwards", "backwards", "both"]);
 const CSS_PLAY_STATE_TOKENS = new Set(["running", "paused"]);
 const CSS_TIMING_FN_TOKENS = new Set([
-  "ease", "ease-in", "ease-out", "ease-in-out", "linear", "step-start", "step-end",
+  "ease",
+  "ease-in",
+  "ease-out",
+  "ease-in-out",
+  "linear",
+  "step-start",
+  "step-end",
 ]);
 const DEFAULT_ZERO_DELAY_MS = 10;
 const MAX_LCM_MS = 10 * 60 * 1000;
@@ -161,7 +167,14 @@ function parseCssAnimationTrack(track) {
       direction = lower;
       continue;
     }
-    if (CSS_FILL_TOKENS.has(lower) || CSS_PLAY_STATE_TOKENS.has(lower) || CSS_TIMING_FN_TOKENS.has(lower) || /^steps\(/.test(lower) || /^cubic-bezier\(/.test(lower) || /^linear\(/.test(lower)) {
+    if (
+      CSS_FILL_TOKENS.has(lower) ||
+      CSS_PLAY_STATE_TOKENS.has(lower) ||
+      CSS_TIMING_FN_TOKENS.has(lower) ||
+      /^steps\(/.test(lower) ||
+      /^cubic-bezier\(/.test(lower) ||
+      /^linear\(/.test(lower)
+    ) {
       continue;
     }
     if (lower === "infinite" || /^-?(?:\d+\.?\d*|\.\d+)$/.test(lower)) {
@@ -171,7 +184,8 @@ function parseCssAnimationTrack(track) {
 
   if (durationMs == null || durationMs <= 0) return null;
   const isLoop = iterationCount === Infinity;
-  const loopMultiplier = isLoop && (direction === "alternate" || direction === "alternate-reverse") ? 2 : 1;
+  const loopMultiplier =
+    isLoop && (direction === "alternate" || direction === "alternate-reverse") ? 2 : 1;
   const cycleMs = isLoop
     ? durationMs * loopMultiplier
     : durationMs * Math.max(1, iterationCount) + Math.max(0, delayMs);
@@ -231,16 +245,19 @@ function parseCssDeclarationBlock(blockText) {
     const iterationCount = parseCssIterationCount(getCssListValue(iterations, i, ""));
     const direction = (getCssListValue(directions, i, "normal") || "normal").trim().toLowerCase();
     const isLoop = iterationCount === Infinity;
-    const loopMultiplier = isLoop && (direction === "alternate" || direction === "alternate-reverse") ? 2 : 1;
-    entries.push(normalizeTimingEntry({
-      durationMs: isLoop
-        ? durationMs * loopMultiplier
-        : durationMs * Math.max(1, iterationCount) + Math.max(0, delayMs),
-      delayMs,
-      mode: isLoop ? "loop" : "finite",
-      complex: (delayMs !== 0 && isLoop) || delayMs < 0,
-      source: "svg",
-    }));
+    const loopMultiplier =
+      isLoop && (direction === "alternate" || direction === "alternate-reverse") ? 2 : 1;
+    entries.push(
+      normalizeTimingEntry({
+        durationMs: isLoop
+          ? durationMs * loopMultiplier
+          : durationMs * Math.max(1, iterationCount) + Math.max(0, delayMs),
+        delayMs,
+        mode: isLoop ? "loop" : "finite",
+        complex: (delayMs !== 0 && isLoop) || delayMs < 0,
+        source: "svg",
+      })
+    );
   }
   return entries.filter(Boolean);
 }
@@ -281,7 +298,8 @@ function parseSmilTimingEntry(attribs) {
   if (!attribs) return null;
   const durMs = parseTimeMs(attribs.dur || "");
   const repeatDurMs = parseTimeMs(attribs.repeatDur || "");
-  const repeatCountRaw = typeof attribs.repeatCount === "string" ? attribs.repeatCount.trim().toLowerCase() : "";
+  const repeatCountRaw =
+    typeof attribs.repeatCount === "string" ? attribs.repeatCount.trim().toLowerCase() : "";
   let iterationCount = 1;
   let complex = false;
 
@@ -311,9 +329,7 @@ function parseSmilTimingEntry(attribs) {
   }
 
   if (durMs == null || durMs <= 0) return null;
-  const cycleMs = isLoop
-    ? durMs
-    : durMs * Math.max(1, iterationCount) + begin.delayMs;
+  const cycleMs = isLoop ? durMs : durMs * Math.max(1, iterationCount) + begin.delayMs;
   return normalizeTimingEntry({
     durationMs: cycleMs,
     delayMs: begin.delayMs,
@@ -424,7 +440,7 @@ function probeGifCycle(buffer) {
   const packed = buffer[offset + 4];
   offset += 7;
   if (packed & 0x80) {
-    const gctSize = 3 * (2 ** ((packed & 0x07) + 1));
+    const gctSize = 3 * 2 ** ((packed & 0x07) + 1);
     offset += gctSize;
   }
 
@@ -452,7 +468,7 @@ function probeGifCycle(buffer) {
       const localPacked = buffer[offset + 9];
       offset += 10;
       if (localPacked & 0x80) {
-        const lctSize = 3 * (2 ** ((localPacked & 0x07) + 1));
+        const lctSize = 3 * 2 ** ((localPacked & 0x07) + 1);
         offset += lctSize;
       }
       if (offset >= buffer.length) break;
@@ -502,9 +518,7 @@ function probeApngCycle(buffer) {
       if (delayDen === 0) delayDen = 100;
       // Keep fractional delays and round the sum once; rounding each 1/12 s
       // frame would drop 1/3 ms per frame and under-report long clips.
-      const delayMs = delayNum > 0
-        ? (delayNum * 1000) / delayDen
-        : DEFAULT_ZERO_DELAY_MS;
+      const delayMs = delayNum > 0 ? (delayNum * 1000) / delayDen : DEFAULT_ZERO_DELAY_MS;
       if (delayNum <= 0) estimated = true;
       frameDurations.push(delayMs);
     }

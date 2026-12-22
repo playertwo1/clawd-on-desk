@@ -22,7 +22,7 @@ const ICONS = [
 test("PWA icon URLs use canonical packaged assets without tracked copies", () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "pwa", "manifest.json"), "utf8"));
   const manifestRoutes = new Set(
-    manifest.icons.map((entry) => new URL(entry.src, "https://clawd.test/mobile/").pathname),
+    manifest.icons.map((entry) => new URL(entry.src, "https://clawd.test/mobile/").pathname)
   );
   const appSource = fs.readFileSync(path.join(ROOT, "pwa", "app.js"), "utf8");
   const serviceWorker = fs.readFileSync(path.join(ROOT, "pwa", "sw.js"), "utf8");
@@ -32,7 +32,7 @@ test("PWA icon URLs use canonical packaged assets without tracked copies", () =>
     assert.strictEqual(
       fs.existsSync(path.join(ROOT, retired)),
       false,
-      `${retired} must stay retired`,
+      `${retired} must stay retired`
     );
     assert.ok(manifestRoutes.has(route), `${route} must remain in the web app manifest`);
     assert.ok(serviceWorker.includes(`"${route}"`), `${route} must be pre-cached`);
@@ -40,13 +40,13 @@ test("PWA icon URLs use canonical packaged assets without tracked copies", () =>
 
   assert.ok(
     appSource.includes('icon: "/mobile/icons/icon-256.png"'),
-    "notification icon URL must remain stable",
+    "notification icon URL must remain stable"
   );
 });
 
 test("asset policy owns the canonical Windows and PWA icon sources", () => {
   const policy = JSON.parse(
-    fs.readFileSync(path.join(ROOT, "tools", "repository-asset-policy.json"), "utf8"),
+    fs.readFileSync(path.join(ROOT, "tools", "repository-asset-policy.json"), "utf8")
   );
   const entries = new Map(policy.entries.map((entry) => [entry.path, entry]));
 
@@ -62,6 +62,10 @@ test("asset policy owns the canonical Windows and PWA icon sources", () => {
   }
 
   for (const { retired } of ICONS) {
-    assert.strictEqual(entries.has(retired), false, `${retired} must not have a stale policy entry`);
+    assert.strictEqual(
+      entries.has(retired),
+      false,
+      `${retired} must not have a stale policy entry`
+    );
   }
 });

@@ -88,7 +88,10 @@ describe("win-process-ancestry", () => {
   it("queries one process and closes its handle exactly once", () => {
     const calls = [];
     const ffi = {
-      OpenProcess: (_access, _inherit, pid) => { calls.push(["open", pid]); return { pid }; },
+      OpenProcess: (_access, _inherit, pid) => {
+        calls.push(["open", pid]);
+        return { pid };
+      },
       NtQueryInformationProcess: (_h, _cls, basic, _size, length) => {
         basic.InheritedFromUniqueProcessId = 42;
         length[0] = 48;
@@ -106,7 +109,10 @@ describe("win-process-ancestry", () => {
         return true;
       },
       GetLastError: () => 0,
-      CloseHandle: (handle) => { calls.push(["close", handle.pid]); return true; },
+      CloseHandle: (handle) => {
+        calls.push(["close", handle.pid]);
+        return true;
+      },
       ...VALID_QUERY_ABI,
     };
     const query = createWindowsProcessQuery({ isWin: true, ffi });
@@ -118,7 +124,10 @@ describe("win-process-ancestry", () => {
       name: "codex.exe",
       creationTime: { high: 7, low: 9 },
     });
-    assert.deepStrictEqual(calls, [["open", 99], ["close", 99]]);
+    assert.deepStrictEqual(calls, [
+      ["open", 99],
+      ["close", 99],
+    ]);
     assert.deepStrictEqual(query.abi, {
       processBasicInformationSize: 48,
       fileTimeSize: 8,
@@ -182,7 +191,10 @@ describe("win-process-ancestry", () => {
         ...VALID_QUERY_ABI.processBasicInformationOffsets,
         InheritedFromUniqueProcessId: 32,
       },
-      OpenProcess: () => { opens++; return {}; },
+      OpenProcess: () => {
+        opens++;
+        return {};
+      },
     };
     const query = createWindowsProcessQuery({ isWin: true, ffi });
     assert.strictEqual(query.available, false);
@@ -201,7 +213,10 @@ describe("win-process-ancestry", () => {
         return 0;
       },
       GetLastError: () => 0,
-      CloseHandle: (handle) => { closed.push(handle.pid); return true; },
+      CloseHandle: (handle) => {
+        closed.push(handle.pid);
+        return true;
+      },
     };
     const query = createWindowsProcessQuery({ isWin: true, ffi });
     const result = query(99);
@@ -213,9 +228,17 @@ describe("win-process-ancestry", () => {
   it("samples Win32 last-error after a failed call without leaking a handle", () => {
     const order = [];
     const ffi = {
-      OpenProcess: () => { order.push("open"); return null; },
-      GetLastError: () => { order.push("last-error"); return 5; },
-      CloseHandle: () => { order.push("close"); },
+      OpenProcess: () => {
+        order.push("open");
+        return null;
+      },
+      GetLastError: () => {
+        order.push("last-error");
+        return 5;
+      },
+      CloseHandle: () => {
+        order.push("close");
+      },
       ...VALID_QUERY_ABI,
     };
     const query = createWindowsProcessQuery({ isWin: true, ffi });
@@ -247,13 +270,26 @@ describe("win-process-ancestry", () => {
         lastError = 0;
         return { kind: "snapshot" };
       },
-      pointerAddress: (handle) => handle.kind === "invalid-external" ? 0xffffffffffffffffn : 123n,
+      pointerAddress: (handle) => (handle.kind === "invalid-external" ? 0xffffffffffffffffn : 123n),
       GetLastError: () => lastError,
-      Process32FirstW: (_snapshot, entry) => { writeEntry(entry, { pid: 99, parentPid: 42, name: "CODEX.EXE" }); return true; },
-      Process32NextW: () => { lastError = 18; return false; },
+      Process32FirstW: (_snapshot, entry) => {
+        writeEntry(entry, { pid: 99, parentPid: 42, name: "CODEX.EXE" });
+        return true;
+      },
+      Process32NextW: () => {
+        lastError = 18;
+        return false;
+      },
       OpenProcess: (_access, _inherit, pid) => ({ kind: "process", pid }),
-      GetProcessTimes: (_handle, creation) => { creation.high = 3; creation.low = 4; return true; },
-      CloseHandle: (handle) => { calls.push(handle.kind === "process" ? `process:${handle.pid}` : handle.kind); return true; },
+      GetProcessTimes: (_handle, creation) => {
+        creation.high = 3;
+        creation.low = 4;
+        return true;
+      },
+      CloseHandle: (handle) => {
+        calls.push(handle.kind === "process" ? `process:${handle.pid}` : handle.kind);
+        return true;
+      },
       ...VALID_TOOLHELP_ABI,
     };
     const snapshot = createWindowsToolhelpSnapshot({ isWin: true, ffi, maxRetries: 2 });
@@ -295,7 +331,10 @@ describe("win-process-ancestry", () => {
       },
       Process32NextW: () => false,
       GetLastError: () => 5,
-      CloseHandle: (handle) => { closed.push(handle.kind); return true; },
+      CloseHandle: (handle) => {
+        closed.push(handle.kind);
+        return true;
+      },
     };
     const snapshot = createWindowsToolhelpSnapshot({ isWin: true, ffi });
     assert.strictEqual(snapshot.status, "unavailable");
@@ -317,7 +356,10 @@ describe("win-process-ancestry", () => {
     });
     assert.strictEqual(result.status, "ok");
     assert.strictEqual(result.reason, "system-boundary");
-    assert.deepStrictEqual(result.nodes.map((entry) => entry.pid), [90, 80, 70]);
+    assert.deepStrictEqual(
+      result.nodes.map((entry) => entry.pid),
+      [90, 80, 70]
+    );
     assert.strictEqual(result.hook.pid, 100);
   });
 

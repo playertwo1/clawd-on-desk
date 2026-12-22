@@ -59,13 +59,18 @@ function createKiroDesktopInteractions({ now = Date.now } = {}) {
       if (!entries) return;
       let changed = false;
       for (const [key, entry] of entries) {
-        if (entry.executionId === executionId) { entries.delete(key); changed = true; }
+        if (entry.executionId === executionId) {
+          entries.delete(key);
+          changed = true;
+        }
       }
       if (!entries.size) sessions.delete(sessionId);
       if (changed) notify(sessionId);
     },
     clearSession,
-    clearAll() { for (const id of [...sessions.keys()]) clearSession(id); },
+    clearAll() {
+      for (const id of [...sessions.keys()]) clearSession(id);
+    },
     getLatest(sessionId) {
       pruneExpired();
       const entries = sessions.get(sessionId);
@@ -76,7 +81,10 @@ function createKiroDesktopInteractions({ now = Date.now } = {}) {
       pruneExpired();
       return new Set(sessions.keys());
     },
-    onChange(listener) { listeners.add(listener); return () => listeners.delete(listener); },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
   };
 }
 

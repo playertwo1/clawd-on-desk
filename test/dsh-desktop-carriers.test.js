@@ -26,7 +26,8 @@ const SOURCE_DIR = path.join(__dirname, "..", "hooks", "dsh-clawd-bridge");
 const WIN_BIN = "D:\\软件\\DeepSeek Harness\\resources\\runtime\\cli\\bin";
 const WIN_CMD = `${WIN_BIN}\\dsh.cmd`;
 const WIN_EXE = "D:\\软件\\DeepSeek Harness\\DeepSeek Harness.exe";
-const WIN_CLI = "D:\\软件\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\cli.js";
+const WIN_CLI =
+  "D:\\软件\\DeepSeek Harness\\resources\\app.asar\\dsh\\node_modules\\@deepseek-ai\\dsh-desktop-host\\lib\\cli.js";
 
 function templateText(newline = "\n", suffix = "") {
   return `${DSH_CMD_TEMPLATE.join(newline)}${newline}${suffix}`;
@@ -59,8 +60,8 @@ function winFs(files) {
 }
 
 const MAC_PLIST = [
-  "<?xml version=\"1.0\" encoding=\"UTF-8\"?>",
-  "<plist version=\"1.0\"><dict>",
+  '<?xml version="1.0" encoding="UTF-8"?>',
+  '<plist version="1.0"><dict>',
   "<key>CFBundleIdentifier</key><string>com.deepseek.dsh</string>",
   "<key>CFBundleShortVersionString</key><string>0.2.0-rc.2</string>",
   "</dict></plist>",
@@ -120,7 +121,9 @@ function macBundlePaths(root) {
 function macFsRaw({ dirs = [], files = {}, statErrors = {} } = {}) {
   const dirSet = new Set(dirs.map((dir) => path.resolve(dir)));
   const fileMap = new Map(Object.entries(files).map(([key, value]) => [path.resolve(key), value]));
-  const statErrorMap = new Map(Object.entries(statErrors).map(([key, value]) => [path.resolve(key), value]));
+  const statErrorMap = new Map(
+    Object.entries(statErrors).map(([key, value]) => [path.resolve(key), value])
+  );
   const missing = (code = "ENOENT") => {
     const err = new Error(code);
     err.code = code;
@@ -175,7 +178,11 @@ function winStatFs(entries) {
       const key = path.win32.resolve(String(filePath)).toLowerCase();
       if (!map.has(key)) throw missing();
       const kind = map.get(key);
-      return { isFile: () => kind === "file", isDirectory: () => kind === "dir", isSymbolicLink: () => false };
+      return {
+        isFile: () => kind === "file",
+        isDirectory: () => kind === "dir",
+        isSymbolicLink: () => false,
+      };
     },
     readFileSync() {
       throw missing();
@@ -202,12 +209,16 @@ function writeProfile(dshHome, profile, manifest) {
   fs.mkdirSync(profileDir, { recursive: true });
   fs.writeFileSync(
     path.join(profileDir, "package.json"),
-    `${JSON.stringify(manifest || {
-      name: `dsh-profile-${profile}`,
-      private: true,
-      dependencies: {},
-      dsh: { profile: { bundles: [] } },
-    }, null, 2)}\n`,
+    `${JSON.stringify(
+      manifest || {
+        name: `dsh-profile-${profile}`,
+        private: true,
+        dependencies: {},
+        dsh: { profile: { bundles: [] } },
+      },
+      null,
+      2
+    )}\n`,
     "utf8"
   );
   return profileDir;
@@ -216,7 +227,9 @@ function writeProfile(dshHome, profile, manifest) {
 function desktopFound(launcherPath = "D:\\app\\resources\\runtime\\cli\\bin\\dsh.cmd") {
   return {
     status: "found",
-    appRoot: path.win32.dirname(path.win32.dirname(path.win32.dirname(path.win32.dirname(launcherPath)))),
+    appRoot: path.win32.dirname(
+      path.win32.dirname(path.win32.dirname(path.win32.dirname(launcherPath)))
+    ),
     launcherPath,
     staticVersion: null,
     checkedPaths: [launcherPath],
@@ -248,7 +261,10 @@ test("the Windows dsh.cmd template parses with CRLF line endings", () => {
 test("an install directory with spaces and non-ASCII characters resolves", () => {
   const fsImpl = winFs({ [WIN_CMD]: templateText(), [WIN_EXE]: "exe" });
   const parsed = dshInstallTest.parseDesktopDshCmd(WIN_CMD, { platform: "win32", fs: fsImpl });
-  assert.strictEqual(parsed.commandInfo.command, "D:\\软件\\DeepSeek Harness\\DeepSeek Harness.exe");
+  assert.strictEqual(
+    parsed.commandInfo.command,
+    "D:\\软件\\DeepSeek Harness\\DeepSeek Harness.exe"
+  );
 });
 
 test("a template with an extra line is not recognized", () => {
@@ -306,11 +322,14 @@ test("desktopCommandInfo recognizes a Windows dsh.cmd", () => {
 
 test("desktopCommandInfo returns the macOS launcher directly", () => {
   const launcher = "/Applications/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh";
-  const result = desktopCommandInfo({ status: "found", launcherPath: launcher }, {
-    platform: "darwin",
-    homeDir: "/Users/me",
-    env: { DSH_HOME: "/Users/me/.dsh" },
-  });
+  const result = desktopCommandInfo(
+    { status: "found", launcherPath: launcher },
+    {
+      platform: "darwin",
+      homeDir: "/Users/me",
+      env: { DSH_HOME: "/Users/me/.dsh" },
+    }
+  );
   assert.strictEqual(result.commandInfo.command, launcher);
   assert.deepStrictEqual(result.commandInfo.prefixArgs, []);
   assert.strictEqual(result.commandInfo.cwd, "/Users/me");
@@ -355,7 +374,13 @@ test("POSIX desktop env removal stays case-sensitive", () => {
 });
 
 test("a desktop command cwd reaches runCommand unless the caller overrides it", async () => {
-  const commandInfo = { command: "dsh", prefixArgs: [], kind: "desktop", env: { A: "1" }, cwd: "/home/me" };
+  const commandInfo = {
+    command: "dsh",
+    prefixArgs: [],
+    kind: "desktop",
+    env: { A: "1" },
+    cwd: "/home/me",
+  };
   const seen = [];
   const runCommand = async (_command, _args, options) => {
     seen.push(options);
@@ -416,7 +441,13 @@ test("interleaved registry cache keys keep single flight per key", async () => {
   let calls = 0;
   const common = {
     platform: "win32",
-    fs: { statSync() { const err = new Error("missing"); err.code = "ENOENT"; throw err; } },
+    fs: {
+      statSync() {
+        const err = new Error("missing");
+        err.code = "ENOENT";
+        throw err;
+      },
+    },
     runCommand: async () => {
       calls += 1;
       await new Promise((resolve) => releases.push(resolve));
@@ -476,7 +507,10 @@ test("readDshVersion also chooses the timeout by carrier kind", async () => {
     return { code: 0, stdout: `${FAMILY_VERSION}\n` };
   };
   await dshInstallTest.readDshVersion({ command: "dsh", prefixArgs: [] }, { runCommand });
-  await dshInstallTest.readDshVersion({ command: "dsh", prefixArgs: [], kind: "desktop" }, { runCommand });
+  await dshInstallTest.readDshVersion(
+    { command: "dsh", prefixArgs: [], kind: "desktop" },
+    { runCommand }
+  );
   assert.deepStrictEqual(seen, [5000, 15000]);
 });
 
@@ -485,46 +519,64 @@ test("readDshVersion also chooses the timeout by carrier kind", async () => {
 // ---------------------------------------------------------------------------
 
 test("a successful probe reports the version", async () => {
-  const result = await probeDshCarrier({ command: "dsh", prefixArgs: [] }, {
-    runCommand: async () => ({ code: 0, stdout: `${FAMILY_VERSION}\n` }),
-  });
+  const result = await probeDshCarrier(
+    { command: "dsh", prefixArgs: [] },
+    {
+      runCommand: async () => ({ code: 0, stdout: `${FAMILY_VERSION}\n` }),
+    }
+  );
   assert.deepStrictEqual(result, { status: "available", version: FAMILY_VERSION });
 });
 
 test("a probe with a non-zero exit is carrier-failed", async () => {
-  const result = await probeDshCarrier({ command: "dsh", prefixArgs: [] }, {
-    runCommand: async () => ({ code: 1, stderr: "boom" }),
-  });
+  const result = await probeDshCarrier(
+    { command: "dsh", prefixArgs: [] },
+    {
+      runCommand: async () => ({ code: 1, stderr: "boom" }),
+    }
+  );
   assert.strictEqual(result.status, "failed");
   assert.strictEqual(result.reason, "carrier-failed");
 });
 
 test("a probe that times out is carrier-failed", async () => {
-  const result = await probeDshCarrier({ command: "dsh", prefixArgs: [] }, {
-    runCommand: async () => ({ code: 1, timedOut: true }),
-  });
+  const result = await probeDshCarrier(
+    { command: "dsh", prefixArgs: [] },
+    {
+      runCommand: async () => ({ code: 1, timedOut: true }),
+    }
+  );
   assert.strictEqual(result.reason, "carrier-failed");
 });
 
 test("a probe killed by a signal is carrier-failed", async () => {
-  const result = await probeDshCarrier({ command: "dsh", prefixArgs: [] }, {
-    runCommand: async () => ({ code: null, signal: "SIGKILL" }),
-  });
+  const result = await probeDshCarrier(
+    { command: "dsh", prefixArgs: [] },
+    {
+      runCommand: async () => ({ code: null, signal: "SIGKILL" }),
+    }
+  );
   assert.strictEqual(result.reason, "carrier-failed");
 });
 
 test("a probe with unusable output is version-invalid", async () => {
-  const result = await probeDshCarrier({ command: "dsh", prefixArgs: [] }, {
-    runCommand: async () => ({ code: 0, stdout: "not a version\n" }),
-  });
+  const result = await probeDshCarrier(
+    { command: "dsh", prefixArgs: [] },
+    {
+      runCommand: async () => ({ code: 0, stdout: "not a version\n" }),
+    }
+  );
   assert.strictEqual(result.status, "failed");
   assert.strictEqual(result.reason, "version-invalid");
 });
 
 test("a probe with a family-external version is version-unsupported", async () => {
-  const result = await probeDshCarrier({ command: "dsh", prefixArgs: [] }, {
-    runCommand: async () => ({ code: 0, stdout: "0.9.0\n" }),
-  });
+  const result = await probeDshCarrier(
+    { command: "dsh", prefixArgs: [] },
+    {
+      runCommand: async () => ({ code: 0, stdout: "0.9.0\n" }),
+    }
+  );
   assert.strictEqual(result.status, "failed");
   assert.strictEqual(result.reason, "version-unsupported");
   assert.strictEqual(result.version, "0.9.0");
@@ -540,9 +592,8 @@ test("Windows resolves the desktop carrier when the first shim is dsh.cmd", asyn
     platform: "win32",
     fs: fsImpl,
     nodeBin: "C:\\node\\node.exe",
-    runCommand: async (program) => (program === "where.exe"
-      ? { code: 0, stdout: `${WIN_CMD}\r\n` }
-      : { code: 1 }),
+    runCommand: async (program) =>
+      program === "where.exe" ? { code: 0, stdout: `${WIN_CMD}\r\n` } : { code: 1 },
   });
   assert.strictEqual(command.kind, "desktop");
   assert.strictEqual(command.command, WIN_EXE);
@@ -555,9 +606,8 @@ test("Windows only trusts the first PATH shim, not a later desktop dsh.cmd", asy
     platform: "win32",
     fs: fsImpl,
     nodeBin: "C:\\node\\node.exe",
-    runCommand: async (program) => (program === "where.exe"
-      ? { code: 0, stdout: `${npmShim}\r\n${WIN_CMD}\r\n` }
-      : { code: 1 }),
+    runCommand: async (program) =>
+      program === "where.exe" ? { code: 0, stdout: `${npmShim}\r\n${WIN_CMD}\r\n` } : { code: 1 },
   });
   assert.notStrictEqual(command && command.kind, "desktop");
 });
@@ -571,10 +621,10 @@ test("macOS PATH dsh pointing at the app launcher reuses the desktop carrier", {
   fs.mkdirSync(path.join(appRoot, "Contents"), { recursive: true });
   fs.writeFileSync(
     path.join(appRoot, "Contents", "Info.plist"),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n`
-      + `<key>CFBundleIdentifier</key><string>com.deepseek.dsh</string>\n`
-      + `<key>CFBundleShortVersionString</key><string>${FAMILY_VERSION}</string>\n`
-      + `</dict></plist>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n` +
+      `<key>CFBundleIdentifier</key><string>com.deepseek.dsh</string>\n` +
+      `<key>CFBundleShortVersionString</key><string>${FAMILY_VERSION}</string>\n` +
+      `</dict></plist>\n`,
     "utf8"
   );
   const launcher = path.join(appRoot, "Contents", "Resources", "runtime", "cli", "bin", "dsh");
@@ -590,9 +640,10 @@ test("macOS PATH dsh pointing at the app launcher reuses the desktop carrier", {
     env: { SHELL: "/bin/sh" },
     nodeBin: "/usr/bin/node",
     access: async () => {},
-    runCommand: async (_program, args) => (args.some((arg) => String(arg).includes("command -v dsh"))
-      ? { code: 0, stdout: `${symlink}\n` }
-      : { code: 1 }),
+    runCommand: async (_program, args) =>
+      args.some((arg) => String(arg).includes("command -v dsh"))
+        ? { code: 0, stdout: `${symlink}\n` }
+        : { code: 1 },
   });
   assert.strictEqual(command.kind, "desktop");
   assert.strictEqual(command.command, fs.realpathSync(launcher));
@@ -607,9 +658,9 @@ test("macOS PATH dsh inside a non-DSH bundle stays generic", {
   fs.mkdirSync(path.join(appRoot, "Contents"), { recursive: true });
   fs.writeFileSync(
     path.join(appRoot, "Contents", "Info.plist"),
-    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n`
-      + `<key>CFBundleIdentifier</key><string>com.example.fake</string>\n`
-      + `</dict></plist>\n`,
+    `<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict>\n` +
+      `<key>CFBundleIdentifier</key><string>com.example.fake</string>\n` +
+      `</dict></plist>\n`,
     "utf8"
   );
   const launcher = path.join(appRoot, "Contents", "Resources", "runtime", "cli", "bin", "dsh");
@@ -625,22 +676,29 @@ test("macOS PATH dsh inside a non-DSH bundle stays generic", {
     env: { SHELL: "/bin/sh" },
     nodeBin: "/usr/bin/node",
     access: async () => {},
-    runCommand: async (_program, args) => (args.some((arg) => String(arg).includes("command -v dsh"))
-      ? { code: 0, stdout: `${symlink}\n` }
-      : { code: 1 }),
+    runCommand: async (_program, args) =>
+      args.some((arg) => String(arg).includes("command -v dsh"))
+        ? { code: 0, stdout: `${symlink}\n` }
+        : { code: 1 },
   });
   assert.notStrictEqual(command && command.kind, "desktop");
 });
 
 test("a desktop carrier skips the global pnpm check", async () => {
   const desktop = desktopCommandInfo(
-    { status: "found", launcherPath: "/fake/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" },
+    {
+      status: "found",
+      launcherPath: "/fake/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh",
+    },
     { platform: "darwin", env: { DSH_HOME: "/dsh" } }
   );
   let called = false;
   const runtime = await dshInstallTest.resolvePnpmRuntime(desktop.commandInfo, {
     env: { PATH: "/nonexistent" },
-    runCommand: async () => { called = true; return { code: 1 }; },
+    runCommand: async () => {
+      called = true;
+      return { code: 1 };
+    },
   });
   assert.strictEqual(runtime.available, true);
   assert.strictEqual(called, false);
@@ -648,10 +706,15 @@ test("a desktop carrier skips the global pnpm check", async () => {
 
 test("a desktop carrier stays available even when pnpm is reported missing", async () => {
   const desktop = desktopCommandInfo(
-    { status: "found", launcherPath: "/fake/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh" },
+    {
+      status: "found",
+      launcherPath: "/fake/DeepSeek Harness.app/Contents/Resources/runtime/cli/bin/dsh",
+    },
     { platform: "darwin", env: { DSH_HOME: "/dsh" } }
   );
-  const runtime = await dshInstallTest.resolvePnpmRuntime(desktop.commandInfo, { pnpmAvailable: false });
+  const runtime = await dshInstallTest.resolvePnpmRuntime(desktop.commandInfo, {
+    pnpmAvailable: false,
+  });
   assert.strictEqual(runtime.available, true);
 });
 
@@ -665,19 +728,24 @@ test("an Uninstall entry yields the desktop root and its DisplayVersion", () => 
     platform: "win32",
     fs: winFs(winDesktopFiles(root)),
     windowsRegistrySnapshot: {
-      uninstall: [{
-        guid: "{1111}",
-        displayName: "DeepSeek Harness 0.2.0-rc.2",
-        displayVersion: FAMILY_VERSION,
-        installLocation: root,
-        guidInstallLocation: null,
-      }],
+      uninstall: [
+        {
+          guid: "{1111}",
+          displayName: "DeepSeek Harness 0.2.0-rc.2",
+          displayVersion: FAMILY_VERSION,
+          installLocation: root,
+          guidInstallLocation: null,
+        },
+      ],
       commandDirectory: null,
     },
   });
   assert.strictEqual(result.status, "found");
   assert.strictEqual(result.appRoot, root);
-  assert.strictEqual(result.launcherPath, path.win32.join(root, "resources", "runtime", "cli", "bin", "dsh.cmd"));
+  assert.strictEqual(
+    result.launcherPath,
+    path.win32.join(root, "resources", "runtime", "cli", "bin", "dsh.cmd")
+  );
   assert.strictEqual(result.staticVersion, FAMILY_VERSION);
 });
 
@@ -704,18 +772,23 @@ test("a bare-name DSH uninstall entry identifies a custom D: desktop install", (
     env: { SystemRoot: "C:\\Windows", LOCALAPPDATA: localAppData, DSH_HOME: root },
     fs: winFs(winDesktopFiles(root)),
     windowsRegistrySnapshot: {
-      uninstall: [{
-        displayName: "DeepSeek Harness",
-        displayVersion: "0.2.2-rc.1",
-        installLocation: root,
-      }],
+      uninstall: [
+        {
+          displayName: "DeepSeek Harness",
+          displayVersion: "0.2.2-rc.1",
+          installLocation: root,
+        },
+      ],
       commandDirectory: null,
     },
   });
   assert.strictEqual(result.status, "found");
   assert.strictEqual(result.appRoot, root);
   assert.strictEqual(result.staticVersion, "0.2.2-rc.1");
-  assert.strictEqual(result.launcherPath, path.win32.join(root, "resources", "runtime", "cli", "bin", "dsh.cmd"));
+  assert.strictEqual(
+    result.launcherPath,
+    path.win32.join(root, "resources", "runtime", "cli", "bin", "dsh.cmd")
+  );
   assert.deepStrictEqual(result.checkedPaths, [
     root,
     path.win32.join(localAppData, "Programs", "DeepSeek Harness"),
@@ -787,10 +860,7 @@ test("two different valid Windows roots fail closed as ambiguous", () => {
       ...winDesktopFiles(second),
     }),
     windowsRegistrySnapshot: {
-      uninstall: [
-        { installLocation: first },
-        { installLocation: second },
-      ],
+      uninstall: [{ installLocation: first }, { installLocation: second }],
       commandDirectory: null,
     },
   });
@@ -889,14 +959,14 @@ test("macOS requireUniqueApp still finds a single valid install", () => {
 test("macOS uniqueness reports an unreadable second candidate as unknown", () => {
   const first = "/Applications/DeepSeek Harness.app";
   const second = "/Users/me/Applications/DeepSeek Harness.app";
-  const fs = macFsRaw({
+  const mockFs = macFsRaw({
     dirs: [first, second],
     files: { ...macValidFiles(first), [macBundlePaths(second).plist]: MAC_UNREADABLE },
   });
 
   const unique = discoverDshDesktopSync({
     platform: "darwin",
-    fs,
+    fs: mockFs,
     desktopAppPaths: [first, second],
     requireUniqueApp: true,
   });
@@ -905,7 +975,11 @@ test("macOS uniqueness reports an unreadable second candidate as unknown", () =>
   assert.strictEqual(unique.appRoot, null);
 
   // Without the uniqueness check the first valid candidate is still returned.
-  const firstHit = discoverDshDesktopSync({ platform: "darwin", fs, desktopAppPaths: [first, second] });
+  const firstHit = discoverDshDesktopSync({
+    platform: "darwin",
+    fs: mockFs,
+    desktopAppPaths: [first, second],
+  });
   assert.strictEqual(firstHit.status, "found");
   assert.strictEqual(firstHit.appRoot, first);
 });
@@ -913,21 +987,25 @@ test("macOS uniqueness reports an unreadable second candidate as unknown", () =>
 test("macOS uniqueness reports a binary second plist as unknown", () => {
   const first = "/Applications/DeepSeek Harness.app";
   const second = "/Users/me/Applications/DeepSeek Harness.app";
-  const fs = macFsRaw({
+  const mockFs = macFsRaw({
     dirs: [first, second],
     files: { ...macValidFiles(first), [macBundlePaths(second).plist]: "bplist00...." },
   });
 
   const unique = discoverDshDesktopSync({
     platform: "darwin",
-    fs,
+    fs: mockFs,
     desktopAppPaths: [first, second],
     requireUniqueApp: true,
   });
   assert.strictEqual(unique.status, "unknown");
   assert.strictEqual(unique.reason, "app-bundle-unconfirmed");
 
-  const firstHit = discoverDshDesktopSync({ platform: "darwin", fs, desktopAppPaths: [first, second] });
+  const firstHit = discoverDshDesktopSync({
+    platform: "darwin",
+    fs: mockFs,
+    desktopAppPaths: [first, second],
+  });
   assert.strictEqual(firstHit.status, "found");
   assert.strictEqual(firstHit.appRoot, first);
 });
@@ -935,21 +1013,25 @@ test("macOS uniqueness reports a binary second plist as unknown", () => {
 test("macOS uniqueness reports a launcher-less second bundle as unknown", () => {
   const first = "/Applications/DeepSeek Harness.app";
   const second = "/Users/me/Applications/DeepSeek Harness.app";
-  const fs = macFsRaw({
+  const mockFs = macFsRaw({
     dirs: [first, second],
     files: { ...macValidFiles(first), [macBundlePaths(second).plist]: MAC_PLIST },
   });
 
   const unique = discoverDshDesktopSync({
     platform: "darwin",
-    fs,
+    fs: mockFs,
     desktopAppPaths: [first, second],
     requireUniqueApp: true,
   });
   assert.strictEqual(unique.status, "unknown");
   assert.strictEqual(unique.reason, "launcher-missing");
 
-  const firstHit = discoverDshDesktopSync({ platform: "darwin", fs, desktopAppPaths: [first, second] });
+  const firstHit = discoverDshDesktopSync({
+    platform: "darwin",
+    fs: mockFs,
+    desktopAppPaths: [first, second],
+  });
   assert.strictEqual(firstHit.status, "found");
   assert.strictEqual(firstHit.appRoot, first);
 });
@@ -957,7 +1039,7 @@ test("macOS uniqueness reports a launcher-less second bundle as unknown", () => 
 test("macOS uniqueness reports a non-ENOENT second stat failure as unknown", () => {
   const first = "/Applications/DeepSeek Harness.app";
   const second = "/Users/me/Applications/DeepSeek Harness.app";
-  const fs = macFsRaw({
+  const mockFs = macFsRaw({
     dirs: [first],
     files: macValidFiles(first),
     statErrors: { [second]: "EACCES" },
@@ -965,14 +1047,18 @@ test("macOS uniqueness reports a non-ENOENT second stat failure as unknown", () 
 
   const unique = discoverDshDesktopSync({
     platform: "darwin",
-    fs,
+    fs: mockFs,
     desktopAppPaths: [first, second],
     requireUniqueApp: true,
   });
   assert.strictEqual(unique.status, "unknown");
   assert.strictEqual(unique.reason, "app-bundle-unconfirmed");
 
-  const firstHit = discoverDshDesktopSync({ platform: "darwin", fs, desktopAppPaths: [first, second] });
+  const firstHit = discoverDshDesktopSync({
+    platform: "darwin",
+    fs: mockFs,
+    desktopAppPaths: [first, second],
+  });
   assert.strictEqual(firstHit.status, "found");
   assert.strictEqual(firstHit.appRoot, first);
 });
@@ -981,14 +1067,14 @@ test("macOS uniqueness ignores a genuinely missing second path and a foreign app
   const first = "/Applications/DeepSeek Harness.app";
   const missing = "/Users/me/Applications/DeepSeek Harness.app";
   const foreignPlist = MAC_PLIST.replace("com.deepseek.dsh", "com.example.other");
-  const fs = macFsRaw({
+  const mockFs = macFsRaw({
     dirs: [first, missing],
     files: { ...macValidFiles(first), [macBundlePaths(missing).plist]: foreignPlist },
   });
 
   const unique = discoverDshDesktopSync({
     platform: "darwin",
-    fs,
+    fs: mockFs,
     desktopAppPaths: [first, missing],
     requireUniqueApp: true,
   });
@@ -1018,11 +1104,17 @@ test("the registry read runs the encoded PowerShell script with a 10s timeout", 
     env: { SystemRoot: "C:\\Windows", LOCALAPPDATA: "C:\\L" },
     runCommand,
   });
-  assert.strictEqual(captured.command, "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe");
-  assert.deepStrictEqual(
-    captured.args.slice(0, 5),
-    ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand"]
+  assert.strictEqual(
+    captured.command,
+    "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
   );
+  assert.deepStrictEqual(captured.args.slice(0, 5), [
+    "-NoProfile",
+    "-NonInteractive",
+    "-ExecutionPolicy",
+    "Bypass",
+    "-EncodedCommand",
+  ]);
   assert.strictEqual(
     Buffer.from(captured.args[5], "base64").toString("utf16le"),
     dshInstallTest.DSH_WINDOWS_REGISTRY_SCRIPT
@@ -1110,7 +1202,10 @@ test("a cached snapshot is re-verified against the current files", async () => {
   const root = "C:\\Tools\\DeepSeek Harness";
   const runCommand = async () => ({
     code: 0,
-    stdout: JSON.stringify({ uninstall: [{ installLocation: root, displayVersion: FAMILY_VERSION }], commandDirectory: null }),
+    stdout: JSON.stringify({
+      uninstall: [{ installLocation: root, displayVersion: FAMILY_VERSION }],
+      commandDirectory: null,
+    }),
   });
   const primed = await discoverDshDesktop({
     platform: "win32",
@@ -1188,8 +1283,9 @@ test("Windows discovery accepts app.asar reported as a file (plain Node fs)", ()
 
 test("Windows discovery rejects a root without app.asar", () => {
   const root = "C:\\Tools\\DeepSeek Harness";
-  const entries = windowsDesktopEntries(root, "file")
-    .filter(([entryPath]) => !entryPath.endsWith("app.asar"));
+  const entries = windowsDesktopEntries(root, "file").filter(
+    ([entryPath]) => !entryPath.endsWith("app.asar")
+  );
   const result = discoverDshDesktopSync({
     platform: "win32",
     env: { LOCALAPPDATA: "C:\\Users\\me\\AppData\\Local" },
@@ -1247,19 +1343,29 @@ test("a mutable web target with an available carrier keeps its version", async (
   fs.mkdirSync(bin, { recursive: true });
   fs.writeFileSync(path.join(bin, "dsh"), "#!/bin/sh\n");
   let probed = false;
-  const result = await resolveDshTargets({
-    dshHome: env.dshHome,
-    managedRoot: env.managedRoot,
-    sourceDir: SOURCE_DIR,
-    dshInstallRoot: null,
-    env: { PATH: bin },
-    desktopDiscovery: { status: "not-found", appRoot: null, launcherPath: null, staticVersion: null, checkedPaths: [], reason: null },
-    commandInfo: { command: "dsh", prefixArgs: [], installRoot: null },
-    runCommand: async (_command, args) => {
-      probed = args.includes("--version");
-      return { code: 0, stdout: `${FAMILY_VERSION}\n` };
+  const result = await resolveDshTargets(
+    {
+      dshHome: env.dshHome,
+      managedRoot: env.managedRoot,
+      sourceDir: SOURCE_DIR,
+      dshInstallRoot: null,
+      env: { PATH: bin },
+      desktopDiscovery: {
+        status: "not-found",
+        appRoot: null,
+        launcherPath: null,
+        staticVersion: null,
+        checkedPaths: [],
+        reason: null,
+      },
+      commandInfo: { command: "dsh", prefixArgs: [], installRoot: null },
+      runCommand: async (_command, args) => {
+        probed = args.includes("--version");
+        return { code: 0, stdout: `${FAMILY_VERSION}\n` };
+      },
     },
-  }, { operation: "startup-sync" });
+    { operation: "startup-sync" }
+  );
   assert.strictEqual(probed, true);
   assert.strictEqual(result.web.role, "mutable");
   assert.strictEqual(result.web.carrier.status, "available");
@@ -1279,16 +1385,26 @@ test("operation probes report the three failure reasons separately", async (t) =
     const bin = path.join(env.root, "bin");
     fs.mkdirSync(bin, { recursive: true });
     fs.writeFileSync(path.join(bin, "dsh"), "#!/bin/sh\n");
-    const result = await resolveDshTargets({
-      dshHome: env.dshHome,
-      managedRoot: env.managedRoot,
-      sourceDir: SOURCE_DIR,
-      dshInstallRoot: null,
-      env: { PATH: bin },
-      desktopDiscovery: { status: "not-found", appRoot: null, launcherPath: null, staticVersion: null, checkedPaths: [], reason: null },
-      commandInfo: { command: "dsh", prefixArgs: [], installRoot: null },
-      runCommand: entry.runCommand,
-    }, { operation: "startup-sync" });
+    const result = await resolveDshTargets(
+      {
+        dshHome: env.dshHome,
+        managedRoot: env.managedRoot,
+        sourceDir: SOURCE_DIR,
+        dshInstallRoot: null,
+        env: { PATH: bin },
+        desktopDiscovery: {
+          status: "not-found",
+          appRoot: null,
+          launcherPath: null,
+          staticVersion: null,
+          checkedPaths: [],
+          reason: null,
+        },
+        commandInfo: { command: "dsh", prefixArgs: [], installRoot: null },
+        runCommand: entry.runCommand,
+      },
+      { operation: "startup-sync" }
+    );
     assert.strictEqual(result.web.role, "diagnose");
     assert.strictEqual(result.web.reason, entry.reason);
   }
@@ -1350,7 +1466,12 @@ test("a static diagnose target is not probed in operation mode", async () => {
   const result = await dshInstallTest.resolveDshTargetCarrier(
     staticTarget,
     "desktop",
-    { runCommand: async () => { called = true; return { code: 0 }; } },
+    {
+      runCommand: async () => {
+        called = true;
+        return { code: 0 };
+      },
+    },
     "install",
     desktopFound()
   );
@@ -1362,26 +1483,29 @@ test("an ambiguous desktop install is diagnosed and not probed", async (t) => {
   const env = makeHome(t);
   writeProfile(env.dshHome, "desktop");
   let called = false;
-  const result = await resolveDshTargets({
-    dshHome: env.dshHome,
-    managedRoot: env.managedRoot,
-    sourceDir: SOURCE_DIR,
-    dshInstallRoot: null,
-    env: { PATH: "" },
-    desktopDiscovery: {
-      status: "ambiguous",
-      appRoot: null,
-      launcherPath: null,
-      staticVersion: null,
-      checkedPaths: [],
-      reason: "multiple-desktop-installs",
-      candidates: [],
+  const result = await resolveDshTargets(
+    {
+      dshHome: env.dshHome,
+      managedRoot: env.managedRoot,
+      sourceDir: SOURCE_DIR,
+      dshInstallRoot: null,
+      env: { PATH: "" },
+      desktopDiscovery: {
+        status: "ambiguous",
+        appRoot: null,
+        launcherPath: null,
+        staticVersion: null,
+        checkedPaths: [],
+        reason: "multiple-desktop-installs",
+        candidates: [],
+      },
+      runCommand: async (_program, args) => {
+        if (args.includes("--version")) called = true;
+        return { code: 0 };
+      },
     },
-    runCommand: async (_program, args) => {
-      if (args.includes("--version")) called = true;
-      return { code: 0 };
-    },
-  }, { operation: "install" });
+    { operation: "install" }
+  );
   assert.strictEqual(result.desktop.role, "diagnose");
   assert.strictEqual(result.desktop.reason, "multiple-desktop-installs");
   assert.strictEqual(called, false);
@@ -1391,18 +1515,21 @@ test("a mutable desktop target with an available carrier is probed", async (t) =
   const env = makeHome(t);
   writeProfile(env.dshHome, "desktop");
   let probed = false;
-  const result = await resolveDshTargets({
-    dshHome: env.dshHome,
-    managedRoot: env.managedRoot,
-    sourceDir: SOURCE_DIR,
-    dshInstallRoot: null,
-    env: { PATH: "" },
-    desktopDiscovery: platformDesktopFound(env.root),
-    runCommand: async (_command, args) => {
-      probed = args.includes("--version");
-      return { code: 0, stdout: `${FAMILY_VERSION}\n` };
+  const result = await resolveDshTargets(
+    {
+      dshHome: env.dshHome,
+      managedRoot: env.managedRoot,
+      sourceDir: SOURCE_DIR,
+      dshInstallRoot: null,
+      env: { PATH: "" },
+      desktopDiscovery: platformDesktopFound(env.root),
+      runCommand: async (_command, args) => {
+        probed = args.includes("--version");
+        return { code: 0, stdout: `${FAMILY_VERSION}\n` };
+      },
     },
-  }, { operation: "install" });
+    { operation: "install" }
+  );
   assert.strictEqual(probed, true);
   assert.strictEqual(result.desktop.role, "mutable");
   assert.strictEqual(result.desktop.carrier.kind, "desktop");

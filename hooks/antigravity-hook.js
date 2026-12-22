@@ -5,8 +5,18 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { postPermissionToRunningServer, postStateToRunningServer, readHostPrefix, applyWslSourceFields } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey } = require("./shared-process");
+const {
+  postPermissionToRunningServer,
+  postStateToRunningServer,
+  readHostPrefix,
+  applyWslSourceFields,
+} = require("./server-config");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+} = require("./shared-process");
 const { stdoutForAntigravityEvent } = require("./antigravity-stdout");
 
 const ANTIGRAVITY_PERMISSION_TIMEOUT_MS = 590000;
@@ -35,9 +45,11 @@ const config = getPlatformConfig();
 function isAntigravityAgentCommandLine(cmd) {
   if (typeof cmd !== "string") return false;
   const normalized = cmd.toLowerCase().replace(/\\/g, "/");
-  return /(^|[\s"'/])agy(\.exe)?($|[\s"'/])/.test(normalized)
-    || normalized.includes("/agy/bin/agy.exe")
-    || normalized.includes("/antigravity-cli/");
+  return (
+    /(^|[\s"'/])agy(\.exe)?($|[\s"'/])/.test(normalized) ||
+    normalized.includes("/agy/bin/agy.exe") ||
+    normalized.includes("/antigravity-cli/")
+  );
 }
 
 const resolve = createPidResolver({
@@ -61,7 +73,10 @@ function isAntigravityHookDebugEnabled(env = process.env) {
 }
 
 function getAntigravityHookDebugLogPath(env = process.env) {
-  if (typeof env.CLAWD_ANTIGRAVITY_HOOK_DEBUG_FILE === "string" && env.CLAWD_ANTIGRAVITY_HOOK_DEBUG_FILE.trim()) {
+  if (
+    typeof env.CLAWD_ANTIGRAVITY_HOOK_DEBUG_FILE === "string" &&
+    env.CLAWD_ANTIGRAVITY_HOOK_DEBUG_FILE.trim()
+  ) {
     return env.CLAWD_ANTIGRAVITY_HOOK_DEBUG_FILE.trim();
   }
   return path.join(os.homedir(), ".gemini", "antigravity-cli", "clawd-hook-debug.log");
@@ -138,7 +153,9 @@ function stdoutForEvent(hookName) {
 }
 
 function resolveHookName(payload, argvEvent) {
-  return (payload && payload.hookEventName) || (payload && payload.hook_event_name) || argvEvent || "";
+  return (
+    (payload && payload.hookEventName) || (payload && payload.hook_event_name) || argvEvent || ""
+  );
 }
 
 function shouldResolvePid(hookName, env = process.env) {
@@ -146,9 +163,10 @@ function shouldResolvePid(hookName, env = process.env) {
 }
 
 function normalizeSessionId(value, payload) {
-  const fallback = payload && typeof payload.transcriptPath === "string" && payload.transcriptPath
-    ? path.basename(path.dirname(payload.transcriptPath)) || "default"
-    : "default";
+  const fallback =
+    payload && typeof payload.transcriptPath === "string" && payload.transcriptPath
+      ? path.basename(path.dirname(payload.transcriptPath)) || "default"
+      : "default";
   const raw = value != null && value !== "" ? String(value) : fallback;
   return raw.startsWith("antigravity:") ? raw : `antigravity:${raw}`;
 }
@@ -195,10 +213,11 @@ function pidCacheContext(payload) {
     sessionId,
     cacheCwd,
     lifecycle: "event",
-    cacheable: !!rawConversationId
-      && rawConversationId !== "default"
-      && rawConversationId !== "antigravity:default"
-      && !!cacheCwd,
+    cacheable:
+      !!rawConversationId &&
+      rawConversationId !== "default" &&
+      rawConversationId !== "antigravity:default" &&
+      !!cacheCwd,
   };
 }
 
@@ -225,9 +244,8 @@ function normalizeToolInputValue(value, depth = 0) {
 }
 
 function resolveToolName(payload) {
-  const toolCall = payload && payload.toolCall && typeof payload.toolCall === "object"
-    ? payload.toolCall
-    : null;
+  const toolCall =
+    payload && payload.toolCall && typeof payload.toolCall === "object" ? payload.toolCall : null;
   const candidates = [
     toolCall && toolCall.name,
     toolCall && toolCall.toolName,
@@ -241,14 +259,16 @@ function resolveToolName(payload) {
 }
 
 function resolveToolInput(payload) {
-  const toolCall = payload && payload.toolCall && typeof payload.toolCall === "object"
-    ? payload.toolCall
-    : null;
-  const raw = toolCall && toolCall.args && typeof toolCall.args === "object"
-    ? toolCall.args
-    : (payload && payload.toolInput && typeof payload.toolInput === "object"
-      ? payload.toolInput
-      : (payload && payload.tool_input && typeof payload.tool_input === "object" ? payload.tool_input : {}));
+  const toolCall =
+    payload && payload.toolCall && typeof payload.toolCall === "object" ? payload.toolCall : null;
+  const raw =
+    toolCall && toolCall.args && typeof toolCall.args === "object"
+      ? toolCall.args
+      : payload && payload.toolInput && typeof payload.toolInput === "object"
+        ? payload.toolInput
+        : payload && payload.tool_input && typeof payload.tool_input === "object"
+          ? payload.tool_input
+          : {};
   return normalizeToolInputValue(raw) || {};
 }
 
@@ -260,9 +280,10 @@ function hasToolError(payload) {
 
 function hasStopError(payload) {
   if (hasToolError(payload)) return true;
-  const reason = payload && typeof payload.terminationReason === "string"
-    ? payload.terminationReason.toLowerCase()
-    : "";
+  const reason =
+    payload && typeof payload.terminationReason === "string"
+      ? payload.terminationReason.toLowerCase()
+      : "";
   return reason.includes("error") || reason.includes("failed") || reason.includes("failure");
 }
 
@@ -292,7 +313,16 @@ function resolveTranscriptPath(payload, homeDir = os.homedir()) {
   }
   const id = payload && payload.conversationId != null ? String(payload.conversationId) : "";
   if (!/^[\w-]+$/.test(id)) return "";
-  return path.join(homeDir, ".gemini", "antigravity", "brain", id, ".system_generated", "logs", "transcript.jsonl");
+  return path.join(
+    homeDir,
+    ".gemini",
+    "antigravity",
+    "brain",
+    id,
+    ".system_generated",
+    "logs",
+    "transcript.jsonl"
+  );
 }
 
 function readLastAssistantText(transcriptPath) {
@@ -309,7 +339,12 @@ function readLastAssistantText(transcriptPath) {
       if (!lines[i].includes("PLANNER_RESPONSE")) continue;
       try {
         const entry = JSON.parse(lines[i]);
-        if (entry && entry.type === "PLANNER_RESPONSE" && typeof entry.content === "string" && entry.content.trim()) {
+        if (
+          entry &&
+          entry.type === "PLANNER_RESPONSE" &&
+          typeof entry.content === "string" &&
+          entry.content.trim()
+        ) {
           return entry.content.trim().slice(-ASSISTANT_OUTPUT_TAIL_CHARS);
         }
       } catch {}
@@ -317,7 +352,10 @@ function readLastAssistantText(transcriptPath) {
   } catch {
     return "";
   } finally {
-    if (fd !== undefined) try { fs.closeSync(fd); } catch {}
+    if (fd !== undefined)
+      try {
+        fs.closeSync(fd);
+      } catch {}
   }
   return "";
 }
@@ -356,9 +394,11 @@ function buildStateBody(hookName, payload, options = {}) {
 
   const pidMeta = options.pidMeta;
   if (!pidMeta || typeof pidMeta !== "object") return body;
-  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0) body.source_pid = Math.floor(pidMeta.stablePid);
+  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0)
+    body.source_pid = Math.floor(pidMeta.stablePid);
   if (pidMeta.detectedEditor) body.editor = pidMeta.detectedEditor;
-  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0) body.agent_pid = Math.floor(pidMeta.agentPid);
+  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0)
+    body.agent_pid = Math.floor(pidMeta.agentPid);
   if (Array.isArray(pidMeta.pidChain) && pidMeta.pidChain.length) body.pid_chain = pidMeta.pidChain;
   if (pidMeta.tmuxSocket) body.tmux_socket = pidMeta.tmuxSocket;
   if (pidMeta.tmuxClient) body.tmux_client = pidMeta.tmuxClient;
@@ -382,7 +422,10 @@ function buildPermissionBody(hookName, payload, options = {}) {
   if (typeof (payload && payload.transcriptPath) === "string" && payload.transcriptPath) {
     body.transcript_path = payload.transcriptPath;
   }
-  if (typeof (payload && payload.artifactDirectoryPath) === "string" && payload.artifactDirectoryPath) {
+  if (
+    typeof (payload && payload.artifactDirectoryPath) === "string" &&
+    payload.artifactDirectoryPath
+  ) {
     body.artifact_directory_path = payload.artifactDirectoryPath;
   }
 
@@ -400,9 +443,11 @@ function buildPermissionBody(hookName, payload, options = {}) {
 
   const pidMeta = options.pidMeta;
   if (!pidMeta || typeof pidMeta !== "object") return body;
-  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0) body.source_pid = Math.floor(pidMeta.stablePid);
+  if (Number.isFinite(pidMeta.stablePid) && pidMeta.stablePid > 0)
+    body.source_pid = Math.floor(pidMeta.stablePid);
   if (pidMeta.detectedEditor) body.editor = pidMeta.detectedEditor;
-  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0) body.agent_pid = Math.floor(pidMeta.agentPid);
+  if (Number.isFinite(pidMeta.agentPid) && pidMeta.agentPid > 0)
+    body.agent_pid = Math.floor(pidMeta.agentPid);
   if (Array.isArray(pidMeta.pidChain) && pidMeta.pidChain.length) body.pid_chain = pidMeta.pidChain;
   if (pidMeta.tmuxSocket) body.tmux_socket = pidMeta.tmuxSocket;
   if (pidMeta.tmuxClient) body.tmux_client = pidMeta.tmuxClient;
@@ -420,26 +465,33 @@ function sanitizeAntigravityPermissionOutput(rawBody, statusCode = 0) {
   }
 
   const directDecision = parsed && typeof parsed.decision === "string" ? parsed.decision : "";
-  const hookDecision = parsed
-    && parsed.hookSpecificOutput
-    && parsed.hookSpecificOutput.decision
-    && typeof parsed.hookSpecificOutput.decision.behavior === "string"
-    ? parsed.hookSpecificOutput.decision.behavior
-    : "";
+  const hookDecision =
+    parsed &&
+    parsed.hookSpecificOutput &&
+    parsed.hookSpecificOutput.decision &&
+    typeof parsed.hookSpecificOutput.decision.behavior === "string"
+      ? parsed.hookSpecificOutput.decision.behavior
+      : "";
   const decision = directDecision || hookDecision;
-  const normalized = decision === "deny" ? "deny"
-    : (decision === "allow" ? "allow"
-      : (decision === "ask" || decision === "force_ask" ? decision : null));
+  const normalized =
+    decision === "deny"
+      ? "deny"
+      : decision === "allow"
+        ? "allow"
+        : decision === "ask" || decision === "force_ask"
+          ? decision
+          : null;
   if (!normalized) return buildAntigravityNoDecisionOutput();
 
   const out = { decision: normalized };
-  const reason = typeof parsed.reason === "string" && parsed.reason
-    ? parsed.reason
-    : (parsed.hookSpecificOutput
-      && parsed.hookSpecificOutput.decision
-      && typeof parsed.hookSpecificOutput.decision.message === "string"
-      ? parsed.hookSpecificOutput.decision.message
-      : "");
+  const reason =
+    typeof parsed.reason === "string" && parsed.reason
+      ? parsed.reason
+      : parsed.hookSpecificOutput &&
+          parsed.hookSpecificOutput.decision &&
+          typeof parsed.hookSpecificOutput.decision.message === "string"
+        ? parsed.hookSpecificOutput.decision.message
+        : "";
   if (reason && normalized !== "allow") out.reason = reason;
   if (normalized === "allow") out.allowTool = true;
   if (normalized === "deny" && reason) out.denyReason = reason;
@@ -497,7 +549,9 @@ async function sendHookEvent(payload, argvEvent, deps = {}) {
   const outLine = stdoutForEvent(hookName);
   const remote = !!env.CLAWD_REMOTE;
   const pidMeta = shouldResolvePid(hookName, env)
-    ? (deps.resolvePid ? deps.resolvePid(pidCacheContext(payload)) : undefined)
+    ? deps.resolvePid
+      ? deps.resolvePid(pidCacheContext(payload))
+      : undefined
     : undefined;
   const body = buildStateBody(hookName, payload || {}, {
     remote,
@@ -524,7 +578,8 @@ async function sendHookEvent(payload, argvEvent, deps = {}) {
   }
 
   if (!body) {
-    if (!permissionBody) return { hookName, stdout: outLine, body: null, posted: false, port: null };
+    if (!permissionBody)
+      return { hookName, stdout: outLine, body: null, posted: false, port: null };
   }
 
   const stateResult = await postStateBody(body, deps, env);
@@ -556,9 +611,8 @@ async function sendHookEvent(payload, argvEvent, deps = {}) {
 }
 
 async function main(argvEvent = process.argv[2], deps = {}) {
-  const payload = deps.payload !== undefined
-    ? deps.payload
-    : await (deps.readStdinJson || readStdinJson)();
+  const payload =
+    deps.payload !== undefined ? deps.payload : await (deps.readStdinJson || readStdinJson)();
   const result = await sendHookEvent(payload, argvEvent, {
     env: deps.env || process.env,
     postState: deps.postState || postStateToRunningServer,

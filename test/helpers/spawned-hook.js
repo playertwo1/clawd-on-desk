@@ -22,7 +22,8 @@ function readJsonIfPresent(filePath) {
 
 function createSpawnedHookHarness(options = {}) {
   const ownsHome = !options.home;
-  const home = options.home || fs.mkdtempSync(path.join(os.tmpdir(), options.prefix || "clawd-hook-test-"));
+  const home =
+    options.home || fs.mkdtempSync(path.join(os.tmpdir(), options.prefix || "clawd-hook-test-"));
   const userData = path.join(home, "user-data");
   const appData = path.join(home, "app-data");
   const localAppData = path.join(home, "local-app-data");
@@ -31,7 +32,15 @@ function createSpawnedHookHarness(options = {}) {
   const tempDir = path.join(home, "harness-tmp");
   let sequence = 0;
 
-  for (const directory of [home, userData, appData, localAppData, xdgConfigHome, clawdDir, tempDir]) {
+  for (const directory of [
+    home,
+    userData,
+    appData,
+    localAppData,
+    xdgConfigHome,
+    clawdDir,
+    tempDir,
+  ]) {
     fs.mkdirSync(directory, { recursive: true });
   }
 
@@ -50,11 +59,19 @@ function createSpawnedHookHarness(options = {}) {
     const spawnsPath = path.join(home, `process-spawns-${sequence}.json`);
     const runtimePath = path.join(clawdDir, "runtime.json");
     for (const outputPath of [attemptsPath, spawnsPath]) {
-      try { fs.unlinkSync(outputPath); } catch { /* first run */ }
+      try {
+        fs.unlinkSync(outputPath);
+      } catch {
+        /* first run */
+      }
     }
 
     if (runOptions.runtimeJson === undefined) {
-      try { fs.unlinkSync(runtimePath); } catch { /* already absent */ }
+      try {
+        fs.unlinkSync(runtimePath);
+      } catch {
+        /* already absent */
+      }
     } else {
       fs.writeFileSync(runtimePath, JSON.stringify(runOptions.runtimeJson), "utf8");
     }
@@ -111,9 +128,10 @@ function createSpawnedHookHarness(options = {}) {
     for (const preload of preloads) argv.push("--require", preload);
     argv.push(script, ...(runOptions.args || []).map(String));
 
-    const input = runOptions.input !== undefined
-      ? String(runOptions.input)
-      : `${JSON.stringify(runOptions.payload === undefined ? {} : runOptions.payload)}\n`;
+    const input =
+      runOptions.input !== undefined
+        ? String(runOptions.input)
+        : `${JSON.stringify(runOptions.payload === undefined ? {} : runOptions.payload)}\n`;
     const result = spawnSync(process.execPath, argv, {
       input,
       encoding: "utf8",
@@ -123,29 +141,27 @@ function createSpawnedHookHarness(options = {}) {
       cwd: runOptions.cwd,
     });
 
-    const attempts = httpContract === "block"
-      ? null
-      : readJsonIfPresent(attemptsPath);
+    const attempts = httpContract === "block" ? null : readJsonIfPresent(attemptsPath);
     const spawns = runOptions.probeProcessSpawns ? readJsonIfPresent(spawnsPath) : null;
 
     if (httpContract === "expect-none") {
       assert.ok(
         Array.isArray(attempts),
-        `spawned hook did not report HTTP attempts; status=${result.status}, stderr=${result.stderr}`,
+        `spawned hook did not report HTTP attempts; status=${result.status}, stderr=${result.stderr}`
       );
       assert.deepStrictEqual(
         attempts,
         [],
-        `business logic must not attempt HTTP; got ${JSON.stringify(attempts)}`,
+        `business logic must not attempt HTTP; got ${JSON.stringify(attempts)}`
       );
     } else if (httpContract === "expect-attempt") {
       assert.ok(
         Array.isArray(attempts),
-        `spawned hook did not report blocked HTTP attempts; status=${result.status}, stderr=${result.stderr}`,
+        `spawned hook did not report blocked HTTP attempts; status=${result.status}, stderr=${result.stderr}`
       );
       assert.ok(
         attempts.length > 0,
-        "business logic should attempt HTTP, but the preload recorder observed none",
+        "business logic should attempt HTTP, but the preload recorder observed none"
       );
     }
 

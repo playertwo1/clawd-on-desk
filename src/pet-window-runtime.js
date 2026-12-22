@@ -70,9 +70,10 @@ function createRenderProcessGoneReloadGuard(options = {}) {
     ? Math.max(0, options.crashReloadWindowMs)
     : DEFAULT_CRASH_RELOAD_WINDOW_MS;
   const now = typeof options.now === "function" ? options.now : Date.now;
-  const log = typeof options.crashReloadLog === "function"
-    ? options.crashReloadLog
-    : (message) => console.warn(message);
+  const log =
+    typeof options.crashReloadLog === "function"
+      ? options.crashReloadLog
+      : (message) => console.warn(message);
   const reloadsByKey = new Map();
 
   return function shouldReloadAfterRenderProcessGone(crashKey, details) {
@@ -87,7 +88,9 @@ function createRenderProcessGoneReloadGuard(options = {}) {
     const cutoff = ts - crashReloadWindowMs;
     const recent = (reloadsByKey.get(key) || []).filter((value) => value >= cutoff);
     if (recent.length >= crashReloadLimit) {
-      log(`Clawd: stopped reloading ${key} after ${recent.length} crashes in ${crashReloadWindowMs}ms`);
+      log(
+        `Clawd: stopped reloading ${key} after ${recent.length} crashes in ${crashReloadWindowMs}ms`
+      );
       reloadsByKey.set(key, recent);
       return false;
     }
@@ -129,14 +132,18 @@ function createPetWindowRuntime(options = {}) {
   const getHitWindow = options.getHitWindow || (() => null);
   const getSettingsWindow = options.getSettingsWindow || (() => null);
   const getPrimaryWorkAreaSafe = options.getPrimaryWorkAreaSafe || (() => null);
-  const getNearestWorkArea = options.getNearestWorkArea || (() => getPrimaryWorkAreaSafe() || SYNTHETIC_WORK_AREA);
+  const getNearestWorkArea =
+    options.getNearestWorkArea || (() => getPrimaryWorkAreaSafe() || SYNTHETIC_WORK_AREA);
   const getActiveTheme = options.getActiveTheme || (() => null);
   const getCurrentState = options.getCurrentState || (() => null);
   const getCurrentSvg = options.getCurrentSvg || (() => null);
   const getCurrentHitBox = options.getCurrentHitBox || (() => null);
   const getDisplayedVisual = options.getDisplayedVisual || (() => null);
-  const getCurrentAccessoryPayloads = options.getCurrentAccessoryPayloads
-    || (() => ({ head: options.getCurrentAccessoryPayload ? options.getCurrentAccessoryPayload() : null }));
+  const getCurrentAccessoryPayloads =
+    options.getCurrentAccessoryPayloads ||
+    (() => ({
+      head: options.getCurrentAccessoryPayload ? options.getCurrentAccessoryPayload() : null,
+    }));
   const getAccessoryMirrored = options.getAccessoryMirrored || (() => false);
   const getMiniMode = options.getMiniMode || (() => false);
   const getMiniTransitioning = options.getMiniTransitioning || (() => false);
@@ -152,7 +159,8 @@ function createPetWindowRuntime(options = {}) {
   const repositionFloatingBubbles = options.repositionFloatingBubbles || noop;
   const showFloatingSurfacesForPet = options.showFloatingSurfacesForPet || noop;
   const hideFloatingSurfacesForPet = options.hideFloatingSurfacesForPet || noop;
-  const setFloatingSurfacesFullscreenSuppressed = options.setFloatingSurfacesFullscreenSuppressed || noop;
+  const setFloatingSurfacesFullscreenSuppressed =
+    options.setFloatingSurfacesFullscreenSuppressed || noop;
   // #935: every manual show (setPetHidden(false)) reports user intent here so
   // topmost-runtime's fullscreen auto-hide sync can latch its override — even
   // when the show lands as a visible no-op (a stale menu item clicked after
@@ -207,16 +215,19 @@ function createPetWindowRuntime(options = {}) {
   // exactly as plan §8 specifies: ordinary `npm start` must not turn expected
   // native-window reconciliation into warning spam. Tests and diagnostics can
   // still inject edgeLog directly and therefore do not depend on process env.
-  const edgeLog = options.edgeLog || ((message) => {
-    if (process.env.CLAWD_WINDOW_DEBUG === "1") console.warn(message);
-  });
+  const edgeLog =
+    options.edgeLog ||
+    ((message) => {
+      if (process.env.CLAWD_WINDOW_DEBUG === "1") console.warn(message);
+    });
   // Phase 2 item 8's escape hatch (plan §4.3 point 12 / §11.11). A live
   // function (not a value captured once) so tests can flip it and so a
   // real CLAWD_DISABLE_EDGE_VIRTUALIZATION env change take effect without a
   // restart being architecturally required, matching how isLinux/isWin etc.
   // are otherwise treated as fixed per-process facts but env vars are not.
-  const isEdgeVirtualizationDisabled = options.isEdgeVirtualizationDisabled
-    || (() => process.env.CLAWD_DISABLE_EDGE_VIRTUALIZATION === "1");
+  const isEdgeVirtualizationDisabled =
+    options.isEdgeVirtualizationDisabled ||
+    (() => process.env.CLAWD_DISABLE_EDGE_VIRTUALIZATION === "1");
   const flushRuntimeStateToPrefs = options.flushRuntimeStateToPrefs || noop;
   const handleMiniDisplayChange = options.handleMiniDisplayChange || noop;
   // Issue #690 plan §4.5 point 4.5-4: handleDisplayMetricsChanged() must hand
@@ -234,9 +245,9 @@ function createPetWindowRuntime(options = {}) {
 
   function reloadRuntimeWindowWebContents(win, reloadOptions = {}) {
     if (
-      reloadOptions
-      && reloadOptions.crashKey
-      && !shouldReloadAfterRenderProcessGone(reloadOptions.crashKey, reloadOptions.details)
+      reloadOptions &&
+      reloadOptions.crashKey &&
+      !shouldReloadAfterRenderProcessGone(reloadOptions.crashKey, reloadOptions.details)
     ) {
       return false;
     }
@@ -310,11 +321,11 @@ function createPetWindowRuntime(options = {}) {
   const loggedEdgeReasons = new Set();
 
   // §4.3.9-13 render-side deferred reconcile state.
-  let reconcileTimer = null;     // debounced quiet-point timer (RECONCILE_QUIET_MS)
-  let sweepTimer = null;         // one-shot settle-sweep timer (SETTLE_MS)
-  let sweepGen = -1;             // generation the pending sweepTimer belongs to
-  let deferredSweepGen = -1;     // one-shot: a sweep landed during a protection period for this gen
-  let reconcileDirty = false;    // a native geometry event arrived during a protection period
+  let reconcileTimer = null; // debounced quiet-point timer (RECONCILE_QUIET_MS)
+  let sweepTimer = null; // one-shot settle-sweep timer (SETTLE_MS)
+  let sweepGen = -1; // generation the pending sweepTimer belongs to
+  let deferredSweepGen = -1; // one-shot: a sweep landed during a protection period for this gen
+  let reconcileDirty = false; // a native geometry event arrived during a protection period
 
   // §4.3.14 observedClampInset: Map<"displayId:edge", insetPx>. Not persisted
   // (I7) — relearned every process lifetime, per edge.
@@ -347,11 +358,11 @@ function createPetWindowRuntime(options = {}) {
   // the inset table changed in between, e.g. clearObservedClampInsets()).
   let lastHitClampBounds = null;
   let hitQuietTimer = null;
-  let hitConfirmTimer = null;    // explicit re-check for the two-level grab judgment (§4.3.11 public premise 3)
+  let hitConfirmTimer = null; // explicit re-check for the two-level grab judgment (§4.3.11 public premise 3)
   let hitLastObservedActual = null;
   let hitStableCount = 0;
-  let hitRetriedRect = null;     // the target we've already spent our one WM-clamp retry on
-  let hitGeometryDrift = null;   // diagnostic: last adopt-clamp drift on the hit side
+  let hitRetriedRect = null; // the target we've already spent our one WM-clamp retry on
+  let hitGeometryDrift = null; // diagnostic: last adopt-clamp drift on the hit side
   // PR #751 Codex review #6 (rework batch B-3): { derived, actual } — the
   // derived target that led to runHitReconcile()'s last adopted (WM-clamped)
   // outcome, and what actually got adopted for it. syncHitWin() checks this
@@ -424,9 +435,7 @@ function createPetWindowRuntime(options = {}) {
   }
 
   function getCursorScreenPoint() {
-    return typeof screen.getCursorScreenPoint === "function"
-      ? screen.getCursorScreenPoint()
-      : null;
+    return typeof screen.getCursorScreenPoint === "function" ? screen.getCursorScreenPoint() : null;
   }
 
   function getDisplayNearestPoint(cx, cy) {
@@ -442,7 +451,7 @@ function createPetWindowRuntime(options = {}) {
   function getPrimaryDisplaySafe() {
     try {
       return typeof screen.getPrimaryDisplay === "function"
-        ? (screen.getPrimaryDisplay() || null)
+        ? screen.getPrimaryDisplay() || null
         : null;
     } catch {
       return null;
@@ -498,9 +507,7 @@ function createPetWindowRuntime(options = {}) {
     if (!Array.isArray(rawDisplays)) {
       return { displays: [], physicalTopologyComplete: false };
     }
-    const displays = rawDisplays.filter(
-      (display) => display && isValidWorkArea(display.workArea)
-    );
+    const displays = rawDisplays.filter((display) => display && isValidWorkArea(display.workArea));
     return {
       displays,
       physicalTopologyComplete: displays.length === rawDisplays.length,
@@ -640,7 +647,9 @@ function createPetWindowRuntime(options = {}) {
     const prev = observedClampInsets.get(key);
     if (prev === inset) return;
     observedClampInsets.set(key, inset);
-    edgeLog(`Clawd: inset-drift display=${displayId} edge=${edge} old=${Number.isFinite(prev) ? prev : 0} new=${inset}`);
+    edgeLog(
+      `Clawd: inset-drift display=${displayId} edge=${edge} old=${Number.isFinite(prev) ? prev : 0} new=${inset}`
+    );
   }
 
   // PR #751 Codex review #3 (rework batch A-3): the gate in front of
@@ -686,16 +695,20 @@ function createPetWindowRuntime(options = {}) {
   function maybeLearnInset(displayId, clampObs) {
     if (!clampObs || clampObs.axis !== "x" || displayId == null) return;
     const candidate = {
-      displayId, edge: clampObs.edge, inset: clampObs.inset,
-      writeGen, displaysGen: displaysCacheGeneration,
+      displayId,
+      edge: clampObs.edge,
+      inset: clampObs.inset,
+      writeGen,
+      displaysGen: displaysCacheGeneration,
     };
-    const stale = !!pendingInsetCandidate && pendingInsetCandidate.displaysGen !== displaysCacheGeneration;
+    const stale =
+      !!pendingInsetCandidate && pendingInsetCandidate.displaysGen !== displaysCacheGeneration;
     if (
-      !stale
-      && pendingInsetCandidate
-      && pendingInsetCandidate.displayId === candidate.displayId
-      && pendingInsetCandidate.edge === candidate.edge
-      && pendingInsetCandidate.inset === candidate.inset
+      !stale &&
+      pendingInsetCandidate &&
+      pendingInsetCandidate.displayId === candidate.displayId &&
+      pendingInsetCandidate.edge === candidate.edge &&
+      pendingInsetCandidate.inset === candidate.inset
     ) {
       updateObservedClampInset(candidate.displayId, candidate.edge, candidate.inset);
       pendingInsetCandidate = null;
@@ -733,7 +746,8 @@ function createPetWindowRuntime(options = {}) {
   // applyPetWindowBounds() can fold it straight into expectedWrite's
   // snapshot without a second findDisplayIdForPoint() call.
   function resolveHorizontalClampBounds(bounds, workArea, providedEdgeContext) {
-    if (!isLinux || isEdgeVirtualizationDisabled()) return { leftBound: null, rightBound: null, displayId: null };
+    if (!isLinux || isEdgeVirtualizationDisabled())
+      return { leftBound: null, rightBound: null, displayId: null };
     const edge = providedEdgeContext || resolveEdgeContextForBounds(bounds, workArea);
     if (!edge) return { leftBound: null, rightBound: null, displayId: null };
     const displayId = isValidWorkArea(workArea)
@@ -756,21 +770,14 @@ function createPetWindowRuntime(options = {}) {
   // window can never be constructed off-screen and then reconciled — the
   // startup bounds are already correct on the first native write.
   function resolveMaterializationWorkArea(bounds, workArea, opts = {}) {
-    const requestedWorkArea = isValidWorkArea(workArea)
-      ? workArea
-      : resolveWorkAreaFor(bounds);
-    const allowEdgePinning = "allowEdgePinning" in opts
-      ? !!opts.allowEdgePinning
-      : getAllowEdgePinning();
+    const requestedWorkArea = isValidWorkArea(workArea) ? workArea : resolveWorkAreaFor(bounds);
+    const allowEdgePinning =
+      "allowEdgePinning" in opts ? !!opts.allowEdgePinning : getAllowEdgePinning();
     if (!isMac || !allowEdgePinning || getMiniMode()) return requestedWorkArea;
 
     const probeArea = isValidWorkArea(workArea) ? workArea : null;
-    const probeX = probeArea
-      ? probeArea.x + probeArea.width / 2
-      : bounds.x + bounds.width / 2;
-    const probeY = probeArea
-      ? probeArea.y + probeArea.height / 2
-      : bounds.y + bounds.height / 2;
+    const probeX = probeArea ? probeArea.x + probeArea.width / 2 : bounds.x + bounds.width / 2;
+    const probeY = probeArea ? probeArea.y + probeArea.height / 2 : bounds.y + bounds.height / 2;
     return getNearestDisplayPhysicalBounds(probeX, probeY) || requestedWorkArea;
   }
 
@@ -789,9 +796,7 @@ function createPetWindowRuntime(options = {}) {
   }
 
   function sameRect(a, b) {
-    return !!a && !!b
-      && a.x === b.x && a.y === b.y
-      && a.width === b.width && a.height === b.height;
+    return !!a && !!b && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height;
   }
 
   // Electron's DIP <-> physical-pixel conversion can read a Windows window
@@ -808,11 +813,13 @@ function createPetWindowRuntime(options = {}) {
     if (!isWin || !expected || !actual) return false;
     const widthDelta = actual.width - expected.width;
     const heightDelta = actual.height - expected.height;
-    return expected.x === actual.x
-      && expected.y === actual.y
-      && Math.abs(widthDelta) <= 1
-      && Math.abs(heightDelta) <= 1
-      && (widthDelta !== 0 || heightDelta !== 0);
+    return (
+      expected.x === actual.x &&
+      expected.y === actual.y &&
+      Math.abs(widthDelta) <= 1 &&
+      Math.abs(heightDelta) <= 1 &&
+      (widthDelta !== 0 || heightDelta !== 0)
+    );
   }
 
   // §4.3.2's recomputeOffsetsFrom: rederives both offsets from a known-good
@@ -838,7 +845,7 @@ function createPetWindowRuntime(options = {}) {
   // I3 violation: X offset must be exactly 0 off any Linux-outer-edge
   // context). Gating on the snapshot's own eligibility instead closes that.
   function recomputeOffsetsFrom(logical, actualPhysical, eligible) {
-    const rawOffsetX = eligible ? (logical.x - actualPhysical.x) : 0;
+    const rawOffsetX = eligible ? logical.x - actualPhysical.x : 0;
     const width = actualPhysical.width;
     if (Number.isFinite(rawOffsetX) && width > 0 && Math.abs(rawOffsetX) < width) {
       setViewportOffsetX(rawOffsetX);
@@ -909,15 +916,24 @@ function createPetWindowRuntime(options = {}) {
   // sinceWriteMs, and a predicted-actual delta. `extra` carries a reason= or
   // edge= suffix (e.g. "reason=no-event" for §4.3.13's sweep-with-no-event
   // adopt-clamp).
-  function logReconcileEvent(windowLabel, predicted, actual, action, settleState, sinceWriteMs, extra) {
+  function logReconcileEvent(
+    windowLabel,
+    predicted,
+    actual,
+    action,
+    settleState,
+    sinceWriteMs,
+    extra
+  ) {
     const rectStr = (r) => (r ? `${r.x},${r.y},${r.width},${r.height}` : "n/a");
-    const delta = predicted && actual
-      ? `${actual.x - predicted.x},${actual.y - predicted.y},${actual.width - predicted.width},${actual.height - predicted.height}`
-      : "n/a";
+    const delta =
+      predicted && actual
+        ? `${actual.x - predicted.x},${actual.y - predicted.y},${actual.width - predicted.width},${actual.height - predicted.height}`
+        : "n/a";
     edgeLog(
-      `Clawd: edge-reconcile window=${windowLabel} predicted=${rectStr(predicted)} actual=${rectStr(actual)} `
-      + `delta=${delta} writeGen=${writeGen} settleState=${settleState} sinceWriteMs=${sinceWriteMs} `
-      + `action=${action}${extra ? ` ${extra}` : ""}`
+      `Clawd: edge-reconcile window=${windowLabel} predicted=${rectStr(predicted)} actual=${rectStr(actual)} ` +
+        `delta=${delta} writeGen=${writeGen} settleState=${settleState} sinceWriteMs=${sinceWriteMs} ` +
+        `action=${action}${extra ? ` ${extra}` : ""}`
     );
   }
 
@@ -1014,18 +1030,17 @@ function createPetWindowRuntime(options = {}) {
     // Only the sweep whose generation still matches the current write (or a
     // deferred sweep resuming for that same generation) may consume settle.
     const fromSettleSweep =
-      (reason === "settle-sweep" && gen === writeGen)
-      || (deferredSweepGen === writeGen);
+      (reason === "settle-sweep" && gen === writeGen) || deferredSweepGen === writeGen;
 
     // Protection-period judgment — must align with the plan's table exactly:
     // drag / mini transition+animation / Settings size preview / roam. Missing
     // any one of these means that period's continuous writes go unprotected.
     if (
-      dragLocked
-      || getMiniTransitioning()
-      || isMiniAnimating()
-      || settingsSizePreviewSyncFrozen
-      || isRoamAnimating()
+      dragLocked ||
+      getMiniTransitioning() ||
+      isMiniAnimating() ||
+      settingsSizePreviewSyncFrozen ||
+      isRoamAnimating()
     ) {
       reconcileDirty = true;
       if (fromSettleSweep) deferredSweepGen = writeGen; // remember which generation is owed
@@ -1107,7 +1122,15 @@ function createPetWindowRuntime(options = {}) {
 
     // (b1) explainable as a clamp -> always adopt, regardless of time.
     if (clampObs !== null) {
-      logReconcileEvent("render", expected, actual, "adopt-clamp", settleState, sinceWriteMs, `edge=${clampObs.edge}`);
+      logReconcileEvent(
+        "render",
+        expected,
+        actual,
+        "adopt-clamp",
+        settleState,
+        sinceWriteMs,
+        `edge=${clampObs.edge}`
+      );
       expectedWrite = { ...expectedWrite, physical: { ...actual } };
       recomputeOffsetsFrom(lastLogicalBounds, actual, xEligible);
       if (clampObs.axis === "x") maybeLearnInset(expectedWrite.displayId, clampObs);
@@ -1146,7 +1169,15 @@ function createPetWindowRuntime(options = {}) {
     if (xEligible && fromSettleSweep) {
       if (nativeEventSeenThisGen) {
         pendingInsetCandidate = null; // C-4: same reasoning as (b2) above
-        logReconcileEvent("render", expected, actual, "rebase", settleState, sinceWriteMs, "reason=event-seen");
+        logReconcileEvent(
+          "render",
+          expected,
+          actual,
+          "rebase",
+          settleState,
+          sinceWriteMs,
+          "reason=event-seen"
+        );
         applyPetWindowBounds({
           x: actual.x + viewportOffsetX,
           y: actual.y - viewportOffsetY,
@@ -1156,7 +1187,15 @@ function createPetWindowRuntime(options = {}) {
         syncDerivedSurfaces();
         return;
       }
-      logReconcileEvent("render", expected, actual, "adopt-clamp", settleState, sinceWriteMs, "reason=no-event");
+      logReconcileEvent(
+        "render",
+        expected,
+        actual,
+        "adopt-clamp",
+        settleState,
+        sinceWriteMs,
+        "reason=no-event"
+      );
       expectedWrite = { ...expectedWrite, physical: { ...actual } };
       recomputeOffsetsFrom(lastLogicalBounds, actual, xEligible);
       syncDerivedSurfaces();
@@ -1236,9 +1275,14 @@ function createPetWindowRuntime(options = {}) {
     if ((dx !== 0) === (dy !== 0)) return null; // a clamp changes exactly one axis
     if (dx !== 0) {
       const edge = dx < 0 ? "right" : "left";
-      const bound = edge === "right"
-        ? (clampBounds ? clampBounds.rightBound : null)
-        : (clampBounds ? clampBounds.leftBound : null);
+      const bound =
+        edge === "right"
+          ? clampBounds
+            ? clampBounds.rightBound
+            : null
+          : clampBounds
+            ? clampBounds.leftBound
+            : null;
       if (!Number.isFinite(bound)) return null; // this side was never eligible to clamp anything
       // A clamp only ever pushes the window INWARD, so the original request
       // must genuinely have reached the boundary it was clamped against.
@@ -1247,9 +1291,8 @@ function createPetWindowRuntime(options = {}) {
       // The learned inset itself is always relative to the RAW workArea
       // (that's its definition: how far Mutter's real usable edge sits
       // inside Electron's reported one), never the already-adjusted boundary.
-      const inset = edge === "right"
-        ? (wa.x + wa.width) - (actual.x + actual.width)
-        : actual.x - wa.x;
+      const inset =
+        edge === "right" ? wa.x + wa.width - (actual.x + actual.width) : actual.x - wa.x;
       if (!Number.isFinite(inset) || inset < 0 || inset > expected.width) return null;
       return { axis: "x", edge, inset };
     }
@@ -1370,7 +1413,10 @@ function createPetWindowRuntime(options = {}) {
   function uncloakIfAbnormal(win) {
     if (!cloakInspector || !cloakInspector.available || !isLiveWindow(win)) return false;
     const flag = cloakInspector.readCloakState(win);
-    const verdict = classifyCloakState(flag, flag === 0 ? true : cloakInspector.isOnCurrentVirtualDesktop(win));
+    const verdict = classifyCloakState(
+      flag,
+      flag === 0 ? true : cloakInspector.isOnCurrentVirtualDesktop(win)
+    );
     if (verdict !== "recover") return false;
     return cloakInspector.uncloak(win);
   }
@@ -1426,7 +1472,7 @@ function createPetWindowRuntime(options = {}) {
   // the other still holds keeps the pet hidden); the downstream syncs run on
   // any layer change — applyHitInputState and the HUD/menu rebuilds all read
   // the effective state themselves and dedupe internally.
-  function applyVisibilityLayerChange(prevEffective, options = {}) {
+  function applyVisibilityLayerChange(prevEffective, layerOptions = {}) {
     const nextEffective = isPetEffectivelyHidden();
     const crossedEdge = nextEffective !== prevEffective;
     if (crossedEdge) {
@@ -1434,10 +1480,10 @@ function createPetWindowRuntime(options = {}) {
       sendToRenderer("pet-hidden-change", nextEffective);
       if (nextEffective) {
         hidePetWindows();
-        if (options.syncFloatingSurfaces !== false) hideFloatingSurfacesForPet();
+        if (layerOptions.syncFloatingSurfaces !== false) hideFloatingSurfacesForPet();
       } else {
         showPetWindows();
-        if (options.syncFloatingSurfaces !== false) showFloatingSurfacesForPet();
+        if (layerOptions.syncFloatingSurfaces !== false) showFloatingSurfacesForPet();
         reapplyMacVisibility();
       }
     }
@@ -1601,10 +1647,7 @@ function createPetWindowRuntime(options = {}) {
       return "recovered";
     }
     cloakFailStreak += 1;
-    const backoff = Math.min(
-      CLOAK_BACKOFF_BASE_MS * 2 ** cloakFailStreak,
-      CLOAK_BACKOFF_MAX_MS
-    );
+    const backoff = Math.min(CLOAK_BACKOFF_BASE_MS * 2 ** cloakFailStreak, CLOAK_BACKOFF_MAX_MS);
     cloakCooldownUntil = now() + backoff;
     return "failed";
   }
@@ -1728,21 +1771,19 @@ function createPetWindowRuntime(options = {}) {
     const { displays, physicalTopologyComplete } = getClampDisplaysSafe();
     // #241: macOS workArea excludes the Dock/menu bar. Edge pinning is visual,
     // so its clamp topology must follow the physical display rectangle instead.
-    const physicalPrimaryBounds = isMac && allowEdgePinning
-      ? getPrimaryDisplayPhysicalBounds()
-      : null;
-    const usePhysicalBounds = isMac
-      && allowEdgePinning
-      && physicalTopologyComplete
-      && hasCompletePhysicalDisplayTopology(displays, physicalPrimaryBounds);
+    const physicalPrimaryBounds =
+      isMac && allowEdgePinning ? getPrimaryDisplayPhysicalBounds() : null;
+    const usePhysicalBounds =
+      isMac &&
+      allowEdgePinning &&
+      physicalTopologyComplete &&
+      hasCompletePhysicalDisplayTopology(displays, physicalPrimaryBounds);
     const margins = getVisibleContentMargins({ x, y, width: w, height: h });
-    const bottomInset = usePhysicalBounds
-      ? 0
-      : getNearestDisplayBottomInset(x + w / 2, y + h / 2);
+    const bottomInset = usePhysicalBounds ? 0 : getNearestDisplayBottomInset(x + w / 2, y + h / 2);
     return computeLooseClamp(
       usePhysicalBounds ? projectDisplaysToPhysicalBounds(displays) : displays,
       usePhysicalBounds
-        ? (physicalPrimaryBounds || getPrimaryWorkAreaSafe())
+        ? physicalPrimaryBounds || getPrimaryWorkAreaSafe()
         : getPrimaryWorkAreaSafe(),
       x,
       y,
@@ -1760,43 +1801,30 @@ function createPetWindowRuntime(options = {}) {
 
   function isValidWorkArea(wa) {
     return !!(
-      wa
-      && Number.isFinite(wa.x)
-      && Number.isFinite(wa.y)
-      && Number.isFinite(wa.width)
-      && wa.width > 0
-      && Number.isFinite(wa.height)
-      && wa.height > 0
+      wa &&
+      Number.isFinite(wa.x) &&
+      Number.isFinite(wa.y) &&
+      Number.isFinite(wa.width) &&
+      wa.width > 0 &&
+      Number.isFinite(wa.height) &&
+      wa.height > 0
     );
   }
 
   function clampToScreenVisual(x, y, w, h, optionsArg = {}) {
-    const margins = getVisibleContentMargins(
-      { x, y, width: w, height: h },
-      optionsArg
-    );
-    const forcedWorkArea = isValidWorkArea(optionsArg.workArea)
-      ? optionsArg.workArea
-      : null;
+    const margins = getVisibleContentMargins({ x, y, width: w, height: h }, optionsArg);
+    const forcedWorkArea = isValidWorkArea(optionsArg.workArea) ? optionsArg.workArea : null;
     const nearestWorkArea = forcedWorkArea || getNearestWorkArea(x + w / 2, y + h / 2);
-    const insetProbeX = forcedWorkArea
-      ? nearestWorkArea.x + nearestWorkArea.width / 2
-      : x + w / 2;
-    const insetProbeY = forcedWorkArea
-      ? nearestWorkArea.y + nearestWorkArea.height / 2
-      : y + h / 2;
-    const allowEdgePinning = "allowEdgePinning" in optionsArg
-      ? !!optionsArg.allowEdgePinning
-      : getAllowEdgePinning();
+    const insetProbeX = forcedWorkArea ? nearestWorkArea.x + nearestWorkArea.width / 2 : x + w / 2;
+    const insetProbeY = forcedWorkArea ? nearestWorkArea.y + nearestWorkArea.height / 2 : y + h / 2;
+    const allowEdgePinning =
+      "allowEdgePinning" in optionsArg ? !!optionsArg.allowEdgePinning : getAllowEdgePinning();
     // A forced work area (for example, mini-mode exit) still identifies the
     // display; when pinning is enabled, clamp against that display's bounds.
-    const physicalBounds = isMac && allowEdgePinning
-      ? getNearestDisplayPhysicalBounds(insetProbeX, insetProbeY)
-      : null;
+    const physicalBounds =
+      isMac && allowEdgePinning ? getNearestDisplayPhysicalBounds(insetProbeX, insetProbeY) : null;
     const clampArea = physicalBounds || nearestWorkArea;
-    const bottomInset = physicalBounds
-      ? 0
-      : getNearestDisplayBottomInset(insetProbeX, insetProbeY);
+    const bottomInset = physicalBounds ? 0 : getNearestDisplayBottomInset(insetProbeX, insetProbeY);
     const mLeft = Math.round(w * 0.25);
     const mRight = Math.round(w * 0.25);
     const clampMargins = getRestClampMargins({
@@ -1806,10 +1834,7 @@ function createPetWindowRuntime(options = {}) {
       bottomInset,
     });
     return {
-      x: Math.max(
-        clampArea.x - mLeft,
-        Math.min(x, clampArea.x + clampArea.width - w + mRight)
-      ),
+      x: Math.max(clampArea.x - mLeft, Math.min(x, clampArea.x + clampArea.width - w + mRight)),
       y: Math.max(
         clampArea.y - clampMargins.top,
         Math.min(y, clampArea.y + clampArea.height - h + clampMargins.bottom)
@@ -1897,8 +1922,10 @@ function createPetWindowRuntime(options = {}) {
   function intersectHitWithWorkArea(hit, workArea, clampBounds) {
     if (!hit || !isValidWorkArea(workArea)) return hit;
     let { left, right } = hit;
-    const leftBound = clampBounds && Number.isFinite(clampBounds.leftBound) ? clampBounds.leftBound : null;
-    const rightBound = clampBounds && Number.isFinite(clampBounds.rightBound) ? clampBounds.rightBound : null;
+    const leftBound =
+      clampBounds && Number.isFinite(clampBounds.leftBound) ? clampBounds.leftBound : null;
+    const rightBound =
+      clampBounds && Number.isFinite(clampBounds.rightBound) ? clampBounds.rightBound : null;
     if (leftBound !== null) left = Math.max(left, leftBound);
     if (rightBound !== null) right = Math.min(right, rightBound);
     const top = Math.max(hit.top, workArea.y);
@@ -1921,8 +1948,11 @@ function createPetWindowRuntime(options = {}) {
   function applyHitInputState(hitWinOverride) {
     const hitWin = hitWinOverride || getHitWindow();
     if (!isLiveWindow(hitWin) || typeof hitWin.setIgnoreMouseEvents !== "function") return;
-    const ignore = hitGeometrySuppressed || isPetEffectivelyHidden()
-      || settingsSizePreviewIgnoringHit || imeEditingPetDodge;
+    const ignore =
+      hitGeometrySuppressed ||
+      isPetEffectivelyHidden() ||
+      settingsSizePreviewIgnoringHit ||
+      imeEditingPetDodge;
     if (ignore === hitInputIgnoreApplied) return;
     hitWin.setIgnoreMouseEvents(ignore);
     hitInputIgnoreApplied = ignore;
@@ -1941,7 +1971,10 @@ function createPetWindowRuntime(options = {}) {
   function resetHitReconcileObservation() {
     hitLastObservedActual = null;
     hitStableCount = 0;
-    if (hitConfirmTimer) { clearTimeoutFn(hitConfirmTimer); hitConfirmTimer = null; }
+    if (hitConfirmTimer) {
+      clearTimeoutFn(hitConfirmTimer);
+      hitConfirmTimer = null;
+    }
   }
 
   // A display topology change can make AppKit/WindowServer relocate the
@@ -1962,12 +1995,18 @@ function createPetWindowRuntime(options = {}) {
     hitRetriedRect = null;
     hitGeometryDrift = null;
     lastAdoptedHitOutcome = null;
-    if (hitQuietTimer) { clearTimeoutFn(hitQuietTimer); hitQuietTimer = null; }
+    if (hitQuietTimer) {
+      clearTimeoutFn(hitQuietTimer);
+      hitQuietTimer = null;
+    }
     resetHitReconcileObservation();
     macHitRepairTarget = null;
     macHitRepairAttempts = 0;
     macHitRepairLimitLogged = false;
-    if (hitTopologyTimer) { clearTimeoutFn(hitTopologyTimer); hitTopologyTimer = null; }
+    if (hitTopologyTimer) {
+      clearTimeoutFn(hitTopologyTimer);
+      hitTopologyTimer = null;
+    }
     if (isMac) scheduleHitTopologyCheck(0);
   }
 
@@ -2064,14 +2103,23 @@ function createPetWindowRuntime(options = {}) {
         macHitRepairAttempts = 0;
         macHitRepairLimitLogged = false;
       }
-      const settled = lastAdoptedHitOutcome && sameRect(target, lastAdoptedHitOutcome.derived)
-        ? lastAdoptedHitOutcome.actual : target;
+      const settled =
+        lastAdoptedHitOutcome && sameRect(target, lastAdoptedHitOutcome.derived)
+          ? lastAdoptedHitOutcome.actual
+          : target;
       if (sameRect(lastRequestedHitRect, settled) && !sameRect(hitWin.getBounds(), settled)) {
         if (macHitRepairAttempts < MAC_HIT_REPAIR_LIMIT) {
           macHitRepairAttempts += 1;
           repairNativeDrift = true;
-          logReconcileEvent("hit", settled, hitWin.getBounds(), "repair-mac-drift", "n/a", "n/a",
-            `attempt=${macHitRepairAttempts}`);
+          logReconcileEvent(
+            "hit",
+            settled,
+            hitWin.getBounds(),
+            "repair-mac-drift",
+            "n/a",
+            "n/a",
+            `attempt=${macHitRepairAttempts}`
+          );
         } else {
           nativeRepairFailed = true;
           if (!macHitRepairLimitLogged) {
@@ -2087,7 +2135,12 @@ function createPetWindowRuntime(options = {}) {
     // the derived value runHitReconcile() already established gets clamped
     // away — recovering from suppression always needs a real write, so that
     // still takes the normal path even if the derivation happens to match.
-    if (!wasSuppressed && !repairNativeDrift && lastAdoptedHitOutcome && sameRect(target, lastAdoptedHitOutcome.derived)) {
+    if (
+      !wasSuppressed &&
+      !repairNativeDrift &&
+      lastAdoptedHitOutcome &&
+      sameRect(target, lastAdoptedHitOutcome.derived)
+    ) {
       lastRequestedHitRect = { ...lastAdoptedHitOutcome.actual };
     } else if (wasSuppressed || repairNativeDrift || !sameRect(lastRequestedHitRect, target)) {
       // PR #751 second-review C-3 (Codex B3): lastHitWorkArea/lastHitClampBounds
@@ -2145,7 +2198,10 @@ function createPetWindowRuntime(options = {}) {
     // A fresh native event means whatever candidate-stability streak was
     // building toward "grab ended" (public premise 3 below) reflects a
     // genuinely new movement, not a pause — the two-level judgment restarts.
-    if (hitConfirmTimer) { clearTimeoutFn(hitConfirmTimer); hitConfirmTimer = null; }
+    if (hitConfirmTimer) {
+      clearTimeoutFn(hitConfirmTimer);
+      hitConfirmTimer = null;
+    }
     hitStableCount = 0;
     hitQuietTimer = setTimeoutFn(() => {
       hitQuietTimer = null;
@@ -2187,8 +2243,13 @@ function createPetWindowRuntime(options = {}) {
     const hitWin = getHitWindow();
     if (isMac) {
       if (!isLiveWindow(hitWin) || !isLiveWindow(getRenderWindow())) return;
-      if (dragLocked || getMiniTransitioning() || isMiniAnimating()
-        || settingsSizePreviewSyncFrozen || isRoamAnimating()) {
+      if (
+        dragLocked ||
+        getMiniTransitioning() ||
+        isMiniAnimating() ||
+        settingsSizePreviewSyncFrozen ||
+        isRoamAnimating()
+      ) {
         hitReconcileDirty = true;
         return;
       }
@@ -2226,7 +2287,10 @@ function createPetWindowRuntime(options = {}) {
     // (syncHitWin()), not one recomputed fresh here against whatever the
     // CURRENT inset table says.
     const clampObs = deriveClampObservation(
-      actual, lastRequestedHitRect, lastHitWorkArea, lastHitClampBounds
+      actual,
+      lastRequestedHitRect,
+      lastHitWorkArea,
+      lastHitClampBounds
     );
     if (clampObs) {
       // §12.21: recoverable, not a one-shot lockout. The SAME target gets at
@@ -2235,9 +2299,17 @@ function createPetWindowRuntime(options = {}) {
       // re-arms this automatically, since hitRetriedRect no longer matches
       // the new lastRequestedHitRect.
       if (sameRect(hitRetriedRect, lastRequestedHitRect)) {
-        hitGeometryDrift = { x: actual.x - lastRequestedHitRect.x, y: actual.y - lastRequestedHitRect.y };
+        hitGeometryDrift = {
+          x: actual.x - lastRequestedHitRect.x,
+          y: actual.y - lastRequestedHitRect.y,
+        };
         logReconcileEvent(
-          "hit", lastRequestedHitRect, actual, "adopt-clamp", "n/a", "n/a",
+          "hit",
+          lastRequestedHitRect,
+          actual,
+          "adopt-clamp",
+          "n/a",
+          "n/a",
           `edge=${clampObs.edge} hitDrift=${hitGeometryDrift.x},${hitGeometryDrift.y}`
         );
         // PR #751 Codex review #6 (rework batch B-3): remember which derived
@@ -2295,10 +2367,10 @@ function createPetWindowRuntime(options = {}) {
   // call site.
   function handleHitExternalMoveCandidate(actualHit) {
     edgeLog(
-      `Clawd: edge-hit-external-move-candidate action=log-only `
-      + `actual=${actualHit.x},${actualHit.y},${actualHit.width},${actualHit.height} `
-      + `lastRequestedHitRect=${lastRequestedHitRect.x},${lastRequestedHitRect.y},${lastRequestedHitRect.width},${lastRequestedHitRect.height} `
-      + `note=P1-4-pending-real-machine-data`
+      `Clawd: edge-hit-external-move-candidate action=log-only ` +
+        `actual=${actualHit.x},${actualHit.y},${actualHit.width},${actualHit.height} ` +
+        `lastRequestedHitRect=${lastRequestedHitRect.x},${lastRequestedHitRect.y},${lastRequestedHitRect.width},${lastRequestedHitRect.height} ` +
+        `note=P1-4-pending-real-machine-data`
     );
   }
 
@@ -2329,7 +2401,8 @@ function createPetWindowRuntime(options = {}) {
     if (typeof BrowserWindow !== "function") {
       throw new Error("createRenderWindow requires BrowserWindow");
     }
-    const isQuitting = typeof optionsArg.isQuitting === "function" ? optionsArg.isQuitting : () => false;
+    const isQuitting =
+      typeof optionsArg.isQuitting === "function" ? optionsArg.isQuitting : () => false;
     const size = optionsArg.size;
     const initialWindowBounds = optionsArg.initialWindowBounds;
     // The theme JSON used to ride in additionalArguments, but Windows caps a
@@ -2417,7 +2490,10 @@ function createPetWindowRuntime(options = {}) {
         try {
           flushRuntimeStateToPrefs();
         } catch (err) {
-          console.warn("Clawd: failed to persist prefs during Windows session end:", err && err.message);
+          console.warn(
+            "Clawd: failed to persist prefs during Windows session end:",
+            err && err.message
+          );
         }
       };
       renderWin.on("query-session-end", flushForSessionEnd);
@@ -2431,7 +2507,9 @@ function createPetWindowRuntime(options = {}) {
     // per-document CSS zoom instead and never touches this map.
     if (renderWin.webContents && typeof renderWin.webContents.once === "function") {
       renderWin.webContents.once("did-finish-load", () => {
-        try { renderWin.webContents.setZoomFactor(1); } catch {}
+        try {
+          renderWin.webContents.setZoomFactor(1);
+        } catch {}
       });
     }
     // force:true: the BrowserWindow constructor above already received
@@ -2461,7 +2539,8 @@ function createPetWindowRuntime(options = {}) {
     if (typeof BrowserWindow !== "function") {
       throw new Error("createHitWindow requires BrowserWindow");
     }
-    const isQuitting = typeof optionsArg.isQuitting === "function" ? optionsArg.isQuitting : () => false;
+    const isQuitting =
+      typeof optionsArg.isQuitting === "function" ? optionsArg.isQuitting : () => false;
     const initialHitWindowBounds = getInitialHitWindowBounds();
     // Same Windows command-line limit as the pet window: keep the hit-renderer
     // theme JSON out of argv and let its preload read the latest value over IPC.
@@ -2492,15 +2571,15 @@ function createPetWindowRuntime(options = {}) {
       webPreferences: {
         preload: optionsArg.preloadPath,
         backgroundThrottling: false,
-        additionalArguments: [
-          "--hit-platform=" + process.platform,
-        ],
+        additionalArguments: ["--hit-platform=" + process.platform],
       },
     });
     ignoreWindowsPetWindowClose(hitWin, isQuitting);
     // setShape: native hit region, no per-pixel alpha dependency.
     // hitWin has no visual content, so clipping is irrelevant.
-    hitWin.setShape([{ x: 0, y: 0, width: initialHitWindowBounds.width, height: initialHitWindowBounds.height }]);
+    hitWin.setShape([
+      { x: 0, y: 0, width: initialHitWindowBounds.width, height: initialHitWindowBounds.height },
+    ]);
     // I5's single ignore-mouse writer (applyHitInputState()) — baseline at
     // creation is interactive, since all four suppression reasons start
     // false. Passed explicitly because getHitWindow() can't resolve to this
@@ -2580,11 +2659,7 @@ function createPetWindowRuntime(options = {}) {
     // so the drag snapshot follows the frozen invariant instead of re-reading
     // live bounds — keeps every size path on one source of truth.
     const size = getEffectiveCurrentPixelSize();
-    dragSnapshot = createDragSnapshot(
-      getCursorScreenPoint(),
-      bounds,
-      size
-    );
+    dragSnapshot = createDragSnapshot(getCursorScreenPoint(), bounds, size);
   }
 
   function clearDragSnapshot() {
@@ -2613,8 +2688,7 @@ function createPetWindowRuntime(options = {}) {
   function hasStoredPositionThemeMismatch(prefs) {
     const theme = getActiveTheme();
     if (!prefs || !theme) return false;
-    return prefs.positionThemeId !== theme._id
-      || prefs.positionVariantId !== theme._variantId;
+    return prefs.positionThemeId !== theme._id || prefs.positionVariantId !== theme._variantId;
   }
 
   function resolveStartupPlacement(prefs, size, optionsArg = {}) {
@@ -2635,24 +2709,18 @@ function createPetWindowRuntime(options = {}) {
     }
 
     const allDisplays = getAllDisplays();
-    const savedDisplayStillAttached = !!findMatchingDisplay(
-      prefs.positionDisplay,
-      allDisplays
-    );
+    const savedDisplayStillAttached = !!findMatchingDisplay(prefs.positionDisplay, allDisplays);
     const savedCenterVisible = isPointInAnyWorkArea(
       startBounds.x + startBounds.width / 2,
       startBounds.y + startBounds.height / 2,
       allDisplays
     );
-    const startupNeedsRegularize = prefs.positionSaved
-      && !prefs.miniMode
-      && (
-        hasStoredPositionThemeMismatch(prefs)
-        || (
-          !(savedDisplayStillAttached && savedCenterVisible)
-          && needsFinalClampAdjustment(startBounds, size, clampToScreenVisual)
-        )
-      );
+    const startupNeedsRegularize =
+      prefs.positionSaved &&
+      !prefs.miniMode &&
+      (hasStoredPositionThemeMismatch(prefs) ||
+        (!(savedDisplayStillAttached && savedCenterVisible) &&
+          needsFinalClampAdjustment(startBounds, size, clampToScreenVisual)));
     const startupRegularizedBounds = startupNeedsRegularize
       ? computeFinalDragBounds(startBounds, size, clampToScreenVisual)
       : null;
@@ -2663,7 +2731,8 @@ function createPetWindowRuntime(options = {}) {
       startupNeedsRegularize,
       startupRegularizedBounds,
       initialVirtualBounds,
-      initialWindowBounds: (initialMaterialized && initialMaterialized.bounds) || initialVirtualBounds,
+      initialWindowBounds:
+        (initialMaterialized && initialMaterialized.bounds) || initialVirtualBounds,
     };
   }
 
@@ -2675,10 +2744,7 @@ function createPetWindowRuntime(options = {}) {
     settingsSizePreviewSyncFrozen = true;
     if (!isWin) return;
     const settingsWindow = getSettingsWindow();
-    if (
-      isLiveWindow(settingsWindow)
-      && typeof settingsWindow.setAlwaysOnTop === "function"
-    ) {
+    if (isLiveWindow(settingsWindow) && typeof settingsWindow.setAlwaysOnTop === "function") {
       settingsWindow.setAlwaysOnTop(true, topmostLevel);
       if (typeof settingsWindow.moveTop === "function") settingsWindow.moveTop();
     }
@@ -2703,10 +2769,7 @@ function createPetWindowRuntime(options = {}) {
     releaseReconcileProtection();
     if (!isWin) return;
     const settingsWindow = getSettingsWindow();
-    if (
-      isLiveWindow(settingsWindow)
-      && typeof settingsWindow.setAlwaysOnTop === "function"
-    ) {
+    if (isLiveWindow(settingsWindow) && typeof settingsWindow.setAlwaysOnTop === "function") {
       settingsWindow.setAlwaysOnTop(false);
     }
     settingsSizePreviewIgnoringHit = false;

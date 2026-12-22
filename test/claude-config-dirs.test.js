@@ -22,10 +22,19 @@ const linux = { platform: "linux", homeDir: "/home/u", env: {} };
 
 describe("claude config dir normalization", () => {
   it("accepts absolute folders and strips trailing separators", () => {
-    assert.strictEqual(normalizeClaudeConfigDir("/home/u/.claude-work/", linux), "/home/u/.claude-work");
-    assert.strictEqual(normalizeClaudeConfigDir(" /home/u/a/../.claude ", linux), "/home/u/.claude");
+    assert.strictEqual(
+      normalizeClaudeConfigDir("/home/u/.claude-work/", linux),
+      "/home/u/.claude-work"
+    );
+    assert.strictEqual(
+      normalizeClaudeConfigDir(" /home/u/a/../.claude ", linux),
+      "/home/u/.claude"
+    );
     assert.strictEqual(normalizeClaudeConfigDir("/", linux), "/");
-    assert.strictEqual(normalizeClaudeConfigDir("C:\\Users\\u\\.claude-work\\", { platform: "win32" }), "C:\\Users\\u\\.claude-work");
+    assert.strictEqual(
+      normalizeClaudeConfigDir("C:\\Users\\u\\.claude-work\\", { platform: "win32" }),
+      "C:\\Users\\u\\.claude-work"
+    );
   });
 
   it("rejects relative, empty, control-character and non-string values", () => {
@@ -35,8 +44,14 @@ describe("claude config dir normalization", () => {
   });
 
   it("compares folders case-insensitively only on case-insensitive platforms", () => {
-    assert.strictEqual(sameClaudeConfigDir("/Users/u/.Claude-Work", "/Users/u/.claude-work", { platform: "darwin" }), true);
-    assert.strictEqual(sameClaudeConfigDir("/home/u/.Claude-Work", "/home/u/.claude-work", linux), false);
+    assert.strictEqual(
+      sameClaudeConfigDir("/Users/u/.Claude-Work", "/Users/u/.claude-work", { platform: "darwin" }),
+      true
+    );
+    assert.strictEqual(
+      sameClaudeConfigDir("/home/u/.Claude-Work", "/home/u/.claude-work", linux),
+      false
+    );
   });
 
   it("keeps labels short, single-line and trimmed", () => {
@@ -72,7 +87,10 @@ describe("claude profile labels", () => {
   it("resolves the primary folder like the installer", () => {
     assert.strictEqual(resolvePrimaryClaudeConfigDir(linux), "/home/u/.claude");
     assert.strictEqual(
-      resolvePrimaryClaudeConfigDir({ ...linux, env: { CLAUDE_CONFIG_DIR: "/home/u/.claude-work/" } }),
+      resolvePrimaryClaudeConfigDir({
+        ...linux,
+        env: { CLAUDE_CONFIG_DIR: "/home/u/.claude-work/" },
+      }),
       "/home/u/.claude-work"
     );
   });
@@ -94,10 +112,13 @@ describe("claude profile labels", () => {
       ...linux,
       primaryDir: "/home/u/.claude-work",
     });
-    assert.deepStrictEqual(effective.map((entry) => [entry.dir, entry.label, entry.primary]), [
-      ["/home/u/.claude-work", "work", true],
-      ["/home/u/.claude", "default", false],
-    ]);
+    assert.deepStrictEqual(
+      effective.map((entry) => [entry.dir, entry.label, entry.primary]),
+      [
+        ["/home/u/.claude-work", "work", true],
+        ["/home/u/.claude", "default", false],
+      ]
+    );
   });
 
   it("labels sessions only when more than one folder is managed", () => {
@@ -132,6 +153,9 @@ describe("prefs agents.claude-code.configDirs", () => {
 
   it("does not add the field to defaults", () => {
     const defaults = prefs.getDefaults();
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(defaults.agents["claude-code"], "configDirs"), false);
+    assert.strictEqual(
+      Object.prototype.hasOwnProperty.call(defaults.agents["claude-code"], "configDirs"),
+      false
+    );
   });
 });

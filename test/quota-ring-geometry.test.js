@@ -24,7 +24,10 @@ describe("quota ring — coin counting", () => {
       accountQuota: [
         {
           host: null,
-          claudeQuota: { group: { claudeFiveHour: bucket(41), claudeWeekly: bucket(20) }, updatedAt: 1 },
+          claudeQuota: {
+            group: { claudeFiveHour: bucket(41), claudeWeekly: bucket(20) },
+            updatedAt: 1,
+          },
           codexQuota: { group: { codexFiveHour: bucket(72) }, updatedAt: 1 },
           kimiQuota: { group: { kimiFiveHour: bucket(0), kimiWeekly: bucket(0) }, updatedAt: 1 },
         },
@@ -38,14 +41,22 @@ describe("quota ring — coin counting", () => {
   it("still counts a source whose only window has expired (dimmed reset coin)", () => {
     const snapshot = {
       accountQuota: [
-        { host: "x", codexQuota: { group: { codexFiveHour: { usedPercent: 9, resetAt: Date.now() - 1000, expired: true } }, updatedAt: 1 } },
+        {
+          host: "x",
+          codexQuota: {
+            group: { codexFiveHour: { usedPercent: 9, resetAt: Date.now() - 1000, expired: true } },
+            updatedAt: 1,
+          },
+        },
       ],
     };
     assert.strictEqual(countQuotaCoins(snapshot, true), 1);
   });
 
   it("returns 0 when quota is disabled or empty", () => {
-    const drawable = { accountQuota: [{ claudeQuota: { group: { claudeWeekly: bucket(10) }, updatedAt: 1 } }] };
+    const drawable = {
+      accountQuota: [{ claudeQuota: { group: { claudeWeekly: bucket(10) }, updatedAt: 1 } }],
+    };
     assert.strictEqual(countQuotaCoins(drawable, false), 0);
     assert.strictEqual(countQuotaCoins({ accountQuota: [] }, true), 0);
     assert.strictEqual(countQuotaCoins({}, true), 0);
@@ -53,33 +64,39 @@ describe("quota ring — coin counting", () => {
 
   it("does not count Dashboard-only Spark quota as an Orbit coin", () => {
     const sparkOnly = {
-      accountQuota: [{
-        codexSparkQuota: {
-          group: { codexWeekly: bucket(7) },
-          updatedAt: 1,
+      accountQuota: [
+        {
+          codexSparkQuota: {
+            group: { codexWeekly: bucket(7) },
+            updatedAt: 1,
+          },
         },
-      }],
+      ],
     };
     assert.strictEqual(countQuotaCoins(sparkOnly, true), 0);
   });
 
   it("counts Antigravity third-party-only quota without creating another agent coin", () => {
     const thirdPartyOnly = {
-      accountQuota: [{ antigravityQuota: { group: { thirdPartyWeekly: bucket(52) }, updatedAt: 1 } }],
+      accountQuota: [
+        { antigravityQuota: { group: { thirdPartyWeekly: bucket(52) }, updatedAt: 1 } },
+      ],
     };
     assert.strictEqual(countQuotaCoins(thirdPartyOnly, true), 1);
     const allAntigravity = {
-      accountQuota: [{
-        antigravityQuota: {
-          group: {
-            geminiFiveHour: bucket(10),
-            geminiWeekly: bucket(20),
-            thirdPartyFiveHour: bucket(30),
-            thirdPartyWeekly: bucket(40),
+      accountQuota: [
+        {
+          antigravityQuota: {
+            group: {
+              geminiFiveHour: bucket(10),
+              geminiWeekly: bucket(20),
+              thirdPartyFiveHour: bucket(30),
+              thirdPartyWeekly: bucket(40),
+            },
+            updatedAt: 1,
           },
-          updatedAt: 1,
         },
-      }],
+      ],
     };
     assert.strictEqual(countQuotaCoins(allAntigravity, true), 1);
   });
@@ -122,7 +139,12 @@ describe("quota ring — side resolution & edge flip", () => {
   it("keeps the side with more room when neither side fully fits", () => {
     const narrow = { x: 0, y: 0, width: 200, height: 900 };
     // Pet near the right edge of a narrow work area → left has more room.
-    const side = resolveRingSide({ petLeft: 150, petRight: 190, workArea: narrow, clusterWidth: 300 });
+    const side = resolveRingSide({
+      petLeft: 150,
+      petRight: 190,
+      workArea: narrow,
+      clusterWidth: 300,
+    });
     assert.strictEqual(side, "left");
   });
 });
@@ -140,7 +162,10 @@ describe("quota ring — bounds placement", () => {
     const r = computeQuotaRingBounds({ hitRect, workArea, coinCount: 2, scale: 1 });
     assert.strictEqual(r.side, "left");
     // Content sits gap px to the left of the pet body.
-    assert.strictEqual(r.contentBounds.x + r.contentBounds.width, hitRect.left - constants.RING_PET_GAP);
+    assert.strictEqual(
+      r.contentBounds.x + r.contentBounds.width,
+      hitRect.left - constants.RING_PET_GAP
+    );
     // Vertically centered on the pet body center (475).
     const petCy = (hitRect.top + hitRect.bottom) / 2;
     const ringCy = r.contentBounds.y + r.contentBounds.height / 2;
@@ -184,13 +209,13 @@ describe("quota ring — bounds placement", () => {
     });
     const overlapW = Math.max(
       0,
-      Math.min(r.contentBounds.x + r.contentBounds.width, hud.x + hud.width)
-        - Math.max(r.contentBounds.x, hud.x)
+      Math.min(r.contentBounds.x + r.contentBounds.width, hud.x + hud.width) -
+        Math.max(r.contentBounds.x, hud.x)
     );
     const overlapH = Math.max(
       0,
-      Math.min(r.contentBounds.y + r.contentBounds.height, hud.y + hud.height)
-        - Math.max(r.contentBounds.y, hud.y)
+      Math.min(r.contentBounds.y + r.contentBounds.height, hud.y + hud.height) -
+        Math.max(r.contentBounds.y, hud.y)
     );
     assert.strictEqual(overlapW * overlapH, 0);
   });
@@ -265,7 +290,8 @@ describe("quota ring — per-provider visibility", () => {
     assert.strictEqual(countQuotaCoins(snapshot, true, ["codexQuota"]), 2);
     assert.strictEqual(countQuotaCoins(snapshot, true, ["codexQuota", "kimiQuota"]), 1);
     assert.strictEqual(
-      countQuotaCoins(snapshot, true, ["claudeQuota", "codexQuota", "kimiQuota"]), 0,
+      countQuotaCoins(snapshot, true, ["claudeQuota", "codexQuota", "kimiQuota"]),
+      0,
       "hiding every provider must collapse the cluster, not leave an empty window"
     );
   });
@@ -273,7 +299,8 @@ describe("quota ring — per-provider visibility", () => {
   it("treats a missing, empty or junk hidden list as hiding nothing", () => {
     for (const hidden of [undefined, null, [], ["  "], [""], [null, 7, {}], "codexQuota"]) {
       assert.strictEqual(
-        countQuotaCoins(snapshot, true, hidden), 3,
+        countQuotaCoins(snapshot, true, hidden),
+        3,
         `hidden=${JSON.stringify(hidden)} must not drop a coin`
       );
     }
@@ -293,20 +320,30 @@ describe("quota ring — per-provider visibility", () => {
     };
     assert.strictEqual(countQuotaCoins(twoSources, true), 2);
     assert.strictEqual(
-      countQuotaCoins(twoSources, true, ["codexQuota"]), 0,
+      countQuotaCoins(twoSources, true, ["codexQuota"]),
+      0,
       "hiding a provider hides it on every reporting machine"
     );
   });
 
   it("lists only providers that actually report, flagging the hidden ones", () => {
     const listed = ringGeom.listQuotaRingProviders(snapshot, ["codexQuota"]);
-    assert.deepStrictEqual(listed.map((p) => p.key), ["claudeQuota", "codexQuota", "kimiQuota"]);
-    assert.deepStrictEqual(listed.map((p) => p.label), ["Claude", "Codex", "Kimi"]);
+    assert.deepStrictEqual(
+      listed.map((p) => p.key),
+      ["claudeQuota", "codexQuota", "kimiQuota"]
+    );
+    assert.deepStrictEqual(
+      listed.map((p) => p.label),
+      ["Claude", "Codex", "Kimi"]
+    );
     // Antigravity reports nothing here, so it must not be offered — the same
     // rule that keeps "merge across machines" hidden on a single machine.
     assert.ok(!listed.some((p) => p.key === "antigravityQuota"));
     // An already-hidden provider still lists, or it could never be turned back on.
-    assert.deepStrictEqual(listed.map((p) => p.shown), [true, false, true]);
+    assert.deepStrictEqual(
+      listed.map((p) => p.shown),
+      [true, false, true]
+    );
   });
 
   it("lists nothing for an empty snapshot instead of offering every provider", () => {
@@ -323,21 +360,27 @@ describe("quota ring — geometry/renderer mirror", () => {
   const fs = require("node:fs");
   const path = require("node:path");
   const rendererSource = fs.readFileSync(
-    path.join(__dirname, "..", "src", "quota-ring-renderer.js"), "utf8"
+    path.join(__dirname, "..", "src", "quota-ring-renderer.js"),
+    "utf8"
   );
 
   // Read the geometry's order back through
   // listQuotaRingProviders with every provider reporting — that walks the real
   // table in the real order rather than trusting a second hand-kept copy.
   const everyProvider = {
-    accountQuota: [{
-      host: null,
-      antigravityQuota: { group: { geminiFiveHour: bucket(1) }, updatedAt: 1 },
-      claudeQuota: { group: { claudeFiveHour: bucket(1) }, updatedAt: 1 },
-      codexQuota: { group: { codexFiveHour: bucket(1) }, updatedAt: 1 },
-      deepseekQuota: { group: { deepseekBalance: { ...bucket(1), amount: 12, baseline: 24, currency: "USD" } }, updatedAt: 1 },
-      kimiQuota: { group: { kimiFiveHour: bucket(1) }, updatedAt: 1 },
-    }],
+    accountQuota: [
+      {
+        host: null,
+        antigravityQuota: { group: { geminiFiveHour: bucket(1) }, updatedAt: 1 },
+        claudeQuota: { group: { claudeFiveHour: bucket(1) }, updatedAt: 1 },
+        codexQuota: { group: { codexFiveHour: bucket(1) }, updatedAt: 1 },
+        deepseekQuota: {
+          group: { deepseekBalance: { ...bucket(1), amount: 12, baseline: 24, currency: "USD" } },
+          updatedAt: 1,
+        },
+        kimiQuota: { group: { kimiFiveHour: bucket(1) }, updatedAt: 1 },
+      },
+    ],
   };
 
   it("declares the same provider keys, in the same order, on both sides", () => {
@@ -345,14 +388,16 @@ describe("quota ring — geometry/renderer mirror", () => {
     const geometryKeys = ringGeom.listQuotaRingProviders(everyProvider, []).map((p) => p.key);
     assert.strictEqual(geometryKeys.length, 5, "the all-providers fixture must exercise the table");
     assert.deepStrictEqual(
-      rendererKeys, geometryKeys,
+      rendererKeys,
+      geometryKeys,
       "provider order decides which coins survive the three-coin cap"
     );
   });
 
   it("gives every provider the same brand label on both sides", () => {
-    const rendererLabels = [...rendererSource.matchAll(/key:\s*"(\w+Quota)",\s*label:\s*"([^"]+)"/g)]
-      .map((m) => [m[1], m[2]]);
+    const rendererLabels = [
+      ...rendererSource.matchAll(/key:\s*"(\w+Quota)",\s*label:\s*"([^"]+)"/g),
+    ].map((m) => [m[1], m[2]]);
     assert.ok(rendererLabels.length >= 4, `expected renderer labels, got ${rendererLabels.length}`);
     const listed = ringGeom.listQuotaRingProviders(everyProvider, []);
     for (const [key, label] of rendererLabels) {
@@ -363,26 +408,49 @@ describe("quota ring — geometry/renderer mirror", () => {
   });
 });
 
-
 describe("quota ring — selected providers without data", () => {
   it("lists selected providers without coins so they can be deselected", () => {
-    const snapshot = { accountQuota: [{
-      claudeQuota: { group: { claudeFiveHour: bucket(20) } },
-      kimiQuota: { group: { kimiWeekly: bucket(30) } },
-    }] };
+    const snapshot = {
+      accountQuota: [
+        {
+          claudeQuota: { group: { claudeFiveHour: bucket(20) } },
+          kimiQuota: { group: { kimiWeekly: bucket(30) } },
+        },
+      ],
+    };
     const selected = ["antigravityQuota", "claudeQuota", "codexQuota"];
     const list = ringGeom.listQuotaRingProviders(snapshot, [], selected);
-    assert.deepStrictEqual(list.map(provider => provider.key),
-      ["antigravityQuota", "claudeQuota", "codexQuota", "kimiQuota"]);
-    assert.deepStrictEqual(list.map(provider => provider.selected), [true, true, true, false]);
-    assert.deepStrictEqual(list.map(provider => provider.coinCount), [0, 1, 0, 1]);
-    assert.deepStrictEqual(list.map(provider => provider.shown), [false, true, false, false]);
+    assert.deepStrictEqual(
+      list.map((provider) => provider.key),
+      ["antigravityQuota", "claudeQuota", "codexQuota", "kimiQuota"]
+    );
+    assert.deepStrictEqual(
+      list.map((provider) => provider.selected),
+      [true, true, true, false]
+    );
+    assert.deepStrictEqual(
+      list.map((provider) => provider.coinCount),
+      [0, 1, 0, 1]
+    );
+    assert.deepStrictEqual(
+      list.map((provider) => provider.shown),
+      [false, true, false, false]
+    );
     assert.strictEqual(countQuotaCoins(snapshot, true, [], selected), 1);
   });
 
   it("keeps unknown selected keys available for removal without drawing them", () => {
-    const list = ringGeom.listQuotaRingProviders({ accountQuota: [] }, [], ["futureQuota", "kimiQuota"]);
-    assert.deepStrictEqual(list.map(provider => provider.key), ["kimiQuota", "futureQuota"]);
-    assert.ok(list.every(provider => provider.selected && provider.coinCount === 0 && !provider.shown));
+    const list = ringGeom.listQuotaRingProviders(
+      { accountQuota: [] },
+      [],
+      ["futureQuota", "kimiQuota"]
+    );
+    assert.deepStrictEqual(
+      list.map((provider) => provider.key),
+      ["kimiQuota", "futureQuota"]
+    );
+    assert.ok(
+      list.every((provider) => provider.selected && provider.coinCount === 0 && !provider.shown)
+    );
   });
 });

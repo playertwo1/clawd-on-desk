@@ -82,12 +82,7 @@ const TOOL_EVENTS = new Set(["PreToolUse", "PostToolUse", "PostToolUseFailure"])
 // turn (and drops them when no such turn exists). Session-scoped presentation/
 // settle events (SessionStart, SessionEnd, Notification, PreCompact,
 // PostCompact, PermissionDenied) may also omit it.
-const TURN_SCOPED_EVENTS = new Set([
-  "UserPromptSubmit",
-  "Stop",
-  "StopFailure",
-  "StopCancelled",
-]);
+const TURN_SCOPED_EVENTS = new Set(["UserPromptSubmit", "Stop", "StopFailure", "StopCancelled"]);
 
 function pickString(...values) {
   for (const value of values) {
@@ -140,6 +135,7 @@ function isValidSessionId(value) {
   if (typeof value !== "string") return false;
   const trimmed = value.trim();
   if (!trimmed || trimmed.length > MAX_SESSION_ID_LENGTH) return false;
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   return !/[\u0000-\u001f\u007f\r\n]/.test(trimmed);
 }
 
@@ -172,13 +168,16 @@ function normalizePromptId(value) {
   const trimmed = value.trim();
   if (!trimmed) return "";
   if (trimmed.length > MAX_PROMPT_ID_LENGTH) return "";
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control character matching
   if (/[\u0000-\u001f\u007f]/.test(trimmed)) return "";
   return trimmed;
 }
 
 function notificationIsIdlePrompt(payload) {
   if (!payload || typeof payload !== "object") return false;
-  return pickString(payload.notificationType, payload.notification_type).toLowerCase() === "idle_prompt";
+  return (
+    pickString(payload.notificationType, payload.notification_type).toLowerCase() === "idle_prompt"
+  );
 }
 
 function compactSource(payload) {
@@ -277,31 +276,31 @@ function readStdinJson(timeoutMs) {
   return new Promise((resolve) => {
     let settled = false;
     let data = "";
-    const finish = (value) => {
+    const finishStdin = (value) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       resolve(value);
     };
-    const timer = setTimeout(() => finish(null), timeoutMs);
+    const timer = setTimeout(() => finishStdin(null), timeoutMs);
     try {
       process.stdin.setEncoding("utf8");
       process.stdin.on("data", (chunk) => {
         data += chunk;
-        if (data.length > 4 * 1024 * 1024) finish(null);
+        if (data.length > 4 * 1024 * 1024) finishStdin(null);
       });
-      process.stdin.on("error", () => finish(null));
+      process.stdin.on("error", () => finishStdin(null));
       process.stdin.on("end", () => {
-        if (!data.trim()) return finish(null);
+        if (!data.trim()) return finishStdin(null);
         try {
-          finish(JSON.parse(data));
+          finishStdin(JSON.parse(data));
         } catch {
-          finish(null);
+          finishStdin(null);
         }
       });
       process.stdin.resume();
     } catch {
-      finish(null);
+      finishStdin(null);
     }
   });
 }
@@ -341,9 +340,13 @@ function run() {
         finish();
         return;
       }
-      postStateToRunningServer(JSON.stringify(decision.body), { timeoutMs: POST_TIMEOUT_MS }, () => {
-        finish();
-      });
+      postStateToRunningServer(
+        JSON.stringify(decision.body),
+        { timeoutMs: POST_TIMEOUT_MS },
+        () => {
+          finish();
+        }
+      );
     })
     .catch(() => finish());
 }

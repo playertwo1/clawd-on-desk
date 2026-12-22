@@ -83,7 +83,11 @@ describe("WorkBuddy hook installer", () => {
     fs.mkdirSync(legacy.parentDir, { recursive: true });
 
     assert.strictEqual(resolveWorkBuddySettingsPath({ homeDir }), current.settingsPath);
-    const result = registerWorkBuddyHooks({ homeDir, silent: true, nodeBin: "/usr/local/bin/node" });
+    const result = registerWorkBuddyHooks({
+      homeDir,
+      silent: true,
+      nodeBin: "/usr/local/bin/node",
+    });
     assert.strictEqual(result.added, 0);
     assert.strictEqual(fs.existsSync(legacy.settingsPath), false);
     assert.strictEqual(fs.existsSync(current.settingsPath), false);
@@ -95,17 +99,23 @@ describe("WorkBuddy hook installer", () => {
     writeSettings(current.settingsPath, { theme: "dark" });
     writeSettings(legacy.settingsPath, {
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [
-            { type: "command", command: '"/old/node" "/tmp/checkout/hooks/workbuddy-hook.js"' },
-            { type: "command", command: "echo keep" },
-          ],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "command", command: '"/old/node" "/tmp/checkout/hooks/workbuddy-hook.js"' },
+              { type: "command", command: "echo keep" },
+            ],
+          },
+        ],
       },
     });
 
-    const result = registerWorkBuddyHooks({ homeDir, silent: true, nodeBin: "/usr/local/bin/node" });
+    const result = registerWorkBuddyHooks({
+      homeDir,
+      silent: true,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.settingsPath, current.settingsPath);
     assert.strictEqual(result.added, WORKBUDDY_HOOK_EVENTS.length);
@@ -114,10 +124,12 @@ describe("WorkBuddy hook installer", () => {
     const active = readJson(current.settingsPath);
     assert.strictEqual(active.theme, "dark");
     assert.ok(active.hooks.SessionStart[0].hooks[0].command.includes(MARKER));
-    assert.deepStrictEqual(readJson(legacy.settingsPath).hooks.Stop, [{
-      matcher: "",
-      hooks: [{ type: "command", command: "echo keep" }],
-    }]);
+    assert.deepStrictEqual(readJson(legacy.settingsPath).hooks.Stop, [
+      {
+        matcher: "",
+        hooks: [{ type: "command", command: "echo keep" }],
+      },
+    ]);
   });
 
   it("keeps a successful current install when the inactive legacy config is invalid JSON", () => {
@@ -127,7 +139,11 @@ describe("WorkBuddy hook installer", () => {
     fs.mkdirSync(legacy.parentDir, { recursive: true });
     fs.writeFileSync(legacy.settingsPath, "{ invalid legacy json", "utf8");
 
-    const result = registerWorkBuddyHooks({ homeDir, silent: true, nodeBin: "/usr/local/bin/node" });
+    const result = registerWorkBuddyHooks({
+      homeDir,
+      silent: true,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.settingsPath, current.settingsPath);
     assert.strictEqual(result.added, WORKBUDDY_HOOK_EVENTS.length);
@@ -169,16 +185,24 @@ describe("WorkBuddy hook installer", () => {
     };
 
     try {
-      const result = registerWorkBuddyHooks({ homeDir, silent: true, nodeBin: "/usr/local/bin/node" });
+      const result = registerWorkBuddyHooks({
+        homeDir,
+        silent: true,
+        nodeBin: "/usr/local/bin/node",
+      });
       assert.strictEqual(result.added, WORKBUDDY_HOOK_EVENTS.length);
-      assert.deepStrictEqual(result.migrationFailedPaths, [{
-        settingsPath: legacy.settingsPath,
-        code: "EACCES",
-        message: "Failed to read settings.json: permission denied",
-      }]);
+      assert.deepStrictEqual(result.migrationFailedPaths, [
+        {
+          settingsPath: legacy.settingsPath,
+          code: "EACCES",
+          message: "Failed to read settings.json: permission denied",
+        },
+      ]);
       assert.strictEqual(result.warnings.length, 1);
       assert.match(result.warnings[0], /Could not clean inactive WorkBuddy config/);
-      assert.ok(readJson(current.settingsPath).hooks.SessionStart[0].hooks[0].command.includes(MARKER));
+      assert.ok(
+        readJson(current.settingsPath).hooks.SessionStart[0].hooks[0].command.includes(MARKER)
+      );
     } finally {
       fs.readFileSync = realReadFileSync;
     }
@@ -192,18 +216,31 @@ describe("WorkBuddy hook installer", () => {
       hooks: [{ type: "command", command: '"/node" "/clawd/workbuddy-hook.js"' }],
     };
     writeSettings(current.settingsPath, {
-      hooks: { Stop: [managedEntry, { matcher: "", hooks: [{ type: "command", command: "echo current" }] }] },
+      hooks: {
+        Stop: [
+          managedEntry,
+          { matcher: "", hooks: [{ type: "command", command: "echo current" }] },
+        ],
+      },
     });
     writeSettings(legacy.settingsPath, {
-      hooks: { Stop: [managedEntry, { matcher: "", hooks: [{ type: "command", command: "echo legacy" }] }] },
+      hooks: {
+        Stop: [managedEntry, { matcher: "", hooks: [{ type: "command", command: "echo legacy" }] }],
+      },
     });
 
     const result = unregisterWorkBuddyHooks({ homeDir, silent: true });
 
     assert.strictEqual(result.removed, 2);
     assert.strictEqual(result.changed, true);
-    assert.deepStrictEqual(readJson(current.settingsPath).hooks.Stop[0].hooks[0].command, "echo current");
-    assert.deepStrictEqual(readJson(legacy.settingsPath).hooks.Stop[0].hooks[0].command, "echo legacy");
+    assert.deepStrictEqual(
+      readJson(current.settingsPath).hooks.Stop[0].hooks[0].command,
+      "echo current"
+    );
+    assert.deepStrictEqual(
+      readJson(legacy.settingsPath).hooks.Stop[0].hooks[0].command,
+      "echo legacy"
+    );
   });
 
   it("registers command events only — no PermissionRequest HTTP hook (state + Notification only, #618)", () => {
@@ -245,7 +282,11 @@ describe("WorkBuddy hook installer", () => {
     registerWorkBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
     const contentBefore = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerWorkBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerWorkBuddyHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -255,10 +296,12 @@ describe("WorkBuddy hook installer", () => {
   it("updates stale hook paths in nested format", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/old/node" "/old/path/workbuddy-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [{ type: "command", command: '"/old/node" "/old/path/workbuddy-hook.js"' }],
+          },
+        ],
       },
     });
 
@@ -298,17 +341,27 @@ describe("WorkBuddy hook installer", () => {
   it("preserves existing node path from nested format when detection fails", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [{ type: "command", command: '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/workbuddy-hook.js"' }],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              {
+                type: "command",
+                command:
+                  '"/home/user/.nvm/versions/node/v20/bin/node" "/some/path/workbuddy-hook.js"',
+              },
+            ],
+          },
+        ],
       },
     });
 
     registerWorkBuddyHooks({ silent: true, settingsPath, nodeBin: null });
 
     const settings = readJson(settingsPath);
-    assert.ok(settings.hooks.Stop[0].hooks[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node"));
+    assert.ok(
+      settings.hooks.Stop[0].hooks[0].command.includes("/home/user/.nvm/versions/node/v20/bin/node")
+    );
   });
 
   it("preserves existing node path from flat format when detection fails", () => {
@@ -331,10 +384,12 @@ describe("WorkBuddy hook installer", () => {
     const stale = "http://127.0.0.1:23337/permission";
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [{ type: "http", url: stale, timeout: 600 }],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [{ type: "http", url: stale, timeout: 600 }],
+          },
+        ],
       },
     });
 
@@ -371,14 +426,18 @@ describe("WorkBuddy hook installer", () => {
     assert.strictEqual(result.added, 8);
     const settings = readJson(settingsPath);
     assert.deepStrictEqual(settings.hooks.PermissionRequest[0].hooks, [foreign]);
-    const managed = settings.hooks.PermissionRequest
-      .flatMap((entry) => entry.hooks || [])
-      .filter((hook) => __test.isManagedPermissionUrl(hook.url));
+    const managed = settings.hooks.PermissionRequest.flatMap((entry) => entry.hooks || []).filter(
+      (hook) => __test.isManagedPermissionUrl(hook.url)
+    );
     assert.strictEqual(managed.length, 0);
 
     // Second run must not churn: nothing to add, foreign still intact.
     const contentBefore = fs.readFileSync(settingsPath, "utf8");
-    const again = registerWorkBuddyHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const again = registerWorkBuddyHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
     assert.strictEqual(again.added, 0);
     assert.strictEqual(again.updated, 0);
     assert.strictEqual(fs.readFileSync(settingsPath, "utf8"), contentBefore);
@@ -397,31 +456,35 @@ describe("WorkBuddy hook installer", () => {
 
     const settings = readJson(settingsPath);
     // The managed URL is gone; the foreign one survives.
-    const urls = settings.hooks.PermissionRequest
-      .flatMap((entry) => entry.hooks || [])
-      .map((hook) => hook.url);
+    const urls = settings.hooks.PermissionRequest.flatMap((entry) => entry.hooks || []).map(
+      (hook) => hook.url
+    );
     assert.deepStrictEqual(urls, ["http://localhost:23333/permission"]);
   });
 
   it("unregister removes only managed command hooks and managed PermissionRequest URLs", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          matcher: "",
-          hooks: [
-            { type: "command", command: '"/node" "/clawd/workbuddy-hook.js"' },
-            { type: "command", command: "echo keep" },
-          ],
-        }],
-        PermissionRequest: [{
-          matcher: "",
-          hooks: [
-            { type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 },
-            { type: "http", url: "http://127.0.0.1:9999/permission", timeout: 600 },
-            { type: "http", url: "http://127.0.0.1:23333/permission?user=1", timeout: 600 },
-            { type: "http", url: "http://localhost:23333/permission", timeout: 600 },
-          ],
-        }],
+        Stop: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "command", command: '"/node" "/clawd/workbuddy-hook.js"' },
+              { type: "command", command: "echo keep" },
+            ],
+          },
+        ],
+        PermissionRequest: [
+          {
+            matcher: "",
+            hooks: [
+              { type: "http", url: "http://127.0.0.1:23333/permission", timeout: 600 },
+              { type: "http", url: "http://127.0.0.1:9999/permission", timeout: 600 },
+              { type: "http", url: "http://127.0.0.1:23333/permission?user=1", timeout: 600 },
+              { type: "http", url: "http://localhost:23333/permission", timeout: 600 },
+            ],
+          },
+        ],
       },
     });
 
@@ -430,15 +493,20 @@ describe("WorkBuddy hook installer", () => {
     assert.strictEqual(result.removed, 2);
     assert.strictEqual(result.changed, true);
     const settings = readJson(settingsPath);
-    assert.deepStrictEqual(settings.hooks.Stop, [{
-      matcher: "",
-      hooks: [{ type: "command", command: "echo keep" }],
-    }]);
-    assert.deepStrictEqual(settings.hooks.PermissionRequest[0].hooks.map((hook) => hook.url), [
-      "http://127.0.0.1:9999/permission",
-      "http://127.0.0.1:23333/permission?user=1",
-      "http://localhost:23333/permission",
+    assert.deepStrictEqual(settings.hooks.Stop, [
+      {
+        matcher: "",
+        hooks: [{ type: "command", command: "echo keep" }],
+      },
     ]);
+    assert.deepStrictEqual(
+      settings.hooks.PermissionRequest[0].hooks.map((hook) => hook.url),
+      [
+        "http://127.0.0.1:9999/permission",
+        "http://127.0.0.1:23333/permission?user=1",
+        "http://localhost:23333/permission",
+      ]
+    );
     assert.strictEqual(listCleanupBackups(settingsPath).length, 1);
   });
 
@@ -446,7 +514,10 @@ describe("WorkBuddy hook installer", () => {
     assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23333/permission"), true);
     assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23337/permission"), true);
     assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23338/permission"), false);
-    assert.strictEqual(__test.isManagedPermissionUrl("http://127.0.0.1:23333/permission?x=1"), false);
+    assert.strictEqual(
+      __test.isManagedPermissionUrl("http://127.0.0.1:23333/permission?x=1"),
+      false
+    );
     assert.strictEqual(__test.isManagedPermissionUrl("http://localhost:23333/permission"), false);
   });
 });

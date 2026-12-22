@@ -37,10 +37,12 @@ function isCodexRemoteFallbackSuppressed(ctx) {
   if (!ctx || typeof ctx !== "object") return true;
   if (ctx.doNotDisturb === true) return true;
   if (typeof ctx.isAgentEnabled === "function" && !ctx.isAgentEnabled("codex")) return true;
-  if (typeof ctx.isAgentPermissionsEnabled === "function"
-    && !ctx.isAgentPermissionsEnabled("codex")) return true;
-  return !bubblePolicyEnabled(ctx, "notification")
-    || !bubblePolicyEnabled(ctx, "permission");
+  if (
+    typeof ctx.isAgentPermissionsEnabled === "function" &&
+    !ctx.isAgentPermissionsEnabled("codex")
+  )
+    return true;
+  return !bubblePolicyEnabled(ctx, "notification") || !bubblePolicyEnabled(ctx, "permission");
 }
 
 function normalizeRequest(payload) {
@@ -80,9 +82,8 @@ function displayPayload(item) {
 function createCodexRemoteFallbackNotice(options = {}) {
   const setTimer = options.setTimeout || setTimeout;
   const clearTimer = options.clearTimeout || clearTimeout;
-  const delayMs = Number.isFinite(options.delayMs) && options.delayMs >= 0
-    ? options.delayMs
-    : DEFAULT_DELAY_MS;
+  const delayMs =
+    Number.isFinite(options.delayMs) && options.delayMs >= 0 ? options.delayMs : DEFAULT_DELAY_MS;
   const isSuppressed = options.isSuppressed || (() => false);
   const show = options.show || (() => null);
   const refresh = options.refresh || (() => true);
@@ -260,11 +261,12 @@ function createCodexRemoteFallbackNotice(options = {}) {
     const toolName = normalizeText(payload.toolName);
     const fingerprint = normalizeText(payload.toolInputFingerprint);
     if (!toolName || !fingerprint) return null;
-    const candidates = state.items.filter((item) => (
-      item.toolName === toolName
-      && item.toolInputFingerprint === fingerprint
-      && (!toolUseId || !item.toolUseId)
-    ));
+    const candidates = state.items.filter(
+      (item) =>
+        item.toolName === toolName &&
+        item.toolInputFingerprint === fingerprint &&
+        (!toolUseId || !item.toolUseId)
+    );
     return candidates.length === 1 ? candidates[0] : null;
   }
 

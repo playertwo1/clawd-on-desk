@@ -11,14 +11,24 @@ function loadPermissionWithElectron(fakeElectron = null) {
   const originalLoad = Module._load;
   Module._load = function patchedLoad(request, parent, isMain) {
     if (request === "electron") {
-      return fakeElectron || {
-        BrowserWindow: Object.assign(class {}, { fromWebContents() { return null; } }),
-        globalShortcut: {
-          register() { return true; },
-          unregister() {},
-          isRegistered() { return false; },
-        },
-      };
+      return (
+        fakeElectron || {
+          BrowserWindow: Object.assign(class {}, {
+            fromWebContents() {
+              return null;
+            },
+          }),
+          globalShortcut: {
+            register() {
+              return true;
+            },
+            unregister() {},
+            isRegistered() {
+              return false;
+            },
+          },
+        }
+      );
     }
     return originalLoad.apply(this, arguments);
   };
@@ -33,12 +43,18 @@ function createDecisionHarness() {
   const focusCalls = [];
   const fakeElectron = {
     BrowserWindow: Object.assign(class {}, {
-      fromWebContents(sender) { return sender && sender.__window ? sender.__window : null; },
+      fromWebContents(sender) {
+        return sender && sender.__window ? sender.__window : null;
+      },
     }),
     globalShortcut: {
-      register() { return true; },
+      register() {
+        return true;
+      },
       unregister() {},
-      isRegistered() { return false; },
+      isRegistered() {
+        return false;
+      },
     },
   };
   const api = loadPermissionWithElectron(fakeElectron)({
@@ -100,8 +116,12 @@ function createFakeBubble() {
         if (event === "permission-hide") bubble.hidden = true;
       },
     },
-    isDestroyed() { return this.destroyed; },
-    destroy() { this.destroyed = true; },
+    isDestroyed() {
+      return this.destroyed;
+    },
+    destroy() {
+      this.destroyed = true;
+    },
   };
   return bubble;
 }
@@ -109,7 +129,6 @@ function createFakeBubble() {
 function makeZcodeEntry(overrides = {}) {
   const res = createFakeRes();
   return {
-    res,
     abortHandler: () => {},
     suggestions: [],
     sessionId: "zcode:s1",
@@ -123,7 +142,12 @@ function makeZcodeEntry(overrides = {}) {
     interaction: {
       intent: "tool-approval",
       automationEligibility: { autoTools: false, unattended: false },
-      capabilities: { allowDeny: true, answerQuestions: false, planFeedback: false, nativeFallback: true },
+      capabilities: {
+        allowDeny: true,
+        answerQuestions: false,
+        planFeedback: false,
+        nativeFallback: true,
+      },
     },
     ...overrides,
     res,
@@ -152,7 +176,12 @@ function makeZcodeQuestionEntry(overrides = {}) {
     interaction: {
       intent: "human-question",
       automationEligibility: { autoTools: false, unattended: false },
-      capabilities: { allowDeny: false, answerQuestions: true, planFeedback: false, nativeFallback: true },
+      capabilities: {
+        allowDeny: false,
+        answerQuestions: true,
+        planFeedback: false,
+        nativeFallback: true,
+      },
     },
     ...overrides,
   });
@@ -183,7 +212,15 @@ describe("ZCode question decision contract (#1264 review)", () => {
       // shape guard rejects it — the bare allow would run the question with
       // no answers.
       elicitationWireInput: {
-        questions: [{ question: "Big?", options: [{ label: "A", description: "a" }, { label: "B", description: "b" }] }],
+        questions: [
+          {
+            question: "Big?",
+            options: [
+              { label: "A", description: "a" },
+              { label: "B", description: "b" },
+            ],
+          },
+        ],
         blob: "x".repeat(70000),
       },
       resolvedUpdatedInput: {

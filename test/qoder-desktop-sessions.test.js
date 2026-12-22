@@ -15,24 +15,33 @@ const {
 const { CODEX_LOCAL_WORKING_STALE_FLOOR_MS: CHILD_TTL_MS } = require("../src/state-stale-cleanup");
 
 let DatabaseSync;
-try { ({ DatabaseSync } = require("node:sqlite")); } catch {}
+try {
+  ({ DatabaseSync } = require("node:sqlite"));
+} catch {}
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
 async function fixture(run) {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-qoder-desktop-"));
-  try { await run(home); }
-  finally { fs.rmSync(home, { recursive: true, force: true }); }
+  try {
+    await run(home);
+  } finally {
+    fs.rmSync(home, { recursive: true, force: true });
+  }
 }
 
 function createDatabase(dir, rows) {
   fs.mkdirSync(dir, { recursive: true });
   const db = new DatabaseSync(path.join(dir, "main.sqlite"));
-  db.exec("CREATE TABLE chat_sessions ("
-    + "session_id TEXT PRIMARY KEY, title TEXT, extra_json TEXT, session_kind TEXT, "
-    + "owner_session_id TEXT, archived INTEGER, deleted_at INTEGER, updated_at INTEGER)");
-  const insert = db.prepare("INSERT INTO chat_sessions "
-    + "(session_id, title, extra_json, session_kind, owner_session_id, archived, deleted_at, updated_at) "
-    + "VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  db.exec(
+    "CREATE TABLE chat_sessions (" +
+      "session_id TEXT PRIMARY KEY, title TEXT, extra_json TEXT, session_kind TEXT, " +
+      "owner_session_id TEXT, archived INTEGER, deleted_at INTEGER, updated_at INTEGER)"
+  );
+  const insert = db.prepare(
+    "INSERT INTO chat_sessions " +
+      "(session_id, title, extra_json, session_kind, owner_session_id, archived, deleted_at, updated_at) " +
+      "VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  );
   for (const row of rows) {
     insert.run(
       row.session_id,
@@ -42,14 +51,21 @@ function createDatabase(dir, rows) {
       row.owner_session_id ?? null,
       row.archived ?? 0,
       row.deleted_at ?? null,
-      row.updated_at ?? 0,
+      row.updated_at ?? 0
     );
   }
   db.close();
 }
 
 function meta(overrides = {}) {
-  return { title: "DB title", delegated: false, archived: false, deleted: false, home: "C:/qoder", ...overrides };
+  return {
+    title: "DB title",
+    delegated: false,
+    archived: false,
+    deleted: false,
+    home: "C:/qoder",
+    ...overrides,
+  };
 }
 
 // Deterministic tracker harness: stable live-session objects, recording seams,
@@ -76,17 +92,29 @@ function createHarness(options = {}) {
     },
   });
   return {
-    tracker, live, updates, retired, reads,
+    tracker,
+    live,
+    updates,
+    retired,
+    reads,
     readMeta: (raw) => tracker.readEventMeta(raw, "PreToolUse", true).reading.meta,
-    addLive(sessionId) { const session = { sessionId }; live.set(sessionId, session); return session; },
-    advance(ms) { clock += ms; },
+    addLive(sessionId) {
+      const session = { sessionId };
+      live.set(sessionId, session);
+      return session;
+    },
+    advance(ms) {
+      clock += ms;
+    },
   };
 }
 
 describe("qoderDesktopDataDirs", () => {
   it("resolves both Qoder Desktop app dirs per platform", () => {
     const win = qoderDesktopDataDirs({
-      platform: "win32", homeDir: "C:/Users/pet", env: { APPDATA: "C:/Users/pet/AppData/Roaming" },
+      platform: "win32",
+      homeDir: "C:/Users/pet",
+      env: { APPDATA: "C:/Users/pet/AppData/Roaming" },
     });
     assert.deepEqual(win, [
       path.join("C:/Users/pet/AppData/Roaming", "com.qoder.app.stable"),
@@ -106,7 +134,9 @@ describe("qoderDesktopDataDirs", () => {
 });
 
 describe("readQoderDesktopSession", () => {
-  it("reads and normalizes the stored title and reports the owning home", { skip: !DatabaseSync }, async () => {
+  it("reads and normalizes the stored title and reports the owning home", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [
@@ -128,11 +158,16 @@ describe("readQoderDesktopSession", () => {
       assert.equal(blank.delegated, false);
       assert.equal(readQoderDesktopSession({ rawSessionId: "s-null" }, options).title, null);
       // The raw id is trimmed before the lookup.
-      assert.equal(readQoderDesktopSession({ rawSessionId: "  s-plain  " }, options).title, "Fix auth");
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "  s-plain  " }, options).title,
+        "Fix auth"
+      );
     });
   });
 
-  it("projects titles over the SQL byte limit to null while keeping the boundary", { skip: !DatabaseSync }, async () => {
+  it("projects titles over the SQL byte limit to null while keeping the boundary", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       // "修" is 3 UTF-8 bytes: exercise bytes, not JavaScript characters.
@@ -160,37 +195,62 @@ describe("readQoderDesktopSession", () => {
     });
   });
 
-  it("flags extra_json delegationParent sessions as delegated", { skip: !DatabaseSync }, async () => {
+  it("flags extra_json delegationParent sessions as delegated", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [
-        { session_id: "s-child", title: "Child task", extra_json: JSON.stringify({ delegationParent: { sessionId: "s-parent" } }) },
-        { session_id: "s-empty-parent", title: "No parent id", extra_json: JSON.stringify({ delegationParent: {} }) },
+        {
+          session_id: "s-child",
+          title: "Child task",
+          extra_json: JSON.stringify({ delegationParent: { sessionId: "s-parent" } }),
+        },
+        {
+          session_id: "s-empty-parent",
+          title: "No parent id",
+          extra_json: JSON.stringify({ delegationParent: {} }),
+        },
       ]);
       const options = { dataDirs: [dir] };
       const child = readQoderDesktopSession({ rawSessionId: "s-child" }, options);
       assert.equal(child.delegated, true);
       assert.equal(child.title, "Child task");
-      assert.equal(readQoderDesktopSession({ rawSessionId: "s-empty-parent" }, options).delegated, false);
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "s-empty-parent" }, options).delegated,
+        false
+      );
     });
   });
 
-  it("only the explicit delegationParent marker suppresses; side chats stay visible", { skip: !DatabaseSync }, async () => {
+  it("only the explicit delegationParent marker suppresses; side chats stay visible", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [
         { session_id: "s-owner", title: "Owned", owner_session_id: "s-parent" },
         { session_id: "s-side", title: "Side chat", session_kind: "sideChat" },
         { session_id: "s-auto", title: "Automation", session_kind: "automationExecution" },
-        { session_id: "s-delegated", title: "Delegated", extra_json: JSON.stringify({ delegationParent: { sessionId: "s-parent" } }) },
+        {
+          session_id: "s-delegated",
+          title: "Delegated",
+          extra_json: JSON.stringify({ delegationParent: { sessionId: "s-parent" } }),
+        },
         { session_id: "s-standard", title: "Standard", session_kind: "standard", extra_json: "{}" },
       ]);
       const options = { dataDirs: [dir] };
       assert.equal(readQoderDesktopSession({ rawSessionId: "s-owner" }, options).delegated, false);
       assert.equal(readQoderDesktopSession({ rawSessionId: "s-side" }, options).delegated, false);
       assert.equal(readQoderDesktopSession({ rawSessionId: "s-auto" }, options).delegated, false);
-      assert.equal(readQoderDesktopSession({ rawSessionId: "s-delegated" }, options).delegated, true);
-      assert.equal(readQoderDesktopSession({ rawSessionId: "s-standard" }, options).delegated, false);
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "s-delegated" }, options).delegated,
+        true
+      );
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "s-standard" }, options).delegated,
+        false
+      );
     });
   });
 
@@ -228,7 +288,9 @@ describe("readQoderDesktopSession", () => {
     });
   });
 
-  it("tolerates malformed or absent extra_json without delegating", { skip: !DatabaseSync }, async () => {
+  it("tolerates malformed or absent extra_json without delegating", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [
@@ -239,11 +301,16 @@ describe("readQoderDesktopSession", () => {
       const broken = readQoderDesktopSession({ rawSessionId: "s-broken" }, options);
       assert.equal(broken.delegated, false);
       assert.equal(broken.title, "Broken extra");
-      assert.equal(readQoderDesktopSession({ rawSessionId: "s-no-extra" }, options).delegated, false);
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "s-no-extra" }, options).delegated,
+        false
+      );
     });
   });
 
-  it("returns null for missing rows, missing or schemaless databases, and empty ids", { skip: !DatabaseSync }, async () => {
+  it("returns null for missing rows, missing or schemaless databases, and empty ids", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [{ session_id: "s-known", title: "Known" }]);
@@ -256,31 +323,42 @@ describe("readQoderDesktopSession", () => {
       assert.equal(readQoderDesktopSession({ rawSessionId: "s-known" }, { dataDirs: [] }), null);
       // An absent Qoder home is never created by a read.
       const absent = path.join(home, "absent");
-      assert.equal(readQoderDesktopSession({ rawSessionId: "s-known" }, { dataDirs: [absent] }), null);
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "s-known" }, { dataDirs: [absent] }),
+        null
+      );
       assert.equal(fs.existsSync(path.join(absent, "main.sqlite")), false);
       // A database without the chat_sessions table stays "unknown", not false.
       const schemaless = path.join(home, "schemaless");
       fs.mkdirSync(schemaless, { recursive: true });
       const db = new DatabaseSync(path.join(schemaless, "main.sqlite"));
       db.close();
-      assert.equal(readQoderDesktopSession({ rawSessionId: "s-known" }, { dataDirs: [schemaless] }), null);
+      assert.equal(
+        readQoderDesktopSession({ rawSessionId: "s-known" }, { dataDirs: [schemaless] }),
+        null
+      );
     });
   });
 
-  it("falls through to the next data dir and honors the openDatabase seam", { skip: !DatabaseSync }, async () => {
+  it("falls through to the next data dir and honors the openDatabase seam", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const empty = path.join(home, "com.qoder.app.stable");
       const dir = path.join(home, "com.qodercn.app.stable");
       fs.mkdirSync(empty, { recursive: true });
       createDatabase(dir, [{ session_id: "s-cn", title: "CN title" }]);
       const opened = [];
-      const result = readQoderDesktopSession({ rawSessionId: "s-cn" }, {
-        dataDirs: [empty, dir],
-        openDatabase: (filePath) => {
-          opened.push(filePath);
-          return new DatabaseSync(filePath, { readOnly: true });
-        },
-      });
+      const result = readQoderDesktopSession(
+        { rawSessionId: "s-cn" },
+        {
+          dataDirs: [empty, dir],
+          openDatabase: (filePath) => {
+            opened.push(filePath);
+            return new DatabaseSync(filePath, { readOnly: true });
+          },
+        }
+      );
       assert.equal(result.title, "CN title");
       assert.equal(result.home, dir);
       assert.deepEqual(opened, [path.join(dir, "main.sqlite")]);
@@ -293,11 +371,19 @@ describe("createQoderDesktopTitleTracker", () => {
     const jsonlCalls = [];
     const harness = createHarness({
       readSession: () => meta({ title: "Desktop title" }),
-      jsonl: { resolve: async (request) => { jsonlCalls.push(request); return "JSONL title"; } },
+      jsonl: {
+        resolve: async (request) => {
+          jsonlCalls.push(request);
+          return "JSONL title";
+        },
+      },
     });
     harness.addLive("s1");
     harness.tracker.track({
-      sessionId: "s1", rawSessionId: "raw-1", cwd: "C:/repo", transcriptPath: "C:/repo/session.jsonl",
+      sessionId: "s1",
+      rawSessionId: "raw-1",
+      cwd: "C:/repo",
+      transcriptPath: "C:/repo/session.jsonl",
     });
     await nextTurn();
     assert.deepEqual(harness.updates, [{ sessionId: "s1", title: "Desktop title" }]);
@@ -314,7 +400,9 @@ describe("createQoderDesktopTitleTracker", () => {
       "raw-archived": meta({ archived: true }),
       "raw-deleted": meta({ deleted: true, title: null }),
     };
-    const harness = createHarness({ readSession: ({ rawSessionId }) => metas[rawSessionId] || null });
+    const harness = createHarness({
+      readSession: ({ rawSessionId }) => metas[rawSessionId] || null,
+    });
     ["raw-delegated", "raw-archived", "raw-deleted"].forEach((rawSessionId, index) => {
       const sessionId = `s${index}`;
       harness.addLive(sessionId);
@@ -322,7 +410,10 @@ describe("createQoderDesktopTitleTracker", () => {
     });
     await nextTurn();
     assert.equal(harness.updates.length, 0);
-    assert.deepEqual(harness.retired.map((entry) => entry.sessionId), ["s0", "s1", "s2"]);
+    assert.deepEqual(
+      harness.retired.map((entry) => entry.sessionId),
+      ["s0", "s1", "s2"]
+    );
     assert.equal(harness.retired[0].rawSessionId, "raw-delegated");
     assert.equal(harness.retired[0].meta.delegated, true);
     assert.equal(harness.retired[1].meta.archived, true);
@@ -334,14 +425,28 @@ describe("createQoderDesktopTitleTracker", () => {
   it("falls back to jsonl Stop resolution when the database has no title", async () => {
     const jsonlCalls = [];
     const harness = createHarness({
-      readSession: ({ rawSessionId }) => (rawSessionId === "raw-null-title" ? meta({ title: null }) : null),
-      jsonl: { resolve: async (request) => { jsonlCalls.push(request); return "JSONL title"; } },
+      readSession: ({ rawSessionId }) =>
+        rawSessionId === "raw-null-title" ? meta({ title: null }) : null,
+      jsonl: {
+        resolve: async (request) => {
+          jsonlCalls.push(request);
+          return "JSONL title";
+        },
+      },
     });
     harness.addLive("s1");
     harness.addLive("s2");
     harness.addLive("s3");
-    harness.tracker.track({ sessionId: "s1", rawSessionId: "raw-unknown", transcriptPath: "C:/t/one.jsonl" });
-    harness.tracker.track({ sessionId: "s2", rawSessionId: "raw-null-title", transcriptPath: "C:/t/two.jsonl" });
+    harness.tracker.track({
+      sessionId: "s1",
+      rawSessionId: "raw-unknown",
+      transcriptPath: "C:/t/one.jsonl",
+    });
+    harness.tracker.track({
+      sessionId: "s2",
+      rawSessionId: "raw-null-title",
+      transcriptPath: "C:/t/two.jsonl",
+    });
     harness.tracker.track({ sessionId: "s3", rawSessionId: "raw-unknown" });
     await nextTurn();
     assert.deepEqual(harness.updates, [
@@ -365,7 +470,9 @@ describe("createQoderDesktopTitleTracker", () => {
       "raw-archived": meta({ archived: true }),
       "raw-deleted": meta({ deleted: true, title: null }),
     };
-    const harness = createHarness({ readSession: ({ rawSessionId }) => metas[rawSessionId] ?? null });
+    const harness = createHarness({
+      readSession: ({ rawSessionId }) => metas[rawSessionId] ?? null,
+    });
     const flags = (raw) => {
       const m = harness.readMeta(raw);
       return !!(m && (m.delegated || m.archived || m.deleted));
@@ -406,12 +513,16 @@ describe("createQoderDesktopTitleTracker", () => {
     harness.tracker.clear();
   });
 
-  it("degraded schema without lifecycle columns still yields the title (M4)", { skip: !DatabaseSync }, async () => {
+  it("degraded schema without lifecycle columns still yields the title (M4)", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       fs.mkdirSync(dir, { recursive: true });
       const db = new DatabaseSync(path.join(dir, "main.sqlite"));
-      db.exec("CREATE TABLE chat_sessions (session_id TEXT PRIMARY KEY, title TEXT, extra_json TEXT)");
+      db.exec(
+        "CREATE TABLE chat_sessions (session_id TEXT PRIMARY KEY, title TEXT, extra_json TEXT)"
+      );
       db.prepare("INSERT INTO chat_sessions VALUES (?, ?, ?)").run("s-min", "Minimal title", "{}");
       db.close();
       const row = readQoderDesktopSession({ rawSessionId: "s-min" }, { dataDirs: [dir] });
@@ -421,26 +532,44 @@ describe("createQoderDesktopTitleTracker", () => {
     });
   });
 
-  it("active row in a second edition wins over an archived copy in the first (L2)", { skip: !DatabaseSync }, async () => {
+  it("active row in a second edition wins over an archived copy in the first (L2)", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dirA = path.join(home, "com.qoder.app.stable");
       const dirB = path.join(home, "com.qodercn.app.stable");
-      createDatabase(dirA, [{ session_id: "s-dup", title: "Archived copy", archived: 1, updated_at: 200 }]);
-      createDatabase(dirB, [{ session_id: "s-dup", title: "Active copy", archived: 0, updated_at: 100 }]);
+      createDatabase(dirA, [
+        { session_id: "s-dup", title: "Archived copy", archived: 1, updated_at: 200 },
+      ]);
+      createDatabase(dirB, [
+        { session_id: "s-dup", title: "Active copy", archived: 0, updated_at: 100 },
+      ]);
       const row = readQoderDesktopSession({ rawSessionId: "s-dup" }, { dataDirs: [dirA, dirB] });
       assert.equal(row.title, "Active copy");
       assert.equal(row.archived, false);
     });
   });
 
-  it("omits used/limit when token counts are unavailable (L6)", { skip: !DatabaseSync }, async () => {
+  it("omits used/limit when token counts are unavailable (L6)", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [{ session_id: "s-usage", title: "U" }]);
       const db = new DatabaseSync(path.join(dir, "main.sqlite"));
-      db.exec("CREATE TABLE chat_session_context_usage (session_id TEXT PRIMARY KEY, snapshot_json TEXT, updated_at INTEGER)");
-      db.prepare("INSERT INTO chat_session_context_usage VALUES (?, ?, ?)")
-        .run("s-usage", JSON.stringify({ percentage: 0.37, tokenCountsAvailable: false, totalTokens: 0, maxTokens: 0 }), 1);
+      db.exec(
+        "CREATE TABLE chat_session_context_usage (session_id TEXT PRIMARY KEY, snapshot_json TEXT, updated_at INTEGER)"
+      );
+      db.prepare("INSERT INTO chat_session_context_usage VALUES (?, ?, ?)").run(
+        "s-usage",
+        JSON.stringify({
+          percentage: 0.37,
+          tokenCountsAvailable: false,
+          totalTokens: 0,
+          maxTokens: 0,
+        }),
+        1
+      );
       db.close();
       const row = readQoderDesktopSession({ rawSessionId: "s-usage" }, { dataDirs: [dir] });
       assert.equal(row.contextUsage.percent, 37);
@@ -449,14 +578,24 @@ describe("createQoderDesktopTitleTracker", () => {
     });
   });
 
-  it("requires a numeric context percentage and preserves zero", { skip: !DatabaseSync }, async () => {
+  it("requires a numeric context percentage and preserves zero", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       createDatabase(home, [{ session_id: "usage" }]);
       const db = new DatabaseSync(path.join(home, "main.sqlite"));
       try {
-        db.exec("CREATE TABLE chat_session_context_usage (session_id TEXT PRIMARY KEY, snapshot_json TEXT)");
+        db.exec(
+          "CREATE TABLE chat_session_context_usage (session_id TEXT PRIMARY KEY, snapshot_json TEXT)"
+        );
         const put = db.prepare("INSERT OR REPLACE INTO chat_session_context_usage VALUES (?, ?)");
-        for (const [percentage, expected] of [[null, null], ["", null], ["0.37", null], ["bad", null], [0, 0]]) {
+        for (const [percentage, expected] of [
+          [null, null],
+          ["", null],
+          ["0.37", null],
+          ["bad", null],
+          [0, 0],
+        ]) {
           put.run("usage", JSON.stringify({ percentage }));
           const row = readQoderDesktopSession({ rawSessionId: "usage" }, { dataDirs: [home] });
           assert.equal(row.contextUsage?.percent ?? null, expected, JSON.stringify(percentage));
@@ -496,7 +635,9 @@ describe("createQoderDesktopTitleTracker", () => {
 
   it("track reads immediately once, defers repeats to the poll, and resets on a new raw id", async () => {
     const harness = createHarness({
-      readSession: () => meta({ title: "Desktop title" }), pollMs: 2000, startMs: 10000,
+      readSession: () => meta({ title: "Desktop title" }),
+      pollMs: 2000,
+      startMs: 10000,
     });
     harness.addLive("s1");
     harness.tracker.track({ sessionId: "s1", rawSessionId: "raw-1" });
@@ -511,7 +652,10 @@ describe("createQoderDesktopTitleTracker", () => {
     harness.tracker.track({ sessionId: "s1", rawSessionId: "raw-2" });
     assert.equal(harness.reads.length, 3);
     await nextTurn();
-    assert.deepEqual(harness.updates.map((entry) => entry.title), ["Desktop title", "Desktop title", "Desktop title"]);
+    assert.deepEqual(
+      harness.updates.map((entry) => entry.title),
+      ["Desktop title", "Desktop title", "Desktop title"]
+    );
     assert.equal(harness.tracker.size(), 1);
     harness.tracker.clear();
   });
@@ -533,7 +677,9 @@ describe("createQoderDesktopTitleTracker", () => {
     assert.equal(h.reads.length, 2);
   });
 
-  it("poll opens each needed edition once, remembers failed opens, and reaps missing sessions", { skip: !DatabaseSync }, async () => {
+  it("poll opens each needed edition once, remembers failed opens, and reaps missing sessions", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dirs = ["global", "cn", "broken"].map((name) => path.join(home, name));
       for (const dir of dirs) createDatabase(dir, []);
@@ -572,7 +718,9 @@ describe("createQoderDesktopTitleTracker", () => {
     });
   });
 
-  it("sweep reconciles restored rows against a real database", { skip: !DatabaseSync }, async () => {
+  it("sweep reconciles restored rows against a real database", {
+    skip: !DatabaseSync,
+  }, async () => {
     await fixture(async (home) => {
       const dir = path.join(home, "com.qoder.app.stable");
       createDatabase(dir, [
@@ -592,7 +740,12 @@ describe("createQoderDesktopTitleTracker", () => {
       harness.tracker.sweep([
         null,
         { sessionId: "s-missing-raw" },
-        { sessionId: "s-normal", rawSessionId: "raw-normal", cwd: "C:/repo", transcriptPath: "C:/repo/a.jsonl" },
+        {
+          sessionId: "s-normal",
+          rawSessionId: "raw-normal",
+          cwd: "C:/repo",
+          transcriptPath: "C:/repo/a.jsonl",
+        },
         { sessionId: "s-delegated", rawSessionId: "raw-delegated" },
       ]);
       await nextTurn();

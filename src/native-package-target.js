@@ -59,7 +59,9 @@ const BUILDER_ARCH_BY_NUMBER = Object.freeze({
 });
 
 function normalizePlatform(value) {
-  const platform = String(value == null ? "" : value).trim().toLowerCase();
+  const platform = String(value == null ? "" : value)
+    .trim()
+    .toLowerCase();
   if (platform === "windows" || platform === "win") return "win32";
   if (platform === "mac" || platform === "macos" || platform === "osx") return "darwin";
   return platform;
@@ -69,7 +71,9 @@ function normalizeBuilderArch(value) {
   if (typeof value === "number" && Number.isInteger(value)) {
     return BUILDER_ARCH_BY_NUMBER[value] || "";
   }
-  const arch = String(value == null ? "" : value).trim().toLowerCase();
+  const arch = String(value == null ? "" : value)
+    .trim()
+    .toLowerCase();
   if (/^\d+$/.test(arch)) return BUILDER_ARCH_BY_NUMBER[Number(arch)] || "";
   if (arch === "amd64" || arch === "x86_64") return "x64";
   if (arch === "aarch64") return "arm64";
@@ -85,13 +89,14 @@ function getReleaseTarget(targetId) {
 function resolveReleaseTarget(platformValue, archValue) {
   const runtimePlatform = normalizePlatform(platformValue);
   const runtimeArch = normalizeBuilderArch(archValue);
-  const target = RELEASE_TARGETS.find((candidate) => (
-    candidate.runtimePlatform === runtimePlatform && candidate.runtimeArch === runtimeArch
-  ));
+  const target = RELEASE_TARGETS.find(
+    (candidate) =>
+      candidate.runtimePlatform === runtimePlatform && candidate.runtimeArch === runtimeArch
+  );
   if (!target) {
     throw new Error(
       `Unsupported package target: platform=${platformValue == null ? "<empty>" : platformValue} ` +
-      `arch=${archValue == null ? "<empty>" : archValue}`
+        `arch=${archValue == null ? "<empty>" : archValue}`
     );
   }
   return target;

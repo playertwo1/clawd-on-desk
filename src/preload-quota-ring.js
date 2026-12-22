@@ -8,13 +8,21 @@ const visibilityListeners = new Set();
 
 ipcRenderer.on("quota-ring:snapshot", (_event, payload) => {
   for (const cb of snapshotListeners) {
-    try { cb(payload); } catch (err) { console.warn("quota ring snapshot listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("quota ring snapshot listener threw:", err);
+    }
   }
 });
 
 ipcRenderer.on("quota-ring:lang-change", (_event, payload) => {
   for (const cb of langListeners) {
-    try { cb(payload); } catch (err) { console.warn("quota ring lang listener threw:", err); }
+    try {
+      cb(payload);
+    } catch (err) {
+      console.warn("quota ring lang listener threw:", err);
+    }
   }
 });
 
@@ -23,7 +31,11 @@ ipcRenderer.on("quota-ring:lang-change", (_event, payload) => {
 // hides at all.
 ipcRenderer.on("quota-ring:visibility", (_event, visible) => {
   for (const cb of visibilityListeners) {
-    try { cb(visible); } catch (err) { console.warn("quota ring visibility listener threw:", err); }
+    try {
+      cb(visible);
+    } catch (err) {
+      console.warn("quota ring visibility listener threw:", err);
+    }
   }
 });
 

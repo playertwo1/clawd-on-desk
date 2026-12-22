@@ -142,15 +142,17 @@ test("real SDK REST token failure never emits sentinel credentials on any logger
     },
   };
 
-  const captured = await captureLoggerChannels((applicationLog) => lookupOpenIdByEmail({
-    platform: "feishu",
-    appId: SENTINEL.appId,
-    appSecret: SENTINEL.appSecret,
-    email: SENTINEL.email,
-    lark,
-    httpInstance: transport,
-    log: applicationLog,
-  }));
+  const captured = await captureLoggerChannels((applicationLog) =>
+    lookupOpenIdByEmail({
+      platform: "feishu",
+      appId: SENTINEL.appId,
+      appSecret: SENTINEL.appSecret,
+      email: SENTINEL.email,
+      lark,
+      httpInstance: transport,
+      log: applicationLog,
+    })
+  );
 
   assert.deepEqual(captured.result, { status: "error", code: "lookup-failed" });
   assertSafeApplicationLogs(captured.applicationCalls);
@@ -187,15 +189,17 @@ test("real SDK batch_get_id failure never emits sentinel request or token data",
     },
   };
 
-  const captured = await captureLoggerChannels((applicationLog) => lookupOpenIdByEmail({
-    platform: "feishu",
-    appId: SENTINEL.appId,
-    appSecret: SENTINEL.appSecret,
-    email: SENTINEL.email,
-    lark,
-    httpInstance: transport,
-    log: applicationLog,
-  }));
+  const captured = await captureLoggerChannels((applicationLog) =>
+    lookupOpenIdByEmail({
+      platform: "feishu",
+      appId: SENTINEL.appId,
+      appSecret: SENTINEL.appSecret,
+      email: SENTINEL.email,
+      lark,
+      httpInstance: transport,
+      log: applicationLog,
+    })
+  );
 
   assert.deepEqual(captured.result, { status: "error", code: "lookup-failed" });
   assertSafeApplicationLogs(captured.applicationCalls);
@@ -213,11 +217,10 @@ test("real SDK WSClient endpoint failure never emits App credentials", async () 
         headers: { ...config.headers, Authorization: SENTINEL.authorization },
         data: { ...config.data, body: SENTINEL.requestBody, token: SENTINEL.tenantToken },
       };
-      throw axiosFailure(
-        `endpoint failure ${SENTINEL.appId} ${SENTINEL.appSecret}`,
-        errorConfig,
-        { code: 500003, msg: SENTINEL.email }
-      );
+      throw axiosFailure(`endpoint failure ${SENTINEL.appId} ${SENTINEL.appSecret}`, errorConfig, {
+        code: 500003,
+        msg: SENTINEL.email,
+      });
     },
   };
 
@@ -360,7 +363,10 @@ test("real SDK message.create nonzero business code is sanitized through sendCar
     });
     return true;
   });
-  assert.equal(logs.some((entry) => entry.message === "card sent"), false);
+  assert.equal(
+    logs.some((entry) => entry.message === "card sent"),
+    false
+  );
   assertNoSentinels(logs);
 });
 
@@ -404,12 +410,19 @@ test("cache namespace includes platform and App ID and excludes App Secret", asy
     constructor() {
       calls.push({ method: "construct", owner: this });
     }
-    async get(key, options) {
-      calls.push({ method: "get", owner: this, key, options });
+    async get(cacheKey, cacheOptions) {
+      calls.push({ method: "get", owner: this, key: cacheKey, options: cacheOptions });
       return "synthetic_cached_value";
     }
-    async set(key, value, expire, options) {
-      calls.push({ method: "set", owner: this, key, value, expire, options });
+    async set(cacheKey, value, cacheExpire, cacheOptions) {
+      calls.push({
+        method: "set",
+        owner: this,
+        key: cacheKey,
+        value,
+        expire: cacheExpire,
+        options: cacheOptions,
+      });
       return true;
     }
   }
@@ -434,10 +447,7 @@ test("cache namespace includes platform and App ID and excludes App Secret", asy
   assert.equal(setCall.options.customOption, options.customOption);
   assert.equal(getCall.options.customOption, options.customOption);
   for (const call of [setCall, getCall]) {
-    assert.match(
-      call.options.namespace,
-      /^clawd:feishu-approval:feishu:cli_sensitive_app_id/
-    );
+    assert.match(call.options.namespace, /^clawd:feishu-approval:feishu:cli_sensitive_app_id/);
     assert.match(call.options.namespace, /sdk-app-namespace/);
   }
 

@@ -6,12 +6,16 @@ const {
   MAX_PENDING_AGE_MS,
 } = require("../src/kiro-desktop-interactions");
 // Give ledger cases the same complete execution/tool/round identity shape.
-const info = (executionId = "e", consentRound = 1, toolCallId = "t") => ({ executionId, consentRound, toolCallId });
+const info = (executionId = "e", consentRound = 1, toolCallId = "t") => ({
+  executionId,
+  consentRound,
+  toolCallId,
+});
 
 test("kiro-desktop: ledger uses complete keys and resolves consent rounds independently", () => {
   const ledger = createKiroDesktopInteractions();
   const changes = [];
-  const unsubscribe = ledger.onChange(id => changes.push(id));
+  const unsubscribe = ledger.onChange((id) => changes.push(id));
   ledger.add("s", info("e", 2));
   ledger.add("s", info("e", 1));
   ledger.add("s", info("e", 1));
@@ -31,18 +35,17 @@ test("kiro-desktop: ledger uses complete keys and resolves consent rounds indepe
 test("kiro-desktop: ledger bounds entries per session and total sessions with change notifications", () => {
   const ledger = createKiroDesktopInteractions();
   const changes = [];
-  ledger.onChange(id => changes.push(id));
+  ledger.onChange((id) => changes.push(id));
   for (let round = 0; round < 21; round++) ledger.add("s", info("e", round));
   for (let round = 20; round > 0; round--) ledger.resolve("s", info("e", round));
   assert.equal(ledger.getLatest("s"), null);
   for (let index = 0; index < 201; index++) ledger.add(String(index), info());
   assert.equal(ledger.getPendingSessionIds().size, 200);
   assert.equal(ledger.getLatest("0"), null);
-  assert.equal(changes.filter(id => id === "0").length, 2);
+  assert.equal(changes.filter((id) => id === "0").length, 2);
   ledger.clearAll();
   assert.equal(ledger.getPendingSessionIds().size, 0);
 });
-
 
 test("kiro-desktop: pending age uses the injected admission clock and ignores replayed timestamps", () => {
   let now = 1000;
@@ -64,7 +67,7 @@ for (const reader of ["getLatest", "getPendingSessionIds"]) {
     ledger.add("a", info());
     ledger.add("b", info());
     const changes = [];
-    ledger.onChange(sessionId => {
+    ledger.onChange((sessionId) => {
       changes.push(sessionId);
       assert.equal(ledger.getLatest(sessionId), null);
       assert.equal(ledger.getPendingSessionIds().size, 0);
@@ -83,7 +86,7 @@ test("kiro-desktop: expiring one consent round retains younger interactions in t
   let now = 0;
   const ledger = createKiroDesktopInteractions({ now: () => now });
   const changes = [];
-  ledger.onChange(sessionId => changes.push(sessionId));
+  ledger.onChange((sessionId) => changes.push(sessionId));
   ledger.add("s", info("e", 1));
   now = MAX_PENDING_AGE_MS - 1;
   ledger.add("s", info("e", 2));

@@ -110,10 +110,11 @@ function parseLocalDate(localDate) {
   const day = Number(match[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
   if (
-    date.getUTCFullYear() !== year
-    || date.getUTCMonth() !== month - 1
-    || date.getUTCDate() !== day
-  ) throw new TypeError("invalid recap local date");
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day
+  )
+    throw new TypeError("invalid recap local date");
   return { year, month, day };
 }
 
@@ -138,9 +139,8 @@ function describeLocalDay(localDate, timeZone = getSystemTimeZone()) {
 
   const parts = parseLocalDate(localDate);
   const center = Date.UTC(parts.year, parts.month - 1, parts.day, 12);
-  const sampleOffsetsByHour = Array.from(
-    { length: 24 },
-    () => Array.from({ length: 4 }, () => new Set())
+  const sampleOffsetsByHour = Array.from({ length: 24 }, () =>
+    Array.from({ length: 4 }, () => new Set())
   );
   // Count quarter-hour wall-clock slots. Current IANA civil offsets and DST
   // transitions are aligned to this grid: normal=4, whole-hour gap/fold=0/8,

@@ -24,11 +24,30 @@ function makeFakeElectron() {
   return {
     app: { quit() {}, setActivationPolicy() {}, dock: { show() {}, hide() {} } },
     BrowserWindow: function BrowserWindow() {},
-    Menu: { buildFromTemplate(template) { return { template }; } },
+    Menu: {
+      buildFromTemplate(template) {
+        return { template };
+      },
+    },
     Tray: function Tray() {},
-    nativeImage: { createFromPath() { return { resize() { return this; }, setTemplateImage() {} }; } },
+    nativeImage: {
+      createFromPath() {
+        return {
+          resize() {
+            return this;
+          },
+          setTemplateImage() {},
+        };
+      },
+    },
     screen: {
-      getAllDisplays: () => [{ id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 } }],
+      getAllDisplays: () => [
+        {
+          id: 1,
+          bounds: { x: 0, y: 0, width: 1920, height: 1080 },
+          workArea: { x: 0, y: 0, width: 1920, height: 1040 },
+        },
+      ],
       getCursorScreenPoint: () => ({ x: 0, y: 0 }),
       getDisplayNearestPoint: () => ({ id: 1 }),
     },
@@ -112,8 +131,10 @@ function makeCtx(overrides = {}) {
 }
 
 function findPermissionAutomationItem(template) {
-  return template.find((item) => item && typeof item.label === "string"
-    && item.label.startsWith("Permission handling:"));
+  return template.find(
+    (item) =>
+      item && typeof item.label === "string" && item.label.startsWith("Permission handling:")
+  );
 }
 
 function findModeItem(item, label) {
@@ -166,16 +187,21 @@ describe("permission automation menu", () => {
     });
     const m = menu(ctx);
     m.buildContextMenu();
-    findModeItem(findPermissionAutomationItem(ctx.contextMenu.template), "Question prompts only").click();
+    findModeItem(
+      findPermissionAutomationItem(ctx.contextMenu.template),
+      "Question prompts only"
+    ).click();
     await flushPromises();
     assert.strictEqual(ctx.confirmationCalls.length, 1);
     assert.strictEqual(ctx.confirmationCalls[0].mode, "auto-tools");
     assert.match(ctx.confirmationCalls[0].title, /tool requests/i);
     assert.match(ctx.confirmationCalls[0].checkboxLabel, /understand the risks/i);
-    assert.deepStrictEqual(calls, [{
-      mode: "auto-tools",
-      options: { confirmed: true, suppressFutureConfirmation: false },
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        mode: "auto-tools",
+        options: { confirmed: true, suppressFutureConfirmation: false },
+      },
+    ]);
   });
 
   it("uses the stronger unattended warning", async () => {
@@ -224,12 +250,17 @@ describe("permission automation menu", () => {
     });
     const m = menu(ctx);
     m.buildContextMenu();
-    findModeItem(findPermissionAutomationItem(ctx.contextMenu.template), "Question prompts only").click();
+    findModeItem(
+      findPermissionAutomationItem(ctx.contextMenu.template),
+      "Question prompts only"
+    ).click();
     await flushPromises();
-    assert.deepStrictEqual(calls, [{
-      mode: "auto-tools",
-      options: { confirmed: true, suppressFutureConfirmation: true },
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        mode: "auto-tools",
+        options: { confirmed: true, suppressFutureConfirmation: true },
+      },
+    ]);
   });
 
   it("skips only the warning dismissed for the matching mode", async () => {
@@ -245,7 +276,10 @@ describe("permission automation menu", () => {
     });
     const m = menu(ctx);
     m.buildContextMenu();
-    findModeItem(findPermissionAutomationItem(ctx.contextMenu.template), "Question prompts only").click();
+    findModeItem(
+      findPermissionAutomationItem(ctx.contextMenu.template),
+      "Question prompts only"
+    ).click();
     await flushPromises();
     assert.deepStrictEqual(ctx.confirmationCalls, []);
     assert.deepStrictEqual(calls, [{ mode: "auto-tools", options: { confirmed: false } }]);
@@ -266,7 +300,10 @@ describe("permission automation menu", () => {
     });
     const m = menu(ctx);
     m.buildContextMenu();
-    findModeItem(findPermissionAutomationItem(ctx.contextMenu.template), "Question prompts only").click();
+    findModeItem(
+      findPermissionAutomationItem(ctx.contextMenu.template),
+      "Question prompts only"
+    ).click();
     await flushPromises();
     await flushPromises();
     assert.strictEqual(ctx.errorCalls.length, 1);
@@ -294,7 +331,11 @@ describe("permission automation menu", () => {
     const menu = loadMenuWithElectron(makeFakeElectron());
     let trayTemplate = null;
     const ctx = makeCtx({
-      tray: { setContextMenu(menuObject) { trayTemplate = menuObject.template; } },
+      tray: {
+        setContextMenu(menuObject) {
+          trayTemplate = menuObject.template;
+        },
+      },
     });
     const m = menu(ctx);
     m.buildTrayMenu();

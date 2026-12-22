@@ -12,10 +12,15 @@ describe("host boot time estimate", () => {
   });
 
   it("returns null when uptime is unavailable", () => {
-    assert.equal(estimateHostBootTimeMs({
-      now: () => 1_700_000_000_000,
-      uptime: () => { throw new Error("uv_uptime returned EPERM"); },
-    }), null);
+    assert.equal(
+      estimateHostBootTimeMs({
+        now: () => 1_700_000_000_000,
+        uptime: () => {
+          throw new Error("uv_uptime returned EPERM");
+        },
+      }),
+      null
+    );
   });
 
   it("returns null when the computed boot time is not finite", () => {
