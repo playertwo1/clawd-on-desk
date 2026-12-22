@@ -165,6 +165,7 @@
     // null = not chosen yet; the Agents tab resolves it from what is connected.
     agentsSubtab: null,
     agentsUnavailableQuery: "",
+    notificationsSubtab: "desktop",
     permissionsSubtab: "local",
     expandedOverrideRowIds: new Set(),
     assetPicker: {
