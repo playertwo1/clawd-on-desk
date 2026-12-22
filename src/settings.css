@@ -3888,6 +3888,9 @@ body {
   background: var(--danger-action-hover);
   border-color: var(--danger-action-hover);
 }
+.settings-confirm-actions .soft-btn.settings-confirm-danger:disabled {
+  box-shadow: none;
+}
 .settings-confirm-actions .soft-btn.settings-confirm-danger:focus-visible {
   outline-color: var(--danger-action);
 }
