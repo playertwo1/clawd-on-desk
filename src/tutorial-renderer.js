@@ -35,7 +35,11 @@
 
   const shortcutActions = window.ClawdShortcutActions || {};
   const languagePickerApi = window.ClawdLanguagePicker || {};
+  const bootstrapShell = window.ClawdBootstrapShell || null;
   let languagePickerControl = null;
+  let bootstrapInFlight = false;
+  let bootstrapRequestId = 0;
+  let hasLoadedState = false;
 
   // Native language names — never translated, so a user who can't read the
   // current UI language can still find their own.
@@ -1347,6 +1351,11 @@
     document.title = i18n("tutorialWindowTitle", "Welcome to Clawd on Desk");
     renderSteps();
     const body = document.getElementById("body");
+    if (bootstrapShell && typeof bootstrapShell.clearLoading === "function") {
+      bootstrapShell.clearLoading(body);
+    } else if (body && typeof body.removeAttribute === "function") {
+      body.removeAttribute("aria-busy");
+    }
     body.className = "body step-" + STEPS[step];
     body.textContent = "";
     body.appendChild((BODY_RENDERERS[STEPS[step]] || renderWelcome)());
@@ -1376,7 +1385,70 @@
     }
   }
 
+  function clearChromeForBootstrap() {
+    const steps = document.getElementById("steps");
+    if (steps) steps.textContent = "";
+    const footer = document.getElementById("footer");
+    if (footer) footer.textContent = "";
+  }
+
+  function renderBootstrapLoading() {
+    clearChromeForBootstrap();
+    const body = document.getElementById("body");
+    if (!body) return;
+    body.className = "body";
+    if (bootstrapShell && typeof bootstrapShell.renderLoading === "function") {
+      bootstrapShell.renderLoading(body, {
+        variant: "tutorial",
+        t: (key) => i18n(key, ""),
+        srHeading: i18n("tutorialWindowTitle", "Getting started"),
+      });
+    } else if (typeof body.setAttribute === "function") {
+      body.setAttribute("aria-busy", "true");
+    }
+  }
+
+  function renderBootstrapError(err) {
+    clearChromeForBootstrap();
+    const body = document.getElementById("body");
+    if (!body) return;
+    body.className = "body";
+    if (bootstrapShell && typeof bootstrapShell.renderError === "function") {
+      bootstrapShell.renderError(body, {
+        variant: "tutorial",
+        t: (key) => i18n(key, ""),
+        srHeading: i18n("tutorialWindowTitle", "Getting started"),
+        error: err,
+        onRetry: () => loadInitialState(),
+      });
+    } else {
+      if (typeof body.removeAttribute === "function") body.removeAttribute("aria-busy");
+      body.textContent = err && err.message ? err.message : String(err);
+    }
+  }
+
+  async function loadInitialState() {
+    if (bootstrapInFlight || hasLoadedState) return;
+    bootstrapInFlight = true;
+    const requestId = ++bootstrapRequestId;
+    renderBootstrapLoading();
+    try {
+      const nextState = await api.getState();
+      if (requestId !== bootstrapRequestId || hasLoadedState) return;
+      bootstrapInFlight = false;
+      adopt(nextState);
+    } catch (err) {
+      if (requestId !== bootstrapRequestId || hasLoadedState) return;
+      bootstrapInFlight = false;
+      renderBootstrapError(err);
+    }
+  }
+
   function adopt(s) {
+    if (!s || typeof s !== "object") return;
+    hasLoadedState = true;
+    bootstrapInFlight = false;
+    bootstrapRequestId += 1;
     STATE = normalizeState(s);
     reconcileSelection("install", STATE.agents.install);
     reconcileSelection("cleanup", STATE.agents.cleanup);
@@ -1400,10 +1472,7 @@
 
   if (api.onState) api.onState((s) => adopt(s));
   if (api.getState) {
-    api
-      .getState()
-      .then((s) => adopt(s))
-      .catch(() => render());
+    void loadInitialState();
   } else {
     render();
   }
