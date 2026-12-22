@@ -97,6 +97,7 @@ function createSettingsEffectRouter(options = {}) {
   const refreshUpdateBubbleAutoClose = options.refreshUpdateBubbleAutoClose || noop;
   const repositionFloatingBubbles = options.repositionFloatingBubbles || noop;
   const applyTextScale = options.applyTextScale || noop;
+  const applyReducedMotion = options.applyReducedMotion || noop;
   const syncSessionHudVisibility = options.syncSessionHudVisibility || noop;
   const handleSessionHudPinnedChanged = options.handleSessionHudPinnedChanged || noop;
   const reclampPetAfterEdgePinningChange = options.reclampPetAfterEdgePinningChange || noop;
@@ -211,6 +212,9 @@ function createSettingsEffectRouter(options = {}) {
       const activeTheme = getActiveTheme();
       const snapshot = settingsController.getSnapshot();
       applyAccessoryCandidate(activeTheme, snapshot);
+    }
+    if ("reducedMotion" in changes) {
+      safeCall(logWarn, "Clawd: applyReducedMotion failed:", applyReducedMotion, changes.reducedMotion === true);
     }
     if ("keepAwakeWhileWorking" in changes) {
       safeCall(logWarn, "Clawd: reconcilePowerSaveBlocker failed:", reconcilePowerSaveBlocker);
