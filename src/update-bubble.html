@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>Clawd Software Update</title>
+<link rel="stylesheet" href="a11y-base.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body {
@@ -248,12 +250,24 @@ body { padding: 6px; }
 .btn-danger:hover:not(:disabled) {
   background: var(--danger-hover-bg);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .card,
+  .btn {
+    transition: none;
+  }
+}
+
+:root[data-reduced-motion="true"] .card,
+:root[data-reduced-motion="true"] .btn {
+  transition: none;
+}
 </style>
 </head>
 <body>
-<div class="card" id="card">
+<main class="card" id="card">
   <div class="header">
-    <div class="title" id="title"></div>
+    <h1 class="title" id="title">Software Update</h1>
     <div class="pill" id="modePill"></div>
   </div>
   <div class="summary" id="summary">
@@ -262,7 +276,7 @@ body { padding: 6px; }
   </div>
   <div class="detail" id="detail"></div>
   <div class="actions" id="actions"></div>
-</div>
+</main>
 <script src="document-lang.js"></script>
 <script src="live-announcer.js"></script>
 <script>
@@ -386,7 +400,7 @@ function show(payload) {
   const activeLang = syncDocumentLang(payload.lang || "en");
   const pillText = modeLabel(mode, activeLang);
 
-  titleEl.textContent = payload.title || "";
+  titleEl.textContent = payload.title || "Software Update";
   messageEl.textContent = payload.message || "";
   versionEl.textContent = payload.version ? `v${String(payload.version).replace(/^v/, "")}` : "";
   versionEl.style.display = payload.version ? "" : "none";

@@ -366,6 +366,7 @@ const SCHEMA = {
   // The hook sends only pass/fail, never the command or full test output.
   testReactionsEnabled: { type: "boolean", default: false },
   lowPowerIdleMode: { type: "boolean", default: false },
+  reducedMotion: { type: "boolean", default: false },
   mobilePreviewEnabled: { type: "boolean", default: false },
   // Separate, explicit consent for the broader permission-summary disclosure.
   // Never infer this from the legacy session-only mobile preview opt-in.

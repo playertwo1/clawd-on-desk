@@ -263,7 +263,7 @@
     const wrap = el("div", { class: "welcome" });
     wrap.appendChild(heroNode("hero-art hero-lg"));
     wrap.appendChild(
-      el("h2", { class: "step-title" }, i18n("tutorialWelcomeTitle", "Welcome to Clawd on Desk"))
+      el("h1", { class: "step-title" }, i18n("tutorialWelcomeTitle", "Welcome to Clawd on Desk"))
     );
     wrap.appendChild(
       el(
@@ -451,7 +451,7 @@
     const wrap = el("div", {});
     wrap.appendChild(
       el(
-        "h2",
+        "h1",
         { class: "step-title" },
         i18n("tutorialAgentsTitle", "Let Clawd follow your AI tools")
       )
@@ -880,7 +880,7 @@
   function renderShortcuts() {
     const wrap = el("div", {});
     wrap.appendChild(
-      el("h2", { class: "step-title" }, i18n("tutorialShortcutsTitle", "Set your shortcuts"))
+      el("h1", { class: "step-title" }, i18n("tutorialShortcutsTitle", "Set your shortcuts"))
     );
     wrap.appendChild(
       el(
@@ -938,7 +938,7 @@
   function renderFeatures() {
     const wrap = el("div", {});
     wrap.appendChild(
-      el("h2", { class: "step-title" }, i18n("tutorialFeaturesTitle", "Useful things to try later"))
+      el("h1", { class: "step-title" }, i18n("tutorialFeaturesTitle", "Useful things to try later"))
     );
     wrap.appendChild(
       el(
@@ -997,7 +997,7 @@
     const wrap = el("div", { class: "done" });
     wrap.appendChild(heroNode("hero-art hero-sm hero-svg", "done"));
     wrap.appendChild(
-      el("h2", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set"))
+      el("h1", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set"))
     );
     wrap.appendChild(
       el(

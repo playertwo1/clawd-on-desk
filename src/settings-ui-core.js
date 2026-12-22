@@ -2619,9 +2619,19 @@
     return true;
   }
 
+  function syncReducedMotionAttribute(snapshot) {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    if (snapshot && snapshot.reducedMotion === true) {
+      document.documentElement.dataset.reducedMotion = "true";
+    } else {
+      delete document.documentElement.dataset.reducedMotion;
+    }
+  }
+
   function applyBootstrap(snapshotValue) {
     state.snapshot = snapshotValue || {};
     syncDocumentLang(getLang());
+    syncReducedMotionAttribute(state.snapshot);
     requestRender({ sidebar: true, content: true, modal: true });
     restoreActiveTabScrollPosition();
   }
@@ -3145,6 +3155,7 @@
     }
     if (!state.snapshot) return;
     syncDocumentLang(getLang());
+    syncReducedMotionAttribute(state.snapshot);
 
     const changes = payload && payload.changes;
     const changeKeys = changes && typeof changes === "object" ? Object.keys(changes) : [];
