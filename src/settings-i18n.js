@@ -64,6 +64,10 @@
       permissionsSubtitle:
         "Permissions start on this machine first; IM channels can approve requests remotely, while LAN preview lets a phone watch session status.",
       settingsWindowTitle: "Clawd Settings",
+      settingsBootstrapLoading: "Loading settings…",
+      settingsBootstrapErrorTitle: "Couldn't load settings",
+      settingsBootstrapErrorDetail: "Something went wrong while loading your settings. Try again.",
+      settingsBootstrapRetry: "Retry",
       settingsTutorialReplayLink: "Show getting started guide",
       settingsTutorialReplayFailed: "Couldn't open the guide",
       sidebarGeneral: "General",
@@ -1944,6 +1948,10 @@
       permissionsSubtitle:
         "权限请求先在本机处理；IM 渠道支持远程审批，局域网预览可让手机查看会话状态。",
       settingsWindowTitle: "Clawd 设置",
+      settingsBootstrapLoading: "正在加载设置…",
+      settingsBootstrapErrorTitle: "无法加载设置",
+      settingsBootstrapErrorDetail: "加载设置时出现问题，请重试。",
+      settingsBootstrapRetry: "重试",
       settingsTutorialReplayLink: "重新打开新手指南",
       settingsTutorialReplayFailed: "无法打开新手指南",
       sidebarGeneral: "通用",
@@ -3677,6 +3685,10 @@
       permissionsSubtitle:
         "權限請求先在這台電腦處理；IM 通道支援遠端核准，區域網路預覽可讓手機查看工作階段狀態。",
       settingsWindowTitle: "Clawd 設定",
+      settingsBootstrapLoading: "正在載入設定…",
+      settingsBootstrapErrorTitle: "無法載入設定",
+      settingsBootstrapErrorDetail: "載入設定時發生問題，請再試一次。",
+      settingsBootstrapRetry: "重試",
       settingsTutorialReplayLink: "重新開啟新手指南",
       settingsTutorialReplayFailed: "無法開啟新手指南",
       sidebarGeneral: "一般",
@@ -5432,6 +5444,10 @@
       permissionsSubtitle:
         "권한 요청은 이 기기에서 먼저 처리합니다. IM 채널에서는 원격으로 승인할 수 있고, LAN 미리보기에서는 휴대폰으로 세션 상태를 볼 수 있습니다.",
       settingsWindowTitle: "Clawd 설정",
+      settingsBootstrapLoading: "설정을 불러오는 중…",
+      settingsBootstrapErrorTitle: "설정을 불러올 수 없습니다",
+      settingsBootstrapErrorDetail: "설정을 불러오는 중 문제가 발생했습니다. 다시 시도해 주세요.",
+      settingsBootstrapRetry: "다시 시도",
       settingsTutorialReplayLink: "시작 가이드 다시 보기",
       settingsTutorialReplayFailed: "가이드를 열 수 없습니다",
       sidebarGeneral: "일반",
@@ -7305,6 +7321,11 @@
       permissionsSubtitle:
         "権限リクエストはまずこのマシンで処理します。IM チャンネルではリモート承認ができ、LAN プレビューではスマートフォンからセッション状態を確認できます。",
       settingsWindowTitle: "Clawd 設定",
+      settingsBootstrapLoading: "設定を読み込んでいます…",
+      settingsBootstrapErrorTitle: "設定を読み込めませんでした",
+      settingsBootstrapErrorDetail:
+        "設定の読み込み中に問題が発生しました。もう一度お試しください。",
+      settingsBootstrapRetry: "再試行",
       settingsTutorialReplayLink: "はじめにガイドを開く",
       settingsTutorialReplayFailed: "ガイドを開けませんでした",
       sidebarGeneral: "一般",
@@ -9221,6 +9242,11 @@
       permissionsSubtitle:
         "Os pedidos de permissão começam nesta máquina; os canais de mensageria aprovam pedidos remotamente, enquanto a prévia na rede local permite acompanhar o status das sessões no celular.",
       settingsWindowTitle: "Configurações do Clawd",
+      settingsBootstrapLoading: "Carregando configurações…",
+      settingsBootstrapErrorTitle: "Não foi possível carregar as configurações",
+      settingsBootstrapErrorDetail:
+        "Ocorreu um problema ao carregar suas configurações. Tente novamente.",
+      settingsBootstrapRetry: "Tentar novamente",
       settingsTutorialReplayLink: "Mostrar o guia de primeiros passos",
       settingsTutorialReplayFailed: "Não foi possível abrir o guia",
       sidebarGeneral: "Geral",
@@ -11162,6 +11188,11 @@
       permissionsSubtitle:
         "Las solicitudes de permiso empiezan en esta máquina; los canales de mensajería aprueban solicitudes a distancia, mientras que la vista previa por LAN permite ver el estado de las sesiones en el móvil.",
       settingsWindowTitle: "Ajustes de Clawd",
+      settingsBootstrapLoading: "Cargando ajustes…",
+      settingsBootstrapErrorTitle: "No se pudieron cargar los ajustes",
+      settingsBootstrapErrorDetail:
+        "Ocurrió un problema al cargar tus ajustes. Inténtalo de nuevo.",
+      settingsBootstrapRetry: "Reintentar",
       settingsTutorialReplayLink: "Mostrar la guía de inicio",
       settingsTutorialReplayFailed: "No se pudo abrir la guía",
       sidebarGeneral: "General",

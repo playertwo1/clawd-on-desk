@@ -2262,7 +2262,7 @@
     // Rolls back a transient text-scale preview that a full re-render would
     // otherwise strand in the main process (the row's blur never fires when
     // its subtree is dropped wholesale).
-    // biome-ignore format: matched by static source contract test
+    // biome-ignore format: keep single-line condition for clearMountedControls static assertion
     if (state.mountedControls.textScale && typeof state.mountedControls.textScale.dispose === "function") {
       state.mountedControls.textScale.dispose();
     }
@@ -2901,9 +2901,17 @@
   }
 
   function closeAssetPicker() {
+    const hadState = !!runtime.assetPicker.state;
     runtime.assetPicker.state = null;
     stopAssetPickerPolling();
-    requestRender({ modal: true });
+    if (
+      activeSettingsDialogKind === "asset-picker" &&
+      typeof dismissActiveSettingsDialog === "function"
+    ) {
+      dismissActiveSettingsDialog(null);
+      return;
+    }
+    if (hadState) requestRender({ modal: true });
   }
 
   function normalizeAssetPickerSelection() {
@@ -3300,6 +3308,7 @@
   let settingsDialogSequence = 0;
   let settingsModalShellSequence = 0;
   let dismissActiveSettingsDialog = null;
+  let activeSettingsDialogKind = "";
   const MODAL_FOCUSABLE_SELECTOR = [
     "button",
     "[href]",
@@ -3586,14 +3595,20 @@
   function showSettingsDialog({
     title,
     detail,
+    detailClassName = "",
     actions,
+    bodyNodes = null,
+    footerNode = null,
     iconText = "",
     className = "",
+    dialogKind = "",
     checkboxLabel = "",
     checkboxChecked = false,
     returnDetails = false,
     dismissOnBackdrop = true,
     dismissOnEscape = true,
+    onClose = null,
+    initialFocus = null,
   }) {
     const rootNode = document.getElementById("modalRoot");
     if (!rootNode) return Promise.resolve(null);
@@ -3602,11 +3617,16 @@
       let settled = false;
       let shellController = null;
       const dialogId = `settings-dialog-${++settingsDialogSequence}`;
+      const hasCustomContent = !!(bodyNodes || footerNode);
       const overlay = document.createElement("div");
       overlay.className = "modal-backdrop settings-dialog-backdrop settings-confirm-backdrop";
 
       const modal = document.createElement("div");
-      modal.className = ["settings-dialog", "settings-confirm-modal", className]
+      modal.className = [
+        "settings-dialog",
+        hasCustomContent ? "" : "settings-confirm-modal",
+        className,
+      ]
         .filter(Boolean)
         .join(" ");
 
@@ -3636,9 +3656,13 @@
       titleNode.id = `${dialogId}-title`;
       titleNode.textContent = title || "";
 
-      const detailNode = document.createElement("p");
-      detailNode.id = `${dialogId}-detail`;
-      detailNode.textContent = detail || "";
+      let detailNode = null;
+      if (!hasCustomContent || detail) {
+        detailNode = document.createElement("p");
+        detailNode.id = `${dialogId}-detail`;
+        if (detailClassName) detailNode.className = detailClassName;
+        detailNode.textContent = detail || "";
+      }
 
       let checkboxInput = null;
       let checkboxRow = null;
@@ -3660,8 +3684,12 @@
       function close(actionId) {
         if (settled) return;
         settled = true;
-        if (dismissActiveSettingsDialog === close) dismissActiveSettingsDialog = null;
+        if (dismissActiveSettingsDialog === close) {
+          dismissActiveSettingsDialog = null;
+          activeSettingsDialogKind = "";
+        }
         rootNode.innerHTML = "";
+        if (typeof onClose === "function") onClose(actionId);
         if (shellController) {
           shellController.dispose();
           shellController = null;
@@ -3676,37 +3704,55 @@
         );
       }
 
-      const buttons = (Array.isArray(actions) ? actions : []).map((action) => {
-        const tone = action && typeof action.tone === "string" ? action.tone : "neutral";
-        const button = buildButton({
-          label: action && action.label ? action.label : "",
-          tone,
-          size: "large",
-          className: tone === "danger" ? "settings-confirm-danger" : "",
-          onClick: () => close(action && action.id ? action.id : null),
-        });
-        actionsNode.appendChild(button);
-        return { action, button };
-      });
+      const buttons = footerNode
+        ? []
+        : (Array.isArray(actions) ? actions : []).map((action) => {
+            const tone = action && typeof action.tone === "string" ? action.tone : "neutral";
+            const button = buildButton({
+              label: action && action.label ? action.label : "",
+              tone,
+              size: "large",
+              className: tone === "danger" ? "settings-confirm-danger" : "",
+              onClick: () => close(action && action.id ? action.id : null),
+            });
+            actionsNode.appendChild(button);
+            return { action, button };
+          });
       dismissActiveSettingsDialog = close;
+      activeSettingsDialogKind = dialogKind || "";
       if (icon) modal.appendChild(icon);
       modal.appendChild(titleNode);
-      modal.appendChild(detailNode);
+      if (detailNode) modal.appendChild(detailNode);
+      if (bodyNodes) {
+        const nodes = Array.isArray(bodyNodes) ? bodyNodes : [bodyNodes];
+        for (const node of nodes) {
+          if (node) modal.appendChild(node);
+        }
+      }
       if (checkboxRow) modal.appendChild(checkboxRow);
-      modal.appendChild(actionsNode);
+      if (footerNode) modal.appendChild(footerNode);
+      else modal.appendChild(actionsNode);
       overlay.appendChild(modal);
       rootNode.innerHTML = "";
       rootNode.appendChild(overlay);
-      const focusTarget =
-        buttons.find((action) => action.action && action.action.defaultFocus) ||
-        buttons[buttons.length - 1] ||
-        null;
+      let resolvedInitialFocus = null;
+      if (typeof initialFocus === "function") {
+        resolvedInitialFocus = () => initialFocus(modal);
+      } else if (initialFocus && typeof initialFocus.focus === "function") {
+        resolvedInitialFocus = initialFocus;
+      } else if (!hasCustomContent) {
+        const focusEntry =
+          buttons.find((action) => action.action && action.action.defaultFocus) ||
+          buttons[buttons.length - 1] ||
+          null;
+        resolvedInitialFocus = focusEntry ? focusEntry.button : null;
+      }
       shellController = attachSettingsModalShell({
         backdrop: overlay,
         dialog: modal,
         titleEl: titleNode,
-        describedBy: detailNode.id,
-        initialFocus: focusTarget ? focusTarget.button : null,
+        describedBy: detailNode ? detailNode.id : "",
+        initialFocus: resolvedInitialFocus,
         dismissOnBackdrop,
         dismissOnEscape,
         onRequestClose: () => close(null),
