@@ -146,29 +146,6 @@ async function getWslHomeDir(distro, options = {}) {
   return result.code === 0 && result.stdout ? safeTrim(result.stdout) : null;
 }
 
-async function dirExistsInWsl(distro, wslPath, options = {}) {
-  if (!wslPath) return false;
-  // Use single quotes to avoid double-quote escaping issues with $HOME etc.
-  const escaped = wslPath.replace(/'/g, "'\\''");
-  const result = await execInWsl(
-    distro,
-    `test -d '${escaped}' && echo yes || echo no`,
-    { timeout: options.timeout || 10000 }
-  );
-  return safeTrim(result.stdout) === "yes";
-}
-
-async function fileExistsInWsl(distro, wslPath, options = {}) {
-  if (!wslPath) return false;
-  const escaped = wslPath.replace(/'/g, "'\\''");
-  const result = await execInWsl(
-    distro,
-    `test -f '${escaped}' && echo yes || echo no`,
-    { timeout: options.timeout || 10000 }
-  );
-  return safeTrim(result.stdout) === "yes";
-}
-
 // ── Path conversion ──────────────────────────────────────────────────
 
 // Convert a Windows home-relative path to its WSL POSIX equivalent.
@@ -189,8 +166,6 @@ module.exports = {
   getWslDistributions,
   execInWsl,
   getWslHomeDir,
-  dirExistsInWsl,
-  fileExistsInWsl,
   isWindows,
   rebaseHomePathPosix,
   // Exported for tests

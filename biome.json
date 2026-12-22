@@ -1,0 +1,224 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true,
+    "defaultBranch": "main"
+  },
+  "files": {
+    "ignoreUnknown": true,
+    "includes": [
+      "**/*.js",
+      "**/*.mjs",
+      "**/*.cjs",
+      "**/*.ts",
+      "**/*.mts",
+      "**/*.cts",
+      "**/*.json",
+      "**/*.jsonc",
+      "!node_modules",
+      "!dist",
+      "!package-lock.json",
+      "!src/main.js",
+      "!test/run-tests.js"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineEnding": "lf",
+    "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "es5"
+    }
+  },
+  "json": {
+    "formatter": {
+      "enabled": true,
+      "indentStyle": "space",
+      "indentWidth": 2
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "none",
+      "correctness": {
+        "preset": "recommended",
+        "noUnusedVariables": "error",
+        "noUnusedImports": "error"
+      },
+      "suspicious": {
+        "preset": "recommended",
+        "noShadow": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": [
+        "src/main.js",
+        "launch.js",
+        "hooks/**/*.js",
+        "agents/**/*.js",
+        "scripts/**/*.js",
+        "scripts/**/*.cjs",
+        "extensions/**/*.js",
+        "test/**/*.js"
+      ],
+      "javascript": {
+        "globals": [
+          "require",
+          "module",
+          "exports",
+          "__dirname",
+          "__filename",
+          "process",
+          "Buffer",
+          "global",
+          "console",
+          "setTimeout",
+          "clearTimeout",
+          "setInterval",
+          "clearInterval",
+          "setImmediate",
+          "clearImmediate",
+          "URL",
+          "URLSearchParams",
+          "AbortController",
+          "AbortSignal",
+          "TextEncoder",
+          "TextDecoder",
+          "fetch",
+          "structuredClone",
+          "queueMicrotask",
+          "performance"
+        ]
+      }
+    },
+    {
+      "includes": [
+        "src/pet-accessory-layout.js",
+        "src/pet-accessory-mirror.js",
+        "src/pet-accessory-descriptor.js",
+        "src/pet-visual-swap-policy.js",
+        "src/renderer.js",
+        "src/shortcut-actions.js",
+        "src/language-picker.js",
+        "src/settings-*.js",
+        "src/feishu-approval-recipient.js",
+        "src/*-renderer.js",
+        "src/bubble-format.js",
+        "src/session-focus-unavailable.js",
+        "src/session-hud-tagged-fallback.js",
+        "src/quota-balance.js",
+        "src/status-indicator.js",
+        "src/roam-fence-picker-geometry.js"
+      ],
+      "javascript": {
+        "globals": [
+          "window",
+          "document",
+          "navigator",
+          "location",
+          "history",
+          "localStorage",
+          "sessionStorage",
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "getComputedStyle",
+          "matchMedia",
+          "ResizeObserver",
+          "IntersectionObserver",
+          "MutationObserver",
+          "HTMLElement",
+          "SVGElement",
+          "Event",
+          "CustomEvent",
+          "KeyboardEvent",
+          "MouseEvent",
+          "PointerEvent",
+          "Image",
+          "Audio",
+          "AudioContext",
+          "DOMParser",
+          "CSS",
+          "clawd"
+        ]
+      }
+    },
+    {
+      "includes": ["pwa/app.js", "pwa/icons.js"],
+      "javascript": {
+        "globals": [
+          "window",
+          "document",
+          "navigator",
+          "location",
+          "localStorage",
+          "sessionStorage",
+          "WebSocket",
+          "Notification",
+          "EventSource",
+          "requestAnimationFrame",
+          "cancelAnimationFrame",
+          "matchMedia",
+          "HTMLElement",
+          "Event",
+          "CustomEvent",
+          "Image",
+          "CLAWD_ICONS"
+        ]
+      },
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noVar": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["pwa/sw.js"],
+      "javascript": {
+        "globals": ["self", "caches", "clients", "fetch", "URL", "Response", "Request", "Headers"]
+      }
+    },
+    {
+      "includes": ["hooks/**/*.mjs"],
+      "javascript": {
+        "globals": [
+          "process",
+          "Buffer",
+          "console",
+          "setTimeout",
+          "clearTimeout",
+          "setInterval",
+          "clearInterval",
+          "URL",
+          "URLSearchParams",
+          "AbortController",
+          "AbortSignal",
+          "TextEncoder",
+          "TextDecoder",
+          "fetch",
+          "structuredClone",
+          "queueMicrotask",
+          "performance"
+        ]
+      }
+    },
+    {
+      "includes": ["package.json"],
+      "formatter": {
+        "enabled": false
+      }
+    }
+  ]
+}

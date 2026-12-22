@@ -1,10 +1,10 @@
 "use strict";
 
-// Remote approval bodies for the Permissions & approval tab: the IM channels
-// sub-page (Telegram / Feishu / Slack cards) and the LAN approval card, plus
-// their status refreshes and the Feishu lookup/draft cleanup on leave. This
-// module does not register a tab of its own; the shell resolves it at render
-// time, so load order in settings.html does not matter.
+// Remote channel bodies for Settings: Permissions & approval's IM channels
+// (Telegram / Feishu) and LAN preview card, plus Notifications' Push channels
+// (Slack / ntfy), along with their status refreshes and Feishu lookup/draft
+// cleanup on leave. This module does not register a tab of its own; the shells
+// resolve it at render time, so load order in settings.html does not matter.
 (function initSettingsTabTelegramApproval(root) {
   const recipientApi = root.ClawdFeishuApprovalRecipient || {};
   let state = null;
@@ -64,18 +64,19 @@
     lark: "https://open.larksuite.com/app",
   });
   const FEISHU_API_EXPLORER_URLS = Object.freeze({
-    feishu: "https://open.feishu.cn/api-explorer?project=contact&resource=user&apiName=batch_get_id&version=v3",
+    feishu:
+      "https://open.feishu.cn/api-explorer?project=contact&resource=user&apiName=batch_get_id&version=v3",
     lark: "https://open.larksuite.com/api-explorer?project=contact&resource=user&apiName=batch_get_id&version=v3",
   });
 
   const TELEGRAM_VERIFICATION_ERROR_KEYS = Object.freeze({
-    "401": "telegramApprovalVerificationInvalidToken",
-    "403": "telegramApprovalVerificationForbidden",
-    "400": "telegramApprovalVerificationInvalidRecipient",
+    401: "telegramApprovalVerificationInvalidToken",
+    403: "telegramApprovalVerificationForbidden",
+    400: "telegramApprovalVerificationInvalidRecipient",
     no_chat: "telegramApprovalVerificationInvalidRecipient",
     "409_conflict": "telegramApprovalVerificationPollingConflict",
     "409_webhook": "telegramApprovalVerificationWebhookConflict",
-    "429": "telegramApprovalVerificationRateLimited",
+    429: "telegramApprovalVerificationRateLimited",
     network: "telegramApprovalVerificationNetwork",
     timeout: "telegramApprovalVerificationTimeout",
     token_missing: "telegramApprovalVerificationTokenMissing",
@@ -105,7 +106,7 @@
     "no-button-response": "feishuApprovalTestNoResponse",
     "not-connected": "feishuApprovalTestNotConnected",
     "card-send-failed": "feishuApprovalTestSendFailed",
-    "disabled": "feishuApprovalErrorDisabled",
+    disabled: "feishuApprovalErrorDisabled",
     "missing-secret": "feishuApprovalErrorMissingSecret",
     "invalid-config": "feishuApprovalErrorInvalidConfig",
     "invalid-secret": "feishuApprovalErrorInvalidSecret",
@@ -177,12 +178,8 @@
 
   function telegramVerificationFailureMessage(source) {
     const failure = source && typeof source === "object" ? source : {};
-    const outcome = typeof failure.failureOutcome === "string"
-      ? failure.failureOutcome
-      : "";
-    const errorCode = typeof failure.errorCode === "string"
-      ? failure.errorCode
-      : "";
+    const outcome = typeof failure.failureOutcome === "string" ? failure.failureOutcome : "";
+    const errorCode = typeof failure.errorCode === "string" ? failure.errorCode : "";
     if (outcome === "timeout") {
       return t("telegramApprovalVerificationTimeout");
     }
@@ -244,9 +241,10 @@
       // built from this object, so omitting it would let normalize() reset a
       // user's explicit bare-ping choice on the next save.
       notifyOnComplete: !!(cfg && cfg.notifyOnComplete === true),
-      completionOutputMode: cfg && (cfg.completionOutputMode === "full" || cfg.completionOutputMode === "tail")
-        ? "full"
-        : "off",
+      completionOutputMode:
+        cfg && (cfg.completionOutputMode === "full" || cfg.completionOutputMode === "tail")
+          ? "full"
+          : "off",
       r3DirectSendEnabled: !!(cfg && cfg.r3DirectSendEnabled === true),
     };
   }
@@ -261,17 +259,16 @@
       platform: cfg && cfg.platform === "lark" ? "lark" : "feishu",
       idType: cfg && typeof cfg.idType === "string" ? cfg.idType : "open_id",
       approverId: cfg && typeof cfg.approverId === "string" ? cfg.approverId : "",
-      approverSource: cfg && (cfg.approverSource === "lookup" || cfg.approverSource === "manual")
-        ? cfg.approverSource
-        : cfg && cfg.approverId
-          ? "unknown"
-          : "none",
-      approverBoundPlatform: cfg && typeof cfg.approverBoundPlatform === "string"
-        ? cfg.approverBoundPlatform
-        : "",
-      approverBoundAppId: cfg && typeof cfg.approverBoundAppId === "string"
-        ? cfg.approverBoundAppId
-        : "",
+      approverSource:
+        cfg && (cfg.approverSource === "lookup" || cfg.approverSource === "manual")
+          ? cfg.approverSource
+          : cfg && cfg.approverId
+            ? "unknown"
+            : "none",
+      approverBoundPlatform:
+        cfg && typeof cfg.approverBoundPlatform === "string" ? cfg.approverBoundPlatform : "",
+      approverBoundAppId:
+        cfg && typeof cfg.approverBoundAppId === "string" ? cfg.approverBoundAppId : "",
       connectionTimeoutSeconds: [5, 10, 15, 30, 60].includes(timeout) ? timeout : 15,
     };
   }
@@ -281,20 +278,21 @@
   }
 
   function allFeishuControlsBlocked() {
-    return feishuLookupPending()
-      || feishuView.configPersistencePending
-      || feishuView.testPending;
+    return feishuLookupPending() || feishuView.configPersistencePending || feishuView.testPending;
   }
 
   function allowlistedFeishuLookupErrorCode(code, fallback = "missing-credentials") {
-    return typeof code === "string" && Object.prototype.hasOwnProperty.call(FEISHU_APPROVER_LOOKUP_ERROR_KEYS, code)
+    return typeof code === "string" &&
+      Object.prototype.hasOwnProperty.call(FEISHU_APPROVER_LOOKUP_ERROR_KEYS, code)
       ? code
       : fallback;
   }
 
   function feishuLookupPreflightErrorCode() {
     const draft = getFeishuFormDraft();
-    const idType = ["open_id", "user_id", "union_id"].includes(draft.idType) ? draft.idType : "open_id";
+    const idType = ["open_id", "user_id", "union_id"].includes(draft.idType)
+      ? draft.idType
+      : "open_id";
     const value = String(draft.approverId || "").trim();
     const recipient = recipientApi.classifyFeishuApprovalRecipient(value, idType);
     if (recipient.kind === "manual") return "";
@@ -340,9 +338,7 @@
     const statusCode = code || feishuView.lookupResultErrorCode;
     const message = feishuLookupPreflightMessage(statusCode);
     helpers.setButtonState(mounted.saveButton, {
-      disabled: mounted.renderedAsLookupCancel
-        ? true
-        : allFeishuControlsBlocked() || !!code,
+      disabled: mounted.renderedAsLookupCancel ? true : allFeishuControlsBlocked() || !!code,
     });
     mounted.status.textContent = message;
     if (message) {
@@ -463,10 +459,12 @@
   }
 
   function hasUnsavedFeishuCredentialDrafts() {
-    if (!feishuView.secretEditing && feishuView.secretInfo && feishuView.secretInfo.configured) return false;
+    if (!feishuView.secretEditing && feishuView.secretInfo && feishuView.secretInfo.configured)
+      return false;
     const draft = getFeishuSecretDraft();
-    return [draft.appId, draft.appSecret, draft.verificationToken, draft.encryptKey]
-      .some((value) => !!String(value || "").trim());
+    return [draft.appId, draft.appSecret, draft.verificationToken, draft.encryptKey].some(
+      (value) => !!String(value || "").trim()
+    );
   }
 
   function callCommand(action, payload) {
@@ -480,10 +478,17 @@
     }));
   }
 
-  // Status refreshes only repaint when their cards are on screen: the
-  // Permissions tab is active and the user is on the IM channels or LAN sub-page.
+  // Status refreshes only repaint when their cards are on screen: Permissions
+  // hosts the IM channels and LAN preview sub-pages; Notifications hosts the
+  // Push channels sub-page (Slack and ntfy).
   function isRemoteBodyVisible() {
     return state.activeTab === "permissions" && coreRef.runtime.permissionsSubtab !== "local";
+  }
+
+  function isPushChannelsBodyVisible() {
+    return (
+      state.activeTab === "notifications" && coreRef.runtime.notificationsSubtab === "channels"
+    );
   }
 
   // Repaint of the mounted remote body. Every repaint from this module has to
@@ -496,23 +501,26 @@
     ops.requestRender({ content: true, preserveScroll: true });
   }
 
-  // Snapshot keys the two remote bodies render. Settings-changed broadcasts for
-  // these keys reach `applyChanges`, whose generic fallback repaints the whole
-  // tab *without* preserveScroll; claiming the change in patchInPlace() below
-  // lets this module repaint with the pane scroll intact instead.
+  // Snapshot keys rendered by the Permissions remote bodies (IM channels + LAN
+  // preview) and the Notifications Push channels body (Slack + ntfy). Claiming
+  // settings-changed broadcasts in patchInPlace() / patchPushChannelsInPlace()
+  // lets this module repaint with the pane scroll and switch focus intact.
   const REMOTE_APPROVAL_BODY_KEYS = Object.freeze([
     "tgApproval",
     "feishuApproval",
-    "slackNotify",
-    "ntfyNotify",
     "mobilePreviewEnabled",
     "mobilePermissionPreviewEnabled",
   ]);
+  const PUSH_CHANNELS_BODY_KEYS = Object.freeze(["slackNotify", "ntfyNotify"]);
 
   function isRemoteApprovalBodyChangeSet(changes) {
     const keys = changes && typeof changes === "object" ? Object.keys(changes) : [];
-    return keys.length > 0
-      && keys.every((key) => REMOTE_APPROVAL_BODY_KEYS.includes(key));
+    return keys.length > 0 && keys.every((key) => REMOTE_APPROVAL_BODY_KEYS.includes(key));
+  }
+
+  function isPushChannelsBodyChangeSet(changes) {
+    const keys = changes && typeof changes === "object" ? Object.keys(changes) : [];
+    return keys.length > 0 && keys.every((key) => PUSH_CHANNELS_BODY_KEYS.includes(key));
   }
 
   // Card switches survive a repaint as focus targets: requestRender looks the
@@ -528,10 +536,13 @@
   // cannot set their focus keys at creation time; label them once the card body
   // exists, which is what a repaint needs to restore focus.
   function markBodyFocusTargets(rootNode, prefix) {
-    const targets = rootNode && typeof rootNode.querySelectorAll === "function"
-      ? rootNode.querySelectorAll(".switch")
-      : [];
-    targets.forEach((target, index) => markBodyFocusTarget(target, `${prefix}-${index}`));
+    const targets =
+      rootNode && typeof rootNode.querySelectorAll === "function"
+        ? rootNode.querySelectorAll(".switch")
+        : [];
+    targets.forEach((target, index) => {
+      markBodyFocusTarget(target, `${prefix}-${index}`);
+    });
     return rootNode;
   }
 
@@ -571,7 +582,9 @@
       view.tokenInfoLoading = false;
       const previous = view.tokenInfo;
       const updated = result && result.status === "ok";
-      const next = updated ? { configured: !!result.configured, masked: result.masked || "" } : previous;
+      const next = updated
+        ? { configured: !!result.configured, masked: result.masked || "" }
+        : previous;
       const shouldForceRender = forceRender || view.tokenInfoForceRenderPending;
       view.tokenInfoForceRenderPending = false;
       const changed = updated && tokenInfoRenderKey(previous) !== tokenInfoRenderKey(next);
@@ -598,12 +611,16 @@
       const nextStatus = updated ? result.state || null : previousStatus;
       const shouldForceRender = forceRender || feishuView.statusForceRenderPending;
       feishuView.statusForceRenderPending = false;
-      const changed = updated && feishuStatusRenderKey(previousStatus) !== feishuStatusRenderKey(nextStatus);
+      const changed =
+        updated && feishuStatusRenderKey(previousStatus) !== feishuStatusRenderKey(nextStatus);
       if (updated) feishuView.status = result.state || null;
       recomputeFeishuLookupPreflight();
       scheduleFeishuStatusRefresh(nextStatus);
       const initialVisibleChange = !hadStatus && feishuStatusNeedsRender(nextStatus);
-      if ((shouldForceRender || (updated && (initialVisibleChange || (hadStatus && changed)))) && isRemoteBodyVisible()) {
+      if (
+        (shouldForceRender || (updated && (initialVisibleChange || (hadStatus && changed)))) &&
+        isRemoteBodyVisible()
+      ) {
         requestBodyRender();
       }
     });
@@ -619,7 +636,8 @@
   function scheduleFeishuStatusRefresh(status) {
     clearFeishuStatusRefreshTimer();
     const s = status && typeof status === "object" ? status : {};
-    if (!isRemoteBodyVisible() || s.status !== "starting" || typeof setTimeout !== "function") return;
+    if (!isRemoteBodyVisible() || s.status !== "starting" || typeof setTimeout !== "function")
+      return;
     feishuView.refreshTimer = setTimeout(() => {
       feishuView.refreshTimer = null;
       refreshFeishuStatus({ forceRender: true });
@@ -638,23 +656,30 @@
       feishuView.secretInfoLoading = false;
       const previous = feishuView.secretInfo;
       const updated = result && result.status === "ok";
-      const next = updated ? {
-        configured: result.configured === true,
-        credentialPlatform: result.credentialPlatform === "feishu" || result.credentialPlatform === "lark"
-          ? result.credentialPlatform
-          : "unknown",
-        appId: result.appId || "",
-        appSecret: result.appSecret || "",
-        verificationToken: result.verificationToken || "",
-        encryptKey: result.encryptKey || "",
-      } : previous;
+      const next = updated
+        ? {
+            configured: result.configured === true,
+            credentialPlatform:
+              result.credentialPlatform === "feishu" || result.credentialPlatform === "lark"
+                ? result.credentialPlatform
+                : "unknown",
+            appId: result.appId || "",
+            appSecret: result.appSecret || "",
+            verificationToken: result.verificationToken || "",
+            encryptKey: result.encryptKey || "",
+          }
+        : previous;
       const shouldForceRender = forceRender || feishuView.secretInfoForceRenderPending;
       feishuView.secretInfoForceRenderPending = false;
-      const changed = updated && feishuSecretInfoRenderKey(previous) !== feishuSecretInfoRenderKey(next);
+      const changed =
+        updated && feishuSecretInfoRenderKey(previous) !== feishuSecretInfoRenderKey(next);
       if (updated) feishuView.secretInfo = next;
       recomputeFeishuLookupPreflight();
       const initialVisibleChange = !previous && feishuSecretInfoNeedsRender(next);
-      if ((shouldForceRender || (updated && (initialVisibleChange || (previous && changed)))) && isRemoteBodyVisible()) {
+      if (
+        (shouldForceRender || (updated && (initialVisibleChange || (previous && changed)))) &&
+        isRemoteBodyVisible()
+      ) {
         requestBodyRender();
       }
     });
@@ -715,11 +740,11 @@
   function feishuStatusNeedsRender(status) {
     const s = status && typeof status === "object" ? status : {};
     return !!(
-      s.status === "running"
-      || s.status === "starting"
-      || s.status === "failed"
-      || s.configured === true
-      || s.secretsStored === true
+      s.status === "running" ||
+      s.status === "starting" ||
+      s.status === "failed" ||
+      s.configured === true ||
+      s.secretsStored === true
     );
   }
 
@@ -732,10 +757,6 @@
     refreshTokenInfo();
     refreshFeishuStatus();
     refreshFeishuSecretInfo();
-    refreshSlackStatus();
-    refreshSlackSecretInfo();
-    refreshNtfyStatus();
-    refreshNtfyTokenInfo();
     // The native-only snapshot controls both the upgrade gate and the Step-3
     // enable switch, so keep it live even while another status request is in
     // flight.
@@ -746,10 +767,23 @@
     subtitle.textContent = t("permissionsChannelsIntro");
     parent.appendChild(subtitle);
 
-    // Each remote approval channel renders as its own collapsible card so the
-    // page can stay tidy as external approval channels grow.
+    // Each two-way approval channel renders as its own collapsible card.
     parent.appendChild(buildTelegramChannelCard());
     parent.appendChild(buildFeishuChannelCard());
+  }
+
+  function renderPushChannelsBody(parent) {
+    refreshSlackStatus();
+    refreshSlackSecretInfo();
+    refreshNtfyStatus();
+    refreshNtfyTokenInfo();
+
+    const subtitle = document.createElement("p");
+    subtitle.className = "subtitle";
+    subtitle.textContent = t("notificationsPushChannelsIntro");
+    parent.appendChild(subtitle);
+
+    // One-way push notification channels live under Notifications.
     parent.appendChild(buildSlackChannelCard());
     parent.appendChild(buildNtfyChannelCard());
   }
@@ -764,6 +798,16 @@
       refreshFeishuStatus({ forceRender: true });
       return true;
     }
+    if (payload.channel === "telegram") {
+      refreshMigrationSnapshot();
+      refreshStatus({ forceRender: true });
+      return true;
+    }
+    return false;
+  }
+
+  function refreshPushChannelsStatus(payload) {
+    if (!payload) return false;
     if (payload.channel === "slack") {
       refreshSlackStatus({ forceRender: true });
       refreshSlackSecretInfo({ forceRender: true });
@@ -772,11 +816,6 @@
     if (payload.channel === "ntfy") {
       refreshNtfyStatus({ forceRender: true });
       refreshNtfyTokenInfo({ forceRender: true });
-      return true;
-    }
-    if (payload.channel === "telegram") {
-      refreshMigrationSnapshot();
-      refreshStatus({ forceRender: true });
       return true;
     }
     return false;
@@ -795,17 +834,10 @@
       : "";
   }
 
-  function isNativeMigrationSelected() {
-    const s = migrationState();
-    return s === "NATIVE_ACTIVE"
-      || s === "TESTING_NATIVE";
-  }
-
   function isNativeMigrationActive() {
     const s = migrationState();
-    const owner = migrationSnapshot && migrationSnapshot.ownerSnapshot
-      ? migrationSnapshot.ownerSnapshot
-      : {};
+    const owner =
+      migrationSnapshot && migrationSnapshot.ownerSnapshot ? migrationSnapshot.ownerSnapshot : {};
     return s === "NATIVE_ACTIVE" || s === "TESTING_NATIVE" || owner.nativePolling === true;
   }
 
@@ -816,23 +848,26 @@
 
   function statusIndicatesNativeApprovalActive() {
     const s = view.status || {};
-    return s.transport === "native"
-      && (s.enabled === true || s.status === "running" || s.status === "starting");
+    return (
+      s.transport === "native" &&
+      (s.enabled === true || s.status === "running" || s.status === "starting")
+    );
   }
 
   function effectiveTelegramApprovalEnabled(cfg) {
     const s = migrationState();
     if (s === "NATIVE_MIGRATION_REQUIRED" || s === "NEEDS_SETUP") return false;
-    return isNativeMigrationActive()
-      || statusIndicatesNativeApprovalActive()
-      || (!migrationSnapshot && !!(cfg && cfg.enabled));
+    return (
+      isNativeMigrationActive() ||
+      statusIndicatesNativeApprovalActive() ||
+      (!migrationSnapshot && !!(cfg && cfg.enabled))
+    );
   }
 
   function migrationSnapshotRenderKey(snapshot) {
     const snap = snapshot && typeof snapshot === "object" ? snapshot : {};
-    const owner = snap.ownerSnapshot && typeof snap.ownerSnapshot === "object"
-      ? snap.ownerSnapshot
-      : {};
+    const owner =
+      snap.ownerSnapshot && typeof snap.ownerSnapshot === "object" ? snap.ownerSnapshot : {};
     return [
       snap.state || "",
       snap.transport || "",
@@ -852,8 +887,10 @@
       if (res && res.status === "ok") {
         const previousKey = migrationSnapshotRenderKey(migrationSnapshot);
         migrationSnapshot = res.snapshot;
-        if (migrationSnapshotRenderKey(migrationSnapshot) !== previousKey
-          && isRemoteBodyVisible()) {
+        if (
+          migrationSnapshotRenderKey(migrationSnapshot) !== previousKey &&
+          isRemoteBodyVisible()
+        ) {
           requestBodyRender();
         }
       }
@@ -867,7 +904,9 @@
       migrationPending = false;
       if (res && res.snapshot) migrationSnapshot = res.snapshot;
       if (res && res.status !== "ok" && res.errorCode) {
-        ops.showToast(interpolate(t("telegramMigrationErrorToast"), "{code}", res.errorCode), { error: true });
+        ops.showToast(interpolate(t("telegramMigrationErrorToast"), "{code}", res.errorCode), {
+          error: true,
+        });
       }
       refreshStatus({ forceRender: true });
       requestBodyRender();
@@ -890,18 +929,17 @@
     const header = buildChannelHeader(
       t("telegramApprovalChannelName"),
       deriveTelegramStatus(),
-      "settings-telegram-approval-enabled-label",
+      "settings-telegram-approval-enabled-label"
     );
 
     const children = [migrationGate];
     if (!configured) {
-      children.push(buildChannelSetup({
-        steps: [
-          [buildTokenRow()],
-          [buildRecipientRow()],
-        ],
-        footText: t("telegramSetupFoot"),
-      }));
+      children.push(
+        buildChannelSetup({
+          steps: [[buildTokenRow()], [buildRecipientRow()]],
+          footText: t("telegramSetupFoot"),
+        })
+      );
     } else {
       const tokenRow = buildTokenRow();
       const recipientRow = buildRecipientRow();
@@ -910,28 +948,30 @@
       for (const row of [tokenRow, recipientRow, completionRow, directSendRow]) {
         helpers.attachDescriptionDisclosure(row);
       }
-      children.push(helpers.buildDetailGroup(t("settingsGroupConnection"), [
-        tokenRow,
-        recipientRow,
-      ]));
-      children.push(helpers.buildDetailGroup(t("settingsGroupNotifications"), [
-        completionRow,
-        directSendRow,
-      ]));
-      children.push(buildChannelTestFooter({
-        available: !(!ready || !telegramRuntimeReady() || !telegramNativeReady()),
-        pending: view.testPending,
-        hint: t("telegramApprovalTestAfterEnable"),
-        labelKey: "telegramApprovalSendTest",
-        pendingLabelKey: "telegramApprovalTesting",
-        onClick: sendTelegramTest,
-      }));
+      children.push(
+        helpers.buildDetailGroup(t("settingsGroupConnection"), [tokenRow, recipientRow])
+      );
+      children.push(
+        helpers.buildDetailGroup(t("settingsGroupNotifications"), [completionRow, directSendRow])
+      );
+      children.push(
+        buildChannelTestFooter({
+          available: !(!ready || !telegramRuntimeReady() || !telegramNativeReady()),
+          pending: view.testPending,
+          hint: t("telegramApprovalTestAfterEnable"),
+          labelKey: "telegramApprovalSendTest",
+          pendingLabelKey: "telegramApprovalTesting",
+          onClick: sendTelegramTest,
+        })
+      );
     }
 
     return helpers.buildCollapsibleGroup({
       id: "remote-approval.telegram",
       headerContent: header.element,
-      headerAction: configured ? buildTelegramEnabledSwitch({ ready, statusTextId: header.statusTextId }) : null,
+      headerAction: configured
+        ? buildTelegramEnabledSwitch({ ready, statusTextId: header.statusTextId })
+        : null,
       defaultCollapsed,
       className: "remote-approval-channel-card tg-approval-channel-card",
       children: children.filter(Boolean),
@@ -952,16 +992,16 @@
     eyebrow.textContent = t("telegramNativeMigrationEyebrow");
     const title = document.createElement("div");
     title.className = "tg-native-migration-gate-title";
-    const needsNativeReverification = origin === "native-unverified"
-      || origin === "native-verified-repair";
-    title.textContent = t(needsNativeReverification
-      ? "telegramNativeReverifyTitle"
-      : "telegramLegacyRetiredTitle");
+    const needsNativeReverification =
+      origin === "native-unverified" || origin === "native-verified-repair";
+    title.textContent = t(
+      needsNativeReverification ? "telegramNativeReverifyTitle" : "telegramLegacyRetiredTitle"
+    );
     const body = document.createElement("div");
     body.className = "tg-native-migration-gate-body";
-    body.textContent = t(needsNativeReverification
-      ? "telegramNativeReverifyBody"
-      : "telegramLegacyRetiredBody");
+    body.textContent = t(
+      needsNativeReverification ? "telegramNativeReverifyBody" : "telegramLegacyRetiredBody"
+    );
     wrap.appendChild(eyebrow);
     wrap.appendChild(title);
     wrap.appendChild(body);
@@ -1026,18 +1066,20 @@
     const header = buildChannelHeader(
       t("feishuApprovalChannelName"),
       deriveFeishuStatus(),
-      "settings-feishu-approval-enabled-label",
+      "settings-feishu-approval-enabled-label"
     );
 
     const children = [];
     if (!configured) {
-      children.push(buildChannelSetup({
-        steps: [
-          [buildFeishuPlatformRow(), buildFeishuSecretsRow()],
-          [buildFeishuApproverRow(), buildFeishuApproverFallbackGuide()],
-        ],
-        footText: tBrand("feishuSetupFoot"),
-      }));
+      children.push(
+        buildChannelSetup({
+          steps: [
+            [buildFeishuPlatformRow(), buildFeishuSecretsRow()],
+            [buildFeishuApproverRow(), buildFeishuApproverFallbackGuide()],
+          ],
+          footText: tBrand("feishuSetupFoot"),
+        })
+      );
       children.push(buildFeishuEventSubRow());
     } else {
       const platformRow = buildFeishuPlatformRow();
@@ -1050,12 +1092,14 @@
       // Order matters: Feishu only saves the long-connection subscription
       // mode while a long connection is live, so the connection group (and its
       // enable switch) comes before the callback-subscription guide.
-      children.push(helpers.buildDetailGroup(t("settingsGroupConnection"), [
-        platformRow,
-        secretsRow,
-        approverRow,
-        buildFeishuApproverFallbackGuide(),
-      ]));
+      children.push(
+        helpers.buildDetailGroup(t("settingsGroupConnection"), [
+          platformRow,
+          secretsRow,
+          approverRow,
+          buildFeishuApproverFallbackGuide(),
+        ])
+      );
       children.push(helpers.buildDetailGroup(t("settingsGroupAdvanced"), [timeoutRow]));
       children.push(buildFeishuEventSubRow());
       children.push(buildFeishuTestFooter({ ready }));
@@ -1064,7 +1108,9 @@
     return helpers.buildCollapsibleGroup({
       id: "remote-approval.feishu",
       headerContent: header.element,
-      headerAction: configured ? buildFeishuEnabledSwitch({ ready, statusTextId: header.statusTextId }) : null,
+      headerAction: configured
+        ? buildFeishuEnabledSwitch({ ready, statusTextId: header.statusTextId })
+        : null,
       defaultCollapsed,
       className: "remote-approval-channel-card feishu-approval-channel-card",
       children: children.filter(Boolean),
@@ -1082,9 +1128,14 @@
       mobile.renderChannelBody(body);
     }
     markBodyFocusTargets(body, "remote-approval-mobile-body");
-    const headerContent = mobile && typeof mobile.buildChannelHeaderRow === "function"
-      ? mobile.buildChannelHeaderRow()
-      : buildChannelHeader(t("mobileChannelName"), deriveMobileStatus(), "settings-mobile-preview-enabled-label").element;
+    const headerContent =
+      mobile && typeof mobile.buildChannelHeaderRow === "function"
+        ? mobile.buildChannelHeaderRow()
+        : buildChannelHeader(
+            t("mobileChannelName"),
+            deriveMobileStatus(),
+            "settings-mobile-preview-enabled-label"
+          ).element;
     markBodyFocusTargets(headerContent, "remote-approval-mobile-toggle");
     return helpers.buildCollapsibleGroup({
       id: "remote-approval.mobile",
@@ -1163,12 +1214,19 @@
     pending,
     hint,
     note = "",
+    warning = "",
     labelKey,
     pendingLabelKey,
     onClick,
   }) {
     const foot = document.createElement("div");
     foot.className = "channel-foot";
+    if (warning) {
+      const warnEl = document.createElement("span");
+      warnEl.className = "channel-foot-warning";
+      warnEl.textContent = warning;
+      foot.appendChild(warnEl);
+    }
     if (!available) {
       const hintEl = document.createElement("span");
       hintEl.className = "channel-foot-hint";
@@ -1237,8 +1295,9 @@
   }
 
   function telegramSetupProgress() {
-    const tokenConfigured = !!(view.tokenInfo && view.tokenInfo.configured)
-      || !!(view.status && view.status.tokenStored === true);
+    const tokenConfigured =
+      !!(view.tokenInfo && view.tokenInfo.configured) ||
+      !!(view.status && view.status.tokenStored === true);
     const recipientConfigured = !!currentConfig().allowedTgUserId;
     return {
       tokenConfigured,
@@ -1253,9 +1312,9 @@
 
   function telegramNativeReady() {
     const s = view.status || {};
-    return migrationState() === "NATIVE_ACTIVE"
-      && s.transport === "native"
-      && s.status === "running";
+    return (
+      migrationState() === "NATIVE_ACTIVE" && s.transport === "native" && s.status === "running"
+    );
   }
 
   function deriveTelegramStatus() {
@@ -1278,12 +1337,12 @@
     if (s.status === "running") return "running";
     if (s.status === "starting") return "starting";
     if (s.status === "failed") return "failed";
-    if (s.configured === true || (s.status === "ready" && s.secretsConfigured === true)) return "ready";
+    if (s.configured === true || (s.status === "ready" && s.secretsConfigured === true))
+      return "ready";
     return "incomplete";
   }
 
   function deriveFeishuCardMessage(kind) {
-    const s = feishuView.status || {};
     if (kind === "failed") return feishuRuntimeErrorMessage();
     if (kind === "running") return tBrand("feishuApprovalCardRunning");
     if (kind === "starting") return tBrand("feishuApprovalCardStarting");
@@ -1345,7 +1404,8 @@
     label.textContent = t("telegramApprovalTokenConfiguredLabel");
     const masked = document.createElement("span");
     masked.className = "tg-approval-token-masked";
-    masked.textContent = info && info.masked ? info.masked : t("telegramApprovalTokenConfiguredNoMask");
+    masked.textContent =
+      info && info.masked ? info.masked : t("telegramApprovalTokenConfiguredNoMask");
     label.appendChild(masked);
     const desc = document.createElement("span");
     desc.className = "row-desc";
@@ -1375,7 +1435,9 @@
       : escapeWithLink(t("telegramApprovalBotTokenHintHtml"));
     const rowParts = helpers.buildSettingRow({
       labelKey: "telegramApprovalBotToken",
-      description: t(configured ? "telegramApprovalTokenReplaceHintHtml" : "telegramApprovalBotTokenHintHtml"),
+      description: t(
+        configured ? "telegramApprovalTokenReplaceHintHtml" : "telegramApprovalBotTokenHintHtml"
+      ),
       className: "tg-approval-token-edit-row",
       controlClassName: "tg-approval-input-row",
     });
@@ -1423,7 +1485,9 @@
       callCommand("telegramApproval.setToken", { token }).then((result) => {
         view.tokenPending = false;
         if (!result || result.status !== "ok") {
-          ops.showToast((result && result.message) || t("telegramApprovalTokenSaveFailed"), { error: true });
+          ops.showToast((result && result.message) || t("telegramApprovalTokenSaveFailed"), {
+            error: true,
+          });
           requestBodyRender();
           return;
         }
@@ -1534,9 +1598,7 @@
     const cfg = currentConfig();
     const effectiveEnabled = effectiveTelegramApprovalEnabled(cfg);
     const migrationRequired = migrationState() === "NATIVE_MIGRATION_REQUIRED";
-    const canToggle = ready
-      && !migrationRequired
-      && (effectiveEnabled || migrationSnapshot);
+    const canToggle = ready && !migrationRequired && (effectiveEnabled || migrationSnapshot);
     const control = helpers.buildSwitch({
       checked: effectiveEnabled,
       pending: view.configPending || migrationPending,
@@ -1575,7 +1637,9 @@
       if (result && result.status === "ok") {
         ops.showToast(t("telegramApprovalTestSent"));
       } else {
-        ops.showToast((result && result.message) || t("telegramApprovalTestFailed"), { error: true });
+        ops.showToast((result && result.message) || t("telegramApprovalTestFailed"), {
+          error: true,
+        });
       }
       view.status = null;
       refreshStatus({ forceRender: true });
@@ -1611,10 +1675,15 @@
       ariaLabelledBy: label.id,
       ariaDescribedBy: desc.id,
       onToggle: () => {
-        saveConfig({ ...cfg, r3DirectSendEnabled: cfg.r3DirectSendEnabled !== true }, { resetDraft: false });
+        saveConfig(
+          { ...cfg, r3DirectSendEnabled: cfg.r3DirectSendEnabled !== true },
+          { resetDraft: false }
+        );
       },
     });
-    ctrl.appendChild(markBodyFocusTarget(switchControl.element, "remote-approval-telegram-direct-send"));
+    ctrl.appendChild(
+      markBodyFocusTarget(switchControl.element, "remote-approval-telegram-direct-send")
+    );
     row.appendChild(ctrl);
     return row;
   }
@@ -1644,29 +1713,28 @@
         const nextMode = ["off", "full"].includes(value) ? value : "off";
         if (nextMode === mode) return true;
         if (nextMode === "full") {
-          return helpers.showSettingsConfirmModal({
-            title: t("telegramApprovalCompletionOutputFullConfirmTitle"),
-            detail: t("telegramApprovalCompletionOutputFullConfirm"),
-            actions: [
-              {
-                id: "cancel",
-                label: t("telegramApprovalCancel"),
-                tone: "neutral",
-                defaultFocus: true,
-              },
-              {
-                id: "confirm",
-                label: t("telegramApprovalCompletionOutputFullConfirmAction"),
-                tone: "danger",
-              },
-            ],
-          }).then((actionId) => {
-            if (actionId !== "confirm") return false;
-            return saveConfig(
-              { ...cfg, completionOutputMode: nextMode },
-              { resetDraft: false }
-            );
-          });
+          return helpers
+            .showSettingsConfirmModal({
+              title: t("telegramApprovalCompletionOutputFullConfirmTitle"),
+              detail: t("telegramApprovalCompletionOutputFullConfirm"),
+              actions: [
+                {
+                  id: "cancel",
+                  label: t("telegramApprovalCancel"),
+                  tone: "neutral",
+                  defaultFocus: true,
+                },
+                {
+                  id: "confirm",
+                  label: t("telegramApprovalCompletionOutputFullConfirmAction"),
+                  tone: "danger",
+                },
+              ],
+            })
+            .then((actionId) => {
+              if (actionId !== "confirm") return false;
+              return saveConfig({ ...cfg, completionOutputMode: nextMode }, { resetDraft: false });
+            });
         }
         return saveConfig({ ...cfg, completionOutputMode: nextMode }, { resetDraft: false });
       },
@@ -1709,7 +1777,9 @@
       value: cfg.platform,
       disabled: allFeishuControlsBlocked(),
       options: FEISHU_PLATFORMS.map((platform) => ({
-        value: platform, label: feishuBrand(platform), dataset: { platform },
+        value: platform,
+        label: feishuBrand(platform),
+        dataset: { platform },
       })),
       onChange(platform) {
         if (allFeishuControlsBlocked()) return false;
@@ -1744,7 +1814,8 @@
     label.textContent = t("feishuApprovalSecretsConfiguredLabel");
     const masked = document.createElement("span");
     masked.className = "tg-approval-token-masked";
-    masked.textContent = info && info.appId ? info.appId : t("feishuApprovalSecretsConfiguredNoMask");
+    masked.textContent =
+      info && info.appId ? info.appId : t("feishuApprovalSecretsConfiguredNoMask");
     label.appendChild(masked);
     const desc = document.createElement("span");
     desc.className = "row-desc";
@@ -1796,18 +1867,33 @@
       text.insertBefore(current, rowParts.descriptionElement);
     }
     const submitSecretsOnEnter = () => saveBtn.click();
-    const appIdInput = buildFeishuSecretInput("feishuApprovalAppIdPlaceholder", false, "appId", submitSecretsOnEnter);
-    const appSecretInput = buildFeishuSecretInput("feishuApprovalAppSecretPlaceholder", true, "appSecret", submitSecretsOnEnter);
+    const appIdInput = buildFeishuSecretInput(
+      "feishuApprovalAppIdPlaceholder",
+      false,
+      "appId",
+      submitSecretsOnEnter
+    );
+    const appSecretInput = buildFeishuSecretInput(
+      "feishuApprovalAppSecretPlaceholder",
+      true,
+      "appSecret",
+      submitSecretsOnEnter
+    );
     const verificationInput = buildFeishuSecretInput(
       "feishuApprovalVerificationTokenPlaceholder",
       true,
       "verificationToken",
-      submitSecretsOnEnter,
+      submitSecretsOnEnter
     );
-    const encryptInput = buildFeishuSecretInput("feishuApprovalEncryptKeyPlaceholder", true, "encryptKey", submitSecretsOnEnter);
+    const encryptInput = buildFeishuSecretInput(
+      "feishuApprovalEncryptKeyPlaceholder",
+      true,
+      "encryptKey",
+      submitSecretsOnEnter
+    );
 
-    const credentialPersistencePending = feishuView.configPersistencePending
-      && feishuView.configPersistenceKind === "credentials";
+    const credentialPersistencePending =
+      feishuView.configPersistencePending && feishuView.configPersistenceKind === "credentials";
     const saveBtn = helpers.buildButton({
       labelKey: credentialPersistencePending ? "feishuApprovalSaving" : "feishuApprovalSaveSecrets",
       tone: "accent",
@@ -1829,7 +1915,13 @@
         ops.showToast(t("feishuApprovalSecretsRequired"), { error: true });
         return;
       }
-      if (configured && !payload.appId && !payload.appSecret && !payload.verificationToken && !payload.encryptKey) {
+      if (
+        configured &&
+        !payload.appId &&
+        !payload.appSecret &&
+        !payload.verificationToken &&
+        !payload.encryptKey
+      ) {
         for (const input of [appIdInput, appSecretInput, verificationInput, encryptInput]) {
           helpers.setTextInputState(input, { invalid: true });
         }
@@ -1959,7 +2051,9 @@
     const text = rowParts.textElement;
     const ctrl = rowParts.controlElement;
     rowParts.descriptionElement.textContent = "";
-    rowParts.descriptionElement.innerHTML = escapeWithLink(tBrand("feishuApprovalApproverHintHtml"));
+    rowParts.descriptionElement.innerHTML = escapeWithLink(
+      tBrand("feishuApprovalApproverHintHtml")
+    );
     bindExternalLinks(rowParts.descriptionElement);
     // Only user_id costs an extra scope ("Get user user ID"). open_id (the
     // default) and union_id do not, so the note must not be shown for them —
@@ -1993,7 +2087,11 @@
       className: "feishu-approval-id-type",
       value: draft.idType,
       disabled: allFeishuControlsBlocked(),
-      options: ["open_id", "user_id", "union_id"].map((id) => ({ value: id, label: id, dataset: { idType: id } })),
+      options: ["open_id", "user_id", "union_id"].map((id) => ({
+        value: id,
+        label: id,
+        dataset: { idType: id },
+      })),
       onChange(value) {
         if (allFeishuControlsBlocked()) return false;
         setFeishuFormDraftValue("idType", value);
@@ -2013,10 +2111,9 @@
       labelledBy: rowParts.labelElement.id,
       disabled: allFeishuControlsBlocked(),
       invalid: feishuApproverValueInvalid(lookupStatusCode),
-      describedBy: [
-        rowParts.descriptionElement.id,
-        lookupStatusCode ? preflightStatus.id : "",
-      ].filter(Boolean).join(" "),
+      describedBy: [rowParts.descriptionElement.id, lookupStatusCode ? preflightStatus.id : ""]
+        .filter(Boolean)
+        .join(" "),
       onEnter: () => saveBtn.click(),
       onInput: () => setFeishuFormDraftValue("approverId", input.value),
     });
@@ -2045,7 +2142,9 @@
       if (allFeishuControlsBlocked()) return;
       const nextDraft = getFeishuFormDraft();
       const approverId = String(nextDraft.approverId || "").trim();
-      const idType = ["open_id", "user_id", "union_id"].includes(nextDraft.idType) ? nextDraft.idType : "open_id";
+      const idType = ["open_id", "user_id", "union_id"].includes(nextDraft.idType)
+        ? nextDraft.idType
+        : "open_id";
       const recipient = recipientApi.classifyFeishuApprovalRecipient(approverId, idType);
       if (!approverId) {
         feishuView.lookupErrorCode = "empty-approver";
@@ -2057,8 +2156,8 @@
       const preflightErrorCode = feishuLookupPreflightErrorCode();
       if (preflightErrorCode) {
         feishuView.lookupErrorCode = preflightErrorCode;
-        const key = FEISHU_APPROVER_LOOKUP_ERROR_KEYS[preflightErrorCode]
-          || "feishuApprovalLookupFailed";
+        const key =
+          FEISHU_APPROVER_LOOKUP_ERROR_KEYS[preflightErrorCode] || "feishuApprovalLookupFailed";
         ops.showToast(tBrand(key), { error: true });
         patchMountedFeishuApproverPreflight(preflightErrorCode);
         return;
@@ -2071,73 +2170,76 @@
         requestBodyRender();
         callCommand("feishuApproval.saveApproverByEmail", {
           email: recipient.email,
-        }).then((result) => {
-          if (lookupEpoch !== feishuView.lookupEpoch) return;
-          const cancellationRequested = feishuView.lookupCancelPending;
-          feishuView.networkLookupPending = false;
-          feishuView.lookupCancelPending = false;
-          if (result && result.status === "ok") {
-            feishuView.lookupErrorCode = "";
-            feishuView.lookupResultErrorCode = "";
-            refreshAuthoritativeFeishuSnapshot().then((refreshed) => {
-              if (lookupEpoch !== feishuView.lookupEpoch) return;
-              if (!refreshed) {
-                ops.showToast(tBrand("feishuApprovalPersistenceFailed"), { error: true });
-                requestBodyRender();
-                return;
-              }
-              resetFeishuFormDraft();
-              ops.showToast(tBrand("feishuApprovalConfigSaved"));
-              feishuView.status = null;
-              refreshFeishuStatus({ forceRender: true });
-            });
-            return;
-          }
-          const code = allowlistedFeishuLookupErrorCode(
-            result && result.code,
-            "lookup-failed",
-          );
-          feishuView.lookupResultErrorCode = code;
-          if (["missing-contact-scope", "approver-not-found", "lookup-failed"].includes(code)) {
-            // The API Explorer fallback always returns an app-scoped open_id.
-            // Keep this draft-only: choosing the guide must not persist a
-            // config change before the user pastes and explicitly saves it.
+        })
+          .then((result) => {
+            if (lookupEpoch !== feishuView.lookupEpoch) return;
+            const cancellationRequested = feishuView.lookupCancelPending;
+            feishuView.networkLookupPending = false;
+            feishuView.lookupCancelPending = false;
+            if (result && result.status === "ok") {
+              feishuView.lookupErrorCode = "";
+              feishuView.lookupResultErrorCode = "";
+              refreshAuthoritativeFeishuSnapshot().then((refreshed) => {
+                if (lookupEpoch !== feishuView.lookupEpoch) return;
+                if (!refreshed) {
+                  ops.showToast(tBrand("feishuApprovalPersistenceFailed"), { error: true });
+                  requestBodyRender();
+                  return;
+                }
+                resetFeishuFormDraft();
+                ops.showToast(tBrand("feishuApprovalConfigSaved"));
+                feishuView.status = null;
+                refreshFeishuStatus({ forceRender: true });
+              });
+              return;
+            }
+            const code = allowlistedFeishuLookupErrorCode(result && result.code, "lookup-failed");
+            feishuView.lookupResultErrorCode = code;
+            if (["missing-contact-scope", "approver-not-found", "lookup-failed"].includes(code)) {
+              // The API Explorer fallback always returns an app-scoped open_id.
+              // Keep this draft-only: choosing the guide must not persist a
+              // config change before the user pastes and explicitly saves it.
+              const fallbackDraft = getFeishuFormDraft();
+              fallbackDraft.idType = "open_id";
+              feishuView.formDirty = true;
+              feishuView.expandApproverFallbackGuide = true;
+            }
+            if (code !== "lookup-cancelled" || !cancellationRequested) {
+              ops.showToast(tBrand(FEISHU_APPROVER_LOOKUP_ERROR_KEYS[code]), { error: true });
+            }
+            patchMountedFeishuApproverPreflight("");
+            requestFeishuLookupResultRender(lookupEpoch);
+          })
+          .catch(() => {
+            if (lookupEpoch !== feishuView.lookupEpoch) return;
+            feishuView.networkLookupPending = false;
+            feishuView.lookupCancelPending = false;
+            feishuView.lookupResultErrorCode = "lookup-failed";
             const fallbackDraft = getFeishuFormDraft();
             fallbackDraft.idType = "open_id";
             feishuView.formDirty = true;
             feishuView.expandApproverFallbackGuide = true;
-          }
-          if (code !== "lookup-cancelled" || !cancellationRequested) {
-            ops.showToast(tBrand(FEISHU_APPROVER_LOOKUP_ERROR_KEYS[code]), { error: true });
-          }
-          patchMountedFeishuApproverPreflight("");
-          requestFeishuLookupResultRender(lookupEpoch);
-        }).catch(() => {
-          if (lookupEpoch !== feishuView.lookupEpoch) return;
-          feishuView.networkLookupPending = false;
-          feishuView.lookupCancelPending = false;
-          feishuView.lookupResultErrorCode = "lookup-failed";
-          const fallbackDraft = getFeishuFormDraft();
-          fallbackDraft.idType = "open_id";
-          feishuView.formDirty = true;
-          feishuView.expandApproverFallbackGuide = true;
-          ops.showToast(tBrand("feishuApprovalLookupFailed"), { error: true });
-          patchMountedFeishuApproverPreflight("");
-          requestFeishuLookupResultRender(lookupEpoch);
-        });
+            ops.showToast(tBrand("feishuApprovalLookupFailed"), { error: true });
+            patchMountedFeishuApproverPreflight("");
+            requestFeishuLookupResultRender(lookupEpoch);
+          });
         return;
       }
       if (recipient.kind !== "manual") {
         ops.showToast(tBrand("feishuApprovalLookupInvalidEmail"), { error: true });
         return;
       }
-      saveFeishuCommand("feishuApproval.saveManualApprover", {
-        idType: recipient.idType,
-        approverId: recipient.approverId,
-      }, {
-        kind: "manual-approver",
-        resetDraft: true,
-      });
+      saveFeishuCommand(
+        "feishuApproval.saveManualApprover",
+        {
+          idType: recipient.idType,
+          approverId: recipient.approverId,
+        },
+        {
+          kind: "manual-approver",
+          resetDraft: true,
+        }
+      );
     });
 
     ctrl.appendChild(segmented);
@@ -2198,7 +2300,9 @@
   // finished setup. Both sources below agree on the both-present meaning.
   function feishuSecretsConfigured() {
     const s = feishuView.status || {};
-    return !!(feishuView.secretInfo && feishuView.secretInfo.configured) || s.secretsConfigured === true;
+    return (
+      !!(feishuView.secretInfo && feishuView.secretInfo.configured) || s.secretsConfigured === true
+    );
   }
 
   function feishuSetupProgress() {
@@ -2235,10 +2339,12 @@
 
   function feishuTestHint() {
     const s = feishuView.status || {};
-    return feishuSetupStatusMessage(feishuSetupProgress().setupReason)
-      || feishuBlockingReasonMessage()
-      || (s.status === "failed" ? feishuRuntimeErrorMessage() : "")
-      || t("feishuApprovalTestAfterEnable");
+    return (
+      feishuSetupStatusMessage(feishuSetupProgress().setupReason) ||
+      feishuBlockingReasonMessage() ||
+      (s.status === "failed" ? feishuRuntimeErrorMessage() : "") ||
+      t("feishuApprovalTestAfterEnable")
+    );
   }
 
   function buildFeishuTestFooter({ ready }) {
@@ -2246,9 +2352,8 @@
     const runtimeReady = s.configured === true;
     return buildChannelTestFooter({
       available: ready && runtimeReady,
-      pending: feishuView.testPending
-        || feishuLookupPending()
-        || feishuView.configPersistencePending,
+      pending:
+        feishuView.testPending || feishuLookupPending() || feishuView.configPersistencePending,
       hint: feishuTestHint(),
       labelKey: "feishuApprovalSendTest",
       pendingLabelKey: "feishuApprovalTesting",
@@ -2267,7 +2372,9 @@
       } else {
         const code = result && result.code;
         const codeKey = FEISHU_TEST_ERROR_KEYS[code] || "";
-        let text = codeKey ? tBrand(codeKey) : ((result && result.message) || tBrand("feishuApprovalTestFailed"));
+        let text = codeKey
+          ? tBrand(codeKey)
+          : (result && result.message) || tBrand("feishuApprovalTestFailed");
         // Surface the SDK error for send failures — it usually names the
         // culprit directly (e.g. invalid receive_id for a bad approver id).
         if (code === "card-send-failed" && result.message) text += ` (${result.message})`;
@@ -2336,22 +2443,24 @@
     const lookupEpoch = feishuView.lookupEpoch;
     feishuView.lookupCancelPending = true;
     requestBodyRender();
-    return callCommand("feishuApproval.cancelApproverLookup").then((result) => {
-      const ok = !!(result && result.status === "ok");
-      if (lookupEpoch !== feishuView.lookupEpoch) return ok;
-      if (!ok) {
+    return callCommand("feishuApproval.cancelApproverLookup")
+      .then((result) => {
+        const ok = !!(result && result.status === "ok");
+        if (lookupEpoch !== feishuView.lookupEpoch) return ok;
+        if (!ok) {
+          feishuView.lookupCancelPending = false;
+          ops.showToast(t("feishuApprovalLookupCancelFailed"), { error: true });
+          requestBodyRender();
+        }
+        return ok;
+      })
+      .catch(() => {
+        if (lookupEpoch !== feishuView.lookupEpoch) return false;
         feishuView.lookupCancelPending = false;
         ops.showToast(t("feishuApprovalLookupCancelFailed"), { error: true });
         requestBodyRender();
-      }
-      return ok;
-    }).catch(() => {
-      if (lookupEpoch !== feishuView.lookupEpoch) return false;
-      feishuView.lookupCancelPending = false;
-      ops.showToast(t("feishuApprovalLookupCancelFailed"), { error: true });
-      requestBodyRender();
-      return false;
-    });
+        return false;
+      });
   }
 
   function leaveFeishuLookupUi() {
@@ -2372,16 +2481,19 @@
     } catch {
       return Promise.resolve(false);
     }
-    return Promise.resolve(pending).then((snapshot) => {
-      if (
-        !snapshot
-        || typeof snapshot !== "object"
-        || !snapshot.feishuApproval
-        || typeof snapshot.feishuApproval !== "object"
-      ) return false;
-      state.snapshot = snapshot;
-      return true;
-    }).catch(() => false);
+    return Promise.resolve(pending)
+      .then((snapshot) => {
+        if (
+          !snapshot ||
+          typeof snapshot !== "object" ||
+          !snapshot.feishuApproval ||
+          typeof snapshot.feishuApproval !== "object"
+        )
+          return false;
+        state.snapshot = snapshot;
+        return true;
+      })
+      .catch(() => false);
   }
 
   function saveConfig(next, options = {}) {
@@ -2391,64 +2503,69 @@
     }
     view.configPending = true;
     requestBodyRender();
-    return window.settingsAPI.update("tgApproval", next).then((result) => {
-      view.configPending = false;
-      if (!result || result.status !== "ok") {
-        ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+    return window.settingsAPI
+      .update("tgApproval", next)
+      .then((result) => {
+        view.configPending = false;
+        if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+          requestBodyRender();
+          return false;
+        }
+        ops.showToast(t("telegramApprovalConfigSaved"));
+        if (options.resetDraft !== false) resetFormDraft();
+        view.status = null;
+        refreshStatus({ forceRender: true });
+        return true;
+      })
+      .catch((err) => {
+        view.configPending = false;
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
         requestBodyRender();
         return false;
-      }
-      ops.showToast(t("telegramApprovalConfigSaved"));
-      if (options.resetDraft !== false) resetFormDraft();
-      view.status = null;
-      refreshStatus({ forceRender: true });
-      return true;
-    }).catch((err) => {
-      view.configPending = false;
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      requestBodyRender();
-      return false;
-    });
+      });
   }
 
   function confirmFeishuCredentialReplacement(payload, options) {
-    return helpers.showSettingsConfirmModal({
-      title: t("feishuApprovalCredentialsReplaceConfirmTitle"),
-      detail: t("feishuApprovalCredentialsReplaceConfirmDetail"),
-      actions: [
-        {
-          id: "cancel",
-          label: t("telegramApprovalCancel"),
-          tone: "neutral",
-          defaultFocus: true,
-        },
-        {
-          id: "confirm",
-          label: t("feishuApprovalCredentialsReplaceConfirmAction"),
-          tone: "danger",
-        },
-      ],
-    }).then((actionId) => {
-      if (actionId !== "confirm") {
+    return helpers
+      .showSettingsConfirmModal({
+        title: t("feishuApprovalCredentialsReplaceConfirmTitle"),
+        detail: t("feishuApprovalCredentialsReplaceConfirmDetail"),
+        actions: [
+          {
+            id: "cancel",
+            label: t("telegramApprovalCancel"),
+            tone: "neutral",
+            defaultFocus: true,
+          },
+          {
+            id: "confirm",
+            label: t("feishuApprovalCredentialsReplaceConfirmAction"),
+            tone: "danger",
+          },
+        ],
+      })
+      .then((actionId) => {
+        if (actionId !== "confirm") {
+          feishuView.configPersistencePending = false;
+          feishuView.configPersistenceKind = null;
+          requestBodyRender();
+          return false;
+        }
+        feishuView.configPersistencePending = false;
+        feishuView.configPersistenceKind = null;
+        const confirmedPayload = { ...payload, confirmReplace: true };
+        return saveFeishuCommand("feishuApproval.setSecrets", confirmedPayload, {
+          ...options,
+          credentialPayload: confirmedPayload,
+        });
+      })
+      .catch(() => {
         feishuView.configPersistencePending = false;
         feishuView.configPersistenceKind = null;
         requestBodyRender();
         return false;
-      }
-      feishuView.configPersistencePending = false;
-      feishuView.configPersistenceKind = null;
-      const confirmedPayload = { ...payload, confirmReplace: true };
-      return saveFeishuCommand(
-        "feishuApproval.setSecrets",
-        confirmedPayload,
-        { ...options, credentialPayload: confirmedPayload },
-      );
-    }).catch(() => {
-      feishuView.configPersistencePending = false;
-      feishuView.configPersistenceKind = null;
-      requestBodyRender();
-      return false;
-    });
+      });
   }
 
   function persistFeishuChange(request, options = {}) {
@@ -2465,49 +2582,60 @@
     } catch {
       pending = Promise.resolve({ status: "error" });
     }
-    return Promise.resolve(pending).then((result) => {
-      if (!result || result.status !== "ok") {
-        if (
-          options.kind === "credentials"
-          && options.credentialPayload
-          && options.credentialPayload.confirmReplace !== true
-          && result
-          && result.code === "credentials-replace-confirmation-required"
-        ) {
-          return confirmFeishuCredentialReplacement(options.credentialPayload, options);
-        }
-        feishuView.configPersistencePending = false;
-        feishuView.configPersistenceKind = null;
-        ops.showToast(tBrand(options.failureKey || "feishuApprovalPersistenceFailed"), { error: true });
-        if (!preserveMountedControl) requestBodyRender();
-        return false;
-      }
-      return refreshAuthoritativeFeishuSnapshot().then((refreshed) => {
-        feishuView.configPersistencePending = false;
-        feishuView.configPersistenceKind = null;
-        if (!refreshed) {
-          ops.showToast(tBrand(options.failureKey || "feishuApprovalPersistenceFailed"), { error: true });
+    return Promise.resolve(pending)
+      .then((result) => {
+        if (!result || result.status !== "ok") {
+          if (
+            options.kind === "credentials" &&
+            options.credentialPayload &&
+            options.credentialPayload.confirmReplace !== true &&
+            result &&
+            result.code === "credentials-replace-confirmation-required"
+          ) {
+            return confirmFeishuCredentialReplacement(options.credentialPayload, options);
+          }
+          feishuView.configPersistencePending = false;
+          feishuView.configPersistenceKind = null;
+          ops.showToast(tBrand(options.failureKey || "feishuApprovalPersistenceFailed"), {
+            error: true,
+          });
           if (!preserveMountedControl) requestBodyRender();
           return false;
         }
-        if (options.successKey !== false) {
-          ops.showToast(tBrand(options.successKey || "feishuApprovalConfigSaved"));
-        }
-        if (options.resetDraft === true || (options.resetDraft !== false && options.kind === "ordinary")) {
-          resetFeishuFormDraft();
-        }
-        if (typeof options.onSuccess === "function") options.onSuccess(result);
-        if (!preserveMountedControl) feishuView.status = null;
-        refreshFeishuStatus({ forceRender: !preserveMountedControl });
-        return true;
+        return refreshAuthoritativeFeishuSnapshot().then((refreshed) => {
+          feishuView.configPersistencePending = false;
+          feishuView.configPersistenceKind = null;
+          if (!refreshed) {
+            ops.showToast(tBrand(options.failureKey || "feishuApprovalPersistenceFailed"), {
+              error: true,
+            });
+            if (!preserveMountedControl) requestBodyRender();
+            return false;
+          }
+          if (options.successKey !== false) {
+            ops.showToast(tBrand(options.successKey || "feishuApprovalConfigSaved"));
+          }
+          if (
+            options.resetDraft === true ||
+            (options.resetDraft !== false && options.kind === "ordinary")
+          ) {
+            resetFeishuFormDraft();
+          }
+          if (typeof options.onSuccess === "function") options.onSuccess(result);
+          if (!preserveMountedControl) feishuView.status = null;
+          refreshFeishuStatus({ forceRender: !preserveMountedControl });
+          return true;
+        });
+      })
+      .catch(() => {
+        feishuView.configPersistencePending = false;
+        feishuView.configPersistenceKind = null;
+        ops.showToast(tBrand(options.failureKey || "feishuApprovalPersistenceFailed"), {
+          error: true,
+        });
+        if (!preserveMountedControl) requestBodyRender();
+        return false;
       });
-    }).catch(() => {
-      feishuView.configPersistencePending = false;
-      feishuView.configPersistenceKind = null;
-      ops.showToast(tBrand(options.failureKey || "feishuApprovalPersistenceFailed"), { error: true });
-      if (!preserveMountedControl) requestBodyRender();
-      return false;
-    });
   }
 
   function saveFeishuConfig(next, options = {}) {
@@ -2515,10 +2643,10 @@
       ops.showToast(t("feishuApprovalPersistenceFailed"), { error: true });
       return Promise.resolve(false);
     }
-    return persistFeishuChange(
-      () => callCommand("feishuApproval.updateConfig", next),
-      { ...options, kind: options.kind || "ordinary" },
-    );
+    return persistFeishuChange(() => callCommand("feishuApproval.updateConfig", next), {
+      ...options,
+      kind: options.kind || "ordinary",
+    });
   }
 
   function saveFeishuCommand(name, payload, options = {}) {
@@ -2526,10 +2654,7 @@
       ops.showToast(t("feishuApprovalPersistenceFailed"), { error: true });
       return Promise.resolve(false);
     }
-    return persistFeishuChange(
-      () => callCommand(name, payload),
-      options,
-    );
+    return persistFeishuChange(() => callCommand(name, payload), options);
   }
 
   function configsMatchExceptTimeout(previous, next) {
@@ -2551,9 +2676,11 @@
       // the Feishu config has to rebuild the card.
       const previous = context.previousSnapshot && context.previousSnapshot.feishuApproval;
       const next = context.snapshot && context.snapshot.feishuApproval;
-      if (configsMatchExceptTimeout(previous, next)
-        && mountedFeishuTimeoutControl
-        && document.body.contains(mountedFeishuTimeoutControl.row)) {
+      if (
+        configsMatchExceptTimeout(previous, next) &&
+        mountedFeishuTimeoutControl &&
+        document.body.contains(mountedFeishuTimeoutControl.row)
+      ) {
         mountedFeishuTimeoutControl.picker.setValue(
           String(currentFeishuConfig().connectionTimeoutSeconds)
         );
@@ -2566,6 +2693,12 @@
     // reading position survives. Nothing outside the remote cards depends on
     // these keys, so a hidden body needs no repaint at all.
     if (isRemoteBodyVisible()) requestBodyRender();
+    return true;
+  }
+
+  function patchPushChannelsInPlace(changes) {
+    if (!isPushChannelsBodyChangeSet(changes)) return false;
+    if (isPushChannelsBodyVisible()) requestBodyRender();
     return true;
   }
 
@@ -2669,12 +2802,12 @@
   function slackStatusNeedsRender(status) {
     const s = status && typeof status === "object" ? status : {};
     return !!(
-      s.ready === true
-      || s.transportConfigured === true
-      || s.configured === true
-      || s.credentialsPresent === true
-      || s.secretsStored === true
-      || s.enabled === true
+      s.ready === true ||
+      s.transportConfigured === true ||
+      s.configured === true ||
+      s.credentialsPresent === true ||
+      s.secretsStored === true ||
+      s.enabled === true
     );
   }
 
@@ -2698,10 +2831,14 @@
       const nextStatus = updated ? result.state || null : previousStatus;
       const shouldForceRender = forceRender || slackView.statusForceRenderPending;
       slackView.statusForceRenderPending = false;
-      const changed = updated && slackStatusRenderKey(previousStatus) !== slackStatusRenderKey(nextStatus);
+      const changed =
+        updated && slackStatusRenderKey(previousStatus) !== slackStatusRenderKey(nextStatus);
       if (updated) slackView.status = result.state || null;
       const initialVisibleChange = !hadStatus && slackStatusNeedsRender(nextStatus);
-      if ((shouldForceRender || (updated && (initialVisibleChange || (hadStatus && changed)))) && isRemoteBodyVisible()) {
+      if (
+        (shouldForceRender || (updated && (initialVisibleChange || (hadStatus && changed)))) &&
+        isPushChannelsBodyVisible()
+      ) {
         requestBodyRender();
       }
     });
@@ -2719,17 +2856,23 @@
       slackView.secretInfoLoading = false;
       const previous = slackView.secretInfo;
       const updated = result && result.status === "ok";
-      const next = updated ? {
-        configured: result.configured === true,
-        webhookUrl: result.webhookUrl || "",
-        botToken: result.botToken || "",
-      } : previous;
+      const next = updated
+        ? {
+            configured: result.configured === true,
+            webhookUrl: result.webhookUrl || "",
+            botToken: result.botToken || "",
+          }
+        : previous;
       const shouldForceRender = forceRender || slackView.secretInfoForceRenderPending;
       slackView.secretInfoForceRenderPending = false;
-      const changed = updated && slackSecretInfoRenderKey(previous) !== slackSecretInfoRenderKey(next);
+      const changed =
+        updated && slackSecretInfoRenderKey(previous) !== slackSecretInfoRenderKey(next);
       if (updated) slackView.secretInfo = next;
       const initialVisibleChange = !previous && slackSecretInfoNeedsRender(next);
-      if ((shouldForceRender || (updated && (initialVisibleChange || (previous && changed)))) && isRemoteBodyVisible()) {
+      if (
+        (shouldForceRender || (updated && (initialVisibleChange || (previous && changed)))) &&
+        isPushChannelsBodyVisible()
+      ) {
         requestBodyRender();
       }
     });
@@ -2775,8 +2918,11 @@
 
   function slackSecretsConfigured() {
     const s = slackView.status || {};
-    return !!(slackView.secretInfo && slackView.secretInfo.configured)
-      || s.secretsStored === true || s.credentialsPresent === true;
+    return (
+      !!(slackView.secretInfo && slackView.secretInfo.configured) ||
+      s.secretsStored === true ||
+      s.credentialsPresent === true
+    );
   }
 
   // Which credential is actually carrying messages right now — a saved webhook
@@ -2796,27 +2942,55 @@
     const header = buildChannelHeader(
       t("slackNotifyChannelName"),
       deriveSlackStatus(),
-      "settings-slack-notify-enabled-label",
+      "settings-slack-notify-enabled-label"
     );
 
     const children = [];
     if (!configured) {
-      children.push(buildChannelSetup({
-        steps: [[buildSlackSecretsRow(), buildSlackChannelIdRow()]],
-        footText: t("slackSetupFoot"),
-      }));
+      children.push(
+        buildChannelSetup({
+          steps: [[buildSlackSecretsRow(), buildSlackChannelIdRow()]],
+          footText: t("slackSetupFoot"),
+        })
+      );
     } else {
       const secretsRow = buildSlackSecretsRow();
       const channelIdRow = buildSlackChannelIdRow();
       const eventRows = [
-        buildSlackSwitchRow("slackNotifyEventDone", "slackNotifyEventDoneDesc", cfg.notifyOnDone, (value) =>
-          saveSlackConfig({ ...currentSlackConfig(), notifyOnDone: value })),
-        buildSlackSwitchRow("slackNotifyEventError", "slackNotifyEventErrorDesc", cfg.notifyOnError, (value) =>
-          saveSlackConfig({ ...currentSlackConfig(), notifyOnError: value })),
-        buildSlackSwitchRow("slackNotifyEventPermission", "slackNotifyEventPermissionDesc", cfg.notifyOnPermission, (value) =>
-          saveSlackConfig({ ...currentSlackConfig(), notifyOnPermission: value })),
-        buildSlackSwitchRow("slackNotifyOutputMode", "slackNotifyOutputModeDesc", cfg.outputMode === "full", (value) =>
-          saveSlackConfig({ ...currentSlackConfig(), outputMode: value ? "full" : "off" })),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyEventDone",
+          descKey: "slackNotifyEventDoneDesc",
+          value: cfg.notifyOnDone,
+          pending: slackView.configPending,
+          onToggle: (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnDone: value }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyEventError",
+          descKey: "slackNotifyEventErrorDesc",
+          value: cfg.notifyOnError,
+          pending: slackView.configPending,
+          onToggle: (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnError: value }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyEventPermission",
+          descKey: "slackNotifyEventPermissionDesc",
+          value: cfg.notifyOnPermission,
+          pending: slackView.configPending,
+          onToggle: (value) =>
+            saveSlackConfig({ ...currentSlackConfig(), notifyOnPermission: value }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyOutputMode",
+          descKey: "slackNotifyOutputModeDesc",
+          value: cfg.outputMode === "full",
+          pending: slackView.configPending,
+          onToggle: (value) =>
+            saveSlackConfig({ ...currentSlackConfig(), outputMode: value ? "full" : "off" }),
+        }),
       ];
       // Slack shows the privacy warning on the stored-credential note, so the
       // credentials row folds both description segments into one (i) toggle.
@@ -2824,26 +2998,29 @@
       for (const row of [channelIdRow, ...eventRows]) {
         helpers.attachDescriptionDisclosure(row);
       }
-      children.push(helpers.buildDetailGroup(t("settingsGroupConnection"), [
-        secretsRow,
-        channelIdRow,
-      ]));
+      children.push(
+        helpers.buildDetailGroup(t("settingsGroupConnection"), [secretsRow, channelIdRow])
+      );
       children.push(helpers.buildDetailGroup(t("settingsGroupNotifications"), eventRows));
-      children.push(buildChannelTestFooter({
-        available: slackTransportConfigured(),
-        pending: slackView.testPending,
-        hint: t("slackNotifyCardMissingSecret"),
-        note: slackTransportLine(),
-        labelKey: "slackNotifySendTest",
-        pendingLabelKey: "slackNotifyTesting",
-        onClick: sendSlackTest,
-      }));
+      children.push(
+        buildChannelTestFooter({
+          available: slackTransportConfigured(),
+          pending: slackView.testPending,
+          hint: t("slackNotifyCardMissingSecret"),
+          note: slackTransportLine(),
+          labelKey: "slackNotifySendTest",
+          pendingLabelKey: "slackNotifyTesting",
+          onClick: sendSlackTest,
+        })
+      );
     }
 
     return helpers.buildCollapsibleGroup({
       id: "remote-approval.slack",
       headerContent: header.element,
-      headerAction: configured ? buildSlackEnabledSwitch({ statusTextId: header.statusTextId }) : null,
+      headerAction: configured
+        ? buildSlackEnabledSwitch({ statusTextId: header.statusTextId })
+        : null,
       defaultCollapsed,
       className: "remote-approval-channel-card slack-notify-channel-card",
       children: children.filter(Boolean),
@@ -2906,8 +3083,16 @@
       text.insertBefore(note, rowParts.descriptionElement);
     }
     const submitSecretsOnEnter = () => saveBtn.click();
-    const webhookInput = buildSlackSecretInput("slackNotifyWebhookPlaceholder", true, submitSecretsOnEnter);
-    const botTokenInput = buildSlackSecretInput("slackNotifyBotTokenPlaceholder", true, submitSecretsOnEnter);
+    const webhookInput = buildSlackSecretInput(
+      "slackNotifyWebhookPlaceholder",
+      true,
+      submitSecretsOnEnter
+    );
+    const botTokenInput = buildSlackSecretInput(
+      "slackNotifyBotTokenPlaceholder",
+      true,
+      submitSecretsOnEnter
+    );
     const draft = getSlackFormDraft();
     webhookInput.value = draft.webhookUrl;
     botTokenInput.value = draft.botToken;
@@ -3022,7 +3207,6 @@
   }
 
   function buildSlackChannelIdRow() {
-    const cfg = currentSlackConfig();
     const rowParts = helpers.buildSettingRow({
       labelKey: "slackNotifyChannelIdLabel",
       descriptionKey: "slackNotifyChannelIdHint",
@@ -3084,18 +3268,18 @@
     return markBodyFocusTarget(control.element, "remote-approval-slack-toggle");
   }
 
-  function buildSlackSwitchRow(labelKey, descKey, value, onToggle) {
+  function buildChannelSwitchRow({ channelPrefix, labelKey, descKey, value, pending, onToggle }) {
     const row = document.createElement("div");
     row.className = "row";
     const text = document.createElement("div");
     text.className = "row-text";
     const label = document.createElement("span");
     label.className = "row-label";
-    label.id = `settings-slack-${labelKey}-label`;
+    label.id = `settings-${channelPrefix}-${labelKey}-label`;
     label.textContent = t(labelKey);
     const desc = document.createElement("span");
     desc.className = "row-desc";
-    desc.id = `settings-slack-${labelKey}-description`;
+    desc.id = `settings-${channelPrefix}-${labelKey}-description`;
     desc.textContent = t(descKey);
     text.appendChild(label);
     text.appendChild(desc);
@@ -3105,12 +3289,14 @@
     ctrl.className = "row-control";
     const switchControl = helpers.buildSwitch({
       checked: value,
-      pending: slackView.configPending,
+      pending: pending === true,
       ariaLabelledBy: label.id,
       ariaDescribedBy: desc.id,
       onToggle: () => onToggle(!value),
     });
-    ctrl.appendChild(markBodyFocusTarget(switchControl.element, `remote-approval-slack-${labelKey}`));
+    ctrl.appendChild(
+      markBodyFocusTarget(switchControl.element, `remote-approval-${channelPrefix}-${labelKey}`)
+    );
     row.appendChild(ctrl);
     return row;
   }
@@ -3138,23 +3324,26 @@
     }
     slackView.configPending = true;
     requestBodyRender();
-    return window.settingsAPI.update("slackNotify", next).then((result) => {
-      slackView.configPending = false;
-      if (!result || result.status !== "ok") {
-        ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+    return window.settingsAPI
+      .update("slackNotify", next)
+      .then((result) => {
+        slackView.configPending = false;
+        if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+          requestBodyRender();
+          return false;
+        }
+        ops.showToast(t("slackNotifyConfigSaved"));
+        slackView.status = null;
+        refreshSlackStatus({ forceRender: true });
+        return true;
+      })
+      .catch((err) => {
+        slackView.configPending = false;
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
         requestBodyRender();
         return false;
-      }
-      ops.showToast(t("slackNotifyConfigSaved"));
-      slackView.status = null;
-      refreshSlackStatus({ forceRender: true });
-      return true;
-    }).catch((err) => {
-      slackView.configPending = false;
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      requestBodyRender();
-      return false;
-    });
+      });
   }
 
   // ── ntfy (one-way push on turn end) ─────────────────────────────────────
@@ -3176,7 +3365,10 @@
     const cfg = state.snapshot && state.snapshot.ntfyNotify;
     return {
       enabled: !!(cfg && cfg.enabled),
-      serverUrl: cfg && typeof cfg.serverUrl === "string" && cfg.serverUrl ? cfg.serverUrl : "https://ntfy.sh",
+      serverUrl:
+        cfg && typeof cfg.serverUrl === "string" && cfg.serverUrl
+          ? cfg.serverUrl
+          : "https://ntfy.sh",
       topic: cfg && typeof cfg.topic === "string" ? cfg.topic : "",
       notifyOnDone: !cfg || cfg.notifyOnDone !== false,
       notifyOnError: !cfg || cfg.notifyOnError !== false,
@@ -3198,30 +3390,44 @@
     if (ntfyView.statusLoading && !options.forceRender) return;
     ntfyView.statusLoading = true;
     const seq = ++ntfyView.statusSeq;
-    callCommand("ntfyNotify.status").then((res) => {
-      ntfyView.statusLoading = false;
-      if (seq !== ntfyView.statusSeq) return;
-      if (res && res.status === "ok" && res.state) ntfyView.status = res.state;
-      if (options.forceRender && isRemoteBodyVisible()) requestBodyRender();
-    }).catch(() => {
-      ntfyView.statusLoading = false;
-    });
+    callCommand("ntfyNotify.status")
+      .then((res) => {
+        ntfyView.statusLoading = false;
+        if (seq !== ntfyView.statusSeq) return;
+        const prevInsecure = !!(ntfyView.status && ntfyView.status.insecureHttp);
+        if (res && res.status === "ok" && res.state) ntfyView.status = res.state;
+        const nextInsecure = !!(ntfyView.status && ntfyView.status.insecureHttp);
+        if ((options.forceRender || prevInsecure !== nextInsecure) && isPushChannelsBodyVisible()) {
+          requestBodyRender();
+        }
+      })
+      .catch(() => {
+        ntfyView.statusLoading = false;
+      });
   }
 
   function refreshNtfyTokenInfo(options = {}) {
     if (ntfyView.tokenInfoLoading && !options.forceRender) return;
     ntfyView.tokenInfoLoading = true;
     const seq = ++ntfyView.tokenInfoSeq;
-    callCommand("ntfyNotify.tokenInfo").then((res) => {
-      ntfyView.tokenInfoLoading = false;
-      if (seq !== ntfyView.tokenInfoSeq) return;
-      if (res && res.status === "ok") {
-        ntfyView.tokenInfo = { configured: !!res.configured, masked: res.masked || "" };
-      }
-      if (options.forceRender && isRemoteBodyVisible()) requestBodyRender();
-    }).catch(() => {
-      ntfyView.tokenInfoLoading = false;
-    });
+    callCommand("ntfyNotify.tokenInfo")
+      .then((res) => {
+        ntfyView.tokenInfoLoading = false;
+        if (seq !== ntfyView.tokenInfoSeq) return;
+        const prev = ntfyView.tokenInfo;
+        const prevKey = prev ? `${prev.configured ? 1 : 0}:${prev.masked || ""}` : "0:";
+        if (res && res.status === "ok") {
+          ntfyView.tokenInfo = { configured: !!res.configured, masked: res.masked || "" };
+        }
+        const next = ntfyView.tokenInfo;
+        const nextKey = next ? `${next.configured ? 1 : 0}:${next.masked || ""}` : "0:";
+        if ((options.forceRender || prevKey !== nextKey) && isPushChannelsBodyVisible()) {
+          requestBodyRender();
+        }
+      })
+      .catch(() => {
+        ntfyView.tokenInfoLoading = false;
+      });
   }
 
   function saveNtfyConfig(next) {
@@ -3231,24 +3437,33 @@
     }
     ntfyView.configPending = true;
     requestBodyRender();
-    return window.settingsAPI.update("ntfyNotify", next).then((result) => {
-      ntfyView.configPending = false;
-      if (!result || result.status !== "ok") {
-        ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+    return window.settingsAPI
+      .update("ntfyNotify", next)
+      .then((result) => {
+        ntfyView.configPending = false;
+        if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastSaveFailed"), { error: true });
+          requestBodyRender();
+          return false;
+        }
+        ntfyView.formDirty.serverUrl = false;
+        ntfyView.formDirty.topic = false;
+        ops.showToast(t("ntfyNotifyConfigSaved"));
+        refreshNtfyStatus({ forceRender: true });
+        return true;
+      })
+      .catch((err) => {
+        ntfyView.configPending = false;
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
         requestBodyRender();
         return false;
-      }
-      ntfyView.formDirty.serverUrl = false;
-      ntfyView.formDirty.topic = false;
-      ops.showToast(t("ntfyNotifyConfigSaved"));
-      refreshNtfyStatus({ forceRender: true });
-      return true;
-    }).catch((err) => {
-      ntfyView.configPending = false;
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      requestBodyRender();
-      return false;
-    });
+      });
+  }
+
+  function deriveNtfyStatus(cfg) {
+    if (cfg && cfg.enabled) return { tone: "ok", text: t("ntfyNotifyCardRunning") };
+    if (cfg && cfg.topic) return { tone: "warn", text: t("ntfyNotifyCardReady") };
+    return { tone: "off", text: t("ntfyNotifyCardMissingTopic") };
   }
 
   function buildNtfyChannelCard() {
@@ -3256,13 +3471,10 @@
     const draft = getNtfyFormDraft();
     const hasTopic = !!cfg.topic;
     const canEnable = hasTopic || cfg.enabled;
-    const statusText = cfg.enabled
-      ? t("ntfyNotifyCardRunning")
-      : (hasTopic ? t("ntfyNotifyCardReady") : t("ntfyNotifyCardMissingTopic"));
     const header = buildChannelHeader(
       t("ntfyNotifyChannelName"),
-      statusText,
-      "settings-ntfy-notify-enabled-label",
+      deriveNtfyStatus(cfg),
+      "settings-ntfy-notify-enabled-label"
     );
 
     const switchControl = helpers.buildSwitch({
@@ -3293,7 +3505,12 @@
         ntfyView.formDraft.serverUrl = value;
         ntfyView.formDirty.serverUrl = true;
       },
-      onEnter: () => saveNtfyConfig({ ...cfg, serverUrl: ntfyView.formDraft.serverUrl, topic: ntfyView.formDraft.topic }),
+      onEnter: () =>
+        saveNtfyConfig({
+          ...cfg,
+          serverUrl: ntfyView.formDraft.serverUrl,
+          topic: ntfyView.formDraft.topic,
+        }),
     });
     serverUrlParts.controlElement.appendChild(serverInput);
 
@@ -3315,13 +3532,23 @@
         ntfyView.formDraft.topic = value;
         ntfyView.formDirty.topic = true;
       },
-      onEnter: () => saveNtfyConfig({ ...cfg, serverUrl: ntfyView.formDraft.serverUrl, topic: ntfyView.formDraft.topic }),
+      onEnter: () =>
+        saveNtfyConfig({
+          ...cfg,
+          serverUrl: ntfyView.formDraft.serverUrl,
+          topic: ntfyView.formDraft.topic,
+        }),
     });
     const saveCfgBtn = helpers.buildButton({
       labelKey: "ntfyNotifySaveConfig",
       tone: "accent",
       disabled: ntfyView.configPending,
-      onClick: () => saveNtfyConfig({ ...cfg, serverUrl: ntfyView.formDraft.serverUrl, topic: ntfyView.formDraft.topic }),
+      onClick: () =>
+        saveNtfyConfig({
+          ...cfg,
+          serverUrl: ntfyView.formDraft.serverUrl,
+          topic: ntfyView.formDraft.topic,
+        }),
     });
     topicParts.controlElement.append(topicInput, saveCfgBtn);
 
@@ -3330,6 +3557,29 @@
       descriptionKey: "ntfyNotifyTokenHint",
       controlClassName: "tg-approval-input-row",
     });
+    const submitToken = () => {
+      if (ntfyView.tokenPending) return;
+      const token = tokenInput.value.trim();
+      if (!token) {
+        helpers.setTextInputState(tokenInput, { invalid: true });
+        tokenInput.focus();
+        ops.showToast(t("ntfyNotifyTokenEmpty"), { error: true });
+        return;
+      }
+      ntfyView.tokenPending = true;
+      requestBodyRender();
+      callCommand("ntfyNotify.setToken", { token }).then((res) => {
+        ntfyView.tokenPending = false;
+        if (res && res.status === "ok") {
+          tokenInput.value = "";
+          ops.showToast(t("ntfyNotifyTokenSaved"));
+          refreshNtfyTokenInfo({ forceRender: true });
+        } else {
+          ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+          requestBodyRender();
+        }
+      });
+    };
     const tokenInput = helpers.buildTextInput({
       type: "password",
       autocomplete: "off",
@@ -3338,33 +3588,23 @@
       className: "tg-approval-input",
       ariaLabel: t("ntfyNotifyTokenLabel"),
       pending: ntfyView.tokenPending,
+      onInput: () => helpers.setTextInputState(tokenInput, { invalid: false }),
+      onEnter: submitToken,
     });
     const saveTokenBtn = helpers.buildButton({
       labelKey: "ntfyNotifySaveConfig",
       disabled: ntfyView.tokenPending,
-      onClick: () => {
-        const token = tokenInput.value.trim();
-        if (!token) return;
-        ntfyView.tokenPending = true;
-        requestBodyRender();
-        callCommand("ntfyNotify.setToken", { token }).then((res) => {
-          ntfyView.tokenPending = false;
-          if (res && res.status === "ok") {
-            tokenInput.value = "";
-            ops.showToast(t("ntfyNotifyTokenSaved"));
-            refreshNtfyTokenInfo({ forceRender: true });
-          } else {
-            ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
-            requestBodyRender();
-          }
-        });
-      },
+      pending: ntfyView.tokenPending,
+      onClick: submitToken,
     });
     tokenParts.controlElement.append(tokenInput, saveTokenBtn);
     if (ntfyView.tokenInfo && ntfyView.tokenInfo.configured) {
       const clearBtn = helpers.buildButton({
         labelKey: "ntfyNotifyClearToken",
+        disabled: ntfyView.tokenPending,
+        pending: ntfyView.tokenPending,
         onClick: () => {
+          if (ntfyView.tokenPending) return;
           ntfyView.tokenPending = true;
           requestBodyRender();
           callCommand("ntfyNotify.setToken", { token: "" }).then((res) => {
@@ -3373,7 +3613,9 @@
               ops.showToast(t("ntfyNotifyTokenCleared"));
               refreshNtfyTokenInfo({ forceRender: true });
             } else {
-              ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+              ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), {
+                error: true,
+              });
               requestBodyRender();
             }
           });
@@ -3382,24 +3624,51 @@
       tokenParts.controlElement.appendChild(clearBtn);
       const savedLine = document.createElement("span");
       savedLine.className = "tg-approval-token-current";
-      savedLine.textContent = t("ntfyNotifyTokenCurrent").replace("{masked}", ntfyView.tokenInfo.masked || "****");
+      savedLine.textContent = t("ntfyNotifyTokenCurrent").replace(
+        "{masked}",
+        ntfyView.tokenInfo.masked || "****"
+      );
       tokenParts.textElement.insertBefore(savedLine, tokenParts.descriptionElement);
     }
 
     const children = [
-      helpers.buildDetailGroup(t("settingsGroupConnection"), [serverUrlParts.element, topicParts.element, tokenParts.element]),
+      helpers.buildDetailGroup(t("settingsGroupConnection"), [
+        serverUrlParts.element,
+        topicParts.element,
+        tokenParts.element,
+      ]),
       helpers.buildDetailGroup(t("settingsGroupNotifications"), [
-        buildSlackSwitchRow("ntfyNotifyEventDone", "ntfyNotifyEventDone", cfg.notifyOnDone, (v) =>
-          saveNtfyConfig({ ...cfg, notifyOnDone: v })),
-        buildSlackSwitchRow("ntfyNotifyEventError", "ntfyNotifyEventError", cfg.notifyOnError, (v) =>
-          saveNtfyConfig({ ...cfg, notifyOnError: v })),
-        buildSlackSwitchRow("ntfyNotifyOutputMode", "ntfyNotifyOutputModeDesc", cfg.outputMode === "full", (v) =>
-          saveNtfyConfig({ ...cfg, outputMode: v ? "full" : "off" })),
+        buildChannelSwitchRow({
+          channelPrefix: "ntfy",
+          labelKey: "ntfyNotifyEventDone",
+          descKey: "ntfyNotifyEventDoneDesc",
+          value: cfg.notifyOnDone,
+          pending: ntfyView.configPending,
+          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnDone: v }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "ntfy",
+          labelKey: "ntfyNotifyEventError",
+          descKey: "ntfyNotifyEventErrorDesc",
+          value: cfg.notifyOnError,
+          pending: ntfyView.configPending,
+          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnError: v }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "ntfy",
+          labelKey: "ntfyNotifyOutputMode",
+          descKey: "ntfyNotifyOutputModeDesc",
+          value: cfg.outputMode === "full",
+          pending: ntfyView.configPending,
+          onToggle: (v) => saveNtfyConfig({ ...cfg, outputMode: v ? "full" : "off" }),
+        }),
       ]),
       buildChannelTestFooter({
         available: hasTopic,
         pending: ntfyView.testPending,
-        hint: ntfyView.status && ntfyView.status.insecureHttp ? t("ntfyNotifyServerHttpWarn") : t("ntfyNotifyCardMissingTopic"),
+        hint: t("ntfyNotifyCardMissingTopic"),
+        warning:
+          ntfyView.status && ntfyView.status.insecureHttp ? t("ntfyNotifyServerHttpWarn") : "",
         note: cfg.serverUrl,
         labelKey: "ntfyNotifySendTest",
         pendingLabelKey: "ntfyNotifyTesting",
@@ -3410,8 +3679,10 @@
           callCommand("ntfyNotify.test").then((res) => {
             ntfyView.testPending = false;
             ops.showToast(
-              res && res.status === "ok" ? t("ntfyNotifyTestSent") : ((res && res.message) || t("ntfyNotifyTestFailed")),
-              res && res.status === "ok" ? undefined : { error: true },
+              res && res.status === "ok"
+                ? t("ntfyNotifyTestSent")
+                : (res && res.message) || t("ntfyNotifyTestFailed"),
+              res && res.status === "ok" ? undefined : { error: true }
             );
             requestBodyRender();
           });
@@ -3422,7 +3693,9 @@
     return helpers.buildCollapsibleGroup({
       id: "remote-approval.ntfy",
       headerContent: header.element,
-      headerAction: canEnable ? markBodyFocusTarget(switchControl.element, "remote-approval-ntfy-toggle") : null,
+      headerAction: canEnable
+        ? markBodyFocusTarget(switchControl.element, "remote-approval-ntfy-toggle")
+        : null,
       defaultCollapsed: cfg.enabled,
       className: "remote-approval-channel-card ntfy-notify-channel-card",
       children,
@@ -3456,9 +3729,9 @@
     const raw = String(text == null ? "" : text);
     const parts = [];
     let lastIdx = 0;
-    const re = /\[([^\]]+)\]\((https:\/\/(?:t\.me|open\.feishu\.cn|open\.larksuite\.com)\/[A-Za-z0-9_./?#=&-]+)\)/g;
-    let match;
-    while ((match = re.exec(raw)) !== null) {
+    const re =
+      /\[([^\]]+)\]\((https:\/\/(?:t\.me|open\.feishu\.cn|open\.larksuite\.com)\/[A-Za-z0-9_./?#=&-]+)\)/g;
+    for (const match of raw.matchAll(re)) {
       parts.push(escapeHtml(raw.slice(lastIdx, match.index)));
       parts.push(`<a href="${escapeHtml(match[2])}">${escapeHtml(match[1])}</a>`);
       lastIdx = match.index + match[0].length;
@@ -3489,9 +3762,12 @@
   root.ClawdSettingsTabTelegramApproval = {
     init,
     renderChannelsBody,
+    renderPushChannelsBody,
     renderLanBody,
     refreshRuntimeStatus,
+    refreshPushChannelsStatus,
     patchInPlace,
+    patchPushChannelsInPlace,
     leave: leaveFeishuLookupUi,
   };
 })(globalThis);

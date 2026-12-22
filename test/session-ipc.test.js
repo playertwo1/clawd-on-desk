@@ -597,3 +597,70 @@ test("main forwards dashboard open source options into session IPC", () => {
     "main.js should preserve dashboard open options when wiring session IPC"
   );
 });
+
+test("dashboard:get-session-history resolves asynchronously with zero fs.*Sync calls", async (t) => {
+  const os = require("node:os");
+  const { createSessionHistoryRuntime } = require("../src/session-history-runtime");
+  const { recordSessionHistoryFromStateBody } = require("../hooks/session-history");
+  const { encodeClaudeProjectDir } = require("../src/session-history-loader");
+
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-ipc-history-"));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+
+  const historyDir = path.join(root, "history");
+  const claudeProjectsDir = path.join(root, "claude-projects");
+  const projectCwd = path.join(root, "project");
+  fs.mkdirSync(historyDir, { recursive: true });
+  fs.mkdirSync(projectCwd, { recursive: true });
+  const encodedDir = path.join(claudeProjectsDir, encodeClaudeProjectDir(projectCwd));
+  fs.mkdirSync(encodedDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(encodedDir, "ipc-async-session.jsonl"),
+    `${JSON.stringify({ type: "user", message: { role: "user", content: "Async IPC prompt" } })}\n`,
+  );
+
+  const now = Date.now();
+  recordSessionHistoryFromStateBody({
+    agent_id: "claude-code",
+    session_id: "ipc-async-session",
+    event: "UserPromptSubmit",
+    state: "working",
+    cwd: projectCwd,
+    session_title: "",
+  }, { historyDir, eventAt: now - 1000, env: {} });
+
+  const historyRuntime = createSessionHistoryRuntime({
+    getSessions: () => new Map(),
+    isAgentEnabled: () => true,
+    launchClaudeSession: async () => ({ ok: true }),
+    historyOptions: { historyDir, claudeProjectsDir, now },
+  });
+
+  const { ipcMain, trustedDashboardEvent } = createHarness({
+    getSessionHistory: () => historyRuntime.getHistory(),
+  });
+
+  const syncCalls = [];
+  for (const key of Object.keys(fs)) {
+    if (key.endsWith("Sync") && typeof fs[key] === "function") {
+      t.mock.method(fs, key, () => {
+        syncCalls.push(key);
+        throw new Error(`unexpected fs.${key} on main thread`);
+      });
+    }
+  }
+
+  try {
+    const pending = ipcMain.invokeFrom(trustedDashboardEvent, "dashboard:get-session-history");
+    assert.strictEqual(typeof pending?.then, "function", "handler must return a Promise");
+    const rows = await pending;
+    assert.deepStrictEqual(syncCalls, []);
+    assert.strictEqual(rows.length, 1);
+    assert.strictEqual(rows[0].sessionId, "ipc-async-session");
+    assert.strictEqual(rows[0].title, "Async IPC prompt");
+    assert.strictEqual(rows[0].transcriptPresent, true);
+    assert.strictEqual(rows[0].group, "confirmed");
+  } finally {
+    t.mock.restoreAll();
+  }
+});

@@ -12,15 +12,17 @@
 // empirically on this Electron version), so all CSS px ↔ DIP conventions in
 // the geometry code hold unchanged. See docs/plans/plan-text-scale.md.
 const TEXT_SCALE_MIN = 0.8;
-const TEXT_SCALE_MAX = 1.6;
+const TEXT_SCALE_MAX = 2.0;
 const TEXT_SCALE_DEFAULT = 1;
 const TEXT_SCALE_STEP = 0.05;
 
 function isValidTextScale(value) {
-  return typeof value === "number"
-    && Number.isFinite(value)
-    && value >= TEXT_SCALE_MIN
-    && value <= TEXT_SCALE_MAX;
+  return (
+    typeof value === "number" &&
+    Number.isFinite(value) &&
+    value >= TEXT_SCALE_MIN &&
+    value <= TEXT_SCALE_MAX
+  );
 }
 
 function clampTextScale(value) {
@@ -81,31 +83,33 @@ function applyZoomToWebContents(wc, scale) {
       // viewport units: vh/vw resolve against the UNZOOMED initial containing
       // block, so `100vh` renders S× too tall inside the zoomed page. Rules
       // write `calc(100vh / var(--clawd-text-zoom, 1))` to stay window-true.
-      const insertion = wc.insertCSS(
-        `:root { zoom: ${s} !important; --clawd-text-zoom: ${s}; }`
-      );
+      const insertion = wc.insertCSS(`:root { zoom: ${s} !important; --clawd-text-zoom: ${s}; }`);
       if (!insertion || typeof insertion.then !== "function") return insertion;
-      return insertion.then((key) => {
-        // Swap-then-remove keeps exactly one zoom stylesheet alive; removal
-        // failures are harmless (the newer sheet wins the cascade).
-        const previousKey = wc.__clawdTextZoomCssKey;
-        wc.__clawdTextZoomCssKey = key;
-        if (previousKey != null && typeof wc.removeInsertedCSS === "function") {
-          const removal = wc.removeInsertedCSS(previousKey);
-          if (removal && typeof removal.catch === "function") removal.catch(() => {});
+      return insertion.then(
+        (key) => {
+          // Swap-then-remove keeps exactly one zoom stylesheet alive; removal
+          // failures are harmless (the newer sheet wins the cascade).
+          const previousKey = wc.__clawdTextZoomCssKey;
+          wc.__clawdTextZoomCssKey = key;
+          if (previousKey != null && typeof wc.removeInsertedCSS === "function") {
+            const removal = wc.removeInsertedCSS(previousKey);
+            if (removal && typeof removal.catch === "function") removal.catch(() => {});
+          }
+        },
+        () => {
+          // Pre-load injections reject; clearing the memo lets the
+          // did-finish-load / next reposition apply retry.
+          if (wc.__clawdAppliedTextZoom === s) wc.__clawdAppliedTextZoom = undefined;
         }
-      }, () => {
-        // Pre-load injections reject; clearing the memo lets the
-        // did-finish-load / next reposition apply retry.
-        if (wc.__clawdAppliedTextZoom === s) wc.__clawdAppliedTextZoom = undefined;
-      });
+      );
     };
     // Serialize insert/remove pairs per webContents so rapid slider drags
     // can't interleave and resurrect a stale sheet.
     const queue = wc.__clawdTextZoomQueue;
-    wc.__clawdTextZoomQueue = queue && typeof queue.then === "function"
-      ? queue.then(runInjection, runInjection)
-      : runInjection();
+    wc.__clawdTextZoomQueue =
+      queue && typeof queue.then === "function"
+        ? queue.then(runInjection, runInjection)
+        : runInjection();
     return true;
   } catch {
     wc.__clawdAppliedTextZoom = undefined;
@@ -116,7 +120,8 @@ function applyZoomToWebContents(wc, scale) {
 // Resolve the effective scale for one display key, falling back to the
 // legacy/global `textScale` value for displays the user has not tuned.
 function resolveTextScaleForKey(byDisplay, fallback, key) {
-  const map = byDisplay && typeof byDisplay === "object" && !Array.isArray(byDisplay) ? byDisplay : {};
+  const map =
+    byDisplay && typeof byDisplay === "object" && !Array.isArray(byDisplay) ? byDisplay : {};
   const k = typeof key === "string" && key ? key : null;
   if (k && Object.prototype.hasOwnProperty.call(map, k)) return clampTextScale(map[k]);
   return clampTextScale(fallback);
@@ -141,7 +146,7 @@ function normalizeTextScaleByDisplay(value) {
   return out;
 }
 
-// Settings slider mapping (UI works in whole percent: 80–160, step 5).
+// Settings slider mapping (UI works in whole percent: 80–200, step 5).
 function textScaleToUiPercent(scale) {
   return Math.round(clampTextScale(scale) * 100);
 }

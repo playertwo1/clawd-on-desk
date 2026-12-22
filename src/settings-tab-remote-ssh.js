@@ -26,11 +26,11 @@
   // destructive/action buttons disabled across status/progress rerenders.
   const view = {
     selectedProfileId: null,
-    editing: null,        // profile snapshot for edit form, or null
+    editing: null, // profile snapshot for edit form, or null
     runtimeStatuses: new Map(), // profileId → status snapshot
     statusEventGeneration: 0,
     statusEventGenerationByProfile: new Map(),
-    progressLog: new Map(),     // profileId → Array<event>
+    progressLog: new Map(), // profileId → Array<event>
     listenerInstalled: false,
     deployingProfileIds: new Set(),
     deletingProfileIds: new Set(),
@@ -79,12 +79,18 @@
   function refreshBindingSecurity() {
     if (!window.remoteSsh || typeof window.remoteSsh.listStatuses !== "function") return;
     const requestGeneration = ++view.bindingSecurityRequestGeneration;
-    window.remoteSsh.listStatuses().then((res) => {
-      if (!res || res.status !== "ok") return;
-      if (applyBindingSecurity(res.bindingSecurity, requestGeneration) && state.activeTab === "remote-ssh") {
-        ops.requestRender({ content: true });
-      }
-    }).catch(() => {});
+    window.remoteSsh
+      .listStatuses()
+      .then((res) => {
+        if (!res || res.status !== "ok") return;
+        if (
+          applyBindingSecurity(res.bindingSecurity, requestGeneration) &&
+          state.activeTab === "remote-ssh"
+        ) {
+          ops.requestRender({ content: true });
+        }
+      })
+      .catch(() => {});
   }
 
   function ensureRuntimeListeners() {
@@ -120,20 +126,23 @@
     if (typeof window.remoteSsh.listStatuses === "function") {
       const requestGeneration = view.statusEventGeneration;
       const bindingSecurityRequestGeneration = ++view.bindingSecurityRequestGeneration;
-      window.remoteSsh.listStatuses().then((res) => {
-        if (res && res.status === "ok" && Array.isArray(res.statuses)) {
-          for (const s of res.statuses) {
-            // A push that arrived after this request began is newer than the
-            // response snapshot. Never let the initial list re-enable a card
-            // that a newer coordinator event has already marked busy.
-            const pushedAt = view.statusEventGenerationByProfile.get(s.profileId) || 0;
-            if (pushedAt <= requestGeneration) view.runtimeStatuses.set(s.profileId, s);
+      window.remoteSsh
+        .listStatuses()
+        .then((res) => {
+          if (res && res.status === "ok" && Array.isArray(res.statuses)) {
+            for (const s of res.statuses) {
+              // A push that arrived after this request began is newer than the
+              // response snapshot. Never let the initial list re-enable a card
+              // that a newer coordinator event has already marked busy.
+              const pushedAt = view.statusEventGenerationByProfile.get(s.profileId) || 0;
+              if (pushedAt <= requestGeneration) view.runtimeStatuses.set(s.profileId, s);
+            }
+            applyBindingSecurity(res.bindingSecurity, bindingSecurityRequestGeneration);
+            view.profileIsolationAvailable = res.profileIsolationAvailable === true;
+            if (state.activeTab === "remote-ssh") ops.requestRender({ content: true });
           }
-          applyBindingSecurity(res.bindingSecurity, bindingSecurityRequestGeneration);
-          view.profileIsolationAvailable = res.profileIsolationAvailable === true;
-          if (state.activeTab === "remote-ssh") ops.requestRender({ content: true });
-        }
-      }).catch(() => {});
+        })
+        .catch(() => {});
     }
   }
 
@@ -144,11 +153,15 @@
 
   function statusBadgeClass(status) {
     switch (status) {
-      case "connected": return "remote-ssh-status-connected";
+      case "connected":
+        return "remote-ssh-status-connected";
       case "connecting":
-      case "reconnecting": return "remote-ssh-status-connecting";
-      case "failed": return "remote-ssh-status-failed";
-      default: return "remote-ssh-status-idle";
+      case "reconnecting":
+        return "remote-ssh-status-connecting";
+      case "failed":
+        return "remote-ssh-status-failed";
+      default:
+        return "remote-ssh-status-idle";
     }
   }
 
@@ -167,7 +180,11 @@
   function statusLabelWithTime(statusSnapshot) {
     const base = statusLabel(statusSnapshot.status);
     if (statusSnapshot.status === "reconnecting" && statusSnapshot.nextRetryAt) {
-      return base + " " + t("remoteSshReconnectAt").replace("{time}", formatRetryTime(statusSnapshot.nextRetryAt));
+      return (
+        base +
+        " " +
+        t("remoteSshReconnectAt").replace("{time}", formatRetryTime(statusSnapshot.nextRetryAt))
+      );
     }
     return base;
   }
@@ -207,15 +224,20 @@
       ops.showToast(t("toastSaveFailed") + "settings API unavailable", { error: true });
       return Promise.resolve({ status: "error" });
     }
-    return window.settingsAPI.command(action, payload).then((result) => {
-      if (!result || result.status !== "ok") {
-        ops.showToast((result && result.message) || (t("toastSaveFailed") + "unknown error"), { error: true });
-      }
-      return result;
-    }).catch((err) => {
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      return { status: "error", message: err && err.message };
-    });
+    return window.settingsAPI
+      .command(action, payload)
+      .then((result) => {
+        if (!result || result.status !== "ok") {
+          ops.showToast((result && result.message) || t("toastSaveFailed") + "unknown error", {
+            error: true,
+          });
+        }
+        return result;
+      })
+      .catch((err) => {
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+        return { status: "error", message: err && err.message };
+      });
   }
 
   function hasDeploymentStamp(profile) {
@@ -230,52 +252,55 @@
       return;
     }
     if (!window.remoteSsh || typeof window.remoteSsh.connect !== "function") return;
-    Promise.resolve(window.remoteSsh.connect(profile.id)).then((result) => {
-      if (!result || result.status === "ok") return;
-      if (result.reason === "deployment_required") {
-        view.runtimeStatuses.set(profile.id, {
-          profileId: profile.id,
-          status: "failed",
-          message: result.message || null,
-          hint: result.hint || "remoteSshErrDeploymentRequired",
-          lastErrorReason: result.reason,
-        });
-        view.selectedProfileId = profile.id;
-        const hintText = t(result.hint || "remoteSshErrDeploymentRequired");
-        ops.showToast(hintText, { error: true });
-        ops.requestRender({ content: true });
-        return;
-      }
-      ops.showToast(result.message || t("remoteSshStatus_failed"), { error: true });
-    }).catch((err) => {
-      ops.showToast((err && err.message) || t("remoteSshStatus_failed"), { error: true });
-    });
+    Promise.resolve(window.remoteSsh.connect(profile.id))
+      .then((result) => {
+        if (!result || result.status === "ok") return;
+        if (result.reason === "deployment_required") {
+          view.runtimeStatuses.set(profile.id, {
+            profileId: profile.id,
+            status: "failed",
+            message: result.message || null,
+            hint: result.hint || "remoteSshErrDeploymentRequired",
+            lastErrorReason: result.reason,
+          });
+          view.selectedProfileId = profile.id;
+          const hintText = t(result.hint || "remoteSshErrDeploymentRequired");
+          ops.showToast(hintText, { error: true });
+          ops.requestRender({ content: true });
+          return;
+        }
+        ops.showToast(result.message || t("remoteSshStatus_failed"), { error: true });
+      })
+      .catch((err) => {
+        ops.showToast((err && err.message) || t("remoteSshStatus_failed"), { error: true });
+      });
   }
 
   function requestProfileDisconnect(profileId) {
     if (!window.remoteSsh || typeof window.remoteSsh.disconnect !== "function") return;
-    Promise.resolve(window.remoteSsh.disconnect(profileId)).then((result) => {
-      if (result && result.state && typeof result.state.profileId === "string") {
-        view.runtimeStatuses.set(result.state.profileId, result.state);
-      }
-      if (result && result.status !== "ok") {
-        ops.showToast(result.message || t("remoteSshStatus_failed"), { error: true });
-      }
-      ops.requestRender({ content: true });
-    }).catch((err) => {
-      ops.showToast((err && err.message) || t("remoteSshStatus_failed"), { error: true });
-    });
+    Promise.resolve(window.remoteSsh.disconnect(profileId))
+      .then((result) => {
+        if (result && result.state && typeof result.state.profileId === "string") {
+          view.runtimeStatuses.set(result.state.profileId, result.state);
+        }
+        if (result && result.status !== "ok") {
+          ops.showToast(result.message || t("remoteSshStatus_failed"), { error: true });
+        }
+        ops.requestRender({ content: true });
+      })
+      .catch((err) => {
+        ops.showToast((err && err.message) || t("remoteSshStatus_failed"), { error: true });
+      });
   }
 
   function buildDiagnosticsText(profile, status) {
     const currentStatus = status || statusForProfile(profile.id);
     const progress = (view.progressLog.get(profile.id) || []).slice(-20);
-    const hintText = currentStatus.hint
-      ? (t(currentStatus.hint) || currentStatus.hint)
-      : null;
-    const sshCommand = profile.port && profile.port !== 22
-      ? `ssh -p ${profile.port} ${profile.host}`
-      : `ssh ${profile.host}`;
+    const hintText = currentStatus.hint ? t(currentStatus.hint) || currentStatus.hint : null;
+    const sshCommand =
+      profile.port && profile.port !== 22
+        ? `ssh -p ${profile.port} ${profile.host}`
+        : `ssh ${profile.host}`;
     const lines = [
       `Clawd Remote SSH diagnostics`,
       `profile: ${profile.label || profile.id}`,
@@ -332,8 +357,10 @@
     if (view.bindingSecurity && view.bindingSecurity.strongStorage !== true) {
       const bindingWarning = document.createElement("p");
       bindingWarning.className = "subtitle remote-ssh-warning";
-      bindingWarning.textContent = t("remoteSshWeakBindingWarning")
-        .replace("{backend}", view.bindingSecurity.storageBackend || "unknown");
+      bindingWarning.textContent = t("remoteSshWeakBindingWarning").replace(
+        "{backend}",
+        view.bindingSecurity.storageBackend || "unknown"
+      );
       parent.appendChild(bindingWarning);
     }
 
@@ -401,9 +428,24 @@
   }
 
   function renderProfileCard(profile) {
+    const isSelected = view.selectedProfileId === profile.id;
     const card = document.createElement("div");
     card.className = "remote-ssh-card";
-    if (view.selectedProfileId === profile.id) card.classList.add("selected");
+    if (isSelected) card.classList.add("selected");
+
+    const toggleSelect = () => {
+      view.selectedProfileId = view.selectedProfileId === profile.id ? null : profile.id;
+      ops.requestRender({ content: true });
+    };
+
+    const selectBtn = document.createElement("button");
+    selectBtn.type = "button";
+    selectBtn.className = "remote-ssh-card-select";
+    selectBtn.setAttribute("aria-expanded", String(isSelected));
+    selectBtn.addEventListener("click", (e) => {
+      if (e && typeof e.stopPropagation === "function") e.stopPropagation();
+      toggleSelect();
+    });
 
     const meta = document.createElement("div");
     meta.className = "remote-ssh-card-meta";
@@ -412,9 +454,11 @@
     label.textContent = profile.label;
     const hostRow = document.createElement("div");
     hostRow.className = "remote-ssh-card-host";
-    hostRow.textContent = profile.host + (profile.port && profile.port !== 22 ? `:${profile.port}` : "");
+    hostRow.textContent =
+      profile.host + (profile.port && profile.port !== 22 ? `:${profile.port}` : "");
     meta.appendChild(label);
     meta.appendChild(hostRow);
+    selectBtn.appendChild(meta);
 
     const status = statusForProfile(profile.id);
     const badge = document.createElement("span");
@@ -436,13 +480,12 @@
       actions.appendChild(warn);
     }
 
-    const transportOperationActive = !!(
-      status.transportPhase && status.transportPhase !== "idle"
-    );
-    const disconnectAvailable = status.status === "connected"
-      || status.status === "connecting"
-      || status.status === "reconnecting"
-      || (transportOperationActive && status.transportDesiredConnected === true);
+    const transportOperationActive = !!(status.transportPhase && status.transportPhase !== "idle");
+    const disconnectAvailable =
+      status.status === "connected" ||
+      status.status === "connecting" ||
+      status.status === "reconnecting" ||
+      (transportOperationActive && status.transportDesiredConnected === true);
     const deploymentReady = hasDeploymentStamp(profile);
     const connectBtn = helpers.buildButton({
       labelKey: disconnectAvailable ? "remoteSshDisconnect" : "remoteSshConnect",
@@ -467,11 +510,12 @@
     }
     actions.appendChild(connectBtn);
 
-    card.appendChild(meta);
+    card.appendChild(selectBtn);
     card.appendChild(actions);
-    card.addEventListener("click", () => {
-      view.selectedProfileId = view.selectedProfileId === profile.id ? null : profile.id;
-      ops.requestRender({ content: true });
+    card.addEventListener("click", (e) => {
+      if (e && e.target && typeof e.target.closest === "function" && e.target.closest("button"))
+        return;
+      toggleSelect();
     });
     return card;
   }
@@ -481,10 +525,10 @@
     section.className = "section remote-ssh-detail";
     const status = statusForProfile(profile.id);
     const transportOwnedByAnother = !!(
-      status.transportPhase
-      && status.transportPhase !== "idle"
-      && status.transportOwnerProfileId
-      && status.transportOwnerProfileId !== profile.id
+      status.transportPhase &&
+      status.transportPhase !== "idle" &&
+      status.transportOwnerProfileId &&
+      status.transportOwnerProfileId !== profile.id
     );
     const transportConflictTitle = transportOwnedByAnother ? statusMessageText(status) : "";
 
@@ -528,8 +572,13 @@
           if (typeof window.remoteSsh.cleanup === "function") {
             try {
               const cleanup = await window.remoteSsh.cleanup(profile.id);
-              cleanupSucceeded = !!(cleanup && cleanup.status === "ok" && cleanup.uninstalled !== false);
-              cleanupMessage = cleanup && typeof cleanup.message === "string" ? cleanup.message : "";
+              cleanupSucceeded = !!(
+                cleanup &&
+                cleanup.status === "ok" &&
+                cleanup.uninstalled !== false
+              );
+              cleanupMessage =
+                cleanup && typeof cleanup.message === "string" ? cleanup.message : "";
             } catch {
               cleanupSucceeded = false;
             }
@@ -537,7 +586,13 @@
             window.remoteSsh.disconnect(profile.id);
           }
         }
-        if (!cleanupSucceeded && !confirm([t("remoteSshDeleteCleanupFailedConfirm"), cleanupMessage].filter(Boolean).join("\n\n"))) return;
+        if (
+          !cleanupSucceeded &&
+          !confirm(
+            [t("remoteSshDeleteCleanupFailedConfirm"), cleanupMessage].filter(Boolean).join("\n\n")
+          )
+        )
+          return;
         const r = await callCommand("remoteSsh.delete", profile.id);
         if (!r || r.status !== "ok") return;
         if (view.selectedProfileId === profile.id) view.selectedProfileId = null;
@@ -622,14 +677,19 @@
       modeButton.addEventListener("click", async () => {
         if (transportOwnedByAnother) return;
         if (!window.remoteSsh || typeof window.remoteSsh.setRuntimeMode !== "function") return;
-        const prompt = t(isolated ? "remoteSshDisableIsolationConfirm" : "remoteSshEnableIsolationConfirm");
+        const prompt = t(
+          isolated ? "remoteSshDisableIsolationConfirm" : "remoteSshEnableIsolationConfirm"
+        );
         if (!confirm(prompt)) return;
         helpers.setButtonState(modeButton, { pending: true });
         const target = isolated ? "account-default" : "profile-isolated";
         try {
           const result = await window.remoteSsh.setRuntimeMode(profile.id, target, true);
           if (!result || result.status !== "ok") {
-            ops.showToast((result && result.message) || "runtime mode switch failed", { error: true, ttl: 10000 });
+            ops.showToast((result && result.message) || "runtime mode switch failed", {
+              error: true,
+              ttl: 10000,
+            });
           } else {
             ops.showToast(t("remoteSshRuntimeModeChanged"));
           }
@@ -651,12 +711,10 @@
     tunnelRow.appendChild(tunnelLabel);
     const tunnelValue = document.createElement("span");
     tunnelValue.className = "remote-ssh-hooks-value";
-    const selectedTunnelMode = (status && status.tunnelMode)
-      || (profile.tunnelMode === "stdio" ? "stdio" : "reverse");
+    const selectedTunnelMode =
+      (status && status.tunnelMode) || (profile.tunnelMode === "stdio" ? "stdio" : "reverse");
     tunnelValue.textContent = t(
-      selectedTunnelMode === "stdio"
-        ? "remoteSshTunnelModeStdio"
-        : "remoteSshTunnelModeReverse"
+      selectedTunnelMode === "stdio" ? "remoteSshTunnelModeStdio" : "remoteSshTunnelModeReverse"
     );
     tunnelRow.appendChild(tunnelValue);
     section.appendChild(tunnelRow);
@@ -685,10 +743,10 @@
       section.appendChild(boundary);
       const isolatedRuntime = profile.isolatedRuntime;
       if (isolatedRuntime && isolatedRuntime.runtimeRoot) {
-        const root = document.createElement("div");
-        root.className = "remote-ssh-field-hint";
-        root.textContent = `${t("remoteSshRuntimeRoot")}: ${isolatedRuntime.runtimeRoot}`;
-        section.appendChild(root);
+        const runtimeRootHint = document.createElement("div");
+        runtimeRootHint.className = "remote-ssh-field-hint";
+        runtimeRootHint.textContent = `${t("remoteSshRuntimeRoot")}: ${isolatedRuntime.runtimeRoot}`;
+        section.appendChild(runtimeRootHint);
         const wrappers = document.createElement("div");
         wrappers.className = "remote-ssh-actions";
         for (const name of ["claude", "codex", "copilot"]) {
@@ -712,8 +770,10 @@
       }
     }
 
-    if ((profile.identityTxn && profile.identityTxn.phase !== "committed")
-      || typeof profile.previousNonce === "string") {
+    if (
+      (profile.identityTxn && profile.identityTxn.phase !== "committed") ||
+      typeof profile.previousNonce === "string"
+    ) {
       const revokeActions = document.createElement("div");
       revokeActions.className = "remote-ssh-actions";
       const addRevokeButton = (mode, labelKey, firstConfirmKey) => {
@@ -734,7 +794,10 @@
           try {
             const result = await window.remoteSsh.forceRevoke(profile.id, mode, true);
             if (!result || result.status !== "ok") {
-              ops.showToast((result && result.message) || "identity revocation failed", { error: true, ttl: 10000 });
+              ops.showToast((result && result.message) || "identity revocation failed", {
+                error: true,
+                ttl: 10000,
+              });
             } else {
               ops.showToast(t("remoteSshForceRevokeSuccess"));
             }
@@ -763,7 +826,8 @@
       if (transportOwnedByAnother) return;
       if (!window.remoteSsh) return;
       window.remoteSsh.authenticate(profile.id).then((r) => {
-        if (r && r.status !== "ok") ops.showToast((r && r.message) || "authenticate failed", { error: true });
+        if (r && r.status !== "ok")
+          ops.showToast((r && r.message) || "authenticate failed", { error: true });
       });
     });
     actions.appendChild(authBtn);
@@ -777,7 +841,8 @@
       if (transportOwnedByAnother) return;
       if (!window.remoteSsh) return;
       window.remoteSsh.openTerminal(profile.id).then((r) => {
-        if (r && r.status !== "ok") ops.showToast((r && r.message) || "open terminal failed", { error: true });
+        if (r && r.status !== "ok")
+          ops.showToast((r && r.message) || "open terminal failed", { error: true });
       });
     });
     actions.appendChild(termBtn);
@@ -799,10 +864,12 @@
       const runDeploy = (options) => window.remoteSsh.deploy(profile.id, options);
       runDeploy()
         .then((r) => {
-          if (r
-            && r.status !== "ok"
-            && r.reason === "legacy_deployment_confirmation_required"
-            && window.confirm(t("remoteSshLegacyMigrationConfirm"))) {
+          if (
+            r &&
+            r.status !== "ok" &&
+            r.reason === "legacy_deployment_confirmation_required" &&
+            window.confirm(t("remoteSshLegacyMigrationConfirm"))
+          ) {
             return runDeploy({ legacyMigrationConfirmed: true });
           }
           return r;
@@ -816,10 +883,10 @@
               // against the OLD target — markDeployed refused to stamp the
               // new (drifted) profile as deployed. Tell the user to redeploy.
               const driftedField = r.driftedField || "target";
-              ops.showToast(
-                `${t("remoteSshDeployDriftWarning")} (${driftedField})`,
-                { ttl: 10000, error: true }
-              );
+              ops.showToast(`${t("remoteSshDeployDriftWarning")} (${driftedField})`, {
+                ttl: 10000,
+                error: true,
+              });
             } else {
               // Only a verified Codex installer run needs the native /hooks review.
               const messages = [t("remoteSshDeploySuccess")];
@@ -831,7 +898,10 @@
               } else if (r.dshRestartRequired === true) {
                 messages.push(t("remoteSshDshRestartRequired"));
               }
-              if (r.dshDiscoveryWarning && r.dshDiscoveryWarning.hint === "remoteSshWarnDshDiscoveryIncomplete") {
+              if (
+                r.dshDiscoveryWarning &&
+                r.dshDiscoveryWarning.hint === "remoteSshWarnDshDiscoveryIncomplete"
+              ) {
                 messages.push(t("remoteSshWarnDshDiscoveryIncomplete"));
               }
               ops.showToast(messages.join(" "), { ttl: 8000 });
@@ -867,7 +937,7 @@
       } catch (err) {
         ops.showToast(
           `${t("remoteSshDiagnosticsCopyFailed")}: ${err && err.message ? err.message : "clipboard unavailable"}`,
-          { error: true },
+          { error: true }
         );
       }
     });
@@ -950,9 +1020,11 @@
       let hintEl = null;
       const picker = helpers.buildSettingsSelect({
         value: String(formData[key]),
-        options: options.map((option) => (option && typeof option === "object"
-          ? { value: String(option.value), label: String(option.label) }
-          : { value: String(option), label: String(option) })),
+        options: options.map((option) =>
+          option && typeof option === "object"
+            ? { value: String(option.value), label: String(option.label) }
+            : { value: String(option), label: String(option) }
+        ),
         ariaLabel: t(labelKey),
         className: attrs.className !== undefined ? attrs.className : "remote-ssh-port-select",
         disabled: attrs.disabled === true,
@@ -1012,65 +1084,87 @@
     }
 
     section.appendChild(input("remoteSshFieldLabel", "label", { placeholder: "My Raspberry Pi" }));
-    section.appendChild(input("remoteSshFieldHost", "host", { placeholder: "user@host.example.com" }));
+    section.appendChild(
+      input("remoteSshFieldHost", "host", { placeholder: "user@host.example.com" })
+    );
     section.appendChild(input("remoteSshFieldPort", "port", { type: "number", placeholder: "22" }));
-    section.appendChild(input("remoteSshFieldIdentityFile", "identityFile", {
-      placeholder: "/home/me/.ssh/id_rsa",
-      hint: t("remoteSshFieldIdentityFileHint"),
-    }));
+    section.appendChild(
+      input("remoteSshFieldIdentityFile", "identityFile", {
+        placeholder: "/home/me/.ssh/id_rsa",
+        hint: t("remoteSshFieldIdentityFileHint"),
+      })
+    );
     const editedStatus = statusForProfile(formData.id);
-    const transportModeBusy = editedStatus.status === "connecting"
-      || editedStatus.status === "connected"
-      || editedStatus.status === "reconnecting"
-      || (editedStatus.transportPhase && editedStatus.transportPhase !== "idle");
+    const transportModeBusy =
+      editedStatus.status === "connecting" ||
+      editedStatus.status === "connected" ||
+      editedStatus.status === "reconnecting" ||
+      (editedStatus.transportPhase && editedStatus.transportPhase !== "idle");
     if (!formData._transportChoice) {
-      formData._transportChoice = formData.tunnelMode === "stdio"
-        ? "stdio"
-        : (formData.sshTransportMode === "serialized" ? "serialized" : "auto");
+      formData._transportChoice =
+        formData.tunnelMode === "stdio"
+          ? "stdio"
+          : formData.sshTransportMode === "serialized"
+            ? "serialized"
+            : "auto";
     }
-    section.appendChild(selectField(
-      "remoteSshFieldTransportMode",
-      "_transportChoice",
-      [
-        { value: "auto", label: t("remoteSshTransportModeAuto") },
-        { value: "serialized", label: t("remoteSshTransportModeSerialized") },
-        { value: "stdio", label: t("remoteSshTransportModeGateway") },
-      ],
-      {
-        hintForValue: (value) => t(transportModeBusy
-          ? "remoteSshTransportModeDisconnectHint"
-          : (value === "stdio" ? "remoteSshTransportModeGatewayHint" : "remoteSshTransportModeHint")),
-        disabled: transportModeBusy,
-        className: "",
-      }
-    ));
-    section.appendChild(selectField(
-      "remoteSshFieldRemoteForwardPort",
-      "remoteForwardPort",
-      REMOTE_FORWARD_PORTS,
-      { hint: t("remoteSshFieldRemoteForwardPortHint") }
-    ));
-    section.appendChild(input("remoteSshFieldHostPrefix", "hostPrefix", {
-      placeholder: "raspberrypi",
-      hint: t("remoteSshFieldHostPrefixHint"),
-    }));
+    section.appendChild(
+      selectField(
+        "remoteSshFieldTransportMode",
+        "_transportChoice",
+        [
+          { value: "auto", label: t("remoteSshTransportModeAuto") },
+          { value: "serialized", label: t("remoteSshTransportModeSerialized") },
+          { value: "stdio", label: t("remoteSshTransportModeGateway") },
+        ],
+        {
+          hintForValue: (value) =>
+            t(
+              transportModeBusy
+                ? "remoteSshTransportModeDisconnectHint"
+                : value === "stdio"
+                  ? "remoteSshTransportModeGatewayHint"
+                  : "remoteSshTransportModeHint"
+            ),
+          disabled: transportModeBusy,
+          className: "",
+        }
+      )
+    );
+    section.appendChild(
+      selectField("remoteSshFieldRemoteForwardPort", "remoteForwardPort", REMOTE_FORWARD_PORTS, {
+        hint: t("remoteSshFieldRemoteForwardPortHint"),
+      })
+    );
+    section.appendChild(
+      input("remoteSshFieldHostPrefix", "hostPrefix", {
+        placeholder: "raspberrypi",
+        hint: t("remoteSshFieldHostPrefixHint"),
+      })
+    );
     const optionCards = document.createElement("div");
     optionCards.className = "remote-ssh-option-cards";
-    optionCards.appendChild(optionCard(
-      "remoteSshFieldAutoStartCodex",
-      "remoteSshFieldAutoStartCodexDesc",
-      "autoStartCodexMonitor"
-    ));
-    optionCards.appendChild(optionCard(
-      "remoteSshFieldChainStatusline",
-      "remoteSshFieldChainStatuslineDesc",
-      "chainStatusline"
-    ));
-    optionCards.appendChild(optionCard(
-      "remoteSshFieldConnectOnLaunch",
-      "remoteSshFieldConnectOnLaunchDesc",
-      "connectOnLaunch"
-    ));
+    optionCards.appendChild(
+      optionCard(
+        "remoteSshFieldAutoStartCodex",
+        "remoteSshFieldAutoStartCodexDesc",
+        "autoStartCodexMonitor"
+      )
+    );
+    optionCards.appendChild(
+      optionCard(
+        "remoteSshFieldChainStatusline",
+        "remoteSshFieldChainStatuslineDesc",
+        "chainStatusline"
+      )
+    );
+    optionCards.appendChild(
+      optionCard(
+        "remoteSshFieldConnectOnLaunch",
+        "remoteSshFieldConnectOnLaunchDesc",
+        "connectOnLaunch"
+      )
+    );
     section.appendChild(optionCards);
 
     // Submit / cancel
@@ -1105,14 +1199,18 @@
         createdAt: formData.createdAt,
       };
       if (formData.port && formData.port !== 22) payload.port = formData.port;
-      if (formData.identityFile && formData.identityFile.trim()) payload.identityFile = formData.identityFile.trim();
-      if (formData.hostPrefix && formData.hostPrefix.trim()) payload.hostPrefix = formData.hostPrefix.trim();
+      if (formData.identityFile && formData.identityFile.trim())
+        payload.identityFile = formData.identityFile.trim();
+      if (formData.hostPrefix && formData.hostPrefix.trim())
+        payload.hostPrefix = formData.hostPrefix.trim();
       const action = isNew ? "remoteSsh.add" : "remoteSsh.update";
       const modeChanged = !isNew && (formData.tunnelMode || "reverse") !== payload.tunnelMode;
       callCommand(action, payload).then((r) => {
         if (r && r.status === "ok") {
           const message = t(isNew ? "remoteSshAddSuccess" : "remoteSshUpdateSuccess");
-          ops.showToast(modeChanged ? `${message} ${t("remoteSshTransportModeRedeploy")}` : message);
+          ops.showToast(
+            modeChanged ? `${message} ${t("remoteSshTransportModeRedeploy")}` : message
+          );
           view.editing = null;
           if (isNew) view.selectedProfileId = payload.id;
           ops.requestRender({ content: true });

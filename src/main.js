@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Notification, screen, ipcMain, globalShortcut, nativeTheme, dialog, shell, nativeImage, powerSaveBlocker, powerMonitor, clipboard, safeStorage, net } = require("electron");
+const { app, BrowserWindow, webContents, Notification, screen, ipcMain, globalShortcut, nativeTheme, dialog, shell, nativeImage, powerSaveBlocker, powerMonitor, clipboard, safeStorage, net } = require("electron");
 const { maybeRunPackageKoffiSmoke } = require("./package-koffi-smoke");
 if (maybeRunPackageKoffiSmoke({ app, BrowserWindow })) {
   return;
@@ -70,13 +70,21 @@ if (_xwaylandRelaunch) {
   console.error("Clawd: XWayland relaunch failed; continuing under native Wayland (issue #441).");
 }
 
-const { clampTextScale, scaleWidth, scaleHeight, resolveTextScaleForKey } = require("./text-scale");
+const {
+  TEXT_SCALE_MIN,
+  TEXT_SCALE_MAX,
+  TEXT_SCALE_STEP,
+  clampTextScale,
+  scaleWidth,
+  scaleHeight,
+  resolveTextScaleForKey,
+  textScaleToUiPercent,
+} = require("./text-scale");
 const { estimateHostBootTimeMs } = require("./host-boot-time");
 const path = require("path");
 const fs = require("fs");
 const crypto = require("crypto");
 const { pathToFileURL } = require("url");
-const { EventEmitter } = require("events");
 const {
   applyWindowsAppUserModelId,
   shouldOpenSettingsWindowFromArgv,
@@ -1543,6 +1551,52 @@ function getTextScaleForPetWindows() {
   return effectiveTextScaleForKey(getPetDisplayKey());
 }
 
+const REDUCED_MOTION_CSS = `
+  *, *::before, *::after {
+    animation-name: none !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
+`;
+
+function applyReducedMotionToWebContents(wc, enabled) {
+  if (!wc || (typeof wc.isDestroyed === "function" && wc.isDestroyed())) return;
+  const on = !!enabled;
+  if (on) {
+    if (!wc.__clawdReducedMotionCssKey && typeof wc.insertCSS === "function") {
+      Promise.resolve(wc.insertCSS(REDUCED_MOTION_CSS))
+        .then((key) => { wc.__clawdReducedMotionCssKey = key; })
+        .catch(() => {});
+    }
+  } else if (wc.__clawdReducedMotionCssKey && typeof wc.removeInsertedCSS === "function") {
+    const key = wc.__clawdReducedMotionCssKey;
+    wc.__clawdReducedMotionCssKey = null;
+    Promise.resolve(wc.removeInsertedCSS(key)).catch(() => {});
+  }
+}
+
+function applyReducedMotionNow(enabled) {
+  const on = typeof enabled === "boolean"
+    ? enabled
+    : !!(_settingsController && _settingsController.get("reducedMotion"));
+  if (webContents && typeof webContents.getAllWebContents === "function") {
+    for (const wc of webContents.getAllWebContents()) {
+      applyReducedMotionToWebContents(wc, on);
+    }
+  }
+}
+
+app.on("web-contents-created", (_event, wc) => {
+  if (!wc || typeof wc.on !== "function") return;
+  wc.on("did-finish-load", () => {
+    wc.__clawdReducedMotionCssKey = null;
+    const on = !!(_settingsController && _settingsController.get("reducedMotion"));
+    if (on) applyReducedMotionToWebContents(wc, true);
+  });
+});
+
 // textScale changed (commit, preview tick, or display change): the resizable
 // windows re-zoom themselves against their own display, and the pet-anchored
 // floating windows re-resolve scale + re-inject zoom inside their reposition
@@ -1561,6 +1615,13 @@ function applyTextScaleNow() {
     }
   } catch (err) {
     console.warn("Clawd: dashboard text scale failed:", err && err.message);
+  }
+  try {
+    if (_tutorial && typeof _tutorial.applyTextScaleToWindow === "function") {
+      _tutorial.applyTextScaleToWindow();
+    }
+  } catch (err) {
+    console.warn("Clawd: tutorial text scale failed:", err && err.message);
   }
   repositionAnchoredFloatingSurfaces();
 }
@@ -5357,6 +5418,7 @@ const settingsEffectRouter = createSettingsEffectRouter({
   refreshUpdateBubbleAutoClose: () => callRuntimeMethod(_updateBubble, "refreshAutoCloseForPolicy"),
   repositionFloatingBubbles,
   applyTextScale: () => applyTextScaleNow(),
+  applyReducedMotion: (enabled) => applyReducedMotionNow(enabled),
   syncSessionHudVisibility: () => syncSessionHudVisibility(),
   handleSessionHudPinnedChanged: (next) => {
     if (_sessionHud && typeof _sessionHud.handlePinnedChanged === "function") {
@@ -5683,9 +5745,12 @@ const settingsIpcRuntime = registerSettingsIpc({
   previewTextScale,
   endTextScalePreview,
   getTextScaleContext: () => ({
-    percent: Math.round(
-      resolveTextScaleForKey(textScaleByDisplay, textScale, getSettingsDisplayKey()) * 100
+    percent: textScaleToUiPercent(
+      resolveTextScaleForKey(textScaleByDisplay, textScale, getSettingsDisplayKey())
     ),
+    min: textScaleToUiPercent(TEXT_SCALE_MIN),
+    max: textScaleToUiPercent(TEXT_SCALE_MAX),
+    step: Math.round(TEXT_SCALE_STEP * 100),
   }),
   getSizeContext: getSizeSliderContext,
   getHardwareAccelerationDisabledAtStartup: () => _hardwareAccelerationDisabledAtStartup,

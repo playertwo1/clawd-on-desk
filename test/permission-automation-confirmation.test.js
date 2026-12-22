@@ -346,8 +346,9 @@ describe("permission automation confirmation document", () => {
     );
     assert.match(
       html,
-      /<main id="dialog" class="dialog" data-kind="confirm" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="detail">/
+      /<div id="dialog" class="dialog" data-kind="confirm" role="dialog" aria-modal="true" aria-labelledby="title" aria-describedby="detail">/
     );
+    assert.doesNotMatch(html, /<main\b[^>]*role="dialog"/);
     assert.match(html, /<svg class="warning-glyph"/);
     assert.match(html, /img-src 'self'/);
     assert.match(html, /<img class="brand-icon" src="\.\.\/assets\/icons\/64x64\.png" alt="" aria-hidden="true">/);
