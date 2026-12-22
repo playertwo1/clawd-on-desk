@@ -14,7 +14,10 @@ const { commandMatchesMarker, findHookCommands } = require("../../hooks/json-uti
 const { isOwnedKiroDesktopCommand } = require("../../hooks/kiro-desktop-install");
 const { isOwnedKiroCrewCommand } = require("../../hooks/kirocrew-command");
 const { GEMINI_HOOK_EVENTS } = require("../../hooks/gemini-install");
-const { ANTIGRAVITY_HOOK_EVENTS, HOOK_GROUP_ID: ANTIGRAVITY_HOOK_GROUP_ID } = require("../../hooks/antigravity-install");
+const {
+  ANTIGRAVITY_HOOK_EVENTS,
+  HOOK_GROUP_ID: ANTIGRAVITY_HOOK_GROUP_ID,
+} = require("../../hooks/antigravity-install");
 const cursor = require("../../hooks/cursor-install");
 const {
   hasUserPermissionHookInOtherFiles,
@@ -56,9 +59,12 @@ const REPAIRABLE_AGENT_STATUSES = new Set([
   "legacy-path",
   "duplicate-entry",
 ]);
-const GEMINI_HOOKS_DISABLED_DETAIL = "Gemini hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events";
-const ANTIGRAVITY_HOOKS_DISABLED_DETAIL = "Antigravity Clawd hooks are disabled in hooks.json; Clawd preserves this user setting and will not receive hook events";
-const QWEN_HOOKS_DISABLED_DETAIL = "Qwen Code hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events";
+const GEMINI_HOOKS_DISABLED_DETAIL =
+  "Gemini hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events";
+const ANTIGRAVITY_HOOKS_DISABLED_DETAIL =
+  "Antigravity Clawd hooks are disabled in hooks.json; Clawd preserves this user setting and will not receive hook events";
+const QWEN_HOOKS_DISABLED_DETAIL =
+  "Qwen Code hooks are disabled in settings.json; Clawd preserves this user setting and will not receive hook events";
 
 function dirExists(fsImpl, dirPath) {
   try {
@@ -85,7 +91,7 @@ function readJson(fsImpl, filePath) {
   // the offered Fix button useless because clicking it doesn't reproduce
   // the parse error path.
   let raw = fsImpl.readFileSync(filePath, "utf8");
-  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   return JSON.parse(raw);
 }
 
@@ -97,13 +103,15 @@ function readJson(fsImpl, filePath) {
 // doctor pays for it only when a JSONC agent is actually inspected.
 function readJsonc(fsImpl, filePath) {
   let raw = fsImpl.readFileSync(filePath, "utf8");
-  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1);
+  if (raw.charCodeAt(0) === 0xfeff) raw = raw.slice(1);
   // eslint-disable-next-line global-require
   const { parse } = require("jsonc-parser");
   const errors = [];
   const tree = parse(raw, errors, { allowTrailingComma: true });
   if (errors.length) {
-    throw new Error(`invalid JSONC (${errors.length} parse error${errors.length === 1 ? "" : "s"})`);
+    throw new Error(
+      `invalid JSONC (${errors.length} parse error${errors.length === 1 ? "" : "s"})`
+    );
   }
   return tree;
 }
@@ -115,7 +123,14 @@ function withAgentBubbleNote(detail, prefs, agentId) {
   // and OpenClaw are current examples.
   const agent = getAgent(agentId);
   if (agent?.capabilities.approvalReminder && !isAgentPermissionsEnabled(prefs, agentId)) {
-    return { ...detail, permissionsEnabled: false, permissionBubbleDetail: "Kiro IDE 的确认提醒已关闭" };
+    const agentLabel = agent.name || detail.agentName || agentId;
+    return {
+      ...detail,
+      permissionsEnabled: false,
+      permissionBubbleDetail: `approval reminder disabled for ${agentLabel}`,
+      permissionBubbleDetailKey: "doctorAgentApprovalReminderDisabled",
+      permissionBubbleDetailParams: { agent: agentLabel },
+    };
   }
   if (agent && agent.capabilities && agent.capabilities.permissionApproval === false) {
     return detail;
@@ -125,6 +140,7 @@ function withAgentBubbleNote(detail, prefs, agentId) {
       ...detail,
       permissionsEnabled: false,
       permissionBubbleDetail: "permission bubbles disabled for this agent",
+      permissionBubbleDetailKey: "doctorAgentPermissionBubblesDisabled",
     };
   }
   return detail;
@@ -165,16 +181,18 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
   // offer a configuration Repair — overriding the status keeps it out of
   // REPAIRABLE_AGENT_STATUSES for the withAgentFixAction() check below.
   if (
-    repairableDisk
-    && runtimeHealth
-    && runtimeHealth.status === "degraded"
-    && runtimeHealth.degradedReason === "source-script-missing"
+    repairableDisk &&
+    runtimeHealth &&
+    runtimeHealth.status === "degraded" &&
+    runtimeHealth.degradedReason === "source-script-missing"
   ) {
     return {
       ...detail,
       status: "source-script-missing",
       level: "warning",
-      detail: "The current Clawd installation's Claude hook script is missing. Reinstall or re-extract Clawd to restore automatic hook repair.",
+      detail:
+        "The current Clawd installation's Claude hook script is missing. Reinstall or re-extract Clawd to restore automatic hook repair.",
+      detailKey: "doctorAgentDetailClaudeSourceMissing",
       claudeHookRuntimeStatus: {
         status: runtimeHealth.status,
         degradedReason: runtimeHealth.degradedReason,
@@ -184,14 +202,11 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
   }
 
   if (
-    (repairableDisk || detail.status === "ok")
-    &&
-    runtimeHealth
-    && runtimeHealth.status === "degraded"
-    && (
-      runtimeHealth.degradedReason === "env-hook-node-unresolved"
-      || runtimeHealth.degradedReason === "env-indirection-unverified"
-    )
+    (repairableDisk || detail.status === "ok") &&
+    runtimeHealth &&
+    runtimeHealth.status === "degraded" &&
+    (runtimeHealth.degradedReason === "env-hook-node-unresolved" ||
+      runtimeHealth.degradedReason === "env-indirection-unverified")
   ) {
     const unresolvedNode = runtimeHealth.degradedReason === "env-hook-node-unresolved";
     return {
@@ -201,6 +216,9 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
       detail: unresolvedNode
         ? "Clawd preserved an env-indirected Claude hook because settings.env does not provide a usable absolute Node path. Check CLAWD_NODE_BIN, then use Fix."
         : "Clawd found an env-indirected Claude hook but settings.env does not prove that it belongs to Clawd. Review CLAWD_HOOK_PATH before changing it.",
+      detailKey: unresolvedNode
+        ? "doctorAgentDetailClaudeEnvNodeUnresolved"
+        : "doctorAgentDetailClaudeEnvUnverified",
       claudeHookRuntimeStatus: {
         status: runtimeHealth.status,
         degradedReason: runtimeHealth.degradedReason,
@@ -215,7 +233,9 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
   if (guard && guard.type === "suspicious-shrink") {
     return {
       ...detail,
-      detail: "Clawd paused automatic Claude hook repair after settings.json shrank during an external rewrite. Use Fix or restart Clawd to reinstall Clawd hooks.",
+      detail:
+        "Clawd paused automatic Claude hook repair after settings.json shrank during an external rewrite. Use Fix or restart Clawd to reinstall Clawd hooks.",
+      detailKey: "doctorAgentDetailClaudeGuardPaused",
       claudeHookGuard: {
         type: guard.type,
         at: guard.at || null,
@@ -228,7 +248,9 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
   if (runtimeHealth && runtimeHealth.status === "guarded") {
     return {
       ...detail,
-      detail: "Clawd paused automatic Claude hook repair because settings.json shrank suspiciously. Use Fix or restart Clawd to reinstall Clawd hooks.",
+      detail:
+        "Clawd paused automatic Claude hook repair because settings.json shrank suspiciously. Use Fix or restart Clawd to reinstall Clawd hooks.",
+      detailKey: "doctorAgentDetailClaudeGuardPaused",
       claudeHookRuntimeStatus: {
         status: runtimeHealth.status,
         issueSignature: runtimeHealth.issueSignature || null,
@@ -240,7 +262,9 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
   if (runtimeHealth && runtimeHealth.status === "manual-fix-required") {
     return {
       ...detail,
-      detail: "Clawd's automatic Claude hook repair failed 3 times in a row and stopped retrying. Use Fix to try once more, or check the hook script manually.",
+      detail:
+        "Clawd's automatic Claude hook repair failed 3 times in a row and stopped retrying. Use Fix to try once more, or check the hook script manually.",
+      detailKey: "doctorAgentDetailClaudeManualFix",
       claudeHookRuntimeStatus: {
         status: runtimeHealth.status,
         issueSignature: runtimeHealth.issueSignature || null,
@@ -263,7 +287,10 @@ function withClaudeHookGuardNotice(detail, descriptor, options) {
 function withTraeCodeEnableNotice(detail, descriptor) {
   if (descriptor.agentId !== "traecode" || !detail) return detail;
   if (detail.status !== "ok") return detail;
-  const base = typeof detail.detail === "string" && detail.detail ? detail.detail : "TraeCode hooks registered";
+  const base =
+    typeof detail.detail === "string" && detail.detail
+      ? detail.detail
+      : "TraeCode hooks registered";
   return {
     ...detail,
     detail: `${base}. Hooks only fire after enabling them in Trae: Settings → Hooks → Enable (run mode: Sandbox).`,
@@ -278,7 +305,10 @@ function withTraeCodeEnableNotice(detail, descriptor) {
 function withMinimaxEnableNotice(detail, descriptor) {
   if (descriptor.agentId !== "minimax" || !detail) return detail;
   if (detail.status !== "ok") return detail;
-  const base = typeof detail.detail === "string" && detail.detail ? detail.detail : "MiniMax Code plugin installed";
+  const base =
+    typeof detail.detail === "string" && detail.detail
+      ? detail.detail
+      : "MiniMax Code plugin installed";
   return {
     ...detail,
     detail: `${base}. If hooks do not fire, enable the plugin inside MiniMax Code: run "mcode plugin enable clawd-state@local" or enable it in the app's plugin panel.`,
@@ -287,10 +317,10 @@ function withMinimaxEnableNotice(detail, descriptor) {
 
 function withAgentFixAction(detail, descriptor) {
   if (
-    descriptor.agentId === "kimi-cli"
-    && detail.status === "needs-review"
-    && detail.supplementary
-    && detail.supplementary.key === "kimi_legacy_mode"
+    descriptor.agentId === "kimi-cli" &&
+    detail.status === "needs-review" &&
+    detail.supplementary &&
+    detail.supplementary.key === "kimi_legacy_mode"
   ) {
     // Stale legacy install (missing events / retired env-prefix mode /
     // missing --permission-mode flag): re-running the integration installer
@@ -300,20 +330,21 @@ function withAgentFixAction(detail, descriptor) {
   if (!descriptor.autoInstall || !REPAIRABLE_AGENT_STATUSES.has(detail.status)) return detail;
   if (detail.supplementary && detail.supplementary.key === "hook_group") return detail;
   if (
-    descriptor.agentId === "grok-build"
-    && detail.supplementary
-    && detail.supplementary.key === "grok_hooks"
-    && (detail.supplementary.value === "foreign-file" || detail.supplementary.value === "config-corrupt")
+    descriptor.agentId === "grok-build" &&
+    detail.supplementary &&
+    detail.supplementary.key === "grok_hooks" &&
+    (detail.supplementary.value === "foreign-file" ||
+      detail.supplementary.value === "config-corrupt")
   ) {
     // Re-running the installer on a foreign or unparseable file fails closed,
     // so a Fix button would be an ineffective loop.
     return detail;
   }
   if (
-    descriptor.agentId === "minimax"
-    && detail.supplementary
-    && detail.supplementary.key === "minimax_plugin"
-    && (detail.supplementary.value === "foreign" || detail.supplementary.value === "uninspectable")
+    descriptor.agentId === "minimax" &&
+    detail.supplementary &&
+    detail.supplementary.key === "minimax_plugin" &&
+    (detail.supplementary.value === "foreign" || detail.supplementary.value === "uninspectable")
   ) {
     // Install fails closed on a directory whose ownership cannot be proven
     // (ownership marker) and on one it cannot inspect at all, so a Fix button
@@ -321,26 +352,26 @@ function withAgentFixAction(detail, descriptor) {
     return detail;
   }
   if (
-    descriptor.agentId === "gemini-cli"
-    && detail.supplementary
-    && detail.supplementary.key === "gemini_hooks"
-    && detail.supplementary.value !== "enabled"
+    descriptor.agentId === "gemini-cli" &&
+    detail.supplementary &&
+    detail.supplementary.key === "gemini_hooks" &&
+    detail.supplementary.value !== "enabled"
   ) {
     return detail;
   }
   if (
-    descriptor.agentId === "antigravity-cli"
-    && detail.supplementary
-    && detail.supplementary.key === "antigravity_hooks"
-    && detail.supplementary.value !== "enabled"
+    descriptor.agentId === "antigravity-cli" &&
+    detail.supplementary &&
+    detail.supplementary.key === "antigravity_hooks" &&
+    detail.supplementary.value !== "enabled"
   ) {
     return detail;
   }
   if (
-    descriptor.agentId === "zcode"
-    && detail.supplementary
-    && detail.supplementary.key === "zcode_hooks"
-    && detail.supplementary.value === "permission-conflict"
+    descriptor.agentId === "zcode" &&
+    detail.supplementary &&
+    detail.supplementary.key === "zcode_hooks" &&
+    detail.supplementary.value === "permission-conflict"
   ) {
     // A Fix would re-register Clawd's blocking hook next to the user's own
     // PermissionRequest hook — the exact last-wins override the conflict
@@ -348,19 +379,19 @@ function withAgentFixAction(detail, descriptor) {
     return detail;
   }
   if (
-    descriptor.agentId === "qwen-code"
-    && detail.supplementary
-    && detail.supplementary.key === "qwen_hooks"
-    && detail.supplementary.value !== "enabled"
+    descriptor.agentId === "qwen-code" &&
+    detail.supplementary &&
+    detail.supplementary.key === "qwen_hooks" &&
+    detail.supplementary.value !== "enabled"
   ) {
     return detail;
   }
   if (
-    descriptor.agentId === "zcode"
-    && detail.supplementary
-    && detail.supplementary.key === "zcode_hooks"
-    && typeof detail.supplementary.value === "string"
-    && detail.supplementary.value.startsWith("disabled")
+    descriptor.agentId === "zcode" &&
+    detail.supplementary &&
+    detail.supplementary.key === "zcode_hooks" &&
+    typeof detail.supplementary.value === "string" &&
+    detail.supplementary.value.startsWith("disabled")
   ) {
     // Both the master runner flag and per-hook enabled:false are explicit
     // ZCode user choices. Doctor may explain them, but Fix must not reactivate
@@ -368,12 +399,12 @@ function withAgentFixAction(detail, descriptor) {
     return detail;
   }
   if (
-    descriptor.agentId === "copilot-cli"
-    && detail.supplementary
-    && detail.supplementary.key === "copilot_hooks"
-    && typeof detail.supplementary.value === "string"
-    && (detail.supplementary.value.startsWith("disabled")
-        || detail.supplementary.value === "permission-user-hook")
+    descriptor.agentId === "copilot-cli" &&
+    detail.supplementary &&
+    detail.supplementary.key === "copilot_hooks" &&
+    typeof detail.supplementary.value === "string" &&
+    (detail.supplementary.value.startsWith("disabled") ||
+      detail.supplementary.value === "permission-user-hook")
   ) {
     // disabled-*: user set disableAllHooks; Clawd must not override.
     // permission-user-hook: user (or a sibling *.json) owns permissionRequest;
@@ -383,10 +414,10 @@ function withAgentFixAction(detail, descriptor) {
   }
   const fixAction = { type: "agent-integration", agentId: descriptor.agentId };
   if (
-    descriptor.agentId === "codex"
-    && detail.supplementary
-    && detail.supplementary.key === "hooks"
-    && detail.supplementary.value === "disabled"
+    descriptor.agentId === "codex" &&
+    detail.supplementary &&
+    detail.supplementary.key === "hooks" &&
+    detail.supplementary.value === "disabled"
   ) {
     fixAction.forceCodexHooksFeature = true;
   }
@@ -408,12 +439,12 @@ function makeDetail(descriptor, status, fields = {}) {
 
 function statusLevel(status) {
   if (
-    status === "not-connected"
-    || status === "broken-path"
-    || status === "config-corrupt"
-    || status === "needs-review"
-    || status === "legacy-path"
-    || status === "duplicate-entry"
+    status === "not-connected" ||
+    status === "broken-path" ||
+    status === "config-corrupt" ||
+    status === "needs-review" ||
+    status === "legacy-path" ||
+    status === "duplicate-entry"
   ) {
     return "warning";
   }
@@ -431,7 +462,7 @@ function resolveCodexPlatformCommand(hook, platform) {
   if (!hook || typeof hook !== "object") return null;
   const windowsVariant = typeof hook.commandWindows === "string" ? hook.commandWindows : null;
   const base = typeof hook.command === "string" ? hook.command : null;
-  return platform === "win32" ? (windowsVariant || base) : base;
+  return platform === "win32" ? windowsVariant || base : base;
 }
 
 function findCodexPlatformHookCommands(settings, marker, platform) {
@@ -472,14 +503,17 @@ function validateCodexCommandList(descriptor, commands, options) {
         scriptPath: stable.launcherPath || null,
       };
     }
-    const result = options.validateTarget({
-      nodeBin: stable.nodeBin,
-      scriptPath: stable.scriptPath,
-    }, {
-      platform: options.platform,
-      fs: options.fs,
-      requireNodeExecutable: true,
-    });
+    const result = options.validateTarget(
+      {
+        nodeBin: stable.nodeBin,
+        scriptPath: stable.scriptPath,
+      },
+      {
+        platform: options.platform,
+        fs: options.fs,
+        requireNodeExecutable: true,
+      }
+    );
     return { ...result, stableExecution: result.ok === true };
   });
   const ok = results.find((result) => result.ok);
@@ -497,6 +531,7 @@ function validateCodexCommandList(descriptor, commands, options) {
   return makeDetail(descriptor, "broken-path", {
     level: "warning",
     detail: `hook command failed validation: ${first.issue}`,
+    detailKey: "doctorAgentSummaryBrokenPath",
     hookCommandIssue: first.issue || "parse-failed",
     nodeBin: first.nodeBin || null,
     scriptPath: first.scriptPath || null,
@@ -509,13 +544,16 @@ function validateCommandList(descriptor, commands, options) {
     return makeDetail(descriptor, "not-connected", {
       level: "warning",
       detail: `${descriptor.configPath} has no ${descriptor.marker} command`,
+      detailKey: "doctorAgentSummaryNotConnected",
     });
   }
 
-  const results = commands.map((command) => options.validateCommand(command, {
-    platform: options.platform,
-    fs: options.fs,
-  }));
+  const results = commands.map((command) =>
+    options.validateCommand(command, {
+      platform: options.platform,
+      fs: options.fs,
+    })
+  );
   const ok = results.find((result) => result.ok);
   if (ok) {
     return makeDetail(descriptor, "ok", {
@@ -530,6 +568,7 @@ function validateCommandList(descriptor, commands, options) {
   return makeDetail(descriptor, "broken-path", {
     level: "warning",
     detail: `hook command failed validation: ${first.issue}`,
+    detailKey: "doctorAgentSummaryBrokenPath",
     hookCommandIssue: first.issue || "parse-failed",
     nodeBin: first.nodeBin || null,
     scriptPath: first.scriptPath || null,
@@ -538,13 +577,16 @@ function validateCommandList(descriptor, commands, options) {
 }
 
 function validateCursorCommandList(descriptor, settings, options) {
-  const runtime = cursor.resolveCursorHookRuntime({
-    platform: options.platform || process.platform,
-    processEnv: options.env,
-    homeDir: options.homeDir,
-    sourceScript: descriptor.scriptPath || cursor.resolveCursorHookScript(),
-    fs: options.fs,
-  }, { materialize: false });
+  const runtime = cursor.resolveCursorHookRuntime(
+    {
+      platform: options.platform || process.platform,
+      processEnv: options.env,
+      homeDir: options.homeDir,
+      sourceScript: descriptor.scriptPath || cursor.resolveCursorHookScript(),
+      fs: options.fs,
+    },
+    { materialize: false }
+  );
   if (!runtime.ok) {
     return makeDetail(descriptor, "needs-review", {
       level: "warning",
@@ -591,9 +633,10 @@ function findHookCommandsForEvent(settings, eventName, marker, options) {
   // (the Claude Code / Qwen settings.json schema). ZCode config-file hooks nest
   // one level deeper under settings.hooks.events.<Event>; descriptor.hookEventsContainer
   // selects the container path (defaults to ["hooks"]).
-  const containerPath = (options && Array.isArray(options.hookEventsContainer) && options.hookEventsContainer.length)
-    ? options.hookEventsContainer
-    : ["hooks"];
+  const containerPath =
+    options && Array.isArray(options.hookEventsContainer) && options.hookEventsContainer.length
+      ? options.hookEventsContainer
+      : ["hooks"];
   let container = settings;
   for (const key of containerPath) {
     if (!container || typeof container !== "object") return [];
@@ -608,7 +651,11 @@ function findHookCommandsForEvent(settings, eventName, marker, options) {
     if (!entry || typeof entry !== "object") continue;
     if (nested && Array.isArray(entry.hooks)) {
       for (const hook of entry.hooks) {
-        if (hook && typeof hook.command === "string" && commandContainsFragment(hook.command, marker)) {
+        if (
+          hook &&
+          typeof hook.command === "string" &&
+          commandContainsFragment(hook.command, marker)
+        ) {
           commands.push(hook.command);
         }
       }
@@ -622,27 +669,21 @@ function findHookCommandsForEvent(settings, eventName, marker, options) {
 
 function zcodeHookContainsMarker(hook, marker) {
   if (!hook || typeof hook !== "object") return false;
-  if (
-    typeof hook.command === "string"
-    && commandContainsFragment(hook.command, marker)
-  ) {
+  if (typeof hook.command === "string" && commandContainsFragment(hook.command, marker)) {
     return true;
   }
   return !!(
-    Array.isArray(hook.args)
-    && hook.args.some((arg) => typeof arg === "string" && arg.includes(marker))
+    Array.isArray(hook.args) &&
+    hook.args.some((arg) => typeof arg === "string" && arg.includes(marker))
   );
 }
 
 function findZcodeHooksForEvent(settings, eventName, marker, options) {
   if (!settings || !settings.hooks || typeof marker !== "string" || !marker) return [];
-  const containerPath = (
-    options
-    && Array.isArray(options.hookEventsContainer)
-    && options.hookEventsContainer.length
-  )
-    ? options.hookEventsContainer
-    : ["hooks", "events"];
+  const containerPath =
+    options && Array.isArray(options.hookEventsContainer) && options.hookEventsContainer.length
+      ? options.hookEventsContainer
+      : ["hooks", "events"];
   let container = settings;
   for (const key of containerPath) {
     if (!container || typeof container !== "object") return [];
@@ -654,11 +695,7 @@ function findZcodeHooksForEvent(settings, eventName, marker, options) {
   const hooks = [];
   const push = (hook) => {
     if (!zcodeHookContainsMarker(hook, marker)) return;
-    if (
-      hook.type === "process"
-      && typeof hook.command === "string"
-      && Array.isArray(hook.args)
-    ) {
+    if (hook.type === "process" && typeof hook.command === "string" && Array.isArray(hook.args)) {
       const scriptPath = hook.args.find((arg) => typeof arg === "string" && arg.includes(marker));
       hooks.push({
         kind: "process",
@@ -701,12 +738,12 @@ function validateZcodeProcessHook(hook, eventName, descriptor, options) {
   // (processHookTimeoutMsForEvent) instead of a single value.
   const expectedTimeoutMs = descriptor.processHookTimeoutMsForEvent(eventName);
   if (
-    !Array.isArray(args)
-    || args.length !== 2
-    || typeof args[0] !== "string"
-    || !args[0].includes(descriptor.marker)
-    || args[1] !== eventName
-    || hook.timeoutMs !== expectedTimeoutMs
+    !Array.isArray(args) ||
+    args.length !== 2 ||
+    typeof args[0] !== "string" ||
+    !args[0].includes(descriptor.marker) ||
+    args[1] !== eventName ||
+    hook.timeoutMs !== expectedTimeoutMs
   ) {
     return {
       ok: false,
@@ -715,15 +752,18 @@ function validateZcodeProcessHook(hook, eventName, descriptor, options) {
       scriptPath: hook.scriptPath || null,
     };
   }
-  return options.validateTarget({
-    nodeBin: hook.nodeBin,
-    scriptPath: hook.scriptPath,
-  }, {
-    platform: options.platform,
-    fs: options.fs,
-    requireAbsoluteNode: true,
-    requireNodeExecutable: true,
-  });
+  return options.validateTarget(
+    {
+      nodeBin: hook.nodeBin,
+      scriptPath: hook.scriptPath,
+    },
+    {
+      platform: options.platform,
+      fs: options.fs,
+      requireAbsoluteNode: true,
+      requireNodeExecutable: true,
+    }
+  );
 }
 
 function validateZcodeHookEvents(descriptor, settings, options) {
@@ -743,14 +783,14 @@ function validateZcodeHookEvents(descriptor, settings, options) {
       missingEvents.push(eventName);
       continue;
     }
-    const results = hooks.map((hook) => (
+    const results = hooks.map((hook) =>
       hook.kind === "process"
         ? validateZcodeProcessHook(hook, eventName, descriptor, options)
         : options.validateCommand(hook.command, {
-          platform: options.platform,
-          fs: options.fs,
-        })
-    ));
+            platform: options.platform,
+            fs: options.fs,
+          })
+    );
     const ok = results.find((result) => result.ok);
     if (ok) {
       if (!firstOk) firstOk = ok;
@@ -811,10 +851,12 @@ function validateGeminiHookEvents(descriptor, settings, options) {
       continue;
     }
 
-    const results = commands.map((command) => options.validateCommand(command, {
-      platform: options.platform,
-      fs: options.fs,
-    }));
+    const results = commands.map((command) =>
+      options.validateCommand(command, {
+        platform: options.platform,
+        fs: options.fs,
+      })
+    );
     const ok = results.find((result) => result.ok);
     if (ok) {
       if (!firstOk) firstOk = ok;
@@ -863,7 +905,8 @@ function validateGeminiHookEvents(descriptor, settings, options) {
 function validateFileHookEvents(descriptor, settings, options) {
   const events = descriptor.hookEvents;
   const agentName = descriptor.agentName || descriptor.agentId;
-  const missingKey = descriptor.agentId === "qwen-code" ? "missingQwenHookEvents" : "missingHookEvents";
+  const missingKey =
+    descriptor.agentId === "qwen-code" ? "missingQwenHookEvents" : "missingHookEvents";
   const brokenKey = descriptor.agentId === "qwen-code" ? "brokenQwenHookEvent" : "brokenHookEvent";
   const missingEvents = [];
   const disabledEvents = [];
@@ -874,16 +917,19 @@ function validateFileHookEvents(descriptor, settings, options) {
   for (const eventName of events) {
     let commands;
     if (descriptor.flatArrayHookEvents) {
-      const entries = settings && Array.isArray(settings.hooks)
-        ? settings.hooks.filter((entry) => (
-          entry && typeof entry === "object"
-          && entry.event === eventName
-          && typeof entry.command === "string"
-          && (descriptor.agentId === "kirocrew"
-            ? isOwnedKiroCrewCommand(entry.command)
-            : commandContainsFragment(entry.command, descriptor.marker))
-        ))
-        : [];
+      const entries =
+        settings && Array.isArray(settings.hooks)
+          ? settings.hooks.filter(
+              (entry) =>
+                entry &&
+                typeof entry === "object" &&
+                entry.event === eventName &&
+                typeof entry.command === "string" &&
+                (descriptor.agentId === "kirocrew"
+                  ? isOwnedKiroCrewCommand(entry.command)
+                  : commandContainsFragment(entry.command, descriptor.marker))
+            )
+          : [];
       const active = entries.filter((entry) => entry.enabled !== false);
       if (!active.length) {
         if (entries.length) disabledEvents.push(eventName);
@@ -903,10 +949,12 @@ function validateFileHookEvents(descriptor, settings, options) {
     }
     if (!commands.length) continue;
 
-    const results = commands.map((command) => options.validateCommand(command, {
-      platform: options.platform,
-      fs: options.fs,
-    }));
+    const results = commands.map((command) =>
+      options.validateCommand(command, {
+        platform: options.platform,
+        fs: options.fs,
+      })
+    );
     const ok = results.find((result) => result.ok);
     if (ok) {
       if (!firstOk) firstOk = ok;
@@ -925,9 +973,15 @@ function validateFileHookEvents(descriptor, settings, options) {
     return makeDetail(descriptor, "not-connected", {
       level: "warning",
       detail: `${descriptor.configPath} ${[
-        missingEvents.length ? `missing ${agentName} hook event(s): ${missingEvents.join(", ")}` : null,
-        disabledEvents.length ? `disabled ${agentName} hook event(s): ${disabledEvents.join(", ")}` : null,
-      ].filter(Boolean).join("; ")}`,
+        missingEvents.length
+          ? `missing ${agentName} hook event(s): ${missingEvents.join(", ")}`
+          : null,
+        disabledEvents.length
+          ? `disabled ${agentName} hook event(s): ${disabledEvents.join(", ")}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join("; ")}`,
       commandCount,
       [missingKey]: missingEvents,
       ...(descriptor.flatArrayHookEvents ? { disabledHookEvents: disabledEvents } : {}),
@@ -1005,9 +1059,10 @@ function validateCopilotHookEvents(descriptor, settings, settingsJson, options) 
   // install that the installer itself will reject. Without this layer the
   // doctor reports "missing permissionRequest" and offers a Fix that never
   // does anything.
-  const inFileArr = (settings && settings.hooks && Array.isArray(settings.hooks.permissionRequest))
-    ? settings.hooks.permissionRequest
-    : [];
+  const inFileArr =
+    settings && settings.hooks && Array.isArray(settings.hooks.permissionRequest)
+      ? settings.hooks.permissionRequest
+      : [];
   const hasInFileUserHook = !isCopilotPermissionRegistrable(inFileArr);
   const hooksDirForScan = descriptor.configPath
     ? require("path").dirname(descriptor.configPath)
@@ -1023,8 +1078,9 @@ function validateCopilotHookEvents(descriptor, settings, settingsJson, options) 
     : false;
   const permissionOwnedByUser = hasInFileUserHook || hasCrossFileUserHook || hasInlineSettingsHook;
 
-  const events = (Array.isArray(descriptor.hookEvents) ? descriptor.hookEvents : [])
-    .filter((e) => !(permissionOwnedByUser && e === "permissionRequest"));
+  const events = (Array.isArray(descriptor.hookEvents) ? descriptor.hookEvents : []).filter(
+    (e) => !(permissionOwnedByUser && e === "permissionRequest")
+  );
   const missingEvents = [];
   let commandCount = 0;
   let firstOk = null;
@@ -1038,10 +1094,12 @@ function validateCopilotHookEvents(descriptor, settings, settingsJson, options) 
       continue;
     }
 
-    const results = commands.map((command) => options.validateCommand(command, {
-      platform: options.platform,
-      fs: options.fs,
-    }));
+    const results = commands.map((command) =>
+      options.validateCommand(command, {
+        platform: options.platform,
+        fs: options.fs,
+      })
+    );
     const ok = results.find((result) => result.ok);
     if (ok) {
       if (!firstOk) firstOk = ok;
@@ -1118,7 +1176,11 @@ function findAntigravityHookCommandsForEvent(settings, eventName, marker) {
       }
       if (!Array.isArray(entry.hooks)) continue;
       for (const hook of entry.hooks) {
-        if (hook && typeof hook.command === "string" && commandContainsFragment(hook.command, marker)) {
+        if (
+          hook &&
+          typeof hook.command === "string" &&
+          commandContainsFragment(hook.command, marker)
+        ) {
           commands.push(hook.command);
         }
       }
@@ -1129,7 +1191,9 @@ function findAntigravityHookCommandsForEvent(settings, eventName, marker) {
 }
 
 function validateAntigravityHookEvents(descriptor, settings, options) {
-  const events = Array.isArray(descriptor.hookEvents) ? descriptor.hookEvents : ANTIGRAVITY_HOOK_EVENTS;
+  const events = Array.isArray(descriptor.hookEvents)
+    ? descriptor.hookEvents
+    : ANTIGRAVITY_HOOK_EVENTS;
   const missingEvents = [];
   let commandCount = 0;
   let firstOk = null;
@@ -1143,10 +1207,12 @@ function validateAntigravityHookEvents(descriptor, settings, options) {
       continue;
     }
 
-    const results = commands.map((command) => options.validateCommand(command, {
-      platform: options.platform,
-      fs: options.fs,
-    }));
+    const results = commands.map((command) =>
+      options.validateCommand(command, {
+        platform: options.platform,
+        fs: options.fs,
+      })
+    );
     const ok = results.find((result) => result.ok);
     if (ok) {
       if (!firstOk) firstOk = ok;
@@ -1195,10 +1261,12 @@ function validateAntigravityHookEvents(descriptor, settings, options) {
 function applyCodexSupplementary(detail, descriptor, options, settings) {
   if (!descriptor.supplementary || descriptor.supplementary.key !== "hooks") return detail;
 
-  const supplementary = checkCodexHooksFeature(descriptor.supplementary.configPath, { fs: options.fs });
+  const supplementary = checkCodexHooksFeature(descriptor.supplementary.configPath, {
+    fs: options.fs,
+  });
   if (
-    supplementary.value === "disabled"
-    && (detail.status === "ok" || REPAIRABLE_AGENT_STATUSES.has(detail.status))
+    supplementary.value === "disabled" &&
+    (detail.status === "ok" || REPAIRABLE_AGENT_STATUSES.has(detail.status))
   ) {
     return {
       ...detail,
@@ -1210,6 +1278,7 @@ function applyCodexSupplementary(detail, descriptor, options, settings) {
         detail: supplementary.detail,
       },
       detail: "Codex hooks feature is disabled",
+      detailKey: "doctorAgentDetailCodexHooksDisabled",
     };
   }
   if (detail.status !== "ok") return detail;
@@ -1238,6 +1307,9 @@ function applyCodexSupplementary(detail, descriptor, options, settings) {
       status: "needs-review",
       level: "warning",
       detail: "Codex hooks are installed but need review in Codex /hooks before they can run",
+      detailKey: "doctorAgentDetailCodexHooksNeedReview",
+      textHint: "Run /hooks in Codex CLI to review and activate Clawd hooks.",
+      hintKey: "doctorAgentHintCodexHooksReview",
     };
   }
   return next;
@@ -1308,7 +1380,10 @@ function applyDisabledHookGroup(detail, descriptor, settings) {
       value: "disabled-global",
       detail: "hooksConfig.enabled is false",
     };
-  } else if (Array.isArray(hooksConfig.disabled) && hooksConfig.disabled.includes(descriptor.hookGroupId)) {
+  } else if (
+    Array.isArray(hooksConfig.disabled) &&
+    hooksConfig.disabled.includes(descriptor.hookGroupId)
+  ) {
     supplementary = {
       key: "hook_group",
       value: `disabled-${descriptor.hookGroupId}`,
@@ -1388,29 +1463,28 @@ function getZcodeHooksSupplementary(settings, descriptor) {
       // Flat command entries are legacy/invalid for current ZCode, but the
       // generic validator still reports their path issue. Do not interpret an
       // unsupported entry-level enabled flag as a valid user opt-out.
-      if (
-        zcodeHookContainsMarker(entry, descriptor.marker)
-      ) {
+      if (zcodeHookContainsMarker(entry, descriptor.marker)) {
         managedCount++;
         activeCount++;
         invalidWrapperEvents.push(eventName);
       }
       if (!Array.isArray(entry.hooks)) continue;
-      const managedNestedHooks = entry.hooks.filter((hook) => (
+      const managedNestedHooks = entry.hooks.filter((hook) =>
         zcodeHookContainsMarker(hook, descriptor.marker)
-      ));
+      );
       if (
-        managedNestedHooks.length > 0
-        && Object.keys(entry).some((key) => key !== "matcher" && key !== "hooks")
+        managedNestedHooks.length > 0 &&
+        Object.keys(entry).some((key) => key !== "matcher" && key !== "hooks")
       ) {
         invalidWrapperEvents.push(eventName);
       }
       for (const hook of managedNestedHooks) {
         managedCount++;
         if (hook.enabled !== false) activeCount++;
-        const allowedFields = hook.type === "process"
-          ? new Set(["type", "command", "args", "enabled", "timeoutMs"])
-          : new Set(["type", "command", "shell", "async", "enabled", "timeout", "timeoutMs"]);
+        const allowedFields =
+          hook.type === "process"
+            ? new Set(["type", "command", "args", "enabled", "timeoutMs"])
+            : new Set(["type", "command", "shell", "async", "enabled", "timeout", "timeoutMs"]);
         if (Object.keys(hook).some((key) => !allowedFields.has(key))) {
           invalidWrapperEvents.push(eventName);
         }
@@ -1489,7 +1563,8 @@ function applyZcodeSupplementary(detail, descriptor, settings) {
       ...detail,
       status: "not-connected",
       level: "warning",
-      detail: "ZCode config-file hooks are disabled globally; Clawd preserves hooks.enabled=false and will not receive hook events",
+      detail:
+        "ZCode config-file hooks are disabled globally; Clawd preserves hooks.enabled=false and will not receive hook events",
       supplementary,
     };
   }
@@ -1540,7 +1615,8 @@ function applyZcodeSupplementary(detail, descriptor, settings) {
 }
 
 function getAntigravityHooksSupplementary(settings) {
-  const hookGroup = settings && typeof settings === "object" ? settings[ANTIGRAVITY_HOOK_GROUP_ID] : null;
+  const hookGroup =
+    settings && typeof settings === "object" ? settings[ANTIGRAVITY_HOOK_GROUP_ID] : null;
   if (hookGroup && typeof hookGroup === "object" && hookGroup.enabled === false) {
     return {
       key: "antigravity_hooks",
@@ -1615,38 +1691,76 @@ function checkMergedJsoncConfig(descriptor, options) {
     });
   }
 
-  const owner = existing.find((entry) => (
-    entry.tree && typeof entry.tree === "object" && !Array.isArray(entry.tree)
-    && Object.prototype.hasOwnProperty.call(entry.tree, "plugin")
-  ));
+  const owner = existing.find(
+    (entry) =>
+      entry.tree &&
+      typeof entry.tree === "object" &&
+      !Array.isArray(entry.tree) &&
+      Object.prototype.hasOwnProperty.call(entry.tree, "plugin")
+  );
   const effective = owner || existing[0];
   // Point every downstream message at the file whose plugin array is live.
-  return checkOpencodeSettings({ ...descriptor, configPath: effective.candidate }, effective.tree, options);
+  return checkOpencodeSettings(
+    { ...descriptor, configPath: effective.candidate },
+    effective.tree,
+    options
+  );
 }
 
 function checkKiroDesktopHooks(descriptor, options) {
   if (!fileExists(options.fs, descriptor.configPath)) {
-    return makeDetail(descriptor, "not-connected", { level: "warning", detail: `${descriptor.configPath} missing` });
+    return makeDetail(descriptor, "not-connected", {
+      level: "warning",
+      detail: `${descriptor.configPath} missing`,
+    });
   }
   let settings;
-  try { settings = readJson(options.fs, descriptor.configPath); }
-  catch (err) { return makeDetail(descriptor, "config-corrupt", { level: "warning", detail: err.message }); }
-  if (!settings || !Array.isArray(settings.hooks) || (settings.version !== undefined && settings.version !== "v1")) {
-    return makeDetail(descriptor, "config-corrupt", { level: "warning", detail: "Expected Kiro IDE v1 hooks array" });
+  try {
+    settings = readJson(options.fs, descriptor.configPath);
+  } catch (err) {
+    return makeDetail(descriptor, "config-corrupt", { level: "warning", detail: err.message });
   }
-  const entries = settings.hooks.filter(entry => entry?.action?.type === "command"
-    && isOwnedKiroDesktopCommand(entry.action.command));
-  const missing = descriptor.hookEvents.filter(trigger => !entries.some(entry => entry.trigger === trigger));
+  if (
+    !settings ||
+    !Array.isArray(settings.hooks) ||
+    (settings.version !== undefined && settings.version !== "v1")
+  ) {
+    return makeDetail(descriptor, "config-corrupt", {
+      level: "warning",
+      detail: "Expected Kiro IDE v1 hooks array",
+    });
+  }
+  const entries = settings.hooks.filter(
+    (entry) => entry?.action?.type === "command" && isOwnedKiroDesktopCommand(entry.action.command)
+  );
+  const missing = descriptor.hookEvents.filter(
+    (trigger) => !entries.some((entry) => entry.trigger === trigger)
+  );
   if (missing.length) {
-    return makeDetail(descriptor, "not-connected", { level: "warning", missingHookEvents: missing,
-      detail: `Missing Kiro IDE hooks: ${missing.join(", ")}` });
+    return makeDetail(descriptor, "not-connected", {
+      level: "warning",
+      missingHookEvents: missing,
+      detail: `Missing Kiro IDE hooks: ${missing.join(", ")}`,
+    });
   }
   for (const entry of entries) {
-    const result = options.validateCommand(entry.action.command, { platform: options.platform, fs: options.fs });
-    if (!result.ok) return makeDetail(descriptor, "broken-path", { level: "warning", detail: result.issue,
-      hookCommandIssue: result.issue, scriptPath: result.scriptPath });
+    const result = options.validateCommand(entry.action.command, {
+      platform: options.platform,
+      fs: options.fs,
+    });
+    if (!result.ok)
+      return makeDetail(descriptor, "broken-path", {
+        level: "warning",
+        detail: result.issue,
+        hookCommandIssue: result.issue,
+        scriptPath: result.scriptPath,
+      });
   }
-  return makeDetail(descriptor, "ok", { level: null, commandCount: entries.length, detail: "Kiro IDE hooks registered, scriptPath verified" });
+  return makeDetail(descriptor, "ok", {
+    level: null,
+    commandCount: entries.length,
+    detail: "Kiro IDE hooks registered, scriptPath verified",
+  });
 }
 
 function checkFileMode(descriptor, options) {
@@ -1686,9 +1800,9 @@ function checkFileMode(descriptor, options) {
   if (descriptor.agentId === "gemini-cli") {
     detail = validateGeminiHookEvents(descriptor, settings, options);
   } else if (
-    descriptor.hookExecutorShape === "zcode-process"
-    && Array.isArray(descriptor.hookEvents)
-    && descriptor.hookEvents.length
+    descriptor.hookExecutorShape === "zcode-process" &&
+    Array.isArray(descriptor.hookEvents) &&
+    descriptor.hookEvents.length
   ) {
     detail = validateZcodeHookEvents(descriptor, settings, options);
   } else if (Array.isArray(descriptor.hookEvents) && descriptor.hookEvents.length) {
@@ -1696,7 +1810,11 @@ function checkFileMode(descriptor, options) {
   } else if (descriptor.agentId === "codex") {
     detail = validateCodexCommandList(
       descriptor,
-      findCodexPlatformHookCommands(settings, descriptor.marker, options.platform || process.platform),
+      findCodexPlatformHookCommands(
+        settings,
+        descriptor.marker,
+        options.platform || process.platform
+      ),
       options
     );
   } else if (descriptor.agentId === "cursor-agent") {
@@ -1704,7 +1822,11 @@ function checkFileMode(descriptor, options) {
   } else {
     detail = validateCommandList(
       descriptor,
-      findHookCommands(settings, descriptor.marker, { nested: !!descriptor.nested, flatArray: !!descriptor.flatArray, claude: descriptor.agentId === "claude-code" }),
+      findHookCommands(settings, descriptor.marker, {
+        nested: !!descriptor.nested,
+        flatArray: !!descriptor.flatArray,
+        claude: descriptor.agentId === "claude-code",
+      }),
       options
     );
   }
@@ -1881,7 +2003,7 @@ function checkTomlTextMode(descriptor, options) {
 
 function unescapeTomlDoubleQuotedValue(value) {
   return String(value || "")
-    .replace(/\\"/g, "\"")
+    .replace(/\\"/g, '"')
     .replace(/\\\\/g, "\\");
 }
 
@@ -1899,7 +2021,7 @@ function parseTomlScalarValue(raw) {
     const end = value.indexOf("'", 1);
     return end >= 0 ? value.slice(1, end) : null;
   }
-  if (value.startsWith("\"")) {
+  if (value.startsWith('"')) {
     let escaped = false;
     for (let i = 1; i < value.length; i++) {
       const ch = value[i];
@@ -1911,7 +2033,7 @@ function parseTomlScalarValue(raw) {
         escaped = true;
         continue;
       }
-      if (ch === "\"") {
+      if (ch === '"') {
         return unescapeTomlDoubleQuotedValue(value.slice(1, i));
       }
     }
@@ -1940,12 +2062,15 @@ function findCodewhaleHookCommandsForEvent(text, eventName, descriptor) {
     .filter((section) => section.lines.some((line) => commandContainsFragment(line, sectionMarker)))
     .filter((section) => tomlAssignmentValue(section.lines, "event") === eventName)
     .map((section) => tomlAssignmentValue(section.lines, "command"))
-    .filter((command) => typeof command === "string" && commandContainsFragment(command, commandMarker));
+    .filter(
+      (command) => typeof command === "string" && commandContainsFragment(command, commandMarker)
+    );
 }
 
 function codewhaleHooksExplicitlyDisabled(text) {
-  const hooksSection = parseCodewhaleTomlSections(text)
-    .find((section) => section.header === "hooks");
+  const hooksSection = parseCodewhaleTomlSections(text).find(
+    (section) => section.header === "hooks"
+  );
   if (!hooksSection) return false;
   return tomlAssignmentValue(hooksSection.lines, "enabled") === "false";
 }
@@ -1978,10 +2103,12 @@ function validateCodewhaleHookEvents(descriptor, text, options) {
       continue;
     }
 
-    const results = commands.map((command) => options.validateCommand(command, {
-      platform: options.platform,
-      fs: options.fs,
-    }));
+    const results = commands.map((command) =>
+      options.validateCommand(command, {
+        platform: options.platform,
+        fs: options.fs,
+      })
+    );
     const ok = results.find((result) => result.ok);
     if (ok) {
       if (!firstOk) firstOk = ok;
@@ -2106,15 +2233,20 @@ function checkKiroDirMode(descriptor, options) {
       continue;
     }
 
-    const commands = findHookCommands(settings, descriptor.marker, { nested: !!descriptor.nested, flatArray: !!descriptor.flatArray });
+    const commands = findHookCommands(settings, descriptor.marker, {
+      nested: !!descriptor.nested,
+      flatArray: !!descriptor.flatArray,
+    });
     if (!commands.length) {
       scan.noMarkerFiles.push(file);
       continue;
     }
-    const results = commands.map((command) => options.validateCommand(command, {
-      platform: options.platform,
-      fs: options.fs,
-    }));
+    const results = commands.map((command) =>
+      options.validateCommand(command, {
+        platform: options.platform,
+        fs: options.fs,
+      })
+    );
     if (results.some((result) => result.ok)) {
       scan.fullyValidFiles.push(file);
     } else {
@@ -2180,7 +2312,9 @@ function checkPluginDirMode(descriptor, options) {
   }
 
   const managedFiles = Array.isArray(descriptor.managedFiles) ? descriptor.managedFiles : [];
-  const missingPluginFiles = managedFiles.filter((file) => !fileExists(options.fs, path.join(pluginDir, file)));
+  const missingPluginFiles = managedFiles.filter(
+    (file) => !fileExists(options.fs, path.join(pluginDir, file))
+  );
   if (missingPluginFiles.length > 0) {
     return makeDetail(descriptor, "not-connected", {
       level: "warning",
@@ -2248,18 +2382,26 @@ function checkPluginDirMode(descriptor, options) {
 // True when a handler names an absolute node binary that no longer exists
 // (a removed nvm version, an uninstalled Homebrew node).
 function minimaxHooksNameMissingNode(hooks, nodeBin, fsImpl) {
-  const eventGroups = hooks && typeof hooks.hooks === "object" && hooks.hooks !== null && !Array.isArray(hooks.hooks)
-    ? Object.values(hooks.hooks)
-    : [];
-  return eventGroups.some((groups) => Array.isArray(groups) && groups.some(
-    (group) => Array.isArray(group && group.hooks) && group.hooks.some(
-      (handler) => handler
-        && typeof handler.command === "string"
-        && handler.command !== nodeBin
-        && (path.posix.isAbsolute(handler.command) || path.win32.isAbsolute(handler.command))
-        && !fileExists(fsImpl, handler.command)
-    )
-  ));
+  const eventGroups =
+    hooks && typeof hooks.hooks === "object" && hooks.hooks !== null && !Array.isArray(hooks.hooks)
+      ? Object.values(hooks.hooks)
+      : [];
+  return eventGroups.some(
+    (groups) =>
+      Array.isArray(groups) &&
+      groups.some(
+        (group) =>
+          Array.isArray(group && group.hooks) &&
+          group.hooks.some(
+            (handler) =>
+              handler &&
+              typeof handler.command === "string" &&
+              handler.command !== nodeBin &&
+              (path.posix.isAbsolute(handler.command) || path.win32.isAbsolute(handler.command)) &&
+              !fileExists(fsImpl, handler.command)
+          )
+      )
+  );
 }
 
 // MiniMax Code: verifies the plugin directory against the SAME shared helpers
@@ -2339,9 +2481,15 @@ function checkMinimaxPluginMode(descriptor, options) {
   // Same node-path decision as the installer (including keeping a recorded
   // absolute path when detection fails), so Doctor never flags drift that a
   // Repair would immediately write back.
-  const nodeBin = minimaxInstall.resolveDesiredNodeBin({ existingHooks: hooks.value, fs: options.fs });
+  const nodeBin = minimaxInstall.resolveDesiredNodeBin({
+    existingHooks: hooks.value,
+    fs: options.fs,
+  });
   const desiredManifest = minimaxInstall.desiredManifest();
-  const desiredHooks = minimaxInstall.buildDesiredHooksDocument(minimaxInstall.resolveHookScriptPath(), nodeBin);
+  const desiredHooks = minimaxInstall.buildDesiredHooksDocument(
+    minimaxInstall.resolveHookScriptPath(),
+    nodeBin
+  );
 
   // Spell out what drifted so the user knows what Repair rewrites.
   const drifted = [];
@@ -2349,9 +2497,11 @@ function checkMinimaxPluginMode(descriptor, options) {
   else if (!isDeepStrictEqual(manifest.value, desiredManifest)) drifted.push("manifest");
   if (hooks.problem) drifted.push(`hooks ${hooks.problem}`);
   else if (!isDeepStrictEqual(hooks.value, desiredHooks)) {
-    drifted.push(minimaxHooksNameMissingNode(hooks.value, nodeBin, options.fs)
-      ? "hooks (node path no longer exists)"
-      : "hooks");
+    drifted.push(
+      minimaxHooksNameMissingNode(hooks.value, nodeBin, options.fs)
+        ? "hooks (node path no longer exists)"
+        : "hooks"
+    );
   }
   if (drifted.length > 0) {
     return makeDetail(descriptor, "broken-path", {
@@ -2411,14 +2561,14 @@ function stripYamlComment(line) {
   for (let i = 0; i < line.length; i++) {
     const ch = line[i];
     if (quote) {
-      if (quote === "\"" && ch === "\\") {
+      if (quote === '"' && ch === "\\") {
         i++;
         continue;
       }
       if (ch === quote) quote = null;
       continue;
     }
-    if (ch === "\"" || ch === "'") {
+    if (ch === '"' || ch === "'") {
       quote = ch;
       continue;
     }
@@ -2434,8 +2584,8 @@ function yamlIndent(line) {
 
 function unquoteYamlScalar(value) {
   const text = String(value || "").trim();
-  if (text.length >= 2 && text.startsWith("\"") && text.endsWith("\"")) {
-    return text.slice(1, -1).replace(/\\"/g, "\"").replace(/\\\\/g, "\\");
+  if (text.length >= 2 && text.startsWith('"') && text.endsWith('"')) {
+    return text.slice(1, -1).replace(/\\"/g, '"').replace(/\\\\/g, "\\");
   }
   if (text.length >= 2 && text.startsWith("'") && text.endsWith("'")) {
     return text.slice(1, -1).replace(/''/g, "'");
@@ -2617,14 +2767,13 @@ function checkOpenClawPluginMode(descriptor, options) {
       parentDirExists: true,
       configFileExists: true,
       configPath: descriptor.configPath,
-      detail: "OpenClaw config uses include directives; Clawd startup sync will not edit it directly",
+      detail:
+        "OpenClaw config uses include directives; Clawd startup sync will not edit it directly",
     });
   }
 
-  const pluginPaths = settings
-    && settings.plugins
-    && settings.plugins.load
-    && settings.plugins.load.paths;
+  const pluginPaths =
+    settings && settings.plugins && settings.plugins.load && settings.plugins.load.paths;
   const entry = findOpenClawPluginEntry(pluginPaths, descriptor.marker);
   if (!entry) {
     return makeDetail(descriptor, "not-connected", {
@@ -2636,10 +2785,11 @@ function checkOpenClawPluginMode(descriptor, options) {
     });
   }
 
-  const pluginConfig = settings
-    && settings.plugins
-    && settings.plugins.entries
-    && settings.plugins.entries[descriptor.pluginId || "clawd-on-desk"];
+  const pluginConfig =
+    settings &&
+    settings.plugins &&
+    settings.plugins.entries &&
+    settings.plugins.entries[descriptor.pluginId || "clawd-on-desk"];
   if (pluginConfig && pluginConfig.enabled === false) {
     return makeDetail(descriptor, "not-connected", {
       level: "warning",
@@ -2701,10 +2851,10 @@ function extensionIntegrationId(descriptor) {
 
 function isExtensionManagedMarker(value, integrationId) {
   return !!(
-    value
-    && value.app === "clawd-on-desk"
-    && value.integration === integrationId
-    && value.managed === true
+    value &&
+    value.app === "clawd-on-desk" &&
+    value.integration === integrationId &&
+    value.managed === true
   );
 }
 
@@ -2714,11 +2864,13 @@ function checkExtensionMode(descriptor, options) {
   const extensionDir = descriptor.configPath;
   const markerPath = path.join(extensionDir, descriptor.markerFile || ".clawd-managed.json");
   const extensionPath = path.join(extensionDir, descriptor.marker || "index.ts");
-  const corePath = path.join(extensionDir, descriptor.coreFile || `${integrationId}-extension-core.js`);
+  const corePath = path.join(
+    extensionDir,
+    descriptor.coreFile || `${integrationId}-extension-core.js`
+  );
   const extensionDirExists = dirExists(options.fs, extensionDir);
-  const standaloneBridge = integrationId === "omp"
-    ? findStandaloneBridge({ extensionDir, fs: options.fs })
-    : null;
+  const standaloneBridge =
+    integrationId === "omp" ? findStandaloneBridge({ extensionDir, fs: options.fs }) : null;
 
   if (!extensionDirExists && standaloneBridge) {
     return makeDetail(descriptor, "manual-managed", {
@@ -2826,20 +2978,30 @@ const DSH_DOCTOR_STATUS_RANK = Object.freeze({
   ok: 0,
 });
 const DSH_DOCTOR_REVIEW_DETAILS = Object.freeze({
-  "foreign-package": "A foreign or conflicting DeepSeek Harness plugin uses the Clawd bridge package name; Clawd will not replace it",
-  "profile-entry-foreign-or-conflicting": "A foreign or conflicting DeepSeek Harness plugin uses the Clawd bridge package name; Clawd will not replace it",
-  "integrity-failed": "The managed DeepSeek Harness bridge bytes no longer match their ownership marker; inspect them manually",
-  "generation-integrity-failed": "The managed DeepSeek Harness bridge bytes no longer match their ownership marker; inspect them manually",
-  "source-unavailable": "Clawd's packaged DeepSeek Harness bridge source is unavailable; repair the Clawd installation",
-  "profile-corrupt": "The DeepSeek Harness {profile} profile manifest is unreadable; Clawd will not rewrite it automatically",
-  "carrier-unavailable": "The DeepSeek Harness desktop app was not found, but its profile still has a Clawd registration; install or locate the app and Repair",
-  "desktop-unverifiable": "Clawd could not verify whether the DeepSeek Harness desktop app is installed; manual inspection is required",
-  "multiple-desktop-installs": "More than one DeepSeek Harness desktop app was found; Clawd will not guess which one to use",
+  "foreign-package":
+    "A foreign or conflicting DeepSeek Harness plugin uses the Clawd bridge package name; Clawd will not replace it",
+  "profile-entry-foreign-or-conflicting":
+    "A foreign or conflicting DeepSeek Harness plugin uses the Clawd bridge package name; Clawd will not replace it",
+  "integrity-failed":
+    "The managed DeepSeek Harness bridge bytes no longer match their ownership marker; inspect them manually",
+  "generation-integrity-failed":
+    "The managed DeepSeek Harness bridge bytes no longer match their ownership marker; inspect them manually",
+  "source-unavailable":
+    "Clawd's packaged DeepSeek Harness bridge source is unavailable; repair the Clawd installation",
+  "profile-corrupt":
+    "The DeepSeek Harness {profile} profile manifest is unreadable; Clawd will not rewrite it automatically",
+  "carrier-unavailable":
+    "The DeepSeek Harness desktop app was not found, but its profile still has a Clawd registration; install or locate the app and Repair",
+  "desktop-unverifiable":
+    "Clawd could not verify whether the DeepSeek Harness desktop app is installed; manual inspection is required",
+  "multiple-desktop-installs":
+    "More than one DeepSeek Harness desktop app was found; Clawd will not guess which one to use",
 });
 const DSH_DOCTOR_NOT_APPLICABLE_DETAILS = Object.freeze({
   "web-not-used": "not used",
   "desktop-not-installed": "desktop app not installed",
-  "desktop-profile-uninitialized": "open the DeepSeek Harness desktop app once to initialize its profile",
+  "desktop-profile-uninitialized":
+    "open the DeepSeek Harness desktop app once to initialize its profile",
 });
 
 // A side is shown from its on-disk health when it may be attempted: a mutable
@@ -2872,9 +3034,10 @@ function dshSideDetail(target, status) {
     return `managed bridge is ${target.health && target.health.status}`;
   }
   if (target.reason === "version-unsupported") {
-    const detected = (target.health && target.health.detectedDshVersion)
-      || (target.discovery && target.discovery.staticVersion)
-      || "or its bridge marker";
+    const detected =
+      (target.health && target.health.detectedDshVersion) ||
+      (target.discovery && target.discovery.staticVersion) ||
+      "or its bridge marker";
     const range = (target.health && target.health.supportedDshRange) || "the supported range";
     return `DeepSeek Harness ${detected} is outside ${range}; Clawd will not activate it automatically`;
   }
@@ -2887,23 +3050,27 @@ function dshRowStatus(sides) {
   const counted = sides.filter((side) => side.status !== null);
   if (!counted.length) return "not-connected";
   return counted.reduce(
-    (worst, side) => (DSH_DOCTOR_STATUS_RANK[side.status] > DSH_DOCTOR_STATUS_RANK[worst] ? side.status : worst),
+    (worst, side) =>
+      DSH_DOCTOR_STATUS_RANK[side.status] > DSH_DOCTOR_STATUS_RANK[worst] ? side.status : worst,
     "ok"
   );
 }
 
 function checkDshPluginMode(descriptor, options, prefs) {
-  const targets = inspectDshTargetsSync({
-    fs: options.fs,
-    dshHome: descriptor.parentDir,
-    managedRoot: options.dshManagedRoot,
-    dshInstallRoot: options.dshInstallRoot,
-    homeDir: options.homeDir,
-    env: options.env,
-    platform: options.platform,
-    desktopDiscovery: options.dshDesktopDiscovery,
-    windowsRegistrySnapshot: options.windowsRegistrySnapshot,
-  }, { operation: "doctor" });
+  const targets = inspectDshTargetsSync(
+    {
+      fs: options.fs,
+      dshHome: descriptor.parentDir,
+      managedRoot: options.dshManagedRoot,
+      dshInstallRoot: options.dshInstallRoot,
+      homeDir: options.homeDir,
+      env: options.env,
+      platform: options.platform,
+      desktopDiscovery: options.dshDesktopDiscovery,
+      windowsRegistrySnapshot: options.windowsRegistrySnapshot,
+    },
+    { operation: "doctor" }
+  );
   const sides = DSH_DOCTOR_SIDES.map((profile) => {
     const target = targets[profile];
     return { profile, target, status: dshSideStatus(target) };
@@ -2913,13 +3080,15 @@ function checkDshPluginMode(descriptor, options, prefs) {
   const counted = sides.filter((side) => side.status !== null);
   // `sides` keeps web first, so the reduce tie-break prefers web as required.
   const deciding = counted.length
-    ? counted.reduce((worst, side) => (
-      DSH_DOCTOR_STATUS_RANK[side.status] > DSH_DOCTOR_STATUS_RANK[worst.status] ? side : worst
-    ))
+    ? counted.reduce((worst, side) =>
+        DSH_DOCTOR_STATUS_RANK[side.status] > DSH_DOCTOR_STATUS_RANK[worst.status] ? side : worst
+      )
     : byProfile.web;
   const fields = {
     level: rowStatus === "ok" ? null : "warning",
-    detail: sides.map((side) => `${side.profile}: ${dshSideDetail(side.target, side.status)}`).join("; "),
+    detail: sides
+      .map((side) => `${side.profile}: ${dshSideDetail(side.target, side.status)}`)
+      .join("; "),
     bridgeHealth: deciding.target.health ? deciding.target.health.status : null,
     configPath: deciding.target.profileDir,
   };
@@ -2928,19 +3097,26 @@ function checkDshPluginMode(descriptor, options, prefs) {
     const resolved = pluginSide.target.health && pluginSide.target.health.resolved;
     if (resolved && resolved.packageDir) fields.pluginPath = resolved.packageDir;
   }
-  fields.dshTargets = Object.fromEntries(sides.map((side) => [side.profile, {
-    role: side.target.role,
-    reason: side.target.reason,
-    status: side.status,
-  }]));
+  fields.dshTargets = Object.fromEntries(
+    sides.map((side) => [
+      side.profile,
+      {
+        role: side.target.role,
+        reason: side.target.reason,
+        status: side.status,
+      },
+    ])
+  );
   const detail = makeDetail(descriptor, rowStatus, fields);
   // Fix eligibility is decided from the sides, not from the row status: a
   // foreign side pushes the row to needs-review while the other side is still
   // repairable, so the button must stay even though "needs-review" is not in
   // REPAIRABLE_AGENT_STATUSES.
-  const fixable = !!descriptor.autoInstall && sides.some((side) => (
-    dshSideCanAttemptFix(side.target) && side.status !== null && side.status !== "ok"
-  ));
+  const fixable =
+    !!descriptor.autoInstall &&
+    sides.some(
+      (side) => dshSideCanAttemptFix(side.target) && side.status !== null && side.status !== "ok"
+    );
   const withFix = fixable
     ? { ...detail, fixAction: { type: "agent-integration", agentId: descriptor.agentId } }
     : detail;
@@ -2954,12 +3130,17 @@ const CLAUDE_CONFIG_DIR_SKIP_STATUSES = new Set(["not-managed", "disabled", "man
 // row, like Qoder's two editions: Fix re-syncs every folder, and the first
 // unhealthy folder decides the row's status when the primary is fine.
 function withClaudeConfigDirChecks(detail, descriptor, options) {
-  if (!detail || descriptor.agentId !== "claude-code" || CLAUDE_CONFIG_DIR_SKIP_STATUSES.has(detail.status)) {
+  if (
+    !detail ||
+    descriptor.agentId !== "claude-code" ||
+    CLAUDE_CONFIG_DIR_SKIP_STATUSES.has(detail.status)
+  ) {
     return detail;
   }
   const prefs = options.prefs || {};
   const claudePrefs = prefs.agents && prefs.agents["claude-code"];
-  const entries = claudePrefs && Array.isArray(claudePrefs.configDirs) ? claudePrefs.configDirs : [];
+  const entries =
+    claudePrefs && Array.isArray(claudePrefs.configDirs) ? claudePrefs.configDirs : [];
   if (!entries.length || !descriptor.parentDir) return detail;
   const effective = effectiveClaudeConfigDirs(entries, {
     primaryDir: descriptor.parentDir,
@@ -2968,19 +3149,39 @@ function withClaudeConfigDirChecks(detail, descriptor, options) {
   });
   if (effective.length < 2) return detail;
 
-  const checks = effective.filter((entry) => !entry.primary).map((entry) => {
-    const configPath = require("path").join(entry.dir, "settings.json");
-    if (!dirExists(options.fs, entry.dir)) {
-      return { dir: entry.dir, label: entry.label, configPath, status: "not-connected", detail: `${entry.dir} missing` };
-    }
-    const check = checkFileMode({ ...descriptor, parentDir: entry.dir, configPath }, options);
-    return { dir: entry.dir, label: entry.label, configPath, status: check.status, detail: check.detail };
-  });
+  const checks = effective
+    .filter((entry) => !entry.primary)
+    .map((entry) => {
+      const configPath = require("path").join(entry.dir, "settings.json");
+      if (!dirExists(options.fs, entry.dir)) {
+        return {
+          dir: entry.dir,
+          label: entry.label,
+          configPath,
+          status: "not-connected",
+          detail: `${entry.dir} missing`,
+        };
+      }
+      const check = checkFileMode({ ...descriptor, parentDir: entry.dir, configPath }, options);
+      return {
+        dir: entry.dir,
+        label: entry.label,
+        configPath,
+        status: check.status,
+        detail: check.detail,
+      };
+    });
   const primaryLabel = effective[0].label;
   const out = {
     ...detail,
     configDirs: [
-      { dir: effective[0].dir, label: primaryLabel, configPath: descriptor.configPath, status: detail.status, detail: detail.detail },
+      {
+        dir: effective[0].dir,
+        label: primaryLabel,
+        configPath: descriptor.configPath,
+        status: detail.status,
+        detail: detail.detail,
+      },
       ...checks,
     ],
   };
@@ -2990,12 +3191,15 @@ function withClaudeConfigDirChecks(detail, descriptor, options) {
   if (statusLevel(detail.status) === "warning") {
     return { ...out, detail: `${detail.detail}; ${summary}` };
   }
-  return withAgentFixAction({
-    ...out,
-    status: unhealthy[0].status,
-    level: "warning",
-    detail: summary,
-  }, descriptor);
+  return withAgentFixAction(
+    {
+      ...out,
+      status: unhealthy[0].status,
+      level: "warning",
+      detail: summary,
+    },
+    descriptor
+  );
 }
 
 function checkAgent(descriptor, options) {
@@ -3039,7 +3243,10 @@ function checkAgent(descriptor, options) {
     // inspector, so this branch must not rely on the static descriptor path or
     // the generic parent-dir check below.
     const grokDetail = checkGrokHooksMode(descriptor, options);
-    return withAgentFixAction(withAgentBubbleNote(grokDetail, prefs, descriptor.agentId), descriptor);
+    return withAgentFixAction(
+      withAgentBubbleNote(grokDetail, prefs, descriptor.agentId),
+      descriptor
+    );
   }
 
   // Multi-home agents declare ordered configTargets. Most use the first
@@ -3055,7 +3262,8 @@ function checkAgent(descriptor, options) {
       .map((target) => checkFileMode({ ...descriptor, ...target }, options));
     if (checks.length) {
       const detail = checks.find((check) => check.status !== "ok") || checks[0];
-      const fixable = checks.map((check) => withAgentFixAction(check, descriptor))
+      const fixable = checks
+        .map((check) => withAgentFixAction(check, descriptor))
         .find((check) => check.fixAction);
       return {
         ...detail,
@@ -3067,14 +3275,14 @@ function checkAgent(descriptor, options) {
     }
   }
   const activeTarget = descriptor.preferExistingConfigFile
-    ? configTargets.find((target) => fileExists(options.fs, target.configPath))
-      || configTargets.find((target) => dirExists(options.fs, target.parentDir))
+    ? configTargets.find((target) => fileExists(options.fs, target.configPath)) ||
+      configTargets.find((target) => dirExists(options.fs, target.parentDir))
     : configTargets.find((target) => {
-      if (descriptor.agentId === "workbuddy" && target.label === "legacy") {
-        return fileExists(options.fs, target.configPath);
-      }
-      return dirExists(options.fs, target.parentDir);
-    });
+        if (descriptor.agentId === "workbuddy" && target.label === "legacy") {
+          return fileExists(options.fs, target.configPath);
+        }
+        return dirExists(options.fs, target.parentDir);
+      });
   const effectiveDescriptor = activeTarget
     ? { ...descriptor, parentDir: activeTarget.parentDir, configPath: activeTarget.configPath }
     : descriptor;
@@ -3269,11 +3477,9 @@ function checkAgentIntegrations(options = {}) {
     v2Host: options.v2Host,
   };
   const descriptors = options.descriptors || getAgentDescriptors();
-  const details = descriptors.map((descriptor) => withClaudeConfigDirChecks(
-    checkAgent(descriptor, detectorOptions),
-    descriptor,
-    detectorOptions
-  ));
+  const details = descriptors.map((descriptor) =>
+    withClaudeConfigDirChecks(checkAgent(descriptor, detectorOptions), descriptor, detectorOptions)
+  );
   const summary = summarize(details);
   return {
     id: "agent-integrations",

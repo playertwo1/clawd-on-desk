@@ -17,7 +17,9 @@ function checkPermissionBubblePolicy(options = {}) {
       status: "fail",
       level: "warning",
       detail: "Permission bubbles are globally disabled",
+      detailKey: "doctorDetailPermissionBubblesDisabled",
       textHint: "Open Settings -> Notifications -> Bubbles and turn on permission bubbles.",
+      hintKey: "doctorHintPermissionBubblesDisabled",
       fixAction: { type: "permission-bubble-policy" },
     };
   }
@@ -28,7 +30,9 @@ function checkPermissionBubblePolicy(options = {}) {
       status: "suppressed-by-dnd",
       level: "info",
       detail: "DND is on; bubbles are suppressed",
+      detailKey: "doctorDetailPermissionBubblesDnd",
       textHint: "Right-click the pet and toggle DND off if you want bubbles back.",
+      hintKey: "doctorHintPermissionBubblesDnd",
     };
   }
 
@@ -37,6 +41,7 @@ function checkPermissionBubblePolicy(options = {}) {
     status: "pass",
     level: null,
     detail: "Permission bubbles are enabled",
+    detailKey: "doctorDetailPermissionBubblesEnabled",
   };
 }
 
