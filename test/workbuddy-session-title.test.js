@@ -1123,6 +1123,541 @@ describe("WorkBuddy title observer", () => {
       }
     });
   });
+
+  it("batches 20 sessions across 2 homes with at most 1 open per needed home and bounded queries", {
+    skip: !DatabaseSync,
+  }, async () => {
+    await fixture(async (home) => {
+      const home1 = path.join(home, ".workbuddy-ai");
+      const home2 = path.join(home, ".workbuddy");
+      const rows1 = [];
+      const rows2 = [];
+      for (let i = 0; i < 20; i++) {
+        rows1.push([`s${i}`, `Title ${i}`, null, "/project", null, "Pending"]);
+        rows2.push([`b${i}`, `Home2 Title ${i}`, null, "/project", null, "Pending"]);
+      }
+      createDatabase(home1, rows1);
+      createDatabase(home2, rows2);
+      for (const [dir, prefix] of [
+        [home1, "s"],
+        [home2, "b"],
+      ]) {
+        const db = new DatabaseSync(path.join(dir, "workbuddy.db"));
+        db.exec(
+          "CREATE TABLE session_usage (session_id TEXT PRIMARY KEY, used INTEGER, size INTEGER, updated_at INTEGER, credit_json TEXT)"
+        );
+        const ins = db.prepare("INSERT INTO session_usage VALUES (?, ?, ?, ?, ?)");
+        for (let i = 0; i < 20; i++) ins.run(`${prefix}${i}`, 100 + i * 10, 1000, 1, "secret");
+        db.close();
+      }
+
+      const openedFiles = [];
+      let closes = 0;
+      const queries = [];
+      const sessions = new Map();
+      const titles = new Map();
+      const usages = new Map();
+      const tracker = createWorkBuddySessionTitleTracker({
+        homeDir: home,
+        env: {},
+        pollMs: 60_000,
+        getSession: (id) => sessions.get(id) || null,
+        updateTitle: (id, title) => titles.set(id, title),
+        updateContextUsage: (id, usage) => usages.set(id, usage),
+        openDatabase(filePath) {
+          openedFiles.push(filePath);
+          const db = new DatabaseSync(filePath, { readOnly: true });
+          return {
+            prepare(sql) {
+              queries.push({ filePath, sql });
+              return db.prepare(sql);
+            },
+            close() {
+              closes++;
+              db.close();
+            },
+          };
+        },
+      });
+      try {
+        for (let i = 0; i < 20; i++) {
+          const id = `s${i}`;
+          sessions.set(id, { state: "working" });
+          tracker.track({
+            sessionId: id,
+            rawSessionId: id,
+            cwd: "/project",
+            transcriptPath: path.join(home1, "projects", "p", `${id}.jsonl`),
+          });
+        }
+        await tracker.poll();
+        // Reset after initial track() reads and measure a steady-state poll().
+        openedFiles.length = 0;
+        closes = 0;
+        queries.length = 0;
+        titles.clear();
+        usages.clear();
+
+        await tracker.poll();
+        assert.equal(
+          openedFiles.length,
+          1,
+          "all 20 sessions resolving in home1 should open only 1 handle"
+        );
+        assert.equal(closes, 1, "opened handle must be closed in finally");
+        assert.equal(openedFiles[0], path.join(home1, "workbuddy.db"));
+        assert.equal(
+          queries.length,
+          2,
+          "expected 1 batched sessions query + 1 batched session_usage query"
+        );
+        assert.ok(
+          queries.every((q) => !q.sql.includes("credit_json")),
+          "must never query credit_json"
+        );
+        assert.equal(titles.size, 20);
+        assert.equal(usages.size, 20);
+        assert.equal(titles.get("s19"), "Title 19");
+        assert.equal(usages.get("s0").used, 100);
+
+        // Now split 10 sessions in home1 and 10 in home2.
+        tracker.clear();
+        sessions.clear();
+        for (let i = 0; i < 10; i++) {
+          sessions.set(`s${i}`, { state: "working" });
+          tracker.track({
+            sessionId: `s${i}`,
+            rawSessionId: `s${i}`,
+            cwd: "/project",
+            transcriptPath: path.join(home1, "projects", "p", `s${i}.jsonl`),
+          });
+          sessions.set(`b${i}`, { state: "working" });
+          tracker.track({
+            sessionId: `b${i}`,
+            rawSessionId: `b${i}`,
+            cwd: "/project",
+            transcriptPath: path.join(home2, "projects", "p", `b${i}.jsonl`),
+          });
+        }
+        await tracker.poll();
+        openedFiles.length = 0;
+        closes = 0;
+        queries.length = 0;
+        titles.clear();
+
+        await tracker.poll();
+        assert.equal(
+          openedFiles.length,
+          2,
+          "20 sessions across 2 homes should open 1 handle per home"
+        );
+        assert.equal(closes, 2);
+        assert.equal(queries.length, 4, "expected 2 batched queries per home");
+        assert.equal(titles.size, 20);
+        assert.equal(titles.get("b9"), "Home2 Title 9");
+      } finally {
+        tracker.clear();
+      }
+    });
+  });
+
+  it("short-circuits fallback homes and resolves owning-home null titles from sibling home", {
+    skip: !DatabaseSync,
+  }, async () => {
+    await fixture(async (home) => {
+      const owner = path.join(home, ".workbuddy-ai");
+      const sibling = path.join(home, ".workbuddy");
+      createDatabase(owner, [
+        ["resolved", "Owner title", null, "/project", null, "Pending"],
+        ["null-title", null, null, "/project", null, "Pending"],
+      ]);
+      createDatabase(sibling, [
+        ["resolved", "Sibling duplicate", null, "/project", null, "archived"],
+        ["null-title", "Sibling fallback title", null, "/project", null, "archived"],
+      ]);
+      for (const [dir, used] of [
+        [owner, 250],
+        [sibling, 900],
+      ]) {
+        const db = new DatabaseSync(path.join(dir, "workbuddy.db"));
+        db.exec(
+          "CREATE TABLE session_usage (session_id TEXT PRIMARY KEY, used INTEGER, size INTEGER)"
+        );
+        db.prepare("INSERT INTO session_usage VALUES ('null-title', ?, 1000)").run(used);
+        db.prepare("INSERT INTO session_usage VALUES ('resolved', ?, 1000)").run(used);
+        db.close();
+      }
+
+      // Standalone readWorkBuddyDatabaseSession short-circuits sibling when owner resolves title.
+      const standaloneOpens = [];
+      const standalone = readWorkBuddyDatabaseSession(
+        {
+          rawSessionId: "resolved",
+          cwd: "/project",
+          transcriptPath: path.join(owner, "projects", "p", "resolved.jsonl"),
+        },
+        {
+          homeDir: home,
+          env: {},
+          openDatabase(filePath) {
+            standaloneOpens.push(filePath);
+            return new DatabaseSync(filePath, { readOnly: true });
+          },
+        }
+      );
+      assert.equal(standalone.title, "Owner title");
+      assert.deepEqual(standaloneOpens, [path.join(owner, "workbuddy.db")]);
+
+      // Batched poll omits already-resolved IDs from fallback home queries and keeps
+      // archived/contextUsage bound to lifecycleHome when sibling supplies the title.
+      const fallbackArgs = [];
+      const sessions = new Map([
+        ["resolved", { state: "working" }],
+        ["null-title", { state: "working" }],
+      ]);
+      const titles = new Map();
+      const usages = new Map();
+      const retired = [];
+      const tracker = createWorkBuddySessionTitleTracker({
+        homeDir: home,
+        env: {},
+        pollMs: 60_000,
+        getSession: (id) => sessions.get(id) || null,
+        updateTitle: (id, title) => titles.set(id, title),
+        updateContextUsage: (id, usage) => usages.set(id, usage),
+        onRetired: (info) => retired.push(info),
+        openDatabase(filePath) {
+          const db = new DatabaseSync(filePath, { readOnly: true });
+          return {
+            prepare(sql) {
+              const stmt = db.prepare(sql);
+              return {
+                get: (...args) => stmt.get(...args),
+                all(...args) {
+                  if (filePath === path.join(sibling, "workbuddy.db")) fallbackArgs.push(args);
+                  return stmt.all(...args);
+                },
+              };
+            },
+            close() {
+              db.close();
+            },
+          };
+        },
+      });
+      try {
+        tracker.track({
+          sessionId: "resolved",
+          rawSessionId: "resolved",
+          cwd: "/project",
+          transcriptPath: path.join(owner, "projects", "p", "resolved.jsonl"),
+        });
+        tracker.track({
+          sessionId: "null-title",
+          rawSessionId: "null-title",
+          cwd: "/project",
+          transcriptPath: path.join(owner, "projects", "p", "null-title.jsonl"),
+        });
+        await tracker.poll();
+        fallbackArgs.length = 0;
+        titles.clear();
+        usages.clear();
+
+        await tracker.poll();
+        assert.equal(
+          fallbackArgs.length,
+          1,
+          "sibling home should be queried once for unresolved sessions"
+        );
+        assert.ok(
+          fallbackArgs[0].includes("null-title"),
+          "unresolved id must be queried in sibling home"
+        );
+        assert.ok(
+          !fallbackArgs[0].includes("resolved"),
+          "already-resolved id must be omitted from fallback query"
+        );
+        assert.equal(titles.get("resolved"), "Owner title");
+        assert.equal(titles.get("null-title"), "Sibling fallback title");
+        assert.equal(
+          usages.get("null-title").percent,
+          25,
+          "contextUsage must stay bound to lifecycleHome"
+        );
+        assert.deepEqual(retired, [], "sibling archive copy must not retire owning-home session");
+      } finally {
+        tracker.clear();
+      }
+    });
+  });
+
+  it("handles legacy schema fallback and mixed-schema homes in batch mode", {
+    skip: !DatabaseSync,
+  }, async () => {
+    await fixture(async (home) => {
+      const legacyHome = path.join(home, ".workbuddy-ai");
+      const modernHome = path.join(home, ".workbuddy");
+      createLegacyDatabase(legacyHome, [
+        ["s-legacy", "Legacy batch title", null, "/project", null],
+      ]);
+      createDatabase(modernHome, [
+        ["s-modern", "Modern title", null, "/project", null, "Pending"],
+        ["s-archived", "Archived title", null, "/project", null, "archived"],
+      ]);
+      const db = new DatabaseSync(path.join(modernHome, "workbuddy.db"));
+      db.exec(
+        "CREATE TABLE session_usage (session_id TEXT PRIMARY KEY, used INTEGER, size INTEGER)"
+      );
+      db.prepare("INSERT INTO session_usage VALUES ('s-modern', 0, 0)").run();
+      db.close();
+
+      const sessions = new Map([
+        ["s-legacy", { state: "working" }],
+        ["s-modern", { state: "working" }],
+        ["s-archived", { state: "working" }],
+      ]);
+      const titles = new Map();
+      const usages = [];
+      const retired = [];
+      const openedFiles = [];
+      const batchQueries = [];
+      const tracker = createWorkBuddySessionTitleTracker({
+        homeDir: home,
+        env: {},
+        pollMs: 60_000,
+        now: () => 0,
+        getSession: (id) => sessions.get(id) || null,
+        updateTitle: (id, title) => titles.set(id, title),
+        updateContextUsage: (id, usage) => usages.push([id, usage]),
+        onRetired: (info) => retired.push(info),
+        openDatabase(filePath) {
+          openedFiles.push(filePath);
+          const conn = new DatabaseSync(filePath, { readOnly: true });
+          return {
+            prepare(sql) {
+              if (sql.includes("IN (")) batchQueries.push({ filePath, sql });
+              return conn.prepare(sql);
+            },
+            close() {
+              conn.close();
+            },
+          };
+        },
+      });
+      try {
+        tracker.track({
+          sessionId: "s-legacy",
+          rawSessionId: "s-legacy",
+          cwd: "/project",
+          transcriptPath: path.join(legacyHome, "projects", "p", "s-legacy.jsonl"),
+        });
+        tracker.track({
+          sessionId: "s-modern",
+          rawSessionId: "s-modern",
+          cwd: "/project",
+          transcriptPath: path.join(modernHome, "projects", "p", "s-modern.jsonl"),
+        });
+        tracker.track({
+          sessionId: "s-archived",
+          rawSessionId: "s-archived",
+          cwd: "/project",
+          transcriptPath: path.join(modernHome, "projects", "p", "s-archived.jsonl"),
+        });
+        assert.equal(openedFiles.length, 0, "track() must not bypass batching when now() < pollMs");
+        await tracker.poll();
+        assert.equal(openedFiles.length, 2, "batch poll should open each home once");
+        assert.ok(batchQueries.length >= 2, "batch poll must execute IN (...) queries");
+        assert.equal(titles.get("s-legacy"), "Legacy batch title");
+        assert.equal(titles.get("s-modern"), "Modern title");
+        assert.deepEqual(
+          usages,
+          [],
+          "0/0 cost-only row must be ignored and legacy home has no session_usage"
+        );
+        assert.deepEqual(retired, [
+          { sessionId: "s-archived", rawSessionId: "s-archived", lifecycleHome: modernHome },
+        ]);
+      } finally {
+        tracker.clear();
+      }
+    });
+  });
+
+  it("isolates malformed rows and failing queries in batch mode and poll()", {
+    skip: !DatabaseSync,
+  }, async () => {
+    await fixture(async (home) => {
+      const dir = path.join(home, ".workbuddy-ai");
+      createDatabase(dir, [
+        ["s-good", "Good title", null, "/project", null, "Pending"],
+        // SQLite preserves BLOB values as Uint8Array even in TEXT columns,
+        // which causes path.normalize inside sameCwd() to throw TypeError.
+        ["s-bad-cwd", "Bad cwd title", null, Buffer.from("bad"), null, "Pending"],
+      ]);
+      const db = new DatabaseSync(path.join(dir, "workbuddy.db"));
+      db.exec(
+        "CREATE TABLE session_usage (session_id TEXT PRIMARY KEY, used INTEGER, size INTEGER)"
+      );
+      db.prepare("INSERT INTO session_usage VALUES ('s-good', 400, 1000)").run();
+      db.close();
+
+      const sessions = new Map([
+        ["s-good", { state: "working" }],
+        ["s-bad-cwd", { state: "working" }],
+      ]);
+      const titles = new Map();
+      const usages = new Map();
+      const tracker = createWorkBuddySessionTitleTracker({
+        dataDirs: [dir],
+        pollMs: 60_000,
+        now: () => 0,
+        getSession: (id) => sessions.get(id) || null,
+        updateTitle: (id, title) => titles.set(id, title),
+        updateContextUsage: (id, usage) => usages.set(id, usage),
+      });
+      try {
+        tracker.track({
+          sessionId: "s-bad-cwd",
+          rawSessionId: "s-bad-cwd",
+          cwd: "/project",
+          transcriptPath: path.join(dir, "projects", "p", "s-bad-cwd.jsonl"),
+        });
+        tracker.track({
+          sessionId: "s-good",
+          rawSessionId: "s-good",
+          cwd: "/project",
+          transcriptPath: path.join(dir, "projects", "p", "s-good.jsonl"),
+        });
+        await tracker.poll();
+        assert.equal(titles.get("s-bad-cwd"), undefined, "malformed row must be isolated");
+        assert.equal(titles.get("s-good"), "Good title", "sibling session must still resolve");
+        assert.equal(usages.get("s-good").percent, 40);
+      } finally {
+        tracker.clear();
+      }
+
+      // If batch reading throws unexpectedly (e.g. non-iterable dataDirs), poll() must
+      // not reject and JSONL fallback must still resolve.
+      const transcriptPath = path.join(home, "fallback.jsonl");
+      fs.writeFileSync(
+        transcriptPath,
+        `${JSON.stringify({ type: "ai-title", sessionId: "s-fallback", aiTitle: "JSONL survived" })}\n`
+      );
+      const fallbackTitles = new Map();
+      const fallbackSession = { state: "working" };
+      const resilientTracker = createWorkBuddySessionTitleTracker({
+        dataDirs: {
+          [Symbol.iterator]() {
+            throw new Error("corrupt dataDirs");
+          },
+        },
+        pollMs: 0,
+        idlePollMs: Number.NaN,
+        now: () => 0,
+        getSession: () => fallbackSession,
+        updateTitle: (id, title) => fallbackTitles.set(id, title),
+      });
+      try {
+        resilientTracker.track({
+          sessionId: "s-fallback",
+          rawSessionId: "s-fallback",
+          transcriptPath,
+        });
+        await resilientTracker.poll();
+        assert.equal(fallbackTitles.get("s-fallback"), "JSONL survived");
+      } finally {
+        resilientTracker.clear();
+      }
+    });
+  });
+
+  it("throttles idle and sleeping sessions on scheduled ticks while explicit poll() stays deterministic", {
+    skip: !DatabaseSync,
+  }, async () => {
+    await fixture(async (dir) => {
+      createDatabase(dir, [
+        ["s-active", "Active v1", null, "/project", null, "Pending"],
+        ["s-idle", "Idle v1", null, "/project", null, "Pending"],
+        ["s-sleep", "Sleep v1", null, "/project", null, "Pending"],
+      ]);
+      let clock = 100_000;
+      const sessions = new Map([
+        ["s-active", { state: "working" }],
+        ["s-idle", { state: "idle" }],
+        ["s-sleep", { state: "sleeping" }],
+      ]);
+      const titles = new Map();
+      const tracker = createWorkBuddySessionTitleTracker({
+        dataDirs: [dir],
+        pollMs: 15,
+        idlePollMs: 10_000,
+        now: () => clock,
+        getSession: (id) => sessions.get(id) || null,
+        updateTitle: (id, title) => titles.set(id, title),
+      });
+      const waitFor = async (predicate) => {
+        const until = Date.now() + 2000;
+        while (!predicate() && Date.now() < until) await new Promise((r) => setTimeout(r, 10));
+        assert.ok(predicate());
+      };
+      try {
+        for (const id of ["s-active", "s-idle", "s-sleep"]) {
+          tracker.track({
+            sessionId: id,
+            rawSessionId: id,
+            cwd: "/project",
+            transcriptPath: path.join(dir, "projects", "p", `${id}.jsonl`),
+          });
+        }
+        await tracker.poll();
+        assert.equal(titles.get("s-active"), "Active v1");
+        assert.equal(titles.get("s-idle"), "Idle v1");
+        assert.equal(titles.get("s-sleep"), "Sleep v1");
+
+        // Update all three titles in SQLite; scheduled ticks should refresh only s-active
+        // while clock - lastReadAt < idlePollMs.
+        updateDatabase(dir, "UPDATE sessions SET title = 'Active v2' WHERE id = 's-active'");
+        updateDatabase(dir, "UPDATE sessions SET title = 'Idle v2' WHERE id = 's-idle'");
+        updateDatabase(dir, "UPDATE sessions SET title = 'Sleep v2' WHERE id = 's-sleep'");
+
+        await waitFor(() => titles.get("s-active") === "Active v2");
+        await new Promise((r) => setTimeout(r, 45));
+        assert.equal(
+          titles.get("s-idle"),
+          "Idle v1",
+          "idle session must be throttled on scheduled ticks"
+        );
+        assert.equal(
+          titles.get("s-sleep"),
+          "Sleep v1",
+          "sleeping session must be throttled on scheduled ticks"
+        );
+
+        // Once idlePollMs elapses, scheduled ticks refresh idle and sleeping sessions.
+        clock += 10_000;
+        await waitFor(
+          () => titles.get("s-idle") === "Idle v2" && titles.get("s-sleep") === "Sleep v2"
+        );
+
+        // Explicit tracker.poll() still refreshes idle/sleeping sessions immediately without advancing clock.
+        updateDatabase(dir, "UPDATE sessions SET title = 'Idle v3' WHERE id = 's-idle'");
+        updateDatabase(dir, "UPDATE sessions SET title = 'Sleep v3' WHERE id = 's-sleep'");
+        await tracker.poll();
+        assert.equal(
+          titles.get("s-idle"),
+          "Idle v3",
+          "explicit poll() must refresh idle sessions deterministically"
+        );
+        assert.equal(
+          titles.get("s-sleep"),
+          "Sleep v3",
+          "explicit poll() must refresh sleeping sessions deterministically"
+        );
+      } finally {
+        tracker.clear();
+      }
+    });
+  });
 });
 
 describe("WorkBuddy native names through the runtime and snapshots", () => {
