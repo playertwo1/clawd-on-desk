@@ -13029,7 +13029,9 @@ describe("settings renderer browser environment", () => {
       )
     );
     assert.ok(
-      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent\);/.test(pickerCss)
+      /\.language-picker-option\.selected\s*\{[\s\S]*color:\s*var\(--accent-text,\s*#ad4321\);/.test(
+        pickerCss
+      )
     );
     assert.ok(
       /@media \(prefers-color-scheme:\s*dark\)\s*\{[\s\S]*\.language-picker-menu/.test(pickerCss)

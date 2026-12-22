@@ -1346,9 +1346,9 @@ function agentLabel(agentId, agentName) {
       ? snapshot.agentLabels
       : null;
   return (
-    (registryLabels && agentId && registryLabels[agentId]) ||
-    agentName ||
     AGENT_LABELS[agentId] ||
+    agentName ||
+    (registryLabels && agentId && registryLabels[agentId]) ||
     agentId ||
     t("dashboardUnknownAgent")
   );

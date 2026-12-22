@@ -1,6 +1,5 @@
 "use strict";
 
-const { getAgentLabelMap } = require("../agents/registry");
 const {
   isLocalApprovalReminderSession,
   isTerminalWaitSession,
@@ -846,7 +845,6 @@ function buildSessionSnapshot(sessions, options = {}) {
         displayLabel: record.displayLabel || record.sessionId.slice(-24),
         createdAt: record.createdAt,
       })),
-    agentLabels: getAgentLabelMap(),
   };
 }
 

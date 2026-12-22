@@ -11,7 +11,6 @@ const ROOT = path.join(__dirname, "..");
 const { getAllAgents, getAgentName, getAgentLabelMap } = require(
   path.join(ROOT, "agents", "registry")
 );
-const { buildSessionSnapshot } = require(path.join(ROOT, "src", "state-session-snapshot"));
 const { initMobilePreviewServer } = require(
   path.join(ROOT, "src", "network", "mobile-preview-server")
 );
@@ -146,9 +145,9 @@ describe("PWA opt-in alerts, light mode, recovery controls, and shared agent nam
     }
     assert.strictEqual(getAgentName("unknown-agent-xyz"), null);
 
-    // Desktop session snapshot carries agentLabels
-    const snap = buildSessionSnapshot(new Map());
-    assert.deepStrictEqual(snap.agentLabels, map);
+    // Desktop dashboard snapshot carries agentLabels
+    const dashboardJs = fs.readFileSync(path.join(ROOT, "src", "dashboard.js"), "utf8");
+    assert.ok(dashboardJs.includes("agentLabels: getAgentLabelMap()"));
 
     // Mobile preview server injects __CLAWD_AGENT_LABELS__ into index.html
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-agent-labels-"));

@@ -101,6 +101,19 @@ core.ops.installRenderHooks({
   content: renderContent,
 });
 
+let bootstrapApplied = false;
+let pendingRequestedTab = null;
+
+function isSelectableSidebarTab(tab) {
+  if (typeof tab !== "string" || !tab) return false;
+  const entry = SIDEBAR_TABS.find((item) => item.id === tab);
+  if (!entry || entry.available !== true) return false;
+  if (core && core.tabs && Object.keys(core.tabs).length > 0) {
+    return Boolean(core.tabs[tab]);
+  }
+  return true;
+}
+
 globalThis.ClawdSettingsTabGeneral.init(core);
 globalThis.ClawdSettingsTabPet.init(core);
 globalThis.ClawdSettingsTabNotifications.init(core);
@@ -122,23 +135,11 @@ globalThis.ClawdSettingsTabAbout.init(core);
 if (globalThis.ClawdSettingsTabRemoteSsh) globalThis.ClawdSettingsTabRemoteSsh.init(core);
 if (globalThis.ClawdSettingsTabMobile) globalThis.ClawdSettingsTabMobile.init(core);
 
-let bootstrapApplied = false;
-let pendingRequestedTab = null;
-
-function isSelectableSidebarTab(tab) {
-  if (typeof tab !== "string" || !tab) return false;
-  const entry = SIDEBAR_TABS.find((item) => item.id === tab);
-  if (!entry || entry.available !== true) return false;
-  return Boolean(core && core.tabs && core.tabs[tab]);
-}
-
 core.ops.restoreNavigationState();
 function selectRequestedTab(tab) {
   if (!isSelectableSidebarTab(tab)) return false;
   if (!bootstrapApplied) {
     pendingRequestedTab = tab;
-    core.state.activeTab = tab;
-    return true;
   }
   core.ops.selectTab(tab, { persist: false });
   return true;
