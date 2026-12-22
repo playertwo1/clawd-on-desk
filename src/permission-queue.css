@@ -97,7 +97,8 @@ body { padding: 6px; }
   flex: 0 0 auto;
 }
 
-.queue-header h1 { font-size: 14px; line-height: 1.35; }
+.queue-header h1,
+.queue-header h2 { font-size: 14px; line-height: 1.35; }
 .queue-close {
   border: 0;
   background: transparent;

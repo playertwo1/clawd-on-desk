@@ -86,6 +86,9 @@ const STRINGS = {
     noRecentEvents: "No recent events",
 
     settingsConnection: "Connection",
+    settingsAccessibility: "Accessibility",
+    settingsReduceMotion: "Reduce motion",
+    settingsReduceMotionDesc: "Stop continuous animations and transitions",
     settingsLogCount: "Log ({n})",
 
     pairLabel: "Enter pairing code",
@@ -172,6 +175,9 @@ const STRINGS = {
     noRecentEvents: "暂无最近事件",
 
     settingsConnection: "连接",
+    settingsAccessibility: "辅助功能",
+    settingsReduceMotion: "减少动态效果",
+    settingsReduceMotionDesc: "停止持续动画与过渡效果",
     settingsLogCount: "日志 ({n})",
 
     pairLabel: "输入配对码",
@@ -258,6 +264,9 @@ const STRINGS = {
     noRecentEvents: "暫無最近事件",
 
     settingsConnection: "連線",
+    settingsAccessibility: "輔助使用",
+    settingsReduceMotion: "減少動態效果",
+    settingsReduceMotionDesc: "停止持續動畫與過渡效果",
     settingsLogCount: "日誌 ({n})",
 
     pairLabel: "輸入配對碼",
@@ -344,6 +353,9 @@ const STRINGS = {
     noRecentEvents: "최근 이벤트 없음",
 
     settingsConnection: "연결",
+    settingsAccessibility: "손쉬운 사용",
+    settingsReduceMotion: "동작 줄이기",
+    settingsReduceMotionDesc: "반복 애니메이션과 전환 효과 중지",
     settingsLogCount: "로그 ({n})",
 
     pairLabel: "페어링 코드 입력",
@@ -430,6 +442,9 @@ const STRINGS = {
     noRecentEvents: "最近のイベントはありません",
 
     settingsConnection: "接続",
+    settingsAccessibility: "アクセシビリティ",
+    settingsReduceMotion: "視差効果を減らす",
+    settingsReduceMotionDesc: "継続的なアニメーションとトランジションを停止",
     settingsLogCount: "ログ ({n})",
 
     pairLabel: "ペアリングコードを入力",
@@ -516,6 +531,9 @@ const STRINGS = {
     noRecentEvents: "Sem eventos recentes",
 
     settingsConnection: "Conexão",
+    settingsAccessibility: "Acessibilidade",
+    settingsReduceMotion: "Reduzir movimento",
+    settingsReduceMotionDesc: "Parar animações contínuas e transições",
     settingsLogCount: "Log ({n})",
 
     pairLabel: "Digite o código de pareamento",
@@ -602,6 +620,9 @@ const STRINGS = {
     noRecentEvents: "Sin eventos recientes",
 
     settingsConnection: "Conexión",
+    settingsAccessibility: "Accesibilidad",
+    settingsReduceMotion: "Reducir movimiento",
+    settingsReduceMotionDesc: "Detener animaciones continuas y transiciones",
     settingsLogCount: "Registro ({n})",
 
     pairLabel: "Escribe el código de emparejamiento",
