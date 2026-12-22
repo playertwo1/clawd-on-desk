@@ -1214,12 +1214,19 @@
     pending,
     hint,
     note = "",
+    warning = "",
     labelKey,
     pendingLabelKey,
     onClick,
   }) {
     const foot = document.createElement("div");
     foot.className = "channel-foot";
+    if (warning) {
+      const warnEl = document.createElement("span");
+      warnEl.className = "channel-foot-warning";
+      warnEl.textContent = warning;
+      foot.appendChild(warnEl);
+    }
     if (!available) {
       const hintEl = document.createElement("span");
       hintEl.className = "channel-foot-hint";
@@ -2950,31 +2957,40 @@
       const secretsRow = buildSlackSecretsRow();
       const channelIdRow = buildSlackChannelIdRow();
       const eventRows = [
-        buildSlackSwitchRow(
-          "slackNotifyEventDone",
-          "slackNotifyEventDoneDesc",
-          cfg.notifyOnDone,
-          (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnDone: value })
-        ),
-        buildSlackSwitchRow(
-          "slackNotifyEventError",
-          "slackNotifyEventErrorDesc",
-          cfg.notifyOnError,
-          (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnError: value })
-        ),
-        buildSlackSwitchRow(
-          "slackNotifyEventPermission",
-          "slackNotifyEventPermissionDesc",
-          cfg.notifyOnPermission,
-          (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnPermission: value })
-        ),
-        buildSlackSwitchRow(
-          "slackNotifyOutputMode",
-          "slackNotifyOutputModeDesc",
-          cfg.outputMode === "full",
-          (value) =>
-            saveSlackConfig({ ...currentSlackConfig(), outputMode: value ? "full" : "off" })
-        ),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyEventDone",
+          descKey: "slackNotifyEventDoneDesc",
+          value: cfg.notifyOnDone,
+          pending: slackView.configPending,
+          onToggle: (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnDone: value }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyEventError",
+          descKey: "slackNotifyEventErrorDesc",
+          value: cfg.notifyOnError,
+          pending: slackView.configPending,
+          onToggle: (value) => saveSlackConfig({ ...currentSlackConfig(), notifyOnError: value }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyEventPermission",
+          descKey: "slackNotifyEventPermissionDesc",
+          value: cfg.notifyOnPermission,
+          pending: slackView.configPending,
+          onToggle: (value) =>
+            saveSlackConfig({ ...currentSlackConfig(), notifyOnPermission: value }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "slack",
+          labelKey: "slackNotifyOutputMode",
+          descKey: "slackNotifyOutputModeDesc",
+          value: cfg.outputMode === "full",
+          pending: slackView.configPending,
+          onToggle: (value) =>
+            saveSlackConfig({ ...currentSlackConfig(), outputMode: value ? "full" : "off" }),
+        }),
       ];
       // Slack shows the privacy warning on the stored-credential note, so the
       // credentials row folds both description segments into one (i) toggle.
@@ -3252,18 +3268,18 @@
     return markBodyFocusTarget(control.element, "remote-approval-slack-toggle");
   }
 
-  function buildSlackSwitchRow(labelKey, descKey, value, onToggle) {
+  function buildChannelSwitchRow({ channelPrefix, labelKey, descKey, value, pending, onToggle }) {
     const row = document.createElement("div");
     row.className = "row";
     const text = document.createElement("div");
     text.className = "row-text";
     const label = document.createElement("span");
     label.className = "row-label";
-    label.id = `settings-slack-${labelKey}-label`;
+    label.id = `settings-${channelPrefix}-${labelKey}-label`;
     label.textContent = t(labelKey);
     const desc = document.createElement("span");
     desc.className = "row-desc";
-    desc.id = `settings-slack-${labelKey}-description`;
+    desc.id = `settings-${channelPrefix}-${labelKey}-description`;
     desc.textContent = t(descKey);
     text.appendChild(label);
     text.appendChild(desc);
@@ -3273,13 +3289,13 @@
     ctrl.className = "row-control";
     const switchControl = helpers.buildSwitch({
       checked: value,
-      pending: slackView.configPending,
+      pending: pending === true,
       ariaLabelledBy: label.id,
       ariaDescribedBy: desc.id,
       onToggle: () => onToggle(!value),
     });
     ctrl.appendChild(
-      markBodyFocusTarget(switchControl.element, `remote-approval-slack-${labelKey}`)
+      markBodyFocusTarget(switchControl.element, `remote-approval-${channelPrefix}-${labelKey}`)
     );
     row.appendChild(ctrl);
     return row;
@@ -3378,8 +3394,12 @@
       .then((res) => {
         ntfyView.statusLoading = false;
         if (seq !== ntfyView.statusSeq) return;
+        const prevInsecure = !!(ntfyView.status && ntfyView.status.insecureHttp);
         if (res && res.status === "ok" && res.state) ntfyView.status = res.state;
-        if (options.forceRender && isPushChannelsBodyVisible()) requestBodyRender();
+        const nextInsecure = !!(ntfyView.status && ntfyView.status.insecureHttp);
+        if ((options.forceRender || prevInsecure !== nextInsecure) && isPushChannelsBodyVisible()) {
+          requestBodyRender();
+        }
       })
       .catch(() => {
         ntfyView.statusLoading = false;
@@ -3394,10 +3414,16 @@
       .then((res) => {
         ntfyView.tokenInfoLoading = false;
         if (seq !== ntfyView.tokenInfoSeq) return;
+        const prev = ntfyView.tokenInfo;
+        const prevKey = prev ? `${prev.configured ? 1 : 0}:${prev.masked || ""}` : "0:";
         if (res && res.status === "ok") {
           ntfyView.tokenInfo = { configured: !!res.configured, masked: res.masked || "" };
         }
-        if (options.forceRender && isPushChannelsBodyVisible()) requestBodyRender();
+        const next = ntfyView.tokenInfo;
+        const nextKey = next ? `${next.configured ? 1 : 0}:${next.masked || ""}` : "0:";
+        if ((options.forceRender || prevKey !== nextKey) && isPushChannelsBodyVisible()) {
+          requestBodyRender();
+        }
       })
       .catch(() => {
         ntfyView.tokenInfoLoading = false;
@@ -3434,19 +3460,20 @@
       });
   }
 
+  function deriveNtfyStatus(cfg) {
+    if (cfg && cfg.enabled) return { tone: "ok", text: t("ntfyNotifyCardRunning") };
+    if (cfg && cfg.topic) return { tone: "warn", text: t("ntfyNotifyCardReady") };
+    return { tone: "off", text: t("ntfyNotifyCardMissingTopic") };
+  }
+
   function buildNtfyChannelCard() {
     const cfg = currentNtfyConfig();
     const draft = getNtfyFormDraft();
     const hasTopic = !!cfg.topic;
     const canEnable = hasTopic || cfg.enabled;
-    const statusText = cfg.enabled
-      ? t("ntfyNotifyCardRunning")
-      : hasTopic
-        ? t("ntfyNotifyCardReady")
-        : t("ntfyNotifyCardMissingTopic");
     const header = buildChannelHeader(
       t("ntfyNotifyChannelName"),
-      statusText,
+      deriveNtfyStatus(cfg),
       "settings-ntfy-notify-enabled-label"
     );
 
@@ -3530,6 +3557,29 @@
       descriptionKey: "ntfyNotifyTokenHint",
       controlClassName: "tg-approval-input-row",
     });
+    const submitToken = () => {
+      if (ntfyView.tokenPending) return;
+      const token = tokenInput.value.trim();
+      if (!token) {
+        helpers.setTextInputState(tokenInput, { invalid: true });
+        tokenInput.focus();
+        ops.showToast(t("ntfyNotifyTokenEmpty"), { error: true });
+        return;
+      }
+      ntfyView.tokenPending = true;
+      requestBodyRender();
+      callCommand("ntfyNotify.setToken", { token }).then((res) => {
+        ntfyView.tokenPending = false;
+        if (res && res.status === "ok") {
+          tokenInput.value = "";
+          ops.showToast(t("ntfyNotifyTokenSaved"));
+          refreshNtfyTokenInfo({ forceRender: true });
+        } else {
+          ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
+          requestBodyRender();
+        }
+      });
+    };
     const tokenInput = helpers.buildTextInput({
       type: "password",
       autocomplete: "off",
@@ -3538,33 +3588,23 @@
       className: "tg-approval-input",
       ariaLabel: t("ntfyNotifyTokenLabel"),
       pending: ntfyView.tokenPending,
+      onInput: () => helpers.setTextInputState(tokenInput, { invalid: false }),
+      onEnter: submitToken,
     });
     const saveTokenBtn = helpers.buildButton({
       labelKey: "ntfyNotifySaveConfig",
       disabled: ntfyView.tokenPending,
-      onClick: () => {
-        const token = tokenInput.value.trim();
-        if (!token) return;
-        ntfyView.tokenPending = true;
-        requestBodyRender();
-        callCommand("ntfyNotify.setToken", { token }).then((res) => {
-          ntfyView.tokenPending = false;
-          if (res && res.status === "ok") {
-            tokenInput.value = "";
-            ops.showToast(t("ntfyNotifyTokenSaved"));
-            refreshNtfyTokenInfo({ forceRender: true });
-          } else {
-            ops.showToast((res && res.message) || t("ntfyNotifyTokenSaveFailed"), { error: true });
-            requestBodyRender();
-          }
-        });
-      },
+      pending: ntfyView.tokenPending,
+      onClick: submitToken,
     });
     tokenParts.controlElement.append(tokenInput, saveTokenBtn);
     if (ntfyView.tokenInfo && ntfyView.tokenInfo.configured) {
       const clearBtn = helpers.buildButton({
         labelKey: "ntfyNotifyClearToken",
+        disabled: ntfyView.tokenPending,
+        pending: ntfyView.tokenPending,
         onClick: () => {
+          if (ntfyView.tokenPending) return;
           ntfyView.tokenPending = true;
           requestBodyRender();
           callCommand("ntfyNotify.setToken", { token: "" }).then((res) => {
@@ -3598,29 +3638,37 @@
         tokenParts.element,
       ]),
       helpers.buildDetailGroup(t("settingsGroupNotifications"), [
-        buildSlackSwitchRow("ntfyNotifyEventDone", "ntfyNotifyEventDone", cfg.notifyOnDone, (v) =>
-          saveNtfyConfig({ ...cfg, notifyOnDone: v })
-        ),
-        buildSlackSwitchRow(
-          "ntfyNotifyEventError",
-          "ntfyNotifyEventError",
-          cfg.notifyOnError,
-          (v) => saveNtfyConfig({ ...cfg, notifyOnError: v })
-        ),
-        buildSlackSwitchRow(
-          "ntfyNotifyOutputMode",
-          "ntfyNotifyOutputModeDesc",
-          cfg.outputMode === "full",
-          (v) => saveNtfyConfig({ ...cfg, outputMode: v ? "full" : "off" })
-        ),
+        buildChannelSwitchRow({
+          channelPrefix: "ntfy",
+          labelKey: "ntfyNotifyEventDone",
+          descKey: "ntfyNotifyEventDoneDesc",
+          value: cfg.notifyOnDone,
+          pending: ntfyView.configPending,
+          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnDone: v }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "ntfy",
+          labelKey: "ntfyNotifyEventError",
+          descKey: "ntfyNotifyEventErrorDesc",
+          value: cfg.notifyOnError,
+          pending: ntfyView.configPending,
+          onToggle: (v) => saveNtfyConfig({ ...cfg, notifyOnError: v }),
+        }),
+        buildChannelSwitchRow({
+          channelPrefix: "ntfy",
+          labelKey: "ntfyNotifyOutputMode",
+          descKey: "ntfyNotifyOutputModeDesc",
+          value: cfg.outputMode === "full",
+          pending: ntfyView.configPending,
+          onToggle: (v) => saveNtfyConfig({ ...cfg, outputMode: v ? "full" : "off" }),
+        }),
       ]),
       buildChannelTestFooter({
         available: hasTopic,
         pending: ntfyView.testPending,
-        hint:
-          ntfyView.status && ntfyView.status.insecureHttp
-            ? t("ntfyNotifyServerHttpWarn")
-            : t("ntfyNotifyCardMissingTopic"),
+        hint: t("ntfyNotifyCardMissingTopic"),
+        warning:
+          ntfyView.status && ntfyView.status.insecureHttp ? t("ntfyNotifyServerHttpWarn") : "",
         note: cfg.serverUrl,
         labelKey: "ntfyNotifySendTest",
         pendingLabelKey: "ntfyNotifyTesting",

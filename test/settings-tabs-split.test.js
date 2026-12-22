@@ -1550,6 +1550,390 @@ describe("settings tab split", () => {
     );
   });
 
+  it("renders ntfy status tones across missing-topic, ready, and running states with aria-describedby", async () => {
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+    });
+    const openPushChannels = async () => {
+      harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+      await harness.settle();
+    };
+    await openPushChannels();
+
+    const readStatus = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      assert.ok(card, "ntfy card renders");
+      const statusEl = card.querySelector(".settings-status");
+      const textEl = card.querySelector(".settings-status-text");
+      const toggle =
+        card
+          .querySelectorAll(".switch")
+          .find(
+            (el) => el.getAttribute("data-settings-focus-key") === "remote-approval-ntfy-toggle"
+          ) || null;
+      return { card, statusEl, textEl, toggle };
+    };
+
+    const t = harness.core.helpers.t;
+
+    // 1. Missing topic -> off
+    let state = readStatus();
+    assert.ok(state.statusEl.classList.contains("off"), "missing topic uses .off tone");
+    assert.strictEqual(state.textEl.textContent, t("ntfyNotifyCardMissingTopic"));
+    assert.strictEqual(state.toggle, null, "enable switch stays hidden without a topic");
+
+    // 2. Topic configured, not enabled -> warn
+    harness.apply("ntfyNotify", {
+      ...harness.core.state.snapshot.ntfyNotify,
+      topic: "clawd-topic",
+      enabled: false,
+    });
+    await harness.settle();
+    state = readStatus();
+    assert.ok(state.statusEl.classList.contains("warn"), "configured but disabled uses .warn tone");
+    assert.strictEqual(state.textEl.textContent, t("ntfyNotifyCardReady"));
+    assert.ok(state.textEl.id, "status text element has a non-empty id");
+    assert.ok(state.toggle, "enable switch renders once topic is configured");
+    assert.strictEqual(
+      state.toggle.getAttribute("aria-describedby"),
+      state.textEl.id,
+      "enable switch aria-describedby points to the ntfy status text"
+    );
+
+    // 3. Enabled -> ok
+    harness.apply("ntfyNotify", {
+      ...harness.core.state.snapshot.ntfyNotify,
+      topic: "clawd-topic",
+      enabled: true,
+    });
+    await harness.settle();
+    state = readStatus();
+    assert.ok(state.statusEl.classList.contains("ok"), "enabled ntfy card uses .ok tone");
+    assert.strictEqual(state.textEl.textContent, t("ntfyNotifyCardRunning"));
+    assert.strictEqual(state.toggle.getAttribute("aria-describedby"), state.textEl.id);
+  });
+
+  it("renders distinct ntfy switch descriptions and isolates ntfy pending state from Slack saves", async () => {
+    const slackUpdate = createDeferred();
+    const ntfyUpdate = createDeferred();
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        slackNotify: {
+          enabled: true,
+          channelId: "C1234567890",
+          notifyOnDone: true,
+          notifyOnError: true,
+          notifyOnPermission: true,
+          outputMode: "off",
+        },
+        ntfyNotify: {
+          enabled: true,
+          serverUrl: "https://ntfy.sh",
+          topic: "clawd-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        update: (key) => {
+          if (key === "slackNotify") return slackUpdate.promise;
+          if (key === "ntfyNotify") return ntfyUpdate.promise;
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const t = harness.core.helpers.t;
+    const switchByLabelId = (id) =>
+      harness.content
+        .querySelectorAll(".switch")
+        .find((el) => el.getAttribute("aria-labelledby") === id);
+
+    // Verify distinct labels & descriptions and ntfy-prefixed IDs/focus targets.
+    const byId = (id) =>
+      harness.content.querySelectorAll("span").find((el) => el.id === id) || null;
+    const doneLabel = byId("settings-ntfy-ntfyNotifyEventDone-label");
+    const doneDesc = byId("settings-ntfy-ntfyNotifyEventDone-description");
+    const errorLabel = byId("settings-ntfy-ntfyNotifyEventError-label");
+    const errorDesc = byId("settings-ntfy-ntfyNotifyEventError-description");
+    assert.strictEqual(doneLabel.textContent, t("ntfyNotifyEventDone"));
+    assert.strictEqual(doneDesc.textContent, t("ntfyNotifyEventDoneDesc"));
+    assert.notStrictEqual(doneLabel.textContent, doneDesc.textContent);
+    assert.strictEqual(errorLabel.textContent, t("ntfyNotifyEventError"));
+    assert.strictEqual(errorDesc.textContent, t("ntfyNotifyEventErrorDesc"));
+    assert.notStrictEqual(errorLabel.textContent, errorDesc.textContent);
+
+    const ntfyDoneSwitch = () => switchByLabelId("settings-ntfy-ntfyNotifyEventDone-label");
+    const slackDoneSwitch = () => switchByLabelId("settings-slack-slackNotifyEventDone-label");
+    assert.strictEqual(
+      ntfyDoneSwitch().getAttribute("data-settings-focus-key"),
+      "remote-approval-ntfy-ntfyNotifyEventDone"
+    );
+    assert.strictEqual(
+      slackDoneSwitch().getAttribute("data-settings-focus-key"),
+      "remote-approval-slack-slackNotifyEventDone"
+    );
+
+    // Pending Slack save locks Slack switch, NOT ntfy switch.
+    slackDoneSwitch().click();
+    await harness.settle();
+    assert.strictEqual(
+      slackDoneSwitch().getAttribute("aria-busy"),
+      "true",
+      "Slack switch locks during Slack save"
+    );
+    assert.ok(slackDoneSwitch().classList.contains("pending"));
+    assert.strictEqual(
+      ntfyDoneSwitch().getAttribute("aria-busy"),
+      "false",
+      "ntfy switch stays interactive during Slack save"
+    );
+    assert.strictEqual(ntfyDoneSwitch().classList.contains("pending"), false);
+
+    slackUpdate.resolve({ status: "ok" });
+    await harness.settle();
+    assert.strictEqual(slackDoneSwitch().getAttribute("aria-busy"), "false");
+
+    // Pending ntfy save locks ntfy switch, NOT Slack switch.
+    ntfyDoneSwitch().click();
+    await harness.settle();
+    assert.strictEqual(
+      ntfyDoneSwitch().getAttribute("aria-busy"),
+      "true",
+      "ntfy switch locks during ntfy save"
+    );
+    assert.ok(ntfyDoneSwitch().classList.contains("pending"));
+    assert.strictEqual(
+      slackDoneSwitch().getAttribute("aria-busy"),
+      "false",
+      "Slack switch stays interactive during ntfy save"
+    );
+    assert.strictEqual(slackDoneSwitch().classList.contains("pending"), false);
+
+    ntfyUpdate.resolve({ status: "ok" });
+    await harness.settle();
+    assert.strictEqual(ntfyDoneSwitch().getAttribute("aria-busy"), "false");
+  });
+
+  it("keeps the ntfy plain HTTP warning visible both without and with a configured topic", async () => {
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "http://ntfy.example.com",
+          topic: "",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        command: (action) => {
+          if (action === "ntfyNotify.status") {
+            return Promise.resolve({
+              status: "ok",
+              state: { insecureHttp: true },
+            });
+          }
+          if (action === "ntfyNotify.tokenInfo") {
+            return Promise.resolve({ status: "ok", configured: false, masked: "" });
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const t = harness.core.helpers.t;
+    const readFooter = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      return {
+        warning: card.querySelector(".channel-foot-warning"),
+        hint: card.querySelector(".channel-foot-hint"),
+        note: card.querySelector(".channel-foot-note"),
+        testBtn: card.querySelector(".channel-foot-link"),
+      };
+    };
+
+    // Without topic: warning AND missing-topic hint both render.
+    let foot = readFooter();
+    assert.ok(foot.warning, "HTTP warning renders without a topic");
+    assert.strictEqual(foot.warning.textContent, t("ntfyNotifyServerHttpWarn"));
+    assert.ok(foot.hint, "missing-topic hint renders without a topic");
+    assert.strictEqual(foot.hint.textContent, t("ntfyNotifyCardMissingTopic"));
+    assert.strictEqual(foot.testBtn, null);
+
+    // With topic: warning stays visible alongside the active Send test button.
+    harness.apply("ntfyNotify", {
+      ...harness.core.state.snapshot.ntfyNotify,
+      topic: "my-topic",
+    });
+    await harness.settle();
+    foot = readFooter();
+    assert.ok(foot.warning, "HTTP warning remains visible when a topic is configured");
+    assert.strictEqual(foot.warning.textContent, t("ntfyNotifyServerHttpWarn"));
+    assert.strictEqual(foot.hint, null);
+    assert.strictEqual(foot.note.textContent, "http://ntfy.example.com");
+    assert.ok(foot.testBtn, "Send test button renders alongside HTTP warning");
+    assert.strictEqual(foot.testBtn.disabled, false);
+  });
+
+  it("validates empty ntfy bearer token on click and Enter and locks Save and Clear while pending", async () => {
+    const tokenCalls = [];
+    let pendingSetToken = null;
+    const harness = createHarness({
+      tab: "notifications",
+      snapshot: makeSnapshot({
+        ntfyNotify: {
+          enabled: false,
+          serverUrl: "https://ntfy.sh",
+          topic: "clawd-topic",
+          notifyOnDone: true,
+          notifyOnError: true,
+          outputMode: "off",
+        },
+      }),
+      settingsAPI: {
+        command: (action, payload) => {
+          if (action === "ntfyNotify.tokenInfo") {
+            return Promise.resolve({ status: "ok", configured: true, masked: "tk_…99" });
+          }
+          if (action === "ntfyNotify.status") {
+            return Promise.resolve({ status: "ok", state: { insecureHttp: false } });
+          }
+          if (action === "ntfyNotify.setToken") {
+            tokenCalls.push(payload);
+            pendingSetToken = createDeferred();
+            return pendingSetToken.promise;
+          }
+          return Promise.resolve({ status: "ok" });
+        },
+      },
+    });
+    const toasts = [];
+    harness.core.ops.showToast = (message, options) => toasts.push({ message, options });
+
+    harness.content.querySelector(".settings-tabs").querySelectorAll("button")[1].click();
+    await harness.settle();
+
+    const t = harness.core.helpers.t;
+    const getTokenControls = () => {
+      const card = harness.content.querySelector(".ntfy-notify-channel-card");
+      const input = card.querySelectorAll("input").find((el) => el.type === "password") || null;
+      const row = input.parentNode;
+      const buttons = row.querySelectorAll("button");
+      return {
+        input,
+        saveBtn: buttons[0],
+        clearBtn: buttons[1],
+      };
+    };
+
+    // 1. Clicking Save with empty input marks invalid, focuses input, shows error toast.
+    let controls = getTokenControls();
+    assert.ok(controls.clearBtn, "Clear button renders when token is configured");
+    controls.input.value = "   ";
+    controls.saveBtn.click();
+    assert.strictEqual(controls.input.getAttribute("aria-invalid"), "true");
+    assert.strictEqual(harness.document.activeElement, controls.input);
+    assert.strictEqual(toasts.length, 1);
+    assert.strictEqual(toasts[0].message, t("ntfyNotifyTokenEmpty"));
+    assert.strictEqual(toasts[0].options?.error, true);
+    assert.strictEqual(tokenCalls.length, 0);
+
+    // 2. Typing clears invalid state.
+    controls.input.value = "a";
+    controls.input.dispatchEvent({ type: "input" });
+    assert.notStrictEqual(controls.input.getAttribute("aria-invalid"), "true");
+
+    // 3. Pressing Enter with blank input also triggers validation.
+    controls.input.value = "";
+    let prevented = false;
+    controls.input.dispatchEvent({
+      type: "keydown",
+      key: "Enter",
+      preventDefault() {
+        prevented = true;
+      },
+    });
+    assert.strictEqual(prevented, true);
+    assert.strictEqual(controls.input.getAttribute("aria-invalid"), "true");
+    assert.strictEqual(harness.document.activeElement, controls.input);
+    assert.strictEqual(toasts.length, 2);
+    assert.strictEqual(toasts[1].message, t("ntfyNotifyTokenEmpty"));
+    assert.strictEqual(tokenCalls.length, 0);
+
+    // 4. Pressing Enter with non-empty token submits and locks both Save and Clear.
+    controls.input.value = "tk_secret_123";
+    controls.input.dispatchEvent({ type: "input" });
+    controls.input.dispatchEvent({
+      type: "keydown",
+      key: "Enter",
+      preventDefault() {},
+    });
+    await harness.settle();
+    assert.deepStrictEqual(
+      tokenCalls.map((entry) => ({ ...entry })),
+      [{ token: "tk_secret_123" }]
+    );
+
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, true, "Save is disabled while tokenPending");
+    assert.strictEqual(
+      controls.saveBtn.getAttribute("aria-busy"),
+      "true",
+      "Save is marked pending while tokenPending"
+    );
+    assert.strictEqual(controls.clearBtn.disabled, true, "Clear is disabled while tokenPending");
+    assert.strictEqual(
+      controls.clearBtn.getAttribute("aria-busy"),
+      "true",
+      "Clear is marked pending while tokenPending"
+    );
+
+    pendingSetToken.resolve({ status: "ok" });
+    await harness.settle();
+
+    // 5. Clicking Clear submits empty token and locks both Save and Clear while pending.
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, false);
+    assert.strictEqual(controls.clearBtn.disabled, false);
+    controls.clearBtn.click();
+    await harness.settle();
+    assert.deepStrictEqual(
+      tokenCalls.map((entry) => ({ ...entry })),
+      [{ token: "tk_secret_123" }, { token: "" }]
+    );
+
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, true);
+    assert.strictEqual(controls.saveBtn.getAttribute("aria-busy"), "true");
+    assert.strictEqual(controls.clearBtn.disabled, true);
+    assert.strictEqual(controls.clearBtn.getAttribute("aria-busy"), "true");
+
+    pendingSetToken.resolve({ status: "ok" });
+    await harness.settle();
+    controls = getTokenControls();
+    assert.strictEqual(controls.saveBtn.disabled, false);
+    assert.strictEqual(controls.clearBtn.disabled, false);
+  });
+
   it("keeps the LAN card scroll position and switch focus across its toggles", async () => {
     const harness = createHarness({
       tab: "permissions",
