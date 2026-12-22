@@ -10,7 +10,8 @@ async function applySettingsUpdateOrThrow(settingsController, key, value, label)
 
 function settleDrainWithin(drain, timeoutMs, timers = {}) {
   const setTimeoutFn = typeof timers.setTimeout === "function" ? timers.setTimeout : setTimeout;
-  const clearTimeoutFn = typeof timers.clearTimeout === "function" ? timers.clearTimeout : clearTimeout;
+  const clearTimeoutFn =
+    typeof timers.clearTimeout === "function" ? timers.clearTimeout : clearTimeout;
   return new Promise((resolve) => {
     let settled = false;
     let timer = null;

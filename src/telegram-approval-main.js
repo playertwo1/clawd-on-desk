@@ -4,42 +4,47 @@ const defaultFs = require("fs");
 const defaultPath = require("path");
 const defaultCrypto = require("crypto");
 const defaultTelegramApprovalSettings = require("./telegram-approval-settings");
-const { sanitizeTelegramApprovalLogMeta: defaultSanitizeTelegramApprovalLogMeta } = require("./telegram-approval-log-meta");
+const {
+  sanitizeTelegramApprovalLogMeta: defaultSanitizeTelegramApprovalLogMeta,
+} = require("./telegram-approval-log-meta");
 const {
   buildTelegramApprovalStatus: defaultBuildTelegramApprovalStatus,
   isNativeTelegramApprovalSelected: defaultIsNativeTelegramApprovalSelected,
   buildTelegramStatusDiagnostic: defaultBuildTelegramStatusDiagnostic,
   formatTelegramStatusDiagnostic: defaultFormatTelegramStatusDiagnostic,
 } = require("./telegram-approval-runtime-status");
-const { createTelegramMigrationController: defaultCreateTelegramMigrationController } = require("./telegram-migration-controller");
-const { createTelegramMigrationNudge: defaultCreateTelegramMigrationNudge } = require("./telegram-migration-nudge");
+const {
+  createTelegramMigrationController: defaultCreateTelegramMigrationController,
+} = require("./telegram-migration-controller");
+const {
+  createTelegramMigrationNudge: defaultCreateTelegramMigrationNudge,
+} = require("./telegram-migration-nudge");
 const { isPassiveNotifyEntry: defaultIsPassiveNotifyEntry } = require("./passive-notify-entry");
 const { applySettingsUpdateOrThrow } = require("./channel-runtime-helpers");
 
 function createTelegramApprovalMain(deps = {}) {
   const settingsController = deps.settingsController;
   const getUserDataDir = deps.getUserDataDir;
-  const getLang = typeof deps.getLang === "function"
-    ? deps.getLang
-    : () => (settingsController && settingsController.get("lang")) || "en";
+  const getLang =
+    typeof deps.getLang === "function"
+      ? deps.getLang
+      : () => (settingsController && settingsController.get("lang")) || "en";
   const getRawLang = typeof deps.getRawLang === "function" ? deps.getRawLang : () => getLang();
   const t = typeof deps.t === "function" ? deps.t : (key) => key;
   const translate = typeof deps.translate === "function" ? deps.translate : (key) => key;
   const permLog = typeof deps.permLog === "function" ? deps.permLog : () => {};
-  const broadcastSettingsWindow = typeof deps.broadcastSettingsWindow === "function"
-    ? deps.broadcastSettingsWindow
-    : () => {};
+  const broadcastSettingsWindow =
+    typeof deps.broadcastSettingsWindow === "function" ? deps.broadcastSettingsWindow : () => {};
   const getState = typeof deps.getState === "function" ? deps.getState : () => null;
   const getSessions = typeof deps.getSessions === "function" ? deps.getSessions : () => new Map();
-  const getPendingPermissions = typeof deps.getPendingPermissions === "function"
-    ? deps.getPendingPermissions
-    : () => [];
-  const focusDashboardSession = typeof deps.focusDashboardSession === "function"
-    ? deps.focusDashboardSession
-    : () => {};
-  const getSessionAutomationCoordinator = typeof deps.getSessionAutomationCoordinator === "function"
-    ? deps.getSessionAutomationCoordinator
-    : () => deps.sessionAutomationCoordinator || null;
+  const getPendingPermissions =
+    typeof deps.getPendingPermissions === "function" ? deps.getPendingPermissions : () => [];
+  const focusDashboardSession =
+    typeof deps.focusDashboardSession === "function" ? deps.focusDashboardSession : () => {};
+  const getSessionAutomationCoordinator =
+    typeof deps.getSessionAutomationCoordinator === "function"
+      ? deps.getSessionAutomationCoordinator
+      : () => deps.sessionAutomationCoordinator || null;
   const clipboard = deps.clipboard;
   const NotificationCtor = deps.Notification || null;
   const getTray = typeof deps.getTray === "function" ? deps.getTray : () => null;
@@ -57,13 +62,20 @@ function createTelegramApprovalMain(deps = {}) {
   const logWarn = typeof deps.logWarn === "function" ? deps.logWarn : console.warn;
 
   const telegramApprovalSettings = deps.telegramApprovalSettings || defaultTelegramApprovalSettings;
-  const sanitizeTelegramApprovalLogMeta = deps.sanitizeTelegramApprovalLogMeta || defaultSanitizeTelegramApprovalLogMeta;
-  const buildTelegramApprovalStatus = deps.buildTelegramApprovalStatus || defaultBuildTelegramApprovalStatus;
-  const isNativeTelegramApprovalSelected = deps.isNativeTelegramApprovalSelected || defaultIsNativeTelegramApprovalSelected;
-  const buildTelegramStatusDiagnostic = deps.buildTelegramStatusDiagnostic || defaultBuildTelegramStatusDiagnostic;
-  const formatTelegramStatusDiagnostic = deps.formatTelegramStatusDiagnostic || defaultFormatTelegramStatusDiagnostic;
-  const createTelegramMigrationController = deps.createTelegramMigrationController || defaultCreateTelegramMigrationController;
-  const createTelegramMigrationNudge = deps.createTelegramMigrationNudge || defaultCreateTelegramMigrationNudge;
+  const sanitizeTelegramApprovalLogMeta =
+    deps.sanitizeTelegramApprovalLogMeta || defaultSanitizeTelegramApprovalLogMeta;
+  const buildTelegramApprovalStatus =
+    deps.buildTelegramApprovalStatus || defaultBuildTelegramApprovalStatus;
+  const isNativeTelegramApprovalSelected =
+    deps.isNativeTelegramApprovalSelected || defaultIsNativeTelegramApprovalSelected;
+  const buildTelegramStatusDiagnostic =
+    deps.buildTelegramStatusDiagnostic || defaultBuildTelegramStatusDiagnostic;
+  const formatTelegramStatusDiagnostic =
+    deps.formatTelegramStatusDiagnostic || defaultFormatTelegramStatusDiagnostic;
+  const createTelegramMigrationController =
+    deps.createTelegramMigrationController || defaultCreateTelegramMigrationController;
+  const createTelegramMigrationNudge =
+    deps.createTelegramMigrationNudge || defaultCreateTelegramMigrationNudge;
   const isPassiveNotifyEntry = deps.isPassiveNotifyEntry || defaultIsPassiveNotifyEntry;
 
   let telegramApprovalIdentitySignature = "";
@@ -84,11 +96,13 @@ function createTelegramApprovalMain(deps = {}) {
     if (controller && typeof controller.getSnapshot === "function") {
       const snap = controller.getSnapshot() || {};
       if (isNativeTelegramApprovalSelected(snap)) {
-        if (snap.state === "NATIVE_ACTIVE"
-          && telegramNativeRunner
-          && typeof telegramNativeRunner.isPolling === "function"
-          && telegramNativeRunner.isPolling()
-          && typeof telegramNativeRunner.requestApproval === "function") {
+        if (
+          snap.state === "NATIVE_ACTIVE" &&
+          telegramNativeRunner &&
+          typeof telegramNativeRunner.isPolling === "function" &&
+          telegramNativeRunner.isPolling() &&
+          typeof telegramNativeRunner.requestApproval === "function"
+        ) {
           return telegramNativeRunner;
         }
         return null;
@@ -102,9 +116,11 @@ function createTelegramApprovalMain(deps = {}) {
     const controller = _telegramMigrationController;
     if (controller && typeof controller.getSnapshot === "function") {
       const snap = controller.getSnapshot() || {};
-      if (snap.state === "NATIVE_ACTIVE"
-        && telegramNativeRunner
-        && typeof telegramNativeRunner.sendNotification === "function") {
+      if (
+        snap.state === "NATIVE_ACTIVE" &&
+        telegramNativeRunner &&
+        typeof telegramNativeRunner.sendNotification === "function"
+      ) {
         return telegramNativeRunner;
       }
     }
@@ -116,7 +132,17 @@ function createTelegramApprovalMain(deps = {}) {
     const parts = [`telegram approval ${level}: ${message}`];
     if (meta && meta.text) parts.push(String(meta.text).trim());
     if (meta && meta.error) parts.push(String(meta.error).trim());
-    for (const key of ["errorClass", "errorCode", "delayMs", "id", "sessionId", "messageId", "status", "reason", "fallbackReason"]) {
+    for (const key of [
+      "errorClass",
+      "errorCode",
+      "delayMs",
+      "id",
+      "sessionId",
+      "messageId",
+      "status",
+      "reason",
+      "fallbackReason",
+    ]) {
       const value = meta && meta[key];
       if (value !== undefined && value !== null && value !== "") {
         parts.push(`${key}=${String(value).trim()}`);
@@ -151,8 +177,8 @@ function createTelegramApprovalMain(deps = {}) {
 
   function syncTelegramSessionAutomationRoute(route = getTelegramSessionAutomationRoute()) {
     if (
-      telegramNativeRunner
-      && typeof telegramNativeRunner.syncSessionAutomationRoute === "function"
+      telegramNativeRunner &&
+      typeof telegramNativeRunner.syncSessionAutomationRoute === "function"
     ) {
       telegramNativeRunner.syncSessionAutomationRoute(route);
     }
@@ -173,9 +199,11 @@ function createTelegramApprovalMain(deps = {}) {
 
   function hasCompleteTelegramApprovalConfig(config, tokenInfo) {
     return !!(
-      tokenInfo && tokenInfo.tokenStored === true
-      && config && config.allowedTgUserId
-      && config.targetSessionKey
+      tokenInfo &&
+      tokenInfo.tokenStored === true &&
+      config &&
+      config.allowedTgUserId &&
+      config.targetSessionKey
     );
   }
 
@@ -192,7 +220,12 @@ function createTelegramApprovalMain(deps = {}) {
     if (current.enabled === enabled) return;
     suppressTelegramMigrationReconcile += 1;
     try {
-      await applySettingsUpdateOrThrow(settingsController, "tgApproval", { ...current, enabled }, "tgApproval");
+      await applySettingsUpdateOrThrow(
+        settingsController,
+        "tgApproval",
+        { ...current, enabled },
+        "tgApproval"
+      );
     } finally {
       suppressTelegramMigrationReconcile = Math.max(0, suppressTelegramMigrationReconcile - 1);
     }
@@ -207,7 +240,12 @@ function createTelegramApprovalMain(deps = {}) {
     if (patch && (patch.transport === "native" || patch.transport === "off")) {
       await setTelegramApprovalEnabledForMigration(false);
     }
-    await applySettingsUpdateOrThrow(settingsController, "tgMigration", { ...cur, ...patch }, "tgMigration");
+    await applySettingsUpdateOrThrow(
+      settingsController,
+      "tgMigration",
+      { ...cur, ...patch },
+      "tgMigration"
+    );
   }
 
   // Canonical paths only — no env-var override. The Settings "Save token" button,
@@ -248,12 +286,14 @@ function createTelegramApprovalMain(deps = {}) {
   function getTelegramApprovalStatus() {
     const config = getTelegramApprovalPrefs();
     const token = getTelegramApprovalTokenStatus();
-    const migrationSnapshot = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-      ? _telegramMigrationController.getSnapshot()
-      : null;
-    const nativePolling = telegramNativeRunner
-      && typeof telegramNativeRunner.isPolling === "function"
-      && telegramNativeRunner.isPolling();
+    const migrationSnapshot =
+      _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
+        ? _telegramMigrationController.getSnapshot()
+        : null;
+    const nativePolling =
+      telegramNativeRunner &&
+      typeof telegramNativeRunner.isPolling === "function" &&
+      telegramNativeRunner.isPolling();
     return buildTelegramApprovalStatus({
       config,
       token,
@@ -269,15 +309,20 @@ function createTelegramApprovalMain(deps = {}) {
 
   function getTelegramNativeRunnerStatus() {
     if (telegramNativeRunner && typeof telegramNativeRunner.getStatus === "function") {
-      try { return telegramNativeRunner.getStatus(); } catch {}
+      try {
+        return telegramNativeRunner.getStatus();
+      } catch {}
     }
     return {
-      polling: !!(telegramNativeRunner
-        && typeof telegramNativeRunner.isPolling === "function"
-        && telegramNativeRunner.isPolling()),
-      pendingApprovalCount: telegramNativeRunner && telegramNativeRunner._pendingApprovals
-        ? telegramNativeRunner._pendingApprovals.size
-        : 0,
+      polling: !!(
+        telegramNativeRunner &&
+        typeof telegramNativeRunner.isPolling === "function" &&
+        telegramNativeRunner.isPolling()
+      ),
+      pendingApprovalCount:
+        telegramNativeRunner && telegramNativeRunner._pendingApprovals
+          ? telegramNativeRunner._pendingApprovals.size
+          : 0,
       lastError: null,
     };
   }
@@ -285,9 +330,10 @@ function createTelegramApprovalMain(deps = {}) {
   function buildTelegramStatusCommandText(options = {}) {
     const config = getTelegramApprovalPrefs();
     const token = getTelegramApprovalTokenStatus();
-    const migrationSnapshot = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-      ? _telegramMigrationController.getSnapshot()
-      : null;
+    const migrationSnapshot =
+      _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
+        ? _telegramMigrationController.getSnapshot()
+        : null;
     const nativeRunnerStatus = getTelegramNativeRunnerStatus();
     const nativePolling = nativeRunnerStatus && nativeRunnerStatus.polling === true;
     const approvalStatus = buildTelegramApprovalStatus({
@@ -297,9 +343,10 @@ function createTelegramApprovalMain(deps = {}) {
       nativePolling,
     });
     const state = getState();
-    const sessionSnapshot = state && typeof state.buildSessionSnapshot === "function"
-      ? state.buildSessionSnapshot()
-      : null;
+    const sessionSnapshot =
+      state && typeof state.buildSessionSnapshot === "function"
+        ? state.buildSessionSnapshot()
+        : null;
     const diagnostic = buildTelegramStatusDiagnostic({
       config,
       token,
@@ -318,7 +365,7 @@ function createTelegramApprovalMain(deps = {}) {
     });
   }
 
-  function handleTelegramNativeCommand({ command, args } = {}) {
+  function handleTelegramNativeCommand({ command } = {}) {
     if (command !== "status") return null;
     return buildTelegramStatusCommandText({ all: true });
   }
@@ -334,7 +381,9 @@ function createTelegramApprovalMain(deps = {}) {
   function invalidateTelegramDirectSendMappings(reason, options = {}) {
     if (!telegramDirectSend || typeof telegramDirectSend.invalidateMappings !== "function") return;
     telegramDirectSend.invalidateMappings(options);
-    try { telegramApprovalLog("debug", "direct-send mappings invalidated", { reason }); } catch {}
+    try {
+      telegramApprovalLog("debug", "direct-send mappings invalidated", { reason });
+    } catch {}
   }
 
   function writeTelegramApprovalToken(token) {
@@ -367,8 +416,10 @@ function createTelegramApprovalMain(deps = {}) {
           telegramNativeRunner.resetOffset();
         }
       }
-      if (_telegramMigrationController
-        && typeof _telegramMigrationController.reconcileConfiguration === "function") {
+      if (
+        _telegramMigrationController &&
+        typeof _telegramMigrationController.reconcileConfiguration === "function"
+      ) {
         void _telegramMigrationController.reconcileConfiguration({ identityChanged });
       }
     }
@@ -381,52 +432,65 @@ function createTelegramApprovalMain(deps = {}) {
 
     // Native handle. The token remains in the canonical userData env file;
     // neither migration state nor Settings snapshots receive its value.
-    const envFileTokenStore = deps.envFileTokenStore || require("./telegram-token-store").envFileTokenStore;
-    const telegramDirectSendMod = (!deps.createClipboardFallbackDeliveryAdapter || !deps.createTelegramDirectSend)
-      ? require("./telegram-direct-send")
-      : null;
-    const createClipboardFallbackDeliveryAdapter = deps.createClipboardFallbackDeliveryAdapter
-      || telegramDirectSendMod.createClipboardFallbackDeliveryAdapter;
-    const createTelegramDirectSend = deps.createTelegramDirectSend
-      || telegramDirectSendMod.createTelegramDirectSend;
-    const createWindowsConsoleInputDeliveryAdapter = deps.createWindowsConsoleInputDeliveryAdapter
-      || require("./windows-console-input").createWindowsConsoleInputDeliveryAdapter;
-    const createCodexQueueDeliveryAdapter = deps.createCodexQueueDeliveryAdapter
-      || require("./codex-queue-delivery").createCodexQueueDeliveryAdapter;
-    const deriveCodexHomeFromTranscriptPath = deps.deriveCodexHomeFromTranscriptPath
-      || require("./codex-thread-id").deriveCodexHomeFromTranscriptPath;
-    const codexOriginatorMod = (!deps.isCodexCliOriginator || !deps.isCodexDesktopOriginator)
-      ? require("../hooks/codex-originator")
-      : null;
-    const isCodexCliOriginator = deps.isCodexCliOriginator || codexOriginatorMod.isCodexCliOriginator;
-    const isCodexDesktopOriginator = deps.isCodexDesktopOriginator || codexOriginatorMod.isCodexDesktopOriginator;
-    const createTelegramNativeRunner = deps.createTelegramNativeRunner
-      || require("./telegram-native-runner").createTelegramNativeRunner;
-    const createTelegramFetchTransport = deps.createTelegramFetchTransport
-      || require("./telegram-fetch-transport").createTelegramFetchTransport;
-    const createTelegramCompanion = deps.createTelegramCompanion
-      || require("./telegram-companion").createTelegramCompanion;
+    const envFileTokenStore =
+      deps.envFileTokenStore || require("./telegram-token-store").envFileTokenStore;
+    const telegramDirectSendMod =
+      !deps.createClipboardFallbackDeliveryAdapter || !deps.createTelegramDirectSend
+        ? require("./telegram-direct-send")
+        : null;
+    const createClipboardFallbackDeliveryAdapter =
+      deps.createClipboardFallbackDeliveryAdapter ||
+      telegramDirectSendMod.createClipboardFallbackDeliveryAdapter;
+    const createTelegramDirectSend =
+      deps.createTelegramDirectSend || telegramDirectSendMod.createTelegramDirectSend;
+    const createWindowsConsoleInputDeliveryAdapter =
+      deps.createWindowsConsoleInputDeliveryAdapter ||
+      require("./windows-console-input").createWindowsConsoleInputDeliveryAdapter;
+    const createCodexQueueDeliveryAdapter =
+      deps.createCodexQueueDeliveryAdapter ||
+      require("./codex-queue-delivery").createCodexQueueDeliveryAdapter;
+    const deriveCodexHomeFromTranscriptPath =
+      deps.deriveCodexHomeFromTranscriptPath ||
+      require("./codex-thread-id").deriveCodexHomeFromTranscriptPath;
+    const codexOriginatorMod =
+      !deps.isCodexCliOriginator || !deps.isCodexDesktopOriginator
+        ? require("../hooks/codex-originator")
+        : null;
+    const isCodexCliOriginator =
+      deps.isCodexCliOriginator || codexOriginatorMod.isCodexCliOriginator;
+    const isCodexDesktopOriginator =
+      deps.isCodexDesktopOriginator || codexOriginatorMod.isCodexDesktopOriginator;
+    const createTelegramNativeRunner =
+      deps.createTelegramNativeRunner ||
+      require("./telegram-native-runner").createTelegramNativeRunner;
+    const createTelegramFetchTransport =
+      deps.createTelegramFetchTransport ||
+      require("./telegram-fetch-transport").createTelegramFetchTransport;
+    const createTelegramCompanion =
+      deps.createTelegramCompanion || require("./telegram-companion").createTelegramCompanion;
 
     const tokenStore = envFileTokenStore({ filePath: paths.tokenEnvFilePath });
     const getTelegramDirectSendSnapshot = () => {
       const state = getState();
-      const snapshot = state && typeof state.buildSessionSnapshot === "function"
-        ? state.buildSessionSnapshot()
-        : { sessions: [] };
+      const snapshot =
+        state && typeof state.buildSessionSnapshot === "function"
+          ? state.buildSessionSnapshot()
+          : { sessions: [] };
       const snapshotSessions = Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
       const sessions = getSessions();
       return {
         ...snapshot,
         sessions: snapshotSessions.map((entry) => {
-          const runtimeEntry = entry && entry.id && sessions ? sessions.get(String(entry.id)) : null;
+          const runtimeEntry =
+            entry && entry.id && sessions ? sessions.get(String(entry.id)) : null;
           return {
             ...entry,
-            agentPid: runtimeEntry && runtimeEntry.agentPid || null,
+            agentPid: (runtimeEntry && runtimeEntry.agentPid) || null,
             // Direct Send keeps this main-process-only. It is derived from the
             // authoritative rollout path and never enters the shared UI snapshot.
             codexHome: deriveCodexHomeFromTranscriptPath(
               runtimeEntry && runtimeEntry.transcriptPath,
-              platform,
+              platform
             ),
           };
         }),
@@ -457,20 +521,24 @@ function createTelegramApprovalMain(deps = {}) {
       },
       fallbackAdapter: createClipboardFallbackDeliveryAdapter({ clipboard }),
       isEnabled: () => {
-        const snap = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-          ? _telegramMigrationController.getSnapshot()
-          : null;
-        return !!(snap && snap.state === "NATIVE_ACTIVE"
-          && telegramNativeRunner && typeof telegramNativeRunner.isPolling === "function"
-          && telegramNativeRunner.isPolling()
-          && getTelegramApprovalPrefs().r3DirectSendEnabled === true);
+        const snap =
+          _telegramMigrationController &&
+          typeof _telegramMigrationController.getSnapshot === "function"
+            ? _telegramMigrationController.getSnapshot()
+            : null;
+        return !!(
+          snap &&
+          snap.state === "NATIVE_ACTIVE" &&
+          telegramNativeRunner &&
+          typeof telegramNativeRunner.isPolling === "function" &&
+          telegramNativeRunner.isPolling() &&
+          getTelegramApprovalPrefs().r3DirectSendEnabled === true
+        );
       },
-      getRouteGeneration: () => (
-        telegramNativeRunner
-        && typeof telegramNativeRunner.getRouteGeneration === "function"
+      getRouteGeneration: () =>
+        telegramNativeRunner && typeof telegramNativeRunner.getRouteGeneration === "function"
           ? telegramNativeRunner.getRouteGeneration()
-          : null
-      ),
+          : null,
       osPlatform: platform,
       getLang: () => getRawLang(),
       log: telegramApprovalLog,
@@ -498,22 +566,31 @@ function createTelegramApprovalMain(deps = {}) {
         return (cfg && cfg.allowedTgUserId) || "";
       },
       isCommandEnabled: () => {
-        const snap = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-          ? _telegramMigrationController.getSnapshot()
-          : null;
+        const snap =
+          _telegramMigrationController &&
+          typeof _telegramMigrationController.getSnapshot === "function"
+            ? _telegramMigrationController.getSnapshot()
+            : null;
         return !!(snap && snap.state === "NATIVE_ACTIVE");
       },
       onCommand: (payload) => handleTelegramNativeCommand(payload),
       isTextMessageEnabled: () => {
-        const snap = _telegramMigrationController && typeof _telegramMigrationController.getSnapshot === "function"
-          ? _telegramMigrationController.getSnapshot()
-          : null;
-        return !!(snap && snap.state === "NATIVE_ACTIVE"
-          && telegramNativeRunner && typeof telegramNativeRunner.isPolling === "function"
-          && telegramNativeRunner.isPolling()
-          && getTelegramApprovalPrefs().r3DirectSendEnabled === true);
+        const snap =
+          _telegramMigrationController &&
+          typeof _telegramMigrationController.getSnapshot === "function"
+            ? _telegramMigrationController.getSnapshot()
+            : null;
+        return !!(
+          snap &&
+          snap.state === "NATIVE_ACTIVE" &&
+          telegramNativeRunner &&
+          typeof telegramNativeRunner.isPolling === "function" &&
+          telegramNativeRunner.isPolling() &&
+          getTelegramApprovalPrefs().r3DirectSendEnabled === true
+        );
       },
-      onTextMessage: (payload) => telegramDirectSend && telegramDirectSend.handleTextMessage(payload),
+      onTextMessage: (payload) =>
+        telegramDirectSend && telegramDirectSend.handleTextMessage(payload),
       getLang: () => getLang(),
       log: telegramApprovalLog,
       onSessionGrantRevoke: (grantId) => {
@@ -550,36 +627,36 @@ function createTelegramApprovalMain(deps = {}) {
       // while native is inactive, and internally decides whether to send a bare
       // ping or require assistant output based on tgApproval prefs.
       isEnabled: () => !!getTelegramCompanionClient(),
-      getNotificationContext: (entry) => (
-        telegramDirectSend
-        && typeof telegramDirectSend.createCompletionNotificationContext === "function"
+      getNotificationContext: (entry) =>
+        telegramDirectSend &&
+        typeof telegramDirectSend.createCompletionNotificationContext === "function"
           ? telegramDirectSend.createCompletionNotificationContext(entry)
-          : null
-      ),
-      isNotificationRouteCurrent: (context) => (
-        telegramDirectSend
-        && typeof telegramDirectSend.isCompletionNotificationRouteCurrent === "function"
+          : null,
+      isNotificationRouteCurrent: (context) =>
+        telegramDirectSend &&
+        typeof telegramDirectSend.isCompletionNotificationRouteCurrent === "function"
           ? telegramDirectSend.isCompletionNotificationRouteCurrent(context)
-          : false
-      ),
+          : false,
       onNotificationSent: ({ entry, messageId, chatId, notificationContext }) => {
-        if (telegramDirectSend && typeof telegramDirectSend.registerCompletionNotification === "function") {
+        if (
+          telegramDirectSend &&
+          typeof telegramDirectSend.registerCompletionNotification === "function"
+        ) {
           // The notification context freezes the live agent PID when completion
           // is observed. Keep this lookup only as a compatibility fallback for
           // callers that do not provide that context; registration always
           // prefers the earlier frozen identity so a reused session id cannot be
           // rebound while Telegram delivery is in flight.
           const sessions = getSessions();
-          const runtimeEntry = entry && entry.id && sessions
-            ? sessions.get(String(entry.id))
-            : null;
+          const runtimeEntry =
+            entry && entry.id && sessions ? sessions.get(String(entry.id)) : null;
           telegramDirectSend.registerCompletionNotification({
             messageId,
             chatId,
             sessionId: entry && entry.id,
             agentId: entry && entry.agentId,
             sourcePid: entry && entry.sourcePid,
-            agentPid: runtimeEntry && runtimeEntry.agentPid || (entry && entry.agentPid),
+            agentPid: (runtimeEntry && runtimeEntry.agentPid) || (entry && entry.agentPid),
             editor: entry && entry.editor,
             wtHwnd: entry && entry.wtHwnd,
             orcaPaneKey: entry && entry.orcaPaneKey,
@@ -632,20 +709,30 @@ function createTelegramApprovalMain(deps = {}) {
         settingsController.applyUpdate("telegramMigrationLastNotified", value),
       showNotification: ({ kind, onClick }) => {
         const title = t("telegramMigrationNudgeTitle");
-        const body = t(kind === "legacy"
-          ? "telegramMigrationNudgeLegacyBody"
-          : "telegramMigrationNudgeNativeBody");
+        const body = t(
+          kind === "legacy"
+            ? "telegramMigrationNudgeLegacyBody"
+            : "telegramMigrationNudgeNativeBody"
+        );
         try {
           const tray = getTray();
-          if (platform === "win32" && trayBalloonOwner && trayBalloonOwner.show(tray, {
-            iconType: "warning",
-            title,
-            content: body,
-            onClick,
-          })) {
+          if (
+            platform === "win32" &&
+            trayBalloonOwner &&
+            trayBalloonOwner.show(tray, {
+              iconType: "warning",
+              title,
+              content: body,
+              onClick,
+            })
+          ) {
             return true;
           }
-          if (NotificationCtor && typeof NotificationCtor.isSupported === "function" && NotificationCtor.isSupported()) {
+          if (
+            NotificationCtor &&
+            typeof NotificationCtor.isSupported === "function" &&
+            NotificationCtor.isSupported()
+          ) {
             const notification = new NotificationCtor({ title, body });
             notification.once("click", onClick);
             notification.show();
@@ -673,11 +760,16 @@ function createTelegramApprovalMain(deps = {}) {
   function telegramApprovalUnavailableMessage(status) {
     if (status && status.message) return status.message;
     if (status && status.reason === "disabled") return translate("telegramApprovalDisabledMessage");
-    if (status && status.reason === "missing-token") return translate("telegramApprovalMissingTokenMessage");
-    if (status && status.reason === "invalid-config") return translate("telegramApprovalIncompleteConfigMessage");
-    if (status && status.reason === "native-inactive") return translate("telegramApprovalNativeInactiveMessage");
-    if (status && status.reason === "native-testing") return translate("telegramApprovalNativeTestingMessage");
-    if (status && status.transport === "native") return translate("telegramApprovalNativeInactiveMessage");
+    if (status && status.reason === "missing-token")
+      return translate("telegramApprovalMissingTokenMessage");
+    if (status && status.reason === "invalid-config")
+      return translate("telegramApprovalIncompleteConfigMessage");
+    if (status && status.reason === "native-inactive")
+      return translate("telegramApprovalNativeInactiveMessage");
+    if (status && status.reason === "native-testing")
+      return translate("telegramApprovalNativeTestingMessage");
+    if (status && status.transport === "native")
+      return translate("telegramApprovalNativeInactiveMessage");
     return translate("telegramApprovalNativeInactiveMessage");
   }
 
@@ -688,15 +780,21 @@ function createTelegramApprovalMain(deps = {}) {
     }
     const client = getTelegramApprovalClient();
     if (!client || typeof client.requestApproval !== "function") {
-      return { status: "error", message: telegramApprovalUnavailableMessage(getTelegramApprovalStatus()) };
+      return {
+        status: "error",
+        message: telegramApprovalUnavailableMessage(getTelegramApprovalStatus()),
+      };
     }
     const controller = new AbortControllerCtor();
     const timer = setTimeoutFn(() => controller.abort(), 60 * 1000);
     try {
-      const decision = await client.requestApproval({
-        title: translate("telegramSettingsTestTitle"),
-        detail: translate("telegramSettingsTestDetail"),
-      }, { signal: controller.signal });
+      const decision = await client.requestApproval(
+        {
+          title: translate("telegramSettingsTestTitle"),
+          detail: translate("telegramSettingsTestDetail"),
+        },
+        { signal: controller.signal }
+      );
       if (decision === "allow" || decision === "deny") {
         return { status: "ok", decision };
       }
@@ -714,8 +812,9 @@ function createTelegramApprovalMain(deps = {}) {
     if (suppressTelegramMigrationReconcile > 0) return;
     const normalized = telegramApprovalSettings.normalizeTelegramApproval(value);
     const nextDirectSendEnabled = normalized.r3DirectSendEnabled === true;
-    const directSendGateChanged = telegramDirectSendGateEnabled !== null
-      && nextDirectSendEnabled !== telegramDirectSendGateEnabled;
+    const directSendGateChanged =
+      telegramDirectSendGateEnabled !== null &&
+      nextDirectSendEnabled !== telegramDirectSendGateEnabled;
     telegramDirectSendGateEnabled = nextDirectSendEnabled;
     if (directSendGateChanged) {
       invalidateTelegramDirectSendMappings("direct_send_toggle_changed", {
@@ -723,13 +822,16 @@ function createTelegramApprovalMain(deps = {}) {
       });
     }
     const nextSignature = buildTelegramApprovalIdentitySignature(value);
-    const identityChanged = telegramApprovalIdentitySignature !== ""
-      && nextSignature !== telegramApprovalIdentitySignature;
+    const identityChanged =
+      telegramApprovalIdentitySignature !== "" &&
+      nextSignature !== telegramApprovalIdentitySignature;
     telegramApprovalIdentitySignature = nextSignature;
     if (!identityChanged) return;
     invalidateTelegramDirectSendMappings("recipient_changed");
-    if (_telegramMigrationController
-      && typeof _telegramMigrationController.reconcileConfiguration === "function") {
+    if (
+      _telegramMigrationController &&
+      typeof _telegramMigrationController.reconcileConfiguration === "function"
+    ) {
       void _telegramMigrationController.reconcileConfiguration({ identityChanged: true });
     }
   }
@@ -742,12 +844,13 @@ function createTelegramApprovalMain(deps = {}) {
         ...snapshot,
         sessions: Array.isArray(snapshot && snapshot.sessions)
           ? snapshot.sessions.map((entry) => {
-            const runtimeEntry = entry && entry.id && sessions ? sessions.get(String(entry.id)) : null;
-            return {
-              ...entry,
-              agentPid: runtimeEntry && runtimeEntry.agentPid || null,
-            };
-          })
+              const runtimeEntry =
+                entry && entry.id && sessions ? sessions.get(String(entry.id)) : null;
+              return {
+                ...entry,
+                agentPid: (runtimeEntry && runtimeEntry.agentPid) || null,
+              };
+            })
           : [],
       };
       telegramCompanion.onSnapshot(telegramSnapshot);
@@ -756,15 +859,20 @@ function createTelegramApprovalMain(deps = {}) {
 
   function hasReplyableCompletionMapping(sessionId, session) {
     return !!(
-      telegramDirectSend
-      && typeof telegramDirectSend.hasReplyableCompletionMapping === "function"
-      && telegramDirectSend.hasReplyableCompletionMapping(sessionId, session)
+      telegramDirectSend &&
+      typeof telegramDirectSend.hasReplyableCompletionMapping === "function" &&
+      telegramDirectSend.hasReplyableCompletionMapping(sessionId, session)
     );
   }
 
   function handleSessionAutomationChanges(changes) {
-    if (telegramNativeRunner && typeof telegramNativeRunner.handleSessionAutomationChanges === "function") {
-      try { telegramNativeRunner.handleSessionAutomationChanges(changes); } catch {}
+    if (
+      telegramNativeRunner &&
+      typeof telegramNativeRunner.handleSessionAutomationChanges === "function"
+    ) {
+      try {
+        telegramNativeRunner.handleSessionAutomationChanges(changes);
+      } catch {}
     }
   }
 
@@ -774,8 +882,10 @@ function createTelegramApprovalMain(deps = {}) {
   }
 
   function dispose() {
-    if (_telegramMigrationController
-      && typeof _telegramMigrationController.dispose === "function") {
+    if (
+      _telegramMigrationController &&
+      typeof _telegramMigrationController.dispose === "function"
+    ) {
       return _telegramMigrationController.dispose();
     }
   }

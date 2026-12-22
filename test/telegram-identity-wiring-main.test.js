@@ -8,10 +8,7 @@ const test = require("node:test");
 
 const { createTelegramApprovalMain } = require("../src/telegram-approval-main");
 
-const MAIN_SOURCE = fs.readFileSync(
-  path.join(__dirname, "..", "src", "main.js"),
-  "utf8",
-);
+const MAIN_SOURCE = fs.readFileSync(path.join(__dirname, "..", "src", "main.js"), "utf8");
 
 function makeSettingsController(initial = {}) {
   const store = {
@@ -41,14 +38,19 @@ function makeSettingsController(initial = {}) {
 test("main.js delegates Telegram approval runtime and subscriptions to createTelegramApprovalMain", () => {
   assert.match(MAIN_SOURCE, /require\("\.\/telegram-approval-main"\)/);
   assert.match(MAIN_SOURCE, /const telegramApprovalMain = createTelegramApprovalMain\(\{/);
-  assert.match(MAIN_SOURCE, /_settingsController\.subscribeKey\("tgApproval",\s*\(value\)\s*=>\s*\{\s*telegramApprovalMain\.onSettingsChanged\(value\);/);
+  assert.match(
+    MAIN_SOURCE,
+    /_settingsController\.subscribeKey\("tgApproval",\s*\(value\)\s*=>\s*\{\s*telegramApprovalMain\.onSettingsChanged\(value\);/
+  );
 });
 
 test("Telegram identity is seeded before controller init can yield", async () => {
   const settingsController = makeSettingsController();
   const events = [];
   let resolveInit;
-  const initGate = new Promise((resolve) => { resolveInit = resolve; });
+  const initGate = new Promise((resolve) => {
+    resolveInit = resolve;
+  });
   const fakeController = {
     getSnapshot: () => ({ state: "NATIVE_ACTIVE", transport: "native" }),
     init: async () => {
@@ -83,7 +85,11 @@ test("Telegram identity is seeded before controller init can yield", async () =>
   });
 
   const initPromise = tgMain.initTelegramMigrationController();
-  assert.equal(tgMain.getMigrationController(), fakeController, "controller published before init resolves");
+  assert.equal(
+    tgMain.getMigrationController(),
+    fakeController,
+    "controller published before init resolves"
+  );
   // Simulate a Settings recipient edit arriving while controller.init() is awaiting.
   const updatedPrefs = {
     ...settingsController.store.tgApproval,
@@ -92,11 +98,11 @@ test("Telegram identity is seeded before controller init can yield", async () =>
   settingsController.store.tgApproval = updatedPrefs;
   tgMain.onSettingsChanged(updatedPrefs);
 
-  assert.deepEqual(events, [
-    "init-start",
-    ["invalidate", {}],
-    ["reconcile", { identityChanged: true }],
-  ], "first Settings edit during init must detect identity change against pre-seeded baseline");
+  assert.deepEqual(
+    events,
+    ["init-start", ["invalidate", {}], ["reconcile", { identityChanged: true }]],
+    "first Settings edit during init must detect identity change against pre-seeded baseline"
+  );
 
   resolveInit();
   await initPromise;
@@ -144,7 +150,9 @@ test("Telegram reply mappings rotate with token and recipient identity", async (
     createTelegramNativeRunner: () => ({
       syncSessionAutomationRoute: () => {},
       isPolling: () => true,
-      resetOffset: () => { resetOffsetCalls += 1; },
+      resetOffset: () => {
+        resetOffsetCalls += 1;
+      },
       getRouteGeneration: () => 1,
     }),
     createTelegramDirectSend: () => ({
@@ -183,7 +191,9 @@ test("Telegram reply mappings rotate with token and recipient identity", async (
   assert.equal(resetOffsetCalls, 0, "recipient change must not reset polling offset");
 
   // 3. Token write with new token -> invalidates mappings AND resets polling offset
-  const writeResult = tgMain.writeTelegramApprovalToken("123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890");
+  const writeResult = tgMain.writeTelegramApprovalToken(
+    "123456:ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890"
+  );
   assert.equal(writeResult.status, "ok");
   assert.equal(resetOffsetCalls, 1, "token identity change must reset polling offset");
 
@@ -191,7 +201,11 @@ test("Telegram reply mappings rotate with token and recipient identity", async (
   assert.deepEqual(companionOpts.getNotificationContext({ id: "s1" }), { sessionId: "s1" });
   assert.equal(companionOpts.isNotificationRouteCurrent({ routeCurrent: true }), true);
   assert.equal(companionOpts.isNotificationRouteCurrent({ routeCurrent: false }), false);
-  assert.equal(companionOpts.getNotifyOnComplete(), true, "r3DirectSendEnabled keeps bare completion notifications enabled");
+  assert.equal(
+    companionOpts.getNotifyOnComplete(),
+    true,
+    "r3DirectSendEnabled keeps bare completion notifications enabled"
+  );
 
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
@@ -199,7 +213,9 @@ test("Telegram reply mappings rotate with token and recipient identity", async (
 test("Telegram completion mappings capture the live agent PID outside the snapshot contract", async () => {
   const registered = [];
   let companionOpts = null;
-  const sessions = new Map([["s1", { agentPid: 4242, transcriptPath: "/home/u/.codex/sessions/2026/01/01/rollout.jsonl" }]]);
+  const sessions = new Map([
+    ["s1", { agentPid: 4242, transcriptPath: "/home/u/.codex/sessions/2026/01/01/rollout.jsonl" }],
+  ]);
   const tgMain = createTelegramApprovalMain({
     settingsController: makeSettingsController(),
     getUserDataDir: () => os.tmpdir(),
@@ -242,12 +258,20 @@ test("Telegram Codex delivery binds known CLI sessions to their store and derive
   const windowsAdapter = { name: "windows-console" };
   const codexQueueAdapter = { name: "codex-queue" };
   const sessions = new Map([
-    ["s1", { agentPid: 5150, transcriptPath: "/custom/codex-home/sessions/2026/01/01/rollout-abc.jsonl" }],
+    [
+      "s1",
+      {
+        agentPid: 5150,
+        transcriptPath: "/custom/codex-home/sessions/2026/01/01/rollout-abc.jsonl",
+      },
+    ],
   ]);
   const tgMain = createTelegramApprovalMain({
     settingsController: makeSettingsController(),
     getUserDataDir: () => os.tmpdir(),
-    getState: () => ({ buildSessionSnapshot: () => ({ sessions: [{ id: "s1", agentId: "codex" }] }) }),
+    getState: () => ({
+      buildSessionSnapshot: () => ({ sessions: [{ id: "s1", agentId: "codex" }] }),
+    }),
     getSessions: () => sessions,
     createWindowsConsoleInputDeliveryAdapter: () => windowsAdapter,
     createCodexQueueDeliveryAdapter: () => codexQueueAdapter,
@@ -280,23 +304,31 @@ test("Telegram Codex delivery binds known CLI sessions to their store and derive
   // Adapter selection rules
   assert.strictEqual(
     directSendOpts.getDeliveryAdapter({ entry: { agentId: "claude-code" } }),
-    windowsAdapter,
+    windowsAdapter
   );
   assert.strictEqual(
-    directSendOpts.getDeliveryAdapter({ entry: { agentId: "codex", codexOriginator: "Codex Desktop" } }),
+    directSendOpts.getDeliveryAdapter({
+      entry: { agentId: "codex", codexOriginator: "Codex Desktop" },
+    }),
+    codexQueueAdapter
+  );
+  assert.strictEqual(
+    directSendOpts.getDeliveryAdapter({
+      entry: { agentId: "codex", codexOriginator: "codex_cli_rs", codexHome: "/custom/codex-home" },
+    }),
+    codexQueueAdapter
+  );
+  assert.strictEqual(
+    directSendOpts.getDeliveryAdapter({
+      entry: { agentId: "codex", codexOriginator: "codex_cli_rs", codexHome: "" },
+    }),
+    windowsAdapter
+  );
+  assert.strictEqual(
+    directSendOpts.getDeliveryAdapter({
+      entry: { agentId: "codex", codexOriginator: "unknown_host" },
+    }),
     codexQueueAdapter,
-  );
-  assert.strictEqual(
-    directSendOpts.getDeliveryAdapter({ entry: { agentId: "codex", codexOriginator: "codex_cli_rs", codexHome: "/custom/codex-home" } }),
-    codexQueueAdapter,
-  );
-  assert.strictEqual(
-    directSendOpts.getDeliveryAdapter({ entry: { agentId: "codex", codexOriginator: "codex_cli_rs", codexHome: "" } }),
-    windowsAdapter,
-  );
-  assert.strictEqual(
-    directSendOpts.getDeliveryAdapter({ entry: { agentId: "codex", codexOriginator: "unknown_host" } }),
-    codexQueueAdapter,
-    "unknown Codex originators must use the queue guard and fall back instead of reaching Console",
+    "unknown Codex originators must use the queue guard and fall back instead of reaching Console"
   );
 });

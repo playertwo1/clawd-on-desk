@@ -12,7 +12,11 @@ const MAIN_JS = path.join(__dirname, "..", "src", "main.js");
 
 test("Telegram /status command uses the full diagnostic view by default", () => {
   const mainSource = fs.readFileSync(MAIN_JS, "utf8");
-  assert.match(mainSource, /createTelegramApprovalMain/, "main.js should wire createTelegramApprovalMain");
+  assert.match(
+    mainSource,
+    /createTelegramApprovalMain/,
+    "main.js should wire createTelegramApprovalMain"
+  );
 
   const diagnosticCalls = [];
   const formatCalls = [];
@@ -38,7 +42,15 @@ test("Telegram /status command uses the full diagnostic view by default", () => 
   assert.equal(tgMain.handleTelegramNativeCommand({ command: "help", args: "" }), null);
   assert.equal(tgMain.handleTelegramNativeCommand({ command: "status", args: "" }), "STATUS_ALL");
   assert.equal(diagnosticCalls.length, 1);
-  assert.equal(diagnosticCalls[0].all, true, "/status should request full diagnostic view by default");
+  assert.equal(
+    diagnosticCalls[0].all,
+    true,
+    "/status should request full diagnostic view by default"
+  );
   assert.equal(formatCalls.length, 1);
-  assert.equal(formatCalls[0].opts.all, true, "/status should format full diagnostic view by default");
+  assert.equal(
+    formatCalls[0].opts.all,
+    true,
+    "/status should format full diagnostic view by default"
+  );
 });

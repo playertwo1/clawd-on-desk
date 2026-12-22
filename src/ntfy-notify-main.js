@@ -8,13 +8,13 @@ function createNtfyNotifyMain(deps = {}) {
   const settingsController = deps.settingsController;
   const getUserDataDir = deps.getUserDataDir;
   const safeStorage = deps.safeStorage;
-  const getLang = typeof deps.getLang === "function"
-    ? deps.getLang
-    : () => (settingsController && settingsController.get("lang")) || "en";
+  const getLang =
+    typeof deps.getLang === "function"
+      ? deps.getLang
+      : () => (settingsController && settingsController.get("lang")) || "en";
   const permLog = typeof deps.permLog === "function" ? deps.permLog : () => {};
-  const broadcastSettingsWindow = typeof deps.broadcastSettingsWindow === "function"
-    ? deps.broadcastSettingsWindow
-    : () => {};
+  const broadcastSettingsWindow =
+    typeof deps.broadcastSettingsWindow === "function" ? deps.broadcastSettingsWindow : () => {};
   const fs = deps.fs || defaultFs;
   const ntfyNotifySettings = deps.ntfyNotifySettings || defaultNtfyNotifySettings;
   const createNtfyNotifyClient = deps.createNtfyNotifyClient || defaultCreateNtfyNotifyClient;
@@ -68,7 +68,7 @@ function createNtfyNotifyMain(deps = {}) {
     return {
       enabled: config.enabled === true,
       ready: ready.ready === true,
-      reason: ready.ready ? "ready" : (ready.reason || ""),
+      reason: ready.ready ? "ready" : ready.reason || "",
       message: ready.message || "",
       serverUrl: config.serverUrl,
       topic: config.topic,
@@ -117,7 +117,11 @@ function createNtfyNotifyMain(deps = {}) {
     try {
       return await client.sendTest();
     } catch (err) {
-      return { status: "error", code: "threw", message: err && err.message ? err.message : String(err) };
+      return {
+        status: "error",
+        code: "threw",
+        message: err && err.message ? err.message : String(err),
+      };
     }
   }
 

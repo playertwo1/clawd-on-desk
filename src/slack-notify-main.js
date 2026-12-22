@@ -2,7 +2,9 @@
 
 const defaultFs = require("fs");
 const defaultPath = require("path");
-const { createSlackNotifyClient: defaultCreateSlackNotifyClient } = require("./slack-notify-client");
+const {
+  createSlackNotifyClient: defaultCreateSlackNotifyClient,
+} = require("./slack-notify-client");
 const defaultSlackNotifySettings = require("./slack-notify-settings");
 
 // --- Slack notifications (one-way) -----------------------------------------
@@ -12,13 +14,13 @@ const defaultSlackNotifySettings = require("./slack-notify-settings");
 function createSlackNotifyMain(deps = {}) {
   const settingsController = deps.settingsController;
   const getUserDataDir = deps.getUserDataDir;
-  const getLang = typeof deps.getLang === "function"
-    ? deps.getLang
-    : () => (settingsController && settingsController.get("lang")) || "en";
+  const getLang =
+    typeof deps.getLang === "function"
+      ? deps.getLang
+      : () => (settingsController && settingsController.get("lang")) || "en";
   const permLog = typeof deps.permLog === "function" ? deps.permLog : () => {};
-  const broadcastSettingsWindow = typeof deps.broadcastSettingsWindow === "function"
-    ? deps.broadcastSettingsWindow
-    : () => {};
+  const broadcastSettingsWindow =
+    typeof deps.broadcastSettingsWindow === "function" ? deps.broadcastSettingsWindow : () => {};
   const fs = deps.fs || defaultFs;
   const path = deps.path || defaultPath;
   const platform = deps.platform !== undefined ? deps.platform : process.platform;
@@ -91,7 +93,7 @@ function createSlackNotifyMain(deps = {}) {
       // readiness rather than the master switch. `ready` is the live state.
       configured: !!state.transport,
       ready: ready.ready === true,
-      reason: ready.ready ? "ready" : (ready.reason || ""),
+      reason: ready.ready ? "ready" : ready.reason || "",
       message: ready.message || "",
       // From describeTransport, not readiness: readiness reports no transport
       // whenever sending is switched off, which would contradict
@@ -150,7 +152,11 @@ function createSlackNotifyMain(deps = {}) {
     try {
       return await client.sendTest();
     } catch (err) {
-      return { status: "error", code: "threw", message: err && err.message ? err.message : String(err) };
+      return {
+        status: "error",
+        code: "threw",
+        message: err && err.message ? err.message : String(err),
+      };
     }
   }
 

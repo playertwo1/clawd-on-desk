@@ -8,37 +8,44 @@ const {
   lookupOpenIdByEmail: defaultLookupOpenIdByEmail,
 } = require("./feishu-approval-client");
 const defaultFeishuApprovalSettings = require("./feishu-approval-settings");
-const { createFeishuApprovalMigrationNudge: defaultCreateFeishuApprovalMigrationNudge } = require("./feishu-approval-migration-nudge");
-const { saveFeishuApproverByEmail: defaultSaveFeishuApproverByEmail } = require("./settings-actions");
+const {
+  createFeishuApprovalMigrationNudge: defaultCreateFeishuApprovalMigrationNudge,
+} = require("./feishu-approval-migration-nudge");
+const {
+  saveFeishuApproverByEmail: defaultSaveFeishuApproverByEmail,
+} = require("./settings-actions");
 const { settleDrainWithin: defaultSettleDrainWithin } = require("./channel-runtime-helpers");
 
 function createFeishuApprovalMain(deps = {}) {
   const settingsController = deps.settingsController;
   const getUserDataDir = deps.getUserDataDir;
-  const getLang = typeof deps.getLang === "function"
-    ? deps.getLang
-    : () => (settingsController && settingsController.get("lang")) || "en";
+  const getLang =
+    typeof deps.getLang === "function"
+      ? deps.getLang
+      : () => (settingsController && settingsController.get("lang")) || "en";
   const translate = typeof deps.translate === "function" ? deps.translate : (key) => key;
   const permLog = typeof deps.permLog === "function" ? deps.permLog : () => {};
   const onLog = typeof deps.onLog === "function" ? deps.onLog : null;
-  const broadcastSettingsWindow = typeof deps.broadcastSettingsWindow === "function"
-    ? deps.broadcastSettingsWindow
-    : () => {};
-  const getSessionAutomationCoordinator = typeof deps.getSessionAutomationCoordinator === "function"
-    ? deps.getSessionAutomationCoordinator
-    : () => deps.sessionAutomationCoordinator || null;
-  const isQuitting = typeof deps.isQuitting === "function"
-    ? deps.isQuitting
-    : () => !!deps.isQuitting;
-  const getSettingsIpcRuntime = typeof deps.getSettingsIpcRuntime === "function"
-    ? deps.getSettingsIpcRuntime
-    : () => deps.settingsIpcRuntime || null;
-  const getRemoteSshRuntime = typeof deps.getRemoteSshRuntime === "function"
-    ? deps.getRemoteSshRuntime
-    : () => deps.remoteSshRuntime || null;
-  const settleDrainWithin = typeof deps.settleDrainWithin === "function"
-    ? deps.settleDrainWithin
-    : defaultSettleDrainWithin;
+  const broadcastSettingsWindow =
+    typeof deps.broadcastSettingsWindow === "function" ? deps.broadcastSettingsWindow : () => {};
+  const getSessionAutomationCoordinator =
+    typeof deps.getSessionAutomationCoordinator === "function"
+      ? deps.getSessionAutomationCoordinator
+      : () => deps.sessionAutomationCoordinator || null;
+  const isQuitting =
+    typeof deps.isQuitting === "function" ? deps.isQuitting : () => !!deps.isQuitting;
+  const getSettingsIpcRuntime =
+    typeof deps.getSettingsIpcRuntime === "function"
+      ? deps.getSettingsIpcRuntime
+      : () => deps.settingsIpcRuntime || null;
+  const getRemoteSshRuntime =
+    typeof deps.getRemoteSshRuntime === "function"
+      ? deps.getRemoteSshRuntime
+      : () => deps.remoteSshRuntime || null;
+  const settleDrainWithin =
+    typeof deps.settleDrainWithin === "function"
+      ? deps.settleDrainWithin
+      : defaultSettleDrainWithin;
   const setTimeoutFn = typeof deps.setTimeout === "function" ? deps.setTimeout : setTimeout;
   const clearTimeoutFn = typeof deps.clearTimeout === "function" ? deps.clearTimeout : clearTimeout;
   const AbortControllerCtor = deps.AbortController || AbortController;
@@ -49,9 +56,10 @@ function createFeishuApprovalMain(deps = {}) {
   const classifyFeishuSdkError = deps.classifyFeishuSdkError || defaultClassifyFeishuSdkError;
   const lookupOpenIdByEmail = deps.lookupOpenIdByEmail || defaultLookupOpenIdByEmail;
   const feishuApprovalSettings = deps.feishuApprovalSettings || defaultFeishuApprovalSettings;
-  const saveFeishuApproverByEmail = deps.saveFeishuApproverByEmail || defaultSaveFeishuApproverByEmail;
-  const createFeishuApprovalMigrationNudge = deps.createFeishuApprovalMigrationNudge
-    || defaultCreateFeishuApprovalMigrationNudge;
+  const saveFeishuApproverByEmail =
+    deps.saveFeishuApproverByEmail || defaultSaveFeishuApproverByEmail;
+  const createFeishuApprovalMigrationNudge =
+    deps.createFeishuApprovalMigrationNudge || defaultCreateFeishuApprovalMigrationNudge;
   const getTray = typeof deps.getTray === "function" ? deps.getTray : () => null;
   const trayBalloonOwner = deps.trayBalloonOwner || null;
   const NotificationCtor = deps.Notification || null;
@@ -70,13 +78,17 @@ function createFeishuApprovalMain(deps = {}) {
   let feishuApprovalMigrationNudge = deps.feishuApprovalMigrationNudge || null;
 
   function getFeishuApprovalClient() {
-    return feishuApprovalClient && typeof feishuApprovalClient.isConnected === "function" && feishuApprovalClient.isConnected()
+    return feishuApprovalClient &&
+      typeof feishuApprovalClient.isConnected === "function" &&
+      feishuApprovalClient.isConnected()
       ? feishuApprovalClient
       : null;
   }
 
   function getConfiguredFeishuApprovalClient() {
-    return feishuApprovalClient && typeof feishuApprovalClient.isEnabled === "function" && feishuApprovalClient.isEnabled()
+    return feishuApprovalClient &&
+      typeof feishuApprovalClient.isEnabled === "function" &&
+      feishuApprovalClient.isEnabled()
       ? feishuApprovalClient
       : null;
   }
@@ -90,7 +102,17 @@ function createFeishuApprovalMain(deps = {}) {
     const parts = [`feishu approval ${level}: ${message}`];
     if (meta && meta.text) parts.push(String(meta.text).trim());
     if (meta && meta.error) parts.push(String(meta.error).trim());
-    for (const key of ["requestId", "messageId", "decision", "matched", "code", "stage", "httpStatus", "businessCode", "networkCode"]) {
+    for (const key of [
+      "requestId",
+      "messageId",
+      "decision",
+      "matched",
+      "code",
+      "stage",
+      "httpStatus",
+      "businessCode",
+      "networkCode",
+    ]) {
       const value = meta && meta[key];
       if (value !== undefined && value !== null && value !== "") {
         parts.push(`${key}=${String(value).trim()}`);
@@ -98,7 +120,10 @@ function createFeishuApprovalMain(deps = {}) {
     }
     const config = getFeishuApprovalPrefs();
     const secrets = getFeishuApprovalSecrets();
-    const redactionSecrets = feishuApprovalSettings.redactionSecretsForFeishuApproval(config, secrets);
+    const redactionSecrets = feishuApprovalSettings.redactionSecretsForFeishuApproval(
+      config,
+      secrets
+    );
     for (const secret of redactionSecrets) {
       if (!secret) continue;
       for (let i = 0; i < parts.length; i += 1) {
@@ -145,7 +170,7 @@ function createFeishuApprovalMain(deps = {}) {
   function buildFeishuApprovalBindingSignatureFields(
     config,
     secrets,
-    revision = feishuApprovalSecretsRevision,
+    revision = feishuApprovalSecretsRevision
   ) {
     return {
       enabled: config.enabled === true,
@@ -169,16 +194,20 @@ function createFeishuApprovalMain(deps = {}) {
     });
   }
 
-  function buildFeishuSessionAutomationRouteSignature(config, secrets, revision = feishuApprovalSecretsRevision) {
+  function buildFeishuSessionAutomationRouteSignature(
+    config,
+    secrets,
+    revision = feishuApprovalSecretsRevision
+  ) {
     return JSON.stringify(buildFeishuApprovalBindingSignatureFields(config, secrets, revision));
   }
 
   function prepareFeishuSessionAutomationRouteChange(nextRouteSignature) {
     const client = feishuApprovalClient;
     if (
-      !client
-      || !feishuSessionAutomationRouteSignature
-      || nextRouteSignature === feishuSessionAutomationRouteSignature
+      !client ||
+      !feishuSessionAutomationRouteSignature ||
+      nextRouteSignature === feishuSessionAutomationRouteSignature
     ) {
       return false;
     }
@@ -202,7 +231,7 @@ function createFeishuApprovalMain(deps = {}) {
       {
         requireEnabled: false,
         requireApprover: false,
-      },
+      }
     );
     const setupEvaluation = feishuApprovalSettings.evaluateFeishuApprovalConfiguration(
       config,
@@ -210,11 +239,12 @@ function createFeishuApprovalMain(deps = {}) {
       {
         requireEnabled: false,
         requireApprover: true,
-      },
+      }
     );
-    const clientStatus = feishuApprovalClient && typeof feishuApprovalClient.getStatus === "function"
-      ? feishuApprovalClient.getStatus()
-      : { status: "stopped" };
+    const clientStatus =
+      feishuApprovalClient && typeof feishuApprovalClient.getStatus === "function"
+        ? feishuApprovalClient.getStatus()
+        : { status: "stopped" };
     return {
       ...clientStatus,
       enabled: config.enabled === true,
@@ -225,7 +255,9 @@ function createFeishuApprovalMain(deps = {}) {
       reason: ready.reason || "",
       message: clientStatus.message || ready.message || "",
       credentialReady: credentialEvaluation.ok === true,
-      credentialReason: credentialEvaluation.ok ? "" : credentialEvaluation.code || "invalid-config",
+      credentialReason: credentialEvaluation.ok
+        ? ""
+        : credentialEvaluation.code || "invalid-config",
       configurationReady: setupEvaluation.ok === true,
       setupReason: setupEvaluation.ok ? "" : setupEvaluation.code || "invalid-config",
       connectionTimeoutSeconds: config.connectionTimeoutSeconds,
@@ -234,7 +266,12 @@ function createFeishuApprovalMain(deps = {}) {
       //   secretsConfigured — are the two REQUIRED ones both present?
       // Conflating them lets a half-written env file (App ID but no App Secret,
       // or just a Verification Token) render as a complete setup.
-      secretsStored: !!(secrets.appId || secrets.appSecret || secrets.verificationToken || secrets.encryptKey),
+      secretsStored: !!(
+        secrets.appId ||
+        secrets.appSecret ||
+        secrets.verificationToken ||
+        secrets.encryptKey
+      ),
       secretsConfigured: !!(secrets.appId && secrets.appSecret),
     };
   }
@@ -272,13 +309,9 @@ function createFeishuApprovalMain(deps = {}) {
   }
 
   async function startFeishuApprovalClient(persisted = null) {
-    const config = persisted && persisted.config
-      ? persisted.config
-      : getFeishuApprovalPrefs();
+    const config = persisted && persisted.config ? persisted.config : getFeishuApprovalPrefs();
     const paths = getFeishuApprovalPaths();
-    const secrets = persisted && persisted.secrets
-      ? persisted.secrets
-      : getFeishuApprovalSecrets();
+    const secrets = persisted && persisted.secrets ? persisted.secrets : getFeishuApprovalSecrets();
     const ready = feishuApprovalSettings.readiness(config, secrets);
     if (!ready.ready) {
       if (feishuApprovalClient) stopFeishuApprovalClient();
@@ -300,10 +333,10 @@ function createFeishuApprovalMain(deps = {}) {
         return false;
       }
     }
-    const handoffCardWork = feishuApprovalClient
-      && feishuSessionAutomationRouteSignature === routeSignature
-      ? feishuApprovalClient.sessionAutomationCardWork
-      : null;
+    const handoffCardWork =
+      feishuApprovalClient && feishuSessionAutomationRouteSignature === routeSignature
+        ? feishuApprovalClient.sessionAutomationCardWork
+        : null;
     prepareFeishuSessionAutomationRouteChange(routeSignature);
     stopFeishuApprovalClient({ routeChanging: false, preserveRouteSignature: !!handoffCardWork });
     feishuApprovalClient = new FeishuApprovalClient({
@@ -379,15 +412,15 @@ function createFeishuApprovalMain(deps = {}) {
     const remoteSshRuntime = getRemoteSshRuntime();
     if (remoteSshRuntime && typeof remoteSshRuntime.shutdown === "function") {
       drains.push(
-        Promise.resolve(remoteSshRuntime.shutdown({ timeoutMs: 5000 }))
-          .catch((err) => logError("remote-ssh shutdown drain failed:", err && err.message))
+        Promise.resolve(remoteSshRuntime.shutdown({ timeoutMs: 5000 })).catch((err) =>
+          logError("remote-ssh shutdown drain failed:", err && err.message)
+        )
       );
     }
     stopFeishuApprovalClient();
-    drains.push(...Array.from(
-      feishuApprovalCloseDrains,
-      (drain) => settleDrainWithin(drain, 5000),
-    ));
+    drains.push(
+      ...Array.from(feishuApprovalCloseDrains, (drain) => settleDrainWithin(drain, 5000))
+    );
     return Promise.allSettled(drains);
   }
 
@@ -396,12 +429,8 @@ function createFeishuApprovalMain(deps = {}) {
       stopFeishuApprovalClient();
       return false;
     }
-    const config = persisted && persisted.config
-      ? persisted.config
-      : getFeishuApprovalPrefs();
-    const secrets = persisted && persisted.secrets
-      ? persisted.secrets
-      : getFeishuApprovalSecrets();
+    const config = persisted && persisted.config ? persisted.config : getFeishuApprovalPrefs();
+    const secrets = persisted && persisted.secrets ? persisted.secrets : getFeishuApprovalSecrets();
     const ready = feishuApprovalSettings.readiness(config, secrets);
     if (!ready.ready) {
       stopFeishuApprovalClient();
@@ -425,7 +454,8 @@ function createFeishuApprovalMain(deps = {}) {
   function feishuApprovalUnavailableMessage(status) {
     if (status && status.message) return status.message;
     if (status && status.reason === "disabled") return "Remote approval is disabled";
-    if (status && status.reason === "missing-secret") return "App ID and App Secret are not configured";
+    if (status && status.reason === "missing-secret")
+      return "App ID and App Secret are not configured";
     if (status && status.reason === "invalid-config") return "Remote approval config is incomplete";
     return "Remote approval client is not running";
   }
@@ -441,15 +471,16 @@ function createFeishuApprovalMain(deps = {}) {
   }
 
   async function sendFeishuApprovalTest(persisted = null) {
-    const persistedReady = persisted && persisted.config && persisted.secrets
-      ? feishuApprovalSettings.readiness(persisted.config, persisted.secrets)
-      : null;
+    const persistedReady =
+      persisted && persisted.config && persisted.secrets
+        ? feishuApprovalSettings.readiness(persisted.config, persisted.secrets)
+        : null;
     const beforeStatus = persistedReady
       ? {
-        configured: persistedReady.ready === true,
-        reason: persistedReady.reason || "",
-        message: persistedReady.message || "",
-      }
+          configured: persistedReady.ready === true,
+          reason: persistedReady.reason || "",
+          message: persistedReady.message || "",
+        }
       : getFeishuApprovalStatus();
     if (beforeStatus.configured !== true) {
       return feishuApprovalUnavailableResult(beforeStatus);
@@ -457,17 +488,19 @@ function createFeishuApprovalMain(deps = {}) {
     await queueFeishuApprovalSync("test", persisted);
     const client = getConfiguredFeishuApprovalClient();
     if (!client || typeof client.requestApproval !== "function") {
-      return feishuApprovalUnavailableResult(persistedReady ? beforeStatus : getFeishuApprovalStatus());
+      return feishuApprovalUnavailableResult(
+        persistedReady ? beforeStatus : getFeishuApprovalStatus()
+      );
     }
     if (typeof client.waitUntilConnected === "function") {
-      const config = persisted && persisted.config
-        ? persisted.config
-        : getFeishuApprovalPrefs();
+      const config = persisted && persisted.config ? persisted.config : getFeishuApprovalPrefs();
       const timeoutMs = Math.max(1, Number(config.connectionTimeoutSeconds) || 15) * 1000;
       const connected = await client.waitUntilConnected(timeoutMs);
       if (!connected) {
         return {
-          ...feishuApprovalUnavailableResult(persistedReady ? beforeStatus : getFeishuApprovalStatus()),
+          ...feishuApprovalUnavailableResult(
+            persistedReady ? beforeStatus : getFeishuApprovalStatus()
+          ),
           code: "not-connected",
         };
       }
@@ -478,18 +511,25 @@ function createFeishuApprovalMain(deps = {}) {
       // Title/detail go through the same dictionary the client uses for the
       // buttons, so the test card can no longer mix an English heading with
       // Chinese buttons.
-      const decision = await client.requestApproval({
-        title: translate("feishuCardTestTitle"),
-        detail: translate("feishuCardTestDetail"),
-      }, {
-        signal: controller.signal,
-        rejectOnSendError: true,
-        abortOutcome: { decision: "no-decision" },
-      });
+      const decision = await client.requestApproval(
+        {
+          title: translate("feishuCardTestTitle"),
+          detail: translate("feishuCardTestDetail"),
+        },
+        {
+          signal: controller.signal,
+          rejectOnSendError: true,
+          abortOutcome: { decision: "no-decision" },
+        }
+      );
       if (decision === "allow" || decision === "deny") {
         return { status: "ok", decision };
       }
-      return { status: "error", code: "no-button-response", message: "Test card did not receive a button response" };
+      return {
+        status: "error",
+        code: "no-button-response",
+        message: "Test card did not receive a button response",
+      };
     } catch (err) {
       feishuApprovalLog("warn", "test card send failed", classifyFeishuSdkError(err, "send-card"));
       return { status: "error", code: "card-send-failed" };
@@ -510,15 +550,23 @@ function createFeishuApprovalMain(deps = {}) {
         const body = translate("feishuApprovalMigrationNudgeBody");
         try {
           const tray = getTray();
-          if (platform === "win32" && trayBalloonOwner && trayBalloonOwner.show(tray, {
-            iconType: "warning",
-            title,
-            content: body,
-            onClick,
-          })) {
+          if (
+            platform === "win32" &&
+            trayBalloonOwner &&
+            trayBalloonOwner.show(tray, {
+              iconType: "warning",
+              title,
+              content: body,
+              onClick,
+            })
+          ) {
             return true;
           }
-          if (NotificationCtor && typeof NotificationCtor.isSupported === "function" && NotificationCtor.isSupported()) {
+          if (
+            NotificationCtor &&
+            typeof NotificationCtor.isSupported === "function" &&
+            NotificationCtor.isSupported()
+          ) {
             const notification = new NotificationCtor({ title, body });
             notification.once("click", onClick);
             notification.show();
@@ -541,10 +589,12 @@ function createFeishuApprovalMain(deps = {}) {
   }
 
   function onSettingsChanged() {
-    prepareFeishuSessionAutomationRouteChange(buildFeishuSessionAutomationRouteSignature(
-      getFeishuApprovalPrefs(),
-      getFeishuApprovalSecrets()
-    ));
+    prepareFeishuSessionAutomationRouteChange(
+      buildFeishuSessionAutomationRouteSignature(
+        getFeishuApprovalPrefs(),
+        getFeishuApprovalSecrets()
+      )
+    );
     queueFeishuApprovalSync("settings");
     if (feishuApprovalMigrationNudge) {
       void feishuApprovalMigrationNudge.sync({ allowNotify: false });
@@ -552,25 +602,32 @@ function createFeishuApprovalMain(deps = {}) {
   }
 
   function handleSessionAutomationChanges(changes) {
-    if (feishuApprovalClient && typeof feishuApprovalClient.handleSessionAutomationChanges === "function") {
-      try { feishuApprovalClient.handleSessionAutomationChanges(changes); } catch {}
+    if (
+      feishuApprovalClient &&
+      typeof feishuApprovalClient.handleSessionAutomationChanges === "function"
+    ) {
+      try {
+        feishuApprovalClient.handleSessionAutomationChanges(changes);
+      } catch {}
     }
   }
 
   function saveApproverByEmail({ email, signal }) {
-    return saveFeishuApproverByEmail({ email, signal }, {
-      getFeishuApprovalPrefs,
-      getFeishuApprovalSecrets,
-      getFeishuApprovalSecretsRevision: () => feishuApprovalSecretsRevision,
-      lookupFeishuApproverByEmail: (params) => lookupOpenIdByEmail({
-        ...params,
-        log: feishuApprovalLog,
-      }),
-      commitResolvedApprover: (payload) => settingsController.applyCommand(
-        "feishuApproval.commitResolvedApprover",
-        payload,
-      ),
-    });
+    return saveFeishuApproverByEmail(
+      { email, signal },
+      {
+        getFeishuApprovalPrefs,
+        getFeishuApprovalSecrets,
+        getFeishuApprovalSecretsRevision: () => feishuApprovalSecretsRevision,
+        lookupFeishuApproverByEmail: (params) =>
+          lookupOpenIdByEmail({
+            ...params,
+            log: feishuApprovalLog,
+          }),
+        commitResolvedApprover: (payload) =>
+          settingsController.applyCommand("feishuApproval.commitResolvedApprover", payload),
+      }
+    );
   }
 
   return {

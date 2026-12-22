@@ -79,7 +79,10 @@ describe("createSlackNotifyMain", () => {
   it("main.js wires createSlackNotifyMain and primes it during startup recovery", () => {
     assert.match(MAIN_SOURCE, /require\("\.\/slack-notify-main"\)/);
     assert.match(MAIN_SOURCE, /const slackNotifyMain = createSlackNotifyMain\(\{/);
-    assert.match(MAIN_SOURCE, /slackNotifyMain\.getSlackNotifyClient\(\)\.prime\(recoveredSnapshot\)/);
+    assert.match(
+      MAIN_SOURCE,
+      /slackNotifyMain\.getSlackNotifyClient\(\)\.prime\(recoveredSnapshot\)/
+    );
   });
 });
 
@@ -121,7 +124,10 @@ describe("createNtfyNotifyMain", () => {
           ...require("../src/ntfy-notify-settings"),
           createNtfyTokenStore: () => ({
             readToken: () => storedToken,
-            readMaskedToken: () => ({ configured: Boolean(storedToken), masked: storedToken ? "tk_****" : "" }),
+            readMaskedToken: () => ({
+              configured: Boolean(storedToken),
+              masked: storedToken ? "tk_****" : "",
+            }),
             writeToken: (tok) => {
               storedToken = tok;
               return { status: "ok" };
@@ -148,9 +154,15 @@ describe("createNtfyNotifyMain", () => {
       assert.equal(broadcasts[0].payload.status.ready, true);
       assert.equal(broadcasts[0].payload.status.tokenConfigured, true);
 
-      ntfyMain.ntfyNotifyLog("warn", "publish failed", { status: 401, error: "bad token tk_supersecretntfytoken" });
+      ntfyMain.ntfyNotifyLog("warn", "publish failed", {
+        status: 401,
+        error: "bad token tk_supersecretntfytoken",
+      });
       assert.equal(logs.length, 1);
-      assert.ok(!logs[0].includes("tk_supersecretntfytoken"), "ntfy token must be redacted from logs");
+      assert.ok(
+        !logs[0].includes("tk_supersecretntfytoken"),
+        "ntfy token must be redacted from logs"
+      );
       assert.ok(logs[0].includes("<redacted>"));
 
       const clientA = ntfyMain.getNtfyNotifyClient();
@@ -168,6 +180,9 @@ describe("createNtfyNotifyMain", () => {
   it("main.js wires createNtfyNotifyMain and primes it during startup recovery", () => {
     assert.match(MAIN_SOURCE, /require\("\.\/ntfy-notify-main"\)/);
     assert.match(MAIN_SOURCE, /const ntfyNotifyMain = createNtfyNotifyMain\(\{/);
-    assert.match(MAIN_SOURCE, /ntfyNotifyMain\.getNtfyNotifyClient\(\)\.prime\(recoveredSnapshot\)/);
+    assert.match(
+      MAIN_SOURCE,
+      /ntfyNotifyMain\.getNtfyNotifyClient\(\)\.prime\(recoveredSnapshot\)/
+    );
   });
 });
