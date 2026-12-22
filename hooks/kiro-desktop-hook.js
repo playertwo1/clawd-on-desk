@@ -1,7 +1,13 @@
 #!/usr/bin/env node
 // Kiro IDE forwards hook stdout to the model. Every exit must stay silent.
 const { postStateToRunningServer, readWindowsProcessChainHookContext } = require("./server-config");
-const { createPidResolver, readStdinJson, getPlatformConfig, applyOrcaPaneKey, processAlive } = require("./shared-process");
+const {
+  createPidResolver,
+  readStdinJson,
+  getPlatformConfig,
+  applyOrcaPaneKey,
+  processAlive,
+} = require("./shared-process");
 const { extractPromptTitle } = require("./session-title");
 
 // Keep this standalone hook's map local. Hook deployment dependencies are
@@ -63,46 +69,53 @@ function main(deps = {}) {
     clearTimeout(timer);
     process.exit(0);
   };
-  Promise.resolve().then(() => readStdin()).then(payload => {
-    const event = payload?.hook_event_name;
-    const sessionId = typeof payload?.session_id === "string" ? payload.session_id.trim() : "";
-    if (!Object.hasOwn(HOOK_MAP, event) || !sessionId) return finish();
-    const cwd = typeof payload.cwd === "string" ? payload.cwd : "";
-    if (process.platform === "win32") {
-      runtimeContext = readWindowsProcessChainHookContext("kiro-desktop");
-    }
-    const runtimeObservation = runtimeContext.observation;
-    const serverProcessChainEnabled = !!(
-      process.platform === "win32"
-      && runtimeObservation
-      && runtimeObservation.agentMode !== "legacy"
-      && processAlive(runtimeObservation.ownerPid)
-    );
-    const authoritativeProcessChain = serverProcessChainEnabled
-      && runtimeObservation.agentMode === "b1a-authoritative";
-    if (event === "SessionStart" && !authoritativeProcessChain) resolve();
-    const pidMetadata = authoritativeProcessChain ? {} : resolve({
-      namespace: "kiro-desktop",
-      sessionId,
-      cacheCwd: cwd,
-      lifecycle: EVENT_TO_LIFECYCLE[event] || "event",
-      cacheable: !!cwd,
-    });
-    const postOptions = { timeoutMs: 100 };
-    if (serverProcessChainEnabled) {
-      postOptions.preferredPort = runtimeObservation.port;
-      postOptions.runtimePort = runtimeObservation.port;
-      postOptions.windowsProcessChain = {
-        agentId: "kiro-desktop",
-        hookPid: process.pid,
-        runtimeObservation,
-        legacyCacheSource: pidMetadata.cacheSource || "none",
-      };
-    }
-    const body = buildBody(payload, pidMetadata);
-    postState(JSON.stringify(body), postOptions, finish);
-  }).catch(finish);
+  Promise.resolve()
+    .then(() => readStdin())
+    .then((payload) => {
+      const event = payload?.hook_event_name;
+      const sessionId = typeof payload?.session_id === "string" ? payload.session_id.trim() : "";
+      if (!Object.hasOwn(HOOK_MAP, event) || !sessionId) return finish();
+      const cwd = typeof payload.cwd === "string" ? payload.cwd : "";
+      if (process.platform === "win32") {
+        runtimeContext = readWindowsProcessChainHookContext("kiro-desktop");
+      }
+      const runtimeObservation = runtimeContext.observation;
+      const serverProcessChainEnabled = !!(
+        process.platform === "win32" &&
+        runtimeObservation &&
+        runtimeObservation.agentMode !== "legacy" &&
+        processAlive(runtimeObservation.ownerPid)
+      );
+      const authoritativeProcessChain =
+        serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
+      if (event === "SessionStart" && !authoritativeProcessChain) resolve();
+      const pidMetadata = authoritativeProcessChain
+        ? {}
+        : resolve({
+            namespace: "kiro-desktop",
+            sessionId,
+            cacheCwd: cwd,
+            lifecycle: EVENT_TO_LIFECYCLE[event] || "event",
+            cacheable: !!cwd,
+          });
+      const postOptions = { timeoutMs: 100 };
+      if (serverProcessChainEnabled) {
+        postOptions.preferredPort = runtimeObservation.port;
+        postOptions.runtimePort = runtimeObservation.port;
+        postOptions.windowsProcessChain = {
+          agentId: "kiro-desktop",
+          hookPid: process.pid,
+          runtimeObservation,
+          legacyCacheSource: pidMetadata.cacheSource || "none",
+        };
+      }
+      const body = buildBody(payload, pidMetadata);
+      postState(JSON.stringify(body), postOptions, finish);
+    })
+    .catch(finish);
 }
 
 if (require.main === module) main();
-module.exports = { __test: { HOOK_MAP, AGENT_NAMES, extractPromptTitle, buildBody, pickSourcePid, main } };
+module.exports = {
+  __test: { HOOK_MAP, AGENT_NAMES, extractPromptTitle, buildBody, pickSourcePid, main },
+};

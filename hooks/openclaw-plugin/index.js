@@ -12,8 +12,9 @@ const RUNTIME_CONFIG_PATH = join(CLAWD_DIR, "runtime.json");
 const DEFAULT_OPENCLAW_STATE_DIR = join(homedir(), ".openclaw");
 const SERVER_PORTS = [23333, 23334, 23335, 23336, 23337];
 const POST_TIMEOUT_MS = 1000;
-// biome-ignore lint/suspicious/noControlCharactersInRegex: intentional C0/C1 control-character stripping
-const SESSION_TITLE_CONTROL_RE = /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
+const SESSION_TITLE_CONTROL_RE =
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional C0/C1 control-character stripping
+  /[\u0000-\u001F\u007F-\u009F\u061C\u200E-\u200F\u202A-\u202E\u2066-\u2069]+/g;
 const SESSION_TITLE_MAX = 80;
 
 const HOOK_NAMES = [
@@ -30,7 +31,8 @@ const HOOK_NAMES = [
 let cachedPort = null;
 
 function normalizeLocalPort(value) {
-  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value))) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^[1-9][0-9]{0,4}$/.test(value)))
+    return null;
   const port = Number(value);
   return Number.isInteger(port) && port >= 1 && port <= 65535 ? port : null;
 }
@@ -40,9 +42,15 @@ function normalizeLocalPort(value) {
 function* localPortCandidates(cached) {
   const seen = new Set();
   const first = normalizeLocalPort(cached);
-  if (first) { seen.add(first); yield first; }
+  if (first) {
+    seen.add(first);
+    yield first;
+  }
   for (const port of [readRuntimePort(), ...SERVER_PORTS]) {
-    if (port && !seen.has(port)) { seen.add(port); yield port; }
+    if (port && !seen.has(port)) {
+      seen.add(port);
+      yield port;
+    }
   }
 }
 
@@ -120,9 +128,10 @@ function resolveOpenClawConfigPath() {
   if (typeof env.OPENCLAW_CONFIG_PATH === "string" && env.OPENCLAW_CONFIG_PATH) {
     return env.OPENCLAW_CONFIG_PATH;
   }
-  const stateDir = typeof env.OPENCLAW_STATE_DIR === "string" && env.OPENCLAW_STATE_DIR
-    ? env.OPENCLAW_STATE_DIR
-    : DEFAULT_OPENCLAW_STATE_DIR;
+  const stateDir =
+    typeof env.OPENCLAW_STATE_DIR === "string" && env.OPENCLAW_STATE_DIR
+      ? env.OPENCLAW_STATE_DIR
+      : DEFAULT_OPENCLAW_STATE_DIR;
   return join(stateDir, "openclaw.json");
 }
 
@@ -143,22 +152,34 @@ let cachedAgentIndexPath = "";
 function loadAgentIndex() {
   const configPath = resolveOpenClawConfigPath();
   let mtimeMs;
-  try { mtimeMs = statSync(configPath).mtimeMs; } catch { return null; }
-  if (cachedAgentIndex && configPath === cachedAgentIndexPath && mtimeMs === cachedAgentIndexMtimeMs) {
+  try {
+    mtimeMs = statSync(configPath).mtimeMs;
+  } catch {
+    return null;
+  }
+  if (
+    cachedAgentIndex &&
+    configPath === cachedAgentIndexPath &&
+    mtimeMs === cachedAgentIndexMtimeMs
+  ) {
     return cachedAgentIndex;
   }
   let parsed;
-  try { parsed = JSON.parse(readFileSync(configPath, "utf8")); }
-  catch { return configPath === cachedAgentIndexPath ? cachedAgentIndex : null; }
-  const list = parsed && parsed.agents && Array.isArray(parsed.agents.list)
-    ? parsed.agents.list : [];
+  try {
+    parsed = JSON.parse(readFileSync(configPath, "utf8"));
+  } catch {
+    return configPath === cachedAgentIndexPath ? cachedAgentIndex : null;
+  }
+  const list =
+    parsed && parsed.agents && Array.isArray(parsed.agents.list) ? parsed.agents.list : [];
   const index = new Map();
   for (const entry of list) {
     if (!entry || typeof entry.id !== "string" || !entry.id) continue;
     const identity = entry.identity && typeof entry.identity === "object" ? entry.identity : {};
     const display = firstString(identity.name, entry.name) || entry.id;
     const emoji = normalizeTitle(identity.emoji);
-    const title = normalizeTitle(emoji ? `${emoji} ${display}` : display) || normalizeTitle(entry.id);
+    const title =
+      normalizeTitle(emoji ? `${emoji} ${display}` : display) || normalizeTitle(entry.id);
     if (title) index.set(entry.id, title);
   }
   cachedAgentIndex = index;
@@ -182,20 +203,22 @@ function getSessionId(event, ctx) {
     event && event.sessionKey,
     ctx && ctx.sessionKey,
     event && event.runId,
-    ctx && ctx.runId,
+    ctx && ctx.runId
   );
   return value || "openclaw:default";
 }
 
 function getPendingKey(event, ctx) {
-  return firstString(
-    event && event.runId,
-    ctx && ctx.runId,
-    event && event.sessionId,
-    ctx && ctx.sessionId,
-    event && event.sessionKey,
-    ctx && ctx.sessionKey,
-  ) || "openclaw:default";
+  return (
+    firstString(
+      event && event.runId,
+      ctx && ctx.runId,
+      event && event.sessionId,
+      ctx && ctx.sessionId,
+      event && event.sessionKey,
+      ctx && ctx.sessionKey
+    ) || "openclaw:default"
+  );
 }
 
 export function mapModelCallEnded(event = {}) {
@@ -249,7 +272,8 @@ export function createOpenClawRuntime(options = {}) {
       cwd: firstString(ctx.workspaceDir, nativeEvent.cwd, nativeEvent.workspaceDir),
       agent_pid: process.pid,
       source_pid: firstNumber(info.source_pid),
-      pid_chain: Array.isArray(info.pid_chain) && info.pid_chain.length ? info.pid_chain : undefined,
+      pid_chain:
+        Array.isArray(info.pid_chain) && info.pid_chain.length ? info.pid_chain : undefined,
       editor: info.editor === "code" || info.editor === "cursor" ? info.editor : undefined,
       tool_name: firstString(nativeEvent.toolName, ctx.toolName),
       tool_use_id: firstString(nativeEvent.toolCallId, ctx.toolCallId),
@@ -279,10 +303,10 @@ export function createOpenClawRuntime(options = {}) {
     const pendingKey = getPendingKey(nativeEvent, ctx);
 
     if (
-      hookName === "model_call_started"
-      || hookName === "before_tool_call"
-      || hookName === "before_compaction"
-      || hookName === "session_end"
+      hookName === "model_call_started" ||
+      hookName === "before_tool_call" ||
+      hookName === "before_compaction" ||
+      hookName === "session_end"
     ) {
       clearPendingStop(pendingKey);
     }
@@ -315,14 +339,18 @@ export function createOpenClawRuntime(options = {}) {
         const mapped = mapModelCallEnded(nativeEvent);
         if (!mapped) return;
         if (mapped.action === "debounce-stop") scheduleStop(nativeEvent, ctx);
-        else send(mapped.state, mapped.event, nativeEvent, ctx, { error_present: mapped.error_present });
+        else
+          send(mapped.state, mapped.event, nativeEvent, ctx, {
+            error_present: mapped.error_present,
+          });
         return;
       }
       case "session_end": {
         const mapped = mapSessionEnd(nativeEvent);
-        if (mapped) send(mapped.state, mapped.event, nativeEvent, ctx, {
-          session_end_reason: mapped.session_end_reason,
-        });
+        if (mapped)
+          send(mapped.state, mapped.event, nativeEvent, ctx, {
+            session_end_reason: mapped.session_end_reason,
+          });
         return;
       }
       default:
@@ -333,11 +361,15 @@ export function createOpenClawRuntime(options = {}) {
   function register(api) {
     if (!api || typeof api.on !== "function") return;
     for (const hookName of HOOK_NAMES) {
-      api.on(hookName, (event, ctx) => {
-        try {
-          handleHook(hookName, event, ctx);
-        } catch {}
-      }, { priority: -100, timeoutMs: 1000 });
+      api.on(
+        hookName,
+        (event, ctx) => {
+          try {
+            handleHook(hookName, event, ctx);
+          } catch {}
+        },
+        { priority: -100, timeoutMs: 1000 }
+      );
     }
   }
 
@@ -372,21 +404,24 @@ function postJsonToPort(port, payload) {
       settled = true;
       resolve(ok);
     };
-    const req = request({
-      hostname: "127.0.0.1",
-      port,
-      path: "/state",
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Content-Length": Buffer.byteLength(payload),
+    const req = request(
+      {
+        hostname: "127.0.0.1",
+        port,
+        path: "/state",
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Content-Length": Buffer.byteLength(payload),
+        },
+        timeout: POST_TIMEOUT_MS,
       },
-      timeout: POST_TIMEOUT_MS,
-    }, (res) => {
-      const isClawd = res.headers["x-clawd-server"] === "clawd-on-desk";
-      res.resume();
-      res.on("end", () => finish(isClawd));
-    });
+      (res) => {
+        const isClawd = res.headers["x-clawd-server"] === "clawd-on-desk";
+        res.resume();
+        res.on("end", () => finish(isClawd));
+      }
+    );
     req.on("timeout", () => {
       req.destroy();
       finish(false);

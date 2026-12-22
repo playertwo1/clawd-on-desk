@@ -68,11 +68,7 @@ const LEGACY_ALLOWED_RECORD_KEYS = new Set([
   "endedAt",
   "bootApproxAt",
 ]);
-const ALLOWED_RECORD_KEYS = new Set([
-  ...LEGACY_ALLOWED_RECORD_KEYS,
-  "profile",
-  "historyKey",
-]);
+const ALLOWED_RECORD_KEYS = new Set([...LEGACY_ALLOWED_RECORD_KEYS, "profile", "historyKey"]);
 const MAX_CLAUDE_CONFIG_DIR_LENGTH = 1024;
 
 const SUSTAINED_STATES = new Set(["thinking", "working", "juggling"]);
@@ -80,7 +76,11 @@ const SUSTAINED_STATES = new Set(["thinking", "working", "juggling"]);
 function normalizeSessionId(value) {
   if (typeof value !== "string") return null;
   let id;
-  try { id = normalizeClaudeSessionId(value); } catch { return null; }
+  try {
+    id = normalizeClaudeSessionId(value);
+  } catch {
+    return null;
+  }
   if (!id || id === "default" || id.length > 256) return null;
   return id;
 }
@@ -94,6 +94,7 @@ function normalizeAgentId(value) {
 function normalizeCwd(value) {
   if (typeof value !== "string") return "";
   const cwd = value.trim();
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character rejection
   if (!cwd || cwd.length > 1024 || /[\u0000-\u001f\u007f-\u009f]/.test(cwd)) return "";
   return cwd;
 }
@@ -107,23 +108,38 @@ function normalizeClaudeProfile(profile) {
   }
   if (profile.kind !== "custom" || typeof profile.configDir !== "string") return null;
   const raw = profile.configDir.trim();
-  if (!raw || raw.length > MAX_CLAUDE_CONFIG_DIR_LENGTH
-    || /[\u0000-\u001f\u007f-\u009f]/u.test(raw) || !path.isAbsolute(raw)) return null;
+  if (
+    !raw ||
+    raw.length > MAX_CLAUDE_CONFIG_DIR_LENGTH ||
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character rejection
+    /[\u0000-\u001f\u007f-\u009f]/u.test(raw) ||
+    !path.isAbsolute(raw)
+  )
+    return null;
   const configDir = path.normalize(raw);
   return configDir === raw ? { kind: "custom", configDir } : null;
 }
 
 function resolveClaudeProfileFromEnv(options = {}) {
   const env = options.env && typeof options.env === "object" ? options.env : process.env;
-  if (!Object.prototype.hasOwnProperty.call(env, "CLAUDE_CONFIG_DIR")
-    || env.CLAUDE_CONFIG_DIR === undefined || env.CLAUDE_CONFIG_DIR === null
-    || env.CLAUDE_CONFIG_DIR === "") {
+  if (
+    !Object.prototype.hasOwnProperty.call(env, "CLAUDE_CONFIG_DIR") ||
+    env.CLAUDE_CONFIG_DIR === undefined ||
+    env.CLAUDE_CONFIG_DIR === null ||
+    env.CLAUDE_CONFIG_DIR === ""
+  ) {
     return { kind: "default", configDir: null };
   }
   if (typeof env.CLAUDE_CONFIG_DIR !== "string") return null;
   const raw = env.CLAUDE_CONFIG_DIR.trim();
-  if (!raw || raw.length > MAX_CLAUDE_CONFIG_DIR_LENGTH
-    || /[\u0000-\u001f\u007f-\u009f]/u.test(raw) || !path.isAbsolute(raw)) return null;
+  if (
+    !raw ||
+    raw.length > MAX_CLAUDE_CONFIG_DIR_LENGTH ||
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character rejection
+    /[\u0000-\u001f\u007f-\u009f]/u.test(raw) ||
+    !path.isAbsolute(raw)
+  )
+    return null;
   return { kind: "custom", configDir: path.normalize(raw) };
 }
 
@@ -168,11 +184,16 @@ function ensureHistoryDir(options = {}) {
       parentStat = fs.lstatSync(parent);
     }
     if (!parentStat.isDirectory() || parentStat.isSymbolicLink()) return null;
-    try { fs.mkdirSync(dir, { mode: 0o700 }); }
-    catch (err) { if (!err || err.code !== "EEXIST") return null; }
+    try {
+      fs.mkdirSync(dir, { mode: 0o700 });
+    } catch (err) {
+      if (!err || err.code !== "EEXIST") return null;
+    }
     const stat = fs.lstatSync(dir);
     if (!stat.isDirectory() || stat.isSymbolicLink()) return null;
-    try { fs.chmodSync(dir, 0o700); } catch {}
+    try {
+      fs.chmodSync(dir, 0o700);
+    } catch {}
     return dir;
   } catch {
     return null;
@@ -180,9 +201,10 @@ function ensureHistoryDir(options = {}) {
 }
 
 function historyHash(agentId, sessionId, profile, version = HISTORY_VERSION) {
-  const input = version === LEGACY_HISTORY_VERSION
-    ? `${agentId}\0${sessionId}`
-    : `${agentId}\0${sessionId}\0${profileIdentity(profile)}`;
+  const input =
+    version === LEGACY_HISTORY_VERSION
+      ? `${agentId}\0${sessionId}`
+      : `${agentId}\0${sessionId}\0${profileIdentity(profile)}`;
   return crypto.createHash("sha256").update(input).digest("hex").slice(0, 32);
 }
 
@@ -190,16 +212,16 @@ function getHistoryFilePath(agentId, sessionId, options = {}) {
   const normalizedAgentId = normalizeAgentId(agentId);
   const normalizedSessionId = normalizeSessionId(sessionId);
   if (!normalizedAgentId || !normalizedSessionId) return null;
-  const version = options.version === LEGACY_HISTORY_VERSION
-    ? LEGACY_HISTORY_VERSION
-    : HISTORY_VERSION;
-  const profile = version === LEGACY_HISTORY_VERSION
-    ? { kind: "default", configDir: null }
-    : normalizeClaudeProfile(options.profile || { kind: "default", configDir: null });
+  const version =
+    options.version === LEGACY_HISTORY_VERSION ? LEGACY_HISTORY_VERSION : HISTORY_VERSION;
+  const profile =
+    version === LEGACY_HISTORY_VERSION
+      ? { kind: "default", configDir: null }
+      : normalizeClaudeProfile(options.profile || { kind: "default", configDir: null });
   if (!profile) return null;
   return path.join(
     getHistoryDir(options),
-    `${HISTORY_FILE_PREFIX}${historyHash(normalizedAgentId, normalizedSessionId, profile, version)}.json`,
+    `${HISTORY_FILE_PREFIX}${historyHash(normalizedAgentId, normalizedSessionId, profile, version)}.json`
   );
 }
 
@@ -207,21 +229,32 @@ function validateRecord(record, options = {}) {
   if (!record || typeof record !== "object" || Array.isArray(record)) return null;
   const version = record.version;
   if (version !== LEGACY_HISTORY_VERSION && version !== HISTORY_VERSION) return null;
-  const allowedKeys = version === LEGACY_HISTORY_VERSION ? LEGACY_ALLOWED_RECORD_KEYS : ALLOWED_RECORD_KEYS;
+  const allowedKeys =
+    version === LEGACY_HISTORY_VERSION ? LEGACY_ALLOWED_RECORD_KEYS : ALLOWED_RECORD_KEYS;
   if (Object.keys(record).some((key) => !allowedKeys.has(key))) return null;
   const agentId = normalizeAgentId(record.agentId);
   const sessionId = normalizeSessionId(record.sessionId);
-  if (!agentId || !SUPPORTED_AGENT_IDS.has(agentId) || !sessionId
-    || agentId !== record.agentId || sessionId !== record.sessionId) return null;
+  if (
+    !agentId ||
+    !SUPPORTED_AGENT_IDS.has(agentId) ||
+    !sessionId ||
+    agentId !== record.agentId ||
+    sessionId !== record.sessionId
+  )
+    return null;
   if (!Number.isFinite(record.firstSeenAt) || record.firstSeenAt <= 0) return null;
   if (!Number.isFinite(record.lastEventAt) || record.lastEventAt <= 0) return null;
   if (record.lastEventAt < record.firstSeenAt) return null;
-  if (record.endedAt !== null && (!Number.isFinite(record.endedAt) || record.endedAt <= 0)) return null;
+  if (record.endedAt !== null && (!Number.isFinite(record.endedAt) || record.endedAt <= 0))
+    return null;
   if (record.bootApproxAt !== null && !Number.isFinite(record.bootApproxAt)) return null;
   if (record.lastState !== null && !SUSTAINED_STATES.has(record.lastState)) return null;
   const cwd = normalizeCwd(record.cwd);
   if (cwd !== record.cwd) return null;
-  const title = record.title === null ? null : normalizeSessionTitle(record.title, { maxLength: 120, ellipsis: false });
+  const title =
+    record.title === null
+      ? null
+      : normalizeSessionTitle(record.title, { maxLength: 120, ellipsis: false });
   if (title !== record.title) return null;
   const profile = version === HISTORY_VERSION ? normalizeClaudeProfile(record.profile) : null;
   if (version === HISTORY_VERSION && !profile) return null;
@@ -229,7 +262,7 @@ function validateRecord(record, options = {}) {
     agentId,
     sessionId,
     profile || { kind: "default", configDir: null },
-    version,
+    version
   );
   if (version === HISTORY_VERSION && record.historyKey !== historyKey) return null;
   if (options.filePath) {
@@ -254,7 +287,12 @@ function validateRecord(record, options = {}) {
 function readHistoryFile(filePath) {
   try {
     const stat = fs.lstatSync(filePath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0 || stat.size > MAX_HISTORY_BYTES) {
+    if (
+      !stat.isFile() ||
+      stat.isSymbolicLink() ||
+      stat.size <= 0 ||
+      stat.size > MAX_HISTORY_BYTES
+    ) {
       return null;
     }
     return validateRecord(JSON.parse(fs.readFileSync(filePath, "utf8")), { filePath });
@@ -266,7 +304,12 @@ function readHistoryFile(filePath) {
 async function readHistoryFileAsync(filePath) {
   try {
     const stat = await fs.promises.lstat(filePath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0 || stat.size > MAX_HISTORY_BYTES) {
+    if (
+      !stat.isFile() ||
+      stat.isSymbolicLink() ||
+      stat.size <= 0 ||
+      stat.size > MAX_HISTORY_BYTES
+    ) {
       return null;
     }
     const raw = await fs.promises.readFile(filePath, "utf8");
@@ -296,7 +339,8 @@ async function mapWithConcurrency(items, concurrency, worker) {
 
 function listHistoryFiles(dir) {
   try {
-    return fs.readdirSync(dir)
+    return fs
+      .readdirSync(dir)
       .filter((name) => name.startsWith(HISTORY_FILE_PREFIX) && name.endsWith(".json"));
   } catch {
     return [];
@@ -311,15 +355,19 @@ function readPruneMarker(dir) {
   const markerPath = getPruneMarkerPath(dir);
   try {
     const stat = fs.lstatSync(markerPath);
-    if (!stat.isFile() || stat.isSymbolicLink() || stat.size <= 0 || stat.size > MAX_PRUNE_MARKER_BYTES) {
+    if (
+      !stat.isFile() ||
+      stat.isSymbolicLink() ||
+      stat.size <= 0 ||
+      stat.size > MAX_PRUNE_MARKER_BYTES
+    ) {
       return null;
     }
     const parsed = JSON.parse(fs.readFileSync(markerPath, "utf8"));
     if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
     if (!Number.isFinite(parsed.lastPrunedAt) || parsed.lastPrunedAt <= 0) return null;
-    const ignoredCount = Number.isInteger(parsed.ignoredCount) && parsed.ignoredCount >= 0
-      ? parsed.ignoredCount
-      : 0;
+    const ignoredCount =
+      Number.isInteger(parsed.ignoredCount) && parsed.ignoredCount >= 0 ? parsed.ignoredCount : 0;
     return { lastPrunedAt: parsed.lastPrunedAt, ignoredCount };
   } catch {
     return null;
@@ -343,11 +391,17 @@ function writePruneMarker(dir, lastPrunedAt, ignoredCount = 0) {
       ignoredCount: Number.isInteger(ignoredCount) && ignoredCount >= 0 ? ignoredCount : 0,
     });
     fs.writeFileSync(tmpPath, payload, { encoding: "utf8", mode: 0o600 });
-    try { fs.chmodSync(tmpPath, 0o600); } catch {}
+    try {
+      fs.chmodSync(tmpPath, 0o600);
+    } catch {}
     fs.renameSync(tmpPath, markerPath);
-    try { fs.chmodSync(markerPath, 0o600); } catch {}
+    try {
+      fs.chmodSync(markerPath, 0o600);
+    } catch {}
   } catch {
-    try { fs.unlinkSync(tmpPath); } catch {}
+    try {
+      fs.unlinkSync(tmpPath);
+    } catch {}
   }
 }
 
@@ -355,15 +409,16 @@ function writePruneMarker(dir, lastPrunedAt, ignoredCount = 0) {
 // a record whose process is long gone is precisely what this store keeps.
 function pruneHistoryEntries(dir, options = {}) {
   const now = Number.isFinite(options.now) ? options.now : Date.now();
-  const maxAgeMs = Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0
-    ? options.maxAgeMs
-    : MAX_HISTORY_AGE_MS;
-  const maxFiles = Number.isFinite(options.maxFiles) && options.maxFiles > 0
-    ? options.maxFiles
-    : MAX_HISTORY_FILES;
-  const skipFilePath = typeof options.skipFilePath === "string"
-    ? path.resolve(options.skipFilePath)
-    : null;
+  const maxAgeMs =
+    Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0
+      ? options.maxAgeMs
+      : MAX_HISTORY_AGE_MS;
+  const maxFiles =
+    Number.isFinite(options.maxFiles) && options.maxFiles > 0
+      ? options.maxFiles
+      : MAX_HISTORY_FILES;
+  const skipFilePath =
+    typeof options.skipFilePath === "string" ? path.resolve(options.skipFilePath) : null;
 
   const rawNames = listHistoryFiles(dir);
   let entries = rawNames.map((name) => {
@@ -402,9 +457,7 @@ function pruneHistoryEntries(dir, options = {}) {
   entries = survivingAfterAge;
 
   if (entries.length > maxFiles) {
-    const oldestFirst = entries
-      .slice()
-      .sort((a, b) => a.record.lastEventAt - b.record.lastEventAt);
+    const oldestFirst = entries.slice().sort((a, b) => a.record.lastEventAt - b.record.lastEventAt);
     for (const entry of oldestFirst) {
       if (entries.length <= maxFiles) break;
       if (remove(entry)) entries = entries.filter((candidate) => candidate !== entry);
@@ -420,12 +473,14 @@ function pruneHistoryFiles(dir, options = {}) {
 
 function maybePruneHistoryFiles(dir, options = {}) {
   const now = Number.isFinite(options.now) ? options.now : Date.now();
-  const maxFiles = Number.isFinite(options.maxFiles) && options.maxFiles > 0
-    ? options.maxFiles
-    : MAX_HISTORY_FILES;
-  const pruneIntervalMs = Number.isFinite(options.pruneIntervalMs) && options.pruneIntervalMs > 0
-    ? options.pruneIntervalMs
-    : PRUNE_INTERVAL_MS;
+  const maxFiles =
+    Number.isFinite(options.maxFiles) && options.maxFiles > 0
+      ? options.maxFiles
+      : MAX_HISTORY_FILES;
+  const pruneIntervalMs =
+    Number.isFinite(options.pruneIntervalMs) && options.pruneIntervalMs > 0
+      ? options.pruneIntervalMs
+      : PRUNE_INTERVAL_MS;
 
   const marker = readPruneMarker(dir);
   const agePruneDue = !marker || now - marker.lastPrunedAt >= pruneIntervalMs;
@@ -472,7 +527,9 @@ function recordSessionHistoryFromStateBody(body, options = {}) {
   if (!profile) return { written: false, reason: "invalid-profile" };
 
   const dir = ensureHistoryDir(options);
-  const filePath = dir ? getHistoryFilePath(agentId, sessionId, { historyDir: dir, profile }) : null;
+  const filePath = dir
+    ? getHistoryFilePath(agentId, sessionId, { historyDir: dir, profile })
+    : null;
   if (!filePath) return { written: false, reason: "path" };
 
   try {
@@ -493,9 +550,8 @@ function recordSessionHistoryFromStateBody(body, options = {}) {
     if (classified.requireActiveExisting === true && (!existing || existing.endedAt !== null)) {
       return { written: false, reason: "no-active-evidence" };
     }
-    const observedAt = Number.isFinite(options.eventAt) && options.eventAt > 0
-      ? options.eventAt
-      : Date.now();
+    const observedAt =
+      Number.isFinite(options.eventAt) && options.eventAt > 0 ? options.eventAt : Date.now();
     // A debounce Stop is a completed turn in history even though the lease
     // keeps it active and provisional. Fold that into the active/terminal this
     // write uses so the merge below matches a normal event.
@@ -515,27 +571,29 @@ function recordSessionHistoryFromStateBody(body, options = {}) {
     }
 
     const cwd = normalizeCwd(body.cwd) || (existing && existing.cwd) || "";
-    const title = body.session_title_from_prompt === true
-      ? (existing && existing.title) || null
-      : normalizeSessionTitle(body.session_title, { maxLength: 120, ellipsis: false }) || (existing && existing.title) || null;
-    const lastState = active && SUSTAINED_STATES.has(classified.state)
-      ? classified.state
-      : (existing && existing.lastState) || null;
+    const title =
+      body.session_title_from_prompt === true
+        ? (existing && existing.title) || null
+        : normalizeSessionTitle(body.session_title, { maxLength: 120, ellipsis: false }) ||
+          (existing && existing.title) ||
+          null;
+    const lastState =
+      active && SUSTAINED_STATES.has(classified.state)
+        ? classified.state
+        : (existing && existing.lastState) || null;
     // A session that goes quiet and then receives another prompt is live
     // again, so an earlier terminal event must not stick.
-    const endedAt = active
-      ? null
-      : (terminal ? observedAt : (existing && existing.endedAt) || null);
+    const endedAt = active ? null : terminal ? observedAt : (existing && existing.endedAt) || null;
     // Settling keeps the existing clock; only a genuinely new event may move it.
-    const lastEventAt = classified.subagentStop === true && existing
-      ? existing.lastEventAt
-      : eventAt;
+    const lastEventAt =
+      classified.subagentStop === true && existing ? existing.lastEventAt : eventAt;
 
     if (existing) {
-      const identityUnchanged = existing.cwd === cwd
-        && existing.title === title
-        && existing.lastState === lastState
-        && existing.endedAt === endedAt;
+      const identityUnchanged =
+        existing.cwd === cwd &&
+        existing.title === title &&
+        existing.lastState === lastState &&
+        existing.endedAt === endedAt;
       const refreshIntervalMs = Number.isFinite(options.refreshIntervalMs)
         ? options.refreshIntervalMs
         : REFRESH_INTERVAL_MS;
@@ -558,11 +616,15 @@ function recordSessionHistoryFromStateBody(body, options = {}) {
       endedAt,
       // In production sample wall clock and uptime together, after any hook
       // buffering/lock wait. Fixtures may supply a paired event clock.
-      bootApproxAt: getBootApproxAt(options.uptime ? { now: observedAt, uptime: options.uptime } : {}),
+      bootApproxAt: getBootApproxAt(
+        options.uptime ? { now: observedAt, uptime: options.uptime } : {}
+      ),
     };
     const isNewFile = !existing;
     writeJsonAtomic(filePath, record);
-    try { fs.chmodSync(filePath, 0o600); } catch {}
+    try {
+      fs.chmodSync(filePath, 0o600);
+    } catch {}
     releaseLeaseLock(lock);
     maybePruneHistoryFiles(dir, { ...options, now: observedAt, skipFilePath: filePath, isNewFile });
     return { written: true, filePath, record };
@@ -594,13 +656,14 @@ function loadSessionHistory(options = {}) {
 
   const now = Number.isFinite(options.now) ? options.now : Date.now();
   cleanupOrphanedLeaseLocks(dir, {
-    ...options, filePrefix: HISTORY_FILE_PREFIX, requireDeadOwner: true,
+    ...options,
+    filePrefix: HISTORY_FILE_PREFIX,
+    requireDeadOwner: true,
   });
   const entries = pruneHistoryEntries(dir, { ...options, now });
   const currentBootApproxAt = getBootApproxAt({ now, uptime: options.uptime });
-  const isAgentEnabled = typeof options.isAgentEnabled === "function"
-    ? options.isAgentEnabled
-    : () => true;
+  const isAgentEnabled =
+    typeof options.isAgentEnabled === "function" ? options.isAgentEnabled : () => true;
 
   const records = [];
   for (const { record } of entries) {
@@ -610,8 +673,9 @@ function loadSessionHistory(options = {}) {
     if (record.lastEventAt > now + 60_000) continue;
     records.push({
       ...record,
-      interrupted: record.endedAt === null
-        && !isSameBoot(record.bootApproxAt, currentBootApproxAt, options.bootToleranceMs),
+      interrupted:
+        record.endedAt === null &&
+        !isSameBoot(record.bootApproxAt, currentBootApproxAt, options.bootToleranceMs),
     });
   }
 
@@ -619,7 +683,8 @@ function loadSessionHistory(options = {}) {
     if (a.interrupted !== b.interrupted) return a.interrupted ? -1 : 1;
     return b.lastEventAt - a.lastEventAt;
   });
-  const limit = Number.isFinite(options.limit) && options.limit > 0 ? options.limit : records.length;
+  const limit =
+    Number.isFinite(options.limit) && options.limit > 0 ? options.limit : records.length;
   return records.slice(0, limit);
 }
 
@@ -644,32 +709,33 @@ async function loadSessionHistoryAsync(options = {}) {
 
   let names;
   try {
-    names = (await fs.promises.readdir(dir))
-      .filter((name) => name.startsWith(HISTORY_FILE_PREFIX) && name.endsWith(".json"));
+    names = (await fs.promises.readdir(dir)).filter(
+      (name) => name.startsWith(HISTORY_FILE_PREFIX) && name.endsWith(".json")
+    );
   } catch {
     return [];
   }
   if (names.length === 0) return [];
 
   const now = Number.isFinite(options.now) ? options.now : Date.now();
-  const maxAgeMs = Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0
-    ? options.maxAgeMs
-    : MAX_HISTORY_AGE_MS;
-  const maxFiles = Number.isFinite(options.maxFiles) && options.maxFiles > 0
-    ? options.maxFiles
-    : MAX_HISTORY_FILES;
-  const concurrency = Number.isFinite(options.ioConcurrency) && options.ioConcurrency > 0
-    ? Math.floor(options.ioConcurrency)
-    : DEFAULT_ASYNC_READ_CONCURRENCY;
+  const maxAgeMs =
+    Number.isFinite(options.maxAgeMs) && options.maxAgeMs > 0
+      ? options.maxAgeMs
+      : MAX_HISTORY_AGE_MS;
+  const maxFiles =
+    Number.isFinite(options.maxFiles) && options.maxFiles > 0
+      ? options.maxFiles
+      : MAX_HISTORY_FILES;
+  const concurrency =
+    Number.isFinite(options.ioConcurrency) && options.ioConcurrency > 0
+      ? Math.floor(options.ioConcurrency)
+      : DEFAULT_ASYNC_READ_CONCURRENCY;
   const currentBootApproxAt = getBootApproxAt({ now, uptime: options.uptime });
-  const isAgentEnabled = typeof options.isAgentEnabled === "function"
-    ? options.isAgentEnabled
-    : () => true;
+  const isAgentEnabled =
+    typeof options.isAgentEnabled === "function" ? options.isAgentEnabled : () => true;
 
-  const loaded = await mapWithConcurrency(
-    names,
-    concurrency,
-    (name) => readHistoryFileAsync(path.join(dir, name)),
+  const loaded = await mapWithConcurrency(names, concurrency, (name) =>
+    readHistoryFileAsync(path.join(dir, name))
   );
 
   // Apply the same retention window in-memory without touching disk.
@@ -688,8 +754,9 @@ async function loadSessionHistoryAsync(options = {}) {
     if (record.lastEventAt > now + 60_000) continue;
     records.push({
       ...record,
-      interrupted: record.endedAt === null
-        && !isSameBoot(record.bootApproxAt, currentBootApproxAt, options.bootToleranceMs),
+      interrupted:
+        record.endedAt === null &&
+        !isSameBoot(record.bootApproxAt, currentBootApproxAt, options.bootToleranceMs),
     });
   }
 
@@ -697,7 +764,8 @@ async function loadSessionHistoryAsync(options = {}) {
     if (a.interrupted !== b.interrupted) return a.interrupted ? -1 : 1;
     return b.lastEventAt - a.lastEventAt;
   });
-  const limit = Number.isFinite(options.limit) && options.limit > 0 ? options.limit : records.length;
+  const limit =
+    Number.isFinite(options.limit) && options.limit > 0 ? options.limit : records.length;
   return records.slice(0, limit);
 }
 

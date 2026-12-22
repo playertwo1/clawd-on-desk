@@ -26,19 +26,19 @@ const {
 // the plugin-hook runner's 1–10s timeout budget makes blocking approval
 // impossible, so MiniMax keeps its native permission flow.
 const HOOK_MAP = {
-  SessionStart:     { state: "idle",      event: "SessionStart" },
-  SessionEnd:       { state: "sleeping",  event: "SessionEnd" },
-  UserPromptSubmit: { state: "thinking",  event: "UserPromptSubmit" },
-  PreToolUse:       { state: "working",   event: "PreToolUse" },
-  PostToolUse:      { state: "working",   event: "PostToolUse" },
-  Stop:             { state: "attention", event: "Stop" },
-  SubagentStart:    { state: "juggling",  event: "SubagentStart" },
-  SubagentStop:     { state: "working",   event: "SubagentStop" },
-  PreCompact:       { state: "sweeping",  event: "PreCompact" },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  SessionEnd: { state: "sleeping", event: "SessionEnd" },
+  UserPromptSubmit: { state: "thinking", event: "UserPromptSubmit" },
+  PreToolUse: { state: "working", event: "PreToolUse" },
+  PostToolUse: { state: "working", event: "PostToolUse" },
+  Stop: { state: "attention", event: "Stop" },
+  SubagentStart: { state: "juggling", event: "SubagentStart" },
+  SubagentStop: { state: "working", event: "SubagentStop" },
+  PreCompact: { state: "sweeping", event: "PreCompact" },
   // PostCompact is "compaction finished", not turn completion (#406, same rule
   // as the Claude Code adapter): an automatic compaction resumes the task, so
   // stay busy; main() settles a manual compaction (trigger "manual") to idle.
-  PostCompact:      { state: "thinking",  event: "PostCompact" },
+  PostCompact: { state: "thinking", event: "PostCompact" },
 };
 
 // Lifecycle for the shared resolver's cross-process pid cache. Stop is
@@ -90,12 +90,12 @@ function splitCommandLine(cmd) {
   for (let i = 0; i < cmd.length; i++) {
     const ch = cmd[i];
     if (inQuote) {
-      if (ch === "\"") inQuote = false;
+      if (ch === '"') inQuote = false;
       else current += ch;
       hasToken = true;
       continue;
     }
-    if (ch === "\"") {
+    if (ch === '"') {
       inQuote = true;
       hasToken = true;
       continue;
@@ -118,8 +118,17 @@ function splitCommandLine(cmd) {
 // Node options that consume the following token as their value, so the script
 // search must skip both.
 const NODE_OPTIONS_WITH_VALUE = new Set([
-  "-r", "--require", "--import", "--loader", "--experimental-loader",
-  "-C", "--conditions", "--title", "--env-file", "--input-type", "--disable-warning",
+  "-r",
+  "--require",
+  "--import",
+  "--loader",
+  "--experimental-loader",
+  "-C",
+  "--conditions",
+  "--title",
+  "--env-file",
+  "--input-type",
+  "--disable-warning",
 ]);
 const MINIMAX_LAUNCHER_RE = /^(mcode|minimax-code)(\.(c?js|mjs|cmd|ps1|exe))?$/;
 const NODE_EXEC_RE = /^node(\.exe)?$/;
@@ -149,7 +158,13 @@ function isMinimaxAgentCommandLine(cmd) {
   let i = 1;
   while (i < tokens.length) {
     const token = tokens[i];
-    if (token === "-e" || token === "--eval" || token === "-p" || token === "--print" || token === "-") {
+    if (
+      token === "-e" ||
+      token === "--eval" ||
+      token === "-p" ||
+      token === "--print" ||
+      token === "-"
+    ) {
       return false;
     }
     if (token === "--") {
@@ -171,8 +186,9 @@ function isMinimaxAgentCommandLine(cmd) {
 
   if (MINIMAX_LAUNCHER_RE.test(commandBasename(script))) return true;
   const normalizedScript = script.replace(/\\/g, "/").toLowerCase();
-  return normalizedScript.includes("/@minimax-ai/code/")
-    || normalizedScript.includes("/.minimax-code/");
+  return (
+    normalizedScript.includes("/@minimax-ai/code/") || normalizedScript.includes("/.minimax-code/")
+  );
 }
 
 const config = getPlatformConfig({});
@@ -258,7 +274,7 @@ function main(deps = {}) {
       if (hookName === "SessionStart" && !remote) resolve();
 
       const sessionId = normalizeSessionId(payload && payload.session_id);
-      const cwd = (payload && typeof payload.cwd === "string") ? payload.cwd : "";
+      const cwd = payload && typeof payload.cwd === "string" ? payload.cwd : "";
       // No session id means the event cannot be attributed to any session —
       // answer MiniMax immediately and skip the POST rather than collapsing
       // into a phantom "default" session on the server.
@@ -276,9 +292,8 @@ function main(deps = {}) {
       });
       const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = pidMetadata;
 
-      const resolvedState = hookName === "PostCompact" && payload && payload.trigger === "manual"
-        ? "idle"
-        : state;
+      const resolvedState =
+        hookName === "PostCompact" && payload && payload.trigger === "manual" ? "idle" : state;
       const body = { state: resolvedState, session_id: sessionId, event };
       body.agent_id = "minimax";
       if (cwd) body.cwd = cwd;

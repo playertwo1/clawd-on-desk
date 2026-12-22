@@ -137,7 +137,7 @@ describe("openclaw plugin runtime", () => {
         toolCallId: "tool-1",
         runId: "run-1",
       },
-      { sessionId: "session-1", workspaceDir: "D:/repo", toolName: "shell" },
+      { sessionId: "session-1", workspaceDir: "D:/repo", toolName: "shell" }
     );
 
     assert.strictEqual(posts.length, 1);
@@ -153,7 +153,11 @@ describe("openclaw plugin runtime", () => {
     assert.deepStrictEqual(posts[0].pid_chain, [303, 202, 101]);
     assert.strictEqual(posts[0].editor, "code");
     for (const field of FORBIDDEN_POST_FIELDS) {
-      assert.strictEqual(Object.prototype.hasOwnProperty.call(posts[0], field), false, `${field} leaked`);
+      assert.strictEqual(
+        Object.prototype.hasOwnProperty.call(posts[0], field),
+        false,
+        `${field} leaked`
+      );
     }
   });
 
@@ -172,7 +176,7 @@ describe("openclaw plugin runtime", () => {
         model_output: "secret model output",
         toolCallId: "tool-2",
       },
-      { sessionId: "session-1" },
+      { sessionId: "session-1" }
     );
 
     assert.strictEqual(posts.length, 1);
@@ -180,7 +184,11 @@ describe("openclaw plugin runtime", () => {
     assert.strictEqual(posts[0].event, "PostToolUseFailure");
     assert.strictEqual(posts[0].error_present, true);
     for (const field of FORBIDDEN_POST_FIELDS) {
-      assert.strictEqual(Object.prototype.hasOwnProperty.call(posts[0], field), false, `${field} leaked`);
+      assert.strictEqual(
+        Object.prototype.hasOwnProperty.call(posts[0], field),
+        false,
+        `${field} leaked`
+      );
     }
   });
 
@@ -199,16 +207,19 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", {
-          sessionKey: "agent:vultr-ops:tui:run-1",
-        });
+          runtime.handleHook("session_start", {
+            sessionKey: "agent:vultr-ops:tui:run-1",
+          });
 
-        assert.strictEqual(posts.length, 1);
-        assert.strictEqual(posts[0].session_title, "OC Vultr Admin");
-      });
+          assert.strictEqual(posts.length, 1);
+          assert.strictEqual(posts[0].session_title, "OC Vultr Admin");
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -216,13 +227,14 @@ describe("openclaw plugin runtime", () => {
 
   it("uses OPENCLAW_STATE_DIR and falls back to agent id when no display entry exists", async () => {
     const api = await loadPluginModule();
-    const { root, stateDir } = writeOpenClawConfig({
-      agents: {
-        list: [
-          { id: "router-admin", identity: { name: "Router Admin" } },
-        ],
+    const { root, stateDir } = writeOpenClawConfig(
+      {
+        agents: {
+          list: [{ id: "router-admin", identity: { name: "Router Admin" } }],
+        },
       },
-    }, { stateDir: ".openclaw" });
+      { stateDir: ".openclaw" }
+    );
 
     try {
       await withEnv({ OPENCLAW_CONFIG_PATH: undefined, OPENCLAW_STATE_DIR: stateDir }, async () => {
@@ -257,20 +269,24 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", {
-          sessionKey: "agent:long-agent:tui:run-1",
-        });
+          runtime.handleHook("session_start", {
+            sessionKey: "agent:long-agent:tui:run-1",
+          });
 
-        assert.strictEqual(posts.length, 1);
-        assert.strictEqual(posts[0].session_title.length, 80);
-        assert.strictEqual(posts[0].session_title.startsWith("OC Fix login bug "), true);
-        assert.strictEqual(posts[0].session_title.endsWith("\u2026"), true);
-        assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(posts[0].session_title), false);
-        assert.ok(Buffer.byteLength(JSON.stringify(posts[0]), "utf8") < 4096);
-      });
+          assert.strictEqual(posts.length, 1);
+          assert.strictEqual(posts[0].session_title.length, 80);
+          assert.strictEqual(posts[0].session_title.startsWith("OC Fix login bug "), true);
+          assert.strictEqual(posts[0].session_title.endsWith("\u2026"), true);
+          // biome-ignore lint/suspicious/noControlCharactersInRegex: asserts control characters were stripped
+          assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(posts[0].session_title), false);
+          assert.ok(Buffer.byteLength(JSON.stringify(posts[0]), "utf8") < 4096);
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -291,17 +307,21 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", {
-          sessionKey: "agent:bad\u0000id:tui:run-1",
-        });
+          runtime.handleHook("session_start", {
+            sessionKey: "agent:bad\u0000id:tui:run-1",
+          });
 
-        assert.strictEqual(posts.length, 1);
-        assert.strictEqual(posts[0].session_title, "bad id");
-        assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(posts[0].session_title), false);
-      });
+          assert.strictEqual(posts.length, 1);
+          assert.strictEqual(posts[0].session_title, "bad id");
+          // biome-ignore lint/suspicious/noControlCharactersInRegex: asserts control characters were stripped
+          assert.strictEqual(/[\u0000-\u001F\u007F-\u009F]/.test(posts[0].session_title), false);
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -321,20 +341,25 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", {
-          sessionKey: "agent:emoji-boundary:tui:run-1",
-        });
+          runtime.handleHook("session_start", {
+            sessionKey: "agent:emoji-boundary:tui:run-1",
+          });
 
-        assert.strictEqual(posts.length, 1);
-        assert.strictEqual(posts[0].session_title, `${"a".repeat(78)}\u{1F600}\u2026`);
-        assert.strictEqual(
-          /(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(posts[0].session_title),
-          false
-        );
-      });
+          assert.strictEqual(posts.length, 1);
+          assert.strictEqual(posts[0].session_title, `${"a".repeat(78)}\u{1F600}\u2026`);
+          assert.strictEqual(
+            /(?:^|[^\uD800-\uDBFF])[\uDC00-\uDFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])/.test(
+              posts[0].session_title
+            ),
+            false
+          );
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -347,17 +372,23 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", { sessionKey: "agent:cache-agent:tui:run-1" });
-        writeOpenClawConfigFile(configPath, {
-          agents: { list: [{ id: "cache-agent", identity: { name: "After" } }] },
-        });
-        runtime.handleHook("session_start", { sessionKey: "agent:cache-agent:tui:run-2" });
+          runtime.handleHook("session_start", { sessionKey: "agent:cache-agent:tui:run-1" });
+          writeOpenClawConfigFile(configPath, {
+            agents: { list: [{ id: "cache-agent", identity: { name: "After" } }] },
+          });
+          runtime.handleHook("session_start", { sessionKey: "agent:cache-agent:tui:run-2" });
 
-        assert.deepStrictEqual(posts.map((entry) => entry.session_title), ["Before", "After"]);
-      });
+          assert.deepStrictEqual(
+            posts.map((entry) => entry.session_title),
+            ["Before", "After"]
+          );
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -370,15 +401,21 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", { sessionKey: "agent:stable-agent:tui:run-1" });
-        writeOpenClawConfigRaw(configPath, "{");
-        runtime.handleHook("session_start", { sessionKey: "agent:stable-agent:tui:run-2" });
+          runtime.handleHook("session_start", { sessionKey: "agent:stable-agent:tui:run-1" });
+          writeOpenClawConfigRaw(configPath, "{");
+          runtime.handleHook("session_start", { sessionKey: "agent:stable-agent:tui:run-2" });
 
-        assert.deepStrictEqual(posts.map((entry) => entry.session_title), ["Stable", "Stable"]);
-      });
+          assert.deepStrictEqual(
+            posts.map((entry) => entry.session_title),
+            ["Stable", "Stable"]
+          );
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -391,22 +428,25 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", { sessionKey: "agent:recreate-agent:tui:run-1" });
-        fs.unlinkSync(configPath);
-        runtime.handleHook("session_start", { sessionKey: "agent:recreate-agent:tui:run-2" });
-        writeOpenClawConfigFile(configPath, {
-          agents: { list: [{ id: "recreate-agent", identity: { name: "After Recreate" } }] },
-        });
-        runtime.handleHook("session_start", { sessionKey: "agent:recreate-agent:tui:run-3" });
+          runtime.handleHook("session_start", { sessionKey: "agent:recreate-agent:tui:run-1" });
+          fs.unlinkSync(configPath);
+          runtime.handleHook("session_start", { sessionKey: "agent:recreate-agent:tui:run-2" });
+          writeOpenClawConfigFile(configPath, {
+            agents: { list: [{ id: "recreate-agent", identity: { name: "After Recreate" } }] },
+          });
+          runtime.handleHook("session_start", { sessionKey: "agent:recreate-agent:tui:run-3" });
 
-        assert.deepStrictEqual(
-          posts.map((entry) => entry.session_title),
-          ["Before Delete", "recreate-agent", "After Recreate"]
-        );
-      });
+          assert.deepStrictEqual(
+            posts.map((entry) => entry.session_title),
+            ["Before Delete", "recreate-agent", "After Recreate"]
+          );
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -422,15 +462,21 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: first.configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: first.configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", { sessionKey: "agent:switch-agent:tui:run-1" });
-        process.env.OPENCLAW_CONFIG_PATH = second.configPath;
-        runtime.handleHook("session_start", { sessionKey: "agent:switch-agent:tui:run-2" });
+          runtime.handleHook("session_start", { sessionKey: "agent:switch-agent:tui:run-1" });
+          process.env.OPENCLAW_CONFIG_PATH = second.configPath;
+          runtime.handleHook("session_start", { sessionKey: "agent:switch-agent:tui:run-2" });
 
-        assert.deepStrictEqual(posts.map((entry) => entry.session_title), ["First Config", "Second Config"]);
-      });
+          assert.deepStrictEqual(
+            posts.map((entry) => entry.session_title),
+            ["First Config", "Second Config"]
+          );
+        }
+      );
     } finally {
       fs.rmSync(first.root, { recursive: true, force: true });
       fs.rmSync(second.root, { recursive: true, force: true });
@@ -444,16 +490,19 @@ describe("openclaw plugin runtime", () => {
     });
 
     try {
-      await withEnv({ OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined }, async () => {
-        const { runtime, posts } = makeRuntime(api);
+      await withEnv(
+        { OPENCLAW_CONFIG_PATH: configPath, OPENCLAW_STATE_DIR: undefined },
+        async () => {
+          const { runtime, posts } = makeRuntime(api);
 
-        runtime.handleHook("session_start", {
-          sessionKey: "agent:malformed\u0000agent:tui:run-1",
-        });
+          runtime.handleHook("session_start", {
+            sessionKey: "agent:malformed\u0000agent:tui:run-1",
+          });
 
-        assert.strictEqual(posts.length, 1);
-        assert.strictEqual(posts[0].session_title, "malformed agent");
-      });
+          assert.strictEqual(posts.length, 1);
+          assert.strictEqual(posts[0].session_title, "malformed agent");
+        }
+      );
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }
@@ -481,7 +530,10 @@ describe("openclaw plugin runtime", () => {
 
     assert.strictEqual(timers[0].cleared, true);
     assert.strictEqual(runtime.pendingStopCount(), 0);
-    assert.deepStrictEqual(posts.map((entry) => entry.event), ["PreToolUse"]);
+    assert.deepStrictEqual(
+      posts.map((entry) => entry.event),
+      ["PreToolUse"]
+    );
   });
 
   it("emits debounced Stop when no new activity arrives", async () => {
@@ -516,10 +568,13 @@ describe("openclaw plugin runtime", () => {
       sessionId: "session-2",
     });
 
-    assert.deepStrictEqual(posts.map((entry) => [entry.state, entry.event, entry.error_present]), [
-      ["attention", "Stop", false],
-      ["attention", "Stop", false],
-    ]);
+    assert.deepStrictEqual(
+      posts.map((entry) => [entry.state, entry.event, entry.error_present]),
+      [
+        ["attention", "Stop", false],
+        ["attention", "Stop", false],
+      ]
+    );
   });
 
   it("maps transport model failures to StopFailure", async () => {
@@ -546,9 +601,12 @@ describe("openclaw plugin runtime", () => {
     runtime.handleHook("session_end", { sessionId: "session-2", reason: "idle" });
     runtime.handleHook("session_end", { sessionId: "session-3", reason: "deleted" });
 
-    assert.deepStrictEqual(posts.map((entry) => [entry.session_id, entry.state, entry.event, entry.session_end_reason]), [
-      ["session-2", "sleeping", "SessionEnd", "idle"],
-      ["session-3", "sleeping", "SessionEnd", "deleted"],
-    ]);
+    assert.deepStrictEqual(
+      posts.map((entry) => [entry.session_id, entry.state, entry.event, entry.session_end_reason]),
+      [
+        ["session-2", "sleeping", "SessionEnd", "idle"],
+        ["session-3", "sleeping", "SessionEnd", "deleted"],
+      ]
+    );
   });
 });

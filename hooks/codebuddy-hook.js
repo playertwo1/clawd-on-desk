@@ -26,15 +26,15 @@ const {
 
 // CodeBuddy hook event → { state, event } for the Clawd state machine
 const HOOK_MAP = {
-  SessionStart:     { state: "idle",         event: "SessionStart" },
-  SessionEnd:       { state: "sleeping",     event: "SessionEnd" },
-  UserPromptSubmit: { state: "thinking",     event: "UserPromptSubmit" },
-  PreToolUse:       { state: "working",      event: "PreToolUse" },
-  PostToolUse:      { state: "working",      event: "PostToolUse" },
-  Stop:             { state: "attention",    event: "Stop" },
+  SessionStart: { state: "idle", event: "SessionStart" },
+  SessionEnd: { state: "sleeping", event: "SessionEnd" },
+  UserPromptSubmit: { state: "thinking", event: "UserPromptSubmit" },
+  PreToolUse: { state: "working", event: "PreToolUse" },
+  PostToolUse: { state: "working", event: "PostToolUse" },
+  Stop: { state: "attention", event: "Stop" },
   // PermissionRequest: handled by HTTP hook (blocking), not this command hook
-  Notification:     { state: "notification", event: "Notification" },
-  PreCompact:       { state: "sweeping",     event: "PreCompact" },
+  Notification: { state: "notification", event: "Notification" },
+  PreCompact: { state: "sweeping", event: "PreCompact" },
 };
 
 // #634: lifecycle for the shared resolver's cross-process pid cache. Stop is
@@ -50,9 +50,8 @@ const EVENT_TO_LIFECYCLE = {
 // client: "CodeBuddyIDE" while a bare CLI reports "CLI"; the marker is kept
 // sticky by the state machine so later tool/Stop events keep the focus carrier.
 function attachSessionMetadata(hookName, payload, body) {
-  const codebuddyClient = payload && typeof payload.client === "string"
-    ? payload.client.trim()
-    : "";
+  const codebuddyClient =
+    payload && typeof payload.client === "string" ? payload.client.trim() : "";
   if (codebuddyClient) body.codebuddy_client = codebuddyClient;
   const { title, fromPrompt } = resolveSessionTitle(payload, hookName);
   if (title) {
@@ -69,8 +68,8 @@ const config = getPlatformConfig({
   extraTerminals: { win: ["codebuddy.exe"] },
   extraEditors: {
     win: { "codebuddy.exe": "codebuddy" },
-    mac: { "codebuddy": "codebuddy" },
-    linux: { "codebuddy": "codebuddy" },
+    mac: { codebuddy: "codebuddy" },
+    linux: { codebuddy: "codebuddy" },
   },
   extraEditorPathChecks: [["codebuddy", "codebuddy"]],
 });
@@ -146,7 +145,6 @@ function finish(outLine) {
   process.exit(0);
 }
 
-
 function run() {
   safetyTimer = setTimeout(() => finish("{}"), SAFETY_TIMEOUT_MS);
 
@@ -174,26 +172,28 @@ function run() {
       }
       const runtimeObservation = runtimeContext.observation;
       const serverProcessChainEnabled = !!(
-        !remote
-        && process.platform === "win32"
-        && runtimeObservation
-        && runtimeObservation.agentMode !== "legacy"
-        && processAlive(runtimeObservation.ownerPid)
+        !remote &&
+        process.platform === "win32" &&
+        runtimeObservation &&
+        runtimeObservation.agentMode !== "legacy" &&
+        processAlive(runtimeObservation.ownerPid)
       );
-      const authoritativeProcessChain = serverProcessChainEnabled
-        && runtimeObservation.agentMode === "b1a-authoritative";
+      const authoritativeProcessChain =
+        serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
       if (hookName === "SessionStart" && !remote && !authoritativeProcessChain) resolve();
 
       const sessionId = (payload && payload.session_id) || "default";
       const cwd = (payload && payload.cwd) || "";
 
-      const pidMetadata = authoritativeProcessChain ? {} : resolve({
-          namespace: "codebuddy",
-          sessionId,
-          cacheCwd: cwd,
-          lifecycle: EVENT_TO_LIFECYCLE[hookName] || "event",
-          cacheable: sessionId !== "default" && !!cwd,
-        });
+      const pidMetadata = authoritativeProcessChain
+        ? {}
+        : resolve({
+            namespace: "codebuddy",
+            sessionId,
+            cacheCwd: cwd,
+            lifecycle: EVENT_TO_LIFECYCLE[hookName] || "event",
+            cacheable: sessionId !== "default" && !!cwd,
+          });
       const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = pidMetadata;
 
       const body = { state, session_id: sessionId, event };
