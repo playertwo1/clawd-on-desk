@@ -54,7 +54,6 @@
   let readers = null;
   let helpers = null;
   let ops = null;
-  let i18n = null;
   let mountedSubtabs = null;
   let mountedHost = null;
 
@@ -72,15 +71,18 @@
   }
 
   function saveBubblePlacementValue(key, value) {
-    return window.settingsAPI.update(key, value).then((result) => {
-      if (result && result.status === "ok") return true;
-      const message = (result && result.message) || "unknown error";
-      ops.showToast(t("toastSaveFailed") + message, { error: true });
-      return false;
-    }).catch((err) => {
-      ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      return false;
-    });
+    return window.settingsAPI
+      .update(key, value)
+      .then((result) => {
+        if (result && result.status === "ok") return true;
+        const message = (result && result.message) || "unknown error";
+        ops.showToast(t("toastSaveFailed") + message, { error: true });
+        return false;
+      })
+      .catch((err) => {
+        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+        return false;
+      });
   }
 
   function buildBubblePlacementRow({ labelKey, descKey, className, control }) {
@@ -119,15 +121,17 @@
         { value: "fixed", label: t("bubblePlacementFixed") },
       ],
       onChange(nextMode) {
-        return saveBubblePlacementValue("bubbleFollowPet", nextMode === "follow").then((accepted) => {
-          if (accepted) syncConditionalVisibility(nextMode === "follow");
-          return accepted;
-        });
+        return saveBubblePlacementValue("bubbleFollowPet", nextMode === "follow").then(
+          (accepted) => {
+            if (accepted) syncConditionalVisibility(nextMode === "follow");
+            return accepted;
+          }
+        );
       },
     });
     const followControl = helpers.buildSegmentedRadio({
       id: "bubble-follow-preference",
-      value: state.snapshot && state.snapshot.bubbleFollowPreference || "auto",
+      value: (state.snapshot && state.snapshot.bubbleFollowPreference) || "auto",
       ariaLabel: t("rowBubbleFollowPreference"),
       className: "bubble-follow-preference-segmented",
       options: [
@@ -139,7 +143,7 @@
     });
     const cornerControl = helpers.buildSegmentedRadio({
       id: "bubble-fixed-corner",
-      value: state.snapshot && state.snapshot.bubbleFixedCorner || "bottom-right",
+      value: (state.snapshot && state.snapshot.bubbleFixedCorner) || "bottom-right",
       ariaLabel: t("rowBubbleFixedCorner"),
       className: "bubble-fixed-corner-segmented",
       options: [
@@ -195,8 +199,10 @@
       syncFromSnapshot() {
         const followPet = !!(state.snapshot && state.snapshot.bubbleFollowPet === true);
         modeControl.setValue(followPet ? "follow" : "fixed");
-        followControl.setValue(state.snapshot && state.snapshot.bubbleFollowPreference || "auto");
-        cornerControl.setValue(state.snapshot && state.snapshot.bubbleFixedCorner || "bottom-right");
+        followControl.setValue((state.snapshot && state.snapshot.bubbleFollowPreference) || "auto");
+        cornerControl.setValue(
+          (state.snapshot && state.snapshot.bubbleFixedCorner) || "bottom-right"
+        );
         syncConditionalVisibility(followPet);
       },
     };
@@ -204,13 +210,12 @@
     return group;
   }
 
-
   function buildSoundEnabledRow() {
     const row = document.createElement("div");
     row.className = "row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
+      `<span class="row-label"></span>` +
       `</div>` +
       `<div class="row-control"></div>`;
     const label = row.querySelector(".row-label");
@@ -218,7 +223,9 @@
     label.textContent = t("rowSoundEnabled");
     const text = row.querySelector(".row-text");
     const override = state.transientUiState.generalSwitches.get("soundMuted");
-    const visualOn = override ? override.visualOn : readers.readGeneralSwitchVisual("soundMuted", true);
+    const visualOn = override
+      ? override.visualOn
+      : readers.readGeneralSwitchVisual("soundMuted", true);
     const switchControl = helpers.buildSwitch({
       checked: visualOn,
       pending: override ? override.pending : false,
@@ -242,10 +249,10 @@
       return readers.readGeneralSwitchVisual("soundMuted", true);
     }
 
-    function setSoundChildSwitchVisual(visualOn, pendingVisual) {
+    function setSoundChildSwitchVisual(nextVisualOn, pendingVisual) {
       const meta = getMountedGeneralSwitch("soundMuted");
       if (!meta) return;
-      meta.control.setState({ checked: visualOn, pending: pendingVisual });
+      meta.control.setState({ checked: nextVisualOn, pending: pendingVisual });
     }
 
     function toggleSound(ev) {
@@ -266,42 +273,51 @@
         seq,
       });
       setSoundChildSwitchVisual(nextVisual, true);
-      window.settingsAPI.update("soundMuted", nextMuted).then((result) => {
-        const currentTransient = getSoundTransientState();
-        if (!currentTransient || currentTransient.seq !== seq) return;
-        state.transientUiState.generalSwitches.delete("soundMuted");
-        if (!result || result.status !== "ok" || result.noop) {
+      window.settingsAPI
+        .update("soundMuted", nextMuted)
+        .then((result) => {
+          const currentTransient = getSoundTransientState();
+          if (!currentTransient || currentTransient.seq !== seq) return;
+          state.transientUiState.generalSwitches.delete("soundMuted");
+          if (!result || result.status !== "ok" || result.noop) {
+            const committedVisual = getCommittedSoundVisual();
+            setSoundChildSwitchVisual(committedVisual, false);
+            if (result && result.noop) return;
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+            return;
+          }
+          setSoundChildSwitchVisual(nextVisual, false);
+        })
+        .catch((err) => {
+          const currentTransient = getSoundTransientState();
+          if (!currentTransient || currentTransient.seq !== seq) return;
+          state.transientUiState.generalSwitches.delete("soundMuted");
           const committedVisual = getCommittedSoundVisual();
           setSoundChildSwitchVisual(committedVisual, false);
-          if (result && result.noop) return;
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
-          return;
-        }
-        setSoundChildSwitchVisual(nextVisual, false);
-      }).catch((err) => {
-        const currentTransient = getSoundTransientState();
-        if (!currentTransient || currentTransient.seq !== seq) return;
-        state.transientUiState.generalSwitches.delete("soundMuted");
-        const committedVisual = getCommittedSoundVisual();
-        setSoundChildSwitchVisual(committedVisual, false);
-        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      });
+          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+        });
     }
 
     switchControl.setOnToggle(({ event }) => toggleSound(event));
     return row;
   }
 
-
-  function buildBubbleCategoryControl({ category, labelKey, descKey, warningKey = null, secondsKey = null, enabledKey = null }) {
+  function buildBubbleCategoryControl({
+    category,
+    labelKey,
+    descKey,
+    warningKey = null,
+    secondsKey = null,
+    enabledKey = null,
+  }) {
     const stateKey = enabledKey || secondsKey || "permissionBubblesEnabled";
     const item = document.createElement("div");
     item.className = "row";
     item.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control"></div>`;
     const label = item.querySelector(".row-label");
@@ -333,7 +349,8 @@
     function currentEnabled() {
       if (state.snapshot && state.snapshot.hideBubbles === true) return false;
       if (enabledKey) return !!(state.snapshot && state.snapshot[enabledKey] !== false);
-      if (!secondsKey) return !!(state.snapshot && state.snapshot.permissionBubblesEnabled !== false);
+      if (!secondsKey)
+        return !!(state.snapshot && state.snapshot.permissionBubblesEnabled !== false);
       const seconds = Number(state.snapshot && state.snapshot[secondsKey]);
       return Number.isFinite(seconds) && seconds > 0;
     }
@@ -421,16 +438,19 @@
 
     function runToggleCommit(nextEnabled) {
       setVisual(nextEnabled, true);
-      window.settingsAPI.command("setBubbleCategoryEnabled", { category, enabled: nextEnabled }).then((result) => {
-        if (!result || result.status !== "ok") {
+      window.settingsAPI
+        .command("setBubbleCategoryEnabled", { category, enabled: nextEnabled })
+        .then((result) => {
+          if (!result || result.status !== "ok") {
+            setVisual(currentEnabled(), false);
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+          }
+        })
+        .catch((err) => {
           setVisual(currentEnabled(), false);
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
-        }
-      }).catch((err) => {
-        setVisual(currentEnabled(), false);
-        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-      });
+          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+        });
     }
 
     setVisual(currentEnabled(), false);
@@ -505,6 +525,7 @@
       title: t("updateBubbleDisableConfirmTitle"),
       detail: t("updateBubbleDisableConfirmDetail"),
       actions: [
+        // biome-ignore format: matched by static source contract test
         { id: "cancel", label: t("updateBubbleDisableConfirmCancel"), tone: "neutral", defaultFocus: true },
         { id: "confirm", label: t("updateBubbleDisableConfirmAction"), tone: "danger" },
       ],
@@ -514,19 +535,22 @@
   function commitSecondsValue(input, secondsKey, next, category) {
     const previous = Number(state.snapshot && state.snapshot[secondsKey]) || 0;
     const doCommit = () => {
-      return window.settingsAPI.update(secondsKey, next).then((result) => {
-        if (!result || result.status !== "ok") {
+      return window.settingsAPI
+        .update(secondsKey, next)
+        .then((result) => {
+          if (!result || result.status !== "ok") {
+            input.value = String(Number(state.snapshot && state.snapshot[secondsKey]) || 0);
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+            return false;
+          }
+          return true;
+        })
+        .catch((err) => {
           input.value = String(Number(state.snapshot && state.snapshot[secondsKey]) || 0);
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
+          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
           return false;
-        }
-        return true;
-      }).catch((err) => {
-        input.value = String(Number(state.snapshot && state.snapshot[secondsKey]) || 0);
-        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-        return false;
-      });
+        });
     };
     if (category === "update" && next === 0 && previous !== 0) {
       return confirmDisableUpdateBubbles().then((actionId) => {
@@ -546,18 +570,17 @@
     return next;
   }
 
-
   function buildVolumeSliderRow() {
     const row = document.createElement("div");
     row.className = "row volume-slider-row";
     row.innerHTML =
       `<div class="row-text">` +
-        `<span class="row-label"></span>` +
-        `<span class="row-desc"></span>` +
+      `<span class="row-label"></span>` +
+      `<span class="row-desc"></span>` +
       `</div>` +
       `<div class="row-control volume-control">` +
-        `<input type="range" class="volume-slider" min="0" max="100" step="1" />` +
-        `<span class="volume-readout" aria-hidden="true"></span>` +
+      `<input type="range" class="volume-slider" min="0" max="100" step="1" />` +
+      `<span class="volume-readout" aria-hidden="true"></span>` +
       `</div>`;
     row.querySelector(".row-label").textContent = t("rowVolume");
     row.querySelector(".row-desc").textContent = t("rowVolumeDesc");
@@ -576,8 +599,10 @@
     }
 
     function getSnapshotVolumePct() {
-      const v = state.snapshot && typeof state.snapshot.soundVolume === "number"
-        ? state.snapshot.soundVolume : 1;
+      const v =
+        state.snapshot && typeof state.snapshot.soundVolume === "number"
+          ? state.snapshot.soundVolume
+          : 1;
       return Math.round(v * 100);
     }
 
@@ -606,21 +631,27 @@
       const pct = Number(slider.value);
       const vol = pct / 100;
       playPreview(vol);
-      window.settingsAPI.update("soundVolume", vol).then((result) => {
-        if (!result || result.status !== "ok") {
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
+      window.settingsAPI
+        .update("soundVolume", vol)
+        .then((result) => {
+          if (!result || result.status !== "ok") {
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+            applySliderValue(getSnapshotVolumePct());
+          }
+        })
+        .catch((err) => {
+          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
           applySliderValue(getSnapshotVolumePct());
-        }
-      }).catch((err) => {
-        ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-        applySliderValue(getSnapshotVolumePct());
-      });
+        });
     });
 
-    window.settingsAPI.getPreviewSoundUrl().then((url) => {
-      if (url) previewUrl = url;
-    }).catch(() => {});
+    window.settingsAPI
+      .getPreviewSoundUrl()
+      .then((url) => {
+        if (url) previewUrl = url;
+      })
+      .catch(() => {});
 
     state.mountedControls.soundVolume = {
       row,
@@ -675,7 +706,6 @@
     meta.syncFromSnapshot();
     return true;
   }
-
 
   function render(parent) {
     const h1 = document.createElement("h1");
@@ -733,94 +763,99 @@
     soundSection.classList.add("sound-section");
     parent.appendChild(soundSection);
 
-    parent.appendChild(helpers.buildSection(t("sectionTrayFlash"), [
-      helpers.buildSwitchRow({
-        key: "flashTaskbarOnComplete",
-        labelKey: "rowFlashTaskbarOnComplete",
-        descKey: "rowFlashTaskbarOnCompleteDesc",
-      }),
-      helpers.buildSwitchRow({
-        key: "trayWaitingCounterEnabled",
-        labelKey: "rowTrayWaitingCounter",
-        descKey: "rowTrayWaitingCounterDesc",
-      }),
-      helpers.buildNumberInputRow({
-        key: "flashIntervalMs",
-        labelKey: "rowFlashInterval",
-        descKey: "rowFlashIntervalDesc",
-        unitKey: "unitMilliseconds",
-        toDisplay: (ms) => ms,
-        fromDisplay: (v) => Math.max(200, Math.min(2000, Math.round(v))),
-        min: 200,
-        max: 2000,
-      }).row,
-      helpers.buildNumberInputRow({
-        key: "flashDurationMs",
-        labelKey: "rowFlashDuration",
-        descKey: "rowFlashDurationDesc",
-        unitKey: "unitMilliseconds",
-        toDisplay: (ms) => ms,
-        fromDisplay: (v) => {
-          const n = parseInt(v, 10);
-          return Number.isFinite(n) ? Math.max(0, Math.min(60000, Math.round(n))) : 0;
-        },
-        min: 0,
-        max: 60000,
-        zeroLabelKey: "valueAlways",
-      }).row,
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionTrayFlash"), [
+        helpers.buildSwitchRow({
+          key: "flashTaskbarOnComplete",
+          labelKey: "rowFlashTaskbarOnComplete",
+          descKey: "rowFlashTaskbarOnCompleteDesc",
+        }),
+        helpers.buildSwitchRow({
+          key: "trayWaitingCounterEnabled",
+          labelKey: "rowTrayWaitingCounter",
+          descKey: "rowTrayWaitingCounterDesc",
+        }),
+        helpers.buildNumberInputRow({
+          key: "flashIntervalMs",
+          labelKey: "rowFlashInterval",
+          descKey: "rowFlashIntervalDesc",
+          unitKey: "unitMilliseconds",
+          toDisplay: (ms) => ms,
+          fromDisplay: (v) => Math.max(200, Math.min(2000, Math.round(v))),
+          min: 200,
+          max: 2000,
+        }).row,
+        helpers.buildNumberInputRow({
+          key: "flashDurationMs",
+          labelKey: "rowFlashDuration",
+          descKey: "rowFlashDurationDesc",
+          unitKey: "unitMilliseconds",
+          toDisplay: (ms) => ms,
+          fromDisplay: (v) => {
+            const n = parseInt(v, 10);
+            return Number.isFinite(n) ? Math.max(0, Math.min(60000, Math.round(n))) : 0;
+          },
+          min: 0,
+          max: 60000,
+          zeroLabelKey: "valueAlways",
+        }).row,
+      ])
+    );
 
-    parent.appendChild(helpers.buildSection(t("sectionBubbles"), [
-      helpers.buildSwitchRow({
-        key: "hideBubbles",
-        labelKey: "rowHideBubbles",
-        descKey: "rowHideBubblesDesc",
-        onToggle: ({ nextRaw }) => window.settingsAPI.command("setAllBubblesHidden", { hidden: nextRaw }),
-      }),
-      buildBubbleCategoryControl({
-        category: "permission",
-        labelKey: "bubblePermissionLabel",
-        descKey: "bubblePermissionDesc",
-        enabledKey: "permissionBubblesEnabled",
-        secondsKey: "permissionBubbleAutoCloseSeconds",
-      }),
-      buildBubbleCategoryControl({
-        category: "notification",
-        labelKey: "bubbleNotificationLabel",
-        descKey: "bubbleNotificationDesc",
-        secondsKey: "notificationBubbleAutoCloseSeconds",
-      }),
-      helpers.buildSwitchRow({
-        key: "completionBubbleEnabled",
-        labelKey: "rowCompletionBubble",
-        descKey: "rowCompletionBubbleDesc",
-      }),
-      // #1326 follow-up: opt-in reminder for an unanswered Claude Desktop
-      // end-of-turn question.
-      helpers.buildSwitchRow({
-        key: "claudeTurnAskReminder",
-        labelKey: "rowClaudeTurnAskReminder",
-        descKey: "rowClaudeTurnAskReminderDesc",
-      }),
-      helpers.buildNumberInputRow({
-        key: "claudeTurnAskReminderMinutes",
-        labelKey: "rowClaudeTurnAskReminderMinutes",
-        descKey: "rowClaudeTurnAskReminderMinutesDesc",
-        unitKey: "unitMinutes",
-        toDisplay: (minutes) => minutes,
-        fromDisplay: (v) => Math.max(1, Math.min(120, Math.round(v))),
-        min: 1,
-        max: 120,
-      }).row,
-      buildBubbleCategoryControl({
-        category: "update",
-        labelKey: "bubbleUpdateLabel",
-        descKey: "bubbleUpdateDesc",
-        warningKey: "bubbleUpdateWarning",
-        secondsKey: "updateBubbleAutoCloseSeconds",
-      }),
-      buildBubblePlacementGroup(),
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionBubbles"), [
+        helpers.buildSwitchRow({
+          key: "hideBubbles",
+          labelKey: "rowHideBubbles",
+          descKey: "rowHideBubblesDesc",
+          onToggle: ({ nextRaw }) =>
+            window.settingsAPI.command("setAllBubblesHidden", { hidden: nextRaw }),
+        }),
+        buildBubbleCategoryControl({
+          category: "permission",
+          labelKey: "bubblePermissionLabel",
+          descKey: "bubblePermissionDesc",
+          enabledKey: "permissionBubblesEnabled",
+          secondsKey: "permissionBubbleAutoCloseSeconds",
+        }),
+        buildBubbleCategoryControl({
+          category: "notification",
+          labelKey: "bubbleNotificationLabel",
+          descKey: "bubbleNotificationDesc",
+          secondsKey: "notificationBubbleAutoCloseSeconds",
+        }),
+        helpers.buildSwitchRow({
+          key: "completionBubbleEnabled",
+          labelKey: "rowCompletionBubble",
+          descKey: "rowCompletionBubbleDesc",
+        }),
+        // #1326 follow-up: opt-in reminder for an unanswered Claude Desktop
+        // end-of-turn question.
+        helpers.buildSwitchRow({
+          key: "claudeTurnAskReminder",
+          labelKey: "rowClaudeTurnAskReminder",
+          descKey: "rowClaudeTurnAskReminderDesc",
+        }),
+        helpers.buildNumberInputRow({
+          key: "claudeTurnAskReminderMinutes",
+          labelKey: "rowClaudeTurnAskReminderMinutes",
+          descKey: "rowClaudeTurnAskReminderMinutesDesc",
+          unitKey: "unitMinutes",
+          toDisplay: (minutes) => minutes,
+          fromDisplay: (v) => Math.max(1, Math.min(120, Math.round(v))),
+          min: 1,
+          max: 120,
+        }).row,
+        buildBubbleCategoryControl({
+          category: "update",
+          labelKey: "bubbleUpdateLabel",
+          descKey: "bubbleUpdateDesc",
+          warningKey: "bubbleUpdateWarning",
+          secondsKey: "updateBubbleAutoCloseSeconds",
+        }),
+        buildBubblePlacementGroup(),
+      ])
+    );
   }
 
   function patchInPlace(changes, context) {
@@ -828,20 +863,27 @@
     if (keys.length === 0) return false;
     if (!keys.every((key) => NOTIFICATIONS_IN_PLACE_KEYS.has(key))) {
       const remoteApi = remote();
-      return !!(remoteApi && typeof remoteApi.patchPushChannelsInPlace === "function"
-        && remoteApi.patchPushChannelsInPlace(changes, context));
+      return !!(
+        remoteApi &&
+        typeof remoteApi.patchPushChannelsInPlace === "function" &&
+        remoteApi.patchPushChannelsInPlace(changes, context)
+      );
     }
     if (currentSubtab() !== "desktop") return true;
     if (keys.includes("soundVolume") || keys.includes("soundMuted")) {
       const vc = state.mountedControls.soundVolume;
       if (!vc || !document.body.contains(vc.row)) return false;
     }
-    if ((keys.includes("hideBubbles") || keys.some((key) => BUBBLE_POLICY_KEYS.has(key)))
-      && !hasMountedBubblePolicyControls()) {
+    if (
+      (keys.includes("hideBubbles") || keys.some((key) => BUBBLE_POLICY_KEYS.has(key))) &&
+      !hasMountedBubblePolicyControls()
+    ) {
       return false;
     }
-    if ((keys.includes("hideBubbles") || keys.some((key) => BUBBLE_PLACEMENT_KEYS.has(key)))
-      && !getMountedBubblePlacement()) {
+    if (
+      (keys.includes("hideBubbles") || keys.some((key) => BUBBLE_PLACEMENT_KEYS.has(key))) &&
+      !getMountedBubblePlacement()
+    ) {
       return false;
     }
     if (keys.some((key) => NUMBER_INPUT_KEYS.has(key))) {
@@ -887,10 +929,16 @@
         state.mountedControls.soundVolume.syncDisabled();
       }
     }
-    if ((keys.includes("hideBubbles") || keys.some((key) => BUBBLE_POLICY_KEYS.has(key)))
-      && !syncBubblePolicyControlsFromSnapshot()) return false;
-    if ((keys.includes("hideBubbles") || keys.some((key) => BUBBLE_PLACEMENT_KEYS.has(key)))
-      && !syncBubblePlacementFromSnapshot()) return false;
+    if (
+      (keys.includes("hideBubbles") || keys.some((key) => BUBBLE_POLICY_KEYS.has(key))) &&
+      !syncBubblePolicyControlsFromSnapshot()
+    )
+      return false;
+    if (
+      (keys.includes("hideBubbles") || keys.some((key) => BUBBLE_PLACEMENT_KEYS.has(key))) &&
+      !syncBubblePlacementFromSnapshot()
+    )
+      return false;
     return true;
   }
 
@@ -913,7 +961,6 @@
     readers = core.readers;
     helpers = core.helpers;
     ops = core.ops;
-    i18n = core.i18n;
     core.tabs.notifications = {
       render,
       patchInPlace,

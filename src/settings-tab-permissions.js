@@ -30,7 +30,6 @@
   let readers = null;
   let helpers = null;
   let ops = null;
-  let i18n = null;
   let mountedSubtabs = null;
   let mountedHost = null;
 
@@ -49,9 +48,7 @@
 
   function readPermissionAutomationMode() {
     const mode = state.snapshot && state.snapshot.permissionAutomationMode;
-    return PERMISSION_AUTOMATION_OPTIONS.some((option) => option.id === mode)
-      ? mode
-      : "off";
+    return PERMISSION_AUTOMATION_OPTIONS.some((option) => option.id === mode) ? mode : "off";
   }
 
   function permissionAutomationWarningKey(mode) {
@@ -68,24 +65,37 @@
   function showPermissionAutomationConfirmModal(mode) {
     const unattended = mode === "unattended";
     return helpers.showSettingsConfirmModal({
-      title: t(unattended
-        ? "permissionAutomationUnattendedConfirmTitle"
-        : "permissionAutomationAutoToolsConfirmTitle"),
-      detail: t(unattended
-        ? "permissionAutomationUnattendedConfirmDetail"
-        : "permissionAutomationAutoToolsConfirmDetail"),
-      checkboxLabel: t(unattended
-        ? "permissionAutomationUnattendedDontShowAgain"
-        : "permissionAutomationAutoToolsDontShowAgain"),
+      title: t(
+        unattended
+          ? "permissionAutomationUnattendedConfirmTitle"
+          : "permissionAutomationAutoToolsConfirmTitle"
+      ),
+      detail: t(
+        unattended
+          ? "permissionAutomationUnattendedConfirmDetail"
+          : "permissionAutomationAutoToolsConfirmDetail"
+      ),
+      checkboxLabel: t(
+        unattended
+          ? "permissionAutomationUnattendedDontShowAgain"
+          : "permissionAutomationAutoToolsDontShowAgain"
+      ),
       checkboxChecked: false,
       returnDetails: true,
       actions: [
-        { id: "cancel", label: t("permissionAutomationCancel"), tone: "neutral", defaultFocus: true },
+        {
+          id: "cancel",
+          label: t("permissionAutomationCancel"),
+          tone: "neutral",
+          defaultFocus: true,
+        },
         {
           id: "enable",
-          label: t(unattended
-            ? "permissionAutomationEnableUnattended"
-            : "permissionAutomationEnableAutoTools"),
+          label: t(
+            unattended
+              ? "permissionAutomationEnableUnattended"
+              : "permissionAutomationEnableAutoTools"
+          ),
           tone: "danger",
         },
       ],
@@ -93,7 +103,8 @@
   }
 
   function setPermissionAutomationMode(mode) {
-    if (mode === readPermissionAutomationMode()) return Promise.resolve({ status: "ok", noop: true });
+    if (mode === readPermissionAutomationMode())
+      return Promise.resolve({ status: "ok", noop: true });
     if (mode === "off") {
       return window.settingsAPI.command("setPermissionAutomationMode", {
         mode,
@@ -126,8 +137,11 @@
     label.textContent = t("rowCodexApprovalOwner");
     const desc = document.createElement("span");
     desc.className = "row-desc";
-    desc.textContent = t(readers.readAgentPermissionMode("codex") === "intercept"
-      ? "rowCodexApprovalOwnerInterceptDesc" : "rowCodexApprovalOwnerAutoDesc");
+    desc.textContent = t(
+      readers.readAgentPermissionMode("codex") === "intercept"
+        ? "rowCodexApprovalOwnerInterceptDesc"
+        : "rowCodexApprovalOwnerAutoDesc"
+    );
     text.appendChild(label);
     text.appendChild(desc);
     row.appendChild(text);
@@ -140,7 +154,8 @@
       className: "codex-approval-settings-btn",
       onClick: () => {
         root.ClawdSettingsCore.runtime.agentsSubtab = readers.readAgentIntegrationInstalled("codex")
-          ? "connected" : "discover";
+          ? "connected"
+          : "discover";
         ops.selectTab("agents");
         requestAnimationFrame(() => {
           const target = state.mountedControls.agentPermissionModes.get("codex");
@@ -170,11 +185,12 @@
     const desc = document.createElement("span");
     desc.className = "row-desc";
     const current = readPermissionAutomationMode();
-    const descKey = current === "auto-tools"
-      ? "permissionAutomationAutoToolsDesc"
-      : (current === "unattended"
-        ? "permissionAutomationUnattendedDesc"
-        : "permissionAutomationOffDesc");
+    const descKey =
+      current === "auto-tools"
+        ? "permissionAutomationAutoToolsDesc"
+        : current === "unattended"
+          ? "permissionAutomationUnattendedDesc"
+          : "permissionAutomationOffDesc";
     desc.textContent = t(descKey);
     text.appendChild(label);
     text.appendChild(desc);
@@ -192,16 +208,18 @@
         label: t(option.labelKey),
       })),
       onChange(nextMode) {
-        return setPermissionAutomationMode(nextMode).then((result) => {
-          if (result && result.status === "ok" && result.noop !== true) return true;
-          if (result && result.status === "ok") return false;
-          const msg = (result && result.message) || "unknown error";
-          ops.showToast(t("toastSaveFailed") + msg, { error: true });
-          return false;
-        }).catch((err) => {
-          ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
-          return false;
-        });
+        return setPermissionAutomationMode(nextMode)
+          .then((result) => {
+            if (result && result.status === "ok" && result.noop !== true) return true;
+            if (result && result.status === "ok") return false;
+            const msg = (result && result.message) || "unknown error";
+            ops.showToast(t("toastSaveFailed") + msg, { error: true });
+            return false;
+          })
+          .catch((err) => {
+            ops.showToast(t("toastSaveFailed") + (err && err.message), { error: true });
+            return false;
+          });
       },
     });
     ctrl.appendChild(segmented.element);
@@ -211,21 +229,16 @@
       syncFromSnapshot() {
         const mode = readPermissionAutomationMode();
         segmented.setValue(mode);
-        const nextDescKey = mode === "auto-tools"
-          ? "permissionAutomationAutoToolsDesc"
-          : (mode === "unattended"
-            ? "permissionAutomationUnattendedDesc"
-            : "permissionAutomationOffDesc");
+        const nextDescKey =
+          mode === "auto-tools"
+            ? "permissionAutomationAutoToolsDesc"
+            : mode === "unattended"
+              ? "permissionAutomationUnattendedDesc"
+              : "permissionAutomationOffDesc";
         desc.textContent = t(nextDescKey);
       },
     };
     return row;
-  }
-
-  function getMountedGeneralSwitch(key) {
-    const meta = state.mountedControls.generalSwitches.get(key);
-    if (!meta || !document.body.contains(meta.element)) return null;
-    return meta;
   }
 
   function render(parent) {
@@ -271,17 +284,19 @@
       descExtraKey: "rowDestructiveActionReminderNote",
     });
     helpers.attachDescriptionDisclosure(destructiveRow, { includeExtra: true });
-    parent.appendChild(helpers.buildSection(t("sectionPermissionLocal"), [
-      buildPermissionAutomationRow(),
-      destructiveRow,
-    ]));
+    parent.appendChild(
+      helpers.buildSection(t("sectionPermissionLocal"), [
+        buildPermissionAutomationRow(),
+        destructiveRow,
+      ])
+    );
 
     // The per-tool block only makes sense for an agent that is actually wired
     // in; without Codex there is no approval owner to redirect.
     if (readers.readAgentIntegrationInstalled("codex")) {
-      parent.appendChild(helpers.buildSection(t("sectionPermissionPerTool"), [
-        buildCodexApprovalOwnerRow(),
-      ]));
+      parent.appendChild(
+        helpers.buildSection(t("sectionPermissionPerTool"), [buildCodexApprovalOwnerRow()])
+      );
     }
   }
 
@@ -316,8 +331,11 @@
       }
       for (const key of keys) {
         if (key === "permissionAutomationMode") continue;
-        if (key === "permissionAutomationAutoToolsWarningDismissed"
-          || key === "permissionAutomationUnattendedWarningDismissed") continue;
+        if (
+          key === "permissionAutomationAutoToolsWarningDismissed" ||
+          key === "permissionAutomationUnattendedWarningDismissed"
+        )
+          continue;
         const meta = state.mountedControls.generalSwitches.get(key);
         if (!meta || !document.body.contains(meta.element)) return false;
       }
@@ -326,8 +344,11 @@
           state.mountedControls.permissionAutomationMode.syncFromSnapshot();
           continue;
         }
-        if (key === "permissionAutomationAutoToolsWarningDismissed"
-          || key === "permissionAutomationUnattendedWarningDismissed") continue;
+        if (
+          key === "permissionAutomationAutoToolsWarningDismissed" ||
+          key === "permissionAutomationUnattendedWarningDismissed"
+        )
+          continue;
         const meta = state.mountedControls.generalSwitches.get(key);
         state.transientUiState.generalSwitches.delete(key);
         meta.control.setState({
@@ -338,8 +359,11 @@
       return true;
     }
     const remoteApi = remote();
-    return !!(remoteApi && typeof remoteApi.patchInPlace === "function"
-      && remoteApi.patchInPlace(changes, context));
+    return !!(
+      remoteApi &&
+      typeof remoteApi.patchInPlace === "function" &&
+      remoteApi.patchInPlace(changes, context)
+    );
   }
 
   function refreshRuntimeStatus(payload) {
@@ -363,7 +387,6 @@
     readers = core.readers;
     helpers = core.helpers;
     ops = core.ops;
-    i18n = core.i18n;
     core.tabs.permissions = {
       render,
       patchInPlace,
