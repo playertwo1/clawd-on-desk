@@ -49,42 +49,47 @@ describe("session history resume owner", () => {
     assert.deepEqual(await runtime.resume(payload), {
       status: "error", reason: "launch-failed", message: "ENOENT",
     });
-    assert.equal(runtime.getHistory()[0].resumePending, false);
+    assert.equal((await runtime.getHistory())[0].resumePending, false);
     await runtime.resume(payload);
     assert.equal(launches.length, 2, "known failure permits a deliberate retry");
   });
 
   it("coalesces concurrent requests, retains submission across page reloads, then observes live state", async () => {
     let finish;
-    runtime = makeRuntime(() => new Promise((resolve) => { finish = resolve; }));
+    let launched;
+    const launchedPromise = new Promise((resolve) => { launched = resolve; });
+    runtime = makeRuntime(() => {
+      launched();
+      return new Promise((resolve) => { finish = resolve; });
+    });
     const first = runtime.resume(payload);
     const second = runtime.resume(payload);
-    await Promise.resolve();
+    await launchedPromise;
     assert.equal(launches.length, 1);
-    assert.equal(runtime.getHistory()[0].resumePending, true);
+    assert.equal((await runtime.getHistory())[0].resumePending, true);
     finish({ ok: true });
     const result = await first;
     assert.deepEqual(result, { status: "submitted", retryAt: clock + RESUME_CONFIRMATION_MS });
     assert.deepEqual(await second, result);
     assert.deepEqual(await runtime.resume(payload), result);
     assert.equal(launches.length, 1);
-    assert.equal(runtime.getHistory()[0].resumePending, true, "a new Dashboard sees main's pending state");
+    assert.equal((await runtime.getHistory())[0].resumePending, true, "a new Dashboard sees main's pending state");
     sessions.set("live", {
       agentId: identity.agentId,
       rawSessionId: identity.sessionId,
       profileId: "local",
     });
-    assert.deepEqual(runtime.getHistory(), []);
+    assert.deepEqual(await runtime.getHistory(), []);
     assert.deepEqual(await runtime.resume(payload), { status: "already-running" });
     assert.equal(launches.length, 1);
     sessions.clear();
-    assert.equal(runtime.getHistory()[0].resumePending, false);
+    assert.equal((await runtime.getHistory())[0].resumePending, false);
   });
 
   it("allows only an explicit retry after the confirmation window", async () => {
     await runtime.resume(payload);
     clock += RESUME_CONFIRMATION_MS + 1;
-    assert.equal(runtime.getHistory()[0].resumePending, false);
+    assert.equal((await runtime.getHistory())[0].resumePending, false);
     assert.equal(launches.length, 1, "expiry never starts a terminal");
     await runtime.resume(payload);
     assert.equal(launches.length, 2);
@@ -100,12 +105,12 @@ describe("session history resume owner", () => {
     assert.equal(launches.length, 0);
   });
 
-  it("does not confuse a remote, WSL or other-agent raw ID with local Claude", () => {
+  it("does not confuse a remote, WSL or other-agent raw ID with local Claude", async () => {
     for (const extra of [{ profileId: "ssh-one" }, { host: "server" },
       { wslDistro: "Ubuntu" }, { agentId: "codex" }]) {
       sessions.set("other", { agentId: "claude-code", rawSessionId: identity.sessionId,
         profileId: "local", ...extra });
-      assert.equal(runtime.getHistory().length, 1);
+      assert.equal((await runtime.getHistory()).length, 1);
     }
   });
 
@@ -135,7 +140,7 @@ describe("session history resume owner", () => {
       eventAt: clock + 1,
       env: { CLAUDE_CONFIG_DIR: customConfigDir },
     });
-    const rows = runtime.getHistory();
+    const rows = await runtime.getHistory();
     assert.equal(rows.length, 2);
     const customPayload = { agentId: identity.agentId, historyKey: custom.record.historyKey };
 
@@ -148,6 +153,84 @@ describe("session history resume owner", () => {
     assert.equal(defaultResult.status, "submitted");
     assert.equal(launches.length, 1);
     assert.deepEqual(launches[0][3], { kind: "default", configDir: null });
-    assert.deepEqual(runtime.getHistory().map((row) => row.resumePending), [true, true]);
+    assert.deepEqual((await runtime.getHistory()).map((row) => row.resumePending), [true, true]);
+  });
+
+  it("coalesces concurrent getHistory() calls and excludes sessions that become live mid-flight", async (t) => {
+    const historyDir = path.resolve(path.join(root, "history"));
+    const realReaddir = fs.promises.readdir;
+    let historyReads = 0;
+    let releaseRead;
+    let readStarted;
+    const readStartedPromise = new Promise((resolve) => { readStarted = resolve; });
+
+    t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
+      if (path.resolve(String(dir)) === historyDir) {
+        historyReads += 1;
+        readStarted();
+        await new Promise((resolve) => { releaseRead = resolve; });
+      }
+      return realReaddir(dir, ...args);
+    });
+
+    const first = runtime.getHistory();
+    await readStartedPromise;
+    const second = runtime.getHistory();
+
+    // Session becomes live while disk I/O is still in flight.
+    sessions.set("live", {
+      agentId: identity.agentId,
+      rawSessionId: identity.sessionId,
+      profileId: "local",
+    });
+
+    releaseRead();
+    const [rowsA, rowsB] = await Promise.all([first, second]);
+    assert.equal(historyReads, 1, "concurrent getHistory calls must share one scan");
+    assert.deepEqual(rowsA, [], "newly live session must not be returned as resumable");
+    assert.deepEqual(rowsB, [], "coalesced caller must also exclude newly live session");
+  });
+
+  it("queues at most one trailing refresh when a live session ends during an in-flight scan", async (t) => {
+    sessions.set("live", {
+      agentId: identity.agentId,
+      rawSessionId: identity.sessionId,
+      profileId: "local",
+    });
+
+    const historyDir = path.resolve(path.join(root, "history"));
+    const realReaddir = fs.promises.readdir;
+    let historyReads = 0;
+    let releaseFirstRead;
+    let firstReadStarted;
+    const firstReadStartedPromise = new Promise((resolve) => { firstReadStarted = resolve; });
+
+    t.mock.method(fs.promises, "readdir", async (dir, ...args) => {
+      if (path.resolve(String(dir)) === historyDir) {
+        historyReads += 1;
+        if (historyReads === 1) {
+          firstReadStarted();
+          await new Promise((resolve) => { releaseFirstRead = resolve; });
+        }
+      }
+      return realReaddir(dir, ...args);
+    });
+
+    const first = runtime.getHistory();
+    await firstReadStartedPromise;
+
+    // Live session ends while the first scan (which excluded it) is in flight.
+    sessions.clear();
+    const second = runtime.getHistory();
+    const third = runtime.getHistory();
+
+    releaseFirstRead();
+    const [rowsFirst, rowsSecond, rowsThird] = await Promise.all([first, second, third]);
+    assert.equal(historyReads, 2, "at most one trailing refresh should run");
+    assert.deepEqual(rowsFirst, []);
+    assert.equal(rowsSecond.length, 1);
+    assert.equal(rowsSecond[0].sessionId, identity.sessionId);
+    assert.equal(rowsThird.length, 1);
+    assert.equal(rowsThird[0].sessionId, identity.sessionId);
   });
 });

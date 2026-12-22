@@ -7,6 +7,7 @@
   const GENERAL_IN_PLACE_KEYS = new Set([
     "textScale",
     "textScaleByDisplay",
+    "reducedMotion",
     "lowPowerIdleMode",
     "keepAwakeWhileWorking",
     "showTray",
@@ -497,6 +498,11 @@
     parent.appendChild(helpers.buildSection(t("sectionInterface"), [
       buildLanguageRow(),
       buildTextScaleRow(),
+      helpers.buildSwitchRow({
+        key: "reducedMotion",
+        labelKey: "rowReducedMotion",
+        descKey: "rowReducedMotionDesc",
+      }),
     ]));
 
     parent.appendChild(helpers.buildSection(t("sectionStartupSystem"), [

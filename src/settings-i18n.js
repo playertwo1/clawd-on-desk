@@ -1180,6 +1180,9 @@
       rowLowPowerIdleMode: "Low power idle",
       rowLowPowerIdleModeDesc:
         "Pause idle SVG animation after Clawd has been still for a few seconds; activity resumes animation immediately.",
+      rowReducedMotion: "Reduce motion",
+      rowReducedMotionDesc:
+        "Stop continuous animations and slide transitions across Clawd windows.",
       rowKeepAwakeWhileWorking: "Block sleep while working",
       rowKeepAwakeWhileWorkingDesc:
         "Prevent the computer from sleeping while an agent task is in progress; sleep is allowed again once tasks finish.",
@@ -2877,6 +2880,8 @@
       rowShowInDockDesc: "在 macOS Dock 中显示 Clawd。菜单栏或 Dock 至少需要保留一个入口。",
       rowLowPowerIdleMode: "低功耗 idle",
       rowLowPowerIdleModeDesc: "Clawd 静止几秒后暂停 idle SVG 动画；有活动时会立即恢复动画。",
+      rowReducedMotion: "减少动态效果",
+      rowReducedMotionDesc: "停止 Clawd 各窗口中的持续动画与滑动过渡效果。",
       rowKeepAwakeWhileWorking: "工作时阻止休眠",
       rowKeepAwakeWhileWorkingDesc: "有任务进行中时阻止电脑休眠；任务完成后恢复允许休眠。",
       rowDestructiveActionReminder: "自动放行前，危险命令先问我",
@@ -4529,6 +4534,8 @@
       rowShowInDockDesc: "在 macOS Dock 中顯示 Clawd。選單列或 Dock 至少需要保留一個入口。",
       rowLowPowerIdleMode: "低耗電閒置狀態",
       rowLowPowerIdleModeDesc: "Clawd 不動幾秒後就暫停閒置狀態 SVG 動畫；有活動時立即恢復。",
+      rowReducedMotion: "減少動態效果",
+      rowReducedMotionDesc: "停止 Clawd 各視窗中的持續動畫與滑動過渡效果。",
       rowKeepAwakeWhileWorking: "工作時阻止休眠",
       rowKeepAwakeWhileWorkingDesc: "有任務進行中時阻止電腦休眠；任務完成後恢復允許休眠。",
       rowDestructiveActionReminder: "自動放行前，危險命令先問我",
@@ -6255,6 +6262,8 @@
       rowLowPowerIdleMode: "저전력 idle",
       rowLowPowerIdleModeDesc:
         "Clawd가 몇 초 동안 가만히 있으면 idle SVG 애니메이션을 일시 중지하고, 활동이 있으면 즉시 다시 재생합니다.",
+      rowReducedMotion: "동작 줄이기",
+      rowReducedMotionDesc: "Clawd 창 전반의 반복 애니메이션과 슬라이드 전환 효과를 중지합니다.",
       rowKeepAwakeWhileWorking: "작업 중 절전 차단",
       rowKeepAwakeWhileWorkingDesc:
         "에이전트 작업이 진행 중일 때 컴퓨터가 절전 모드로 들어가지 않도록 막고, 작업이 끝나면 다시 절전을 허용합니다.",
@@ -8054,6 +8063,9 @@
       rowLowPowerIdleMode: "省電力アイドル",
       rowLowPowerIdleModeDesc:
         "数秒間 Clawd が静止していたら idle SVG アニメーションを停止し、活動が再開すると即座に復帰します。",
+      rowReducedMotion: "視差効果を減らす",
+      rowReducedMotionDesc:
+        "Clawd の各ウィンドウで継続的なアニメーションとスライド遷移を停止します。",
       rowKeepAwakeWhileWorking: "作業中はスリープを抑止",
       rowKeepAwakeWhileWorkingDesc:
         "エージェントのタスクが進行中の間はパソコンがスリープしないようにし、タスクが終わると再びスリープを許可します。",
@@ -9868,6 +9880,9 @@
       rowLowPowerIdleMode: "Ociosidade em baixo consumo",
       rowLowPowerIdleModeDesc:
         "Pausa a animação SVG de ociosidade depois de alguns segundos com o Clawd parado; qualquer atividade retoma a animação na hora.",
+      rowReducedMotion: "Reduzir movimento",
+      rowReducedMotionDesc:
+        "Para animações contínuas e transições de deslizamento nas janelas do Clawd.",
       rowKeepAwakeWhileWorking: "Impedir suspensão enquanto trabalha",
       rowKeepAwakeWhileWorkingDesc:
         "Impede que o computador entre em suspensão enquanto uma tarefa de agente está em andamento; a suspensão volta a ser permitida quando as tarefas terminam.",
@@ -11704,6 +11719,9 @@
       rowLowPowerIdleMode: "Inactividad de bajo consumo",
       rowLowPowerIdleModeDesc:
         "Pausa la animación SVG en inactividad tras unos segundos sin que Clawd se mueva; la actividad reanuda la animación de inmediato.",
+      rowReducedMotion: "Reducir movimiento",
+      rowReducedMotionDesc:
+        "Detiene las animaciones continuas y las transiciones deslizantes en las ventanas de Clawd.",
       rowKeepAwakeWhileWorking: "Bloquear suspensión al trabajar",
       rowKeepAwakeWhileWorkingDesc:
         "Evita que la computadora se suspenda mientras una tarea de agente está en curso; la suspensión se permite de nuevo al terminar las tareas.",

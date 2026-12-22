@@ -158,15 +158,17 @@ describe("omp-extension-core", () => {
     assert.strictEqual(core.pickSourcePid(entries, "linux"), 0);
   });
 
-  it("PR #1414 follow-up: both extensions call the selector and fall back for an older core", () => {
+  it("PR #1414 follow-up: shared runtime calls the selector and falls back for an older core", () => {
+    const runtimeSource = fs.readFileSync(path.join(__dirname, "../hooks/pi-family-extension-runtime.js"), "utf8");
+    assert.match(runtimeSource,
+      /typeof core\.pickSourcePid === "function"\s*\?\s*core\.pickSourcePid\(entries, process\.platform\)/,
+      "pi-family-extension-runtime.js");
+    assert.match(runtimeSource,
+      /:\s*entries\.find\(\(entry\) => entry\.isTerminal \|\| entry\.isEditor\)\?\.pid \?\? 0/,
+      "pi-family-extension-runtime.js");
     for (const filename of ["pi-extension.ts", "omp-extension.ts"]) {
       const source = fs.readFileSync(path.join(__dirname, "../hooks", filename), "utf8");
-      assert.match(source,
-        /typeof core\.pickSourcePid === "function"\s*\?\s*core\.pickSourcePid\(entries, process\.platform\)/,
-        filename);
-      assert.match(source,
-        /:\s*entries\.find\(\(entry\) => entry\.isTerminal \|\| entry\.isEditor\)\?\.pid \?\? 0/,
-        filename);
+      assert.match(source, /\.\/pi-family-extension-runtime\.js/, filename);
     }
   });
 

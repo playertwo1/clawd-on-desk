@@ -9,7 +9,10 @@ const path = require("path");
 const {
   CORE_FILE,
   EXTENSION_FILE,
+  FAMILY_CORE_FILE,
   MARKER_FILE,
+  RUNTIME_FILE,
+  SHARED_FILES,
   hasPiCommand,
   isManagedMarker,
   registerPiExtension,
@@ -28,6 +31,8 @@ function makeSourceDir() {
   const dir = makeTempDir();
   fs.writeFileSync(path.join(dir, "pi-extension.ts"), "export default function clawdPiExtension() {}\n", "utf8");
   fs.writeFileSync(path.join(dir, CORE_FILE), "module.exports = { attach() {} };\n", "utf8");
+  fs.writeFileSync(path.join(dir, RUNTIME_FILE), "module.exports = { attachExtension() {} };\n", "utf8");
+  fs.writeFileSync(path.join(dir, FAMILY_CORE_FILE), "module.exports = { buildBasePayload() {} };\n", "utf8");
   return dir;
 }
 
@@ -127,7 +132,24 @@ describe("pi-install", () => {
     assert.strictEqual(second.updated, false);
     assert.strictEqual(fs.existsSync(path.join(first.extensionDir, EXTENSION_FILE)), true);
     assert.strictEqual(fs.existsSync(path.join(first.extensionDir, CORE_FILE)), true);
+    for (const sharedFile of SHARED_FILES) {
+      assert.strictEqual(fs.existsSync(path.join(first.extensionDir, sharedFile)), true, sharedFile);
+    }
     assert.strictEqual(isManagedMarker(JSON.parse(fs.readFileSync(path.join(first.extensionDir, MARKER_FILE), "utf8"))), true);
+
+    // Updating a staged shared sibling file must be detected and refreshed.
+    fs.writeFileSync(path.join(first.extensionDir, RUNTIME_FILE), "// stale runtime\n", "utf8");
+    const third = registerPiExtension({
+      parentDir,
+      sourceDir,
+      piCommandAvailable: true,
+      silent: true,
+    });
+    assert.strictEqual(third.updated, true);
+    assert.strictEqual(
+      fs.readFileSync(path.join(first.extensionDir, RUNTIME_FILE), "utf8"),
+      "module.exports = { attachExtension() {} };\n"
+    );
   });
 
   it("does not overwrite an unmanaged existing Pi extension directory", () => {

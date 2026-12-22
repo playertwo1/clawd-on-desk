@@ -330,6 +330,10 @@
   }
 
   function showToast(message, { error = false, ttl = 3500 } = {}) {
+    const announcer = root.ClawdLiveAnnouncer;
+    if (announcer && typeof announcer.announce === "function") {
+      announcer.announce(message, { priority: error ? "assertive" : "polite" });
+    }
     if (!toastStack) return;
     const node = document.createElement("div");
     node.className = "toast" + (error ? " error" : "");
@@ -2602,8 +2606,18 @@
     return true;
   }
 
+  function syncReducedMotionAttribute(snapshot) {
+    if (typeof document === "undefined" || !document.documentElement) return;
+    if (snapshot && snapshot.reducedMotion === true) {
+      document.documentElement.dataset.reducedMotion = "true";
+    } else {
+      delete document.documentElement.dataset.reducedMotion;
+    }
+  }
+
   function applyBootstrap(snapshotValue) {
     state.snapshot = snapshotValue || {};
+    syncReducedMotionAttribute(state.snapshot);
     requestRender({ sidebar: true, content: true, modal: true });
     restoreActiveTabScrollPosition();
   }
@@ -3134,6 +3148,7 @@
       state.snapshot = { ...state.snapshot, ...payload.changes };
     }
     if (!state.snapshot) return;
+    syncReducedMotionAttribute(state.snapshot);
 
     const changes = payload && payload.changes;
     const changeKeys = changes && typeof changes === "object" ? Object.keys(changes) : [];

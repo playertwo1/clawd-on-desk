@@ -138,7 +138,7 @@ test("selection uses the overlay's realized integer size for fractional work are
 test("picker page limits local content with a restrictive CSP", () => {
   const html = fs.readFileSync(path.join(__dirname, "..", "src", "roam-fence-picker.html"), "utf8");
   assert.match(html, /Content-Security-Policy/);
-  assert.match(html, /default-src 'none'; style-src 'unsafe-inline'; script-src 'self'/);
+  assert.match(html, /default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'/);
   assert.match(html, /touch-action:\s*none/);
 });
 
