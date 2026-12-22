@@ -26,6 +26,7 @@
   const selected = { install: new Set(), cleanup: new Set() };
   const knownSelectableIds = { install: new Set(), cleanup: new Set() };
   let agentNotice = null;
+  let connectingAgents = false;
   let shortcutRecordingActionId = null;
   let shortcutRecordingPartial = [];
   let shortcutRecordingError = "";
@@ -153,9 +154,9 @@
     if (!ids.length) {
       setAgentNotice(kind, "warn", "tutorialAgentsSelectNone", "Select at least one item first.");
       render();
-      return;
+      return null;
     }
-    if (ids.some((id) => busy.has(id))) return;
+    if (ids.some((id) => busy.has(id))) return null;
 
     agentNotice = null;
     for (const id of ids) busy.add(id);
@@ -211,6 +212,7 @@
           { count: ok }
         );
       }
+      return { ok, failed };
     } finally {
       for (const id of ids) busy.delete(id);
       render();
@@ -419,28 +421,31 @@
   ) {
     const count = selectedIds(kind).length;
     const isBusy = entries.some((a) => a && busy.has(a.agentId));
-    const panel = el(
-      "section",
-      { class: "ag-panel " + kind },
+    const headChildren = [
       el(
         "div",
-        { class: "ag-panel-head" },
-        el(
-          "div",
-          { class: "ag-panel-copy" },
-          el("h3", { class: "ag-panel-title" }, i18n(labelKey, labelFb)),
-          el("p", { class: "ag-panel-desc" }, i18n(descKey, descFb))
-        ),
+        { class: "ag-panel-copy" },
+        el("h3", { class: "ag-panel-title" }, i18n(labelKey, labelFb)),
+        el("p", { class: "ag-panel-desc" }, i18n(descKey, descFb))
+      ),
+    ];
+    if (actionKey) {
+      headChildren.push(
         el(
           "button",
           {
             class: "ag-panel-action " + kind,
-            disabled: isBusy || count === 0 ? "" : null,
+            disabled: isBusy || busy.size > 0 || count === 0 ? "" : null,
             onclick: () => runAgentBatch(kind),
           },
           isBusy ? busyFb : i18n(actionKey, actionFb)
         )
-      )
+      );
+    }
+    const panel = el(
+      "section",
+      { class: "ag-panel " + kind },
+      el("div", { class: "ag-panel-head" }, headChildren)
     );
     for (const a of entries) panel.appendChild(selectableAgentRow(a, kind));
     return panel;
@@ -503,10 +508,7 @@
           "tutorialAgentsInstallLabel",
           "Recommended to enable",
           "tutorialAgentsInstallDesc",
-          "Clawd found these tools on this computer. Select the ones it should follow.",
-          "tutorialAgentsInstallAction",
-          "Enable selected",
-          i18n("tutorialAgentsInstallingSelected", "Enabling…")
+          "Clawd found these tools on this computer. Select the ones it should follow, then continue."
         )
       );
     }
@@ -995,30 +997,61 @@
 
   function renderDone() {
     const wrap = el("div", { class: "done" });
+    const hasActiveAgents = STATE.agents.active.length > 0;
     wrap.appendChild(heroNode("hero-art hero-sm hero-svg", "done"));
-    wrap.appendChild(
-      el("h1", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set"))
-    );
-    wrap.appendChild(
-      el(
-        "p",
-        { class: "step-sub" },
-        i18n(
-          "tutorialDoneBody",
-          "Start a connected AI tool and Clawd will react on your desktop. You can reopen this guide from Settings → General."
+    if (hasActiveAgents) {
+      wrap.appendChild(
+        el("h1", { class: "step-title" }, i18n("tutorialDoneTitle", "You're all set"))
+      );
+      wrap.appendChild(
+        el(
+          "p",
+          { class: "step-sub" },
+          i18n(
+            "tutorialDoneBody",
+            "Start a connected AI tool and Clawd will react on your desktop. You can reopen this guide from Settings → General."
+          )
         )
-      )
-    );
-    wrap.appendChild(
-      el(
-        "div",
-        { style: "margin-top:14px" },
-        inlineLink(
-          i18n("tutorialDoneOpenSettings", "Open Settings"),
-          () => api.openSettingsTab && api.openSettingsTab("general")
+      );
+      wrap.appendChild(
+        el(
+          "div",
+          { style: "margin-top:14px" },
+          inlineLink(
+            i18n("tutorialDoneOpenSettings", "Open Settings"),
+            () => api.openSettingsTab && api.openSettingsTab("general")
+          )
         )
-      )
-    );
+      );
+    } else {
+      wrap.appendChild(
+        el(
+          "h1",
+          { class: "step-title" },
+          i18n("tutorialDoneNoAgentsTitle", "No AI tools connected yet")
+        )
+      );
+      wrap.appendChild(
+        el(
+          "p",
+          { class: "step-sub" },
+          i18n(
+            "tutorialDoneNoAgentsBody",
+            "Clawd isn't following any AI tools yet. You can connect them anytime in Settings → AI Coding Tools, or reopen this guide from Settings → General."
+          )
+        )
+      );
+      wrap.appendChild(
+        el(
+          "div",
+          { style: "margin-top:14px" },
+          inlineLink(
+            i18n("tutorialDoneOpenAgentsSettings", "Open Settings → AI Coding Tools"),
+            () => api.openSettingsTab && api.openSettingsTab("agents")
+          )
+        )
+      );
+    }
     return wrap;
   }
 
@@ -1054,12 +1087,41 @@
     const name = STEPS[step];
     if (name === "welcome") return i18n("tutorialGetStarted", "Get started");
     if (name === "done") return i18n("tutorialFinish", "Finish");
+    if (name === "agents") {
+      if (connectingAgents) return i18n("tutorialAgentsConnecting", "Connecting…");
+      const installCount = selectedIds("install").length;
+      if (installCount === 1) {
+        return i18n("tutorialAgentsConnectOneAndContinue", "Connect 1 tool & Continue");
+      }
+      if (installCount > 1) {
+        return i18n(
+          "tutorialAgentsConnectManyAndContinue",
+          "Connect {count} tools & Continue"
+        ).replace("{count}", String(installCount));
+      }
+    }
     return i18n("tutorialContinue", "Continue");
   }
 
-  function onPrimary() {
+  async function onPrimary() {
+    if (busy.size > 0) return;
     if (STEPS[step] === "done") {
       finish();
+      return;
+    }
+    if (STEPS[step] === "agents" && selectedIds("install").length > 0) {
+      connectingAgents = true;
+      let result = null;
+      try {
+        result = await runAgentBatch("install");
+      } finally {
+        connectingAgents = false;
+      }
+      if (result && result.failed === 0 && STEPS[step] === "agents") {
+        setStep(step + 1);
+      } else {
+        render();
+      }
       return;
     }
     setStep(step + 1);
@@ -1068,11 +1130,20 @@
   function renderFooter() {
     const host = document.getElementById("footer");
     host.textContent = "";
+    const isBusy = busy.size > 0;
+    const isAgentsStep = STEPS[step] === "agents";
+    const installCount = isAgentsStep ? selectedIds("install").length : 0;
     if (step > 0) {
       host.appendChild(
         el(
           "button",
-          { class: "btn", onclick: () => setStep(step - 1) },
+          {
+            class: "btn",
+            disabled: isBusy ? "" : null,
+            onclick: () => {
+              if (busy.size === 0) setStep(step - 1);
+            },
+          },
           i18n("tutorialBack", "Back")
         )
       );
@@ -1082,13 +1153,42 @@
       host.appendChild(
         el(
           "button",
-          { class: "btn btn-ghost", onclick: finish },
+          {
+            class: "btn btn-ghost",
+            disabled: isBusy ? "" : null,
+            onclick: () => {
+              if (busy.size === 0) finish();
+            },
+          },
           i18n("tutorialSkip", "Skip tutorial")
         )
       );
     }
+    if (isAgentsStep && (installCount > 0 || connectingAgents)) {
+      host.appendChild(
+        el(
+          "button",
+          {
+            class: "btn btn-skip-step",
+            disabled: isBusy ? "" : null,
+            onclick: () => {
+              if (busy.size === 0) setStep(step + 1);
+            },
+          },
+          i18n("tutorialSkipForNow", "Skip for now")
+        )
+      );
+    }
     host.appendChild(
-      el("button", { class: "btn btn-primary", onclick: onPrimary }, primaryLabel())
+      el(
+        "button",
+        {
+          class: "btn btn-primary",
+          disabled: isBusy ? "" : null,
+          onclick: onPrimary,
+        },
+        primaryLabel()
+      )
     );
   }
 

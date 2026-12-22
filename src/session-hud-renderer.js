@@ -165,8 +165,8 @@ function hasActiveSubagents(session) {
   );
 }
 
+// biome-ignore format: keep single-line regex match in session-hud-style.test.js
 function showUnreadCompletion(session) {
-  // biome-ignore format: single-line assertion in test/session-hud-style.test.js
   return !hasActiveSubagents(session) && !session.pendingAttention && session.badge === "done" && unreadSessions.has(session.id);
 }
 
@@ -332,8 +332,24 @@ function createRowForSession(session, now) {
   const left = document.createElement("div");
   left.className = "left";
 
+  const statusState =
+    hasActiveSubagents(session) && session.badge !== "interrupted"
+      ? "running"
+      : session.badge || "idle";
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const indicator =
+    statusApi && typeof statusApi.sessionStatusIndicator === "function"
+      ? statusApi.sessionStatusIndicator(statusState)
+      : { className: `dot-${statusState}`, labelKey: "sessionBadgeIdle", svg: "" };
+  const statusLabel = t(indicator.labelKey);
   const dot = document.createElement("span");
-  dot.className = `dot dot-${hasActiveSubagents(session) && session.badge !== "interrupted" ? "running" : session.badge || "idle"}`;
+  dot.className = `dot ${indicator.className}`;
+  dot.title = statusLabel;
+  if (indicator.svg) dot.innerHTML = indicator.svg;
+  const statusSr = document.createElement("span");
+  statusSr.className = "sr-only";
+  statusSr.textContent = statusLabel;
+  dot.appendChild(statusSr);
   left.appendChild(dot);
 
   if (session.iconUrl) {
@@ -558,8 +574,20 @@ function createFoldedRow(count) {
   const left = document.createElement("div");
   left.className = "left";
 
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const indicator =
+    statusApi && typeof statusApi.sessionStatusIndicator === "function"
+      ? statusApi.sessionStatusIndicator("idle")
+      : { className: "dot-idle", labelKey: "sessionBadgeIdle", svg: "" };
+  const statusLabel = t(indicator.labelKey);
   const dot = document.createElement("span");
-  dot.className = "dot dot-idle";
+  dot.className = `dot ${indicator.className}`;
+  dot.title = statusLabel;
+  if (indicator.svg) dot.innerHTML = indicator.svg;
+  const statusSr = document.createElement("span");
+  statusSr.className = "sr-only";
+  statusSr.textContent = statusLabel;
+  dot.appendChild(statusSr);
   left.appendChild(dot);
 
   const title = document.createElement("span");

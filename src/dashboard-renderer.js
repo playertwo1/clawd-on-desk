@@ -985,7 +985,34 @@ function buildQuotaHalfBar(
       ? formatAsOf(bucketSeenAt)
       : "";
   const details = [percentText, resetText, asOf].filter(Boolean).join(" · ");
-  labelRow.appendChild(createText("span", "quota-percent", details));
+  const sevClass = quotaSeverityClass(bucket.usedPercent);
+  const statusApi = globalThis.ClawdStatusIndicator;
+  const sevIndicator =
+    (sevClass === "sev-warn" || sevClass === "sev-hot") &&
+    statusApi &&
+    typeof statusApi.quotaSeverityIndicator === "function"
+      ? statusApi.quotaSeverityIndicator(sevClass)
+      : null;
+  if (sevIndicator && sevIndicator.svg) {
+    const wrap = document.createElement("span");
+    wrap.className = "quota-percent-wrap";
+    const glyph = document.createElement("span");
+    glyph.className = `quota-severity-glyph ${sevIndicator.className}`;
+    const sevLabel = sevIndicator.labelKey ? t(sevIndicator.labelKey) : "";
+    if (sevLabel) glyph.title = sevLabel;
+    glyph.innerHTML = sevIndicator.svg;
+    if (sevLabel) {
+      const sr = document.createElement("span");
+      sr.className = "sr-only";
+      sr.textContent = sevLabel;
+      glyph.appendChild(sr);
+    }
+    wrap.appendChild(glyph);
+    wrap.appendChild(createText("span", "quota-percent", details));
+    labelRow.appendChild(wrap);
+  } else {
+    labelRow.appendChild(createText("span", "quota-percent", details));
+  }
   half.appendChild(labelRow);
 
   const track = document.createElement("div");
@@ -1088,10 +1115,10 @@ function computeQuotaSummarySignature(accountQuota) {
   });
 }
 
-function renderQuotaSummary(quotaSnapshot) {
+function renderQuotaSummary(currentSnapshot) {
   if (!quotaSummaryEl) return;
-  const accountQuota = Array.isArray(quotaSnapshot && quotaSnapshot.accountQuota)
-    ? quotaSnapshot.accountQuota
+  const accountQuota = Array.isArray(currentSnapshot && currentSnapshot.accountQuota)
+    ? currentSnapshot.accountQuota
     : [];
 
   const signature = computeQuotaSummarySignature(accountQuota);
@@ -1272,8 +1299,7 @@ function dashboardStateElapsedInfo(session) {
   return { key, enteredAt: session.stateEnteredAt };
 }
 
-// biome-ignore lint/correctness/noUnusedVariables: retained helper
-function dashboardStateElapsedText(session, now) {
+function _dashboardStateElapsedText(session, now) {
   const info = dashboardStateElapsedInfo(session);
   if (!info) return "";
   return `${t(info.key)} ${formatStateDuration(now - info.enteredAt)}`;
@@ -1436,6 +1462,12 @@ function appendMeta(main, session, now) {
   badge.className = `badge badge-${session.badge || "idle"}`;
   const dot = document.createElement("span");
   dot.className = "dot";
+  if (typeof dot.setAttribute === "function") dot.setAttribute("aria-hidden", "true");
+  const statusApi = globalThis.ClawdStatusIndicator;
+  if (statusApi && typeof statusApi.sessionStatusIndicator === "function") {
+    const indicator = statusApi.sessionStatusIndicator(session.badge);
+    if (indicator && indicator.svg) dot.innerHTML = indicator.svg;
+  }
   badge.appendChild(dot);
   badge.appendChild(document.createTextNode(badgeLabel(session.badge)));
 

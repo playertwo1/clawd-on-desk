@@ -93,10 +93,6 @@ const OUTER_R = 11;
 const OUTER_SW = 3;
 const INNER_R = 6.8;
 const INNER_SW = 2.6;
-// biome-ignore lint/correctness/noUnusedVariables: retained geometry constant
-const OUTER_C = 2 * Math.PI * OUTER_R;
-// biome-ignore lint/correctness/noUnusedVariables: retained geometry constant
-const INNER_C = 2 * Math.PI * INNER_R;
 // Provider logos are square PNGs with their own padding. Clip them to a circle
 // (avatar mask) and oversize past the clip so the mark fills the circle instead
 // of floating small inside the PNG's whitespace.
@@ -391,8 +387,18 @@ function ringCircle(cls, r, sw, dashFill) {
   if (dashFill) {
     const circ = 2 * Math.PI * r;
     const filled = (Math.max(0, Math.min(100, dashFill.pct)) / 100) * circ;
-    c.setAttribute("stroke-linecap", "round");
-    c.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${circ.toFixed(2)}`);
+    if (dashFill.stale) {
+      const statusApi = globalThis.ClawdStatusIndicator;
+      const dashArray =
+        statusApi && typeof statusApi.buildStaleArcDasharray === "function"
+          ? statusApi.buildStaleArcDasharray(filled, circ)
+          : `${filled.toFixed(2)} ${circ.toFixed(2)}`;
+      c.setAttribute("stroke-linecap", "butt");
+      c.setAttribute("stroke-dasharray", dashArray);
+    } else {
+      c.setAttribute("stroke-linecap", "round");
+      c.setAttribute("stroke-dasharray", `${filled.toFixed(2)} ${circ.toFixed(2)}`);
+    }
     c.setAttribute("transform", `rotate(-90 ${CX} ${CY})`);
   }
   return c;
@@ -445,6 +451,7 @@ function buildCoinSvg(model) {
             : outer.reset
               ? 100
               : quotaDisplayPercent(outer.pct),
+        stale: outer.stale === true,
       }
     );
     svg.appendChild(f);
@@ -465,7 +472,7 @@ function buildCoinSvg(model) {
           `fill ${inner.reset ? "sev-reset" : severityClass(inner.pct)}${innerNear ? " is-near" : ""} ${identityClass(model.providerKey, inner.ring)}${staleClass(inner)}`,
           INNER_R,
           INNER_SW,
-          { pct: inner.reset ? 100 : quotaDisplayPercent(inner.pct) }
+          { pct: inner.reset ? 100 : quotaDisplayPercent(inner.pct), stale: inner.stale === true }
         )
       );
     }
@@ -544,6 +551,24 @@ function buildCoinRow(model, now = Date.now()) {
     win.textContent = t("quotaRingReset");
   } else if (shown) {
     pct.textContent = `${Math.round(quotaDisplayPercent(shown.pct))}%`;
+    if (!shown.stale) {
+      const sevClass = severityClass(shown.pct);
+      const statusApi = globalThis.ClawdStatusIndicator;
+      if (
+        (sevClass === "sev-warn" || sevClass === "sev-hot") &&
+        statusApi &&
+        typeof statusApi.quotaSeverityIndicator === "function"
+      ) {
+        const indicator = statusApi.quotaSeverityIndicator(sevClass);
+        if (indicator && indicator.svg) {
+          const glyph = document.createElement("span");
+          glyph.className = `quota-severity-glyph ${indicator.className}`;
+          glyph.setAttribute("aria-hidden", "true");
+          glyph.innerHTML = indicator.svg;
+          pct.appendChild(glyph);
+        }
+      }
+    }
     win.textContent = shown.label;
   } else {
     pct.textContent = "—";
