@@ -41,11 +41,12 @@ const EVENT_TO_LIFECYCLE = {
   UserPromptSubmit: "prompt",
 };
 
-// Trae sends no session_title field (verified live against the running IDE),
-// so the HUD title is derived from the first line of the user's prompt on
-// UserPromptSubmit — showing the task instead of the project folder name.
-// The server keeps the first successful title per session (state.js first-wins
-// for traecode), so follow-up prompts never overwrite it.
+// Session title handling — Trae sends no session_title field (verified live:
+// SessionStart/UserPromptSubmit payloads carry only session_id, cwd,
+// workspace_roots). The HUD title is therefore derived from the first line of
+// the user's prompt, mirroring the claude-code hook's extractPromptTitle. The
+// server keeps the first successful title per session (state.js first-wins for
+// traecode), so follow-up prompts never overwrite it.
 function resolveSessionTitle(payload, event) {
   return resolveSessionTitleResult(payload, event).title;
 }

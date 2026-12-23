@@ -52,9 +52,9 @@ const EVENT_TO_LIFECYCLE = {
 
 // Session title handling — MiniMax's documented hook input carries session_id,
 // cwd, model and prompt metadata but no session title field. The HUD title is
-// derived from the first line of the user's prompt. The server keeps the first
-// successful title per minimax session (state.js first-wins), so follow-up
-// prompts never overwrite it.
+// derived from the first line of the user's prompt, mirroring the traecode
+// hook's extractPromptTitle. The server keeps the first successful title per
+// minimax session (state.js first-wins), so follow-up prompts never overwrite it.
 function resolveSessionTitle(payload, event) {
   return resolveSessionTitleResult(payload, event).title;
 }

@@ -83,6 +83,8 @@ const HOOK_FILES = [
   "hook-dependency-preflight.js",
   "json-utils.js",
   "shared-process.js",
+  "tool-match.js",
+  "session-title.js",
   "pid-cache.js",
   "context-usage.js",
   "antigravity-context-usage.js",
@@ -97,7 +99,6 @@ const HOOK_FILES = [
   "claude-config-dirs.js",
   "session-recovery-lease.js",
   "session-history.js",
-  "session-title.js",
   "claude-session-id.js",
   "cursor-session-title.js",
   "clawd-hook.js",
@@ -472,6 +473,7 @@ async function legacyDeploy({ profile, runtime, deps = {} }) {
   const spawn = deps.spawn || childProcess.spawn;
   const hooksDir = deps.hooksDir || resolveHooksDir({ isPackaged: deps.isPackaged });
   const detectShellFn = deps.detectRemoteShell || detectRemoteShell;
+  const _log = deps.log || (() => {});
 
   function progress(step, status, message, hint) {
     runtime.emit("progress", {
@@ -1253,13 +1255,16 @@ async function probeRemoteCliCapabilities({
   const capabilities = {};
   for (const name of ["claude", "codex", "copilot"]) {
     const entry = raw && raw[name];
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character check
+    const controlCharRe = /[\x00-\x1f\x7f]/;
+    const hasControlChar =
+      entry && typeof entry.path === "string" && controlCharRe.test(entry.path);
     const validPath =
       entry &&
       entry.present === true &&
       typeof entry.path === "string" &&
       path.posix.isAbsolute(entry.path) &&
-      // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character rejection
-      !/[\x00-\x1f\x7f]/.test(entry.path);
+      !hasControlChar;
     const parsedVersion = validPath ? parseCliVersion(entry.version) : null;
     const minimum = minimums[name];
     capabilities[name] = validPath
@@ -4046,12 +4051,12 @@ async function finalizeRetiredRemoteLayout({ profile, runtime = null, deps = {} 
       runtime,
       deps,
       requireIdentity: false,
-      operation: async ({ layout: windowsLayout, runWindows }) => {
+      operation: async ({ layout: winLayout, runWindows }) => {
         const result = await runWindows("finalizeIdentity", true);
         return {
           ok: !!result.ok,
           ...(result.ok ? {} : { reason: result.reason, stderr: result.message }),
-          layout: windowsLayout,
+          layout: winLayout,
         };
       },
     });
