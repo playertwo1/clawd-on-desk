@@ -125,6 +125,11 @@ const HERMES_PLUGIN_DIR = "hermes-plugin";
 const DSH_BRIDGE_DIR = "dsh-clawd-bridge";
 const DSH_ASSET_FILES = Object.freeze([
   "dsh-install.js",
+  "dsh-contracts.js",
+  "dsh-discovery.js",
+  "dsh-state.js",
+  "dsh-lifecycle.js",
+  "dsh-remote-deploy.js",
   "dsh-notices.js",
   "dsh-remote-task.js",
   ...BRIDGE_SOURCE_FILES.map((name) => `${DSH_BRIDGE_DIR}/${name}`),
