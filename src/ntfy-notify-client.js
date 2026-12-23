@@ -148,8 +148,13 @@ function createNtfyNotifyClient({
     const config = readConfigSafe();
     const token = readTokenSafe();
     const state = settings.readiness(config);
-    const destinationKey = computeDestinationKey(state.endpointUrl, token);
-    return { config, token, state, destinationKey };
+    const safeState = settings.isValidServerUrl(config.serverUrl)
+      ? state
+      : { ready: false, reason: "invalid-server-url", message: "Server URL is invalid", config };
+    const destinationKey = safeState.ready
+      ? computeDestinationKey(safeState.endpointUrl, token)
+      : "";
+    return { config, token, state: safeState, destinationKey };
   }
 
   function pruneRateWindow(currentNow) {
@@ -373,7 +378,7 @@ function createNtfyNotifyClient({
     const sessions = snapshot && Array.isArray(snapshot.sessions) ? snapshot.sessions : [];
     const config = readConfigSafe();
     const state = settings.readiness(config);
-    const ready = state.ready === true;
+    const ready = state.ready === true && settings.isValidServerUrl(config.serverUrl);
     const priming = !primed;
     const seenIds = new Set();
     const toSend = [];
