@@ -19,10 +19,11 @@ jobs:
           # PR-history audit needs the base commit's objects, so a shallow
           # single-commit checkout is not enough.
           fetch-depth: 0
+      # Keep Electron installed (and cached) because permission-destructive-reminder
+      # and server-route-permission tests load src/permission.js, which requires electron.
       - uses: ./.github/actions/setup-node-deps
         with:
           node-version-file: .nvmrc
-          skip-electron: true
       - name: Test Claude installer CLI and WSL documentation
         run: node --test test/install.test.js test/install-dependency-cli.test.js test/remote-deploy.test.js
       - name: Test repository contracts, macOS icon contracts, and spawned-hook isolation

@@ -286,7 +286,12 @@ describe("package build config", () => {
       const assetSetup = assetAudit.jobs.audit.steps.find(
         (step) => step.uses === "./.github/actions/setup-node-deps"
       );
-      assert.strictEqual(assetSetup.with["skip-electron"], true);
+      assert.ok(assetSetup, "repository-asset-audit.yml must use setup-node-deps");
+      assert.notStrictEqual(
+        assetSetup.with["skip-electron"],
+        true,
+        "repository-asset-audit.yml runs tests that require electron via src/permission.js"
+      );
       assert.strictEqual(
         assetAudit.jobs.audit.steps.some((step) => step.run === "npm install"),
         false
