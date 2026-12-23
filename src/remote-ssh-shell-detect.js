@@ -21,7 +21,7 @@
 // the connect/deploy flow to whatever error path was already there.
 
 const childProcess = require("child_process");
-const { decodeShellBytes } = require("./remote-ssh-decode");
+const { spawnAndWait: spawnRemoteSsh } = require("./remote-ssh-spawn");
 
 const PROBE_TIMEOUT_MS = 15000;
 // Serialized proxy transports such as `gh cs ssh --stdio` have a noticeably
@@ -33,111 +33,14 @@ const MANAGED_PROBE_TIMEOUT_MS = 30000;
 const POSIX_OS_RX = /^(Linux|Darwin|FreeBSD|OpenBSD|NetBSD|SunOS|AIX|CYGWIN|MINGW|MSYS)/i;
 
 function spawnAndWait(spawn, command, args, opts = {}) {
-  const { timeoutMs = PROBE_TIMEOUT_MS, runtime, role = "shell-detect" } = opts;
-  return new Promise((resolve, reject) => {
-    let child;
-    const childOptions = {
-      env: { ...process.env, LANG: "C", LC_ALL: "C" },
-      stdio: ["ignore", "pipe", "pipe"],
-      windowsHide: true,
-    };
-    try {
-      child = runtime && typeof runtime.spawnManagedTransportChild === "function"
-        ? runtime.spawnManagedTransportChild({ role, tool: command, args, options: childOptions })
-        : spawn(command, args, childOptions);
-    } catch (err) {
-      reject(err);
-      return;
-    }
-    const managed = runtime && typeof runtime.spawnManagedTransportChild === "function";
-    if (!managed && runtime && typeof runtime.registerChild === "function") {
-      runtime.registerChild(child);
-    }
-    const stdoutChunks = [];
-    const stderrChunks = [];
-    let done = false;
-    let exitCode = null;
-    let exitSignal = null;
-    let processError = null;
-    let timedOut = false;
-    let drainTimer = null;
-    const timer = setTimeout(() => {
-      if (done) return;
-      timedOut = true;
-      if (!managed) {
-        try { child.kill(); } catch {}
-      }
-      drainTimer = setTimeout(() => {
-        if (done) return;
-        done = true;
-        const err = Object.assign(new Error("Remote shell probe did not close after timeout"), {
-          code: "transport_drain_timeout",
-          timedOut: true,
-          drainVerified: false,
-          role,
-        });
-        if (managed && runtime && typeof runtime.invalidateManagedOperation === "function") {
-          try { runtime.invalidateManagedOperation(err); } catch {}
-          reject(err);
-          return;
-        }
-        resolve({ code: exitCode, signal: exitSignal, stdout: "", stderr: err.message, timedOut: true, drainVerified: false });
-      }, 5000);
-    }, timeoutMs);
-    function finish(payload) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (drainTimer) clearTimeout(drainTimer);
-      if (!managed && runtime && typeof runtime.unregisterChild === "function") {
-        runtime.unregisterChild(child);
-      }
-      resolve(payload);
-    }
-    if (child.stdout) child.stdout.on("data", (d) => { stdoutChunks.push(d); });
-    if (child.stderr) child.stderr.on("data", (d) => { stderrChunks.push(d); });
-    if (child.stdin) { try { child.stdin.end(); } catch {} }
-    child.on("error", (err) => { processError = err; });
-    child.on("exit", (code, signal) => {
-      exitCode = code;
-      exitSignal = signal;
-    });
-    child.on("close", (code, signal) => {
-      if (managed && timedOut) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (drainTimer) clearTimeout(drainTimer);
-        const err = Object.assign(new Error("Remote shell probe exceeded its operation deadline"), {
-          code: "transport_operation_timeout",
-          timedOut: true,
-          drainVerified: true,
-          role,
-        });
-        if (runtime && typeof runtime.settleManagedTimeoutAfterClose === "function") {
-          try { runtime.settleManagedTimeoutAfterClose(err); } catch {}
-        }
-        reject(err);
-        return;
-      }
-      if (managed && runtime && typeof runtime.assertTransportActive === "function") {
-        try {
-          runtime.assertTransportActive();
-        } catch (err) {
-          done = true;
-          clearTimeout(timer);
-          if (drainTimer) clearTimeout(drainTimer);
-          reject(err);
-          return;
-        }
-      }
-      finish({
-        code: exitCode === null ? code : exitCode,
-        signal: exitSignal === null ? signal : exitSignal,
-        stdout: decodeShellBytes(stdoutChunks),
-        stderr: decodeShellBytes(stderrChunks) || (processError && processError.message) || "",
-      });
-    });
+  return spawnRemoteSsh(spawn, command, args, {
+    ...opts,
+    timeoutMs: opts.timeoutMs === undefined ? PROBE_TIMEOUT_MS : opts.timeoutMs,
+    role: opts.role === undefined ? "shell-detect" : opts.role,
+    stdio: ["ignore", "pipe", "pipe"],
+    resolveOnSpawnError: false,
+    prepareCommand: false,
+    errorLabel: "Remote shell probe",
   });
 }
 
@@ -146,11 +49,13 @@ async function detectRemoteShell({ profile, spawn, buildSshArgs, runtime, deps =
   if (typeof buildSshArgs !== "function") {
     throw new Error("detectRemoteShell: buildSshArgs required");
   }
-  const spawnFn = spawn || (deps.spawn || childProcess.spawn);
+  const spawnFn = spawn || deps.spawn || childProcess.spawn;
   const managed = runtime && typeof runtime.spawnManagedTransportChild === "function";
   const timeoutMs = Number.isFinite(deps.timeoutMs)
     ? deps.timeoutMs
-    : (managed ? MANAGED_PROBE_TIMEOUT_MS : PROBE_TIMEOUT_MS);
+    : managed
+      ? MANAGED_PROBE_TIMEOUT_MS
+      : PROBE_TIMEOUT_MS;
 
   // POSIX probe — `uname -s` is the canonical "what kernel are you" check
   // and exists on every POSIX system Clawd targets. cmd.exe responds with
@@ -159,7 +64,10 @@ async function detectRemoteShell({ profile, spawn, buildSshArgs, runtime, deps =
   const posixArgs = buildSshArgs(profile).concat(["uname -s"]);
   const posix = await spawnAndWait(spawnFn, "ssh", posixArgs, { runtime, timeoutMs });
   if (posix.code === 0) {
-    const firstLine = String(posix.stdout || "").trim().split(/\r?\n/)[0] || "";
+    const firstLine =
+      String(posix.stdout || "")
+        .trim()
+        .split(/\r?\n/)[0] || "";
     if (POSIX_OS_RX.test(firstLine)) {
       return { ok: true, shell: "posix", os: firstLine };
     }

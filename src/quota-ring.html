@@ -5,6 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:;">
 <title>Quota Ring</title>
 <link rel="stylesheet" href="a11y-base.css">
+<link rel="stylesheet" href="focus-tokens.css">
 <style>
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -185,10 +186,24 @@ body { padding: 6px 6px 8px; }
 .cluster.side-right { align-items: flex-start; }
 
 .coin-row {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   gap: 6px;
   cursor: pointer;
+}
+.coin-row:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 .cluster.side-right .coin-row { flex-direction: row-reverse; }
 
@@ -334,7 +349,7 @@ body { padding: 6px 6px 8px; }
 <body>
   <main class="quota-ring-main">
     <h1 class="sr-only">Quota Ring</h1>
-    <div id="cluster" class="cluster side-left" aria-hidden="true"></div>
+    <div id="cluster" class="cluster side-left"></div>
   </main>
   <script src="./quota-balance.js"></script>
   <script src="./status-indicator.js"></script>

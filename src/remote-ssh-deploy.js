@@ -49,11 +49,10 @@ const {
   buildRemoteNodeEvalCommand,
   discoverWindowsRemoteNode,
 } = require("./remote-ssh-node");
-const { prepareSshCommandArguments, REMOTE_COMMAND_DECODE_EXIT } = require("./remote-ssh-command");
-const { REMOTE_NODE_LAUNCH_COMMAND, writeNodeFrameSafely } = require("./remote-ssh-node-launch");
+const { REMOTE_NODE_LAUNCH_COMMAND } = require("./remote-ssh-node-launch");
 const { buildWindowsOperationFrame, windowsUserInstallerBudgets } = require("./remote-ssh-win-ops");
 const { windowsFailureHint } = require("./remote-ssh-platform");
-const { decodeShellBytes } = require("./remote-ssh-decode");
+const { spawnAndWait: spawnRemoteSsh } = require("./remote-ssh-spawn");
 const { redactTransportDiagnostic } = require("./remote-ssh-transport");
 const { detectRemoteShell } = require("./remote-ssh-shell-detect");
 const {
@@ -185,267 +184,10 @@ function verifyLocalHookFiles({ hooksDir, isPackaged } = {}) {
 }
 
 function spawnAndWait(spawn, command, args, opts = {}) {
-  const {
-    stdin,
-    env,
-    timeoutMs = 60000,
-    runtime,
-    role = command,
-    mutation = false,
-    profile,
-    platform = process.platform,
-  } = opts;
-  return new Promise((resolve, reject) => {
-    let child;
-    let transportArgs;
-    const managed = runtime && typeof runtime.spawnManagedTransportChild === "function";
-    const childOptions = {
-      env: { ...process.env, LANG: "C", LC_ALL: "C", ...(env || {}) },
-      stdio: ["pipe", "pipe", "pipe"],
-      windowsHide: true,
-    };
-    try {
-      transportArgs = prepareSshCommandArguments(command, args, { profile, platform });
-      child = managed
-        ? runtime.spawnManagedTransportChild({
-            role,
-            tool: command,
-            args: transportArgs,
-            options: childOptions,
-          })
-        : spawn(command, transportArgs, childOptions);
-    } catch (err) {
-      if (managed) {
-        reject(err);
-        return;
-      }
-      resolve({
-        code: -1,
-        signal: null,
-        stdout: "",
-        stderr: (err && err.message) || "spawn failed",
-        spawnError: true,
-      });
-      return;
-    }
-    // Register with runtime so before-quit cleanup can kill the child if
-    // the user closes the app mid-Deploy. Unregister on resolve so we
-    // don't pile up references for completed children.
-    if (!managed && runtime && typeof runtime.registerChild === "function") {
-      runtime.registerChild(child);
-    }
-    // Accumulate raw bytes — decode once at finish via decodeShellBytes so
-    // GBK/CP936 from a Windows or zh-locale remote doesn't become mojibake
-    // (per-chunk toString() also risks splitting multi-byte chars across
-    // boundaries).
-    const stdoutChunks = [];
-    const stderrChunks = [];
-    let done = false;
-    let exitCode = null;
-    let exitSignal = null;
-    let processError = null;
-    let stdinError = null;
-    let timedOut = false;
-    let drainTimer = null;
-    const timer = setTimeout(() => {
-      if (done) return;
-      timedOut = true;
-      // A managed serialized child is not force-killed here. Closing only the
-      // outer ssh process cannot prove that its nested ProxyCommand transport
-      // has drained. Keep tracking it and quarantine if it will not close on
-      // its own. Ordinary transports retain the legacy termination request.
-      if (!managed) {
-        try {
-          child.kill();
-        } catch {}
-      }
-      // A timeout request is not a verified drain. Serialized operation
-      // contexts invalidate here and retain their independent close registry;
-      // the public operation can still return within a bound.
-      drainTimer = setTimeout(() => {
-        if (done) return;
-        const err = Object.assign(new Error("Remote SSH child did not close after timeout"), {
-          name: "TransportUndrainedError",
-          code: "transport_drain_timeout",
-          timedOut: true,
-          drainVerified: false,
-          role,
-          tool: command,
-        });
-        if (managed || mutation) {
-          if (mutation) err.recoveryCode = "manual_lock_inspection_required";
-          if (runtime && typeof runtime.invalidateManagedOperation === "function") {
-            try {
-              runtime.invalidateManagedOperation(err);
-            } catch {}
-          }
-          done = true;
-          clearTimeout(timer);
-          reject(err);
-          return;
-        }
-        // Ordinary transports retain the exact child in runtime's auxiliary
-        // registry for app cleanup; do not unregister it here.
-        done = true;
-        clearTimeout(timer);
-        resolve({
-          code: exitCode,
-          signal: exitSignal,
-          stdout: decodeShellBytes(stdoutChunks),
-          stderr: decodeShellBytes(stderrChunks),
-          timedOut: true,
-          drainVerified: false,
-        });
-      }, 5000);
-    }, timeoutMs);
-
-    function finish(payload, { unregister = true } = {}) {
-      if (done) return;
-      done = true;
-      clearTimeout(timer);
-      if (drainTimer) clearTimeout(drainTimer);
-      if (unregister && !managed && runtime && typeof runtime.unregisterChild === "function") {
-        runtime.unregisterChild(child);
-      }
-      if (managed && runtime && typeof runtime.assertTransportActive === "function") {
-        try {
-          runtime.assertTransportActive();
-        } catch (err) {
-          reject(err);
-          return;
-        }
-      }
-      resolve(payload);
-    }
-
-    if (child.stdout)
-      child.stdout.on("data", (d) => {
-        stdoutChunks.push(d);
-      });
-    if (child.stderr)
-      child.stderr.on("data", (d) => {
-        stderrChunks.push(d);
-      });
-
-    child.on("error", (err) => {
-      processError = err;
-    });
-    child.on("exit", (code, signal) => {
-      exitCode = code;
-      exitSignal = signal;
-    });
-    child.on("close", (code, signal) => {
-      if (done) {
-        // An ordinary child retained after an undrained timeout may close
-        // later. Only its own close proves it can leave the auxiliary registry.
-        if (!managed && runtime && typeof runtime.unregisterChild === "function") {
-          runtime.unregisterChild(child);
-        }
-        return;
-      }
-      const stdout = decodeShellBytes(stdoutChunks);
-      const stderr = decodeShellBytes(stderrChunks);
-      if (managed && timedOut) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (drainTimer) clearTimeout(drainTimer);
-        const err = Object.assign(new Error("Remote SSH child exceeded its operation deadline"), {
-          name: "TransportOperationTimeoutError",
-          code: "transport_operation_timeout",
-          timedOut: true,
-          drainVerified: true,
-          role,
-          tool: command,
-          ...(mutation ? { recoveryCode: "manual_lock_inspection_required" } : {}),
-        });
-        if (runtime && typeof runtime.settleManagedTimeoutAfterClose === "function") {
-          try {
-            runtime.settleManagedTimeoutAfterClose(err);
-          } catch {}
-        }
-        reject(err);
-        return;
-      }
-      const payload = {
-        code: stdinError ? -1 : exitCode === null ? code : exitCode,
-        signal: exitSignal === null ? signal : exitSignal,
-        stdout,
-        stderr:
-          stderr ||
-          (stdinError && `${stdinError.code || "stdin_write_failed"}: ${stdinError.message}`) ||
-          (processError && processError.message) ||
-          "",
-        ...(stdinError ? { stdinError: true } : {}),
-        ...(processError ? { spawnError: true } : {}),
-        ...(timedOut ? { timedOut: true, drainVerified: true } : {}),
-      };
-      if (transportArgs !== args && payload.code === REMOTE_COMMAND_DECODE_EXIT) {
-        payload.commandDecodeFailed = true;
-        payload.stderr =
-          "Remote base64 is unavailable or could not decode the command (-d/-D/--decode). Install base64 on the remote and retry.\n" +
-          payload.stderr;
-      }
-      // A remote command can keep running after either kind of SSH transport
-      // loses its result. The ordinary path has no coordinator context, but
-      // must preserve the same lease/staging evidence as serialized transport.
-      const ambiguousMutation =
-        mutation &&
-        (stdinError !== null ||
-          payload.timedOut === true ||
-          payload.signal != null ||
-          (payload.code !== 0 &&
-            (payload.code === 255 ||
-              (payload.code == null && !payload.spawnError) ||
-              /(?:^|\s)EOF(?:\s|$)|connection (?:closed|reset)|broken pipe/i.test(
-                payload.stderr
-              ))));
-      if (ambiguousMutation) {
-        if (done) return;
-        done = true;
-        clearTimeout(timer);
-        if (drainTimer) clearTimeout(drainTimer);
-        const err = Object.assign(
-          new Error("Remote SSH mutation completed with an unknown transport result"),
-          {
-            name: "TransportUnknownResultError",
-            code: "transport_unknown_result",
-            role,
-            tool: command,
-            exitCode: payload.code,
-            signal: payload.signal,
-            drainVerified: true,
-            recoveryCode: "manual_lock_inspection_required",
-            ...(payload.timedOut ? { timedOut: true } : {}),
-          }
-        );
-        if (!managed && runtime && typeof runtime.unregisterChild === "function") {
-          runtime.unregisterChild(child);
-        }
-        if (runtime && typeof runtime.invalidateManagedOperation === "function") {
-          try {
-            runtime.invalidateManagedOperation(err);
-          } catch {}
-        }
-        reject(err);
-        return;
-      }
-      finish(payload);
-    });
-    if (child.stdin)
-      writeNodeFrameSafely(child, stdin, {
-        onError: (err) => {
-          if (done) return;
-          stdinError = err;
-          // Partial input cannot prove whether a remote mutation ran. Preserve
-          // managed close accounting and let the existing uncertainty fence act.
-          if (!managed) {
-            try {
-              child.kill();
-            } catch {}
-          }
-        },
-      });
+  return spawnRemoteSsh(spawn, command, args, {
+    resolveOnSpawnError: true,
+    prepareCommand: true,
+    ...opts,
   });
 }
 
@@ -473,7 +215,6 @@ async function legacyDeploy({ profile, runtime, deps = {} }) {
   const spawn = deps.spawn || childProcess.spawn;
   const hooksDir = deps.hooksDir || resolveHooksDir({ isPackaged: deps.isPackaged });
   const detectShellFn = deps.detectRemoteShell || detectRemoteShell;
-  const _log = deps.log || (() => {});
 
   function progress(step, status, message, hint) {
     runtime.emit("progress", {
@@ -1255,16 +996,13 @@ async function probeRemoteCliCapabilities({
   const capabilities = {};
   for (const name of ["claude", "codex", "copilot"]) {
     const entry = raw && raw[name];
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: intentional control-character check
-    const controlCharRe = /[\x00-\x1f\x7f]/;
-    const hasControlChar =
-      entry && typeof entry.path === "string" && controlCharRe.test(entry.path);
     const validPath =
       entry &&
       entry.present === true &&
       typeof entry.path === "string" &&
       path.posix.isAbsolute(entry.path) &&
-      !hasControlChar;
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: reject ASCII control characters in remote paths
+      !/[\x00-\x1f\x7f]/.test(entry.path);
     const parsedVersion = validPath ? parseCliVersion(entry.version) : null;
     const minimum = minimums[name];
     capabilities[name] = validPath

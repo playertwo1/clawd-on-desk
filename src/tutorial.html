@@ -6,6 +6,7 @@
 <title>Getting started</title>
 <link rel="stylesheet" href="a11y-base.css">
 <link rel="stylesheet" href="focus-tokens.css">
+<link rel="stylesheet" href="theme-tokens.css">
 <link rel="stylesheet" href="language-picker.css">
 <link rel="stylesheet" href="bootstrap-shell.css">
 <style>
@@ -16,19 +17,17 @@
   --surface: #ffffff;
   --surface-alt: #ececef;
   --text: #18181b;
-  --muted: #6b6b70;
-  --subtle: #9b9ba0;
+  --muted: var(--text-secondary, #52525b);
+  --subtle: var(--text-tertiary, #63636b);
   --border: rgba(0, 0, 0, 0.08);
   --row-border: rgba(0, 0, 0, 0.06);
-  --accent: #d97757;
-  --accent-hover: #c4684a;
-  --accent-text: #ffffff;
-  --ok: #16803c;
+  --ok: #146c32;
   --ok-bg: rgba(22, 128, 60, 0.10);
-  --info: #2563eb;
+  --info: #1d4ed8;
   --info-bg: rgba(37, 99, 235, 0.10);
-  --warn: #b45309;
+  --warn: #92400e;
   --warn-bg: rgba(180, 83, 9, 0.11);
+  --warn-action-text: #ffffff;
   --danger: #b4341d;
   --danger-bg: rgba(180, 52, 29, 0.10);
 }
@@ -39,8 +38,8 @@
     --surface: #232327;
     --surface-alt: #18181b;
     --text: #f4f4f5;
-    --muted: #a1a1aa;
-    --subtle: #71717a;
+    --muted: var(--text-secondary, #a1a1aa);
+    --subtle: var(--text-tertiary, #94949e);
     --border: rgba(255, 255, 255, 0.08);
     --row-border: rgba(255, 255, 255, 0.06);
     --ok: #34d399;
@@ -49,6 +48,7 @@
     --info-bg: rgba(96, 165, 250, 0.12);
     --warn: #fbbf24;
     --warn-bg: rgba(251, 191, 36, 0.12);
+    --warn-action-text: #111318;
     --danger: #f87171;
     --danger-bg: rgba(248, 113, 113, 0.12);
   }
@@ -205,15 +205,15 @@ body { user-select: none; }
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 7px 11px;
-  color: var(--accent-text);
+  color: var(--on-accent);
   font: inherit;
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
 }
-.ag-panel-action.install { background: var(--accent); border-color: var(--accent); }
+.ag-panel-action.install { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .ag-panel-action.install:hover:not(:disabled) { background: var(--accent-hover); }
-.ag-panel-action.cleanup { background: var(--warn); border-color: var(--warn); }
+.ag-panel-action.cleanup { background: var(--warn); border-color: var(--warn); color: var(--warn-action-text); }
 .ag-panel-action.cleanup:hover:not(:disabled) { filter: brightness(0.96); }
 .ag-panel-action:disabled { opacity: 0.6; cursor: default; }
 .ag-row {
@@ -376,7 +376,7 @@ body { user-select: none; }
 .sc-status { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
 .sc-status.ok { color: var(--ok); }
 .sc-status.error { color: var(--danger); }
-.sc-status.recording { color: var(--accent); }
+.sc-status.recording { color: var(--accent-text); }
 .keys { display: flex; gap: 5px; flex: 0 0 auto; }
 .fixed-keys { justify-content: flex-end; }
 .kbd {
@@ -470,7 +470,7 @@ body { user-select: none; }
 }
 .btn:hover:not(:disabled) { background: var(--surface-alt); }
 .btn:disabled { opacity: 0.5; cursor: default; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--muted); padding: 9px 12px; }
 .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); color: var(--text); }
@@ -483,12 +483,17 @@ body { user-select: none; }
   font: inherit;
   font-weight: 600;
   padding: 0;
+  border-radius: 4px;
 }
 .inline-link:hover { text-decoration: underline; }
+.btn:focus-visible,
+.ag-panel-action:focus-visible,
+.sc-btn:focus-visible,
+.ag-check:focus-visible,
 .inline-link:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--info) 42%, transparent);
-  outline-offset: 3px;
-  border-radius: 4px;
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+  box-shadow: 0 0 0 var(--focus-ring-offset) var(--focus-ring-inner);
 }
 </style>
 </head>

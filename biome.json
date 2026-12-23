@@ -179,6 +179,9 @@
       },
       "linter": {
         "rules": {
+          "correctness": {
+            "noInnerDeclarations": "off"
+          },
           "suspicious": {
             "noVar": "off"
           }

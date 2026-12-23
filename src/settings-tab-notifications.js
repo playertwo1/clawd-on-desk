@@ -571,31 +571,31 @@
   }
 
   function buildVolumeSliderRow() {
-    const row = document.createElement("div");
-    row.className = "row volume-slider-row";
-    row.innerHTML =
-      `<div class="row-text">` +
-      `<span class="row-label"></span>` +
-      `<span class="row-desc"></span>` +
-      `</div>` +
-      `<div class="row-control volume-control">` +
-      `<input type="range" class="volume-slider" min="0" max="100" step="1" />` +
-      `<span class="volume-readout" aria-hidden="true"></span>` +
-      `</div>`;
-    row.querySelector(".row-label").textContent = t("rowVolume");
-    row.querySelector(".row-desc").textContent = t("rowVolumeDesc");
-
-    const control = row.querySelector(".volume-control");
-    const slider = row.querySelector(".volume-slider");
-    const readout = row.querySelector(".volume-readout");
+    const sliderRow = helpers.buildSliderRow({
+      className: "volume-slider-row",
+      label: t("rowVolume"),
+      description: t("rowVolumeDesc"),
+      controlClassName: "volume-control",
+      sliderClassName: "volume-slider",
+      min: 0,
+      max: 100,
+      step: 1,
+      fillCssVar: "--volume-fill",
+      formatValueText: (pct) => `${pct}%`,
+      readout: {
+        interactive: false,
+        className: "volume-readout",
+        formatText: (pct) => `${pct}%`,
+      },
+    });
+    const row = sliderRow.element;
+    const slider = sliderRow.sliderElement;
 
     let previewUrl = null;
     let previewAudio = null;
 
     function applySliderValue(pct) {
-      slider.value = String(pct);
-      slider.style.setProperty("--volume-fill", `${pct}%`);
-      readout.textContent = `${pct}%`;
+      sliderRow.setValue(pct);
     }
 
     function getSnapshotVolumePct() {
@@ -607,9 +607,7 @@
     }
 
     function applyDisabledState(muted) {
-      control.classList.toggle("disabled", !!muted);
-      slider.disabled = !!muted;
-      slider.tabIndex = muted ? -1 : 0;
+      sliderRow.setDisabled(!!muted, { tabIndex: muted ? -1 : 0 });
     }
 
     function playPreview(vol) {

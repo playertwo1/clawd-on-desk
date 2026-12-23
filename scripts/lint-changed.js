@@ -126,4 +126,10 @@ function main() {
   }
 }
 
-main();
+module.exports = {
+  resolveBaseRef,
+};
+
+if (require.main === module) {
+  main();
+}
