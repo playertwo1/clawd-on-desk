@@ -1025,7 +1025,7 @@ function claudePromote(pidCache, namespace, sessionId, cacheCwd, deriveHeadless)
 // raise that app but append no client pid, since nothing says which window shows
 // this pane and a wrong guess would select someone else's surface. Several
 // clients in different terminals: refuse to guess.
-function findHerdrHostTerminal(execFileSync, serverPid, terminalNames) {
+function getPosixProcessSnapshot(execFileSync) {
   let table;
   try {
     table = execFileSync("ps", ["-A", "-o", "pid=,ppid=,comm="], {
@@ -1039,8 +1039,19 @@ function findHerdrHostTerminal(execFileSync, serverPid, terminalNames) {
   for (const line of String(table || "").split("\n")) {
     const m = line.match(/^\s*(\d+)\s+(\d+)\s+(.+?)\s*$/);
     if (!m) continue;
-    procs.set(Number(m[1]), { ppid: Number(m[2]), name: normalizePosixProcessName(m[3]) });
+    const comm = m[3];
+    procs.set(Number(m[1]), {
+      ppid: Number(m[2]),
+      comm,
+      name: normalizePosixProcessName(comm),
+    });
   }
+  return procs;
+}
+
+function findHerdrHostTerminal(execFileSync, serverPid, terminalNames, posixSnapshot = null) {
+  const procs = posixSnapshot || getPosixProcessSnapshot(execFileSync);
+  if (!procs) return null;
   const hosts = [];
   for (const [pid, info] of procs) {
     if (pid === serverPid || info.name !== "herdr" || info.ppid <= 1) continue;
@@ -1162,6 +1173,7 @@ function createPidResolver(options) {
 
     const { execFileSync } = require("child_process");
     let winSnapshotResult = null;
+    let posixSnapshot = null;
     if (isWin) {
       winSnapshotResult = getWindowsProcessSnapshotFn(execFileSync, windowsSnapshotTimeoutMs, {
         startPid,
@@ -1169,6 +1181,8 @@ function createPidResolver(options) {
       });
       // The process-chain walk can delay when this outcome is recorded.
       _windowsSnapshotCompletedAtMs = nowMs();
+    } else {
+      posixSnapshot = getPosixProcessSnapshot(execFileSync);
     }
     const winSnapshot = winSnapshotResult ? winSnapshotResult.processes : null;
     const foregroundWtHwnd = winSnapshotResult ? winSnapshotResult.foregroundWtHwnd : null;
@@ -1199,18 +1213,11 @@ function createPidResolver(options) {
           parentPid = info.ppid;
           commandLine = info.commandLine;
           currentProcessStartIdentity = info.startIdentity;
-        } else {
-          const ppidOut = execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], {
-            encoding: "utf8",
-            timeout: 1000,
-          }).trim();
-          const commOut = execFileSync("ps", ["-o", "comm=", "-p", String(pid)], {
-            encoding: "utf8",
-            timeout: 1000,
-          }).trim();
-          name = normalizePosixProcessName(commOut);
+        } else if (posixSnapshot && posixSnapshot.has(pid)) {
+          const info = posixSnapshot.get(pid);
+          name = info.name;
           if (!detectedEditor) {
-            const fullLower = commOut.toLowerCase();
+            const fullLower = info.comm.toLowerCase();
             for (const [pattern, editor] of editorPathChecks) {
               if (fullLower.includes(pattern)) {
                 detectedEditor = editor;
@@ -1218,7 +1225,29 @@ function createPidResolver(options) {
               }
             }
           }
-          parentPid = parseInt(ppidOut, 10);
+          parentPid = info.ppid;
+        } else if (posixSnapshot && posixSnapshot.size === 0) {
+          const ppidStr = execFileSync("ps", ["-o", "ppid=", "-p", String(pid)], {
+            encoding: "utf8",
+            timeout: 500,
+          }).trim();
+          const commStr = execFileSync("ps", ["-o", "comm=", "-p", String(pid)], {
+            encoding: "utf8",
+            timeout: 500,
+          }).trim();
+          name = commStr.split("/").pop().replace(/^-/, "").toLowerCase();
+          if (!detectedEditor) {
+            const fullLower = commStr.toLowerCase();
+            for (const [pattern, editor] of editorPathChecks) {
+              if (fullLower.includes(pattern)) {
+                detectedEditor = editor;
+                break;
+              }
+            }
+          }
+          parentPid = parseInt(ppidStr, 10);
+        } else {
+          break;
         }
       } catch {
         break;
@@ -1293,23 +1322,10 @@ function createPidResolver(options) {
             let walkPid = client.pid;
             const localAdds = [];
             for (let t = 0; t < 4; t++) {
-              let tName, tParent;
-              try {
-                const tComm = execFileSync("ps", ["-o", "comm=", "-p", String(walkPid)], {
-                  encoding: "utf8",
-                  timeout: 500,
-                }).trim();
-                tName = require("path").basename(tComm).toLowerCase();
-                tParent = parseInt(
-                  execFileSync("ps", ["-o", "ppid=", "-p", String(walkPid)], {
-                    encoding: "utf8",
-                    timeout: 500,
-                  }).trim(),
-                  10
-                );
-              } catch {
-                break;
-              }
+              const tInfo = posixSnapshot && posixSnapshot.get(walkPid);
+              if (!tInfo) break;
+              const tName = tInfo.name;
+              const tParent = tInfo.ppid;
               if (terminalNames.has(tName)) {
                 terminalPid = walkPid;
                 tmuxClient = client.target;
@@ -1333,7 +1349,12 @@ function createPidResolver(options) {
     // env from a herdr pane (another terminal launched from it) has its own
     // terminal in the chain and never gets here.
     if (!isWin && !terminalPid && herdrServerPid && process.env.HERDR_ENV === "1") {
-      const host = findHerdrHostTerminal(execFileSync, herdrServerPid, terminalNames);
+      const host = findHerdrHostTerminal(
+        execFileSync,
+        herdrServerPid,
+        terminalNames,
+        posixSnapshot
+      );
       if (host) {
         terminalPid = host.terminalPid;
         pidChain.push(...host.chainAdds);

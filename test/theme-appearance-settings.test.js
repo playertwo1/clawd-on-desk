@@ -6,10 +6,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 
 const prefs = require("../src/prefs");
-const {
-  updateRegistry,
-  buildThemeScopedPrefsCommit,
-} = require("../src/settings-actions");
+const { updateRegistry, buildThemeScopedPrefsCommit } = require("../src/settings-actions");
 
 describe("issue #1323: theme appearance preferences", () => {
   it("issue #1323: normalization drops unsafe ids and unknown appearances", () => {
@@ -35,7 +32,10 @@ describe("issue #1323: theme appearance preferences", () => {
     );
     assert.strictEqual(updateRegistry.themeAppearance("dark", deps).status, "error");
     assert.strictEqual(updateRegistry.themeAppearance({ night: "auto" }, deps).status, "error");
-    assert.strictEqual(updateRegistry.themeAppearance({ "../escape": "dark" }, deps).status, "error");
+    assert.strictEqual(
+      updateRegistry.themeAppearance({ "../escape": "dark" }, deps).status,
+      "error"
+    );
   });
 
   it("issue #1323: removing a theme drops its appearance preference", () => {
@@ -43,10 +43,7 @@ describe("issue #1323: theme appearance preferences", () => {
       themeAppearance: { night: "dark", clawd: "light" },
     });
     assert.deepStrictEqual(commit.themeAppearance, { clawd: "light" });
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(commit.themeAppearance, "night"),
-      false
-    );
+    assert.strictEqual(Object.hasOwn(commit.themeAppearance, "night"), false);
   });
 
   it("issue #1323: Codex Pet cleanup clears the appearance preference too", () => {

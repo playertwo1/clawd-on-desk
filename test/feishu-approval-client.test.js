@@ -39,9 +39,18 @@ function fakeSdk(overrides = {}) {
     AppType: { SelfBuild: 0, ISV: 1 },
     LoggerLevel: { warn: 2 },
     defaultHttpInstance: {},
-    DefaultCache: function DefaultCache() { captured.cache.push(this); },
-    Client: function Client(params) { captured.client.push(params); this.im = { v1: { message: {} } }; },
-    WSClient: function WSClient(params) { captured.ws.push(params); this.start = async () => {}; this.close = () => {}; },
+    DefaultCache: function DefaultCache() {
+      captured.cache.push(this);
+    },
+    Client: function Client(params) {
+      captured.client.push(params);
+      this.im = { v1: { message: {} } };
+    },
+    WSClient: function WSClient(params) {
+      captured.ws.push(params);
+      this.start = async () => {};
+      this.close = () => {};
+    },
     EventDispatcher: function EventDispatcher(params) {
       captured.dispatcher.push(params);
       this.register = () => this;
@@ -52,14 +61,17 @@ function fakeSdk(overrides = {}) {
 }
 
 test("buildApprovalCard creates an interactive allow deny card", () => {
-  const card = buildApprovalCard({
-    title: "claude-code requests Bash",
-    agentId: "claude-code",
-    toolName: "Bash",
-    folder: "project-alpha",
-    summary: "Run tests",
-    suggestions: [{ index: 0, label: "自动接受编辑" }],
-  }, { requestId: "req_1" });
+  const card = buildApprovalCard(
+    {
+      title: "claude-code requests Bash",
+      agentId: "claude-code",
+      toolName: "Bash",
+      folder: "project-alpha",
+      summary: "Run tests",
+      suggestions: [{ index: 0, label: "自动接受编辑" }],
+    },
+    { requestId: "req_1" }
+  );
   assert.equal(card.config.update_multi, true);
   // No render context supplied -> English, the neutral default.
   assert.equal(card.header.title.content, "Permission request: claude-code");
@@ -86,53 +98,92 @@ test("buildApprovalCard creates an interactive allow deny card", () => {
 });
 
 test("DeepSeek Harness remote approval cards omit the meaningless terminal action", () => {
-  const card = buildApprovalCard({
-    title: "deepseek-harness requests pwsh",
-    agentId: "deepseek-harness",
-    toolName: "pwsh",
-    summary: "Run a command",
-  }, { requestId: "req_dsh" });
+  const card = buildApprovalCard(
+    {
+      title: "deepseek-harness requests pwsh",
+      agentId: "deepseek-harness",
+      toolName: "pwsh",
+      summary: "Run a command",
+    },
+    { requestId: "req_dsh" }
+  );
   const actions = card.elements
     .filter((element) => element.tag === "action")
     .flatMap((element) => element.actions);
-  assert.deepEqual(actions.map((action) => action.value.decision), ["allow", "deny"]);
-  assert.equal(actions.some((action) => action.text.content === "Go to terminal"), false);
+  assert.deepEqual(
+    actions.map((action) => action.value.decision),
+    ["allow", "deny"]
+  );
+  assert.equal(
+    actions.some((action) => action.text.content === "Go to terminal"),
+    false
+  );
 });
 
 test("Feishu session automation actions use a namespace disjoint from ordinary decisions", () => {
-  const card = buildApprovalCard({
-    title: "Run",
-    canOfferSessionTrust: true,
-  }, { requestId: "req_trust" });
+  const card = buildApprovalCard(
+    {
+      title: "Run",
+      canOfferSessionTrust: true,
+    },
+    { requestId: "req_trust" }
+  );
   const actions = card.elements
     .filter((element) => element.tag === "action")
     .flatMap((element) => element.actions);
-  const trust = actions.find((action) => action.value && action.value.kind === "session-trust-open");
+  const trust = actions.find(
+    (action) => action.value && action.value.kind === "session-trust-open"
+  );
   assert.ok(trust);
-  assert.equal(normalizeActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: trust.value },
-  }, "open_id"), null, "session trust must never parse as a one-time decision");
-  assert.deepEqual(normalizeSessionAutomationActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: trust.value },
-  }, "open_id"), {
-    operatorId: "ou_1",
-    requestId: "req_trust",
-    kind: "session-trust-open",
-  });
-  assert.deepEqual(normalizeSessionAutomationActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: { action: "session-grant:revoke:grant-1" } },
-  }, "open_id"), {
-    operatorId: "ou_1",
-    kind: "persistent-revoke",
-    grantId: "grant-1",
-  });
-  assert.equal(normalizeSessionAutomationActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId: "req_trust", decision: "allow" } },
-  }, "open_id"), null);
+  assert.equal(
+    normalizeActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: trust.value },
+      },
+      "open_id"
+    ),
+    null,
+    "session trust must never parse as a one-time decision"
+  );
+  assert.deepEqual(
+    normalizeSessionAutomationActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: trust.value },
+      },
+      "open_id"
+    ),
+    {
+      operatorId: "ou_1",
+      requestId: "req_trust",
+      kind: "session-trust-open",
+    }
+  );
+  assert.deepEqual(
+    normalizeSessionAutomationActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: { action: "session-grant:revoke:grant-1" } },
+      },
+      "open_id"
+    ),
+    {
+      operatorId: "ou_1",
+      kind: "persistent-revoke",
+      grantId: "grant-1",
+    }
+  );
+  assert.equal(
+    normalizeSessionAutomationActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: { requestId: "req_trust", decision: "allow" } },
+      },
+      "open_id"
+    ),
+    null
+  );
 });
 
 test("FeishuApprovalClient confirms session trust, prepares before activation, and revokes from the old card", async () => {
@@ -140,16 +191,20 @@ test("FeishuApprovalClient confirms session trust, prepares before activation, a
   const patched = [];
   let client;
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_trust" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_trust" } };
+          },
+          patch: async (payload) => {
+            patched.push(payload);
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        patched.push(payload);
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const grantId = "grant-feishu-1";
   client = new FeishuApprovalClient({
@@ -160,11 +215,13 @@ test("FeishuApprovalClient confirms session trust, prepares before activation, a
     larkClient: fakeClient,
     onSessionGrantRevoke: (clickedGrantId) => {
       assert.equal(clickedGrantId, grantId);
-      client.handleSessionAutomationChanges([{
-        previous: { grantId },
-        next: { grantId: "off-replacement", mode: "off" },
-        reason: "remote-revoke",
-      }]);
+      client.handleSessionAutomationChanges([
+        {
+          previous: { grantId },
+          next: { grantId: "off-replacement", mode: "off" },
+          reason: "remote-revoke",
+        },
+      ]);
       return { status: "applied" };
     },
   });
@@ -179,14 +236,19 @@ test("FeishuApprovalClient confirms session trust, prepares before activation, a
   const actions = original.elements
     .filter((element) => element.tag === "action")
     .flatMap((element) => element.actions);
-  const trustOpen = actions.find((action) => action.value && action.value.kind === "session-trust-open");
+  const trustOpen = actions.find(
+    (action) => action.value && action.value.kind === "session-trust-open"
+  );
   assert.ok(trustOpen);
   const requestId = trustOpen.value.requestId;
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: trustOpen.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: trustOpen.value },
+    }),
+    true
+  );
   await flush();
   const confirmCard = JSON.parse(patched.at(-1).data.content);
   const confirmAction = confirmCard.elements
@@ -194,10 +256,13 @@ test("FeishuApprovalClient confirms session trust, prepares before activation, a
     .actions.find((action) => action.value.kind === "session-trust-confirm");
   assert.deepEqual(confirmAction.value, { requestId, kind: "session-trust-confirm" });
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: confirmAction.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: confirmAction.value },
+    }),
+    true
+  );
   const decision = await decisionPromise;
   assert.equal(decision.action, "session-trust");
   const work = client.beginSessionTrustCandidate({
@@ -207,17 +272,18 @@ test("FeishuApprovalClient confirms session trust, prepares before activation, a
   assert.ok(work);
   assert.equal(await client.prepareSessionTrustCandidate(work, { grantId }), true);
   const preparing = JSON.parse(patched.at(-1).data.content);
-  const preparingAction = preparing.elements
-    .find((element) => element.tag === "action")
-    .actions[0];
+  const preparingAction = preparing.elements.find((element) => element.tag === "action").actions[0];
   assert.deepEqual(preparingAction.value, {
     action: `session-grant:revoke:${grantId}`,
   });
   assert.equal(client.activateSessionTrustCandidate(work, { grantId }), true);
-  assert.equal(await client.renderActiveSessionTrust(work, {
-    grantId,
-    outcome: "activated",
-  }), true);
+  assert.equal(
+    await client.renderActiveSessionTrust(work, {
+      grantId,
+      outcome: "activated",
+    }),
+    true
+  );
 
   const firstClient = client;
   client = new FeishuApprovalClient({
@@ -229,30 +295,44 @@ test("FeishuApprovalClient confirms session trust, prepares before activation, a
     sessionAutomationCardWork: firstClient.sessionAutomationCardWork,
     onSessionGrantRevoke: (clickedGrantId) => {
       assert.equal(clickedGrantId, grantId);
-      client.handleSessionAutomationChanges([{
-        previous: { grantId },
-        next: { grantId: "off-replacement", mode: "off" },
-        reason: "remote-revoke",
-      }]);
+      client.handleSessionAutomationChanges([
+        {
+          previous: { grantId },
+          next: { grantId: "off-replacement", mode: "off" },
+          reason: "remote-revoke",
+        },
+      ]);
       return { status: "applied" };
     },
   });
-  assert.deepEqual(client.listActiveSessionAutomationGrantIds(), [grantId],
-    "same-route client rebuild must hand off the active-card index");
+  assert.deepEqual(
+    client.listActiveSessionAutomationGrantIds(),
+    [grantId],
+    "same-route client rebuild must hand off the active-card index"
+  );
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "not-current" },
-    action: { value: preparingAction.value },
-  }), false);
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: preparingAction.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "not-current" },
+      action: { value: preparingAction.value },
+    }),
+    false
+  );
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: preparingAction.value },
+    }),
+    true
+  );
   await flush();
   await flush();
   const revoked = JSON.parse(patched.at(-1).data.content);
   assert.match(revoked.elements[1].text.content, /revoked/i);
-  assert.equal(revoked.elements.some((element) => element.tag === "action"), false);
+  assert.equal(
+    revoked.elements.some((element) => element.tag === "action"),
+    false
+  );
 });
 
 test("Feishu keeps one-time approval usable when the session card-work cap is full", async () => {
@@ -268,16 +348,20 @@ test("Feishu keeps one-time approval usable when the session card-work cap is fu
     sessionAutomationCardWork: registry,
     onSessionGrantRevoke: () => ({ status: "stale" }),
     larkClient: {
-      im: { v1: { message: {
-        create: async (payload) => {
-          sent.push(payload);
-          return { data: { message_id: "om_cap" } };
+      im: {
+        v1: {
+          message: {
+            create: async (payload) => {
+              sent.push(payload);
+              return { data: { message_id: "om_cap" } };
+            },
+            patch: async (payload) => {
+              patched.push(payload);
+              return { data: {} };
+            },
+          },
         },
-        patch: async (payload) => {
-          patched.push(payload);
-          return { data: {} };
-        },
-      } } },
+      },
     },
   });
   const decisionPromise = client.requestApproval({
@@ -291,19 +375,25 @@ test("Feishu keeps one-time approval usable when the session card-work cap is fu
     .filter((element) => element.tag === "action")
     .flatMap((element) => element.actions);
   const trustOpen = initialActions.find((action) => action.value.kind === "session-trust-open");
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: trustOpen.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: trustOpen.value },
+    }),
+    true
+  );
   await flush();
   const confirmCard = JSON.parse(patched.at(-1).data.content);
   const confirm = confirmCard.elements
     .find((element) => element.tag === "action")
     .actions.find((action) => action.value.kind === "session-trust-confirm");
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: confirm.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: confirm.value },
+    }),
+    true
+  );
   await flush();
   const fallback = JSON.parse(patched.at(-1).data.content);
   const fallbackActions = fallback.elements
@@ -311,10 +401,13 @@ test("Feishu keeps one-time approval usable when the session card-work cap is fu
     .flatMap((element) => element.actions);
   const allow = fallbackActions.find((action) => action.value.decision === "allow");
   assert.ok(allow, "the original one-time Allow/Deny controls must be restored");
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: allow.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: allow.value },
+    }),
+    true
+  );
   assert.equal(await decisionPromise, "allow");
   assert.equal(registry.size(), 1, "the failed trust attempt must not consume another slot");
 });
@@ -331,16 +424,20 @@ test("Feishu releases an issued session-trust handle that main never consumes", 
     sessionAutomationCardWork: registry,
     onSessionGrantRevoke: () => ({ status: "stale" }),
     larkClient: {
-      im: { v1: { message: {
-        create: async (payload) => {
-          sent.push(payload);
-          return { data: { message_id: "om_unused" } };
+      im: {
+        v1: {
+          message: {
+            create: async (payload) => {
+              sent.push(payload);
+              return { data: { message_id: "om_unused" } };
+            },
+            patch: async (payload) => {
+              patched.push(payload);
+              return { data: {} };
+            },
+          },
         },
-        patch: async (payload) => {
-          patched.push(payload);
-          return { data: {} };
-        },
-      } } },
+      },
     },
   });
   const decisionPromise = client.requestApproval({
@@ -370,13 +467,19 @@ test("Feishu releases an issued session-trust handle that main never consumes", 
   const decision = await decisionPromise;
 
   assert.equal(registry.size(), 1);
-  assert.equal(client.discardSessionTrustCardHandle(decision.cardHandle, {
-    reason: "permission-resolved",
-  }), true);
+  assert.equal(
+    client.discardSessionTrustCardHandle(decision.cardHandle, {
+      reason: "permission-resolved",
+    }),
+    true
+  );
   await flush();
   assert.equal(registry.size(), 0);
   const terminal = JSON.parse(patched.at(-1).data.content);
-  assert.equal(terminal.elements.some((element) => element.tag === "action"), false);
+  assert.equal(
+    terminal.elements.some((element) => element.tag === "action"),
+    false
+  );
   assert.equal(client.discardSessionTrustCardHandle(decision.cardHandle), false);
 });
 
@@ -392,16 +495,20 @@ test("Feishu terminalizes a consumed trust confirmation after its route turns st
     sessionAutomationCardWork: registry,
     onSessionGrantRevoke: () => ({ status: "stale" }),
     larkClient: {
-      im: { v1: { message: {
-        create: async (payload) => {
-          sent.push(payload);
-          return { data: { message_id: "om_route_stale" } };
+      im: {
+        v1: {
+          message: {
+            create: async (payload) => {
+              sent.push(payload);
+              return { data: { message_id: "om_route_stale" } };
+            },
+            patch: async (payload) => {
+              patched.push(payload);
+              return { data: {} };
+            },
+          },
         },
-        patch: async (payload) => {
-          patched.push(payload);
-          return { data: {} };
-        },
-      } } },
+      },
     },
   });
   const decisionPromise = client.requestApproval({
@@ -431,48 +538,59 @@ test("Feishu terminalizes a consumed trust confirmation after its route turns st
   const decision = await decisionPromise;
 
   client.markSessionAutomationRouteStale();
-  assert.equal(client.beginSessionTrustCandidate({
-    grantId: "grant-after-route-change",
-    cardHandle: decision.cardHandle,
-  }), null);
+  assert.equal(
+    client.beginSessionTrustCandidate({
+      grantId: "grant-after-route-change",
+      cardHandle: decision.cardHandle,
+    }),
+    null
+  );
   assert.equal(registry.size(), 1, "terminal cleanup owns the slot until patch settles");
   await flush();
   await flush();
   assert.equal(registry.size(), 0);
   const terminal = JSON.parse(patched.at(-1).data.content);
   assert.match(terminal.elements[1].text.content, /not enabled/i);
-  assert.equal(terminal.elements.some((element) => element.tag === "action"), false);
+  assert.equal(
+    terminal.elements.some((element) => element.tag === "action"),
+    false
+  );
   assert.equal(client.discardSessionTrustCardHandle(decision.cardHandle), false);
 });
 
 test("Feishu REST deadline wrapper applies a finite timeout without mutating the shared SDK client", async () => {
   const seen = [];
   const base = {
-    request: async (options) => { seen.push(options); return {}; },
-    post: async (_url, _data, options) => { seen.push(options); return {}; },
+    request: async (options) => {
+      seen.push(options);
+      return {};
+    },
+    post: async (_url, _data, options) => {
+      seen.push(options);
+      return {};
+    },
   };
   const wrapped = createDeadlineHttpInstance(base, 4321);
   await wrapped.request({ url: "/x" });
   await wrapped.post("/x", {}, { timeout: 9000 });
-  assert.deepEqual(seen.map((options) => options.timeout), [4321, 4321]);
-  assert.equal(Object.prototype.hasOwnProperty.call(base, "timeout"), false);
+  assert.deepEqual(
+    seen.map((options) => options.timeout),
+    [4321, 4321]
+  );
+  assert.equal(Object.hasOwn(base, "timeout"), false);
   const controller = new AbortController();
   await wrapped.runWithSignal(controller.signal, () => wrapped.request({ url: "/signal" }));
   assert.equal(seen.at(-1).signal, controller.signal);
 
-  const confirm = buildSessionTrustConfirmCard(
-    { title: "Run" },
-    { requestId: "r" }
-  );
+  const confirm = buildSessionTrustConfirmCard({ title: "Run" }, { requestId: "r" });
   const active = buildSessionTrustStatusCard(
     { title: "Run" },
     { grantId: "g", statusKey: "feishuSessionTrustActiveStatus" }
   );
   assert.ok(confirm.elements.some((element) => element.tag === "action"));
-  assert.deepEqual(
-    active.elements.find((element) => element.tag === "action").actions[0].value,
-    { action: "session-grant:revoke:g" }
-  );
+  assert.deepEqual(active.elements.find((element) => element.tag === "action").actions[0].value, {
+    action: "session-grant:revoke:g",
+  });
 });
 
 test("Feishu REST deadline wrapper accepts the callable Axios shape used by the real SDK", async () => {
@@ -491,25 +609,29 @@ test("Feishu REST deadline wrapper accepts the callable Axios shape used by the 
   assert.ok(wrapped);
   await wrapped.request({ url: "/callable" });
   await wrapped.post("/callable", {}, {});
-  assert.deepEqual(seen.map((options) => options.timeout), [1234, 1234]);
+  assert.deepEqual(
+    seen.map((options) => options.timeout),
+    [1234, 1234]
+  );
 });
 
 test("Feishu terminal card timeout aborts the injected HTTP request and releases its work slot", async () => {
   let aborted = false;
   let seenTimeout = null;
   const baseHttp = {
-    request: (options) => new Promise((resolve, reject) => {
-      seenTimeout = options.timeout;
-      const onAbort = () => {
-        aborted = true;
-        reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
-      };
-      if (options.signal && options.signal.aborted) {
-        onAbort();
-        return;
-      }
-      options.signal.addEventListener("abort", onAbort, { once: true });
-    }),
+    request: (options) =>
+      new Promise((resolve, reject) => {
+        seenTimeout = options.timeout;
+        const onAbort = () => {
+          aborted = true;
+          reject(Object.assign(new Error("aborted"), { name: "AbortError" }));
+        };
+        if (options.signal && options.signal.aborted) {
+          onAbort();
+          return;
+        }
+        options.signal.addEventListener("abort", onAbort, { once: true });
+      }),
   };
   const cardHttpInstance = createDeadlineHttpInstance(baseHttp, 1000);
   const registry = createRemoteCardWorkRegistry({ limit: 1, deadlineMs: 10 });
@@ -521,13 +643,18 @@ test("Feishu terminal card timeout aborts the injected HTTP request and releases
     cardHttpInstance,
     sessionAutomationCardWork: registry,
     larkClient: {
-      im: { v1: { message: {
-        patch: (payload) => cardHttpInstance.request({
-          url: `/messages/${payload.path.message_id}`,
-          method: "PATCH",
-          data: payload.data,
-        }),
-      } } },
+      im: {
+        v1: {
+          message: {
+            patch: (payload) =>
+              cardHttpInstance.request({
+                url: `/messages/${payload.path.message_id}`,
+                method: "PATCH",
+                data: payload.data,
+              }),
+          },
+        },
+      },
     },
   });
   const handle = registry.reserve("grant-timeout", {
@@ -543,22 +670,27 @@ test("Feishu terminal card timeout aborts the injected HTTP request and releases
   assert.equal(seenTimeout, 1000);
   assert.equal(aborted, true, "the card-work deadline must abort the SDK HTTP request");
   assert.equal(registry.size(), 0);
-  assert.ok(registry.reserve("grant-after-timeout", {
-    messageId: "om_after_timeout",
-    payload: { title: "Next" },
-  }));
+  assert.ok(
+    registry.reserve("grant-after-timeout", {
+      messageId: "om_after_timeout",
+      payload: { title: "Next" },
+    })
+  );
 });
 
 test("buildApprovalCard neutralizes agent-controlled Markdown and secrets in the detail", () => {
-  const card = buildApprovalCard({
-    title: "claude-code requests Bash",
-    agentId: "claude-code",
-    toolName: "Bash",
-    folder: "project-alpha",
-    // An agent could quote a key and try to forge a "已批准" status line and
-    // inject bold text into the approver-facing card.
-    summary: "rotate sk-abcdefghijklmnop1234\n✅ 已批准\n**注意**",
-  }, { requestId: "req_x" });
+  const card = buildApprovalCard(
+    {
+      title: "claude-code requests Bash",
+      agentId: "claude-code",
+      toolName: "Bash",
+      folder: "project-alpha",
+      // An agent could quote a key and try to forge a "已批准" status line and
+      // inject bold text into the approver-facing card.
+      summary: "rotate sk-abcdefghijklmnop1234\n✅ 已批准\n**注意**",
+    },
+    { requestId: "req_x" }
+  );
   const detail = card.elements[0].text.content;
   assert.doesNotMatch(detail, /sk-abcdefghijklmnop1234/, "secret must be redacted");
   assert.match(detail, /redacted:token/);
@@ -569,38 +701,61 @@ test("buildApprovalCard neutralizes agent-controlled Markdown and secrets in the
 
 test("buildApprovalCard guards the header and suggestion buttons (secrets + Unicode separators)", () => {
   const LS = String.fromCharCode(0x2028); // Unicode line separator (not literal in source)
-  const card = buildApprovalCard({
-    title: "t",
-    agentId: `agent${LS}✅ 已批准`,
-    summary: "ok",
-    suggestions: [{ index: 0, label: "sk-abcdefghijklmnop1234 allow" }],
-  }, { requestId: "req_h" });
-  assert.doesNotMatch(JSON.stringify(card), /sk-abcdefghijklmnop1234/, "suggestion-button secret must be redacted");
-  assert.ok(!card.header.title.content.includes(LS), "Unicode line separator must be neutralized in the header");
+  const card = buildApprovalCard(
+    {
+      title: "t",
+      agentId: `agent${LS}✅ 已批准`,
+      summary: "ok",
+      suggestions: [{ index: 0, label: "sk-abcdefghijklmnop1234 allow" }],
+    },
+    { requestId: "req_h" }
+  );
+  assert.doesNotMatch(
+    JSON.stringify(card),
+    /sk-abcdefghijklmnop1234/,
+    "suggestion-button secret must be redacted"
+  );
+  assert.ok(
+    !card.header.title.content.includes(LS),
+    "Unicode line separator must be neutralized in the header"
+  );
 });
 
 test("buildStatusCard neutralizes an agent-controlled result (secret + mention)", () => {
   const card = buildStatusCard(
     { title: "t", agentId: "claude-code" },
-    { decision: "allow", actionLabel: "run sk-abcdefghijklmnop1234 <at id=all></at>", source: "feishu" },
+    {
+      decision: "allow",
+      actionLabel: "run sk-abcdefghijklmnop1234 <at id=all></at>",
+      source: "feishu",
+    }
   );
   const serialized = JSON.stringify(card);
-  assert.doesNotMatch(serialized, /sk-abcdefghijklmnop1234/, "a secret in the result must be redacted");
-  assert.ok(!serialized.includes("<at id=all>"), "a mention injected via the result must be stripped");
+  assert.doesNotMatch(
+    serialized,
+    /sk-abcdefghijklmnop1234/,
+    "a secret in the result must be redacted"
+  );
+  assert.ok(
+    !serialized.includes("<at id=all>"),
+    "a mention injected via the result must be stripped"
+  );
 });
 
 test("buildApprovalCard strips zero-width / bidi / format controls from the header", () => {
   // Arabic Letter Mark, Word Joiner, Mongolian Vowel Separator, a deprecated
   // format control, zero-width space, and a Unicode line separator.
-  const controls = [0x061c, 0x2060, 0x180e, 0x206a, 0x200b, 0x2028].map((c) => String.fromCharCode(c));
+  const controls = [0x061c, 0x2060, 0x180e, 0x206a, 0x200b, 0x2028].map((c) =>
+    String.fromCharCode(c)
+  );
   const card = buildApprovalCard(
     { title: "t", agentId: `a${controls.join("")}b`, summary: "ok" },
-    { requestId: "req_z" },
+    { requestId: "req_z" }
   );
   for (const ch of controls) {
     assert.ok(
       !card.header.title.content.includes(ch),
-      `U+${ch.charCodeAt(0).toString(16).toUpperCase()} must be stripped from the header`,
+      `U+${ch.charCodeAt(0).toString(16).toUpperCase()} must be stripped from the header`
     );
   }
 });
@@ -610,16 +765,20 @@ test("FeishuApprovalClient sends a card and resolves from card action", async ()
   const updated = [];
   const logs = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_1" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_1" } };
+          },
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -637,10 +796,13 @@ test("FeishuApprovalClient sends a card and resolves from card action", async ()
   assert.equal(sent[0].data.receive_id, "ou_1");
   assert.equal(sent[0].data.msg_type, "interactive");
   const requestId = JSON.parse(sent[0].data.content).elements[1].actions[0].value.requestId;
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "allow" } },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "allow" } },
+    }),
+    true
+  );
 
   assert.equal(await decisionPromise, "allow");
   // The card patch is best-effort and runs after the local decision resolves.
@@ -648,34 +810,45 @@ test("FeishuApprovalClient sends a card and resolves from card action", async ()
   assert.equal(updated.length, 1);
   assert.equal(updated[0].path.message_id, "om_1");
   assert.match(JSON.parse(updated[0].data.content).header.title.content, /Approved/);
-  assert.deepEqual(logs.filter((entry) => entry.level === "debug").map((entry) => ({
-    message: entry.message,
-    requestIdPrefix: String(entry.meta.requestId || "").slice(0, 3),
-    decision: entry.meta.decision || "",
-    matched: entry.meta.matched,
-  })), [
-    { message: "card sent", requestIdPrefix: "fs_", decision: "", matched: undefined },
-    { message: "card action received", requestIdPrefix: "fs_", decision: "allow", matched: true },
-  ]);
+  assert.deepEqual(
+    logs
+      .filter((entry) => entry.level === "debug")
+      .map((entry) => ({
+        message: entry.message,
+        requestIdPrefix: String(entry.meta.requestId || "").slice(0, 3),
+        decision: entry.meta.decision || "",
+        matched: entry.meta.matched,
+      })),
+    [
+      { message: "card sent", requestIdPrefix: "fs_", decision: "", matched: undefined },
+      { message: "card action received", requestIdPrefix: "fs_", decision: "allow", matched: true },
+    ]
+  );
 });
 
 test("FeishuApprovalClient resolves on the first card action; late duplicates are no-ops", async () => {
   const sent = [];
   const patches = [];
   let releasePatch;
-  const patchGate = new Promise((resolve) => { releasePatch = resolve; });
+  const patchGate = new Promise((resolve) => {
+    releasePatch = resolve;
+  });
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_1" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_1" } };
+          },
+          patch: async (payload) => {
+            patches.push(payload);
+            await patchGate;
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        patches.push(payload);
-        await patchGate;
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -689,16 +862,22 @@ test("FeishuApprovalClient resolves on the first card action; late duplicates ar
   await flush();
   const requestId = JSON.parse(sent[0].data.content).elements[1].actions[0].value.requestId;
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "allow" } },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "allow" } },
+    }),
+    true
+  );
   // A second click racing the (still unfinished) card patch must not enter the
   // decision flow: the first action already settled the request.
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false
+  );
 
   // The local decision is the first click, available before the patch finishes.
   assert.equal(await decisionPromise, "allow");
@@ -824,7 +1003,10 @@ test("FeishuApprovalClient marks initial connection failed after configured time
   assert.equal(failed.status, "failed");
   assert.match(failed.message, /20ms/);
   assert.equal(fakeWs.closed, false);
-  assert.equal(logs.some((entry) => entry.message === "connection timeout"), true);
+  assert.equal(
+    logs.some((entry) => entry.message === "connection timeout"),
+    true
+  );
 
   wsParams.onReady();
   assert.equal(client.getStatus().status, "running");
@@ -1045,16 +1227,20 @@ test("FeishuApprovalClient resolves terminal action and external desktop updates
   const sent = [];
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_1" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_1" } };
+          },
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1071,10 +1257,13 @@ test("FeishuApprovalClient resolves terminal action and external desktop updates
   );
   await Promise.resolve();
   const requestId = JSON.parse(sent[0].data.content).elements[1].actions[2].value.requestId;
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "terminal" } },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "terminal" } },
+    }),
+    true
+  );
   assert.equal(await decisionPromise, "terminal");
   // The card patch is best-effort and runs after the local decision resolves.
   await flush();
@@ -1086,11 +1275,14 @@ test("FeishuApprovalClient resolves terminal action and external desktop updates
     { signal: ac2.signal }
   );
   await Promise.resolve();
-  assert.equal(client.resolveApprovalExternally(ac2.signal, {
-    decision: "deny",
-    actionLabel: "Denied",
-    source: "desktop",
-  }), true);
+  assert.equal(
+    client.resolveApprovalExternally(ac2.signal, {
+      decision: "deny",
+      actionLabel: "Denied",
+      source: "desktop",
+    }),
+    true
+  );
   assert.equal(await secondPromise, null);
   await flush();
   assert.match(JSON.parse(updated[1].data.content).header.title.content, /Denied/);
@@ -1101,13 +1293,20 @@ test("FeishuApprovalClient can update card after local decision before send reso
   let resolveCreate;
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => new Promise((resolve) => { resolveCreate = resolve; }),
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
+    im: {
+      v1: {
+        message: {
+          create: async () =>
+            new Promise((resolve) => {
+              resolveCreate = resolve;
+            }),
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1123,11 +1322,14 @@ test("FeishuApprovalClient can update card after local decision before send reso
   );
 
   await Promise.resolve();
-  assert.equal(client.resolveApprovalExternally(ac.signal, {
-    decision: "allow",
-    actionLabel: "Approved once",
-    source: "desktop",
-  }), true);
+  assert.equal(
+    client.resolveApprovalExternally(ac.signal, {
+      decision: "allow",
+      actionLabel: "Approved once",
+      source: "desktop",
+    }),
+    true
+  );
   resolveCreate({ data: { message_id: "om_late" } });
 
   assert.equal(await decisionPromise, null);
@@ -1148,25 +1350,29 @@ test("FeishuApprovalClient keeps a terminal decision behind an older session-tru
     approverId: "ou_1",
     idType: "open_id",
     larkClient: {
-      im: { v1: { message: {
-        create: async (payload) => {
-          sent.push(payload);
-          return { data: { message_id: "om_ordered_terminal" } };
+      im: {
+        v1: {
+          message: {
+            create: async (payload) => {
+              sent.push(payload);
+              return { data: { message_id: "om_ordered_terminal" } };
+            },
+            patch: async (payload) => {
+              patchCalls.push(payload);
+              if (patchCalls.length === 2) {
+                return new Promise((resolve) => {
+                  releaseCancelPatch = () => {
+                    appliedCards.push(payload);
+                    resolve({ data: {} });
+                  };
+                });
+              }
+              appliedCards.push(payload);
+              return { data: {} };
+            },
+          },
         },
-        patch: async (payload) => {
-          patchCalls.push(payload);
-          if (patchCalls.length === 2) {
-            return new Promise((resolve) => {
-              releaseCancelPatch = () => {
-                appliedCards.push(payload);
-                resolve({ data: {} });
-              };
-            });
-          }
-          appliedCards.push(payload);
-          return { data: {} };
-        },
-      } } },
+      },
     },
   });
   const decisionPromise = client.requestApproval({
@@ -1182,27 +1388,40 @@ test("FeishuApprovalClient keeps a terminal decision behind an older session-tru
     .find((button) => button.value && button.value.kind === "session-trust-open");
   const requestId = trustOpen.value.requestId;
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: trustOpen.value },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: trustOpen.value },
+    }),
+    true
+  );
   await flush();
   assert.equal(patchCalls.length, 1, "the confirmation card is applied first");
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, kind: "session-trust-cancel" } },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, kind: "session-trust-cancel" } },
+    }),
+    true
+  );
   await flush();
   assert.equal(patchCalls.length, 2, "the cancellation patch is now in flight");
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    true
+  );
   assert.equal(await decisionPromise, "deny");
   await flush();
-  assert.equal(patchCalls.length, 2, "the terminal patch must wait behind the older cancellation patch");
+  assert.equal(
+    patchCalls.length,
+    2,
+    "the terminal patch must wait behind the older cancellation patch"
+  );
 
   releaseCancelPatch();
   await client.close();
@@ -1210,7 +1429,10 @@ test("FeishuApprovalClient keeps a terminal decision behind an older session-tru
   assert.equal(appliedCards.length, 3);
   const finalCard = JSON.parse(appliedCards.at(-1).data.content);
   assert.match(finalCard.header.title.content, /Denied/);
-  assert.equal(finalCard.elements.some((element) => element.tag === "action"), false);
+  assert.equal(
+    finalCard.elements.some((element) => element.tag === "action"),
+    false
+  );
 });
 
 test("FeishuApprovalClient closes the decision race before an external terminal patch settles", async () => {
@@ -1218,19 +1440,25 @@ test("FeishuApprovalClient closes the decision race before an external terminal 
   const updated = [];
   let resolvePatch;
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_external" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_external" } };
+          },
+          patch: async (payload) => {
+            updated.push(payload);
+            if (updated.length === 1) {
+              return new Promise((resolve) => {
+                resolvePatch = resolve;
+              });
+            }
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        updated.push(payload);
-        if (updated.length === 1) {
-          return new Promise((resolve) => { resolvePatch = resolve; });
-        }
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1248,36 +1476,57 @@ test("FeishuApprovalClient closes the decision race before an external terminal 
   await flush();
   const requestId = JSON.parse(sent[0].data.content).elements[1].actions[2].value.requestId;
 
-  assert.equal(client.resolveApprovalExternally(ac.signal, {
-    decision: "allow",
-    actionLabel: "Approved once",
-    source: "desktop",
-  }), true);
+  assert.equal(
+    client.resolveApprovalExternally(ac.signal, {
+      decision: "allow",
+      actionLabel: "Approved once",
+      source: "desktop",
+    }),
+    true
+  );
   assert.equal(await decisionPromise, null, "the desktop decision must resolve before the patch");
   await flush();
   assert.equal(updated.length, 1);
   assert.equal(client.pending.size, 0);
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_other" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false, "another operator cannot refresh a terminal card");
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId: "fs_000000000000000000000000", decision: "deny" } },
-  }), false, "an unknown request cannot refresh a terminal card");
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false, "a Feishu click after the desktop decision must be stale");
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false, "duplicate stale clicks remain non-decisions");
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_other" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false,
+    "another operator cannot refresh a terminal card"
+  );
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId: "fs_000000000000000000000000", decision: "deny" } },
+    }),
+    false,
+    "an unknown request cannot refresh a terminal card"
+  );
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false,
+    "a Feishu click after the desktop decision must be stale"
+  );
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false,
+    "duplicate stale clicks remain non-decisions"
+  );
   assert.equal(updated.length, 1, "stale callbacks must not race the in-flight terminal patch");
 
   let closeSettled = false;
   const closePromise = client.close();
-  closePromise.then(() => { closeSettled = true; });
+  closePromise.then(() => {
+    closeSettled = true;
+  });
   await Promise.resolve();
   assert.equal(closeSettled, false, "close must retain the external terminal patch");
 
@@ -1292,10 +1541,14 @@ test("FeishuApprovalClient closes the decision race before an external terminal 
 
 test("FeishuApprovalClient expires retained terminal cards without further activity", async () => {
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => ({ data: { message_id: "om_terminal_ttl" } }),
-      patch: async () => ({ data: {} }),
-    } } },
+    im: {
+      v1: {
+        message: {
+          create: async () => ({ data: { message_id: "om_terminal_ttl" } }),
+          patch: async () => ({ data: {} }),
+        },
+      },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1312,10 +1565,13 @@ test("FeishuApprovalClient expires retained terminal cards without further activ
   );
   await flush();
 
-  assert.equal(client.resolveApprovalExternally(ac.signal, {
-    decision: "allow",
-    source: "desktop",
-  }), true);
+  assert.equal(
+    client.resolveApprovalExternally(ac.signal, {
+      decision: "allow",
+      source: "desktop",
+    }),
+    true
+  );
   assert.equal(await decisionPromise, null);
   await flush();
   assert.equal(client.recentTerminalCards.size, 1);
@@ -1330,16 +1586,20 @@ test("FeishuApprovalClient preserves the stale-action replay window across a tra
   const sent = [];
   const patched = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_restart_replay" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_restart_replay" } };
+          },
+          patch: async (payload) => {
+            patched.push(payload);
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        patched.push(payload);
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const makeWsClient = () => ({
     start: async () => {},
@@ -1364,20 +1624,26 @@ test("FeishuApprovalClient preserves the stale-action replay window across a tra
   await flush();
   const requestId = JSON.parse(sent[0].data.content).elements[1].actions[2].value.requestId;
 
-  assert.equal(client.resolveApprovalExternally(ac.signal, {
-    decision: "allow",
-    source: "desktop",
-  }), true);
+  assert.equal(
+    client.resolveApprovalExternally(ac.signal, {
+      decision: "allow",
+      source: "desktop",
+    }),
+    true
+  );
   assert.equal(await decisionPromise, null);
   await flush();
   assert.equal(patched.length, 1);
 
   await client.start();
   assert.equal(client.recentTerminalCards.size, 1);
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false
+  );
   await client.close();
   assert.equal(patched.length, 2);
   assert.deepEqual(patched[1], patched[0]);
@@ -1395,35 +1661,42 @@ test("FeishuApprovalClient serializes elicitation navigation before terminal rep
     idType: "open_id",
     terminalCardReplayDelayMs: 0,
     larkClient: {
-      im: { v1: { message: {
-        create: async (payload) => {
-          sent.push(payload);
-          return { data: { message_id: "om_elicitation_order" } };
+      im: {
+        v1: {
+          message: {
+            create: async (payload) => {
+              sent.push(payload);
+              return { data: { message_id: "om_elicitation_order" } };
+            },
+            patch: async (payload) => {
+              patchCalls.push(payload);
+              if (patchCalls.length === 1) {
+                return new Promise((resolve) => {
+                  releaseNavigationPatch = () => {
+                    appliedCards.push(payload);
+                    resolve({ data: {} });
+                  };
+                });
+              }
+              appliedCards.push(payload);
+              return { data: {} };
+            },
+          },
         },
-        patch: async (payload) => {
-          patchCalls.push(payload);
-          if (patchCalls.length === 1) {
-            return new Promise((resolve) => {
-              releaseNavigationPatch = () => {
-                appliedCards.push(payload);
-                resolve({ data: {} });
-              };
-            });
-          }
-          appliedCards.push(payload);
-          return { data: {} };
-        },
-      } } },
+      },
     },
   });
   const ac = new AbortController();
-  const answerPromise = client.requestElicitation({
-    title: "Need input",
-    questions: [
-      { question: "First?", options: [{ label: "Yes" }] },
-      { question: "Second?", options: [{ label: "No" }] },
-    ],
-  }, { signal: ac.signal });
+  const answerPromise = client.requestElicitation(
+    {
+      title: "Need input",
+      questions: [
+        { question: "First?", options: [{ label: "Yes" }] },
+        { question: "Second?", options: [{ label: "No" }] },
+      ],
+    },
+    { signal: ac.signal }
+  );
   await flush();
   const firstCard = JSON.parse(sent[0].data.content);
   const requestId = firstCard.elements
@@ -1440,10 +1713,13 @@ test("FeishuApprovalClient serializes elicitation navigation before terminal rep
   assert.equal(client.handleCardAction(staleStep), true);
   await flush();
   assert.equal(patchCalls.length, 1);
-  assert.equal(client.resolveApprovalExternally(ac.signal, {
-    decision: "no-decision",
-    source: "desktop",
-  }), true);
+  assert.equal(
+    client.resolveApprovalExternally(ac.signal, {
+      decision: "no-decision",
+      source: "desktop",
+    }),
+    true
+  );
   assert.equal(await answerPromise, null);
   assert.equal(client.handleCardAction(staleStep), false);
   await flush();
@@ -1451,23 +1727,34 @@ test("FeishuApprovalClient serializes elicitation navigation before terminal rep
 
   releaseNavigationPatch();
   await client.close();
-  assert.equal(patchCalls.length, 3, "the terminal patch and one stale-action replay both run last");
+  assert.equal(
+    patchCalls.length,
+    3,
+    "the terminal patch and one stale-action replay both run last"
+  );
   assert.equal(appliedCards.length, 3);
   const terminal = JSON.parse(appliedCards.at(-1).data.content);
-  assert.equal(terminal.elements.some((element) => element.tag === "form"), false);
+  assert.equal(
+    terminal.elements.some((element) => element.tag === "form"),
+    false
+  );
   assert.deepEqual(patchCalls[2], patchCalls[1]);
 });
 
 test("FeishuApprovalClient ignores non-approver actions and aborts pending request", async () => {
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => ({ data: { message_id: "om_1" } }),
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
+    im: {
+      v1: {
+        message: {
+          create: async () => ({ data: { message_id: "om_1" } }),
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1477,13 +1764,19 @@ test("FeishuApprovalClient ignores non-approver actions and aborts pending reque
     larkClient: fakeClient,
   });
   const ac = new AbortController();
-  const promise = client.requestApproval({ title: "Run", detail: "Summary" }, { signal: ac.signal });
+  const promise = client.requestApproval(
+    { title: "Run", detail: "Summary" },
+    { signal: ac.signal }
+  );
   await Promise.resolve();
   const requestId = Array.from(client.pending.keys())[0];
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_other" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_other" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false
+  );
   assert.equal(client.pending.size, 1);
   ac.abort();
   assert.equal(await promise, null);
@@ -1496,13 +1789,20 @@ test("FeishuApprovalClient aborts immediately then expires a test card asynchron
   let resolveCreate;
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => new Promise((resolve) => { resolveCreate = resolve; }),
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
+    im: {
+      v1: {
+        message: {
+          create: async () =>
+            new Promise((resolve) => {
+              resolveCreate = resolve;
+            }),
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1514,7 +1814,7 @@ test("FeishuApprovalClient aborts immediately then expires a test card asynchron
   const ac = new AbortController();
   const promise = client.requestApproval(
     { title: "Test", detail: "Waiting for a response" },
-    { signal: ac.signal, abortOutcome: { decision: "no-decision" } },
+    { signal: ac.signal, abortOutcome: { decision: "no-decision" } }
   );
   await Promise.resolve();
 
@@ -1536,10 +1836,16 @@ test("FeishuApprovalClient aborts immediately then expires a test card asynchron
 test("FeishuApprovalClient keeps the abort result when async expiry update fails", async () => {
   const logs = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => ({ data: { message_id: "om_1" } }),
-      patch: async () => { throw new Error("patch failed with private payload"); },
-    } } },
+    im: {
+      v1: {
+        message: {
+          create: async () => ({ data: { message_id: "om_1" } }),
+          patch: async () => {
+            throw new Error("patch failed with private payload");
+          },
+        },
+      },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1552,7 +1858,7 @@ test("FeishuApprovalClient keeps the abort result when async expiry update fails
   const ac = new AbortController();
   const promise = client.requestApproval(
     { title: "Test", detail: "Waiting" },
-    { signal: ac.signal, abortOutcome: { decision: "no-decision" } },
+    { signal: ac.signal, abortOutcome: { decision: "no-decision" } }
   );
   await Promise.resolve();
 
@@ -1561,11 +1867,14 @@ test("FeishuApprovalClient keeps the abort result when async expiry update fails
   assert.equal(client.pending.size, 0);
   await flush();
   await flush();
-  assert.deepEqual(logs.find((entry) => entry.message === "abort card update failed"), {
-    level: "warn",
-    message: "abort card update failed",
-    meta: { stage: "update-card" },
-  });
+  assert.deepEqual(
+    logs.find((entry) => entry.message === "abort card update failed"),
+    {
+      level: "warn",
+      message: "abort card update failed",
+      meta: { stage: "update-card" },
+    }
+  );
   assert.ok(!JSON.stringify(logs).includes("private payload"));
 });
 
@@ -1579,13 +1888,17 @@ function createTestCardLifecycleHarness({
 } = {}) {
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: (...args) => create(...args),
-      patch: async (request) => {
-        updated.push(request);
-        return patch(request);
+    im: {
+      v1: {
+        message: {
+          create: (...args) => create(...args),
+          patch: async (request) => {
+            updated.push(request);
+            return patch(request);
+          },
+        },
       },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -1607,11 +1920,13 @@ function createTestCardLifecycleHarness({
 }
 
 test("FeishuApprovalClient terminalizes an already-sent test card when the client closes", async () => {
-  const { client, updated, requestApproval, parseLastPatchedCard } = createTestCardLifecycleHarness({
-    create: async () => ({ data: { message_id: "om_close_sent" } }),
-    payload: { title: "Test", detail: "Waiting for a response" },
-    abortOutcome: { decision: "no-decision" },
-  });
+  const { client, updated, requestApproval, parseLastPatchedCard } = createTestCardLifecycleHarness(
+    {
+      create: async () => ({ data: { message_id: "om_close_sent" } }),
+      payload: { title: "Test", detail: "Waiting for a response" },
+      abortOutcome: { decision: "no-decision" },
+    }
+  );
   const promise = requestApproval();
   await flush();
   await flush();
@@ -1632,20 +1947,28 @@ test("FeishuApprovalClient terminalizes an already-sent test card when the clien
   assert.ok(!card.elements.some((element) => element.tag === "action"));
   assert.match(card.header.title.content, /Cancelled/);
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "allow" } },
-  }), false);
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "allow" } },
+    }),
+    false
+  );
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false
+  );
   assert.equal(updated.length, 1);
 });
 
 test("FeishuApprovalClient close waits for the test-card terminal patch", async () => {
   let resolvePatch;
-  const patchFinished = new Promise((resolve) => { resolvePatch = resolve; });
+  const patchFinished = new Promise((resolve) => {
+    resolvePatch = resolve;
+  });
   const { client, requestApproval } = createTestCardLifecycleHarness({
     create: async () => ({ data: { message_id: "om_close_drain" } }),
     patch: async () => patchFinished,
@@ -1660,9 +1983,15 @@ test("FeishuApprovalClient close waits for the test-card terminal patch", async 
   assert.equal(await approval, null);
 
   let closeSettled = false;
-  closeResult.then(() => { closeSettled = true; });
+  closeResult.then(() => {
+    closeSettled = true;
+  });
   await flush();
-  assert.equal(closeSettled, false, "close must remain pending while the terminal patch is in flight");
+  assert.equal(
+    closeSettled,
+    false,
+    "close must remain pending while the terminal patch is in flight"
+  );
 
   resolvePatch({ data: {} });
   await closeResult;
@@ -1671,7 +2000,9 @@ test("FeishuApprovalClient close waits for the test-card terminal patch", async 
 
 test("FeishuApprovalClient close waits for an answered test-card patch", async () => {
   let resolvePatch;
-  const patchFinished = new Promise((resolve) => { resolvePatch = resolve; });
+  const patchFinished = new Promise((resolve) => {
+    resolvePatch = resolve;
+  });
   const { client, updated, requestApproval } = createTestCardLifecycleHarness({
     create: async () => ({ data: { message_id: "om_answered_close_drain" } }),
     patch: async () => patchFinished,
@@ -1682,18 +2013,27 @@ test("FeishuApprovalClient close waits for an answered test-card patch", async (
   await flush();
   const requestId = Array.from(client.pending.keys())[0];
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "allow" } },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "allow" } },
+    }),
+    true
+  );
   assert.equal(await approval, "allow");
 
   const closeResult = client.close();
   let closeSettled = false;
-  closeResult.then(() => { closeSettled = true; });
+  closeResult.then(() => {
+    closeSettled = true;
+  });
   await flush();
   assert.equal(updated.length, 1);
-  assert.equal(closeSettled, false, "close must wait for the answered-card patch already in flight");
+  assert.equal(
+    closeSettled,
+    false,
+    "close must wait for the answered-card patch already in flight"
+  );
 
   resolvePatch({ data: {} });
   await closeResult;
@@ -1703,9 +2043,14 @@ test("FeishuApprovalClient close waits for an answered test-card patch", async (
 test("FeishuApprovalClient terminalizes a late-sent test card after close()", async () => {
   let resolveCreate;
   let resolvePatch;
-  const patchFinished = new Promise((resolve) => { resolvePatch = resolve; });
+  const patchFinished = new Promise((resolve) => {
+    resolvePatch = resolve;
+  });
   const harness = createTestCardLifecycleHarness({
-    create: async () => new Promise((resolve) => { resolveCreate = resolve; }),
+    create: async () =>
+      new Promise((resolve) => {
+        resolveCreate = resolve;
+      }),
     patch: async () => patchFinished,
     payload: { title: "Test", detail: "Waiting for a response" },
     abortOutcome: { decision: "no-decision" },
@@ -1726,7 +2071,9 @@ test("FeishuApprovalClient terminalizes a late-sent test card after close()", as
   assert.equal(updated.length, 1);
   assert.equal(updated[0].path.message_id, "om_close_late");
   let closeSettled = false;
-  closeResult.then(() => { closeSettled = true; });
+  closeResult.then(() => {
+    closeSettled = true;
+  });
   await flush();
   assert.equal(closeSettled, false, "close must wait for the late terminal patch");
   const card = harness.parseLastPatchedCard();
@@ -1756,11 +2103,14 @@ test("FeishuApprovalClient keeps the close result when terminal patch fails", as
   assert.equal(client.pending.size, 0);
   await flush();
   await flush();
-  assert.deepEqual(logs.find((entry) => entry.message === "abort card update failed"), {
-    level: "warn",
-    message: "abort card update failed",
-    meta: { stage: "update-card" },
-  });
+  assert.deepEqual(
+    logs.find((entry) => entry.message === "abort card update failed"),
+    {
+      level: "warn",
+      message: "abort card update failed",
+      meta: { stage: "update-card" },
+    }
+  );
   assert.ok(!JSON.stringify(logs).includes("CLOSE_SECRET_SENTINEL"));
   assert.ok(!JSON.stringify(logs).includes("private payload"));
 });
@@ -1786,13 +2136,17 @@ test("FeishuApprovalClient close without abortOutcome does not patch the card", 
 test("FeishuApprovalClient timer abort and close terminalizes a test card only once", async () => {
   const ac = new AbortController();
   let resolvePatch;
-  const patchFinished = new Promise((resolve) => { resolvePatch = resolve; });
-  const { client, updated, requestApproval, parseLastPatchedCard } = createTestCardLifecycleHarness({
-    create: async () => ({ data: { message_id: "om_once" } }),
-    patch: async () => patchFinished,
-    signal: ac.signal,
-    abortOutcome: { decision: "no-decision" },
+  const patchFinished = new Promise((resolve) => {
+    resolvePatch = resolve;
   });
+  const { client, updated, requestApproval, parseLastPatchedCard } = createTestCardLifecycleHarness(
+    {
+      create: async () => ({ data: { message_id: "om_once" } }),
+      patch: async () => patchFinished,
+      signal: ac.signal,
+      abortOutcome: { decision: "no-decision" },
+    }
+  );
   const promise = requestApproval();
   await flush();
   await flush();
@@ -1805,18 +2159,27 @@ test("FeishuApprovalClient timer abort and close terminalizes a test card only o
   await flush();
   assert.equal(updated.length, 1, "abort and close must share one idempotent terminal patch");
   let closeSettled = false;
-  closeResult.then(() => { closeSettled = true; });
+  closeResult.then(() => {
+    closeSettled = true;
+  });
   await flush();
-  assert.equal(closeSettled, false, "close must wait for the terminal patch already started by abort");
+  assert.equal(
+    closeSettled,
+    false,
+    "close must wait for the terminal patch already started by abort"
+  );
 
   resolvePatch({ data: {} });
   await closeResult;
   assert.equal(updated[0].path.message_id, "om_once");
   assert.ok(!parseLastPatchedCard().elements.some((element) => element.tag === "action"));
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "allow" } },
-  }), false);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "allow" } },
+    }),
+    false
+  );
 });
 
 test("FeishuApprovalClient close then late timer abort still terminalizes a test card only once", async () => {
@@ -1842,7 +2205,10 @@ test("FeishuApprovalClient close then late timer abort still terminalizes a test
 test("FeishuApprovalClient entry terminalizer runs once across repeated calls and close", async () => {
   let resolveCreate;
   const harness = createTestCardLifecycleHarness({
-    create: async () => new Promise((resolve) => { resolveCreate = resolve; }),
+    create: async () =>
+      new Promise((resolve) => {
+        resolveCreate = resolve;
+      }),
     abortOutcome: { decision: "no-decision" },
   });
   const { client, updated } = harness;
@@ -1871,14 +2237,20 @@ test("FeishuApprovalClient entry terminalizer runs once across repeated calls an
   assert.ok(!card.elements.some((element) => element.tag === "action"));
   assert.equal(client.pending.size, 0);
   assert.equal(await promise, null);
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "allow" } },
-  }), false);
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId, decision: "deny" } },
-  }), false);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "allow" } },
+    }),
+    false
+  );
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: { value: { requestId, decision: "deny" } },
+    }),
+    false
+  );
 });
 
 test("pure helpers validate payloads and card action events", () => {
@@ -1898,81 +2270,126 @@ test("pure helpers validate payloads and card action events", () => {
     false
   );
   assert.throws(() => normalizeApprovalPayload({ title: "" }), /title/);
-  assert.deepEqual(normalizeActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: JSON.stringify({ requestId: "req_1", decision: "deny" }) },
-  }, "open_id"), {
-    operatorId: "ou_1",
-    requestId: "req_1",
-    decision: "deny",
-  });
-  assert.deepEqual(normalizeActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId: "req_1", decision: "suggestion:2" } },
-  }, "open_id"), {
-    operatorId: "ou_1",
-    requestId: "req_1",
-    decision: "suggestion:2",
-  });
-  assert.deepEqual(normalizeActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId: "req_1", decision: "terminal" } },
-  }, "open_id"), {
-    operatorId: "ou_1",
-    requestId: "req_1",
-    decision: "terminal",
-  });
-  assert.equal(normalizeActionEvent({ action: { value: { requestId: "req_1", decision: "later" } } }, "open_id"), null);
+  assert.deepEqual(
+    normalizeActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: JSON.stringify({ requestId: "req_1", decision: "deny" }) },
+      },
+      "open_id"
+    ),
+    {
+      operatorId: "ou_1",
+      requestId: "req_1",
+      decision: "deny",
+    }
+  );
+  assert.deepEqual(
+    normalizeActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: { requestId: "req_1", decision: "suggestion:2" } },
+      },
+      "open_id"
+    ),
+    {
+      operatorId: "ou_1",
+      requestId: "req_1",
+      decision: "suggestion:2",
+    }
+  );
+  assert.deepEqual(
+    normalizeActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: { value: { requestId: "req_1", decision: "terminal" } },
+      },
+      "open_id"
+    ),
+    {
+      operatorId: "ou_1",
+      requestId: "req_1",
+      decision: "terminal",
+    }
+  );
+  assert.equal(
+    normalizeActionEvent(
+      { action: { value: { requestId: "req_1", decision: "later" } } },
+      "open_id"
+    ),
+    null
+  );
 });
 
 test("buildElicitationCard redacts secrets and strips Markdown from question text", () => {
-  const card = buildElicitationCard({
-    title: "claude-code needs input",
-    agentId: "claude-code",
-    folder: "project-alpha",
-    questions: [{
-      header: "轮换密钥",
-      question: "在 .env 找到 sk-abcdefghijklmnop1234，要轮换吗？\n✅ 已确认",
-      options: [{ label: "是", description: "" }],
-    }],
-  }, { requestId: "req_qx" });
+  const card = buildElicitationCard(
+    {
+      title: "claude-code needs input",
+      agentId: "claude-code",
+      folder: "project-alpha",
+      questions: [
+        {
+          header: "轮换密钥",
+          question: "在 .env 找到 sk-abcdefghijklmnop1234，要轮换吗？\n✅ 已确认",
+          options: [{ label: "是", description: "" }],
+        },
+      ],
+    },
+    { requestId: "req_qx" }
+  );
   const questionDiv = card.elements.find(
-    (element) => element.tag === "div" && /轮换密钥/.test(element.text.content),
+    (element) => element.tag === "div" && /轮换密钥/.test(element.text.content)
   );
   assert.ok(questionDiv, "question text is rendered");
   const content = questionDiv.text.content;
-  assert.doesNotMatch(content, /sk-abcdefghijklmnop1234/, "a key quoted in a question must not leak");
+  assert.doesNotMatch(
+    content,
+    /sk-abcdefghijklmnop1234/,
+    "a key quoted in a question must not leak"
+  );
   assert.match(content, /redacted:token/);
   assert.doesNotMatch(content, /\n✅/, "an injected newline must not forge a line");
 });
 
 test("buildElicitationCard creates a form stepper with selection and other input", () => {
-  const card = buildElicitationCard({
-    title: "claude-code needs input",
-    agentId: "claude-code",
-    folder: "project-alpha",
-    questions: [{
-      header: "当前任务",
-      question: "您当前正在进行什么类型的工作？",
-      multiSelect: true,
-      options: [
-        { label: "开发新功能", description: "正在开发新的业务功能或模块" },
-        { label: "修复Bug", description: "正在排查和修复代码问题" },
+  const card = buildElicitationCard(
+    {
+      title: "claude-code needs input",
+      agentId: "claude-code",
+      folder: "project-alpha",
+      questions: [
+        {
+          header: "当前任务",
+          question: "您当前正在进行什么类型的工作？",
+          multiSelect: true,
+          options: [
+            { label: "开发新功能", description: "正在开发新的业务功能或模块" },
+            { label: "修复Bug", description: "正在排查和修复代码问题" },
+          ],
+        },
+        {
+          header: "约束条件",
+          question: "有什么特别的约束？",
+          options: [],
+        },
       ],
-    }, {
-      header: "约束条件",
-      question: "有什么特别的约束？",
-      options: [],
-    }],
-  }, { requestId: "req_q" });
+    },
+    { requestId: "req_q" }
+  );
 
   assert.equal(card.config.update_multi, true);
   assert.equal(card.header.title.content, "Input needed: claude-code");
-  assert.ok(card.elements.some((element) => element.tag === "div" && /1 \/ 2/.test(element.text.content)));
-  assert.equal(card.elements.some((element) => (
-    element.tag === "action"
-    && element.actions.some((action) => action.value && action.value.kind === "elicitation-option")
-  )), false);
+  assert.ok(
+    card.elements.some((element) => element.tag === "div" && /1 \/ 2/.test(element.text.content))
+  );
+  assert.equal(
+    card.elements.some(
+      (element) =>
+        element.tag === "action" &&
+        element.actions.some((action) => action.value && action.value.kind === "elicitation-option")
+    ),
+    false
+  );
   const form = card.elements.find((element) => element.tag === "form");
   assert.ok(form);
   assert.equal(form.name, "elicitation_form_0");
@@ -1981,7 +2398,9 @@ test("buildElicitationCard creates a form stepper with selection and other input
   assert.equal(select.tag, "multi_select_static");
   assert.equal(select.options.length, 2);
   assert.equal(select.options[0].text.content, "开发新功能");
-  const other = form.elements.find((element) => element.tag === "input" && element.name === "q_0_other");
+  const other = form.elements.find(
+    (element) => element.tag === "input" && element.name === "q_0_other"
+  );
   assert.ok(other);
   const submit = form.elements.find((element) => element.tag === "button");
   assert.equal(submit.action_type, "form_submit");
@@ -1993,18 +2412,23 @@ test("buildElicitationCard creates a form stepper with selection and other input
     final: false,
   });
 
-  const restored = buildElicitationCard({
-    title: "claude-code needs input",
-    questions: [{
-      index: 0,
-      question: "您当前正在进行什么类型的工作？",
-      multiSelect: true,
-      options: [{ label: "开发新功能" }, { label: "修复Bug" }],
-    }],
-  }, {
-    requestId: "req_q",
-    answers: { "0": "开发新功能, 自定义工作" },
-  });
+  const restored = buildElicitationCard(
+    {
+      title: "claude-code needs input",
+      questions: [
+        {
+          index: 0,
+          question: "您当前正在进行什么类型的工作？",
+          multiSelect: true,
+          options: [{ label: "开发新功能" }, { label: "修复Bug" }],
+        },
+      ],
+    },
+    {
+      requestId: "req_q",
+      answers: { 0: "开发新功能, 自定义工作" },
+    }
+  );
   const restoredForm = restored.elements.find((element) => element.tag === "form");
   const restoredSelect = restoredForm.elements.find((element) => element.name === "q_0");
   const restoredOther = restoredForm.elements.find((element) => element.name === "q_0_other");
@@ -2013,35 +2437,47 @@ test("buildElicitationCard creates a form stepper with selection and other input
 });
 
 test("buildElicitationCard uses opaque option indices so a secret label never rides the wire", () => {
-  const card = buildElicitationCard({
-    title: "claude-code needs input",
-    questions: [{
-      question: "Pick a key",
-      options: [{ label: "sk-abcdefghijklmnop1234" }, { label: "safe" }],
-    }],
-  }, { requestId: "req_sec" });
+  const card = buildElicitationCard(
+    {
+      title: "claude-code needs input",
+      questions: [
+        {
+          question: "Pick a key",
+          options: [{ label: "sk-abcdefghijklmnop1234" }, { label: "safe" }],
+        },
+      ],
+    },
+    { requestId: "req_sec" }
+  );
   // The raw secret label must not appear ANYWHERE in the outbound card JSON —
   // not in display text (redacted) and not in the option value (now an index).
   assert.doesNotMatch(JSON.stringify(card), /sk-abcdefghijklmnop1234/);
   const form = card.elements.find((e) => e.tag === "form");
   const select = form.elements.find((e) => e.name === "q_0");
-  assert.deepEqual(select.options.map((o) => o.value), ["0", "1"]);
+  assert.deepEqual(
+    select.options.map((o) => o.value),
+    ["0", "1"]
+  );
 });
 
 test("FeishuApprovalClient only resolves elicitation after final step submit", async () => {
   const sent = [];
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_q" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_q" } };
+          },
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -2052,53 +2488,66 @@ test("FeishuApprovalClient only resolves elicitation after final step submit", a
   });
 
   let resolved = false;
-  const promise = client.requestElicitation({
-    title: "Need input",
-    questions: [
-      {
-        question: "Current work?",
-        multiSelect: true,
-        options: [{ label: "Feature", description: "Build new flow" }, { label: "Bugfix" }],
-      },
-      { question: "Constraints?", options: [] },
-    ],
-  }).then((value) => {
-    resolved = true;
-    return value;
-  });
+  const promise = client
+    .requestElicitation({
+      title: "Need input",
+      questions: [
+        {
+          question: "Current work?",
+          multiSelect: true,
+          options: [{ label: "Feature", description: "Build new flow" }, { label: "Bugfix" }],
+        },
+        { question: "Constraints?", options: [] },
+      ],
+    })
+    .then((value) => {
+      resolved = true;
+      return value;
+    });
   await Promise.resolve();
   const firstCard = JSON.parse(sent[0].data.content);
-  const requestId = firstCard.elements.find((element) => element.tag === "form")
+  const requestId = firstCard.elements
+    .find((element) => element.tag === "form")
     .elements.find((element) => element.tag === "button").value.requestId;
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
-      form_value: {
-        q_0: ["0", "1"], // option indices (Feature=0, Bugfix=1), not raw labels
-        q_0_other: "API cleanup",
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: {
+        value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
+        form_value: {
+          q_0: ["0", "1"], // option indices (Feature=0, Bugfix=1), not raw labels
+          q_0_other: "API cleanup",
+        },
       },
-    },
-  }), true);
+    }),
+    true
+  );
   await Promise.resolve();
   await flush();
   assert.equal(resolved, false);
   assert.equal(updated.length, 1);
   const secondCard = JSON.parse(updated[0].data.content);
-  assert.ok(secondCard.elements.some((element) => element.tag === "div" && /2 \/ 2/.test(element.text.content)));
+  assert.ok(
+    secondCard.elements.some(
+      (element) => element.tag === "div" && /2 \/ 2/.test(element.text.content)
+    )
+  );
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: { requestId, kind: "elicitation-step", questionIndex: 1, final: true },
-      form_value: { q_1_other: "Keep API stable" },
-    },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: {
+        value: { requestId, kind: "elicitation-step", questionIndex: 1, final: true },
+        form_value: { q_1_other: "Keep API stable" },
+      },
+    }),
+    true
+  );
   assert.deepEqual(await promise, {
     type: "elicitation-submit",
     answers: {
-      "0": "Feature, Bugfix, API cleanup",
-      "1": "Keep API stable",
+      0: "Feature, Bugfix, API cleanup",
+      1: "Keep API stable",
     },
   });
   await flush();
@@ -2109,16 +2558,20 @@ test("FeishuApprovalClient supports back navigation without resolving elicitatio
   const sent = [];
   const updated = [];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async (payload) => {
-        sent.push(payload);
-        return { data: { message_id: "om_multi" } };
+    im: {
+      v1: {
+        message: {
+          create: async (payload) => {
+            sent.push(payload);
+            return { data: { message_id: "om_multi" } };
+          },
+          patch: async (payload) => {
+            updated.push(payload);
+            return { data: {} };
+          },
+        },
       },
-      patch: async (payload) => {
-        updated.push(payload);
-        return { data: {} };
-      },
-    } } },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -2129,130 +2582,182 @@ test("FeishuApprovalClient supports back navigation without resolving elicitatio
   });
 
   let resolved = false;
-  const promise = client.requestElicitation({
-    title: "Need input",
-    questions: [
-      { question: "Current work?", options: [{ label: "Feature", description: "Build new flow" }] },
-      { question: "Constraints?", options: [] },
-    ],
-  }).then((value) => {
-    resolved = true;
-    return value;
-  });
+  const promise = client
+    .requestElicitation({
+      title: "Need input",
+      questions: [
+        {
+          question: "Current work?",
+          options: [{ label: "Feature", description: "Build new flow" }],
+        },
+        { question: "Constraints?", options: [] },
+      ],
+    })
+    .then((value) => {
+      resolved = true;
+      return value;
+    });
   await Promise.resolve();
   const firstCard = JSON.parse(sent[0].data.content);
-  const requestId = firstCard.elements.find((element) => element.tag === "form")
+  const requestId = firstCard.elements
+    .find((element) => element.tag === "form")
     .elements.find((element) => element.tag === "button").value.requestId;
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
-      form_value: { q_0: "0" }, // option index (Feature=0)
-    },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: {
+        value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
+        form_value: { q_0: "0" }, // option index (Feature=0)
+      },
+    }),
+    true
+  );
   await Promise.resolve();
   await Promise.resolve();
   await flush();
   assert.equal(resolved, false);
   assert.equal(updated.length, 1);
   const secondCard = JSON.parse(updated[0].data.content);
-  assert.ok(secondCard.elements.some((element) => element.tag === "div" && /2 \/ 2/.test(element.text.content)));
+  assert.ok(
+    secondCard.elements.some(
+      (element) => element.tag === "div" && /2 \/ 2/.test(element.text.content)
+    )
+  );
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: { requestId, kind: "elicitation-back", questionIndex: 1 },
-    },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: {
+        value: { requestId, kind: "elicitation-back", questionIndex: 1 },
+      },
+    }),
+    true
+  );
   await Promise.resolve();
   await flush();
   assert.equal(resolved, false);
   assert.equal(updated.length, 2);
   const backCard = JSON.parse(updated[1].data.content);
-  assert.ok(backCard.elements.some((element) => element.tag === "div" && /1 \/ 2/.test(element.text.content)));
+  assert.ok(
+    backCard.elements.some(
+      (element) => element.tag === "div" && /1 \/ 2/.test(element.text.content)
+    )
+  );
 
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
-      form_value: { q_0_other: "Custom feature" },
-    },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: {
+        value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
+        form_value: { q_0_other: "Custom feature" },
+      },
+    }),
+    true
+  );
   await Promise.resolve();
   await flush();
-  assert.equal(client.handleCardAction({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: { requestId, kind: "elicitation-step", questionIndex: 1, final: true },
-      form_value: { q_1_other: "Keep API stable" },
-    },
-  }), true);
+  assert.equal(
+    client.handleCardAction({
+      operator: { open_id: "ou_1" },
+      action: {
+        value: { requestId, kind: "elicitation-step", questionIndex: 1, final: true },
+        form_value: { q_1_other: "Keep API stable" },
+      },
+    }),
+    true
+  );
 
   assert.deepEqual(await promise, {
     type: "elicitation-submit",
     answers: {
-      "0": "Custom feature",
-      "1": "Keep API stable",
+      0: "Custom feature",
+      1: "Keep API stable",
     },
   });
 });
 
 test("Feishu elicitation helpers validate payloads and action events", () => {
-  assert.deepEqual(normalizeElicitationPayload({
-    title: " Need input ",
-    agentId: "claude-code",
-    folder: "project-alpha",
-    questions: [{
-      header: " H ",
-      question: " Q? ",
-      options: [{ label: " A ", description: " D " }, { label: "" }],
-    }],
-  }), {
-    title: "Need input",
-    detail: "",
-    agentId: "claude-code",
-    folder: "project-alpha",
-    questions: [{
-      index: 0,
-      header: "H",
-      question: "Q?",
-      multiSelect: false,
-      options: [{ label: "A", description: "D" }],
-    }],
-  });
+  assert.deepEqual(
+    normalizeElicitationPayload({
+      title: " Need input ",
+      agentId: "claude-code",
+      folder: "project-alpha",
+      questions: [
+        {
+          header: " H ",
+          question: " Q? ",
+          options: [{ label: " A ", description: " D " }, { label: "" }],
+        },
+      ],
+    }),
+    {
+      title: "Need input",
+      detail: "",
+      agentId: "claude-code",
+      folder: "project-alpha",
+      questions: [
+        {
+          index: 0,
+          header: "H",
+          question: "Q?",
+          multiSelect: false,
+          options: [{ label: "A", description: "D" }],
+        },
+      ],
+    }
+  );
   assert.throws(() => normalizeElicitationPayload({ title: "x", questions: [] }), /questions/);
   // A dropped invalid question must not shift later questions' answer keys:
   // `index` stays pinned to the position in the ORIGINAL questions array.
   const shifted = normalizeElicitationPayload({
     title: "Need input",
-    questions: [
-      { question: "   " },
-      { question: `Long? ${"x".repeat(300)}` },
-    ],
+    questions: [{ question: "   " }, { question: `Long? ${"x".repeat(300)}` }],
   });
   assert.equal(shifted.questions.length, 1);
   assert.equal(shifted.questions[0].index, 1);
   assert.equal(shifted.questions[0].question.length, 240);
-  assert.deepEqual(normalizeElicitationActionEvent({
-    operator: { open_id: "ou_1" },
-    action: {
-      value: JSON.stringify({
-        requestId: "req_q",
-        kind: "elicitation-step",
+  assert.deepEqual(
+    normalizeElicitationActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: {
+          value: JSON.stringify({
+            requestId: "req_q",
+            kind: "elicitation-step",
+            questionIndex: 0,
+            final: true,
+          }),
+          form_value: { q_0: [{ value: "0", text: { content: "A" } }], q_0_other: "typed answer" },
+        },
+      },
+      [{ index: 0, question: "Q?", multiSelect: true, options: [{ label: "A" }] }],
+      "open_id"
+    ),
+    {
+      operatorId: "ou_1",
+      requestId: "req_q",
+      decision: {
+        type: "elicitation-step",
         questionIndex: 0,
         final: true,
-      }),
-      form_value: { q_0: [{ value: "0", text: { content: "A" } }], q_0_other: "typed answer" },
-    },
-  }, [{ index: 0, question: "Q?", multiSelect: true, options: [{ label: "A" }] }], "open_id"), {
-    operatorId: "ou_1",
-      requestId: "req_q",
-      decision: { type: "elicitation-step", questionIndex: 0, final: true, answers: { "0": "A, typed answer" } },
-  });
-  assert.equal(normalizeElicitationActionEvent({
-    operator: { open_id: "ou_1" },
-    action: { value: { requestId: "req_q", kind: "elicitation-step", questionIndex: 0 }, form_value: {} },
-  }, [{ question: "Q?", options: [] }], "open_id"), null);
+        answers: { 0: "A, typed answer" },
+      },
+    }
+  );
+  assert.equal(
+    normalizeElicitationActionEvent(
+      {
+        operator: { open_id: "ou_1" },
+        action: {
+          value: { requestId: "req_q", kind: "elicitation-step", questionIndex: 0 },
+          form_value: {},
+        },
+      },
+      [{ question: "Q?", options: [] }],
+      "open_id"
+    ),
+    null
+  );
 });
 
 // ── Approver id types ──
@@ -2274,17 +2779,29 @@ test("sendCard sends receive_id_type matching the configured id type", async () 
       appSecret: "s",
       approverId,
       idType,
-      larkClient: { im: { v1: { message: {
-        create: async (payload) => { sent.push(payload); return { data: { message_id: "om_1" } }; },
-        patch: async () => ({ data: {} }),
-      } } } },
+      larkClient: {
+        im: {
+          v1: {
+            message: {
+              create: async (payload) => {
+                sent.push(payload);
+                return { data: { message_id: "om_1" } };
+              },
+              patch: async () => ({ data: {} }),
+            },
+          },
+        },
+      },
     });
     client.requestApproval({ title: "Run", detail: "Summary" });
     await flush();
     assert.equal(sent[0].params.receive_id_type, idType, `${idType}: approval receive_id_type`);
     assert.equal(sent[0].data.receive_id, approverId, `${idType}: approval receive_id`);
 
-    client.requestElicitation({ title: "Q", questions: [{ question: "Which?", options: [{ label: "A" }] }] });
+    client.requestElicitation({
+      title: "Q",
+      questions: [{ question: "Which?", options: [{ label: "A" }] }],
+    });
     await flush();
     assert.equal(sent[1].params.receive_id_type, idType, `${idType}: elicitation receive_id_type`);
     assert.equal(sent[1].data.receive_id, approverId, `${idType}: elicitation receive_id`);
@@ -2294,30 +2811,43 @@ test("sendCard sends receive_id_type matching the configured id type", async () 
 test("approval callbacks match the approver under each id type, in snake and camel case", () => {
   for (const { idType, approverId, snake, camel } of ID_TYPE_CASES) {
     for (const key of [snake, camel]) {
-      const action = normalizeActionEvent({
-        operator: { [key]: approverId },
-        action: { value: { requestId: "r1", decision: "allow" } },
-      }, idType);
+      const action = normalizeActionEvent(
+        {
+          operator: { [key]: approverId },
+          action: { value: { requestId: "r1", decision: "allow" } },
+        },
+        idType
+      );
       assert.equal(action.operatorId, approverId, `${idType}: operator.${key} should be read`);
       assert.equal(action.decision, "allow");
 
       // Some payloads carry the id at the top level instead of under operator.
-      const flat = normalizeActionEvent({
-        [key]: approverId,
-        operator: {},
-        action: { value: { requestId: "r1", decision: "deny" } },
-      }, idType);
+      const flat = normalizeActionEvent(
+        {
+          [key]: approverId,
+          operator: {},
+          action: { value: { requestId: "r1", decision: "deny" } },
+        },
+        idType
+      );
       assert.equal(flat.operatorId, approverId, `${idType}: top-level ${key} should be read`);
     }
 
     // An id of a DIFFERENT type must not be mistaken for the approver — that
     // would let the wrong identity resolve a permission.
     for (const other of ID_TYPE_CASES.filter((c) => c.idType !== idType)) {
-      const mismatched = normalizeActionEvent({
-        operator: { [other.snake]: other.approverId },
-        action: { value: { requestId: "r1", decision: "allow" } },
-      }, idType);
-      assert.equal(mismatched.operatorId, "", `${idType}: must not read ${other.snake} as the approver`);
+      const mismatched = normalizeActionEvent(
+        {
+          operator: { [other.snake]: other.approverId },
+          action: { value: { requestId: "r1", decision: "allow" } },
+        },
+        idType
+      );
+      assert.equal(
+        mismatched.operatorId,
+        "",
+        `${idType}: must not read ${other.snake} as the approver`
+      );
     }
   }
 });
@@ -2329,58 +2859,94 @@ test("the client only accepts a decision from the approver under each id type", 
       appSecret: "s",
       approverId,
       idType,
-      larkClient: { im: { v1: { message: {
-        create: async () => ({ data: { message_id: "om_1" } }),
-        patch: async () => ({ data: {} }),
-      } } } },
+      larkClient: {
+        im: {
+          v1: {
+            message: {
+              create: async () => ({ data: { message_id: "om_1" } }),
+              patch: async () => ({ data: {} }),
+            },
+          },
+        },
+      },
     });
     const decision = client.requestApproval({ title: "Run", detail: "Summary" });
     await flush();
     const requestId = [...client.pending.keys()][0];
 
     // Somebody else pressing the button must be ignored.
-    assert.equal(client.handleCardAction({
-      operator: { [snake]: "someone_else" },
-      action: { value: { requestId, decision: "allow" } },
-    }), false, `${idType}: a non-approver must not resolve the request`);
+    assert.equal(
+      client.handleCardAction({
+        operator: { [snake]: "someone_else" },
+        action: { value: { requestId, decision: "allow" } },
+      }),
+      false,
+      `${idType}: a non-approver must not resolve the request`
+    );
 
-    assert.equal(client.handleCardAction({
-      operator: { [snake]: approverId },
-      action: { value: { requestId, decision: "allow" } },
-    }), true, `${idType}: the approver must resolve the request`);
+    assert.equal(
+      client.handleCardAction({
+        operator: { [snake]: approverId },
+        action: { value: { requestId, decision: "allow" } },
+      }),
+      true,
+      `${idType}: the approver must resolve the request`
+    );
     assert.equal(await decision, "allow", `${idType}: decision`);
   }
 });
 
 test("elicitation callbacks match the approver under each id type", () => {
-  const questions = [{ index: 0, question: "Which?", options: [{ label: "A" }, { label: "B" }], multiSelect: false }];
+  const questions = [
+    { index: 0, question: "Which?", options: [{ label: "A" }, { label: "B" }], multiSelect: false },
+  ];
   for (const { idType, approverId, snake, camel } of ID_TYPE_CASES) {
     for (const key of [snake, camel]) {
-      const step = normalizeElicitationActionEvent({
-        operator: { [key]: approverId },
-        action: {
-          value: { requestId: "r1", kind: "elicitation-step", questionIndex: 0, final: true },
-          form_value: { q_0: "0" },
+      const step = normalizeElicitationActionEvent(
+        {
+          operator: { [key]: approverId },
+          action: {
+            value: { requestId: "r1", kind: "elicitation-step", questionIndex: 0, final: true },
+            form_value: { q_0: "0" },
+          },
         },
-      }, questions, idType);
+        questions,
+        idType
+      );
       assert.equal(step.operatorId, approverId, `${idType}: elicitation operator.${key}`);
       assert.equal(step.decision.type, "elicitation-step");
-      assert.deepEqual(step.decision.answers, { "0": "A" });
+      assert.deepEqual(step.decision.answers, { 0: "A" });
 
-      const terminal = normalizeElicitationActionEvent({
-        operator: { [key]: approverId },
-        action: { value: { requestId: "r1", decision: "terminal" } },
-      }, questions, idType);
-      assert.equal(terminal.operatorId, approverId, `${idType}: elicitation terminal operator.${key}`);
+      const terminal = normalizeElicitationActionEvent(
+        {
+          operator: { [key]: approverId },
+          action: { value: { requestId: "r1", decision: "terminal" } },
+        },
+        questions,
+        idType
+      );
+      assert.equal(
+        terminal.operatorId,
+        approverId,
+        `${idType}: elicitation terminal operator.${key}`
+      );
       assert.equal(terminal.decision, "terminal");
     }
 
     for (const other of ID_TYPE_CASES.filter((c) => c.idType !== idType)) {
-      const mismatched = normalizeElicitationActionEvent({
-        operator: { [other.snake]: other.approverId },
-        action: { value: { requestId: "r1", decision: "terminal" } },
-      }, questions, idType);
-      assert.equal(mismatched.operatorId, "", `${idType}: must not read ${other.snake} in elicitation`);
+      const mismatched = normalizeElicitationActionEvent(
+        {
+          operator: { [other.snake]: other.approverId },
+          action: { value: { requestId: "r1", decision: "terminal" } },
+        },
+        questions,
+        idType
+      );
+      assert.equal(
+        mismatched.operatorId,
+        "",
+        `${idType}: must not read ${other.snake} in elicitation`
+      );
     }
   }
 });
@@ -2399,7 +2965,13 @@ test("card keys exist in every supported language", () => {
 });
 
 test("approval cards render in the caller's language, not a hardcoded one", () => {
-  const payload = { title: "t", agentId: "claude-code", toolName: "Bash", folder: "proj", summary: "Run tests" };
+  const payload = {
+    title: "t",
+    agentId: "claude-code",
+    toolName: "Bash",
+    folder: "proj",
+    summary: "Run tests",
+  };
   const expectations = {
     en: { header: "Permission request: claude-code", allow: "Approve once" },
     zh: { header: "权限确认：claude-code", allow: "批准一次" },
@@ -2413,7 +2985,11 @@ test("approval cards render in the caller's language, not a hardcoded one", () =
     assert.equal(card.header.title.content, expected.header, `${lang} header`);
     const actions = card.elements.find((el) => el.tag === "action");
     assert.equal(actions.actions[0].text.content, expected.allow, `${lang} allow button`);
-    assert.match(card.elements[0].text.content, new RegExp(i18n[lang].feishuCardFieldAgent), `${lang} agent label`);
+    assert.match(
+      card.elements[0].text.content,
+      new RegExp(i18n[lang].feishuCardFieldAgent),
+      `${lang} agent label`
+    );
   }
 });
 
@@ -2424,20 +3000,42 @@ test("a non-Chinese card leaks no Simplified-Chinese and no wrong brand", () => 
   for (const lang of ["en", "ko", "ja"]) {
     const t = createTranslator(() => lang);
     const ctx = { t, platform: "lark" };
-    const approval = JSON.stringify(buildApprovalCard(
-      { title: "t", agentId: "claude-code", summary: "Run tests" }, { requestId: "r" }, ctx
-    ));
-    const status = JSON.stringify(buildStatusCard(
-      { title: "t", agentId: "claude-code" }, { decision: "allow", source: "feishu" }, ctx
-    ));
-    const elicitation = JSON.stringify(buildElicitationCard(
-      { title: "t", agentId: "claude-code", questions: [{ question: "Which?", options: [{ label: "A" }] }] },
-      { requestId: "r" },
-      ctx
-    ));
-    for (const [name, serialized] of [["approval", approval], ["status", status], ["elicitation", elicitation]]) {
+    const approval = JSON.stringify(
+      buildApprovalCard(
+        { title: "t", agentId: "claude-code", summary: "Run tests" },
+        { requestId: "r" },
+        ctx
+      )
+    );
+    const status = JSON.stringify(
+      buildStatusCard(
+        { title: "t", agentId: "claude-code" },
+        { decision: "allow", source: "feishu" },
+        ctx
+      )
+    );
+    const elicitation = JSON.stringify(
+      buildElicitationCard(
+        {
+          title: "t",
+          agentId: "claude-code",
+          questions: [{ question: "Which?", options: [{ label: "A" }] }],
+        },
+        { requestId: "r" },
+        ctx
+      )
+    );
+    for (const [name, serialized] of [
+      ["approval", approval],
+      ["status", status],
+      ["elicitation", elicitation],
+    ]) {
       if (lang === "ja") continue; // ja legitimately uses kanji
-      assert.doesNotMatch(serialized, CJK, `${lang} ${name} card must not contain Chinese characters`);
+      assert.doesNotMatch(
+        serialized,
+        CJK,
+        `${lang} ${name} card must not contain Chinese characters`
+      );
     }
     assert.doesNotMatch(status, /飞书|Feishu/, `${lang} Lark status card must not say Feishu`);
   }
@@ -2448,39 +3046,66 @@ test("the status card source label follows the platform, not the internal routin
   // source stays "feishu" internally on BOTH platforms; only the label differs.
   const outcome = { decision: "allow", source: "feishu" };
 
-  const larkEn = buildStatusCard(payload, outcome, { t: createTranslator(() => "en"), platform: "lark" });
+  const larkEn = buildStatusCard(payload, outcome, {
+    t: createTranslator(() => "en"),
+    platform: "lark",
+  });
   assert.match(larkEn.elements[0].text.content, /Lark card/);
   assert.doesNotMatch(larkEn.elements[0].text.content, /Feishu/);
 
-  const feishuEn = buildStatusCard(payload, outcome, { t: createTranslator(() => "en"), platform: "feishu" });
+  const feishuEn = buildStatusCard(payload, outcome, {
+    t: createTranslator(() => "en"),
+    platform: "feishu",
+  });
   assert.match(feishuEn.elements[0].text.content, /Feishu card/);
   assert.doesNotMatch(feishuEn.elements[0].text.content, /Lark/);
 
-  const larkZh = buildStatusCard(payload, outcome, { t: createTranslator(() => "zh"), platform: "lark" });
+  const larkZh = buildStatusCard(payload, outcome, {
+    t: createTranslator(() => "zh"),
+    platform: "lark",
+  });
   assert.match(larkZh.elements[0].text.content, /Lark 卡片/);
   assert.doesNotMatch(larkZh.elements[0].text.content, /飞书卡片/);
 
-  const feishuZh = buildStatusCard(payload, outcome, { t: createTranslator(() => "zh"), platform: "feishu" });
+  const feishuZh = buildStatusCard(payload, outcome, {
+    t: createTranslator(() => "zh"),
+    platform: "feishu",
+  });
   assert.match(feishuZh.elements[0].text.content, /飞书卡片/);
 
   // A desktop-side decision is platform-independent.
-  const desktop = buildStatusCard(payload, { decision: "deny", source: "desktop" }, {
-    t: createTranslator(() => "en"), platform: "lark",
-  });
+  const desktop = buildStatusCard(
+    payload,
+    { decision: "deny", source: "desktop" },
+    {
+      t: createTranslator(() => "en"),
+      platform: "lark",
+    }
+  );
   assert.match(desktop.elements[0].text.content, /Desktop bubble/);
 });
 
 test("elicitation status cards localize and brand correctly", () => {
   const payload = { title: "t", agentId: "a", questions: [{ question: "Which?", options: [] }] };
-  const larkEn = buildElicitationStatusCard(payload, { decision: "elicitation-submit", source: "feishu" }, {
-    t: createTranslator(() => "en"), platform: "lark",
-  });
+  const larkEn = buildElicitationStatusCard(
+    payload,
+    { decision: "elicitation-submit", source: "feishu" },
+    {
+      t: createTranslator(() => "en"),
+      platform: "lark",
+    }
+  );
   assert.equal(larkEn.header.title.content, "Input submitted");
   assert.match(larkEn.elements[0].text.content, /Lark card/);
 
-  const feishuJa = buildElicitationStatusCard(payload, { decision: "terminal", source: "feishu" }, {
-    t: createTranslator(() => "ja"), platform: "feishu",
-  });
+  const feishuJa = buildElicitationStatusCard(
+    payload,
+    { decision: "terminal", source: "feishu" },
+    {
+      t: createTranslator(() => "ja"),
+      platform: "feishu",
+    }
+  );
   assert.equal(feishuJa.header.title.content, i18n.ja.feishuCardStatusTerminalTitle);
   assert.match(feishuJa.elements[0].text.content, /Feishu カード/);
 });
@@ -2494,10 +3119,19 @@ test("the client renders cards in the language getLang reports at send time", as
     approverId: "ou_1",
     platform: "lark",
     getLang: () => lang,
-    larkClient: { im: { v1: { message: {
-      create: async (payload) => { sent.push(JSON.parse(payload.data.content)); return { data: { message_id: "om_1" } }; },
-      patch: async () => ({ data: {} }),
-    } } } },
+    larkClient: {
+      im: {
+        v1: {
+          message: {
+            create: async (payload) => {
+              sent.push(JSON.parse(payload.data.content));
+              return { data: { message_id: "om_1" } };
+            },
+            patch: async () => ({ data: {} }),
+          },
+        },
+      },
+    },
   });
 
   client.requestApproval({ title: "Run", agentId: "claude-code" });
@@ -2539,12 +3173,19 @@ test("lookupOpenIdByEmail resolves an email to open_id on the selected platform"
   const { sdk, captured } = fakeSdk({
     Client: function Client(params) {
       captured.client.push(params);
-      this.contact = { v3: { user: {
-        batchGetId: async (payload) => {
-          requests.push(payload);
-          return { code: 0, data: { user_list: [{ email: "person@example.com", user_id: "ou_123" }] } };
+      this.contact = {
+        v3: {
+          user: {
+            batchGetId: async (payload) => {
+              requests.push(payload);
+              return {
+                code: 0,
+                data: { user_list: [{ email: "person@example.com", user_id: "ou_123" }] },
+              };
+            },
+          },
         },
-      } } };
+      };
     },
   });
 
@@ -2557,10 +3198,12 @@ test("lookupOpenIdByEmail resolves an email to open_id on the selected platform"
   });
 
   assert.deepEqual(result, { status: "ok", approverId: "ou_123" });
-  assert.deepEqual(requests, [{
-    data: { emails: ["person@example.com"] },
-    params: { user_id_type: "open_id" },
-  }]);
+  assert.deepEqual(requests, [
+    {
+      data: { emails: ["person@example.com"] },
+      params: { user_id_type: "open_id" },
+    },
+  ]);
   assert.strictEqual(captured.client[0].domain, sdk.Domain.Lark);
 });
 
@@ -2606,11 +3249,22 @@ test("lookupOpenIdByEmail maps rejected SDK calls using only safe diagnostic met
   error.response = {
     status: 403,
     data: { code: 99991672, msg: "private@example.com" },
-    config: { data: { emails: ["private@example.com"] }, headers: { authorization: "Bearer token" } },
+    config: {
+      data: { emails: ["private@example.com"] },
+      headers: { authorization: "Bearer token" },
+    },
   };
   const { sdk } = fakeSdk({
     Client: function Client() {
-      this.contact = { v3: { user: { batchGetId: async () => { throw error; } } } };
+      this.contact = {
+        v3: {
+          user: {
+            batchGetId: async () => {
+              throw error;
+            },
+          },
+        },
+      };
     },
   });
 
@@ -2624,16 +3278,18 @@ test("lookupOpenIdByEmail maps rejected SDK calls using only safe diagnostic met
   });
 
   assert.deepEqual(result, { status: "error", code: "missing-contact-scope" });
-  assert.deepEqual(logs, [{
-    level: "warn",
-    message: "email lookup failed",
-    meta: {
-      code: "missing-contact-scope",
-      stage: "lookup",
-      httpStatus: 403,
-      businessCode: 99991672,
+  assert.deepEqual(logs, [
+    {
+      level: "warn",
+      message: "email lookup failed",
+      meta: {
+        code: "missing-contact-scope",
+        stage: "lookup",
+        httpStatus: 403,
+        businessCode: 99991672,
+      },
     },
-  }]);
+  ]);
   const serialized = JSON.stringify(logs);
   assert.ok(!serialized.includes("private@example.com"));
   assert.ok(!serialized.includes("super-secret-value"));
@@ -2641,7 +3297,10 @@ test("lookupOpenIdByEmail maps rejected SDK calls using only safe diagnostic met
 });
 
 test("createWsClient sends the long connection to the domain matching the platform", () => {
-  for (const [platform, expected] of [["feishu", 0], ["lark", 1]]) {
+  for (const [platform, expected] of [
+    ["feishu", 0],
+    ["lark", 1],
+  ]) {
     const { sdk, captured } = fakeSdk();
     createWsClient({ appId: "cli_1", appSecret: "s", lark: sdk, platform });
     assert.equal(captured.ws.length, 1);
@@ -2660,7 +3319,11 @@ test("REST and WS land on the same domain for a given platform", () => {
     const { sdk, captured } = fakeSdk();
     createLarkClient({ appId: "cli_1", appSecret: "s", lark: sdk, platform });
     createWsClient({ appId: "cli_1", appSecret: "s", lark: sdk, platform });
-    assert.strictEqual(captured.client[0].domain, captured.ws[0].domain, `${platform} REST/WS domain mismatch`);
+    assert.strictEqual(
+      captured.client[0].domain,
+      captured.ws[0].domain,
+      `${platform} REST/WS domain mismatch`
+    );
   }
 });
 
@@ -2669,8 +3332,16 @@ test("createLarkClient/createWsClient default an unknown or missing platform to 
     const { sdk, captured } = fakeSdk();
     createLarkClient({ appId: "cli_1", appSecret: "s", lark: sdk, platform });
     createWsClient({ appId: "cli_1", appSecret: "s", lark: sdk, platform });
-    assert.strictEqual(captured.client[0].domain, sdk.Domain.Feishu, `REST for ${JSON.stringify(platform)}`);
-    assert.strictEqual(captured.ws[0].domain, sdk.Domain.Feishu, `WS for ${JSON.stringify(platform)}`);
+    assert.strictEqual(
+      captured.client[0].domain,
+      sdk.Domain.Feishu,
+      `REST for ${JSON.stringify(platform)}`
+    );
+    assert.strictEqual(
+      captured.ws[0].domain,
+      sdk.Domain.Feishu,
+      `WS for ${JSON.stringify(platform)}`
+    );
   }
 });
 
@@ -2735,7 +3406,7 @@ test("REST WS and EventDispatcher factories receive the complete safe logger and
   assert.notStrictEqual(captured.dispatcher[0].cache, captured.client[0].cache);
   assert.strictEqual(captured.ws[0].logger, SILENT_LARK_LOGGER);
   assert.strictEqual(captured.ws[0].httpInstance, wsHttpInstance);
-  assert.equal(Object.prototype.hasOwnProperty.call(captured.ws[0], "cache"), false);
+  assert.equal(Object.hasOwn(captured.ws[0], "cache"), false);
   assert.equal(captured.cache.length, 2);
 });
 
@@ -2751,14 +3422,19 @@ test("lookup and runtime REST clients retain deadline timeout and abort signal a
     defaultHttpInstance: lookupBaseHttp,
     Client: function Client(params) {
       lookupHarness.captured.client.push(params);
-      this.contact = { v3: { user: {
-        batchGetId: (payload) => params.httpInstance.request({
-          url: "/contact/v3/users/batch_get_id",
-          method: "POST",
-          data: payload.data,
-          params: payload.params,
-        }),
-      } } };
+      this.contact = {
+        v3: {
+          user: {
+            batchGetId: (payload) =>
+              params.httpInstance.request({
+                url: "/contact/v3/users/batch_get_id",
+                method: "POST",
+                data: payload.data,
+                params: payload.params,
+              }),
+          },
+        },
+      };
     },
   });
   const lookupAbort = new AbortController();
@@ -2791,13 +3467,18 @@ test("lookup and runtime REST clients retain deadline timeout and abort signal a
     defaultHttpInstance: runtimeBaseHttp,
     Client: function Client(params) {
       runtimeHarness.captured.client.push(params);
-      this.im = { v1: { message: {
-        patch: (payload) => params.httpInstance.request({
-          url: `/messages/${payload.path.message_id}`,
-          method: "PATCH",
-          data: payload.data,
-        }),
-      } } };
+      this.im = {
+        v1: {
+          message: {
+            patch: (payload) =>
+              params.httpInstance.request({
+                url: `/messages/${payload.path.message_id}`,
+                method: "PATCH",
+                data: payload.data,
+              }),
+          },
+        },
+      };
     },
   });
   const client = new FeishuApprovalClient({
@@ -2825,7 +3506,10 @@ test("lookup and runtime REST clients retain deadline timeout and abort signal a
 // Assembly, not just the helper: the platform has to survive the trip from the
 // client's constructor into whatever the factories build.
 test("FeishuApprovalClient propagates its platform to the WS factory and the REST client", async () => {
-  for (const [platform, expected] of [["feishu", 0], ["lark", 1]]) {
+  for (const [platform, expected] of [
+    ["feishu", 0],
+    ["lark", 1],
+  ]) {
     const { sdk, captured } = fakeSdk();
     const client = new FeishuApprovalClient({
       appId: "cli_1",
@@ -2876,10 +3560,16 @@ test("elicitation steps log a readable decision shape, never [object Object]", a
     approverId: "ou_1",
     idType: "open_id",
     log: (level, message, meta) => logs.push({ level, message, meta }),
-    larkClient: { im: { v1: { message: {
-      create: async () => ({ data: { message_id: "om_1" } }),
-      patch: async () => ({ data: {} }),
-    } } } },
+    larkClient: {
+      im: {
+        v1: {
+          message: {
+            create: async () => ({ data: { message_id: "om_1" } }),
+            patch: async () => ({ data: {} }),
+          },
+        },
+      },
+    },
   });
   client.requestElicitation({
     title: "Q",
@@ -2893,14 +3583,19 @@ test("elicitation steps log a readable decision shape, never [object Object]", a
 
   client.handleCardAction({
     operator: { open_id: "ou_1" },
-    action: { value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false }, form_value: { q_0: "0" } },
+    action: {
+      value: { requestId, kind: "elicitation-step", questionIndex: 0, final: false },
+      form_value: { q_0: "0" },
+    },
   });
   client.handleCardAction({
     operator: { open_id: "ou_1" },
     action: { value: { requestId, kind: "elicitation-back", questionIndex: 1 } },
   });
 
-  const decisions = logs.filter((l) => l.message === "card action received").map((l) => l.meta.decision);
+  const decisions = logs
+    .filter((l) => l.message === "card action received")
+    .map((l) => l.meta.decision);
   assert.equal(decisions.length, 2);
   for (const d of decisions) {
     assert.ok(!String(d).includes("[object Object]"), `unreadable decision logged: ${d}`);
@@ -2920,15 +3615,24 @@ test("approval decisions still log as plain strings", async () => {
     appSecret: "s",
     approverId: "ou_1",
     log: (level, message, meta) => logs.push({ level, message, meta }),
-    larkClient: { im: { v1: { message: {
-      create: async () => ({ data: { message_id: "om_1" } }),
-      patch: async () => ({ data: {} }),
-    } } } },
+    larkClient: {
+      im: {
+        v1: {
+          message: {
+            create: async () => ({ data: { message_id: "om_1" } }),
+            patch: async () => ({ data: {} }),
+          },
+        },
+      },
+    },
   });
   const p = client.requestApproval({ title: "Run", detail: "d" });
   await flush();
   const requestId = [...client.pending.keys()][0];
-  client.handleCardAction({ operator: { open_id: "ou_1" }, action: { value: { requestId, decision: "deny" } } });
+  client.handleCardAction({
+    operator: { open_id: "ou_1" },
+    action: { value: { requestId, decision: "deny" } },
+  });
   assert.equal(await p, "deny");
   assert.equal(logs.find((l) => l.message === "card action received").meta.decision, "deny");
   client.close();
@@ -2949,9 +3653,13 @@ test("a wrong-platform gateway rejection is tagged without exposing raw SDK diag
     approverId: "ou_1",
     platform: "feishu",
     wsFactory: (params) => {
-      setImmediate(() => params.onError(new Error(
-        `pullConnectConfig failed: code=1000040351, msg=Incorrect domain name, secret=${sensitive}`
-      )));
+      setImmediate(() =>
+        params.onError(
+          new Error(
+            `pullConnectConfig failed: code=1000040351, msg=Incorrect domain name, secret=${sensitive}`
+          )
+        )
+      );
       return { wsClient: { start: async () => {}, close: () => {} }, dispatcher: {} };
     },
     log: (level, message, meta) => logs.push({ level, message, meta }),
@@ -2994,10 +3702,14 @@ test("an unrelated SDK failure becomes a stable sanitized classification", async
 test("FeishuApprovalClient reports approval and elicitation delivery after receiving message ids", async () => {
   const messageIds = ["om_approval_delivered", "om_question_delivered"];
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => ({ data: { message_id: messageIds.shift() } }),
-      patch: async () => ({ data: {} }),
-    } } },
+    im: {
+      v1: {
+        message: {
+          create: async () => ({ data: { message_id: messageIds.shift() } }),
+          patch: async () => ({ data: {} }),
+        },
+      },
+    },
   };
   const client = new FeishuApprovalClient({
     appId: "cli_123",
@@ -3014,7 +3726,7 @@ test("FeishuApprovalClient reports approval and elicitation delivery after recei
     {
       signal: approvalController.signal,
       onDelivered: (report) => approvalReports.push(report),
-    },
+    }
   );
   assert.deepEqual(approvalReports, []);
   await flush();
@@ -3029,7 +3741,7 @@ test("FeishuApprovalClient reports approval and elicitation delivery after recei
     {
       signal: questionController.signal,
       onDelivered: (report) => questionReports.push(report),
-    },
+    }
   );
   assert.deepEqual(questionReports, []);
   await flush();
@@ -3042,10 +3754,16 @@ test("FeishuApprovalClient resolves null on send failure by default but rejects 
   const sensitive = "secret-review@example.com sensitive_app_secret_123";
   const sendError = new Error(`invalid receive_id ${sensitive}`);
   const fakeClient = {
-    im: { v1: { message: {
-      create: async () => { throw sendError; },
-      patch: async () => ({ data: {} }),
-    } } },
+    im: {
+      v1: {
+        message: {
+          create: async () => {
+            throw sendError;
+          },
+          patch: async () => ({ data: {} }),
+        },
+      },
+    },
   };
   const logs = [];
   const client = new FeishuApprovalClient({
@@ -3060,27 +3778,38 @@ test("FeishuApprovalClient resolves null on send failure by default but rejects 
   // Approval callers keep the null contract so they can fall back to the
   // local permission bubble.
   const delivered = [];
-  assert.equal(await client.requestApproval(
-    { title: "Run", detail: "Summary" },
-    { onDelivered: (report) => delivered.push(report) },
-  ), null);
+  assert.equal(
+    await client.requestApproval(
+      { title: "Run", detail: "Summary" },
+      { onDelivered: (report) => delivered.push(report) }
+    ),
+    null
+  );
   assert.deepEqual(delivered, [], "a failed send must not report delivery");
 
-  assert.equal(await client.requestElicitation(
-    { title: "Question", questions: [{ question: "Which?", options: [{ label: "A" }] }] },
-    { onDelivered: (report) => delivered.push(report) },
-  ), null);
+  assert.equal(
+    await client.requestElicitation(
+      { title: "Question", questions: [{ question: "Which?", options: [{ label: "A" }] }] },
+      { onDelivered: (report) => delivered.push(report) }
+    ),
+    null
+  );
   assert.deepEqual(delivered, [], "a failed elicitation send must not report delivery");
 
   // The settings test path opts into rejection so a send failure is not
   // misreported as "card sent but nobody pressed a button" (#493 review).
   await assert.rejects(
     client.requestApproval({ title: "Run", detail: "Summary" }, { rejectOnSendError: true }),
-    (error) => error && error.code === "sdk-request-failed"
-      && error.message === "Feishu/Lark SDK request failed."
+    (error) =>
+      error &&
+      error.code === "sdk-request-failed" &&
+      error.message === "Feishu/Lark SDK request failed."
   );
   assert.equal(client.pending.size, 0);
-  assert.equal(logs.filter((entry) => entry.level === "warn" && entry.message === "send failed").length, 2);
+  assert.equal(
+    logs.filter((entry) => entry.level === "warn" && entry.message === "send failed").length,
+    2
+  );
   assert.equal(JSON.stringify(logs).includes(sensitive), false);
 });
 
@@ -3093,7 +3822,10 @@ test("FeishuApprovalClient resolves null on send failure by default but rejects 
 
 const RESPONSE_LEAK = "leak-app-secret leak-review@example.com t-leak-tenant-token";
 
-const approvalBoundaryPayload = normalizeApprovalPayload({ title: "Run", detail: "Summary: Run tests" });
+const approvalBoundaryPayload = normalizeApprovalPayload({
+  title: "Run",
+  detail: "Summary: Run tests",
+});
 const elicitationBoundaryPayload = normalizeElicitationPayload({
   title: "Pick",
   questions: [{ question: "Which one?", options: [{ label: "A" }] }],
@@ -3110,31 +3842,48 @@ const MESSAGE_RESPONSE_BOUNDARIES = [
     name: "sendElicitationCard",
     stage: "send-elicitation",
     kind: "create",
-    invoke: (client) => client.sendElicitationCard("fsq_boundary", elicitationBoundaryPayload, { questionIndex: 0 }),
+    invoke: (client) =>
+      client.sendElicitationCard("fsq_boundary", elicitationBoundaryPayload, { questionIndex: 0 }),
   },
   {
     name: "updateCard",
     stage: "update-card",
     kind: "patch",
-    invoke: (client) => client.updateCard("om_boundary", approvalBoundaryPayload, { decision: "allow", source: "feishu" }),
+    invoke: (client) =>
+      client.updateCard("om_boundary", approvalBoundaryPayload, {
+        decision: "allow",
+        source: "feishu",
+      }),
   },
   {
     name: "patchCard",
     stage: "session-automation-card",
     kind: "patch",
-    invoke: (client) => client.patchCard("om_boundary", { header: { title: { tag: "plain_text", content: "x" } } }),
+    invoke: (client) =>
+      client.patchCard("om_boundary", { header: { title: { tag: "plain_text", content: "x" } } }),
   },
   {
     name: "updateElicitationCard",
     stage: "update-card",
     kind: "patch",
-    invoke: (client) => client.updateElicitationCard("om_boundary", elicitationBoundaryPayload, { decision: "terminal", source: "feishu" }),
+    invoke: (client) =>
+      client.updateElicitationCard("om_boundary", elicitationBoundaryPayload, {
+        decision: "terminal",
+        source: "feishu",
+      }),
   },
   {
     name: "updateElicitationQuestionCard",
     stage: "update-card",
     kind: "patch",
-    invoke: (client) => client.updateElicitationQuestionCard("om_boundary", elicitationBoundaryPayload, "fsq_boundary", 0, {}),
+    invoke: (client) =>
+      client.updateElicitationQuestionCard(
+        "om_boundary",
+        elicitationBoundaryPayload,
+        "fsq_boundary",
+        0,
+        {}
+      ),
   },
 ];
 
@@ -3145,10 +3894,14 @@ function boundaryClient(response) {
     approverId: "ou_1",
     idType: "open_id",
     larkClient: {
-      im: { v1: { message: {
-        create: async () => response,
-        patch: async () => response,
-      } } },
+      im: {
+        v1: {
+          message: {
+            create: async () => response,
+            patch: async () => response,
+          },
+        },
+      },
     },
   });
 }
@@ -3163,19 +3916,35 @@ function sanitizedErrorSnapshot(error) {
 }
 
 test("every message boundary rejects a resolved nonzero business code with a sanitized error", async () => {
-  const response = { code: 230001, msg: `param invalid ${RESPONSE_LEAK}`, data: { message_id: "om_should_not_count" } };
+  const response = {
+    code: 230001,
+    msg: `param invalid ${RESPONSE_LEAK}`,
+    data: { message_id: "om_should_not_count" },
+  };
   for (const boundary of MESSAGE_RESPONSE_BOUNDARIES) {
     const client = boundaryClient(response);
-    await assert.rejects(boundary.invoke(client), (error) => {
-      assert.deepEqual(sanitizedErrorSnapshot(error), {
-        message: "Feishu/Lark SDK request failed.",
-        code: "sdk-request-failed",
-        stage: boundary.stage,
-        businessCode: 230001,
-      }, boundary.name);
-      assert.equal(JSON.stringify({ ...error, message: error.message }).includes("leak-"), false, boundary.name);
-      return true;
-    }, boundary.name);
+    await assert.rejects(
+      boundary.invoke(client),
+      (error) => {
+        assert.deepEqual(
+          sanitizedErrorSnapshot(error),
+          {
+            message: "Feishu/Lark SDK request failed.",
+            code: "sdk-request-failed",
+            stage: boundary.stage,
+            businessCode: 230001,
+          },
+          boundary.name
+        );
+        assert.equal(
+          JSON.stringify({ ...error, message: error.message }).includes("leak-"),
+          false,
+          boundary.name
+        );
+        return true;
+      },
+      boundary.name
+    );
   }
 });
 
@@ -3200,15 +3969,23 @@ test("create boundaries reject a success code without a usable message_id", asyn
   ];
   for (const response of responses) {
     for (const boundary of MESSAGE_RESPONSE_BOUNDARIES.filter((entry) => entry.kind === "create")) {
-      await assert.rejects(boundary.invoke(boundaryClient(response)), (error) => {
-        assert.deepEqual(sanitizedErrorSnapshot(error), {
-          message: "Feishu/Lark SDK request failed.",
-          code: "sdk-request-failed",
-          stage: boundary.stage,
-          businessCode: undefined,
-        }, `${boundary.name} ${JSON.stringify(response.data)}`);
-        return true;
-      }, `${boundary.name} ${JSON.stringify(response.data)}`);
+      await assert.rejects(
+        boundary.invoke(boundaryClient(response)),
+        (error) => {
+          assert.deepEqual(
+            sanitizedErrorSnapshot(error),
+            {
+              message: "Feishu/Lark SDK request failed.",
+              code: "sdk-request-failed",
+              stage: boundary.stage,
+              businessCode: undefined,
+            },
+            `${boundary.name} ${JSON.stringify(response.data)}`
+          );
+          return true;
+        },
+        `${boundary.name} ${JSON.stringify(response.data)}`
+      );
     }
   }
 });
@@ -3235,22 +4012,31 @@ test("a resolved nonzero create response surfaces through requestApproval withou
     approverId: "ou_1",
     idType: "open_id",
     larkClient: {
-      im: { v1: { message: {
-        create: async () => ({ code: 230001, msg: `param invalid ${RESPONSE_LEAK}` }),
-        patch: async () => ({ code: 0, msg: "success", data: {} }),
-      } } },
+      im: {
+        v1: {
+          message: {
+            create: async () => ({ code: 230001, msg: `param invalid ${RESPONSE_LEAK}` }),
+            patch: async () => ({ code: 0, msg: "success", data: {} }),
+          },
+        },
+      },
     },
     log: (level, message, meta) => logs.push({ level, message, meta }),
   });
 
   await assert.rejects(
     client.requestApproval({ title: "Run", detail: "Summary" }, { rejectOnSendError: true }),
-    (error) => error.code === "sdk-request-failed"
-      && error.businessCode === 230001
-      && error.message === "Feishu/Lark SDK request failed."
+    (error) =>
+      error.code === "sdk-request-failed" &&
+      error.businessCode === 230001 &&
+      error.message === "Feishu/Lark SDK request failed."
   );
   assert.equal(client.pending.size, 0);
   const warn = logs.find((entry) => entry.level === "warn" && entry.message === "send failed");
-  assert.deepEqual(warn.meta, { code: "sdk-request-failed", stage: "send-card", businessCode: 230001 });
+  assert.deepEqual(warn.meta, {
+    code: "sdk-request-failed",
+    stage: "send-card",
+    businessCode: 230001,
+  });
   assert.equal(JSON.stringify(logs).includes("leak-"), false);
 });

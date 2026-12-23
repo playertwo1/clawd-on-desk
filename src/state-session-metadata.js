@@ -7,8 +7,8 @@ const { normalizeTitle } = require("./state-session-snapshot");
 
 function applyCodexPlanProgressMetadata(deps, id, session, opts) {
   const { codexSessionTurnIds } = deps;
-  const hasPlanProgress = Object.prototype.hasOwnProperty.call(opts, "planProgress");
-  const hasPlanProgressTurnId = Object.prototype.hasOwnProperty.call(opts, "planProgressTurnId");
+  const hasPlanProgress = Object.hasOwn(opts, "planProgress");
+  const hasPlanProgressTurnId = Object.hasOwn(opts, "planProgressTurnId");
   if (!hasPlanProgress || !hasPlanProgressTurnId || session.agentId !== "codex") return false;
 
   const incomingPlanProgress = normalizePlanProgress(opts.planProgress);
@@ -91,7 +91,7 @@ function updateSessionMetadata(deps, sessionId, opts = {}) {
   }
 
   const incomingContextUsage = normalizeContextUsage(opts.contextUsage);
-  const hasPlanProgress = Object.prototype.hasOwnProperty.call(opts, "planProgress");
+  const hasPlanProgress = Object.hasOwn(opts, "planProgress");
   const incomingTitle =
     typeof opts.sessionTitle === "string" ? normalizeTitle(opts.sessionTitle) : null;
   const incomingModel = typeof opts.model === "string" ? opts.model.trim() : "";

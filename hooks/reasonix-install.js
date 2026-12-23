@@ -8,15 +8,17 @@ const path = require("path");
 const os = require("os");
 const { resolveNodeBin } = require("./server-config");
 const {
-  readJsonFile,
   writeJsonAtomic,
-  writeJsonAtomicWithBackup,
   asarUnpackedPath,
   commandMatchesMarker,
   extractExistingNodeBin,
   formatNodeHookCommand,
-  removeMatchingCommandHooks,
 } = require("./json-utils");
+const {
+  normalizeFlatHookEntries,
+  readSettingsJson,
+  unregisterEventHooksAtPath,
+} = require("./matcher-hook-installer");
 
 const MARKER = "reasonix-hook.js";
 const SETTINGS_DIRNAME = ".reasonix";
@@ -26,16 +28,15 @@ const BARE_ENV_VAR_PATTERN = /\$([A-Za-z_][A-Za-z0-9_]*)/g;
 
 function expandHomePath(value, homeDir, env = process.env) {
   let unresolved = false;
-  const expandedBraced = String(value || "").trim().replace(
-    BRACED_ENV_VAR_PATTERN,
-    (_match, name, fallbackClause, fallbackValue) => {
+  const expandedBraced = String(value || "")
+    .trim()
+    .replace(BRACED_ENV_VAR_PATTERN, (_match, name, fallbackClause, fallbackValue) => {
       const envValue = env && env[name] != null ? String(env[name]) : "";
       if (envValue) return envValue;
       if (fallbackClause) return fallbackValue;
       unresolved = true;
       return "";
-    }
-  );
+    });
   const raw = expandedBraced.replace(BARE_ENV_VAR_PATTERN, (_match, name) => {
     const envValue = env && env[name] != null ? String(env[name]) : "";
     if (envValue) return envValue;
@@ -153,10 +154,6 @@ const REASONIX_HOOK_EVENTS = [
   "PreCompact",
 ];
 
-function isClawdHookCommand(command) {
-  return commandMatchesMarker(command, MARKER);
-}
-
 function buildReasonixHookEntry(command) {
   return { match: "*", command };
 }
@@ -175,7 +172,9 @@ function isDirectWindowsHookPath(value) {
 function resolveReasonixWindowsPaths(nodeBin, hookScript, options = {}) {
   const paths = [nodeBin, hookScript];
   const accepts = [isDirectWindowsNodePath, isDirectWindowsHookPath];
-  const indexes = paths.map((value, index) => accepts[index](value) ? -1 : index).filter((index) => index >= 0);
+  const indexes = paths
+    .map((value, index) => (accepts[index](value) ? -1 : index))
+    .filter((index) => index >= 0);
   if (indexes.length === 0) return paths;
   if (process.platform !== "win32" && typeof options.execFileSync !== "function") return null;
 
@@ -186,25 +185,41 @@ function resolveReasonixWindowsPaths(nodeBin, hookScript, options = {}) {
   try {
     const originalStats = indexes.map((index) => {
       const value = paths[index];
-      if (typeof value !== "string" || !path.win32.isAbsolute(value) || /["\x00-\x1f]/.test(value)) throw new Error("Invalid Windows hook path");
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
+      if (typeof value !== "string" || !path.win32.isAbsolute(value) || /["\x00-\x1f]/.test(value))
+        throw new Error("Invalid Windows hook path");
       const stat = fsImpl.statSync(value, { bigint: true });
       if (!stat.isFile() || stat.ino === 0n) throw new Error("Hook path has no file identity");
       return stat;
     });
     const systemRoot = process.env.SystemRoot || "C:\\Windows";
     const env = { SystemRoot: systemRoot };
-    const query = indexes.map((index) => {
-      const name = `CLAWD_REASONIX_PATH_${index}`;
-      env[name] = paths[index];
-      return `for %I in ("%${name}%") do @echo "%~sI"`;
-    }).join(" & ");
+    const query = indexes
+      .map((index) => {
+        const name = `CLAWD_REASONIX_PATH_${index}`;
+        env[name] = paths[index];
+        return `for %I in ("%${name}%") do @echo "%~sI"`;
+      })
+      .join(" & ");
     const execFileSync = options.execFileSync || require("child_process").execFileSync;
-    const output = execFileSync(path.win32.join(systemRoot, "System32", "cmd.exe"),
-      ["/d", "/u", "/v:off", "/s", "/c", `"${query}"`], {
-        env, cwd: systemRoot, encoding: "utf16le", timeout: 3000, maxBuffer: 32768,
-        windowsHide: true, windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "pipe"],
-      });
-    const lines = String(output).trim().split(/\r?\n/).map((line) => line.trim());
+    const output = execFileSync(
+      path.win32.join(systemRoot, "System32", "cmd.exe"),
+      ["/d", "/u", "/v:off", "/s", "/c", `"${query}"`],
+      {
+        env,
+        cwd: systemRoot,
+        encoding: "utf16le",
+        timeout: 3000,
+        maxBuffer: 32768,
+        windowsHide: true,
+        windowsVerbatimArguments: true,
+        stdio: ["ignore", "pipe", "pipe"],
+      }
+    );
+    const lines = String(output)
+      .trim()
+      .split(/\r?\n/)
+      .map((line) => line.trim());
     if (lines.length !== indexes.length) return null;
     for (let position = 0; position < indexes.length; position++) {
       const index = indexes[position];
@@ -242,45 +257,6 @@ function buildReasonixHookCommand(nodeBin, hookScript, options = {}) {
   return formatNodeHookCommand(nodeBin, hookScript, options);
 }
 
-function normalizeReasonixHookEntries(entries, desiredCommand) {
-  if (!Array.isArray(entries)) return { matched: false, changed: false };
-
-  let matched = false;
-  let changed = false;
-  let dedicatedIndex = -1;
-
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index];
-    if (!entry || typeof entry !== "object") continue;
-
-    if (isClawdHookCommand(entry.command)) {
-      matched = true;
-      if (dedicatedIndex === -1) {
-        const cmdChanged = entry.command !== desiredCommand;
-        const timeoutChanged = entry.timeout != null;
-        if (cmdChanged) entry.command = desiredCommand;
-        entry.match = "*";
-        if (timeoutChanged) { delete entry.timeout; }
-        if (cmdChanged || timeoutChanged) changed = true;
-        dedicatedIndex = index;
-      } else {
-        entries.splice(index, 1);
-        index--;
-        changed = true;
-      }
-    }
-  }
-
-  if (!matched) return { matched: false, changed: false };
-
-  if (dedicatedIndex === -1) {
-    entries.push(buildReasonixHookEntry(desiredCommand));
-    return { matched: true, changed: true };
-  }
-
-  return { matched: true, changed };
-}
-
 /**
  * Register Clawd hooks into <Reasonix home>/settings.json
  * @param {object} [options]
@@ -292,7 +268,8 @@ function normalizeReasonixHookEntries(entries, desiredCommand) {
 function registerReasonixHooks(options = {}) {
   const settingsPath = selectReasonixSettingsPath(options);
   if (!settingsPath) {
-    const message = "REASONIX_HOME contains an unresolved variable or expands to an empty path; refusing to register hooks";
+    const message =
+      "REASONIX_HOME contains an unresolved variable or expands to an empty path; refusing to register hooks";
     if (!options.silent) throw new Error(message);
     console.warn(`Clawd: ${message}`);
     return {
@@ -308,26 +285,20 @@ function registerReasonixHooks(options = {}) {
   // Skip if Reasonix home doesn't exist (Reasonix not installed/initialized).
   const reasonixDir = path.dirname(settingsPath);
   if (!options.settingsPath && !fs.existsSync(reasonixDir)) {
-    if (!options.silent) console.log(`Clawd: ${reasonixDir} not found — skipping Reasonix hook registration`);
+    if (!options.silent)
+      console.log(`Clawd: ${reasonixDir} not found — skipping Reasonix hook registration`);
     return { added: 0, skipped: 0, updated: 0 };
   }
 
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "reasonix-hook.js").replace(/\\/g, "/"));
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "reasonix-hook.js").replace(/\\/g, "/")
+  );
 
-  let settings = {};
-  try {
-    settings = JSON.parse(fs.readFileSync(settingsPath, "utf-8"));
-  } catch (err) {
-    if (err.code !== "ENOENT") {
-      throw new Error(`Failed to read settings.json: ${err.message}`);
-    }
-  }
+  const settings = readSettingsJson(settingsPath);
 
   // Resolve node path; if detection fails, preserve existing absolute path
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER)
-    || "node";
+  const nodeBin = resolved || extractExistingNodeBin(settings, MARKER) || "node";
 
   const desiredCommand = buildReasonixHookCommand(nodeBin, hookScript, options);
 
@@ -345,7 +316,20 @@ function registerReasonixHooks(options = {}) {
     }
 
     const arr = settings.hooks[event];
-    const result = normalizeReasonixHookEntries(arr, desiredCommand);
+    const result = normalizeFlatHookEntries(arr, {
+      matchesCommand: (command) => commandMatchesMarker(command, MARKER),
+      buildEntry: () => buildReasonixHookEntry(desiredCommand),
+      normalizeEntry: (entry) => {
+        const cmdChanged = entry.command !== desiredCommand;
+        const timeoutChanged = entry.timeout != null;
+        if (cmdChanged) entry.command = desiredCommand;
+        entry.match = "*";
+        if (timeoutChanged) {
+          delete entry.timeout;
+        }
+        return cmdChanged || timeoutChanged;
+      },
+    });
     const found = result.matched;
     const entryChanged = result.changed;
     if (entryChanged) changed = true;
@@ -377,48 +361,25 @@ function registerReasonixHooks(options = {}) {
 }
 
 function unregisterReasonixHooksAtPath(settingsPath, options = {}) {
-  let settings = {};
-  try {
-    settings = readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return { removed: 0, changed: false, settingsPath };
-    throw new Error(`Failed to read settings.json: ${err.message}`);
-  }
-
-  if (!settings.hooks || typeof settings.hooks !== "object") {
-    return { removed: 0, changed: false, settingsPath };
-  }
-
-  let removed = 0;
-  let changed = false;
-  for (const event of REASONIX_HOOK_EVENTS) {
-    const entries = settings.hooks[event];
-    if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
-    if (!result.changed) continue;
-    removed += result.removed;
-    changed = true;
-    if (result.entries.length > 0) settings.hooks[event] = result.entries;
-    else delete settings.hooks[event];
-  }
-
-  let backupPath = null;
-  if (changed) backupPath = writeJsonAtomicWithBackup(settingsPath, settings, options);
-  if (!options.silent) console.log(`Clawd Reasonix hooks removed: ${removed}`);
-  const result = { removed, changed, settingsPath };
-  if (options.backup === true) result.backupPath = backupPath;
-  return result;
+  return unregisterEventHooksAtPath(settingsPath, {
+    events: REASONIX_HOOK_EVENTS,
+    matchesCommand: (command) => commandMatchesMarker(command, MARKER),
+    logLabel: "Clawd Reasonix hooks",
+    options,
+  });
 }
 
 function unregisterReasonixHooks(options = {}) {
-  const requestedPaths = Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
-    ? options.settingsPaths
-    : options.settingsPath
-      ? [options.settingsPath]
-      : resolveReasonixConfigTargets(options).map((target) => target.configPath);
+  const requestedPaths =
+    Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
+      ? options.settingsPaths
+      : options.settingsPath
+        ? [options.settingsPath]
+        : resolveReasonixConfigTargets(options).map((target) => target.configPath);
   const settingsPaths = [...new Set(requestedPaths)];
   if (settingsPaths.length === 0) {
-    const message = "REASONIX_HOME contains an unresolved variable or expands to an empty path; refusing to unregister hooks";
+    const message =
+      "REASONIX_HOME contains an unresolved variable or expands to an empty path; refusing to unregister hooks";
     if (!options.silent) {
       return {
         status: "error",
@@ -470,6 +431,7 @@ function unregisterReasonixHooks(options = {}) {
   }
 
   if (!options.silent) console.log(`Clawd Reasonix hooks removed: ${removed}`);
+  // biome-ignore lint/suspicious/noShadow: pre-existing
   const primary = results.find((result) => result.changed) || results[0];
   const result = {
     removed,
@@ -481,9 +443,10 @@ function unregisterReasonixHooks(options = {}) {
   if (errors.length > 0) {
     result.status = "error";
     result.errors = errors;
-    result.message = errors.length === 1
-      ? `Failed to clean Reasonix hooks at ${errors[0].settingsPath}: ${errors[0].message}`
-      : `Failed to clean Reasonix hooks at ${errors.length} settings paths`;
+    result.message =
+      errors.length === 1
+        ? `Failed to clean Reasonix hooks at ${errors[0].settingsPath}: ${errors[0].message}`
+        : `Failed to clean Reasonix hooks at ${errors.length} settings paths`;
   }
   if (options.backup === true) {
     if (settingsPaths.length === 1) result.backupPath = backupPaths[0] || null;

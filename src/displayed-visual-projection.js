@@ -1,15 +1,8 @@
 "use strict";
 
-const {
-  VISUAL_SETTLEMENT_DEADLINE_MS,
-} = require("./pet-visual-swap-policy");
+const { VISUAL_SETTLEMENT_DEADLINE_MS } = require("./pet-visual-swap-policy");
 
-const RENDERER_OUTCOMES = new Set([
-  "swapped",
-  "already-displayed",
-  "fallback",
-  "failed",
-]);
+const RENDERER_OUTCOMES = new Set(["swapped", "already-displayed", "fallback", "failed"]);
 const SAFE_CHANNELS = new Set(["object", "img", "bridge"]);
 const SAFE_BASENAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$/;
 const MAX_TERMINAL_HISTORY = 128;
@@ -18,9 +11,10 @@ function freezeTuple(value) {
   return Object.freeze({
     displayState: value.displayState,
     file: value.file,
-    hitBox: value.hitBox && typeof value.hitBox === "object"
-      ? Object.freeze({ ...value.hitBox })
-      : value.hitBox || null,
+    hitBox:
+      value.hitBox && typeof value.hitBox === "object"
+        ? Object.freeze({ ...value.hitBox })
+        : value.hitBox || null,
     source: value.source,
     visualGeneration: value.visualGeneration,
   });
@@ -53,12 +47,14 @@ function createDisplayedVisualProjection(options = {}) {
   function notifyLogicalSettlement(entry, status, detail = null, visual = null) {
     if (!entry || typeof entry.onLogicalSettlement !== "function") return;
     try {
-      entry.onLogicalSettlement(Object.freeze({
-        status,
-        detail,
-        visualGeneration: visual ? visual.visualGeneration : entry.visualGeneration,
-        visual,
-      }));
+      entry.onLogicalSettlement(
+        Object.freeze({
+          status,
+          detail,
+          visualGeneration: visual ? visual.visualGeneration : entry.visualGeneration,
+          visual,
+        })
+      );
     } catch {}
   }
 
@@ -81,15 +77,15 @@ function createDisplayedVisualProjection(options = {}) {
 
   function validateRequest(input) {
     return !!(
-      input
-      && typeof input === "object"
-      && (input.themeId === null || typeof input.themeId === "string")
-      && typeof input.logicalState === "string"
-      && typeof input.displayState === "string"
-      && typeof input.file === "string"
-      && SAFE_BASENAME.test(input.file)
-      && typeof input.source === "string"
-      && typeof input.deliver === "function"
+      input &&
+      typeof input === "object" &&
+      (input.themeId === null || typeof input.themeId === "string") &&
+      typeof input.logicalState === "string" &&
+      typeof input.displayState === "string" &&
+      typeof input.file === "string" &&
+      SAFE_BASENAME.test(input.file) &&
+      typeof input.source === "string" &&
+      typeof input.deliver === "function"
     );
   }
 
@@ -118,9 +114,8 @@ function createDisplayedVisualProjection(options = {}) {
       logicalState,
       requestedAt: now(),
       deliver: input.deliver,
-      onLogicalSettlement: typeof input.onLogicalSettlement === "function"
-        ? input.onLogicalSettlement
-        : null,
+      onLogicalSettlement:
+        typeof input.onLogicalSettlement === "function" ? input.onLogicalSettlement : null,
       recoveryInput: Object.freeze({
         themeId: input.themeId,
         logicalState: input.logicalState,
@@ -130,9 +125,8 @@ function createDisplayedVisualProjection(options = {}) {
         source: input.source,
         restartAnimation: input.restartAnimation === true,
         deliver: input.deliver,
-        onLogicalSettlement: typeof input.onLogicalSettlement === "function"
-          ? input.onLogicalSettlement
-          : null,
+        onLogicalSettlement:
+          typeof input.onLogicalSettlement === "function" ? input.onLogicalSettlement : null,
       }),
     });
 
@@ -198,12 +192,13 @@ function createDisplayedVisualProjection(options = {}) {
   }
 
   function settle(ack) {
-    if (!ack || typeof ack !== "object" || !requested) return { accepted: false, reason: "no-pending-request" };
+    if (!ack || typeof ack !== "object" || !requested)
+      return { accepted: false, reason: "no-pending-request" };
     if (
-      ack.visualGeneration !== requested.visualGeneration
-      || ack.themeId !== requested.themeId
-      || ack.displayState !== requested.displayState
-      || ack.requestedFile !== requested.file
+      ack.visualGeneration !== requested.visualGeneration ||
+      ack.themeId !== requested.themeId ||
+      ack.displayState !== requested.displayState ||
+      ack.requestedFile !== requested.file
     ) {
       return { accepted: false, reason: "request-mismatch" };
     }
@@ -216,13 +211,17 @@ function createDisplayedVisualProjection(options = {}) {
       failCurrent("renderer-failed");
       return { accepted: true, status: "failed" };
     }
-    if (ack.verified !== true || typeof ack.actualFile !== "string" || !SAFE_BASENAME.test(ack.actualFile)) {
+    if (
+      ack.verified !== true ||
+      typeof ack.actualFile !== "string" ||
+      !SAFE_BASENAME.test(ack.actualFile)
+    ) {
       failCurrent("unverified-renderer-result");
       return { accepted: true, status: "failed" };
     }
     if (
-      (ack.outcome === "swapped" || ack.outcome === "already-displayed")
-      && ack.actualFile !== requested.file
+      (ack.outcome === "swapped" || ack.outcome === "already-displayed") &&
+      ack.actualFile !== requested.file
     ) {
       failCurrent("actual-file-mismatch");
       return { accepted: true, status: "failed" };
@@ -289,7 +288,11 @@ function createDisplayedVisualProjection(options = {}) {
   function refreshHitBoxes(resolveHitBox) {
     if (typeof resolveHitBox !== "function") return false;
     const resolve = (file) => {
-      try { return resolveHitBox(file); } catch { return null; }
+      try {
+        return resolveHitBox(file);
+      } catch {
+        return null;
+      }
     };
     if (committed) {
       committed = Object.freeze({
@@ -317,8 +320,8 @@ function createDisplayedVisualProjection(options = {}) {
     const detail = typeof next.detail === "string" ? next.detail : "projection-reset";
     requested = null;
     if (next.preserveCommitted !== true) committed = null;
-    if (Object.prototype.hasOwnProperty.call(next, "themeId")) themeId = next.themeId;
-    if (Object.prototype.hasOwnProperty.call(next, "logicalState")) logicalState = next.logicalState;
+    if (Object.hasOwn(next, "themeId")) themeId = next.themeId;
+    if (Object.hasOwn(next, "logicalState")) logicalState = next.logicalState;
     recoveryKey = null;
     recoveryRequests = 0;
     consecutiveNoAck = 0;
@@ -347,7 +350,9 @@ function createDisplayedVisualProjection(options = {}) {
     refreshHitBoxes,
     reset,
     dispose,
-    get rendererReloadUsed() { return rendererReloadUsed; },
+    get rendererReloadUsed() {
+      return rendererReloadUsed;
+    },
   };
 }
 

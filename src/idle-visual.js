@@ -29,7 +29,7 @@ function resolveIdleVisualChoice(theme, idleVisualMap) {
   if (!idleVisualMap || typeof idleVisualMap !== "object") return null;
   const themeId = theme._id;
   if (typeof themeId !== "string" || !themeId) return null;
-  if (!Object.prototype.hasOwnProperty.call(idleVisualMap, themeId)) return null;
+  if (!Object.hasOwn(idleVisualMap, themeId)) return null;
   const file = idleVisualMap[themeId];
   if (typeof file !== "string" || !file) return null;
   const match = listIdleVisualOptions(theme).find((option) => option.file === file);
@@ -41,7 +41,10 @@ function resolveIdleVisualChoice(theme, idleVisualMap) {
 
 function humanizeIdleVisualLabel(file, themeId) {
   if (typeof file !== "string" || !file) return "";
-  let base = file.split(/[\\/]/).pop().replace(/\.[^.]+$/, "");
+  let base = file
+    .split(/[\\/]/)
+    .pop()
+    .replace(/\.[^.]+$/, "");
   if (typeof themeId === "string" && themeId) {
     const prefix = `${themeId.toLowerCase()}-`;
     if (base.toLowerCase().startsWith(prefix)) base = base.slice(prefix.length);

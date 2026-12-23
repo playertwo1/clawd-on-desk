@@ -3278,7 +3278,7 @@ function buildTutorialShortcutsSummary() {
     return action.showInTutorial !== false;
   }).map((id) => {
     const action = SHORTCUT_ACTIONS[id] || {};
-    const accelerator = Object.prototype.hasOwnProperty.call(userShortcuts, id)
+    const accelerator = Object.hasOwn(userShortcuts, id)
       ? userShortcuts[id]
       : action.defaultAccelerator;
     return {

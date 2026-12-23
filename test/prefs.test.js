@@ -214,7 +214,7 @@ describe("prefs.getDefaults", () => {
     // claude-code-scoped.
     for (const id of ["codex", "codebuddy", "hermes", "copilot-cli"]) {
       assert.strictEqual(
-        Object.prototype.hasOwnProperty.call(d.agents[id], "subagentPermissionsEnabled"),
+        Object.hasOwn(d.agents[id], "subagentPermissionsEnabled"),
         false,
         `${id} must not carry subagentPermissionsEnabled`
       );
@@ -532,7 +532,7 @@ describe("prefs.validate", () => {
       completionOutputMode: "off",
       r3DirectSendEnabled: false,
     });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(v.tgApproval, "botToken"), false);
+    assert.strictEqual(Object.hasOwn(v.tgApproval, "botToken"), false);
   });
 
   it("keeps valid fields verbatim", () => {
@@ -704,10 +704,7 @@ describe("prefs.validate", () => {
       },
     });
     assert.strictEqual(v.agents["claude-code"].subagentPermissionsEnabled, false);
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(v.agents.codex, "subagentPermissionsEnabled"),
-      false
-    );
+    assert.strictEqual(Object.hasOwn(v.agents.codex, "subagentPermissionsEnabled"), false);
   });
 
   it("normalizes agents: fills missing subagentPermissionsEnabled from defaults (pre-#451 prefs)", () => {
@@ -784,13 +781,13 @@ describe("prefs.validate", () => {
       customToolDiscoveryPaths: [" C:\\Tools\\AI.exe ", "C:\\Tools\\AI.exe", "C:\\Tools\\AI"],
     });
     assert.deepStrictEqual(direct.customToolDiscoveryPaths, ["C:\\Tools\\AI.exe", "C:\\Tools\\AI"]);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(direct.agents, "custom"), false);
+    assert.strictEqual(Object.hasOwn(direct.agents, "custom"), false);
 
     const legacy = prefs.validate({
       agents: { custom: { customDiscoveryPaths: ["C:\\Legacy\\AI.exe"] } },
     });
     assert.deepStrictEqual(legacy.customToolDiscoveryPaths, ["C:\\Legacy\\AI.exe"]);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(legacy.agents, "custom"), false);
+    assert.strictEqual(Object.hasOwn(legacy.agents, "custom"), false);
   });
 
   it("normalizes custom applications and enforces state-only agent gates", () => {
@@ -960,7 +957,7 @@ describe("prefs.validate", () => {
       );
     }
     assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(d.agents["antigravity-cli"], "notificationHookEnabled"),
+      Object.hasOwn(d.agents["antigravity-cli"], "notificationHookEnabled"),
       false,
       "antigravity-cli should not expose a dead notificationHookEnabled switch"
     );
@@ -1077,14 +1074,8 @@ describe("prefs.validate", () => {
     assert.strictEqual(v.sessionAliases["local|codex|s1"].updatedAt, 100);
     assert.strictEqual(v.sessionAliases["local|codex|missing-time"].title, "Missing time");
     assert.strictEqual(typeof v.sessionAliases["local|codex|missing-time"].updatedAt, "number");
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(v.sessionAliases, "local|codex|empty"),
-      false
-    );
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(v.sessionAliases, "local|codex|bad"),
-      false
-    );
+    assert.strictEqual(Object.hasOwn(v.sessionAliases, "local|codex|empty"), false);
+    assert.strictEqual(Object.hasOwn(v.sessionAliases, "local|codex|bad"), false);
   });
 
   it("sessionAliases falls back to defaults when not an object", () => {
@@ -1098,7 +1089,7 @@ describe("prefs.validate", () => {
         "local|d:/animation": "Clawd main repo",
       },
     });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(v, "workspaceAliases"), false);
+    assert.strictEqual(Object.hasOwn(v, "workspaceAliases"), false);
     assert.deepStrictEqual(v.sessionAliases, {});
   });
 

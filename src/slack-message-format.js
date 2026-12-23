@@ -39,7 +39,8 @@ const SLACK_LOCALES = Object.freeze({
     agent: "Agent",
     host: "Host",
     testTitle: "Slack notifications connected",
-    testBody: "This is a test message from Clawd on Desk. If you can read this, notifications are working.",
+    testBody:
+      "This is a test message from Clawd on Desk. If you can read this, notifications are working.",
     wrapStatus: (status) => `(${status})`,
   },
   zh: {
@@ -105,7 +106,8 @@ const SLACK_LOCALES = Object.freeze({
     agent: "Agent",
     host: "호스트",
     testTitle: "Slack 알림 연결됨",
-    testBody: "Clawd on Desk에서 보낸 테스트 메시지입니다. 이 메시지가 보이면 알림이 정상 작동합니다.",
+    testBody:
+      "Clawd on Desk에서 보낸 테스트 메시지입니다. 이 메시지가 보이면 알림이 정상 작동합니다.",
     wrapStatus: (status) => `(${status})`,
   },
   ja: {
@@ -116,7 +118,8 @@ const SLACK_LOCALES = Object.freeze({
     truncated: "省略",
     permissionTitle: "承認が必要",
     permissionHint: "デスクトップアプリで承認または拒否してください。",
-    permissionHintRemote: "リモート承認チャンネル（Telegram または Feishu）で承認または拒否してください。",
+    permissionHintRemote:
+      "リモート承認チャンネル（Telegram または Feishu）で承認または拒否してください。",
     questionTitle: "回答が必要",
     questionHint: "デスクトップアプリで回答してください。",
     questionHintRemote: "リモート承認チャンネル（Telegram または Feishu）で回答してください。",
@@ -127,7 +130,8 @@ const SLACK_LOCALES = Object.freeze({
     agent: "Agent",
     host: "ホスト",
     testTitle: "Slack 通知が接続されました",
-    testBody: "Clawd on Desk からのテストメッセージです。これが表示されていれば通知は正常に動作しています。",
+    testBody:
+      "Clawd on Desk からのテストメッセージです。これが表示されていれば通知は正常に動作しています。",
     wrapStatus: (status) => `（${status}）`,
   },
   "pt-BR": {
@@ -149,7 +153,8 @@ const SLACK_LOCALES = Object.freeze({
     agent: "Agente",
     host: "Host",
     testTitle: "Notificações do Slack conectadas",
-    testBody: "Esta é uma mensagem de teste do Clawd on Desk. Se você consegue ler isto, as notificações estão funcionando.",
+    testBody:
+      "Esta é uma mensagem de teste do Clawd on Desk. Se você consegue ler isto, as notificações estão funcionando.",
     wrapStatus: (status) => `(${status})`,
   },
   es: {
@@ -171,7 +176,8 @@ const SLACK_LOCALES = Object.freeze({
     agent: "Agente",
     host: "Host",
     testTitle: "Notificaciones de Slack conectadas",
-    testBody: "Este es un mensaje de prueba de Clawd on Desk. Si puedes leerlo, las notificaciones funcionan.",
+    testBody:
+      "Este es un mensaje de prueba de Clawd on Desk. Si puedes leerlo, las notificaciones funcionan.",
     wrapStatus: (status) => `(${status})`,
   },
 });
@@ -181,9 +187,12 @@ function getLocale(lang) {
 }
 
 function safeText(value) {
-  return (typeof value === "string" ? value : String(value == null ? "" : value))
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, " ");
+  return (
+    (typeof value === "string" ? value : String(value == null ? "" : value))
+      .replace(/\r\n?/g, "\n")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]+/g, " ")
+  );
 }
 
 // Slack mrkdwn only requires &, <, > to be escaped; everything else is literal.
@@ -191,10 +200,7 @@ function safeText(value) {
 // `<@U123>` from turning a notification into a real broadcast/mention — Slack
 // renders the entities back as literal text.
 function escapeMrkdwn(value) {
-  return safeText(value)
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
+  return safeText(value).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
 
 // Two sanitizers, because Slack treats the two text types differently:
@@ -248,12 +254,10 @@ function identifierFallbackTitleCandidates(entry) {
 function completionDisplayTitle(entry, locale) {
   const fallback = locale.session;
   const title = entry && typeof entry.displayTitle === "string" ? entry.displayTitle : "";
-  const safeTitle = !title.trim() || identifierFallbackTitleCandidates(entry).has(title)
-    ? fallback
-    : title;
-  const profileLabel = entry && typeof entry.codexProfileLabel === "string"
-    ? entry.codexProfileLabel.trim()
-    : "";
+  const safeTitle =
+    !title.trim() || identifierFallbackTitleCandidates(entry).has(title) ? fallback : title;
+  const profileLabel =
+    entry && typeof entry.codexProfileLabel === "string" ? entry.codexProfileLabel.trim() : "";
   return entry && entry.codexProfileId && profileLabel
     ? `${profileLabel} · ${safeTitle}`
     : safeTitle;
@@ -296,7 +300,9 @@ function truncateMiddle(text, maxLen) {
 
 function folderName(cwd) {
   if (!cwd) return "";
-  const parts = String(cwd).replace(/[\\/]+$/, "").split(/[\\/]/);
+  const parts = String(cwd)
+    .replace(/[\\/]+$/, "")
+    .split(/[\\/]/);
   return parts[parts.length - 1] || "";
 }
 
@@ -305,7 +311,7 @@ function entryFolderName(entry) {
   // An explicit empty displayFolder is meaningful: snapshot construction uses
   // it to suppress opaque QwenWork/QoderWork workspace ids. Falling back with
   // `entry.displayFolder || folderName(entry.cwd)` would reintroduce the leak.
-  if (Object.prototype.hasOwnProperty.call(entry, "displayFolder")) {
+  if (Object.hasOwn(entry, "displayFolder")) {
     return folderName(entry.displayFolder);
   }
   // Compatibility for direct formatter callers and older cached snapshots.
@@ -320,7 +326,6 @@ function entryFolderName(entry) {
 function clipMrkdwn(value, maxLength) {
   return clip(value, maxLength).replace(/&[A-Za-z]{0,4}$/, "");
 }
-
 
 // Questions arrive raw from the agent — buildRemoteElicitationPayload passes
 // toolInput.questions straight through, and Telegram and Feishu each sanitise
@@ -340,25 +345,30 @@ function renderQuestions(rawQuestions, locale) {
   const omittedQuestions = questions.length - shown.length;
   const sections = [];
   shown.forEach((question, index) => {
-    const header = clipMrkdwn(redactMrkdwn(question.header || "").trim(), QUESTION_HEADER_MAX)
-      || interpolate(locale.questionNumber, "{n}", String(index + 1));
+    const header =
+      clipMrkdwn(redactMrkdwn(question.header || "").trim(), QUESTION_HEADER_MAX) ||
+      interpolate(locale.questionNumber, "{n}", String(index + 1));
     const body = clipMrkdwn(redactMrkdwn(question.question || ""), QUESTION_MAX);
     const options = Array.isArray(question.options) ? question.options : [];
-    const optionLabels = options.map((option) => {
-      const label = option && typeof option === "object" ? option.label : option;
-      return clipMrkdwn(redactMrkdwn(label || "").trim(), OPTION_LABEL_MAX);
-    }).filter(Boolean);
+    const optionLabels = options
+      .map((option) => {
+        const label = option && typeof option === "object" ? option.label : option;
+        return clipMrkdwn(redactMrkdwn(label || "").trim(), OPTION_LABEL_MAX);
+      })
+      .filter(Boolean);
     const optionLines = [];
     const baseLines = [`*${header}*`, body].filter(Boolean);
-    const questionOmission = index === shown.length - 1 && omittedQuestions > 0
-      ? interpolate(locale.andMore, "{n}", String(omittedQuestions))
-      : "";
+    const questionOmission =
+      index === shown.length - 1 && omittedQuestions > 0
+        ? interpolate(locale.andMore, "{n}", String(omittedQuestions))
+        : "";
     for (const label of optionLabels.slice(0, MAX_OPTIONS)) {
       const candidate = `  • ${label}`;
       const omittedAfterCandidate = optionLabels.length - optionLines.length - 1;
-      const optionOmission = omittedAfterCandidate > 0
-        ? `  • ${interpolate(locale.andMore, "{n}", String(omittedAfterCandidate))}`
-        : "";
+      const optionOmission =
+        omittedAfterCandidate > 0
+          ? `  • ${interpolate(locale.andMore, "{n}", String(omittedAfterCandidate))}`
+          : "";
       const candidateLines = [...baseLines, ...optionLines, candidate];
       if (optionOmission) candidateLines.push(optionOmission);
       if (questionOmission) candidateLines.push("", questionOmission);
@@ -382,11 +392,16 @@ function renderQuestions(rawQuestions, locale) {
 }
 
 function interpolate(template, token, value) {
-  return String(template == null ? "" : template).split(token).join(value);
+  return String(template == null ? "" : template)
+    .split(token)
+    .join(value);
 }
 
 function headerBlock(text) {
-  return { type: "header", text: { type: "plain_text", text: clip(text, HEADER_MAX) || " ", emoji: true } };
+  return {
+    type: "header",
+    text: { type: "plain_text", text: clip(text, HEADER_MAX) || " ", emoji: true },
+  };
 }
 
 function sectionBlock(mrkdwnText) {
@@ -394,7 +409,10 @@ function sectionBlock(mrkdwnText) {
 }
 
 function contextBlock(mrkdwnText) {
-  return { type: "context", elements: [{ type: "mrkdwn", text: clipMrkdwn(mrkdwnText, SECTION_MAX) }] };
+  return {
+    type: "context",
+    elements: [{ type: "mrkdwn", text: clipMrkdwn(mrkdwnText, SECTION_MAX) }],
+  };
 }
 
 // Break any embedded ``` so it can't close our fenced code block early.
@@ -403,8 +421,11 @@ function neutralizeFences(text) {
 }
 
 function prepareAssistantOutput(entry) {
-  const raw = entry && typeof entry.assistantLastOutput === "string" ? entry.assistantLastOutput : "";
-  let text = safeText(raw).replace(/[ \t]+\n/g, "\n").trim();
+  const raw =
+    entry && typeof entry.assistantLastOutput === "string" ? entry.assistantLastOutput : "";
+  let text = safeText(raw)
+    .replace(/[ \t]+\n/g, "\n")
+    .trim();
   if (!text) return null;
   text = redactSecrets(text);
   const limited = truncateMiddle(text, OUTPUT_MAX);
@@ -437,7 +458,8 @@ function buildCompletionMessage(entry, options = {}) {
   // same treatment as assistant output — redacted everywhere, and escaped in
   // the two mrkdwn-parsed places (there are none in a header block).
   const rawTitle = completionDisplayTitle(entry, locale);
-  const wrapStatus = typeof locale.wrapStatus === "function" ? locale.wrapStatus(status) : `(${status})`;
+  const wrapStatus =
+    typeof locale.wrapStatus === "function" ? locale.wrapStatus(status) : `(${status})`;
 
   const blocks = [headerBlock(`${icon} ${redactPlain(rawTitle)}`)];
   const meta = metaLine(entry);
@@ -456,7 +478,9 @@ function buildCompletionMessage(entry, options = {}) {
     // the final string, not the intermediate one, or the label tells the reader
     // an answer is complete when most of it was dropped.
     const truncated = prepared.truncated || clipped.length < body.length;
-    const label = truncated ? `${locale.assistantOutput} (${locale.truncated})` : locale.assistantOutput;
+    const label = truncated
+      ? `${locale.assistantOutput} (${locale.truncated})`
+      : locale.assistantOutput;
     blocks.push(sectionBlock(`*${escapeMrkdwn(label)}:*`));
     blocks.push(sectionBlock("```\n" + clipped + "\n```"));
   }
@@ -491,8 +515,12 @@ function buildPermissionMessage(payload, options = {}) {
   const title = isQuestion ? locale.questionTitle : locale.permissionTitle;
   const icon = isQuestion ? "❓" : "⏳";
   const hint = isQuestion
-    ? (remote ? locale.questionHintRemote : locale.questionHint)
-    : (remote ? locale.permissionHintRemote : locale.permissionHint);
+    ? remote
+      ? locale.questionHintRemote
+      : locale.questionHint
+    : remote
+      ? locale.permissionHintRemote
+      : locale.permissionHint;
 
   const rawTitle = safeText(p.title).trim() || title;
   const blocks = [headerBlock(`${icon} ${title}`)];
@@ -505,7 +533,8 @@ function buildPermissionMessage(payload, options = {}) {
   const fields = [];
   // A question has no tool to approve; naming one invites the reader to think
   // there is something to allow.
-  if (!isQuestion && p.toolName) fields.push(`*${escapeMrkdwn(locale.tool)}:* ${redactMrkdwn(p.toolName)}`);
+  if (!isQuestion && p.toolName)
+    fields.push(`*${escapeMrkdwn(locale.tool)}:* ${redactMrkdwn(p.toolName)}`);
   if (p.agentId) fields.push(`*${escapeMrkdwn(locale.agent)}:* ${redactMrkdwn(p.agentId)}`);
   const folder = folderName(p.folder || p.cwd);
   if (folder) fields.push(`*${escapeMrkdwn(locale.folder)}:* ${redactMrkdwn(folder)}`);

@@ -638,7 +638,7 @@ class FakeElement {
     if (tagAttribute) {
       return (
         this.tagName.toLowerCase() === tagAttribute[1].toLowerCase() &&
-        Object.prototype.hasOwnProperty.call(this.attributes, tagAttribute[2])
+        Object.hasOwn(this.attributes, tagAttribute[2])
       );
     }
     return this.tagName.toLowerCase() === selector.toLowerCase();
@@ -736,7 +736,7 @@ function buildFakeSettingRow(document, config = {}) {
 function loadSharedButtonHelpersForTest(document, settingsAPI = {}, getTranslate = null) {
   const shared = loadSettingsCoreForTest(settingsAPI, { document }).helpers;
   const translateConfig = (config = {}) => {
-    if (!Object.prototype.hasOwnProperty.call(config, "labelKey")) return config;
+    if (!Object.hasOwn(config, "labelKey")) return config;
     const translate = typeof getTranslate === "function" ? getTranslate() : null;
     return {
       ...config,
@@ -895,9 +895,9 @@ function setFakeTextInputState(input, nextState = {}) {
     ...(input._settingsTextInputState || {}),
   };
   for (const key of ["disabled", "pending", "invalid"]) {
-    if (Object.prototype.hasOwnProperty.call(nextState, key)) state[key] = nextState[key] === true;
+    if (Object.hasOwn(nextState, key)) state[key] = nextState[key] === true;
   }
-  if (Object.prototype.hasOwnProperty.call(nextState, "lockWhilePending")) {
+  if (Object.hasOwn(nextState, "lockWhilePending")) {
     state.lockWhilePending = nextState.lockWhilePending !== false;
   }
   input._settingsTextInputState = state;
@@ -906,7 +906,7 @@ function setFakeTextInputState(input, nextState = {}) {
   input.classList.toggle("invalid", state.invalid);
   input.setAttribute("aria-busy", state.pending ? "true" : "false");
   input.setAttribute("aria-invalid", state.invalid ? "true" : "false");
-  if (Object.prototype.hasOwnProperty.call(nextState, "describedBy")) {
+  if (Object.hasOwn(nextState, "describedBy")) {
     if (nextState.describedBy) input.setAttribute("aria-describedby", nextState.describedBy);
     else input.removeAttribute("aria-describedby");
   }
@@ -1790,7 +1790,7 @@ function loadAgentsTabForTest({
     navigator: { platform: "Win32", ...navigatorOverrides },
     localStorage: {
       getItem: (key) =>
-        Object.prototype.hasOwnProperty.call(localStorageData, key) ? localStorageData[key] : null,
+        Object.hasOwn(localStorageData, key) ? localStorageData[key] : null,
       setItem: (key, value) => {
         localStorageData[key] = String(value);
       },
@@ -2411,13 +2411,13 @@ function loadPermissionsTabForTest({
         const control = {
           element: switchElement,
           setState(patch = {}) {
-            if (Object.prototype.hasOwnProperty.call(patch, "checked")) {
+            if (Object.hasOwn(patch, "checked")) {
               switchElement.classList.toggle("on", patch.checked === true);
             }
-            if (Object.prototype.hasOwnProperty.call(patch, "pending")) {
+            if (Object.hasOwn(patch, "pending")) {
               switchElement.classList.toggle("pending", patch.pending === true);
             }
-            if (Object.prototype.hasOwnProperty.call(patch, "disabled")) {
+            if (Object.hasOwn(patch, "disabled")) {
               switchElement.classList.toggle("disabled", patch.disabled === true);
               switchElement.setAttribute(
                 "aria-disabled",
@@ -4875,7 +4875,7 @@ describe("settings renderer browser environment", () => {
     const storageData = {};
     const localStorage = {
       getItem: (key) =>
-        Object.prototype.hasOwnProperty.call(storageData, key) ? storageData[key] : null,
+        Object.hasOwn(storageData, key) ? storageData[key] : null,
       setItem: (key, value) => {
         storageData[key] = String(value);
       },
@@ -4925,7 +4925,7 @@ describe("settings renderer browser environment", () => {
     const storageData = {};
     const localStorage = {
       getItem: (key) =>
-        Object.prototype.hasOwnProperty.call(storageData, key) ? storageData[key] : null,
+        Object.hasOwn(storageData, key) ? storageData[key] : null,
       setItem: (key, value) => {
         storageData[key] = String(value);
       },
@@ -8102,7 +8102,7 @@ describe("settings renderer browser environment", () => {
     );
     assert.equal(setSecretsCalls.length, 1);
     assert.equal(
-      Object.prototype.hasOwnProperty.call(setSecretsCalls[0].payload, "confirmReplace"),
+      Object.hasOwn(setSecretsCalls[0].payload, "confirmReplace"),
       false
     );
     assert.equal(modalCalls.length, 1);
@@ -15874,10 +15874,7 @@ describe("settings renderer browser environment", () => {
     const coreSource = readAllSettingsUiCoreSource();
     assert.ok(coreSource.includes("function clearTransientStateForChanges(changes)"));
     assert.ok(coreSource.includes("state.transientUiState.generalSwitches.delete(key);"));
-    assert.ok(
-      coreSource.includes('Object.hasOwn(changes, "agents")') ||
-        coreSource.includes('Object.prototype.hasOwnProperty.call(changes, "agents")')
-    );
+    assert.ok(coreSource.includes('Object.hasOwn(changes, "agents")'));
     assert.ok(coreSource.includes("state.transientUiState.agentSwitches.clear();"));
     const clearIndex = coreSource.indexOf("clearTransientStateForChanges(changes);");
     const patchIndex = coreSource.indexOf("activeTab.patchInPlace(changes");
@@ -22941,7 +22938,7 @@ describe("settings renderer browser environment", () => {
     assert.ok(animMapSource.includes("function renderMapSubtab(parent)"));
     assert.ok(animMapSource.includes("function patchMapInPlace(changes)"));
     assert.ok(
-      animMapSource.includes('Object.prototype.hasOwnProperty.call(changes, "themeOverrides")')
+      animMapSource.includes('Object.hasOwn(changes, "themeOverrides")')
     );
     assert.ok(animMapSource.includes("meta.control.setState({"));
     // Folded in: the Animation & Sound Overrides tab renders + patches the map subtab.
@@ -23785,7 +23782,7 @@ describe("settings renderer browser environment", () => {
     core.tabs.animOverrides = {
       patchInPlace(changes) {
         patchCount++;
-        assert.ok(changes && Object.prototype.hasOwnProperty.call(changes, "themeOverrides"));
+        assert.ok(changes && Object.hasOwn(changes, "themeOverrides"));
         return true;
       },
     };

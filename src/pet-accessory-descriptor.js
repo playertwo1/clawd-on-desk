@@ -18,18 +18,15 @@
     if (typeof file !== "string" || !SAFE_BASENAME.test(file)) return null;
 
     if (
-      attachments.itemOverrides
-      && attachments.itemOverrides[itemId]
-      && attachments.itemOverrides[itemId].files
-      && Object.prototype.hasOwnProperty.call(attachments.itemOverrides[itemId].files, file)
+      attachments.itemOverrides &&
+      attachments.itemOverrides[itemId] &&
+      attachments.itemOverrides[itemId].files &&
+      Object.hasOwn(attachments.itemOverrides[itemId].files, file)
     ) {
       return attachments.itemOverrides[itemId].files[file] || null;
     }
 
-    if (
-      attachments.files
-      && Object.prototype.hasOwnProperty.call(attachments.files, file)
-    ) {
+    if (attachments.files && Object.hasOwn(attachments.files, file)) {
       return attachments.files[file] || null;
     }
     return null;

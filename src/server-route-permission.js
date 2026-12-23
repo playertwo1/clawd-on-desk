@@ -26,7 +26,6 @@ const { handleQwenCodePermission } = require("./permission-routes/qwen-code");
 const {
   normalizePositiveInteger,
   sendPermissionNoDecision,
-  sendPiPermissionAllow,
 } = require("./permission-routes/shared");
 const { handleZcodePermission } = require("./permission-routes/zcode");
 const { isWslSourced, stripRemoteProcessMetadata } = require("./remote-process-metadata");
@@ -277,30 +276,6 @@ function applyTerminalSessionOptions(options, data) {
   if (orcaPaneKey) options.orcaPaneKey = orcaPaneKey;
 }
 
-function sendCodexPermissionNoDecision(res) {
-  sendPermissionNoDecision(res);
-}
-
-function sendQwenCodePermissionNoDecision(res) {
-  sendPermissionNoDecision(res);
-}
-
-function sendCopilotPermissionNoDecision(res) {
-  sendPermissionNoDecision(res);
-}
-
-function sendAntigravityPermissionNoDecision(res) {
-  sendPermissionNoDecision(res);
-}
-
-function sendHermesPermissionNoDecision(res) {
-  sendPermissionNoDecision(res);
-}
-
-function sendDshPermissionNoDecision(res) {
-  sendPermissionNoDecision(res);
-}
-
 function addPendingPermission(ctx, permEntry) {
   // Safety net for the destructive-action reminder: every path derives a
   // view from the accepted request, and a runtime test asserts that none of them
@@ -529,8 +504,13 @@ function handlePermissionPost(req, res, options) {
       return;
     }
 
-    const hasPermissionEventDiscriminator =
-      !!data && typeof data === "object" && Object.hasOwn(data, "permission_event");
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      res.writeHead(400);
+      res.end("bad json");
+      return;
+    }
+
+    const hasPermissionEventDiscriminator = Object.hasOwn(data, "permission_event");
     const hookIdentity = resolveHookAgentId(data, {
       customAgentIds: typeof ctx.getCustomAgentIds === "function" ? ctx.getCustomAgentIds() : [],
     });
@@ -558,17 +538,17 @@ function handlePermissionPost(req, res, options) {
       return;
     }
 
-    const routeCtx = buildPermissionRouteContext({
-      req,
-      res,
-      data,
-      hookIdentity,
-      hasPermissionEventDiscriminator,
-      recordRequestHookEvent,
-      options,
-    });
-
     try {
+      const routeCtx = buildPermissionRouteContext({
+        req,
+        res,
+        data,
+        hookIdentity,
+        hasPermissionEventDiscriminator,
+        recordRequestHookEvent,
+        options,
+      });
+
       const handler = resolvePermissionHandler(agentId, data);
       if (handler) {
         await handler(routeCtx);
@@ -601,6 +581,8 @@ function handlePermissionPost(req, res, options) {
       if (!res.headersSent) {
         res.writeHead(500);
         res.end("internal error");
+      } else if (!res.writableEnded && !res.destroyed) {
+        res.end();
       }
     }
   });
@@ -618,13 +600,6 @@ module.exports = {
   arePermissionBubblesEnabled,
   shouldInterceptCodexPermission,
   shouldMuteCodexNativeNotificationSound,
-  sendCodexPermissionNoDecision,
-  sendQwenCodePermissionNoDecision,
-  sendCopilotPermissionNoDecision,
-  sendPiPermissionAllow,
-  sendAntigravityPermissionNoDecision,
-  sendDshPermissionNoDecision,
-  sendHermesPermissionNoDecision,
   shouldBypassDshBubble,
   shouldBypassHermesBubble,
   handlePermissionPost,

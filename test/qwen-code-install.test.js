@@ -70,7 +70,7 @@ describe("Qwen Code hook installer", () => {
       const entry = settings.hooks[event][0];
       const matcher = matcherForQwenCodeEvent(event);
       if (matcher === null) {
-        assert.strictEqual(Object.prototype.hasOwnProperty.call(entry, "matcher"), false, event);
+        assert.strictEqual(Object.hasOwn(entry, "matcher"), false, event);
       } else {
         assert.strictEqual(entry.matcher, matcher, event);
       }
@@ -94,7 +94,11 @@ describe("Qwen Code hook installer", () => {
     registerQwenCodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
     const before = fs.readFileSync(settingsPath, "utf8");
 
-    const result = registerQwenCodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerQwenCodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.strictEqual(result.added, 0);
     assert.strictEqual(result.updated, 0);
@@ -105,7 +109,11 @@ describe("Qwen Code hook installer", () => {
   it("preserves disableAllHooks and returns a warning without changing the flag", () => {
     const settingsPath = makeTempSettingsFile({ disableAllHooks: true });
 
-    const result = registerQwenCodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerQwenCodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     const settings = readJson(settingsPath);
     assert.strictEqual(settings.disableAllHooks, true);
@@ -116,17 +124,27 @@ describe("Qwen Code hook installer", () => {
   it("splits Clawd out of shared matcher entries", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PreToolUse: [{
-          matcher: "Bash",
-          hooks: [
-            { type: "command", command: "other-tool", name: "other" },
-            { type: "command", command: '"/old/node" "/old/path/qwen-code-hook.js" "PreToolUse"', name: "clawd" },
-          ],
-        }],
+        PreToolUse: [
+          {
+            matcher: "Bash",
+            hooks: [
+              { type: "command", command: "other-tool", name: "other" },
+              {
+                type: "command",
+                command: '"/old/node" "/old/path/qwen-code-hook.js" "PreToolUse"',
+                name: "clawd",
+              },
+            ],
+          },
+        ],
       },
     });
 
-    const result = registerQwenCodeHooks({ silent: true, settingsPath, nodeBin: "/usr/local/bin/node" });
+    const result = registerQwenCodeHooks({
+      silent: true,
+      settingsPath,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.ok(result.updated >= 1);
     const settings = readJson(settingsPath);
@@ -135,33 +153,48 @@ describe("Qwen Code hook installer", () => {
       hooks: [{ type: "command", command: "other-tool", name: "other" }],
     });
     assert.strictEqual(settings.hooks.PreToolUse[1].matcher, "*");
-    assert.ok(commandPayload(settings.hooks.PreToolUse[1].hooks[0].command).includes("/usr/local/bin/node"));
+    assert.ok(
+      commandPayload(settings.hooks.PreToolUse[1].hooks[0].command).includes("/usr/local/bin/node")
+    );
   });
 
   it("preserves existing absolute node path when detection fails", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        Stop: [{
-          hooks: [{
-            type: "command",
-            command: '"/home/user/.nvm/versions/node/v22/bin/node" "/old/path/qwen-code-hook.js" "Stop"',
-            name: "clawd",
-          }],
-        }],
+        Stop: [
+          {
+            hooks: [
+              {
+                type: "command",
+                command:
+                  '"/home/user/.nvm/versions/node/v22/bin/node" "/old/path/qwen-code-hook.js" "Stop"',
+                name: "clawd",
+              },
+            ],
+          },
+        ],
       },
     });
 
     registerQwenCodeHooks({ silent: true, settingsPath, nodeBin: null });
 
     const settings = readJson(settingsPath);
-    assert.ok(commandPayload(settings.hooks.Stop[0].hooks[0].command).includes("/home/user/.nvm/versions/node/v22/bin/node"));
+    assert.ok(
+      commandPayload(settings.hooks.Stop[0].hooks[0].command).includes(
+        "/home/user/.nvm/versions/node/v22/bin/node"
+      )
+    );
   });
 
   it("skips startup auto-sync when ~/.qwen does not exist", () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-qwen-home-"));
     tempDirs.push(tmpDir);
 
-    const result = registerQwenCodeHooks({ silent: true, homeDir: tmpDir, nodeBin: "/usr/local/bin/node" });
+    const result = registerQwenCodeHooks({
+      silent: true,
+      homeDir: tmpDir,
+      nodeBin: "/usr/local/bin/node",
+    });
 
     assert.deepStrictEqual(result, { added: 0, skipped: 0, updated: 0, warnings: [] });
     assert.strictEqual(fs.existsSync(path.join(tmpDir, ".qwen", "settings.json")), false);
@@ -184,7 +217,9 @@ describe("Qwen Code hook installer", () => {
     );
 
     assert.ok(
-      command.startsWith("C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "),
+      command.startsWith(
+        "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand "
+      ),
       `unexpected command prefix: ${command}`
     );
     assert.strictEqual(
@@ -198,15 +233,20 @@ describe("Qwen Code hook installer", () => {
     // Qwen could not execute. Auto-sync after the fix must rewrite them.
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PermissionRequest: [{
-          matcher: "*",
-          hooks: [{
-            name: "clawd",
-            type: "command",
-            command: '"C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/qwen-code-hook.js" "PermissionRequest"',
-            timeout: 600000,
-          }],
-        }],
+        PermissionRequest: [
+          {
+            matcher: "*",
+            hooks: [
+              {
+                name: "clawd",
+                type: "command",
+                command:
+                  '"C:\\Program Files\\nodejs\\node.exe" "D:/animation/hooks/qwen-code-hook.js" "PermissionRequest"',
+                timeout: 600000,
+              },
+            ],
+          },
+        ],
       },
     });
 
@@ -254,32 +294,39 @@ describe("Qwen Code hook installer", () => {
 
     assert.strictEqual(result.skipped, QWEN_CODE_HOOK_EVENTS.length);
     const after = readJson(settingsPath);
-    assert.match(decodeWindowsEncodedCommand(after.hooks.Stop[0].hooks[0].command), /'C:\\Tools\\node\.exe'/);
+    assert.match(
+      decodeWindowsEncodedCommand(after.hooks.Stop[0].hooks[0].command),
+      /'C:\\Tools\\node\.exe'/
+    );
   });
 
   it("unregister removes encoded Clawd commands while preserving user hooks", () => {
     const settingsPath = makeTempSettingsFile({
       hooks: {
-        PreToolUse: [{
-          matcher: "*",
-          hooks: [
-            {
-              name: "clawd",
-              type: "command",
-              command: buildQwenCodeHookCommand(
-                "C:\\Tools\\node.exe",
-                "D:/clawd/hooks/qwen-code-hook.js",
-                "PreToolUse",
-                { platform: "win32" }
-              ),
-              timeout: 30000,
-            },
-            { name: "user", type: "command", command: "echo keep", timeout: 30 },
-          ],
-        }],
-        Stop: [{
-          hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
-        }],
+        PreToolUse: [
+          {
+            matcher: "*",
+            hooks: [
+              {
+                name: "clawd",
+                type: "command",
+                command: buildQwenCodeHookCommand(
+                  "C:\\Tools\\node.exe",
+                  "D:/clawd/hooks/qwen-code-hook.js",
+                  "PreToolUse",
+                  { platform: "win32" }
+                ),
+                timeout: 30000,
+              },
+              { name: "user", type: "command", command: "echo keep", timeout: 30 },
+            ],
+          },
+        ],
+        Stop: [
+          {
+            hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
+          },
+        ],
       },
     });
 
@@ -288,13 +335,17 @@ describe("Qwen Code hook installer", () => {
     assert.strictEqual(result.removed, 1);
     assert.strictEqual(result.changed, true);
     const settings = readJson(settingsPath);
-    assert.deepStrictEqual(settings.hooks.PreToolUse, [{
-      matcher: "*",
-      hooks: [{ name: "user", type: "command", command: "echo keep", timeout: 30 }],
-    }]);
-    assert.deepStrictEqual(settings.hooks.Stop, [{
-      hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
-    }]);
+    assert.deepStrictEqual(settings.hooks.PreToolUse, [
+      {
+        matcher: "*",
+        hooks: [{ name: "user", type: "command", command: "echo keep", timeout: 30 }],
+      },
+    ]);
+    assert.deepStrictEqual(settings.hooks.Stop, [
+      {
+        hooks: [{ name: "user", type: "command", command: "echo stop", timeout: 30 }],
+      },
+    ]);
     assert.strictEqual(listCleanupBackups(settingsPath).length, 1);
   });
 });

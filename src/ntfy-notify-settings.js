@@ -2,6 +2,7 @@
 
 const path = require("node:path");
 const { createQuotaCredentialStore } = require("./quota-credential-store");
+const { maskSecret } = require("./channel-secrets-env");
 
 const DEFAULT_NTFY_NOTIFY = Object.freeze({
   enabled: false,
@@ -223,13 +224,6 @@ function readiness(config) {
     config: normalized,
     endpointUrl: `${normalized.serverUrl}/${encodeURIComponent(normalized.topic)}`,
   };
-}
-
-function maskSecret(value) {
-  const text = typeof value === "string" ? value.trim() : "";
-  if (!text) return "";
-  if (text.length < 10) return "****";
-  return `${text.slice(0, 4)}......${text.slice(-4)}`;
 }
 
 function defaultTokenRecordPath(userDataDir) {

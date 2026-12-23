@@ -464,9 +464,7 @@ function buildElicitationUpdatedInput(toolInput, answers) {
   for (const question of questions) {
     if (!question || typeof question.question !== "string" || !question.question) continue;
     const answer =
-      answers && Object.prototype.hasOwnProperty.call(answers, question.question)
-        ? answers[question.question]
-        : undefined;
+      answers && Object.hasOwn(answers, question.question) ? answers[question.question] : undefined;
     if (typeof answer === "string" && answer.trim()) {
       normalizedAnswers[question.question] = answer.trim();
     }
@@ -496,7 +494,7 @@ function remapIndexedElicitationAnswers(toolInput, indexedAnswers) {
   for (let i = 0; i < questions.length; i++) {
     const question = questions[i];
     if (!question || typeof question.question !== "string" || !question.question) continue;
-    if (!Object.prototype.hasOwnProperty.call(source, String(i))) continue;
+    if (!Object.hasOwn(source, String(i))) continue;
     answers[question.question] = source[String(i)];
   }
   return answers;

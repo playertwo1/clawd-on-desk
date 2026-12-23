@@ -3,10 +3,7 @@
 const { getEntryDisplaySessionTag } = require("./state-session-snapshot");
 
 const { execFile: defaultExecFile } = require("child_process");
-const {
-  getDirectSendFocusTarget,
-  isFocusableLocalHudSession,
-} = require("./session-focus");
+const { getDirectSendFocusTarget, isFocusableLocalHudSession } = require("./session-focus");
 const { createTranslator } = require("./i18n");
 const { isPassiveNotifyEntry } = require("./passive-notify-entry");
 const { deriveCodexHomeFromTranscriptPath } = require("./codex-thread-id");
@@ -84,10 +81,13 @@ function normalizeSessionId(value) {
 
 function normalizePromptText(value) {
   if (typeof value !== "string") return "";
-  return value
-    .replace(/\r\n?/g, "\n")
-    .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
-    .trim();
+  return (
+    value
+      .replace(/\r\n?/g, "\n")
+      // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
+      .replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]+/g, " ")
+      .trim()
+  );
 }
 
 function shortSessionId(entry) {
@@ -101,7 +101,7 @@ function findSession(snapshot, sessionId) {
 
 function collectOtherSessionAgentPids(snapshot, targetEntry) {
   const sessions = Array.isArray(snapshot && snapshot.sessions) ? snapshot.sessions : [];
-  const targetId = String(targetEntry && targetEntry.id || "");
+  const targetId = String((targetEntry && targetEntry.id) || "");
   const targetPid = normalizePid(targetEntry && targetEntry.agentPid);
   const out = [];
   for (const entry of sessions) {
@@ -116,12 +116,13 @@ function collectOtherSessionAgentPids(snapshot, targetEntry) {
 
 function hasSameAgentPidPeer(snapshot, targetEntry) {
   const sessions = Array.isArray(snapshot && snapshot.sessions) ? snapshot.sessions : [];
-  const targetId = String(targetEntry && targetEntry.id || "");
+  const targetId = String((targetEntry && targetEntry.id) || "");
   const targetPid = normalizePid(targetEntry && targetEntry.agentPid);
   if (!targetId || !targetPid) return false;
   return sessions.some((entry) => {
     if (!entry || String(entry.id || "") === targetId) return false;
-    if (entry.host || entry.headless || entry.hiddenFromHud || entry.state === "sleeping") return false;
+    if (entry.host || entry.headless || entry.hiddenFromHud || entry.state === "sleeping")
+      return false;
     return normalizePid(entry.agentPid) === targetPid;
   });
 }
@@ -182,14 +183,18 @@ function captureSessionIdentity(entry) {
     orcaPaneKey: normalizeSessionId(entry.orcaPaneKey) || null,
     codexOriginator: normalizeOriginatorIdentity(entry.codexOriginator || entry.originator),
     codexHome: normalizeStringIdentity(entry.codexHome),
-    codexClientEphemeral: typeof entry.codexClientEphemeral === "boolean" ? entry.codexClientEphemeral : null,
+    codexClientEphemeral:
+      typeof entry.codexClientEphemeral === "boolean" ? entry.codexClientEphemeral : null,
   };
 }
 
 function withDerivedCodexStoreIdentity(entry, platform) {
-  if (!entry || typeof entry !== "object"
-    || entry.agentId !== "codex"
-    || normalizeStringIdentity(entry.codexHome)) {
+  if (
+    !entry ||
+    typeof entry !== "object" ||
+    entry.agentId !== "codex" ||
+    normalizeStringIdentity(entry.codexHome)
+  ) {
     return entry;
   }
   const codexHome = deriveCodexHomeFromTranscriptPath(entry.transcriptPath, platform);
@@ -213,7 +218,8 @@ function mappingIdentityMatches(entry, mapping) {
     orcaPaneKey: normalizeSessionId(mapping.orcaPaneKey) || null,
     codexOriginator: normalizeOriginatorIdentity(mapping.codexOriginator),
     codexHome: normalizeStringIdentity(mapping.codexHome),
-    codexClientEphemeral: typeof mapping.codexClientEphemeral === "boolean" ? mapping.codexClientEphemeral : null,
+    codexClientEphemeral:
+      typeof mapping.codexClientEphemeral === "boolean" ? mapping.codexClientEphemeral : null,
   };
   for (const field of Object.keys(expected)) {
     if (expected[field] != null && current[field] !== expected[field]) return false;
@@ -242,15 +248,17 @@ function hasSameSessionIdentity(entry, expectedIdentity) {
 }
 
 function isReplyReadySession(entry) {
-  return !!entry
-    && entry.state === "idle"
-    && (entry.badge === "done" || entry.badge === "interrupted");
+  return (
+    !!entry && entry.state === "idle" && (entry.badge === "done" || entry.badge === "interrupted")
+  );
 }
 
 function isInteractivePermissionEntryForSession(permEntry, sessionId) {
-  return !!permEntry
-    && String(permEntry.sessionId || "") === String(sessionId || "")
-    && !isPassiveNotifyEntry(permEntry);
+  return (
+    !!permEntry &&
+    String(permEntry.sessionId || "") === String(sessionId || "") &&
+    !isPassiveNotifyEntry(permEntry)
+  );
 }
 
 function hasInteractivePermissionPending(entry, getPendingPermissions) {
@@ -331,7 +339,11 @@ function createClipboardFallbackDeliveryAdapter({ clipboard } = {}) {
       if (typeof clipboard.readText === "function") {
         try {
           if (clipboard.readText("clipboard") !== promptText) {
-            return { status: "failed", delivered: false, errorClass: "clipboard_write_unconfirmed" };
+            return {
+              status: "failed",
+              delivered: false,
+              errorClass: "clipboard_write_unconfirmed",
+            };
           }
         } catch {
           return { status: "failed", delivered: false, errorClass: "clipboard_verify_failed" };
@@ -460,19 +472,21 @@ function createWindowsPasteOnlyDeliveryAdapter({
           ? Math.max(readyDelayMs, WINDOWS_EDITOR_PASTE_READY_DELAY_MS)
           : readyDelayMs;
         await delay(effectiveReadyDelayMs);
-        await execFileAsync(execFile, "powershell.exe", [
-          "-NoProfile",
-          "-NonInteractive",
-          "-Command",
-          buildWindowsPasteShortcutScript(),
-        ], {
-          windowsHide: true,
-          timeout: timeoutMs,
-          encoding: "utf8",
-        });
+        await execFileAsync(
+          execFile,
+          "powershell.exe",
+          ["-NoProfile", "-NonInteractive", "-Command", buildWindowsPasteShortcutScript()],
+          {
+            windowsHide: true,
+            timeout: timeoutMs,
+            encoding: "utf8",
+          }
+        );
       } catch {
         if (canRestore) {
-          try { clipboard.writeText(previousText); } catch {}
+          try {
+            clipboard.writeText(previousText);
+          } catch {}
         }
         return { status: "failed", delivered: false, errorClass: "paste_shortcut_failed" };
       }
@@ -510,14 +524,16 @@ function normalizeDeliveryResult(value) {
     const status = normalizeDeliveryStatus(value.status);
     return {
       status,
-      delivered: value.delivered === true
-        || status === "sent_with_enter"
-        || status === "queued"
-        || status === "pasted_without_enter",
+      delivered:
+        value.delivered === true ||
+        status === "sent_with_enter" ||
+        status === "queued" ||
+        status === "pasted_without_enter",
       autoEnter: value.autoEnter === true,
-      errorClass: typeof value.errorClass === "string" && value.errorClass
-        ? value.errorClass.replace(/[\r\n\t]+/g, " ").slice(0, 80)
-        : null,
+      errorClass:
+        typeof value.errorClass === "string" && value.errorClass
+          ? value.errorClass.replace(/[\r\n\t]+/g, " ").slice(0, 80)
+          : null,
       clipboardRestored: value.clipboardRestored === true,
     };
   }
@@ -537,10 +553,13 @@ async function invokeDeliveryAdapter(deliveryAdapter, payload) {
 }
 
 async function invokeFallbackAdapter(fallbackAdapter, payload) {
-  if (!fallbackAdapter) return { status: "failed", delivered: false, errorClass: "fallback_not_configured" };
+  if (!fallbackAdapter)
+    return { status: "failed", delivered: false, errorClass: "fallback_not_configured" };
   if (typeof fallbackAdapter === "function") return fallbackAdapter(payload);
-  if (fallbackAdapter && typeof fallbackAdapter.copy === "function") return fallbackAdapter.copy(payload);
-  if (fallbackAdapter && typeof fallbackAdapter.deliver === "function") return fallbackAdapter.deliver(payload);
+  if (fallbackAdapter && typeof fallbackAdapter.copy === "function")
+    return fallbackAdapter.copy(payload);
+  if (fallbackAdapter && typeof fallbackAdapter.deliver === "function")
+    return fallbackAdapter.deliver(payload);
   return { status: "failed", delivered: false, errorClass: "fallback_adapter_missing" };
 }
 
@@ -613,7 +632,9 @@ function createTelegramDirectSend({
   let deliveryChain = Promise.resolve();
 
   function safeLog(level, message, meta) {
-    try { log(level, message, meta); } catch {}
+    try {
+      log(level, message, meta);
+    } catch {}
   }
 
   function directSendEnabled() {
@@ -627,7 +648,7 @@ function createTelegramDirectSend({
   function routeInvalidation(
     expectedGeneration = null,
     signal = null,
-    expectedRouteGeneration = undefined,
+    expectedRouteGeneration = undefined
   ) {
     if (signal && signal.aborted) {
       return {
@@ -650,10 +671,12 @@ function createTelegramDirectSend({
     if (expectedRouteGeneration !== undefined) {
       const expectedRoute = normalizeRouteGeneration(expectedRouteGeneration);
       const currentRoute = readRouteGeneration();
-      if (expectedRoute === null
-        || currentRoute.bound !== true
-        || currentRoute.value === null
-        || currentRoute.value !== expectedRoute) {
+      if (
+        expectedRoute === null ||
+        currentRoute.bound !== true ||
+        currentRoute.value === null ||
+        currentRoute.value !== expectedRoute
+      ) {
         return {
           status: "disabled",
           errorClass: "direct_send_disabled",
@@ -697,15 +720,17 @@ function createTelegramDirectSend({
   }
 
   function mappingRouteIsCurrent(mapping) {
-    if (!mapping || !Object.prototype.hasOwnProperty.call(mapping, "routeGeneration")) {
+    if (!mapping || !Object.hasOwn(mapping, "routeGeneration")) {
       return true;
     }
     const expectedRoute = normalizeRouteGeneration(mapping.routeGeneration);
     const currentRoute = readRouteGeneration();
-    return expectedRoute !== null
-      && currentRoute.bound === true
-      && currentRoute.value !== null
-      && currentRoute.value === expectedRoute;
+    return (
+      expectedRoute !== null &&
+      currentRoute.bound === true &&
+      currentRoute.value !== null &&
+      currentRoute.value === expectedRoute
+    );
   }
 
   function validateCurrentTarget(
@@ -714,7 +739,7 @@ function createTelegramDirectSend({
     expectedGeneration = null,
     signal = null,
     expectedRouteGeneration = undefined,
-    targetAdapter = deliveryAdapter,
+    targetAdapter = deliveryAdapter
   ) {
     const invalidation = routeInvalidation(expectedGeneration, signal, expectedRouteGeneration);
     if (invalidation) {
@@ -778,8 +803,11 @@ function createTelegramDirectSend({
     const focusTarget = requiresFocusableTarget
       ? getDirectSendFocusTarget(entry, { osPlatform })
       : null;
-    if (!allowsTarget || (requiresFocusableTarget
-      && (!isFocusableLocalHudSession(entry, { osPlatform }) || focusTarget.type !== "terminal"))) {
+    if (
+      !allowsTarget ||
+      (requiresFocusableTarget &&
+        (!isFocusableLocalHudSession(entry, { osPlatform }) || focusTarget.type !== "terminal"))
+    ) {
       return {
         ok: false,
         entry,
@@ -788,7 +816,15 @@ function createTelegramDirectSend({
         textKey: "directSendNotFocusable",
       };
     }
-    return { ok: true, entry, snapshot, focusTarget, status: null, errorClass: null, textKey: null };
+    return {
+      ok: true,
+      entry,
+      snapshot,
+      focusTarget,
+      status: null,
+      errorClass: null,
+      textKey: null,
+    };
   }
 
   function selectDeliveryAdapter(entry, mapping, payload) {
@@ -837,7 +873,10 @@ function createTelegramDirectSend({
   }
 
   function pruneDeliveries() {
-    const limit = Math.max(1, Number.isFinite(maxDeliveries) ? Math.floor(maxDeliveries) : DEFAULT_MAX_DELIVERIES);
+    const limit = Math.max(
+      1,
+      Number.isFinite(maxDeliveries) ? Math.floor(maxDeliveries) : DEFAULT_MAX_DELIVERIES
+    );
     while (deliveries.size > limit) {
       const firstKey = deliveries.keys().next().value;
       if (!firstKey) break;
@@ -886,35 +925,37 @@ function createTelegramDirectSend({
     patch = {},
     expectedGeneration = null,
     signal = null,
-    expectedRouteGeneration = undefined,
+    expectedRouteGeneration = undefined
   ) {
     if (!fallbackAdapter) return null;
-    if ((signal && signal.aborted)
-      || !directSendEnabled()
-      || (expectedGeneration != null && expectedGeneration !== mappingGeneration)
-      || (expectedRouteGeneration !== undefined
-        && !mappingRouteIsCurrent({ routeGeneration: expectedRouteGeneration }))) {
+    if (
+      (signal && signal.aborted) ||
+      !directSendEnabled() ||
+      (expectedGeneration != null && expectedGeneration !== mappingGeneration) ||
+      (expectedRouteGeneration !== undefined &&
+        !mappingRouteIsCurrent({ routeGeneration: expectedRouteGeneration }))
+    ) {
       updateDeliveryEntry(deliveryEntry, "disabled", {
         ...patch,
-        errorClass: signal && signal.aborted
-          ? "direct_send_cancelled"
-          : "direct_send_disabled",
+        errorClass: signal && signal.aborted ? "direct_send_cancelled" : "direct_send_disabled",
       });
       return null;
     }
     let fallbackResult;
     try {
-      fallbackResult = normalizeDeliveryResult(await invokeFallbackAdapter(fallbackAdapter, {
-        deliveryId: deliveryEntry && deliveryEntry.id,
-        promptText: deliveryEntry && deliveryEntry.promptText,
-        sessionId: patch.sessionId || (entry && entry.id) || null,
-        agentId: patch.agentId || (entry && entry.agentId) || null,
-        reason,
-        entry,
-        focusResult: patch.focusResult || null,
-        autoEnter: false,
-        signal,
-      }));
+      fallbackResult = normalizeDeliveryResult(
+        await invokeFallbackAdapter(fallbackAdapter, {
+          deliveryId: deliveryEntry && deliveryEntry.id,
+          promptText: deliveryEntry && deliveryEntry.promptText,
+          sessionId: patch.sessionId || (entry && entry.id) || null,
+          agentId: patch.agentId || (entry && entry.agentId) || null,
+          reason,
+          entry,
+          focusResult: patch.focusResult || null,
+          autoEnter: false,
+          signal,
+        })
+      );
     } catch {
       fallbackResult = normalizeDeliveryResult({
         status: "failed",
@@ -930,10 +971,10 @@ function createTelegramDirectSend({
     // retain its result as an uncertain delivery, but never emit a success ack
     // or let the stale operation masquerade as a current one.
     const cancelled = !!(signal && signal.aborted);
-    const staleGeneration = expectedGeneration != null
-      && expectedGeneration !== mappingGeneration;
-    const staleRoute = expectedRouteGeneration !== undefined
-      && !mappingRouteIsCurrent({ routeGeneration: expectedRouteGeneration });
+    const staleGeneration = expectedGeneration != null && expectedGeneration !== mappingGeneration;
+    const staleRoute =
+      expectedRouteGeneration !== undefined &&
+      !mappingRouteIsCurrent({ routeGeneration: expectedRouteGeneration });
     const disabled = !directSendEnabled();
     if (cancelled || staleGeneration || staleRoute || disabled) {
       const errorClass = cancelled ? "direct_send_cancelled" : "direct_send_disabled";
@@ -986,7 +1027,12 @@ function createTelegramDirectSend({
       deliveryId: deliveryEntry && deliveryEntry.id,
       focusResult: patch.focusResult || undefined,
       deliveryResult: fallbackResult,
-      text: formatDeliveryAck("fallback_copied", entry || { id: patch.sessionId }, fallbackResult, t),
+      text: formatDeliveryAck(
+        "fallback_copied",
+        entry || { id: patch.sessionId },
+        fallbackResult,
+        t
+      ),
     };
   }
 
@@ -1001,7 +1047,10 @@ function createTelegramDirectSend({
   }
 
   function pruneMappingsToLimit() {
-    const limit = Math.max(1, Number.isFinite(maxMappings) ? Math.floor(maxMappings) : DEFAULT_MAX_MAPPINGS);
+    const limit = Math.max(
+      1,
+      Number.isFinite(maxMappings) ? Math.floor(maxMappings) : DEFAULT_MAX_MAPPINGS
+    );
     while (mappings.size > limit) {
       const firstKey = mappings.keys().next().value;
       if (!firstKey) break;
@@ -1028,12 +1077,18 @@ function createTelegramDirectSend({
         const liveEntry = findSession(getSessionSnapshot(), identity.id);
         const liveAgentPid = normalizePid(liveEntry && liveEntry.agentPid);
         const liveCodexHome = normalizeStringIdentity(liveEntry && liveEntry.codexHome);
-        if ((identity.agentPid == null && liveAgentPid != null)
-          || (identity.codexHome == null && liveCodexHome != null)) {
+        if (
+          (identity.agentPid == null && liveAgentPid != null) ||
+          (identity.codexHome == null && liveCodexHome != null)
+        ) {
           identity = {
             ...identity,
-            ...(identity.agentPid == null && liveAgentPid != null ? { agentPid: liveAgentPid } : {}),
-            ...(identity.codexHome == null && liveCodexHome != null ? { codexHome: liveCodexHome } : {}),
+            ...(identity.agentPid == null && liveAgentPid != null
+              ? { agentPid: liveAgentPid }
+              : {}),
+            ...(identity.codexHome == null && liveCodexHome != null
+              ? { codexHome: liveCodexHome }
+              : {}),
           };
         }
       } catch {}
@@ -1061,19 +1116,23 @@ function createTelegramDirectSend({
   function isCompletionNotificationRouteCurrent(context) {
     if (!context || typeof context !== "object") return false;
     const expectedNotificationRoute = Number(context.notificationRouteGeneration);
-    if (!Number.isSafeInteger(expectedNotificationRoute)
-      || expectedNotificationRoute !== notificationRouteGeneration) {
+    if (
+      !Number.isSafeInteger(expectedNotificationRoute) ||
+      expectedNotificationRoute !== notificationRouteGeneration
+    ) {
       return false;
     }
-    if (Object.prototype.hasOwnProperty.call(context, "routeGeneration")) {
+    if (Object.hasOwn(context, "routeGeneration")) {
       const rawExpectedRoute = context.routeGeneration;
       if (rawExpectedRoute == null || rawExpectedRoute === "") return false;
       const expectedRoute = Number(rawExpectedRoute);
       const currentRoute = readRouteGeneration();
-      if (!Number.isSafeInteger(expectedRoute)
-        || currentRoute.bound !== true
-        || currentRoute.value === null
-        || currentRoute.value !== expectedRoute) {
+      if (
+        !Number.isSafeInteger(expectedRoute) ||
+        currentRoute.bound !== true ||
+        currentRoute.value === null ||
+        currentRoute.value !== expectedRoute
+      ) {
         return false;
       }
     } else if (typeof getRouteGeneration === "function") {
@@ -1128,7 +1187,7 @@ function createTelegramDirectSend({
       if (contextSessionId && contextSessionId !== id) return false;
       if (!isCompletionNotificationContextCurrent(notificationContext)) return false;
       notificationSequence = Math.max(notificationSequence, sequence);
-      if (Object.prototype.hasOwnProperty.call(notificationContext, "routeGeneration")) {
+      if (Object.hasOwn(notificationContext, "routeGeneration")) {
         routeGeneration = normalizeRouteGeneration(notificationContext.routeGeneration);
         if (routeGeneration === null) return false;
         hasRouteGeneration = true;
@@ -1152,7 +1211,7 @@ function createTelegramDirectSend({
     // protection for an in-flight delivery that resolved the older value.
     mappings.delete(scopedKey);
     const identityValue = (field, fallback) => {
-      if (contextIdentity && Object.prototype.hasOwnProperty.call(contextIdentity, field)) {
+      if (contextIdentity && Object.hasOwn(contextIdentity, field)) {
         return contextIdentity[field];
       }
       return fallback;
@@ -1167,10 +1226,14 @@ function createTelegramDirectSend({
       editor: normalizeEditorIdentity(identityValue("editor", editor)),
       wtHwnd: normalizeHwndString(identityValue("wtHwnd", wtHwnd)),
       orcaPaneKey: normalizeSessionId(identityValue("orcaPaneKey", orcaPaneKey)) || null,
-      codexOriginator: normalizeOriginatorIdentity(identityValue("codexOriginator", codexOriginator)),
+      codexOriginator: normalizeOriginatorIdentity(
+        identityValue("codexOriginator", codexOriginator)
+      ),
       codexHome: normalizeStringIdentity(identityValue("codexHome", codexHome)),
-      codexClientEphemeral: typeof identityValue("codexClientEphemeral", codexClientEphemeral) === "boolean"
-        ? identityValue("codexClientEphemeral", codexClientEphemeral) : null,
+      codexClientEphemeral:
+        typeof identityValue("codexClientEphemeral", codexClientEphemeral) === "boolean"
+          ? identityValue("codexClientEphemeral", codexClientEphemeral)
+          : null,
       generation: mappingGeneration,
       sequence,
       expiresAt: now() + Math.max(1, mappingTtlMs),
@@ -1199,7 +1262,7 @@ function createTelegramDirectSend({
     // Prefer a chat-scoped mapping. The unscoped fallback preserves mappings
     // created by older callers and keeps the public helper backwards-compatible.
     const scopedKey = normalizedChatId ? mappingKey(key, normalizedChatId) : "";
-    const resolvedKey = (scopedKey && mappings.has(scopedKey)) ? scopedKey : key;
+    const resolvedKey = scopedKey && mappings.has(scopedKey) ? scopedKey : key;
     const mapping = mappings.get(resolvedKey);
     if (!mapping) return null;
     if (mapping.generation !== mappingGeneration || !mappingRouteIsCurrent(mapping)) {
@@ -1245,16 +1308,15 @@ function createTelegramDirectSend({
     if (!sessionId) return consumeMapping(resolved);
     const mappingSequence = Number(resolved.mapping.sequence);
     const requestedFence = Number(sequenceFence);
-    const fence = Number.isSafeInteger(requestedFence) && requestedFence > 0
-      ? requestedFence
-      : mappingSequence;
+    const fence =
+      Number.isSafeInteger(requestedFence) && requestedFence > 0 ? requestedFence : mappingSequence;
     if (!Number.isSafeInteger(fence) || fence <= 0) return consumeMapping(resolved);
     const expiresAt = now() + Math.max(1, mappingTtlMs);
     const previousWatermark = sessionSubmissionWatermarks.get(sessionId);
-    const watermarkSequence = previousWatermark
-      && Number.isSafeInteger(previousWatermark.sequence)
-      ? Math.max(previousWatermark.sequence, fence)
-      : fence;
+    const watermarkSequence =
+      previousWatermark && Number.isSafeInteger(previousWatermark.sequence)
+        ? Math.max(previousWatermark.sequence, fence)
+        : fence;
     sessionSubmissionWatermarks.delete(sessionId);
     sessionSubmissionWatermarks.set(sessionId, {
       sequence: watermarkSequence,
@@ -1263,10 +1325,10 @@ function createTelegramDirectSend({
     let consumed = false;
     for (const [key, mapping] of mappings) {
       if (
-        mapping
-        && mapping.sessionId === sessionId
-        && mapping.generation === mappingGeneration
-        && Number(mapping.sequence) <= watermarkSequence
+        mapping &&
+        mapping.sessionId === sessionId &&
+        mapping.generation === mappingGeneration &&
+        Number(mapping.sequence) <= watermarkSequence
       ) {
         mappings.delete(key);
         consumed = true;
@@ -1301,7 +1363,7 @@ function createTelegramDirectSend({
     }
     const mapping = resolvedMapping.mapping;
     const expectedMappingGeneration = mapping.generation;
-    const expectedRouteGeneration = Object.prototype.hasOwnProperty.call(mapping, "routeGeneration")
+    const expectedRouteGeneration = Object.hasOwn(mapping, "routeGeneration")
       ? mapping.routeGeneration
       : undefined;
 
@@ -1320,7 +1382,7 @@ function createTelegramDirectSend({
         { sessionId: mapping.sessionId, errorClass: "session_not_live" },
         expectedMappingGeneration,
         signal,
-        expectedRouteGeneration,
+        expectedRouteGeneration
       );
       if (fallback) return fallback;
       return {
@@ -1331,13 +1393,17 @@ function createTelegramDirectSend({
       };
     }
     if (!mappingIdentityMatches(entry, mapping)) {
-      return targetChangedResponse(deliveryEntry, {
-        ok: false,
-        entry,
-        status: "session_changed",
-        errorClass: "session_identity_changed",
-        textKey: "directSendSessionChanged",
-      }, mapping.sessionId);
+      return targetChangedResponse(
+        deliveryEntry,
+        {
+          ok: false,
+          entry,
+          status: "session_changed",
+          errorClass: "session_identity_changed",
+          textKey: "directSendSessionChanged",
+        },
+        mapping.sessionId
+      );
     }
 
     // A session can have a delivery channel other than the foreground
@@ -1353,8 +1419,12 @@ function createTelegramDirectSend({
     });
 
     if (hasInteractivePermissionPending(entry, getPendingPermissions)) {
-      safeLog("info", "direct-send rejected: session waiting for permission", { sessionId: entry.id });
-      updateDeliveryEntry(deliveryEntry, "permission_pending", { errorClass: "permission_pending" });
+      safeLog("info", "direct-send rejected: session waiting for permission", {
+        sessionId: entry.id,
+      });
+      updateDeliveryEntry(deliveryEntry, "permission_pending", {
+        errorClass: "permission_pending",
+      });
       const fallback = await tryClipboardFallback(
         deliveryEntry,
         entry,
@@ -1362,7 +1432,7 @@ function createTelegramDirectSend({
         { errorClass: "permission_pending" },
         expectedMappingGeneration,
         signal,
-        expectedRouteGeneration,
+        expectedRouteGeneration
       );
       if (fallback) return fallback;
       return {
@@ -1374,13 +1444,17 @@ function createTelegramDirectSend({
     }
 
     if (!isReplyReadySession(entry)) {
-      return targetChangedResponse(deliveryEntry, {
-        ok: false,
-        entry,
-        status: "session_changed",
-        errorClass: "session_not_ready",
-        textKey: "directSendSessionChanged",
-      }, entry.id);
+      return targetChangedResponse(
+        deliveryEntry,
+        {
+          ok: false,
+          entry,
+          status: "session_changed",
+          errorClass: "session_not_ready",
+          textKey: "directSendSessionChanged",
+        },
+        entry.id
+      );
     }
 
     const requiresFocusableTarget = deliveryAdapterRequiresFocusableTarget(activeDeliveryAdapter);
@@ -1391,12 +1465,15 @@ function createTelegramDirectSend({
     const localFocusable = requiresFocusableTarget
       ? isFocusableLocalHudSession(entry, { osPlatform })
       : true;
-    const targetErrorClass = focusTarget && focusTarget.reason || "not_focusable_terminal";
-    if (!allowsTarget || (requiresFocusableTarget
-      && (!localFocusable || !focusTarget.canFocus || focusTarget.type !== "terminal"))) {
+    const targetErrorClass = (focusTarget && focusTarget.reason) || "not_focusable_terminal";
+    if (
+      !allowsTarget ||
+      (requiresFocusableTarget &&
+        (!localFocusable || !focusTarget.canFocus || focusTarget.type !== "terminal"))
+    ) {
       safeLog("info", "direct-send fallback: session not local terminal", {
         sessionId: entry.id,
-        type: focusTarget && focusTarget.type || "queue-or-none",
+        type: (focusTarget && focusTarget.type) || "queue-or-none",
         reason: targetErrorClass,
       });
       updateDeliveryEntry(deliveryEntry, "not_focusable", {
@@ -1409,7 +1486,7 @@ function createTelegramDirectSend({
         { errorClass: targetErrorClass },
         expectedMappingGeneration,
         signal,
-        expectedRouteGeneration,
+        expectedRouteGeneration
       );
       if (fallback) return fallback;
       return {
@@ -1439,7 +1516,7 @@ function createTelegramDirectSend({
         { deliveryResult, errorClass: deliveryResult.errorClass },
         expectedMappingGeneration,
         signal,
-        expectedRouteGeneration,
+        expectedRouteGeneration
       );
       if (fallback) return fallback;
       return {
@@ -1458,22 +1535,33 @@ function createTelegramDirectSend({
 
     if (requiresFocus) {
       if (signal && signal.aborted) {
-        return targetChangedResponse(deliveryEntry, {
-          ok: false,
-          entry,
-          status: "cancelled",
-          errorClass: "direct_send_cancelled",
-          textKey: "directSendSessionChanged",
-        }, entry.id);
+        return targetChangedResponse(
+          deliveryEntry,
+          {
+            ok: false,
+            entry,
+            status: "cancelled",
+            errorClass: "direct_send_cancelled",
+            textKey: "directSendSessionChanged",
+          },
+          entry.id
+        );
       }
       try {
         updateDeliveryEntry(deliveryEntry, "focus_requested");
-        const rawFocusResult = typeof focusSession === "function"
-          ? await focusSession(entry.id, { requestSource: "telegram-direct-send", fallbackEntry: entry })
-          : false;
+        const rawFocusResult =
+          typeof focusSession === "function"
+            ? await focusSession(entry.id, {
+                requestSource: "telegram-direct-send",
+                fallbackEntry: entry,
+              })
+            : false;
         focusResult = normalizeFocusGateResult(rawFocusResult);
       } catch (err) {
-        safeLog("warn", "direct-send focus threw", { sessionId: entry.id, error: err && err.message });
+        safeLog("warn", "direct-send focus threw", {
+          sessionId: entry.id,
+          error: err && err.message,
+        });
         focusResult = normalizeFocusGateResult({ reason: "focus-threw", confirmed: false });
       }
 
@@ -1493,7 +1581,7 @@ function createTelegramDirectSend({
           { focusResult, errorClass: "focus_unconfirmed" },
           expectedMappingGeneration,
           signal,
-          expectedRouteGeneration,
+          expectedRouteGeneration
         );
         if (fallback) return fallback;
         return {
@@ -1511,7 +1599,7 @@ function createTelegramDirectSend({
         expectedMappingGeneration,
         signal,
         expectedRouteGeneration,
-        activeDeliveryAdapter,
+        activeDeliveryAdapter
       );
       if (!postFocusValidation.ok) {
         return targetChangedResponse(deliveryEntry, postFocusValidation, entry.id, focusResult);
@@ -1526,7 +1614,7 @@ function createTelegramDirectSend({
         expectedMappingGeneration,
         signal,
         expectedRouteGeneration,
-        activeDeliveryAdapter,
+        activeDeliveryAdapter
       );
       if (!preDeliveryValidation.ok) {
         return targetChangedResponse(deliveryEntry, preDeliveryValidation, entry.id);
@@ -1542,66 +1630,74 @@ function createTelegramDirectSend({
     let submissionFence = notificationSequence;
     try {
       updateDeliveryEntry(deliveryEntry, "delivery_attempted");
-      if (deliveryAdapterRequiresMappedAgentPid(activeDeliveryAdapter)
-        && !normalizePid(mapping.agentPid)) {
+      if (
+        deliveryAdapterRequiresMappedAgentPid(activeDeliveryAdapter) &&
+        !normalizePid(mapping.agentPid)
+      ) {
         deliveryResult = normalizeDeliveryResult({
           status: "failed",
           delivered: false,
           errorClass: "agent_pid_unavailable",
         });
-      } else if (deliveryAdapterRequiresPidDisambiguation(activeDeliveryAdapter)
-        && hasSameAgentPidPeer(latestSnapshot, entry)) {
+      } else if (
+        deliveryAdapterRequiresPidDisambiguation(activeDeliveryAdapter) &&
+        hasSameAgentPidPeer(latestSnapshot, entry)
+      ) {
         deliveryResult = normalizeDeliveryResult({
           status: "failed",
           delivered: false,
           errorClass: "console_ambiguous",
         });
       } else {
-        deliveryResult = normalizeDeliveryResult(await invokeDeliveryAdapter(activeDeliveryAdapter, {
-          deliveryId: deliveryEntry.id,
-          promptText,
-          sessionId: entry.id,
-          agentId: entry.agentId || null,
-          entry,
-          focusResult,
-          autoEnter: false,
-          signal,
-          otherSessionAgentPids: collectOtherSessionAgentPids(latestSnapshot, entry),
-          validateBeforeInput: () => {
-            const validation = validateCurrentTarget(
-              entry.id,
-              expectedIdentity,
-              expectedMappingGeneration,
-              signal,
-              expectedRouteGeneration,
-              activeDeliveryAdapter,
-            );
-            if (!validation.ok) return { ok: false, errorClass: validation.errorClass };
-            if (deliveryAdapterRequiresPidDisambiguation(activeDeliveryAdapter)
-              && hasSameAgentPidPeer(validation.snapshot, validation.entry)) {
-              return { ok: false, errorClass: "console_ambiguous" };
-            }
-            submissionFence = notificationSequence;
-            return {
-              ok: true,
-              otherSessionAgentPids: collectOtherSessionAgentPids(validation.snapshot, validation.entry),
-            };
-          },
-        }));
+        deliveryResult = normalizeDeliveryResult(
+          await invokeDeliveryAdapter(activeDeliveryAdapter, {
+            deliveryId: deliveryEntry.id,
+            promptText,
+            sessionId: entry.id,
+            agentId: entry.agentId || null,
+            entry,
+            focusResult,
+            autoEnter: false,
+            signal,
+            otherSessionAgentPids: collectOtherSessionAgentPids(latestSnapshot, entry),
+            validateBeforeInput: () => {
+              const validation = validateCurrentTarget(
+                entry.id,
+                expectedIdentity,
+                expectedMappingGeneration,
+                signal,
+                expectedRouteGeneration,
+                activeDeliveryAdapter
+              );
+              if (!validation.ok) return { ok: false, errorClass: validation.errorClass };
+              if (
+                deliveryAdapterRequiresPidDisambiguation(activeDeliveryAdapter) &&
+                hasSameAgentPidPeer(validation.snapshot, validation.entry)
+              ) {
+                return { ok: false, errorClass: "console_ambiguous" };
+              }
+              submissionFence = notificationSequence;
+              return {
+                ok: true,
+                otherSessionAgentPids: collectOtherSessionAgentPids(
+                  validation.snapshot,
+                  validation.entry
+                ),
+              };
+            },
+          })
+        );
       }
+      // biome-ignore lint/correctness/noUnusedVariables: pre-existing
     } catch (err) {
       safeLog("warn", "direct-send delivery adapter threw", {
         sessionId: entry.id,
-        errorClass: signal && signal.aborted
-          ? "direct_send_cancelled"
-          : "delivery_adapter_threw",
+        errorClass: signal && signal.aborted ? "direct_send_cancelled" : "delivery_adapter_threw",
       });
       deliveryResult = normalizeDeliveryResult({
         status: "failed",
         delivered: false,
-        errorClass: signal && signal.aborted
-          ? "direct_send_cancelled"
-          : "delivery_adapter_threw",
+        errorClass: signal && signal.aborted ? "direct_send_cancelled" : "delivery_adapter_threw",
       });
     }
 
@@ -1614,7 +1710,7 @@ function createTelegramDirectSend({
     const invalidation = routeInvalidation(
       expectedMappingGeneration,
       signal,
-      expectedRouteGeneration,
+      expectedRouteGeneration
     );
     if (invalidation) {
       const adapterAlreadyFailed = deliveryResult.status === "failed";
@@ -1648,28 +1744,23 @@ function createTelegramDirectSend({
       };
     }
 
-    const resultStatus = deliveryResult.status === "focus_only"
-      ? "focused"
-      : deliveryResult.status;
+    const resultStatus = deliveryResult.status === "focus_only" ? "focused" : deliveryResult.status;
     updateDeliveryEntry(deliveryEntry, resultStatus, {
       deliveryResult,
       errorClass: deliveryResult.errorClass,
     });
 
     if (
-      deliveryResult.status === "sent_with_enter"
-      || deliveryResult.status === "queued"
-      || deliveryResult.errorClass === "partial_console_write"
-      || deliveryResult.errorClass === "console_input_result_unknown"
-      || deliveryResult.errorClass === "codex_queue_result_unknown"
+      deliveryResult.status === "sent_with_enter" ||
+      deliveryResult.status === "queued" ||
+      deliveryResult.errorClass === "partial_console_write" ||
+      deliveryResult.errorClass === "console_input_result_unknown" ||
+      deliveryResult.errorClass === "codex_queue_result_unknown"
     ) {
       consumeSessionMappings(resolvedMapping, submissionFence);
     }
 
-    if (
-      deliveryResult.status === "failed"
-      && !NO_FALLBACK_ERRORS.has(deliveryResult.errorClass)
-    ) {
+    if (deliveryResult.status === "failed" && !NO_FALLBACK_ERRORS.has(deliveryResult.errorClass)) {
       const fallback = await tryClipboardFallback(
         deliveryEntry,
         entry,
@@ -1681,7 +1772,7 @@ function createTelegramDirectSend({
         },
         expectedMappingGeneration,
         signal,
-        expectedRouteGeneration,
+        expectedRouteGeneration
       );
       if (fallback) return fallback;
     }
@@ -1703,9 +1794,7 @@ function createTelegramDirectSend({
   }
 
   function handleTextMessage(payload = {}) {
-    const run = deliveryChain
-      .catch(() => {})
-      .then(() => handleTextMessageNow(payload));
+    const run = deliveryChain.catch(() => {}).then(() => handleTextMessageNow(payload));
     // Keep the queue alive after a caller-facing rejection while preserving
     // that rejection for the current caller.
     deliveryChain = run.catch(() => {});

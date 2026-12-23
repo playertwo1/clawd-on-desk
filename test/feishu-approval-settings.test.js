@@ -21,21 +21,24 @@ test.afterEach(() => {
 });
 
 test("normalizeFeishuApproval trims config and defaults to open_id", () => {
-  assert.deepEqual(settings.normalizeFeishuApproval({
-    enabled: true,
-    idType: " user_id ",
-    approverId: "  user_123  ",
-    connectionTimeoutSeconds: 30,
-  }), {
-    enabled: true,
-    platform: "feishu",
-    idType: "user_id",
-    approverId: "user_123",
-    approverSource: "unknown",
-    approverBoundPlatform: "",
-    approverBoundAppId: "",
-    connectionTimeoutSeconds: 30,
-  });
+  assert.deepEqual(
+    settings.normalizeFeishuApproval({
+      enabled: true,
+      idType: " user_id ",
+      approverId: "  user_123  ",
+      connectionTimeoutSeconds: 30,
+    }),
+    {
+      enabled: true,
+      platform: "feishu",
+      idType: "user_id",
+      approverId: "user_123",
+      approverSource: "unknown",
+      approverBoundPlatform: "",
+      approverBoundAppId: "",
+      connectionTimeoutSeconds: 30,
+    }
+  );
   assert.deepEqual(settings.normalizeFeishuApproval({ idType: "bad", approverId: "" }), {
     enabled: false,
     platform: "feishu",
@@ -46,7 +49,10 @@ test("normalizeFeishuApproval trims config and defaults to open_id", () => {
     approverBoundAppId: "",
     connectionTimeoutSeconds: 15,
   });
-  assert.equal(settings.normalizeFeishuApproval({ connectionTimeoutSeconds: 999 }).connectionTimeoutSeconds, 15);
+  assert.equal(
+    settings.normalizeFeishuApproval({ connectionTimeoutSeconds: 999 }).connectionTimeoutSeconds,
+    15
+  );
 });
 
 // The upgrade contract: an existing Feishu user must land on Feishu without
@@ -95,34 +101,49 @@ test("validateFeishuApproval accepts both platforms, rejects anything else", () 
 });
 
 test("validateFeishuApproval permits incomplete saved config and rejects unknown keys", () => {
-  assert.equal(settings.validateFeishuApproval({
-    enabled: false,
-    idType: "open_id",
-    approverId: "",
-  }).status, "ok");
-  assert.equal(settings.validateFeishuApproval({
-    enabled: true,
-    idType: "open_id",
-    approverId: "ou_abc",
-    connectionTimeoutSeconds: 15,
-  }).status, "ok");
-  assert.equal(settings.validateFeishuApproval({
-    enabled: true,
-    idType: "open_id",
-    approverId: "ou_abc",
-    connectionTimeoutSeconds: 999,
-  }).status, "error");
-  assert.equal(settings.validateFeishuApproval({
-    enabled: true,
-    idType: "bad",
-    approverId: "ou_abc",
-  }).status, "error");
-  assert.equal(settings.validateFeishuApproval({
-    enabled: false,
-    idType: "open_id",
-    approverId: "",
-    appSecret: "should-not-live-in-prefs",
-  }).status, "error");
+  assert.equal(
+    settings.validateFeishuApproval({
+      enabled: false,
+      idType: "open_id",
+      approverId: "",
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateFeishuApproval({
+      enabled: true,
+      idType: "open_id",
+      approverId: "ou_abc",
+      connectionTimeoutSeconds: 15,
+    }).status,
+    "ok"
+  );
+  assert.equal(
+    settings.validateFeishuApproval({
+      enabled: true,
+      idType: "open_id",
+      approverId: "ou_abc",
+      connectionTimeoutSeconds: 999,
+    }).status,
+    "error"
+  );
+  assert.equal(
+    settings.validateFeishuApproval({
+      enabled: true,
+      idType: "bad",
+      approverId: "ou_abc",
+    }).status,
+    "error"
+  );
+  assert.equal(
+    settings.validateFeishuApproval({
+      enabled: false,
+      idType: "open_id",
+      approverId: "",
+      appSecret: "should-not-live-in-prefs",
+    }).status,
+    "error"
+  );
 });
 
 test("normalizeFeishuApproval preserves legacy approvers as explicit unknown provenance", () => {
@@ -152,8 +173,18 @@ test("normalizeFeishuApproval canonicalizes every partial trusted provenance sha
     { approverSource: "lookup", approverBoundPlatform: "feishu" },
     { approverSource: "manual", approverBoundAppId: "cli_bound" },
     { approverSource: "manual", approverBoundPlatform: "custom", approverBoundAppId: "cli_bound" },
-    { idType: undefined, approverSource: "manual", approverBoundPlatform: "feishu", approverBoundAppId: "cli_bound" },
-    { approverSource: "lookup", approverBoundPlatform: "feishu", approverBoundAppId: "cli_bound", idType: "user_id" },
+    {
+      idType: undefined,
+      approverSource: "manual",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_bound",
+    },
+    {
+      approverSource: "lookup",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_bound",
+      idType: "user_id",
+    },
     { approverSource: "none", approverBoundPlatform: "feishu", approverBoundAppId: "cli_bound" },
   ];
   for (const partial of partials) {
@@ -170,21 +201,24 @@ test("normalizeFeishuApproval canonicalizes every partial trusted provenance sha
     assert.equal(normalized.approverBoundAppId, "");
   }
 
-  assert.deepEqual(settings.normalizeFeishuApproval({
-    approverId: "",
-    approverSource: "lookup",
-    approverBoundPlatform: "feishu",
-    approverBoundAppId: "cli_stray",
-  }), {
-    enabled: false,
-    platform: "feishu",
-    idType: "open_id",
-    approverId: "",
-    approverSource: "none",
-    approverBoundPlatform: "",
-    approverBoundAppId: "",
-    connectionTimeoutSeconds: 15,
-  });
+  assert.deepEqual(
+    settings.normalizeFeishuApproval({
+      approverId: "",
+      approverSource: "lookup",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_stray",
+    }),
+    {
+      enabled: false,
+      platform: "feishu",
+      idType: "open_id",
+      approverId: "",
+      approverSource: "none",
+      approverBoundPlatform: "",
+      approverBoundAppId: "",
+      connectionTimeoutSeconds: 15,
+    }
+  );
 });
 
 test("validateFeishuApproval rejects partial trusted tuples and accepts canonical none unknown lookup and manual tuples", () => {
@@ -199,17 +233,45 @@ test("validateFeishuApproval rejects partial trusted tuples and accepts canonica
     { approverSource: "lookup", approverBoundPlatform: "", approverBoundAppId: "" },
     { approverSource: "lookup", approverBoundPlatform: "feishu", approverBoundAppId: "" },
     { approverSource: "manual", approverBoundPlatform: "", approverBoundAppId: "cli_valid" },
-    { approverSource: "lookup", approverBoundPlatform: "feishu", approverBoundAppId: "cli_valid", idType: "user_id" },
+    {
+      approverSource: "lookup",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_valid",
+      idType: "user_id",
+    },
   ]) {
     assert.equal(settings.validateFeishuApproval({ ...base, ...partial }).status, "error");
   }
 
   for (const canonical of [
-    { ...base, approverId: "", approverSource: "none", approverBoundPlatform: "", approverBoundAppId: "" },
+    {
+      ...base,
+      approverId: "",
+      approverSource: "none",
+      approverBoundPlatform: "",
+      approverBoundAppId: "",
+    },
     { ...base, approverSource: "unknown", approverBoundPlatform: "", approverBoundAppId: "" },
-    { ...base, approverSource: "lookup", approverBoundPlatform: "feishu", approverBoundAppId: "cli_valid" },
-    { ...base, idType: "user_id", approverSource: "manual", approverBoundPlatform: "feishu", approverBoundAppId: "cli_valid" },
-    { ...base, idType: "union_id", approverSource: "manual", approverBoundPlatform: "feishu", approverBoundAppId: "cli_valid" },
+    {
+      ...base,
+      approverSource: "lookup",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_valid",
+    },
+    {
+      ...base,
+      idType: "user_id",
+      approverSource: "manual",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_valid",
+    },
+    {
+      ...base,
+      idType: "union_id",
+      approverSource: "manual",
+      approverBoundPlatform: "feishu",
+      approverBoundAppId: "cli_valid",
+    },
   ]) {
     assert.equal(settings.validateFeishuApproval(canonical).status, "ok");
   }
@@ -258,13 +320,16 @@ test("writeSecretsEnvFile atomically stores the complete planned credential bund
 
 test("legacy secret files preserve credentials while credential platform remains unknown", () => {
   const filePath = path.join(tempDir(), "feishu-approval.env");
-  fs.writeFileSync(filePath, [
-    "FEISHU_APP_ID=cli_legacy",
-    "FEISHU_APP_SECRET=legacy-secret",
-    "FEISHU_VERIFICATION_TOKEN=legacy-verify",
-    "FEISHU_ENCRYPT_KEY=legacy-encrypt",
-    "",
-  ].join("\n"));
+  fs.writeFileSync(
+    filePath,
+    [
+      "FEISHU_APP_ID=cli_legacy",
+      "FEISHU_APP_SECRET=legacy-secret",
+      "FEISHU_VERIFICATION_TOKEN=legacy-verify",
+      "FEISHU_ENCRYPT_KEY=legacy-encrypt",
+      "",
+    ].join("\n")
+  );
   assert.deepEqual(settings.readSecretsEnvFile({ fs, filePath }), {
     credentialPlatform: "unknown",
     appId: "cli_legacy",
@@ -275,20 +340,23 @@ test("legacy secret files preserve credentials while credential platform remains
 });
 
 test("planFeishuCredentialWrite saves a first complete identity without replacement confirmation", () => {
-  assert.deepEqual(settings.planFeishuCredentialWrite({}, "feishu", {
-    appId: "cli_initial",
-    appSecret: "initial-secret",
-    verificationToken: "initial-verify",
-  }), {
-    ok: true,
-    nextBundle: {
-      credentialPlatform: "feishu",
+  assert.deepEqual(
+    settings.planFeishuCredentialWrite({}, "feishu", {
       appId: "cli_initial",
       appSecret: "initial-secret",
       verificationToken: "initial-verify",
-      encryptKey: "",
-    },
-  });
+    }),
+    {
+      ok: true,
+      nextBundle: {
+        credentialPlatform: "feishu",
+        appId: "cli_initial",
+        appSecret: "initial-secret",
+        verificationToken: "initial-verify",
+        encryptKey: "",
+      },
+    }
+  );
 });
 
 test("planFeishuCredentialWrite rebinds a legacy same App without clearing optional fields", () => {
@@ -300,34 +368,40 @@ test("planFeishuCredentialWrite rebinds a legacy same App without clearing optio
     encryptKey: "old-encrypt",
   };
 
-  assert.deepEqual(settings.planFeishuCredentialWrite(legacy, "lark", {
-    appId: "cli_legacy",
-    appSecret: "rotated-secret",
-  }), {
-    ok: true,
-    nextBundle: {
-      credentialPlatform: "lark",
+  assert.deepEqual(
+    settings.planFeishuCredentialWrite(legacy, "lark", {
       appId: "cli_legacy",
       appSecret: "rotated-secret",
-      verificationToken: "old-verify",
-      encryptKey: "old-encrypt",
-    },
-  });
+    }),
+    {
+      ok: true,
+      nextBundle: {
+        credentialPlatform: "lark",
+        appId: "cli_legacy",
+        appSecret: "rotated-secret",
+        verificationToken: "old-verify",
+        encryptKey: "old-encrypt",
+      },
+    }
+  );
 
-  assert.deepEqual(settings.planFeishuCredentialWrite(legacy, "lark", {
-    appId: "cli_legacy",
-    appSecret: "rotated-secret",
-    verificationToken: "new-verify",
-  }), {
-    ok: true,
-    nextBundle: {
-      credentialPlatform: "lark",
+  assert.deepEqual(
+    settings.planFeishuCredentialWrite(legacy, "lark", {
       appId: "cli_legacy",
       appSecret: "rotated-secret",
       verificationToken: "new-verify",
-      encryptKey: "old-encrypt",
-    },
-  });
+    }),
+    {
+      ok: true,
+      nextBundle: {
+        credentialPlatform: "lark",
+        appId: "cli_legacy",
+        appSecret: "rotated-secret",
+        verificationToken: "new-verify",
+        encryptKey: "old-encrypt",
+      },
+    }
+  );
 });
 
 test("planFeishuCredentialWrite preserves optional fields for a known same identity and Secret rotation", () => {
@@ -339,18 +413,21 @@ test("planFeishuCredentialWrite preserves optional fields for a known same ident
     encryptKey: "old-encrypt",
   };
 
-  assert.deepEqual(settings.planFeishuCredentialWrite(current, "feishu", {
-    appSecret: "rotated-secret",
-  }), {
-    ok: true,
-    nextBundle: {
-      credentialPlatform: "feishu",
-      appId: "cli_current",
+  assert.deepEqual(
+    settings.planFeishuCredentialWrite(current, "feishu", {
       appSecret: "rotated-secret",
-      verificationToken: "old-verify",
-      encryptKey: "old-encrypt",
-    },
-  });
+    }),
+    {
+      ok: true,
+      nextBundle: {
+        credentialPlatform: "feishu",
+        appId: "cli_current",
+        appSecret: "rotated-secret",
+        verificationToken: "old-verify",
+        encryptKey: "old-encrypt",
+      },
+    }
+  );
 });
 
 test("planFeishuCredentialWrite requires confirmation before a real identity replacement", () => {
@@ -363,47 +440,68 @@ test("planFeishuCredentialWrite requires confirmation before a real identity rep
   };
 
   for (const [label, current, platform, patch] of [
-    ["known platform switch", knownFeishu, "lark", {
-      appId: "cli_current",
-      appSecret: "new-secret",
-    }],
-    ["known App ID switch", knownFeishu, "feishu", {
-      appId: "cli_other",
-      appSecret: "new-secret",
-    }],
-    ["legacy App ID switch", { ...knownFeishu, credentialPlatform: "unknown" }, "feishu", {
-      appId: "cli_other",
-      appSecret: "new-secret",
-    }],
+    [
+      "known platform switch",
+      knownFeishu,
+      "lark",
+      {
+        appId: "cli_current",
+        appSecret: "new-secret",
+      },
+    ],
+    [
+      "known App ID switch",
+      knownFeishu,
+      "feishu",
+      {
+        appId: "cli_other",
+        appSecret: "new-secret",
+      },
+    ],
+    [
+      "legacy App ID switch",
+      { ...knownFeishu, credentialPlatform: "unknown" },
+      "feishu",
+      {
+        appId: "cli_other",
+        appSecret: "new-secret",
+      },
+    ],
   ]) {
     assert.deepEqual(
       settings.planFeishuCredentialWrite(current, platform, patch),
       { ok: false, code: "credentials-replace-confirmation-required" },
-      label,
+      label
     );
   }
 
-  assert.deepEqual(settings.planFeishuCredentialWrite(knownFeishu, "lark", {
-    appId: "cli_replacement",
-    appSecret: "replacement-secret",
-    confirmReplace: true,
-  }), {
-    ok: true,
-    nextBundle: {
-      credentialPlatform: "lark",
+  assert.deepEqual(
+    settings.planFeishuCredentialWrite(knownFeishu, "lark", {
       appId: "cli_replacement",
       appSecret: "replacement-secret",
-      verificationToken: "",
-      encryptKey: "",
-    },
-  });
+      confirmReplace: true,
+    }),
+    {
+      ok: true,
+      nextBundle: {
+        credentialPlatform: "lark",
+        appId: "cli_replacement",
+        appSecret: "replacement-secret",
+        verificationToken: "",
+        encryptKey: "",
+      },
+    }
+  );
 
   for (const confirmReplace of ["true", 1]) {
-    assert.deepEqual(settings.planFeishuCredentialWrite(knownFeishu, "lark", {
-      appId: "cli_replacement",
-      appSecret: "replacement-secret",
-      confirmReplace,
-    }), { ok: false, code: "credentials-replace-confirmation-required" });
+    assert.deepEqual(
+      settings.planFeishuCredentialWrite(knownFeishu, "lark", {
+        appId: "cli_replacement",
+        appSecret: "replacement-secret",
+        confirmReplace,
+      }),
+      { ok: false, code: "credentials-replace-confirmation-required" }
+    );
   }
 
   const inheritedConfirmation = Object.create({ confirmReplace: true });
@@ -411,26 +509,25 @@ test("planFeishuCredentialWrite requires confirmation before a real identity rep
     appId: "cli_replacement",
     appSecret: "replacement-secret",
   });
-  assert.deepEqual(
-    settings.planFeishuCredentialWrite(knownFeishu, "lark", inheritedConfirmation),
-    { ok: false, code: "credentials-replace-confirmation-required" },
-  );
+  assert.deepEqual(settings.planFeishuCredentialWrite(knownFeishu, "lark", inheritedConfirmation), {
+    ok: false,
+    code: "credentials-replace-confirmation-required",
+  });
 
-  for (const patch of [
-    {},
-    { appId: "cli_replacement" },
-    { appSecret: "replacement-secret" },
-  ]) {
-    assert.deepEqual(
-      settings.planFeishuCredentialWrite(knownFeishu, "lark", patch),
-      { ok: false, code: "credentials-replacement-incomplete" },
-    );
+  for (const patch of [{}, { appId: "cli_replacement" }, { appSecret: "replacement-secret" }]) {
+    assert.deepEqual(settings.planFeishuCredentialWrite(knownFeishu, "lark", patch), {
+      ok: false,
+      code: "credentials-replacement-incomplete",
+    });
   }
 
-  assert.deepEqual(settings.planFeishuCredentialWrite(knownFeishu, "lark", {
-    appId: "not-valid",
-    appSecret: "replacement-secret",
-  }), { ok: false, code: "invalid-app-id" });
+  assert.deepEqual(
+    settings.planFeishuCredentialWrite(knownFeishu, "lark", {
+      appId: "not-valid",
+      appSecret: "replacement-secret",
+    }),
+    { ok: false, code: "invalid-app-id" }
+  );
 });
 
 test("deriveSavedFeishuCredentialIdentity returns exact fail-closed codes", () => {
@@ -439,26 +536,38 @@ test("deriveSavedFeishuCredentialIdentity returns exact fail-closed codes", () =
     ok: false,
     code: "missing-credentials",
   });
-  assert.deepEqual(settings.deriveSavedFeishuCredentialIdentity(config, {
-    credentialPlatform: "feishu",
-    appId: "bad",
-    appSecret: "secret",
-  }), { ok: false, code: "invalid-app-id" });
-  assert.deepEqual(settings.deriveSavedFeishuCredentialIdentity(config, {
-    credentialPlatform: "unknown",
-    appId: "cli_valid",
-    appSecret: "secret",
-  }), { ok: false, code: "credential-provenance-unknown" });
-  assert.deepEqual(settings.deriveSavedFeishuCredentialIdentity(config, {
-    credentialPlatform: "lark",
-    appId: "cli_valid",
-    appSecret: "secret",
-  }), { ok: false, code: "credential-platform-mismatch" });
-  assert.deepEqual(settings.deriveSavedFeishuCredentialIdentity(config, {
-    credentialPlatform: "feishu",
-    appId: "cli_valid",
-    appSecret: "secret",
-  }), { ok: true, identity: { platform: "feishu", appId: "cli_valid" } });
+  assert.deepEqual(
+    settings.deriveSavedFeishuCredentialIdentity(config, {
+      credentialPlatform: "feishu",
+      appId: "bad",
+      appSecret: "secret",
+    }),
+    { ok: false, code: "invalid-app-id" }
+  );
+  assert.deepEqual(
+    settings.deriveSavedFeishuCredentialIdentity(config, {
+      credentialPlatform: "unknown",
+      appId: "cli_valid",
+      appSecret: "secret",
+    }),
+    { ok: false, code: "credential-provenance-unknown" }
+  );
+  assert.deepEqual(
+    settings.deriveSavedFeishuCredentialIdentity(config, {
+      credentialPlatform: "lark",
+      appId: "cli_valid",
+      appSecret: "secret",
+    }),
+    { ok: false, code: "credential-platform-mismatch" }
+  );
+  assert.deepEqual(
+    settings.deriveSavedFeishuCredentialIdentity(config, {
+      credentialPlatform: "feishu",
+      appId: "cli_valid",
+      appSecret: "secret",
+    }),
+    { ok: true, identity: { platform: "feishu", appId: "cli_valid" } }
+  );
 });
 
 test("validateFeishuApproverBinding enforces source, platform, App, and lookup open_id", () => {
@@ -472,7 +581,10 @@ test("validateFeishuApproverBinding enforces source, platform, App, and lookup o
   };
   const cases = [
     [{ ...base, approverId: "" }, "missing-approver"],
-    [{ ...base, approverSource: "unknown", approverBoundPlatform: "", approverBoundAppId: "" }, "approver-provenance-unknown"],
+    [
+      { ...base, approverSource: "unknown", approverBoundPlatform: "", approverBoundAppId: "" },
+      "approver-provenance-unknown",
+    ],
     [{ ...base, approverBoundPlatform: "" }, "approver-binding-incomplete"],
     [{ ...base, approverBoundPlatform: "lark" }, "approver-platform-mismatch"],
     [{ ...base, approverBoundAppId: "cli_other" }, "approver-app-mismatch"],
@@ -569,7 +681,11 @@ test("manual approver identity transitions fail closed without dropping the valu
       const result = settings.readiness(transition.config, transition.secrets);
       assert.equal(result.ready, transition.ready, `${idType}: ${transition.name}`);
       assert.equal(result.reason, transition.reason, `${idType}: ${transition.name} reason`);
-      assert.equal(result.config.approverId, transition.retainedId, `${idType}: ${transition.name} value`);
+      assert.equal(
+        result.config.approverId,
+        transition.retainedId,
+        `${idType}: ${transition.name} value`
+      );
     }
   }
 });
@@ -579,11 +695,19 @@ test("manual approver identity transitions fail closed without dropping the valu
 test("writeSecretsEnvFile reports failures brand-neutrally with a stable code", () => {
   const failing = {
     readFileSync: () => "",
-    mkdirSync: () => { throw new Error("EACCES: permission denied, mkdir"); },
+    mkdirSync: () => {
+      throw new Error("EACCES: permission denied, mkdir");
+    },
     writeFileSync: () => {},
   };
   const results = [
-    settings.writeSecretsEnvFile({ fs: failing, path, filePath: "/x/feishu-approval.env", secrets: { appId: "cli_1", appSecret: "s" }, platform: "linux" }),
+    settings.writeSecretsEnvFile({
+      fs: failing,
+      path,
+      filePath: "/x/feishu-approval.env",
+      secrets: { appId: "cli_1", appSecret: "s" },
+      platform: "linux",
+    }),
     settings.writeSecretsEnvFile({ fs: failing, path, filePath: "", secrets: {} }),
     settings.writeSecretsEnvFile({}),
   ];
@@ -599,41 +723,62 @@ test("writeSecretsEnvFile reports failures brand-neutrally with a stable code", 
 
 test("readiness requires enabled config, approver id, and app credentials", () => {
   assert.equal(settings.readiness({ enabled: false }, {}).reason, "disabled");
-  assert.equal(settings.readiness({
-    enabled: true,
-    idType: "open_id",
-    approverId: "",
-    approverSource: "none",
-  }, {
-    credentialPlatform: "feishu",
-    appId: "cli_123",
-    appSecret: "secret",
-  }).reason, "missing-approver");
-  assert.equal(settings.readiness({ enabled: true, idType: "open_id", approverId: "ou_1" }, {
-    credentialPlatform: "feishu",
-    appId: "cli_123",
-    appSecret: "",
-  }).reason, "missing-credentials");
-  assert.equal(settings.readiness({
-    enabled: true,
-    idType: "open_id",
-    approverId: "ou_1",
-    approverSource: "lookup",
-    approverBoundPlatform: "feishu",
-    approverBoundAppId: "cli_123",
-  }, {
-    credentialPlatform: "feishu",
-    appId: "cli_123",
-    appSecret: "secret",
-  }).ready, true);
+  assert.equal(
+    settings.readiness(
+      {
+        enabled: true,
+        idType: "open_id",
+        approverId: "",
+        approverSource: "none",
+      },
+      {
+        credentialPlatform: "feishu",
+        appId: "cli_123",
+        appSecret: "secret",
+      }
+    ).reason,
+    "missing-approver"
+  );
+  assert.equal(
+    settings.readiness(
+      { enabled: true, idType: "open_id", approverId: "ou_1" },
+      {
+        credentialPlatform: "feishu",
+        appId: "cli_123",
+        appSecret: "",
+      }
+    ).reason,
+    "missing-credentials"
+  );
+  assert.equal(
+    settings.readiness(
+      {
+        enabled: true,
+        idType: "open_id",
+        approverId: "ou_1",
+        approverSource: "lookup",
+        approverBoundPlatform: "feishu",
+        approverBoundAppId: "cli_123",
+      },
+      {
+        credentialPlatform: "feishu",
+        appId: "cli_123",
+        appSecret: "secret",
+      }
+    ).ready,
+    true
+  );
 });
 
 test("readiness rejects obviously invalid Feishu app ids", () => {
-  const result = settings.readiness({ enabled: true, idType: "open_id", approverId: "ou_1" }, {
-    credentialPlatform: "feishu",
-    appId: "not-a-cli-id",
-    appSecret: "secret",
-  });
+  const result = settings.readiness(
+    { enabled: true, idType: "open_id", approverId: "ou_1" },
+    {
+      credentialPlatform: "feishu",
+      appId: "not-a-cli-id",
+      appSecret: "secret",
+    }
+  );
   assert.equal(result.reason, "invalid-app-id");
   assert.match(result.message, /App ID/);
 });
@@ -658,18 +803,21 @@ test("readiness accepts real-shaped Lark cli_ app ids on the lark platform", () 
     assert.equal(result.config.platform, "lark");
   }
   // ...and the same id is equally valid on Feishu.
-  assert.equal(settings.readiness(
-    {
-      enabled: true,
-      platform: "feishu",
-      idType: "open_id",
-      approverId: "ou_1",
-      approverSource: "lookup",
-      approverBoundPlatform: "feishu",
-      approverBoundAppId: "cli_a1b2c3d4e5f6g7h8",
-    },
-    { credentialPlatform: "feishu", appId: "cli_a1b2c3d4e5f6g7h8", appSecret: "s" }
-  ).ready, true);
+  assert.equal(
+    settings.readiness(
+      {
+        enabled: true,
+        platform: "feishu",
+        idType: "open_id",
+        approverId: "ou_1",
+        approverSource: "lookup",
+        approverBoundPlatform: "feishu",
+        approverBoundAppId: "cli_a1b2c3d4e5f6g7h8",
+      },
+      { credentialPlatform: "feishu", appId: "cli_a1b2c3d4e5f6g7h8", appSecret: "s" }
+    ).ready,
+    true
+  );
 });
 
 // A Lark user reading "Feishu App ID is invalid" is being told their correct
@@ -677,9 +825,18 @@ test("readiness accepts real-shaped Lark cli_ app ids on the lark platform", () 
 // when no localized mapping exists, so they must not name one brand.
 test("readiness diagnostics are platform-neutral", () => {
   const cases = [
-    settings.readiness({ enabled: true, platform: "lark", idType: "open_id", approverId: "" }, { credentialPlatform: "lark", appId: "cli_1", appSecret: "s" }),
-    settings.readiness({ enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1" }, { credentialPlatform: "lark", appId: "", appSecret: "" }),
-    settings.readiness({ enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1" }, { credentialPlatform: "lark", appId: "nope", appSecret: "s" }),
+    settings.readiness(
+      { enabled: true, platform: "lark", idType: "open_id", approverId: "" },
+      { credentialPlatform: "lark", appId: "cli_1", appSecret: "s" }
+    ),
+    settings.readiness(
+      { enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1" },
+      { credentialPlatform: "lark", appId: "", appSecret: "" }
+    ),
+    settings.readiness(
+      { enabled: true, platform: "lark", idType: "open_id", approverId: "ou_1" },
+      { credentialPlatform: "lark", appId: "nope", appSecret: "s" }
+    ),
   ];
   for (const result of cases) {
     assert.equal(result.ready, false);
@@ -688,26 +845,29 @@ test("readiness diagnostics are platform-neutral", () => {
     assert.doesNotMatch(result.message, /Lark/i, `must not hardcode a brand: ${result.message}`);
   }
   // The stable reason codes the UI maps to localized copy are unchanged.
-  assert.deepEqual(cases.map((r) => r.reason), ["missing-approver", "missing-credentials", "invalid-app-id"]);
+  assert.deepEqual(
+    cases.map((r) => r.reason),
+    ["missing-approver", "missing-credentials", "invalid-app-id"]
+  );
 });
 
 test("redactionSecretsForFeishuApproval includes saved ids and secrets", () => {
-  assert.deepEqual(settings.redactionSecretsForFeishuApproval({
-    enabled: true,
-    idType: "open_id",
-    approverId: "ou_1",
-  }, {
-    appId: "cli_123",
-    appSecret: "secret-value",
-    verificationToken: "verify-value",
-    encryptKey: "encrypt-value",
-  }), [
-    "ou_1",
-    "cli_123",
-    "secret-value",
-    "verify-value",
-    "encrypt-value",
-  ]);
+  assert.deepEqual(
+    settings.redactionSecretsForFeishuApproval(
+      {
+        enabled: true,
+        idType: "open_id",
+        approverId: "ou_1",
+      },
+      {
+        appId: "cli_123",
+        appSecret: "secret-value",
+        verificationToken: "verify-value",
+        encryptKey: "encrypt-value",
+      }
+    ),
+    ["ou_1", "cli_123", "secret-value", "verify-value", "encrypt-value"]
+  );
 });
 
 test("masked secret info never returns raw secret values", () => {
@@ -727,4 +887,69 @@ test("masked secret info never returns raw secret values", () => {
   assert.equal(info.configured, true);
   assert.equal(JSON.stringify(info).includes("super-secret-value"), false);
   assert.equal(info.appSecret, "supe......alue");
+});
+
+test("a rename failure removes its plaintext temp file and preserves the destination", () => {
+  const dir = tempDir();
+  const filePath = settings.defaultSecretsEnvFilePath(dir);
+  assert.equal(
+    settings.writeSecretsEnvFile({
+      fs,
+      path,
+      filePath,
+      secrets: { credentialPlatform: "feishu", appId: "cli_1", appSecret: "original-secret" },
+    }).status,
+    "ok"
+  );
+  const before = fs.readFileSync(filePath, "utf8");
+
+  const failingFs = new Proxy(fs, {
+    get(target, property) {
+      if (property === "renameSync")
+        return () => {
+          throw new Error("rename denied");
+        };
+      return Reflect.get(target, property);
+    },
+  });
+  const result = settings.writeSecretsEnvFile({
+    fs: failingFs,
+    path,
+    filePath,
+    secrets: { credentialPlatform: "feishu", appId: "cli_1", appSecret: "replacement-secret" },
+  });
+
+  assert.equal(result.code, "write-failed");
+  assert.equal(fs.readFileSync(filePath, "utf8"), before, "the old destination is never removed");
+  assert.deepEqual(
+    fs.readdirSync(dir).filter((name) => name.endsWith(".tmp")),
+    [],
+    "the complete plaintext temp file is cleaned"
+  );
+});
+
+test("a partial write failure removes its plaintext temp file", () => {
+  const dir = tempDir();
+  const filePath = settings.defaultSecretsEnvFilePath(dir);
+  const failingFs = new Proxy(fs, {
+    get(target, property) {
+      if (property === "writeFileSync") {
+        return (targetPath, data, options) => {
+          fs.writeFileSync(targetPath, String(data).slice(0, 20), options);
+          throw new Error("disk full");
+        };
+      }
+      return Reflect.get(target, property);
+    },
+  });
+  const result = settings.writeSecretsEnvFile({
+    fs: failingFs,
+    path,
+    filePath,
+    secrets: { credentialPlatform: "feishu", appId: "cli_1", appSecret: "super-secret" },
+  });
+
+  assert.equal(result.code, "write-failed");
+  assert.equal(fs.existsSync(filePath), false);
+  assert.deepEqual(fs.readdirSync(dir), [], "the partial plaintext temp file is cleaned");
 });

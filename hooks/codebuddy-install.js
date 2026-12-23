@@ -11,16 +11,11 @@ const {
   isManagedPermissionUrl,
   resolveInstallServerPort,
 } = require("./server-config");
+const { readJsonFile, writeJsonAtomic, asarUnpackedPath } = require("./json-utils");
 const {
-  readJsonFile,
-  writeJsonAtomic,
-  writeJsonAtomicWithBackup,
-  asarUnpackedPath,
-  commandMatchesMarker,
-  extractExistingNodeBin,
-  removeMatchingCommandHooks,
-  removeMatchingHttpHooks,
-} = require("./json-utils");
+  reconcileClaudeCompatCommandHooks,
+  unregisterClaudeCompatHooksAtPath,
+} = require("./claude-compat-installer");
 const MARKER = "codebuddy-hook.js";
 const DEFAULT_PARENT_DIR = path.join(os.homedir(), ".codebuddy");
 const DEFAULT_CONFIG_PATH = path.join(DEFAULT_PARENT_DIR, "settings.json");
@@ -100,10 +95,10 @@ function findManagedPermissionHook(entries) {
 function resolvePermissionUrl(permissionTarget, existingHook, hookPort) {
   if (permissionTarget.mode === "custom") return permissionTarget.url;
   if (
-    permissionTarget.mode === "preserve"
-    && existingHook
-    && existingHook.name === CLAWD_PERMISSION_HOOK_NAME
-    && !isManagedPermissionUrl(existingHook.url)
+    permissionTarget.mode === "preserve" &&
+    existingHook &&
+    existingHook.name === CLAWD_PERMISSION_HOOK_NAME &&
+    !isManagedPermissionUrl(existingHook.url)
   ) {
     return normalizePreservedPermissionUrl(existingHook.url) || buildPermissionUrl(hookPort);
   }
@@ -133,16 +128,20 @@ function parsePermissionTargetArgv(argv) {
  * @returns {{ added: number, skipped: number, updated: number }}
  */
 function registerCodeBuddyHooks(options = {}) {
-  const settingsPath = options.settingsPath || path.join(os.homedir(), ".codebuddy", "settings.json");
+  const settingsPath =
+    options.settingsPath || path.join(os.homedir(), ".codebuddy", "settings.json");
 
   // Skip if ~/.codebuddy/ doesn't exist (CodeBuddy not installed)
   const codebuddyDir = path.dirname(settingsPath);
   if (!options.settingsPath && !fs.existsSync(codebuddyDir)) {
-    if (!options.silent) console.log("Clawd: ~/.codebuddy/ not found — skipping CodeBuddy hook registration");
+    if (!options.silent)
+      console.log("Clawd: ~/.codebuddy/ not found — skipping CodeBuddy hook registration");
     return { added: 0, skipped: 0, updated: 0 };
   }
 
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "codebuddy-hook.js").replace(/\\/g, "/"));
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "codebuddy-hook.js").replace(/\\/g, "/")
+  );
 
   let settings = {};
   try {
@@ -153,75 +152,13 @@ function registerCodeBuddyHooks(options = {}) {
     }
   }
 
-  // Resolve node path; if detection fails, preserve existing absolute path
-  const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
-  const desiredCommand = `"${nodeBin}" "${hookScript}"`;
-
-  if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
-
-  let added = 0;
-  let skipped = 0;
-  let updated = 0;
-  let changed = false;
-
-  for (const event of CODEBUDDY_HOOK_EVENTS) {
-    if (!Array.isArray(settings.hooks[event])) {
-      settings.hooks[event] = [];
-      changed = true;
-    }
-
-    const arr = settings.hooks[event];
-    let found = false;
-    let stalePath = false;
-
-    for (const entry of arr) {
-      if (!entry || typeof entry !== "object") continue;
-      // Check nested hooks array (Claude Code format)
-      const innerHooks = entry.hooks;
-      if (Array.isArray(innerHooks)) {
-        for (const h of innerHooks) {
-          if (!h || !h.command) continue;
-          if (!h.command.includes(MARKER)) continue;
-          found = true;
-          if (h.command !== desiredCommand) {
-            h.command = desiredCommand;
-            stalePath = true;
-          }
-          break;
-        }
-      }
-      // Also check flat format for migration
-      if (!found && entry.command && entry.command.includes(MARKER)) {
-        found = true;
-        if (entry.command !== desiredCommand) {
-          entry.command = desiredCommand;
-          stalePath = true;
-        }
-      }
-      if (found) break;
-    }
-
-    if (found) {
-      if (stalePath) {
-        updated++;
-        changed = true;
-      } else {
-        skipped++;
-      }
-      continue;
-    }
-
-    // Add in Claude Code-compatible nested format
-    arr.push({
-      matcher: "",
-      hooks: [{ type: "command", command: desiredCommand }],
-    });
-    added++;
-    changed = true;
-  }
+  let { added, skipped, updated, changed } = reconcileClaudeCompatCommandHooks(settings, {
+    events: CODEBUDDY_HOOK_EVENTS,
+    marker: MARKER,
+    hookScript,
+    nodeBin: options.nodeBin,
+    resolveNodeBin,
+  });
 
   // Register PermissionRequest HTTP hook (blocking, for permission bubble)
   const hookPort = resolveInstallServerPort(options.port);
@@ -244,15 +181,29 @@ function registerCodeBuddyHooks(options = {}) {
         // refresh; foreign endpoints are skipped and we append our own entry.
         if (!isManagedPermissionHook(h)) continue;
         permFound = true;
-        if (h.name !== CLAWD_PERMISSION_HOOK_NAME) { h.name = CLAWD_PERMISSION_HOOK_NAME; changed = true; }
-        if (h.url !== permissionUrl) { h.url = permissionUrl; updated++; changed = true; }
+        if (h.name !== CLAWD_PERMISSION_HOOK_NAME) {
+          h.name = CLAWD_PERMISSION_HOOK_NAME;
+          changed = true;
+        }
+        if (h.url !== permissionUrl) {
+          h.url = permissionUrl;
+          updated++;
+          changed = true;
+        }
         break;
       }
     }
     if (!permFound && entry.type === "http" && isManagedPermissionHook(entry)) {
       permFound = true;
-      if (entry.name !== CLAWD_PERMISSION_HOOK_NAME) { entry.name = CLAWD_PERMISSION_HOOK_NAME; changed = true; }
-      if (entry.url !== permissionUrl) { entry.url = permissionUrl; updated++; changed = true; }
+      if (entry.name !== CLAWD_PERMISSION_HOOK_NAME) {
+        entry.name = CLAWD_PERMISSION_HOOK_NAME;
+        changed = true;
+      }
+      if (entry.url !== permissionUrl) {
+        entry.url = permissionUrl;
+        updated++;
+        changed = true;
+      }
     }
     if (permFound) break;
   }
@@ -278,51 +229,15 @@ function registerCodeBuddyHooks(options = {}) {
 }
 
 function unregisterCodeBuddyHooks(options = {}) {
-  const settingsPath = options.settingsPath || path.join(os.homedir(), ".codebuddy", "settings.json");
-
-  let settings = {};
-  try {
-    settings = readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return { removed: 0, changed: false, settingsPath };
-    throw new Error(`Failed to read settings.json: ${err.message}`);
-  }
-
-  if (!settings.hooks || typeof settings.hooks !== "object") {
-    return { removed: 0, changed: false, settingsPath };
-  }
-
-  let removed = 0;
-  let changed = false;
-  for (const event of CODEBUDDY_HOOK_EVENTS) {
-    const entries = settings.hooks[event];
-    if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
-    if (!result.changed) continue;
-    removed += result.removed;
-    changed = true;
-    if (result.entries.length > 0) settings.hooks[event] = result.entries;
-    else delete settings.hooks[event];
-  }
-
-  if (Array.isArray(settings.hooks.PermissionRequest)) {
-    const result = removeMatchingHttpHooks(settings.hooks.PermissionRequest, (hook) =>
-      isManagedPermissionHook(hook)
-    );
-    if (result.changed) {
-      removed += result.removed;
-      changed = true;
-      if (result.entries.length > 0) settings.hooks.PermissionRequest = result.entries;
-      else delete settings.hooks.PermissionRequest;
-    }
-  }
-
-  let backupPath = null;
-  if (changed) backupPath = writeJsonAtomicWithBackup(settingsPath, settings, options);
-  if (!options.silent) console.log(`Clawd CodeBuddy hooks removed: ${removed}`);
-  const result = { removed, changed, settingsPath };
-  if (options.backup === true) result.backupPath = backupPath;
-  return result;
+  const settingsPath =
+    options.settingsPath || path.join(os.homedir(), ".codebuddy", "settings.json");
+  return unregisterClaudeCompatHooksAtPath(settingsPath, {
+    events: CODEBUDDY_HOOK_EVENTS,
+    marker: MARKER,
+    removePermissionHook: (hook) => isManagedPermissionHook(hook),
+    logLabel: "Clawd CodeBuddy hooks",
+    options,
+  });
 }
 
 module.exports = {
@@ -348,7 +263,10 @@ module.exports = {
 if (require.main === module) {
   try {
     if (process.argv.includes("--uninstall")) unregisterCodeBuddyHooks({});
-    else registerCodeBuddyHooks({ permissionTarget: parsePermissionTargetArgv(process.argv.slice(2)) });
+    else
+      registerCodeBuddyHooks({
+        permissionTarget: parsePermissionTargetArgv(process.argv.slice(2)),
+      });
   } catch (err) {
     console.error(err.message);
     process.exit(1);

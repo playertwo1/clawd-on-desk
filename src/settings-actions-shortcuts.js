@@ -76,7 +76,9 @@ function getShortcutFailure(actionId, deps) {
 
 function clearShortcutFailure(actionId, deps) {
   if (deps && typeof deps.clearShortcutFailure === "function") {
-    try { deps.clearShortcutFailure(actionId); } catch {}
+    try {
+      deps.clearShortcutFailure(actionId);
+    } catch {}
   }
 }
 
@@ -124,7 +126,13 @@ function validateShortcutBinding(actionId, accelerator, deps) {
   return { status: "ok", accelerator: parsed.accelerator };
 }
 
-function applyPersistentShortcutChange(actionId, oldAccelerator, newAccelerator, deps, { allowRetrySame = false } = {}) {
+function applyPersistentShortcutChange(
+  actionId,
+  oldAccelerator,
+  newAccelerator,
+  deps,
+  { allowRetrySame = false } = {}
+) {
   const globalShortcutModule = deps && deps.globalShortcut;
   const handler = getPersistentShortcutHandler(actionId, deps);
   if (!globalShortcutModule || typeof globalShortcutModule.register !== "function") {
@@ -176,7 +184,9 @@ function applyPersistentShortcutChange(actionId, oldAccelerator, newAccelerator,
     const unregistered = tryUnregisterGlobalShortcut(globalShortcutModule, oldAccelerator);
     if (!unregistered.ok) {
       if (newAccelerator !== null) {
-        try { globalShortcutModule.unregister(newAccelerator); } catch {}
+        try {
+          globalShortcutModule.unregister(newAccelerator);
+        } catch {}
       }
       return {
         status: "error",
@@ -198,9 +208,7 @@ function registerShortcut(payload, deps) {
     return { status: "error", message: "unknown shortcut action" };
   }
 
-  const accelerator = Object.prototype.hasOwnProperty.call(payload, "accelerator")
-    ? payload.accelerator
-    : undefined;
+  const accelerator = Object.hasOwn(payload, "accelerator") ? payload.accelerator : undefined;
   const validated = validateShortcutBinding(actionId, accelerator, deps);
   if (validated.status !== "ok") return validated;
 
@@ -211,13 +219,9 @@ function registerShortcut(payload, deps) {
 
   if (currentAccelerator === nextAccelerator) {
     if (SHORTCUT_ACTIONS[actionId].persistent && currentFailure) {
-      return applyPersistentShortcutChange(
-        actionId,
-        currentAccelerator,
-        nextAccelerator,
-        deps,
-        { allowRetrySame: true }
-      );
+      return applyPersistentShortcutChange(actionId, currentAccelerator, nextAccelerator, deps, {
+        allowRetrySame: true,
+      });
     }
     return { status: "ok", noop: true };
   }
@@ -225,19 +229,11 @@ function registerShortcut(payload, deps) {
   // On Windows/Linux, Control and CommandOrControl address the same physical
   // key. Treat an alias-only re-recording as a no-op so Electron does not reject
   // the new spelling while the equivalent old accelerator is still registered.
-  if (acceleratorsConflict(
-    currentAccelerator,
-    nextAccelerator,
-    getShortcutPlatformOptions(deps)
-  )) {
+  if (acceleratorsConflict(currentAccelerator, nextAccelerator, getShortcutPlatformOptions(deps))) {
     if (SHORTCUT_ACTIONS[actionId].persistent && currentFailure) {
-      return applyPersistentShortcutChange(
-        actionId,
-        currentAccelerator,
-        currentAccelerator,
-        deps,
-        { allowRetrySame: true }
-      );
+      return applyPersistentShortcutChange(actionId, currentAccelerator, currentAccelerator, deps, {
+        allowRetrySame: true,
+      });
     }
     return { status: "ok", noop: true };
   }
@@ -268,10 +264,13 @@ function resetShortcut(payload, deps) {
   if (typeof actionId !== "string" || !SHORTCUT_ACTIONS[actionId]) {
     return { status: "error", message: "unknown shortcut action" };
   }
-  return registerShortcut({
-    actionId,
-    accelerator: SHORTCUT_ACTIONS[actionId].defaultAccelerator,
-  }, deps);
+  return registerShortcut(
+    {
+      actionId,
+      accelerator: SHORTCUT_ACTIONS[actionId].defaultAccelerator,
+    },
+    deps
+  );
 }
 
 function rollbackAppliedShortcutChanges(appliedChanges, deps) {
@@ -283,10 +282,14 @@ function rollbackAppliedShortcutChanges(appliedChanges, deps) {
     const change = appliedChanges[i];
     const handler = getPersistentShortcutHandler(change.actionId, deps);
     if (change.newAccelerator !== null) {
-      try { globalShortcutModule.unregister(change.newAccelerator); } catch {}
+      try {
+        globalShortcutModule.unregister(change.newAccelerator);
+      } catch {}
     }
     if (change.oldAccelerator !== null && handler) {
-      try { globalShortcutModule.register(change.oldAccelerator, handler); } catch {}
+      try {
+        globalShortcutModule.register(change.oldAccelerator, handler);
+      } catch {}
     }
   }
 }
@@ -327,13 +330,9 @@ function resetAllShortcuts(_payload, deps) {
     const oldAccelerator = currentShortcuts[actionId] ?? null;
     const newAccelerator = targetShortcuts[actionId] ?? null;
     const currentFailure = getShortcutFailure(actionId, deps);
-    const result = applyPersistentShortcutChange(
-      actionId,
-      oldAccelerator,
-      newAccelerator,
-      deps,
-      { allowRetrySame: !!currentFailure }
-    );
+    const result = applyPersistentShortcutChange(actionId, oldAccelerator, newAccelerator, deps, {
+      allowRetrySame: !!currentFailure,
+    });
     if (result.status !== "ok") {
       rollbackAppliedShortcutChanges(appliedChanges, deps);
       return {

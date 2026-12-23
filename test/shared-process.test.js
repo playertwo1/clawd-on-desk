@@ -1,5 +1,5 @@
 // test/shared-process.test.js — Unit tests for hooks/shared-process.js
-const { describe, it, beforeEach, mock } = require("node:test");
+const { describe, it } = require("node:test");
 const assert = require("node:assert");
 
 const { PassThrough } = require("node:stream");
@@ -49,7 +49,9 @@ describe("getPlatformConfig()", () => {
     assert.ok(all.length > 5, "should have several terminals");
   });
 
-  it("recognizes Windows console hosts as terminal anchors", { skip: process.platform !== "win32" }, () => {
+  it("recognizes Windows console hosts as terminal anchors", {
+    skip: process.platform !== "win32",
+  }, () => {
     const cfg = getPlatformConfig();
     assert.ok(cfg.terminalNames.has("conhost.exe"));
     assert.ok(cfg.terminalNames.has("openconsole.exe"));
@@ -69,7 +71,7 @@ describe("getPlatformConfig()", () => {
 
   it("merges extraEditors into base map", () => {
     const cfg = getPlatformConfig({
-      extraEditors: { win: { "foo.exe": "foo" }, mac: { "foo": "foo" }, linux: { "foo": "foo" } },
+      extraEditors: { win: { "foo.exe": "foo" }, mac: { foo: "foo" }, linux: { foo: "foo" } },
     });
     // Base editors should still be present
     const isWin = process.platform === "win32";
@@ -131,19 +133,25 @@ describe("createPidResolver()", () => {
     // Keep this walk-semantic unit test independent of the live WMI service.
     // Under the full parallel suite, Get-CimInstance can exceed the production
     // three-second budget and correctly return an unavailable snapshot.
-    const windowsSnapshot = process.platform === "win32"
-      ? {
-          getWindowsProcessSnapshot: () => ({
-            processes: new Map([[process.pid, {
-              name: "node.exe",
-              ppid: 0,
-              commandLine: "node --test",
-              startIdentity: "test-process-start",
-            }]]),
-            foregroundWtHwnd: null,
-          }),
-        }
-      : {};
+    const windowsSnapshot =
+      process.platform === "win32"
+        ? {
+            getWindowsProcessSnapshot: () => ({
+              processes: new Map([
+                [
+                  process.pid,
+                  {
+                    name: "node.exe",
+                    ppid: 0,
+                    commandLine: "node --test",
+                    startIdentity: "test-process-start",
+                  },
+                ],
+              ]),
+              foregroundWtHwnd: null,
+            }),
+          }
+        : {};
     const resolve = createPidResolver({
       ...LIVE_GATE,
       ...windowsSnapshot,
@@ -158,7 +166,12 @@ describe("createPidResolver()", () => {
 
   it("respects maxDepth", () => {
     const cfg = getPlatformConfig();
-    const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: process.pid, maxDepth: 1 });
+    const resolve = createPidResolver({
+      ...LIVE_GATE,
+      platformConfig: cfg,
+      startPid: process.pid,
+      maxDepth: 1,
+    });
     const { pidChain } = resolve();
     assert.ok(pidChain.length <= 1);
   });
@@ -169,18 +182,18 @@ describe("createPidResolver()", () => {
       platform: "linux",
       execFileSyncMock: (command, args) => {
         const invocation = `${command} ${args.join(" ")}`;
-        if (invocation === "ps -o ppid= -p 100") return "200\n";
-        if (invocation === "ps -o comm= -p 100") return "bash\n";
-        if (invocation === "ps -o ppid= -p 200") return "300\n";
-        if (invocation === "ps -o comm= -p 200") return "claude\n";
-        if (invocation === "ps -o ppid= -p 300") return "400\n";
-        if (invocation === "ps -o comm= -p 300") return "t3code\n";
-        if (invocation === "ps -o ppid= -p 400") return "500\n";
-        if (invocation === "ps -o comm= -p 400") return "t3code\n";
-        if (invocation === "ps -o ppid= -p 500") return "600\n";
-        if (invocation === "ps -o comm= -p 500") return "gnome-shell\n";
-        if (invocation === "ps -o ppid= -p 600") return "1\n";
-        if (invocation === "ps -o comm= -p 600") return "systemd\n";
+        if (invocation === "ps -A -o pid=,ppid=,comm=") {
+          return (
+            [
+              "100 200 bash",
+              "200 300 claude",
+              "300 400 t3code",
+              "400 500 t3code",
+              "500 600 gnome-shell",
+              "600 1 systemd",
+            ].join("\n") + "\n"
+          );
+        }
         const err = new Error(`unexpected command: ${invocation}`);
         err.code = "ENOENT";
         throw err;
@@ -218,39 +231,73 @@ describe("createPidResolver() — POSIX Desktop preference boundary", () => {
         [630, { name: "terminal", parent: 640, command: "terminal" }],
         [640, { name: "init", parent: 0, command: "init" }],
       ]);
-      t.mock.method(pidCache, "cacheFilePathV2", () => { throw new Error("POSIX must not enter the V2 disk cache"); });
+      t.mock.method(pidCache, "cacheFilePathV2", () => {
+        throw new Error("POSIX must not enter the V2 disk cache");
+      });
       const { mod, cleanup } = loadSharedProcessWithMock({
         platform,
         env: { TMUX: undefined, TMUX_PANE: undefined },
         execFileSyncMock(command, args) {
           assert.strictEqual(command, "ps", "no real process command is allowed");
-          const row = tree.get(Number(args[3]));
-          assert.ok(row, `unexpected synthetic PID ${args[3]}`);
-          if (args[1] === "ppid=") return `${row.parent}\n`;
-          if (args[1] === "comm=") return `${row.name}\n`;
-          if (args[1] === "command=") return `${row.command}\n`;
-          throw new Error(`unexpected ps probe ${args[1]}`);
+          const invocation = `${command} ${args.join(" ")}`;
+          if (invocation === "ps -A -o pid=,ppid=,comm=") {
+            return (
+              [...tree.entries()].map(([p, row]) => `${p} ${row.parent} ${row.name}`).join("\n") +
+              "\n"
+            );
+          }
+          if (args[1] === "command=") {
+            const row = tree.get(Number(args[3]));
+            assert.ok(row, `unexpected synthetic PID ${args[3]}`);
+            return `${row.command}\n`;
+          }
+          throw new Error(`unexpected ps probe ${invocation}`);
         },
       });
       try {
         const resolve = mod.createPidResolver({
           startPid: 610,
-          platformConfig: { terminalNames: new Set(["terminal"]), systemBoundary: new Set(["init"]), editorMap: {}, editorPathChecks: [] },
+          platformConfig: {
+            terminalNames: new Set(["terminal"]),
+            systemBoundary: new Set(["init"]),
+            editorMap: {},
+            editorPathChecks: [],
+          },
           agentNames: { mac: new Set(["codex"]), linux: new Set(["codex"]) },
-          readRuntimeIdentity: () => { throw new Error("POSIX must not read a Windows cache owner"); },
-          getWindowsProcessSnapshot: () => { windowsSnapshots++; throw new Error("POSIX must not take a Windows snapshot"); },
+          readRuntimeIdentity: () => {
+            throw new Error("POSIX must not read a Windows cache owner");
+          },
+          getWindowsProcessSnapshot: () => {
+            windowsSnapshots++;
+            throw new Error("POSIX must not take a Windows snapshot");
+          },
         });
         for (const lifecycle of ["start", "event", "prompt", "end"]) {
-          const result = resolve({ namespace: "codex", sessionId: "codex:posix-desktop", cacheCwd: "/synthetic/project",
-            cacheable: true, lifecycle, get preferAgentPid() { preferenceReads++; return true; } });
+          const result = resolve({
+            namespace: "codex",
+            sessionId: "codex:posix-desktop",
+            cacheCwd: "/synthetic/project",
+            cacheable: true,
+            lifecycle,
+            get preferAgentPid() {
+              preferenceReads++;
+              return true;
+            },
+          });
           assert.strictEqual(result.stablePid, 630, lifecycle);
           assert.strictEqual(result.terminalPid, 630, lifecycle);
           assert.strictEqual(result.agentPid, 620, lifecycle);
         }
         assert.strictEqual(resolve().stablePid, 630);
-        assert.strictEqual(preferenceReads, 0, "!isWin must return before interpreting the preference");
+        assert.strictEqual(
+          preferenceReads,
+          0,
+          "!isWin must return before interpreting the preference"
+        );
         assert.strictEqual(windowsSnapshots, 0);
-      } finally { cleanup(); }
+      } finally {
+        cleanup();
+      }
     });
   }
 });
@@ -261,15 +308,16 @@ describe("createPidResolver() — POSIX non-Node command-line probe", () => {
   function workBuddyProcessMock(onCommandProbe = () => {}) {
     return (command, args) => {
       const invocation = `${command} ${args.join(" ")}`;
-      if (invocation === "ps -o ppid= -p 610") return "1\n";
-      if (invocation === "ps -o comm= -p 610") {
-        return "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron\n";
+      if (invocation === "ps -A -o pid=,ppid=,comm=") {
+        return "610 1 /Applications/WorkBuddy AI.app/Contents/MacOS/Electron\n";
       }
       if (invocation === "ps -o command= -p 610") {
         onCommandProbe();
-        return "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron "
-          + "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy "
-          + "--serve --session-id session-1\n";
+        return (
+          "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron " +
+          "/Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy " +
+          "--serve --session-id session-1\n"
+        );
       }
       const err = new Error(`unexpected command: ${invocation}`);
       err.code = "ENOENT";
@@ -280,7 +328,9 @@ describe("createPidResolver() — POSIX non-Node command-line probe", () => {
   it("sets agentPid for an explicitly scoped Electron command-line match on macOS", () => {
     let commandProbes = 0;
     const { mod, cleanup } = loadSharedProcessWithMock({
-      execFileSyncMock: workBuddyProcessMock(() => { commandProbes++; }),
+      execFileSyncMock: workBuddyProcessMock(() => {
+        commandProbes++;
+      }),
       platform: "darwin",
     });
     try {
@@ -288,8 +338,8 @@ describe("createPidResolver() — POSIX non-Node command-line probe", () => {
         ...LIVE_GATE,
         platformConfig: mod.getPlatformConfig(),
         startPid: 610,
-        agentCmdlineCheck: (cmdline) => cmdline.includes("/cli/bin/codebuddy")
-          && cmdline.includes("--session-id"),
+        agentCmdlineCheck: (cmdline) =>
+          cmdline.includes("/cli/bin/codebuddy") && cmdline.includes("--session-id"),
         agentCmdlineNames: new Set(["electron"]),
       });
       const result = resolve();
@@ -304,7 +354,9 @@ describe("createPidResolver() — POSIX non-Node command-line probe", () => {
   it("does not probe Electron command lines unless the caller opts in", () => {
     let commandProbes = 0;
     const { mod, cleanup } = loadSharedProcessWithMock({
-      execFileSyncMock: workBuddyProcessMock(() => { commandProbes++; }),
+      execFileSyncMock: workBuddyProcessMock(() => {
+        commandProbes++;
+      }),
       platform: "darwin",
     });
     try {
@@ -342,7 +394,10 @@ describe("createPidResolver() — default command-line process names", () => {
     for (const name of DEFAULT_AGENT_CMDLINE_NAMES) {
       assert.strictEqual(name, name.toLowerCase(), `${name} can never match a lowercased basename`);
     }
-    assert.ok(Object.isFrozen(DEFAULT_AGENT_CMDLINE_NAMES), "adapters spread it; none may change it");
+    assert.ok(
+      Object.isFrozen(DEFAULT_AGENT_CMDLINE_NAMES),
+      "adapters spread it; none may change it"
+    );
   });
 
   // What Linux `ps -o comm=` prints for such a process: Node <= 23.7, 23.8–25.4,
@@ -353,8 +408,7 @@ describe("createPidResolver() — default command-line process names", () => {
       const { mod, cleanup } = loadSharedProcessWithMock({
         execFileSyncMock: (command, args) => {
           const invocation = `${command} ${args.join(" ")}`;
-          if (invocation === "ps -o ppid= -p 700") return "1\n";
-          if (invocation === "ps -o comm= -p 700") return `${comm}\n`;
+          if (invocation === "ps -A -o pid=,ppid=,comm=") return `700 1 ${comm}\n`;
           if (invocation === "ps -o command= -p 700") {
             commandProbes++;
             return "node /usr/lib/node_modules/@example/agent-cli/cli.js\n";
@@ -394,27 +448,38 @@ describe("createPidResolver() — default command-line process names", () => {
     const { spawnSync } = require("node:child_process");
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "clawd-cmdline-"));
     const probe = `clawd-cmdline-probe-${process.pid}.js`;
-    fs.writeFileSync(path.join(dir, probe), [
-      `const sp = require(${JSON.stringify(path.join(__dirname, "..", "hooks", "shared-process.js"))});`,
-      "const { agentPid } = sp.createPidResolver({",
-      "  platformConfig: sp.getPlatformConfig(),",
-      "  startPid: process.pid,",
-      "  maxDepth: 1,",
-      `  agentCmdlineCheck: (cmdline) => cmdline.includes(${JSON.stringify(probe)}),`,
-      "})();",
-      "const comm = require(\"node:child_process\")",
-      "  .execFileSync(\"ps\", [\"-o\", \"comm=\", \"-p\", String(process.pid)], { encoding: \"utf8\" }).trim();",
-      "process.stdout.write(JSON.stringify({ pid: process.pid, agentPid, comm }));",
-    ].join("\n"));
+    fs.writeFileSync(
+      path.join(dir, probe),
+      [
+        `const sp = require(${JSON.stringify(path.join(__dirname, "..", "hooks", "shared-process.js"))});`,
+        "const { agentPid } = sp.createPidResolver({",
+        "  platformConfig: sp.getPlatformConfig(),",
+        "  startPid: process.pid,",
+        "  maxDepth: 1,",
+        `  agentCmdlineCheck: (cmdline) => cmdline.includes(${JSON.stringify(probe)}),`,
+        "})();",
+        'const comm = require("node:child_process")',
+        '  .execFileSync("ps", ["-o", "comm=", "-p", String(process.pid)], { encoding: "utf8" }).trim();',
+        "process.stdout.write(JSON.stringify({ pid: process.pid, agentPid, comm }));",
+      ].join("\n")
+    );
     const env = { ...process.env };
     delete env.NODE_OPTIONS; // a --title there would rename the process
     delete env.COLUMNS;
     try {
-      const child = spawnSync(process.execPath, [probe], { cwd: dir, encoding: "utf8", env, timeout: 10000 });
+      const child = spawnSync(process.execPath, [probe], {
+        cwd: dir,
+        encoding: "utf8",
+        env,
+        timeout: 10000,
+      });
       assert.strictEqual(child.status, 0, child.stderr);
       const { pid, agentPid, comm } = JSON.parse(child.stdout);
-      assert.strictEqual(agentPid, pid,
-        `ps lists this node process as ${JSON.stringify(comm)}, which DEFAULT_AGENT_CMDLINE_NAMES lacks`);
+      assert.strictEqual(
+        agentPid,
+        pid,
+        `ps lists this node process as ${JSON.stringify(comm)}, which DEFAULT_AGENT_CMDLINE_NAMES lacks`
+      );
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
@@ -444,17 +509,21 @@ describe("createPidResolver() — default command-line process names", () => {
     const spreadsDefault = (contents) => {
       const elements = contents.split(",").map((element) => element.trim());
       if (elements[elements.length - 1] === "") elements.pop(); // trailing comma
-      return elements.includes(spread)
-        && elements.every((element) => element === spread || stringLiteral.test(element));
+      return (
+        elements.includes(spread) &&
+        elements.every((element) => element === spread || stringLiteral.test(element))
+      );
     };
     const stale = [];
     for (const file of fs.readdirSync(hooksDir).sort()) {
-      if (!file.endsWith(".js") || file === "shared-process.js" || scopedToNonNodeHost.has(file)) continue;
+      if (!file.endsWith(".js") || file === "shared-process.js" || scopedToNonNodeHost.has(file))
+        continue;
       const src = fs.readFileSync(path.join(hooksDir, file), "utf8");
       for (const { index } of src.matchAll(/\bagentCmdlineNames\b/g)) {
         const rest = src.slice(index);
         const set = setLiteral.exec(rest);
-        if (!set || !spreadsDefault(set[1])) stale.push(`${file}: ${rest.split("\n", 1)[0].trim()}`);
+        if (!set || !spreadsDefault(set[1]))
+          stale.push(`${file}: ${rest.split("\n", 1)[0].trim()}`);
       }
     }
     assert.deepStrictEqual(stale, []);
@@ -488,14 +557,16 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
   }
 
   it("(a) walk reaches tmux server; list-clients yields client pid → stablePid is terminal", () => {
+    const psCalls = [];
     const routes = [
-      ["ps -o ppid= -p 100", "200\n"],
-      ["ps -o comm= -p 100", "zsh\n"],
-      ["ps -o ppid= -p 200", "1\n"],
-      ["ps -o comm= -p 200", "tmux\n"],
+      [
+        "ps -A -o pid=,ppid=,comm=",
+        () => {
+          psCalls.push("snapshot");
+          return "100 200 zsh\n200 1 tmux\n300 1 alacritty\n";
+        },
+      ],
       ["tmux list-clients -t %1 -F #{client_pid}\t#{client_tty}", "300\t/dev/pts/7\n"],
-      ["ps -o comm= -p 300", "alacritty\n"],
-      ["ps -o ppid= -p 300", "1\n"],
     ];
     const { mod, cleanup } = loadSharedProcessWithMock({
       execFileSyncMock: makeMock(routes),
@@ -511,16 +582,18 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
       assert.ok(pidChain.includes(300), "pidChain should include terminal pid");
       assert.strictEqual(tmuxSocket, "/tmp/tmux-1000/default");
       assert.strictEqual(tmuxClient, "/dev/pts/7");
+      assert.strictEqual(
+        psCalls.length,
+        1,
+        "single ps -A snapshot covers both ancestry walk and tmux client walk"
+      );
     } finally {
       cleanup();
     }
   });
 
   it("(b) walk does not reach tmux server → bridge skipped", () => {
-    const routes = [
-      ["ps -o ppid= -p 100", "1\n"],
-      ["ps -o comm= -p 100", "zsh\n"],
-    ];
+    const routes = [["ps -A -o pid=,ppid=,comm=", "100 1 zsh\n"]];
     const { mod, cleanup } = loadSharedProcessWithMock({
       execFileSyncMock: makeMock(routes),
       env: { TMUX: "/tmp/tmux-1000/default,200,5", TMUX_PANE: "%1" },
@@ -528,8 +601,11 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
     });
     try {
       const cfg = mod.getPlatformConfig();
-      const { stablePid, pidChain } = mod.createPidResolver({ ...LIVE_GATE,
-        platformConfig: cfg, startPid: 100, maxDepth: 1,
+      const { stablePid, pidChain } = mod.createPidResolver({
+        ...LIVE_GATE,
+        platformConfig: cfg,
+        startPid: 100,
+        maxDepth: 1,
       })();
       assert.strictEqual(stablePid, 100);
       assert.strictEqual(pidChain.length, 1, "no extra hops appended");
@@ -540,10 +616,7 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
 
   it("(c) list-clients empty (detached) → bridge skipped, stablePid falls back", () => {
     const routes = [
-      ["ps -o ppid= -p 100", "200\n"],
-      ["ps -o comm= -p 100", "zsh\n"],
-      ["ps -o ppid= -p 200", "1\n"],
-      ["ps -o comm= -p 200", "tmux\n"],
+      ["ps -A -o pid=,ppid=,comm=", "100 200 zsh\n200 1 tmux\n"],
       ["tmux list-clients -t %1 -F #{client_pid}\t#{client_tty}", "\n"],
     ];
     const { mod, cleanup } = loadSharedProcessWithMock({
@@ -553,10 +626,12 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
     });
     try {
       const cfg = mod.getPlatformConfig();
-      const { stablePid, pidChain } = mod.createPidResolver({ ...LIVE_GATE,
-        platformConfig: cfg, startPid: 100,
+      const { stablePid, pidChain } = mod.createPidResolver({
+        ...LIVE_GATE,
+        platformConfig: cfg,
+        startPid: 100,
       })();
-      assert.ok(!pidChain.some(p => p > 200), "no client pids appended past tmux server");
+      assert.ok(!pidChain.some((p) => p > 200), "no client pids appended past tmux server");
       assert.strictEqual(stablePid, 200, "falls back to lastGoodPid (tmux server)");
     } finally {
       cleanup();
@@ -565,10 +640,7 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
 
   it("(d) tmuxSocket parsed from $TMUX exposed on resolver result", () => {
     const routes = [
-      ["ps -o ppid= -p 100", "200\n"],
-      ["ps -o comm= -p 100", "zsh\n"],
-      ["ps -o ppid= -p 200", "1\n"],
-      ["ps -o comm= -p 200", "tmux\n"],
+      ["ps -A -o pid=,ppid=,comm=", "100 200 zsh\n200 1 tmux\n"],
       ["tmux list-clients -t %1 -F #{client_pid}\t#{client_tty}", "\n"],
     ];
     const { mod, cleanup } = loadSharedProcessWithMock({
@@ -586,10 +658,7 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
   });
 
   it("(e) default socket path is preserved for -S focus", () => {
-    const routes = [
-      ["ps -o ppid= -p 100", "1\n"],
-      ["ps -o comm= -p 100", "zsh\n"],
-    ];
+    const routes = [["ps -A -o pid=,ppid=,comm=", "100 1 zsh\n"]];
     const { mod, cleanup } = loadSharedProcessWithMock({
       execFileSyncMock: makeMock(routes),
       env: { TMUX: "/tmp/tmux-1000/default,200,5", TMUX_PANE: "%1" },
@@ -597,8 +666,11 @@ describe("createPidResolver() — tmux bridge (mocked)", () => {
     });
     try {
       const cfg = mod.getPlatformConfig();
-      const result = mod.createPidResolver({ ...LIVE_GATE,
-        platformConfig: cfg, startPid: 100, maxDepth: 1,
+      const result = mod.createPidResolver({
+        ...LIVE_GATE,
+        platformConfig: cfg,
+        startPid: 100,
+        maxDepth: 1,
       })();
       assert.strictEqual(result.tmuxSocket, "/tmp/tmux-1000/default");
     } finally {
@@ -615,23 +687,15 @@ describe("createPidResolver() — herdr bridge (mocked, #1139)", () => {
   const { loadSharedProcessWithMock } = require("./helpers/load-shared-process-with-mock");
 
   // claude (100) -> zsh (150) -> herdr server (200, re-parented to launchd).
-  const WALK = [
-    ["ps -o ppid= -p 100", "150\n"],
-    ["ps -o comm= -p 100", "claude\n"],
-    ["ps -o ppid= -p 150", "200\n"],
-    ["ps -o comm= -p 150", "-zsh\n"],
-    ["ps -o ppid= -p 200", "1\n"],
-    ["ps -o comm= -p 200", "/opt/homebrew/bin/herdr\n"],
-  ];
+  const WALK_ROWS = ["100 150 claude", "150 200 -zsh", "200 1 /opt/homebrew/bin/herdr"].join("\n");
 
   function run(table, env = { HERDR_ENV: "1" }) {
     const calls = [];
-    const routes = new Map(WALK);
-    routes.set("ps -A -o pid=,ppid=,comm=", table);
+    const fullTable = `${WALK_ROWS}\n${table}\n`;
     const execFileSyncMock = (cmd, args) => {
       const key = cmd + " " + args.join(" ");
       calls.push(key);
-      if (routes.has(key)) return routes.get(key);
+      if (key === "ps -A -o pid=,ppid=,comm=") return fullTable;
       const err = new Error("ENOENT: no route for " + key);
       err.code = "ENOENT";
       throw err;
@@ -650,62 +714,63 @@ describe("createPidResolver() — herdr bridge (mocked, #1139)", () => {
     }
   }
 
-  it("one client: stablePid is its terminal and the client walk joins pidChain", () => {
-    const { result } = run([
-      "  1 0 /sbin/launchd",
-      "200 1 /opt/homebrew/bin/herdr",
-      "150 200 -zsh",
-      "100 150 claude",
-      "900 1 /Applications/Ghostty.app/Contents/MacOS/ghostty",
-      "910 900 -zsh",
-      "920 910 /opt/homebrew/bin/herdr",
-    ].join("\n"));
+  it("one client: stablePid is its terminal and the client walk joins pidChain in one ps -A call", () => {
+    const { result, calls } = run(
+      [
+        "  1 0 /sbin/launchd",
+        "900 1 /Applications/Ghostty.app/Contents/MacOS/ghostty",
+        "910 900 -zsh",
+        "920 910 /opt/homebrew/bin/herdr",
+      ].join("\n")
+    );
     assert.strictEqual(result.stablePid, 900);
     assert.deepStrictEqual(result.pidChain, [100, 150, 200, 920, 910, 900]);
+    assert.deepStrictEqual(
+      calls,
+      ["ps -A -o pid=,ppid=,comm="],
+      "herdr reuses the single POSIX snapshot"
+    );
   });
 
   it("several clients in one terminal app: raise the app without picking a client", () => {
-    const { result } = run([
-      "200 1 herdr",
-      "900 1 /Applications/Ghostty.app/Contents/MacOS/ghostty",
-      "910 900 -zsh",
-      "920 910 herdr",
-      "930 900 -zsh",
-      "940 930 herdr",
-    ].join("\n"));
+    const { result } = run(
+      [
+        "900 1 /Applications/Ghostty.app/Contents/MacOS/ghostty",
+        "910 900 -zsh",
+        "920 910 herdr",
+        "930 900 -zsh",
+        "940 930 herdr",
+      ].join("\n")
+    );
     assert.strictEqual(result.stablePid, 900);
     assert.deepStrictEqual(result.pidChain, [100, 150, 200, 900]);
   });
 
   it("clients in different terminals: refuse to guess", () => {
-    const { result } = run([
-      "200 1 herdr",
-      "900 1 ghostty",
-      "920 900 herdr",
-      "800 1 /Applications/iTerm.app/Contents/MacOS/iTerm2",
-      "820 800 herdr",
-    ].join("\n"));
+    const { result } = run(
+      [
+        "900 1 ghostty",
+        "920 900 herdr",
+        "800 1 /Applications/iTerm.app/Contents/MacOS/iTerm2",
+        "820 800 herdr",
+      ].join("\n")
+    );
     assert.strictEqual(result.stablePid, 200, "falls back to lastGoodPid (herdr server)");
     assert.deepStrictEqual(result.pidChain, [100, 150, 200]);
   });
 
   it("ignores other detached herdr servers and clients that reach no terminal", () => {
-    const { result } = run([
-      "200 1 herdr",
-      "300 1 herdr",
-      "900 1 ghostty",
-      "920 900 herdr",
-      "700 1 sshd",
-      "720 700 herdr",
-    ].join("\n"));
+    const { result } = run(
+      ["300 1 herdr", "900 1 ghostty", "920 900 herdr", "700 1 sshd", "720 700 herdr"].join("\n")
+    );
     assert.strictEqual(result.stablePid, 900);
     assert.deepStrictEqual(result.pidChain, [100, 150, 200, 920, 900]);
   });
 
-  it("does not read the process table without HERDR_ENV", () => {
+  it("does not bridge to herdr clients without HERDR_ENV and still executes only one ps -A call", () => {
     const { result, calls } = run("900 1 ghostty\n920 900 herdr\n", {});
     assert.strictEqual(result.stablePid, 200);
-    assert.ok(!calls.includes("ps -A -o pid=,ppid=,comm="), "no process-table read outside herdr");
+    assert.deepStrictEqual(calls, ["ps -A -o pid=,ppid=,comm="]);
   });
 });
 
@@ -755,25 +820,33 @@ describe("buildElectronLaunchConfig()", () => {
 // createPidResolver() — Windows PowerShell / native ancestry path (win32 only)
 // ═════════════════════════════════════════════════════════════════════════════
 
-describe("createPidResolver() — Windows PowerShell path", { skip: process.platform !== "win32" }, () => {
+describe("createPidResolver() — Windows PowerShell path", {
+  skip: process.platform !== "win32",
+}, () => {
   const childProcess = require("child_process");
 
   function withMockedExec(mockFn, cb) {
     const orig = childProcess.execFileSync;
     childProcess.execFileSync = mockFn;
-    try { cb(); } finally { childProcess.execFileSync = orig; }
+    try {
+      cb();
+    } finally {
+      childProcess.execFileSync = orig;
+    }
   }
 
   // Builds the JSON the snapshot helper expects: one ConvertTo-Json array of
   // process records. Each record: { pid, name, ppid, cmd? }
   function snapshotJson(procs) {
-    return JSON.stringify(procs.map((p) => ({
-      ProcessId: p.pid,
-      Name: p.name,
-      ParentProcessId: p.ppid,
-      CommandLine: typeof p.cmd === "string" ? p.cmd : null,
-      StartIdentity: typeof p.startIdentity === "string" ? p.startIdentity : null,
-    })));
+    return JSON.stringify(
+      procs.map((p) => ({
+        ProcessId: p.pid,
+        Name: p.name,
+        ParentProcessId: p.ppid,
+        CommandLine: typeof p.cmd === "string" ? p.cmd : null,
+        StartIdentity: typeof p.startIdentity === "string" ? p.startIdentity : null,
+      }))
+    );
   }
 
   function snapshotEnvelopeJson(procs, foreground) {
@@ -786,275 +859,393 @@ describe("createPidResolver() — Windows PowerShell path", { skip: process.plat
   it("keeps snapshot overrides bounded and invalid values on the default deadline", () => {
     const seen = [];
     const cfg = getPlatformConfig();
-    withMockedExec((_file, _args, options) => {
-      seen.push(options.timeout);
-      return snapshotJson([{ pid: 1000, name: "cmd.exe", ppid: 0 }]);
-    }, () => {
-      for (const value of [undefined, 0, -1, Infinity, "5000", 3000.5, 5000, 60000]) {
-        createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 1000,
-          windowsSnapshotTimeoutMs: value })();
+    withMockedExec(
+      (_file, _args, options) => {
+        seen.push(options.timeout);
+        return snapshotJson([{ pid: 1000, name: "cmd.exe", ppid: 0 }]);
+      },
+      () => {
+        for (const value of [undefined, 0, -1, Infinity, "5000", 3000.5, 5000, 60000]) {
+          createPidResolver({
+            ...LIVE_GATE,
+            platformConfig: cfg,
+            startPid: 1000,
+            windowsSnapshotTimeoutMs: value,
+          })();
+        }
       }
-    });
+    );
     assert.deepStrictEqual(seen, [3000, 3000, 3000, 3000, 3000, 3000, 5000, 5000]);
   });
 
   it("uses bounded native Win32/NT ancestry walk without WMI while preserving full CLI and foreground metadata", () => {
     let seen;
-    withMockedExec((file, args, options) => {
-      seen = { file, args, options };
-      return snapshotEnvelopeJson([
-        { pid: 300, name: "powershell.exe", ppid: 301, startIdentity: "wrapper-start" },
-        { pid: 301, name: "codex.exe", ppid: 302, cmd: "codex --model test", startIdentity: "agent-start" },
-        { pid: 302, name: "windowsterminal.exe", ppid: 303, startIdentity: "terminal-start" },
-        { pid: 303, name: "explorer.exe", ppid: 0 },
-      ], { hwnd: "123456", pid: 302, className: "CASCADIA_HOSTING_WINDOW_CLASS", processName: "WindowsTerminal.exe" });
-    }, () => {
-      const result = createPidResolver({ ...LIVE_GATE, platformConfig: getPlatformConfig(), startPid: 300,
-        agentNames: { win: new Set(["codex.exe"]) } })();
-      assert.strictEqual(seen.file, "powershell.exe");
-      assert.deepStrictEqual(seen.args.slice(0, 5), ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-Command"]);
-      const script = seen.args[5];
-      assert.strictEqual(script.includes("Get-CimInstance"), false, "must not query WMI Get-CimInstance");
-      assert.strictEqual(script.includes("Win32_Process"), false, "must not enumerate Win32_Process");
-      assert.match(script, /NtQueryInformationProcess/);
-      assert.match(script, /QueryFullProcessImageName/);
-      assert.match(script, /GetProcessTimes/);
-      assert.match(script, /\[ClawdWin32\]::Walk\(300, 8\)/);
-      assert.match(script, /Add-Type -TypeDefinition \$typeDef/);
-      assert.match(script, /GetForegroundWindow\(\)/);
-      assert.match(script, /GetWindowThreadProcessId/);
-      assert.strictEqual(result.stablePid, 302, "CLI/noarg retains the terminal anchor");
-      assert.strictEqual(result.agentPid, 301);
-      assert.strictEqual(result.agentCommandLine, "codex --model test");
-      assert.strictEqual(result.foregroundWtHwnd, "123456");
-      assert.deepStrictEqual(result.pidChain, [300, 301, 302, 303]);
-      assert.strictEqual(result.agentProcessStartIdentity, "win32:agent-start");
-      assert.strictEqual(result.sourceProcessStartIdentity, "win32:terminal-start");
-      assert.strictEqual(Object.getOwnPropertyDescriptor(result, "agentProcessStartIdentity").enumerable, false);
-      assert.strictEqual(Object.getOwnPropertyDescriptor(result, "sourceProcessStartIdentity").enumerable, false);
-      assert.strictEqual(seen.options.timeout, 3000, "generic default is unchanged");
-      assert.strictEqual(seen.options.windowsHide, true);
-      assert.strictEqual(seen.options.maxBuffer, 8 * 1024 * 1024);
-    });
+    withMockedExec(
+      (file, args, options) => {
+        seen = { file, args, options };
+        return snapshotEnvelopeJson(
+          [
+            { pid: 300, name: "powershell.exe", ppid: 301, startIdentity: "wrapper-start" },
+            {
+              pid: 301,
+              name: "codex.exe",
+              ppid: 302,
+              cmd: "codex --model test",
+              startIdentity: "agent-start",
+            },
+            { pid: 302, name: "windowsterminal.exe", ppid: 303, startIdentity: "terminal-start" },
+            { pid: 303, name: "explorer.exe", ppid: 0 },
+          ],
+          {
+            hwnd: "123456",
+            pid: 302,
+            className: "CASCADIA_HOSTING_WINDOW_CLASS",
+            processName: "WindowsTerminal.exe",
+          }
+        );
+      },
+      () => {
+        const result = createPidResolver({
+          ...LIVE_GATE,
+          platformConfig: getPlatformConfig(),
+          startPid: 300,
+          agentNames: { win: new Set(["codex.exe"]) },
+        })();
+        assert.strictEqual(seen.file, "powershell.exe");
+        assert.deepStrictEqual(seen.args.slice(0, 5), [
+          "-NoProfile",
+          "-NonInteractive",
+          "-WindowStyle",
+          "Hidden",
+          "-Command",
+        ]);
+        const script = seen.args[5];
+        assert.strictEqual(
+          script.includes("Get-CimInstance"),
+          false,
+          "must not query WMI Get-CimInstance"
+        );
+        assert.strictEqual(
+          script.includes("Win32_Process"),
+          false,
+          "must not enumerate Win32_Process"
+        );
+        assert.match(script, /NtQueryInformationProcess/);
+        assert.match(script, /QueryFullProcessImageName/);
+        assert.match(script, /GetProcessTimes/);
+        assert.match(script, /\[ClawdWin32\]::Walk\(300, 8\)/);
+        assert.match(script, /Add-Type -TypeDefinition \$typeDef/);
+        assert.match(script, /GetForegroundWindow\(\)/);
+        assert.match(script, /GetWindowThreadProcessId/);
+        assert.strictEqual(result.stablePid, 302, "CLI/noarg retains the terminal anchor");
+        assert.strictEqual(result.agentPid, 301);
+        assert.strictEqual(result.agentCommandLine, "codex --model test");
+        assert.strictEqual(result.foregroundWtHwnd, "123456");
+        assert.deepStrictEqual(result.pidChain, [300, 301, 302, 303]);
+        assert.strictEqual(result.agentProcessStartIdentity, "win32:agent-start");
+        assert.strictEqual(result.sourceProcessStartIdentity, "win32:terminal-start");
+        assert.strictEqual(
+          Object.getOwnPropertyDescriptor(result, "agentProcessStartIdentity").enumerable,
+          false
+        );
+        assert.strictEqual(
+          Object.getOwnPropertyDescriptor(result, "sourceProcessStartIdentity").enumerable,
+          false
+        );
+        assert.strictEqual(seen.options.timeout, 3000, "generic default is unchanged");
+        assert.strictEqual(seen.options.windowsHide, true);
+        assert.strictEqual(seen.options.maxBuffer, 8 * 1024 * 1024);
+      }
+    );
   });
 
   it("populates pidChain by walking the snapshot Map", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 1000 });
-    withMockedExec(() => snapshotJson([
-      { pid: 1000, name: "cmd.exe", ppid: 1001 },
-      { pid: 1001, name: "explorer.exe", ppid: 0 },
-    ]), () => {
-      const { pidChain } = resolve();
-      assert.ok(pidChain.includes(1000));
-      assert.ok(pidChain.includes(1001));
-    });
+    withMockedExec(
+      () =>
+        snapshotJson([
+          { pid: 1000, name: "cmd.exe", ppid: 1001 },
+          { pid: 1001, name: "explorer.exe", ppid: 0 },
+        ]),
+      () => {
+        const { pidChain } = resolve();
+        assert.ok(pidChain.includes(1000));
+        assert.ok(pidChain.includes(1001));
+      }
+    );
   });
 
   it("breaks the walk immediately when the snapshot is empty", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 9999 });
-    withMockedExec(() => "", () => {
-      const { pidChain } = resolve();
-      assert.strictEqual(pidChain.length, 0);
-    });
+    withMockedExec(
+      () => "",
+      () => {
+        const { pidChain } = resolve();
+        assert.strictEqual(pidChain.length, 0);
+      }
+    );
   });
 
   it("breaks the walk cleanly when ConvertTo-Json outputs 'null'", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 9000 });
-    withMockedExec(() => "null", () => {
-      const { pidChain } = resolve();
-      assert.strictEqual(pidChain.length, 0, "'null' PS output must abort the walk");
-    });
+    withMockedExec(
+      () => "null",
+      () => {
+        const { pidChain } = resolve();
+        assert.strictEqual(pidChain.length, 0, "'null' PS output must abort the walk");
+      }
+    );
   });
 
   it("sets stablePid to the terminal PID when a terminal process is found", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 500 });
-    withMockedExec(() => snapshotJson([
-      { pid: 500, name: "windowsterminal.exe", ppid: 0 },
-    ]), () => {
-      const { stablePid } = resolve();
-      assert.strictEqual(stablePid, 500);
-    });
+    withMockedExec(
+      () => snapshotJson([{ pid: 500, name: "windowsterminal.exe", ppid: 0 }]),
+      () => {
+        const { stablePid } = resolve();
+        assert.strictEqual(stablePid, 500);
+      }
+    );
   });
 
   it("captures the foreground Windows Terminal HWND from the same snapshot", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 500 });
-    withMockedExec(() => snapshotEnvelopeJson([
-      { pid: 500, name: "powershell.exe", ppid: 501 },
-      { pid: 501, name: "explorer.exe", ppid: 0 },
-      { pid: 700, name: "WindowsTerminal.exe", ppid: 0 },
-    ], {
-      hwnd: "123456",
-      pid: 700,
-      className: "CASCADIA_HOSTING_WINDOW_CLASS",
-    }), () => {
-      const { foregroundWtHwnd } = resolve();
-      assert.strictEqual(foregroundWtHwnd, "123456");
-    });
+    withMockedExec(
+      () =>
+        snapshotEnvelopeJson(
+          [
+            { pid: 500, name: "powershell.exe", ppid: 501 },
+            { pid: 501, name: "explorer.exe", ppid: 0 },
+            { pid: 700, name: "WindowsTerminal.exe", ppid: 0 },
+          ],
+          {
+            hwnd: "123456",
+            pid: 700,
+            className: "CASCADIA_HOSTING_WINDOW_CLASS",
+          }
+        ),
+      () => {
+        const { foregroundWtHwnd } = resolve();
+        assert.strictEqual(foregroundWtHwnd, "123456");
+      }
+    );
   });
 
   it("rejects foreground HWNDs that are not Windows Terminal host windows", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 500 });
-    withMockedExec(() => snapshotEnvelopeJson([
-      { pid: 500, name: "powershell.exe", ppid: 501 },
-      { pid: 501, name: "explorer.exe", ppid: 0 },
-      { pid: 700, name: "WindowsTerminal.exe", ppid: 0 },
-    ], {
-      hwnd: "123456",
-      pid: 700,
-      className: "PseudoConsoleWindow",
-    }), () => {
-      const { foregroundWtHwnd } = resolve();
-      assert.strictEqual(foregroundWtHwnd, null);
-    });
+    withMockedExec(
+      () =>
+        snapshotEnvelopeJson(
+          [
+            { pid: 500, name: "powershell.exe", ppid: 501 },
+            { pid: 501, name: "explorer.exe", ppid: 0 },
+            { pid: 700, name: "WindowsTerminal.exe", ppid: 0 },
+          ],
+          {
+            hwnd: "123456",
+            pid: 700,
+            className: "PseudoConsoleWindow",
+          }
+        ),
+      () => {
+        const { foregroundWtHwnd } = resolve();
+        assert.strictEqual(foregroundWtHwnd, null);
+      }
+    );
   });
 
   it("detects editor from process name", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 200 });
-    withMockedExec(() => snapshotJson([
-      { pid: 200, name: "code.exe", ppid: 0 },
-    ]), () => {
-      const { detectedEditor } = resolve();
-      assert.strictEqual(detectedEditor, "code");
-    });
+    withMockedExec(
+      () => snapshotJson([{ pid: 200, name: "code.exe", ppid: 0 }]),
+      () => {
+        const { detectedEditor } = resolve();
+        assert.strictEqual(detectedEditor, "code");
+      }
+    );
   });
 
   it("stops the walk at a system boundary process (explorer.exe)", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 300 });
-    withMockedExec(() => snapshotJson([
-      { pid: 300, name: "cmd.exe", ppid: 301 },
-      { pid: 301, name: "explorer.exe", ppid: 302 },
-      { pid: 302, name: "unreachable.exe", ppid: 0 },
-    ]), () => {
-      const { pidChain } = resolve();
-      assert.ok(pidChain.includes(301), "explorer.exe must be in the chain");
-      assert.ok(!pidChain.includes(302), "walk must stop after the system boundary");
-    });
+    withMockedExec(
+      () =>
+        snapshotJson([
+          { pid: 300, name: "cmd.exe", ppid: 301 },
+          { pid: 301, name: "explorer.exe", ppid: 302 },
+          { pid: 302, name: "unreachable.exe", ppid: 0 },
+        ]),
+      () => {
+        const { pidChain } = resolve();
+        assert.ok(pidChain.includes(301), "explorer.exe must be in the chain");
+        assert.ok(!pidChain.includes(302), "walk must stop after the system boundary");
+      }
+    );
   });
 
   it("uses a single PowerShell spawn for the snapshot regardless of chain depth", () => {
     const cfg = getPlatformConfig();
     const resolve = createPidResolver({ ...LIVE_GATE, platformConfig: cfg, startPid: 100 });
     let spawnCount = 0;
-    withMockedExec(() => {
-      spawnCount++;
-      return snapshotJson([
-        { pid: 100, name: "cmd.exe", ppid: 101 },
-        { pid: 101, name: "powershell.exe", ppid: 102 },
-        { pid: 102, name: "windowsterminal.exe", ppid: 0 },
-      ]);
-    }, () => {
-      resolve();
-      assert.strictEqual(spawnCount, 1, "snapshot must be taken exactly once");
-    });
+    withMockedExec(
+      () => {
+        spawnCount++;
+        return snapshotJson([
+          { pid: 100, name: "cmd.exe", ppid: 101 },
+          { pid: 101, name: "powershell.exe", ppid: 102 },
+          { pid: 102, name: "windowsterminal.exe", ppid: 0 },
+        ]);
+      },
+      () => {
+        resolve();
+        assert.strictEqual(spawnCount, 1, "snapshot must be taken exactly once");
+      }
+    );
   });
 
   it("detects agentPid when agentNameSet matches a process name", () => {
     const cfg = getPlatformConfig();
-    const resolve = createPidResolver({ ...LIVE_GATE,
+    const resolve = createPidResolver({
+      ...LIVE_GATE,
       platformConfig: cfg,
       startPid: 400,
       agentNames: { win: new Set(["claude.exe"]), mac: new Set(["claude"]) },
     });
-    withMockedExec(() => snapshotJson([
-      { pid: 400, name: "node.exe", ppid: 401 },
-      { pid: 401, name: "claude.exe", ppid: 0, cmd: "C:\\Program Files\\claude\\claude.exe" },
-    ]), () => {
-      const { agentPid, agentCommandLine } = resolve();
-      assert.strictEqual(agentPid, 401);
-      assert.ok(agentCommandLine.includes("claude.exe"), "agentCommandLine must come from the snapshot");
-    });
+    withMockedExec(
+      () =>
+        snapshotJson([
+          { pid: 400, name: "node.exe", ppid: 401 },
+          { pid: 401, name: "claude.exe", ppid: 0, cmd: "C:\\Program Files\\claude\\claude.exe" },
+        ]),
+      () => {
+        const { agentPid, agentCommandLine } = resolve();
+        assert.strictEqual(agentPid, 401);
+        assert.ok(
+          agentCommandLine.includes("claude.exe"),
+          "agentCommandLine must come from the snapshot"
+        );
+      }
+    );
   });
 
   it("carries recovery identities privately from the same Windows snapshot", () => {
     const cfg = getPlatformConfig();
-    const resolve = createPidResolver({ ...LIVE_GATE,
+    const resolve = createPidResolver({
+      ...LIVE_GATE,
       platformConfig: cfg,
       startPid: 400,
       agentNames: { win: new Set(["claude.exe"]), mac: new Set(["claude"]) },
     });
     let spawnCount = 0;
-    withMockedExec(() => {
-      spawnCount++;
-      return snapshotJson([
-        { pid: 400, name: "node.exe", ppid: 401, startIdentity: "node" },
-        { pid: 401, name: "claude.exe", ppid: 402, startIdentity: "agent" },
-        { pid: 402, name: "windowsterminal.exe", ppid: 0, startIdentity: "source" },
-      ]);
-    }, () => {
-      const result = resolve();
-      assert.strictEqual(spawnCount, 1);
-      assert.strictEqual(result.agentProcessStartIdentity, "win32:agent");
-      assert.strictEqual(result.sourceProcessStartIdentity, "win32:source");
-      assert.strictEqual(Object.keys(result).includes("agentProcessStartIdentity"), false);
-      assert.strictEqual(Object.keys(result).includes("sourceProcessStartIdentity"), false);
-    });
+    withMockedExec(
+      () => {
+        spawnCount++;
+        return snapshotJson([
+          { pid: 400, name: "node.exe", ppid: 401, startIdentity: "node" },
+          { pid: 401, name: "claude.exe", ppid: 402, startIdentity: "agent" },
+          { pid: 402, name: "windowsterminal.exe", ppid: 0, startIdentity: "source" },
+        ]);
+      },
+      () => {
+        const result = resolve();
+        assert.strictEqual(spawnCount, 1);
+        assert.strictEqual(result.agentProcessStartIdentity, "win32:agent");
+        assert.strictEqual(result.sourceProcessStartIdentity, "win32:source");
+        assert.strictEqual(Object.keys(result).includes("agentProcessStartIdentity"), false);
+        assert.strictEqual(Object.keys(result).includes("sourceProcessStartIdentity"), false);
+      }
+    );
   });
 
   it("preserves private recovery identities through lifecycle metadata", () => {
     const cfg = getPlatformConfig();
-    const resolve = createPidResolver({ ...LIVE_GATE,
+    const resolve = createPidResolver({
+      ...LIVE_GATE,
       platformConfig: cfg,
       startPid: 400,
       agentNames: { win: new Set(["claude.exe"]), mac: new Set(["claude"]) },
     });
-    withMockedExec(() => snapshotJson([
-      { pid: 400, name: "node.exe", ppid: 401, startIdentity: "node" },
-      { pid: 401, name: "claude.exe", ppid: 402, startIdentity: "agent" },
-      { pid: 402, name: "windowsterminal.exe", ppid: 0, startIdentity: "source" },
-    ]), () => {
-      const result = resolve({
-        namespace: "claude-code",
-        sessionId: "recovery-identity-session",
-        cacheCwd: "C:/work/project",
-        lifecycle: "start",
-        cacheable: false,
-      });
-      assert.strictEqual(result.agentProcessStartIdentity, "win32:agent");
-      assert.strictEqual(result.sourceProcessStartIdentity, "win32:source");
-      assert.strictEqual(Object.keys(result).includes("agentProcessStartIdentity"), false);
-      assert.strictEqual(Object.keys(result).includes("sourceProcessStartIdentity"), false);
-    });
+    withMockedExec(
+      () =>
+        snapshotJson([
+          { pid: 400, name: "node.exe", ppid: 401, startIdentity: "node" },
+          { pid: 401, name: "claude.exe", ppid: 402, startIdentity: "agent" },
+          { pid: 402, name: "windowsterminal.exe", ppid: 0, startIdentity: "source" },
+        ]),
+      () => {
+        const result = resolve({
+          namespace: "claude-code",
+          sessionId: "recovery-identity-session",
+          cacheCwd: "C:/work/project",
+          lifecycle: "start",
+          cacheable: false,
+        });
+        assert.strictEqual(result.agentProcessStartIdentity, "win32:agent");
+        assert.strictEqual(result.sourceProcessStartIdentity, "win32:source");
+        assert.strictEqual(Object.keys(result).includes("agentProcessStartIdentity"), false);
+        assert.strictEqual(Object.keys(result).includes("sourceProcessStartIdentity"), false);
+      }
+    );
   });
 
   it("detects agentPid via agentCmdlineCheck on node.exe using snapshot CommandLine", () => {
     const cfg = getPlatformConfig();
-    const resolve = createPidResolver({ ...LIVE_GATE,
+    const resolve = createPidResolver({
+      ...LIVE_GATE,
       platformConfig: cfg,
       startPid: 600,
       agentCmdlineCheck: (cmdline) => cmdline.includes("claude-code"),
     });
-    withMockedExec(() => snapshotJson([
-      { pid: 600, name: "node.exe", ppid: 0, cmd: "node C:\\Users\\x\\AppData\\Local\\claude-code\\index.js" },
-    ]), () => {
-      const { agentPid, agentCommandLine } = resolve();
-      assert.strictEqual(agentPid, 600);
-      assert.ok(agentCommandLine.includes("claude-code"));
-    });
+    withMockedExec(
+      () =>
+        snapshotJson([
+          {
+            pid: 600,
+            name: "node.exe",
+            ppid: 0,
+            cmd: "node C:\\Users\\x\\AppData\\Local\\claude-code\\index.js",
+          },
+        ]),
+      () => {
+        const { agentPid, agentCommandLine } = resolve();
+        assert.strictEqual(agentPid, 600);
+        assert.ok(agentCommandLine.includes("claude-code"));
+      }
+    );
   });
 
   it("supports an explicitly scoped non-Node command-line probe", () => {
     const cfg = getPlatformConfig();
-    const resolve = createPidResolver({ ...LIVE_GATE,
+    const resolve = createPidResolver({
+      ...LIVE_GATE,
       platformConfig: cfg,
       startPid: 610,
       agentCmdlineCheck: (cmdline) => cmdline.includes("/cli/bin/codebuddy --serve --session-id"),
       agentCmdlineNames: new Set(["electron.exe"]),
     });
-    withMockedExec(() => snapshotJson([
-      { pid: 610, name: "electron.exe", ppid: 0, cmd: "C:/WorkBuddy/Electron C:/WorkBuddy/cli/bin/codebuddy --serve --session-id s-1" },
-    ]), () => {
-      const { agentPid, agentCommandLine } = resolve();
-      assert.strictEqual(agentPid, 610);
-      assert.ok(agentCommandLine.includes("--session-id"));
-    });
+    withMockedExec(
+      () =>
+        snapshotJson([
+          {
+            pid: 610,
+            name: "electron.exe",
+            ppid: 0,
+            cmd: "C:/WorkBuddy/Electron C:/WorkBuddy/cli/bin/codebuddy --serve --session-id s-1",
+          },
+        ]),
+      () => {
+        const { agentPid, agentCommandLine } = resolve();
+        assert.strictEqual(agentPid, 610);
+        assert.ok(agentCommandLine.includes("--session-id"));
+      }
+    );
   });
 });
 
@@ -1196,25 +1387,29 @@ describe("createPidResolver() — snapshot provenance (#627, mocked win32)", () 
   const { loadSharedProcessWithMock } = require("./helpers/load-shared-process-with-mock");
 
   function snapshotJson(procs) {
-    return JSON.stringify(procs.map((p) => ({
-      ProcessId: p.pid,
-      Name: p.name,
-      ParentProcessId: p.ppid,
-      CommandLine: typeof p.cmd === "string" ? p.cmd : null,
-    })));
+    return JSON.stringify(
+      procs.map((p) => ({
+        ProcessId: p.pid,
+        Name: p.name,
+        ParentProcessId: p.ppid,
+        CommandLine: typeof p.cmd === "string" ? p.cmd : null,
+      }))
+    );
   }
 
   it("snapshotOk true + terminalPid set when the walk reaches a terminal", () => {
     const { mod, cleanup } = loadSharedProcessWithMock({
-      execFileSyncMock: () => snapshotJson([
-        { pid: 500, name: "node.exe", ppid: 600, cmd: "node C:/x/claude-code/cli.js" },
-        { pid: 600, name: "windowsterminal.exe", ppid: 0 },
-      ]),
+      execFileSyncMock: () =>
+        snapshotJson([
+          { pid: 500, name: "node.exe", ppid: 600, cmd: "node C:/x/claude-code/cli.js" },
+          { pid: 600, name: "windowsterminal.exe", ppid: 0 },
+        ]),
       platform: "win32",
     });
     try {
       const cfg = mod.getPlatformConfig();
-      const r = mod.createPidResolver({ ...LIVE_GATE,
+      const r = mod.createPidResolver({
+        ...LIVE_GATE,
         platformConfig: cfg,
         startPid: 500,
         agentNames: { win: new Set(["claude.exe"]), mac: new Set(["claude"]) },

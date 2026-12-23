@@ -999,6 +999,30 @@ describe("server-route-permission POST", () => {
     assert.strictEqual(res.recorder.length, 0);
   });
 
+  for (const [label, payload] of [
+    ["null", "null"],
+    ["array", "[]"],
+    ["string", '"hello"'],
+    ["number", "42"],
+    ["boolean", "true"],
+  ]) {
+    it(`returns 400 for non-object JSON payload (${label}) without unhandled rejection`, async () => {
+      const unhandled = [];
+      const onUnhandled = (err) => unhandled.push(err);
+      process.on("unhandledRejection", onUnhandled);
+      try {
+        const res = await callPermissionPost(payload);
+        assert.strictEqual(res.statusCode, 400);
+        assert.strictEqual(res.body, "bad json");
+        assert.strictEqual(res.recorder.length, 0);
+        await new Promise((resolve) => setImmediate(resolve));
+        assert.deepStrictEqual(unhandled, []);
+      } finally {
+        process.off("unhandledRejection", onUnhandled);
+      }
+    });
+  }
+
   it("never forges a deny for oversized permission bodies (connection closed, native fallback)", async () => {
     const res = await callPermissionPost("x".repeat(MAX_PERMISSION_BODY_BYTES + 1));
 
@@ -1426,10 +1450,7 @@ describe("server-route-permission POST", () => {
       orcaPaneKey: "8ce1fff7-tab:9813824b-leaf",
       cwd: "/home/user/repo",
     });
-    assert.strictEqual(
-      Object.prototype.hasOwnProperty.call(local.ctx.calls.updateSession[0][3], "host"),
-      false
-    );
+    assert.strictEqual(Object.hasOwn(local.ctx.calls.updateSession[0][3], "host"), false);
   });
 
   it("keeps every permission focus entry carrying the same terminal identity fields", () => {

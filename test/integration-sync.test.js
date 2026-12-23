@@ -16,7 +16,7 @@ let restoreConsoleWarn = null;
 function createGuardedIntegrationCtx(target, calls) {
   return new Proxy(target, {
     get(obj, prop, receiver) {
-      if (Object.prototype.hasOwnProperty.call(obj, prop)) {
+      if (Object.hasOwn(obj, prop)) {
         return Reflect.get(obj, prop, receiver);
       }
       if (typeof prop !== "string" || !/^(sync|repair)[A-Z]\w*Impl$/.test(prop)) {
@@ -46,54 +46,57 @@ function makeRuntime(overrides = {}) {
   const calls = [];
   const repairOptions = [];
   const { ctx: ctxOverrides = {}, ...runtimeOverrides } = overrides;
-  const ctx = createGuardedIntegrationCtx({
-    autoStartWithClaude: true,
-    syncClawdHooksImpl: (options) => {
-      calls.push({ name: "claude", options });
-      return { status: "ok", source: "claude" };
+  const ctx = createGuardedIntegrationCtx(
+    {
+      autoStartWithClaude: true,
+      syncClawdHooksImpl: (options) => {
+        calls.push({ name: "claude", options });
+        return { status: "ok", source: "claude" };
+      },
+      syncGeminiHooksImpl: () => calls.push({ name: "gemini" }),
+      syncAntigravityHooksImpl: () => calls.push({ name: "antigravity" }),
+      syncCursorHooksImpl: () => calls.push({ name: "cursor" }),
+      syncCopilotHooksImpl: () => calls.push({ name: "copilot" }),
+      syncCodeBuddyHooksImpl: (options) => calls.push({ name: "codebuddy", options }),
+      syncWorkBuddyHooksImpl: () => calls.push({ name: "workbuddy" }),
+      syncGrokBuildHooksImpl: () => calls.push({ name: "grok-build" }),
+      syncKiroHooksImpl: () => calls.push({ name: "kiro" }),
+      syncKiroCrewHooksImpl: () => calls.push({ name: "kirocrew" }),
+      syncKiroDesktopHooksImpl: () => calls.push({ name: "kiro-desktop" }),
+      syncKimiHooksImpl: () => calls.push({ name: "kimi" }),
+      syncQwenHooksImpl: () => calls.push({ name: "qwen" }),
+      syncZcodeHooksImpl: () => calls.push({ name: "zcode" }),
+      syncCodewhaleHooksImpl: () => calls.push({ name: "codewhale" }),
+      syncCodexHooksImpl: () => calls.push({ name: "codex" }),
+      syncDeepSeekHarnessPluginImpl: (options) => {
+        calls.push({ name: "deepseek-harness", options });
+        return { status: "ok" };
+      },
+      repairCodexHooksImpl: (options) => {
+        calls.push({ name: "codex-repair" });
+        repairOptions.push(options);
+        return { status: "ok", message: "done" };
+      },
+      syncOpencodePluginImpl: () => calls.push({ name: "opencode" }),
+      syncMimocodePluginImpl: () => calls.push({ name: "mimocode" }),
+      syncPiExtensionImpl: () => calls.push({ name: "pi" }),
+      syncOmpExtensionImpl: () => calls.push({ name: "omp" }),
+      syncOpenClawPluginImpl: () => calls.push({ name: "openclaw" }),
+      repairOpenClawPluginImpl: () => {
+        calls.push({ name: "openclaw-repair" });
+        return { status: "ok", message: "done" };
+      },
+      syncHermesPluginImpl: () => calls.push({ name: "hermes" }),
+      syncQoderHooksImpl: () => calls.push({ name: "qoder" }),
+      syncReasonixHooksImpl: () => calls.push({ name: "reasonix" }),
+      syncQoderWorkHooksImpl: () => calls.push({ name: "qoderwork" }),
+      syncTraeCodeHooksImpl: () => calls.push({ name: "traecode" }),
+      syncQwenWorkHooksImpl: () => calls.push({ name: "qwenwork" }),
+      syncMinimaxHooksImpl: () => calls.push({ name: "minimax" }),
+      ...ctxOverrides,
     },
-    syncGeminiHooksImpl: () => calls.push({ name: "gemini" }),
-    syncAntigravityHooksImpl: () => calls.push({ name: "antigravity" }),
-    syncCursorHooksImpl: () => calls.push({ name: "cursor" }),
-    syncCopilotHooksImpl: () => calls.push({ name: "copilot" }),
-    syncCodeBuddyHooksImpl: (options) => calls.push({ name: "codebuddy", options }),
-    syncWorkBuddyHooksImpl: () => calls.push({ name: "workbuddy" }),
-    syncGrokBuildHooksImpl: () => calls.push({ name: "grok-build" }),
-    syncKiroHooksImpl: () => calls.push({ name: "kiro" }),
-    syncKiroCrewHooksImpl: () => calls.push({ name: "kirocrew" }),
-    syncKiroDesktopHooksImpl: () => calls.push({ name: "kiro-desktop" }),
-    syncKimiHooksImpl: () => calls.push({ name: "kimi" }),
-    syncQwenHooksImpl: () => calls.push({ name: "qwen" }),
-    syncZcodeHooksImpl: () => calls.push({ name: "zcode" }),
-    syncCodewhaleHooksImpl: () => calls.push({ name: "codewhale" }),
-    syncCodexHooksImpl: () => calls.push({ name: "codex" }),
-    syncDeepSeekHarnessPluginImpl: (options) => {
-      calls.push({ name: "deepseek-harness", options });
-      return { status: "ok" };
-    },
-    repairCodexHooksImpl: (options) => {
-      calls.push({ name: "codex-repair" });
-      repairOptions.push(options);
-      return { status: "ok", message: "done" };
-    },
-    syncOpencodePluginImpl: () => calls.push({ name: "opencode" }),
-    syncMimocodePluginImpl: () => calls.push({ name: "mimocode" }),
-    syncPiExtensionImpl: () => calls.push({ name: "pi" }),
-    syncOmpExtensionImpl: () => calls.push({ name: "omp" }),
-    syncOpenClawPluginImpl: () => calls.push({ name: "openclaw" }),
-    repairOpenClawPluginImpl: () => {
-      calls.push({ name: "openclaw-repair" });
-      return { status: "ok", message: "done" };
-    },
-    syncHermesPluginImpl: () => calls.push({ name: "hermes" }),
-    syncQoderHooksImpl: () => calls.push({ name: "qoder" }),
-    syncReasonixHooksImpl: () => calls.push({ name: "reasonix" }),
-    syncQoderWorkHooksImpl: () => calls.push({ name: "qoderwork" }),
-    syncTraeCodeHooksImpl: () => calls.push({ name: "traecode" }),
-    syncQwenWorkHooksImpl: () => calls.push({ name: "qwenwork" }),
-    syncMinimaxHooksImpl: () => calls.push({ name: "minimax" }),
-    ...ctxOverrides,
-  }, calls);
+    calls
+  );
   const runtime = createIntegrationSyncRuntime({
     getHookServerPort: () => 24444,
     shouldManageClaudeHooks: () => true,
@@ -133,9 +136,10 @@ describe("integration sync runtime", () => {
     const missing = missingFakeImpls.splice(0);
     const warnings = integrationFailureWarnings;
     integrationFailureWarnings = [];
-    const unexpectedWarnings = warnings.filter((message) => (
-      !allowedIntegrationFailureWarningPatterns.some((pattern) => pattern.test(message))
-    ));
+    const unexpectedWarnings = warnings.filter(
+      (message) =>
+        !allowedIntegrationFailureWarningPatterns.some((pattern) => pattern.test(message))
+    );
     allowedIntegrationFailureWarningPatterns = [];
     assert.deepStrictEqual(
       { missingFakeImpls: missing, unexpectedIntegrationFailureWarnings: unexpectedWarnings },
@@ -188,7 +192,10 @@ describe("integration sync runtime", () => {
     runtime.syncClawdHooks({ source: "doctor", automatic: false });
 
     assert.deepStrictEqual(calls, [
-      { name: "claude", options: { autoStart: true, port: 24444, source: "doctor", automatic: false } },
+      {
+        name: "claude",
+        options: { autoStart: true, port: 24444, source: "doctor", automatic: false },
+      },
     ]);
   });
 
@@ -199,17 +206,22 @@ describe("integration sync runtime", () => {
     const { runtime } = makeRuntime({
       ctx: { syncClawdHooksImpl: undefined, claudeQuotaCollectionEnabled: true },
     });
-    withPatchedExport("../hooks/install.js", "registerHooks", () => ({ added: 1, updated: 0, removed: 0 }), () => {
-      withPatchedExport(
-        "../hooks/install.js",
-        "registerClaudeStatusline",
-        () => ({ installed: false, error: { reason: "invalid-appimage-path", message: "boom" } }),
-        () => {
-          const result = runtime.syncClawdHooks({ source: "startup", automatic: false });
-          assert.strictEqual(result.status, "ok");
-        }
-      );
-    });
+    withPatchedExport(
+      "../hooks/install.js",
+      "registerHooks",
+      () => ({ added: 1, updated: 0, removed: 0 }),
+      () => {
+        withPatchedExport(
+          "../hooks/install.js",
+          "registerClaudeStatusline",
+          () => ({ installed: false, error: { reason: "invalid-appimage-path", message: "boom" } }),
+          () => {
+            const result = runtime.syncClawdHooks({ source: "startup", automatic: false });
+            assert.strictEqual(result.status, "ok");
+          }
+        );
+      }
+    );
   });
 
   it("repairIntegrationForAgent('claude-code') syncs as an explicit, non-automatic doctor repair", () => {
@@ -223,8 +235,16 @@ describe("integration sync runtime", () => {
     // ensure-started call (Doctor Fix's enabled precondition holds regardless
     // of this repair's outcome). start() is idempotent in production; the
     // fake watcher stub here just isn't, so both calls show up.
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["claude", "watcher:start", "watcher:start"]);
-    assert.deepStrictEqual(calls[0].options, { autoStart: true, port: 24444, source: "doctor", automatic: false });
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["claude", "watcher:start", "watcher:start"]
+    );
+    assert.deepStrictEqual(calls[0].options, {
+      autoStart: true,
+      port: 24444,
+      source: "doctor",
+      automatic: false,
+    });
   });
 
   it("syncIntegrationForAgent waits for an async Claude sync to settle before starting the watcher", async () => {
@@ -233,19 +253,28 @@ describe("integration sync runtime", () => {
       ctx: {
         syncClawdHooksImpl: (options) => {
           calls.push({ name: "claude", options });
-          return new Promise((resolve) => { resolveSync = resolve; });
+          return new Promise((resolve) => {
+            resolveSync = resolve;
+          });
         },
       },
     });
 
     const pending = runtime.syncIntegrationForAgent("claude-code");
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["claude"], "watcher must not start before the async sync settles");
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["claude"],
+      "watcher must not start before the async sync settles"
+    );
 
     resolveSync({ status: "ok" });
     const result = await pending;
 
     assert.deepStrictEqual(result, { status: "ok" });
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["claude", "watcher:start"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["claude", "watcher:start"]
+    );
   });
 
   it("does not start the Claude watcher when a synchronous sync result is an error (Settings Enable failure)", () => {
@@ -258,7 +287,10 @@ describe("integration sync runtime", () => {
       },
     });
 
-    const result = runtime.syncIntegrationForAgent("claude-code", { source: "settings-agent-enable", automatic: false });
+    const result = runtime.syncIntegrationForAgent("claude-code", {
+      source: "settings-agent-enable",
+      automatic: false,
+    });
 
     assert.deepStrictEqual(result, { status: "error", message: "write failed" });
     assert.deepStrictEqual(
@@ -278,7 +310,10 @@ describe("integration sync runtime", () => {
       },
     });
 
-    const result = await runtime.syncIntegrationForAgent("claude-code", { source: "settings-agent-install", automatic: false });
+    const result = await runtime.syncIntegrationForAgent("claude-code", {
+      source: "settings-agent-install",
+      automatic: false,
+    });
 
     assert.deepStrictEqual(result, { status: "error", message: "source script missing" });
     assert.deepStrictEqual(
@@ -296,36 +331,39 @@ describe("integration sync runtime", () => {
 
     runtime.syncEnabledStartupIntegrations();
 
-    assert.deepStrictEqual(calls.map((entry) => entry.name), [
-      "claude",
-      "watcher:start",
-      "gemini",
-      "antigravity",
-      "copilot",
-      "codebuddy",
-      "workbuddy",
-      "grok-build",
-      "kiro",
-      "kirocrew",
-      "kiro-desktop",
-      "kimi",
-      "qwen",
-      "zcode",
-      "codewhale",
-      "codex",
-      "deepseek-harness",
-      "mimocode",
-      "pi",
-      "omp",
-      "openclaw",
-      "hermes",
-      "qoder",
-      "reasonix",
-      "qoderwork",
-      "traecode",
-      "qwenwork",
-      "minimax",
-    ]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      [
+        "claude",
+        "watcher:start",
+        "gemini",
+        "antigravity",
+        "copilot",
+        "codebuddy",
+        "workbuddy",
+        "grok-build",
+        "kiro",
+        "kirocrew",
+        "kiro-desktop",
+        "kimi",
+        "qwen",
+        "zcode",
+        "codewhale",
+        "codex",
+        "deepseek-harness",
+        "mimocode",
+        "pi",
+        "omp",
+        "openclaw",
+        "hermes",
+        "qoder",
+        "reasonix",
+        "qoderwork",
+        "traecode",
+        "qwenwork",
+        "minimax",
+      ]
+    );
   });
 
   it("preheats DSH desktop discovery at startup on Windows without waiting or checking DSH enablement", async () => {
@@ -337,7 +375,9 @@ describe("integration sync runtime", () => {
       shouldSyncAgentIntegration: () => false,
       preheatDshDesktopDiscovery: () => {
         preheatCalls.push("preheat");
-        return new Promise((resolve) => { release = resolve; });
+        return new Promise((resolve) => {
+          release = resolve;
+        });
       },
     });
 
@@ -353,7 +393,9 @@ describe("integration sync runtime", () => {
       platform: "darwin",
       isAgentEnabled: () => false,
       shouldSyncAgentIntegration: () => false,
-      preheatDshDesktopDiscovery: () => { preheatCalls.push("preheat"); },
+      preheatDshDesktopDiscovery: () => {
+        preheatCalls.push("preheat");
+      },
     });
 
     runtime.syncEnabledStartupIntegrations();
@@ -370,34 +412,37 @@ describe("integration sync runtime", () => {
 
     runtime.syncEnabledStartupIntegrations();
 
-    assert.deepStrictEqual(calls.map((entry) => entry.name), [
-      "gemini",
-      "antigravity",
-      "cursor",
-      "codebuddy",
-      "workbuddy",
-      "grok-build",
-      "kiro",
-      "kirocrew",
-      "kiro-desktop",
-      "kimi",
-      "qwen",
-      "zcode",
-      "codewhale",
-      "codex",
-      "deepseek-harness",
-      "opencode",
-      "mimocode",
-      "omp",
-      "openclaw",
-      "hermes",
-      "qoder",
-      "reasonix",
-      "qoderwork",
-      "traecode",
-      "qwenwork",
-      "minimax",
-    ]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      [
+        "gemini",
+        "antigravity",
+        "cursor",
+        "codebuddy",
+        "workbuddy",
+        "grok-build",
+        "kiro",
+        "kirocrew",
+        "kiro-desktop",
+        "kimi",
+        "qwen",
+        "zcode",
+        "codewhale",
+        "codex",
+        "deepseek-harness",
+        "opencode",
+        "mimocode",
+        "omp",
+        "openclaw",
+        "hermes",
+        "qoder",
+        "reasonix",
+        "qoderwork",
+        "traecode",
+        "qwenwork",
+        "minimax",
+      ]
+    );
   });
 
   it("syncIntegrationForAgent respects Claude management gate", () => {
@@ -415,7 +460,10 @@ describe("integration sync runtime", () => {
     const result = runtime.syncIntegrationForAgent("claude-code");
 
     assert.deepStrictEqual(result, { status: "ok", source: "claude" });
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["claude", "watcher:start"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["claude", "watcher:start"]
+    );
   });
 
   it("syncIntegrationForAgent('copilot-cli') invokes the Copilot syncer", () => {
@@ -424,7 +472,10 @@ describe("integration sync runtime", () => {
     const result = runtime.syncIntegrationForAgent("copilot-cli");
 
     assert.ok(result === true || (result && typeof result === "object"));
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["copilot"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["copilot"]
+    );
   });
 
   it("keeps KiroCrew hooks disabled during startup but reopens them for explicit sync and repair", () => {
@@ -457,26 +508,38 @@ describe("integration sync runtime", () => {
 
   it("gives DSH startup, Settings Install, and Doctor Repair distinct mutation intent", async () => {
     const { runtime, calls } = makeRuntime();
-    await runtime.syncIntegrationForAgent("deepseek-harness", { source: "startup", automatic: true });
-    await runtime.syncIntegrationForAgent("deepseek-harness", { source: "settings-agent-install", automatic: false });
+    await runtime.syncIntegrationForAgent("deepseek-harness", {
+      source: "startup",
+      automatic: true,
+    });
+    await runtime.syncIntegrationForAgent("deepseek-harness", {
+      source: "settings-agent-install",
+      automatic: false,
+    });
     await runtime.repairIntegrationForAgent("deepseek-harness", { source: "doctor-fix" });
-    assert.deepStrictEqual(calls.map((entry) => ({
-      name: entry.name,
-      operation: entry.options.operation,
-      automatic: entry.options.automatic,
-      silent: entry.options.silent,
-    })), [
-      { name: "deepseek-harness", operation: "startup-sync", automatic: true, silent: true },
-      { name: "deepseek-harness", operation: "install", automatic: false, silent: true },
-      { name: "deepseek-harness", operation: "explicit-repair", automatic: false, silent: true },
-    ]);
+    assert.deepStrictEqual(
+      calls.map((entry) => ({
+        name: entry.name,
+        operation: entry.options.operation,
+        automatic: entry.options.automatic,
+        silent: entry.options.silent,
+      })),
+      [
+        { name: "deepseek-harness", operation: "startup-sync", automatic: true, silent: true },
+        { name: "deepseek-harness", operation: "install", automatic: false, silent: true },
+        { name: "deepseek-harness", operation: "explicit-repair", automatic: false, silent: true },
+      ]
+    );
   });
 
   it("awaits DSH repair and preserves its structured failure", async () => {
     let settle;
     const { runtime } = makeRuntime({
       ctx: {
-        syncDeepSeekHarnessPluginImpl: () => new Promise((resolve) => { settle = resolve; }),
+        syncDeepSeekHarnessPluginImpl: () =>
+          new Promise((resolve) => {
+            settle = resolve;
+          }),
       },
     });
     const pending = runtime.repairIntegrationForAgent("deepseek-harness");
@@ -496,18 +559,29 @@ describe("integration sync runtime", () => {
       permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
     });
 
-    assert.deepStrictEqual(calls, [{
-      name: "codebuddy",
-      options: { permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" }, port:24444 },
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        name: "codebuddy",
+        options: {
+          permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
+          port: 24444,
+        },
+      },
+    ]);
   });
 
   it("forwards options to the opencode/mimocode sync impls and forces silent (#1026)", () => {
     const seen = [];
     const { runtime } = makeRuntime({
       ctx: {
-        syncOpencodePluginImpl: (options) => { seen.push({ name: "opencode", options }); return { status: "ok" }; },
-        syncMimocodePluginImpl: (options) => { seen.push({ name: "mimocode", options }); return { status: "ok" }; },
+        syncOpencodePluginImpl: (options) => {
+          seen.push({ name: "opencode", options });
+          return { status: "ok" };
+        },
+        syncMimocodePluginImpl: (options) => {
+          seen.push({ name: "mimocode", options });
+          return { status: "ok" };
+        },
       },
     });
 
@@ -539,19 +613,25 @@ describe("integration sync runtime", () => {
   it("reads saved custom integration options during startup sync", () => {
     const { runtime, calls } = makeRuntime({
       shouldSyncAgentIntegration: (agentId) => agentId === "codebuddy",
-      getAgentIntegrationOptions: (agentId) => (
+      getAgentIntegrationOptions: (agentId) =>
         agentId === "codebuddy"
-          ? { permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" } }
-          : {}
-      ),
+          ? {
+              permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
+            }
+          : {},
     });
 
     runtime.syncEnabledStartupIntegrations();
 
-    assert.deepStrictEqual(calls, [{
-      name: "codebuddy",
-      options: { permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" }, port:24444 },
-    }]);
+    assert.deepStrictEqual(calls, [
+      {
+        name: "codebuddy",
+        options: {
+          permissionTarget: { mode: "custom", url: "https://approval.example.test/permission" },
+          port: 24444,
+        },
+      },
+    ]);
   });
 
   it("uses an explicit local target when CodeBuddy sync is called without saved options", () => {
@@ -561,13 +641,22 @@ describe("integration sync runtime", () => {
     });
     const modulePath = require.resolve("../hooks/codebuddy-install.js");
 
-    withPatchedExport(modulePath, "registerCodeBuddyHooks", (options) => {
-      received = options;
-      return { added: 0, updated: 0, skipped: 9 };
-    }, () => runtime.syncCodeBuddyHooks());
+    withPatchedExport(
+      modulePath,
+      "registerCodeBuddyHooks",
+      (options) => {
+        received = options;
+        return { added: 0, updated: 0, skipped: 9 };
+      },
+      () => runtime.syncCodeBuddyHooks()
+    );
 
     assert.deepStrictEqual(received.permissionTarget, { mode: "local" });
-    assert.strictEqual(received.port,24444,"must use the live server port, not stale disk runtime");
+    assert.strictEqual(
+      received.port,
+      24444,
+      "must use the live server port, not stale disk runtime"
+    );
   });
 
   it("syncIntegrationForAgent treats count-style zero writes as a missing local integration", () => {
@@ -759,19 +848,26 @@ describe("integration sync runtime", () => {
     // registerAntigravityStatusline as a side effect. Patch it to a no-op
     // stub too, or this test would hit the real ~/.gemini/antigravity-cli
     // on any machine that has Antigravity CLI installed.
-    const runEntry = (entry, run) => (entry.agentId === "antigravity-cli"
-      ? withPatchedExport("../hooks/antigravity-install.js", "registerAntigravityStatusline", () => ({ installed: false, changed: false, skippedExisting: false }), run)
-      : run());
+    const runEntry = (entry, run) =>
+      entry.agentId === "antigravity-cli"
+        ? withPatchedExport(
+            "../hooks/antigravity-install.js",
+            "registerAntigravityStatusline",
+            () => ({ installed: false, changed: false, skippedExisting: false }),
+            run
+          )
+        : run();
 
     for (const entry of cases) {
       const missing = withPatchedExport(
         entry.modulePath,
         entry.exportName,
         () => ({ installed: false, skipped: true, updated: false, reason: entry.reason }),
-        () => runEntry(entry, () => {
-          const { runtime } = makeRuntime({ ctx: { [entry.ctxKey]: undefined } });
-          return runtime.syncIntegrationForAgent(entry.agentId);
-        })
+        () =>
+          runEntry(entry, () => {
+            const { runtime } = makeRuntime({ ctx: { [entry.ctxKey]: undefined } });
+            return runtime.syncIntegrationForAgent(entry.agentId);
+          })
       );
       assert.strictEqual(missing.status, "skipped", entry.agentId);
       assert.strictEqual(missing.reason, entry.reason, entry.agentId);
@@ -780,10 +876,11 @@ describe("integration sync runtime", () => {
         entry.modulePath,
         entry.exportName,
         () => ({ installed: true, skipped: true, updated: false }),
-        () => runEntry(entry, () => {
-          const { runtime } = makeRuntime({ ctx: { [entry.ctxKey]: undefined } });
-          return runtime.syncIntegrationForAgent(entry.agentId);
-        })
+        () =>
+          runEntry(entry, () => {
+            const { runtime } = makeRuntime({ ctx: { [entry.ctxKey]: undefined } });
+            return runtime.syncIntegrationForAgent(entry.agentId);
+          })
       );
       assert.strictEqual(alreadyCurrent.status, "ok", entry.agentId);
       assert.strictEqual(alreadyCurrent.installed, true, entry.agentId);
@@ -805,7 +902,10 @@ describe("integration sync runtime", () => {
     );
     assert.strictEqual(unmanagedPi.status, "skipped");
     assert.strictEqual(unmanagedPi.reason, "unmanaged-existing-extension");
-    assert.strictEqual(unmanagedPi.message, "Pi integration sync skipped: unmanaged-existing-extension");
+    assert.strictEqual(
+      unmanagedPi.message,
+      "Pi integration sync skipped: unmanaged-existing-extension"
+    );
   });
 
   it("syncIntegrationForAgent distinguishes opencode missing from already registered", () => {
@@ -917,7 +1017,9 @@ describe("integration sync runtime", () => {
     const result = runtime.uninstallIntegrationForAgent("copilot-cli");
 
     assert.deepStrictEqual(result, { removed: 0, changed: false });
-    assert.deepStrictEqual(uninstallCalls, [{ name: "copilot-uninstall", options: { silent: true } }]);
+    assert.deepStrictEqual(uninstallCalls, [
+      { name: "copilot-uninstall", options: { silent: true } },
+    ]);
   });
 
   it("uninstallIntegrationForAgent passes Codex cleanup markers on the real fallback path", () => {
@@ -925,14 +1027,30 @@ describe("integration sync runtime", () => {
     try {
       const hooksPath = path.join(homeDir, ".codex", "hooks.json");
       fs.mkdirSync(path.dirname(hooksPath), { recursive: true });
-      fs.writeFileSync(hooksPath, JSON.stringify({
-        hooks: {
-          SessionStart: [
-            { hooks: [{ type: "command", command: '"/node" "/app/hooks/codex-hook.js" SessionStart' }] },
-            { hooks: [{ type: "command", command: '"/node" "/other/user-hook.js" SessionStart' }] },
-          ],
-        },
-      }, null, 2), "utf8");
+      fs.writeFileSync(
+        hooksPath,
+        JSON.stringify(
+          {
+            hooks: {
+              SessionStart: [
+                {
+                  hooks: [
+                    { type: "command", command: '"/node" "/app/hooks/codex-hook.js" SessionStart' },
+                  ],
+                },
+                {
+                  hooks: [
+                    { type: "command", command: '"/node" "/other/user-hook.js" SessionStart' },
+                  ],
+                },
+              ],
+            },
+          },
+          null,
+          2
+        ),
+        "utf8"
+      );
       const { runtime } = makeRuntime({
         ctx: { cleanupHomeDir: homeDir },
       });
@@ -957,7 +1075,10 @@ describe("integration sync runtime", () => {
     const result = runtime.repairIntegrationForAgent("copilot-cli");
 
     assert.ok(result === true || (result && typeof result === "object"));
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["copilot"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["copilot"]
+    );
   });
 
   it("repairIntegrationForAgent uses Codex repair and passes options through", () => {
@@ -966,7 +1087,10 @@ describe("integration sync runtime", () => {
     const result = runtime.repairIntegrationForAgent("codex", { forceCodexHooksFeature: true });
 
     assert.deepStrictEqual(result, { status: "ok", message: "done" });
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["codex-repair"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["codex-repair"]
+    );
     assert.deepStrictEqual(repairOptions, [{ forceCodexHooksFeature: true }]);
   });
 
@@ -976,7 +1100,10 @@ describe("integration sync runtime", () => {
     const result = runtime.repairIntegrationForAgent("openclaw");
 
     assert.deepStrictEqual(result, { status: "ok", message: "done" });
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["openclaw-repair"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["openclaw-repair"]
+    );
   });
 
   it("stopIntegrationForAgent only stops the Claude watcher", () => {
@@ -984,7 +1111,10 @@ describe("integration sync runtime", () => {
 
     assert.strictEqual(runtime.stopIntegrationForAgent("codex"), false);
     assert.strictEqual(runtime.stopIntegrationForAgent("claude-code"), "stopped");
-    assert.deepStrictEqual(calls.map((entry) => entry.name), ["watcher:stop"]);
+    assert.deepStrictEqual(
+      calls.map((entry) => entry.name),
+      ["watcher:stop"]
+    );
   });
 
   it("does not log Pi extension sync when the managed files are already current", () => {

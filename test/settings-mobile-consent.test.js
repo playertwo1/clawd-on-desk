@@ -16,7 +16,7 @@ vm.runInNewContext(
 test("all language packs define permissionAutomationCancel", () => {
   for (const [locale, dictionary] of Object.entries(i18nContext.ClawdSettingsI18n.STRINGS)) {
     assert.ok(
-      Object.prototype.hasOwnProperty.call(dictionary, "permissionAutomationCancel"),
+      Object.hasOwn(dictionary, "permissionAutomationCancel"),
       `${locale} should define permissionAutomationCancel`
     );
   }

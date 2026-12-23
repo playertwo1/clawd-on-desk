@@ -60,7 +60,7 @@ function stripRemoteProcessMetadata(fields, remoteProfile, wslSourced = false) {
   if (!remoteProfile && !wslSourced) return source;
   const stripped = { ...source };
   for (const key of REMOTE_STRIPPED_PROCESS_FIELDS) {
-    if (Object.prototype.hasOwnProperty.call(source, key)) stripped[key] = null;
+    if (Object.hasOwn(source, key)) stripped[key] = null;
   }
   return stripped;
 }

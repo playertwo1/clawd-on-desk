@@ -69,13 +69,15 @@ function createThemeContext(theme, options = {}) {
   function getRendererConfig() {
     if (!theme) return null;
     const eyeTrackingStates = theme.eyeTracking.enabled ? [...theme.eyeTracking.states] : [];
-    if (!(Array.isArray(theme.states.executing) && theme.states.executing.length)
-      && eyeTrackingStates.includes("working") && !eyeTrackingStates.includes("executing")) {
+    if (
+      !(Array.isArray(theme.states.executing) && theme.states.executing.length) &&
+      eyeTrackingStates.includes("working") &&
+      !eyeTrackingStates.includes("executing")
+    ) {
       eyeTrackingStates.push("executing");
     }
-    const trustedScriptedSvgFiles = theme._builtin && theme.trustedRuntime
-      ? (theme.trustedRuntime.scriptedSvgFiles || [])
-      : [];
+    const trustedScriptedSvgFiles =
+      theme._builtin && theme.trustedRuntime ? theme.trustedRuntime.scriptedSvgFiles || [] : [];
     return {
       viewBox: theme.viewBox,
       miniModeViewBox: theme.miniMode ? theme.miniMode.viewBox : null,
@@ -89,10 +91,13 @@ function createThemeContext(theme, options = {}) {
       roamFlipAssets: !!theme.roamFlipAssets,
       rightSideMirrorFiles: getRightSideMirrorFiles(theme),
       dragSvg: theme.reactions && theme.reactions.drag ? theme.reactions.drag.file : null,
-      dragSvgs: theme.reactions && theme.reactions.drag ? {
-        left: theme.reactions.drag.fileLeft || null,
-        right: theme.reactions.drag.fileRight || null,
-      } : null,
+      dragSvgs:
+        theme.reactions && theme.reactions.drag
+          ? {
+              left: theme.reactions.drag.fileLeft || null,
+              right: theme.reactions.drag.fileRight || null,
+            }
+          : null,
       idleFollowSvg: theme.states.idle[0],
       // Free roam: true when the theme binds a dedicated roam visual. The
       // visual resolver injects exactly states.roam = [idle[0]] as a synthetic
@@ -106,17 +111,15 @@ function createThemeContext(theme, options = {}) {
       rendering: theme.rendering || { svgChannel: "auto" },
       petTintSupported: !!(theme._capabilities && theme._capabilities.petTint),
       accessorySupported: !!(theme._capabilities && theme._capabilities.accessories),
-      accessoryAttachments: (
-        theme._capabilities
-        && theme._capabilities.accessories
-        && theme.customization
-      ) ? (theme.customization.accessories || null) : null,
+      accessoryAttachments:
+        theme._capabilities && theme._capabilities.accessories && theme.customization
+          ? theme.customization.accessories || null
+          : null,
       mouthAccessorySupported: !!(theme._capabilities && theme._capabilities.mouthAccessories),
-      mouthAccessoryAttachments: (
-        theme._capabilities
-        && theme._capabilities.mouthAccessories
-        && theme.customization
-      ) ? (theme.customization.mouthAccessories || null) : null,
+      mouthAccessoryAttachments:
+        theme._capabilities && theme._capabilities.mouthAccessories && theme.customization
+          ? theme.customization.mouthAccessories || null
+          : null,
       objectScale: theme.objectScale,
       transitions: theme.transitions || {},
     };
@@ -134,7 +137,7 @@ function createThemeContext(theme, options = {}) {
     if (!theme || !theme.sounds) return null;
 
     const overrideMap = theme._soundOverrideFiles;
-    if (overrideMap && Object.prototype.hasOwnProperty.call(overrideMap, soundName)) {
+    if (overrideMap && Object.hasOwn(overrideMap, soundName)) {
       const overridePath = overrideMap[soundName];
       if (overridePath && fs.existsSync(overridePath)) {
         return buildFileUrl(overridePath);

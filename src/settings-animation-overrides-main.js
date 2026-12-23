@@ -5,10 +5,22 @@ const defaultPath = require("path");
 const { pathToFileURL } = require("url");
 const defaultAnimationCycle = require("./animation-cycle");
 const { ANIMATION_OVERRIDES_EXPORT_VERSION } = require("./settings-actions");
-const { listIdleVisualOptions, resolveIdleVisualChoice, humanizeIdleVisualLabel } = require("./idle-visual");
+const {
+  listIdleVisualOptions,
+  resolveIdleVisualChoice,
+  humanizeIdleVisualLabel,
+} = require("./idle-visual");
 const { getTierFiles } = require("./theme-schema");
 
-const ANIMATION_OVERRIDE_ASSET_EXTS = new Set([".svg", ".gif", ".apng", ".png", ".webp", ".jpg", ".jpeg"]);
+const ANIMATION_OVERRIDE_ASSET_EXTS = new Set([
+  ".svg",
+  ".gif",
+  ".apng",
+  ".png",
+  ".webp",
+  ".jpg",
+  ".jpeg",
+]);
 const ANIMATION_OVERRIDE_PREVIEW_POSTER_SIZE = { width: 176, height: 144 };
 const ANIMATION_OVERRIDE_PREVIEW_POSTER_VERSION = 2;
 const ANIMATION_OVERRIDE_PREVIEW_POSTER_CACHE_MAX = 192;
@@ -63,21 +75,24 @@ const ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS = {
     openTitle: "アニメーション差し替えをインポート",
     defaultName: (ts) => `clawd-animation-overrides-${ts}.json`,
     jsonFilter: "Clawd アニメーション差し替え",
-    nothingToExport: "エクスポートするアニメーション差し替えがありません。先に何かを差し替えてください。",
+    nothingToExport:
+      "エクスポートするアニメーション差し替えがありません。先に何かを差し替えてください。",
   },
   "pt-BR": {
     saveTitle: "Exportar as personalizações de animação",
     openTitle: "Importar personalizações de animação",
     defaultName: (ts) => `clawd-animation-overrides-${ts}.json`,
     jsonFilter: "Personalizações de animação do Clawd",
-    nothingToExport: "Não há personalizações de animação para exportar. Personalize alguma coisa primeiro.",
+    nothingToExport:
+      "Não há personalizações de animação para exportar. Personalize alguma coisa primeiro.",
   },
   es: {
     saveTitle: "Exportar personalizaciones de animación",
     openTitle: "Importar personalizaciones de animación",
     defaultName: (ts) => `clawd-animation-overrides-${ts}.json`,
     jsonFilter: "Personalizaciones de animación de Clawd",
-    nothingToExport: "No hay personalizaciones de animación para exportar. Personaliza algo primero.",
+    nothingToExport:
+      "No hay personalizaciones de animación para exportar. Personaliza algo primero.",
   },
 };
 
@@ -91,8 +106,11 @@ function isPlainObject(value) {
 }
 
 function buildFileUrl(absPath) {
-  try { return pathToFileURL(absPath).href; }
-  catch { return null; }
+  try {
+    return pathToFileURL(absPath).href;
+  } catch {
+    return null;
+  }
 }
 
 function isTrustedScriptedAnimationFile(filename, theme, path = defaultPath) {
@@ -106,17 +124,19 @@ function isTrustedScriptedAnimationFile(filename, theme, path = defaultPath) {
 
 function isObjectChannelSvgAnimationFile(filename, theme, path = defaultPath) {
   return !!(
-    filename
-    && theme
-    && theme.rendering
-    && theme.rendering.svgChannel === "object"
-    && path.extname(filename).toLowerCase() === ".svg"
+    filename &&
+    theme &&
+    theme.rendering &&
+    theme.rendering.svgChannel === "object" &&
+    path.extname(filename).toLowerCase() === ".svg"
   );
 }
 
 function needsScriptedAnimationPreviewPoster(filename, theme, path = defaultPath) {
-  return isTrustedScriptedAnimationFile(filename, theme, path)
-    || isObjectChannelSvgAnimationFile(filename, theme, path);
+  return (
+    isTrustedScriptedAnimationFile(filename, theme, path) ||
+    isObjectChannelSvgAnimationFile(filename, theme, path)
+  );
 }
 
 function getTrustedScriptedAnimationCycleMs(filename, theme, path = defaultPath) {
@@ -126,7 +146,12 @@ function getTrustedScriptedAnimationCycleMs(filename, theme, path = defaultPath)
   return Number.isFinite(ms) && ms > 0 ? ms : null;
 }
 
-function buildAnimationPreviewPosterDescriptor(filename, theme, absPath, { fs = defaultFs, path = defaultPath } = {}) {
+function buildAnimationPreviewPosterDescriptor(
+  filename,
+  theme,
+  absPath,
+  { fs = defaultFs, path = defaultPath } = {}
+) {
   if (!filename || !theme || !absPath) return null;
   try {
     const stat = fs.statSync(absPath);
@@ -148,7 +173,11 @@ function buildAnimationPreviewPosterDescriptor(filename, theme, absPath, { fs = 
 }
 
 function registerSettingsAnimationOverridesIpc(options = {}) {
-  const ipcMain = requiredDependency(options.ipcMain, "ipcMain", "registerSettingsAnimationOverridesIpc");
+  const ipcMain = requiredDependency(
+    options.ipcMain,
+    "ipcMain",
+    "registerSettingsAnimationOverridesIpc"
+  );
   const animationOverridesMain = requiredDependency(
     options.animationOverridesMain,
     "animationOverridesMain",
@@ -161,7 +190,9 @@ function registerSettingsAnimationOverridesIpc(options = {}) {
     disposers.push(() => ipcMain.removeHandler(channel));
   }
 
-  handle("settings:get-animation-overrides-data", () => animationOverridesMain.buildAnimationOverrideData());
+  handle("settings:get-animation-overrides-data", () =>
+    animationOverridesMain.buildAnimationOverrideData()
+  );
   handle("settings:open-theme-assets-dir", () => animationOverridesMain.openThemeAssetsDir());
   handle("settings:preview-animation-override", (_event, payload) =>
     animationOverridesMain.previewAnimationOverride(payload)
@@ -180,18 +211,32 @@ function registerSettingsAnimationOverridesIpc(options = {}) {
     dispose() {
       while (disposers.length) {
         const dispose = disposers.pop();
-        try { dispose(); } catch {}
+        try {
+          dispose();
+        } catch {}
       }
     },
   };
 }
 
 function createSettingsAnimationOverridesMain(options = {}) {
-  const BrowserWindow = requiredDependency(options.BrowserWindow, "BrowserWindow", "createSettingsAnimationOverridesMain");
+  const BrowserWindow = requiredDependency(
+    options.BrowserWindow,
+    "BrowserWindow",
+    "createSettingsAnimationOverridesMain"
+  );
   const app = requiredDependency(options.app, "app", "createSettingsAnimationOverridesMain");
-  const dialog = requiredDependency(options.dialog, "dialog", "createSettingsAnimationOverridesMain");
+  const dialog = requiredDependency(
+    options.dialog,
+    "dialog",
+    "createSettingsAnimationOverridesMain"
+  );
   const shell = requiredDependency(options.shell, "shell", "createSettingsAnimationOverridesMain");
-  const themeLoader = requiredDependency(options.themeLoader, "themeLoader", "createSettingsAnimationOverridesMain");
+  const themeLoader = requiredDependency(
+    options.themeLoader,
+    "themeLoader",
+    "createSettingsAnimationOverridesMain"
+  );
   const settingsController = requiredDependency(
     options.settingsController,
     "settingsController",
@@ -239,16 +284,21 @@ function createSettingsAnimationOverridesMain(options = {}) {
     const tasks = pendingPostReloadTasks;
     pendingPostReloadTasks = [];
     for (const task of tasks) {
-      try { task(); } catch (err) { console.warn("Clawd: post-reload task threw:", err && err.message); }
+      try {
+        task();
+      } catch (err) {
+        console.warn("Clawd: post-reload task threw:", err && err.message);
+      }
     }
   }
 
   function resolveAnimationAssetAbsPath(filename, theme = getActiveTheme()) {
     if (!filename || !theme) return null;
     try {
-      const absPath = typeof themeLoader._resolveAssetPath === "function"
-        ? themeLoader._resolveAssetPath(theme, filename)
-        : themeLoader.getAssetPath(filename);
+      const absPath =
+        typeof themeLoader._resolveAssetPath === "function"
+          ? themeLoader._resolveAssetPath(theme, filename)
+          : themeLoader.getAssetPath(filename);
       return absPath && fs.existsSync(absPath) ? absPath : null;
     } catch {
       return null;
@@ -299,7 +349,11 @@ function createSettingsAnimationOverridesMain(options = {}) {
   function computeCardHitboxInfo(currentFile, themeOverrideMap) {
     const activeTheme = getActiveTheme();
     if (!currentFile || !activeTheme) {
-      return { wideHitboxEnabled: false, wideHitboxOverridden: false, wideHitboxThemeDefault: false };
+      return {
+        wideHitboxEnabled: false,
+        wideHitboxOverridden: false,
+        wideHitboxThemeDefault: false,
+      };
     }
     const wideFiles = Array.isArray(activeTheme.wideHitboxFiles) ? activeTheme.wideHitboxFiles : [];
     const baseWideFiles = Array.isArray(activeTheme._baseWideHitboxFiles)
@@ -307,16 +361,16 @@ function createSettingsAnimationOverridesMain(options = {}) {
       : wideFiles;
     const wideHitboxEnabled = wideFiles.includes(currentFile);
     const wideHitboxThemeDefault = baseWideFiles.includes(currentFile);
-    const overrideWide = themeOverrideMap && themeOverrideMap.hitbox && themeOverrideMap.hitbox.wide;
-    const wideHitboxOverridden = !!(overrideWide
-      && Object.prototype.hasOwnProperty.call(overrideWide, currentFile));
+    const overrideWide =
+      themeOverrideMap && themeOverrideMap.hitbox && themeOverrideMap.hitbox.wide;
+    const wideHitboxOverridden = !!(overrideWide && Object.hasOwn(overrideWide, currentFile));
     return { wideHitboxEnabled, wideHitboxOverridden, wideHitboxThemeDefault };
   }
 
   function resolveAnimationAssetsDir(theme = getActiveTheme()) {
     if (!theme) return null;
-    const themeAssetsDir = theme._assetsSourceDir
-      || (theme._themeDir ? path.join(theme._themeDir, "assets") : null);
+    const themeAssetsDir =
+      theme._assetsSourceDir || (theme._themeDir ? path.join(theme._themeDir, "assets") : null);
     if (themeAssetsDir && fs.existsSync(themeAssetsDir)) return themeAssetsDir;
     const idleFile = theme.states && theme.states.idle && theme.states.idle[0];
     if (!idleFile) return null;
@@ -367,7 +421,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
       };
     }
 
-    const descriptor = buildAnimationPreviewPosterDescriptor(filename, theme, absPath, { fs, path });
+    const descriptor = buildAnimationPreviewPosterDescriptor(filename, theme, absPath, {
+      fs,
+      path,
+    });
     const cachedPoster = descriptor ? readAnimationPreviewPosterCache(descriptor.cacheKey) : null;
     return {
       fileUrl,
@@ -383,7 +440,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
   }
 
   function getAnimationPreviewPosterWindow() {
-    if (animationOverridePreviewPosterWindow && !animationOverridePreviewPosterWindow.isDestroyed()) {
+    if (
+      animationOverridePreviewPosterWindow &&
+      !animationOverridePreviewPosterWindow.isDestroyed()
+    ) {
       return animationOverridePreviewPosterWindow;
     }
     animationOverridePreviewPosterReady = null;
@@ -412,7 +472,8 @@ function createSettingsAnimationOverridesMain(options = {}) {
   async function ensureAnimationPreviewPosterPage() {
     const posterWindow = getAnimationPreviewPosterWindow();
     if (!animationOverridePreviewPosterReady) {
-      animationOverridePreviewPosterReady = posterWindow.loadFile(path.join(__dirname, "settings-animation-preview.html"))
+      animationOverridePreviewPosterReady = posterWindow
+        .loadFile(path.join(__dirname, "settings-animation-preview.html"))
         .catch((err) => {
           animationOverridePreviewPosterReady = null;
           throw err;
@@ -437,7 +498,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
   }
 
   function destroyAnimationPreviewPosterWindow() {
-    if (animationOverridePreviewPosterWindow && !animationOverridePreviewPosterWindow.isDestroyed()) {
+    if (
+      animationOverridePreviewPosterWindow &&
+      !animationOverridePreviewPosterWindow.isDestroyed()
+    ) {
       animationOverridePreviewPosterWindow.destroy();
     }
     animationOverridePreviewPosterWindow = null;
@@ -451,7 +515,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
       if (!posterWindow || posterWindow.isDestroyed()) return null;
       const webContents = posterWindow.webContents;
       if (!webContents || webContents.isDestroyed()) return null;
-      await webContents.executeJavaScript(`window.renderAnimationPreviewPoster(${JSON.stringify(fileUrl)})`, true);
+      await webContents.executeJavaScript(
+        `window.renderAnimationPreviewPoster(${JSON.stringify(fileUrl)})`,
+        true
+      );
       await animationPreviewDelay(20);
       const image = await webContents.capturePage({
         x: 0,
@@ -475,10 +542,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
   function getLiveSettingsWebContents() {
     const settingsWindow = getSettingsWindow();
     if (
-      !settingsWindow
-      || settingsWindow.isDestroyed()
-      || !settingsWindow.webContents
-      || settingsWindow.webContents.isDestroyed()
+      !settingsWindow ||
+      settingsWindow.isDestroyed() ||
+      !settingsWindow.webContents ||
+      settingsWindow.webContents.isDestroyed()
     ) {
       return null;
     }
@@ -565,7 +632,12 @@ function createSettingsAnimationOverridesMain(options = {}) {
       });
     };
     for (const asset of data.assets || []) {
-      enqueue(asset && asset.name, asset && asset.fileUrl, asset && asset.previewPosterCacheKey, asset && asset.previewPosterPending);
+      enqueue(
+        asset && asset.name,
+        asset && asset.fileUrl,
+        asset && asset.previewPosterCacheKey,
+        asset && asset.previewPosterPending
+      );
     }
     for (const card of data.cards || []) {
       enqueue(
@@ -605,24 +677,32 @@ function createSettingsAnimationOverridesMain(options = {}) {
   function readCurrentThemeOverrideMap() {
     const activeTheme = getActiveTheme();
     const themeId = activeTheme && activeTheme._id;
-    if (!themeId || !settingsController || typeof settingsController.getSnapshot !== "function") return null;
+    if (!themeId || !settingsController || typeof settingsController.getSnapshot !== "function")
+      return null;
     const snapshot = settingsController.getSnapshot();
     return snapshot && snapshot.themeOverrides ? snapshot.themeOverrides[themeId] || null : null;
   }
 
   function hasExplicitAutoReturnOverride(themeOverrideMap, stateKey) {
-    const autoReturn = themeOverrideMap && themeOverrideMap.timings && themeOverrideMap.timings.autoReturn;
-    return !!(autoReturn && Object.prototype.hasOwnProperty.call(autoReturn, stateKey));
+    const autoReturn =
+      themeOverrideMap && themeOverrideMap.timings && themeOverrideMap.timings.autoReturn;
+    return !!(autoReturn && Object.hasOwn(autoReturn, stateKey));
   }
 
   function buildTimingHint(file, fallbackMs = null) {
     const assetProbe = buildAnimationAssetProbe(file);
-    const suggestedDurationMs = assetProbe.assetCycleMs != null
-      ? assetProbe.assetCycleMs
-      : (Number.isFinite(fallbackMs) && fallbackMs > 0 ? fallbackMs : null);
-    const suggestedDurationStatus = assetProbe.assetCycleMs != null
-      ? assetProbe.assetCycleStatus
-      : (suggestedDurationMs != null ? "fallback" : "unavailable");
+    const suggestedDurationMs =
+      assetProbe.assetCycleMs != null
+        ? assetProbe.assetCycleMs
+        : Number.isFinite(fallbackMs) && fallbackMs > 0
+          ? fallbackMs
+          : null;
+    const suggestedDurationStatus =
+      assetProbe.assetCycleMs != null
+        ? assetProbe.assetCycleStatus
+        : suggestedDurationMs != null
+          ? "fallback"
+          : "unavailable";
     return {
       ...assetProbe,
       suggestedDurationMs,
@@ -648,13 +728,18 @@ function createSettingsAnimationOverridesMain(options = {}) {
     const assets = [];
     for (const dir of dirs) {
       let entries = [];
-      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { entries = []; }
+      try {
+        entries = fs.readdirSync(dir, { withFileTypes: true });
+      } catch {
+        entries = [];
+      }
       for (const entry of entries) {
         if (!entry.isFile()) continue;
         const ext = path.extname(entry.name).toLowerCase();
         if (!ANIMATION_OVERRIDE_ASSET_EXTS.has(ext)) continue;
         if (seen.has(entry.name)) continue;
-        const absPath = resolveAnimationAssetAbsPath(entry.name, theme) || path.join(dir, entry.name);
+        const absPath =
+          resolveAnimationAssetAbsPath(entry.name, theme) || path.join(dir, entry.name);
         const preview = buildAnimationAssetPreview(entry.name, theme, absPath);
         const probe = buildAnimationAssetProbe(entry.name, theme, absPath);
         assets.push({
@@ -665,14 +750,19 @@ function createSettingsAnimationOverridesMain(options = {}) {
           previewPosterCacheKey: preview.previewPosterCacheKey,
           previewPosterPending: preview.previewPosterPending,
           ext,
-          cycleMs: Number.isFinite(probe && probe.assetCycleMs) && probe.assetCycleMs > 0 ? probe.assetCycleMs : null,
+          cycleMs:
+            Number.isFinite(probe && probe.assetCycleMs) && probe.assetCycleMs > 0
+              ? probe.assetCycleMs
+              : null,
           cycleStatus: (probe && probe.assetCycleStatus) || "unavailable",
           cycleSource: (probe && probe.assetCycleSource) || null,
         });
         seen.add(entry.name);
       }
     }
-    assets.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" }));
+    assets.sort((a, b) =>
+      a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })
+    );
     return assets;
   }
 
@@ -695,7 +785,7 @@ function createSettingsAnimationOverridesMain(options = {}) {
   }
 
   function hasTransitionOverride(entry) {
-    return !!(entry && Object.prototype.hasOwnProperty.call(entry, "transition"));
+    return !!(entry && Object.hasOwn(entry, "transition"));
   }
 
   function hasOwnStateFiles(stateKey) {
@@ -703,9 +793,18 @@ function createSettingsAnimationOverridesMain(options = {}) {
     if (!activeTheme) return false;
     const binding = activeTheme._stateBindings && activeTheme._stateBindings[stateKey];
     if (binding && Array.isArray(binding.files) && binding.files[0]) return true;
-    if (activeTheme.states && Array.isArray(activeTheme.states[stateKey]) && activeTheme.states[stateKey][0]) return true;
-    if (activeTheme.miniMode && activeTheme.miniMode.states
-        && Array.isArray(activeTheme.miniMode.states[stateKey]) && activeTheme.miniMode.states[stateKey][0]) {
+    if (
+      activeTheme.states &&
+      Array.isArray(activeTheme.states[stateKey]) &&
+      activeTheme.states[stateKey][0]
+    )
+      return true;
+    if (
+      activeTheme.miniMode &&
+      activeTheme.miniMode.states &&
+      Array.isArray(activeTheme.miniMode.states[stateKey]) &&
+      activeTheme.miniMode.states[stateKey][0]
+    ) {
       return true;
     }
     return false;
@@ -729,7 +828,9 @@ function createSettingsAnimationOverridesMain(options = {}) {
       const currentFile = tierFiles[0];
       const originalFile = (baseTier && baseTier.originalFile) || currentFile;
       const higherTier = index === 0 ? null : resolvedTiers[index - 1];
-      const maxSessions = higherTier ? Math.max(tier.minSessions, higherTier.minSessions - 1) : null;
+      const maxSessions = higherTier
+        ? Math.max(tier.minSessions, higherTier.minSessions - 1)
+        : null;
       const hintTarget = baseHintMap && baseHintMap[originalFile];
       const timingHint = buildTimingHint(currentFile);
       const preview = buildAnimationAssetPreview(currentFile);
@@ -749,16 +850,17 @@ function createSettingsAnimationOverridesMain(options = {}) {
         needsScriptedPreviewPoster: preview.needsScriptedPreviewPoster,
         currentFilePreviewPosterCacheKey: preview.previewPosterCacheKey,
         previewPosterPending: preview.previewPosterPending,
-        bindingLabel: tierFiles.length > 1
-          ? `${tierGroup}[${originalFile}].files[0]`
-          : `${tierGroup}[${originalFile}]`,
+        bindingLabel:
+          tierFiles.length > 1
+            ? `${tierGroup}[${originalFile}].files[0]`
+            : `${tierGroup}[${originalFile}]`,
         transition: readResolvedTransition(currentFile),
         transitionThemeDefault: readThemeDefaultTransition(currentFile),
         hasTransitionOverride: hasTransitionOverride(
-          themeOverrideMap
-          && themeOverrideMap.tiers
-          && themeOverrideMap.tiers[tierGroup]
-          && themeOverrideMap.tiers[tierGroup][originalFile]
+          themeOverrideMap &&
+            themeOverrideMap.tiers &&
+            themeOverrideMap.tiers[tierGroup] &&
+            themeOverrideMap.tiers[tierGroup][originalFile]
         ),
         supportsAutoReturn: false,
         supportsDuration: false,
@@ -784,14 +886,13 @@ function createSettingsAnimationOverridesMain(options = {}) {
       const binding = bindingMap[cursor] || {};
       const files = Array.isArray(binding.files)
         ? binding.files
-        : (
-          activeTheme.states && Array.isArray(activeTheme.states[cursor]) ? activeTheme.states[cursor]
-            : (
-              activeTheme.miniMode && activeTheme.miniMode.states && Array.isArray(activeTheme.miniMode.states[cursor])
-                ? activeTheme.miniMode.states[cursor]
-                : []
-            )
-        );
+        : activeTheme.states && Array.isArray(activeTheme.states[cursor])
+          ? activeTheme.states[cursor]
+          : activeTheme.miniMode &&
+              activeTheme.miniMode.states &&
+              Array.isArray(activeTheme.miniMode.states[cursor])
+            ? activeTheme.miniMode.states[cursor]
+            : [];
       if (files[0]) {
         return {
           currentFile: files[0],
@@ -799,7 +900,8 @@ function createSettingsAnimationOverridesMain(options = {}) {
           fallbackTargetState: cursor !== stateKey ? cursor : null,
         };
       }
-      const fallbackTo = typeof binding.fallbackTo === "string" && binding.fallbackTo ? binding.fallbackTo : null;
+      const fallbackTo =
+        typeof binding.fallbackTo === "string" && binding.fallbackTo ? binding.fallbackTo : null;
       if (!fallbackTo || visited.has(fallbackTo)) break;
       visited.add(fallbackTo);
       cursor = fallbackTo;
@@ -809,22 +911,24 @@ function createSettingsAnimationOverridesMain(options = {}) {
     return null;
   }
 
+  // biome-ignore lint/suspicious/noShadow: pre-existing
   function buildStateCard(stateKey, triggerKind, themeOverrideMap, options = {}) {
     const activeTheme = getActiveTheme();
     const resolved = getResolvedStateCardBinding(stateKey);
     if (!activeTheme || !resolved || !resolved.currentFile) return null;
     const currentFile = resolved.currentFile;
-    const autoReturnMap = (activeTheme && activeTheme.timings && activeTheme.timings.autoReturn) || {};
-    const supportsAutoReturn = Object.prototype.hasOwnProperty.call(autoReturnMap, stateKey);
+    const autoReturnMap =
+      (activeTheme && activeTheme.timings && activeTheme.timings.autoReturn) || {};
+    const supportsAutoReturn = Object.hasOwn(autoReturnMap, stateKey);
     const resolvedAutoReturnMs = supportsAutoReturn ? autoReturnMap[stateKey] : null;
     const timingHint = buildTimingHint(currentFile, resolvedAutoReturnMs);
     const fallbackTargetState = resolved.fallbackTargetState;
     const preview = buildAnimationAssetPreview(currentFile);
-    const bindingMap = options.bindingMap || (
-      options.bindingPathPrefix === "miniMode.states"
-        ? ((activeTheme._bindingBase && activeTheme._bindingBase.miniStates) || {})
-        : ((activeTheme._bindingBase && activeTheme._bindingBase.states) || {})
-    );
+    const bindingMap =
+      options.bindingMap ||
+      (options.bindingPathPrefix === "miniMode.states"
+        ? (activeTheme._bindingBase && activeTheme._bindingBase.miniStates) || {}
+        : (activeTheme._bindingBase && activeTheme._bindingBase.states) || {});
     const bindingPathPrefix = options.bindingPathPrefix || "states";
     return {
       id: `state:${stateKey}`,
@@ -847,15 +951,15 @@ function createSettingsAnimationOverridesMain(options = {}) {
       transition: readResolvedTransition(currentFile),
       transitionThemeDefault: readThemeDefaultTransition(currentFile),
       hasTransitionOverride: hasTransitionOverride(
-        themeOverrideMap
-        && themeOverrideMap.states
-        && themeOverrideMap.states[stateKey]
+        themeOverrideMap && themeOverrideMap.states && themeOverrideMap.states[stateKey]
       ),
       supportsAutoReturn,
       supportsDuration: false,
       autoReturnMs: resolvedAutoReturnMs,
       durationMs: null,
-      hasAutoReturnOverride: supportsAutoReturn ? hasExplicitAutoReturnOverride(themeOverrideMap, stateKey) : false,
+      hasAutoReturnOverride: supportsAutoReturn
+        ? hasExplicitAutoReturnOverride(themeOverrideMap, stateKey)
+        : false,
       ...timingHint,
       displayHintWarning: false,
       displayHintTarget: null,
@@ -865,7 +969,8 @@ function createSettingsAnimationOverridesMain(options = {}) {
   function buildIdleAnimationCards(themeOverrideMap) {
     const activeTheme = getActiveTheme();
     if (!activeTheme || !Array.isArray(activeTheme.idleAnimations)) return [];
-    const baseIdleAnimations = (activeTheme._bindingBase && activeTheme._bindingBase.idleAnimations) || [];
+    const baseIdleAnimations =
+      (activeTheme._bindingBase && activeTheme._bindingBase.idleAnimations) || [];
     const overrideMap = themeOverrideMap && themeOverrideMap.idleAnimations;
     return activeTheme.idleAnimations
       .map((entry, index) => {
@@ -875,9 +980,11 @@ function createSettingsAnimationOverridesMain(options = {}) {
         const durationMs = Number.isFinite(entry.duration) ? entry.duration : null;
         const timingHint = buildTimingHint(entry.file, durationMs);
         const preview = buildAnimationAssetPreview(entry.file);
-        const hasDurationOverride = !!(overrideMap
-          && overrideMap[originalFile]
-          && Object.prototype.hasOwnProperty.call(overrideMap[originalFile], "durationMs"));
+        const hasDurationOverride = !!(
+          overrideMap &&
+          overrideMap[originalFile] &&
+          Object.hasOwn(overrideMap[originalFile], "durationMs")
+        );
         return {
           id: `idleAnimation:${originalFile}`,
           slotType: "idleAnimation",
@@ -920,18 +1027,19 @@ function createSettingsAnimationOverridesMain(options = {}) {
     for (const spec of REACTION_ORDER) {
       const reactionEntry = reactionsMap[spec.key];
       if (!isPlainObject(reactionEntry)) continue;
-      const currentFile = (Array.isArray(reactionEntry.files) && reactionEntry.files[0])
-        || reactionEntry.file
-        || null;
+      const currentFile =
+        (Array.isArray(reactionEntry.files) && reactionEntry.files[0]) ||
+        reactionEntry.file ||
+        null;
       if (!currentFile) continue;
-      const durationMs = spec.supportsDuration && Number.isFinite(reactionEntry.duration)
-        ? reactionEntry.duration
-        : null;
+      const durationMs =
+        spec.supportsDuration && Number.isFinite(reactionEntry.duration)
+          ? reactionEntry.duration
+          : null;
       const timingHint = buildTimingHint(currentFile, durationMs);
       const preview = buildAnimationAssetPreview(currentFile);
       const overrideEntry = overrideMap && overrideMap[spec.key];
-      const hasDurationOverride = !!(overrideEntry
-        && Object.prototype.hasOwnProperty.call(overrideEntry, "durationMs"));
+      const hasDurationOverride = !!(overrideEntry && Object.hasOwn(overrideEntry, "durationMs"));
       cards.push({
         id: `reaction:${spec.key}`,
         slotType: "reaction",
@@ -982,27 +1090,33 @@ function createSettingsAnimationOverridesMain(options = {}) {
       workCards.push(thinking);
     }
     if (hasOwnStateFiles("executing")) {
-      const executing = buildStateCard("executing", "executing", themeOverrideMap, { sectionId: "work" });
+      const executing = buildStateCard("executing", "executing", themeOverrideMap, {
+        sectionId: "work",
+      });
       if (executing) workCards.push(executing);
     }
-    workCards.push(...buildTierCardGroup(
-      "workingTiers",
-      "working",
-      activeTheme.workingTiers || [],
-      baseBindings.workingTiers || [],
-      baseBindings.displayHintMap || {},
-      "work",
-      themeOverrideMap
-    ));
-    workCards.push(...buildTierCardGroup(
-      "jugglingTiers",
-      "juggling",
-      activeTheme.jugglingTiers || [],
-      baseBindings.jugglingTiers || [],
-      baseBindings.displayHintMap || {},
-      "work",
-      themeOverrideMap
-    ));
+    workCards.push(
+      ...buildTierCardGroup(
+        "workingTiers",
+        "working",
+        activeTheme.workingTiers || [],
+        baseBindings.workingTiers || [],
+        baseBindings.displayHintMap || {},
+        "work",
+        themeOverrideMap
+      )
+    );
+    workCards.push(
+      ...buildTierCardGroup(
+        "jugglingTiers",
+        "juggling",
+        activeTheme.jugglingTiers || [],
+        baseBindings.jugglingTiers || [],
+        baseBindings.displayHintMap || {},
+        "work",
+        themeOverrideMap
+      )
+    );
     pushSection(sections, "work", null, workCards);
 
     const idleMode = activeTheme._capabilities && activeTheme._capabilities.idleMode;
@@ -1010,9 +1124,14 @@ function createSettingsAnimationOverridesMain(options = {}) {
     if (idleMode === "animated") {
       idleCards.push(...buildIdleAnimationCards(themeOverrideMap));
     } else {
-      const idleCard = buildStateCard("idle", idleMode === "tracked" ? "idleTracked" : "idleStatic", themeOverrideMap, {
-        sectionId: "idle",
-      });
+      const idleCard = buildStateCard(
+        "idle",
+        idleMode === "tracked" ? "idleTracked" : "idleStatic",
+        themeOverrideMap,
+        {
+          sectionId: "idle",
+        }
+      );
       if (idleCard) idleCards.push(idleCard);
     }
     // Add roam state card (free-roam walking animation)
@@ -1028,21 +1147,24 @@ function createSettingsAnimationOverridesMain(options = {}) {
       ["sweeping", "sweeping"],
       ["carrying", "carrying"],
     ]) {
-      const card = buildStateCard(stateKey, triggerKind, themeOverrideMap, { sectionId: "interrupts" });
+      const card = buildStateCard(stateKey, triggerKind, themeOverrideMap, {
+        sectionId: "interrupts",
+      });
       if (card) interruptCards.push(card);
     }
     pushSection(sections, "interrupts", null, interruptCards);
 
     const sleepCards = [];
     const sleepMode = activeTheme._capabilities && activeTheme._capabilities.sleepMode;
-    const sleepStates = sleepMode === "direct"
-      ? [["sleeping", "sleeping"]]
-      : [
-        ["yawning", "yawning"],
-        ["dozing", "dozing"],
-        ["collapsing", "collapsing"],
-        ["sleeping", "sleeping"],
-      ];
+    const sleepStates =
+      sleepMode === "direct"
+        ? [["sleeping", "sleeping"]]
+        : [
+            ["yawning", "yawning"],
+            ["dozing", "dozing"],
+            ["collapsing", "collapsing"],
+            ["sleeping", "sleeping"],
+          ];
     for (const [stateKey, triggerKind] of sleepStates) {
       const card = buildStateCard(stateKey, triggerKind, themeOverrideMap, { sectionId: "sleep" });
       if (card) sleepCards.push(card);
@@ -1084,11 +1206,8 @@ function createSettingsAnimationOverridesMain(options = {}) {
       if (!section || !Array.isArray(section.cards)) continue;
       if (section.id === "reactions") continue;
       for (const card of section.cards) {
-        const {
-          wideHitboxEnabled,
-          wideHitboxOverridden,
-          wideHitboxThemeDefault,
-        } = computeCardHitboxInfo(card.currentFile, themeOverrideMap);
+        const { wideHitboxEnabled, wideHitboxOverridden, wideHitboxThemeDefault } =
+          computeCardHitboxInfo(card.currentFile, themeOverrideMap);
         card.wideHitboxEnabled = wideHitboxEnabled;
         card.wideHitboxOverridden = wideHitboxOverridden;
         card.wideHitboxThemeDefault = wideHitboxThemeDefault;
@@ -1103,33 +1222,37 @@ function createSettingsAnimationOverridesMain(options = {}) {
     const activeTheme = getActiveTheme();
     if (!activeTheme || !isPlainObject(activeTheme.sounds)) return [];
     const themeOverrideMap = readCurrentThemeOverrideMap();
-    const overrideSoundsMap = themeOverrideMap && isPlainObject(themeOverrideMap.sounds)
-      ? themeOverrideMap.sounds : null;
-    const runtimeOverrideMap = activeTheme && isPlainObject(activeTheme._soundOverrideFiles)
-      ? activeTheme._soundOverrideFiles
-      : null;
+    const overrideSoundsMap =
+      themeOverrideMap && isPlainObject(themeOverrideMap.sounds) ? themeOverrideMap.sounds : null;
+    const runtimeOverrideMap =
+      activeTheme && isPlainObject(activeTheme._soundOverrideFiles)
+        ? activeTheme._soundOverrideFiles
+        : null;
     const slots = [];
     for (const [name, themeDefault] of Object.entries(activeTheme.sounds)) {
       if (typeof name !== "string" || !name) continue;
       if (typeof themeDefault !== "string" || !themeDefault) continue;
       const overrideEntry = overrideSoundsMap ? overrideSoundsMap[name] : null;
       const hasStoredOverride = !!(
-        overrideEntry
-        && typeof overrideEntry.file === "string"
-        && overrideEntry.file
+        overrideEntry &&
+        typeof overrideEntry.file === "string" &&
+        overrideEntry.file
       );
-      const runtimeOverridePath = runtimeOverrideMap && typeof runtimeOverrideMap[name] === "string"
-        ? runtimeOverrideMap[name]
-        : null;
-      const overrideFile = runtimeOverridePath && fs.existsSync(runtimeOverridePath)
-        ? path.basename(runtimeOverridePath)
-        : null;
-      const originalName = overrideFile
-        && overrideEntry
-        && typeof overrideEntry.originalName === "string"
-        && overrideEntry.originalName
-        ? overrideEntry.originalName
-        : null;
+      const runtimeOverridePath =
+        runtimeOverrideMap && typeof runtimeOverrideMap[name] === "string"
+          ? runtimeOverrideMap[name]
+          : null;
+      const overrideFile =
+        runtimeOverridePath && fs.existsSync(runtimeOverridePath)
+          ? path.basename(runtimeOverridePath)
+          : null;
+      const originalName =
+        overrideFile &&
+        overrideEntry &&
+        typeof overrideEntry.originalName === "string" &&
+        overrideEntry.originalName
+          ? overrideEntry.originalName
+          : null;
       slots.push({
         name,
         currentFile: overrideFile || themeDefault,
@@ -1148,6 +1271,7 @@ function createSettingsAnimationOverridesMain(options = {}) {
   function buildIdleDefaultVisualData() {
     const activeTheme = getActiveTheme();
     if (!activeTheme) return null;
+    // biome-ignore lint/suspicious/noShadow: pre-existing
     const options = listIdleVisualOptions(activeTheme);
     if (options.length <= 1) return null;
     const snapshot = settingsController.getSnapshot();
@@ -1199,9 +1323,12 @@ function createSettingsAnimationOverridesMain(options = {}) {
     let previewMaxMs = PREVIEW_HOLD_MAX_MS;
     if (trustedScripted) previewMaxMs = TRUSTED_SCRIPTED_PREVIEW_HOLD_MAX_MS;
     else if (cycleMs != null) previewMaxMs = FRAME_TIMED_PREVIEW_HOLD_MAX_MS;
-    const requested = (typeof durationMs === "number" && Number.isFinite(durationMs) && durationMs > 0)
-      ? durationMs
-      : (cycleMs != null ? cycleMs : PREVIEW_HOLD_MIN_MS);
+    const requested =
+      typeof durationMs === "number" && Number.isFinite(durationMs) && durationMs > 0
+        ? durationMs
+        : cycleMs != null
+          ? cycleMs
+          : PREVIEW_HOLD_MIN_MS;
     return Math.max(PREVIEW_HOLD_MIN_MS, Math.min(previewMaxMs, requested));
   }
 
@@ -1232,16 +1359,23 @@ function createSettingsAnimationOverridesMain(options = {}) {
 
   function restoreDisplayedState() {
     const stateRuntime = getStateRuntime();
-    if (!stateRuntime
-      || typeof stateRuntime.resolveDisplayState !== "function"
-      || typeof stateRuntime.applyState !== "function") return;
+    if (
+      !stateRuntime ||
+      typeof stateRuntime.resolveDisplayState !== "function" ||
+      typeof stateRuntime.applyState !== "function"
+    )
+      return;
     try {
       const state = stateRuntime.resolveDisplayState();
       // Muted: the pet is being handed back to a state it is already in, and
       // its cue already played when that state first arrived.
-      stateRuntime.applyState(state, typeof stateRuntime.getSvgOverride === "function"
-        ? stateRuntime.getSvgOverride(state)
-        : undefined, { muteStateSounds: true });
+      stateRuntime.applyState(
+        state,
+        typeof stateRuntime.getSvgOverride === "function"
+          ? stateRuntime.getSvgOverride(state)
+          : undefined,
+        { muteStateSounds: true }
+      );
     } catch {}
   }
 
@@ -1251,9 +1385,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
     // preview has no recovery path left, so it must be handed back here.
     clearPreviewTimer();
     const stateRuntime = getStateRuntime();
-    const readRevision = () => (typeof stateRuntime.getDisplayRevision === "function"
-      ? stateRuntime.getDisplayRevision()
-      : null);
+    const readRevision = () =>
+      typeof stateRuntime.getDisplayRevision === "function"
+        ? stateRuntime.getDisplayRevision()
+        : null;
     const beforeRevision = readRevision();
     let applyError = null;
     try {
@@ -1272,11 +1407,11 @@ function createSettingsAnimationOverridesMain(options = {}) {
     // the new duration. When the runtime cannot report a revision, fall back to
     // the marker alone.
     const afterRevision = readRevision();
-    const revisionAdvanced = beforeRevision === null
-      || afterRevision === null
-      || afterRevision !== beforeRevision;
-    const ownedByThisPreview = typeof stateRuntime.isSettingsPreviewVisual !== "function"
-      || stateRuntime.isSettingsPreviewVisual() === true;
+    const revisionAdvanced =
+      beforeRevision === null || afterRevision === null || afterRevision !== beforeRevision;
+    const ownedByThisPreview =
+      typeof stateRuntime.isSettingsPreviewVisual !== "function" ||
+      stateRuntime.isSettingsPreviewVisual() === true;
     // A "partial landing" is the same visual takeover as a landing, except the
     // apply threw after taking it (revision advanced + preview owner set). It
     // is judged from THIS apply's revision, never the outstanding preview's:
@@ -1309,7 +1444,10 @@ function createSettingsAnimationOverridesMain(options = {}) {
     }
 
     if (applyError) {
-      return { status: "error", message: `previewAnimationOverride: ${applyError && applyError.message}` };
+      return {
+        status: "error",
+        message: `previewAnimationOverride: ${applyError && applyError.message}`,
+      };
     }
     return { status: "ok", applied: false };
   }
@@ -1320,13 +1458,23 @@ function createSettingsAnimationOverridesMain(options = {}) {
     }
     const { stateKey, file, durationMs } = payload;
     if (typeof stateKey !== "string" || !stateKey) {
-      return { status: "error", message: "previewAnimationOverride.stateKey must be a non-empty string" };
+      return {
+        status: "error",
+        message: "previewAnimationOverride.stateKey must be a non-empty string",
+      };
     }
     if (typeof file !== "string" || !file) {
-      return { status: "error", message: "previewAnimationOverride.file must be a non-empty string" };
+      return {
+        status: "error",
+        message: "previewAnimationOverride.file must be a non-empty string",
+      };
     }
     const stateRuntime = getStateRuntime();
-    if (!stateRuntime || typeof stateRuntime.applyState !== "function" || typeof stateRuntime.resolveDisplayState !== "function") {
+    if (
+      !stateRuntime ||
+      typeof stateRuntime.applyState !== "function" ||
+      typeof stateRuntime.resolveDisplayState !== "function"
+    ) {
       return { status: "error", message: "previewAnimationOverride requires state runtime" };
     }
     if (getThemeReloadInProgress()) {
@@ -1353,7 +1501,9 @@ function createSettingsAnimationOverridesMain(options = {}) {
     }
     // Marked as a Settings preview so closing Settings cancels this reaction
     // and not one the user started by clicking the pet on the same channel.
-    sendToRenderer("play-click-reaction", file, resolvePreviewHoldMs(file, durationMs), { settingsPreview: true });
+    sendToRenderer("play-click-reaction", file, resolvePreviewHoldMs(file, durationMs), {
+      settingsPreview: true,
+    });
     return { status: "ok" };
   }
 
@@ -1388,7 +1538,9 @@ function createSettingsAnimationOverridesMain(options = {}) {
   }
 
   async function exportAnimationOverrides(event) {
-    const s = ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS[getLang()] || ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS.en;
+    const s =
+      ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS[getLang()] ||
+      ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS.en;
     const snapshot = settingsController.getSnapshot();
     const overrides = (snapshot && snapshot.themeOverrides) || {};
     const parent = getSettingsDialogParent(event);
@@ -1423,7 +1575,9 @@ function createSettingsAnimationOverridesMain(options = {}) {
   }
 
   async function importAnimationOverrides(event) {
-    const s = ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS[getLang()] || ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS.en;
+    const s =
+      ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS[getLang()] ||
+      ANIMATION_OVERRIDES_EXPORT_DIALOG_STRINGS.en;
     const parent = getSettingsDialogParent(event);
     let filePath;
     try {
@@ -1500,7 +1654,8 @@ function createSettingsAnimationOverridesMain(options = {}) {
   };
 }
 
-createSettingsAnimationOverridesMain.registerSettingsAnimationOverridesIpc = registerSettingsAnimationOverridesIpc;
+createSettingsAnimationOverridesMain.registerSettingsAnimationOverridesIpc =
+  registerSettingsAnimationOverridesIpc;
 
 createSettingsAnimationOverridesMain.__test = {
   ANIMATION_OVERRIDE_PREVIEW_POSTER_VERSION,

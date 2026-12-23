@@ -7,6 +7,7 @@ const os = require("os");
 const SESSION_TITLE_MAX = 80;
 const PROMPT_TITLE_MAX = 40;
 const MAX_DB_VALUE_LENGTH = 1024 * 1024;
+const DATABASE_TITLE_HOOK_EVENTS = new Set(["sessionStart", "beforeSubmitPrompt", "stop"]);
 // Same prompt-title policy as clawd-hook.js / traecode-hook.js. Inspect the
 // full first line before truncating, so a secret after the cut is not hidden.
 const PROMPT_TITLE_SECRET_RE =
@@ -14,7 +15,11 @@ const PROMPT_TITLE_SECRET_RE =
 
 function normalizeTitle(value, maxLen = SESSION_TITLE_MAX) {
   if (typeof value !== "string") return null;
-  const title = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, " ").replace(/\s+/g, " ").trim();
+  const title = value
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!title) return null;
   return title.length > maxLen ? `${title.slice(0, maxLen - 1)}…` : title;
 }
@@ -49,9 +54,14 @@ function readJsonRow(db, sql, key) {
   try {
     const row = db.prepare(sql).get(key, MAX_DB_VALUE_LENGTH);
     if (!row) return null;
-    const value = typeof row.value === "string" ? row.value
-      : ArrayBuffer.isView(row.value) ? Buffer.from(row.value.buffer, row.value.byteOffset, row.value.byteLength).toString("utf8")
-      : null;
+    const value =
+      typeof row.value === "string"
+        ? row.value
+        : ArrayBuffer.isView(row.value)
+          ? Buffer.from(row.value.buffer, row.value.byteOffset, row.value.byteLength).toString(
+              "utf8"
+            )
+          : null;
     return value ? JSON.parse(value) : null;
   } catch {
     // Each supported layout is independent; a missing table or malformed row
@@ -66,8 +76,11 @@ function loadSqlite() {
   // optional import; preserve every other warning and restore the handler.
   const emitWarning = process.emitWarning;
   process.emitWarning = function (warning, type, ...args) {
-    if (type === "ExperimentalWarning"
-      && warning === "SQLite is an experimental feature and might change at any time") return;
+    if (
+      type === "ExperimentalWarning" &&
+      warning === "SQLite is an experimental feature and might change at any time"
+    )
+      return;
     return emitWarning.call(this, warning, type, ...args);
   };
   try {
@@ -83,47 +96,68 @@ function readComposerSessionTitle(composerId, options = {}) {
   let db;
   try {
     if (!dbPath || !fs.existsSync(dbPath)) return null;
-    const openDatabase = options.openDatabase || ((filePath) => {
-      // Optional: unflagged since Node 22.13 / 23.4. On the project's Node
-      // 22.12 floor this throws and prompt fallback remains available.
-      const { DatabaseSync } = loadSqlite();
-      return new DatabaseSync(filePath, { readOnly: true });
-    });
+    const openDatabase =
+      options.openDatabase ||
+      ((filePath) => {
+        // Optional: unflagged since Node 22.13 / 23.4. On the project's Node
+        // 22.12 floor this throws and prompt fallback remains available.
+        const { DatabaseSync } = loadSqlite();
+        return new DatabaseSync(filePath, { readOnly: true });
+      });
     db = openDatabase(dbPath);
-    const header = readJsonRow(db,
-      "SELECT value FROM composerHeaders WHERE composerId = ? AND length(CAST(value AS BLOB)) <= ?", composerId);
+    const header = readJsonRow(
+      db,
+      "SELECT value FROM composerHeaders WHERE composerId = ? AND length(CAST(value AS BLOB)) <= ?",
+      composerId
+    );
     const title = normalizeTitle(header && header.name);
     if (title) return title;
 
     // Before Cursor migrated headers to their own table they lived in one
     // ItemTable value. Some older installs only have composerData records.
-    const headers = readJsonRow(db,
-      "SELECT value FROM ItemTable WHERE key = ? AND length(CAST(value AS BLOB)) <= ?", "composer.composerHeaders");
+    const headers = readJsonRow(
+      db,
+      "SELECT value FROM ItemTable WHERE key = ? AND length(CAST(value AS BLOB)) <= ?",
+      "composer.composerHeaders"
+    );
     const legacyHeader = Array.isArray(headers && headers.allComposers)
       ? headers.allComposers.find((entry) => entry && entry.composerId === composerId)
       : null;
     const legacyTitle = normalizeTitle(legacyHeader && legacyHeader.name);
     if (legacyTitle) return legacyTitle;
-    const composer = readJsonRow(db,
-      "SELECT value FROM cursorDiskKV WHERE key = ? AND length(CAST(value AS BLOB)) <= ?", `composerData:${composerId}`);
+    const composer = readJsonRow(
+      db,
+      "SELECT value FROM cursorDiskKV WHERE key = ? AND length(CAST(value AS BLOB)) <= ?",
+      `composerData:${composerId}`
+    );
     return normalizeTitle(composer && composer.name);
   } catch {
     return null;
   } finally {
-    try { if (db) db.close(); } catch { /* optional metadata must not break a hook */ }
+    try {
+      if (db) db.close();
+    } catch {
+      /* optional metadata must not break a hook */
+    }
   }
 }
 
 function resolveSessionTitle(payload, hookName, options = {}) {
   const composerId = payload && (payload.conversation_id || payload.session_id);
-  const title = options.readDatabase === false ? null : readComposerSessionTitle(composerId, options);
-  return title || (hookName === "beforeSubmitPrompt" ? extractPromptTitle(payload && payload.prompt) : null);
+  const shouldReadDatabase =
+    options.readDatabase !== false && DATABASE_TITLE_HOOK_EVENTS.has(hookName);
+  const title = shouldReadDatabase ? readComposerSessionTitle(composerId, options) : null;
+  return (
+    title ||
+    (hookName === "beforeSubmitPrompt" ? extractPromptTitle(payload && payload.prompt) : null)
+  );
 }
 
 module.exports = {
   SESSION_TITLE_MAX,
   PROMPT_TITLE_MAX,
   MAX_DB_VALUE_LENGTH,
+  DATABASE_TITLE_HOOK_EVENTS,
   normalizeTitle,
   extractPromptTitle,
   composerHeadersDbPath,

@@ -43,11 +43,21 @@ describe("WorkBuddy hook runtime", () => {
 describe("WorkBuddy macOS process-name contract", () => {
   it("matches current and legacy normalized helpers, but not raw case or bare Electron", () => {
     const macNames = WORKBUDDY_AGENT_NAMES.mac;
-    const aiHelper = normalizePosixProcessName("/Applications/WorkBuddy AI.app/Contents/Frameworks/WorkBuddy AI Helper");
-    const aiRenderer = normalizePosixProcessName("/Applications/WorkBuddy AI.app/Contents/Frameworks/WorkBuddy AI Helper (Renderer)");
-    const helper = normalizePosixProcessName("/Applications/WorkBuddy.app/Contents/Frameworks/WorkBuddy Helper");
-    const renderer = normalizePosixProcessName("/Applications/WorkBuddy.app/Contents/Frameworks/WorkBuddy Helper (Renderer)");
-    const electron = normalizePosixProcessName("/Applications/WorkBuddy AI.app/Contents/MacOS/Electron");
+    const aiHelper = normalizePosixProcessName(
+      "/Applications/WorkBuddy AI.app/Contents/Frameworks/WorkBuddy AI Helper"
+    );
+    const aiRenderer = normalizePosixProcessName(
+      "/Applications/WorkBuddy AI.app/Contents/Frameworks/WorkBuddy AI Helper (Renderer)"
+    );
+    const helper = normalizePosixProcessName(
+      "/Applications/WorkBuddy.app/Contents/Frameworks/WorkBuddy Helper"
+    );
+    const renderer = normalizePosixProcessName(
+      "/Applications/WorkBuddy.app/Contents/Frameworks/WorkBuddy Helper (Renderer)"
+    );
+    const electron = normalizePosixProcessName(
+      "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron"
+    );
 
     assert.strictEqual(aiHelper, "workbuddy ai helper");
     assert.strictEqual(aiRenderer, "workbuddy ai helper (renderer)");
@@ -57,14 +67,25 @@ describe("WorkBuddy macOS process-name contract", () => {
     assert.strictEqual(macNames.has(aiRenderer), true);
     assert.strictEqual(macNames.has(helper), true);
     assert.strictEqual(macNames.has(renderer), true);
-    assert.strictEqual(macNames.has("WorkBuddy AI Helper"), false, "raw mixed case must be normalized first");
-    assert.strictEqual(macNames.has(electron), false, "bare Electron would false-positive on unrelated apps");
+    assert.strictEqual(
+      macNames.has("WorkBuddy AI Helper"),
+      false,
+      "raw mixed case must be normalized first"
+    );
+    assert.strictEqual(
+      macNames.has(electron),
+      false,
+      "bare Electron would false-positive on unrelated apps"
+    );
   });
 
   it("recognizes verified packed/unpacked per-task CLI runners", () => {
-    const current = "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy --serve --session-id abc-123 --port 60000";
-    const packed = "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --session-id=abc-123";
-    const legacy = "/Applications/WorkBuddy.app/Contents/MacOS/Electron /Applications/WorkBuddy.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --session-id legacy-1";
+    const current =
+      "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy --serve --session-id abc-123 --port 60000";
+    const packed =
+      "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --session-id=abc-123";
+    const legacy =
+      "/Applications/WorkBuddy.app/Contents/MacOS/Electron /Applications/WorkBuddy.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --session-id legacy-1";
 
     assert.strictEqual(isWorkBuddyCliCommand(current), true);
     assert.strictEqual(isWorkBuddyCliCommand(packed), true);
@@ -78,27 +99,37 @@ describe("WorkBuddy macOS process-name contract", () => {
       "the main app is not a task runner"
     );
     assert.strictEqual(
-      isWorkBuddyCliCommand("/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/main/daemon-app-server-entry.js --stdio"),
+      isWorkBuddyCliCommand(
+        "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/main/daemon-app-server-entry.js --stdio"
+      ),
       false,
       "the daemon is not a task runner"
     );
     assert.strictEqual(
-      isWorkBuddyCliCommand("/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/main/sidecar-entry.js --token redacted"),
+      isWorkBuddyCliCommand(
+        "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/main/sidecar-entry.js --token redacted"
+      ),
       false,
       "the sidecar is not a task runner"
     );
     assert.strictEqual(
-      isWorkBuddyCliCommand("/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --port 60000"),
+      isWorkBuddyCliCommand(
+        "/Applications/WorkBuddy AI.app/Contents/MacOS/Electron /Applications/WorkBuddy AI.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --port 60000"
+      ),
       false,
       "the persistent server has no per-task session id"
     );
     assert.strictEqual(
-      isWorkBuddyCliCommand("/usr/local/bin/node /Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy --serve --session-id fake"),
+      isWorkBuddyCliCommand(
+        "/usr/local/bin/node /Applications/WorkBuddy AI.app/Contents/Resources/app.asar.unpacked/cli/bin/codebuddy --serve --session-id fake"
+      ),
       false,
       "the signed Electron executable is required"
     );
     assert.strictEqual(
-      isWorkBuddyCliCommand("/Applications/Another.app/Contents/MacOS/Electron /Applications/Another.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --session-id fake"),
+      isWorkBuddyCliCommand(
+        "/Applications/Another.app/Contents/MacOS/Electron /Applications/Another.app/Contents/Resources/app.asar/cli/bin/codebuddy --serve --session-id fake"
+      ),
       false
     );
   });
@@ -122,12 +153,14 @@ describe("issue #655: WorkBuddy Windows agent_pid", () => {
   const CONVERSATION = `"${WB}" "C:\\Program Files\\WorkBuddy\\resources\\app.asar.unpacked\\cli\\bin\\codebuddy" --session-id 1234-5678`;
 
   function snapshotJson(procs) {
-    return JSON.stringify(procs.map((p) => ({
-      ProcessId: p.pid,
-      Name: p.name,
-      ParentProcessId: p.ppid,
-      CommandLine: typeof p.cmd === "string" ? p.cmd : null,
-    })));
+    return JSON.stringify(
+      procs.map((p) => ({
+        ProcessId: p.pid,
+        Name: p.name,
+        ParentProcessId: p.ppid,
+        CommandLine: typeof p.cmd === "string" ? p.cmd : null,
+      }))
+    );
   }
 
   // Runs the REAL shared-process resolver over a mock Windows process snapshot,
@@ -149,28 +182,45 @@ describe("issue #655: WorkBuddy Windows agent_pid", () => {
 
   it("issue #655: classifies command lines by their app.asar script and --type= role markers", () => {
     assert.strictEqual(isWorkBuddyMainProcessCommand(MAIN), true);
-    for (const cmd of [DAEMON, SIDECAR, EDGE_SYNC, TURN_HOST, RENDERER, RENDERER_QUOTED, CONVERSATION]) {
-      assert.strictEqual(isWorkBuddyMainProcessCommand(cmd), false, `must not be the main process: ${cmd}`);
+    for (const cmd of [
+      DAEMON,
+      SIDECAR,
+      EDGE_SYNC,
+      TURN_HOST,
+      RENDERER,
+      RENDERER_QUOTED,
+      CONVERSATION,
+    ]) {
+      assert.strictEqual(
+        isWorkBuddyMainProcessCommand(cmd),
+        false,
+        `must not be the main process: ${cmd}`
+      );
     }
     assert.strictEqual(isWorkBuddyMainProcessCommand(""), false);
     assert.strictEqual(isWorkBuddyMainProcessCommand(null), false);
   });
 
   it("issue #655: credits the GUI main process, not the per-turn host or daemon, on the 5.6.2 chain", () => {
-    const { resolve, cleanup } = resolveWindowsChain([
-      { pid: 10, name: "sometemp.exe", ppid: 20, cmd: null },
-      { pid: 20, name: "WorkBuddy.exe", ppid: 30, cmd: TURN_HOST },
-      { pid: 30, name: "WorkBuddy.exe", ppid: 40, cmd: DAEMON },
-      { pid: 40, name: "WorkBuddy.exe", ppid: 50, cmd: MAIN },
-      { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
-    ], 10);
+    const { resolve, cleanup } = resolveWindowsChain(
+      [
+        { pid: 10, name: "sometemp.exe", ppid: 20, cmd: null },
+        { pid: 20, name: "WorkBuddy.exe", ppid: 30, cmd: TURN_HOST },
+        { pid: 30, name: "WorkBuddy.exe", ppid: 40, cmd: DAEMON },
+        { pid: 40, name: "WorkBuddy.exe", ppid: 50, cmd: MAIN },
+        { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
+      ],
+      10
+    );
     try {
       const r = resolve();
       assert.strictEqual(r.agentPid, 40, "agent_pid is the long-lived main process");
       assert.notStrictEqual(r.agentPid, 20, "never the per-turn host");
       assert.notStrictEqual(r.agentPid, 30, "never the daemon");
       assert.strictEqual(r.stablePid, 40, "source_pid lands on the topmost WorkBuddy.exe");
-    } finally { cleanup(); }
+    } finally {
+      cleanup();
+    }
   });
 
   it("issue #655: recovers the main PID when a snapshot needs more than the shared 3s budget", () => {
@@ -179,7 +229,8 @@ describe("issue #655: WorkBuddy Windows agent_pid", () => {
       platform: "win32",
       execFileSyncMock: (_file, _args, options) => {
         timeouts.push(options.timeout);
-        if (options.timeout < 4170) throw Object.assign(new Error("snapshot timed out"), { code: "ETIMEDOUT" });
+        if (options.timeout < 4170)
+          throw Object.assign(new Error("snapshot timed out"), { code: "ETIMEDOUT" });
         return snapshotJson([
           { pid: 10, name: "WorkBuddy.exe", ppid: 40, cmd: TURN_HOST },
           { pid: 40, name: "WorkBuddy.exe", ppid: 0, cmd: MAIN },
@@ -187,77 +238,118 @@ describe("issue #655: WorkBuddy Windows agent_pid", () => {
       },
     });
     const cfg = getWorkBuddyPlatformConfig(mod.getPlatformConfig);
-    const gate = { startPid: 10, env: {}, readRuntimeIdentity: () => ({ ok: true, ownerPid: process.pid }) };
+    const gate = {
+      startPid: 10,
+      env: {},
+      readRuntimeIdentity: () => ({ ok: true, ownerPid: process.pid }),
+    };
     try {
       const defaultResult = mod.createPidResolver({ ...gate, platformConfig: cfg })();
-      assert.strictEqual(defaultResult.agentPid, null, "a failed default snapshot must not invent a PID");
+      assert.strictEqual(
+        defaultResult.agentPid,
+        null,
+        "a failed default snapshot must not invent a PID"
+      );
       assert.strictEqual(defaultResult.skipReason, "snapshot-failed");
-      const result = mod.createPidResolver({ ...gate, ...getWorkBuddyPidResolverOptions(cfg, "win32") })();
+      const result = mod.createPidResolver({
+        ...gate,
+        ...getWorkBuddyPidResolverOptions(cfg, "win32"),
+      })();
       assert.strictEqual(result.agentPid, 40);
       assert.strictEqual(result.stablePid, 40);
-      assert.deepStrictEqual(timeouts, [3000, 5000], "only WorkBuddy opts into the longer deadline");
-    } finally { cleanup(); }
+      assert.deepStrictEqual(
+        timeouts,
+        [3000, 5000],
+        "only WorkBuddy opts into the longer deadline"
+      );
+    } finally {
+      cleanup();
+    }
   });
 
   it("issue #655: credits the main process on the 5.2.6 conversation chain", () => {
-    const { resolve, cleanup } = resolveWindowsChain([
-      { pid: 10, name: "WorkBuddy.exe", ppid: 40, cmd: CONVERSATION },
-      { pid: 40, name: "WorkBuddy.exe", ppid: 50, cmd: MAIN },
-      { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
-    ], 10);
+    const { resolve, cleanup } = resolveWindowsChain(
+      [
+        { pid: 10, name: "WorkBuddy.exe", ppid: 40, cmd: CONVERSATION },
+        { pid: 40, name: "WorkBuddy.exe", ppid: 50, cmd: MAIN },
+        { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
+      ],
+      10
+    );
     try {
       assert.strictEqual(resolve().agentPid, 40);
-    } finally { cleanup(); }
+    } finally {
+      cleanup();
+    }
   });
 
   it("issue #655: skips a quoted --type= renderer ancestor and still credits the main process", () => {
-    const { resolve, cleanup } = resolveWindowsChain([
-      { pid: 10, name: "WorkBuddy.exe", ppid: 40, cmd: RENDERER_QUOTED },
-      { pid: 40, name: "WorkBuddy.exe", ppid: 50, cmd: MAIN },
-      { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
-    ], 10);
+    const { resolve, cleanup } = resolveWindowsChain(
+      [
+        { pid: 10, name: "WorkBuddy.exe", ppid: 40, cmd: RENDERER_QUOTED },
+        { pid: 40, name: "WorkBuddy.exe", ppid: 50, cmd: MAIN },
+        { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
+      ],
+      10
+    );
     try {
       assert.strictEqual(resolve().agentPid, 40, "the quoted helper must not become agent_pid");
-    } finally { cleanup(); }
+    } finally {
+      cleanup();
+    }
   });
 
   it("issue #655: never credits daemon, sidecar, edge-sync, per-turn host, renderer, or an unreadable line", () => {
     for (const cmd of [DAEMON, SIDECAR, EDGE_SYNC, TURN_HOST, RENDERER, null]) {
-      const { resolve, cleanup } = resolveWindowsChain([
-        { pid: 10, name: "WorkBuddy.exe", ppid: 50, cmd },
-        { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
-      ], 10);
+      const { resolve, cleanup } = resolveWindowsChain(
+        [
+          { pid: 10, name: "WorkBuddy.exe", ppid: 50, cmd },
+          { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
+        ],
+        10
+      );
       try {
         assert.strictEqual(resolve().agentPid, null, `must not credit: ${cmd}`);
-      } finally { cleanup(); }
+      } finally {
+        cleanup();
+      }
     }
   });
 
   it("issue #655: leaves agent_pid empty when the chain never reaches the main process", () => {
-    const { resolve, cleanup } = resolveWindowsChain([
-      { pid: 10, name: "sometemp.exe", ppid: 20, cmd: null },
-      { pid: 20, name: "WorkBuddy.exe", ppid: 30, cmd: TURN_HOST },
-      { pid: 30, name: "WorkBuddy.exe", ppid: 50, cmd: DAEMON },
-      { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
-    ], 10);
+    const { resolve, cleanup } = resolveWindowsChain(
+      [
+        { pid: 10, name: "sometemp.exe", ppid: 20, cmd: null },
+        { pid: 20, name: "WorkBuddy.exe", ppid: 30, cmd: TURN_HOST },
+        { pid: 30, name: "WorkBuddy.exe", ppid: 50, cmd: DAEMON },
+        { pid: 50, name: "explorer.exe", ppid: 0, cmd: null },
+      ],
+      10
+    );
     try {
-      assert.strictEqual(resolve().agentPid, null, "no main process means no agent_pid, not a fallback");
-    } finally { cleanup(); }
+      assert.strictEqual(
+        resolve().agentPid,
+        null,
+        "no main process means no agent_pid, not a fallback"
+      );
+    } finally {
+      cleanup();
+    }
   });
 
   it("issue #655: selects the main-process predicate on win32 and the CLI predicate elsewhere", () => {
     const cfg = {};
     assert.strictEqual(
       getWorkBuddyPidResolverOptions(cfg, "win32").agentCmdlineCheck,
-      isWorkBuddyMainProcessCommand,
+      isWorkBuddyMainProcessCommand
     );
     assert.strictEqual(
       getWorkBuddyPidResolverOptions(cfg, "darwin").agentCmdlineCheck,
-      isWorkBuddyCliCommand,
+      isWorkBuddyCliCommand
     );
     assert.strictEqual(
       getWorkBuddyPidResolverOptions(cfg, "linux").agentCmdlineCheck,
-      isWorkBuddyCliCommand,
+      isWorkBuddyCliCommand
     );
   });
 
@@ -318,9 +410,9 @@ describe("issue #655: WorkBuddy SessionStart preserve_state", () => {
       const body = postedStateBody(r);
       assert.strictEqual(body.event, event);
       assert.strictEqual(
-        Object.prototype.hasOwnProperty.call(body, "preserve_state"),
+        Object.hasOwn(body, "preserve_state"),
         false,
-        `${event} must not carry preserve_state`,
+        `${event} must not carry preserve_state`
       );
     }
   });
@@ -349,12 +441,25 @@ describe("WorkBuddy hook session title (#648)", () => {
     assert.ok(title.endsWith("\u2026"));
     assert.strictEqual(title, `${"x".repeat(SESSION_TITLE_MAX - 1)}\u2026`);
     const prompt = "A longer readable prompt ".repeat(10);
-    assert.strictEqual(deriveSessionTitle("UserPromptSubmit", { prompt }), `${prompt.slice(0, SESSION_TITLE_MAX - 1)}\u2026`);
+    assert.strictEqual(
+      deriveSessionTitle("UserPromptSubmit", { prompt }),
+      `${prompt.slice(0, SESSION_TITLE_MAX - 1)}\u2026`
+    );
   });
 
   it("does not expose secret-looking fallback lines, including after the truncation boundary", () => {
-    assert.strictEqual(deriveSessionTitle("UserPromptSubmit", { prompt: "Check my token ghp_abcdefghijklmnopqrstuvwx" }), null);
-    assert.strictEqual(deriveSessionTitle("UserPromptSubmit", { prompt: `${"Readable text ".repeat(10)}password=hidden` }), null);
+    assert.strictEqual(
+      deriveSessionTitle("UserPromptSubmit", {
+        prompt: "Check my token ghp_abcdefghijklmnopqrstuvwx",
+      }),
+      null
+    );
+    assert.strictEqual(
+      deriveSessionTitle("UserPromptSubmit", {
+        prompt: `${"Readable text ".repeat(10)}password=hidden`,
+      }),
+      null
+    );
   });
 
   it("does not derive a prompt title on non-UserPromptSubmit events", () => {
@@ -400,13 +505,23 @@ describe("WorkBuddy hook session_id filter (#618 / #648) — real subprocess", (
 
   it("marks fallback provenance and forwards the transcript for native names", () => {
     for (const explicit of [false, true]) {
-      const r = hookHarness.run({ script: HOOK, httpContract: "expect-attempt",
+      const r = hookHarness.run({
+        script: HOOK,
+        httpContract: "expect-attempt",
         env: { CLAWD_POST_RECORDER_SUCCEED: "1", CLAWD_REMOTE: "1" },
-        payload: { hook_event_name: "UserPromptSubmit", session_id: "s-title", prompt: "Prompt text",
-          transcript_path: "/workbuddy/projects/project/s-title.jsonl", ...(explicit ? { session_title: "Actual chat name" } : {}) } });
+        payload: {
+          hook_event_name: "UserPromptSubmit",
+          session_id: "s-title",
+          prompt: "Prompt text",
+          transcript_path: "/workbuddy/projects/project/s-title.jsonl",
+          ...(explicit ? { session_title: "Actual chat name" } : {}),
+        },
+      });
       assert.strictEqual(r.status, 0, r.stderr);
       assert.strictEqual(r.stdout, "{}\n");
-      const post = r.attempts.find((attempt) => attempt.path === "/state" && attempt.method === "POST");
+      const post = r.attempts.find(
+        (attempt) => attempt.path === "/state" && attempt.method === "POST"
+      );
       assert.ok(post, "the shipped adapter must send a real state payload");
       const body = JSON.parse(post.body);
       assert.strictEqual(body.session_title, explicit ? "Actual chat name" : "Prompt text");
@@ -419,26 +534,35 @@ describe("WorkBuddy hook session_id filter (#618 / #648) — real subprocess", (
   it("forwards nothing and produces no placeholder session when session_id is absent", () => {
     const r = runHook(
       { hook_event_name: "UserPromptSubmit", prompt: "do a thing", cwd: "/tmp/repo" },
-      "expect-none",
+      "expect-none"
     );
 
     assert.strictEqual(r.status, 0, `must exit 0; stderr=${r.stderr}`);
     assert.strictEqual(r.stderr, "", "must not surface an error to WorkBuddy");
     assert.strictEqual(r.stdout, "{}\n", "UserPromptSubmit still gets a valid empty-JSON answer");
-    assert.ok(Array.isArray(r.attempts), `hook did not exit cleanly — status=${r.status}, stderr=${r.stderr}`);
-    assert.deepStrictEqual(r.attempts, [],
-      `no session_id must mean zero contact with Clawd — got ${JSON.stringify(r.attempts)}`);
+    assert.ok(
+      Array.isArray(r.attempts),
+      `hook did not exit cleanly — status=${r.status}, stderr=${r.stderr}`
+    );
+    assert.deepStrictEqual(
+      r.attempts,
+      [],
+      `no session_id must mean zero contact with Clawd — got ${JSON.stringify(r.attempts)}`
+    );
   });
 
   it("also short-circuits when session_id is blank / whitespace", () => {
     const r = runHook(
       { hook_event_name: "PreToolUse", session_id: "   ", cwd: "/tmp/repo" },
-      "expect-none",
+      "expect-none"
     );
 
     assert.strictEqual(r.status, 0, `must exit 0; stderr=${r.stderr}`);
-    assert.strictEqual(r.stdout, "{}\n",
-      "PreToolUse keeps native control even when the event is dropped");
+    assert.strictEqual(
+      r.stdout,
+      "{}\n",
+      "PreToolUse keeps native control even when the event is dropped"
+    );
     assert.deepStrictEqual(r.attempts, [], "blank session_id is treated as absent — zero POST");
   });
 
@@ -449,14 +573,16 @@ describe("WorkBuddy hook session_id filter (#618 / #648) — real subprocess", (
   it("attempts to reach Clawd when session_id IS present (so the case above is not vacuous)", () => {
     const r = runHook(
       { hook_event_name: "PreToolUse", session_id: "s-618", cwd: "/tmp/repo" },
-      "expect-attempt",
+      "expect-attempt"
     );
 
     assert.strictEqual(r.status, 0, `must exit 0; stderr=${r.stderr}`);
     assert.strictEqual(r.stdout, "{}\n");
     assert.ok(Array.isArray(r.attempts), `hook did not exit cleanly — stderr=${r.stderr}`);
-    assert.ok(r.attempts.length >= 1,
-      "a real session_id must make the hook try to contact Clawd — zero here would mean the "
-      + "filter test above proves nothing");
+    assert.ok(
+      r.attempts.length >= 1,
+      "a real session_id must make the hook try to contact Clawd — zero here would mean the " +
+        "filter test above proves nothing"
+    );
   });
 });

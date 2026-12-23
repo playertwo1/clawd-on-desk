@@ -1,6 +1,7 @@
 "use strict";
 
 const path = require("path");
+const { writeEnvFileAtomic, readEnvFileStatus, maskSecret } = require("./channel-secrets-env");
 
 const DEFAULT_TG_APPROVAL = Object.freeze({
   enabled: false,
@@ -51,7 +52,9 @@ function normalizeCompletionOutputMode(value, fallback = DEFAULT_TG_APPROVAL.com
   const mode = typeof value === "string" ? value.trim().toLowerCase() : "";
   if (mode === "tail") return "full";
   if (COMPLETION_OUTPUT_MODES.includes(mode)) return mode;
-  return COMPLETION_OUTPUT_MODES.includes(fallback) ? fallback : DEFAULT_TG_APPROVAL.completionOutputMode;
+  return COMPLETION_OUTPUT_MODES.includes(fallback)
+    ? fallback
+    : DEFAULT_TG_APPROVAL.completionOutputMode;
 }
 
 function normalizeTelegramApproval(value, defaultsValue = DEFAULT_TG_APPROVAL) {
@@ -67,9 +70,13 @@ function normalizeTelegramApproval(value, defaultsValue = DEFAULT_TG_APPROVAL) {
   if (!isPlainObject(value)) return out;
   if (typeof value.enabled === "boolean") out.enabled = value.enabled;
   if (typeof value.notifyOnComplete === "boolean") out.notifyOnComplete = value.notifyOnComplete;
-  if (typeof value.r3DirectSendEnabled === "boolean") out.r3DirectSendEnabled = value.r3DirectSendEnabled;
+  if (typeof value.r3DirectSendEnabled === "boolean")
+    out.r3DirectSendEnabled = value.r3DirectSendEnabled;
   if (typeof value.completionOutputMode === "string") {
-    out.completionOutputMode = normalizeCompletionOutputMode(value.completionOutputMode, out.completionOutputMode);
+    out.completionOutputMode = normalizeCompletionOutputMode(
+      value.completionOutputMode,
+      out.completionOutputMode
+    );
   }
   if (typeof value.allowedTgUserId === "string") {
     const candidate = trimString(value.allowedTgUserId, 64);
@@ -86,9 +93,14 @@ function validateTelegramApproval(value) {
     return { status: "error", message: "tgApproval must be a plain object" };
   }
   for (const key of Object.keys(value)) {
-    if (key !== "enabled" && key !== "allowedTgUserId" && key !== "targetSessionKey"
-      && key !== "notifyOnComplete" && key !== "completionOutputMode"
-      && key !== "r3DirectSendEnabled") {
+    if (
+      key !== "enabled" &&
+      key !== "allowedTgUserId" &&
+      key !== "targetSessionKey" &&
+      key !== "notifyOnComplete" &&
+      key !== "completionOutputMode" &&
+      key !== "r3DirectSendEnabled"
+    ) {
       return { status: "error", message: `tgApproval.${key} is not supported` };
     }
   }
@@ -102,20 +114,26 @@ function validateTelegramApproval(value) {
     return { status: "error", message: "tgApproval.r3DirectSendEnabled must be a boolean" };
   }
   if (
-    value.completionOutputMode !== undefined
-    && (typeof value.completionOutputMode !== "string"
-      || !COMPLETION_OUTPUT_MODES.includes(value.completionOutputMode))
+    value.completionOutputMode !== undefined &&
+    (typeof value.completionOutputMode !== "string" ||
+      !COMPLETION_OUTPUT_MODES.includes(value.completionOutputMode))
   ) {
     return { status: "error", message: "tgApproval.completionOutputMode must be off|full" };
   }
   const allowed = trimString(value.allowedTgUserId, 64);
   if (allowed && !isValidTelegramUserId(allowed)) {
-    return { status: "error", message: "tgApproval.allowedTgUserId must be a Telegram numeric user id" };
+    return {
+      status: "error",
+      message: "tgApproval.allowedTgUserId must be a Telegram numeric user id",
+    };
   }
   const target = trimString(value.targetSessionKey, 256);
   const normalizedTarget = normalizeTelegramSessionKey(target);
   if (target && !normalizedTarget) {
-    return { status: "error", message: "tgApproval.targetSessionKey must be telegram:<numeric chat id>" };
+    return {
+      status: "error",
+      message: "tgApproval.targetSessionKey must be telegram:<numeric chat id>",
+    };
   }
   return { status: "ok" };
 }
@@ -142,7 +160,13 @@ function buildTokenEnvFile(token) {
   };
 }
 
-function writeTokenEnvFile({ fs, path: pathModule = path, filePath, token, platform = process.platform } = {}) {
+function writeTokenEnvFile({
+  fs,
+  path: pathModule = path,
+  filePath,
+  token,
+  platform = process.platform,
+} = {}) {
   if (!fs || typeof fs.writeFileSync !== "function") {
     return { status: "error", message: "writeTokenEnvFile requires fs" };
   }
@@ -152,35 +176,13 @@ function writeTokenEnvFile({ fs, path: pathModule = path, filePath, token, platf
     return { status: "error", message: "Telegram token env file path is required" };
   }
   try {
-    const dir = pathModule.dirname(filePath);
-    const base = pathModule.basename(filePath);
-    fs.mkdirSync(dir, { recursive: true });
-    const suffix = `${process.pid}.${Date.now()}.${Math.random().toString(16).slice(2)}`;
-    const tmpPath = pathModule.join(dir, `.${base}.${suffix}.tmp`);
-    let fd = null;
-    try {
-      fd = fs.openSync(tmpPath, "wx", 0o600);
-      fs.writeFileSync(fd, built.text, { encoding: "utf8" });
-      fs.closeSync(fd);
-      fd = null;
-      if (platform !== "win32" && typeof fs.chmodSync === "function") {
-        fs.chmodSync(tmpPath, 0o600);
-      }
-      fs.renameSync(tmpPath, filePath);
-    } catch (err) {
-      if (fd != null && typeof fs.closeSync === "function") {
-        try { fs.closeSync(fd); } catch {}
-      }
-      if (typeof fs.rmSync === "function") {
-        try { fs.rmSync(tmpPath, { force: true }); } catch {}
-      } else if (typeof fs.unlinkSync === "function") {
-        try { fs.unlinkSync(tmpPath); } catch {}
-      }
-      throw err;
-    }
-    if (platform !== "win32" && typeof fs.chmodSync === "function") {
-      try { fs.chmodSync(filePath, 0o600); } catch {}
-    }
+    writeEnvFileAtomic({
+      fs,
+      path: pathModule,
+      filePath,
+      text: built.text,
+      platform,
+    });
     return { status: "ok", tokenStored: true, filePath };
   } catch (err) {
     return { status: "error", message: `Telegram token write failed: ${err && err.message}` };
@@ -198,8 +200,7 @@ function maskTelegramBotToken(token) {
   if (!value) return "";
   const colonIdx = value.indexOf(":");
   const secret = colonIdx > 0 ? value.slice(colonIdx + 1) : value;
-  if (secret.length < 10) return "••••";
-  return `${secret.slice(0, 4)}……${secret.slice(-4)}`;
+  return maskSecret(secret, { shortMask: "••••", ellipsis: "……" });
 }
 
 // Read the bot token from the env file and return ONLY a masked preview.
@@ -226,19 +227,7 @@ function readMaskedBotToken({ fs, filePath } = {}) {
 // The `env` parameter is retained for signature compatibility but is
 // intentionally ignored.
 function tokenStatus({ fs, filePath } = {}) {
-  let fileExists = false;
-  let tokenFileMtimeMs = 0;
-  if (fs && filePath && typeof fs.existsSync === "function") {
-    try { fileExists = fs.existsSync(filePath); } catch { fileExists = false; }
-    if (fileExists && typeof fs.statSync === "function") {
-      try {
-        const stat = fs.statSync(filePath);
-        tokenFileMtimeMs = stat && Number.isFinite(stat.mtimeMs) ? stat.mtimeMs : 0;
-      } catch {
-        tokenFileMtimeMs = 0;
-      }
-    }
-  }
+  const { fileExists, mtimeMs: tokenFileMtimeMs } = readEnvFileStatus({ fs, filePath });
   return {
     tokenConfigured: fileExists,
     tokenStored: fileExists,
@@ -263,15 +252,31 @@ function readiness(config, token) {
   const normalized = normalizeTelegramApproval(config);
   if (!normalized.enabled) return { ready: false, reason: "disabled", config: normalized };
   const valid = validateTelegramApproval(normalized);
-  if (valid.status !== "ok") return { ready: false, reason: "invalid-config", message: valid.message, config: normalized };
+  if (valid.status !== "ok")
+    return { ready: false, reason: "invalid-config", message: valid.message, config: normalized };
   if (!normalized.allowedTgUserId) {
-    return { ready: false, reason: "invalid-config", message: "Telegram allowed user id is not configured", config: normalized };
+    return {
+      ready: false,
+      reason: "invalid-config",
+      message: "Telegram allowed user id is not configured",
+      config: normalized,
+    };
   }
   if (!normalized.targetSessionKey) {
-    return { ready: false, reason: "invalid-config", message: "Telegram target session key is not configured", config: normalized };
+    return {
+      ready: false,
+      reason: "invalid-config",
+      message: "Telegram target session key is not configured",
+      config: normalized,
+    };
   }
   if (!token || token.tokenConfigured !== true) {
-    return { ready: false, reason: "missing-token", message: "Telegram bot token is not configured", config: normalized };
+    return {
+      ready: false,
+      reason: "missing-token",
+      message: "Telegram bot token is not configured",
+      config: normalized,
+    };
   }
   return { ready: true, config: normalized };
 }

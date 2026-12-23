@@ -20,13 +20,18 @@ const path = require("path");
 const os = require("os");
 const { resolveNodeBin } = require("./server-config");
 const {
-  readJsonFile,
   writeJsonAtomic,
-  writeJsonAtomicWithBackup,
   asarUnpackedPath,
+  commandMatchesMarker,
   formatNodeHookCommand,
   decodeWindowsEncodedCommand,
 } = require("./json-utils");
+const {
+  normalizeNestedHookEntries,
+  readSettingsJson,
+  removeMatchingHookObjects,
+  unregisterEventHooksAtPath,
+} = require("./matcher-hook-installer");
 
 // ZCode config-file hooks nest under hooks.events.<Event> (unlike Claude /
 // Qwen settings.json hooks which sit directly under hooks.<Event>), so the
@@ -54,6 +59,7 @@ function extractExistingZcodeNodeBin(settings, marker) {
 function extractNodeBinFromCommand(command) {
   const tokenRegex = /"([^"]+node(?:\.exe)?)"|'([^']+node(?:\.exe)?)'|(\S*node(?:\.exe)?)/gi;
   let match;
+  // biome-ignore lint/suspicious/noAssignInExpressions: pre-existing
   while ((match = tokenRegex.exec(command)) !== null) {
     const candidate = match[1] || match[2] || match[3];
     if (candidate) return candidate;
@@ -92,8 +98,8 @@ function isAbsoluteNodeBin(value) {
   const normalized = value.replace(/\\/g, "/");
   const base = path.posix.basename(normalized).toLowerCase();
   return (
-    (path.posix.isAbsolute(value) || path.win32.isAbsolute(value))
-    && (base === "node" || base === "node.exe")
+    (path.posix.isAbsolute(value) || path.win32.isAbsolute(value)) &&
+    (base === "node" || base === "node.exe")
   );
 }
 
@@ -124,32 +130,25 @@ function matcherForZcodeEvent() {
   return null;
 }
 
-function isClawdHookCommand(command) {
-  if (typeof command !== "string") return false;
-  if (command.includes(MARKER)) return true;
-  const decoded = decodeWindowsEncodedCommand(command);
-  return !!(decoded && decoded.includes(MARKER));
-}
-
 function hookArgsContainMarker(hook, marker) {
   return !!(
-    hook
-    && Array.isArray(hook.args)
-    && hook.args.some((arg) => typeof arg === "string" && arg.includes(marker))
+    hook &&
+    Array.isArray(hook.args) &&
+    hook.args.some((arg) => typeof arg === "string" && arg.includes(marker))
   );
 }
 
 function isClawdZcodeHook(hook) {
   if (!hook || typeof hook !== "object") return false;
-  return isClawdHookCommand(hook.command) || hookArgsContainMarker(hook, MARKER);
+  return commandMatchesMarker(hook.command, MARKER) || hookArgsContainMarker(hook, MARKER);
 }
 
 function extractZcodeHookTarget(hook, marker = MARKER) {
   if (!hook || typeof hook !== "object") return null;
   if (
-    hook.type === "process"
-    && typeof hook.command === "string"
-    && hookArgsContainMarker(hook, marker)
+    hook.type === "process" &&
+    typeof hook.command === "string" &&
+    hookArgsContainMarker(hook, marker)
   ) {
     const scriptPath = hook.args.find((arg) => typeof arg === "string" && arg.includes(marker));
     return {
@@ -167,24 +166,16 @@ function extractZcodeHookTarget(hook, marker = MARKER) {
   };
 }
 
-// Detect Clawd's Claude hook (clawd-hook.js) that was imported into the zcode
-// config. Matches both raw and PowerShell -EncodedCommand forms, like
-// isClawdHookCommand does for the zcode marker.
 function isClaudeHookCommand(command) {
-  if (typeof command !== "string") return false;
-  if (command.includes(CLAUDE_MARKER)) return true;
-  const decoded = decodeWindowsEncodedCommand(command);
-  return !!(decoded && decoded.includes(CLAUDE_MARKER));
+  return commandMatchesMarker(command, CLAUDE_MARKER);
 }
 
 function isClawdClaudeHook(hook) {
   return !!(
-    hook
-    && typeof hook === "object"
-    && (
-      isClaudeHookCommand(hook.command)
-      || hookArgsContainMarker(hook, CLAUDE_MARKER)
-    )
+    hook &&
+    typeof hook === "object" &&
+    (commandMatchesMarker(hook.command, CLAUDE_MARKER) ||
+      hookArgsContainMarker(hook, CLAUDE_MARKER))
   );
 }
 
@@ -276,11 +267,6 @@ function buildZcodeHookEntry(desiredHook, event, options = {}) {
   return entry;
 }
 
-function replaceEntry(target, source) {
-  for (const key of Object.keys(target)) delete target[key];
-  Object.assign(target, source);
-}
-
 function isDesiredHookEntry(entry, desiredHook, event, options = {}) {
   if (!entry || typeof entry !== "object") return false;
   const matcher = matcherForZcodeEvent(event);
@@ -296,30 +282,31 @@ function isDesiredHookEntry(entry, desiredHook, event, options = {}) {
   }
   const hook = Array.isArray(entry.hooks) ? entry.hooks[0] : null;
   return !!(
-    Array.isArray(entry.hooks)
-    && entry.hooks.length === 1
-    && hook
+    Array.isArray(entry.hooks) &&
+    entry.hooks.length === 1 &&
+    hook &&
     // ZCode's hook schema is strict — a "name" key makes config.json fail to
     // load. Treat any entry still carrying "name" as not-desired so a re-run
     // strips it (migration from the pre-fix form).
-    && !Object.keys(hook).some((key) => (
-      key !== "type"
-      && key !== "command"
-      && key !== "args"
-      && key !== "enabled"
-      && key !== "timeoutMs"
-    ))
-    && hook.type === "process"
-    && hook.command === desiredHook.command
-    && Array.isArray(hook.args)
-    && hook.args.length === desiredHook.args.length
-    && hook.args.every((arg, index) => arg === desiredHook.args[index])
-    && (hook.enabled === false) === (options.enabled === false)
+    !Object.keys(hook).some(
+      (key) =>
+        key !== "type" &&
+        key !== "command" &&
+        key !== "args" &&
+        key !== "enabled" &&
+        key !== "timeoutMs"
+    ) &&
+    hook.type === "process" &&
+    hook.command === desiredHook.command &&
+    Array.isArray(hook.args) &&
+    hook.args.length === desiredHook.args.length &&
+    hook.args.every((arg, index) => arg === desiredHook.args[index]) &&
+    (hook.enabled === false) === (options.enabled === false) &&
     // Must use the per-event timeoutMs (ms). A pre-fix entry carrying
     // `timeout: 30000` (8.3h under ZCode's seconds-semantics) — or a state
     // timeout on PermissionRequest — is treated as not-desired so a re-run
     // rewrites it into the correct timeoutMs form.
-    && hook.timeoutMs === timeoutMsForZcodeEvent(event)
+    hook.timeoutMs === timeoutMsForZcodeEvent(event)
   );
 }
 
@@ -351,143 +338,25 @@ function managedHookIntent(entries) {
   };
 }
 
-function normalizeHookEntries(entries, desiredHook, event) {
-  if (!Array.isArray(entries)) return { matched: false, changed: false };
-
-  const intent = managedHookIntent(entries);
-  const desiredOptions = { enabled: intent.enabled };
-  let matched = false;
-  let changed = false;
-  let dedicatedIndex = -1;
-
-  for (let index = 0; index < entries.length; index++) {
-    const entry = entries[index];
-    if (!entry || typeof entry !== "object") continue;
-
-    if (isClawdZcodeHook(entry)) {
-      matched = true;
-      if (dedicatedIndex === -1) {
-        replaceEntry(entry, buildZcodeHookEntry(desiredHook, event, desiredOptions));
-        dedicatedIndex = index;
-        changed = true;
-      } else {
-        entries.splice(index, 1);
-        index--;
-        changed = true;
-      }
-      continue;
-    }
-
-    if (!Array.isArray(entry.hooks)) continue;
-    const otherHooks = [];
-    let clawdHookCount = 0;
-    for (const hook of entry.hooks) {
-      if (isClawdZcodeHook(hook)) clawdHookCount++;
-      else otherHooks.push(hook);
-    }
-    if (clawdHookCount === 0) continue;
-
-    matched = true;
-    if (otherHooks.length > 0) {
-      entry.hooks = otherHooks;
-      changed = true;
-      continue;
-    }
-
-    if (dedicatedIndex === -1) {
-      if (!isDesiredHookEntry(entry, desiredHook, event, desiredOptions)) {
-        replaceEntry(entry, buildZcodeHookEntry(desiredHook, event, desiredOptions));
-        changed = true;
-      }
-      dedicatedIndex = index;
-      continue;
-    }
-
-    entries.splice(index, 1);
-    index--;
-    changed = true;
-  }
-
-  if (!matched) return { matched: false, changed: false };
-
-  if (dedicatedIndex === -1) {
-    entries.push(buildZcodeHookEntry(desiredHook, event, desiredOptions));
-    return { matched: true, changed: true };
-  }
-
-  const dedicatedEntry = entries[dedicatedIndex];
-  if (!isDesiredHookEntry(dedicatedEntry, desiredHook, event, desiredOptions)) {
-    replaceEntry(dedicatedEntry, buildZcodeHookEntry(desiredHook, event, desiredOptions));
-    changed = true;
-  }
-  return { matched: true, changed };
-}
-
-function readSettings(settingsPath) {
-  try {
-    return readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return {};
-    throw new Error(`Failed to read config.json: ${err.message}`);
-  }
-}
-
-function removeMatchingZcodeHooks(entries, predicate) {
-  if (!Array.isArray(entries)) return { entries, removed: 0, changed: false };
-
-  let removed = 0;
-  let changed = false;
-  const nextEntries = [];
-  for (const entry of entries) {
-    if (!entry || typeof entry !== "object") {
-      nextEntries.push(entry);
-      continue;
-    }
-    if (predicate(entry)) {
-      removed++;
-      changed = true;
-      continue;
-    }
-    if (!Array.isArray(entry.hooks)) {
-      nextEntries.push(entry);
-      continue;
-    }
-    const nextHooks = entry.hooks.filter((hook) => {
-      if (!predicate(hook)) return true;
-      removed++;
-      changed = true;
-      return false;
-    });
-    if (nextHooks.length === entry.hooks.length) {
-      nextEntries.push(entry);
-    } else if (nextHooks.length > 0) {
-      nextEntries.push({ ...entry, hooks: nextHooks });
-    }
-  }
-  return { entries: nextEntries, removed, changed };
-}
-
 function registerZcodeHooks(options = {}) {
   const homeDir = options.homeDir || os.homedir();
   const parentDir = options.parentDir || path.join(homeDir, ".zcode");
   const settingsPath = options.settingsPath || path.join(parentDir, "cli", "config.json");
 
   if (!options.settingsPath && !fs.existsSync(parentDir)) {
-    if (!options.silent) console.log("Clawd: ~/.zcode/ not found - skipping ZCode hook registration");
+    if (!options.silent)
+      console.log("Clawd: ~/.zcode/ not found - skipping ZCode hook registration");
     return { added: 0, skipped: 0, updated: 0, warnings: [] };
   }
 
-  const settings = readSettings(settingsPath);
+  const settings = readSettingsJson(settingsPath, { label: "config.json" });
   const warnings = [];
 
   const hookScript = asarUnpackedPath(path.resolve(__dirname, MARKER).replace(/\\/g, "/"));
   const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingZcodeNodeBin(settings, MARKER);
+  const nodeBin = resolved || extractExistingZcodeNodeBin(settings, MARKER);
   if (!isAbsoluteNodeBin(nodeBin)) {
-    throw new Error(
-      "Unable to register ZCode hooks: an absolute Node executable path is required"
-    );
+    throw new Error("Unable to register ZCode hooks: an absolute Node executable path is required");
   }
 
   let changed = false;
@@ -502,7 +371,9 @@ function registerZcodeHooks(options = {}) {
     changed = true;
   }
   if (settings.hooks.enabled === false) {
-    warnings.push("hooks.enabled=false; Clawd preserves this ZCode-wide user setting, so config-file hooks will not fire.");
+    warnings.push(
+      "hooks.enabled=false; Clawd preserves this ZCode-wide user setting, so config-file hooks will not fire."
+    );
   }
   if (!settings.hooks.events || typeof settings.hooks.events !== "object") {
     settings.hooks.events = {};
@@ -561,11 +432,7 @@ function registerZcodeHooks(options = {}) {
   };
 
   for (const event of ZCODE_HOOK_EVENTS) {
-    const desiredHook = buildZcodeProcessHook(
-      nodeBin,
-      hookScript,
-      event
-    );
+    const desiredHook = buildZcodeProcessHook(nodeBin, hookScript, event);
 
     if (event === "PermissionRequest") {
       const foreign = foreignPermissionRequestHooks();
@@ -577,7 +444,7 @@ function registerZcodeHooks(options = {}) {
           // remove only Clawd-owned hooks and preserve every foreign entry.
           // When the foreign owner is later removed, a normal sync installs
           // Clawd again; no ambiguous auto-disabled state is persisted.
-          const removedManaged = removeMatchingZcodeHooks(
+          const removedManaged = removeMatchingHookObjects(
             events.PermissionRequest,
             isClawdZcodeHook
           );
@@ -607,7 +474,12 @@ function registerZcodeHooks(options = {}) {
     if (existingIntent.found > 0 && existingIntent.enabled === false) {
       disabledManagedEvents.push(event);
     }
-    const result = normalizeHookEntries(events[event], desiredHook, event);
+    const desiredOptions = { enabled: existingIntent.enabled };
+    const result = normalizeNestedHookEntries(events[event], {
+      matchesHook: isClawdZcodeHook,
+      buildEntry: () => buildZcodeHookEntry(desiredHook, event, desiredOptions),
+      isDesiredEntry: (entry) => isDesiredHookEntry(entry, desiredHook, event, desiredOptions),
+    });
     if (result.changed) changed = true;
 
     if (result.matched) {
@@ -617,9 +489,9 @@ function registerZcodeHooks(options = {}) {
       // PermissionRequest hook too (idempotent — an already-disabled hook is
       // left untouched).
       if (event === "PermissionRequest" && allPhase1StateHooksExplicitlyDisabled()) {
-        const managedHook = events.PermissionRequest
-          .flatMap((entry) => (Array.isArray(entry.hooks) ? entry.hooks : []))
-          .find((hook) => isClawdZcodeHook(hook));
+        const managedHook = events.PermissionRequest.flatMap((entry) =>
+          Array.isArray(entry.hooks) ? entry.hooks : []
+        ).find((hook) => isClawdZcodeHook(hook));
         if (managedHook && managedHook.enabled !== false) {
           managedHook.enabled = false;
           changed = true;
@@ -653,7 +525,9 @@ function registerZcodeHooks(options = {}) {
     console.log(`Clawd ZCode hooks -> ${settingsPath}`);
     console.log(`  Added: ${added}, updated: ${updated}, skipped: ${skipped}`);
     if (migrated.removed > 0) {
-      console.log(`  Migrated: removed ${migrated.removed} stale Clawd Claude hook(s) imported from Claude config`);
+      console.log(
+        `  Migrated: removed ${migrated.removed} stale Clawd Claude hook(s) imported from Claude config`
+      );
     }
     for (const warning of warnings) console.warn(`  Warning: ${warning}`);
   }
@@ -666,67 +540,52 @@ function unregisterZcodeHooks(options = {}) {
   const parentDir = options.parentDir || path.join(homeDir, ".zcode");
   const settingsPath = options.settingsPath || path.join(parentDir, "cli", "config.json");
 
-  let settings = {};
-  try {
-    settings = readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return { removed: 0, changed: false, settingsPath };
-    throw new Error(`Failed to read config.json: ${err.message}`);
-  }
+  return unregisterEventHooksAtPath(settingsPath, {
+    events: ZCODE_HOOK_EVENTS,
+    label: "config.json",
+    // Config-file hooks live under hooks.events.* (unlike plugin hooks.json).
+    getContainer: (settings) =>
+      settings.hooks &&
+      typeof settings.hooks === "object" &&
+      settings.hooks.events &&
+      typeof settings.hooks.events === "object"
+        ? settings.hooks.events
+        : null,
+    matchesHook: isClawdZcodeHook,
+    afterEvents: (settings, events, state) => {
+      let extraRemoved = 0;
+      let extraChanged = false;
+      // Also strip any Clawd Claude hooks (clawd-hook.js) imported from a Claude
+      // config — they only ever produce spurious Claude-Code sessions here, so
+      // uninstalling the ZCode integration removes them too. Third-party hooks
+      // remain; ~/.claude/settings.json is never touched.
+      const migrated = stripMigratedClaudeHooks(events);
+      if (migrated.changed) {
+        extraRemoved += migrated.removed;
+        extraChanged = true;
+      }
 
-  if (!settings.hooks || typeof settings.hooks !== "object") {
-    return { removed: 0, changed: false, settingsPath };
-  }
-  // Config-file hooks live under hooks.events.* (unlike plugin hooks.json).
-  const events = settings.hooks.events;
-  if (!events || typeof events !== "object") {
-    return { removed: 0, changed: false, settingsPath };
-  }
-
-  let removed = 0;
-  let changed = false;
-  for (const event of ZCODE_HOOK_EVENTS) {
-    const entries = events[event];
-    if (!Array.isArray(entries)) continue;
-    const result = removeMatchingZcodeHooks(entries, isClawdZcodeHook);
-    if (!result.changed) continue;
-    removed += result.removed;
-    changed = true;
-    if (result.entries.length > 0) events[event] = result.entries;
-    else delete events[event];
-  }
-
-  // Also strip any Clawd Claude hooks (clawd-hook.js) imported from a Claude
-  // config — they only ever produce spurious Claude-Code sessions here, so
-  // uninstalling the ZCode integration removes them too. Third-party hooks
-  // remain; ~/.claude/settings.json is never touched.
-  const migrated = stripMigratedClaudeHooks(events);
-  if (migrated.changed) {
-    removed += migrated.removed;
-    changed = true;
-  }
-
-  // If Clawd was the only config-file hook source, clean up the now-empty
-  // hooks wrapper (drop the enabled flag + empty events object) so the user's
-  // config.json is left pristine, not carrying a stale "enabled": true.
-  if (changed) {
-    const remainingEvents = Object.keys(events).filter((k) => Array.isArray(events[k]) && events[k].length > 0);
-    if (remainingEvents.length === 0) {
-      delete settings.hooks.events;
-      // Only drop `enabled` if nothing else references it; since the runner is
-      // only meaningful for config-file hooks (plugin hooks auto-enable), and
-      // we own the only config-file hooks, it is safe to drop here.
-      if (settings.hooks.enabled !== false) delete settings.hooks.enabled;
-      if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
-    }
-  }
-
-  let backupPath = null;
-  if (changed) backupPath = writeJsonAtomicWithBackup(settingsPath, settings, options);
-  if (!options.silent) console.log(`Clawd ZCode hooks removed: ${removed}`);
-  const result = { removed, changed, settingsPath };
-  if (options.backup === true) result.backupPath = backupPath;
-  return result;
+      // If Clawd was the only config-file hook source, clean up the now-empty
+      // hooks wrapper (drop the enabled flag + empty events object) so the user's
+      // config.json is left pristine, not carrying a stale "enabled": true.
+      if (state.changed || extraChanged) {
+        const remainingEvents = Object.keys(events).filter(
+          (k) => Array.isArray(events[k]) && events[k].length > 0
+        );
+        if (remainingEvents.length === 0) {
+          delete settings.hooks.events;
+          // Only drop `enabled` if nothing else references it; since the runner is
+          // only meaningful for config-file hooks (plugin hooks auto-enable), and
+          // we own the only config-file hooks, it is safe to drop here.
+          if (settings.hooks.enabled !== false) delete settings.hooks.enabled;
+          if (Object.keys(settings.hooks).length === 0) delete settings.hooks;
+        }
+      }
+      return { removed: extraRemoved, changed: extraChanged };
+    },
+    logLabel: "Clawd ZCode hooks",
+    options,
+  });
 }
 
 module.exports = {

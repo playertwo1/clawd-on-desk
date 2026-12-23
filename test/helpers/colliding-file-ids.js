@@ -10,6 +10,7 @@ function collidingFileIds(t) {
   const statSync = fs.statSync;
   const lstatSync = fs.lstatSync;
   const fstatSync = fs.fstatSync;
+  const statPromise = fs.promises.stat;
   const lstat = fs.promises.lstat;
   const open = fs.promises.open;
   // Tests can add another race/failure wrapper over these methods. Reset those
@@ -17,7 +18,7 @@ function collidingFileIds(t) {
   t.after(() => {
     t.mock.reset();
     Object.assign(fs, { statSync, lstatSync, fstatSync });
-    Object.assign(fs.promises, { lstat, open });
+    Object.assign(fs.promises, { stat: statPromise, lstat, open });
   });
 
   function mapped(stat) {
@@ -44,6 +45,15 @@ function collidingFileIds(t) {
   t.mock.method(fs, "statSync", wrapSync(statSync));
   t.mock.method(fs, "lstatSync", wrapSync(lstatSync));
   t.mock.method(fs, "fstatSync", wrapSync(fstatSync));
+  t.mock.method(fs.promises, "stat", async (target, options) => {
+    const exact = await statPromise(target, { ...options, bigint: true });
+    if (exact === undefined) return exact;
+    const ino = mapped(exact);
+    const result = options?.bigint ? exact : await statPromise(target, options);
+    if (result === undefined) return result;
+    result.ino = options?.bigint ? ino : Number(ino);
+    return result;
+  });
   t.mock.method(fs.promises, "lstat", async (target, options) => {
     const exact = await lstat(target, { ...options, bigint: true });
     if (exact === undefined) return exact;

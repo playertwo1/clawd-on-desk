@@ -30,15 +30,19 @@ describe("Qwen Code hook", () => {
 
   it("builds state payloads without leaking raw tool input", () => {
     const toolInput = { command: "npm test", ignored: "x".repeat(600) };
-    const body = buildStateBody("PreToolUse", {
-      session_id: "s1",
-      cwd: "/repo",
-      model: "qwen3-coder-plus",
-      permission_mode: "default",
-      tool_name: "Bash",
-      tool_use_id: "tool-1",
-      tool_input: toolInput,
-    }, mockResolve);
+    const body = buildStateBody(
+      "PreToolUse",
+      {
+        session_id: "s1",
+        cwd: "/repo",
+        model: "qwen3-coder-plus",
+        permission_mode: "default",
+        tool_name: "Bash",
+        tool_use_id: "tool-1",
+        tool_input: toolInput,
+      },
+      mockResolve
+    );
 
     assert.strictEqual(body.state, "working");
     assert.strictEqual(body.session_id, "qwen-code:s1");
@@ -49,7 +53,7 @@ describe("Qwen Code hook", () => {
     assert.strictEqual(body.tool_name, "Bash");
     assert.strictEqual(body.tool_use_id, "tool-1");
     assert.strictEqual(body.tool_input_fingerprint, buildToolInputFingerprint(toolInput));
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "tool_input"), false);
+    assert.strictEqual(Object.hasOwn(body, "tool_input"), false);
     assert.strictEqual(body.source_pid, 123);
     assert.strictEqual(body.agent_pid, 456);
     assert.deepStrictEqual(body.pid_chain, [789, 456, 123]);
@@ -75,17 +79,21 @@ describe("Qwen Code hook", () => {
       command: "npm test",
       nested: { value: "x".repeat(600) },
     };
-    const body = buildPermissionBody("PermissionRequest", {
-      session_id: "s1",
-      cwd: "/repo",
-      model: "qwen3-coder-plus",
-      permission_mode: "default",
-      transcript_path: "/tmp/qwen.jsonl",
-      tool_name: "Bash",
-      tool_use_id: "tool-1",
-      tool_input: toolInput,
-      permission_suggestions: [{ type: "addRules" }],
-    }, mockResolve);
+    const body = buildPermissionBody(
+      "PermissionRequest",
+      {
+        session_id: "s1",
+        cwd: "/repo",
+        model: "qwen3-coder-plus",
+        permission_mode: "default",
+        transcript_path: "/tmp/qwen.jsonl",
+        tool_name: "Bash",
+        tool_use_id: "tool-1",
+        tool_input: toolInput,
+        permission_suggestions: [{ type: "addRules" }],
+      },
+      mockResolve
+    );
 
     assert.strictEqual(body.agent_id, "qwen-code");
     assert.strictEqual(body.session_id, "qwen-code:s1");
@@ -100,55 +108,76 @@ describe("Qwen Code hook", () => {
 
   it("fails closed instead of posting a PermissionRequest with an unknown tool", () => {
     for (const tool_name of [undefined, "", "  ", "Unknown", "unknown"]) {
-      assert.strictEqual(buildPermissionBody("PermissionRequest", {
-        session_id: "s1",
-        tool_name,
-        tool_input: {},
-      }, mockResolve), null);
+      assert.strictEqual(
+        buildPermissionBody(
+          "PermissionRequest",
+          {
+            session_id: "s1",
+            tool_name,
+            tool_input: {},
+          },
+          mockResolve
+        ),
+        null
+      );
     }
   });
 
   it("uses host instead of local pid fields in remote mode", () => {
-    const body = buildPermissionBody("PermissionRequest", {
-      session_id: "s1",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }, () => {
-      throw new Error("resolve should not run");
-    }, { remote: true, host: "remote:host" });
+    const body = buildPermissionBody(
+      "PermissionRequest",
+      {
+        session_id: "s1",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      },
+      () => {
+        throw new Error("resolve should not run");
+      },
+      { remote: true, host: "remote:host" }
+    );
 
     assert.strictEqual(body.host, "remote:host");
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "source_pid"), false);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(body, "agent_pid"), false);
+    assert.strictEqual(Object.hasOwn(body, "source_pid"), false);
+    assert.strictEqual(Object.hasOwn(body, "agent_pid"), false);
   });
 
   it("sanitizes Qwen PermissionRequest output", () => {
-    const allow = JSON.parse(buildQwenPermissionOutput({
-      behavior: "allow",
-      message: "ignored",
-      updatedPermissions: [{ type: "setMode" }],
-      interrupt: true,
-    }));
+    const allow = JSON.parse(
+      buildQwenPermissionOutput({
+        behavior: "allow",
+        message: "ignored",
+        updatedPermissions: [{ type: "setMode" }],
+        interrupt: true,
+      })
+    );
     assert.deepStrictEqual(allow.hookSpecificOutput.decision, { behavior: "allow" });
 
     const deny = JSON.parse(buildQwenPermissionOutput({ behavior: "deny", message: "Blocked" }));
-    assert.deepStrictEqual(deny.hookSpecificOutput.decision, { behavior: "deny", message: "Blocked" });
+    assert.deepStrictEqual(deny.hookSpecificOutput.decision, {
+      behavior: "deny",
+      message: "Blocked",
+    });
     assert.strictEqual(buildQwenPermissionOutput({ behavior: "ask" }), "{}");
     assert.strictEqual(sanitizeQwenPermissionOutput("not json"), buildQwenNoDecisionOutput());
   });
 
   it("posts state with timeoutMs=100 and returns exact no-decision stdout", async () => {
     const calls = [];
-    const result = await run({
-      hook_event_name: "Stop",
-      session_id: "s1",
-    }, undefined, {
-      resolvePid: mockResolve,
-      postState: (body, options, callback) => {
-        calls.push({ body: JSON.parse(body), options });
-        callback(true, 23333);
+    const result = await run(
+      {
+        hook_event_name: "Stop",
+        session_id: "s1",
       },
-    });
+      undefined,
+      {
+        resolvePid: mockResolve,
+        postState: (body, options, callback) => {
+          calls.push({ body: JSON.parse(body), options });
+          callback(true, 23333);
+        },
+      }
+    );
 
     assert.strictEqual(result.stdout, "{}");
     assert.strictEqual(calls.length, 1);
@@ -162,23 +191,35 @@ describe("Qwen Code hook", () => {
   });
 
   it("returns exact no-decision stdout for failed permission posts", async () => {
-    const result = await run({
-      hook_event_name: "PermissionRequest",
-      session_id: "s1",
-      tool_name: "Bash",
-      tool_input: { command: "npm test" },
-    }, undefined, {
-      resolvePid: mockResolve,
-      postPermission: (_body, _options, callback) => callback(false, null, "", 0),
-    });
+    const result = await run(
+      {
+        hook_event_name: "PermissionRequest",
+        session_id: "s1",
+        tool_name: "Bash",
+        tool_input: { command: "npm test" },
+      },
+      undefined,
+      {
+        resolvePid: mockResolve,
+        postPermission: (_body, _options, callback) => callback(false, null, "", 0),
+      }
+    );
 
     assert.strictEqual(result.stdout, "{}");
   });
 
   it("detects qwen npm-shim command lines", () => {
-    assert.strictEqual(isQwenAgentCommandLine("node C:/Users/me/AppData/Roaming/npm/node_modules/@qwen-code/qwen-code/cli.js"), true);
+    assert.strictEqual(
+      isQwenAgentCommandLine(
+        "node C:/Users/me/AppData/Roaming/npm/node_modules/@qwen-code/qwen-code/cli.js"
+      ),
+      true
+    );
     assert.strictEqual(isQwenAgentCommandLine("/repo/node_modules/.bin/qwen"), true);
-    assert.strictEqual(isQwenAgentCommandLine("node D:/animation/hooks/qwen-code-hook.js Stop"), false);
+    assert.strictEqual(
+      isQwenAgentCommandLine("node D:/animation/hooks/qwen-code-hook.js Stop"),
+      false
+    );
   });
 
   it("prints exact no-decision stdout and empty stderr for unknown events", () => {

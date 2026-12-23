@@ -441,10 +441,6 @@ async function runBlockingPermissionPipeline(routeCtx, config) {
 
 module.exports = {
   REVIEW_CANCELLED,
-  reviewAuthorizationChanged,
   settlePermissionReview,
-  tryRemoteOnlyApproval,
-  startRemoteApproval,
-  rollbackBlockingPermission,
   runBlockingPermissionPipeline,
 };

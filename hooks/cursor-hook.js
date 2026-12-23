@@ -61,7 +61,11 @@ let runtimeContext = Object.freeze({
   observation: null,
 });
 const resolve = createPidResolver({
-  agentNames: { win: new Set(["cursor.exe"]), mac: new Set(["cursor"]), linux: new Set(["cursor"]) },
+  agentNames: {
+    win: new Set(["cursor.exe"]),
+    mac: new Set(["cursor"]),
+    linux: new Set(["cursor"]),
+  },
   platformConfig: config,
   readRuntimeIdentity: () => runtimeContext.identity,
 });
@@ -114,12 +118,14 @@ let deliveryTimer = null;
 let outLine = "{}";
 
 // Respond once, after delivery completes/fails or its watchdog expires.
+// biome-ignore lint/suspicious/noShadow: pre-existing
 function writeStdoutOnce(outLine) {
   if (_wrote) return;
   _wrote = true;
   process.stdout.write(outLine + "\n");
 }
 
+// biome-ignore lint/suspicious/noShadow: pre-existing
 function finish(outLine) {
   writeStdoutOnce(outLine);
   if (_exited) return;
@@ -130,7 +136,8 @@ function finish(outLine) {
 
 readStdinJson()
   .then((payload) => {
-    const argvOverride = process.argv[2] === CURSOR_HOOK_SENTINEL ? process.argv[3] : process.argv[2];
+    const argvOverride =
+      process.argv[2] === CURSOR_HOOK_SENTINEL ? process.argv[3] : process.argv[2];
     const hookNameResolved = argvOverride || (payload && payload.hook_event_name) || "";
     const mapped = resolveStateAndEvent(payload, hookNameResolved);
     outLine = stdoutForCursorHook(hookNameResolved);
@@ -147,30 +154,37 @@ readStdinJson()
     }
     const runtimeObservation = runtimeContext.observation;
     const serverProcessChainEnabled = !!(
-      !remote
-      && process.platform === "win32"
-      && runtimeObservation
-      && runtimeObservation.agentMode !== "legacy"
-      && processAlive(runtimeObservation.ownerPid)
+      !remote &&
+      process.platform === "win32" &&
+      runtimeObservation &&
+      runtimeObservation.agentMode !== "legacy" &&
+      processAlive(runtimeObservation.ownerPid)
     );
-    const authoritativeProcessChain = serverProcessChainEnabled
-      && runtimeObservation.agentMode === "b1a-authoritative";
-    if (hookNameResolved === "sessionStart" && !remote && !authoritativeProcessChain) resolve();
+    const authoritativeProcessChain =
+      serverProcessChainEnabled && runtimeObservation.agentMode === "b1a-authoritative";
+    if (
+      process.platform === "win32" &&
+      hookNameResolved === "sessionStart" &&
+      !remote &&
+      !authoritativeProcessChain
+    )
+      resolve();
 
-    const sessionId =
-      (payload && (payload.conversation_id || payload.session_id)) || "default";
+    const sessionId = (payload && (payload.conversation_id || payload.session_id)) || "default";
     let cwd = (payload && payload.cwd) || "";
     if (!cwd && payload && Array.isArray(payload.workspace_roots) && payload.workspace_roots[0]) {
       cwd = payload.workspace_roots[0];
     }
 
-    const pidMetadata = authoritativeProcessChain ? {} : resolve({
-        namespace: "cursor-agent",
-        sessionId,
-        cacheCwd: cwd,
-        lifecycle: EVENT_TO_LIFECYCLE[hookNameResolved] || "event",
-        cacheable: sessionId !== "default" && !!cwd,
-      });
+    const pidMetadata = authoritativeProcessChain
+      ? {}
+      : resolve({
+          namespace: "cursor-agent",
+          sessionId,
+          cacheCwd: cwd,
+          lifecycle: EVENT_TO_LIFECYCLE[hookNameResolved] || "event",
+          cacheable: sessionId !== "default" && !!cwd,
+        });
     const { stablePid, agentPid, detectedEditor, pidChain, tmuxSocket, tmuxClient } = pidMetadata;
 
     const body = { state, session_id: sessionId, event };

@@ -3,9 +3,7 @@
 const { getEntryDisplaySessionTag } = require("./state-session-snapshot");
 
 const telegramApprovalSettings = require("./telegram-approval-settings");
-const {
-  normalizeTelegramVerificationFailure,
-} = require("./telegram-verification-failure");
+const { normalizeTelegramVerificationFailure } = require("./telegram-verification-failure");
 
 const DEFAULT_STATUS_SESSION_LIMIT = 5;
 const STATUS_TEXT_MAX = 3600;
@@ -449,26 +447,19 @@ const STATUS_LOCALES = Object.freeze({
 
 function isNativeTelegramApprovalSelected(snapshot) {
   if (!snapshot || typeof snapshot !== "object") return false;
-  return snapshot.state === "NATIVE_ACTIVE"
-    || snapshot.state === "TESTING_NATIVE";
+  return snapshot.state === "NATIVE_ACTIVE" || snapshot.state === "TESTING_NATIVE";
 }
 
 function buildNativeTelegramApprovalStatus({ config, token, migrationSnapshot, nativePolling }) {
   if (!isNativeTelegramApprovalSelected(migrationSnapshot)) return null;
 
-  const ready = telegramApprovalSettings.readiness(
-    { ...config, enabled: true },
-    token,
-  );
+  const ready = telegramApprovalSettings.readiness({ ...config, enabled: true }, token);
   const polling = nativePolling === true;
-  const migrationState = migrationSnapshot && migrationSnapshot.state
-    ? migrationSnapshot.state
-    : "";
+  const migrationState =
+    migrationSnapshot && migrationSnapshot.state ? migrationSnapshot.state : "";
   const active = migrationState === "NATIVE_ACTIVE" && polling;
   const testing = migrationState === "TESTING_NATIVE";
-  const status = active
-    ? "running"
-    : (testing ? "starting" : "stopped");
+  const status = active ? "running" : testing ? "starting" : "stopped";
   let reason = ready.reason || "";
   let message = ready.message || "";
   if (ready.ready === true) {
@@ -498,12 +489,7 @@ function buildNativeTelegramApprovalStatus({ config, token, migrationSnapshot, n
   };
 }
 
-function buildTelegramApprovalStatus({
-  config,
-  token,
-  migrationSnapshot,
-  nativePolling,
-}) {
+function buildTelegramApprovalStatus({ config, token, migrationSnapshot, nativePolling }) {
   const nativeStatus = buildNativeTelegramApprovalStatus({
     config,
     token,
@@ -513,9 +499,8 @@ function buildTelegramApprovalStatus({
   if (nativeStatus) return nativeStatus;
 
   const ready = telegramApprovalSettings.readiness({ ...config, enabled: true }, token);
-  const migrationState = migrationSnapshot && migrationSnapshot.state
-    ? migrationSnapshot.state
-    : "IDLE";
+  const migrationState =
+    migrationSnapshot && migrationSnapshot.state ? migrationSnapshot.state : "IDLE";
   const required = migrationState === "NATIVE_MIGRATION_REQUIRED";
   const lastTestResult = migrationSnapshot && migrationSnapshot.lastTestResult;
   const failure = normalizeTelegramVerificationFailure(lastTestResult);
@@ -527,7 +512,9 @@ function buildTelegramApprovalStatus({
     configured: ready.ready === true,
     reason: failure
       ? "native-verification-failed"
-      : (required ? "native-migration-required" : (ready.reason || "disabled")),
+      : required
+        ? "native-migration-required"
+        : ready.reason || "disabled",
     message: ready.message || "",
     errorCode: failure ? failure.errorCode : "",
     failureOutcome: failure ? failure.outcome : "",
@@ -541,17 +528,27 @@ function buildTelegramApprovalStatus({
 function sanitizeStatusText(value, maxLen = 160) {
   let text = typeof value === "string" ? value : String(value == null ? "" : value);
   text = text
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: pre-existing
     .replace(/[\u0000-\u001f\u007f]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
   text = text.replace(/\b\d+:[A-Za-z0-9_-]{20,}\b/g, "<redacted:telegram-token>");
   text = text.replace(/\b(?:Bearer|Token)\s+[A-Za-z0-9._~+/=-]{12,}\b/gi, "Bearer <redacted>");
-  text = text.replace(/\b(?:sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,})\b/g, "<redacted:token>");
-  text = text.replace(/\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|secret)\s*[:=]\s*\S+/gi, "$1=<redacted>");
+  text = text.replace(
+    /\b(?:sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{10,})\b/g,
+    "<redacted:token>"
+  );
+  text = text.replace(
+    /\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|cookie|password|secret)\s*[:=]\s*\S+/gi,
+    "$1=<redacted>"
+  );
   text = text.replace(/\b(command|tool[_ -]?input|transcript)\s*[:=]?\s+[^;|]+/gi, "$1 <redacted>");
   text = text.replace(/\b(?:telegram:)?-?\d{7,}(?::\d+){0,2}\b/g, "<redacted:id>");
   text = text.replace(/\b[A-Za-z]:\\[^\s]+/g, "<redacted:path>");
-  text = text.replace(/(^|\s)\/(?:Users|home|private|var|tmp|mnt|Volumes)\/[^\s]+/g, "$1<redacted:path>");
+  text = text.replace(
+    /(^|\s)\/(?:Users|home|private|var|tmp|mnt|Volumes)\/[^\s]+/g,
+    "$1<redacted:path>"
+  );
   if (text.length > maxLen) text = `${text.slice(0, Math.max(0, maxLen - 3))}...`;
   return text;
 }
@@ -572,13 +569,17 @@ function normalizeNativeRunnerStatus(value) {
       ? Math.max(0, Math.floor(value.pendingApprovalCount))
       : 0,
     pendingTest: value.pendingTest === true,
-    lastError: value.lastError && typeof value.lastError === "object"
-      ? {
-          scope: sanitizeStatusText(value.lastError.scope || "", 48),
-          errorClass: sanitizeStatusText(value.lastError.errorClass || value.lastError.code || "", 48),
-          at: Number.isFinite(value.lastError.at) ? value.lastError.at : null,
-        }
-      : null,
+    lastError:
+      value.lastError && typeof value.lastError === "object"
+        ? {
+            scope: sanitizeStatusText(value.lastError.scope || "", 48),
+            errorClass: sanitizeStatusText(
+              value.lastError.errorClass || value.lastError.code || "",
+              48
+            ),
+            at: Number.isFinite(value.lastError.at) ? value.lastError.at : null,
+          }
+        : null,
   };
 }
 
@@ -620,7 +621,8 @@ function ageSeconds(at, now) {
 
 function formatTemplate(template, values = {}) {
   return String(template || "").replace(/\{([A-Za-z0-9_]+)\}/g, (_, key) =>
-    Object.prototype.hasOwnProperty.call(values, key) ? String(values[key]) : `{${key}}`);
+    Object.hasOwn(values, key) ? String(values[key]) : `{${key}}`
+  );
 }
 
 function getStatusLocale(lang) {
@@ -628,16 +630,20 @@ function getStatusLocale(lang) {
 }
 
 function statusWord(locale, key) {
-  return (locale.words && locale.words[key])
-    || (STATUS_LOCALES.en.words && STATUS_LOCALES.en.words[key])
-    || key;
+  return (
+    (locale.words && locale.words[key]) ||
+    (STATUS_LOCALES.en.words && STATUS_LOCALES.en.words[key]) ||
+    key
+  );
 }
 
 function statusValue(locale, group, key) {
   const safeKey = typeof key === "string" && key ? key : "unknown";
-  return (locale[group] && locale[group][safeKey])
-    || (STATUS_LOCALES.en[group] && STATUS_LOCALES.en[group][safeKey])
-    || safeKey;
+  return (
+    (locale[group] && locale[group][safeKey]) ||
+    (STATUS_LOCALES.en[group] && STATUS_LOCALES.en[group][safeKey]) ||
+    safeKey
+  );
 }
 
 function formatAge(seconds, locale = STATUS_LOCALES.en) {
@@ -659,9 +665,7 @@ function shortId(entry) {
 
 function summarizeSession(entry, now) {
   if (!entry || typeof entry !== "object") return null;
-  const lastEvent = entry.lastEvent && typeof entry.lastEvent === "object"
-    ? entry.lastEvent
-    : null;
+  const lastEvent = entry.lastEvent && typeof entry.lastEvent === "object" ? entry.lastEvent : null;
   return {
     id: shortId(entry),
     agentId: sanitizeStatusText(entry.agentId || "unknown", 48) || "unknown",
@@ -684,18 +688,31 @@ function sessionSort(a, b) {
   const at = Number.isFinite(au) ? au : 0;
   const bt = Number.isFinite(bu) ? bu : 0;
   if (bt !== at) return bt - at;
-  return String(a && a.id || "").localeCompare(String(b && b.id || ""));
+  return String((a && a.id) || "").localeCompare(String((b && b.id) || ""));
 }
 
-function summarizeSessions(sessionSnapshot, { now, all = false, limit = DEFAULT_STATUS_SESSION_LIMIT } = {}) {
-  const entries = sessionSnapshot && Array.isArray(sessionSnapshot.sessions)
-    ? sessionSnapshot.sessions.slice().sort(sessionSort)
-    : [];
+function summarizeSessions(
+  sessionSnapshot,
+  { now, all = false, limit = DEFAULT_STATUS_SESSION_LIMIT } = {}
+) {
+  const entries =
+    sessionSnapshot && Array.isArray(sessionSnapshot.sessions)
+      ? sessionSnapshot.sessions.slice().sort(sessionSort)
+      : [];
   const max = all ? Math.max(1, Math.floor(limit || DEFAULT_STATUS_SESSION_LIMIT)) : 1;
-  return entries.slice(0, max).map((entry) => summarizeSession(entry, now)).filter(Boolean);
+  return entries
+    .slice(0, max)
+    .map((entry) => summarizeSession(entry, now))
+    .filter(Boolean);
 }
 
-function buildHealth({ transport, approvalStatus, migrationSnapshot, nativePolling, configured } = {}) {
+function buildHealth({
+  transport,
+  approvalStatus,
+  migrationSnapshot,
+  nativePolling,
+  configured,
+} = {}) {
   const state = migrationSnapshot && migrationSnapshot.state ? migrationSnapshot.state : "";
   if (approvalStatus && approvalStatus.status === "failed") return "failed";
   if (transport === "off") return "off";
@@ -721,17 +738,29 @@ function buildTelegramStatusDiagnostic({
 } = {}) {
   const normalizedConfig = telegramApprovalSettings.normalizeTelegramApproval(config);
   const runnerStatus = normalizeNativeRunnerStatus(nativeRunnerStatus);
-  const transport = normalizeTransport({ approvalStatus, migrationSnapshot, config: normalizedConfig });
-  const owner = migrationSnapshot && migrationSnapshot.ownerSnapshot && typeof migrationSnapshot.ownerSnapshot === "object"
-    ? migrationSnapshot.ownerSnapshot
-    : {};
-  const polling = nativePolling === true || runnerStatus.polling === true || owner.nativePolling === true;
-  const tokenStored = !!(token && token.tokenStored === true) || approvalStatus?.tokenStored === true;
-  const recipientConfigured = !!(normalizedConfig.allowedTgUserId && normalizedConfig.targetSessionKey);
+  const transport = normalizeTransport({
+    approvalStatus,
+    migrationSnapshot,
+    config: normalizedConfig,
+  });
+  const owner =
+    migrationSnapshot &&
+    migrationSnapshot.ownerSnapshot &&
+    typeof migrationSnapshot.ownerSnapshot === "object"
+      ? migrationSnapshot.ownerSnapshot
+      : {};
+  const polling =
+    nativePolling === true || runnerStatus.polling === true || owner.nativePolling === true;
+  const tokenStored =
+    !!(token && token.tokenStored === true) || approvalStatus?.tokenStored === true;
+  const recipientConfigured = !!(
+    normalizedConfig.allowedTgUserId && normalizedConfig.targetSessionKey
+  );
   const completionOutputMode = telegramApprovalSettings.normalizeCompletionOutputMode(
     normalizedConfig.completionOutputMode
   );
-  const completionConfigured = normalizedConfig.notifyOnComplete === true || completionOutputMode !== "off";
+  const completionConfigured =
+    normalizedConfig.notifyOnComplete === true || completionOutputMode !== "off";
   const completionEnabled = transport !== "off" && completionConfigured;
   // For diagnostics, "configured" means the required pieces are present. It
   // intentionally does not fold in the enable/transport flag, otherwise an
@@ -751,7 +780,7 @@ function buildTelegramStatusDiagnostic({
   return {
     transport,
     health,
-    migrationState: sanitizeStatusText(migrationSnapshot && migrationSnapshot.state || "", 48),
+    migrationState: sanitizeStatusText((migrationSnapshot && migrationSnapshot.state) || "", 48),
     nativePolling: polling,
     approvalAvailable,
     completionNotifications: {
@@ -768,7 +797,11 @@ function buildTelegramStatusDiagnostic({
       total: pendingCount,
       nativeCards: runnerStatus.pendingApprovalCount || 0,
     },
-    lastError: normalizeLastError({ approvalStatus, migrationSnapshot, nativeRunnerStatus: runnerStatus }),
+    lastError: normalizeLastError({
+      approvalStatus,
+      migrationSnapshot,
+      nativeRunnerStatus: runnerStatus,
+    }),
     sessions: summarizeSessions(sessionSnapshot, { now, all }),
   };
 }
@@ -782,9 +815,10 @@ function formatSessionLine(session, locale = STATUS_LOCALES.en) {
     `${sessionLabels.state || "state"}=${session.state}`,
     `${sessionLabels.badge || "badge"}=${session.badge}`,
   ].filter(Boolean);
-  const event = session.lastEvent && session.lastEvent.rawEvent
-    ? `${session.lastEvent.rawEvent} ${formatAge(session.lastEvent.ageSeconds, locale)}`
-    : `${sessionLabels.updated || "updated"} ${formatAge(session.updatedAgeSeconds, locale)}`;
+  const event =
+    session.lastEvent && session.lastEvent.rawEvent
+      ? `${session.lastEvent.rawEvent} ${formatAge(session.lastEvent.ageSeconds, locale)}`
+      : `${sessionLabels.updated || "updated"} ${formatAge(session.updatedAgeSeconds, locale)}`;
   return `${parts.join(" ")}; ${sessionLabels.lastHook || "last hook"}: ${event}`;
 }
 
@@ -804,9 +838,10 @@ function formatLastError(error, locale = STATUS_LOCALES.en) {
 
 function completionOutputModeWord(locale, mode) {
   const key = mode === "full" ? "full" : "off";
-  const map = locale && locale.completionOutputMode
-    ? locale.completionOutputMode
-    : STATUS_LOCALES.en.completionOutputMode;
+  const map =
+    locale && locale.completionOutputMode
+      ? locale.completionOutputMode
+      : STATUS_LOCALES.en.completionOutputMode;
   return map[key] || STATUS_LOCALES.en.completionOutputMode[key] || key;
 }
 
@@ -814,9 +849,10 @@ function formatCompletionNotificationStatus(completion, locale = STATUS_LOCALES.
   const labels = (locale && locale.labels) || STATUS_LOCALES.en.labels;
   const c = completion && typeof completion === "object" ? completion : {};
   const enabled = c.enabled === true;
-  const base = `${statusWord(locale, enabled ? "on" : "off")}, `
-    + `${labels.completionOutput || "output"}=${completionOutputModeWord(locale, c.outputMode)}, `
-    + `${labels.completionBare || "bare fallback"}=${statusWord(locale, c.bare === true ? "on" : "off")}`;
+  const base =
+    `${statusWord(locale, enabled ? "on" : "off")}, ` +
+    `${labels.completionOutput || "output"}=${completionOutputModeWord(locale, c.outputMode)}, ` +
+    `${labels.completionBare || "bare fallback"}=${statusWord(locale, c.bare === true ? "on" : "off")}`;
   return base + (enabled && c.effective !== true ? locale.completionInactiveSuffix : "");
 }
 

@@ -29,27 +29,35 @@ describe("windows process-chain shadow log", () => {
       cwd: "D:\\private",
       payload: { command: "secret" },
     });
-    assert.deepStrictEqual({ ...safe, at: "<time>" }, {
-      at: "<time>",
-      channel: "state",
-      agentId: "codex",
-      event: "PreToolUse",
-      kind: "process-chain",
-      status: "ok",
-      reason: "system-boundary",
-      comparisonClass: "intentional-stricter-partial-failure",
-      agentSeenBeforeFailure: true,
-      failureStage: "ancestor",
-      errorKind: "not-found",
-      cacheSource: "fresh",
-      depth: 4,
-      durationMs: 3,
-      legacyMetadata: { sourcePid: 101, agentPid: 102, pidChain: [101, 102], editor: "code" },
-      candidateMetadata: { sourcePid: 201, agentPid: 202, pidChain: [201, 202], editor: "cursor" },
-      comparison: { sourcePid: true, agentPid: false, pidChain: true, editor: true, all: false },
-    });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(safe, "sessionId"), false);
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(safe, "cwd"), false);
+    assert.deepStrictEqual(
+      { ...safe, at: "<time>" },
+      {
+        at: "<time>",
+        channel: "state",
+        agentId: "codex",
+        event: "PreToolUse",
+        kind: "process-chain",
+        status: "ok",
+        reason: "system-boundary",
+        comparisonClass: "intentional-stricter-partial-failure",
+        agentSeenBeforeFailure: true,
+        failureStage: "ancestor",
+        errorKind: "not-found",
+        cacheSource: "fresh",
+        depth: 4,
+        durationMs: 3,
+        legacyMetadata: { sourcePid: 101, agentPid: 102, pidChain: [101, 102], editor: "code" },
+        candidateMetadata: {
+          sourcePid: 201,
+          agentPid: 202,
+          pidChain: [201, 202],
+          editor: "cursor",
+        },
+        comparison: { sourcePid: true, agentPid: false, pidChain: true, editor: true, all: false },
+      }
+    );
+    assert.strictEqual(Object.hasOwn(safe, "sessionId"), false);
+    assert.strictEqual(Object.hasOwn(safe, "cwd"), false);
   });
 
   it("fail-closes malformed PID diagnostics instead of expanding the log schema", () => {
@@ -78,7 +86,7 @@ describe("windows process-chain shadow log", () => {
       pidChain: [42, 43],
       editor: "code",
     });
-    assert.strictEqual(Object.prototype.hasOwnProperty.call(safe.legacyMetadata, "commandLine"), false);
+    assert.strictEqual(Object.hasOwn(safe.legacyMetadata, "commandLine"), false);
   });
 
   it("caps samples independently per channel/agent/event/kind", () => {

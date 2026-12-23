@@ -13,10 +13,7 @@ const {
   isAgentEnabled,
   isAgentIntegrationInstalled,
 } = require("./agent-gate");
-const {
-  requireBoolean,
-  requireString,
-} = require("./settings-validators");
+const { requireBoolean, requireString } = require("./settings-validators");
 const { getAgent } = require("../agents/registry");
 const {
   MAX_CUSTOM_APPLICATIONS,
@@ -171,23 +168,30 @@ function setAgentFlag(payload, deps) {
   // deliberately not making setAgentFlag() unconditionally async, to avoid
   // forcing every caller/test to await a Promise it doesn't otherwise need.
   if (
-    flag === "enabled"
-    && value === true
-    && agentId === "claude-code"
-    && isAgentIntegrationInstalled(snapshot, agentId)
-    && typeof deps.syncIntegrationForAgent === "function"
+    flag === "enabled" &&
+    value === true &&
+    agentId === "claude-code" &&
+    isAgentIntegrationInstalled(snapshot, agentId) &&
+    typeof deps.syncIntegrationForAgent === "function"
   ) {
     return Promise.resolve()
-      .then(() => deps.syncIntegrationForAgent(agentId, { source: "settings-agent-enable", automatic: false }))
+      .then(() =>
+        deps.syncIntegrationForAgent(agentId, { source: "settings-agent-enable", automatic: false })
+      )
       .then((result) => {
         if (result === false) {
-          return { status: "error", message: `No automatic integration install is available for ${agentId}` };
+          return {
+            status: "error",
+            message: `No automatic integration install is available for ${agentId}`,
+          };
         }
         if (result && typeof result === "object" && result.status === "error") {
           return { status: "error", message: result.message || `Failed to enable ${agentId}` };
         }
         if (typeof deps.startMonitorForAgent === "function") {
-          deps.startMonitorForAgent(agentId, { integrationInstalled: isAgentIntegrationInstalled(snapshot, agentId) });
+          deps.startMonitorForAgent(agentId, {
+            integrationInstalled: isAgentIntegrationInstalled(snapshot, agentId),
+          });
         }
         return commitResult;
       })
@@ -205,16 +209,19 @@ function setAgentFlag(payload, deps) {
           deps.clearSessionAutomationByAgent(agentId);
         }
         if (typeof deps.clearSessionsByAgent === "function") deps.clearSessionsByAgent(agentId);
-        if (typeof deps.dismissPermissionsByAgent === "function") deps.dismissPermissionsByAgent(agentId);
+        if (typeof deps.dismissPermissionsByAgent === "function")
+          deps.dismissPermissionsByAgent(agentId);
       } else {
         if (
-          isAgentIntegrationInstalled(snapshot, agentId)
-          && typeof deps.syncIntegrationForAgent === "function"
+          isAgentIntegrationInstalled(snapshot, agentId) &&
+          typeof deps.syncIntegrationForAgent === "function"
         ) {
           deps.syncIntegrationForAgent(agentId, buildAgentIntegrationOptions(snapshot, agentId));
         }
         if (typeof deps.startMonitorForAgent === "function") {
-          deps.startMonitorForAgent(agentId, { integrationInstalled: isAgentIntegrationInstalled(snapshot, agentId) });
+          deps.startMonitorForAgent(agentId, {
+            integrationInstalled: isAgentIntegrationInstalled(snapshot, agentId),
+          });
         }
       }
     } else if (flag === "permissionsEnabled") {
@@ -302,17 +309,23 @@ function normalizeAgentIntegrationPayload(payload, validateAgentId, actionName) 
   return {
     status: "ok",
     agentId,
-    dismissInstallHint: !(payload && typeof payload === "object" && payload.dismissInstallHint === false),
+    dismissInstallHint: !(
+      payload &&
+      typeof payload === "object" &&
+      payload.dismissInstallHint === false
+    ),
   };
 }
 
 function resultMessage(result, fallback) {
-  const base = result && typeof result === "object" && typeof result.message === "string" && result.message
-    ? result.message
-    : fallback;
-  const manualCommand = result && typeof result === "object" && typeof result.manualCommand === "string"
-    ? result.manualCommand.trim()
-    : "";
+  const base =
+    result && typeof result === "object" && typeof result.message === "string" && result.message
+      ? result.message
+      : fallback;
+  const manualCommand =
+    result && typeof result === "object" && typeof result.manualCommand === "string"
+      ? result.manualCommand.trim()
+      : "";
   return manualCommand && !base.includes(manualCommand) ? `${base}\n${manualCommand}` : base;
 }
 
@@ -326,9 +339,12 @@ function summarizeIntegrationTargets(rawTargets) {
     if (typeof entry.role === "string" && entry.role) summary.role = entry.role;
     if (typeof entry.reason === "string" && entry.reason) summary.reason = entry.reason;
     if (entry.result && typeof entry.result === "object") {
-      if (typeof entry.result.status === "string" && entry.result.status) summary.resultStatus = entry.result.status;
-      if (typeof entry.result.reason === "string" && entry.result.reason) summary.resultReason = entry.result.reason;
-      if (typeof entry.result.message === "string" && entry.result.message) summary.resultMessage = entry.result.message;
+      if (typeof entry.result.status === "string" && entry.result.status)
+        summary.resultStatus = entry.result.status;
+      if (typeof entry.result.reason === "string" && entry.result.reason)
+        summary.resultReason = entry.result.reason;
+      if (typeof entry.result.message === "string" && entry.result.message)
+        summary.resultMessage = entry.result.message;
     }
     if (Object.keys(summary).length === 0) continue;
     targets[profile] = summary;
@@ -341,7 +357,13 @@ function summarizeIntegrationTargets(rawTargets) {
 function integrationResultMetadata(result) {
   if (!result || typeof result !== "object") return {};
   const metadata = {};
-  for (const key of ["reason", "manualCommand", "supportedRange", "detectedVersion", "healthReason"]) {
+  for (const key of [
+    "reason",
+    "manualCommand",
+    "supportedRange",
+    "detectedVersion",
+    "healthReason",
+  ]) {
     if (typeof result[key] === "string" && result[key]) metadata[key] = result[key];
   }
   if (result.manualInspectionRequired === true) metadata.manualInspectionRequired = true;
@@ -364,9 +386,10 @@ function integrationResultMetadata(result) {
 
 function buildAgentCommit(snapshot, agentId, patch) {
   const currentAgents = (snapshot && snapshot.agents) || {};
-  const currentEntry = currentAgents[agentId] && typeof currentAgents[agentId] === "object"
-    ? currentAgents[agentId]
-    : {};
+  const currentEntry =
+    currentAgents[agentId] && typeof currentAgents[agentId] === "object"
+      ? currentAgents[agentId]
+      : {};
   return {
     agents: {
       ...currentAgents,
@@ -394,28 +417,32 @@ function buildAgentIntegrationOptions(snapshot, agentId) {
 function agentSupportsCustomPermissionUrl(agentId) {
   const agent = getAgent(agentId);
   return !!(
-    agent
-    && agent.capabilities
-    && agent.capabilities.httpHook
-    && agent.capabilities.customPermissionUrl
+    agent &&
+    agent.capabilities &&
+    agent.capabilities.httpHook &&
+    agent.capabilities.customPermissionUrl
   );
 }
 
 function buildAgentIntegrationOptionsWithPatch(snapshot, agentId, patch) {
   const currentAgents = (snapshot && snapshot.agents) || {};
-  const currentEntry = currentAgents[agentId] && typeof currentAgents[agentId] === "object"
-    ? currentAgents[agentId]
-    : {};
-  return buildAgentIntegrationOptions({
-    ...snapshot,
-    agents: {
-      ...currentAgents,
-      [agentId]: {
-        ...currentEntry,
-        ...patch,
+  const currentEntry =
+    currentAgents[agentId] && typeof currentAgents[agentId] === "object"
+      ? currentAgents[agentId]
+      : {};
+  return buildAgentIntegrationOptions(
+    {
+      ...snapshot,
+      agents: {
+        ...currentAgents,
+        [agentId]: {
+          ...currentEntry,
+          ...patch,
+        },
       },
     },
-  }, agentId);
+    agentId
+  );
 }
 
 function setAgentCustomPermissionUrl(payload, deps = {}) {
@@ -444,24 +471,29 @@ function setAgentCustomPermissionUrl(payload, deps = {}) {
   const commit = buildAgentCommit(snapshot, payload.agentId, { customPermissionUrl: value });
   const finishSync = (result) => {
     if (
-      result === false
-      || (result && typeof result === "object" && (result.status === "error" || result.status === "skipped"))
+      result === false ||
+      (result &&
+        typeof result === "object" &&
+        (result.status === "error" || result.status === "skipped"))
     ) {
       return {
         status: "error",
-        message: (result && (result.message || result.reason)) || "Failed to sync custom permission URL",
+        message:
+          (result && (result.message || result.reason)) || "Failed to sync custom permission URL",
       };
     }
     return { status: "ok", commit };
   };
   try {
     if (
-      isAgentIntegrationInstalled(snapshot, payload.agentId)
-      && typeof deps.syncIntegrationForAgent === "function"
+      isAgentIntegrationInstalled(snapshot, payload.agentId) &&
+      typeof deps.syncIntegrationForAgent === "function"
     ) {
       const syncResult = deps.syncIntegrationForAgent(
         payload.agentId,
-        buildAgentIntegrationOptionsWithPatch(snapshot, payload.agentId, { customPermissionUrl: value })
+        buildAgentIntegrationOptionsWithPatch(snapshot, payload.agentId, {
+          customPermissionUrl: value,
+        })
       );
       if (syncResult && typeof syncResult.then === "function") {
         return syncResult.then(finishSync, (err) => ({
@@ -494,11 +526,20 @@ function setAgentCustomDiscoveryPaths(payload, deps = {}) {
   }
   const rawPaths = Array.isArray(payload.value)
     ? payload.value
-    : (typeof payload.value === "string" ? payload.value.split(/[;\n]/g) : []);
+    : typeof payload.value === "string"
+      ? payload.value.split(/[;\n]/g)
+      : [];
   if (rawPaths.some((entry) => typeof entry !== "string")) {
-    return { status: "error", message: "setAgentCustomDiscoveryPaths.value must contain only strings" };
+    return {
+      status: "error",
+      message: "setAgentCustomDiscoveryPaths.value must contain only strings",
+    };
   }
-  if (rawPaths.some((entry) => entry.replace(/\0/g, "").trim().length > MAX_CUSTOM_DISCOVERY_PATH_LENGTH)) {
+  if (
+    rawPaths.some(
+      (entry) => entry.replace(/\0/g, "").trim().length > MAX_CUSTOM_DISCOVERY_PATH_LENGTH
+    )
+  ) {
     return {
       status: "error",
       message: `Discovery paths must be at most ${MAX_CUSTOM_DISCOVERY_PATH_LENGTH} characters`,
@@ -506,22 +547,29 @@ function setAgentCustomDiscoveryPaths(payload, deps = {}) {
   }
   const paths = normalizePathList(payload.value, { maxEntries: MAX_CUSTOM_DISCOVERY_PATHS + 1 });
   if (paths.length > MAX_CUSTOM_DISCOVERY_PATHS) {
-    return { status: "error", message: `Discovery path limit reached (${MAX_CUSTOM_DISCOVERY_PATHS})` };
+    return {
+      status: "error",
+      message: `Discovery path limit reached (${MAX_CUSTOM_DISCOVERY_PATHS})`,
+    };
   }
   const snapshot = deps.snapshot || {};
   const current = snapshot.agents && snapshot.agents[payload.agentId];
-  const currentPaths = payload.agentId === "custom"
-    ? normalizePathList(snapshot.customToolDiscoveryPaths)
-    : normalizePathList(current && current.customDiscoveryPaths);
-  if (paths.length === currentPaths.length && paths.every((value, index) => value === currentPaths[index])) {
+  const currentPaths =
+    payload.agentId === "custom"
+      ? normalizePathList(snapshot.customToolDiscoveryPaths)
+      : normalizePathList(current && current.customDiscoveryPaths);
+  if (
+    paths.length === currentPaths.length &&
+    paths.every((value, index) => value === currentPaths[index])
+  ) {
     return { status: "ok", noop: true };
   }
   return payload.agentId === "custom"
     ? { status: "ok", commit: { customToolDiscoveryPaths: paths } }
     : {
-      status: "ok",
-      commit: buildAgentCommit(snapshot, payload.agentId, { customDiscoveryPaths: paths }),
-    };
+        status: "ok",
+        commit: buildAgentCommit(snapshot, payload.agentId, { customDiscoveryPaths: paths }),
+      };
 }
 
 function addCustomApplication(payload, deps = {}) {
@@ -533,7 +581,11 @@ function addCustomApplication(payload, deps = {}) {
   if (!application) {
     return { status: "error", message: "No launchable application was found at this path" };
   }
-  const responseApplication = { ...application, managedIntegration: false, permissionApproval: false };
+  const responseApplication = {
+    ...application,
+    managedIntegration: false,
+    permissionApproval: false,
+  };
   const snapshot = deps.snapshot || {};
   const current = Array.isArray(snapshot.customApplications) ? snapshot.customApplications : [];
   if (current.some((entry) => entry && entry.id === application.id)) {
@@ -575,7 +627,8 @@ function removeCustomApplication(payload, deps = {}) {
   if (typeof deps.clearSessionsByAgent === "function") deps.clearSessionsByAgent(id);
   if (typeof deps.dismissPermissionsByAgent === "function") deps.dismissPermissionsByAgent(id);
   if (typeof deps.clearRecentHookEvents === "function") deps.clearRecentHookEvents(id);
-  const agents = snapshot.agents && typeof snapshot.agents === "object" ? { ...snapshot.agents } : {};
+  const agents =
+    snapshot.agents && typeof snapshot.agents === "object" ? { ...snapshot.agents } : {};
   delete agents[id];
   return {
     status: "ok",
@@ -625,7 +678,10 @@ async function installAgentIntegration(payload, deps = {}) {
     };
   }
   if (!deps || typeof deps.syncIntegrationForAgent !== "function") {
-    return { status: "error", message: "installAgentIntegration requires syncIntegrationForAgent dep" };
+    return {
+      status: "error",
+      message: "installAgentIntegration requires syncIntegrationForAgent dep",
+    };
   }
 
   try {
@@ -635,7 +691,10 @@ async function installAgentIntegration(payload, deps = {}) {
       automatic: false,
     });
     if (result === false) {
-      return { status: "error", message: `No automatic integration install is available for ${agentId}` };
+      return {
+        status: "error",
+        message: `No automatic integration install is available for ${agentId}`,
+      };
     }
     if (result && typeof result === "object" && result.status === "skipped") {
       return {
@@ -675,12 +734,19 @@ async function installAgentIntegration(payload, deps = {}) {
 }
 
 async function uninstallAgentIntegration(payload, deps = {}) {
-  const normalized = normalizeAgentIntegrationPayload(payload, _validateUninstallAgentId, "uninstall");
+  const normalized = normalizeAgentIntegrationPayload(
+    payload,
+    _validateUninstallAgentId,
+    "uninstall"
+  );
   if (normalized.status !== "ok") return normalized;
   const { agentId, dismissInstallHint } = normalized;
   const snapshot = deps.snapshot || {};
   if (!deps || typeof deps.uninstallIntegrationForAgent !== "function") {
-    return { status: "error", message: "uninstallAgentIntegration requires uninstallIntegrationForAgent dep" };
+    return {
+      status: "error",
+      message: "uninstallAgentIntegration requires uninstallIntegrationForAgent dep",
+    };
   }
   const gateError = disableCodexAutoStartGate(agentId, deps, "uninstallAgentIntegration");
   if (gateError) return gateError;
@@ -688,7 +754,10 @@ async function uninstallAgentIntegration(payload, deps = {}) {
   try {
     const result = await deps.uninstallIntegrationForAgent(agentId);
     if (result === false) {
-      return { status: "error", message: `No automatic integration uninstall is available for ${agentId}` };
+      return {
+        status: "error",
+        message: `No automatic integration uninstall is available for ${agentId}`,
+      };
     }
     if (result && typeof result === "object" && result.status === "error") {
       return {
@@ -705,14 +774,20 @@ async function uninstallAgentIntegration(payload, deps = {}) {
       return {
         status: "error",
         ...integrationResultMetadata(result),
-        message: resultMessage(result, `Failed to uninstall ${agentId}: an active integration entry is still registered`),
+        message: resultMessage(
+          result,
+          `Failed to uninstall ${agentId}: an active integration entry is still registered`
+        ),
       };
     }
     if (result && typeof result === "object" && result.registrationRemoved === null) {
       return {
         status: "error",
         ...integrationResultMetadata(result),
-        message: resultMessage(result, `Failed to uninstall ${agentId}: could not confirm the active registration was removed`),
+        message: resultMessage(
+          result,
+          `Failed to uninstall ${agentId}: could not confirm the active registration was removed`
+        ),
       };
     }
     if (typeof deps.stopMonitorForAgent === "function") deps.stopMonitorForAgent(agentId);
@@ -720,7 +795,8 @@ async function uninstallAgentIntegration(payload, deps = {}) {
       deps.clearSessionAutomationByAgent(agentId);
     }
     if (typeof deps.clearSessionsByAgent === "function") deps.clearSessionsByAgent(agentId);
-    if (typeof deps.dismissPermissionsByAgent === "function") deps.dismissPermissionsByAgent(agentId);
+    if (typeof deps.dismissPermissionsByAgent === "function")
+      deps.dismissPermissionsByAgent(agentId);
     return {
       status: "ok",
       ...integrationResultMetadata(result),
@@ -749,15 +825,21 @@ async function repairAgentIntegration(payload, deps) {
   const idCheck = _validateRepairAgentId(agentId);
   if (idCheck.status !== "ok") return idCheck;
   if (
-    payload
-    && typeof payload === "object"
-    && Object.prototype.hasOwnProperty.call(payload, "forceCodexHooksFeature")
-    && typeof payload.forceCodexHooksFeature !== "boolean"
+    payload &&
+    typeof payload === "object" &&
+    Object.hasOwn(payload, "forceCodexHooksFeature") &&
+    typeof payload.forceCodexHooksFeature !== "boolean"
   ) {
-    return { status: "error", message: "repairAgentIntegration.forceCodexHooksFeature must be a boolean" };
+    return {
+      status: "error",
+      message: "repairAgentIntegration.forceCodexHooksFeature must be a boolean",
+    };
   }
-  const forceCodexHooksFeature =
-    !!(payload && typeof payload === "object" && payload.forceCodexHooksFeature === true);
+  const forceCodexHooksFeature = !!(
+    payload &&
+    typeof payload === "object" &&
+    payload.forceCodexHooksFeature === true
+  );
 
   if (!AUTO_REPAIRABLE_AGENT_IDS.has(agentId)) {
     return {
@@ -796,7 +878,8 @@ async function repairAgentIntegration(payload, deps) {
   if (!repairFn) {
     return {
       status: "error",
-      message: "repairAgentIntegration requires repairIntegrationForAgent or syncIntegrationForAgent dep",
+      message:
+        "repairAgentIntegration requires repairIntegrationForAgent or syncIntegrationForAgent dep",
     };
   }
 
@@ -806,19 +889,25 @@ async function repairAgentIntegration(payload, deps) {
       forceCodexHooksFeature: agentId === "codex" && forceCodexHooksFeature,
     });
     if (result === false) {
-      return { status: "error", message: `No automatic integration repair is available for ${agentId}` };
+      return {
+        status: "error",
+        message: `No automatic integration repair is available for ${agentId}`,
+      };
     }
     if (
-      agentId === "omp"
-      && result
-      && typeof result === "object"
-      && result.status === "skipped"
-      && result.reason === "standalone-bridge-present"
+      agentId === "omp" &&
+      result &&
+      typeof result === "object" &&
+      result.status === "skipped" &&
+      result.reason === "standalone-bridge-present"
     ) {
       return {
         status: "ok",
         ...integrationResultMetadata(result),
-        message: resultMessage(result, "OMP community bridge is active; no managed repair is needed"),
+        message: resultMessage(
+          result,
+          "OMP community bridge is active; no managed repair is needed"
+        ),
       };
     }
     if (result && typeof result === "object" && result.status && result.status !== "ok") {
@@ -830,9 +919,10 @@ async function repairAgentIntegration(payload, deps) {
     }
     return {
       status: "ok",
-      message: result && typeof result === "object" && result.message
-        ? result.message
-        : `Repaired ${agentId}`,
+      message:
+        result && typeof result === "object" && result.message
+          ? result.message
+          : `Repaired ${agentId}`,
     };
   } catch (err) {
     return {
@@ -865,11 +955,16 @@ function normalizeDismissAgentHintPayload(payload, validateAgentId, commandName)
 }
 
 function dismissAgentInstallHints(payload, deps = {}) {
-  const normalized = normalizeDismissAgentHintPayload(payload, _validateDismissInstallHintId, "dismissAgentInstallHints");
+  const normalized = normalizeDismissAgentHintPayload(
+    payload,
+    _validateDismissInstallHintId,
+    "dismissAgentInstallHints"
+  );
   if (normalized.status !== "ok") return normalized;
   const snapshot = deps.snapshot || {};
   const current = snapshot.dismissedAgentInstallHints;
-  const next = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  const next =
+    current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
   let changed = false;
   for (const agentId of normalized.agentIds) {
     if (next[agentId] === true) continue;
@@ -881,11 +976,16 @@ function dismissAgentInstallHints(payload, deps = {}) {
 }
 
 function dismissAgentCleanupHints(payload, deps = {}) {
-  const normalized = normalizeDismissAgentHintPayload(payload, _validateDismissCleanupHintId, "dismissAgentCleanupHints");
+  const normalized = normalizeDismissAgentHintPayload(
+    payload,
+    _validateDismissCleanupHintId,
+    "dismissAgentCleanupHints"
+  );
   if (normalized.status !== "ok") return normalized;
   const snapshot = deps.snapshot || {};
   const current = snapshot.dismissedAgentCleanupHints;
-  const next = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  const next =
+    current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
   let changed = false;
   for (const agentId of normalized.agentIds) {
     if (next[agentId] === true) continue;
@@ -897,11 +997,16 @@ function dismissAgentCleanupHints(payload, deps = {}) {
 }
 
 function clearAgentCleanupHints(payload, deps = {}) {
-  const normalized = normalizeDismissAgentHintPayload(payload, _validateClearCleanupHintId, "clearAgentCleanupHints");
+  const normalized = normalizeDismissAgentHintPayload(
+    payload,
+    _validateClearCleanupHintId,
+    "clearAgentCleanupHints"
+  );
   if (normalized.status !== "ok") return normalized;
   const snapshot = deps.snapshot || {};
   const current = snapshot.dismissedAgentCleanupHints;
-  const next = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  const next =
+    current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
   let changed = false;
   for (const agentId of normalized.agentIds) {
     if (next[agentId] !== true) continue;
@@ -913,11 +1018,16 @@ function clearAgentCleanupHints(payload, deps = {}) {
 }
 
 function clearAgentInstallHints(payload, deps = {}) {
-  const normalized = normalizeDismissAgentHintPayload(payload, _validateDismissInstallHintId, "clearAgentInstallHints");
+  const normalized = normalizeDismissAgentHintPayload(
+    payload,
+    _validateDismissInstallHintId,
+    "clearAgentInstallHints"
+  );
   if (normalized.status !== "ok") return normalized;
   const snapshot = deps.snapshot || {};
   const current = snapshot.dismissedAgentInstallHints;
-  const next = current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
+  const next =
+    current && typeof current === "object" && !Array.isArray(current) ? { ...current } : {};
   let changed = false;
   for (const agentId of normalized.agentIds) {
     if (next[agentId] !== true) continue;
@@ -956,7 +1066,10 @@ async function _wslCommand(payload, deps, { commandName, depName, action }) {
   const agentId = typeof payload.agentId === "string" ? payload.agentId : undefined;
 
   if (!deps || typeof deps[depName] !== "function") {
-    return { status: "error", message: `${commandName}: ${depName} dep not available (Windows only)` };
+    return {
+      status: "error",
+      message: `${commandName}: ${depName} dep not available (Windows only)`,
+    };
   }
 
   try {
@@ -964,7 +1077,8 @@ async function _wslCommand(payload, deps, { commandName, depName, action }) {
     if (result && result.ok) {
       const okResult = {
         status: "ok",
-        message: (typeof result.message === "string" && result.message) || `${action} WSL ${distro}`,
+        message:
+          (typeof result.message === "string" && result.message) || `${action} WSL ${distro}`,
       };
       // deploy-only: false = hooks installed but Clawd is unreachable from
       // the distro (NAT networking) — renderer shows a localized warning.

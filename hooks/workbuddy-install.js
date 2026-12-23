@@ -6,20 +6,17 @@
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const {
-  resolveNodeBin,
-  isManagedPermissionUrl,
-} = require("./server-config");
+const { resolveNodeBin, isManagedPermissionUrl } = require("./server-config");
 const {
   readJsonFile,
   writeJsonAtomic,
-  writeJsonAtomicWithBackup,
   asarUnpackedPath,
-  commandMatchesMarker,
-  extractExistingNodeBin,
-  removeMatchingCommandHooks,
   removeMatchingHttpHooks,
 } = require("./json-utils");
+const {
+  reconcileClaudeCompatCommandHooks,
+  unregisterClaudeCompatHooksAtPath,
+} = require("./claude-compat-installer");
 const MARKER = "workbuddy-hook.js";
 const CURRENT_PARENT_DIR = path.join(os.homedir(), ".workbuddy-ai");
 const CURRENT_CONFIG_PATH = path.join(CURRENT_PARENT_DIR, "settings.json");
@@ -91,11 +88,14 @@ function registerWorkBuddyHooks(options = {}) {
   // Skip if neither current nor legacy WorkBuddy config directory exists.
   const workbuddyDir = path.dirname(settingsPath);
   if (!options.settingsPath && !fs.existsSync(workbuddyDir)) {
-    if (!options.silent) console.log("Clawd: WorkBuddy config directory not found — skipping hook registration");
+    if (!options.silent)
+      console.log("Clawd: WorkBuddy config directory not found — skipping hook registration");
     return { added: 0, skipped: 0, updated: 0, settingsPath };
   }
 
-  const hookScript = asarUnpackedPath(path.resolve(__dirname, "workbuddy-hook.js").replace(/\\/g, "/"));
+  const hookScript = asarUnpackedPath(
+    path.resolve(__dirname, "workbuddy-hook.js").replace(/\\/g, "/")
+  );
 
   let settings = {};
   try {
@@ -106,75 +106,13 @@ function registerWorkBuddyHooks(options = {}) {
     }
   }
 
-  // Resolve node path; if detection fails, preserve existing absolute path
-  const resolved = options.nodeBin !== undefined ? options.nodeBin : resolveNodeBin();
-  const nodeBin = resolved
-    || extractExistingNodeBin(settings, MARKER, { nested: true })
-    || "node";
-  const desiredCommand = `"${nodeBin}" "${hookScript}"`;
-
-  if (!settings.hooks || typeof settings.hooks !== "object") settings.hooks = {};
-
-  let added = 0;
-  let skipped = 0;
-  let updated = 0;
-  let changed = false;
-
-  for (const event of WORKBUDDY_HOOK_EVENTS) {
-    if (!Array.isArray(settings.hooks[event])) {
-      settings.hooks[event] = [];
-      changed = true;
-    }
-
-    const arr = settings.hooks[event];
-    let found = false;
-    let stalePath = false;
-
-    for (const entry of arr) {
-      if (!entry || typeof entry !== "object") continue;
-      // Check nested hooks array (Claude Code format)
-      const innerHooks = entry.hooks;
-      if (Array.isArray(innerHooks)) {
-        for (const h of innerHooks) {
-          if (!h || !h.command) continue;
-          if (!h.command.includes(MARKER)) continue;
-          found = true;
-          if (h.command !== desiredCommand) {
-            h.command = desiredCommand;
-            stalePath = true;
-          }
-          break;
-        }
-      }
-      // Also check flat format for migration
-      if (!found && entry.command && entry.command.includes(MARKER)) {
-        found = true;
-        if (entry.command !== desiredCommand) {
-          entry.command = desiredCommand;
-          stalePath = true;
-        }
-      }
-      if (found) break;
-    }
-
-    if (found) {
-      if (stalePath) {
-        updated++;
-        changed = true;
-      } else {
-        skipped++;
-      }
-      continue;
-    }
-
-    // Add in Claude Code-compatible nested format
-    arr.push({
-      matcher: "",
-      hooks: [{ type: "command", command: desiredCommand }],
-    });
-    added++;
-    changed = true;
-  }
+  let { added, skipped, updated, changed } = reconcileClaudeCompatCommandHooks(settings, {
+    events: WORKBUDDY_HOOK_EVENTS,
+    marker: MARKER,
+    hookScript,
+    nodeBin: options.nodeBin,
+    resolveNodeBin,
+  });
 
   // Legacy cleanup (state + Notification only, #618): earlier builds of this
   // installer registered a blocking PermissionRequest HTTP hook pointing at
@@ -185,8 +123,9 @@ function registerWorkBuddyHooks(options = {}) {
   // (isManagedPermissionUrl) are removed; a user's own foreign PermissionRequest
   // endpoint is left completely untouched.
   if (Array.isArray(settings.hooks.PermissionRequest)) {
-    const cleanup = removeMatchingHttpHooks(settings.hooks.PermissionRequest, (hook) =>
-      hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
+    const cleanup = removeMatchingHttpHooks(
+      settings.hooks.PermissionRequest,
+      (hook) => hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
     );
     if (cleanup.changed) {
       updated += cleanup.removed;
@@ -229,14 +168,16 @@ function registerWorkBuddyHooks(options = {}) {
       } catch (err) {
         if (err && err.code === "INVALID_JSON") {
           migrationSkippedPaths.push(inactivePath);
-          if (!options.silent) console.warn(`Clawd: skipped invalid inactive WorkBuddy config ${inactivePath}`);
+          if (!options.silent)
+            console.warn(`Clawd: skipped invalid inactive WorkBuddy config ${inactivePath}`);
         } else {
           migrationFailedPaths.push({
             settingsPath: inactivePath,
             code: err && err.code ? err.code : "UNKNOWN",
             message: err && err.message ? err.message : String(err),
           });
-          if (!options.silent) console.warn(`Clawd: could not clean inactive WorkBuddy config ${inactivePath}`);
+          if (!options.silent)
+            console.warn(`Clawd: could not clean inactive WorkBuddy config ${inactivePath}`);
         }
       }
     }
@@ -256,58 +197,22 @@ function registerWorkBuddyHooks(options = {}) {
     migrationBackupPaths,
     migrationSkippedPaths,
     migrationFailedPaths,
-    warnings: migrationFailedPaths.map((failure) =>
-      `Could not clean inactive WorkBuddy config ${failure.settingsPath}: ${failure.message}`
+    warnings: migrationFailedPaths.map(
+      (failure) =>
+        `Could not clean inactive WorkBuddy config ${failure.settingsPath}: ${failure.message}`
     ),
   };
 }
 
 function unregisterWorkBuddyHooksAtPath(settingsPath, options = {}) {
-  let settings = {};
-  try {
-    settings = readJsonFile(settingsPath);
-  } catch (err) {
-    if (err.code === "ENOENT") return { removed: 0, changed: false, settingsPath };
-    const wrapped = new Error(`Failed to read settings.json: ${err.message}`);
-    wrapped.code = err instanceof SyntaxError ? "INVALID_JSON" : err.code;
-    wrapped.settingsPath = settingsPath;
-    throw wrapped;
-  }
-
-  if (!settings.hooks || typeof settings.hooks !== "object") {
-    return { removed: 0, changed: false, settingsPath };
-  }
-
-  let removed = 0;
-  let changed = false;
-  for (const event of WORKBUDDY_HOOK_EVENTS) {
-    const entries = settings.hooks[event];
-    if (!Array.isArray(entries)) continue;
-    const result = removeMatchingCommandHooks(entries, (command) => commandMatchesMarker(command, MARKER));
-    if (!result.changed) continue;
-    removed += result.removed;
-    changed = true;
-    if (result.entries.length > 0) settings.hooks[event] = result.entries;
-    else delete settings.hooks[event];
-  }
-
-  if (Array.isArray(settings.hooks.PermissionRequest)) {
-    const result = removeMatchingHttpHooks(settings.hooks.PermissionRequest, (hook) =>
-      hook && hook.type === "http" && isManagedPermissionUrl(hook.url)
-    );
-    if (result.changed) {
-      removed += result.removed;
-      changed = true;
-      if (result.entries.length > 0) settings.hooks.PermissionRequest = result.entries;
-      else delete settings.hooks.PermissionRequest;
-    }
-  }
-
-  let backupPath = null;
-  if (changed) backupPath = writeJsonAtomicWithBackup(settingsPath, settings, options);
-  const result = { removed, changed, settingsPath };
-  if (options.backup === true) result.backupPath = backupPath;
-  return result;
+  return unregisterClaudeCompatHooksAtPath(settingsPath, {
+    events: WORKBUDDY_HOOK_EVENTS,
+    marker: MARKER,
+    tagInvalidJson: true,
+    removePermissionHook: (hook) =>
+      hook && hook.type === "http" && isManagedPermissionUrl(hook.url),
+    options,
+  });
 }
 
 /**
@@ -315,13 +220,16 @@ function unregisterWorkBuddyHooksAtPath(settingsPath, options = {}) {
  * and legacy generations. options.settingsPaths/settingsPath can narrow it.
  */
 function unregisterWorkBuddyHooks(options = {}) {
-  const paths = Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
-    ? options.settingsPaths
-    : options.settingsPath
-      ? [options.settingsPath]
-      : workBuddySettingsCandidates(options).map((candidate) => candidate.settingsPath);
+  const paths =
+    Array.isArray(options.settingsPaths) && options.settingsPaths.length > 0
+      ? options.settingsPaths
+      : options.settingsPath
+        ? [options.settingsPath]
+        : workBuddySettingsCandidates(options).map((candidate) => candidate.settingsPath);
   const uniquePaths = [...new Set(paths)];
-  const results = uniquePaths.map((settingsPath) => unregisterWorkBuddyHooksAtPath(settingsPath, options));
+  const results = uniquePaths.map((settingsPath) =>
+    unregisterWorkBuddyHooksAtPath(settingsPath, options)
+  );
   const removed = results.reduce((sum, result) => sum + (result.removed || 0), 0);
   const changed = results.some((result) => result.changed);
   if (!options.silent) console.log(`Clawd WorkBuddy hooks removed: ${removed}`);

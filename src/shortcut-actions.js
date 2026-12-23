@@ -275,7 +275,7 @@
     const normalized = {};
 
     for (const actionId of SHORTCUT_ACTION_IDS) {
-      if (!Object.prototype.hasOwnProperty.call(raw, actionId)) {
+      if (!Object.hasOwn(raw, actionId)) {
         normalized[actionId] = defaults[actionId];
         continue;
       }
@@ -308,7 +308,7 @@
     }
 
     for (const actionId of SHORTCUT_ACTION_IDS) {
-      if (Object.prototype.hasOwnProperty.call(out, actionId)) continue;
+      if (Object.hasOwn(out, actionId)) continue;
       if (acceleratorsConflict(normalized[actionId], defaults[actionId], platformOptions)) {
         out[actionId] = normalized[actionId];
         markTaken(out[actionId]);
@@ -316,7 +316,7 @@
     }
 
     for (const actionId of SHORTCUT_ACTION_IDS) {
-      if (Object.prototype.hasOwnProperty.call(out, actionId)) continue;
+      if (Object.hasOwn(out, actionId)) continue;
       const candidate = normalized[actionId];
       if (candidate === null) {
         out[actionId] = null;
