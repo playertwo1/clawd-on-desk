@@ -4,7 +4,12 @@ const crypto = require("crypto");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { freezeLocalTime, getSystemTimeZone, isValidTimeZone, parseLocalDate } = require("./recap-time");
+const {
+  freezeLocalTime,
+  getSystemTimeZone,
+  isValidTimeZone,
+  parseLocalDate,
+} = require("./recap-time");
 const {
   RECAP_ATOMIC_TEMP_PATTERN,
   assertRecapPrivatePathSupported,
@@ -23,7 +28,11 @@ const MAX_MANAGED_JSON_BYTES = 8 * 1024 * 1024;
 const MAX_META_BYTES = 64 * 1024;
 
 function assertRoot(root) {
-  if (typeof root !== "string" || !path.isAbsolute(root) || path.parse(root).root === path.resolve(root)) {
+  if (
+    typeof root !== "string" ||
+    !path.isAbsolute(root) ||
+    path.parse(root).root === path.resolve(root)
+  ) {
     throw new TypeError("recap root must be a non-root absolute path");
   }
   return path.resolve(root);
@@ -53,6 +62,12 @@ function comparablePath(value) {
   return process.platform === "win32" ? normalized.toLowerCase() : normalized;
 }
 
+function realpathAsync(target) {
+  return typeof fs.promises.realpath.native === "function"
+    ? fs.promises.realpath.native(target)
+    : fs.promises.realpath(target);
+}
+
 function writeJsonAtomic(filePath, value) {
   ensureDirectory(path.dirname(filePath));
   const tempPath = path.join(
@@ -63,7 +78,9 @@ function writeJsonAtomic(filePath, value) {
     fs.writeFileSync(tempPath, `${JSON.stringify(value)}\n`, { encoding: "utf8", mode: 0o600 });
     fs.renameSync(tempPath, filePath);
   } catch (err) {
-    try { fs.unlinkSync(tempPath); } catch {}
+    try {
+      fs.unlinkSync(tempPath);
+    } catch {}
     throw err;
   }
 }
@@ -78,17 +95,18 @@ function readJson(filePath, fallback = null) {
 
 function validMeta(value) {
   return !!(
-    value
-    && value.schemaVersion === SCHEMA_VERSION
-    && Number.isSafeInteger(value.createdAt)
-    && value.createdAt >= 0
-    && typeof value.hmacSalt === "string"
-    && /^[A-Za-z0-9_-]{40,64}$/.test(value.hmacSalt)
+    value &&
+    value.schemaVersion === SCHEMA_VERSION &&
+    Number.isSafeInteger(value.createdAt) &&
+    value.createdAt >= 0 &&
+    typeof value.hmacSalt === "string" &&
+    /^[A-Za-z0-9_-]{40,64}$/.test(value.hmacSalt)
   );
 }
 
 function validCreatedLocalTime(value) {
-  if (!value || !isValidTimeZone(value.timeZoneId) || !Number.isInteger(value.localHour)) return false;
+  if (!value || !isValidTimeZone(value.timeZoneId) || !Number.isInteger(value.localHour))
+    return false;
   if (value.localHour < 0 || value.localHour > 23) return false;
   try {
     parseLocalDate(value.localDate);
@@ -118,11 +136,12 @@ function createMeta(now = Date.now(), timeZone = getSystemTimeZone()) {
 
 function createRecapStore(options = {}) {
   const root = assertRoot(options.root || DEFAULT_ROOT);
-  const logWarn = options.logWarn || console.warn;
   const getTimeZone = options.getTimeZone || getSystemTimeZone;
-  const assertPrivatePathSupported = options.assertPrivatePathSupported || assertRecapPrivatePathSupported;
+  const assertPrivatePathSupported =
+    options.assertPrivatePathSupported || assertRecapPrivatePathSupported;
   const hardenPrivateDirectory = options.hardenPrivateDirectory || hardenRecapPrivateDirectory;
   let meta = null;
+  let hmacKey = null;
   let canonicalRoot = null;
   let canonicalRootIdentity = null;
   let hardenedRootIdentity = null;
@@ -139,17 +158,11 @@ function createRecapStore(options = {}) {
     };
   }
 
-  function warn(message, err) {
-    try {
-      const detail = err && err.message ? err.message : err;
-      if (detail === undefined) logWarn(message);
-      else logWarn(message, detail);
-    } catch {}
-  }
-
   function pinRoot() {
     let stat;
-    try { stat = fs.lstatSync(root, { bigint: true }); } catch (err) {
+    try {
+      stat = fs.lstatSync(root, { bigint: true });
+    } catch (err) {
       if (err && err.code === "ENOENT") return false;
       throw err;
     }
@@ -167,12 +180,16 @@ function createRecapStore(options = {}) {
     }
     if (!canonicalRoot) return resolved;
     let rootStat;
-    try { rootStat = fs.lstatSync(root, { bigint: true }); } catch (err) {
+    try {
+      rootStat = fs.lstatSync(root, { bigint: true });
+    } catch (err) {
       if (err && err.code === "ENOENT" && optionsValue.allowMissingRoot === true) return resolved;
       throw err;
     }
     if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw unsafeLinkError(root);
-    const currentRoot = fs.realpathSync.native ? fs.realpathSync.native(root) : fs.realpathSync(root);
+    const currentRoot = fs.realpathSync.native
+      ? fs.realpathSync.native(root)
+      : fs.realpathSync(root);
     if (comparablePath(currentRoot) !== comparablePath(canonicalRoot)) throw unsafeLinkError(root);
     if (fileIdentity(rootStat) !== canonicalRootIdentity) throw unsafeLinkError(root);
 
@@ -184,12 +201,16 @@ function createRecapStore(options = {}) {
       lexical = path.join(lexical, segment);
       expected = path.join(expected, segment);
       let stat;
-      try { stat = fs.lstatSync(lexical); } catch (err) {
+      try {
+        stat = fs.lstatSync(lexical);
+      } catch (err) {
         if (err && err.code === "ENOENT") break;
         throw err;
       }
       if (stat.isSymbolicLink()) throw unsafeLinkError(lexical);
-      const real = fs.realpathSync.native ? fs.realpathSync.native(lexical) : fs.realpathSync(lexical);
+      const real = fs.realpathSync.native
+        ? fs.realpathSync.native(lexical)
+        : fs.realpathSync(lexical);
       if (comparablePath(real) !== comparablePath(expected)) throw unsafeLinkError(lexical);
     }
     return resolved;
@@ -197,6 +218,49 @@ function createRecapStore(options = {}) {
 
   function managedChild(...segments) {
     return assertManagedPath(childPath(root, ...segments));
+  }
+
+  async function assertManagedPathAsync(filePath, optionsValue = {}) {
+    const resolved = path.resolve(filePath);
+    if (resolved !== root && !resolved.startsWith(`${root}${path.sep}`)) {
+      throw new Error("recap managed path escaped its root");
+    }
+    if (!canonicalRoot) return resolved;
+    let rootStat;
+    try {
+      rootStat = await fs.promises.lstat(root, { bigint: true });
+    } catch (err) {
+      if (err && err.code === "ENOENT" && optionsValue.allowMissingRoot === true) return resolved;
+      throw err;
+    }
+    if (!rootStat.isDirectory() || rootStat.isSymbolicLink()) throw unsafeLinkError(root);
+    const currentRoot = await realpathAsync(root);
+    if (comparablePath(currentRoot) !== comparablePath(canonicalRoot)) throw unsafeLinkError(root);
+    if (fileIdentity(rootStat) !== canonicalRootIdentity) throw unsafeLinkError(root);
+
+    const relative = path.relative(root, resolved);
+    if (!relative) return resolved;
+    let lexical = root;
+    let expected = canonicalRoot;
+    for (const segment of relative.split(path.sep)) {
+      lexical = path.join(lexical, segment);
+      expected = path.join(expected, segment);
+      let stat;
+      try {
+        stat = await fs.promises.lstat(lexical);
+      } catch (err) {
+        if (err && err.code === "ENOENT") break;
+        throw err;
+      }
+      if (stat.isSymbolicLink()) throw unsafeLinkError(lexical);
+      const real = await realpathAsync(lexical);
+      if (comparablePath(real) !== comparablePath(expected)) throw unsafeLinkError(lexical);
+    }
+    return resolved;
+  }
+
+  function managedChildAsync(...segments) {
+    return assertManagedPathAsync(childPath(root, ...segments));
   }
 
   function listDirectory(...segments) {
@@ -209,7 +273,9 @@ function createRecapStore(options = {}) {
       if (!RECAP_ATOMIC_TEMP_PATTERN.test(name)) continue;
       const filePath = managedChild(name);
       let stat;
-      try { stat = fs.lstatSync(filePath); } catch (err) {
+      try {
+        stat = fs.lstatSync(filePath);
+      } catch (err) {
         if (err && err.code === "ENOENT") continue;
         throw err;
       }
@@ -222,7 +288,9 @@ function createRecapStore(options = {}) {
   function pruneQuarantine(referenceTime = Date.now()) {
     const dirPath = managedChild("quarantine");
     let names;
-    try { names = listDirectory("quarantine"); } catch (err) {
+    try {
+      names = listDirectory("quarantine");
+    } catch (err) {
       if (err && err.code === "ENOENT") return;
       throw err;
     }
@@ -230,7 +298,9 @@ function createRecapStore(options = {}) {
     for (const name of names) {
       const filePath = managedChild("quarantine", name);
       let stat;
-      try { stat = fs.lstatSync(filePath); } catch (err) {
+      try {
+        stat = fs.lstatSync(filePath);
+      } catch (err) {
         if (err && err.code === "ENOENT") continue;
         throw err;
       }
@@ -249,7 +319,8 @@ function createRecapStore(options = {}) {
     let keptBytes = 0;
     for (const entry of entries) {
       const expired = referenceTime - entry.mtimeMs >= QUARANTINE_TTL_MS;
-      const overCap = keptFiles >= QUARANTINE_MAX_FILES || keptBytes + entry.size > QUARANTINE_MAX_BYTES;
+      const overCap =
+        keptFiles >= QUARANTINE_MAX_FILES || keptBytes + entry.size > QUARANTINE_MAX_BYTES;
       if (expired || overCap) {
         fs.rmSync(entry.filePath, { recursive: true, force: true });
       } else {
@@ -302,6 +373,7 @@ function createRecapStore(options = {}) {
     }
     if (validMeta(existing)) {
       meta = existing;
+      hmacKey = Buffer.from(meta.hmacSalt, "base64url");
       // Freeze the civil start boundary once. Re-projecting createdAt in the
       // viewer's current zone would move the start date after travel.
       if (!validCreatedLocalTime(meta.createdLocalTime)) {
@@ -319,15 +391,24 @@ function createRecapStore(options = {}) {
     } else {
       let eventNames = [];
       let rootNames = [];
-      try { eventNames = listDirectory("events"); }
-      catch (err) {
+      try {
+        eventNames = listDirectory("events");
+      } catch (err) {
         if (!err || err.code !== "ENOENT") throw err;
       }
-      try { rootNames = listDirectory(); } catch (err) { throw err; }
-      const hasOldData = eventNames.length > 0 || rootNames.some((name) =>
-        /^daily-\d{4}-\d{2}\.json$/.test(name)
-        || /^coverage-\d{4}-\d{2}\.json$/.test(name)
-        || name === "coverage-open.json");
+      try {
+        rootNames = listDirectory();
+      } catch (err) {
+        throw err;
+      }
+      const hasOldData =
+        eventNames.length > 0 ||
+        rootNames.some(
+          (name) =>
+            /^daily-\d{4}-\d{2}\.json$/.test(name) ||
+            /^coverage-\d{4}-\d{2}\.json$/.test(name) ||
+            name === "coverage-open.json"
+        );
       // The salt is the identity authority. Without it, old HMAC rows cannot
       // be compared with a new generation. Preserve the old files and stop
       // recording until the user explicitly clears them; never mix salts.
@@ -335,6 +416,7 @@ function createRecapStore(options = {}) {
         throw new Error("recap identity metadata is unavailable; clear recap data to reset it");
       }
       meta = createMeta(options.now ? options.now() : Date.now(), getTimeZone());
+      hmacKey = Buffer.from(meta.hmacSalt, "base64url");
       writeJsonAtomic(metaPath, meta);
     }
     return copyMeta(meta);
@@ -347,7 +429,7 @@ function createRecapStore(options = {}) {
 
   function hmac(namespace, ...values) {
     if (!meta) initialize();
-    const digest = crypto.createHmac("sha256", Buffer.from(meta.hmacSalt, "base64url"));
+    const digest = crypto.createHmac("sha256", hmacKey);
     digest.update(String(namespace));
     for (const value of values) {
       digest.update("\0");
@@ -362,7 +444,10 @@ function createRecapStore(options = {}) {
     const quarantineDir = managedChild("quarantine");
     ensureDirectory(quarantineDir);
     assertManagedPath(quarantineDir);
-    const safeLabel = String(label).replace(/[^a-z0-9_-]/gi, "-").slice(0, 32) || "invalid";
+    const safeLabel =
+      String(label)
+        .replace(/[^a-z0-9_-]/gi, "-")
+        .slice(0, 32) || "invalid";
     const destination = managedChild(
       "quarantine",
       `${path.basename(resolved)}.${safeLabel}.${Date.now()}.${crypto.randomBytes(4).toString("hex")}`
@@ -375,7 +460,9 @@ function createRecapStore(options = {}) {
   function readManagedJson(filePath, fallback = null) {
     const resolved = assertManagedPath(filePath);
     let stat;
-    try { stat = fs.lstatSync(resolved); } catch (err) {
+    try {
+      stat = fs.lstatSync(resolved);
+    } catch (err) {
       if (err && err.code === "ENOENT") return fallback;
       throw err;
     }
@@ -391,32 +478,41 @@ function createRecapStore(options = {}) {
       fs.rmSync(dirPath, { recursive: true, force: true });
     }
     let rootNames = [];
-    try { rootNames = listDirectory(); } catch (err) {
+    try {
+      rootNames = listDirectory();
+    } catch (err) {
       if (!err || err.code !== "ENOENT") throw err;
     }
     for (const name of rootNames) {
       if (
-        /^daily-\d{4}-\d{2}\.json$/.test(name)
-        || /^coverage-\d{4}-\d{2}\.json$/.test(name)
-        || name === "coverage-open.json"
-        || RECAP_ATOMIC_TEMP_PATTERN.test(name)
+        /^daily-\d{4}-\d{2}\.json$/.test(name) ||
+        /^coverage-\d{4}-\d{2}\.json$/.test(name) ||
+        name === "coverage-open.json" ||
+        RECAP_ATOMIC_TEMP_PATTERN.test(name)
       ) {
-        try { fs.rmSync(managedChild(name), { recursive: true, force: true }); } catch (err) {
+        try {
+          fs.rmSync(managedChild(name), { recursive: true, force: true });
+        } catch (err) {
           if (!err || err.code !== "ENOENT") throw err;
         }
       }
     }
-    try { fs.rmSync(managedChild("meta.json"), { recursive: true, force: true }); } catch (err) {
+    try {
+      fs.rmSync(managedChild("meta.json"), { recursive: true, force: true });
+    } catch (err) {
       if (err && err.code !== "ENOENT") throw err;
     }
     meta = null;
+    hmacKey = null;
     return initialize();
   }
 
   return Object.freeze({
     root,
     assertManagedPath,
+    assertManagedPathAsync,
     childPath: (...segments) => managedChild(...segments),
+    childPathAsync: (...segments) => managedChildAsync(...segments),
     clear,
     getMeta,
     hmac,
